@@ -2,6 +2,7 @@
 
 import { createTenantKnex } from '@/lib/db';
 import { tenantDb } from '@alga-psa/db';
+import { withAuth } from '@alga-psa/auth';
 import { assertPsaOnlyTenantAccess } from '@shared/services/productAccessGuard';
 
 export type AppMenuItem = {
@@ -12,11 +13,11 @@ export type AppMenuItem = {
 /**
  * Return enabled extension installs for the current tenant that expose an appMenu hook.
  * Uses Postgres JSON operators to filter on ev.ui.hooks.appMenu.label.
+ * Login only, with no extension:read check: ordinary staff need this menu to open extensions.
  */
-export async function listAppMenuItemsForTenant(): Promise<AppMenuItem[]> {
-  const { knex, tenant } = await createTenantKnex();
-  if (!tenant) throw new Error('Tenant not found');
-  await assertPsaOnlyTenantAccess(tenant, 'extension_actions');
+export const listAppMenuItemsForTenant = withAuth(async (user, { tenant }): Promise<AppMenuItem[]> => {
+  const { knex } = await createTenantKnex(tenant);
+  await assertPsaOnlyTenantAccess({ tenantId: tenant, userId: user.user_id }, 'extension_actions');
 
   // Query: enabled installs where extension_version.ui contains hooks.appMenu.label (non-empty)
   const rows = await tenantDb(knex, tenant).table('tenant_extension_install as ti')
@@ -33,4 +34,4 @@ export async function listAppMenuItemsForTenant(): Promise<AppMenuItem[]> {
   return (rows || [])
     .map((r: any) => ({ id: String(r.id), label: String(r.label || '') }))
     .filter((r) => r.label.length > 0);
-}
+});

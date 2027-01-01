@@ -16,7 +16,7 @@ type TranslationOptions = {
 };
 
 const listRequestServiceCatalogGroupsActionMock = vi.fn();
-const listMyRecentServiceRequestsActionMock = vi.fn();
+const readMyCatalogSubmissionsMock = vi.fn();
 
 const interpolate = (template: string, values: Record<string, unknown> = {}) =>
   template.replace(/\{\{\s*(\w+)\s*\}\}/g, (_match, key) => String(values[key] ?? ''));
@@ -51,6 +51,13 @@ vi.mock('next/link', () => ({
 
 vi.mock('@alga-psa/ui/lib/i18n/serverOnly', () => ({
   getServerTranslation: vi.fn().mockResolvedValue({ t }),
+  getServerLocale: vi.fn().mockResolvedValue('en'),
+  formatDate: (date: Date) => `formatted:${date.toISOString()}`,
+}));
+
+const getDateFormatPreferenceMock = vi.fn();
+vi.mock('@alga-psa/clients/actions/countryActions', () => ({
+  getDateFormatPreference: (...args: unknown[]) => getDateFormatPreferenceMock(...args),
 }));
 
 vi.mock('@/lib/serverProductRouteGuard', () => ({
@@ -60,8 +67,10 @@ vi.mock('@/lib/serverProductRouteGuard', () => ({
 vi.mock('server/src/app/client-portal/request-services/actions', () => ({
   listRequestServiceCatalogGroupsAction: (...args: unknown[]) =>
     listRequestServiceCatalogGroupsActionMock(...args),
-  listMyRecentServiceRequestsAction: (...args: unknown[]) =>
-    listMyRecentServiceRequestsActionMock(...args),
+}));
+
+vi.mock('server/src/app/client-portal/request-services/catalogSubmissionReads', () => ({
+  readMyCatalogSubmissions: (...args: unknown[]) => readMyCatalogSubmissionsMock(...args),
 }));
 
 vi.mock(
@@ -78,7 +87,8 @@ const { default: ServiceRequestsPage } = await import(
 describe('/client-portal/request-services catalog', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    listMyRecentServiceRequestsActionMock.mockResolvedValue([]);
+    getDateFormatPreferenceMock.mockResolvedValue('system');
+    readMyCatalogSubmissionsMock.mockResolvedValue({ recentSubmissions: [], successMessage: null });
   });
 
   afterEach(() => {
@@ -122,5 +132,191 @@ describe('/client-portal/request-services catalog', () => {
     // Both destination modes render as ordinary catalog entries.
     expect(screen.getByText('Onboarding Questionnaire')).toBeInTheDocument();
     expect(screen.getByText('Access Request')).toBeInTheDocument();
+  });
+
+  it('links to My Requests even when nothing was submitted and the catalog is empty', async () => {
+    listRequestServiceCatalogGroupsActionMock.mockResolvedValue([]);
+
+    render(await ServiceRequestsPage({}));
+
+    expect(screen.getByRole('link', { name: 'My requests' })).toHaveAttribute(
+      'href',
+      '/client-portal/request-services/my-requests'
+    );
+  });
+
+  describe('success banner', () => {
+    const summary = {
+      submission_id: 'submission-guid-1',
+      request_name: 'Access Request',
+      execution_status: 'succeeded',
+      submitted_at: new Date('2026-09-02T12:00:00Z'),
+      created_ticket_id: 'ticket-guid-1',
+      ticket_number: '100150',
+    };
+
+    beforeEach(() => {
+      listRequestServiceCatalogGroupsActionMock.mockResolvedValue([]);
+    });
+
+    it('shows the request name and a linked ticket number without any GUID text', async () => {
+      readMyCatalogSubmissionsMock.mockResolvedValue({ recentSubmissions: [summary], successMessage: null });
+
+      render(
+        await ServiceRequestsPage({
+          searchParams: Promise.resolve({ submitted: 'submission-guid-1', ticketId: 'forged-ticket-id' }),
+        })
+      );
+
+      expect(screen.getByText('Access Request, submitted formatted:2026-09-02T12:00:00.000Z')).toBeInTheDocument();
+      const link = screen.getByRole('link', { name: '#100150' });
+      expect(link).toHaveAttribute('href', '/client-portal/tickets/ticket-guid-1');
+      expect(screen.queryByText(/submission-guid-1/)).not.toBeInTheDocument();
+      expect(screen.queryByText(/ticket-guid-1/)).not.toBeInTheDocument();
+      expect(screen.queryByText(/forged-ticket-id/)).not.toBeInTheDocument();
+      expect(document.querySelector('a[href*="forged-ticket-id"]')).toBeNull();
+    });
+
+    it('resolves the banner only from the caller\'s own submissions', async () => {
+      // A URL-provided ID outside the readable recent requests produces no banner.
+      readMyCatalogSubmissionsMock.mockResolvedValue({ recentSubmissions: [summary], successMessage: null });
+
+      render(
+        await ServiceRequestsPage({
+          searchParams: Promise.resolve({ submitted: 'another-clients-submission-id' }),
+        })
+      );
+
+      expect(readMyCatalogSubmissionsMock).toHaveBeenCalledOnce();
+      expect(screen.queryByText(t('detail.submitted'))).not.toBeInTheDocument();
+      expect(screen.queryByRole('link', { name: '#100150' })).not.toBeInTheDocument();
+      expect(getDateFormatPreferenceMock).not.toHaveBeenCalled();
+    });
+
+    it('renders no banner when the submitted id matches nothing', async () => {
+      render(
+        await ServiceRequestsPage({
+          searchParams: Promise.resolve({ submitted: 'unknown-id', ticketId: 'forged-ticket-id' }),
+        })
+      );
+
+      expect(screen.queryByText(t('detail.submitted'))).not.toBeInTheDocument();
+      expect(screen.queryByText(/forged-ticket-id/)).not.toBeInTheDocument();
+    });
+
+    it('renders no banner for a malformed submitted value', async () => {
+      readMyCatalogSubmissionsMock.mockResolvedValue({ recentSubmissions: [summary], successMessage: null });
+
+      render(
+        await ServiceRequestsPage({ searchParams: Promise.resolve({ submitted: 'not-a-uuid' }) })
+      );
+
+      expect(screen.queryByText(t('detail.submitted'))).not.toBeInTheDocument();
+      expect(getDateFormatPreferenceMock).not.toHaveBeenCalled();
+    });
+
+    it('does not resolve a banner when submitted is absent', async () => {
+      readMyCatalogSubmissionsMock.mockResolvedValue({ recentSubmissions: [summary], successMessage: null });
+
+      render(await ServiceRequestsPage({}));
+
+      expect(getDateFormatPreferenceMock).not.toHaveBeenCalled();
+      expect(readMyCatalogSubmissionsMock).toHaveBeenCalledWith(1000, null);
+      expect(screen.queryByText(t('detail.submitted'))).not.toBeInTheDocument();
+    });
+
+    // A submit redirects here, so this banner is the only place the author's own success
+    // message can reach the person who filled the form in.
+    it('says the form author`s success message when a submit lands here', async () => {
+      readMyCatalogSubmissionsMock.mockResolvedValue({
+        recentSubmissions: [summary],
+        successMessage: 'IT will reach out within one business day.',
+      });
+
+      render(
+        await ServiceRequestsPage({
+          searchParams: Promise.resolve({ submitted: 'submission-guid-1' }),
+        })
+      );
+
+      expect(readMyCatalogSubmissionsMock).toHaveBeenCalledWith(1000, 'submission-guid-1');
+      expect(
+        screen.getByText('IT will reach out within one business day.')
+      ).toBeInTheDocument();
+      expect(screen.getByText(/Access Request, submitted/)).toBeInTheDocument();
+    });
+
+    it.each(['failed', 'pending', 'cancelled'] as const)(
+      'does not show the success alert or the custom success message for a %s submission',
+      async (status) => {
+        readMyCatalogSubmissionsMock.mockResolvedValue({
+          recentSubmissions: [{ ...summary, execution_status: status, execution_error_summary: 'internal boom' }],
+          successMessage: 'IT will reach out within one business day.',
+        });
+
+        render(
+          await ServiceRequestsPage({
+            searchParams: Promise.resolve({ submitted: 'submission-guid-1' }),
+          })
+        );
+
+        expect(screen.queryByText(t('detail.submitted'))).not.toBeInTheDocument();
+        expect(screen.queryByText('IT will reach out within one business day.')).not.toBeInTheDocument();
+        expect(screen.queryByText(/internal boom/)).not.toBeInTheDocument();
+        const title = t(`submittedBanner.${status}Title`);
+        expect(screen.getByText(title)).toBeInTheDocument();
+        // The ticket link survives.
+        expect(screen.getByRole('link', { name: '#100150' })).toBeInTheDocument();
+      }
+    );
+
+    it('confirms a submit from a form with no success message, and asks for nothing else', async () => {
+      readMyCatalogSubmissionsMock.mockResolvedValue({ recentSubmissions: [summary], successMessage: null });
+
+      render(
+        await ServiceRequestsPage({
+          searchParams: Promise.resolve({ submitted: 'submission-guid-1' }),
+        })
+      );
+
+      expect(screen.getByText(t('detail.submitted'))).toBeInTheDocument();
+      expect(screen.getByText(/Access Request, submitted/)).toBeInTheDocument();
+      expect(
+        screen.queryByText('IT will reach out within one business day.')
+      ).not.toBeInTheDocument();
+    });
+
+    it('confirms a submission with a redacted timestamp without formatting a date', async () => {
+      readMyCatalogSubmissionsMock.mockResolvedValue({
+        recentSubmissions: [{ ...summary, submitted_at: undefined }],
+        successMessage: 'IT will reach out within one business day.',
+      });
+
+      render(
+        await ServiceRequestsPage({ searchParams: Promise.resolve({ submitted: 'submission-guid-1' }) })
+      );
+
+      expect(screen.getByText(t('detail.submitted'))).toBeInTheDocument();
+      expect(screen.getByText('Access Request')).toBeInTheDocument();
+      expect(screen.getByText('IT will reach out within one business day.')).toBeInTheDocument();
+      expect(screen.queryByText(/Access Request, submitted|Invalid Date|Unknown date|undefined/)).not.toBeInTheDocument();
+      expect(getDateFormatPreferenceMock).not.toHaveBeenCalled();
+    });
+
+    it('renders the banner without a ticket line for a store-only submission', async () => {
+      readMyCatalogSubmissionsMock.mockResolvedValue({
+        recentSubmissions: [{ ...summary, created_ticket_id: null, ticket_number: null }],
+        successMessage: null,
+      });
+
+      render(
+        await ServiceRequestsPage({ searchParams: Promise.resolve({ submitted: 'submission-guid-1' }) })
+      );
+
+      expect(screen.getByText(t('detail.submitted'))).toBeInTheDocument();
+      expect(screen.getByText(/Access Request, submitted/)).toBeInTheDocument();
+      expect(document.querySelector('a[href^="/client-portal/tickets/"]')).toBeNull();
+      expect(screen.queryByText(t('ticketReference.label'))).not.toBeInTheDocument();
+    });
   });
 });

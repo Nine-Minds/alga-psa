@@ -1,9 +1,11 @@
 'use server';
 
+import { catalogCostPolicyForUser } from '@alga-psa/auth/lib/catalogCostPolicy';
 import type { IService } from '@alga-psa/types';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import type { Knex } from 'knex';
 import { withAuth } from '@alga-psa/auth';
+import { assertCommercialReadPermission } from '@alga-psa/auth/lib/commercialAccess';
 
 export interface PaginatedServicesResponse {
   services: IService[];
@@ -23,12 +25,14 @@ export interface ServiceListOptions {
 }
 
 export const getServices = withAuth(async (
-  _user,
+  user,
   { tenant },
   page: number = 1,
   pageSize: number = 999,
   options: ServiceListOptions = {}
 ): Promise<PaginatedServicesResponse> => {
+  await assertCommercialReadPermission(user);
+  const costPolicy = await catalogCostPolicyForUser(user);
   const { knex: db } = await createTenantKnex();
 
   const itemKind = options.item_kind ?? 'service';
@@ -51,6 +55,6 @@ export const getServices = withAuth(async (
       .limit(pageSize)
       .offset(offset)) as unknown as IService[];
 
-    return { services, totalCount, page, pageSize };
+    return { services: services.map(costPolicy.project), totalCount, page, pageSize };
   });
 });

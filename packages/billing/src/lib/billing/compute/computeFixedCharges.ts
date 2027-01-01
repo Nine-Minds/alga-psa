@@ -19,6 +19,8 @@ import type {
   ChargeProfileAssignments,
 } from "./types";
 import { resolveChargeProfileFor } from "../billingProfileResolution";
+import { formatCurrencyWithSymbol } from "@alga-psa/core/formatters";
+import { explicitNonTaxableFields } from "./explicitTaxExemption";
 
 /**
  * Fixed-charge math extracted from BillingEngine.calculateFixedPriceCharges.
@@ -38,6 +40,10 @@ export interface FixedPlanServiceRow {
    * own catalog price (correction #5).
    */
   currency_rate?: number | string | null;
+  /** False when persisted pricebook creation provenance marks default_rate as provisional. */
+  legacy_catalog_rate_eligible?: boolean;
+  /** Query-form provenance flag used by the engine's direct fixed-service loader. */
+  price_book_created_catalog_item?: boolean;
   tax_rate_id: string | null;
   config_id: string;
   service_quantity?: number | string | null;
@@ -98,6 +104,26 @@ function preferredCatalogRate(
 /** True when the line has at least one explicitly unit-priced member. */
 export function hasUnitPricedFixedMembers(planServices: FixedPlanServiceRow[]): boolean {
   return planServices.some((service) => isUnitPricedFixedService(service));
+}
+
+/**
+ * Billing only treats an effective custom rate (including a schedule) as an
+ * override when it differs from the line's resolved base fee. Keep this
+ * decision shared with catalog impact previews: an equal schedule is not an
+ * extra bundle fee on top of independently billed unit members.
+ */
+export function isFixedChargeRateOverride(
+  baseRateCents: number | null,
+  effectiveCustomRate: number | string | null | undefined,
+  source?: "pricing_schedule" | "assignment" | null,
+): boolean {
+  // A schedule owns the configured service period by policy. Equality with a
+  // catalog-derived base is coincidental and cannot transfer ownership back
+  // to catalog pricing when a later catalog revision crosses that value.
+  if (source === "pricing_schedule") return effectiveCustomRate !== null && effectiveCustomRate !== undefined;
+  return effectiveCustomRate !== null &&
+    effectiveCustomRate !== undefined &&
+    (baseRateCents === null || Math.round(Number(effectiveCustomRate)) !== baseRateCents);
 }
 
 /**
@@ -314,6 +340,34 @@ export function resolveFixedPlanLevelBaseRate({
     : null;
 }
 
+/**
+ * The invoice blocker decision for a fixed contract line. Pricing schedules
+ * are applied after this check, so they cannot make an unresolved bundle
+ * billable; stored member shares of zero remain valid resolved fees.
+ */
+export function isFixedLineUnpriceable(
+  clientContractLine: Pick<IClientContractLine, "custom_rate">,
+  contractLineDetails: FixedChargeComputeInputs["contractLineDetails"],
+  planServices: FixedPlanServiceRow[],
+): boolean {
+  if (contractLineDetails?.contract_line_type !== "Fixed") {
+    return false;
+  }
+
+  const bundleMembers = planServices.filter(
+    (service) => service.pricing_basis !== "unit",
+  );
+  if (hasUnitPricedFixedMembers(planServices) && bundleMembers.length === 0) {
+    return false;
+  }
+
+  return resolveFixedPlanLevelBaseRate({
+    clientContractLine,
+    contractLineDetails,
+    planServices: bundleMembers.length > 0 ? bundleMembers : planServices,
+  }) === null;
+}
+
 export function shouldApplyAdvanceTerminationCoverageSettlement(
   clientContractLine: IClientContractLine,
   billingPeriod: IBillingPeriod,
@@ -407,11 +461,8 @@ export function applyFixedChargeCoverageSettlement(
 }
 
 function formatCents(cents: number, currencyCode: string): string {
-  return new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency: currencyCode || "USD",
   // LEVERAGE: pattern currency-minor-units — hard-coded /100 assumes a 2-digit currency; display/compute formatting should go through formatCurrencyFromMinorUnits (alga0002091 follow-up)
-  }).format(cents / 100);
+  return formatCurrencyWithSymbol(cents / 100, "en-US", currencyCode || "USD");
 }
 
 export type FixedFeeAllocationBasis = "stored_rates" | "quantity" | "even_split";
@@ -495,7 +546,8 @@ function allocationBasisLabel(basis: FixedFeeAllocationBasis): string {
   }
 }
 
-function fixedChargeKey(charge: IFixedPriceCharge): string {
+/** The `chargeKey` of the explanation belonging to a fixed charge. */
+export function fixedChargeKey(charge: IFixedPriceCharge): string {
   return `${charge.config_id ?? charge.client_contract_line_id ?? "line"}:${charge.serviceId ?? "service"}`;
 }
 
@@ -525,7 +577,10 @@ export function computeFixedCharges(
     servicePeriodEnd,
     coverageRatio,
   } = timing;
-  const currencyCode = clientContractLine.currency_code || "USD";
+  const currencyCode = clientContractLine.currency_code;
+  if (!currencyCode) {
+    throw new Error("Contract currency is missing and no tenant default currency is configured.");
+  }
 
   let fixedProrationEnabled = false;
   let generatedCharges: IFixedPriceCharge[] | null = null;
@@ -587,9 +642,16 @@ export function computeFixedCharges(
       service.service_quantity ??
       service.quantity ??
       1;
+    // Presentation-only: the configured quantity before the `|| 1` clamp.
+    const rawConfiguredQuantity =
+      service.configuration_quantity ?? service.service_quantity ?? service.quantity;
     return {
       ...service,
       quantity: Number(quantityValue ?? 1) || 1,
+      raw_quantity:
+        rawConfiguredQuantity == null || !Number.isFinite(Number(rawConfiguredQuantity))
+          ? null
+          : Number(rawConfiguredQuantity),
     };
   });
 
@@ -628,11 +690,11 @@ export function computeFixedCharges(
       ? Math.round(planLevelBaseRate * 100)
       : null;
 
-  const hasCustomRateOverride =
-    effectiveCustomRate !== null &&
-    effectiveCustomRate !== undefined &&
-    (planLevelBaseRateCents === null ||
-      Math.round(Number(effectiveCustomRate)) !== planLevelBaseRateCents);
+  const hasCustomRateOverride = isFixedChargeRateOverride(
+    planLevelBaseRateCents,
+    effectiveCustomRate,
+    customRateSource,
+  );
 
   // --- Explicit unit-priced Fixed members ("recurring seats/units") ---
   // Pricing basis is per service: only members that explicitly carry
@@ -644,7 +706,8 @@ export function computeFixedCharges(
   // reinterprets the others.
   const unitServices = planServices.filter((service) => isUnitPricedFixedService(service));
   const bundleServices = planServices.filter((service) => !isUnitPricedFixedService(service));
-  let heldUnitCharges: IFixedPriceCharge[] | null = null;
+  // Seats of a mixed line, appended after the bundle charges with their own explanations.
+  let heldUnits: { charges: IFixedPriceCharge[]; explanations: ChargeExplanation[] } | null = null;
 
   if (isFixedFeePlan && unitServices.length > 0) {
     const unitCharges: IFixedPriceCharge[] = [];
@@ -673,7 +736,10 @@ export function computeFixedCharges(
           ? Number(service.configuration_custom_rate)
           : undefined) ??
         service.currency_rate ??
-        service.default_rate;
+        (service.legacy_catalog_rate_eligible === false ||
+        service.price_book_created_catalog_item === true
+          ? undefined
+          : service.default_rate);
       const unitRate = rawUnitRate == null ? null : Number(rawUnitRate);
       if (
         unitRate === null ||
@@ -720,6 +786,8 @@ export function computeFixedCharges(
         serviceId: service.service_id,
         serviceName: service.service_name,
         quantity,
+        raw_quantity: quantity,
+        pricing_basis: 'unit',
         rate,
         total,
         type: "fixed",
@@ -733,6 +801,7 @@ export function computeFixedCharges(
         tax_rate: taxRate,
         tax_region: effectiveTaxRegion,
         is_taxable: isTaxable,
+        ...explicitNonTaxableFields(taxPorts, resolvedProfile?.billingProfileId),
         config_id: service.config_id,
         base_rate: rate,
         servicePeriodStart,
@@ -780,14 +849,14 @@ export function computeFixedCharges(
       });
     }
 
-    explanations.push(...unitExplanations);
     if (bundleServices.length === 0) {
       // Pure seats line: the unit charges are the whole line.
       generatedCharges = unitCharges;
+      explanations.push(...unitExplanations);
     } else {
       // Mixed line: hold the seat charges and let the bundle allocation run
       // over the remaining (bundle/legacy) members only.
-      heldUnitCharges = unitCharges;
+      heldUnits = { charges: unitCharges, explanations: unitExplanations };
     }
   }
 
@@ -865,6 +934,7 @@ export function computeFixedCharges(
         tax_rate: fallbackTaxRate,
         tax_region: fallbackTaxRegion ?? undefined,
         is_taxable: fallbackIsTaxable,
+        ...explicitNonTaxableFields(taxPorts, resolvedProfile?.billingProfileId),
         client_contract_line_id: clientContractLine.client_contract_line_id,
         client_contract_id: clientContractLine.client_contract_id || undefined,
         contract_name: clientContractLine.contract_name || undefined,
@@ -923,9 +993,8 @@ export function computeFixedCharges(
       // the line as blocked. Seats that ARE priceable are still returned so
       // callers that ignore blockers (simulation) keep their behavior.
       blockers.push(unresolvedRateBlocker());
-      if (heldUnitCharges) {
-        generatedCharges = heldUnitCharges;
-        heldUnitCharges = null;
+      if (heldUnits) {
+        generatedCharges = [];
       } else {
         return {
           charges: [],
@@ -942,9 +1011,8 @@ export function computeFixedCharges(
     if (!Number.isFinite(baseRateInCents) && !generatedCharges) {
       // A custom rate that is not a number is an unresolved rate, not zero.
       blockers.push(unresolvedRateBlocker());
-      if (heldUnitCharges) {
-        generatedCharges = heldUnitCharges;
-        heldUnitCharges = null;
+      if (heldUnits) {
+        generatedCharges = [];
       } else {
         return {
           charges: [],
@@ -979,17 +1047,16 @@ export function computeFixedCharges(
         console.log(
           `Total FMV (cents) for services in plan ${clientContractLine.contract_line_id} is zero and the plan rate is ${baseRateInCents}; nothing to allocate`,
         );
-        if (heldUnitCharges) {
-          generatedCharges = heldUnitCharges;
-          heldUnitCharges = null;
+        if (heldUnits) {
+          generatedCharges = [];
         } else {
           return { charges: [], explanations: [], advanceGuard: null };
         }
       }
     }
 
-    // When a guard above already resolved the charges (seats only), the
-    // allocation below runs over nothing.
+    // When a guard above already ruled the bundle out (only the held seats
+    // bill), the allocation below runs over nothing.
     const bundleAllocationNeeded = !generatedCharges;
     // FMV-weighted split through the shared allocator when every FMV is
     // non-negative; a credit (negative FMV) keeps the legacy per-member rounding.
@@ -1100,11 +1167,14 @@ export function computeFixedCharges(
         serviceId: allocation.serviceId,
         serviceName: allocation.serviceName,
         quantity,
+        raw_quantity: planService.raw_quantity ?? null,
+        pricing_basis: 'bundle',
         rate: allocation.allocatedAmount,
         total: allocation.allocatedAmount,
         tax_amount: allocation.taxAmount,
         tax_rate: allocation.taxRate,
         is_taxable: allocation.isTaxable,
+        ...explicitNonTaxableFields(taxPorts, resolvedProfile?.billingProfileId),
         tax_region:
           taxPorts.getTaxInfoFromService(planService).taxRegion ??
           taxPorts.getLocationTaxRegionCode(clientContractLine.location_id) ??
@@ -1261,6 +1331,7 @@ export function computeFixedCharges(
             taxPorts.getClientDefaultTaxRegionCode(client.client_id) ??
             undefined,
           is_taxable: isTaxable,
+          ...explicitNonTaxableFields(taxPorts, resolvedProfile?.billingProfileId),
           enable_proration: planLevelEnableProration,
           config_id: service.config_id,
           base_rate: baseRateInCents,
@@ -1318,7 +1389,7 @@ export function computeFixedCharges(
     generatedCharges = fixedCharges;
   }
 
-  if (!generatedCharges || generatedCharges.length === 0) {
+  if (!generatedCharges || (generatedCharges.length === 0 && !heldUnits)) {
     return {
       charges: [],
       explanations: [],
@@ -1334,34 +1405,60 @@ export function computeFixedCharges(
       lineBillingTiming,
       coverageRatio,
     );
-  const settlementApplied =
-    !generatedChargeAmountsUseCoverage &&
-    (fixedProrationEnabled || requiresAdvanceTerminationSettlement);
-  const chargesAfterSettlement = settlementApplied
-    ? applyFixedChargeCoverageSettlement(
-        generatedCharges,
+  const requiresSettlement =
+    fixedProrationEnabled || requiresAdvanceTerminationSettlement;
+  // Each charge travels with its explanation, so settling (which can drop a
+  // charge) can never shift one onto another service's charge.
+  const settle = (
+    charges: IFixedPriceCharge[],
+    chargeExplanations: ChargeExplanation[],
+    apply: boolean,
+  ): Array<{ charge: IFixedPriceCharge; explanation: ChargeExplanation }> =>
+    charges.flatMap((charge, index) => {
+      const explanation = chargeExplanations[index];
+      if (!apply) return [{ charge, explanation }];
+      return applyFixedChargeCoverageSettlement(
+        [charge],
         coverageRatio,
         requiresAdvanceTerminationSettlement
           ? "unused_credit_net"
           : "coverage_ratio",
-      )
-    : generatedCharges;
+      ).map((settled) => ({
+        charge: settled,
+        explanation: {
+          ...explanation,
+          steps: [
+            ...explanation.steps,
+            `Coverage settlement applied at ×${Math.max(0, Math.min(coverageRatio, 1)).toFixed(4)} of the period.`,
+          ],
+          markers: [...explanation.markers, "cadence_settlement" as const],
+        },
+      }));
+    });
 
-  if (heldUnitCharges) {
-    chargesAfterSettlement.push(...((fixedProrationEnabled || requiresAdvanceTerminationSettlement)
-      ? applyFixedChargeCoverageSettlement(heldUnitCharges, coverageRatio, requiresAdvanceTerminationSettlement ? "unused_credit_net" : "coverage_ratio")
-      : heldUnitCharges));
-  }
+  const explainedCharges = [
+    ...settle(
+      generatedCharges,
+      explanations,
+      requiresSettlement && !generatedChargeAmountsUseCoverage,
+    ),
+    // Seat amounts never include coverage, whatever the bundle's amounts do.
+    ...(heldUnits
+      ? settle(heldUnits.charges, heldUnits.explanations, requiresSettlement)
+      : []),
+  ];
 
-  const chargesWithMeta = chargesAfterSettlement.map((charge) => ({
-    ...charge,
-    servicePeriodRecordId: timing.servicePeriodRecordId ?? null,
-    servicePeriodStart,
-    servicePeriodEnd,
-    billingTiming: lineBillingTiming,
+  let positiveCharges = explainedCharges.map(({ charge, explanation }) => ({
+    charge: {
+      ...charge,
+      servicePeriodRecordId: timing.servicePeriodRecordId ?? null,
+      servicePeriodStart,
+      servicePeriodEnd,
+      billingTiming: lineBillingTiming,
+    } satisfies IFixedPriceCharge,
+    explanation,
   }));
 
-  let positiveCharges: IFixedPriceCharge[] = chargesWithMeta;
   let advanceGuard: FixedChargeComputeResult["advanceGuard"] = null;
 
   if (lineBillingTiming === "advance") {
@@ -1382,24 +1479,9 @@ export function computeFixedCharges(
     }
   }
 
-  if (settlementApplied) {
-    const survivingKeys = new Set(positiveCharges.map(fixedChargeKey));
-    for (const explanation of explanations) {
-      if (survivingKeys.has(explanation.chargeKey)) {
-        explanation.steps.push(
-          `Coverage settlement applied at ×${Math.max(0, Math.min(coverageRatio, 1)).toFixed(4)} of the period.`,
-        );
-        explanation.markers.push("cadence_settlement");
-      }
-    }
-  }
-
-  const finalKeys = new Set(positiveCharges.map(fixedChargeKey));
   return {
-    charges: positiveCharges,
-    explanations: explanations.filter((explanation) =>
-      finalKeys.has(explanation.chargeKey),
-    ),
+    charges: positiveCharges.map(({ charge }) => charge),
+    explanations: positiveCharges.map(({ explanation }) => explanation),
     advanceGuard: positiveCharges.length > 0 ? advanceGuard : null,
     ...(blockers.length > 0 ? { blockers } : {}),
   };

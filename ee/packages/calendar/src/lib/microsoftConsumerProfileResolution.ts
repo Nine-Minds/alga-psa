@@ -1,3 +1,4 @@
+// LEVERAGE: pattern microsoft-consumer-resolver-fork — forked resolver (also packages/integrations/src/lib/microsoftConsumerProfileResolution.ts); the calendar copy returns `reasonCode` (drives the form's setupReason copy) which the shared one lacks, so the calendar status cannot yet use the shared resolver. Source/offered flags are derived outside it (client id vs platform client id).
 import { randomUUID } from 'node:crypto';
 import { getSecretProviderInstance } from '@alga-psa/core/secrets';
 import { tenantDb } from '@alga-psa/db';
@@ -59,6 +60,8 @@ export interface MicrosoftConsumerProfileResolution {
   clientId?: string;
   clientSecret?: string;
   microsoftTenantId?: string;
+  /** `binding` = a tenant-owned Microsoft profile; `app` = the platform-managed app. */
+  credentialSource?: 'binding' | 'app';
   message?: string;
   reasonCode?: MicrosoftConsumerProfileReasonCode;
 }
@@ -441,5 +444,6 @@ export async function resolveMicrosoftConsumerProfileConfig(
     clientId: profile.client_id,
     clientSecret: clientSecret || undefined,
     microsoftTenantId: normalizeTenantId(profile.tenant_id),
+    credentialSource: 'binding',
   };
 }

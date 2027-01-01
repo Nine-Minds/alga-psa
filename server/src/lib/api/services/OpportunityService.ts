@@ -1,3 +1,7 @@
+import { changeQuoteOpportunity } from '@alga-psa/opportunities/lib/changeQuoteOpportunity';
+import { createQuoteActionAuthorizer } from '@alga-psa/authorization/quoteActionAuthorization';
+import { resolveAuthorizationSubject } from '@alga-psa/authorization/subject';
+import { hasApiContextPermission } from '../middleware/apiContextPermission';
 import type { Knex } from 'knex';
 import { SharedNumberingService } from '@shared/services/numberingService';
 import {
@@ -16,6 +20,7 @@ import type {
   IOpportunitySuggestion,
   IOpportunityStep,
   IQuote,
+  OpportunityCheckpoint,
   OpportunityListFilters,
   OpportunitySuggestionStatus,
   IWorkQueue,
@@ -29,13 +34,13 @@ import {
   buildOpportunityStatusChangedPayload,
   completeOpportunityNextAction,
   completeOpportunityStepCore,
+  amendDeclaration,
   correctEvidence,
+  declarationContentFromInput,
   declareStage,
+  declareStageFromStep,
   getOpportunityDetail,
-  onQuoteAccepted,
-  onQuoteSent,
   publishOpportunityEventAfterCommit,
-  recomputeAcceptedQuoteValues,
   recordEvidence,
   acceptSuggestionInternal,
   dismissSuggestionInternal,
@@ -50,10 +55,12 @@ import {
 } from '@alga-psa/opportunities';
 import {
   ConflictError,
+  ForbiddenError,
   NotFoundError,
   ValidationError,
 } from '../middleware/apiMiddleware';
 import type {
+  AmendOpportunityDeclarationApi,
   CompleteOpportunityActionApi,
   CompleteOpportunityStepApi,
   CorrectOpportunityEvidenceApi,
@@ -71,6 +78,15 @@ export interface OpportunityListOptions extends ListOptions, OpportunityListFilt
 
 function throwOpportunityApiError(error: unknown): never {
   if (!(error instanceof Error)) throw error;
+  if (error.message.startsWith('Permission denied:')) throw new ForbiddenError(error.message);
+
+  // Matched by name: a cited source that is not this deal's is a client error.
+  if (error.name === 'OpportunityEvidenceRefError') throw new ValidationError(error.message);
+  // An unreached checkpoint is a state conflict; an unamendable one or too many sources is a bad request.
+  if (error.name === 'OpportunityDeclarationError') {
+    if ((error as { code?: string }).code === 'checkpoint_not_reached') throw new ConflictError(error.message);
+    throw new ValidationError(error.message);
+  }
 
   if ([
     'Opportunity not found',
@@ -247,7 +263,7 @@ export class OpportunityService extends BaseService<IOpportunity | IOpportunityL
         data,
       );
       if (data.checkpoint && data.checkpoint !== 'won') {
-        await declareStage(
+        await declareStageFromStep(
           trx,
           context.tenant,
           opportunityId,
@@ -310,9 +326,20 @@ export class OpportunityService extends BaseService<IOpportunity | IOpportunityL
       .select('opportunity_id')
       .first();
     if (!opportunity) throw new NotFoundError('Opportunity not found');
-    return db.table('opportunity_evidence')
+    const evidence = await db.table('opportunity_evidence')
       .where({ opportunity_id: id })
-      .orderBy('recorded_at', 'asc') as Promise<IOpportunityEvidence[]>;
+      .orderBy('recorded_at', 'asc') as IOpportunityEvidence[];
+    const citationRows = evidence.length === 0
+      ? []
+      : await db.table('opportunity_evidence_citations')
+        .whereIn('evidence_id', evidence.map((item) => item.evidence_id))
+        .orderBy('position', 'asc') as Array<{ evidence_id: string; ref_type: 'interaction' | 'document'; ref_id: string }>;
+    return evidence.map((item) => ({
+      ...item,
+      citations: citationRows
+        .filter((row) => row.evidence_id === item.evidence_id)
+        .map((row) => ({ type: row.ref_type, id: row.ref_id })),
+    }));
   }
 
   async create(data: CreateOpportunityApi, context: ServiceContext): Promise<IOpportunity> {
@@ -458,7 +485,7 @@ export class OpportunityService extends BaseService<IOpportunity | IOpportunityL
       id,
       stage,
       context.userId,
-      data.detail,
+      declarationContentFromInput(data),
     )).catch(throwOpportunityApiError);
   }
 
@@ -594,7 +621,24 @@ export class OpportunityService extends BaseService<IOpportunity | IOpportunityL
       id,
       data.checkpoint,
       context.userId,
-      data.detail,
+      declarationContentFromInput(data),
+    )).catch(throwOpportunityApiError);
+  }
+
+  async amendDeclaration(
+    id: string,
+    checkpoint: OpportunityCheckpoint,
+    data: AmendOpportunityDeclarationApi,
+    context: ServiceContext,
+  ): Promise<IOpportunity> {
+    const knex = await this.getDbForContext(context);
+    return withTransaction(knex, (trx) => amendDeclaration(
+      trx,
+      context.tenant,
+      id,
+      checkpoint,
+      context.userId,
+      declarationContentFromInput(data),
     )).catch(throwOpportunityApiError);
   }
 
@@ -616,58 +660,28 @@ export class OpportunityService extends BaseService<IOpportunity | IOpportunityL
     }).catch(throwOpportunityApiError);
   }
 
-  async linkQuote(opportunityId: string, quoteId: string, context: ServiceContext): Promise<IQuote> {
+  private async changeQuoteLink(
+    opportunityId: string | null, quoteId: string, context: ServiceContext, expectedOpportunityId?: string,
+  ) {
     const knex = await this.getDbForContext(context);
-    return withTransaction(knex, async (trx) => {
-      const opportunity = await OpportunityModel.getById(trx, context.tenant, opportunityId);
-      if (!opportunity) throw new Error('Opportunity not found');
-      const quote = await tenantDb(trx, context.tenant).table('quotes')
-        .where({ quote_id: quoteId })
-        .forUpdate()
-        .first<IQuote>();
-      if (!quote) throw new Error('Quote not found');
-      if (quote.client_id !== opportunity.client_id) {
-        throw new Error('Quote and opportunity must belong to the same client');
-      }
-
-      const [linked] = await tenantDb(trx, context.tenant).table('quotes')
-        .where({ quote_id: quoteId })
-        .update({ opportunity_id: opportunityId, updated_at: new Date().toISOString() })
-        .returning('*') as IQuote[];
-      if (linked.status === 'sent') await onQuoteSent(trx, linked);
-      if (linked.status === 'accepted' || linked.status === 'converted') await onQuoteAccepted(trx, linked);
-      return linked;
+    return changeQuoteOpportunity(knex, {
+      tenant: context.tenant, quoteId, opportunityId, expectedOpportunityId, actorUserId: context.userId,
+      authorize: async (trx, quote) => {
+        if (!context.user) return null;
+        const subject = await resolveAuthorizationSubject(trx, {
+          tenant: context.tenant, user: context.user, apiKeyId: context.apiKeyId,
+        });
+        return createQuoteActionAuthorizer(trx, subject,
+          (resource, permission) => hasApiContextPermission(context, resource, permission, trx))('link', quote);
+      },
     }).catch(throwOpportunityApiError);
   }
 
+  linkQuote(opportunityId: string, quoteId: string, context: ServiceContext): Promise<IQuote> {
+    return this.changeQuoteLink(opportunityId, quoteId, context);
+  }
+
   async unlinkQuote(opportunityId: string, quoteId: string, context: ServiceContext): Promise<void> {
-    const knex = await this.getDbForContext(context);
-    await withTransaction(knex, async (trx) => {
-      const db = tenantDb(trx, context.tenant);
-      const quote = await db.table('quotes')
-        .where({ quote_id: quoteId, opportunity_id: opportunityId })
-        .forUpdate()
-        .first();
-      if (!quote) throw new Error('Linked quote not found');
-
-      const evidence = await db.table('opportunity_evidence')
-        .where({ opportunity_id: opportunityId, ref_type: 'quote', ref_id: quoteId })
-        .whereNull('corrected_at')
-        .select('evidence_id');
-      for (const item of evidence) {
-        await correctEvidence(
-          trx,
-          context.tenant,
-          item.evidence_id,
-          `Quote ${quote.quote_number ?? quoteId} unlinked`,
-          context.userId,
-        );
-      }
-
-      await db.table('quotes')
-        .where({ quote_id: quoteId })
-        .update({ opportunity_id: null, updated_at: new Date().toISOString() });
-      await recomputeAcceptedQuoteValues(trx, context.tenant, opportunityId);
-    }).catch(throwOpportunityApiError);
+    await this.changeQuoteLink(null, quoteId, context, opportunityId);
   }
 }

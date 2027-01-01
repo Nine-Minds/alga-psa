@@ -14,6 +14,7 @@
   },
   "errors": {
     "permissions": {
+      "descriptionImages": "Zugriff verweigert: Sie dürfen diese Bilder in der Aufgabenbeschreibung nicht verwenden.",
       "createProject": "Berechtigung verweigert: Projekt kann nicht erstellt werden",
       "readProject": "Berechtigung verweigert: Projekt kann nicht gelesen werden",
       "updateProject": "Berechtigung verweigert: Projekt kann nicht aktualisiert werden",

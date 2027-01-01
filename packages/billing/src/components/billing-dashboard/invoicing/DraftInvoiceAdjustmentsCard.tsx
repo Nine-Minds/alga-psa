@@ -6,7 +6,7 @@ import { Card } from '@alga-psa/ui/components/Card';
 import { Button } from '@alga-psa/ui/components/Button';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import type { IClient, IService, InvoiceViewModel } from '@alga-psa/types';
-import { getAllClientsForBillingRecoverable } from '@alga-psa/billing/actions/billingClientsActions';
+import { getClientByIdForBillingRecoverable } from '@alga-psa/billing/actions/billingClientsActions';
 import { getServicesRecoverable } from '@alga-psa/billing/actions/serviceActions';
 import {
   getInvoiceAdjustmentCapability,
@@ -23,6 +23,8 @@ interface DraftInvoiceAdjustmentsCardProps {
   invoice: InvoiceViewModel;
   /** Supplied when the invoice cannot accept manual adjustments. */
   blockedReason?: string | null;
+  /** Incremented by the parent after external draft updates (e.g. header profile save). */
+  refreshKey?: number;
   onUpdated?: () => void | Promise<void>;
 }
 
@@ -37,10 +39,11 @@ interface DraftInvoiceAdjustmentsCardProps {
 const DraftInvoiceAdjustmentsCard: React.FC<DraftInvoiceAdjustmentsCardProps> = ({
   invoice,
   blockedReason = null,
+  refreshKey,
   onUpdated,
 }) => {
   const { t } = useTranslation('msp/invoicing');
-  const [clients, setClients] = useState<IClient[]>([]);
+  const [client, setClient] = useState<IClient | null>(null);
   const [services, setServices] = useState<IService[]>([]);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [capability, setCapability] = useState<InvoiceAdjustmentCapability | null>(null);
@@ -58,18 +61,18 @@ const DraftInvoiceAdjustmentsCard: React.FC<DraftInvoiceAdjustmentsCardProps> = 
       setAuthenticationExpired(false);
       setCapability(null);
       try {
-        const [clientsResult, servicesResult, capabilityResult] = await Promise.all([
-          getAllClientsForBillingRecoverable(),
+        const [clientResult, servicesResult, capabilityResult] = await Promise.all([
+          getClientByIdForBillingRecoverable(invoice.client_id),
           getServicesRecoverable(1, 999, { item_kind: 'any' }),
           getInvoiceAdjustmentCapability(invoice.invoice_id),
         ]);
         if (cancelled) return;
-        if (isAuthenticationFailure(clientsResult)) {
+        if (isAuthenticationFailure(clientResult)) {
           setAuthenticationExpired(true);
           return;
         }
-        if (isActionMessageError(clientsResult) || isActionPermissionError(clientsResult)) {
-          setLoadError(getErrorMessage(clientsResult));
+        if (isActionMessageError(clientResult) || isActionPermissionError(clientResult)) {
+          setLoadError(getErrorMessage(clientResult));
           return;
         }
         if (isAuthenticationFailure(servicesResult)) {
@@ -80,7 +83,7 @@ const DraftInvoiceAdjustmentsCard: React.FC<DraftInvoiceAdjustmentsCardProps> = 
           setLoadError(getErrorMessage(servicesResult));
           return;
         }
-        setClients(clientsResult as IClient[]);
+        setClient((clientResult as IClient | null) ?? null);
         const loadedServices = Array.isArray((servicesResult as { services?: IService[] }).services)
           ? (servicesResult as { services: IService[] }).services
           : [];
@@ -97,7 +100,9 @@ const DraftInvoiceAdjustmentsCard: React.FC<DraftInvoiceAdjustmentsCardProps> = 
       } catch (error) {
         if (!cancelled) {
           if (isAuthenticationFailure(error)) setAuthenticationExpired(true);
-          else setLoadError(error instanceof Error ? error.message : 'Failed to load adjustment data.');
+          else setLoadError(error instanceof Error ? error.message : t('draftInvoiceAdjustments.errors.load', {
+            defaultValue: 'Failed to load adjustment data.',
+          }));
         }
       } finally {
         if (!cancelled) setIsLoading(false);
@@ -121,12 +126,12 @@ const DraftInvoiceAdjustmentsCard: React.FC<DraftInvoiceAdjustmentsCardProps> = 
 
   if (effectiveBlockedReason) {
     return (
-      <Card className="mb-4" id="draft-invoice-adjustments-card">
-        <div className="p-6">
+      <Card className="mb-block" id="draft-invoice-adjustments-card">
+        <div className="p-card">
           <h3 className="text-lg font-semibold">
             {t('draftInvoiceAdjustments.blockedTitle', { defaultValue: 'Invoice adjustments unavailable' })}
           </h3>
-          <Alert variant="warning" className="mt-3">
+          <Alert variant="warning" className="mt-block">
             <AlertDescription>{effectiveBlockedReason}</AlertDescription>
           </Alert>
         </div>
@@ -136,8 +141,8 @@ const DraftInvoiceAdjustmentsCard: React.FC<DraftInvoiceAdjustmentsCardProps> = 
 
   if (isLoading) {
     return (
-      <Card className="mb-4" id="draft-invoice-adjustments-card">
-        <div className="p-6 flex items-center justify-center">
+      <Card className="mb-block" id="draft-invoice-adjustments-card">
+        <div className="p-card flex items-center justify-center">
           <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-[rgb(var(--color-border-900))]"></div>
         </div>
       </Card>
@@ -146,8 +151,8 @@ const DraftInvoiceAdjustmentsCard: React.FC<DraftInvoiceAdjustmentsCardProps> = 
 
   if (loadError) {
     return (
-      <Card className="mb-4" id="draft-invoice-adjustments-card">
-        <div className="p-6">
+      <Card className="mb-block" id="draft-invoice-adjustments-card">
+        <div className="p-card">
           <Alert variant="destructive">
             <AlertDescription>{loadError}</AlertDescription>
           </Alert>
@@ -158,12 +163,12 @@ const DraftInvoiceAdjustmentsCard: React.FC<DraftInvoiceAdjustmentsCardProps> = 
 
   if (authenticationExpired) {
     return (
-      <Card className="mb-4" id="draft-invoice-adjustments-card">
-        <div className="p-6">
+      <Card className="mb-block" id="draft-invoice-adjustments-card">
+        <div className="p-card">
           <Alert variant="warning">
             <AlertDescription>{t('draftInvoiceAdjustments.sessionExpired', { defaultValue: 'Your session expired while loading invoice adjustments. Sign in again, then retry loading this invoice.' })}</AlertDescription>
           </Alert>
-          <div className="mt-3 flex gap-2">
+          <div className="mt-block flex gap-toolbar">
             <a id="draft-adjustments-sign-in" href="/auth/msp/signin" target="_blank" rel="noreferrer" className="text-primary underline">
               {t('draftInvoiceAdjustments.signIn', { defaultValue: 'Sign in' })}
             </a>
@@ -179,10 +184,11 @@ const DraftInvoiceAdjustmentsCard: React.FC<DraftInvoiceAdjustmentsCardProps> = 
   return (
     <div id="draft-invoice-adjustments-section">
       <ManualInvoices
-        clients={clients}
+        client={client}
         services={services}
         invoice={invoice}
         variant="draftAdjustments"
+        refreshKey={refreshKey}
         onGenerateSuccess={() => { /* refresh handled via onSaved */ }}
         onSaved={onUpdated}
       />

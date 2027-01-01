@@ -319,8 +319,8 @@ def "main cleanup" [
         "project_template_tasks" "project_template_phases" "project_templates"
 
         # Quote details
-        "quote_activities" "quote_items" "quote_document_template_assignments"
-        "quote_document_templates" "standard_quote_document_templates" "quotes"
+        "quote_activities" "quote_decisions" "quote_items" "quote_document_template_assignments"
+        "quote_document_templates" "standard_quote_document_templates" "quote_access_links" "quotes"
 
         # Hour blocks (ad-hoc prepaid hour blocks): allocations/scopes/audit
         # reference hour_blocks, which references invoices/clients/service_catalog.
@@ -345,6 +345,8 @@ def "main cleanup" [
         # (CASCADE) and email_sending_logs.comment_thread_id (SET NULL); delete AFTER comments
         # and project_task_comments (which is removed at the project_task_comments line above).
         "comments" "comment_threads"
+        # comment_threads.conversation_id is NO ACTION: delete conversations AFTER comment_threads.
+        "conversations"
         "gmail_processed_history" "email_processed_messages"
         "email_reply_tokens" "email_sending_logs" "email_rate_limits"
 

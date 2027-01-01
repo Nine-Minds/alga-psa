@@ -12,28 +12,15 @@ import {
 import { findUserByIdForApi } from '@alga-psa/users/actions';
 import type { IUserWithRoles } from '@alga-psa/types';
 import { runWithApiKeyUser } from '@alga-psa/auth';
-import { 
-  runWithTenant 
-} from '../../db';
+import { runWithApiContext } from '../middleware/apiWriteOrigin';
 import { 
   getConnection 
 } from '../../db/db';
 import { 
   hasPermission 
 } from '../../auth/rbac';
-import { 
-  ApiRequest,
-  AuthenticatedApiRequest,
-  UnauthorizedError,
-  ForbiddenError,
-  NotFoundError,
-  ValidationError,
-  ConflictError,
-  assertInternalApiUser,
-  createSuccessResponse,
-  createPaginatedResponse,
-  handleApiError
-} from '../middleware/apiMiddleware';
+import { hasApiContextPermission } from '../middleware/apiContextPermission';
+import { ApiRequest, AuthenticatedApiRequest, ConflictError, ForbiddenError, NotFoundError, UnauthorizedError, ValidationError, buildAuthenticatedApiContext, createPaginatedResponse, createSuccessResponse, handleApiError } from '../middleware/apiMiddleware';
 import { enforceApiRateLimit } from '../rateLimit/enforce';
 import { getTenantProduct } from '@/lib/productAccess';
 import { resolveProductApiBehavior } from '@/lib/productSurfaceRegistry';
@@ -50,11 +37,28 @@ class ProductDeniedApiError extends Error {
   }
 }
 
+function requestedResponseFields(url: URL): string[] {
+  return (url.searchParams.get('fields') ?? '').split(',').map((field) => field.trim()).filter(Boolean);
+}
+
+function selectFields(row: Record<string, unknown>, fields: string[]) {
+  if (fields.length === 0) return row;
+  return Object.fromEntries(fields.filter((field) => Object.hasOwn(row, field)).map((field) => [field, row[field]]));
+}
+
 export abstract class ApiBaseController {
   constructor(
     protected service: BaseService,
     protected options: CrudOptions
   ) {}
+
+  /** Runtime permission metadata used by catalog completeness checks. */
+  getPermissionRequirements(): Array<{ resource: string; action: string }> {
+    const resource = this.options.permissionResource ?? this.options.resource;
+    return Object.values(this.options.permissions ?? {}).flatMap((action) =>
+      action ? [{ resource, action }] : [],
+    );
+  }
 
   /**
    * Authenticate request and set context
@@ -88,13 +92,13 @@ export abstract class ApiBaseController {
     // Get user within tenant context. The internal-user assertion is the
     // context-construction defense: a permissively mocked validator cannot
     // admit a client user into a user-key API context.
-    const user = await findUserByIdForApi(keyRecord.user_id, tenantId!);
-    assertInternalApiUser(user);
+    const apiAuthContext = await buildAuthenticatedApiContext(keyRecord, req);
+    const user = apiAuthContext.user;
 
     // Create extended request with context
     const apiRequest = req as AuthenticatedApiRequest;
     apiRequest.context = {
-      userId: keyRecord.user_id,
+      ...apiAuthContext,
       tenant: keyRecord.tenant,
       user,
       apiKeyId: keyRecord.api_key_id,
@@ -113,7 +117,7 @@ export abstract class ApiBaseController {
    */
   protected runWithApiKeyContext<T>(apiRequest: AuthenticatedApiRequest, fn: () => Promise<T>): Promise<T> {
     const user = apiRequest.context.user as unknown as IUserWithRoles;
-    return runWithApiKeyUser(user, () => runWithTenant(apiRequest.context.tenant, fn));
+    return runWithApiKeyUser(user, () => runWithApiContext(apiRequest.context, fn));
   }
 
   /**
@@ -128,7 +132,7 @@ export abstract class ApiBaseController {
     const knex = await getConnection(req.context.tenant);
     
     const permissionResource = this.options.permissionResource ?? this.options.resource;
-    const hasAccess = await hasPermission(req.context.user, permissionResource, action, knex);
+    const hasAccess = await hasApiContextPermission(req.context, permissionResource, action, knex);
     if (!hasAccess) {
       throw new ForbiddenError(`Permission denied: Cannot ${action} ${this.options.resource}`);
     }
@@ -258,10 +262,7 @@ export abstract class ApiBaseController {
           const sort = typeof validatedQuery.sort === 'string'
             ? validatedQuery.sort : url.searchParams.get('sort') || 'created_at';
           const order = (validatedQuery.order || url.searchParams.get('order') || 'desc') as 'asc' | 'desc';
-          const fields = (url.searchParams.get('fields') || '')
-            .split(',')
-            .map((f) => f.trim())
-            .filter(Boolean);
+          const fields = requestedResponseFields(url);
 
           const filters: any = { ...validatedQuery };
           delete filters.page;
@@ -273,7 +274,7 @@ export abstract class ApiBaseController {
           const result = await this.service.list(listOptions, apiRequest.context);
           
           return createPaginatedResponse(
-            result.data,
+            this.options.selectResponseFields ? result.data.map((row) => selectFields(row, fields)) : result.data,
             result.total,
             page,
             limit,
@@ -310,7 +311,10 @@ export abstract class ApiBaseController {
             throw new NotFoundError(`${this.options.resource} not found`);
           }
           
-          return createSuccessResponse(resource, 200, undefined, apiRequest);
+          const response = this.options.selectResponseFields
+            ? selectFields(resource, requestedResponseFields(new URL(apiRequest.url)))
+            : resource;
+          return createSuccessResponse(response, 200, undefined, apiRequest);
         });
       } catch (error) {
         if (error instanceof Error && error.message === 'Resource not found or permission denied') {

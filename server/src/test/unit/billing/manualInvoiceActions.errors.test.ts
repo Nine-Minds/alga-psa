@@ -3,6 +3,14 @@ import { ManualInvoiceError } from '../../../../../packages/billing/src/errors/m
 
 // Manual invoices read terms and payment method from the client's default
 // billing profile; these suites mock knex, so the identity is stubbed.
+// The tenant-local date helper reads tenant_settings through a real DB; these
+// suites fake the DB at a coarser grain, so pin the helper at its boundary (UTC).
+vi.mock('@alga-psa/db', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@alga-psa/db')>();
+  const { Temporal } = await import('@js-temporal/polyfill');
+  return { ...actual, resolveTenantToday: async () => Temporal.Now.plainDateISO('UTC') };
+});
+
 vi.mock('@alga-psa/shared/billingClients/billingProfileSettings', async (importOriginal) =>
   (await import('../../../../test-utils/billingProfileUnitStub')).billingProfileSettingsModuleStub(importOriginal as any));
 
@@ -125,6 +133,13 @@ describe('generateManualInvoice structured errors', () => {
     vi.clearAllMocks();
     mocks.hasPermission.mockResolvedValue(true);
     mocks.validateClientBillingEmail.mockResolvedValue({ valid: true });
+  });
+
+  it('returns a selection error before insert when a picked term is unavailable', async () => {
+    const result = await generateManualInvoice({ ...request, paymentTermId: 'unavailable' });
+    expect(result).toMatchObject({ success: false, code: 'INVALID_PAYMENT_TERM' });
+    expect(mocks.insert).not.toHaveBeenCalled();
+    expect(mocks.error).not.toHaveBeenCalled();
   });
 
   it('does not refuse an invoice for a client without a billing email', async () => {

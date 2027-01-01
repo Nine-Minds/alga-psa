@@ -10,10 +10,12 @@ import type { IOpportunityDetail } from '@alga-psa/types';
 // Targeted import (not the /actions barrel) so only this action module lands in
 // the route's server-reference manifest.
 import { getOpportunity } from '@alga-psa/opportunities/actions/opportunityActions';
+import { formatCurrencyWithSymbol } from '@alga-psa/core/formatters';
+import { DrawerFooter, DrawerHeader } from '@alga-psa/ui/components/Drawer';
 
 function formatCents(cents: number, currency: string): string {
   try {
-    return new Intl.NumberFormat(undefined, { style: 'currency', currency }).format((cents || 0) / 100);
+    return formatCurrencyWithSymbol((cents || 0) / 100, undefined, currency);
   } catch {
     return `${((cents || 0) / 100).toFixed(2)} ${currency}`;
   }
@@ -27,7 +29,7 @@ function formatDate(value?: string | null): string | null {
 
 function humanize(value?: string | null): string {
   if (!value) return '';
-  return value.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+  return value.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
 }
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
@@ -76,7 +78,7 @@ export function OpportunityActivityPanel({ opportunityId, onClose }: Opportunity
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center py-12">
+      <div className="flex items-center justify-center py-empty">
         <Spinner />
       </div>
     );
@@ -84,7 +86,7 @@ export function OpportunityActivityPanel({ opportunityId, onClose }: Opportunity
 
   if (error || !opportunity) {
     return (
-      <div className="p-6">
+      <div>
         <Alert variant="destructive">
           <AlertDescription>
             {error || t('drawer.opportunityNotFound', { defaultValue: 'Opportunity not found.' })}
@@ -102,26 +104,28 @@ export function OpportunityActivityPanel({ opportunityId, onClose }: Opportunity
 
   return (
     <div className="flex h-full flex-col">
-      <div className="flex-1 space-y-5 overflow-y-auto p-6">
+      <DrawerHeader
+        title={opportunity.title}
+        badges={<span className="text-xs font-medium text-muted-foreground">{opportunity.opportunity_number}</span>}
+      />
+      <div className="flex-1 space-y-field">
         <div>
-          <div className="text-xs font-medium text-muted-foreground">{opportunity.opportunity_number}</div>
-          <h2 className="text-xl font-semibold text-foreground">{opportunity.title}</h2>
           <Link
             href={`/msp/clients/${opportunity.client_id}`}
-            className="mt-1 inline-block text-sm font-medium text-[rgb(var(--color-primary-600))] hover:underline"
+            className="inline-block text-sm font-medium text-[rgb(var(--color-primary-600))] hover:underline"
           >
             {opportunity.client_name}
           </Link>
         </div>
 
         {opportunity.next_action ? (
-          <Alert variant={overdue ? 'destructive' : 'default'} showIcon={false} className="p-3">
+          <Alert variant={overdue ? 'destructive' : 'default'} showIcon={false}>
             <div className="text-xs uppercase tracking-wide text-muted-foreground">
               {t('drawer.nextAction', { defaultValue: 'Next action' })}
             </div>
             <div className="text-sm font-medium text-foreground">{opportunity.next_action}</div>
             {dueDate ? (
-              <div className={`mt-1 text-xs ${overdue ? 'font-medium text-destructive' : 'text-muted-foreground'}`}>
+              <div className={`mt-fact text-xs ${overdue ? 'font-medium text-destructive' : 'text-muted-foreground'}`}>
                 {overdue
                   ? t('drawer.overdueSince', { defaultValue: 'Overdue since {{date}}', date: dueDate })
                   : t('drawer.dueOn', { defaultValue: 'Due {{date}}', date: dueDate })}
@@ -130,7 +134,7 @@ export function OpportunityActivityPanel({ opportunityId, onClose }: Opportunity
           </Alert>
         ) : null}
 
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-2 gap-field">
           <Field label={t('drawer.stage', { defaultValue: 'Stage' })}>{humanize(opportunity.stage)}</Field>
           <Field label={t('drawer.confidence', { defaultValue: 'Confidence' })}>{humanize(opportunity.confidence)}</Field>
           <Field label={t('drawer.owner', { defaultValue: 'Owner' })}>{opportunity.owner_name || '—'}</Field>
@@ -139,7 +143,7 @@ export function OpportunityActivityPanel({ opportunityId, onClose }: Opportunity
           ) : null}
         </div>
 
-        <div className="grid grid-cols-3 gap-4">
+        <div className="grid grid-cols-3 gap-field">
           <Field label={t('drawer.mrr', { defaultValue: 'MRR' })}>{formatCents(opportunity.mrr_cents, currency)}</Field>
           <Field label={t('drawer.nrr', { defaultValue: 'NRR' })}>{formatCents(opportunity.nrr_cents, currency)}</Field>
           <Field label={t('drawer.hardware', { defaultValue: 'Hardware' })}>
@@ -163,13 +167,13 @@ export function OpportunityActivityPanel({ opportunityId, onClose }: Opportunity
         ) : null}
       </div>
 
-      <div className="flex-shrink-0 border-t border-border p-4">
-        <Button id="opportunity-drawer-open-opportunity" asChild className="w-full">
+      <DrawerFooter>
+        <Button id="opportunity-drawer-open-opportunity" asChild>
           <Link href={opportunityUrl} onClick={onClose}>
-            {t('drawer.openOpportunity', { defaultValue: 'Open Opportunity' })}
+            {t('drawer.openOpportunity', { defaultValue: 'Open opportunity' })}
           </Link>
         </Button>
-      </div>
+      </DrawerFooter>
     </div>
   );
 }

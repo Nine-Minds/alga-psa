@@ -6,7 +6,9 @@ import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/component
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { AlertCircle, Package, Clock, Activity } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Label } from '@alga-psa/ui/components/Label';
+import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
 import { Input } from '@alga-psa/ui/components/Input';
 import { RadioGroup } from '@alga-psa/ui/components/RadioGroup';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
@@ -25,7 +27,6 @@ import { useBillingFrequencyOptions } from '@alga-psa/billing/hooks/useBillingEn
 import { useTenant } from '@alga-psa/ui/components/providers/TenantProvider';
 import { resolveBillingCycleAlignmentForCompatibility } from '@alga-psa/shared/billingClients/billingCycleAlignmentCompatibility';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import { useCurrencyFormat } from '@alga-psa/ui/lib';
 import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 
 interface FixedPlanConfigurationProps {
@@ -78,7 +79,6 @@ export function FixedPlanConfiguration({
   currencyCode,
 }: FixedPlanConfigurationProps) {
   const { t } = useTranslation('msp/contract-lines');
-  const { symbol } = useCurrencyFormat();
   const billingFrequencyOptions = useBillingFrequencyOptions();
   const [plan, setPlan] = useState<IContractLine | null>(null);
   const [services, setServices] = useState<IService[]>([]);
@@ -89,13 +89,13 @@ export function FixedPlanConfiguration({
   // Form state
   const [planName, setPlanName] = useState('');
   const [invoiceLineDescription, setInvoiceLineDescription] = useState('');
+  const [invoiceLineSubtitle, setInvoiceLineSubtitle] = useState('');
   const [planType, setPlanType] = useState<PlanType>('Fixed');
   const [billingFrequency, setBillingFrequency] = useState<string>('monthly');
   const [isCustom, setIsCustom] = useState(false);
   const [billingTiming, setBillingTiming] = useState<'arrears' | 'advance'>('arrears');
   const [cadenceOwner, setCadenceOwner] = useState<'client' | 'contract'>('client');
   const [baseRate, setBaseRate] = useState<number | undefined>(undefined);
-  const [baseRateInput, setBaseRateInput] = useState<string>('');
   const [enableProration, setEnableProration] = useState<boolean>(false);
   const [billingCycleAlignment, setBillingCycleAlignment] = useState<'start' | 'end' | 'prorated'>('start');
   const [validationErrors, setValidationErrors] = useState<string[]>([]);
@@ -129,7 +129,6 @@ export function FixedPlanConfiguration({
     baseRateSeededRef.current = true;
     baseRateValueRef.current = totalCents;
     setBaseRate(totalCents);
-    setBaseRateInput((totalCents / 100).toFixed(2));
     setIsDirty(true);
   }, []);
 
@@ -167,6 +166,7 @@ export function FixedPlanConfiguration({
         // Populate form fields
         setPlanName(fetchedPlan.contract_line_name);
         setInvoiceLineDescription(fetchedPlan.invoice_line_description ?? '');
+        setInvoiceLineSubtitle(fetchedPlan.invoice_line_subtitle ?? '');
         setBillingFrequency(fetchedPlan.billing_frequency);
         setPlanType(fetchedPlan.contract_line_type as PlanType);
         setIsCustom(fetchedPlan.is_custom ?? false);
@@ -188,9 +188,6 @@ export function FixedPlanConfiguration({
             if (!baseRateManualRef.current) {
               baseRateValueRef.current = cfg.base_rate ?? undefined;
               setBaseRate(cfg.base_rate ?? undefined);
-              if (cfg.base_rate !== undefined && cfg.base_rate !== null) {
-                setBaseRateInput((cfg.base_rate / 100).toFixed(2));
-              }
             }
             setEnableProration(!!cfg.enable_proration);
             setBillingCycleAlignment(
@@ -282,6 +279,7 @@ export function FixedPlanConfiguration({
       const planData: Partial<IContractLine> = {
         contract_line_name: planName,
         invoice_line_description: invoiceLineDescription.trim() ? invoiceLineDescription.trim() : null,
+        invoice_line_subtitle: invoiceLineSubtitle.trim() ? invoiceLineSubtitle.trim() : null,
         billing_frequency: billingFrequency,
         billing_timing: planType === 'Fixed' ? billingTiming : 'arrears',
         is_custom: isCustom,
@@ -342,12 +340,12 @@ export function FixedPlanConfiguration({
 
 
   if (planLoading && !plan) {
-    return <div className="flex justify-center items-center p-8"><Spinner size="sm" /></div>;
+    return <div className="flex justify-center items-center p-empty"><Spinner size="sm" /></div>;
   }
 
   if (error) {
     return (
-      <Alert variant="destructive" className={`m-4 ${className}`}>
+      <Alert variant="destructive" className={className}>
         <AlertCircle className="h-4 w-4" />
         <AlertDescription>{error}</AlertDescription>
       </Alert>
@@ -356,7 +354,7 @@ export function FixedPlanConfiguration({
 
   if (!plan) {
       return (
-        <div className="p-4">
+        <div className="p-card">
           {t('configuration.fixed.errors.contractLineNotFoundOrInvalidType', {
             defaultValue: 'Contract line not found or invalid type.',
           })}
@@ -365,26 +363,26 @@ export function FixedPlanConfiguration({
   }
 
   return (
-    <div className={`space-y-6 ${className}`}>
+    <div className={`space-y-block ${className}`}>
       <Card>
         <CardHeader>
           <CardTitle>
             {t('configuration.fixed.cardTitle', {
-              defaultValue: 'Edit Contract Line: {{name}} (Fixed)',
+              defaultValue: 'Edit contract line: {{name}} (fixed)',
               name: plan?.contract_line_name || '...',
             })}
           </CardTitle>
         </CardHeader>
-        <CardContent className="space-y-6">
+        <CardContent className="space-y-field">
           {validationErrors.length > 0 && (
             <Alert variant="destructive">
               <AlertDescription>
-                <p className="font-medium mb-2">
+                <p className="font-medium mb-head">
                   {t('common.validation.prefix', {
                     defaultValue: 'Please correct the following:',
                   })}
                 </p>
-                <ul className="list-disc list-inside space-y-1">
+                <ul className="list-disc list-inside space-y-fact">
                   {validationErrors.map((err, idx) => (
                     <li key={idx}>{err}</li>
                   ))}
@@ -393,10 +391,10 @@ export function FixedPlanConfiguration({
             </Alert>
           )}
 
-          <section className="space-y-4">
+          <section className="space-y-field">
             <div>
               <h3 className="text-lg font-semibold">
-                {t('configuration.fixed.basics.heading', { defaultValue: 'Contract Line Basics' })}
+                {t('configuration.fixed.basics.heading', { defaultValue: 'Contract line basics' })}
               </h3>
               <p className="text-sm text-muted-foreground">
                 {t('configuration.fixed.basics.description', {
@@ -404,10 +402,10 @@ export function FixedPlanConfiguration({
                 })}
               </p>
             </div>
-            <div className="space-y-3">
+            <div className="space-y-field">
               <div>
                 <Label htmlFor="name">
-                  {t('configuration.fixed.basics.nameLabel', { defaultValue: 'Contract Line Name *' })}
+                  {t('configuration.fixed.basics.nameLabel', { defaultValue: 'Contract line name *' })}
                 </Label>
                 <Input
                   id="name"
@@ -417,7 +415,7 @@ export function FixedPlanConfiguration({
                     markDirty();
                   }}
                   placeholder={t('configuration.fixed.basics.namePlaceholder', {
-                    defaultValue: 'e.g. Managed Support - Gold',
+                    defaultValue: 'e.g. Managed support - Gold',
                   })}
                   required
                 />
@@ -425,7 +423,7 @@ export function FixedPlanConfiguration({
               <div>
                 <Label htmlFor="invoice-line-description">
                   {t('configuration.fixed.basics.invoiceLineDescriptionLabel', {
-                    defaultValue: 'Invoice Line Description',
+                    defaultValue: 'Invoice line description',
                   })}
                 </Label>
                 <Input
@@ -439,7 +437,7 @@ export function FixedPlanConfiguration({
                     defaultValue: 'e.g. Monthly phone system maintenance per 2019 agreement',
                   })}
                 />
-                <p className="text-sm text-muted-foreground mt-1">
+                <p className="text-sm text-muted-foreground mt-help">
                   {t('configuration.fixed.basics.invoiceLineDescriptionHelp', {
                     defaultValue:
                       'Used verbatim as the invoice line text for this fixed fee. Leave empty to use the contract line name.',
@@ -447,8 +445,29 @@ export function FixedPlanConfiguration({
                 </p>
               </div>
               <div>
+                <Label htmlFor="invoice-line-subtitle">
+                  {t('configuration.fixed.basics.invoiceLineSubtitleLabel', { defaultValue: 'Invoice line subtitle' })}
+                </Label>
+                <Input
+                  id="invoice-line-subtitle"
+                  value={invoiceLineSubtitle}
+                  onChange={(e) => {
+                    setInvoiceLineSubtitle(e.target.value);
+                    markDirty();
+                  }}
+                  placeholder={t('configuration.fixed.basics.invoiceLineSubtitlePlaceholder', {
+                    defaultValue: 'e.g. Managed endpoint and backup services',
+                  })}
+                />
+                <p className="text-sm text-muted-foreground mt-help">
+                  {t('configuration.fixed.basics.invoiceLineSubtitleHelp', {
+                    defaultValue: 'Shown as a muted second line under the title when this fixed line appears on an invoice.',
+                  })}
+                </p>
+              </div>
+              <div>
                 <Label htmlFor="frequency">
-                  {t('configuration.fixed.basics.billingFrequencyLabel', { defaultValue: 'Billing Frequency *' })}
+                  {t('configuration.fixed.basics.billingFrequencyLabel', { defaultValue: 'Billing frequency *' })}
                 </Label>
                 <CustomSelect
                   id="frequency"
@@ -465,7 +484,7 @@ export function FixedPlanConfiguration({
               </div>
               <div>
                 <Label htmlFor="billing-timing">
-                  {t('configuration.fixed.basics.billingTimingLabel', { defaultValue: 'Billing Timing *' })}
+                  {t('configuration.fixed.basics.billingTimingLabel', { defaultValue: 'Billing timing *' })}
                 </Label>
                 <CustomSelect
                   id="billing-timing"
@@ -482,18 +501,18 @@ export function FixedPlanConfiguration({
                     defaultValue: 'Select billing timing',
                   })}
                 />
-                <p className="text-xs text-muted-foreground mt-1">
+                <p className="text-xs text-muted-foreground mt-help">
                   {t('configuration.fixed.basics.billingTimingHelp', {
                     defaultValue: 'Advance billing invoices the upcoming period at the start of each cycle.',
                   })}
                 </p>
               </div>
-              <div className="border border-[rgb(var(--color-border-200))] rounded-md p-4 bg-card space-y-3">
+              <div className="border border-[rgb(var(--color-border-200))] rounded-md p-tile bg-card space-y-field">
                 <div>
                   <Label className="text-sm font-medium text-[rgb(var(--color-text-900))]">
-                    {t('configuration.fixed.basics.cadenceOwner.label', { defaultValue: 'Cadence Owner' })}
+                    {t('configuration.fixed.basics.cadenceOwner.label', { defaultValue: 'Cadence owner' })}
                   </Label>
-                  <p className="text-xs text-muted-foreground mt-1">
+                  <p className="text-xs text-muted-foreground mt-label">
                     {t('configuration.fixed.basics.cadenceOwner.description', {
                       defaultValue: "Choose which schedule defines this recurring line's service periods.",
                     })}
@@ -517,10 +536,10 @@ export function FixedPlanConfiguration({
             </div>
           </section>
 
-          <section className="space-y-4">
+          <section className="space-y-field">
             <div>
               <h3 className="text-lg font-semibold">
-                {t('configuration.fixed.settings.heading', { defaultValue: 'Fixed Fee Settings' })}
+                {t('configuration.fixed.settings.heading', { defaultValue: 'Fixed fee settings' })}
               </h3>
               <p className="text-sm text-muted-foreground">
                 {t('configuration.fixed.settings.description', {
@@ -529,59 +548,39 @@ export function FixedPlanConfiguration({
                 })}
               </p>
             </div>
-            <div className="grid gap-4 md:grid-cols-2">
+            <div className="grid gap-field md:grid-cols-2">
               <div>
                 <Label htmlFor="base-rate">
-                  {t('configuration.fixed.settings.baseRateLabel', { defaultValue: 'Recurring Base Rate *' })}
+                  {t('configuration.fixed.settings.baseRateLabel', { defaultValue: 'Recurring base rate *' })}
                 </Label>
-                <Input
-                  leadingAdornment={symbol(currencyCode)}
+                <CurrencyInput
                   id="base-rate"
-                  type="text"
-                  inputMode="decimal"
-                  value={baseRateInput}
-                  onChange={(e) => {
-                    const value = e.target.value.replace(/[^0-9.]/g, '');
-                    const decimalCount = (value.match(/\./g) || []).length;
-                    if (decimalCount <= 1) {
-                      // Any edit is the author's own value; it must survive
-                      // later service-list refreshes and catalog seeds.
-                      baseRateManualRef.current = true;
-                      setBaseRateInput(value);
-                      markDirty();
-                    }
+                  currencyCode={currencyCode}
+                  min={0}
+                  value={baseRate === undefined ? undefined : baseRate / 100}
+                  onChange={(rate) => {
+                    // Any edit is the author's own value; it must survive later
+                    // service-list refreshes and catalog seeds. An explicit clear
+                    // releases it, so a later service total may seed the empty
+                    // field again.
+                    const cents = rate === undefined ? undefined : Math.round(rate * 100);
+                    baseRateManualRef.current = cents !== undefined;
+                    baseRateValueRef.current = cents;
+                    setBaseRate(cents);
+                    markDirty();
                   }}
-                  onBlur={() => {
-                    if (baseRateInput.trim() === '' || baseRateInput === '.') {
-                      // An explicit clear releases the manual override so a
-                      // later service total may seed the empty field again.
-                      baseRateManualRef.current = false;
-                      baseRateValueRef.current = undefined;
-                      setBaseRateInput('');
-                      setBaseRate(undefined);
-                    } else {
-                      const dollars = parseFloat(baseRateInput) || 0;
-                      const cents = Math.round(dollars * 100);
-                      baseRateManualRef.current = true;
-                      baseRateValueRef.current = cents;
-                      setBaseRate(cents);
-                      setBaseRateInput((cents / 100).toFixed(2));
-                    }
-                  }}
-                  placeholder={t('common.moneyPlaceholder', { defaultValue: '0.00' })}
-                  
                 />
-                <p className="text-xs text-muted-foreground mt-1">
+                <p className="text-xs text-muted-foreground mt-help">
                   {t('configuration.fixed.settings.baseRateHelp', {
                     defaultValue: 'The total recurring fee for all fixed services combined',
                   })}
                 </p>
               </div>
-              <div className="border border-[rgb(var(--color-border-200))] rounded-md p-4 bg-card space-y-3">
+              <div className="border border-[rgb(var(--color-border-200))] rounded-md p-tile bg-card space-y-field">
                 <div className="flex items-center justify-between">
                   <Label htmlFor="enable-proration" className="font-medium text-[rgb(var(--color-text-800))]">
                     {t('configuration.fixed.settings.adjustForPartialPeriodsLabel', {
-                      defaultValue: 'Adjust for Partial Periods',
+                      defaultValue: 'Adjust for partial periods',
                     })}
                   </Label>
                   <Switch
@@ -603,7 +602,7 @@ export function FixedPlanConfiguration({
                   <div>
                     <Label htmlFor="alignment">
                       {t('configuration.fixed.settings.billingCycleAlignmentLabel', {
-                        defaultValue: 'Billing Cycle Alignment',
+                        defaultValue: 'Billing cycle alignment',
                       })}
                     </Label>
                     <CustomSelect
@@ -614,9 +613,9 @@ export function FixedPlanConfiguration({
                         markDirty();
                       }}
                       options={[
-                        { value: 'start', label: t('configuration.fixed.settings.billingCycleAlignment.options.start', { defaultValue: 'Start of Billing Cycle' }) },
-                        { value: 'end', label: t('configuration.fixed.settings.billingCycleAlignment.options.end', { defaultValue: 'End of Billing Cycle' }) },
-                        { value: 'prorated', label: t('configuration.fixed.settings.billingCycleAlignment.options.prorated', { defaultValue: 'Proportional Coverage' }) },
+                        { value: 'start', label: t('configuration.fixed.settings.billingCycleAlignment.options.start', { defaultValue: 'Start of billing cycle' }) },
+                        { value: 'end', label: t('configuration.fixed.settings.billingCycleAlignment.options.end', { defaultValue: 'End of billing cycle' }) },
+                        { value: 'prorated', label: t('configuration.fixed.settings.billingCycleAlignment.options.prorated', { defaultValue: 'Proportional coverage' }) },
                       ]}
                       placeholder={t('configuration.fixed.settings.billingCycleAlignmentPlaceholder', {
                         defaultValue: 'Select alignment',
@@ -628,7 +627,15 @@ export function FixedPlanConfiguration({
             </div>
           </section>
 
-          <div className="flex justify-end gap-2 pt-4 border-t">
+          <FormActions
+            id="plan-basics"
+            saveId="save-plan-basics"
+            mode="edit"
+            isSaving={isSaving}
+            saveDisabled={!isDirty}
+            onSave={handleSave}
+            className="pt-block border-t"
+          >
             <Button
               id="reset-plan-basics"
               variant="outline"
@@ -637,16 +644,7 @@ export function FixedPlanConfiguration({
             >
               {t('common.actions.reset', { defaultValue: 'Reset' })}
             </Button>
-            <Button
-              id="save-plan-basics"
-              onClick={handleSave}
-              disabled={isSaving || !isDirty}
-            >
-              {isSaving
-                ? t('common.actions.saving', { defaultValue: 'Saving...' })
-                : t('common.actions.saveChanges', { defaultValue: 'Save Changes' })}
-            </Button>
-          </div>
+          </FormActions>
         </CardContent>
       </Card>
 
@@ -654,7 +652,7 @@ export function FixedPlanConfiguration({
       <Card>
           <CardHeader>
               <CardTitle>
-                {t('configuration.fixed.services.associatedCardTitle', { defaultValue: 'Associated Services' })}
+                {t('configuration.fixed.services.associatedCardTitle', { defaultValue: 'Associated services' })}
               </CardTitle>
           </CardHeader>
           <CardContent>

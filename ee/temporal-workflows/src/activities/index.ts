@@ -13,7 +13,6 @@ export * from "./job-activities";
 export * from "./maintenance-fanout-activities";
 export * from "./marketing-activities";
 export * from "./email-webhook-maintenance-activities";
-export * from "./calendar-webhook-maintenance-activities";
 export * from "./ninjaone-sync-activities";
 export * from "./ninjaone-token-refresh-activities";
 export * from "./entra-discovery-activities";
@@ -29,6 +28,7 @@ export * from "./appliance-emails";
 export * from "./workflow-runtime-v2-activities";
 export * from "./product-upgrade-activities";
 export * from "./co-managed-provisioning-activities";
+export * from "./co-managed-tenant-deletion-activities";
 export * from "./trial-payment-reminder-activities";
 export * from "./threecx-call-control-activities";
 // Exclude generateTemporaryPassword and sendWelcomeEmail to avoid duplicates with email-activities
@@ -40,3 +40,4 @@ export {
   logAuditEvent,
   type AuditEventInput,
 } from "./resend-welcome-email-activities";
+export * from "./co-managed-upgrade-activities";

@@ -17,6 +17,7 @@ import {
   DomainVerificationResult,
   DnsRecord,
 } from '@alga-psa/types';
+import { onWireMessageIdFields, toBracketedMessageId } from '../onWireMessageId';
 
 interface ResendConfig {
   apiKey: string;
@@ -46,6 +47,8 @@ interface ResendEmailRequest {
 
 interface ResendEmailResponse {
   id: string;
+  /** Resend exposes the on-wire Message-ID as `message_id` (changelog 2026-07-08); whether POST carries it is unverified. */
+  message_id?: string | null;
   from: string;
   to: string[];
   created_at: string;
@@ -65,6 +68,12 @@ interface ResendDomainResponse {
     priority?: string;
     value: string;
   }>;
+}
+
+function getMessageIdHeader(headers: Record<string, string> | undefined): string | undefined {
+  if (!headers) return undefined;
+  const key = Object.keys(headers).find((candidate) => candidate.toLowerCase() === 'message-id');
+  return key ? headers[key] : undefined;
 }
 
 export class ResendEmailProvider implements IEmailProvider {
@@ -98,7 +107,7 @@ export class ResendEmailProvider implements IEmailProvider {
     logger.info(`[ResendEmailProvider:${this.providerId}] Initializing Resend provider`);
 
     try {
-      this.config = this.validateConfig(config);
+      this.config = this.validateConfiguration(config);
       this.createClient();
       await this.verifyConnection();
       this.initialized = true;
@@ -123,7 +132,7 @@ export class ResendEmailProvider implements IEmailProvider {
   async sendEmail(message: EmailMessage): Promise<EmailSendResult> {
     this.ensureInitialized();
 
-    const maxRetries = 3;
+    const maxRetries = message.singleAttempt ? 0 : 3;
     const baseDelay = 1000;
 
     for (let attempt = 0; attempt <= maxRetries; attempt++) {
@@ -133,35 +142,49 @@ export class ResendEmailProvider implements IEmailProvider {
             .map((t) => t.email)
             .join(', ')} (attempt ${attempt + 1}/${maxRetries + 1})`
         );
-        const response = await this.client!.post<ResendEmailResponse>('/emails', this.buildRequestPayload(message));
+        const response = await this.client!.post<ResendEmailResponse>(
+          '/emails', this.buildRequestPayload(message), ...(message.singleAttempt ? [{ maxRedirects: 0 }] : []),
+        );
 
-        logger.info(`[ResendEmailProvider:${this.providerId}] Email sent successfully:`, {
+        if (!message.singleAttempt) logger.info(`[ResendEmailProvider:${this.providerId}] Email sent successfully:`, {
           id: response.data.id,
           to: response.data.to,
           created_at: response.data.created_at,
         });
 
+        // Resend relays through Amazon SES, which replaces our Message-ID. Record the on-wire id
+        // under the shared contract (onWireMessageId.ts). Never throws and never retries the POST.
+        const receipt = response.data.id;
+        // A prepared send can use only an actual receipt that names an email resource.
+        const providerMessageId = !message.singleAttempt || (typeof receipt === 'string' && /^[a-z0-9_-]+$/i.test(receipt))
+          ? receipt : undefined;
+        const actualId = await this.resolveOnWireMessageId(response.data, providerMessageId, message.singleAttempt);
+        const onWire = onWireMessageIdFields(getMessageIdHeader(message.headers), actualId);
+        const rfcMessageId = message.singleAttempt ? toBracketedMessageId(actualId) : onWire.rfcMessageId;
+
         return {
-          success: true,
-          messageId: response.data.id,
-          providerMessageId: response.data.id,
+          success: !message.singleAttempt || Boolean(providerMessageId || rfcMessageId),
+          messageId: providerMessageId,
+          providerMessageId,
+          ...(rfcMessageId ? { rfcMessageId } : {}),
           providerId: this.providerId,
           providerType: this.providerType,
           metadata: {
             to: response.data.to,
             createdAt: response.data.created_at,
+            ...onWire.metadata,
           },
           sentAt: response.data.created_at ? new Date(response.data.created_at) : new Date(),
         };
       } catch (error: any) {
-        logger.error(`[ResendEmailProvider:${this.providerId}] Failed to send email (attempt ${attempt + 1}):`, {
+        if (!message.singleAttempt) logger.error(`[ResendEmailProvider:${this.providerId}] Failed to send email (attempt ${attempt + 1}):`, {
           error: error.response?.data || error.message,
           status: error.response?.status,
         });
 
         const shouldRetry = this.shouldRetry(error);
         if (!shouldRetry || attempt === maxRetries) {
-          throw this.createEmailError('Failed to send email after multiple attempts', error);
+          throw this.createEmailError('Failed to send email after multiple attempts', error, message.singleAttempt);
         }
 
         const delay = this.calculateBackoffDelay(attempt, baseDelay);
@@ -171,6 +194,41 @@ export class ResendEmailProvider implements IEmailProvider {
     }
 
     throw new EmailProviderError('Failed to send email after retries', this.providerId, this.providerType, true);
+  }
+
+  /**
+   * The on-wire Message-ID for a send that already succeeded: `message_id` from the POST response if
+   * present, otherwise one `GET /emails/:id`. A missing/null id or any error is logged and swallowed;
+   * the `email.sent` webhook (or the backfill) records it later.
+   */
+  private async resolveOnWireMessageId(
+    sent: ResendEmailResponse, receipt: string | undefined, singleAttempt?: boolean,
+  ): Promise<string | null> {
+    try {
+      if (typeof sent.message_id === 'string' &&
+          (singleAttempt ? toBracketedMessageId(sent.message_id) : sent.message_id.trim())) {
+        return sent.message_id;
+      }
+      if (!receipt) return null;
+      const retrieved = await this.client!.get<{ message_id?: string | null }>(
+        `/emails/${encodeURIComponent(receipt)}`
+      );
+      const id = retrieved.data?.message_id;
+      if (typeof id === 'string' && id.trim()) {
+        return id;
+      }
+      if (!singleAttempt) logger.info(`[ResendEmailProvider:${this.providerId}] Resend has no message_id yet; webhook will record it`, {
+        id: sent.id,
+      });
+      return null;
+    } catch (error: any) {
+      if (!singleAttempt) logger.warn(`[ResendEmailProvider:${this.providerId}] Could not fetch on-wire Message-ID; send is unaffected`, {
+        id: sent.id,
+        status: error?.response?.status,
+        error: error?.message,
+      });
+      return null;
+    }
   }
 
   async sendBulkEmails(messages: EmailMessage[]): Promise<EmailSendResult[]> {
@@ -282,7 +340,7 @@ export class ResendEmailProvider implements IEmailProvider {
     }
   }
 
-  private validateConfig(config: Record<string, any>): ResendConfig {
+  validateConfiguration(config: Record<string, any>): ResendConfig {
     if (!config || typeof config !== 'object') {
       throw new Error('Invalid config object');
     }
@@ -344,7 +402,7 @@ export class ResendEmailProvider implements IEmailProvider {
   }
 
   private buildRequestPayload(message: EmailMessage): ResendEmailRequest {
-    const from = this.formatFromAddress(message.from);
+    const from = this.formatFromAddress(message.from, message.singleAttempt);
 
     const payload: ResendEmailRequest = {
       from,
@@ -374,12 +432,13 @@ export class ResendEmailProvider implements IEmailProvider {
     return payload;
   }
 
-  private formatFromAddress(from: EmailAddress): string {
+  private formatFromAddress(from: EmailAddress, singleAttempt?: boolean): string {
     const email = from.email;
     const name = from.name;
 
     if (name && name.length > 0) {
-      return `${name} <${email}>`;
+      const displayName = singleAttempt ? `"${name.replace(/["\\]/g, '\\$&')}"` : name;
+      return `${displayName} <${email}>`;
     }
 
     // If caller didn't specify a from domain, allow a default domain to be set via config.
@@ -405,10 +464,11 @@ export class ResendEmailProvider implements IEmailProvider {
     await new Promise((resolve) => setTimeout(resolve, ms));
   }
 
-  private createEmailError(message: string, error: any): EmailProviderError {
+  private createEmailError(message: string, error: any, singleAttempt?: boolean): EmailProviderError {
     const status = error?.response?.status;
     const data = error?.response?.data as { message?: string } | undefined;
     const shouldRetry = this.shouldRetry(error);
+    const ambiguousTimeout = singleAttempt && status === 408;
 
     return new EmailProviderError(
       `${message}${status ? ` (status ${status})` : ''}${data?.message ? `: ${data.message}` : ''}`,
@@ -416,8 +476,8 @@ export class ResendEmailProvider implements IEmailProvider {
       this.providerType,
       shouldRetry,
       status ? String(status) : String(error?.code || 'RESEND_OUTCOME_UNKNOWN'),
-      { definitelyNotSent: Boolean(status && status >= 400 && status < 500),
-        requiresReconciliation: !status || status >= 500,
+      { definitelyNotSent: Boolean(status && status >= 400 && status < 500 && !ambiguousTimeout),
+        requiresReconciliation: !status || status >= 500 || Boolean(ambiguousTimeout),
         ...(status === 429 ? { retryAfterMs: Math.max(1000, Number(error?.response?.headers?.['retry-after'] || 30) * 1000) } : {}),
       }
     );

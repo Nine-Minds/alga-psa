@@ -74,6 +74,11 @@ vi.mock('@alga-psa/shared/lib/humanWork/assertHumanWorkAssignee', () => ({
   assertHumanWorkAssignee: vi.fn(),
   assertHumanWorkOwner: vi.fn(),
 }));
+vi.mock('@alga-psa/shared/lib/humanWork/seatAssigneeAudience', () => ({
+  resolveSeatAssigneeAudience: vi.fn(async () => null),
+  restrictToSeatAudience: vi.fn((query: unknown) => query),
+  assertActorMayAssign: vi.fn(async () => undefined),
+}));
 vi.mock('@alga-psa/shared/lib/tickets/ticketLifecycleEvents', () => ({
   publishTicketTransitionsAfterCommit: vi.fn(),
   captureTicketTransitionSnapshot: vi.fn(),
@@ -103,6 +108,7 @@ const OWN_CONTACT = 'contact-own';
 function buildTrx() {
   const emptyRows: any = {
     where: () => emptyRows,
+    orderBy: () => emptyRows,
     select: () => emptyRows,
     catch: () => Promise.resolve([]),
     then: (resolve: any, reject: any) => Promise.resolve([]).then(resolve, reject),
@@ -221,7 +227,7 @@ describe('getTicketPartyDisplayTags authorization', () => {
     await getTicketPartyDisplayTags(TICKET_ID, OWN_CONTACT, OWN_CLIENT);
     expect(trx.ticketBuilder.select).toHaveBeenCalledWith(
       't.ticket_id', 't.entered_by', 't.assigned_to', 't.client_id', 't.board_id',
-      't.contact_name_id', 't.billing_profile_id', 't.attributes', 't.assigned_team_id'
+      't.contact_name_id', 't.contact_group_id', 't.billing_profile_id', 't.attributes', 't.assigned_team_id'
     );
   });
 });

@@ -7,6 +7,9 @@ import { WorkItemType } from '@alga-psa/types';
 import { withAuth, hasPermission } from '@alga-psa/auth';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { Knex } from 'knex';
+import { generateOccurrences, MAX_CALENDAR_RECURRENCE_WORK, MAX_CALENDAR_RECURRENCE_WORK_PER_MASTER, RecurrenceOccurrenceLimitError, ScheduleReadLimitError, validateCalendarRange } from '@alga-psa/shared/utils/recurrenceUtils';
+import { createScheduleReadCursor, isScheduleReadUuid, readScheduleReadCursor, type ScheduleReadPosition } from '@alga-psa/shared/utils/scheduleReadCursor';
+import { getRelevantScheduleHolidays } from '@alga-psa/shared/utils/scheduleHolidayRead';
 import { publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
 import { deleteEntityWithValidation } from '@alga-psa/core/server';
 import {
@@ -63,16 +66,19 @@ import {
   resolveCalendarAccess,
   type CalendarAccess,
 } from '../lib/calendarAccess';
+import { createScheduleEntryReadScope } from '@alga-psa/authorization/scheduleEntryReadAuthorization';
+import { delegatedViewAccess, maskEntriesOutsideReadScope } from '../lib/scheduleEntryReadMask';
 
 export type ScheduleActionResult<T> =
-  | { success: true; entries: T; error?: never }
+  | { success: true; entries: T; error?: never; hasMore?: boolean; nextCursor?: string | null }
   | { success: false; error: string; entries?: never }
 
 type ScheduleActionError = ActionMessageError | ActionPermissionError;
 
 function scheduleActionErrorMessage(error: unknown, fallback: string): string {
   // Provider-side errors are matched by discriminator; native code never imports the provider package.
-  if (error instanceof Error && (error.name === 'NativeScheduleError' || error.name === 'NativeScheduleRelationError')) return error.message;
+  if (error instanceof Error && error.name === 'ScheduleOccurrenceChangedError') return error.message;
+  if (error instanceof Error && (error.name === 'NativeScheduleError' || error.name === 'NativeScheduleRelationError' || error.name === 'NativeScheduleLimitError')) return error.message;
   const message = error instanceof Error ? error.message : typeof error === 'string' ? error : '';
 
   if (message.startsWith('Permission denied')) {
@@ -96,6 +102,7 @@ function scheduleActionErrorMessage(error: unknown, fallback: string): string {
 
 function scheduleActionErrorFrom(error: unknown): ScheduleActionError | null {
   const message = error instanceof Error ? error.message : typeof error === 'string' ? error : '';
+  if (error instanceof Error && error.name === 'ScheduleOccurrenceChangedError') return actionError(message, 'msp/schedule:errors.entry.invalid');
 
   if (message.startsWith('Permission denied')) {
     return permissionError(message);
@@ -161,15 +168,29 @@ export const getScheduleEntries = withAuth(async (
   start: Date,
   end: Date,
   technicianIds?: string[],
-  calendarIds?: string[]
+  calendarIds?: string[],
+  afterEntryId?: string
 ): Promise<ScheduleActionResult<IScheduleEntry[]>> => {
   try {
+    const range = validateCalendarRange(start, end);
+    const rangeStart = range.start, rangeEnd = range.end;
+    if ((technicianIds && (technicianIds.length > 100 || !technicianIds.every(isScheduleReadUuid))) ||
+      (calendarIds && (calendarIds.length > 100 || !calendarIds.every(isScheduleReadUuid)))) {
+      throw new Error('Calendar filters are invalid or exceed the supported limit.');
+    }
+    const scope = [tenant, rangeStart.toISOString(), rangeEnd.toISOString(), [...(technicianIds ?? [])].sort(), [...(calendarIds ?? [])].sort()];
+    const position = readScheduleReadCursor(afterEntryId, scope);
     const { knex: db } = await createTenantKnex();
 
     const current = await scheduleSeam.delegate(tenant, p => p.readSchedules(db, tenant, () => resolveSharedWorkBrowserActor(user, tenant), {
-      calendar: { start: start.toISOString(), end: end.toISOString(), technicianIds },
+      calendar: { start: rangeStart.toISOString(), end: rangeEnd.toISOString(), technicianIds, calendarIds, afterEntryId },
     }));
-    if (current.handled) return { success: true, entries: current.entries.map(nativeScheduleView) };
+    if (current.handled) {
+      const entries = current.entries.length === 0 ? [] : await withTransaction(db, async (trx: Knex.Transaction) =>
+        maskEntriesOutsideReadScope(trx, await createScheduleEntryReadScope(trx, tenant, user),
+          current.entries.map(nativeScheduleView), delegatedViewAccess(user.user_id)));
+      return { success: true, entries, hasMore: current.hasMore, nextCursor: current.nextCursor };
+    }
 
     const canRead = await hasPermission(user, 'user_schedule', 'read', db);
     if (!canRead) {
@@ -180,28 +201,93 @@ export const getScheduleEntries = withAuth(async (
     // `user_schedule:update` keeps implicit view/edit of every calendar.
     const canUpdate = await hasPermission(user, 'user_schedule', 'update', db);
 
-    const entries = await withTransaction(db, async (trx: Knex.Transaction) => {
+    const page = await withTransaction(db, async (trx: Knex.Transaction) => {
       const access = await resolveCalendarAccess(trx, tenant, user, canUpdate);
-      const candidates = await ScheduleEntry.getAll(trx, tenant, start, end, buildVisibilityFilter(access));
-      const visible = applyEntryAccess(candidates, access);
-
       const narrowByPeople = technicianIds && technicianIds.length > 0;
       const narrowByCalendars = calendarIds && calendarIds.length > 0;
-      if (!narrowByPeople && !narrowByCalendars) {
-        return visible;
+      const candidates = await ScheduleEntry.getCalendarCandidates(trx, tenant, {
+        start: rangeStart, end: rangeEnd,
+        afterEntryId: position?.occurrenceStart === undefined && !position?.resumeCandidate ? position?.entryId : undefined,
+        resumeEntryId: position?.occurrenceStart === undefined && !position?.resumeCandidate ? undefined : position.entryId,
+        technicianIds: narrowByPeople ? technicianIds : undefined, calendarIds: narrowByCalendars ? calendarIds : undefined,
+        includeUnassignedAppointmentRequests: canUpdate && !!narrowByPeople,
+        visibility: buildVisibilityFilter(access), limit: 500,
+      });
+      const needsHolidays = candidates.entries.some(candidate => candidate.is_recurring && candidate.recurrence_pattern);
+      const holidayStart = needsHolidays ? new Date(candidates.entries.reduce((earliest, candidate) => {
+        if (!candidate.is_recurring || !candidate.recurrence_pattern) return earliest;
+        const duration = new Date(candidate.scheduled_end).getTime() - new Date(candidate.scheduled_start).getTime();
+        return Number.isFinite(duration) && duration > 0 ? Math.min(earliest, rangeStart.getTime() - duration) : earliest;
+      }, rangeStart.getTime())) : rangeStart;
+      const holidays = needsHolidays ? await getRelevantScheduleHolidays((tenantDb(trx, tenant) as any).table('holidays'),
+        holidayStart, rangeEnd) : [];
+      const budget = { remaining: MAX_CALENDAR_RECURRENCE_WORK };
+      const projected: IScheduleEntry[] = [];
+      let cursorPosition: ScheduleReadPosition | null = null;
+      let outputBoundaryHasMore = false;
+      for (let index = 0; index < candidates.entries.length; index++) {
+        const candidate = candidates.entries[index];
+        if (candidate.is_recurring && budget.remaining < MAX_CALENDAR_RECURRENCE_WORK_PER_MASTER) {
+          cursorPosition = { entryId: candidate.entry_id, resumeCandidate: true };
+          outputBoundaryHasMore = true;
+          break;
+        }
+        const admitted = applyEntryAccess([candidate], access);
+        if (!admitted.length) continue;
+        const assignments = candidate.assigned_user_ids ?? [];
+        const duration = new Date(candidate.scheduled_end).getTime() - new Date(candidate.scheduled_start).getTime();
+        let occurrences: Date[];
+        if (!candidate.is_recurring || !candidate.recurrence_pattern) {
+          occurrences = [new Date(candidate.scheduled_start)];
+        } else {
+          if (!Number.isFinite(duration) || duration <= 0) throw new Error('Recurring schedule has an invalid duration.');
+          const pattern = typeof candidate.recurrence_pattern === 'string' ? JSON.parse(candidate.recurrence_pattern) : candidate.recurrence_pattern;
+          const resumeAt = position?.entryId === candidate.entry_id ? position.occurrenceStart : undefined;
+          const from = new Date(Math.max(rangeStart.getTime() - duration, new Date(candidate.scheduled_start).getTime(), resumeAt ?? -8640000000000000));
+          const masterBudget = { remaining: MAX_CALENDAR_RECURRENCE_WORK_PER_MASTER };
+          occurrences = generateOccurrences({ ...candidate, recurrence_pattern: pattern }, from, rangeEnd, {
+            holidays, includeMaster: true, maxOccurrences: MAX_CALENDAR_RECURRENCE_WORK_PER_MASTER, workBudget: masterBudget,
+          }).filter(value => resumeAt === undefined || value.getTime() > resumeAt);
+          budget.remaining -= MAX_CALENDAR_RECURRENCE_WORK_PER_MASTER - masterBudget.remaining;
+        }
+        for (let occurrenceIndex = 0; occurrenceIndex < occurrences.length; occurrenceIndex++) {
+          const occurrence = occurrences[occurrenceIndex];
+          const endAt = new Date(occurrence.getTime() + Math.max(duration, 0));
+          if (occurrence >= rangeEnd || endAt <= rangeStart) continue;
+          const virtual = candidate.is_recurring ? { ...candidate, entry_id: `${candidate.entry_id}_${occurrence.getTime()}`,
+            original_entry_id: candidate.entry_id, scheduled_start: occurrence, scheduled_end: endAt, assigned_user_ids: assignments } : candidate;
+          const selected = !narrowByPeople && !narrowByCalendars ||
+            (!!narrowByPeople && assignments.some((id: string) => technicianIds!.includes(id))) ||
+            (!!narrowByCalendars && !!candidate.calendar_id && calendarIds!.includes(candidate.calendar_id)) ||
+            (canUpdate && assignments.length === 0 && candidate.work_item_type === 'appointment_request');
+          if (!selected) continue;
+          const visible = applyEntryAccess([virtual], access);
+          if (!visible.length) continue;
+          projected.push(visible[0]);
+          cursorPosition = { entryId: candidate.entry_id, ...(candidate.is_recurring ? { occurrenceStart: occurrence.getTime() } : {}) };
+          if (projected.length >= 2000) {
+            outputBoundaryHasMore = occurrenceIndex < occurrences.length - 1 || index < candidates.entries.length - 1 || candidates.hasMore;
+            break;
+          }
+        }
+        if (projected.length >= 2000) break;
       }
-
-      return visible.filter(entry =>
-        (narrowByPeople && entry.assigned_user_ids.some(assignedId => technicianIds!.includes(assignedId))) ||
-        (narrowByCalendars && !!entry.calendar_id && calendarIds!.includes(entry.calendar_id)) ||
-        (canUpdate && entry.assigned_user_ids.length === 0 && entry.work_item_type === 'appointment_request')
-      );
+      if (candidates.hasMore && !outputBoundaryHasMore) cursorPosition = { entryId: candidates.entries[candidates.entries.length - 1].entry_id };
+      const hasMore = outputBoundaryHasMore || (candidates.hasMore && projected.length < 2000);
+      const entries = projected.length === 0 ? [] : await maskEntriesOutsideReadScope(
+        trx, await createScheduleEntryReadScope(trx, tenant, user), projected, access);
+      return { entries, hasMore, nextCursor: hasMore && cursorPosition ? createScheduleReadCursor(scope, cursorPosition) : null };
     });
 
-    return { success: true, entries };
+    return { success: true, ...page };
   } catch (error) {
-    console.error('Error fetching schedule entries:', error);
-    const message = scheduleActionErrorMessage(error, 'Failed to fetch schedule entries');
+    if (!(error instanceof RecurrenceOccurrenceLimitError) && !(error instanceof Error && error.name === 'NativeScheduleLimitError')) {
+      console.error('Error fetching schedule entries:', error);
+    }
+    const message = error instanceof RecurrenceOccurrenceLimitError ? 'Schedule results exceeded the recurrence work limit.'
+      : error instanceof Error && (error.message.startsWith('Calendar range') || error.message.startsWith('Invalid or mismatched schedule continuation') ||
+        error.message.startsWith('Schedule holiday') || error.message.startsWith('Schedule assignees') || error.message.startsWith('A schedule entry exceeds'))
+        ? error.message : scheduleActionErrorMessage(error, 'Failed to fetch schedule entries');
     return { success: false, error: message };
   }
 });
@@ -1149,9 +1235,10 @@ export const deleteScheduleEntry = withAuth(async (
     }
 
     try {
-      await publishWorkflowEvent({ eventType: 'SCHEDULE_ENTRY_DELETED', payload: buildScheduleEntryDeletedPayload({ userId: user.user_id, entryId: entry_id, changes: {
+      await publishWorkflowEvent({ eventType: 'SCHEDULE_ENTRY_DELETED', payload: buildScheduleEntryDeletedPayload({ userId: user.user_id, entryId: masterEntryId, changes: {
             before: sanitizeScheduleEntryForEvent(existingEntry),
             deleteType,
+            ...(isVirtualId ? { occurrenceId: entry_id } : {}),
           } }), ctx: { tenantId: tenant, actor: { actorType: 'USER', actorUserId: user.user_id } } });
     } catch (eventError) {
       console.error('[ScheduleActions] Failed to publish SCHEDULE_ENTRY_DELETED event', eventError);
@@ -1244,14 +1331,27 @@ export const deleteScheduleEntry = withAuth(async (
 export const getScheduleEntryById = withAuth(async (
   user,
   { tenant },
-  entryId: string
+  entryId: string,
+  occurrenceStart?: string
 ): Promise<IScheduleEntry | null | ScheduleActionError> => {
   try {
     const { knex: db } = await createTenantKnex();
-    const current = await scheduleSeam.delegate(tenant, p => p.readSchedules(db, tenant, () => resolveSharedWorkBrowserActor(user, tenant), { id: entryId }));
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(entryId) ||
+      (occurrenceStart !== undefined && (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(occurrenceStart) || !Number.isFinite(Date.parse(occurrenceStart)) || new Date(occurrenceStart).toISOString() !== occurrenceStart))) {
+      return null;
+    }
+    const current = await scheduleSeam.delegate(tenant, p => p.readSchedules(db, tenant, () => resolveSharedWorkBrowserActor(user, tenant), { id: entryId, occurrenceStart }));
     if (current.handled) {
       const entry = current.entries[0];
-      return entry ? nativeScheduleView(entry) : null;
+      if (!entry) return null;
+      const [masked] = await withTransaction(db, async (trx: Knex.Transaction) =>
+        maskEntriesOutsideReadScope(
+          trx,
+          await createScheduleEntryReadScope(trx, tenant, user),
+          [nativeScheduleView(entry)],
+          delegatedViewAccess(user.user_id)
+        ));
+      return masked;
     }
     const canRead = await hasPermission(user, 'user_schedule', 'read', db);
     if (!canRead) {
@@ -1279,7 +1379,10 @@ export const getScheduleEntryById = withAuth(async (
           entry_id: entryId,
           tenant
         })
+        .orderBy('user_id')
+        .limit(101)
         .select('user_id');
+      if (assignees.length > 100) throw new ScheduleReadLimitError('A schedule entry exceeds the assignee limit.');
 
       const assignedUserIds = assignees.map((a: any) => a.user_id);
 
@@ -1294,11 +1397,42 @@ export const getScheduleEntryById = withAuth(async (
       if (decision.access === 'none') {
         return null;
       }
-      if (decision.access === 'busy') {
-        return maskEntry(scheduleEntry, access);
+      let selected = scheduleEntry;
+      if (occurrenceStart !== undefined) {
+        const occurrenceTime = Date.parse(occurrenceStart);
+        if (!entry.is_recurring || !entry.recurrence_pattern) {
+          if (new Date(entry.scheduled_start).getTime() !== occurrenceTime) return null;
+        } else {
+          const pattern = typeof entry.recurrence_pattern === 'string' ? JSON.parse(entry.recurrence_pattern) : entry.recurrence_pattern;
+          const duration = new Date(entry.scheduled_end).getTime() - new Date(entry.scheduled_start).getTime();
+          if (!Number.isFinite(duration) || duration <= 0) return null;
+          const holidays = await getRelevantScheduleHolidays(scopedDb.table('holidays'), new Date(occurrenceTime - duration), new Date(occurrenceTime + 1));
+          const budget = { remaining: 2000 };
+          const occurrences = generateOccurrences({ ...scheduleEntry, recurrence_pattern: pattern },
+            new Date(Math.max(occurrenceTime - duration, new Date(entry.scheduled_start).getTime())),
+            new Date(occurrenceTime + 1), { includeMaster: true, maxOccurrences: 2000, workBudget: budget, holidays });
+          const occurrence = occurrences.find(value => value.getTime() === occurrenceTime);
+          if (!occurrence) return null;
+          selected = {
+            ...scheduleEntry,
+            entry_id: `${entryId}_${occurrenceTime}`,
+            original_entry_id: entryId,
+            scheduled_start: occurrence,
+            scheduled_end: new Date(occurrenceTime + duration),
+          };
+        }
       }
 
-      return { ...scheduleEntry, access: 'full', can_edit: decision.canEdit };
+      // Busy-only viewers still need occurrence membership checked before the
+      // response is masked. Mask the projected occurrence so valid links show
+      // its time, while off-pattern or excluded timestamps stay unavailable.
+      if (decision.access === 'busy') {
+        return maskEntry(selected, access);
+      }
+
+      const [masked] = await maskEntriesOutsideReadScope(trx, await createScheduleEntryReadScope(trx, tenant, user),
+        [{ ...selected, access: 'full', can_edit: decision.canEdit }], access);
+      return masked;
     });
   } catch (error) {
     console.error('Error fetching schedule entry by ID:', error);

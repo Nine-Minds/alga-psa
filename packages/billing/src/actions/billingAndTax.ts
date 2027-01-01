@@ -4,10 +4,12 @@ import { Knex } from 'knex';
 import { resolveEffectiveBillingTiming } from '@alga-psa/shared/billingClients/contractLineTimingRule';
 import { Temporal } from '@js-temporal/polyfill';
 import { createTenantKnex, tenantDb, resolveEffectiveTimeZone } from '@alga-psa/db';
-import { ISO8601String, type ILateHourlyTimeNotice } from '@alga-psa/types';
+import { ISO8601String, type IInactiveLineWorkNotice, type ILateHourlyTimeNotice } from '@alga-psa/types';
+import { commercialTimeEntrySql } from '@alga-psa/types';
 import { toPlainDate, toISODate } from '@alga-psa/core';
 import { whereLiveClientCadenceRecurringLine } from '@alga-psa/shared/billingClients/liveClientCadenceRecurringLine';
-import { paymentTermDays } from '@alga-psa/shared/billingClients/paymentPreferences';
+import { resolveInvoiceProfileScope } from '../lib/billing/billingProfileInvoiceScope';
+import { resolveRecurringLineLandingProfile, type InvoiceProfileScope } from '@alga-psa/shared/billingClients/invoiceProfileScope';
 import { resolveInvoiceDueDate } from '../lib/billing/invoiceDueDate';
 import { withTransaction } from '@alga-psa/db';
 import { withAuth } from '@alga-psa/auth';
@@ -32,8 +34,12 @@ import {
 } from '@alga-psa/types';
 import { DEFAULT_RECURRING_SERVICE_PERIOD_DUE_SELECTION_STATES } from '@alga-psa/types';
 import { fetchPrepaidBlockIssuanceDueWorkRows } from '../lib/prepaidBlockDueWork';
+import { findRecurringInvoiceBillingCycles } from '../lib/billing/recurringInvoiceBillingCycle';
+import { assignUnresolvedWorkToWindows, type UnresolvedWork } from '../lib/billing/unresolvedWorkWindows';
+import { recurringInvoiceScopeKey } from '../lib/billing/recurringInvoiceScopeKey';
 import { resolvePrepaidBlockBusinessDate } from '../lib/prepaidBlockDates';
 import { TaxService } from '../services/taxService';
+import { calculatePreviewTaxAfterDiscounts, type AutomaticDiscountInput, type TaxableChargeInput } from '../lib/billing/taxAfterDiscounts';
 import { fetchStrandedArrearsOnlyLineGaps } from './arrearsOnlyLineGaps';
 import { ITaxCalculationResult } from '@alga-psa/types';
 import {
@@ -53,12 +59,14 @@ import {
     buildRecurringServicePeriodPeriodKey,
     buildRecurringServicePeriodScheduleKey,
 } from '@alga-psa/shared/billingClients/recurringServicePeriodKeys';
+import { loadLineCycleOverridesByClient } from '@alga-psa/shared/billingClients/billingProfileCadence';
 import {
-    loadClientCadenceContractBilledBoundaries,
+    loadClientCadenceLineRules,
     isClientCadenceLineExpectedInWindow,
 } from '@alga-psa/shared/billingClients/clientCadenceScheduleRegeneration';
 import { BillingEngine, createFixedChargePreviewSession } from '../lib/billing/billingEngine';
 import { findLateApprovedHourlyTime } from '../lib/billing/lateHourlyTime';
+import { findUnbilledWorkOnInactiveLines } from '../lib/billing/inactiveLineWork';
 import {
     detectRecurringApprovalBlockers,
     detectRecurringApprovalWarnings,
@@ -79,6 +87,8 @@ export interface BillingPeriodWithMeta extends IClientContractLineCycle {
     period_end_date: ISO8601String;
     can_generate: boolean;
     is_early: boolean;
+    /** False once a cycle change retired the window. */
+    is_active?: boolean;
 }
 
 export interface BillingPeriodDateRange {
@@ -109,6 +119,10 @@ export interface FetchRecurringDueWorkOptions extends FetchBillingPeriodsOptions
      * drive `materializationGaps` and cadence-gap blocking.
      */
     clientName?: string;
+    /** Only this client's work, its materialization gaps included; narrowed in SQL. */
+    clientId?: string;
+    /** One candidate per invoice: obligations that cannot share an invoice are never listed together. */
+    splitByInvoiceScope?: boolean;
 }
 export type PaginatedRecurringDueWorkResult = IRecurringDueWorkPaginatedResponse;
 export type RecurringDueWorkMaterializationGap = IRecurringDueWorkMaterializationGap;
@@ -143,6 +157,7 @@ interface PersistedRecurringDueWorkDbRow {
 }
 
 interface RecurringDueWorkGroupingMetadata {
+    contractLineId?: string | null;
     clientContractId?: string | null;
     purchaseOrderScopeKey?: string | null;
     currencyCode?: string | null;
@@ -310,7 +325,7 @@ function rangesOverlap(input: {
 function buildAvailableBillingPeriodsBaseQuery(
     trx: BillingQueryExecutor,
     tenant: string,
-    options: FetchBillingPeriodsOptions,
+    options: FetchRecurringDueWorkOptions,
 ) {
     const db = tenantDb(trx, tenant);
     const query = db.table('client_billing_cycles as cbc');
@@ -320,6 +335,9 @@ function buildAvailableBillingPeriodsBaseQuery(
     query
         .whereNotNull('cbc.period_end_date')
         .whereNull('i.invoice_id');
+    if (options.clientId) {
+        query.where('cbc.client_id', options.clientId);
+    }
 
     return applyBillingPeriodSearchAndDateFilters(query, options, {
         clientNameColumn: 'c.client_name',
@@ -330,7 +348,7 @@ function buildAvailableBillingPeriodsBaseQuery(
 async function fetchAvailableBillingPeriodsUnpaginated(
     trx: BillingQueryExecutor,
     tenant: string,
-    options: FetchBillingPeriodsOptions,
+    options: FetchRecurringDueWorkOptions,
 ): Promise<BillingPeriodWithMeta[]> {
     const currentDate = toISODate(Temporal.Now.plainDateISO());
     const currentPlainDate = toPlainDate(currentDate);
@@ -344,6 +362,7 @@ async function fetchAvailableBillingPeriodsUnpaginated(
             'cbc.period_start_date',
             'cbc.period_end_date',
             'cbc.effective_date',
+            'cbc.is_active',
             'cbc.tenant'
         )
         .orderBy('cbc.period_end_date', 'desc')
@@ -415,6 +434,8 @@ async function fetchPersistedRecurringDueWorkDbRows(
         },
     });
     contractLineRowsQuery
+        // Deleting a draft reopens its periods, also when the line was deactivated meanwhile.
+        .where('cl.is_active', true)
         .where((builder) =>
             builder.whereNull('ct.is_system_managed_default').orWhere('ct.is_system_managed_default', false),
         )
@@ -447,6 +468,10 @@ async function fetchPersistedRecurringDueWorkDbRows(
             'ct.currency_code',
             'cts.tax_source_override as tax_source',
         );
+
+    if (options.clientId) {
+        contractLineRowsQuery.where('c.client_id', options.clientId);
+    }
 
     applyBillingPeriodSearchAndDateFilters(contractLineRowsQuery, options, {
         clientNameColumn: 'c.client_name',
@@ -536,9 +561,14 @@ async function fetchClientCadenceMaterializationGaps(
     // contract's ledger, but another contract's invoices must not hide a new
     // contract's first partial period. Must match regeneration/repair or gaps
     // never clear.
-    const billedBoundariesByClient = new Map(await Promise.all(clientIds.map(async (clientId) => [
+    const cycleOverridesByClient = await loadLineCycleOverridesByClient(trx, tenant, { clientIds });
+    const lineRulesByClient = new Map(await Promise.all(clientIds.map(async (clientId) => [
         clientId,
-        await loadClientCadenceContractBilledBoundaries(trx, { tenant, clientId }),
+        await loadClientCadenceLineRules(trx, {
+            tenant,
+            clientId,
+            cycleOverrides: cycleOverridesByClient.get(clientId) ?? new Map(),
+        }),
     ] as const)));
     const fallbackStart = new Date().toISOString();
 
@@ -557,14 +587,31 @@ async function fetchClientCadenceMaterializationGaps(
     }
 
     for (const period of candidateBillingPeriods) {
+        // No line is expected in a window that a cycle change retired.
+        if (period.is_active === false) {
+            continue;
+        }
         const recurringRows = recurringClientsById.get(period.client_id) ?? [];
         const clientPeriods = sortedPeriodsByClient.get(period.client_id) ?? [];
         const currentPeriodIndex = clientPeriods.findIndex(
             (candidatePeriod) => candidatePeriod.billing_cycle_id === period.billing_cycle_id,
         );
-        const previousPeriod = currentPeriodIndex > 0 ? clientPeriods[currentPeriodIndex - 1] ?? null : null;
+        const lineRules = lineRulesByClient.get(period.client_id)!;
 
         for (const row of recurringRows) {
+            // Billing profiles can bill on different cycles: a window counts only
+            // for the lines on its cycle, and so does the window before it.
+            const billsInWindow = (candidate: BillingPeriodWithMeta) => lineRules.billsInWindow(
+                row.client_contract_line_id, candidate.period_start_date, candidate.period_end_date,
+            );
+            if (!billsInWindow(period)) {
+                continue;
+            }
+            let previousPeriodIndex = currentPeriodIndex - 1;
+            while (previousPeriodIndex >= 0 && !billsInWindow(clientPeriods[previousPeriodIndex])) {
+                previousPeriodIndex -= 1;
+            }
+            const previousPeriod = clientPeriods[previousPeriodIndex] ?? null;
             const duePosition = resolveEffectiveBillingTiming(row.contract_line_type, row.billing_timing ?? 'advance');
             const servicePeriodForGap = duePosition === 'arrears' ? previousPeriod : period;
             const invoiceWindowForGap = duePosition === 'arrears' ? period : period;
@@ -586,8 +633,10 @@ async function fetchClientCadenceMaterializationGaps(
                 duePosition,
                 assignmentStart: row.start_date,
                 assignmentEnd: row.end_date ? normalizeDateOnly(row.end_date) : null,
-                billedBoundaryEnd:
-                    billedBoundariesByClient.get(period.client_id)?.get(row.contract_id) ?? null,
+                billedBoundaryEnd: lineRules.billedBoundaryFor({
+                    contractLineId: row.client_contract_line_id,
+                    contractId: row.contract_id,
+                }),
                 fallbackStart,
                 windowStart: invoiceWindowForGap.period_start_date,
                 windowEnd: invoiceWindowForGap.period_end_date,
@@ -705,6 +754,72 @@ async function filterRepairableMaterializationGaps(
         const billedBoundary = billedBoundaryByScheduleKey.get(gap.scheduleKey);
         return !billedBoundary || gap.servicePeriodEnd > billedBoundary;
     });
+}
+
+/**
+ * Stamp each contract-line row with the invoice profile it lands on, through
+ * the shared attribution chain and landing rule, so the Generate grouping can
+ * tell that lines headed for different invoices must not be combined.
+ */
+async function attachInvoiceBillingProfileIds<T extends IRecurringDueWorkRow>(
+    trx: BillingQueryExecutor,
+    tenant: string,
+    rows: T[],
+    metadataByRecordId: Map<string, RecurringDueWorkGroupingMetadata>,
+): Promise<T[]> {
+    const lineIdOf = (row: T): string | null =>
+        (row.recordId ? metadataByRecordId.get(row.recordId)?.contractLineId : null) ?? row.contractLineId ?? null;
+    const lineIds = Array.from(new Set(rows.map(lineIdOf).filter((id): id is string => Boolean(id))));
+    if (lineIds.length === 0) {
+        return rows;
+    }
+    const db = tenantDb(trx, tenant);
+    const query = db.table('contract_lines as cl');
+    db.tenantJoin(query, 'client_contracts as cc', 'cc.contract_id', 'cl.contract_id');
+    const assignments = await query
+        .whereIn('cl.contract_line_id', lineIds)
+        .where('cc.is_active', true)
+        .select('cl.contract_line_id', 'cc.client_id', 'cl.billing_profile_id as line_profile_id', 'cc.billing_profile_id as contract_profile_id');
+    const assignmentByLineAndClient = new Map<string, { line: string | null; contract: string | null }>(
+        assignments.map((a: any) => [
+            `${a.contract_line_id}|${a.client_id}`,
+            { line: a.line_profile_id ?? null, contract: a.contract_profile_id ?? null },
+        ] as const),
+    );
+    const scopeByClient = new Map<string, InvoiceProfileScope>();
+    const cycleRows: Array<{ index: number; isDefaultProfile: boolean }> = [];
+    const result: T[] = [];
+    for (const row of rows) {
+        const lineId = lineIdOf(row);
+        const assignment = lineId ? assignmentByLineAndClient.get(`${lineId}|${row.clientId}`) : undefined;
+        if (!assignment) {
+            result.push(row);
+            continue;
+        }
+        let scope = scopeByClient.get(row.clientId);
+        if (!scope) {
+            scope = await resolveInvoiceProfileScope(trx, tenant, row.clientId, null);
+            scopeByClient.set(row.clientId, scope);
+        }
+        const invoiceBillingProfileId = resolveRecurringLineLandingProfile(
+            { lineProfileId: assignment.line, contractProfileId: assignment.contract }, scope,
+        );
+        if (row.executionWindow.kind === 'client_cadence_window' && row.chargeType !== 'PrepaidBlock') {
+            cycleRows.push({ index: result.length, isDefaultProfile: invoiceBillingProfileId === scope.billingProfileId });
+        }
+        result.push({ ...row, invoiceBillingProfileId });
+    }
+    const cycleIds = await findRecurringInvoiceBillingCycles(trx, tenant, cycleRows.map(({ index, isDefaultProfile }) => ({
+        clientId: result[index].clientId,
+        windowStart: result[index].invoiceWindowStart,
+        windowEnd: result[index].invoiceWindowEnd,
+        billingProfileId: result[index].invoiceBillingProfileId!,
+        isDefaultProfile,
+    })));
+    cycleRows.forEach(({ index }, cycleIndex) => {
+        result[index] = { ...result[index], billingCycleId: cycleIds[cycleIndex] };
+    });
+    return result;
 }
 
 function mapPersistedRecurringDueWorkDbRowsToRows(
@@ -952,6 +1067,7 @@ async function filterBillingPeriodsWithPotentialUnresolvedWork(
         potentialTimeEntriesQuery
             .where('time_entries.tenant', tenant)
             .where('time_entries.invoiced', false)
+            .whereRaw(commercialTimeEntrySql('time_entries'))
             .whereNull('time_entries.contract_line_id')
             .whereNotNull('time_entries.service_id')
             .where('time_entries.approval_status', 'APPROVED')
@@ -1022,6 +1138,7 @@ async function fetchUnresolvedNonContractDueWorkRows(
     asOf: ISO8601String,
     tenant: string,
     clientMetadataById: Map<string, ClientBillingMetadata>,
+    nameInvoiceProfiles?: boolean,
 ): Promise<IRecurringDueWorkRow[]> {
     if (candidateBillingPeriods.length === 0) {
         return [];
@@ -1037,7 +1154,7 @@ async function fetchUnresolvedNonContractDueWorkRows(
     }
 
     const billingEngine = new BillingEngine();
-    const rows: IRecurringDueWorkRow[] = [];
+    const unresolvedWork: UnresolvedWork<BillingPeriodWithMeta>[] = [];
 
     // Keep these calls serial: each BillingEngine instance pins its own read
     // connection, and the listing must not reconcile source records as it reads.
@@ -1059,57 +1176,61 @@ async function fetchUnresolvedNonContractDueWorkRows(
         });
 
         for (const charge of unresolvedCharges) {
-            const isTimeCharge = charge.type === 'time';
-            const recordId = isTimeCharge
+            const kind = charge.type === 'time' ? 'time' : 'usage';
+            const recordId = kind === 'time'
                 ? (charge as ITimeBasedCharge).entryId
                 : (charge as IUsageBasedCharge).usageId;
-            if (!recordId) {
-                continue;
+            if (recordId) {
+                unresolvedWork.push({ kind, recordId, charge, period });
             }
-
-            const scheduleKey = `schedule:${tenant}:unresolved:${isTimeCharge ? 'time' : 'usage'}:${recordId}`;
-            const periodKey = `period:${period.period_start_date}:${period.period_end_date}:unresolved:${isTimeCharge ? 'time' : 'usage'}:${recordId}`;
-            const selectorInput = buildClientCadenceDueSelectionInput({
-                clientId: period.client_id,
-                scheduleKey,
-                periodKey,
-                windowStart: period.period_start_date,
-                windowEnd: period.period_end_date,
-            });
-            const metadata = clientMetadataById.get(period.client_id);
-
-            const dueWorkRow = buildRecurringDueWorkRow({
-                selectorInput,
-                cadenceSource: 'client_schedule',
-                duePosition: 'advance',
-                billingCycleId: period.billing_cycle_id ?? null,
-                servicePeriodStart: charge.servicePeriodStart ?? period.period_start_date,
-                servicePeriodEnd: charge.servicePeriodEnd ?? period.period_end_date,
-                clientName: period.client_name,
-                asOf,
-                scheduleKey,
-                periodKey,
-                recordId: `unresolved:${isTimeCharge ? 'time' : 'usage'}:${recordId}`,
-                contractName: null,
-                contractLineName: isTimeCharge
-                    ? 'Unresolved time entry'
-                    : 'Unresolved usage record',
-                purchaseOrderScopeKey: null,
-                currencyCode: metadata?.currencyCode ?? null,
-                taxSource: metadata?.taxSource ?? null,
-                exportShapeKey: null,
-                attribution: buildUnresolvedRowAttribution(),
-            });
-
-            rows.push({
-                ...dueWorkRow,
-                amountCents: charge.total,
-                chargeType: isTimeCharge ? 'Hourly' : 'Usage',
-            } as IRecurringDueWorkRow);
         }
     }
 
-    return rows;
+    const assignedWork = await assignUnresolvedWorkToWindows(
+        trx, tenant, unresolvedWork, candidateBillingPeriods, { nameInvoiceProfiles },
+    );
+    return assignedWork.map(({ kind, recordId, charge, period, invoiceBillingProfileId }) => {
+        const scheduleKey = `schedule:${tenant}:unresolved:${kind}:${recordId}`;
+        const periodKey = `period:${period.period_start_date}:${period.period_end_date}:unresolved:${kind}:${recordId}`;
+        const selectorInput = buildClientCadenceDueSelectionInput({
+            clientId: period.client_id,
+            scheduleKey,
+            periodKey,
+            windowStart: period.period_start_date,
+            windowEnd: period.period_end_date,
+        });
+        const metadata = clientMetadataById.get(period.client_id);
+
+        const dueWorkRow = buildRecurringDueWorkRow({
+            selectorInput,
+            cadenceSource: 'client_schedule',
+            duePosition: 'advance',
+            billingCycleId: period.billing_cycle_id ?? null,
+            servicePeriodStart: charge.servicePeriodStart ?? period.period_start_date,
+            servicePeriodEnd: charge.servicePeriodEnd ?? period.period_end_date,
+            clientName: period.client_name,
+            asOf,
+            scheduleKey,
+            periodKey,
+            recordId: `unresolved:${kind}:${recordId}`,
+            contractName: null,
+            contractLineName: kind === 'time'
+                ? 'Unresolved time entry'
+                : 'Unresolved usage record',
+            purchaseOrderScopeKey: null,
+            currencyCode: metadata?.currencyCode ?? null,
+            taxSource: metadata?.taxSource ?? null,
+            exportShapeKey: null,
+            attribution: buildUnresolvedRowAttribution(),
+        });
+
+        return {
+            ...dueWorkRow,
+            ...(invoiceBillingProfileId ? { invoiceBillingProfileId } : {}),
+            amountCents: charge.total,
+            chargeType: kind === 'time' ? 'Hourly' : 'Usage',
+        } as IRecurringDueWorkRow;
+    });
 }
 
 type FixedAmountWindowGroup = {
@@ -1340,6 +1461,7 @@ function buildRecurringDueWorkInvoiceCandidates(
     metadataByRecordId: Map<string, RecurringDueWorkGroupingMetadata> = new Map(),
     asOf?: ISO8601String,
     monthEndCloseEligibilityDate?: ISO8601String,
+    splitByInvoiceScope = false,
 ): IRecurringDueWorkInvoiceCandidate[] {
     if (rows.length === 0) {
         return [];
@@ -1404,14 +1526,21 @@ function buildRecurringDueWorkInvoiceCandidates(
         ...group,
         groupKey: `${group.groupKey}${suffix}`,
     });
-    const grouped = [
+    const rowsByInvoiceScope = new Map<string, IRecurringDueWorkRow[]>();
+    for (const row of rows) {
+        const scopeKey = splitByInvoiceScope ? `:${recurringInvoiceScopeKey(row)}` : '';
+        const scopeRows = rowsByInvoiceScope.get(scopeKey);
+        if (scopeRows) scopeRows.push(row);
+        else rowsByInvoiceScope.set(scopeKey, [row]);
+    }
+    const grouped = [...rowsByInvoiceScope].flatMap(([scopeKey, scopeRows]) => [
         ...groupDueServicePeriodsForInvoiceCandidates(
-            rows.filter((row) => !isEarlyPrepaidBlockRow(row)).map(toScopedSelection),
-        ).map(withKeySuffix('')),
+            scopeRows.filter((row) => !isEarlyPrepaidBlockRow(row)).map(toScopedSelection),
+        ).map(withKeySuffix(scopeKey)),
         ...groupDueServicePeriodsForInvoiceCandidates(
-            rows.filter(isEarlyPrepaidBlockRow).map(toScopedSelection),
-        ).map(withKeySuffix(':prepaid-block-not-yet-due')),
-    ];
+            scopeRows.filter(isEarlyPrepaidBlockRow).map(toScopedSelection),
+        ).map(withKeySuffix(`${scopeKey}:prepaid-block-not-yet-due`)),
+    ]);
 
     const candidates = grouped
         .map((candidate): IRecurringDueWorkInvoiceCandidate | null => {
@@ -2043,6 +2172,7 @@ export const getAvailableRecurringDueWork = withAuth(async (
             persistedDbRows.map((row) => [
                 row.record_id,
                 {
+                    contractLineId: row.contract_line_id ?? null,
                     clientContractId: row.client_contract_id ?? row.contract_id ?? null,
                     purchaseOrderScopeKey: row.po_required ? row.client_contract_id ?? null : null,
                     currencyCode: row.currency_code ?? null,
@@ -2081,7 +2211,7 @@ export const getAvailableRecurringDueWork = withAuth(async (
                 )
                 .filter((key): key is string => Boolean(key)),
         );
-        const readyPersistedRows = persistedRows.filter((row) => {
+        const readyPersistedRows = await attachInvoiceBillingProfileIds(knex, tenant, persistedRows.filter((row) => {
             const dbRow = row.recordId
                 ? persistedDbRows.find((candidate) => candidate.record_id === row.recordId)
                 : null;
@@ -2098,19 +2228,20 @@ export const getAvailableRecurringDueWork = withAuth(async (
                 invoiceWindowEnd: dbRow.invoice_window_end,
             });
             return !suppressionKey || !backfillSuppressionKeys.has(suppressionKey);
-        });
+        }), groupingMetadataByRecordId);
         const unresolvedNonContractRows = await fetchUnresolvedNonContractDueWorkRows(
             knex,
             candidateBillingPeriods,
             asOf,
             tenant,
             clientMetadataById,
+            options.splitByInvoiceScope,
         );
         // Scheduled Prepaid Block issuances: dated one-off in-advance rows that
         // share the contract's invoice window (and grouping scope) with its Fixed rows.
         // Readiness uses the tenant business date (not the user's range end), the same
         // source as the issuance due dates and the billing engine's not-due-until guard.
-        const prepaidBlockRows = await fetchPrepaidBlockIssuanceDueWorkRows(knex, {
+        const prepaidBlockRows = await attachInvoiceBillingProfileIds(knex, tenant, await fetchPrepaidBlockIssuanceDueWorkRows(knex, {
             tenant,
             asOf: await resolvePrepaidBlockBusinessDate(knex, tenant) as ISO8601String,
             clientTaxSourceById: new Map(
@@ -2118,12 +2249,13 @@ export const getAvailableRecurringDueWork = withAuth(async (
             ),
             options,
             groupingMetadataByRecordId,
-        });
+        }), groupingMetadataByRecordId);
         const invoiceCandidates = buildRecurringDueWorkInvoiceCandidates(
             [...readyPersistedRows, ...unresolvedNonContractRows, ...prepaidBlockRows],
             groupingMetadataByRecordId,
             asOf,
             monthEndCloseEligibilityDate,
+            options.splitByInvoiceScope,
         );
         const blockedInvoiceCandidates = applyClientCadenceMaterializationGapBlocks(
             invoiceCandidates,
@@ -2211,7 +2343,8 @@ export const getAvailableRecurringDueWork = withAuth(async (
 
         // Leftovers of an old advance schedule on Hourly/Usage lines strand work but never block
         // invoicing of other windows, so they are appended after the block/suppression passes above.
-        const strandedArrearsOnlyGaps = await fetchStrandedArrearsOnlyLineGaps(knex, tenant);
+        const strandedArrearsOnlyGaps = (await fetchStrandedArrearsOnlyLineGaps(knex, tenant))
+            .filter((gap) => !options.clientId || gap.clientId === options.clientId);
 
         return {
             invoiceCandidates: canonicalizedInvoiceCandidates,
@@ -2226,10 +2359,6 @@ export const getAvailableRecurringDueWork = withAuth(async (
         throw error;
     }
 });
-
-export async function getPaymentTermDays(paymentTerms: string): Promise<number> {
-    return paymentTermDays(paymentTerms);
-}
 
 /**
  * Due date for an invoice dated `invoiceDate`, from the effective payment terms
@@ -2322,7 +2451,12 @@ export async function calculatePreviewTax(
     clientId: string,
     cycleEnd: ISO8601String,
     defaultTaxRegion: string,
-    currencyCode: string
+    currencyCode: string,
+    adjustments?: {
+        discounts: AutomaticDiscountInput[];
+        /** Line id each charge's discount allocation resolves to (by charge index). */
+        chargeItemIds: string[];
+    }
 ): Promise<number> {
     const { getCurrentUserAsync } = await import('../lib/authHelpers');
     const currentUser = await getCurrentUserAsync();
@@ -2330,25 +2464,14 @@ export async function calculatePreviewTax(
         throw new Error('Permission denied');
     }
 
-    const taxService = new TaxService();
-    let totalTax = 0;
-
-    // Calculate tax only on positive taxable amounts before discounts
-    for (const charge of charges) {
-        if (charge.is_taxable && charge.total > 0) {
-            const taxResult = await taxService.calculateTax(
-                clientId,
-                charge.total,
-                cycleEnd,
-                charge.tax_region || defaultTaxRegion,
-                true,
-                currencyCode
-            );
-            totalTax += taxResult.taxAmount;
-        }
-    }
-
-    return totalTax;
+    return calculatePreviewTaxAfterDiscounts(
+        charges as unknown as TaxableChargeInput[],
+        clientId,
+        cycleEnd,
+        defaultTaxRegion,
+        currencyCode,
+        adjustments
+    );
 }
 
 export async function calculateChargeDetails(
@@ -2383,67 +2506,24 @@ export async function calculateChargeDetails(
 
     return { netAmount, taxCalculationResult };
 }
-// Interface for Payment Term options
-export interface IPaymentTermOption {
-  id: string; // e.g., 'net_15', 'net_30'
-  name: string; // e.g., 'Net 15', 'Net 30'
-}
-
-type PaymentTermOptionRow = IPaymentTermOption & {
-  is_active?: boolean;
-  sort_order?: number;
-};
-
-/**
- * Fetches the list of available payment terms.
- * TODO: Implement actual logic - query a table or return a predefined list.
- */
-export const getPaymentTermsList = withAuth(async (
-  user,
-  { tenant }
-): Promise<IPaymentTermOption[]> => {
-  console.log(`[Billing Action] Fetching available payment terms list.`);
-
-  try {
-    const { knex } = await createTenantKnex();
-
-    const terms = await withTransaction(knex, async (trx: Knex.Transaction) => {
-      return await tenantDb(trx, tenant).unscoped<PaymentTermOptionRow>(
-        'payment_terms',
-        'optional global payment terms reference table; current migrations store client payment_terms as a column'
-      )
-        .select({
-          id: 'term_code',
-          name: 'term_name',
-        })
-        // Assuming an 'is_active' flag exists for filtering relevant terms
-        .where('is_active', true)
-        // Assuming a 'sort_order' column exists for consistent ordering
-        .orderBy('sort_order', 'asc');
-    });
-
-    console.log(`[Billing Action] Found ${terms.length} active payment terms.`);
-    return terms;
-  } catch (error) {
-    console.error('[Billing Action] Error fetching payment terms:', error);
-    // Depending on requirements, might return empty array or re-throw
-    // Returning empty for now to avoid breaking UI if DB call fails
-    return [];
-  }
-});
 
 /**
  * Approved hourly time dated inside a service period an issued invoice already
  * closed: what will bill on the next invoice, and what is outside the lookback.
+ * Also the time and usage no invoice will read, because its contract line is inactive.
  */
 export const getLateApprovedHourlyTime = withAuth(async (
     user,
     { tenant },
     options: { clientId?: string } = {},
-): Promise<ILateHourlyTimeNotice[] | ActionPermissionError> => {
+): Promise<Array<ILateHourlyTimeNotice | IInactiveLineWorkNotice> | ActionPermissionError> => {
     if (!await hasPermission(user as any, 'billing', 'read')) {
         return permissionError('Permission denied: billing read required', 'msp/billing:errors.permissions.billingRead');
     }
     const { knex } = await createTenantKnex();
-    return findLateApprovedHourlyTime(knex, tenant, { clientId: options?.clientId });
+    const scope = { clientId: options?.clientId };
+    return [
+        ...await findLateApprovedHourlyTime(knex, tenant, scope),
+        ...await findUnbilledWorkOnInactiveLines(knex, tenant, scope),
+    ];
 });

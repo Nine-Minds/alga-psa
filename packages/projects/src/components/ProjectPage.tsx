@@ -1,13 +1,14 @@
 'use client';
 
-import { getProjectMetadata, updateProject } from '../actions/projectActions';
+import { useProjectDataSource } from '../context/ProjectDataSourceContext';
+import { RecordPage } from '@alga-psa/ui/components/RecordPage';
 import ProjectInfo from './ProjectInfo';
 import ProjectDetail from './ProjectDetail';
 import { TaskShareActionsProvider } from './TaskShareActionsContext';
 import { TaskSelectionProvider } from './TaskSelectionContext';
 import { useEffect, useState, useCallback } from 'react';
 import { useSearchParams, usePathname } from 'next/navigation';
-import type { IClient, IProject, IProjectPhase, IProjectTask, IProjectTicketLinkWithDetails, ITag, IUserWithRoles, ProjectStatus } from '@alga-psa/types';
+import type { IProject, IProjectPhase, IProjectTask, IProjectTicketLinkWithDetails, ITag, IUserWithRoles, ProjectStatus } from '@alga-psa/types';
 import {
   getErrorMessage,
   handleError,
@@ -23,7 +24,6 @@ interface ProjectMetadata {
   users: IUserWithRoles[];
   contact?: { full_name: string };
   assignedUser?: IUserWithRoles | null;
-  clients: IClient[];
 }
 
 function isReturnedActionError(value: unknown): value is { actionError: string } | { permissionError: string } {
@@ -32,6 +32,8 @@ function isReturnedActionError(value: unknown): value is { actionError: string }
 
 export default function ProjectPage({ params }: { params: Promise<{ id: string }> }) {
   const { t } = useTranslation('features/projects');
+  const projectSource = useProjectDataSource();
+  const screen = projectSource.screen;
   const searchParams = useSearchParams();
   const pathname = usePathname();
   const taskIdFromUrl = searchParams?.get('taskId') ?? null;
@@ -42,6 +44,10 @@ export default function ProjectPage({ params }: { params: Promise<{ id: string }
     : null;
   const [projectId, setProjectId] = useState<string | null>(null);
   const [projectMetadata, setProjectMetadata] = useState<ProjectMetadata | null>(null);
+  const [metadataAccess, setMetadataAccess] = useState<{ projectId: string | null; status: 'loading' | 'ready' | 'denied' }>({
+    projectId: null,
+    status: 'loading',
+  });
   const [projectTags, setProjectTags] = useState<ITag[]>([]);
   const [allTagTexts, setAllTagTexts] = useState<string[]>([]);
   // The edit drawer deletes status columns (moving their tasks) without the
@@ -49,32 +55,57 @@ export default function ProjectPage({ params }: { params: Promise<{ id: string }
   const [statusRefreshKey, setStatusRefreshKey] = useState(0);
 
   useEffect(() => {
+    let active = true;
     const initializeParams = async () => {
       const resolvedParams = await params;
-      setProjectId(resolvedParams.id);
+      if (active) setProjectId(resolvedParams.id);
     };
-    initializeParams();
+    void initializeParams();
+    return () => { active = false; };
   }, [params]);
 
   useEffect(() => {
     if (!projectId) return;
+    let active = true;
+    setProjectMetadata(null);
+    setMetadataAccess({ projectId, status: 'loading' });
 
     const fetchProjectMetadata = async () => {
-      const metadata = await getProjectMetadata(projectId);
+      const metadata = await projectSource.project.metadata(projectId);
+      if (!active) return;
       if (isReturnedActionError(metadata)) {
+        if (isActionPermissionError(metadata) || getErrorMessage(metadata).toLowerCase().includes('permission denied')) {
+          setProjectMetadata(null);
+          setMetadataAccess({ projectId, status: 'denied' });
+          return;
+        }
         handleError(getErrorMessage(metadata));
+        setProjectMetadata(null);
+        setMetadataAccess({ projectId, status: 'denied' });
         return;
       }
       setProjectMetadata(metadata);
+      setMetadataAccess({ projectId, status: 'ready' });
     };
-    fetchProjectMetadata();
-  }, [projectId]);
+    void fetchProjectMetadata().catch((error) => {
+      if (!active) return;
+      if (error instanceof Error && error.message.toLowerCase().includes('permission denied')) {
+        setProjectMetadata(null);
+        setMetadataAccess({ projectId, status: 'denied' });
+        return;
+      }
+      handleError(getErrorMessage(error));
+      setProjectMetadata(null);
+      setMetadataAccess({ projectId, status: 'denied' });
+    });
+    return () => { active = false; };
+  }, [projectId, projectSource]);
 
   const handleAssignedUserChange = async (userId: string | null) => {
     if (!projectId) return;
 
     try {
-      const result = await updateProject(projectId, {
+      const result = await projectSource.project.update(projectId, {
         assigned_to: userId
       });
       if (isReturnedActionError(result)) {
@@ -82,8 +113,10 @@ export default function ProjectPage({ params }: { params: Promise<{ id: string }
         return;
       }
       // Refresh project metadata after update
-      const updatedMetadata = await getProjectMetadata(projectId);
+      const updatedMetadata = await projectSource.project.metadata(projectId);
       if (isReturnedActionError(updatedMetadata)) {
+        setProjectMetadata(null);
+        setMetadataAccess({ projectId, status: 'denied' });
         handleError(getErrorMessage(updatedMetadata));
         return;
       }
@@ -97,7 +130,7 @@ export default function ProjectPage({ params }: { params: Promise<{ id: string }
     if (!projectId) return;
 
     try {
-      const result = await updateProject(projectId, {
+      const result = await projectSource.project.update(projectId, {
         contact_name_id: contactId
       });
       if (isReturnedActionError(result)) {
@@ -105,8 +138,10 @@ export default function ProjectPage({ params }: { params: Promise<{ id: string }
         return;
       }
       // Refresh project metadata after update
-      const updatedMetadata = await getProjectMetadata(projectId);
+      const updatedMetadata = await projectSource.project.metadata(projectId);
       if (isReturnedActionError(updatedMetadata)) {
+        setProjectMetadata(null);
+        setMetadataAccess({ projectId, status: 'denied' });
         handleError(getErrorMessage(updatedMetadata));
         return;
       }
@@ -116,18 +151,14 @@ export default function ProjectPage({ params }: { params: Promise<{ id: string }
     }
   };
 
-  const handleProjectUpdate = async (updatedProject: IProject) => {
+  const handleProjectUpdate = async () => {
     if (!projectId) return;
 
     try {
-      const result = await updateProject(projectId, updatedProject);
-      if (isReturnedActionError(result)) {
-        handleError(getErrorMessage(result));
-        return;
-      }
-      // Refresh project metadata after update
-      const updatedMetadata = await getProjectMetadata(projectId);
+      const updatedMetadata = await projectSource.project.metadata(projectId);
       if (isReturnedActionError(updatedMetadata)) {
+        setProjectMetadata(null);
+        setMetadataAccess({ projectId, status: 'denied' });
         handleError(getErrorMessage(updatedMetadata));
         return;
       }
@@ -150,7 +181,9 @@ export default function ProjectPage({ params }: { params: Promise<{ id: string }
   // Uses history.replaceState to avoid triggering a Next.js soft navigation
   // (which would re-fetch the RSC payload and potentially block state updates)
   const handleUrlUpdate = useCallback((phaseId: string | null, taskId: string | null) => {
-    const params = new URLSearchParams();
+    // The other parameters stay: the task filters, and the way back to the project list.
+    const params = new URLSearchParams(window.location.search);
+    ['phaseId', 'taskId', 'view'].forEach((name) => params.delete(name));
     if (phaseId) {
       params.set('phaseId', phaseId);
     }
@@ -168,21 +201,23 @@ export default function ProjectPage({ params }: { params: Promise<{ id: string }
     window.history.replaceState(null, '', newUrl);
   }, [pathname, taskIdFromUrl]);
 
-  if (!projectMetadata) {
+  if (metadataAccess.projectId === projectId && metadataAccess.status === 'denied') {
+    return <div role="alert">{t('projectDetail.permissionDenied', { defaultValue: 'You do not have permission to view this project.' })}</div>;
+  }
+  if (!projectId || metadataAccess.projectId !== projectId || metadataAccess.status === 'loading' || !projectMetadata) {
     return <div>{t('projectDetail.loading')}</div>;
   }
 
   return (
     <TaskShareActionsProvider>
     <TaskSelectionProvider>
-    <div>
+    <RecordPage>
       <ProjectInfo
         project={projectMetadata.project}
         phases={projectMetadata.phases}
         contact={projectMetadata.contact}
         assignedUser={projectMetadata.assignedUser || undefined}
         users={projectMetadata.users}
-        clients={projectMetadata.clients}
         onAssignedUserChange={handleAssignedUserChange}
         onContactChange={handleContactChange}
         onProjectUpdate={handleProjectUpdate}
@@ -190,13 +225,13 @@ export default function ProjectPage({ params }: { params: Promise<{ id: string }
         projectTags={projectTags}
         allTagTexts={allTagTexts}
         onTagsChange={setProjectTags}
+        freezeProjectEdit={screen.freezeProjectEdit}
       />
       <ProjectDetail
         project={projectMetadata.project}
         phases={projectMetadata.phases}
         statuses={projectMetadata.statuses}
         users={projectMetadata.users}
-        clients={projectMetadata.clients}
         onTagsUpdate={handleTagsUpdate}
         initialTaskId={taskIdFromUrl}
         initialPhaseId={phaseIdFromUrl}
@@ -204,7 +239,7 @@ export default function ProjectPage({ params }: { params: Promise<{ id: string }
         onUrlUpdate={handleUrlUpdate}
         statusRefreshKey={statusRefreshKey}
       />
-    </div>
+    </RecordPage>
     </TaskSelectionProvider>
     </TaskShareActionsProvider>
   );

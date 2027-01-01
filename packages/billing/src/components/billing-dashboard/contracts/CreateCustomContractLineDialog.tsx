@@ -1,23 +1,27 @@
 'use client';
 
 
+import { SUPPORTED_CONTRACT_CADENCE_FREQUENCIES } from '@shared/billingClients/clientCadenceFrequencyRule';
 import { resolveUnitOfMeasure } from '@alga-psa/core/unitOfMeasure';
 import React, { useState, useEffect } from 'react';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Label } from '@alga-psa/ui/components/Label';
+import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Input } from '@alga-psa/ui/components/Input';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { Switch } from '@alga-psa/ui/components/Switch';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { createCustomContractLine, CreateCustomContractLineInput, CustomContractLineServiceConfig } from '@alga-psa/billing/actions/contractLinePresetActions';
-import { Package, Clock, Activity, Plus, X, Coins, Layers } from 'lucide-react';
-import { useBillingFrequencyOptions } from '@alga-psa/billing/hooks/useBillingEnumOptions';
+import { Package, Clock, Activity, X, Coins, Layers } from 'lucide-react';
 import { SwitchWithLabel } from '@alga-psa/ui/components/SwitchWithLabel';
+import { DatePicker } from '@alga-psa/ui/components/DatePicker';
+import { dateFromString, dateToString } from '@alga-psa/ui/lib/dateInput';
 import { BucketOverlayFields } from './BucketOverlayFields';
 import { BucketOverlayInput } from './ContractWizard';
 import { ServiceCatalogPicker } from './ServiceCatalogPicker';
-import { reindexRateInputs } from '../../../lib/serviceRateInputs';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { BillingTimingField } from './BillingTimingField';
 import { useCurrencyFormat } from '@alga-psa/ui/lib';
@@ -31,6 +35,9 @@ import { UsageServiceConfigPanel } from '../service-configurations/UsageServiceC
 import { FixedServiceConfigPanel } from '../service-configurations/FixedServiceConfigPanel';
 import type { IContractLineServiceRateTier } from '@alga-psa/types';
 import { useClientBillingSchedule } from '../../../hooks/useClientBillingSchedule';
+import { ClientCadenceClientUnassignedNotice, ClientCadenceCycleUnavailableNotice, ClientCadenceFrequencyNotice, useClientCadencePeriodRateLabel, useFormatClientBillingCycleLabel } from './ClientCadenceFrequencyNotice';
+import { DEFAULT_HOURLY_MINUTES } from '../../../constants/billing';
+import { wholeMinutes } from '../../../lib/billing/compute/hourlyTerms';
 import { ArrearsFirstInvoiceHint } from './ArrearsFirstInvoiceHint';
 import { PrepaidBlockConfigFields } from './PrepaidBlockConfigFields';
 import {
@@ -67,22 +74,39 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
   onCreated,
 }) => {
   const { t } = useTranslation('msp/contracts');
-  const { money: formatMoney, symbol: currencySymbol } = useCurrencyFormat();
+  const { money: formatMoney } = useCurrencyFormat();
   const money = (cents: number) => formatMoney(cents, currencyCode);
-  const symbol = () => currencySymbol(currencyCode);
-  const billingFrequencyOptions = useBillingFrequencyOptions();
+  const formatFrequency = useFormatClientBillingCycleLabel();
   const [planName, setPlanName] = useState('');
   const [planType, setPlanType] = useState<PlanType | null>(null);
   const [billingFrequency, setBillingFrequency] = useState<string>('monthly');
   const [billingTiming, setBillingTiming] = useState<'arrears' | 'advance'>('arrears');
-  const { schedule: clientSchedule } = useClientBillingSchedule(clientId, isOpen && !!contractStartDate);
+  // Loaded whenever the dialog is open: a client-cadence line bills once per
+  // CLIENT billing period, on the cycle of the profile that invoices it when
+  // that one has its own. The cycle is both the first-invoice input and the
+  // frequency this dialog persists.
+  const { schedule: ownClientSchedule, newLineSchedule: clientSchedule, isLoading: isClientScheduleLoading } =
+    useClientBillingSchedule(clientId, isOpen, { contractId });
+  const clientBillingCycle = clientSchedule?.billingCycle ?? null;
+  // The dialog has always created lines that invoice on the client's schedule.
+  // Choosing the contract's own schedule is what unlocks a frequency choice.
+  const [cadenceOwner, setCadenceOwner] = useState<'client' | 'contract'>('client');
+  const followsClientSchedule = cadenceOwner === 'client';
+  const isClientCycleUnknown = followsClientSchedule && (isClientScheduleLoading || !clientBillingCycle);
+  const clientPeriodRateLabel = useClientCadencePeriodRateLabel(clientBillingCycle);
+  useEffect(() => {
+    if (followsClientSchedule && clientBillingCycle && billingFrequency !== clientBillingCycle) {
+      setBillingFrequency(clientBillingCycle);
+    } else if (!followsClientSchedule && !(SUPPORTED_CONTRACT_CADENCE_FREQUENCIES as readonly string[]).includes(billingFrequency)) {
+      setBillingFrequency('monthly');
+    }
+  }, [followsClientSchedule, clientBillingCycle, billingFrequency]);
   const [invoiceLineDescription, setInvoiceLineDescription] = useState('');
   const [startDate, setStartDate] = useState<string>('');
   const [endDate, setEndDate] = useState<string>('');
 
   // Fixed plan state
   const [baseRate, setBaseRate] = useState<number | undefined>(undefined);
-  const [baseRateInput, setBaseRateInput] = useState<string>('');
   const [billingCycleAlignment, setBillingCycleAlignment] = useState<'start' | 'end' | 'prorated'>('start');
   const [enableProration, setEnableProration] = useState<boolean>(false);
 
@@ -94,7 +118,6 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
     hourly_rate: number | undefined;
     bucket_overlay?: BucketOverlayInput | null;
   }>>([]);
-  const [hourlyServiceRateInputs, setHourlyServiceRateInputs] = useState<Record<number, string>>({});
   const [usageServices, setUsageServices] = useState<Array<{
     service_id: string;
     service_name: string;
@@ -106,13 +129,14 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
     rate_tiers: IContractLineServiceRateTier[];
     bucket_overlay?: BucketOverlayInput | null;
   }>>([]);
-  const [usageServiceRateInputs, setUsageServiceRateInputs] = useState<Record<number, string>>({});
 
   const [prepaidBlockDraft, setPrepaidBlockDraft] = useState<PrepaidBlockConfigDraft>(emptyPrepaidBlockDraft());
 
-  // Hourly plan state
-  const [minimumBillableTime, setMinimumBillableTime] = useState<number | undefined>(undefined);
-  const [roundUpToNearest, setRoundUpToNearest] = useState<number | undefined>(undefined);
+  // Hourly plan state. Prefilled with the shared default so the terms the line
+  // will bill under are on screen; a cleared field is an explicit 0 ("none"),
+  // never a silent 15.
+  const [minimumBillableTime, setMinimumBillableTime] = useState<number>(DEFAULT_HOURLY_MINUTES);
+  const [roundUpToNearest, setRoundUpToNearest] = useState<number>(DEFAULT_HOURLY_MINUTES);
 
   const [validationErrors, setValidationErrors] = useState<string[]>([]);
   const [hasAttemptedSubmit, setHasAttemptedSubmit] = useState(false);
@@ -158,7 +182,7 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
     const errors: string[] = [];
     if (!planName.trim()) {
       errors.push(t('createCustomLine.validation.contractLineNameRequired', {
-        defaultValue: 'Contract Line Name is required',
+        defaultValue: 'Contract line name is required',
       }));
     }
     if (!billingFrequency) {
@@ -168,7 +192,7 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
     }
     if (!planType) {
       errors.push(t('createCustomLine.validation.contractLineTypeRequired', {
-        defaultValue: 'Contract Line Type is required',
+        defaultValue: 'Contract line type is required',
       }));
     }
 
@@ -256,6 +280,7 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isClientCycleUnknown) return;
     setHasAttemptedSubmit(true);
     const errors = validateForm();
     if (errors.length > 0) {
@@ -334,7 +359,8 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
       const input: CreateCustomContractLineInput = {
         contract_line_name: planName,
         contract_line_type: planType === 'PrepaidBlock' ? 'Hourly' : planType!,
-        billing_frequency: billingFrequency,
+        billing_frequency: followsClientSchedule ? clientBillingCycle! : billingFrequency,
+        cadence_owner: cadenceOwner,
         billing_timing: planType === 'Fixed' ? billingTiming : 'arrears',
         invoice_line_description: invoiceLineDescription.trim() || null,
         start_date: startDate || null,
@@ -346,8 +372,8 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
           billing_cycle_alignment: billingCycleAlignment,
         } : {}),
         ...(planType === 'Hourly' || planType === 'PrepaidBlock' ? {
-          minimum_billable_time: minimumBillableTime ?? 15,
-          round_up_to_nearest: roundUpToNearest ?? 15,
+          minimum_billable_time: minimumBillableTime,
+          round_up_to_nearest: roundUpToNearest,
         } : {}),
         ...(prepaidBlockInput ? { prepaid_block: prepaidBlockInput } : {}),
       };
@@ -375,23 +401,25 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
   const resetForm = () => {
     setPlanName('');
     setPlanType(null);
+    // The dialog stays mounted between openings, so the cadence has to come
+    // back to the client's schedule with everything else: a retained
+    // 'contract' owner would put the next line on contract anniversary with
+    // the reset 'monthly' frequency, which nobody asked for.
+    setCadenceOwner('client');
     setBillingFrequency('monthly');
     setBillingTiming('arrears');
     setInvoiceLineDescription('');
     setStartDate('');
     setEndDate('');
     setBaseRate(undefined);
-    setBaseRateInput('');
     setEnableProration(false);
     setBillingCycleAlignment('start');
-    setMinimumBillableTime(undefined);
-    setRoundUpToNearest(undefined);
+    setMinimumBillableTime(DEFAULT_HOURLY_MINUTES);
+    setRoundUpToNearest(DEFAULT_HOURLY_MINUTES);
     setPrepaidBlockDraft(emptyPrepaidBlockDraft());
     setFixedServices([]);
     setHourlyServices([]);
-    setHourlyServiceRateInputs({});
     setUsageServices([]);
-    setUsageServiceRateInputs({});
     setValidationErrors([]);
     setHasAttemptedSubmit(false);
   };
@@ -418,12 +446,12 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
     };
 
     return (
-      <div className="space-y-4">
+      <div className="space-y-field">
         <Alert variant="info">
           <AlertDescription className="text-sm">
             <strong>
               {t('createCustomLine.fixedServicesAlertHeading', {
-                defaultValue: 'Fixed Fee Services',
+                defaultValue: 'Fixed fee services',
               })}
               :
             </strong>{' '}
@@ -436,18 +464,18 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
           </AlertDescription>
         </Alert>
 
-        <div className="space-y-4">
-          <Label className="flex items-center gap-2">
+        <div className="space-y-field">
+          <Label className="flex items-center gap-toolbar">
             <Package className="h-4 w-4" />
             {t('createCustomLine.servicesAndProductsLabel', {
-              defaultValue: 'Services & Products',
+              defaultValue: 'Services & products',
             })}
           </Label>
 
           {fixedServices.map((service, index) => (
-            <div key={index} className="flex items-start gap-3 p-4 border border-[rgb(var(--color-border-200))] rounded-md bg-muted">
-              <div className="flex-1 space-y-3">
-                <div className="space-y-2">
+            <div key={index} className="flex items-start gap-field p-tile border border-[rgb(var(--color-border-200))] rounded-md bg-muted">
+              <div className="flex-1 space-y-field">
+                <div className="space-y-label">
                   <Label htmlFor={`fixed-service-${index}`} className="text-sm">
                     {t('createCustomLine.itemLabel', {
                       defaultValue: 'Item {{index}}',
@@ -474,20 +502,19 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
                   />
                 </div>
 
-                <div className="space-y-2">
+                <div className="space-y-label">
                   <Label htmlFor={`quantity-${index}`} className="text-sm">
                     {t(service.pricing_basis === 'unit' ? 'createCustomLine.recurringQuantity' : 'createCustomLine.allocationQuantity', {
                       defaultValue: service.pricing_basis === 'unit' ? 'Recurring quantity' : 'Allocation quantity',
                     })}
                   </Label>
-                  <Input
+                  <NumericInput
                     id={`quantity-${index}`}
-                    type="number"
-                    value={service.quantity}
-                    onChange={(e) => handleQuantityChange(index, Number(e.target.value))}
-                    min="0"
-                    onWheel={(e) => (e.target as HTMLInputElement).blur()}
                     className="w-24"
+                    maxDecimals={0}
+                    min={0}
+                    value={service.quantity}
+                    onChange={(quantity) => handleQuantityChange(index, quantity ?? 0)}
                   />
                 </div>
                 <FixedServiceConfigPanel
@@ -520,32 +547,28 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
                 variant="ghost"
                 size="sm"
                 onClick={() => handleRemoveFixedService(index)}
-                className="mt-8 text-destructive hover:text-destructive hover:bg-destructive/10"
+                className="mt-6 text-destructive hover:text-destructive hover:bg-destructive/10"
               >
                 <X className="h-4 w-4" />
               </Button>
             </div>
           ))}
 
-          <Button
+          <CreateButton
             id="add-fixed-service-button"
             type="button"
             variant="outline"
             onClick={handleAddFixedService}
             className="w-full"
-          >
-            <Plus className="h-4 w-4 mr-2" />
-            {t('createCustomLine.addItem', {
-              defaultValue: 'Add Item',
-            })}
-          </Button>
+            label={t('createCustomLine.addItem', { defaultValue: 'Add item' })}
+          />
         </div>
 
         {fixedServices.length === 0 && (
-          <div className="p-4 bg-muted border border-[rgb(var(--color-border-200))] rounded-md">
+          <div className="p-tile bg-muted border border-[rgb(var(--color-border-200))] rounded-md">
             <p className="text-sm text-muted-foreground text-center">
               {t('createCustomLine.noFixedItems', {
-                defaultValue: 'No fixed fee items added yet. Click "Add Item" above to get started.',
+                defaultValue: 'No fixed fee items added yet. Click "Add item" above to get started.',
               })}
             </p>
           </div>
@@ -562,7 +585,6 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
     const handleRemoveHourlyService = (index: number) => {
       const newServices = hourlyServices.filter((_, i) => i !== index);
       setHourlyServices(newServices);
-      setHourlyServiceRateInputs((prev) => reindexRateInputs(prev, index));
     };
 
     const handleHourlyRateChange = (index: number, rate: number) => {
@@ -572,12 +594,12 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
     };
 
     return (
-      <div className="space-y-4">
+      <div className="space-y-field">
         <Alert variant="info">
           <AlertDescription className="text-sm">
             <strong>
               {t('createCustomLine.hourlyServicesAlertHeading', {
-                defaultValue: 'Hourly Services',
+                defaultValue: 'Hourly services',
               })}
               :
             </strong>{' '}
@@ -589,60 +611,61 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
 
         {hourlyServices.length > 0 && (
           <>
-            <div className="space-y-2">
-              <Label htmlFor="minimum-billable-time" className="flex items-center gap-2">
+            <div className="space-y-label">
+              <Label htmlFor="minimum-billable-time" className="flex items-center gap-toolbar">
                 <Clock className="h-4 w-4" />
                 {t('createCustomLine.minimumBillableTimeLabel', {
-                  defaultValue: 'Minimum Billable Time (minutes)',
+                  defaultValue: 'Minimum billable time (minutes)',
                 })}
               </Label>
-              <Input
+              <NumericInput
                 id="minimum-billable-time"
-                type="number"
-                value={minimumBillableTime || ''}
-                onChange={(e) => setMinimumBillableTime(parseInt(e.target.value) || undefined)}
-                placeholder="15"
-                min="0"
-                step="15"
-                onWheel={(e) => (e.target as HTMLInputElement).blur()}
                 className="w-32"
+                maxDecimals={0}
+                min={0}
+                step={15}
+                value={minimumBillableTime || undefined}
+                onChange={(minutes) => setMinimumBillableTime(wholeMinutes(minutes))}
               />
             </div>
 
-            <div className="space-y-2">
-              <Label htmlFor="round-up-to-nearest" className="flex items-center gap-2">
+            <div className="space-y-label">
+              <Label htmlFor="round-up-to-nearest" className="flex items-center gap-toolbar">
                 <Clock className="h-4 w-4" />
                 {t('createCustomLine.roundUpToNearestLabel', {
-                  defaultValue: 'Round Up To Nearest (minutes)',
+                  defaultValue: 'Round up to nearest (minutes)',
                 })}
               </Label>
-              <Input
+              <NumericInput
                 id="round-up-to-nearest"
-                type="number"
-                value={roundUpToNearest || ''}
-                onChange={(e) => setRoundUpToNearest(parseInt(e.target.value) || undefined)}
-                placeholder="15"
-                min="0"
-                step="15"
-                onWheel={(e) => (e.target as HTMLInputElement).blur()}
                 className="w-32"
+                maxDecimals={0}
+                min={0}
+                step={15}
+                value={roundUpToNearest || undefined}
+                onChange={(minutes) => setRoundUpToNearest(wholeMinutes(minutes))}
               />
+              <p className="text-xs text-muted-foreground">
+                {t('createCustomLine.hourlyTermsZeroHint', {
+                  defaultValue: 'Enter 0 for no minimum or no rounding.',
+                })}
+              </p>
             </div>
           </>
         )}
 
-        <div className="space-y-4">
-          <Label className="flex items-center gap-2">
+        <div className="space-y-field">
+          <Label className="flex items-center gap-toolbar">
             <Clock className="h-4 w-4" />
             {t('createCustomLine.hourlyServicesLabel', {
-              defaultValue: 'Hourly Services',
+              defaultValue: 'Hourly services',
             })}
           </Label>
 
           {hourlyServices.map((service, index) => (
-            <div key={index} className="flex items-start gap-3 p-4 border border-[rgb(var(--color-border-200))] rounded-md bg-muted">
-              <div className="flex-1 space-y-3">
-                <div className="space-y-2">
+            <div key={index} className="flex items-start gap-field p-tile border border-[rgb(var(--color-border-200))] rounded-md bg-muted">
+              <div className="flex-1 space-y-field">
+                <div className="space-y-label">
                   <Label htmlFor={`hourly-service-${index}`} className="text-sm">
                     {t('createCustomLine.serviceLabel', {
                       defaultValue: 'Service {{index}}',
@@ -661,12 +684,6 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
                         hourly_rate: item.default_rate || undefined
                       };
                       setHourlyServices(next);
-                      if (item.default_rate) {
-                        setHourlyServiceRateInputs((prev) => ({
-                          ...prev,
-                          [index]: (item.default_rate / 100).toFixed(2)
-                        }));
-                      }
                     }}
                     itemKinds={['service']}
                     placeholder={t('createCustomLine.selectServicePlaceholder', {
@@ -676,39 +693,19 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
                   />
                 </div>
 
-                <div className="space-y-2">
-                  <Label htmlFor={`hourly-rate-${index}`} className="text-sm flex items-center gap-2">
+                <div className="space-y-label">
+                  <Label htmlFor={`hourly-rate-${index}`} className="text-sm flex items-center gap-toolbar">
                     <Coins className="h-3 w-3" />
                     {t('createCustomLine.hourlyRateLabel', {
-                      defaultValue: 'Hourly Rate',
+                      defaultValue: 'Hourly rate',
                     })}
                   </Label>
-                  <Input
-                    leadingAdornment={symbol()}
+                  <CurrencyInput
                     id={`hourly-rate-${index}`}
-                    type="text"
-                    inputMode="decimal"
-                    value={hourlyServiceRateInputs[index] || ''}
-                    onChange={(e) => {
-                      const value = e.target.value.replace(/[^0-9.]/g, '');
-                      const decimalCount = (value.match(/\./g) || []).length;
-                      if (decimalCount <= 1) {
-                        setHourlyServiceRateInputs(prev => ({ ...prev, [index]: value }));
-                      }
-                    }}
-                    onBlur={() => {
-                      const inputValue = hourlyServiceRateInputs[index] || '';
-                      if (inputValue.trim() === '' || inputValue === '.') {
-                        setHourlyServiceRateInputs(prev => ({ ...prev, [index]: '' }));
-                        handleHourlyRateChange(index, 0);
-                      } else {
-                        const dollars = parseFloat(inputValue) || 0;
-                        const cents = Math.round(dollars * 100);
-                        handleHourlyRateChange(index, cents);
-                        setHourlyServiceRateInputs(prev => ({ ...prev, [index]: (cents / 100).toFixed(2) }));
-                      }
-                    }}
-                    placeholder={t('createCustomLine.moneyPlaceholder', { defaultValue: '0.00' })}
+                    currencyCode={currencyCode}
+                    min={0}
+                    value={service.hourly_rate ? service.hourly_rate / 100 : undefined}
+                    onChange={(rate) => handleHourlyRateChange(index, Math.round((rate ?? 0) * 100))}
                   />
                   <p className="text-xs text-muted-foreground">
                     {service.hourly_rate
@@ -724,7 +721,7 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
 
                 {/* Bucket Overlay Section: not offered on Prepaid Block lines (one ledger: hour blocks) */}
                 {planType !== 'PrepaidBlock' && (
-                <div className="space-y-3 pt-3 border-t border-dashed border-[rgb(var(--color-border-200))]">
+                <div className="space-y-field pt-block border-t border-dashed border-[rgb(var(--color-border-200))]">
                   <SwitchWithLabel
                     label={t('createCustomLine.addBucketOfHours', {
                       defaultValue: 'Add bucket of hours',
@@ -778,32 +775,28 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
                 variant="ghost"
                 size="sm"
                 onClick={() => handleRemoveHourlyService(index)}
-                className="mt-8 text-destructive hover:text-destructive hover:bg-destructive/10"
+                className="mt-6 text-destructive hover:text-destructive hover:bg-destructive/10"
               >
                 <X className="h-4 w-4" />
               </Button>
             </div>
           ))}
 
-          <Button
+          <CreateButton
             id="add-hourly-service-button"
             type="button"
             variant="outline"
             onClick={handleAddHourlyService}
             className="w-full"
-          >
-            <Plus className="h-4 w-4 mr-2" />
-            {t('createCustomLine.addHourlyService', {
-              defaultValue: 'Add Hourly Service',
-            })}
-          </Button>
+            label={t('createCustomLine.addHourlyService', { defaultValue: 'Add hourly service' })}
+          />
         </div>
 
         {hourlyServices.length === 0 && (
-          <div className="p-4 bg-muted border border-[rgb(var(--color-border-200))] rounded-md">
+          <div className="p-tile bg-muted border border-[rgb(var(--color-border-200))] rounded-md">
             <p className="text-sm text-muted-foreground text-center">
               {t('createCustomLine.noHourlyServices', {
-                defaultValue: 'No hourly services added yet. Click "Add Hourly Service" above to get started.',
+                defaultValue: 'No hourly services added yet. Click "Add hourly service" above to get started.',
               })}
             </p>
           </div>
@@ -820,7 +813,6 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
     const handleRemoveUsageService = (index: number) => {
       const newServices = usageServices.filter((_, i) => i !== index);
       setUsageServices(newServices);
-      setUsageServiceRateInputs((prev) => reindexRateInputs(prev, index));
     };
 
     const handleUsageRateChange = (index: number, rate: number) => {
@@ -830,12 +822,12 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
     };
 
     return (
-      <div className="space-y-4">
+      <div className="space-y-field">
         <Alert variant="info">
           <AlertDescription className="text-sm">
             <strong>
               {t('createCustomLine.usageServicesAlertHeading', {
-                defaultValue: 'Usage-Based Services',
+                defaultValue: 'Usage-based services',
               })}
               :
             </strong>{' '}
@@ -845,18 +837,18 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
           </AlertDescription>
         </Alert>
 
-        <div className="space-y-4">
-          <Label className="flex items-center gap-2">
+        <div className="space-y-field">
+          <Label className="flex items-center gap-toolbar">
             <Activity className="h-4 w-4" />
             {t('createCustomLine.usageServicesLabel', {
-              defaultValue: 'Usage-Based Services',
+              defaultValue: 'Usage-based services',
             })}
           </Label>
 
           {usageServices.map((service, index) => (
-            <div key={index} className="flex items-start gap-3 p-4 border border-[rgb(var(--color-border-200))] rounded-md bg-muted">
-              <div className="flex-1 space-y-3">
-                <div className="space-y-2">
+            <div key={index} className="flex items-start gap-field p-tile border border-[rgb(var(--color-border-200))] rounded-md bg-muted">
+              <div className="flex-1 space-y-field">
+                <div className="space-y-label">
                   <Label htmlFor={`usage-service-${index}`} className="text-sm">
                     {t('createCustomLine.serviceLabel', {
                       defaultValue: 'Service {{index}}',
@@ -876,12 +868,6 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
                         unit_of_measure: item.unit_of_measure || resolveUnitOfMeasure({ fallback: 'C62' }).label
                       };
                       setUsageServices(next);
-                      if (item.default_rate) {
-                        setUsageServiceRateInputs((prev) => ({
-                          ...prev,
-                          [index]: (item.default_rate / 100).toFixed(2)
-                        }));
-                      }
                     }}
                     itemKinds={['service']}
                     placeholder={t('createCustomLine.selectServicePlaceholder', {
@@ -891,40 +877,20 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
                   />
                 </div>
 
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="space-y-2">
-                    <Label htmlFor={`unit-rate-${index}`} className="text-sm flex items-center gap-2">
+                <div className="grid grid-cols-2 gap-field">
+                  <div className="space-y-label">
+                    <Label htmlFor={`unit-rate-${index}`} className="text-sm flex items-center gap-toolbar">
                       <Coins className="h-3 w-3" />
                       {t('createCustomLine.ratePerUnitLabel', {
-                        defaultValue: 'Rate per Unit',
+                        defaultValue: 'Rate per unit',
                       })}
                     </Label>
-                    <Input
-                      leadingAdornment={symbol()}
+                    <CurrencyInput
                       id={`unit-rate-${index}`}
-                      type="text"
-                      inputMode="decimal"
-                      value={usageServiceRateInputs[index] || ''}
-                      onChange={(e) => {
-                        const value = e.target.value.replace(/[^0-9.]/g, '');
-                        const decimalCount = (value.match(/\./g) || []).length;
-                        if (decimalCount <= 1) {
-                          setUsageServiceRateInputs(prev => ({ ...prev, [index]: value }));
-                        }
-                      }}
-                      onBlur={() => {
-                        const inputValue = usageServiceRateInputs[index] || '';
-                        if (inputValue.trim() === '' || inputValue === '.') {
-                          setUsageServiceRateInputs(prev => ({ ...prev, [index]: '' }));
-                          handleUsageRateChange(index, 0);
-                        } else {
-                          const dollars = parseFloat(inputValue) || 0;
-                          const cents = Math.round(dollars * 100);
-                          handleUsageRateChange(index, cents);
-                          setUsageServiceRateInputs(prev => ({ ...prev, [index]: (cents / 100).toFixed(2) }));
-                        }
-                      }}
-                      placeholder={t('createCustomLine.moneyPlaceholder', { defaultValue: '0.00' })}
+                      currencyCode={currencyCode}
+                      min={0}
+                      value={service.unit_rate ? service.unit_rate / 100 : undefined}
+                      onChange={(rate) => handleUsageRateChange(index, Math.round((rate ?? 0) * 100))}
                     />
                     <p className="text-xs text-muted-foreground">
                       {service.unit_rate
@@ -942,6 +908,7 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
                 </div>
                 <UsageServiceConfigPanel
                   idPrefix={`custom-usage-${index}-`}
+                  currencyCode={currencyCode}
                   configuration={service}
                   rateTiers={service.rate_tiers}
                   onConfigurationChange={updates => setUsageServices(current => current.map((item, i) => i === index ? { ...item, ...updates, measurement_mode: updates.measurement_mode ?? item.measurement_mode, minimum_usage: updates.minimum_usage ?? item.minimum_usage } : item))}
@@ -950,7 +917,7 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
                 />
 
                 {/* Bucket Overlay Section */}
-                <div className="space-y-3 pt-3 border-t border-dashed border-[rgb(var(--color-border-200))]">
+                <div className="space-y-field pt-block border-t border-dashed border-[rgb(var(--color-border-200))]">
                   <SwitchWithLabel
                     label={t('createCustomLine.addBucketOfConsumption', {
                       defaultValue: 'Add bucket of consumption',
@@ -1004,32 +971,28 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
                 variant="ghost"
                 size="sm"
                 onClick={() => handleRemoveUsageService(index)}
-                className="mt-8 text-destructive hover:text-destructive hover:bg-destructive/10"
+                className="mt-6 text-destructive hover:text-destructive hover:bg-destructive/10"
               >
                 <X className="h-4 w-4" />
               </Button>
             </div>
           ))}
 
-          <Button
+          <CreateButton
             id="add-usage-service-button"
             type="button"
             variant="outline"
             onClick={handleAddUsageService}
             className="w-full"
-          >
-            <Plus className="h-4 w-4 mr-2" />
-            {t('createCustomLine.addUsageService', {
-              defaultValue: 'Add Usage-Based Service',
-            })}
-          </Button>
+            label={t('createCustomLine.addUsageService', { defaultValue: 'Add usage-based service' })}
+          />
         </div>
 
         {usageServices.length === 0 && (
-          <div className="p-4 bg-muted border border-[rgb(var(--color-border-200))] rounded-md">
+          <div className="p-tile bg-muted border border-[rgb(var(--color-border-200))] rounded-md">
             <p className="text-sm text-muted-foreground text-center">
               {t('createCustomLine.noUsageServices', {
-                defaultValue: 'No usage-based services added yet. Click "Add Usage-Based Service" above to get started.',
+                defaultValue: 'No usage-based services added yet. Click "Add usage-based service" above to get started.',
               })}
             </p>
           </div>
@@ -1042,10 +1005,10 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
     <Dialog
       isOpen={isOpen}
       onClose={onClose}
-      title={t('createCustomLine.title', { defaultValue: 'Create Custom Contract Line' })}
+      title={t('createCustomLine.title', { defaultValue: 'Create custom contract line' })}
       className="max-w-3xl"
       footer={(
-        <div className="flex justify-end space-x-2">
+        <div className="flex justify-end space-x-toolbar">
           <Button id="custom-contract-line-cancel" variant="outline" onClick={onClose}>
             {t('common.actions.cancel', { defaultValue: 'Cancel' })}
           </Button>
@@ -1053,27 +1016,38 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
             id="custom-contract-line-submit"
             type="button"
             onClick={() => (document.getElementById('custom-contract-line-form') as HTMLFormElement | null)?.requestSubmit()}
-            disabled={isSaving}
+            disabled={isSaving || isClientCycleUnknown}
             className={!planName.trim() || !planType || !billingFrequency ? 'opacity-50' : ''}
           >
             {isSaving
               ? t('createCustomLine.creating', { defaultValue: 'Creating...' })
-              : t('createCustomLine.create', { defaultValue: 'Create Contract Line' })}
+              : t('createCustomLine.create', { defaultValue: 'Create contract line' })}
           </Button>
         </div>
       )}
     >
       <DialogContent>
-        <form id="custom-contract-line-form" onSubmit={handleSubmit} className="space-y-6" noValidate>
+        <form id="custom-contract-line-form" onSubmit={handleSubmit} className="space-y-block" noValidate>
+          {/* Save is disabled while the cycle is unknown, so the reason is said
+              here. An unassigned contract has no schedule to read at all, which
+              no administrator can grant: it gets its own sentence instead of the
+              billing-read-access one. */}
+          {isClientCycleUnknown && !isClientScheduleLoading && (
+            clientId ? (
+              <ClientCadenceCycleUnavailableNotice automationId="custom-contract-line-client-cycle-unavailable" />
+            ) : (
+              <ClientCadenceClientUnassignedNotice automationId="custom-contract-line-client-unassigned" />
+            )
+          )}
           {hasAttemptedSubmit && validationErrors.length > 0 && (
             <Alert variant="destructive">
               <AlertDescription>
-                <p className="font-medium mb-2">
+                <p className="font-medium mb-head">
                   {t('common.errors.validationPrefix', {
                     defaultValue: 'Please correct the following:',
                   })}
                 </p>
-                <ul className="list-disc list-inside space-y-1">
+                <ul className="list-disc list-inside space-y-fact">
                   {validationErrors.map((err, idx) => (
                     <li key={idx}>{err}</li>
                   ))}
@@ -1082,10 +1056,10 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
             </Alert>
           )}
 
-          <section className="space-y-4">
+          <section className="space-y-field">
             <div>
               <h3 className="text-lg font-semibold">
-                {t('createCustomLine.basicsTitle', { defaultValue: 'Contract Line Basics' })}
+                {t('createCustomLine.basicsTitle', { defaultValue: 'Contract line basics' })}
               </h3>
               <p className="text-sm text-muted-foreground">
                 {t('createCustomLine.basicsDescription', {
@@ -1093,10 +1067,10 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
                 })}
               </p>
             </div>
-            <div className="space-y-3">
+            <div className="space-y-field">
               <div>
                 <Label htmlFor="name">
-                  {t('createCustomLine.contractLineNameLabel', { defaultValue: 'Contract Line Name *' })}
+                  {t('createCustomLine.contractLineNameLabel', { defaultValue: 'Contract line name *' })}
                 </Label>
                 <Input
                   id="name"
@@ -1106,33 +1080,72 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
                     clearErrorIfSubmitted();
                   }}
                   placeholder={t('createCustomLine.contractLineNamePlaceholder', {
-                    defaultValue: 'e.g. Managed Support - Gold',
+                    defaultValue: 'e.g. Managed support - Gold',
                   })}
                   required
                   className={hasAttemptedSubmit && !planName.trim() ? 'border-red-500' : ''}
                 />
               </div>
               <div>
-                <Label htmlFor="frequency">
-                  {t('createCustomLine.billingFrequencyLabel', { defaultValue: 'Billing Frequency *' })}
+                <Label htmlFor="custom-line-cadence-owner">
+                  {t('billing.labels.cadenceOwner', { defaultValue: 'Cadence owner' })}
                 </Label>
                 <CustomSelect
-                  id="frequency"
-                  value={billingFrequency}
+                  id="custom-line-cadence-owner"
+                  value={cadenceOwner}
                   onValueChange={(value) => {
-                    setBillingFrequency(value);
+                    setCadenceOwner(value as 'client' | 'contract');
+                    if (value === 'contract' && !(SUPPORTED_CONTRACT_CADENCE_FREQUENCIES as readonly string[]).includes(billingFrequency)) {
+                      setBillingFrequency('monthly');
+                    }
                     clearErrorIfSubmitted();
                   }}
-                  options={billingFrequencyOptions}
-                  placeholder={t('createCustomLine.billingFrequencyPlaceholder', {
-                    defaultValue: 'Select billing frequency',
-                  })}
-                  className={hasAttemptedSubmit && !billingFrequency ? 'ring-1 ring-red-500' : ''}
+                  options={[
+                    {
+                      value: 'client',
+                      label: t('billing.cadenceOwner.client', { defaultValue: 'Client schedule' }),
+                    },
+                    {
+                      value: 'contract',
+                      label: t('billing.cadenceOwner.contract', { defaultValue: 'Contract anniversary' }),
+                    },
+                  ]}
                 />
               </div>
+              {/* Under the client's schedule the engine bills one client period
+                  at a time and never reads the line frequency, so it is read-only
+                  text naming the cycle instead of a choice that gets ignored. */}
+              {followsClientSchedule ? (
+                <ClientCadenceFrequencyNotice
+                  clientBillingCycle={clientBillingCycle}
+                  fromBillingProfile={clientSchedule?.billingCycle !== ownClientSchedule?.billingCycle}
+                  // The Cadence Owner select sits directly above this notice.
+                  pointerTarget="cadence-above"
+                  automationId="create-custom-line-client-cadence-frequency"
+                />
+              ) : (
+                <div>
+                  <Label htmlFor="frequency">
+                    {t('createCustomLine.billingFrequencyLabel', { defaultValue: 'Billing frequency *' })}
+                  </Label>
+                  <CustomSelect
+                    id="frequency"
+                    value={billingFrequency}
+                    onValueChange={(value) => {
+                      setBillingFrequency(value);
+                      clearErrorIfSubmitted();
+                    }}
+                    options={SUPPORTED_CONTRACT_CADENCE_FREQUENCIES.map((value) => ({ value, label: formatFrequency(value) }))}
+                    placeholder={t('createCustomLine.billingFrequencyPlaceholder', {
+                      defaultValue: 'Select billing frequency',
+                    })}
+                    className={hasAttemptedSubmit && !billingFrequency ? 'ring-1 ring-red-500' : ''}
+                  />
+                </div>
+              )}
               <div>
                 <Label htmlFor="billing-timing">
-                  {t('billing.labels.timing', { defaultValue: 'Billing Timing' })}
+                  {t('billing.labels.timing', { defaultValue: 'Billing timing' })}
                 </Label>
                 <BillingTimingField
                   lineType={planType ?? 'Fixed'}
@@ -1152,13 +1165,13 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
                     defaultValue: 'Printed on the invoice; defaults to the line name',
                   })}
                 />
-                <p className="text-xs text-muted-foreground mt-1">
+                <p className="text-xs text-muted-foreground mt-help">
                   {t('createCustomLine.invoiceTextHelp', {
                     defaultValue: 'This text prints verbatim on the recurring invoice line.',
                   })}
                 </p>
                 {planType === 'Fixed' && (
-                  <div className="mt-2">
+                  <div className="mt-head">
                     <ArrearsFirstInvoiceHint
                       id="create-custom-line-first-invoice-hint"
                       lineType="Fixed"
@@ -1171,37 +1184,37 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
                   </div>
                 )}
               </div>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-2 gap-field">
                 <div>
                   <Label htmlFor="line-start-date">
                     {t('createCustomLine.startDateLabel', { defaultValue: 'Line start date' })}
                   </Label>
-                  <Input
+                  <DatePicker
                     id="line-start-date"
-                    type="date"
-                    value={startDate}
-                    onChange={(e) => setStartDate(e.target.value)}
+                    clearable
+                    value={dateFromString(startDate)}
+                    onChange={(date) => setStartDate(dateToString(date))}
                   />
                 </div>
                 <div>
                   <Label htmlFor="line-end-date">
                     {t('createCustomLine.endDateLabel', { defaultValue: 'Line end date' })}
                   </Label>
-                  <Input
+                  <DatePicker
                     id="line-end-date"
-                    type="date"
-                    value={endDate}
-                    onChange={(e) => setEndDate(e.target.value)}
+                    clearable
+                    value={dateFromString(endDate)}
+                    onChange={(date) => setEndDate(dateToString(date))}
                   />
                 </div>
               </div>
             </div>
           </section>
 
-          <section className="space-y-4">
+          <section className="space-y-block">
             <div>
               <h3 className="text-lg font-semibold">
-                {t('createCustomLine.chooseBillingModel', { defaultValue: 'Choose a Billing Model *' })}
+                {t('createCustomLine.chooseBillingModel', { defaultValue: 'Choose a billing model *' })}
               </h3>
               <p className="text-sm text-muted-foreground">
                 {t('createCustomLine.chooseBillingModelDescription', {
@@ -1209,11 +1222,11 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
                 })}
               </p>
             </div>
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
+            <div className="grid grid-cols-1 gap-block md:grid-cols-2 lg:grid-cols-4">
               {([
                 {
                   key: 'Fixed' as PlanType,
-                  title: t('createCustomLine.billingModel.fixedTitle', { defaultValue: 'Fixed Fee' }),
+                  title: t('createCustomLine.billingModel.fixedTitle', { defaultValue: 'Fixed fee' }),
                   description: t('createCustomLine.billingModel.fixedSemantics', {
                     defaultValue: 'Bill a bundle price or recurring quantity × unit rate every period.',
                   }),
@@ -1231,7 +1244,7 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
                 },
                 {
                   key: 'PrepaidBlock' as PlanType,
-                  title: t('createCustomLine.billingModel.prepaidBlockTitle', { defaultValue: 'Prepaid Block' }),
+                  title: t('createCustomLine.billingModel.prepaidBlockTitle', { defaultValue: 'Prepaid block' }),
                   description: t('createCustomLine.billingModel.prepaidBlockDescription', {
                     defaultValue: 'Invoice a block of hours up front; time logged draws it down and the next block is invoiced when it runs out.',
                   }),
@@ -1240,7 +1253,7 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
                 },
                 {
                   key: 'Usage' as PlanType,
-                  title: t('createCustomLine.billingModel.usageTitle', { defaultValue: 'Usage-Based' }),
+                  title: t('createCustomLine.billingModel.usageTitle', { defaultValue: 'Usage-based' }),
                   description: t('createCustomLine.billingModel.usageDescription', {
                     defaultValue: 'Invoice for units consumed.',
                   }),
@@ -1259,14 +1272,14 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
                     }
                     clearErrorIfSubmitted();
                   }}
-                  className={`text-left p-4 border-2 rounded-lg transition-all focus:outline-none ${
+                  className={`text-left p-tile border-2 rounded-lg transition-all focus:outline-none ${
                     planType === key ? 'border-blue-500 bg-blue-50 dark:bg-blue-500/20 dark:border-blue-400' : 'border-[rgb(var(--color-border-200))] hover:border-blue-500 hover:bg-blue-50 dark:hover:bg-blue-500/15 dark:hover:border-blue-400'
                   }`}
                 >
-                  <div className="flex items-start gap-3">
+                  <div className="flex items-start gap-toolbar">
                     <Icon className={`h-8 w-8 mt-1 flex-shrink-0 ${accent}`} />
                     <div>
-                      <h4 className="font-semibold text-[rgb(var(--color-text-900))] mb-1">{title}</h4>
+                      <h4 className="font-semibold text-[rgb(var(--color-text-900))] mb-title">{title}</h4>
                       <p className="text-sm text-muted-foreground">{description}</p>
                     </div>
                   </div>
@@ -1276,10 +1289,10 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
           </section>
 
           {planType === 'Fixed' && (
-            <section className="space-y-4">
+            <section className="space-y-field">
               <div>
                 <h3 className="text-lg font-semibold">
-                  {t('createCustomLine.fixedServicesTitle', { defaultValue: 'Fixed Fee Services' })}
+                  {t('createCustomLine.fixedServicesTitle', { defaultValue: 'Fixed fee services' })}
                 </h3>
                 <p className="text-sm text-muted-foreground">
                   {t('createCustomLine.fixedServicesDescription', {
@@ -1291,35 +1304,21 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
 
               {fixedServices.some(service => service.pricing_basis === 'bundle') && (
                 <>
-                  <div className="space-y-2 pt-4 border-t">
-                    <Label htmlFor="base-rate">
-                      {t('createCustomLine.recurringBaseRateLabel', { defaultValue: 'Recurring Base Rate' })}
+                  <div className="space-y-label pt-field border-t">
+                    <Label htmlFor="base-rate" className="flex items-center gap-toolbar">
+                      {t('createCustomLine.recurringBaseRateLabel', { defaultValue: 'Recurring base rate' })}
+                      {followsClientSchedule ? (
+                        <span className="font-normal text-xs text-[rgb(var(--color-text-400))]">
+                          {clientPeriodRateLabel}
+                        </span>
+                      ) : null}
                     </Label>
-                    <Input
-                      leadingAdornment={symbol()}
+                    <CurrencyInput
                       id="base-rate"
-                      type="text"
-                      inputMode="decimal"
-                      value={baseRateInput}
-                      onChange={(e) => {
-                        const value = e.target.value.replace(/[^0-9.]/g, '');
-                        const decimalCount = (value.match(/\./g) || []).length;
-                        if (decimalCount <= 1) {
-                          setBaseRateInput(value);
-                        }
-                      }}
-                      onBlur={() => {
-                        if (baseRateInput.trim() === '' || baseRateInput === '.') {
-                          setBaseRateInput('');
-                          setBaseRate(undefined);
-                        } else {
-                          const dollars = parseFloat(baseRateInput) || 0;
-                          const cents = Math.round(dollars * 100);
-                          setBaseRate(cents);
-                          setBaseRateInput((cents / 100).toFixed(2));
-                        }
-                      }}
-                      placeholder={t('createCustomLine.moneyPlaceholder', { defaultValue: '0.00' })}
+                      currencyCode={currencyCode}
+                      min={0}
+                      value={baseRate === undefined ? undefined : baseRate / 100}
+                      onChange={(rate) => setBaseRate(rate === undefined ? undefined : Math.round(rate * 100))}
                     />
                     <p className="text-xs text-muted-foreground">
                       {t('createCustomLine.bundleBaseRateHelp', {
@@ -1328,11 +1327,11 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
                     </p>
                   </div>
 
-                  <div className="border border-[rgb(var(--color-border-200))] rounded-md p-4 bg-card space-y-3">
+                  <div className="border border-[rgb(var(--color-border-200))] rounded-md p-tile bg-card space-y-field">
                     <div className="flex items-center justify-between">
                       <Label htmlFor="enable-proration" className="font-medium text-[rgb(var(--color-text-800))]">
                         {t('createCustomLine.adjustForPartialPeriods', {
-                          defaultValue: 'Adjust for Partial Periods',
+                          defaultValue: 'Adjust for partial periods',
                         })}
                       </Label>
                       <Switch
@@ -1353,10 +1352,10 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
           )}
 
           {(planType === 'Hourly' || planType === 'PrepaidBlock') && (
-            <section className="space-y-4">
+            <section className="space-y-block">
               <div>
                 <h3 className="text-lg font-semibold">
-                  {t('createCustomLine.hourlyServicesTitle', { defaultValue: 'Hourly Services' })}
+                  {t('createCustomLine.hourlyServicesTitle', { defaultValue: 'Hourly services' })}
                 </h3>
                 <p className="text-sm text-muted-foreground">
                   {t('createCustomLine.hourlyServicesDescription', {
@@ -1369,10 +1368,10 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
           )}
 
           {planType === 'PrepaidBlock' && (
-            <section className="space-y-4" id="custom-line-prepaid-block-section">
+            <section className="space-y-field" id="custom-line-prepaid-block-section">
               <div>
                 <h3 className="text-lg font-semibold">
-                  {t('createCustomLine.prepaidBlockTitle', { defaultValue: 'Prepaid Block' })}
+                  {t('createCustomLine.prepaidBlockTitle', { defaultValue: 'Prepaid block' })}
                 </h3>
                 <p className="text-sm text-muted-foreground">
                   {t('createCustomLine.prepaidBlockDescription', {
@@ -1410,10 +1409,10 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
           )}
 
           {planType === 'Usage' && (
-            <section className="space-y-4">
+            <section className="space-y-block">
               <div>
                 <h3 className="text-lg font-semibold">
-                  {t('createCustomLine.usageServicesTitle', { defaultValue: 'Usage-Based Services' })}
+                  {t('createCustomLine.usageServicesTitle', { defaultValue: 'Usage-based services' })}
                 </h3>
                 <p className="text-sm text-muted-foreground">
                   {t('createCustomLine.usageServicesDescription', {

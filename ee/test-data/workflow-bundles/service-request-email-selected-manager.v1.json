@@ -1,0 +1,112 @@
+{
+  "format": "alga-psa.workflow-bundle",
+  "formatVersion": 1,
+  "exportedAt": "2026-12-07T00:00:00.000Z",
+  "workflows": [
+    {
+      "key": "template.service-request-email-selected-manager",
+      "metadata": {
+        "name": "Email the selected manager",
+        "description": "Triggers when a specific service request form settles and emails the contact chosen in the manager_contact_id lookup field. Replace the placeholder definitionId in the If condition with your published service request definition ID before publishing.",
+        "payloadSchemaRef": "payload.ServiceRequestSubmitted.v1",
+        "payloadSchemaMode": "pinned",
+        "pinnedPayloadSchemaRef": "payload.ServiceRequestSubmitted.v1",
+        "trigger": {
+          "type": "event",
+          "eventName": "SERVICE_REQUEST_SUBMITTED"
+        },
+        "isSystem": false,
+        "isVisible": true,
+        "isPaused": false,
+        "concurrencyLimit": null,
+        "autoPauseOnFailure": false,
+        "failureRateThreshold": null,
+        "failureRateMinRuns": null,
+        "retentionPolicyOverride": null
+      },
+      "dependencies": {
+        "actions": [
+          {
+            "actionId": "email.send",
+            "version": 1
+          }
+        ],
+        "nodeTypes": [
+          "action.call",
+          "control.if",
+          "control.return",
+          "state.set"
+        ],
+        "schemaRefs": [
+          "payload.ServiceRequestSubmitted.v1"
+        ]
+      },
+      "draft": {
+        "draftVersion": 1,
+        "definition": {
+          "id": "00000000-0000-4000-8000-00000000e501",
+          "version": 1,
+          "name": "Email the selected manager",
+          "description": "Triggers when a specific service request form settles and emails the contact chosen in the manager_contact_id lookup field. Replace the placeholder definitionId in the If condition with your published service request definition ID before publishing.",
+          "payloadSchemaRef": "payload.ServiceRequestSubmitted.v1",
+          "trigger": {
+            "type": "event",
+            "eventName": "SERVICE_REQUEST_SUBMITTED"
+          },
+          "steps": [
+            {
+              "id": "state-check-service-request",
+              "type": "state.set",
+              "config": {
+                "state": "CHECKING_SERVICE_REQUEST"
+              }
+            },
+            {
+              "id": "if-target-definition",
+              "type": "control.if",
+              "condition": {
+                "$expr": "payload.definitionId == '00000000-0000-4000-8000-000000000001' and len(toString(payload.answers.manager_contact_id)) > 0"
+              },
+              "then": [
+                {
+                  "id": "email-selected-manager",
+                  "type": "action.call",
+                  "config": {
+                    "actionId": "email.send",
+                    "version": 1,
+                    "inputMapping": {
+                      "contacts": {
+                        "$expr": "append([], payload.answers.manager_contact_id)"
+                      },
+                      "subject": {
+                        "$expr": "'Service request submitted: ' & payload.definitionName"
+                      },
+                      "text": {
+                        "$expr": "'A service request (' & payload.definitionName & ') was submitted with status ' & payload.executionStatus & (payload.createdTicketId ? ' (Ticket ID: ' & payload.createdTicketId & ')' : '') & '. Details: ' & coalesce(payload.answers.summary, payload.answers.notes, 'See ticket for details.')"
+                      },
+                      "on_no_recipients": "skip",
+                      "idempotency_key": {
+                        "$expr": "'service-request-email-selected-manager:' & payload.submissionId"
+                      }
+                    }
+                  }
+                },
+                {
+                  "id": "done",
+                  "type": "control.return"
+                }
+              ],
+              "else": [
+                {
+                  "id": "skip-other-definition",
+                  "type": "control.return"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "publishedVersions": []
+    }
+  ]
+}

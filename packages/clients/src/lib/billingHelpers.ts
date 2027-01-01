@@ -2,10 +2,14 @@
 
 import type { Knex } from 'knex';
 import { createTenantKnex, withTransaction, tenantDb } from '@alga-psa/db';
-import { resolveProductCode } from '@alga-psa/types';
+import { isMspPrincipalUserType, resolveProductCode } from '@alga-psa/types';
 import type { ResolvedTemplateAmounts } from '@alga-psa/shared/billingClients/templateAmounts';
 import { withAuth, withAuthCheck } from '@alga-psa/auth';
-import { hasPermission } from '@alga-psa/auth/rbac';import {
+import { hasPermission } from '@alga-psa/auth/rbac';
+import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
+import { assertCommercialReadPermission } from '@alga-psa/auth/lib/commercialAccess';
+import { catalogCostPolicyForUser } from '@alga-psa/auth/lib/catalogCostPolicy';
+import {
   getPrepaidBalanceAlertSettingsDb,
   updatePrepaidBalanceAlertSettingsDb,
   getPrepaidReplenishmentContractOverridesDb,
@@ -54,6 +58,7 @@ import {
   createService,
   updateService,
   deleteService,
+  canAccessCatalogDeletionDependencies,
   getServiceCategories,
   getServices,
   getServiceTypesForSelection,
@@ -206,11 +211,23 @@ export const updateClientBillingScheduleAsync = withAuth(async (
 });
 
 export const previewClientCadenceChangeAsync = withAuth(async (
-  _user,
+  user,
   { tenant },
   input: { clientId: string; billingCycle: BillingCycleType; anchor: BillingCycleAnchorSettingsInput }
 ): Promise<ClientCadenceChangePreview> => {
+  // Contract rates require MSP billing access; client scope only narrows it.
+  if (!isMspPrincipalUserType(user.user_type) || !await hasPermission(user, 'billing', 'read')) {
+    throw new Error('Permission denied: billing read required');
+  }
   const { knex } = await createTenantKnex();
+
+  // The preview reports how many of this client's contract lines follow the
+  // schedule and what one of them charges per period, so the actor's client
+  // scope has to reach the client: a client their bundle rules hide is not one
+  // whose contract amounts they may read.
+  if (!(await (await createClientScopeContext(knex, tenant, user)).permits('client', input.clientId))) {
+    throw new Error('Permission denied: you do not have access to this client’s billing.');
+  }
 
   // Read-only: computes how many unbilled periods would regenerate (and whether
   // billed periods are in range) without writing anything.
@@ -349,16 +366,19 @@ export const getServiceCategoriesAsync = withAuth(async (
 });
 
 export const getServicesAsync = withAuth(async (
-  _user,
+  user,
   { tenant },
   page: number = 1,
   pageSize: number = 999,
   options: ServiceListOptions = {}
 ): Promise<PaginatedServicesResponse> => {
+  await assertCommercialReadPermission(user);
+  const costPolicy = await catalogCostPolicyForUser(user);
   const { knex } = await createTenantKnex();
 
   return withTransaction(knex, async (trx: Knex.Transaction) => {
-    return getServices(trx, tenant, page, pageSize, options);
+    const result = await getServices(trx, tenant, page, pageSize, options);
+    return { ...result, services: result.services.map(costPolicy.project) };
   });
 });
 
@@ -388,15 +408,18 @@ export const updateServiceAsync = withAuth(async (
 });
 
 export const deleteServiceAsync = withAuth(async (
-  _user,
+  user,
   { tenant },
   serviceId: string
 ): Promise<void> => {
+  if (!await hasPermission(user, 'service', 'delete')) {
+    return permissionError('Permission denied: Cannot delete services', 'msp/service-catalog:errors.permissions.deleteServices');
+  }
   const { knex } = await createTenantKnex();
-
-  await withTransaction(knex, async (trx: Knex.Transaction) => {
-    await deleteService(trx, tenant, serviceId);
-  });
+  if (!await canAccessCatalogDeletionDependencies(knex, tenant, user)) {
+    return permissionError('Permission denied: Cannot delete services', 'msp/service-catalog:errors.permissions.deleteServices');
+  }
+  await deleteService(knex, tenant, serviceId, user.user_id);
 });
 
 export const getInvoiceTemplatesAsync = withAuth(async (
@@ -453,7 +476,7 @@ export const getPlanTypeDisplayAsync = withAuthCheck(async (
   return {
     Fixed: 'Fixed',
     Hourly: 'Hourly',
-    Usage: 'Usage Based',
+    Usage: 'Usage based',
   };
 });
 

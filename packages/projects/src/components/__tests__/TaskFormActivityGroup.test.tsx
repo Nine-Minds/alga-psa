@@ -210,10 +210,11 @@ describe('TaskForm "My group" host', () => {
     vi.mocked(getTaskResourcesAction).mockResolvedValue([{ assignment_id: 'a1', additional_user_id: 'user-b' }] as any);
   });
 
-  it('renders and does not throw without a cross-feature provider (AlgaDesk)', () => {
+  it('renders and does not throw without a cross-feature provider (AlgaDesk)', async () => {
     renderForm('edit', null);
+    await waitFor(() => expect(getTaskResourcesAction).toHaveBeenCalled());
     expect(screen.queryByTestId('group-control')).toBeNull();
-    expect(screen.getByText('Task Name *')).toBeTruthy();
+    expect(screen.getByText('Task name *')).toBeTruthy();
   });
 
   it('edit mode: renders the control in the task-name row with projectTask + task_id and saved-state key', async () => {
@@ -228,7 +229,7 @@ describe('TaskForm "My group" host', () => {
       const keys = renderActivityGroupControl.mock.calls.map((c) => (c[0] as any).assignmentKey);
       expect(keys).toContain('user-1|user-b');
     });
-    expect(screen.getByTestId('group-control').closest('div')!.textContent).toContain('Task Name *');
+    expect(screen.getByTestId('group-control').closest('div')!.textContent).toContain('Task name *');
   });
 
   it('create mode: never renders the control (no task id yet)', () => {

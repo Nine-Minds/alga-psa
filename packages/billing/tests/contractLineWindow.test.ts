@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import {
+  validateContractLineWindow,
   isValidDateOnly,
   normalizeContractLineDate,
   resolveContractLineBillingWindow,
@@ -17,8 +18,8 @@ describe('resolveContractLineBillingWindow', () => {
     ).toEqual({
       anchorStart: '2026-01-01',
       coverageStart: '2026-01-01',
-      inclusiveEnd: '2026-12-30',
-      coverageEndExclusive: '2026-12-31',
+      inclusiveEnd: '2026-12-31',
+      coverageEndExclusive: '2027-01-01',
     });
   });
 
@@ -68,8 +69,8 @@ describe('resolveContractLineBillingWindow', () => {
     ).toEqual({
       anchorStart: '2026-01-01',
       coverageStart: '2026-03-01',
-      inclusiveEnd: '2026-09-29',
-      coverageEndExclusive: '2026-09-30',
+      inclusiveEnd: '2026-09-30',
+      coverageEndExclusive: '2026-10-01',
     });
   });
 
@@ -128,6 +129,18 @@ describe('resolveContractLineBillingWindow', () => {
   });
 });
 
+describe('renewal handoff coverage', () => {
+  it('bills every day exactly once across an inclusive assignment handoff', () => {
+    const source = resolveContractLineBillingWindow({ start_date: '2026-01-01', end_date: '2026-12-31' }, {});
+    const successor = resolveContractLineBillingWindow({ start_date: '2027-01-01', end_date: '2027-12-31' }, {});
+    expect(source.inclusiveEnd).toBe('2026-12-31');
+    expect(source.coverageEndExclusive).toBe(successor.coverageStart);
+    for (const day of ['2026-12-30', '2026-12-31', '2027-01-01', '2027-01-02']) {
+      expect([source, successor].filter((w) => w.coverageStart! <= day && day < w.coverageEndExclusive!)).toHaveLength(1);
+    }
+  });
+});
+
 describe('date-only validation', () => {
   it('rejects impossible calendar dates the regex would accept', () => {
     expect(isValidDateOnly('2026-02-30')).toBe(false);
@@ -142,5 +155,22 @@ describe('date-only validation', () => {
     expect(normalizeContractLineDate(new Date(Date.UTC(2026, 3, 1)))).toBe('2026-04-01');
     expect(normalizeContractLineDate('2026-02-30')).toBeNull();
     expect(normalizeContractLineDate(null)).toBeNull();
+  });
+});
+
+describe('validateContractLineWindow assignment boundary', () => {
+  it.each([
+    ['2027-01-01', null],
+    ['2027-01-02', 'Line end date cannot be after the client contract ends.'],
+  ])('validates the exclusive line end %s against the inclusive assignment end', async (end, error) => {
+    const query: any = {
+      where: vi.fn().mockReturnThis(),
+      join: vi.fn().mockReturnThis(),
+      first: vi.fn().mockResolvedValue({ start_date: '2026-01-01', end_date: '2026-12-31' }),
+    };
+    const trx: any = Object.assign(vi.fn(() => query), { raw: vi.fn() });
+    expect(await validateContractLineWindow(trx, 'tenant', 'contract', {
+      start_date: '2026-12-31', end_date: end,
+    })).toBe(error);
   });
 });

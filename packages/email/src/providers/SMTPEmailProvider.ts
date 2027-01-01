@@ -4,6 +4,7 @@
 
 import nodemailer, { type Transporter } from 'nodemailer';
 import logger from '@alga-psa/core/logger';
+import { onWireMessageIdFields } from '../onWireMessageId';
 import {
   IEmailProvider,
   EmailMessage,
@@ -108,7 +109,7 @@ export class SMTPEmailProvider implements IEmailProvider {
     logger.info(`[SMTPEmailProvider:${this.providerId}] Initializing SMTP provider`);
     
     try {
-      this.config = this.validateConfig(config);
+      this.config = this.validateConfiguration(config);
       await this.createTransporter();
       this.initialized = true;
       
@@ -142,36 +143,50 @@ export class SMTPEmailProvider implements IEmailProvider {
       const mailOptions = this.buildMailOptions(message);
       const result = await this.transporter.sendMail(mailOptions);
       
-      logger.info(`[SMTPEmailProvider:${this.providerId}] Email sent successfully:`, {
+      if (message.singleAttempt && result.rejected?.length) {
+        // A relay may accept only some recipients. Resending could duplicate those copies.
+        return { success: false, providerId: this.providerId, providerType: this.providerType, sentAt: new Date() };
+      }
+      if (!message.singleAttempt) logger.info(`[SMTPEmailProvider:${this.providerId}] Email sent successfully:`, {
         messageId: result.messageId,
         response: result.response,
         tenantId
       });
 
       // Prefer the on-wire id when the relay rewrote ours (Amazon SES SMTP).
+      // Shared on-wire contract (onWireMessageId.ts): rfcMessageId = on-wire id,
+      // metadata.generatedRfcMessageId = the id we generated.
       const sesMessageId = resolveSesOnWireMessageId(this.config.host, result.response);
+      const onWire = onWireMessageIdFields(result.messageId, sesMessageId);
 
       return {
         success: true,
         messageId: result.messageId,
         providerMessageId: result.messageId,
-        rfcMessageId: sesMessageId ?? result.messageId,
+        rfcMessageId: onWire.rfcMessageId ?? result.messageId,
         providerId: this.providerId,
         providerType: this.providerType,
         sentAt: new Date(),
         metadata: {
           response: result.response,
           envelope: result.envelope,
-          ...(sesMessageId ? { generatedRfcMessageId: result.messageId, sesMessageId } : {})
+          ...onWire.metadata,
+          ...(onWire.metadata && sesMessageId ? { sesMessageId } : {})
         }
       };
     } catch (error: any) {
-      logger.error(`[SMTPEmailProvider:${this.providerId}] Failed to send email:`, error);
+      if (!message.singleAttempt) logger.error(`[SMTPEmailProvider:${this.providerId}] Failed to send email:`, error);
 
       const isRetryable = this.isRetryableError(error);
       const responseCode = Number.isFinite(Number(error?.responseCode))
         ? Number(error.responseCode)
         : undefined;
+      // Nodemailer also labels socket errors after DATA as CONN. Only setup-specific
+      // errors or a negative SMTP reply establish non-delivery for prepared sends.
+      const setupFailure = message.singleAttempt
+        ? error.originalCode === 'ECONNREFUSED' || error.code === 'ETLS' ||
+          ['CONNECT_TIMEOUT', 'GREETING_TIMEOUT', 'UPGRADE_TIMEOUT'].includes(error.timeoutType)
+        : error.command === 'CONN';
 
       return {
         success: false,
@@ -181,7 +196,7 @@ export class SMTPEmailProvider implements IEmailProvider {
         sentAt: new Date(),
         metadata: {
           definitelyNotSent: ['ECONNREFUSED', 'ENOTFOUND', 'EDNS', 'EAUTH', 'EENVELOPE'].includes(error.code) ||
-            ['CONN', 'AUTH'].includes(error.command) ||
+            setupFailure || error.command === 'AUTH' ||
             (Number(error.responseCode) >= 400 && Number(error.responseCode) < 600),
           errorCode: error.code,
           command: error.command,
@@ -233,7 +248,7 @@ export class SMTPEmailProvider implements IEmailProvider {
     };
   }
 
-  private validateConfig(config: Record<string, any>): SMTPConfig {
+  validateConfiguration(config: Record<string, any>): SMTPConfig {
     // username/password are intentionally not required: relays that accept
     // unauthenticated mail can be configured with host/port/from only.
     const requiredFields = ['host', 'port', 'from'];
@@ -293,7 +308,7 @@ export class SMTPEmailProvider implements IEmailProvider {
     }
 
     const mailOptions: any = {
-      from: this.formatAddress(message.from),
+      from: message.singleAttempt ? { address: message.from.email, name: message.from.name ?? '' } : this.formatAddress(message.from),
       to: message.to.map(addr => this.formatAddress(addr)).join(', '),
       subject: message.subject
     };

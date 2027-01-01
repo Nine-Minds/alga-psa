@@ -44,6 +44,7 @@ const DeleteWorkflowButton: React.FC<DeleteWorkflowButtonProps> = ({ workflowId 
         className={styles.deleteButton}
         onClick={handleDeleteClick}
       >
+        {/* i18n-literal: unused screen */}
         Delete
       </button>
 
@@ -55,9 +56,11 @@ const DeleteWorkflowButton: React.FC<DeleteWorkflowButtonProps> = ({ workflowId 
         <p>{t('flow.delete.confirmMessage')}</p>
         <div className={styles.popupButtons}>
           <button className={styles.cancelButton} onClick={() => setIsDeletePopupOpen(false)}>
+            {/* i18n-literal: unused screen */}
             Cancel
           </button>
           <button className={styles.confirmButton} onClick={handleDeleteConfirm}>
+            {/* i18n-literal: unused screen */}
             Confirm
           </button>
         </div>

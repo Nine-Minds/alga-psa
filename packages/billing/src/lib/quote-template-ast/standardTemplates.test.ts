@@ -121,18 +121,31 @@ describe('standard quote template AST definitions', () => {
     expect(serialized).not.toContain('Monthly Total');
   });
 
-  it('ships a catalog migration whose grouped AST literal matches the code AST', async () => {
-    const migration = await import(
-      /* @vite-ignore */ path.resolve(
-        __dirname,
-        '../../../../../server/migrations/20260920120000_update_grouped_quote_template_cadence_bands.cjs'
-      )
-    );
-    const literal =
-      (migration as any).__GROUPED_QUOTE_AST ?? (migration as any).default?.__GROUPED_QUOTE_AST;
-    expect(literal).toBeTruthy();
-    // Guards R4: editing buildStandardQuoteGroupedAst without regenerating the
-    // migration literal would leave existing environments on the old layout.
-    expect(literal).toEqual(getStandardQuoteTemplateAstByCode('standard-quote-grouped'));
+  it('ships catalog migrations whose AST literals match the code ASTs', async () => {
+    const literals: Record<string, unknown> = {};
+    for (const file of [
+      '20261115090000_update_standard_quote_templates_value_wording.cjs',
+      '20261218160200_add_product_pages_standard_quote_template.cjs',
+    ]) {
+      const migration: any = await import(/* @vite-ignore */ path.resolve(__dirname, '../../../../../server/migrations', file));
+      Object.assign(literals, migration.__STANDARD_QUOTE_TEMPLATE_ASTS ?? migration.default?.__STANDARD_QUOTE_TEMPLATE_ASTS);
+    }
+    expect(Object.keys(literals).sort()).toEqual(Object.keys(STANDARD_QUOTE_TEMPLATE_ASTS).sort());
+
+    // The renderer reads the catalog row before the code AST, so editing a
+    // build*Ast without regenerating the migration literal would leave every
+    // existing environment on the old layout.
+    for (const code of Object.keys(STANDARD_QUOTE_TEMPLATE_ASTS)) {
+      expect(literals[code], `${code} migration literal`).toEqual(
+        getStandardQuoteTemplateAstByCode(code),
+      );
+    }
+  });
+
+  it('adds product pages after the unchanged default layout', () => {
+    const base = getStandardQuoteTemplateAstByCode('standard-quote-default')!.layout as any;
+    const pages = getStandardQuoteTemplateAstByCode('standard-quote-product-pages')!.layout as any;
+    expect(pages.children.slice(0, -1)).toEqual(base.children);
+    expect(pages.children.at(-1).id).toBe('product-pages');
   });
 });

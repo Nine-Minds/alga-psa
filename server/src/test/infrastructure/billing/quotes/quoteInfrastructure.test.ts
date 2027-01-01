@@ -1,3 +1,4 @@
+import { JSDOM } from 'jsdom';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -100,6 +101,16 @@ describe('Quote infrastructure', () => {
       created_by: context.userId,
       ...overrides,
     });
+  }
+
+  /** Lines are only writable in draft, so seed them there and restore the status under test. */
+  async function seedQuoteItem(item: Parameters<typeof QuoteItem.create>[2]) {
+    const quotes = () => context.db('quotes').where({ tenant: context.tenantId, quote_id: item.quote_id });
+    const { status } = await quotes().first('status');
+    await quotes().update({ status: 'draft' });
+    const created = await QuoteItem.create(context.db, context.tenantId, item);
+    await quotes().update({ status });
+    return created;
   }
 
   async function loadQuoteRow(quoteId: string) {
@@ -531,8 +542,10 @@ describe('Quote infrastructure', () => {
 
     const reloadedItem = await context.db('quote_items').where({ tenant: context.tenantId, quote_item_id: item.quote_item_id }).first();
     expect(reloadedItem.tax_region).toBe('US-NY');
-    expect(Number(reloadedItem.tax_rate)).toBe(9);
-    expect(Number(reloadedItem.tax_amount)).toBeGreaterThan(0);
+    // alga-2026-0002902: the stored rate is the rate charged — 8.875, not a
+    // rounded 9 beside a tax amount computed at 8.875.
+    expect(Number(reloadedItem.tax_rate)).toBe(8.875);
+    expect(Number(reloadedItem.tax_amount)).toBe(Math.ceil((10000 * 8.875) / 100));
   });
 
   it('T056: Discount: percentage discount calculates correct amount from target item total', async () => {
@@ -829,8 +842,9 @@ describe('Quote infrastructure', () => {
     const reloadedQuote = await loadQuoteRow(quote.quote_id);
     expect(Number(reloadedQuote.subtotal)).toBe(1000);
     expect(Number(reloadedQuote.discount_total)).toBe(100);
-    expect(Number(reloadedQuote.tax)).toBe(100);
-    expect(Number(reloadedQuote.total_amount)).toBe(1000);
+    // 10% of the discounted base: 1000 - 100 = 900.
+    expect(Number(reloadedQuote.tax)).toBe(90);
+    expect(Number(reloadedQuote.total_amount)).toBe(990);
   });
 
   it('T064: Totals: adding an item triggers recalculation of all totals', async () => {
@@ -952,7 +966,7 @@ describe('Quote infrastructure', () => {
       onetime_section_title: 'Implementation',
     });
 
-    await QuoteItem.create(context.db, context.tenantId, {
+    await seedQuoteItem({
       quote_id: quote.quote_id,
       description: 'Revision source line',
       quantity: 1,
@@ -973,7 +987,7 @@ describe('Quote infrastructure', () => {
   it('T069: Versioning: revise copies all quote_items to new version with new item_ids', async () => {
     const quote = await createFinancialQuote({ status: 'sent' });
 
-    const firstItem = await QuoteItem.create(context.db, context.tenantId, {
+    const firstItem = await seedQuoteItem({
       quote_id: quote.quote_id,
       description: 'Copied line one',
       quantity: 1,
@@ -981,7 +995,7 @@ describe('Quote infrastructure', () => {
       is_taxable: false,
       created_by: context.userId,
     });
-    const secondItem = await QuoteItem.create(context.db, context.tenantId, {
+    const secondItem = await seedQuoteItem({
       quote_id: quote.quote_id,
       description: 'Copied line two',
       quantity: 2,
@@ -1000,7 +1014,7 @@ describe('Quote infrastructure', () => {
   it('T070: Versioning: old version status set to superseded after revision', async () => {
     const quote = await createFinancialQuote({ status: 'sent' });
 
-    await QuoteItem.create(context.db, context.tenantId, {
+    await seedQuoteItem({
       quote_id: quote.quote_id,
       description: 'Superseded line',
       quantity: 1,
@@ -1026,7 +1040,7 @@ describe('Quote infrastructure', () => {
   it('T072: Versioning: can revise a rejected quote (creates new version from rejected)', async () => {
     const quote = await createFinancialQuote({ status: 'rejected' });
 
-    await QuoteItem.create(context.db, context.tenantId, {
+    await seedQuoteItem({
       quote_id: quote.quote_id,
       description: 'Rejected source line',
       quantity: 1,
@@ -1057,7 +1071,7 @@ describe('Quote infrastructure', () => {
         status,
         [historyField]: historyTimestamp,
       });
-      const sourceItem = await QuoteItem.create(context.db, context.tenantId, {
+      const sourceItem = await seedQuoteItem({
         quote_id: quote.quote_id,
         description: `${status} revision source line`,
         quantity: 1,
@@ -2274,7 +2288,7 @@ describe('Quote infrastructure', () => {
     const sourceQuote = await createFinancialQuote();
     await context.db('quotes').where({ quote_id: sourceQuote.quote_id }).update({ status: 'sent' });
 
-    const baseItem = await QuoteItem.create(context.db, context.tenantId, {
+    const baseItem = await seedQuoteItem({
       quote_id: sourceQuote.quote_id,
       service_id: svcA,
       description: 'Revision base',
@@ -2287,7 +2301,7 @@ describe('Quote infrastructure', () => {
     });
 
     // Store the discount with the OLD target before creating the revision.
-    const discountItem = await QuoteItem.create(context.db, context.tenantId, {
+    const discountItem = await seedQuoteItem({
       quote_id: sourceQuote.quote_id,
       description: 'Revision item discount',
       quantity: 1,
@@ -2457,7 +2471,7 @@ describe('Quote infrastructure', () => {
     const sourceQuote = await createFinancialQuote();
     await context.db('quotes').where({ quote_id: sourceQuote.quote_id }).update({ status: 'sent' });
 
-    const baseItem = await QuoteItem.create(context.db, context.tenantId, {
+    const baseItem = await seedQuoteItem({
       quote_id: sourceQuote.quote_id,
       description: 'Revision base',
       quantity: 1,
@@ -2471,7 +2485,7 @@ describe('Quote infrastructure', () => {
 
     // Orphan: targets a removed item that no longer exists on the quote.
     const orphanTargetId = '99999999-0000-4000-8000-00000000dead';
-    await QuoteItem.create(context.db, context.tenantId, {
+    await seedQuoteItem({
       quote_id: sourceQuote.quote_id,
       description: 'Orphan item discount',
       quantity: 1,
@@ -2719,13 +2733,21 @@ describe('Quote infrastructure', () => {
     // with only the browser print mocked.
     const capturedHtml: { value: string } = { value: '' };
     const pageMock = {
+      setJavaScriptEnabled: vi.fn().mockResolvedValue(undefined),
+      setRequestInterception: vi.fn().mockResolvedValue(undefined),
+      on: vi.fn(),
       setContent: vi.fn(async (_html: string) => {
         capturedHtml.value = _html;
       }),
+      evaluate: vi.fn().mockResolvedValue([]),
       pdf: vi.fn().mockResolvedValue(Buffer.from('%PDF-quote-lines')),
       close: vi.fn().mockResolvedValue(undefined),
     };
-    const browserMock = { newPage: vi.fn().mockResolvedValue(pageMock) };
+    const contextMock = {
+      newPage: vi.fn().mockResolvedValue(pageMock),
+      close: vi.fn().mockResolvedValue(undefined),
+    };
+    const browserMock = { createBrowserContext: vi.fn().mockResolvedValue(contextMock) };
     const getBrowserSpy = vi.spyOn(browserPoolService, 'getBrowser').mockResolvedValue(browserMock as never);
     const releaseSpy = vi.spyOn(browserPoolService, 'releaseBrowser').mockResolvedValue(undefined);
 
@@ -2733,9 +2755,16 @@ describe('Quote infrastructure', () => {
       const pdf = await service.generatePDF({ quoteId: quote.quote_id, userId: context.userId });
       expect(Buffer.isBuffer(pdf)).toBe(true);
       expect(pdf.toString('utf8')).toContain('%PDF-quote-lines');
-      expect(capturedHtml.value).toContain('<!doctype html>');
+      expect(pageMock.setJavaScriptEnabled).toHaveBeenCalledWith(false);
+      expect(pageMock.setRequestInterception).toHaveBeenCalledWith(true);
+      expect(contextMock.close).toHaveBeenCalledOnce();
+      const document = new JSDOM(capturedHtml.value).window.document;
+      expect(document.doctype?.name).toBe('html');
       expect(capturedHtml.value).toContain('Monthly');
-      expect(capturedHtml.value).toContain('<div class="ast-table-cell-line" style="font-weight:600;line-height:1.3">Managed Support A</div>');
+      const descriptionLine = Array.from(document.querySelectorAll<HTMLElement>('.ast-table-cell-line'))
+        .find((line) => line.textContent === 'Managed Support A');
+      expect(descriptionLine?.style.fontWeight).toBe('600');
+      expect(descriptionLine?.style.lineHeight).toBe('1.3');
       expect(capturedHtml.value).toContain('-$5.00');
       expect(capturedHtml.value).toContain('$50.00');
     } finally {

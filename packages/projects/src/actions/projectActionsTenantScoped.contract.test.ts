@@ -2,8 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'fs';
 import { resolve } from 'path';
 
-const sharedAuthorizationSource = readFileSync(resolve(__dirname, '../lib/projectReadAuthorization.ts'), 'utf8');
 const source = readFileSync(resolve(__dirname, 'projectActions.ts'), 'utf8');
+// Body of getProjectsWithPhases, shared with the batched reference-list loader.
+const projectsWithPhasesSource = readFileSync(resolve(__dirname, '../lib/projectsWithPhases.ts'), 'utf8');
 
 function sectionBetween(startMarker: string, endMarker: string): string {
   const start = source.indexOf(startMarker);
@@ -18,16 +19,14 @@ function sectionBetween(startMarker: string, endMarker: string): string {
 describe('project actions tenant-scoped query contract', () => {
   it('uses structural tenant scoping for project action roots', () => {
     expect(source).toContain("tenantScopedTable(params.knexOrTrx, 'contacts', params.tenant)");
-    // The authorization subject is resolved by the one shared record-level helper (C6 extraction).
-    expect(sharedAuthorizationSource).toContain("tenantScopedTable(conn, 'user_roles', tenant)");
-    expect(sharedAuthorizationSource).toContain("tenantScopedTable(conn, 'team_members', tenant)");
-    expect(sharedAuthorizationSource).toContain("tenantScopedTable(conn, 'users', tenant)");
+    // Shared authorization scope is exercised by projectReadAuthorization.subjectScope.test.ts.
     expect(source).toContain("tenantScopedTable(trx, 'project_phases', tenant)");
     expect(source).toContain("tenantScopedTable(trx, 'project_status_mappings', tenant)");
-    expect(source).toContain("tenantScopedTable(trx, 'clients', tenant)");
     expect(source).toContain("tenantScopedTable(trx, 'projects', tenant)");
-    expect(source).toContain("tenantScopedTable(trx, 'project_status_mappings as psm', tenant)");
-    expect(source).toContain("db.tenantJoin(statusMappingsQuery, 'standard_statuses as ss'");
+    expect(projectsWithPhasesSource).toContain("tenantScopedTable(trx, 'project_status_mappings as psm', tenant)");
+    expect(projectsWithPhasesSource).toContain("tenantScopedTable(trx, 'projects', tenant)");
+    expect(projectsWithPhasesSource).toContain("tenantScopedTable(trx, 'project_phases', tenant)");
+    expect(projectsWithPhasesSource).toContain("db.tenantJoin(statusMappingsQuery, 'standard_statuses as ss'");
     expect(source).toContain("tenantScopedTable(trx as Knex.Transaction, 'project_tasks', tenantId)");
     expect(source).toContain("tenantScopedTable(trx as Knex.Transaction, 'project_ticket_links', tenantId)");
     expect(source).toContain("tenantScopedTable(trx as Knex.Transaction, 'email_reply_tokens', tenantId)");

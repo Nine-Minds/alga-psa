@@ -11,7 +11,7 @@ import {
   type ActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
 
-type BoardOptionRow = { id: string; name: string; is_default: boolean | null };
+type BoardOptionRow = { id: string; name: string; is_default: boolean | null; priority_type: string | null };
 type StatusOptionRow = {
   id: string;
   name: string;
@@ -20,9 +20,8 @@ type StatusOptionRow = {
   board_id: string | null;
   board_name: string | null;
 };
-type PriorityOptionRow = { id: string; name: string };
+type PriorityOptionRow = { id: string; name: string; is_from_itil_standard: boolean | null };
 type CategoryOptionRow = { id: string; name: string; parent_id: string | null; board_id: string | null };
-type ClientOptionRow = { id: string; name: string };
 type UserOptionRow = { id: string; name: string | null; username: string };
 type LocationOptionRow = { id: string; name: string; client_id: string };
 type TicketFieldOptionsActionError = ActionMessageError | ActionPermissionError;
@@ -41,7 +40,6 @@ type TicketFieldOptionSet =
   | 'statuses'
   | 'priorities'
   | 'categories'
-  | 'clients'
   | 'users';
 
 const TICKET_FIELD_OPTION_LABELS: Record<TicketFieldOptionSet, string> = {
@@ -50,7 +48,6 @@ const TICKET_FIELD_OPTION_LABELS: Record<TicketFieldOptionSet, string> = {
   statuses: 'statuses',
   priorities: 'priorities',
   categories: 'categories',
-  clients: 'clients',
   users: 'users',
 };
 
@@ -62,7 +59,6 @@ const TICKET_FIELD_OPTION_KEYS: Record<TicketFieldOptionSet, string> = {
   statuses: 'msp/email-providers:errors.ticketFieldOptions.loadFailed.statuses',
   priorities: 'msp/email-providers:errors.ticketFieldOptions.loadFailed.priorities',
   categories: 'msp/email-providers:errors.ticketFieldOptions.loadFailed.categories',
-  clients: 'msp/email-providers:errors.ticketFieldOptions.loadFailed.clients',
   users: 'msp/email-providers:errors.ticketFieldOptions.loadFailed.users',
 };
 
@@ -126,18 +122,20 @@ export const getTicketFieldOptions = withAuth(async (
       statuses,
       priorities,
       categories,
-      clients,
       users,
       locations
     ] = await Promise.all([
       // Boards
       tenantDb(knex, tenant).table('boards')
         .orderBy('display_order', 'asc')
-        .select('board_id as id', 'board_name as name', 'is_default')
+        // `priority_type` travels with the board so a picker can offer the priorities that board
+        // uses (R3), rather than every priority of the tenant.
+        .select('board_id as id', 'board_name as name', 'is_default', 'priority_type')
         .then(rows => rowsAs<BoardOptionRow>(rows).map(row => ({
           id: row.id,
           name: row.name,
-          is_default: Boolean(row.is_default)
+          is_default: Boolean(row.is_default),
+          priority_type: row.priority_type ?? null
         }))),
 
       // Statuses (ticket-only)
@@ -148,10 +146,11 @@ export const getTicketFieldOptions = withAuth(async (
         .where({ item_type: 'ticket' })
         .orderBy('order_number', 'asc')
         .orderBy('priority_name', 'asc')
-        .select('priority_id as id', 'priority_name as name')
+        .select('priority_id as id', 'priority_name as name', 'is_from_itil_standard')
         .then(rows => rowsAs<PriorityOptionRow>(rows).map(row => ({
           id: row.id,
-          name: row.name
+          name: row.name,
+          is_from_itil_standard: Boolean(row.is_from_itil_standard)
         }))),
 
       // Categories (including subcategories) - parent_category is the correct column
@@ -164,15 +163,6 @@ export const getTicketFieldOptions = withAuth(async (
           name: row.name,
           parent_id: row.parent_id ?? undefined,
           board_id: row.board_id ?? undefined
-        }))),
-
-      // Clients
-      tenantDb(knex, tenant).table('clients')
-        .orderBy('client_name', 'asc')
-        .select('client_id as id', 'client_name as name')
-        .then(rows => rowsAs<ClientOptionRow>(rows).map(row => ({
-          id: row.id,
-          name: row.name
         }))),
 
       // Users
@@ -198,15 +188,12 @@ export const getTicketFieldOptions = withAuth(async (
         })))
     ]);
 
-    console.log('categories', categories);
-
     return {
       options: {
         boards: boards || [],
         statuses: statuses || [],
         priorities: priorities || [],
         categories: categories || [],
-        clients: clients || [],
         users: users || [],
         locations: locations || []
       }
@@ -266,63 +253,6 @@ export const getAvailableStatuses = withAuth(async (
   } catch (error) {
     console.error('Failed to load statuses:', error);
     return ticketFieldOptionsLoadError('statuses');
-  }
-});
-
-export const getAvailablePriorities = withAuth(async (
-  user,
-  { tenant }
-): Promise<{ priorities: TicketFieldOptions['priorities'] } | TicketFieldOptionsActionError> => {
-  const { knex } = await createTenantKnex();
-  const permitted = await hasPermission(user, 'ticket_settings', 'read', knex);
-  if (!permitted) {
-    return ticketFieldOptionsPermissionError();
-  }
-
-  try {
-    const priorities = await tenantDb(knex, tenant).table('priorities')
-      .where({ item_type: 'ticket' })
-      .orderBy('order_number', 'asc')
-      .orderBy('priority_name', 'asc')
-      .select('priority_id as id', 'priority_name as name')
-      .then(rows => rowsAs<PriorityOptionRow>(rows).map(row => ({
-        id: row.id,
-        name: row.name
-      })));
-
-    return { priorities };
-  } catch (error) {
-    console.error('Failed to load priorities:', error);
-    return ticketFieldOptionsLoadError('priorities');
-  }
-});
-
-export const getAvailableCategories = withAuth(async (
-  user,
-  { tenant }
-): Promise<{ categories: TicketFieldOptions['categories'] } | TicketFieldOptionsActionError> => {
-  const { knex } = await createTenantKnex();
-  const permitted = await hasPermission(user, 'ticket_settings', 'read', knex);
-  if (!permitted) {
-    return ticketFieldOptionsPermissionError();
-  }
-
-  try {
-    const categories = await tenantDb(knex, tenant).table('categories')
-      .orderBy('display_order', 'asc')
-      .orderBy('category_name', 'asc')
-      .select('category_id as id', 'category_name as name', 'parent_category as parent_id', 'board_id')
-      .then(rows => rowsAs<CategoryOptionRow>(rows).map(row => ({
-        id: row.id,
-        name: row.name,
-        parent_id: row.parent_id ?? undefined,
-        board_id: row.board_id ?? undefined
-      })));
-
-    return { categories };
-  } catch (error) {
-    console.error('Failed to load categories:', error);
-    return ticketFieldOptionsLoadError('categories');
   }
 });
 
@@ -386,32 +316,6 @@ export const getCategoriesByBoard = withAuth(async (
       error
     });
     return ticketFieldOptionsLoadError('categories');
-  }
-});
-
-export const getAvailableClients = withAuth(async (
-  user,
-  { tenant }
-): Promise<{ clients: TicketFieldOptions['clients'] } | TicketFieldOptionsActionError> => {
-  const { knex } = await createTenantKnex();
-  const permitted = await hasPermission(user, 'ticket_settings', 'read', knex);
-  if (!permitted) {
-    return ticketFieldOptionsPermissionError();
-  }
-
-  try {
-    const clients = await tenantDb(knex, tenant).table('clients')
-      .orderBy('client_name', 'asc')
-      .select('client_id as id', 'client_name as name')
-      .then(rows => rowsAs<ClientOptionRow>(rows).map(row => ({
-        id: row.id,
-        name: row.name
-      })));
-
-    return { clients };
-  } catch (error) {
-    console.error('Failed to load clients:', error);
-    return ticketFieldOptionsLoadError('clients');
   }
 });
 

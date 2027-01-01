@@ -1,18 +1,26 @@
 'use server'
 
-import type { IProject, IProjectTask, ITimeEntry } from '@alga-psa/types';
+import type { IProjectTask, ITimeEntry, IUserWithRoles } from '@alga-psa/types';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { withAuth } from '@alga-psa/auth';
 import { Knex } from 'knex';
+import { hasPermission } from '@alga-psa/auth/rbac';
+import { isProjectReadFieldHidden } from './projectReadProjection';
+import { readProjectRecord } from './projectReadAuthorization';
 
 export interface ProjectCompletionMetrics {
   taskCompletionPercentage: number;
-  hoursCompletionPercentage: number;
   totalTasks: number;
   completedTasks: number;
-  budgetedHours: number;
-  spentHours: number;
-  remainingHours: number;
+  /**
+   * The hours figures derive from the project's budget (`budgeted_hours`). They are ABSENT, not zero, for a reader the
+   * kernel closes that column to (a seat technician): a budget of 0 would read as "no budget", and the key itself is
+   * commercial. Screens render the hours section only when `budgetedHours` is present.
+   */
+  hoursCompletionPercentage?: number;
+  budgetedHours?: number;
+  spentHours?: number;
+  remainingHours?: number;
 }
 
 /**
@@ -21,7 +29,7 @@ export interface ProjectCompletionMetrics {
  * @returns ProjectCompletionMetrics object with task and hours-based completion percentages
  */
 export const calculateProjectCompletion = withAuth(async (
-  _user,
+  user,
   { tenant },
   projectId: string
 ): Promise<ProjectCompletionMetrics> => {
@@ -29,16 +37,11 @@ export const calculateProjectCompletion = withAuth(async (
   return await withTransaction(db, async (trx: Knex.Transaction) => {
     const scopedDb = tenantDb(trx, tenant);
 
-    // Get project details
-    const project = await scopedDb.table('projects')
-      .where({
-        project_id: projectId,
-      })
-      .first() as IProject | undefined;
-
-    if (!project) {
-      throw new Error(`Project with ID ${projectId} not found`);
+    if (!await hasPermission(user, 'project', 'read', trx)) {
+      throw new Error('Permission denied: Cannot read project');
     }
+    const { project, decision } = await readProjectRecord(trx, tenant, user as IUserWithRoles, projectId);
+    const budgetClosed = isProjectReadFieldHidden(decision.redactedFields, 'budgeted_hours');
 
     // Get all tasks for the project
     const tasksQuery = scopedDb.table<IProjectTask>('project_tasks');
@@ -63,6 +66,8 @@ export const calculateProjectCompletion = withAuth(async (
     const totalTasks = tasks.length;
     const completedTasks = tasks.filter(task => task.is_closed === true).length;
     const taskCompletionPercentage = totalTasks > 0 ? (completedTasks / totalTasks) * 100 : 0;
+
+    if (budgetClosed) return { taskCompletionPercentage, totalTasks, completedTasks };
 
     // Get time entries for the project
     const timeEntriesQuery = scopedDb.table<ITimeEntry>('time_entries');

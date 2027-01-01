@@ -384,10 +384,10 @@ describe('Workflow wait editors', () => {
       />
     );
 
-    expect(screen.getByTestId('time-wait-duration-days-time-step-parts')).toHaveValue(1);
-    expect(screen.getByTestId('time-wait-duration-hours-time-step-parts')).toHaveValue(1);
-    expect(screen.getByTestId('time-wait-duration-minutes-time-step-parts')).toHaveValue(1);
-    expect(screen.getByTestId('time-wait-duration-seconds-time-step-parts')).toHaveValue(1);
+    expect(screen.getByTestId('time-wait-duration-days-time-step-parts')).toHaveValue('1');
+    expect(screen.getByTestId('time-wait-duration-hours-time-step-parts')).toHaveValue('1');
+    expect(screen.getByTestId('time-wait-duration-minutes-time-step-parts')).toHaveValue('1');
+    expect(screen.getByTestId('time-wait-duration-seconds-time-step-parts')).toHaveValue('1');
   });
 
   it('renders fixed-date authoring for parseable until literals and advanced authoring for dynamic expressions', () => {

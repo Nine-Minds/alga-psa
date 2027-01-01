@@ -5,7 +5,7 @@
 
 import { Knex } from 'knex';
 import { v4 as uuid4 } from 'uuid';
-import { BaseService, ServiceContext, ListResult, tenantDb } from '@alga-psa/db';
+import { assertSeatTechnicianWrite, BaseService, ServiceContext, ListResult, tenantDb } from '@alga-psa/db';
 import { ITeam, IUserWithRoles } from 'server/src/interfaces/auth.interfaces';
 import { NotFoundError, ValidationError, ConflictError, BadRequestError } from '../middleware/apiMiddleware';
 
@@ -70,11 +70,11 @@ export interface TeamHierarchyNode {
   team_id: string;
   team_name: string;
   manager_id: string | null;
-  manager_name?: string;
-  parent_team_id?: string | null;
-  level: number;
+  manager_name: string | null;
+  parent_team_id: null;
+  level: 0;
   member_count: number;
-  subteams?: TeamHierarchyNode[];
+  subteams: [];
 }
 
 export interface TeamCapacityInfo {
@@ -357,6 +357,9 @@ export class TeamService extends BaseService<ITeam> {
           }
         }
   
+        // A live seat technician joins no MSP team.
+        await assertSeatTechnicianWrite(trx, context.tenant, [data.manager_id, ...(data.members ?? []).map(m => m.user_id)], { teamMembership: true });
+
         // Validate team size if members provided
         if (data.members && !validateTeamSize(data.members.length)) {
           throw new ValidationError('Team size exceeds maximum allowed members');
@@ -435,6 +438,8 @@ export class TeamService extends BaseService<ITeam> {
       }
 
       // Validate manager if changing
+      // A live seat technician joins no MSP team.
+      await assertSeatTechnicianWrite(trx, context.tenant, [data.manager_id], { teamMembership: true });
       if (data.manager_id !== undefined) {
         if (data.manager_id) {
           const manager = await tenantDb(trx, context.tenant).table('users')
@@ -539,6 +544,9 @@ export class TeamService extends BaseService<ITeam> {
         throw new BadRequestError('User not found or inactive');
       }
 
+      // A live seat technician joins no MSP team.
+      await assertSeatTechnicianWrite(trx, context.tenant, [userId], { teamMembership: true });
+
       // Check if user is already a member
       const existingMember = await tenantDb(trx, context.tenant).table('team_members')
         .where({ team_id: teamId, user_id: userId })
@@ -637,6 +645,9 @@ export class TeamService extends BaseService<ITeam> {
 
       // Managers can be team members, so no need to check this restriction
 
+      // A live seat technician joins no MSP team.
+      await assertSeatTechnicianWrite(trx, context.tenant, userIds, { teamMembership: true });
+
       // Check for existing members
       const existingMembers = await tenantDb(trx, context.tenant).table('team_members')
         .whereIn('user_id', userIds)
@@ -727,6 +738,9 @@ export class TeamService extends BaseService<ITeam> {
         throw new NotFoundError('Manager not found or inactive');
       }
 
+      // A live seat technician joins no MSP team.
+      await assertSeatTechnicianWrite(trx, context.tenant, [managerId], { teamMembership: true });
+
       // Check if manager is currently a team member
       const isCurrentMember = await tenantDb(trx, context.tenant).table('team_members')
         .where({ team_id: teamId, user_id: managerId })
@@ -764,114 +778,31 @@ export class TeamService extends BaseService<ITeam> {
   // ============================================================================
 
   /**
-   * Get team hierarchy
+   * Get the tenant's teams as hierarchy roots.
    */
   async getTeamHierarchy(context: ServiceContext): Promise<TeamHierarchyNode[]> {
     const { knex } = await this.getKnex();
     const scopedDb = tenantDb(knex, context.tenant);
 
-    // Get all teams with their basic info
     const hierarchyQuery = scopedDb.table('teams as t');
     scopedDb.tenantJoin(hierarchyQuery, 'users as m', 't.manager_id', 'm.user_id', { type: 'left' });
-    scopedDb.tenantJoin(hierarchyQuery, 'team_hierarchy as th', 't.team_id', 'th.child_team_id', { type: 'left' });
     const teams = await hierarchyQuery
       .select(
         't.team_id',
         't.team_name',
         't.manager_id',
-        knex.raw('COALESCE(m.first_name || \' \' || m.last_name, m.username) as manager_name'),
-        'th.parent_team_id'
+        knex.raw('COALESCE(m.first_name || \' \' || m.last_name, m.username) as manager_name')
       ).select({
         member_count: this.activeMemberCountSubquery(knex, context.tenant, 't'),
       });
 
-    // Build hierarchy structure
-    const teamMap = new Map<string, TeamHierarchyNode>();
-    const rootTeams: TeamHierarchyNode[] = [];
-
-    // First pass: create all nodes
-    teams.forEach(team => {
-      const node: TeamHierarchyNode = {
-        team_id: team.team_id,
-        team_name: team.team_name,
-        manager_id: team.manager_id,
-        manager_name: team.manager_name,
-        parent_team_id: team.parent_team_id,
-        level: 0,
-        member_count: parseInt(team.member_count),
-        subteams: []
-      };
-      teamMap.set(team.team_id, node);
-    });
-
-    // Second pass: build hierarchy and calculate levels
-    teamMap.forEach(node => {
-      if (node.parent_team_id) {
-        const parent = teamMap.get(node.parent_team_id);
-        if (parent) {
-          parent.subteams!.push(node);
-          node.level = parent.level + 1;
-        } else {
-          // Parent not found, treat as root
-          rootTeams.push(node);
-        }
-      } else {
-        rootTeams.push(node);
-      }
-    });
-
-    return rootTeams;
-  }
-
-  /**
-   * Create team hierarchy relationship
-   */
-  async createTeamHierarchy(parentTeamId: string, childTeamId: string, context: ServiceContext): Promise<void> {
-    const { knex } = await this.getKnex();
-
-    return withTransaction(knex, async (trx) => {
-      // Validate both teams exist
-      const [parentTeam, childTeam] = await Promise.all([
-        tenantDb(trx, context.tenant).table('teams').where('team_id', parentTeamId).first(),
-        tenantDb(trx, context.tenant).table('teams').where('team_id', childTeamId).first()
-      ]);
-
-      if (!parentTeam || !childTeam) {
-        throw new NotFoundError('One or both teams not found');
-      }
-
-      // Check for circular dependencies
-      if (await this.wouldCreateCircularDependency(parentTeamId, childTeamId, context, trx)) {
-        throw new ValidationError('Cannot create circular team hierarchy');
-      }
-
-      // Create or update hierarchy relationship
-      await tenantDb(trx, context.tenant).table('team_hierarchy')
-        .insert({
-          parent_team_id: parentTeamId,
-          child_team_id: childTeamId,
-          tenant: context.tenant,
-          created_at: new Date()
-        })
-        .onConflict(['child_team_id', 'tenant'])
-        .merge({
-          parent_team_id: parentTeamId,
-          updated_at: new Date()
-        });
-
-    });
-  }
-
-  /**
-   * Remove team hierarchy relationship
-   */
-  async removeTeamHierarchy(childTeamId: string, context: ServiceContext): Promise<void> {
-    const { knex } = await this.getKnex();
-
-    await tenantDb(knex, context.tenant).table('team_hierarchy')
-      .where('child_team_id', childTeamId)
-      .del();
-
+    return teams.map(team => ({
+      ...team,
+      parent_team_id: null,
+      level: 0,
+      member_count: Number(team.member_count),
+      subteams: []
+    }));
   }
 
   // ============================================================================
@@ -1554,42 +1485,6 @@ export class TeamService extends BaseService<ITeam> {
   }
 
   /**
-   * Check if creating hierarchy would cause circular dependency
-   */
-  private async wouldCreateCircularDependency(
-    parentTeamId: string,
-    childTeamId: string,
-    context: ServiceContext,
-    trx: Knex.Transaction
-  ): Promise<boolean> {
-    // Check if parent is a descendant of child
-    const descendants = await this.getTeamDescendants(childTeamId, context, trx);
-    return descendants.includes(parentTeamId);
-  }
-
-  /**
-   * Get all descendants of a team
-   */
-  private async getTeamDescendants(
-    teamId: string,
-    context: ServiceContext,
-    trx: Knex.Transaction
-  ): Promise<string[]> {
-    const directChildren = await tenantDb(trx, context.tenant).table('team_hierarchy')
-      .where('parent_team_id', teamId)
-      .pluck('child_team_id');
-
-    const allDescendants = [...directChildren];
-
-    for (const childId of directChildren) {
-      const childDescendants = await this.getTeamDescendants(childId, context, trx);
-      allDescendants.push(...childDescendants);
-    }
-
-    return allDescendants;
-  }
-
-  /**
    * Get team capacity information
    */
   private async getTeamCapacity(teamId: string, context: ServiceContext): Promise<TeamCapacityInfo> {
@@ -1702,6 +1597,9 @@ export class TeamService extends BaseService<ITeam> {
       if (!user) {
         throw new BadRequestError('User not found or inactive');
       }
+
+      // A live seat technician joins no MSP team.
+      await assertSeatTechnicianWrite(trx, context.tenant, [data.user_id], { teamMembership: true });
 
       // Check if user is already a member
       const existingMember = await tenantDb(trx, context.tenant).table('team_members')
@@ -1816,6 +1714,9 @@ export class TeamService extends BaseService<ITeam> {
         };
       }
 
+      // A live seat technician joins no MSP team.
+      await assertSeatTechnicianWrite(trx, context.tenant, newUserIds, { teamMembership: true });
+
       // Add new members
       const membersToAdd = newUserIds.map(userId => ({
         team_id: teamId,
@@ -1897,111 +1798,6 @@ export class TeamService extends BaseService<ITeam> {
   }
 
   /**
-   * Create team hierarchy relationship
-   */
-  async createHierarchy(
-    teamId: string,
-    parentTeamId: string,
-    context: ServiceContext
-  ): Promise<any> {
-    const { knex } = await this.getKnex();
-
-    return await knex.transaction(async (trx) => {
-      // Verify both teams exist and belong to the tenant
-      const [team, parentTeam] = await Promise.all([
-        tenantDb(trx, context.tenant).table('teams')
-          .where('team_id', teamId)
-          .first(),
-        tenantDb(trx, context.tenant).table('teams')
-          .where('team_id', parentTeamId)
-          .first()
-      ]);
-
-      if (!team) {
-        throw new NotFoundError('Team not found');
-      }
-
-      if (!parentTeam) {
-        throw new NotFoundError('Parent team not found');
-      }
-
-      // Check if hierarchy already exists
-      const existingHierarchy = await tenantDb(trx, context.tenant).table('team_hierarchy')
-        .where({
-          child_team_id: teamId,
-          parent_team_id: parentTeamId
-        })
-        .first();
-
-      if (existingHierarchy) {
-        throw new ConflictError('Hierarchy relationship already exists');
-      }
-
-      // Check for circular reference
-      const wouldCreateCircle = await this.checkCircularHierarchy(
-        trx,
-        parentTeamId,
-        teamId,
-        context.tenant
-      );
-
-      if (wouldCreateCircle) {
-        throw new ValidationError('Cannot create circular hierarchy');
-      }
-
-      // Create hierarchy
-      const hierarchy = {
-        child_team_id: teamId,
-        parent_team_id: parentTeamId,
-        tenant: context.tenant,
-        created_at: new Date()
-      };
-
-      await tenantDb(trx, context.tenant).table('team_hierarchy').insert(hierarchy);
-
-      return {
-        child_team_id: teamId,
-        parent_team_id: parentTeamId,
-        child_team_name: team.team_name,
-        parent_team_name: parentTeam.team_name
-      };
-    });
-  }
-
-  /**
-   * Remove team from hierarchy
-   */
-  async removeFromHierarchy(teamId: string, context: ServiceContext): Promise<void> {
-    const { knex } = await this.getKnex();
-
-    const result = await tenantDb(knex, context.tenant).table('team_hierarchy')
-      .where('child_team_id', teamId)
-      .delete();
-
-    if (result === 0) {
-      throw new NotFoundError('Team hierarchy relationship not found');
-    }
-  }
-
-  /**
-   * Check for circular hierarchy
-   */
-  private async checkCircularHierarchy(
-    trx: any,
-    parentId: string,
-    childId: string,
-    tenant: string
-  ): Promise<boolean> {
-    // Get all parent teams of the proposed parent
-    const parents = await tenantDb(trx, tenant).table('team_hierarchy')
-      .where('child_team_id', parentId)
-      .pluck('parent_team_id');
-
-    // If the child is in the parent's hierarchy, it would create a circle
-    return parents.includes(childId);
-  }
-
-  /**
    * Search teams with advanced filters
    */
   async searchTeams(filters: any, context: ServiceContext, options?: ListOptions): Promise<ListResult<ITeam>> {
@@ -2065,46 +1861,19 @@ export class TeamService extends BaseService<ITeam> {
   /**
    * Get full team hierarchy
    */
-  async getFullHierarchy(teamId: string, context: ServiceContext): Promise<any> {
-    const { knex } = await this.getKnex();
-    
-    // Get the team
+  async getFullHierarchy(
+    teamId: string,
+    context: ServiceContext
+  ): Promise<ITeam & { parent: null; children: [] }> {
     const team = await this.getById(teamId, context);
     if (!team) {
       throw new NotFoundError('Team not found');
     }
 
-    // Get all child teams recursively
-    const getChildTeams = async (parentId: string): Promise<any[]> => {
-      const children = await tenantDb(knex, context.tenant).table('team_hierarchy as th')
-        .modify((q) => tenantDb(knex, context.tenant).tenantJoin(q, 'teams as t', 'th.child_team_id', 't.team_id'))
-        .where('th.parent_team_id', parentId)
-        .select('t.*');
-
-      const childrenWithSubTeams = await Promise.all(
-        children.map(async (child) => ({
-          ...child,
-          children: await getChildTeams(child.team_id)
-        }))
-      );
-
-      return childrenWithSubTeams;
-    };
-
-    // Get parent team if exists
-    const parentRelation = await tenantDb(knex, context.tenant).table('team_hierarchy')
-      .where('child_team_id', teamId)
-      .first();
-
-    let parent: ITeam | null = null;
-    if (parentRelation) {
-      parent = await this.getById(parentRelation.parent_team_id, context);
-    }
-
     return {
       ...team,
-      parent,
-      children: await getChildTeams(teamId)
+      parent: null,
+      children: []
     };
   }
 }

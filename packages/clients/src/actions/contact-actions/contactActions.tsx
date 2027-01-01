@@ -1,23 +1,20 @@
 'use server'
 
-import { queueContactCreated, queueContactUpdated } from '../../lib/contactEvents';
+import { checkClientPortalContactAvailability } from '@alga-psa/db';
+import { queueContactUpdated } from '../../lib/contactEvents';
 import { getServerTranslation } from '@alga-psa/ui/lib/i18n/serverOnly';
 
 import type {
-  ContactEmailAddressInput,
+  ContactLocationInput,
   DeletionValidationResult,
-  IClient,
   IContact,
-  ImportContactResult,
   ITag,
 } from '@alga-psa/types';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { Knex } from 'knex';
-import { isEnterprise, unparseCSV } from '@alga-psa/core';
+import { unparseCSV } from '@alga-psa/core';
 import { deleteEntityWithValidation } from '@alga-psa/core/server';
 import { getContactAvatarUrlsBatchAsync } from '../../lib/documentsHelpers';
-import { createTagsForEntityWithTransaction } from '@alga-psa/tags/actions/tagActions';
-import { isTagTextValidationFailure, validateTagText } from '@alga-psa/tags/lib/tagTextValidation';
 import { deleteEntityTags } from '@alga-psa/tags/lib/tagCleanup';
 import {
   assertMspOrClientPortalOwnClientPermission,
@@ -26,8 +23,15 @@ import {
   isClientPortalUser,
   isMspUser,
 } from '../../lib/authHelpers';
-import type { IBoard } from '@alga-psa/types';
-import { assertContactIsNotSharedMailbox, clearContactLinksBeforeDelete, ContactModel, CreateContactInput, UpdateContactInput } from '@alga-psa/shared/models/contactModel';
+import { createContactAs, isContactEmailInUseError } from '@alga-psa/shared/models/contactCreateCommand';
+import { removeInvoiceCopyRecipientsForContact } from '@alga-psa/shared/billingClients/invoiceCopyRecipients';
+import { assertContactIsNotSharedMailbox, clearContactGroupForClientChange, deleteContactCascade, ContactModel, CreateContactInput } from '@alga-psa/shared/models/contactModel';
+import {
+  isContactGroupMembershipError,
+  listGroupsForContacts,
+  replaceContactGroups,
+  type ContactGroupSummary,
+} from '@alga-psa/shared/models/contactGroupMembership';
 import { localizeActionError, withAuth } from '@alga-psa/auth';
 import { publishWorkflowEvent, publishNonCatalogWorkflowEvent } from '@alga-psa/event-bus/publishers';
 import {
@@ -39,8 +43,9 @@ import {
   formatContactCsvAdditionalEmailAddresses,
   formatContactCsvPrimaryEmailType,
   isValidContactCsvEmailValue,
-  normalizeContactCsvEmailValue,
+  normalizeContactCsvEmailList,
 } from '../../lib/contactCsvEmailFields';
+import { buildDefaultPhoneNumbers, normalizeContactPhoneRows, type ContactPhoneRow } from '../../lib/contactPhoneRows';
 import {
   actionError,
   permissionError,
@@ -49,11 +54,18 @@ import {
 } from '@alga-psa/ui/lib/errorHandling';
 import {
   contactCoreFieldsSchema,
-  isUnchangedFromStored,
-  normalizePhone,
   parseSubmittedFields
 } from '@alga-psa/validation';
+import { CONTACT_EMAIL_IN_USE_MESSAGE_KEY } from '../../lib/contactActionErrorCodes';
 import { collectReportContactIds } from '../../lib/managerSubtree';
+import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
+import { attachContactLocations } from '../../lib/contactLocations';
+import {
+  getContactLocationCount as readContactLocationCount,
+  getContactLocations,
+  isContactLocationClientMismatch,
+  replaceContactLocations,
+} from '../../models/contactLocation';
 import { isStructuralFailure, type StructuralResult } from '../../lib/structuralResult';
 
 // Keep the error key alongside localized text so classification never depends on
@@ -98,49 +110,13 @@ async function applyContactStructuralSchema<T extends Record<string, any>>(
   return { ok: true, data: { ...payload, ...(result.data ?? {}) } };
 }
 
-type ContactPhoneRow = { contact_phone_number_id?: string; phone_number?: string | null; extension?: string | null };
-
-/**
- * Structural check for the phone rows a contact carries, each in its own column pair.
- * A stored row resubmitted unchanged is grandfathered, same rule as the scalar fields.
- */
+/** The phone-row check with its message in the caller's language. */
 async function validateContactPhoneRows(
   rows: ContactPhoneRow[] | undefined,
   existingRows?: ContactPhoneRow[]
 ): Promise<string | null> {
-  if (!rows?.length) {
-    return null;
-  }
-
-  for (const [index, row] of rows.entries()) {
-    const stored = row.contact_phone_number_id
-      ? existingRows?.find((candidate) => candidate.contact_phone_number_id === row.contact_phone_number_id)
-      : undefined;
-    if (
-      stored &&
-      isUnchangedFromStored(row.phone_number, stored.phone_number) &&
-      isUnchangedFromStored(row.extension, stored.extension)
-    ) {
-      continue;
-    }
-
-    const normalized = normalizePhone(row.phone_number, { extension: row.extension });
-    if (normalized.error) {
-      return `VALIDATION_ERROR: ${await contactText(
-        normalized.error === 'extensionInvalid' ? 'errors.contact.phoneExtensionInvalid' : 'errors.contact.phoneNumberInvalid',
-        { index: index + 1 },
-      )}`;
-    }
-    if (normalized.value && !row.phone_number?.trim().startsWith('+')) {
-      return `VALIDATION_ERROR: ${await contactText('errors.contact.phoneCountryRequired', { index: index + 1 })}`;
-    }
-    row.phone_number = normalized.value;
-    if (normalized.extension) {
-      row.extension = normalized.extension;
-    }
-  }
-
-  return null;
+  const problem = normalizeContactPhoneRows(rows, existingRows);
+  return problem && `VALIDATION_ERROR: ${await contactText(`errors.contact.${problem.key}`, { index: problem.index })}`;
 }
 
 function tenantScopedTable(
@@ -157,21 +133,9 @@ function maybeUserActor(user: any) {
   return { actorType: 'USER' as const, actorUserId: userId };
 }
 
-function buildDefaultPhoneNumbers(phoneNumber?: string | null) {
-  const trimmedPhoneNumber = phoneNumber?.trim();
-  if (!trimmedPhoneNumber) {
-    return [];
-  }
-
-  return [{
-    phone_number: trimmedPhoneNumber,
-    canonical_type: 'work' as const,
-    is_default: true,
-    display_order: 0,
-  }];
-}
-
-type ContactActionInput = Omit<Partial<IContact>, 'phone_numbers' | 'additional_email_addresses'> & {
+type ContactActionInput = Omit<Partial<IContact>, 'phone_numbers' | 'additional_email_addresses' | 'locations'> & {
+  /** Omitted leaves the location links unchanged; [] removes them all. */
+  locations?: ContactLocationInput[];
   phone_numbers?: CreateContactInput['phone_numbers'];
   primary_email_canonical_type?: CreateContactInput['primary_email_canonical_type'];
   primary_email_custom_type?: CreateContactInput['primary_email_custom_type'];
@@ -222,8 +186,16 @@ async function contactEmailConflictMessageFrom(error: unknown): Promise<string |
 }
 
 async function contactUpdateActionErrorFrom(error: unknown): Promise<ContactUpdateActionError | null> {
+  // Before the generic EMAIL_EXISTS handling: the create command's in-use refusal carries an English
+  // message and no key, and names no one.
+  if (isContactEmailInUseError(error)) {
+    return actionError(await contactText('errors.contact.emailInUse'), CONTACT_EMAIL_IN_USE_MESSAGE_KEY);
+  }
   const localized = localizedContactActionError(error);
   if (localized) return localized;
+  if (isContactLocationClientMismatch(error)) {
+    return actionError(error.message, 'msp/contacts:errors.contact.locationClientMismatch');
+  }
   if (error instanceof Error) {
     const message = error.message;
     if (message.includes('Permission denied:') || message.includes('You do not have permission')) {
@@ -304,6 +276,12 @@ async function contactActionResultErrorFrom(error: unknown, fallback: string): P
 }
 
 async function prefixedContactActionErrorFrom(error: unknown, fallback: string): Promise<string> {
+  // Create and CSV import go through here, so the cross-client location refusal has to be named
+  // on this path too — otherwise it reaches the caller as the generic "failed to create" fallback.
+  if (isContactLocationClientMismatch(error)) {
+    return `VALIDATION_ERROR: ${await contactText('errors.contact.locationClientMismatch')}`;
+  }
+
   const emailConflict = await contactEmailConflictMessageFrom(error);
   if (emailConflict) {
     return `EMAIL_EXISTS: ${emailConflict}`;
@@ -337,73 +315,15 @@ async function prefixedContactActionErrorFrom(error: unknown, fallback: string):
   return fallback;
 }
 
-async function contactImportRowMessageFrom(error: unknown): Promise<string> {
-  return stripExpectedContactErrorPrefix(
-    await prefixedContactActionErrorFrom(
-      error,
-      await contactText('errors.contact.importRowFailed'),
-    ),
-  );
-}
-
-function contactImportFailureResults(
-  contactsData: Array<ContactImportData> | null | undefined,
-  message: string
-): ImportContactResult[] {
-  const rows = contactsData && contactsData.length > 0 ? contactsData : [{} as ContactImportData];
-  return rows.map((originalData) => ({
-    success: false,
-    message,
-    originalData,
-  }));
-}
-
-type ContactImportData = Omit<Partial<IContact>, 'additional_email_addresses'> & {
-  additional_email_addresses?: CreateContactInput['additional_email_addresses'];
-  tags?: string;
-  primary_email_custom_type?: string | null;
-};
-
 export type AddContactResult =
   | { success: true; contact: IContact }
-  | { success: false; error: string };
+  | { success: false; error: string; errorKey?: string };
 
 function getDerivedDefaultPhone(contact: Pick<IContact, 'default_phone_number' | 'phone_numbers'>): string {
   return contact.default_phone_number
     || contact.phone_numbers.find((phoneNumber) => phoneNumber.is_default)?.phone_number
     || '';
 }
-
-function normalizeOptionalText(value: string | null | undefined): string | undefined {
-  const trimmedValue = value?.trim();
-  return trimmedValue ? trimmedValue : undefined;
-}
-
-async function cleanupEntraReferencesBeforeContactDelete(
-  trx: Knex.Transaction,
-  tenantId: string,
-  contactId: string
-): Promise<void> {
-  if (!isEnterprise) {
-    return;
-  }
-
-  const queueTableExists = await trx('information_schema.tables')
-    .where({ table_schema: 'public', table_name: 'entra_contact_reconciliation_queue' })
-    .first('table_name');
-
-  if (!queueTableExists) {
-    return;
-  }
-
-  await tenantScopedTable(trx, 'entra_contact_reconciliation_queue', tenantId)
-    .where({ resolved_contact_id: contactId })
-    .update({
-      resolved_contact_id: null,
-      updated_at: trx.fn.now(),
-    });
-}
-
 
 export const getContactByContactNameId = withAuth(async (
   user,
@@ -420,7 +340,12 @@ export const getContactByContactNameId = withAuth(async (
     await assertMspPermission(user, 'contact', 'read', `Permission denied: ${await contactText('errors.contact.permissions.readContacts')}`, db);
 
     // Fetch contact with client information
-    const contact = await withTransaction(db, async (trx: Knex.Transaction) => ContactModel.getContactById(contactNameId, tenant, trx));
+    const contact = await withTransaction(db, async (trx: Knex.Transaction) => {
+      // An out-of-scope contact reads as not found: the in-scope check carries the same SQL predicate as the lists.
+      const scope = await createClientScopeContext(trx, tenant, user);
+      if (!(await scope.permits('contact', contactNameId))) return null;
+      return ContactModel.getContactById(contactNameId, tenant, trx);
+    });
     if (!contact) {
       return null;
     }
@@ -428,7 +353,8 @@ export const getContactByContactNameId = withAuth(async (
     // The model doesn't resolve avatars (they live in document associations),
     // but single-contact reads feed avatar-bearing surfaces (bento hero, quick view).
     const avatarUrlsMap = await getContactAvatarUrlsBatchAsync([contact.contact_name_id], tenant);
-    return { ...contact, avatarUrl: avatarUrlsMap.get(contact.contact_name_id) ?? null };
+    const [withLocations] = await attachContactLocations(db, tenant, [contact], (row) => row.contact_name_id);
+    return { ...withLocations, avatarUrl: avatarUrlsMap.get(contact.contact_name_id) ?? null };
   } catch (err) {
     console.error('Error getting contact by contact_name_id:', err);
 
@@ -484,46 +410,9 @@ export const deleteContact = withAuth(async (
     }
 
     const result = await deleteEntityWithValidation('contact', contactId, db, tenant, async (trx, tenantId) => {
-      await deleteEntityTags(trx, contactId, 'contact');
-
-      // Clean up child records owned by the contact
-      await tenantScopedTable(trx, 'contact_phone_numbers', tenantId).where({ contact_name_id: contactId }).delete();
-      await tenantScopedTable(trx, 'contact_additional_email_addresses', tenantId).where({ contact_name_id: contactId }).delete();
-      await tenantScopedTable(trx, 'comments', tenantId).where({ contact_id: contactId }).delete();
-      await tenantScopedTable(trx, 'portal_invitations', tenantId).where({ contact_id: contactId }).delete();
-
-      await clearContactLinksBeforeDelete(trx, tenantId, contactId);
-
-      // Unlink from any RMM org mapping using this contact as its default
-      // notification contact (no FK; Citus rejects ON DELETE SET NULL).
-      await tenantScopedTable(trx, 'rmm_organization_mappings', tenantId)
-        .where({ default_contact_id: contactId })
-        .update({ default_contact_id: null });
-
-      const contactRecord = await tenantScopedTable(trx, 'contacts', tenantId)
-        .where({ contact_name_id: contactId })
-        .select('notes_document_id')
-        .first();
-
-      if (contactRecord?.notes_document_id) {
-        await tenantScopedTable(trx, 'document_block_content', tenantId)
-          .where({ document_id: contactRecord.notes_document_id })
-          .delete();
-
-        await tenantScopedTable(trx, 'document_associations', tenantId)
-          .where({ document_id: contactRecord.notes_document_id })
-          .delete();
-
-        await tenantScopedTable(trx, 'documents', tenantId)
-          .where({ document_id: contactRecord.notes_document_id })
-          .delete();
-      }
-
-      await cleanupEntraReferencesBeforeContactDelete(trx, tenantId, contactId);
-
-      const deleted = await tenantScopedTable(trx, 'contacts', tenantId)
-        .where({ contact_name_id: contactId })
-        .delete();
+      const deleted = await deleteContactCascade(trx, tenantId, contactId, {
+        deleteTags: (tagTrx, id) => deleteEntityTags(tagTrx, id, 'contact'),
+      });
 
       if (!deleted || deleted === 0) {
         throw new Error(await contactText('errors.contact.deleteRecordFailed'));
@@ -623,12 +512,15 @@ export const deleteContact = withAuth(async (
 
 type ContactFilterStatus = 'active' | 'inactive' | 'all';
 
+/** `portal_limited_by_group`: at least one of the contact's groups restricts what they will see in the client portal. */
+export type InvitationEligibleContact = IContact & { portal_limited_by_group: boolean };
+
 export const getContactsEligibleForInvitation = withAuth(async (
   user,
   { tenant },
   clientId?: string,
   status: ContactFilterStatus = 'active'
-): Promise<IContact[]> => {
+): Promise<InvitationEligibleContact[]> => {
   const { knex: db } = await createTenantKnex();
 
   const canRead = await hasMspPermission(user, 'contact', 'read', db);
@@ -640,6 +532,7 @@ export const getContactsEligibleForInvitation = withAuth(async (
     const contacts = await withTransaction(db, async (trx: Knex.Transaction) => {
       const scopedDb = tenantDb(trx, tenant);
       const q = scopedDb.table('contacts as c');
+      (await (await createClientScopeContext(trx, tenant, user)).narrowing('contact', 'c')).apply(q);
       scopedDb.tenantJoin(q, 'users as u', 'u.contact_id', 'c.contact_name_id', {
         type: 'left',
         on(join) {
@@ -651,22 +544,27 @@ export const getContactsEligibleForInvitation = withAuth(async (
         .whereNull('u.user_id')
         .modify((qb: Knex.QueryBuilder) => {
           if (clientId) qb.andWhere('c.client_id', clientId);
-          if (status !== 'all') qb.andWhere('c.is_inactive', status === 'inactive');
+          if (status !== 'all') qb.whereRaw('coalesce(c.is_inactive, false) = ?', [status === 'inactive']);
         })
         .select('c.*', 'comp.client_name')
         .orderBy('c.full_name', 'asc');
 
       const rows = await q;
-      return ContactModel.hydrateContactsWithPhoneNumbers(rows as any[], tenant, trx);
+      const hydrated = await ContactModel.hydrateContactsWithPhoneNumbers(rows as any[], tenant, trx);
+      const groups = await listGroupsForContacts(trx, tenant, hydrated);
+      return hydrated.map((contact) => ({
+        ...contact,
+        portal_limited_by_group: (groups.get(contact.contact_name_id) ?? []).some((group) => group.limits_portal_visibility),
+      }));
     });
 
     const contactIds = contacts.map((c: IContact) => c.contact_name_id);
     const avatarUrlsMap = await getContactAvatarUrlsBatchAsync(contactIds, tenant);
 
-    const contactsWithAvatars = contacts.map((contact: IContact) => ({
+    const contactsWithAvatars = contacts.map((contact) => ({
       ...contact,
       avatarUrl: avatarUrlsMap.get(contact.contact_name_id) || null,
-    } as IContact));
+    } as InvitationEligibleContact));
 
     return contactsWithAvatars;
   } catch (err) {
@@ -709,44 +607,35 @@ export const addContact = withAuth(async (
       manager_contact_id: contactData.manager_contact_id || undefined,
       role: contactData.role ?? undefined,
       notes: contactData.notes || undefined,
-      is_inactive: contactData.is_inactive ?? undefined
+      is_inactive: contactData.is_inactive ?? undefined,
+      work_arrangement: contactData.work_arrangement ?? undefined,
     };
 
-    // LEVERAGE: pattern contact-create-with-event
-    // Use the shared ContactModel to create the contact.
-    // The model handles validation and business rules.
+    // The create command owns permission, client scope, the duplicate check, the insert and the
+    // contact-created event, in that order.
     const created = await withTransaction(db, async (trx: Knex.Transaction) => {
-      return ContactModel.createContact(createInput, tenant, trx);
-    });
-
-    const clientId = (created as any)?.client_id;
-    // Client-less contacts emit too: the webhook layer carries client_id only when present.
-    const occurredAt = (created as any)?.created_at ?? new Date().toISOString();
-    const actor = maybeUserActor(user);
-    await publishWorkflowEvent({
-      eventType: 'CONTACT_CREATED',
-      payload: buildContactCreatedPayload({
-        contactId: created.contact_name_id,
-        clientId,
-        fullName: created.full_name,
-        email: created.email || undefined,
-        primaryEmailCanonicalType: created.primary_email_canonical_type ?? null,
-        primaryEmailCustomTypeId: created.primary_email_custom_type_id ?? null,
-        primaryEmailType: created.primary_email_type ?? null,
-        additionalEmailAddresses: created.additional_email_addresses ?? [],
-        phoneNumbers: created.phone_numbers,
-        defaultPhoneNumber: created.default_phone_number || undefined,
-        defaultPhoneType: created.default_phone_type || undefined,
-        createdByUserId: user?.user_id,
-        createdAt: occurredAt,
-      }),
-      ctx: { tenantId: tenant, occurredAt, actor },
-      idempotencyKey: `contact_created:${created.contact_name_id}`,
+      const contact = await createContactAs(trx, { tenant, actor: user, input: createInput });
+      // Same transaction as the contact: a cross-client location rolls the contact back too.
+      const locations = contactData.locations === undefined
+        ? []
+        : await replaceContactLocations(trx, tenant, contact.contact_name_id, contactData.locations, {
+          createdBy: user?.user_id ?? null,
+        });
+      return { ...contact, locations };
     });
 
     return { success: true, contact: created };
   } catch (err) {
     console.error('Error adding contact:', err);
+
+    if (isContactEmailInUseError(err)) {
+      // Keeps the EMAIL_EXISTS prefix for legacy callers; the key is what the form branches on.
+      return {
+        success: false,
+        error: `EMAIL_EXISTS: ${await contactText('errors.contact.emailInUse')}`,
+        errorKey: CONTACT_EMAIL_IN_USE_MESSAGE_KEY,
+      };
+    }
 
     return {
       success: false,
@@ -936,7 +825,22 @@ export const updateContact = withAuth(async (
         role: contactData.role ?? undefined,
         notes: contactData.notes ?? undefined,
         is_inactive: contactData.is_inactive ?? undefined,
-      }, tenant, trx);
+        // undefined = leave unchanged; null (the editor's "Not set") clears it. Collapsing null to
+        // undefined here would make "Not set" a silent no-op.
+        work_arrangement:
+          contactData.work_arrangement === undefined ? undefined : (contactData.work_arrangement || null),
+      }, tenant, trx, { actorUserId: user?.user_id, source: 'ui' });
+
+      // ContactModel already dropped every link when the client changed (a link never crosses
+      // clients) and reported how many went; an explicit `locations` then writes the new set, so a
+      // move plus a new selection in one call lands only the new links.
+      const removedLocationCount = Number((updated as { removedLocationCount?: number }).removedLocationCount ?? 0);
+      if (contactData.locations !== undefined) {
+        await replaceContactLocations(trx, tenant, contactData.contact_name_id!, contactData.locations, {
+          createdBy: user?.user_id ?? null,
+        });
+      }
+      const locations = await getContactLocations(trx, tenant, contactData.contact_name_id!);
 
       if (contactData.is_inactive === true) {
         await tenantScopedTable(trx, 'users', tenant)
@@ -946,7 +850,7 @@ export const updateContact = withAuth(async (
 
       return {
         before: existingContact,
-        after: updated,
+        after: { ...updated, locations, removedLocationCount },
         updatedFieldKeys: Object.keys(contactData).filter((key) => key !== 'contact_name_id'),
         occurredAt: updated.updated_at,
       };
@@ -1091,6 +995,18 @@ export const updateContactsForClient = withAuth(async (
         .where({ client_id: clientId })
         .select('*');
 
+      if (sanitizedData.client_id !== undefined) {
+        for (const row of beforeRows as any[]) {
+          await clearContactGroupForClientChange(trx, tenant, {
+            contactId: row.contact_name_id,
+            previousClientId: clientId,
+            nextClientId: sanitizedData.client_id,
+            actorUserId: user?.user_id,
+            source: 'bulk_update',
+          });
+        }
+      }
+
       const updated = await tenantScopedTable(trx, 'contacts', tenant)
         .where({ client_id: clientId })
         .update({
@@ -1100,6 +1016,14 @@ export const updateContactsForClient = withAuth(async (
 
       if (!updated) {
         throw new Error(await contactText('errors.contact.bulkUpdateFailed'));
+      }
+
+      if ('client_id' in sanitizedData && sanitizedData.client_id !== clientId) {
+        for (const row of beforeRows) {
+          await removeInvoiceCopyRecipientsForContact(trx, tenant, row.contact_name_id, {
+            keepClientId: sanitizedData.client_id ?? undefined,
+          });
+        }
       }
 
       // One contact.updated (and contact.deactivated on an active -> inactive flip) per affected contact.
@@ -1143,7 +1067,6 @@ export const updateContactsForClient = withAuth(async (
 
 export async function exportContactsToCSV(
   contacts: IContact[],
-  clients: IClient[],
   contactTags: Record<string, ITag[]>
 ): Promise<string> {
   const fields = [
@@ -1156,10 +1079,12 @@ export async function exportContactsToCSV(
     'role',
     'notes',
     'tags',
+    'work_arrangement',
+    'locations',
+    'primary_location',
   ];
 
   const data = contacts.map((contact): Record<string, string> => {
-    const client = clients.find(c => c.client_id === contact.client_id);
     const tags = contactTags[contact.contact_name_id] || [];
     const tagText = tags.map((tag: ITag) => tag.tag_text).join(', ');
 
@@ -1169,10 +1094,15 @@ export async function exportContactsToCSV(
       primary_email_type: formatContactCsvPrimaryEmailType(contact),
       additional_email_addresses: formatContactCsvAdditionalEmailAddresses(contact.additional_email_addresses),
       phone_number: getDerivedDefaultPhone(contact),
-      client: client?.client_name || '',
+      // The list actions return client_name on every row, so no client list is needed here.
+      client: typeof contact.client_name === 'string' ? contact.client_name : '',
       role: contact.role || '',
       notes: contact.notes || '',
-      tags: tagText
+      tags: tagText,
+      work_arrangement: contact.work_arrangement || '',
+      // Semicolon-separated so a location name may contain a comma; import reads the same form.
+      locations: (contact.locations ?? []).map((location) => location.location_name ?? '').filter(Boolean).join('; '),
+      primary_location: (contact.locations ?? []).find((location) => location.is_primary)?.location_name || '',
     };
   });
 
@@ -1190,7 +1120,10 @@ export async function generateContactCSVTemplate(): Promise<string> {
       client: 'Mad Hatter Tea Client',
       role: await contactText('csvTemplate.explorerRole'),
       notes: await contactText('csvTemplate.explorerNotes'),
-      tags: await contactText('csvTemplate.explorerTags')
+      tags: await contactText('csvTemplate.explorerTags'),
+      work_arrangement: 'hybrid',
+      locations: 'Tea Room; Rabbit Hole Depot',
+      primary_location: 'Tea Room'
     },
     {
       full_name: 'Mad Hatter',
@@ -1201,7 +1134,10 @@ export async function generateContactCSVTemplate(): Promise<string> {
       client: 'Mad Hatter Tea Client',
       role: await contactText('csvTemplate.teaRole'),
       notes: await contactText('csvTemplate.teaNotes'),
-      tags: await contactText('csvTemplate.teaTags')
+      tags: await contactText('csvTemplate.teaTags'),
+      work_arrangement: 'remote',
+      locations: '',
+      primary_location: ''
     }
   ];
 
@@ -1215,360 +1151,12 @@ export async function generateContactCSVTemplate(): Promise<string> {
     'role',
     'notes',
     'tags',
+    'work_arrangement',
+    'locations',
+    'primary_location',
   ];
 
   return unparseCSV(templateData, fields);
-}
-
-function normalizeImportedEmailList(emails: Array<string | null | undefined>): string[] {
-  return [...new Set(
-    emails
-      .map((email) => normalizeContactCsvEmailValue(email))
-      .filter((email): email is string => Boolean(email))
-  )];
-}
-
-async function findExistingContactByImportedEmails(
-  trx: Knex.Transaction,
-  tenant: string,
-  emails: string[]
-): Promise<IContact | undefined> {
-  if (emails.length === 0) {
-    return undefined;
-  }
-
-  const directMatches = await tenantScopedTable(trx, 'contacts', tenant)
-    .select('contact_name_id')
-    .whereIn('email', emails);
-
-  const additionalMatches = await tenantScopedTable(trx, 'contact_additional_email_addresses', tenant)
-    .select('contact_name_id')
-    .whereIn('normalized_email_address', emails);
-
-  const contactIds = [...new Set([
-    ...directMatches.map((row: { contact_name_id: string }) => row.contact_name_id),
-    ...additionalMatches.map((row: { contact_name_id: string }) => row.contact_name_id),
-  ])];
-
-  if (contactIds.length > 1) {
-    throw await contactError('errors.contact.importMultipleMatches', 'VALIDATION_ERROR: ');
-  }
-
-  if (contactIds.length === 0) {
-    return undefined;
-  }
-
-  const contact = await ContactModel.getContactById(contactIds[0], tenant, trx);
-  return contact ?? undefined;
-}
-
-function toContactEmailAddressInput(
-  row: Pick<NonNullable<IContact['additional_email_addresses']>[number], 'email_address' | 'canonical_type' | 'custom_type' | 'display_order'>
-): ContactEmailAddressInput {
-  return {
-    email_address: row.email_address,
-    canonical_type: row.canonical_type ?? null,
-    custom_type: row.custom_type ?? null,
-    display_order: row.display_order,
-  };
-}
-
-export const importContactsFromCSV = withAuth(async (
-  user,
-  { tenant },
-  contactsData: Array<ContactImportData>,
-  updateExisting: boolean = false
-): Promise<ImportContactResult[]> => {
-  const { knex: db } = await createTenantKnex();
-
-  try {
-    await assertMspPermission(user, 'contact', 'create', `Permission denied: ${await contactText('errors.contact.permissions.createContacts')}`, db);
-    if (updateExisting && !await hasMspPermission(user, 'contact', 'update', db)) {
-      throw await contactError('errors.contact.updatePermission', 'Permission denied: ');
-    }
-
-    if (!contactsData || contactsData.length === 0) {
-      throw await contactError('errors.contact.importDataRequired', 'VALIDATION_ERROR: ');
-    }
-
-    const results: ImportContactResult[] = [];
-
-    await withTransaction(db, async (trx: Knex.Transaction) => {
-      for (const contactData of contactsData) {
-        try {
-          if (!contactData.full_name?.trim()) {
-            throw await contactError('errors.contact.fullNameRequired', 'VALIDATION_ERROR: ');
-          }
-
-          const normalizedPrimaryEmail = normalizeContactCsvEmailValue(contactData.email);
-          if (normalizedPrimaryEmail !== contactData.email) {
-            contactData.email = normalizedPrimaryEmail ?? undefined;
-          }
-
-          if (contactData.email && !isValidContactCsvEmailValue(contactData.email)) {
-            throw await contactError('errors.contact.importEmailInvalid', 'VALIDATION_ERROR: ', { name: contactData.full_name! });
-          }
-
-          if (contactData.client_id) {
-            const client = await tenantScopedTable(trx, 'clients', tenant)
-              .where({ client_id: contactData.client_id })
-              .first();
-
-            if (!client) {
-              throw await contactError('errors.contact.importClientMissing', 'FOREIGN_KEY_ERROR: ', { name: contactData.full_name! });
-            }
-          }
-
-          const importEmails = normalizeImportedEmailList([
-            contactData.email,
-            ...(contactData.additional_email_addresses ?? []).map((row) => row.email_address),
-          ]);
-
-          let existingContact: IContact | undefined = undefined;
-          let matchedByEmail = false;
-          existingContact = await findExistingContactByImportedEmails(trx, tenant, importEmails);
-          matchedByEmail = Boolean(existingContact);
-
-          if (!existingContact) {
-            const existingContactRow = await tenantScopedTable(trx, 'contacts', tenant)
-              .select('contact_name_id')
-              .where({
-                full_name: contactData.full_name.trim(),
-                client_id: contactData.client_id
-              })
-              .first();
-
-            if (existingContactRow?.contact_name_id) {
-              existingContact = await ContactModel.getContactById(existingContactRow.contact_name_id, tenant, trx) ?? undefined;
-            }
-          }
-
-          if (existingContact && !updateExisting) {
-            const duplicateField = matchedByEmail ? 'email' : 'name';
-            results.push({
-              success: false,
-              message: `VALIDATION_ERROR: ${await contactText(duplicateField === 'email' ? 'errors.contact.importDuplicateEmail' : 'errors.contact.importDuplicateName', { value: (duplicateField === 'email' ? importEmails[0] ?? contactData.email : contactData.full_name) ?? '' })}`,
-              originalData: contactData
-            });
-            continue;
-          }
-
-          const importedPhoneRows = contactData.phone_numbers
-            ?? (contactData.phone_number !== undefined
-              ? buildDefaultPhoneNumbers(contactData.phone_number)
-              : existingContact
-                ? undefined
-                : []);
-          if (importedPhoneRows) {
-            const phoneRowError = await validateContactPhoneRows(importedPhoneRows, existingContact?.phone_numbers);
-            if (phoneRowError) {
-              throw new Error(phoneRowError);
-            }
-            contactData.phone_numbers = importedPhoneRows;
-          }
-
-          let savedContact: IContact;
-
-          if (existingContact && updateExisting) {
-            const normalizedImportedPrimaryEmail = normalizeContactCsvEmailValue(contactData.email);
-            if (
-              normalizedImportedPrimaryEmail &&
-              normalizedImportedPrimaryEmail !== existingContact.email?.toLowerCase()
-            ) {
-              const baseAdditionalRows = (
-                contactData.additional_email_addresses
-                ?? existingContact.additional_email_addresses?.map(toContactEmailAddressInput)
-                ?? []
-              )
-                .filter((row) =>
-                  normalizeContactCsvEmailValue(row.email_address) !== existingContact.email?.toLowerCase()
-                )
-                .map((row, index) => ({
-                  ...row,
-                  display_order: index,
-                }));
-
-              const hasPromotedEmailRow = baseAdditionalRows.some((row) =>
-                normalizeContactCsvEmailValue(row.email_address) === normalizedImportedPrimaryEmail
-              );
-
-              if (!hasPromotedEmailRow) {
-                const matchingExistingAdditionalRow = existingContact.additional_email_addresses?.find((row) =>
-                  normalizeContactCsvEmailValue(row.email_address) === normalizedImportedPrimaryEmail
-                );
-
-                if (matchingExistingAdditionalRow) {
-                  baseAdditionalRows.push({
-                    email_address: matchingExistingAdditionalRow.email_address,
-                    canonical_type: matchingExistingAdditionalRow.canonical_type ?? null,
-                    custom_type: matchingExistingAdditionalRow.custom_type ?? null,
-                    display_order: baseAdditionalRows.length,
-                  });
-                }
-              }
-
-              contactData.additional_email_addresses = baseAdditionalRows;
-            }
-
-            const updateData: UpdateContactInput = {
-              full_name: contactData.full_name.trim(),
-              email: contactData.email ?? existingContact.email ?? undefined,
-              phone_numbers: contactData.phone_numbers
-                ?? (contactData.phone_number !== undefined
-                  ? buildDefaultPhoneNumbers(contactData.phone_number)
-                  : existingContact.phone_numbers),
-              client_id: contactData.client_id || undefined,
-              is_inactive: contactData.is_inactive ?? undefined,
-              role: normalizeOptionalText(contactData.role) ?? existingContact.role ?? undefined,
-              notes: normalizeOptionalText(contactData.notes) ?? existingContact.notes ?? undefined,
-            };
-
-            if (contactData.primary_email_canonical_type !== undefined || contactData.primary_email_custom_type !== undefined) {
-              updateData.primary_email_canonical_type = contactData.primary_email_canonical_type ?? null;
-              updateData.primary_email_custom_type = contactData.primary_email_custom_type ?? null;
-            }
-
-            if (contactData.additional_email_addresses !== undefined) {
-              updateData.additional_email_addresses = contactData.additional_email_addresses;
-            }
-
-            savedContact = await ContactModel.updateContact(existingContact.contact_name_id, updateData, tenant, trx);
-            queueContactUpdated(trx, tenant, existingContact as any, savedContact as any, Object.keys(updateData), { actorUserId: user?.user_id });
-
-            // A blank Tags value is "no opinion": it neither clears nor writes tags.
-            if (hasImportedTags(contactData.tags)) {
-              await writeImportedContactTags(trx, tenant, savedContact.contact_name_id, contactData.tags, true);
-            }
-
-            results.push({
-              success: true,
-              message: await contactText('messages.success.updated'),
-              contact: savedContact,
-              originalData: contactData
-            });
-          } else {
-            const contactToCreate = {
-              full_name: contactData.full_name.trim(),
-              email: contactData.email || '',
-              primary_email_canonical_type: contactData.primary_email_canonical_type,
-              primary_email_custom_type: contactData.primary_email_custom_type,
-              additional_email_addresses: contactData.additional_email_addresses,
-              phone_numbers: contactData.phone_numbers ?? buildDefaultPhoneNumbers(contactData.phone_number),
-              client_id: contactData.client_id || undefined,
-              is_inactive: contactData.is_inactive || false,
-              role: normalizeOptionalText(contactData.role),
-              notes: normalizeOptionalText(contactData.notes),
-            };
-
-            savedContact = await ContactModel.createContact(contactToCreate, tenant, trx);
-            queueContactCreated(trx, tenant, savedContact as any, { actorUserId: user?.user_id });
-
-            if (hasImportedTags(contactData.tags)) {
-              await writeImportedContactTags(trx, tenant, savedContact.contact_name_id, contactData.tags, false);
-            }
-
-            results.push({
-              success: true,
-              message: await contactText('messages.success.created'),
-              contact: savedContact,
-              originalData: contactData
-            });
-          }
-        } catch (err) {
-          console.error('Error processing contact:', contactData, err);
-
-          results.push({
-            success: false,
-            message: await contactImportRowMessageFrom(err),
-            originalData: contactData
-          });
-        }
-      }
-    });
-
-    return results;
-  } catch (err) {
-    console.error('Error importing contacts:', err);
-
-    const expected = await contactUpdateActionErrorFrom(err);
-    if (expected) {
-      return contactImportFailureResults(
-        contactsData,
-        await contactActionResultErrorFrom(err, await contactText('errors.contact.importFileFailed')),
-      );
-    }
-
-    if (err instanceof Error) {
-      const message = err.message;
-      if (message.includes('relation') && message.includes('does not exist')) {
-        throw await contactError('errors.contact.schemaError', 'SYSTEM_ERROR: ');
-      }
-    }
-
-    throw await contactError('errors.contact.importFailed', 'SYSTEM_ERROR: ');
-  }
-});
-
-function hasImportedTags(tagsColumn: string | undefined): tagsColumn is string {
-  return typeof tagsColumn === 'string' && tagsColumn.trim() !== '';
-}
-
-/**
- * Writes a CSV row's tags in the import transaction; `replace` first clears the
- * contact's existing tags. Tag texts are trimmed, de-duplicated
- * case-insensitively and validated through the shared tag rules (invalid ones
- * are skipped with a warning). The write runs in a savepoint on the import
- * transaction, so a failed tag write cannot abort the rest of the import and
- * nothing opens a second connection that would wait on this transaction's rows.
- * Tag events are queued after-commit on the owning import transaction.
- *
- * A tag failure is logged and swallowed: the contact row is still imported
- * and only its tags are lost, as before.
- */
-// LEVERAGE: pattern tag-write-primitive — writeImportedContactTags embeds savepoint + dedupe + validation for "tags from a cell"; if a third importer needs it, this belongs beside createTagsForEntityWithTransaction
-async function writeImportedContactTags(
-  importTrx: Knex.Transaction,
-  tenant: string,
-  contactId: string,
-  tagsColumn: string,
-  replace: boolean,
-): Promise<void> {
-  const seen = new Set<string>();
-  const tagTexts: string[] = [];
-  for (const raw of tagsColumn.split(',')) {
-    const trimmed = raw.trim();
-    if (!trimmed) continue;
-    const validation = validateTagText(trimmed);
-    if (isTagTextValidationFailure(validation)) {
-      console.warn(`Skipping invalid tag during CSV import: ${validation.message}`, { tag: trimmed });
-      continue;
-    }
-    const key = validation.text.toLowerCase();
-    if (seen.has(key)) continue;
-    seen.add(key);
-    tagTexts.push(validation.text);
-  }
-
-  try {
-    await importTrx.transaction(async (trx) => {
-      if (replace) {
-        await tenantScopedTable(trx, 'tag_mappings', tenant)
-          .where({ tagged_id: contactId, tagged_type: 'contact' })
-          .delete();
-      }
-      if (tagTexts.length > 0) {
-        await createTagsForEntityWithTransaction(
-          trx,
-          tenant,
-          contactId,
-          'contact',
-          tagTexts.map((tag_text) => ({ tag_text, isNew: false })),
-        );
-      }
-    });
-  } catch (tagError) {
-    console.error('Failed to write tags during CSV import:', tagError);
-  }
 }
 
 export const checkExistingEmails = withAuth(async (
@@ -1590,19 +1178,30 @@ export const checkExistingEmails = withAuth(async (
       throw await contactError('errors.contact.invalidEmailValue', 'VALIDATION_ERROR: ', { email: invalidEmail });
     }
 
-    const sanitizedEmails = normalizeImportedEmailList(emails);
+    const sanitizedEmails = normalizeContactCsvEmailList(emails);
     if (sanitizedEmails.length === 0) {
       throw await contactError('errors.contact.validEmailsRequired', 'VALIDATION_ERROR: ');
     }
 
     const existingEmails = await withTransaction(db, async (trx: Knex.Transaction) => {
-      const primaryEmails = await tenantScopedTable(trx, 'contacts', tenant)
-        .select('email')
-        .whereIn('email', sanitizedEmails);
+      const narrowing = await (await createClientScopeContext(trx, tenant, user)).narrowing('contact', 'contacts');
 
-      const additionalEmails = await tenantScopedTable(trx, 'contact_additional_email_addresses', tenant)
-        .select('normalized_email_address')
-        .whereIn('normalized_email_address', sanitizedEmails);
+      const primaryQuery = tenantScopedTable(trx, 'contacts', tenant)
+        .select('contacts.email')
+        .whereIn('contacts.email', sanitizedEmails);
+      const primaryEmails = await narrowing.apply(primaryQuery);
+
+      // The additional-email leg is joined to its contact so the same contact read scope applies.
+      const additionalQuery = tenantScopedTable(trx, 'contact_additional_email_addresses', tenant)
+        .select('contact_additional_email_addresses.normalized_email_address')
+        .whereIn('contact_additional_email_addresses.normalized_email_address', sanitizedEmails);
+      tenantDb(trx, tenant).tenantJoin(
+        additionalQuery,
+        'contacts',
+        'contacts.contact_name_id',
+        'contact_additional_email_addresses.contact_name_id'
+      );
+      const additionalEmails = await narrowing.apply(additionalQuery);
 
       return [
         ...primaryEmails.map((contact: { email: string }) => contact.email),
@@ -1647,9 +1246,10 @@ export const getContactByEmail = withAuth(async (
     );
 
     const contact = await withTransaction(knex, async (trx: Knex.Transaction) => {
-      const existingContact = await tenantScopedTable(trx, 'contacts', tenant)
-        .where({ email: email.toLowerCase(), client_id: clientId })
-        .first<{ contact_name_id: string }>();
+      const existingContactQuery = tenantScopedTable(trx, 'contacts', tenant)
+        .where({ email: email.toLowerCase(), client_id: clientId });
+      (await (await createClientScopeContext(trx, tenant, user)).narrowing('contact', 'contacts')).apply(existingContactQuery);
+      const existingContact = await existingContactQuery.first<{ contact_name_id: string }>();
 
       if (!existingContact) {
         return null;
@@ -1664,6 +1264,32 @@ export const getContactByEmail = withAuth(async (
     throw error;
   }
 });
+
+async function setInitialClientDefaultContact(
+  trx: Knex.Transaction,
+  tenant: string,
+  clientId: string,
+  contact: IContact,
+): Promise<void> {
+  const db = tenantDb(trx, tenant);
+  // Lock the row so a concurrent properties save cannot be overwritten by this merge.
+  const client = await db.table('clients').where({ client_id: clientId }).forUpdate().first('properties');
+  if (!client) {
+    throw new Error(`Client ${clientId} not found while setting its default contact`);
+  }
+  const properties = (client.properties ?? {}) as Record<string, unknown>;
+  if (typeof properties.primary_contact_id === 'string' && properties.primary_contact_id) {
+    return;
+  }
+  await db.table('clients').where({ client_id: clientId }).update({
+    properties: JSON.stringify({
+      ...properties,
+      primary_contact_id: contact.contact_name_id,
+      primary_contact_name: contact.full_name,
+    }),
+    updated_at: new Date().toISOString(),
+  });
+}
 
 /**
  * Create a new contact for a client
@@ -1681,7 +1307,8 @@ export const createClientContact = withAuth(async (
     additionalEmailAddresses,
     phone = '',
     phoneNumbers,
-    jobTitle = ''
+    jobTitle = '',
+    setAsClientDefault = false
   }: {
     clientId: string;
     fullName: string;
@@ -1692,11 +1319,19 @@ export const createClientContact = withAuth(async (
     phone?: string;
     phoneNumbers?: CreateContactInput['phone_numbers'];
     jobTitle?: string;
+    /**
+     * Client creation flows: the first contact entered with a new client becomes
+     * its default contact. A client that already has a default keeps it.
+     */
+    setAsClientDefault?: boolean;
   }
 ) => {
   try {
     const { knex } = await createTenantKnex();
     await assertMspPermission(user, 'contact', 'create', `Permission denied: ${await contactText('errors.contact.permissions.createContacts')}`, knex);
+    if (setAsClientDefault) {
+      await assertMspPermission(user, 'client', 'update', `Permission denied: ${await contactText('errors.contact.permissions.setClientDefaultContact')}`, knex);
+    }
 
     const structural = await applyContactStructuralSchema(
       { full_name: fullName, email },
@@ -1713,34 +1348,33 @@ export const createClientContact = withAuth(async (
       throw new Error(phoneRowError);
     }
 
-    const existingContact = await withTransaction(knex, async (trx: Knex.Transaction) => {
-      return await tenantScopedTable(trx, 'contacts', tenant)
-        .where({ email: normalizedEmail })
-        .first();
-    });
-
-    if (existingContact) {
-      throw await contactError('errors.contact.emailExists', 'EMAIL_EXISTS: ');
-    }
-
     const contact = await withTransaction(knex, async (trx: Knex.Transaction) => {
-      const created = await ContactModel.createContact({
-        full_name: structural.data.full_name,
-        email: normalizedEmail,
-        primary_email_canonical_type: primaryEmailCanonicalType,
-        primary_email_custom_type: primaryEmailCustomType,
-        additional_email_addresses: additionalEmailAddresses ?? [],
-        phone_numbers: resolvedPhoneNumbers,
-        client_id: clientId,
-        role: jobTitle,
-      }, tenant, trx);
-      queueContactCreated(trx, tenant, created as any, { actorUserId: user?.user_id });
+      const created = await createContactAs(trx, {
+        tenant,
+        actor: user,
+        input: {
+          full_name: structural.data.full_name,
+          email: normalizedEmail,
+          primary_email_canonical_type: primaryEmailCanonicalType,
+          primary_email_custom_type: primaryEmailCustomType,
+          additional_email_addresses: additionalEmailAddresses ?? [],
+          phone_numbers: resolvedPhoneNumbers,
+          client_id: clientId,
+          role: jobTitle,
+        },
+      });
+      if (setAsClientDefault) {
+        await setInitialClientDefaultContact(trx, tenant, clientId, created);
+      }
       return created;
     });
 
     return contact;
   } catch (error) {
     console.error('Error creating client contact:', error);
+    if (error instanceof Error && error.message.startsWith('EMAIL_EXISTS:')) {
+      throw await contactError('errors.contact.emailExists', 'EMAIL_EXISTS: ');
+    }
     throw error;
   }
 });
@@ -1770,6 +1404,19 @@ export const updateContactPortalAdminStatus = withAuth(async (
 
       if (isPortalAdmin) {
         await assertContactIsNotSharedMailbox(trx, tenant, contactId, await contactText('errors.contact.sharedMailboxAdmin'));
+      }
+
+      // contacts.is_client_admin is only a switch while the contact has no
+      // portal user: it is the invitation pre-seed that decides which role the
+      // account is created with. Once the user exists the flag is a mirror of
+      // their client 'Admin' role (alga-2026-0003347), and writing it here
+      // would disagree with the roles until the next role change. The UI hides
+      // the toggle in that state (ContactPortalTab); this is the action saying
+      // the same thing to any other caller.
+      const availability = await checkClientPortalContactAvailability(trx, tenant, contactId);
+
+      if (availability === 'occupied') {
+        throw await contactError('errors.contact.portalAdminRoleManaged');
       }
 
       const updated = await tenantScopedTable(trx, 'contacts', tenant)
@@ -1864,26 +1511,11 @@ type VisibilityGroupListItem = {
   ticket_scope: 'client' | 'contact';
   asset_scope: 'client' | 'contact';
   project_scope: 'client' | 'contact';
+  limits_portal_visibility: boolean;
+  service_request_scope: 'client' | 'contact' | 'group';
 };
 
-type VisibilityGroupRow = Pick<VisibilityGroupListItem, 'group_id' | 'name' | 'description' | 'ticket_scope' | 'asset_scope' | 'project_scope'>;
-
-type VisibilityGroupPayload = {
-  name: string;
-  description?: string | null;
-  boardIds?: string[];
-  ticketScope?: 'client' | 'contact';
-  assetScope?: 'client' | 'contact';
-  projectScope?: 'client' | 'contact';
-};
-
-function isVisibilityScope(value: unknown): boolean {
-  return value === undefined || value === 'client' || value === 'contact';
-}
-
-function hasValidVisibilityScopes(input: VisibilityGroupPayload): boolean {
-  return isVisibilityScope(input.ticketScope) && isVisibilityScope(input.assetScope) && isVisibilityScope(input.projectScope);
-}
+type VisibilityGroupRow = Omit<VisibilityGroupListItem, 'board_count'>;
 
 type VisibilityGroupActionError = ActionMessageError | ActionPermissionError;
 
@@ -1904,10 +1536,7 @@ function visibilityGroupActionErrorFrom(error: unknown): VisibilityGroupActionEr
     if (
       message === 'Contact not found' ||
       message === 'Contact is not associated with a client' ||
-      message === 'Assigned visibility group is invalid for this contact' ||
-      message === 'Visibility group not found' ||
-      message === 'One or more boards are invalid for this tenant' ||
-      message === 'Cannot delete visibility group while it is assigned to contacts'
+      message === 'Assigned visibility group is invalid for this contact'
     ) {
       return actionError(message);
     }
@@ -1917,20 +1546,20 @@ function visibilityGroupActionErrorFrom(error: unknown): VisibilityGroupActionEr
   if (dbError?.code === '23502') {
     return dbError.column
       ? actionError(
-          `Missing required visibility group field: ${dbError.column}.`,
+          `Missing required contact group field: ${dbError.column}.`,
           'msp/contacts:errors.contact.visibilityMissingFieldNamed',
           { field: dbError.column },
         )
-      : actionError('Missing required visibility group field.', 'msp/contacts:errors.contact.visibilityMissingField');
+      : actionError('Missing required contact group field.', 'msp/contacts:errors.contact.visibilityMissingField');
   }
   if (dbError?.code === '23503') {
-    return actionError('The selected contact, visibility group, or board is no longer valid. Please refresh and try again.', 'msp/contacts:errors.contact.visibilityReferenceInvalid');
+    return actionError('The selected contact, contact group, or board is no longer valid. Please refresh and try again.', 'msp/contacts:errors.contact.visibilityReferenceInvalid');
   }
   if (dbError?.code === '23505') {
-    return actionError('A visibility group with these details already exists for this client.', 'msp/contacts:errors.contact.visibilityDuplicate');
+    return actionError('A contact group with these details already exists for this client.', 'msp/contacts:errors.contact.visibilityDuplicate');
   }
   if (dbError?.code === '23514') {
-    return actionError('Invalid visibility group data provided. Please check the group details and selected boards.', 'msp/contacts:errors.contact.visibilityInvalidData');
+    return actionError('Invalid contact group data provided. Please check the group details and selected boards.', 'msp/contacts:errors.contact.visibilityInvalidData');
   }
 
   return null;
@@ -1991,6 +1620,12 @@ async function resolveContactAndVerifyPermission(
   message ??= `Permission denied: ${await contactText('errors.contact.permissions.updateContacts')}`;
   if (isMspUser(user)) {
     await assertMspPermission(user, resource, action, message, trx);
+    // Same in-scope check getContactByContactNameId runs before a single-contact read:
+    // an out-of-scope contact reads as not found, never leaking which rows exist.
+    const scope = await createClientScopeContext(trx, tenant, user);
+    if (!(await scope.permits('contact', contactId))) {
+      throw await contactError('errors.contact.notFound');
+    }
     return resolveContactClientId(trx, tenant, contactId);
   }
 
@@ -2017,21 +1652,6 @@ async function resolveContactAndVerifyPermission(
   return targetClientId;
 }
 
-async function ensureContactPortalGroupsScope(
-  trx: Knex.Transaction,
-  tenant: string,
-  clientId: string,
-  groupId: string
-): Promise<void> {
-  const group = await tenantScopedTable(trx, 'client_portal_visibility_groups', tenant)
-    .where({ client_id: clientId, group_id: groupId })
-    .first('group_id');
-
-  if (!group) {
-    throw await contactError('errors.contact.assignedGroupInvalid');
-  }
-}
-
 export const getClientPortalVisibilityGroupsForContact = withAuth(async (
   user,
   { tenant },
@@ -2045,7 +1665,7 @@ export const getClientPortalVisibilityGroupsForContact = withAuth(async (
 
       const groups = await tenantScopedTable(trx, 'client_portal_visibility_groups', tenant)
         .where({ client_id: clientId })
-        .select('group_id', 'name', 'description', 'ticket_scope', 'asset_scope', 'project_scope')
+        .select('group_id', 'name', 'description', 'ticket_scope', 'asset_scope', 'project_scope', 'limits_portal_visibility', 'service_request_scope')
         .orderBy('name') as VisibilityGroupRow[];
 
       const boardCounts = groups.length
@@ -2079,6 +1699,33 @@ export const getClientPortalVisibilityGroupsForContact = withAuth(async (
   }
 });
 
+/**
+ * What moving this contact to another client removes: its location links and its contact groups.
+ * Backs the confirmation shown before a client change is saved.
+ */
+export const getContactClientChangeImpact = withAuth(async (
+  user,
+  { tenant },
+  contactId: string
+): Promise<{ locationCount: number; groups: ContactGroupSummary[] }> => {
+  const { knex: db } = await createTenantKnex();
+  await assertMspPermission(user, 'contact', 'read', `Permission denied: ${await contactText('errors.contact.permissions.readContacts')}`, db);
+
+  return withTransaction(db, async (trx: Knex.Transaction) => {
+    const none = { locationCount: 0, groups: [] };
+    const scope = await createClientScopeContext(trx, tenant, user);
+    if (!contactId || !(await scope.permits('contact', contactId))) return none;
+    const contact = await tenantScopedTable(trx, 'contacts', tenant)
+      .where({ contact_name_id: contactId })
+      .first('contact_name_id', 'client_id');
+    if (!contact) return none;
+    return {
+      locationCount: await readContactLocationCount(trx, tenant, contactId),
+      groups: (await listGroupsForContacts(trx, tenant, [contact])).get(contactId) ?? [],
+    };
+  });
+});
+
 /** Number of people (transitively) reporting to this contact; drives the portal tab's "also sees" note. */
 export const getContactReportCount = withAuth(async (
   user,
@@ -2108,312 +1755,51 @@ export const getContactReportCount = withAuth(async (
   }
 });
 
-export const getClientPortalVisibilityBoardsByClient = withAuth(async (
+/**
+ * The groups the contact is in now. The portal tab reloads this instead of keeping its own idea of
+ * them, so a change made elsewhere shows.
+ */
+export const getContactGroupIdsForContact = withAuth(async (
   user,
   { tenant },
   contactId: string
-): Promise<IBoard[] | VisibilityGroupActionError> => {
+): Promise<{ group_ids: string[] } | VisibilityGroupActionError> => {
   try {
     const { knex } = await createTenantKnex();
 
-    return withTransaction(knex, async (trx: Knex.Transaction) => {
+    return await withTransaction(knex, async (trx: Knex.Transaction) => {
+      const clientId = await resolveContactAndVerifyPermission(user, trx, tenant, contactId);
+      const groups = (await listGroupsForContacts(trx, tenant, [{ contact_name_id: contactId, client_id: clientId }])).get(contactId) ?? [];
+      return { group_ids: groups.map((group) => group.group_id) };
+    });
+  } catch (error) {
+    const expected = visibilityGroupActionErrorFrom(error);
+    if (expected) {
+      return expected;
+    }
+    console.error('[contactActions.getContactGroupIdsForContact]', error);
+    throw error;
+  }
+});
+
+/** Makes `groupIds` the contact's whole set of groups; all of them must belong to the contact's client. */
+export const setContactGroupsForContact = withAuth(async (
+  user,
+  { tenant },
+  contactId: string,
+  groupIds: string[]
+): Promise<void | VisibilityGroupActionError> => {
+  const { knex } = await createTenantKnex();
+
+  try {
+    return await withTransaction(knex, async (trx: Knex.Transaction) => {
       await resolveContactAndVerifyPermission(user, trx, tenant, contactId);
-
-      return tenantScopedTable(trx, 'boards', tenant)
-        .andWhere('is_inactive', false)
-        .select('board_id', 'board_name');
-    });
-  } catch (error) {
-    const expected = visibilityGroupActionErrorFrom(error);
-    if (expected) {
-      return expected;
-    }
-    console.error('[contactActions.getClientPortalVisibilityBoardsByClient]', error);
-    throw error;
-  }
-});
-
-export const getClientPortalVisibilityGroupById = withAuth(async (
-  user,
-  { tenant },
-  contactId: string,
-  groupId: string
-): Promise<{ group_id: string; name: string; description: string | null; board_ids: string[]; ticket_scope: 'client' | 'contact'; asset_scope: 'client' | 'contact'; project_scope: 'client' | 'contact' } | VisibilityGroupActionError> => {
-  try {
-    const { knex } = await createTenantKnex();
-
-    return withTransaction(knex, async (trx: Knex.Transaction) => {
-      const clientId = await resolveContactAndVerifyPermission(user, trx, tenant, contactId);
-
-      const group = await tenantScopedTable(trx, 'client_portal_visibility_groups', tenant)
-        .where({ client_id: clientId, group_id: groupId })
-        .first('group_id', 'name', 'description', 'ticket_scope', 'asset_scope', 'project_scope');
-
-      if (!group) {
-        throw await contactError('errors.contact.groupNotFound');
+      try {
+        await replaceContactGroups(trx, tenant, { contactId, groupIds, createdBy: user.user_id });
+      } catch (error) {
+        if (!isContactGroupMembershipError(error)) throw error;
+        throw await contactError(error.code === 'GROUP_NOT_FOUND' ? 'errors.contact.assignedGroupInvalid' : 'errors.contact.notFound');
       }
-
-      const rows = await tenantScopedTable(trx, 'client_portal_visibility_group_boards', tenant)
-        .where({ group_id: groupId })
-        .select('board_id') as Array<{ board_id: string }>;
-
-      return {
-        ...group,
-        board_ids: rows.map((row) => row.board_id)
-      };
-    });
-  } catch (error) {
-    const expected = visibilityGroupActionErrorFrom(error);
-    if (expected) {
-      return expected;
-    }
-    console.error('[contactActions.getClientPortalVisibilityGroupById]', error);
-    throw error;
-  }
-});
-
-async function ensureBoardsAreActiveInTenant(
-  trx: Knex.Transaction,
-  tenant: string,
-  boardIds: string[]
-): Promise<void> {
-  if (boardIds.length === 0) {
-    return;
-  }
-
-  const validBoardCount = await tenantScopedTable(trx, 'boards', tenant)
-    .andWhere('is_inactive', false)
-    .whereIn('board_id', boardIds)
-    .count('* as count')
-    .first();
-
-  if (Number(validBoardCount?.count || 0) !== boardIds.length) {
-    throw await contactError('errors.contact.boardsInvalid');
-  }
-}
-
-async function ensureBoardsAreActiveOrAlreadyAssignedToGroup(
-  trx: Knex.Transaction,
-  tenant: string,
-  groupId: string,
-  boardIds: string[]
-): Promise<void> {
-  if (boardIds.length === 0) {
-    return;
-  }
-
-  const activeRows = await tenantScopedTable(trx, 'boards', tenant)
-    .andWhere('is_inactive', false)
-    .whereIn('board_id', boardIds)
-    .select('board_id') as Array<{ board_id: string }>;
-
-  const existingMembershipRows = await tenantScopedTable(trx, 'client_portal_visibility_group_boards', tenant)
-    .where({ group_id: groupId })
-    .whereIn('board_id', boardIds)
-    .select('board_id') as Array<{ board_id: string }>;
-
-  const allowedBoardIds = new Set<string>([
-    ...activeRows.map((row) => row.board_id),
-    ...existingMembershipRows.map((row) => row.board_id),
-  ]);
-
-  if (boardIds.some((boardId) => !allowedBoardIds.has(boardId))) {
-    throw await contactError('errors.contact.boardsInvalid');
-  }
-}
-
-export const createClientPortalVisibilityGroupForContact = withAuth(async (
-  user,
-  { tenant },
-  contactId: string,
-  input: VisibilityGroupPayload
-): Promise<{ group_id: string } | VisibilityGroupActionError> => {
-  if (!hasValidVisibilityScopes(input)) {
-    return actionError('Invalid visibility group data provided.', 'msp/contacts:errors.contact.visibilityInvalidData');
-  }
-  const name = input.name?.trim();
-  if (!name) {
-    return actionError('Group name is required', 'msp/contacts:errors.contact.groupNameRequired');
-  }
-
-  const { knex } = await createTenantKnex();
-  const boardIds = Array.from(new Set((input.boardIds ?? []).filter(Boolean)));
-
-  try {
-    return await withTransaction(knex, async (trx: Knex.Transaction) => {
-      const clientId = await resolveContactAndVerifyPermission(user, trx, tenant, contactId);
-
-      await ensureBoardsAreActiveInTenant(trx, tenant, boardIds);
-
-      const [group] = await tenantScopedTable(trx, 'client_portal_visibility_groups', tenant)
-        .insert({
-          tenant,
-          client_id: clientId,
-          name,
-          description: input.description?.trim() || null,
-          ticket_scope: input.ticketScope ?? 'client',
-          asset_scope: input.assetScope ?? 'client',
-          project_scope: input.projectScope ?? 'client',
-        })
-        .returning('group_id');
-
-      if (!group?.group_id) {
-        throw new Error(await contactText('errors.contact.groupCreateFailed'));
-      }
-
-      if (boardIds.length > 0) {
-        await tenantScopedTable(trx, 'client_portal_visibility_group_boards', tenant)
-          .insert(boardIds.map((boardId) => ({
-            tenant,
-            group_id: group.group_id,
-            board_id: boardId
-          })));
-      }
-
-      return { group_id: group.group_id };
-    });
-  } catch (error) {
-    const expected = visibilityGroupActionErrorFrom(error);
-    if (expected) {
-      return expected;
-    }
-    throw error;
-  }
-});
-
-export const updateClientPortalVisibilityGroupForContact = withAuth(async (
-  user,
-  { tenant },
-  contactId: string,
-  groupId: string,
-  input: VisibilityGroupPayload
-): Promise<void | VisibilityGroupActionError> => {
-  if (!hasValidVisibilityScopes(input)) {
-    return actionError('Invalid visibility group data provided.', 'msp/contacts:errors.contact.visibilityInvalidData');
-  }
-  const name = input.name?.trim();
-  if (!name) {
-    return actionError('Group name is required', 'msp/contacts:errors.contact.groupNameRequired');
-  }
-
-  const boardIds = Array.from(new Set((input.boardIds ?? []).filter(Boolean)));
-  const { knex } = await createTenantKnex();
-
-  try {
-    return await withTransaction(knex, async (trx: Knex.Transaction) => {
-      const clientId = await resolveContactAndVerifyPermission(user, trx, tenant, contactId);
-
-      const existing = await tenantScopedTable(trx, 'client_portal_visibility_groups', tenant)
-        .where({ client_id: clientId, group_id: groupId })
-        .first('group_id');
-
-      if (!existing) {
-        throw await contactError('errors.contact.groupNotFound');
-      }
-
-      await ensureBoardsAreActiveOrAlreadyAssignedToGroup(trx, tenant, groupId, boardIds);
-
-      await tenantScopedTable(trx, 'client_portal_visibility_groups', tenant)
-        .where({ group_id: groupId })
-        .update({
-          name,
-          description: input.description?.trim() || null,
-          ...(input.ticketScope !== undefined ? { ticket_scope: input.ticketScope } : {}),
-          ...(input.assetScope !== undefined ? { asset_scope: input.assetScope } : {}),
-          ...(input.projectScope !== undefined ? { project_scope: input.projectScope } : {}),
-          updated_at: new Date().toISOString()
-        });
-
-      await tenantScopedTable(trx, 'client_portal_visibility_group_boards', tenant)
-        .where({ group_id: groupId })
-        .delete();
-
-      if (boardIds.length > 0) {
-        await tenantScopedTable(trx, 'client_portal_visibility_group_boards', tenant)
-          .insert(boardIds.map((boardId) => ({
-            tenant,
-            group_id: groupId,
-            board_id: boardId
-          })));
-      }
-    });
-  } catch (error) {
-    const expected = visibilityGroupActionErrorFrom(error);
-    if (expected) {
-      return expected;
-    }
-    throw error;
-  }
-});
-
-export const deleteClientPortalVisibilityGroupForContact = withAuth(async (
-  user,
-  { tenant },
-  contactId: string,
-  groupId: string
-): Promise<void | VisibilityGroupActionError> => {
-  const { knex } = await createTenantKnex();
-
-  try {
-    return await withTransaction(knex, async (trx: Knex.Transaction) => {
-      const clientId = await resolveContactAndVerifyPermission(user, trx, tenant, contactId);
-
-      const existing = await tenantScopedTable(trx, 'client_portal_visibility_groups', tenant)
-        .where({ client_id: clientId, group_id: groupId })
-        .first('group_id');
-
-      if (!existing) {
-        throw await contactError('errors.contact.groupNotFound');
-      }
-
-      const assignedCount = await tenantScopedTable(trx, 'contacts', tenant)
-        .where({ client_id: clientId, portal_visibility_group_id: groupId })
-        .count('contact_name_id as count')
-        .first();
-
-      if (Number(assignedCount?.count || 0) > 0) {
-        throw await contactError('errors.contact.groupInUse');
-      }
-
-      await tenantScopedTable(trx, 'client_portal_visibility_group_boards', tenant)
-        .where({ group_id: groupId })
-        .delete();
-
-      await tenantScopedTable(trx, 'client_portal_visibility_groups', tenant)
-        .where({ group_id: groupId })
-        .delete();
-    });
-  } catch (error) {
-    const expected = visibilityGroupActionErrorFrom(error);
-    if (expected) {
-      return expected;
-    }
-    throw error;
-  }
-});
-
-export const assignClientPortalVisibilityGroupToContact = withAuth(async (
-  user,
-  { tenant },
-  contactId: string,
-  groupId: string | null
-): Promise<void | VisibilityGroupActionError> => {
-  const { knex } = await createTenantKnex();
-
-  try {
-    return await withTransaction(knex, async (trx: Knex.Transaction) => {
-      const clientId = await resolveContactAndVerifyPermission(user, trx, tenant, contactId);
-
-      if (groupId) {
-        await ensureContactPortalGroupsScope(trx, tenant, clientId, groupId);
-      }
-
-      await tenantScopedTable(trx, 'contacts', tenant)
-        .where({ contact_name_id: contactId })
-        .update({
-          portal_visibility_group_id: groupId,
-          updated_at: new Date().toISOString()
-        });
     });
   } catch (error) {
     const expected = visibilityGroupActionErrorFrom(error);

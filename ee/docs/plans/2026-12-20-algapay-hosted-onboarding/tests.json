@@ -1,0 +1,76 @@
+[
+  {
+    "id": "T001",
+    "featureIds": [
+      "F001",
+      "F003",
+      "F004",
+      "F005",
+      "F007",
+      "F008",
+      "F009",
+      "F011",
+      "F014",
+      "F015"
+    ],
+    "description": "In sandbox, start from PSA with a fresh user, complete registration, consent and provider verification. Reload both views and match merchant, enabled methods and Ready status.",
+    "implemented": false
+  },
+  {
+    "id": "T002",
+    "featureIds": [
+      "F003",
+      "F004",
+      "F005",
+      "F006",
+      "F009"
+    ],
+    "description": "With an existing administrator, resume after identity verification, switch to the intended authorized business and double-submit. Check persisted records for one merchant and one grant with the accepted terms version.",
+    "implemented": false
+  },
+  {
+    "id": "T003",
+    "featureIds": [
+      "F001",
+      "F002",
+      "F006",
+      "F009",
+      "F010"
+    ],
+    "description": "Against a migrated service database, try an unauthorized merchant and expired, cancelled and replayed requests. Verify no extra grant, usable connection or information disclosure. Verify a fresh request succeeds.",
+    "implemented": false
+  },
+  {
+    "id": "T004",
+    "featureIds": [
+      "F007",
+      "F008",
+      "F009",
+      "F010",
+      "F017"
+    ],
+    "description": "Withhold terms or pricing and verify approval remains blocked. Retry, decline optional sharing and verify only consented scope is granted. Cancel a separate request and verify no grant.",
+    "implemented": false
+  },
+  {
+    "id": "T005",
+    "featureIds": [
+      "F011",
+      "F012",
+      "F013",
+      "F014",
+      "F015"
+    ],
+    "description": "Interrupt verification, reopen it from PSA and complete outstanding items on the same merchant. Simulate a delayed review, restriction and later approval. Confirm a redirect never overrides service status.",
+    "implemented": false
+  },
+  {
+    "id": "T006",
+    "featureIds": [
+      "F016",
+      "F017"
+    ],
+    "description": "Exercise the full flow by keyboard and at phone width. Trigger invalid fields and temporary service errors. Check focus, status announcements, retry and preservation of safe input.",
+    "implemented": false
+  }
+]

@@ -155,7 +155,12 @@ function verifyLicenseUncached(token: string): LicenseVerifyResult {
     return { valid: false, reason: 'malformed' };
   }
   if (typeof payload.exp === 'number' && nowSeconds - CLOCK_SKEW_SECONDS >= payload.exp) {
-    return { valid: false, reason: 'expired' };
+    return {
+      valid: false,
+      reason: 'expired',
+      expiredAt: payload.exp,
+      ...(typeof payload.aud === 'string' && payload.aud.trim() ? { aud: payload.aud } : {}),
+    };
   }
 
   // Validate required claims.

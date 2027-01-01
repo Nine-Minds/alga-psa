@@ -1,5 +1,6 @@
 import { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
+import { ALGAPAY_ACCOUNTING_OPERATIONS } from './accountingSync.types';
 import type {
   AccountingSyncOperation,
   EnqueueSyncOperationInput,
@@ -10,6 +11,17 @@ import type {
 export const MAX_OP_ATTEMPTS = 5;
 
 const TABLE = 'accounting_sync_operations';
+
+export function collectAdjustmentOriginalHolds(payloads: AccountingSyncOperation['payload'][]) {
+  const heldInvoices = new Set<string>();
+  const heldPayments = new Set<string>();
+  for (const payload of payloads) {
+    const source = payload?.source as { invoiceId?: unknown; paymentId?: unknown } | undefined;
+    if (typeof source?.invoiceId === 'string') heldInvoices.add(source.invoiceId);
+    if (typeof source?.paymentId === 'string') heldPayments.add(source.paymentId);
+  }
+  return { heldInvoices, heldPayments };
+}
 
 export class SyncOperationsRepository {
   constructor(private readonly knex: Knex) {}
@@ -128,6 +140,55 @@ export class SyncOperationsRepository {
     return query.first();
   }
 
+  /**
+   * A prerequisite is an original financial export. Keep its history as
+   * evidence even after a terminal outcome. Callers serialize scheduling
+   * on the original invoice row.
+   */
+  async ensureOriginalExport(input: EnqueueSyncOperationInput, schedule: boolean): Promise<AccountingSyncOperation | undefined> {
+    const identity = {
+      adapter_type: input.adapterType,
+      target_realm: input.targetRealm,
+      operation: input.operation,
+      alga_entity_type: input.algaEntityType,
+      alga_entity_id: input.algaEntityId,
+    };
+    const existing = await this.table<AccountingSyncOperation>(input.tenant)
+      .where(identity).orderBy('created_at', 'desc').first();
+    if (existing || !schedule) return existing;
+
+    const [inserted] = await this.table<AccountingSyncOperation>(input.tenant).insert({
+      tenant: input.tenant,
+      ...identity,
+      status: 'pending',
+      attempts: 0,
+      payload: input.payload ?? null,
+    }).onConflict().ignore().returning('*');
+    return inserted ?? this.findExistingPending(input);
+  }
+
+  /** Read the delivery fence without evaluating mappings or scheduling work. */
+  async readAdjustmentOriginalHolds(tenant: string, adapterType: string, targetRealm: string) {
+    const payloads = await this.table<AccountingSyncOperation>(tenant)
+      .where({ adapter_type: adapterType, target_realm: targetRealm, status: 'pending' })
+      .whereIn('operation', ALGAPAY_ACCOUNTING_OPERATIONS)
+      .pluck('payload') as AccountingSyncOperation['payload'][];
+    return collectAdjustmentOriginalHolds(payloads);
+  }
+
+  async setDependencyReason(tenant: string, opId: string, reason: string | null): Promise<void> {
+    await this.table(tenant).where({ op_id: opId, status: 'pending' })
+      .update({ last_error: reason });
+  }
+
+  async skipRepresentedOperation(tenant: string, opId: string): Promise<void> {
+    await this.table(tenant).where({ op_id: opId, status: 'pending' })
+      .update({
+        status: 'skipped', processed_at: this.knex.fn.now(),
+        last_error: 'Owned by an AlgaPay adjustment accounting effect',
+      });
+  }
+
   async listPending(
     tenant: string,
     adapterType: string,
@@ -153,10 +214,11 @@ export class SyncOperationsRepository {
     return query;
   }
 
-  async markInProgress(tenant: string, opId: string): Promise<void> {
-    await this.table(tenant)
-      .where({ op_id: opId })
+  async markInProgress(tenant: string, opId: string): Promise<boolean> {
+    const claimed = await this.table(tenant)
+      .where({ op_id: opId, status: 'pending' })
       .update({ status: 'in_progress' });
+    return claimed > 0;
   }
 
   async markDone(tenant: string, opId: string): Promise<void> {
@@ -238,12 +300,40 @@ export class SyncOperationsRepository {
     return query.update({ status: 'done', processed_at: this.knex.fn.now(), last_error: null });
   }
 
+  /**
+   * Retire queued work that must never reach the provider — the entity was
+   * deliberately unlinked in AlgaPSA only. 'skipped' is the existing terminal
+   * status for work that will not be delivered, and the reason is stored on
+   * `last_error` so the errored-ops list explains itself. Adapter- and
+   * realm-agnostic on purpose: the entity is leaving the integration entirely,
+   * so every pending push for it goes, whichever realm queued it.
+   */
+  async skipPending(
+    tenant: string,
+    operations: SyncOperationType[],
+    algaEntityType: string,
+    algaEntityIds: string[],
+    reason: string
+  ): Promise<number> {
+    if (algaEntityIds.length === 0 || operations.length === 0) {
+      return 0;
+    }
+
+    return this.table(tenant)
+      .whereIn('operation', operations)
+      .where({ alga_entity_type: algaEntityType })
+      .whereIn('alga_entity_id', algaEntityIds)
+      .whereIn('status', ['pending', 'in_progress'])
+      .update({ status: 'skipped', processed_at: this.knex.fn.now(), last_error: reason });
+  }
+
   async countByStatus(
     tenant: string,
     adapterType: string,
     targetRealm?: string | null
   ): Promise<Record<string, number>> {
-    const query = this.table(tenant).where({ adapter_type: adapterType });
+    const query = this.table(tenant).where({ adapter_type: adapterType })
+      .whereNotIn('operation', ALGAPAY_ACCOUNTING_OPERATIONS);
 
     // Organisation-scoped when a realm is supplied: another company's op counts
     // must not appear in this organisation's health.
@@ -261,5 +351,39 @@ export class SyncOperationsRepository {
       .groupBy('status');
 
     return Object.fromEntries(rows.map((row) => [row.status, Number(row.count)]));
+  }
+
+  /**
+   * Terminal failures ('skipped' + 'failed'), newest first. Scoped exactly like
+   * countByStatus (tenant, adapter type, optional realm) so the list and the
+   * "Errored ops" badge always agree. `limit` follows listPending.
+   */
+  async listErrored(
+    tenant: string,
+    adapterType: string,
+    targetRealm?: string | null,
+    options: { limit?: number } = {}
+  ): Promise<AccountingSyncOperation[]> {
+    const query = this.table<AccountingSyncOperation>(tenant)
+      .where({ adapter_type: adapterType })
+      .whereIn('status', ['skipped', 'failed'])
+      .orderBy('created_at', 'desc');
+
+    if (targetRealm !== undefined) {
+      if (targetRealm === null) {
+        query.whereNull('target_realm');
+      } else {
+        query.andWhere({ target_realm: targetRealm });
+      }
+    }
+    if (options.limit) {
+      query.limit(options.limit);
+    }
+
+    return query;
+  }
+
+  async getById(tenant: string, opId: string): Promise<AccountingSyncOperation | undefined> {
+    return this.table<AccountingSyncOperation>(tenant).where({ op_id: opId }).first();
   }
 }

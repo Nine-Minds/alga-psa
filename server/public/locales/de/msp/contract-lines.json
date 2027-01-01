@@ -2,17 +2,12 @@
   "common": {
     "actions": {
       "add": "Hinzufügen",
-      "cancel": "Stornieren",
       "configure": "Konfigurieren",
       "delete": "Löschen",
       "edit": "Bearbeiten",
       "openMenu": "Menü öffnen",
       "remove": "Entfernen",
-      "reset": "Zurücksetzen",
-      "save": "Speichern",
-      "saveChanges": "Änderungen speichern",
-      "saveChangesDirty": "Änderungen speichern *",
-      "saving": "Speichern..."
+      "reset": "Zurücksetzen"
     },
     "errors": {
       "errorWithMessage": "Fehler: {{message}}"
@@ -62,7 +57,10 @@
         "invoiceLineDescriptionLabel": "Beschreibung der Rechnungszeile",
         "invoiceLineDescriptionPlaceholder": "z.B. Monatliche Wartung der Telefonanlage gemäß Vertrag von 2019",
         "nameLabel": "Name der Vertragszeile *",
-        "namePlaceholder": "z.B. Verwalteter Support – Gold"
+        "namePlaceholder": "z.B. Verwalteter Support – Gold",
+        "invoiceLineSubtitleLabel": "Untertitel der Rechnungszeile",
+        "invoiceLineSubtitlePlaceholder": "z. B. Verwaltete Endgeräte und Backup",
+        "invoiceLineSubtitleHelp": "Wird als gedämpfte zweite Zeile unter dem Titel angezeigt, wenn diese Pauschalposition auf einer Rechnung erscheint."
       },
       "cardTitle": "Vertragszeile bearbeiten: {{name}} (behoben)",
       "errors": {
@@ -214,7 +212,6 @@
     "actions": {
       "cancel": "Stornieren",
       "createPreset": "Erstellen Sie eine Vertragszeilenvorgabe",
-      "saving": "Speichern...",
       "updatePreset": "Vertragszeilenvorgabe aktualisieren"
     },
     "basics": {
@@ -256,7 +253,6 @@
       }
     },
     "common": {
-      "moneyPlaceholder": "0,00",
       "quantity": "Menge"
     },
     "errors": {
@@ -281,7 +277,7 @@
       "alertUnits": "Um einen Service stattdessen pro Arbeitsplatz oder Einheit abzurechnen, wählen Sie dafür die Preisgestaltung nach wiederkehrender Menge: Er wird in jedem Zeitraum als Menge × Stückpreis abgerechnet und ist nicht Teil des Grundpreises."
     },
     "hourly": {
-      "addHourlyService": "Fügen Sie stündlichen Service hinzu",
+      "addHourlyService": "Stündlichen Service hinzufügen",
       "alertBody": "Diese Dienste werden auf der Grundlage der tatsächlich erfassten Zeit abgerechnet. Jeder Zeiteintrag wird mit dem Stundensatz multipliziert, um den Rechnungsbetrag zu berechnen.",
       "alertTitle": "Was sind Stundendienste?",
       "description": "Konfigurieren Sie Dienste, die basierend auf der erfassten Zeit abgerechnet werden. Perfekt für T&M-Arbeiten (Zeit und Material).",
@@ -292,7 +288,6 @@
       "hourlyRateSummary": "{{rate}}/Stunde",
       "minimumBillableTimeHelp": "z. B. 15 Minuten – jeder Zeitaufwand, der darunter liegt, wird aufgerundet",
       "minimumBillableTimeLabel": "Mindestabrechenbare Zeit (Minuten)",
-      "minutesPlaceholder": "15",
       "recommendBucketLabel": "Stundenkontingent empfehlen",
       "roundUpToNearestHelp": "z. B. 15 Minuten – Zeiteinträge werden auf das nächste Intervall aufgerundet",
       "roundUpToNearestLabel": "Auf den nächsten Wert aufrunden (Minuten)",
@@ -346,10 +341,6 @@
         "overageRatePerUnit": "Überschreitungsrate pro {{unit}}",
         "totalInBucket": "Insgesamt {{units}} im Stundenkontingent"
       },
-      "placeholders": {
-        "overageRate": "Geben Sie den Überschreitungssatz ein",
-        "totalHours": "Geben Sie die Gesamtstundenzahl ein"
-      },
       "tooltips": {
         "allowRollover": "Wenn diese Option aktiviert ist, können ungenutzte {{units}} aus einer Periode in der nächsten verwendet werden.",
         "overageRatePerUnit": "Der Satz wird für jeden {{unit}} berechnet, der über den enthaltenen Betrag hinaus verwendet wird. (z. B. $)",
@@ -386,7 +377,6 @@
         "roundUpToNearest": "Zeiteinträge werden auf das nächste angegebene Minutenintervall (z. B. 15 Minuten) aufgerundet. Legen Sie den Wert 1 oder 0 fest, um die Rundung zu deaktivieren."
       },
       "userTypeRates": {
-        "addNewRateLabel": "Neuen Tarif hinzufügen",
         "heading": "Benutzertypspezifische Tarife",
         "options": {
           "administrator": "Administrator",
@@ -448,7 +438,6 @@
         "unitOfMeasure": "Maßeinheit"
       },
       "placeholders": {
-        "minimumUsage": "0",
         "selectUnit": "Einheit auswählen"
       },
       "requiredFieldHint": "Zeigt ein erforderliches Feld an.",
@@ -458,11 +447,18 @@
         "unitOfMeasure": "z. B. GB, Benutzer, Gerät."
       },
       "catalogUnitPrecedence": "Die Katalogeinheit hat Vorrang vor der Einheit in dieser Nutzungskonfiguration."
+    },
+    "templateServiceForm": {
+      "quantityInvalid": "Geben Sie eine Menge von null oder größer ein.",
+      "blankUnitRate": "Lassen Sie den Einzelpreis leer, um den Katalogpreis in der Währung des Kunden zu verwenden.",
+      "priceRemovalTitle": "Preise in anderen Währungen löschen?",
+      "priceRemovalMessage": "Wenn Sie die Preisberechnung dieses Dienstes ändern, werden seine gespeicherten Preise in folgenden Währungen gelöscht: {{currencies}}.",
+      "priceRemovalConfirm": "Preise löschen und speichern"
     }
   },
   "list": {
     "actions": {
-      "addContractLine": "Vertragszeile hinzufügen"
+      "addContractLine": "Neue Vertragszeile"
     },
     "columns": {
       "actions": "Aktionen",
@@ -507,7 +503,7 @@
   },
   "overview": {
     "actions": {
-      "addContractLinePreset": "Vertragszeilenvorgabe hinzufügen"
+      "addContractLinePreset": "Neue Vertragszeilenvorgabe"
     },
     "columns": {
       "actions": "Aktionen",
@@ -522,11 +518,9 @@
     "filters": {
       "searchPlaceholder": "Voreinstellungen für Vertragspositionen durchsuchen",
       "type": {
-        "allTypes": "Alle Arten",
-        "selectTypePlaceholder": "Typ auswählen"
+        "allTypes": "Alle Arten"
       }
     },
-    "heading": "Voreinstellungen für Vertragszeilen",
     "loading": "Voreinstellungen für Vertragszeilen werden geladen",
     "toast": {
       "contractLinePresetDeletedSuccessfully": "Vertragszeilenvoreinstellung erfolgreich gelöscht"
@@ -593,7 +587,6 @@
         "heading": "Grundlagen der Voreinstellung von Vertragszeilen",
         "minimumBillableTimeHelp": "z. B. 15 Minuten – jeder Zeitaufwand, der darunter liegt, wird aufgerundet",
         "minimumBillableTimeLabel": "Mindestabrechenbare Zeit (Minuten)",
-        "minutesPlaceholder": "z.B. 15",
         "nameLabel": "Voreingestellter Name der Vertragszeile *",
         "namePlaceholder": "z.B. Zeit- und Materialunterstützung",
         "roundUpToNearestHelp": "z. B. 15 Minuten – Zeiteinträge werden auf das nächste Intervall aufgerundet",
@@ -699,7 +692,10 @@
         "defaultConfigType": "Standard",
         "standard": "Standard",
         "custom": "Individuell",
-        "unreviewed": "Nicht geprüft"
+        "unreviewed": "Nicht geprüft",
+        "fixed": "Festpreis",
+        "hourly": "Stündlich",
+        "usage": "Nutzungsbasiert"
       },
       "billingMethod": {
         "fixed": "Festpreis",
@@ -726,7 +722,6 @@
       },
       "loadingServices": "Dienste werden geladen...",
       "serviceToAdd": {
-        "enterRatePlaceholder": "Geben Sie den Tarif ein",
         "metadata": "Diensttyp: {{type}} | Methode: {{method}}",
         "noCurrencyPrice": "Kein {{currency}}-Preis",
         "rateDetail": "Satz: {{symbol}}{{amount}}",
@@ -820,6 +815,10 @@
       "missingField": "Erforderliches Feld der Vertragslinie fehlt.",
       "missingFieldNamed": "Erforderliches Feld der Vertragslinie fehlt: {{field}}.",
       "advanceTimingNotAllowed": "Abrechnung im Voraus ist nur für Festpreispositionen verfügbar. Stunden- und Nutzungspositionen werden immer nachträglich abgerechnet, nachdem die Arbeit erbracht wurde.",
+      "bundledServiceRateNotAllowed": "„{{service}}“ ist Teil eines Festpreispakets und kann daher keinen eigenen abweichenden Preis haben. Der Preis eines Pakets wird in der Vertragsposition festgelegt. Bei einer bestehenden Position geben Sie ihn im Feld „Einheitstarif“ des Service ein.",
+      "clientCadenceFrequencyNotAllowed": "Der Abrechnungszyklus dieser Position ist {{cycle}}. Ihr Preis wird daher einmal pro {{cycle}}-Periode berechnet und eine Frequenz von {{frequency}} würde ignoriert. Preisen Sie die Position pro {{cycle}}-Periode aus oder stellen Sie sie auf den eigenen Plan des Vertrags um, um {{frequency}} abzurechnen.",
+      "quoteCadenceFrequencyUnsupported": "{{item}}: Eine Frequenz von {{frequency}} kann hier nicht abgerechnet werden: Der Abrechnungszyklus dieser Position ist {{cycle}}, und der eigene Plan des Vertrags unterstützt nur die Abrechnungsfrequenzen monatlich, vierteljährlich, halbjährlich und jährlich. Preisen Sie die Position pro {{cycle}}-Periode aus oder ändern Sie diesen Abrechnungszyklus.",
+      "clientCadenceFrequencyUnsupported": "Eine Frequenz von {{frequency}} kann hier nicht abgerechnet werden: Der Abrechnungszyklus dieser Position ist {{cycle}}, und der eigene Plan des Vertrags unterstützt nur die Abrechnungsfrequenzen monatlich, vierteljährlich, halbjährlich und jährlich. Preisen Sie die Position pro {{cycle}}-Periode aus oder ändern Sie diesen Abrechnungszyklus.",
       "versionConflict": "Diese Vertragsposition wurde von jemand anderem geändert, seit Sie mit der Bearbeitung begonnen haben. Laden Sie sie neu und wenden Sie Ihre Änderung erneut an."
     },
     "templateLine": {
@@ -844,7 +843,12 @@
       "notAllowed": "Einer der Dienstwerte ist nicht zulässig. Bitte prüfen Sie das Formular und versuchen Sie es erneut.",
       "addedOnce": "Ein Dienst kann bei der Bearbeitung einer Vertragslinie nur einmal hinzugefügt werden.",
       "removedOnce": "Ein Dienst kann bei der Bearbeitung einer Vertragslinie nur einmal entfernt werden.",
-      "addedAndRemoved": "Derselbe Dienst kann bei der Bearbeitung einer Vertragslinie nicht gleichzeitig hinzugefügt und entfernt werden."
+      "addedAndRemoved": "Derselbe Dienst kann bei der Bearbeitung einer Vertragslinie nicht gleichzeitig hinzugefügt und entfernt werden.",
+      "unitQuantityInvalid": "Die Menge für „{{service}}“ muss null oder größer sein.",
+      "unitQuantityNotWhole": "Die wiederkehrende Menge für „{{service}}“ muss eine ganze Zahl sein.",
+      "unitRateInvalid": "Geben Sie einen gültigen Einzelpreis für „{{service}}“ ein.",
+      "pricingBasisInvalid": "Wählen Sie Paketpreis oder wiederkehrende Einheitenabrechnung.",
+      "unitRateZero": "Geben Sie für „{{service}}“ einen Preis über null ein oder lassen Sie das Feld leer, um den Katalogpreis zu verwenden."
     },
     "configuration": {
       "unavailable": "Die ausgewählte Dienstkonfiguration ist nicht mehr verfügbar. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",

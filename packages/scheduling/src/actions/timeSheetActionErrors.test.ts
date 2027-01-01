@@ -28,6 +28,16 @@ describe('timeSheetActionErrorFrom', () => {
   });
 
   describe('bucket usage failures', () => {
+    it('preserves the conflict translation key through a wrapped time-entry failure', () => {
+      const wrapped = new Error('Bucket usage update failed', {
+        cause: new BucketUsageError('BUCKET_USAGE_PERIOD_CONFLICT', 'private bucket details'),
+      });
+      expect(timeSheetActionErrorFrom(wrapped)).toEqual({
+        actionError: BUCKET_USAGE_ERROR_MESSAGES.BUCKET_USAGE_PERIOD_CONFLICT,
+        messageKey: 'msp/billing:errors.usage.bucketPeriodConflict',
+      });
+    });
+
     // Regression: alga0002175. These causes are unrelated and need different
     // actions from the user, but all used to surface as the single sentence
     // "Unable to update bucket usage for this time entry."

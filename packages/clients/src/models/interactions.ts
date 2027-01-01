@@ -1,6 +1,8 @@
+import { isValidInteractionType } from '@alga-psa/shared/lib/interactions/interactionType';
 import type { IInteraction, IInteractionType } from '@alga-psa/types';
-import { createTenantKnex, tenantDb } from '@alga-psa/db';
+import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import type { Knex } from 'knex';
+import type { ClientReadScope } from '@alga-psa/authorization/clientReadScope';
 import OnlineMeetingModel from './onlineMeeting';
 
 type DbOrTransaction = Knex | Knex.Transaction;
@@ -16,13 +18,19 @@ export interface InteractionPageFilters {
   typeId?: string;
   page?: number;
   pageSize?: number;
+  /** Opaque continuation from a previous result's nextCursor; forces page 1. */
+  cursor?: string | null;
 }
 
 export interface InteractionPageResult {
   interactions: IInteraction[];
   total: number;
+  /** False when total is only a lower bound from a bounded count window. */
+  totalExact: boolean;
   page: number;
   pageSize: number;
+  nextCursor?: string | null;
+  hasMore?: boolean;
 }
 
 async function resolveDb(tenantId: string, trx?: DbOrTransaction): Promise<{ db: DbOrTransaction; tenant: string }> {
@@ -40,6 +48,11 @@ function tenantScopedTable<Row extends object = Record<string, any>>(
   table: string,
 ) {
   return tenantDb(db, tenant).table<Row>(table);
+}
+
+async function assertInteractionType(db: Knex.Transaction, tenant: string, typeId: string) {
+  if (await isValidInteractionType(db, tenant, typeId)) return;
+  throw Object.assign(new Error('Invalid interaction type'), { code: 'INVALID_INTERACTION_TYPE' });
 }
 
 class InteractionModel {
@@ -63,7 +76,8 @@ class InteractionModel {
     );
   }
 
-  static async getForEntity(entityId: string, entityType: 'contact' | 'client' | 'ticket' | 'opportunity', tenantId: string): Promise<IInteraction[]> {
+  /** `readScope` (built for the `interactions` alias) hides interactions of clients the reader may not see. */
+  static async getForEntity(entityId: string, entityType: 'contact' | 'client' | 'ticket' | 'opportunity', tenantId: string, readScope?: ClientReadScope): Promise<IInteraction[]> {
     const { knex: db, tenant } = await createTenantKnex(tenantId);
     const scopedTenant = tenant ?? tenantId;
     const facade = tenantDb(db, scopedTenant);
@@ -100,6 +114,7 @@ class InteractionModel {
       facade.tenantJoin(query, 'users', 'interactions.user_id', 'users.user_id', { type: 'left' });
       facade.tenantJoin(query, 'statuses', 'interactions.status_id', 'statuses.status_id', { type: 'left' });
       query.orderBy('interactions.interaction_date', 'desc');
+      readScope?.apply(query);
 
       if (entityType === 'contact') {
         query.where('interactions.contact_name_id', entityId);
@@ -133,7 +148,7 @@ class InteractionModel {
     dateTo?: Date;
     typeId?: string;
     limit?: number;
-  }, tenantId: string): Promise<IInteraction[]> {
+  }, tenantId: string, readScope?: ClientReadScope): Promise<IInteraction[]> {
     const { knex: db, tenant } = await createTenantKnex(tenantId);
     const scopedTenant = tenant ?? tenantId;
 
@@ -141,6 +156,7 @@ class InteractionModel {
       let interactions: any[] = [];
       const query = tenantScopedTable(db, scopedTenant, 'interactions')
         .select('*');
+      readScope?.apply(query);
 
       if (filters.userId) {
         query.where('user_id', filters.userId);
@@ -273,7 +289,8 @@ class InteractionModel {
     filters: InteractionPageFilters,
     tenantId: string,
     trx?: DbOrTransaction,
-  ): Promise<InteractionPageResult> {
+    readScope?: ClientReadScope,
+  ): Promise<Omit<InteractionPageResult, 'totalExact' | 'nextCursor' | 'hasMore'>> {
     const { db, tenant } = await resolveDb(tenantId, trx);
     const facade = tenantDb(db, tenant);
     const page = Math.max(1, Math.floor(filters.page ?? 1));
@@ -287,6 +304,7 @@ class InteractionModel {
       facade.tenantJoin(query, 'clients as cl', 'i.client_id', 'cl.client_id', { type: 'left' });
       facade.tenantJoin(query, 'users as u', 'i.user_id', 'u.user_id', { type: 'left' });
       facade.tenantJoin(query, 'statuses as s', 'i.status_id', 's.status_id', { type: 'left' });
+      readScope?.apply(query);
       return query;
     };
 
@@ -352,19 +370,22 @@ class InteractionModel {
     const { db, tenant } = await resolveDb(tenantId, trx);
 
     try {
-      const [newInteraction] = await tenantScopedTable(db, tenant, 'interactions')
-        .insert({
-          ...interactionData,
-          tenant
-        })
-        .returning('*');
+      return await withTransaction(db, async (tx) => {
+        await assertInteractionType(tx, tenant, interactionData.type_id);
+        const [newInteraction] = await tenantScopedTable(tx, tenant, 'interactions')
+          .insert({
+            ...interactionData,
+            tenant
+          })
+          .returning('*');
 
-      const fullInteraction = await this.getById(newInteraction.interaction_id, tenantId, db);
-      if (!fullInteraction) {
-        throw new Error('Created interaction could not be reloaded after insert.');
-      }
+        const fullInteraction = await this.getById(newInteraction.interaction_id, tenantId, tx);
+        if (!fullInteraction) {
+          throw new Error('Created interaction could not be reloaded after insert.');
+        }
 
-      return fullInteraction;
+        return fullInteraction;
+      });
     } catch (error) {
       console.error('Error adding interaction:', error);
       throw error;
@@ -395,25 +416,36 @@ class InteractionModel {
     const { db, tenant } = await resolveDb(tenantId, trx);
 
     try {
-      const { tenant: _ignoreTenant, interaction_id: _ignoreId, ...safeUpdateData } = updateData as any;
+      return await withTransaction(db, async (tx) => {
+        const { tenant: _ignoreTenant, interaction_id: _ignoreId, ...safeUpdateData } = updateData as any;
 
-      const [updatedInteraction] = await tenantScopedTable(db, tenant, 'interactions')
-        .where({
-          interaction_id: interactionId,
-        })
-        .update(safeUpdateData)
-        .returning('*');
+        let typeId = safeUpdateData.type_id;
+        if (typeId === undefined) {
+          const current = await tenantScopedTable(tx, tenant, 'interactions')
+            .where({ interaction_id: interactionId }).first('type_id');
+          if (!current) throw new Error('Interaction not found');
+          typeId = current.type_id;
+        }
+        await assertInteractionType(tx, tenant, typeId);
 
-      if (!updatedInteraction) {
-        throw new Error('Interaction not found');
-      }
+        const [updatedInteraction] = await tenantScopedTable(tx, tenant, 'interactions')
+          .where({
+            interaction_id: interactionId,
+          })
+          .update(safeUpdateData)
+          .returning('*');
 
-      const fullInteraction = await this.getById(updatedInteraction.interaction_id, tenantId, db);
-      if (!fullInteraction) {
-        throw new Error('Updated interaction could not be reloaded after update.');
-      }
+        if (!updatedInteraction) {
+          throw new Error('Interaction not found');
+        }
 
-      return fullInteraction;
+        const fullInteraction = await this.getById(updatedInteraction.interaction_id, tenantId, tx);
+        if (!fullInteraction) {
+          throw new Error('Updated interaction could not be reloaded after update.');
+        }
+
+        return fullInteraction;
+      });
     } catch (error) {
       console.error('Error updating interaction:', error);
       throw error;
@@ -424,6 +456,7 @@ class InteractionModel {
     interactionId: string,
     tenantId: string,
     trx?: DbOrTransaction,
+    readScope?: ClientReadScope,
   ): Promise<IInteraction | null> {
     const { db, tenant } = await resolveDb(tenantId, trx);
     const facade = tenantDb(db, tenant);
@@ -447,6 +480,7 @@ class InteractionModel {
       facade.tenantJoin(query, 'users', 'interactions.user_id', 'users.user_id', { type: 'left' });
       facade.tenantJoin(query, 'statuses', 'interactions.status_id', 'statuses.status_id', { type: 'left' });
 
+      readScope?.apply(query);
       const result = (await query
         .where('interactions.interaction_id', interactionId)
         .first()) as any | undefined;

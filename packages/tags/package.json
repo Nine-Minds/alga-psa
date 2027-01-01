@@ -41,6 +41,11 @@
       "import": "./dist/lib/tagCleanup.js",
       "require": "./dist/lib/tagCleanup.js"
     },
+    "./lib/displayTags": {
+      "types": "./dist/lib/displayTags.d.ts",
+      "import": "./dist/lib/displayTags.js",
+      "require": "./dist/lib/displayTags.js"
+    },
     "./lib/tagDisplayRules": {
       "types": "./dist/lib/tagDisplayRules.d.ts",
       "import": "./dist/lib/tagDisplayRules.js",
@@ -60,6 +65,11 @@
       "types": "./dist/lib/tagTextValidation.d.ts",
       "import": "./dist/lib/tagTextValidation.js",
       "require": "./dist/lib/tagTextValidation.js"
+    },
+    "./lib/tagWriteCore": {
+      "types": "./dist/lib/tagWriteCore.d.ts",
+      "import": "./dist/lib/tagWriteCore.js",
+      "require": "./dist/lib/tagWriteCore.js"
     }
   },
   "scripts": {
@@ -69,6 +79,7 @@
   },
   "dependencies": {
     "@alga-psa/auth": "*",
+    "@alga-psa/authorization": "*",
     "@alga-psa/core": "*",
     "@alga-psa/db": "*",
     "@alga-psa/formatting": "*",

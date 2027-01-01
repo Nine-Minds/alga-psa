@@ -12,10 +12,9 @@ import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { formatCurrencyFromMinorUnits, toMinorUnits } from '@alga-psa/core';
 import { toast } from 'react-hot-toast';
-import type { IClient } from '@alga-psa/types';
 import type { CreditRow } from './CreditsTable';
 import { transferCreditToClient } from './actions';
-import { getAllClientsForBilling } from '@alga-psa/billing/actions/billingClientsActions';
+import { useBillingClient } from '../../hooks/useBillingClient';
 
 interface TransferCreditDialogProps {
   credit: CreditRow | null;
@@ -26,7 +25,6 @@ export default function TransferCreditDialog({ credit, onClose }: TransferCredit
   const creditCurrency = credit?.currency_code || 'USD';
   const { t, i18n } = useTranslation('msp/credits');
   const router = useRouter();
-  const [clients, setClients] = useState<IClient[]>([]);
   const [filterState, setFilterState] = useState<'all' | 'active' | 'inactive'>('all');
   const [targetClientId, setTargetClientId] = useState<string | null>(null);
   const [amount, setAmount] = useState<number | undefined>(undefined);
@@ -45,17 +43,7 @@ export default function TransferCreditDialog({ credit, onClose }: TransferCredit
     }
   }, [credit]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  useEffect(() => {
-    let cancelled = false;
-    getAllClientsForBilling()
-      .then((result) => {
-        if (!cancelled) setClients(result);
-      })
-      .catch((err) => console.error('Failed to load clients for transfer:', err));
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+  const { client: targetClient } = useBillingClient(targetClientId);
 
   const handleTransfer = async () => {
     if (!credit || !targetClientId) {
@@ -110,37 +98,35 @@ export default function TransferCreditDialog({ credit, onClose }: TransferCredit
   return (
     <Dialog isOpen={Boolean(credit)} onClose={onClose}>
       <DialogContent>
-        <h2 className="text-xl font-semibold mb-2">
-          {t('transferDialog.title', { defaultValue: 'Transfer Credit' })}
+        <h2 className="text-xl font-semibold mb-title">
+          {t('transferDialog.title', { defaultValue: 'Transfer credit' })}
         </h2>
-        <p className="text-sm text-[rgb(var(--color-text-500))] mb-4">
+        <p className="text-sm text-[rgb(var(--color-text-500))] mb-block">
           {t('transferDialog.description', { defaultValue: 'Move credit from this client to another.' })}
         </p>
 
         {credit && (
-          <div className="space-y-4">
+          <div className="space-y-field">
             <div>
               <Label className="text-sm font-medium">
-                {t('transferDialog.fields.targetClient', { defaultValue: 'To Client' })}{' '}
+                {t('transferDialog.fields.targetClient', { defaultValue: 'To client' })}{' '}
                 <span className="text-[rgb(var(--color-destructive))]">*</span>
               </Label>
-              <div className="mt-1">
+              <div className="mt-label">
                 <ClientPicker
                   id="transfer-credit-client-picker"
-                  clients={clients}
                   selectedClientId={targetClientId}
                   onSelect={setTargetClientId}
                   filterState={filterState}
                   onFilterStateChange={setFilterState}
                   disabledClientIds={new Set([credit.client_id])}
                 />
-                {targetClientId && (() => {
-                  const target = clients.find((client) => client.client_id === targetClientId);
-                  const targetCurrency = target?.default_currency_code || 'USD';
+                {targetClientId && targetClient && (() => {
+                  const targetCurrency = targetClient.default_currency_code || 'USD';
                   return <p className="mt-1 text-xs text-[rgb(var(--color-text-500))]">
                     {targetCurrency === creditCurrency
-                      ? t('transferDialog.hints.currencyMatch', { defaultValue: 'Target client currency: {{currency}}', currency: targetCurrency })
-                      : t('transferDialog.hints.currencyMismatch', { defaultValue: 'Target client uses {{currency}}; credits can only be transferred to a {{sourceCurrency}} client.', currency: targetCurrency, sourceCurrency: creditCurrency })}
+                      ? t('transferDialog.hints.currencyMatch', { defaultValue: 'The selected client uses the same currency.' })
+                      : t('transferDialog.hints.currencyMismatch', { defaultValue: 'The selected client uses a different currency; conversion may apply.' })}
                   </p>;
                 })()}
               </div>
@@ -155,7 +141,7 @@ export default function TransferCreditDialog({ credit, onClose }: TransferCredit
                 onChange={setAmount}
                 currencyCode={creditCurrency}
               />
-              <p className="text-xs text-[rgb(var(--color-text-500))] mt-1">
+              <p className="text-xs text-[rgb(var(--color-text-500))] mt-help">
                 {t('transferDialog.hints.amount', {
                   amount: formatCurrencyFromMinorUnits(remaining, undefined, creditCurrency),
                   defaultValue: 'Up to {{amount}} available',
@@ -172,19 +158,19 @@ export default function TransferCreditDialog({ credit, onClose }: TransferCredit
                 value={reason}
                 onChange={(e) => setReason(e.target.value)}
                 placeholder={t('transferDialog.placeholders.reason', { defaultValue: 'Why is this credit being transferred?' })}
-                className="w-full mt-1"
+                className="w-full mt-label"
                 rows={2}
               />
             </div>
 
-            <div className="bg-[rgb(var(--color-border-100))] p-4 rounded-md">
+            <div className="bg-[rgb(var(--color-border-100))] p-tile rounded-md">
               <div className="grid grid-cols-2 gap-2 text-sm">
                 <span className="text-[rgb(var(--color-text-500))]">
-                  {t('transferDialog.impact.current', { defaultValue: 'Current Remaining' })}:
+                  {t('transferDialog.impact.current', { defaultValue: 'Current remaining' })}:
                 </span>
                 <span className="font-medium text-right">{formatCurrencyFromMinorUnits(remaining, undefined, creditCurrency)}</span>
                 <span className="text-[rgb(var(--color-text-500))]">
-                  {t('transferDialog.impact.after', { defaultValue: 'Remaining After Transfer' })}:
+                  {t('transferDialog.impact.after', { defaultValue: 'Remaining after transfer' })}:
                 </span>
                 <span className="font-medium text-right">{formatCurrencyFromMinorUnits(Math.max(0, newRemaining), undefined, creditCurrency)}</span>
               </div>
@@ -209,7 +195,7 @@ export default function TransferCreditDialog({ credit, onClose }: TransferCredit
           >
             {isSubmitting
               ? t('transferDialog.transferring', { defaultValue: 'Transferring...' })
-              : t('transferDialog.confirm', { defaultValue: 'Transfer Credit' })}
+              : t('transferDialog.confirm', { defaultValue: 'Transfer credit' })}
           </Button>
         </DialogFooter>
       </DialogContent>

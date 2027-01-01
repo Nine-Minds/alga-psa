@@ -3,16 +3,17 @@
 import { createTenantKnex, tenantDb, runWithTenant, runAsSystem, createSystemContext } from '@alga-psa/db';
 import { UserInvitationService } from '../../services/UserInvitationService';
 import { getSystemEmailService, TenantEmailService, sendTeamInvitationEmail } from '@alga-psa/email';
-import { hasPermission } from '@alga-psa/user-composition/lib/permissions';
+import { getInvitationPermissionDenial } from '../../lib/invitationAuthorization';
+import { assertMspRoleGrantsWithinActorPermissions } from '@alga-psa/authorization/roleGrantAuthorization';
 import { withAuth, type AuthContext } from '@alga-psa/auth';
 import { isValidEmail } from '@alga-psa/core';
 import { validatePassword } from '@alga-psa/validation';
 import type { IUserWithRoles } from '@alga-psa/types';
+import { findPendingInvitation } from '@alga-psa/licensing';
 import { checkInternalUserLicenseLimit, countPendingInvitationSeats, isInternalUserLicenseLimitRejected, lockInternalUserSeats } from '../../lib/internalUserLicenseGuard';
 import { assertCoManagedSeatAdmission, CoManagedAdmissionError } from '@alga-psa/licensing';
-import { getInvitationPermissionDenial } from '../../lib/invitationAuthorization';
-import { isCoManagedInvitationServed } from '../../lib/coManagedInvitationCapability';
-import { assertMspRoleGrantsWithinActorPermissions } from '@alga-psa/authorization/roleGrantAuthorization';
+import { isCoManagedInvitationServed, seatAssignmentOfInvitation, seatInvitationAcceptance } from '../../lib/coManagedInvitationCapability';
+import { resolveUserInvitationValidityDays } from '../../lib/userInvitationValidity';
 
 export type UserInvitationErrorCode =
   | 'PERMISSION_DENIED_INVITE'
@@ -35,6 +36,7 @@ export type UserInvitationErrorCode =
   | 'REVOKE_FAILED'
   | 'SOLO_PLAN_LIMIT'
   | 'LICENSE_LIMIT_REACHED'
+  | 'SEAT_ARRANGEMENT_REFUSED'
   | 'CAPABILITY_UNAVAILABLE'
   | 'CO_MANAGED_SEAT_LIMIT' | 'CO_MANAGED_NOT_ACTIVE' | 'CO_MANAGED_LICENSE_LAPSED'
   | 'CO_MANAGED_INVITATION_INVALID' | 'CO_MANAGED_ALLOCATION_CONFLICT' | 'CO_MANAGED_POOL_LIMIT';
@@ -66,7 +68,7 @@ function normalizeSendUserInvitationError(
   // invite-send limit check reports).
   if (error instanceof Error && error.name === 'LicenseLimitError') {
     const code = (error as Error & { code?: unknown }).code;
-    if (code === 'SOLO_PLAN_LIMIT' || code === 'LICENSE_LIMIT_REACHED') {
+    if (code === 'SOLO_PLAN_LIMIT' || code === 'LICENSE_LIMIT_REACHED' || code === 'SEAT_ARRANGEMENT_REFUSED') {
       return { message: error.message, errorCode: code };
     }
   }
@@ -106,10 +108,8 @@ export const sendUserInvitation = withAuth(async (
   try {
     const { knex } = await createTenantKnex();
 
-    const permissionDenial = await getInvitationPermissionDenial(user, knex);
-    if (permissionDenial) {
-      return { success: false, error: permissionDenial, errorCode: 'PERMISSION_DENIED_INVITE' };
-    }
+    const denial = await getInvitationPermissionDenial(user, knex);
+    if (denial) return { success: false, error: denial, errorCode: 'PERMISSION_DENIED_INVITE' };
 
     if (!tenant) {
       throw new Error('Tenant is required');
@@ -126,12 +126,19 @@ export const sendUserInvitation = withAuth(async (
 
     const role = await tenantDb(knex, tenant).table('roles')
       .where({ role_id: params.roleId, msp: true })
+      // A capability-owned role (the seat role) is never offered by an ordinary invitation.
+      .whereNull('managed_by')
       .first();
     if (!role) {
       return { success: false, error: 'Invalid role selected', errorCode: 'INVALID_ROLE' };
     }
-    // Use the stored UUID so the grant metadata matches the persisted role ID.
-    await assertMspRoleGrantsWithinActorPermissions(user.user_id, tenant, knex, [role.role_id]);
+
+    const existingUser = await tenantDb(knex, tenant).table('users')
+      .where({ user_type: 'internal' }).whereRaw('lower(trim(email)) = ?', [normalizedEmail])
+      .first();
+    if (existingUser) {
+      return { success: false, error: 'A user with this email address already exists', errorCode: 'EMAIL_ALREADY_EXISTS' };
+    }
 
     // Config prerequisites first (no DB seat state involved): never reserve a
     // seat for an invitation that cannot be delivered.
@@ -159,6 +166,14 @@ export const sendUserInvitation = withAuth(async (
       return { success: false, error: 'Base URL is not configured for team invitations', errorCode: 'BASE_URL_NOT_CONFIGURED' };
     }
 
+    // How long this invitation lasts (Settings -> Users), read before the
+    // transaction opens so the stored expiry and the period the email states
+    // come from the same number. One resolver supplies the default and the
+    // allowed range for the whole product.
+    const tenantSettingsRow = await tenantDb(knex, tenant).table('tenant_settings').first('settings') as
+      { settings?: unknown } | undefined;
+    const validityDays = resolveUserInvitationValidityDays(tenantSettingsRow?.settings);
+
     // Same seat-limit enforcement addUser applies to a direct password-based
     // creation — an accepted invitation creates an internal user account just
     // the same, so it must be held to the same limit. Re-checked again at
@@ -177,17 +192,18 @@ export const sendUserInvitation = withAuth(async (
     // never be held across a network call. If the send then fails, the
     // reservation is released by deleting the invitation we created.
     type SendRejection = { success: false; error?: string; errorCode: UserInvitationErrorCode };
-    type Reservation = { rejected: SendRejection } | { invitationId: string; token: string };
+    type Reservation = { rejected: SendRejection } | { invitationId?: string; token: string; created: boolean };
     const reservation: Reservation = await knex.transaction(async (trx): Promise<Reservation> => {
       // Lock before counting reserved seats: the count is part of the decision.
       await lockInternalUserSeats(trx, tenant);
-      const existingUser = await tenantDb(trx, tenant).table('users')
-        .where({ email: normalizedEmail, user_type: 'internal' })
-        .first('user_id');
-      if (existingUser) {
-        return { rejected: { success: false, error: 'A user with this email address already exists', errorCode: 'EMAIL_ALREADY_EXISTS' } };
+      // A seat technician's invitation holds a seat of its arrangement, not one of the MSP's. This
+      // flow would count it against the MSP limit and give it a role, so the seat flow keeps it.
+      // The same read tells whether this send creates the invitation or refreshes a pending one.
+      await assertMspRoleGrantsWithinActorPermissions(user.user_id, tenant, trx, [role.role_id]);
+      const pending = await findPendingInvitation(trx, tenant, normalizedEmail);
+      if (pending?.seatInvitation) {
+        return { rejected: { success: false as const, error: 'This email already holds a seat invitation.', errorCode: 'CO_MANAGED_INVITATION_INVALID' as const } };
       }
-
       const reservedSeats = await countPendingInvitationSeats(trx, tenant, { excludeEmail: normalizedEmail });
 
       const licenseCheck = await checkInternalUserLicenseLimit(trx, tenant, { reservedSeats, deferCoManaged: true });
@@ -197,13 +213,17 @@ export const sendUserInvitation = withAuth(async (
       if (licenseCheck.coManaged && !await isCoManagedInvitationServed(tenant)) {
         return { rejected: { success: false as const, error: 'This feature is not available.', errorCode: 'CAPABILITY_UNAVAILABLE' as const } };
       }
-      if (licenseCheck.coManaged) await assertCoManagedSeatAdmission(trx, tenant, { email: normalizedEmail, kind: 'invitation' });
+      if (licenseCheck.coManaged) await assertCoManagedSeatAdmission(trx, tenant, {
+        email: normalizedEmail, kind: 'invitation', existingInvitationId: pending?.invitationId,
+      });
 
       const invitationResult = await UserInvitationService.createInvitationWithTransaction(
-        { email: normalizedEmail, firstName: params.firstName, lastName: params.lastName, roleId: role.role_id },
-        trx
+        { email: normalizedEmail, firstName: params.firstName, lastName: params.lastName, roleId: role.role_id, pendingInvitationId: pending?.invitationId },
+        trx,
+        validityDays,
+        user
       );
-      if (!invitationResult.success || !invitationResult.invitationId || !invitationResult.token) {
+      if (!invitationResult.success) {
         throw new UserInvitationError(
           invitationResult.error || 'Team invitation could not be created. Please try again.',
           'INVITATION_FAILED'
@@ -211,7 +231,8 @@ export const sendUserInvitation = withAuth(async (
       }
       return {
         invitationId: invitationResult.invitationId,
-        token: invitationResult.token,
+        token: invitationResult.token || '',
+        created: !pending,
       };
     }).catch((error) => {
       console.error('Team invitation transaction failed:', error);
@@ -244,17 +265,18 @@ export const sendUserInvitation = withAuth(async (
         roleName: role.role_name,
         invitedByName,
         inviteLink,
-        expirationTime: '24 hours',
+        validityDays,
         tenant
       });
     } catch (error) {
       console.error('Team invitation delivery failed:', error);
-      // Release only this delivery's reservation. A concurrent resend or
-      // acceptance may already have superseded or consumed the token.
-      await tenantDb(knex, tenant).table('user_invitations')
-        .where({ invitation_id: reservation.invitationId, token: reservation.token, used_at: null })
-        .delete()
-        .catch((cleanupError: unknown) => console.error('Failed to release team invitation reservation:', cleanupError));
+      if (reservation.created && reservation.invitationId) {
+        // Release the seat reservation made for an invitation nobody received.
+        await tenantDb(knex, tenant).table('user_invitations')
+          .where({ invitation_id: reservation.invitationId, token: reservation.token, used_at: null })
+          .delete()
+          .catch((cleanupError: unknown) => console.error('Failed to release team invitation reservation:', cleanupError));
+      }
       const normalized = normalizeSendUserInvitationError(error);
       return { success: false, error: normalized.message, errorCode: normalized.errorCode };
     }
@@ -340,7 +362,13 @@ export async function completeUserInvitationSetup(
 
     const tenantFromInvitation = verificationResult.tenant;
     const invitee = verificationResult.invitee;
-    const normalizedEmail = invitee.email.trim().toLowerCase();
+
+    // A seat technician's invitation completes through the seat command, which creates the user with
+    // the seat role and activates the assignment; this flow would give it a role and count it against
+    // the MSP's licence. The capability was checked in verifyToken, with the token's own tenant.
+    if (seatAssignmentOfInvitation(verificationResult.invitation?.metadata)) {
+      return await completeSeatInvitationSetup(tenantFromInvitation, token, password, invitee.email);
+    }
 
     const result = await runWithTenant(tenantFromInvitation, async () => {
       const { knex, tenant } = await createTenantKnex();
@@ -351,7 +379,7 @@ export async function completeUserInvitationSetup(
       const scopedDb = tenantDb(knex, tenant);
 
       const existingUser = await scopedDb.table('users')
-        .where({ email: normalizedEmail, user_type: 'internal' })
+        .where({ email: invitee.email, user_type: 'internal' })
         .first();
       if (existingUser) {
         return { success: false, error: 'A user account already exists for this email address', errorCode: 'CREATE_USER_FAILED' } as const;
@@ -388,9 +416,10 @@ export async function completeUserInvitationSetup(
             // re-invites with a current role.
             const invitationRoleId = verificationResult.invitation?.role_id;
             const invitationRole = invitationRoleId
-              ? await tenantDb(trx, tenant).table('roles').where({ role_id: invitationRoleId, msp: true }).first()
+              ? await tenantDb(trx, tenant).table('roles').where({ role_id: invitationRoleId }).first()
               : undefined;
-            if (!invitationRole) {
+            // An invitation minted before ownership existed may still name a capability-owned role.
+            if (!invitationRole || invitationRole.managed_by) {
               return {
                 rejected: {
                   success: false,
@@ -409,8 +438,8 @@ export async function completeUserInvitationSetup(
             const systemContext = createSystemContext(tenant);
 
             const userData = {
-              username: normalizedEmail,
-              email: normalizedEmail,
+              username: invitee.email,
+              email: invitee.email,
               password,
               first_name: invitee.first_name,
               last_name: invitee.last_name,
@@ -428,6 +457,14 @@ export async function completeUserInvitationSetup(
             // Co-managed admission consumes the invitation token itself.
             const { user, coManaged } = await userService.createFromInvitation(userData, systemContext, trx, token);
             if (!coManaged) {
+              const acceptedInvitation = await tenantDb(trx, tenant).table('user_invitations')
+                .where({ token, used_at: null }).forUpdate()
+                .first('invitation_id', 'email_normalized');
+              if (!acceptedInvitation) throw new UserInvitationError('Invitation already used', 'INVALID_OR_EXPIRED_TOKEN');
+              await tenantDb(trx, tenant).table('user_invitations')
+                .where({ email_normalized: acceptedInvitation.email_normalized, used_at: null })
+                .whereNull('invited_user_id')
+                .update({ invited_user_id: user.user_id });
               const consumed = await tenantDb(trx, tenant).table('user_invitations')
                 .where({ token, used_at: null })
                 .update({ used_at: trx.fn.now() });
@@ -465,7 +502,7 @@ export async function completeUserInvitationSetup(
       return {
         success: true,
         userId: newUser.user_id,
-        username: normalizedEmail,
+        username: invitee.email,
         message: 'Account created successfully'
       } as const;
     });
@@ -474,6 +511,43 @@ export async function completeUserInvitationSetup(
   } catch (error) {
     console.error('Error completing team invitation setup:', error);
     return { success: false, error: 'Failed to complete account setup', errorCode: 'SETUP_FAILED' };
+  }
+}
+
+/** Seat-kind completion: the same password policy and token handling as above, the seat command for the account. */
+async function completeSeatInvitationSetup(tenant: string, token: string, password: string, email: string) {
+  try {
+    return await runWithTenant(tenant, async () => {
+      const { knex } = await createTenantKnex();
+      const answer = await seatInvitationAcceptance().delegate(tenant, (seat) => seat.acceptSeatInvitation(knex, { token, password }));
+      // No provider, or the seat shape no longer serves the sponsor: the same refusal verifyToken gives.
+      if (!answer.handled) {
+        return { success: false, error: 'This feature is not available.', errorCode: 'CAPABILITY_UNAVAILABLE' as const };
+      }
+      if ('refused' in answer) {
+        const { code, message } = answer.refused;
+        const errorCode: UserInvitationErrorCode =
+          code === 'INVITATION_NOT_FOUND' || code === 'INVITATION_EXPIRED' || code === 'INVITATION_REVOKED' || code === 'INVALID_ACCEPTANCE'
+            ? 'INVALID_OR_EXPIRED_TOKEN'
+            : code === 'EMAIL_IN_USE' ? 'CREATE_USER_FAILED'
+              : code === 'ENTITLEMENT_LAPSED' ? 'CO_MANAGED_LICENSE_LAPSED'
+                : 'CO_MANAGED_NOT_ACTIVE';
+        return { success: false, error: errorCode === 'INVALID_OR_EXPIRED_TOKEN' ? 'Invalid or expired invitation token' : message, errorCode } as const;
+      }
+      const accepted = answer.accepted;
+      if (accepted.created) {
+        try {
+          const UserPreferences = await import('@alga-psa/db').then((m) => m.UserPreferences);
+          await UserPreferences.upsert(knex, { user_id: accepted.user_id, setting_name: 'has_reset_password', setting_value: true, updated_at: new Date() });
+        } catch (prefError) {
+          console.warn('Failed to set password reset preference:', prefError);
+        }
+      }
+      return { success: true, userId: accepted.user_id, username: email, message: 'Account created successfully' } as const;
+    });
+  } catch (error) {
+    console.error('Error completing seat invitation setup:', error);
+    return { success: false, error: 'Failed to complete account setup', errorCode: 'SETUP_FAILED' as const };
   }
 }
 

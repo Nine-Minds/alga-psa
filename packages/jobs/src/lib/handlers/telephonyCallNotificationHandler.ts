@@ -18,7 +18,11 @@ type EeTelephonyModule = {
   resolveCallRecordIdFromNotification: (notification: Record<string, unknown>) => string | null;
   fetchTeamsCallRecord: (params: { tenantId: string; callRecordId: string }) => Promise<any>;
   mapTeamsCallRecordToCanonical: (record: any) => any;
-  getTeamsPhoneProviderState: (tenantId: string) => Promise<{ autoCreateTickets: boolean }>;
+  getTeamsPhoneProviderState: (tenantId: string) => Promise<{
+    autoCreateTickets: boolean;
+    /** null: every matched call, as the toggle alone has always meant. */
+    autoTicketDirections?: readonly string[] | null;
+  }>;
   getTeamsTicketCreationDefaults: (params: { tenantId: string }) => Promise<{ boardId: string | null; statusId: string | null }>;
   resolveDefaultPriorityIdForBoard: (tenantId: string, boardId: string) => Promise<string | null>;
 };
@@ -139,10 +143,19 @@ export async function processTelephonyCallNotification(
     // Per-tenant auto-ticket policy, off by default: only a freshly ingested,
     // confidently matched call may mint a ticket without a human. The tail is
     // shared with the 3CX canonical-call handler.
-    await runTelephonyAutoTicketTail(data.tenantId, outcome, {
-      getAutoCreateTickets: async () => (await eeModule.getTeamsPhoneProviderState(data.tenantId)).autoCreateTickets,
-      getTicketDefaults: () => eeModule.getTeamsTicketCreationDefaults({ tenantId: data.tenantId }),
-      getPriorityForBoard: (boardId) => eeModule.resolveDefaultPriorityIdForBoard(data.tenantId, boardId),
-    });
+    await runTelephonyAutoTicketTail(
+      data.tenantId,
+      outcome,
+      {
+        getAutoCreateTickets: async () => (await eeModule.getTeamsPhoneProviderState(data.tenantId)).autoCreateTickets,
+        getAutoTicketCallKinds: async () =>
+          (await eeModule.getTeamsPhoneProviderState(data.tenantId)).autoTicketDirections ?? null,
+        getTicketDefaults: () => eeModule.getTeamsTicketCreationDefaults({ tenantId: data.tenantId }),
+        getPriorityForBoard: (boardId) => eeModule.resolveDefaultPriorityIdForBoard(data.tenantId, boardId),
+      },
+      // Teams journals finished calls, so the policy's "which calls" applies
+      // here exactly as it does to the PBX adapters.
+      canonical.direction,
+    );
   });
 }

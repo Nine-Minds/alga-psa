@@ -11,7 +11,7 @@ import { getErrorMessage, isActionMessageError, isActionPermissionError } from '
 import { useTranslation } from 'react-i18next';
 import { Loader2 } from 'lucide-react';
 import { createProjectStagingBox, updateProjectStagingBox } from '../../actions/stagingActions';
-import type { StagingContainerView, StagingLocationOption, StagingTaskOption } from './stagingTypes';
+import { stagingTaskLabel, type StagingContainerView, type StagingLocationOption, type StagingTaskOption } from './stagingTypes';
 
 const NONE = '__none__';
 
@@ -84,30 +84,30 @@ export default function BoxFormDialog({ isOpen, onClose, onSaved, projectId, box
       onClose={onClose}
       title={box ? st('editTitle', 'Edit box {{identifier}}', { identifier: box.identifier }) : st('createTitle', 'New box')}
     >
-      <DialogContent className="space-y-4">
+      <DialogContent className="space-y-field">
         {!box && (
           <p className="text-sm text-muted-foreground">
             {st('numbering', 'Boxes are numbered in order on this project; a number is never reused.')}
           </p>
         )}
-        <div className="space-y-2">
+        <div className="space-y-label">
           <Label htmlFor="staging-box-name">{st('name', 'Name (optional)')}</Label>
           <Input id="staging-box-name" value={name} maxLength={500} onChange={(e) => setName(e.target.value)} />
         </div>
-        <div className="space-y-2">
+        <div className="space-y-label">
           <Label htmlFor="staging-box-task">{st('task', 'Task')}</Label>
           <CustomSelect
             id="staging-box-task"
             options={[
               { value: NONE, label: st('noTask', 'No task') },
-              ...tasks.map((task) => ({ value: task.task_id, label: `${task.phase_name}: ${task.task_name}` })),
+              ...tasks.map((task) => ({ value: task.task_id, label: stagingTaskLabel(task, t('taskList.hiddenName', 'Task name hidden')) })),
             ]}
             value={taskId}
             onValueChange={setTaskId}
           />
         </div>
-        <div className="grid grid-cols-2 gap-3">
-          <div className="space-y-2">
+        <div className="grid grid-cols-2 gap-field">
+          <div className="space-y-label">
             <Label htmlFor="staging-box-location">{st('location', 'Where the box is')}</Label>
             <CustomSelect
               id="staging-box-location"
@@ -116,12 +116,12 @@ export default function BoxFormDialog({ isOpen, onClose, onSaved, projectId, box
               onValueChange={setLocationId}
             />
           </div>
-          <div className="space-y-2">
+          <div className="space-y-label">
             <Label htmlFor="staging-box-location-note">{st('locationNote', 'Shelf / bay')}</Label>
             <Input id="staging-box-location-note" value={locationNote} maxLength={500} onChange={(e) => setLocationNote(e.target.value)} />
           </div>
         </div>
-        <div className="space-y-2">
+        <div className="space-y-label">
           <Label htmlFor="staging-box-notes">{st('notes', 'Notes (printed on the manifest)')}</Label>
           <Input id="staging-box-notes" value={notes} maxLength={500} onChange={(e) => setNotes(e.target.value)} />
         </div>
@@ -137,7 +137,7 @@ export default function BoxFormDialog({ isOpen, onClose, onSaved, projectId, box
         </Button>
         <Button id="staging-box-form-submit" onClick={handleSave} disabled={isSaving}>
           {isSaving && <Loader2 className="w-4 h-4 mr-1 animate-spin" />}
-          {box ? t('common:actions.save', 'Save') : st('create', 'Create box')}
+          {box ? t('common:actions.saveChanges') : st('create', 'Create box')}
         </Button>
       </DialogFooter>
     </Dialog>

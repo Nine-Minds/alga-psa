@@ -11,7 +11,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
-import { tenantDb } from '@alga-psa/db';
+import { tenantDb, withTransaction } from '@alga-psa/db';
 
 import { createTestDbConnection } from '../../../../test-utils/dbConfig';
 import { createTenant, createUser, createClient } from '../../../../test-utils/testDataFactory';
@@ -92,9 +92,11 @@ vi.mock('@alga-psa/notifications/actions/internal-notification-actions/internalN
   }),
 }));
 
+const sendEmailNotification = vi.fn(async (_params: Record<string, unknown>) => ({ status: 'sent' as const }));
+
 vi.mock('@alga-psa/notifications/notifications/email', () => ({
   getEmailNotificationService: vi.fn(() => ({
-    sendNotification: vi.fn(async () => {}),
+    sendNotification: (params: Record<string, unknown>) => sendEmailNotification(params),
   })),
 }));
 
@@ -199,6 +201,7 @@ describe('SLA Notification Service Integration Tests', () => {
   beforeEach(async () => {
     // Clean up before each test
     createdNotifications.length = 0;
+    sendEmailNotification.mockClear();
     await tenantTable(db, tenantId, 'sla_audit_log').where({ tenant: tenantId }).delete().catch(() => undefined);
     await tenantTable(db, tenantId, 'tickets').where({ tenant: tenantId }).delete().catch(() => undefined);
   });
@@ -225,7 +228,11 @@ describe('SLA Notification Service Integration Tests', () => {
         assignedTo: assigneeUserId,
       });
 
-      await db.transaction(async (trx) => {
+      await tenantTable(db, tenantId, 'sla_notification_thresholds')
+        .where({ sla_policy_id: slaPolicyId, threshold_percent: 50 })
+        .update({ channels: ['in_app', 'email'] });
+
+      await withTransaction(db, async (trx) => {
         await startSlaForTicket(trx, tenantId, ticketId, clientId, boardId, priorityHighId);
 
         // Send 50% warning notification
@@ -254,6 +261,12 @@ describe('SLA Notification Service Integration Tests', () => {
       expect(createdNotifications.length).toBeGreaterThanOrEqual(1);
       expect(createdNotifications.some(n => n.user_id === assigneeUserId)).toBe(true);
       expect(createdNotifications.some(n => n.user_id === boardManagerId)).toBe(true);
+      expect(sendEmailNotification).toHaveBeenCalled();
+      expect(sendEmailNotification).toHaveBeenCalledWith(expect.objectContaining({
+        tenant: tenantId,
+        boardId,
+        mailClass: 'ticket',
+      }));
 
       // Verify audit log
       const auditLog = await tenantTable(db, tenantId, 'sla_audit_log')
@@ -306,6 +319,61 @@ describe('SLA Notification Service Integration Tests', () => {
 
       // Verify escalation manager received notification
       expect(createdNotifications.some(n => n.user_id === escalationManagerId)).toBe(true);
+    });
+
+    it('leaves a client user saved as escalation manager out of the recipients', async () => {
+      const clientUserId = await createUser(db, tenantId, {
+        email: `client-manager-${uuidv4().slice(0, 8)}@example.com`,
+        user_type: 'client',
+      });
+      const configId = await createEscalationManager(db, tenantId, boardId, clientUserId, 2);
+      const ticketId = uuidv4();
+      const ticketNumber = `CLIENTMGR-${uuidv4().slice(0, 6)}`;
+      const title = 'Client Manager Exclusion Test';
+
+      try {
+        await insertTicket(db, {
+          tenant: tenantId,
+          ticketId,
+          ticketNumber,
+          title,
+          clientId,
+          contactId,
+          statusId: statusOpenId,
+          priorityId: priorityHighId,
+          boardId,
+          assignedTo: assigneeUserId,
+        });
+        createdNotifications.length = 0;
+
+        await withTransaction(db, async (trx) => {
+          await startSlaForTicket(trx, tenantId, ticketId, clientId, boardId, priorityHighId);
+          const result = await sendSlaNotification(trx, {
+            tenant: tenantId,
+            ticketId,
+            ticketNumber,
+            ticketTitle: title,
+            clientName: 'Notification Test Client',
+            priorityName: 'High',
+            assigneeId: assigneeUserId,
+            boardId,
+            slaPolicyId,
+            thresholdPercent: 75,
+            slaType: 'response',
+            remainingMinutes: 15,
+            dueAt: new Date(Date.now() + 15 * 60000),
+          });
+
+          expect(result.success).toBe(true);
+          expect(result.recipientCount).toBe(3); // Assignee + Board Manager + internal Escalation Manager
+        });
+
+        const notified = createdNotifications.map((n) => n.user_id);
+        expect(notified).toContain(escalationManagerId);
+        expect(notified).not.toContain(clientUserId);
+      } finally {
+        await tenantTable(db, tenantId, 'escalation_managers').where({ config_id: configId }).delete();
+      }
     });
 
     it('sends breach notification when threshold is 100% or more', async () => {

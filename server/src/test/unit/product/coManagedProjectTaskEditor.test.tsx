@@ -5,11 +5,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import CoManagedProjectTaskEditor from '../../../components/co-managed/CoManagedProjectTaskEditor';
 import CoManagedProjectTaskHistory from '../../../components/co-managed/CoManagedProjectTaskHistory';
 import CoManagedProjectTaskAssignment from '../../../components/co-managed/CoManagedProjectTaskAssignment';
+import { projectCoManagedTaskSnapshot } from '@alga-psa/co-managed/projectTaskEditing';
 
 const mocks = vi.hoisted(() => ({ snapshot: vi.fn(), statuses: vi.fn(), edit: vi.fn(), assign: vi.fn(), history: vi.fn() }));
 vi.mock('../../../lib/actions/coManagedProjectTaskActions', () => ({
   getCoManagedProjectTaskSnapshotAction: mocks.snapshot, listCoManagedProjectTaskStatusOptionsAction: mocks.statuses,
   editCoManagedProjectTaskAction: mocks.edit, assignCoManagedProjectTaskAction: mocks.assign, listCoManagedProjectTaskHistoryAction: mocks.history }));
+vi.mock('../../../components/co-managed/CoManagedProjectTaskConversation', () => ({ default: () => <section id="conversation-stub" /> }));
 vi.mock('@alga-psa/ui/components/CustomSelect', () => ({ default: ({ id, label, value, options, onValueChange }: any) =>
   <label>{label}<select id={id} aria-label={label} value={value} onChange={event => onValueChange(event.target.value)}>
     {options.map((o: any) => <option key={o.value} value={o.value}>{o.label}</option>)}</select></label> }));
@@ -76,7 +78,11 @@ describe('co-managed project task editor', () => {
   });
 
   it('shows an assigned task with a hidden assignee name as assigned, not as unassigned', async () => {
-    mocks.snapshot.mockResolvedValue({ ...snapshot(), assignee: { kind: 'user', name: null } });
+    const redactedSnapshot = projectCoManagedTaskSnapshot({ referenceId: 'reference-1', revision: 3, hasAssignment: true, assigneeKind: 'user', assigneeName: null,
+      taskName: 'Patch servers', projectName: 'Network refresh', organizationName: 'Customer Co', assignedToMe: null }, {
+      updated_at: '2026-10-01T10:00:00.000Z', task_name: 'Patch servers', project_status_mapping_id: 'm1', due_date: '2026-10-20T00:00:00.000Z',
+    }, ['assignee_name']);
+    mocks.snapshot.mockResolvedValue(redactedSnapshot);
     render(<CoManagedProjectTaskEditor {...props} />);
     await screen.findByText('Assigned (name hidden)');
     expect(screen.queryByText('Not assigned')).toBeNull();

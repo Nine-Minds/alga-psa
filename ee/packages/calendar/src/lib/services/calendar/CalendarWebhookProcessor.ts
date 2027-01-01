@@ -5,10 +5,11 @@
 
 import { CalendarSyncService } from './CalendarSyncService';
 import { CalendarProviderService } from './CalendarProviderService';
+import { MicrosoftDeltaSyncService, executeWithRetry } from './MicrosoftDeltaSyncService';
 import type { CalendarProviderConfig } from '@alga-psa/types';
 import { GoogleCalendarAdapter } from './providers/GoogleCalendarAdapter';
 import { MicrosoftCalendarAdapter } from './providers/MicrosoftCalendarAdapter';
-import { BaseCalendarAdapter } from './providers/base/BaseCalendarAdapter';
+import { BaseCalendarAdapter, type CalendarEventChange } from './providers/base/BaseCalendarAdapter';
 import { runWithTenant, createTenantKnex, isTenantSuspended, tenantDb } from '@alga-psa/db';
 import { getAdminConnection } from '@alga-psa/db/admin';
 
@@ -21,6 +22,15 @@ export class CalendarWebhookProcessor {
   constructor() {
     this.syncService = new CalendarSyncService();
     this.providerService = new CalendarProviderService();
+  }
+
+  // Built per use so it always runs on the processor's current services and adapter factory.
+  private get microsoftDeltaSync(): MicrosoftDeltaSyncService {
+    return new MicrosoftDeltaSyncService(
+      this.syncService,
+      this.providerService,
+      async (provider) => (await this.createAdapter(provider)) as MicrosoftCalendarAdapter
+    );
   }
 
   /**
@@ -128,21 +138,17 @@ export class CalendarWebhookProcessor {
 
           if (change.changeType === 'deleted') {
             try {
-              const mapping = await tenantDb(knex, provider.tenant).table('calendar_event_mappings')
-                .where('external_event_id', change.id)
-                .andWhere('calendar_provider_id', provider.id)
-                .first();
-
-              if (!mapping) {
-                console.warn('[CalendarWebhookProcessor] No mapping found for deleted Google event', {
-                  eventId: change.id,
-                  providerId: provider.id
-                });
-                continue;
-              }
-
+              // A deleted id may be the series master, a single-occurrence
+              // override, or an expanded occurrence of a mapped series; only the
+              // resolver can tell those apart, and for an unmapped Google id it
+              // has to ask events.get (a cancelled instance still carries its
+              // series), so it gets this already-connected adapter.
               await this.executeWithRetry(async () => {
-                const result = await this.syncService.handleInboundProviderDelete(mapping.schedule_entry_id, provider.id);
+                const result = await this.syncService.handleInboundExternalDelete(change.id, provider.id, {
+                  recurringEventId: change.recurringEventId,
+                  originalStart: change.originalStart,
+                  adapter
+                });
                 if (!result.success) {
                   throw new Error(result.error || 'Failed to delete schedule entry');
                 }
@@ -296,21 +302,17 @@ export class CalendarWebhookProcessor {
 
           if (change.changeType === 'deleted') {
             try {
-              const mapping = await tenantDb(knex, provider.tenant).table('calendar_event_mappings')
-                .where('external_event_id', change.id)
-                .andWhere('calendar_provider_id', provider.id)
-                .first();
-
-              if (!mapping) {
-                console.warn('[CalendarWebhookProcessor] No mapping found for deleted Google event', {
-                  eventId: change.id,
-                  providerId: provider.id
-                });
-                continue;
-              }
-
+              // A deleted id may be the series master, a single-occurrence
+              // override, or an expanded occurrence of a mapped series; only the
+              // resolver can tell those apart, and for an unmapped Google id it
+              // has to ask events.get (a cancelled instance still carries its
+              // series), so it gets this already-connected adapter.
               await this.executeWithRetry(async () => {
-                const result = await this.syncService.handleInboundProviderDelete(mapping.schedule_entry_id, provider.id);
+                const result = await this.syncService.handleInboundExternalDelete(change.id, provider.id, {
+                  recurringEventId: change.recurringEventId,
+                  originalStart: change.originalStart,
+                  adapter
+                });
                 if (!result.success) {
                   throw new Error(result.error || 'Failed to delete schedule entry');
                 }
@@ -410,119 +412,24 @@ export class CalendarWebhookProcessor {
       const { provider, notifications: notificationsForProvider } = entry;
 
       try {
-        const result = await runWithTenant(provider.tenant, async () => {
-          const adapter = (await this.createAdapter(provider)) as MicrosoftCalendarAdapter;
-          await adapter.connect();
-
-          const { knex } = await createTenantKnex();
-
-          let deltaLink = provider.provider_config?.deltaLink || undefined;
-          let deltaResult = await adapter.fetchDeltaChanges(deltaLink);
-
-          if (deltaResult.resetRequired) {
-            console.warn('[CalendarWebhookProcessor] Microsoft delta link invalid, resetting', {
-              providerId
-            });
-
-            await this.providerService.updateProvider(provider.id, provider.tenant, {
-              vendorConfig: { deltaLink: null }
-            });
-            deltaResult = await adapter.fetchDeltaChanges(undefined);
+        const additionalChanges: CalendarEventChange[] = [];
+        for (const notification of notificationsForProvider) {
+          const eventId =
+            notification.resourceData?.id ||
+            this.extractEventIdFromResource(notification.resource);
+          if (!eventId) {
+            continue;
           }
 
-          if (deltaResult.deltaLink && deltaResult.deltaLink !== deltaLink) {
-            await this.providerService.updateProvider(provider.id, provider.tenant, {
-              vendorConfig: { deltaLink: deltaResult.deltaLink }
-            });
-          }
+          const type =
+            typeof notification.changeType === 'string' &&
+            notification.changeType.toLowerCase() === 'deleted'
+              ? 'deleted'
+              : 'updated';
+          additionalChanges.push({ id: eventId, changeType: type });
+        }
 
-          const queuedChanges: Array<{ id: string; changeType: 'updated' | 'deleted' }> = [];
-          const seen = new Set<string>();
-
-          for (const change of deltaResult.changes) {
-            const key = `${change.id}:${change.changeType}`;
-            if (!seen.has(key)) {
-              queuedChanges.push(change);
-              seen.add(key);
-            }
-          }
-
-          for (const notification of notificationsForProvider) {
-            const eventId =
-              notification.resourceData?.id ||
-              this.extractEventIdFromResource(notification.resource);
-            if (!eventId) {
-              continue;
-            }
-
-            const type =
-              typeof notification.changeType === 'string' &&
-              notification.changeType.toLowerCase() === 'deleted'
-                ? 'deleted'
-                : 'updated';
-
-            const key = `${eventId}:${type}`;
-            if (!seen.has(key)) {
-              queuedChanges.push({ id: eventId, changeType: type });
-              seen.add(key);
-            }
-          }
-
-          let localSuccess = 0;
-          let localFailed = 0;
-
-          for (const change of queuedChanges) {
-            if (change.changeType === 'deleted') {
-              try {
-                const mapping = await tenantDb(knex, provider.tenant).table('calendar_event_mappings')
-                  .where('external_event_id', change.id)
-                  .andWhere('calendar_provider_id', provider.id)
-                  .first();
-
-                if (!mapping) {
-                  console.warn('[CalendarWebhookProcessor] No mapping found for deleted Microsoft event', {
-                    eventId: change.id,
-                    providerId
-                  });
-                  continue;
-                }
-
-                await this.executeWithRetry(async () => {
-                  const result = await this.syncService.handleInboundProviderDelete(mapping.schedule_entry_id, provider.id);
-                  if (!result.success) {
-                    throw new Error(result.error || 'Failed to delete schedule entry');
-                  }
-                  return result;
-                }, `microsoft-delete-${change.id}`);
-
-                localSuccess++;
-              } catch (error: any) {
-                localFailed++;
-                console.error(`❌ Failed to process Microsoft deletion for event ${change.id}:`, error?.message || error);
-              }
-            } else {
-              try {
-                await this.executeWithRetry(async () => {
-                  const result = await this.syncService.syncExternalEventToSchedule(
-                    change.id,
-                    provider.id
-                  );
-                  if (!result.success) {
-                    throw new Error(result.error || 'Failed to sync schedule entry');
-                  }
-                  return result;
-                }, `microsoft-sync-${change.id}`);
-
-                localSuccess++;
-              } catch (error: any) {
-                localFailed++;
-                console.error(`❌ Failed to sync Microsoft event ${change.id}:`, error?.message || error);
-              }
-            }
-          }
-
-          return { success: localSuccess, failed: localFailed };
-        });
+        const result = await this.microsoftDeltaSync.syncProviderDelta(provider, { additionalChanges });
 
         successCount += result.success;
         failedCount += result.failed;
@@ -690,27 +597,7 @@ export class CalendarWebhookProcessor {
     return match ? match[1] : null;
   }
 
-  private async executeWithRetry<T>(fn: () => Promise<T>, label: string, attempts: number = 3): Promise<T> {
-    let lastError: any;
-    for (let attempt = 1; attempt <= attempts; attempt++) {
-      try {
-        return await fn();
-      } catch (error) {
-        lastError = error;
-        console.warn(`[CalendarWebhookProcessor] ${label} failed`, {
-          attempt,
-          attempts,
-          error: error instanceof Error ? error.message : error
-        });
-        if (attempt < attempts) {
-          await this.sleep(attempt * 250);
-        }
-      }
-    }
-    throw lastError;
-  }
-
-  private async sleep(ms: number): Promise<void> {
-    await new Promise((resolve) => setTimeout(resolve, ms));
+  private executeWithRetry<T>(fn: () => Promise<T>, label: string, attempts: number = 3): Promise<T> {
+    return executeWithRetry(fn, label, attempts);
   }
 }

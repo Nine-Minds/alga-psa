@@ -62,7 +62,7 @@ ee/temporal-workflows/
 
 ### Prerequisites
 
-- Node.js 20+
+- Node.js 22+
 - Temporal CLI (`brew install temporal` or download from https://temporal.io/downloads)
 - Local PostgreSQL database running (or use the project's Docker containers)
 

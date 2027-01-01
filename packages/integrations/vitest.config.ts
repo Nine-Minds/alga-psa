@@ -1,6 +1,7 @@
 import { defineConfig, configDefaults } from 'vitest/config';
 import path from 'path';
 import tsconfigPaths from 'vite-tsconfig-paths';
+import { exportedSourceAliases } from '../../scripts/lib/vitest-exported-source-aliases.mjs';
 
 export default defineConfig({
   plugins: [
@@ -41,14 +42,13 @@ export default defineConfig({
       { find: /^@alga-psa\/event-schemas$/, replacement: path.resolve(__dirname, '../event-schemas/src/index.ts') },
       { find: /^@alga-psa\/event-schemas\/(.*)$/, replacement: path.resolve(__dirname, '../event-schemas/src/$1') },
       { find: /^@alga-psa\/db$/, replacement: path.resolve(__dirname, '../db/src/index.ts') },
-      { find: /^@alga-psa\/db\/admin$/, replacement: path.resolve(__dirname, '../db/src/lib/admin.ts') },
-      // tenantDb (like admin above) lives under src/lib, not src directly, so
-      // it needs its own rule ahead of the generic one below.
-      { find: /^@alga-psa\/db\/tenantDb$/, replacement: path.resolve(__dirname, '../db/src/lib/tenantDb.ts') },
+      // Published @alga-psa/db subpaths come from its exports map (most live under src/lib).
+      ...exportedSourceAliases('@alga-psa/db', path.resolve(__dirname, '../db')),
       { find: /^@alga-psa\/db\/(.*)$/, replacement: path.resolve(__dirname, '../db/src/$1') },
       { find: /^@alga-psa\/formatting$/, replacement: path.resolve(__dirname, '../formatting/src/index.ts') },
       { find: /^@alga-psa\/formatting\/(.*)$/, replacement: path.resolve(__dirname, '../formatting/src/$1') },
       { find: /^@alga-psa\/core$/, replacement: path.resolve(__dirname, '../core/src/index.ts') },
+      ...exportedSourceAliases('@alga-psa/core', path.resolve(__dirname, '../core')),
       { find: /^@alga-psa\/core\/server$/, replacement: path.resolve(__dirname, '../core/src/server.ts') },
       { find: /^@alga-psa\/core\/context\/(.*)$/, replacement: path.resolve(__dirname, '../core/src/context/$1') },
       { find: /^@alga-psa\/core\/(.*)$/, replacement: path.resolve(__dirname, '../core/src/lib/$1') },
@@ -84,6 +84,10 @@ export default defineConfig({
       { find: /^@alga-psa\/ee-microsoft-teams\/(.*)$/, replacement: path.resolve(__dirname, '../../ee/packages/microsoft-teams/src/$1') },
       { find: /^@alga-psa\/ee-threecx$/, replacement: path.resolve(__dirname, '../../ee/packages/threecx/src/index.ts') },
       { find: /^@alga-psa\/ee-threecx\/(.*)$/, replacement: path.resolve(__dirname, '../../ee/packages/threecx/src/$1') },
+      { find: /^@alga-psa\/ee-yeastar$/, replacement: path.resolve(__dirname, '../../ee/packages/yeastar/src/index.ts') },
+      { find: /^@alga-psa\/ee-yeastar\/(.*)$/, replacement: path.resolve(__dirname, '../../ee/packages/yeastar/src/$1') },
+      { find: /^@alga-psa\/ee-zoom-phone$/, replacement: path.resolve(__dirname, '../../ee/packages/zoom-phone/src/index.ts') },
+      { find: /^@alga-psa\/ee-zoom-phone\/(.*)$/, replacement: path.resolve(__dirname, '../../ee/packages/zoom-phone/src/$1') },
       { find: /^@alga-psa\/shared$/, replacement: path.resolve(__dirname, '../../shared') },
       { find: /^@alga-psa\/shared\/(.*)$/, replacement: path.resolve(__dirname, '../../shared/$1') },
       { find: /^@shared$/, replacement: path.resolve(__dirname, '../../shared') },

@@ -30,11 +30,15 @@ describe('ticket external links UI contract', () => {
 
   it('T121: the add/edit dialog disables origin when one already exists', () => {
     const source = readRepoFile('packages/tickets/src/components/ticket/TicketExternalLinksSection.tsx');
+    // The URL preview moved into the shared ExternalLinkFields; the section still gates save on it.
+    const fields = readRepoFile('packages/tickets/src/components/ticket/ExternalLinkFields.tsx');
 
     expect(source).toContain("relationship === 'origin' && hasOtherOrigin");
     expect(source).toContain('link.link_id !== editingLink?.link_id');
     expect(source).toContain('originExistsHint');
-    expect(source).toContain('renderExternalLinkUrl');
+    expect(fields).toContain('renderExternalLinkUrl');
+    expect(source).toContain('resolveExternalLinkPreview');
+    expect(source).toContain("<ExternalLinkFields");
     expect(source).toContain("externalLinks.errors.urlRequired");
   });
 
@@ -85,8 +89,8 @@ describe('ticket external links UI contract', () => {
     expect(details).toContain('onExternalLinksChanged={setExternalLinks}');
     expect(bento).toContain('onLinksChanged={props.onExternalLinksChanged}');
 
-    // The dialog refuses to save without a clickable destination.
-    expect(section).toContain('if (selectedSystem && !previewHref)');
+    // The dialog also supports registry-approved text identities.
+    expect(section).toContain('selectedSystem.allowTextIdentity && !form.url.trim()');
   });
 
   it('T123: links load through ticket bootstrap and comment links flow to the conversation', () => {

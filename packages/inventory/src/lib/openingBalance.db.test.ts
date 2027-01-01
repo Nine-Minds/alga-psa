@@ -1,16 +1,12 @@
 /**
- * Opening-balance CSV integration tests against the isolated migrated test DB.
+ * The preview of an opening-balance CSV against the isolated migrated test DB. The import itself is covered by
+ * server/src/test/integration/recordsImport/openingStockRecordsImport.integration.test.ts.
  * Every DB test runs inside a transaction that is ALWAYS rolled back, so the
  * test database is never mutated.
  */
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import knexLib, { Knex } from 'knex';
-import {
-  applyOpeningBalance,
-  parseCsv,
-  shapeOpeningBalanceRows,
-  validateOpeningBalance,
-} from './openingBalanceCsv';
+import { validateOpeningBalance, type OpeningBalanceNotes, type OpeningBalanceOptions } from './openingBalanceCsv';
 import { createInventoryTestTenant, getInventoryTestDatabaseConnection } from '../test-utils/inventoryTestDatabase';
 
 const databaseConnection = getInventoryTestDatabaseConnection();
@@ -95,195 +91,114 @@ async function setupSettings(trx: Knex.Transaction, serviceId: string, serialize
     .merge({ track_stock: true, is_serialized: serialized, average_cost: averageCost, cost_currency: 'USD' });
 }
 
-async function onHand(trx: Knex.Transaction, serviceId: string, locationId: string) {
-  const r = await trx('stock_levels').where({ tenant: TENANT, service_id: serviceId, location_id: locationId }).first();
-  return r ? Number(r.quantity_on_hand) : 0;
-}
+const preview = (trx: Knex.Transaction, csv: string, opts?: OpeningBalanceOptions) =>
+  validateOpeningBalance({ trx, tenant: TENANT, user: { user_id: USER, tenant: TENANT, user_type: 'internal', roles: [] } as any }, csv, opts);
+const texts = (notes: OpeningBalanceNotes) => notes.first.map(({ row, message }) => [row, message.text]);
 
 function header(): string {
   return 'sku,product,location,quantity,serial_number,mac_address,unit_cost';
 }
 
-describe('opening balance CSV parser and shaper', () => {
-  it('parses quoted commas, doubled quotes, CRLF, and skips empty lines', () => {
-    const parsed = parseCsv('sku,product,location\r\n"ABC,123","Widget ""Pro""",Main Warehouse\r\n\r\nXYZ,Plain,Van\r\n');
-    expect(parsed.header).toEqual(['sku', 'product', 'location']);
-    expect(parsed.rows).toEqual([
-      ['ABC,123', 'Widget "Pro"', 'Main Warehouse'],
-      ['XYZ', 'Plain', 'Van'],
-    ]);
-  });
-
-  it('shapes quantity and cost errors while converting dollars to cents', () => {
-    const parsed = parseCsv(`${header()}
-SKU-1,,Main Warehouse,3,,,91.50
-SKU-2,,Main Warehouse,0,,,
-SKU-3,,Main Warehouse,2,SN-1,,
-,,Main Warehouse,1,,,`);
-
-    const shaped = shapeOpeningBalanceRows(parsed);
-    expect(shaped.rows[0].unit_cost_cents).toBe(9150);
-    expect(shaped.errors.map((error) => error.message)).toEqual(
-      expect.arrayContaining([
-        'quantity must be a positive integer',
-        'serialized rows must have quantity empty or 1',
-        'sku or product is required',
-      ]),
-    );
-  });
-
-  it('returns a single row-0 error above the 5000-row limit', () => {
-    const parsed = parseCsv(`${header()}\n${Array.from({ length: 5001 }, () => 'SKU,,Main Warehouse,1,,,').join('\n')}`);
-    const shaped = shapeOpeningBalanceRows(parsed);
-    expect(shaped.rows).toEqual([]);
-    expect(shaped.errors).toEqual([{ row: 0, message: 'CSV cannot contain more than 5000 data rows' }]);
-  });
-});
-
-describe('opening balance validation and apply (isolated migrated DB, rolled back)', () => {
-  it('reports unknown location and unknown product errors', async () => {
+describe('opening balance preview (isolated migrated DB, rolled back)', () => {
+  it('reports unknown locations and products, and keeps the good rows', async () => {
     await inTx(async (trx) => {
       const a = await prepareCatalog(trx);
-      const csv = `${header()}
+      const result = await preview(trx, `${header()}
 ${a.bulkSku},,Missing Location,1,,,
-NO-SUCH-SKU,,${LOCATION_NAME},1,,,`;
-
-      const result = await validateOpeningBalance(trx, TENANT, csv);
-      expect(result.ok).toBe(false);
-      expect(result.errors.map((error) => error.message)).toEqual(
-        expect.arrayContaining(['stock location not found', 'product not found']),
-      );
+NO-SUCH-SKU,,${LOCATION_NAME},1,,,
+${a.bulkSku},,${LOCATION_NAME},2,,,1.50`);
+      expect(texts(result.errors)).toEqual([[1, 'Stock location not found, or you cannot add stock to it'], [2, 'Product not found']]);
+      expect(result.error_rows).toEqual([1, 2]);
+      expect(result.rows).toEqual([expect.objectContaining({ row: 3, service_id: SERVICE, location_name: LOCATION_NAME, quantity: 2 })]);
+      expect(result.summary).toMatchObject({ rows: 1, products: 1, locations: 1, total_value_cents: 300 });
     });
   });
 
-  it('reports duplicate file serials and existing serials for the same service', async () => {
+  it('reports serial numbers and MAC addresses that repeat in the file, and skips units that exist', async () => {
     await inTx(async (trx) => {
       const a = await prepareCatalog(trx);
       await setupSettings(trx, SER_SERVICE, true);
       await trx('stock_units').insert({
-        tenant: TENANT,
-        service_id: SER_SERVICE,
-        serial_number: 'OB-EXISTS-1',
-        status: 'in_stock',
-        location_id: LOCATION,
+        tenant: TENANT, service_id: SER_SERVICE, serial_number: 'OB-EXISTS-1', status: 'in_stock', location_id: LOCATION,
       });
-      const csv = `${header()}
-${a.serialSku},,${LOCATION_NAME},1,OB-DUP-1,,
-${a.serialSku},,${LOCATION_NAME},1,OB-DUP-1,,
-${a.serialSku},,${LOCATION_NAME},1,OB-EXISTS-1,,`;
-
-      const result = await validateOpeningBalance(trx, TENANT, csv);
-      expect(result.ok).toBe(false);
-      expect(result.errors.map((error) => error.message)).toEqual(
-        expect.arrayContaining([
-          'duplicate serial_number in file: OB-DUP-1',
-          'serial already exists for product: OB-EXISTS-1',
-        ]),
-      );
+      const row = (serial: string, mac = '') => `${a.serialSku},,${LOCATION_NAME},1,${serial},${mac},`;
+      const result = await preview(trx, [header(), row('OB-DUP-1', 'AA:01'), row('ob-dup-1'), row('OB-EXISTS-1'), row('OB-2', 'aa:01')].join('\n'));
+      expect(texts(result.errors)).toEqual([[2, 'Same product and serial number as row 1'], [4, 'Same MAC address as row 1']]);
+      expect(texts(result.skipped)).toEqual([[3, 'A unit with this serial number already exists']]);
+      expect(result.summary).toMatchObject({ rows: 1, serialized_units: 1 });
     });
   });
 
-  it('warns on additive bulk imports and counts missing settings to create', async () => {
+  it('reports every line of a repeated product and location, however the product is named', async () => {
     await inTx(async (trx) => {
       const a = await prepareCatalog(trx);
-      await trx('stock_levels').insert({
-        tenant: TENANT,
-        service_id: SERVICE,
-        location_id: LOCATION,
-        quantity_on_hand: 4,
-        reserved_quantity: 0,
-        held_quantity: 0,
+      const lines = (first: string) => `${header()}
+${a.bulkSku},,${LOCATION_NAME},${first},,,
+,${a.bulkName},${LOCATION_NAME.toUpperCase()},3,,,`;
+      const repeated = (row: number, other: number) =>
+        [row, `Same product and location as row ${other}. None of these rows is imported: put the total on one line`];
+      const result = await preview(trx, lines('2'));
+      expect(texts(result.errors)).toEqual([repeated(1, 2), repeated(2, 1)]);
+      expect(result).toMatchObject({ error_rows: [1, 2], summary: { rows: 0, bulk_quantity: 0 } });
+      // Importing row 2 alone would make the import skip row 1 once its quantity is corrected.
+      expect(texts((await preview(trx, lines('broken'))).errors)).toEqual([[1, 'Quantity must be a positive whole number'], repeated(2, 1)]);
+      // Also when one of the two is in already: skipping both would hide the quantity that is not.
+      await setupSettings(trx, SERVICE, false);
+      await trx('stock_movements').insert({
+        tenant: TENANT, movement_type: 'receipt', service_id: SERVICE, to_location_id: LOCATION, quantity: 3, reason: 'opening_balance_import: opening-balance',
       });
+      expect(await preview(trx, lines('2'))).toMatchObject({ error_rows: [1, 2], skipped: { count: 0 } });
+    });
+  });
+
+  it('skips what the batch label has added, and warns that another label adds more', async () => {
+    await inTx(async (trx) => {
+      const a = await prepareCatalog(trx);
+      await setupSettings(trx, SERVICE, false);
+      await trx('stock_levels').insert({ tenant: TENANT, service_id: SERVICE, location_id: LOCATION, quantity_on_hand: 4 });
+      await trx('stock_movements').insert({
+        tenant: TENANT, movement_type: 'receipt', service_id: SERVICE, to_location_id: LOCATION, quantity: 4, reason: 'opening_balance_import: First',
+      });
+      const csv = `${header()}\n${a.bulkSku},,${LOCATION_NAME},2,,,`;
+      const repeated = await preview(trx, csv, { batchLabel: ' first ' });
+      expect(repeated).toMatchObject({ error_rows: [], skipped: { count: 1 }, warnings: { count: 0 }, summary: { rows: 0 } });
+      expect(texts(repeated.skipped)).toEqual([[1, expect.stringMatching(/already added 4 at this location, and the row says 2\..*different batch label/)]]);
+      const same = await preview(trx, csv.replace(',2,', ',4,'), { batchLabel: 'first' });
+      expect(texts(same.skipped)).toEqual([[1, 'This product already has an opening balance at this location under this batch label']]);
+      const second = await preview(trx, csv, { batchLabel: 'Second' });
+      expect(second).toMatchObject({ skipped: { count: 0 }, summary: { rows: 1 } });
+      expect(texts(second.warnings)).toEqual([[1, 'The location already has 4 on hand. The import will add to it']]);
+    });
+  });
+
+  it('counts the products it will set up, or reports them when it may not', async () => {
+    await inTx(async (trx) => {
+      const a = await prepareCatalog(trx);
       const csv = `${header()}
 ,${a.bulkName.toLowerCase()},${LOCATION_NAME},2,,,1.25
 ${a.serialSku},,${LOCATION_NAME},1,OB-SETTINGS-1,,5.00`;
-
-      const result = await validateOpeningBalance(trx, TENANT, csv);
-      expect(result.ok).toBe(true);
-      expect(result.summary.settings_to_create).toBe(2);
-      expect(result.summary.total_value_cents).toBe(750);
-      expect(result.warnings).toEqual([
-        { row: 1, message: 'location already has 4 on hand \u2014 import will ADD' },
-      ]);
+      expect((await preview(trx, csv)).summary).toMatchObject({ settings_to_create: 2, total_value_cents: 750 });
+      const refused = await preview(trx, csv, { createMissingSettings: false });
+      expect(texts(refused.errors)).toEqual([1, 2].map((row) => [row, 'Stock tracking is not set up for this product']));
     });
   });
 
-  it('rejects products without settings when missing-setting creation is disabled', async () => {
+  it('does not guess how to track a new product whose rows disagree, and goes by the settings of a known one', async () => {
     await inTx(async (trx) => {
       const a = await prepareCatalog(trx);
-      const csv = `${header()}
-${a.bulkSku},,${LOCATION_NAME},1,,,`;
-
-      const result = await validateOpeningBalance(trx, TENANT, csv, { create_missing_settings: false });
-      expect(result.ok).toBe(false);
-      expect(result.errors).toEqual([{ row: 1, message: 'inventory not enabled for product' }]);
+      const csv = `${header()}\n${a.serialSku},,${LOCATION_NAME},2,,,\n${a.serialSku},,${LOCATION_NAME},1,OB-MIX-1,,`;
+      expect((await preview(trx, csv)).error_rows).toEqual([1, 2]);
+      await setupSettings(trx, SER_SERVICE, true);
+      expect(texts((await preview(trx, csv)).errors)).toEqual([[1, 'This product is tracked by serial number, and the row has none']]);
     });
   });
 
-  it('applies one bulk row and two serialized rows as real receipts', async () => {
+  it('cuts long lists short and still names every row that cannot be imported', async () => {
     await inTx(async (trx) => {
-      const a = await prepareCatalog(trx);
-      const csv = `${header()}
-${a.bulkSku},,${LOCATION_NAME},3,,,2.50
-${a.serialSku},,${LOCATION_NAME},1,OB-UNIT-1,AA:00:00:00:00:01,10.00
-${a.serialSku},,${LOCATION_NAME},,OB-UNIT-2,AA:00:00:00:00:02,11.00`;
-
-      const result = await applyOpeningBalance(trx, TENANT, USER, csv, { batch_label: 'vitest-opening-balance' });
-      expect(result).toEqual({
-        batch_label: 'vitest-opening-balance',
-        receipts: 3,
-        units_created: 2,
-        settings_created: 2,
-        total_value_cents: 2850,
-      });
-
-      expect(await onHand(trx, SERVICE, LOCATION)).toBe(3);
-      expect(await onHand(trx, SER_SERVICE, LOCATION)).toBe(2);
-
-      const units = await trx('stock_units')
-        .where({ tenant: TENANT, service_id: SER_SERVICE, location_id: LOCATION, status: 'in_stock' })
-        .whereIn('serial_number', ['OB-UNIT-1', 'OB-UNIT-2'])
-        .orderBy('serial_number', 'asc');
-      expect(units.map((unit) => [unit.serial_number, unit.mac_address, Number(unit.unit_cost)])).toEqual([
-        ['OB-UNIT-1', 'AA:00:00:00:00:01', 1000],
-        ['OB-UNIT-2', 'AA:00:00:00:00:02', 1100],
-      ]);
-
-      const movementCount = await trx('stock_movements')
-        .where({ tenant: TENANT, reason: 'opening_balance_import: vitest-opening-balance' })
-        .whereIn('service_id', [SERVICE, SER_SERVICE])
-        .count<{ c: string }>('* as c')
-        .first();
-      expect(Number(movementCount?.c ?? 0)).toBe(3);
-
-      const bulkSettings = await trx('product_inventory_settings')
-        .where({ tenant: TENANT, service_id: SERVICE })
-        .first();
-      expect(Number(bulkSettings.average_cost)).toBe(250);
-      expect(bulkSettings.is_serialized).toBe(false);
-
-      const serialSettings = await trx('product_inventory_settings')
-        .where({ tenant: TENANT, service_id: SER_SERVICE })
-        .first();
-      expect(serialSettings.is_serialized).toBe(true);
-    });
-  });
-
-  it('throws without applying when validation fails', async () => {
-    await inTx(async (trx) => {
-      const csv = `${header()}
-NO-SUCH-SKU,,${LOCATION_NAME},1,,,`;
-
-      // Unique label: the default 'opening-balance' label can legitimately exist
-      // in the dev DB from real imports — this assertion must only see OUR apply.
-      await expect(
-        applyOpeningBalance(trx, TENANT, USER, csv, { batch_label: 'vitest-reject-check' }),
-      ).rejects.toThrow(/row 1: product not found/);
-      const movements = await trx('stock_movements')
-        .where({ tenant: TENANT, reason: 'opening_balance_import: vitest-reject-check' })
-        .count<{ c: string }>('* as c')
-        .first();
-      expect(Number(movements?.c ?? 0)).toBe(0);
+      const result = await preview(trx, `${header()}\n${`NO-SUCH-SKU,,${LOCATION_NAME},1,,,\n`.repeat(2500)}`);
+      expect(result.errors.count).toBe(2500);
+      expect(result.errors.first).toHaveLength(20);
+      expect(result.error_rows).toHaveLength(2500);
     });
   });
 });

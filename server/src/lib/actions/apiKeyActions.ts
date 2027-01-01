@@ -4,12 +4,14 @@ import { ApiKeyService } from '@alga-psa/auth';
 import { getUserRoles } from '@alga-psa/auth/actions';
 import { IRole } from '@alga-psa/types';
 import { withAuth } from '@alga-psa/auth/withAuth';
+import { isApiCredentialsRefusedError } from '@alga-psa/authorization/subject/principalKind';
 import {
   actionError,
   permissionError,
   type ActionMessageError,
   type ActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
+import { deleteMcpWebhooksForOwner } from '@/lib/webhooks/ownerLifecycle';
 
 type ApiKeyActionError = ActionMessageError | ActionPermissionError;
 
@@ -42,6 +44,7 @@ interface AdminApiKeyListView extends ApiKeyListView {
   username: string;
   first_name: string | null;
   last_name: string | null;
+  user_type: string | null;
 }
 
 /**
@@ -62,12 +65,26 @@ async function isTenantAdmin(userId: string): Promise<boolean> {
   return userRoles.some((role: IRole) => role.role_name.toLowerCase() === 'admin');
 }
 
-async function requireTenantAdmin(userId: string): Promise<ActionPermissionError | null> {
+async function requireTenantAdminPermission(userId: string): Promise<ActionPermissionError | null> {
   if (await isTenantAdmin(userId)) {
     return null;
   }
 
   return permissionError('Permission denied: Admin access required', 'msp/profile:errors.permissions.adminRequired');
+}
+
+/** Users may only deactivate keys they own; another user's key reads as not found. */
+async function requireOwnApiKeyPermission(
+  userId: string,
+  tenant: string,
+  apiKeyId: string,
+): Promise<ActionMessageError | null> {
+  const apiKeys = await ApiKeyService.listUserApiKeys(userId, tenant);
+  if (apiKeys.some(key => key.api_key_id === apiKeyId)) {
+    return null;
+  }
+
+  return actionError('API key not found.', 'msp/profile:errors.apiKeys.notFound');
 }
 
 /**
@@ -89,12 +106,21 @@ export const createApiKey = withAuth(async (
     return actionError('Choose a valid expiration date for this API key.', 'msp/profile:errors.apiKeys.invalidExpiration');
   }
 
-  const apiKey = await ApiKeyService.createApiKey(
-    user.user_id,
-    description,
-    expiresOn,
-    { tenantId: tenant }
-  );
+  let apiKey;
+  try {
+    apiKey = await ApiKeyService.createApiKey(
+      user.user_id,
+      description,
+      expiresOn,
+      { tenantId: tenant }
+    );
+  } catch (error) {
+    // The issuance boundary refuses a principal kind that holds no API credentials (a seat technician).
+    if (isApiCredentialsRefusedError(error)) {
+      return actionError('API keys are not available for this account.', 'msp/profile:errors.apiKeys.notAvailableForAccount');
+    }
+    throw error;
+  }
 
   // Only return the full API key value upon creation
   return {
@@ -149,15 +175,13 @@ export const deactivateApiKey = withAuth(async (
     return clientError;
   }
 
-  // Verify the API key exists and belongs to the user
-  const apiKeys = await ApiKeyService.listUserApiKeys(user.user_id, tenant);
-  const keyExists = apiKeys.some(key => key.api_key_id === apiKeyId);
-
-  if (!keyExists) {
-    return actionError('API key not found.', 'msp/profile:errors.apiKeys.notFound');
+  const ownershipError = await requireOwnApiKeyPermission(user.user_id, tenant, apiKeyId);
+  if (ownershipError) {
+    return ownershipError;
   }
 
   await ApiKeyService.deactivateApiKey(apiKeyId, tenant);
+  await deleteMcpWebhooksForOwner(tenant, { ownerKind: 'mcp_api_key', connectionId: apiKeyId });
   return { deactivated: true };
 });
 
@@ -176,7 +200,7 @@ export const adminListApiKeys = withAuth(async (
   }
 
   // Check if user has admin role
-  const adminError = await requireTenantAdmin(user.user_id);
+  const adminError = await requireTenantAdminPermission(user.user_id);
   if (adminError) {
     return adminError;
   }
@@ -190,6 +214,7 @@ export const adminListApiKeys = withAuth(async (
     username: key.username,
     first_name: key.first_name,
     last_name: key.last_name,
+    user_type: key.user_type,
     created_at: key.created_at,
     last_used_at: key.last_used_at,
     expires_at: key.expires_at,
@@ -215,13 +240,14 @@ export const adminDeactivateApiKey = withAuth(async (
   }
 
   // Check if user has admin role
-  const adminError = await requireTenantAdmin(user.user_id);
+  const adminError = await requireTenantAdminPermission(user.user_id);
   if (adminError) {
     return adminError;
   }
 
   try {
     await ApiKeyService.adminDeactivateApiKey(apiKeyId, tenant);
+    await deleteMcpWebhooksForOwner(tenant, { ownerKind: 'mcp_api_key', connectionId: apiKeyId });
     return { deactivated: true };
   } catch (error) {
     if (error instanceof Error && error.message.includes('not found')) {

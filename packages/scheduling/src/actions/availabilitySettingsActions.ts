@@ -4,7 +4,7 @@ import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { Knex } from 'knex';
 import { withAuth, hasPermission } from '@alga-psa/auth';
 import { isEnterprise } from '@alga-psa/core/features';
-import { IUser } from '@alga-psa/types';
+import { IUser, normalizeDateOnly } from '@alga-psa/types';
 import { v4 as uuidv4 } from 'uuid';
 import {
   availabilitySettingSchema,
@@ -49,6 +49,13 @@ export interface IAvailabilityException {
   updated_at: Date;
 }
 
+function normalizeAvailabilityException(
+  row: Omit<IAvailabilityException, 'date'> & { date: string | Date }
+): IAvailabilityException {
+  // pg may return DATE as local midnight. Normalize before crossing the server boundary.
+  return { ...row, date: normalizeDateOnly(row.date) };
+}
+
 export interface AvailabilitySettingsResult<T> {
   success: boolean;
   data?: T;
@@ -77,6 +84,8 @@ export interface AvailabilityAccessTeam {
 export interface AvailabilitySettingsAccess {
   canReadSystemSettings: boolean;
   canManageSystemSettings: boolean;
+  /** Mirrors what deleteAvailabilitySetting enforces for non-user_hours rows. */
+  canDeleteSystemSettings: boolean;
   canManageUserHours: boolean;
   users: AvailabilityAccessUser[];
   teams: AvailabilityAccessTeam[];
@@ -170,9 +179,10 @@ export const getAvailabilitySettingsAccess = withAuth(async (
 ): Promise<AvailabilitySettingsResult<AvailabilitySettingsAccess>> => {
   try {
     const { knex: db } = await createTenantKnex();
-    const [canReadSystemSettings, canManageSystemSettings, scopedUserIds] = await Promise.all([
+    const [canReadSystemSettings, canManageSystemSettings, canDeleteSystemSettings, scopedUserIds] = await Promise.all([
       hasPermission(user, 'system_settings', 'read', db),
       hasPermission(user, 'system_settings', 'update', db),
+      hasPermission(user, 'system_settings', 'delete', db),
       getScopedUserIds(db, tenant, user.user_id),
     ]);
     const scopedDb = tenantDb(db, tenant);
@@ -205,6 +215,7 @@ export const getAvailabilitySettingsAccess = withAuth(async (
       data: {
         canReadSystemSettings,
         canManageSystemSettings,
+        canDeleteSystemSettings,
         canManageUserHours: canManageSystemSettings || scopedUserIds.size > 0,
         users: users as AvailabilityAccessUser[],
         teams: teams.map((team) => ({
@@ -722,7 +733,7 @@ export const addAvailabilityException = withAuth(async (
           })
           .first();
 
-        return updated as IAvailabilityException;
+        return normalizeAvailabilityException(updated);
       }
 
       // Create new exception
@@ -744,7 +755,7 @@ export const addAvailabilityException = withAuth(async (
         })
         .first();
 
-      return created as IAvailabilityException;
+      return normalizeAvailabilityException(created);
     });
 
     return { success: true, data: exception };
@@ -789,7 +800,7 @@ export const getAvailabilityExceptions = withAuth(async (
       return await query;
     });
 
-    return { success: true, data: exceptions as IAvailabilityException[] };
+    return { success: true, data: exceptions.map(normalizeAvailabilityException) };
   } catch (error) {
     console.error('Error fetching availability exceptions:', error);
     const message = availabilityActionErrorMessage(error, 'Failed to fetch availability exceptions');

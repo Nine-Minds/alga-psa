@@ -76,7 +76,7 @@ export class BlockNoteDocumentHandler extends BaseDocumentHandler {
       const htmlContent = convertBlockContentToHTML(blockContent.block_data);
 
       // Generate preview image
-      const imageBuffer = await this.renderHtmlToPng(htmlContent);
+      const imageBuffer = await this.renderHtmlToPng({ kind: 'rich-html', html: htmlContent });
 
       // Save to cache
       await this.saveToCache(document.document_id, imageBuffer, tenant);
@@ -87,7 +87,7 @@ export class BlockNoteDocumentHandler extends BaseDocumentHandler {
       return {
         success: true,
         previewImage: base64Image,
-        content: "BlockNote Document"
+        content: "BlockNote document"
       };
     } catch (error) {
       console.error(`[BlockNoteDocumentHandler] Error generating preview for document ${document.document_id}:`, error);

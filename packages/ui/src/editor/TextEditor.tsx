@@ -1,7 +1,10 @@
 'use client';
 
-import { useEffect, useRef, useState, MutableRefObject } from 'react';
+import { useEffect, useId, useRef, useState, MutableRefObject } from 'react';
 import { Button } from '../components/Button';
+import { FormFieldBoundary, useFormFieldControl } from '../components/FormFieldContext';
+import { useFocusWithin } from '../lib/useFocusWithin';
+import { cn } from '../lib/utils';
 import { useTranslation } from '../lib/i18n/client';
 import { useTheme } from 'next-themes';
 import {
@@ -12,9 +15,10 @@ import {
   DefaultReactGridSuggestionItem,
   GridSuggestionMenuProps,
   getDefaultReactSlashMenuItems,
+  BlockNoteViewEditor,
+  FormattingToolbar,
 } from "@blocknote/react";
 import { BlockNoteView } from '@blocknote/mantine';
-import '@blocknote/core/fonts/inter.css';
 import './blocknote-styles.css';
 import {
   BlockNoteEditor,
@@ -37,6 +41,7 @@ const DEBUG = false;
 // Custom emoji grid that silently hides when no items match, instead of
 // showing "No items found" (prevents flash after emoticon conversion).
 function EmojiGrid(props: GridSuggestionMenuProps<DefaultReactGridSuggestionItem>) {
+  const { t } = useTranslation('common');
   const { items, selectedIndex, onItemClick, columns, loadingState } = props;
 
   if (items.length === 0 && loadingState === 'loaded') {
@@ -44,7 +49,7 @@ function EmojiGrid(props: GridSuggestionMenuProps<DefaultReactGridSuggestionItem
   }
 
   if (loadingState === 'loading-initial' || loadingState === 'loading') {
-    return <div className="bn-grid-suggestion-menu-loader">Loading...</div>;
+    return <div className="bn-grid-suggestion-menu-loader">{t('status.loading', 'Loading...')}</div>;
   }
 
   return (
@@ -86,6 +91,8 @@ interface TextEditorProps {
   editorRef?: MutableRefObject<BlockNoteEditor<any, any, any> | null>;
   documentId?: string;
   searchMentions?: (query: string) => Promise<MentionUser[]>;
+  /** Offers "@everyone" in the mention menu. Defaults to true; turn off where a broadcast mention is refused. */
+  allowEveryoneMention?: boolean;
   placeholder?: string;
   uploadFile?: (file: File, blockId?: string) => Promise<string | Record<string, any>>;
   autoFocus?: boolean;
@@ -103,6 +110,12 @@ interface TextEditorProps {
    * the editor is unchanged.
    */
   snippets?: EditorSnippetsConfig;
+  /**
+   * Whether the document can be edited. Defaults to true. When false the surface renders
+   * contenteditable="false" (and aria-readonly), leaves the tab order, and the editing affordances
+   * (attach files, slash/mention/emoji menus, snippets, formatting toolbar) are not offered.
+   */
+  editable?: boolean;
 }
 
 const SLASH_SNIPPET_LIMIT = 6;
@@ -213,6 +226,13 @@ const schema = BlockNoteSchema.create({
 // Pattern for detecting markdown in pasted text
 const markdownPattern = /^#{1,6}\s|^\*\s|^-\s|^\d+\.\s|\*\*[^*]+\*\*|\[.+\]\(.+\)|^```/m;
 
+/**
+ * The shared rich text editor, in one of two kinds that it picks itself:
+ * - `field`, inside a `FormField`: looks and stands like the inputs around it. No block side menu,
+ *   and the toolbar shows under the text while the field has focus.
+ * - `writing`, everywhere else (comments, notes, documents): the wide gutter with the side menu and
+ *   the toolbar that floats over a selection.
+ */
 export default function TextEditor({
   id = 'text-editor',
   roomName,
@@ -222,6 +242,7 @@ export default function TextEditor({
   editorRef,
   documentId,
   searchMentions,
+  allowEveryoneMention = true,
   placeholder,
   uploadFile,
   autoFocus = false,
@@ -229,6 +250,7 @@ export default function TextEditor({
   footerActions,
   maxHeight,
   snippets,
+  editable = true,
 }: TextEditorProps) {
   useShortcutScope('editor');
   const { t } = useTranslation('common');
@@ -275,6 +297,11 @@ export default function TextEditor({
     }
 
     const trimmed = trimTrailingPlaceholderBlocks(splitEmbeddedNewlineBlocks(blocks));
+    // BlockNote adds a caret paragraph after a media insertion. Restore it on
+    // reopen so a user can paste again after a final, non-editable media block.
+    if (editable && MEDIA_BLOCK_TYPES.has(trimmed[trimmed.length - 1]?.type ?? '')) {
+      return [...trimmed, ...DEFAULT_BLOCK];
+    }
     return trimmed.length > 0 ? trimmed : DEFAULT_BLOCK;
   })();
 
@@ -294,12 +321,13 @@ export default function TextEditor({
       return result;
     } : undefined,
     placeholders: {
-      default: placeholder || "Start typing...",
+      default: placeholder || t('editor.placeholder', 'Start typing...'),
     },
     domAttributes: {
       editor: {
         class: 'block-note-editor',
-        contenteditable: 'true'
+        contenteditable: editable ? 'true' : 'false',
+        ...(editable ? {} : { 'aria-readonly': 'true' })
       }
     },
     _tiptapOptions: {
@@ -428,6 +456,14 @@ export default function TextEditor({
 
   bnEditorRef.current = editor;
 
+  const contentId = useId();
+  const field = useFormFieldControl(contentId, () => editor.focus());
+  const isField = field.inField;
+  const { labelId, required, invalid } = field;
+  const describedBy = field.aria['aria-describedby'];
+  const { focused, focusProps } = useFocusWithin();
+  const frameRef = useRef<HTMLDivElement>(null);
+
   // Get mention menu items based on search query
   const getMentionMenuItems = async (query: string): Promise<DefaultReactSuggestionItem[]> => {
     try {
@@ -436,7 +472,7 @@ export default function TextEditor({
       const items: DefaultReactSuggestionItem[] = [];
 
       // Add @everyone option if it matches the query
-      if ('everyone'.includes(query.toLowerCase()) || query === '') {
+      if (allowEveryoneMention && ('everyone'.includes(query.toLowerCase()) || query === '')) {
         items.push({
           title: 'Everyone',
           subtext: '@everyone - Mention all internal users',
@@ -550,6 +586,39 @@ export default function TextEditor({
     };
   }, [editor, editorRef]);
 
+  // Keep the editor's editable state in step with the prop. domAttributes are fixed at creation,
+  // so the contenteditable attribute is mirrored onto the DOM directly when the prop changes.
+  useEffect(() => {
+    if (editor.isEditable !== editable) {
+      editor.isEditable = editable;
+    }
+    const dom = editor.domElement as HTMLElement | undefined;
+    if (dom) {
+      dom.setAttribute('contenteditable', editable ? 'true' : 'false');
+      if (editable) dom.removeAttribute('aria-readonly');
+      else dom.setAttribute('aria-readonly', 'true');
+    }
+  }, [editor, editable]);
+
+  // The editing surface is BlockNote's own element, so the field's wiring is mirrored onto it too.
+  // `editor.domElement` is only set a moment after the element is there.
+  useEffect(() => {
+    const dom = frameRef.current?.querySelector('.bn-editor');
+    if (!isField || !dom) return;
+    const attributes: Record<string, string | undefined> = {
+      id: contentId,
+      'aria-multiline': 'true',
+      'aria-labelledby': labelId,
+      'aria-describedby': describedBy,
+      'aria-required': required ? 'true' : undefined,
+      'aria-invalid': invalid ? 'true' : undefined,
+    };
+    for (const [name, value] of Object.entries(attributes)) {
+      if (value) dom.setAttribute(name, value);
+      else dom.removeAttribute(name);
+    }
+  }, [editable, isField, contentId, labelId, describedBy, required, invalid]);
+
   useEffect(() => {
     if (!autoFocus) return;
 
@@ -605,9 +674,36 @@ export default function TextEditor({
     </Button>
   ) : null;
 
+  const menus = (
+    <>
+      {editable && (
+        <SuggestionMenuController
+          triggerCharacter="@"
+          getItems={async (query) => getMentionMenuItems(query)}
+        />
+      )}
+      {editable && snippets && (
+        <SuggestionMenuController
+          triggerCharacter="/"
+          getItems={getSlashMenuItems}
+        />
+      )}
+      {editable && (
+        <GridSuggestionMenuController
+          triggerCharacter=":"
+          columns={10}
+          minQueryLength={2}
+          gridSuggestionMenuComponent={EmojiGrid}
+        />
+      )}
+    </>
+  );
+
   return (
     <div
       className="w-full h-full min-w-0"
+      data-editor-kind={isField ? 'field' : 'writing'}
+      {...(isField ? focusProps : {})}
       data-keyboard-shortcuts-editor-root="true"
       onKeyDownCapture={snippets ? (event) => {
         // Ctrl/Cmd+J opens the snippet picker. Handled here (not in the global shortcut catalog)
@@ -620,7 +716,7 @@ export default function TextEditor({
       } : undefined}
     >
       {children}
-      {allowFileAttachments && uploadFile && <div className="mb-2 flex items-center gap-2">
+      {editable && allowFileAttachments && uploadFile && <div className="mb-2 flex items-center gap-2">
         <input id={`${id}-attachment-input`} ref={filePickerRef} type="file" multiple hidden onChange={async event => {
           const files = Array.from(event.target.files || []);
           event.target.value = '';
@@ -646,11 +742,18 @@ export default function TextEditor({
       </div>}
       {/* Without the attachment row there is no footer yet; render one so the
           slot still has a home. Omitting the slot leaves the layout unchanged. */}
-      {(footerActions || snippetButton) && !(allowFileAttachments && uploadFile) && (
+      {editable && (footerActions || snippetButton) && !(allowFileAttachments && uploadFile) && (
         <div className="mb-2 flex items-center gap-2">{snippetButton}{footerActions}</div>
       )}
       <div
-        className={`min-h-[100px] ${maxHeight ? '' : 'h-full '}w-full editor-paper border border-[rgb(var(--color-border-200))] rounded-lg p-4 overflow-auto min-w-0`}
+        ref={frameRef}
+        className={isField
+          ? cn(
+              'flex min-h-[100px] w-full min-w-0 flex-col editor-paper rounded-lg border border-border focus-within:outline focus-within:outline-2 focus-within:outline-[rgb(var(--color-primary-500))]',
+              !maxHeight && 'h-full',
+              invalid && 'border-destructive',
+            )
+          : `min-h-[100px] ${maxHeight ? '' : 'h-full '}w-full editor-paper border border-[rgb(var(--color-border-200))] rounded-lg p-4 overflow-auto min-w-0`}
         style={maxHeight ? { maxHeight } : undefined}
         onDragStart={(e) => {
           // Only prevent drag from elements with draggable="true" attribute (the drag handle)
@@ -665,33 +768,38 @@ export default function TextEditor({
           editor={editor}
           theme={blockNoteTheme}
           emojiPicker={false}
-          slashMenu={!snippets}
-          className="w-full min-w-0 [&_.ProseMirror]:break-words [&_.ProseMirror]:max-w-full [&_.ProseMirror]:min-w-0 [&_.ProseMirror_a]:text-[rgb(var(--badge-info-text))] [&_.ProseMirror_a]:font-medium [&_.ProseMirror_a]:underline [&_.ProseMirror_a]:decoration-[rgb(var(--badge-info-text)/0.4)] [&_.ProseMirror_a]:underline-offset-2 [&_.ProseMirror_a:hover]:decoration-[rgb(var(--badge-info-text))]"
-          editable={true}
+          slashMenu={editable && !snippets}
+          renderEditor={!isField}
+          sideMenu={!isField}
+          className={cn(isField && 'flex min-h-0 flex-1 flex-col', "w-full min-w-0 [&_.ProseMirror]:break-words [&_.ProseMirror]:max-w-full [&_.ProseMirror]:min-w-0 [&_.ProseMirror_a]:text-[rgb(var(--badge-info-text))] [&_.ProseMirror_a]:font-medium [&_.ProseMirror_a]:underline [&_.ProseMirror_a]:decoration-[rgb(var(--badge-info-text)/0.4)] [&_.ProseMirror_a]:underline-offset-2 [&_.ProseMirror_a:hover]:decoration-[rgb(var(--badge-info-text))]")}
+          editable={editable}
+          formattingToolbar={editable && !isField}
           style={{
             overflowWrap: 'break-word',
             minWidth: 0
           }}
         >
-          <SuggestionMenuController
-            triggerCharacter="@"
-            getItems={async (query) => getMentionMenuItems(query)}
-          />
-          {snippets && (
-            <SuggestionMenuController
-              triggerCharacter="/"
-              getItems={getSlashMenuItems}
-            />
-          )}
-          <GridSuggestionMenuController
-            triggerCharacter=":"
-            columns={10}
-            minQueryLength={2}
-            gridSuggestionMenuComponent={EmojiGrid}
-          />
+          {isField ? (
+            <>
+              <div className="flex min-h-0 flex-1 flex-col overflow-auto rounded-lg">
+                <BlockNoteViewEditor>{menus}</BlockNoteViewEditor>
+              </div>
+              {editable && focused && (
+                <div
+                  // The toolbar's own handler keeps Tab inside it. In a form Tab goes on to the next field.
+                  onKeyDown={(event) => { if (event.key === 'Tab') event.stopPropagation(); }}
+                  className="relative border-t border-[rgb(var(--color-border-200))]"
+                  data-editor-toolbar
+                >
+                  <FormattingToolbar />
+                </div>
+              )}
+            </>
+          ) : menus}
         </BlockNoteView>
       </div>
       {snippets && (
+        <FormFieldBoundary>
         <SnippetPicker
           isOpen={snippetPickerOpen}
           config={snippets}
@@ -705,6 +813,7 @@ export default function TextEditor({
             window.setTimeout(() => editor.focus(), 0);
           }}
         />
+        </FormFieldBoundary>
       )}
     </div>
   );

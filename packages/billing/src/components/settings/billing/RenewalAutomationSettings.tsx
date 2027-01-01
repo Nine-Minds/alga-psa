@@ -5,11 +5,12 @@ import toast from 'react-hot-toast';
 
 import { getAllBoards } from '@alga-psa/reference-data/actions/boardActions';
 import { getTicketStatuses } from '@alga-psa/reference-data/actions/status-actions/statusActions';
-import { getDefaultBillingSettings, updateDefaultBillingSettings } from '../../../actions/billingSettingsActions';
+import { updateDefaultBillingSettings } from '../../../actions/billingSettingsActions';
 import type { BillingSettings } from '../../../actions/billingSettingsActions';
+import { useDefaultBillingSettings } from './DefaultBillingSettingsProvider';
 import type { IStatus } from '@alga-psa/types';
-import { Button } from '@alga-psa/ui/components/Button';
-import { Label } from '@alga-psa/ui/components/Label';
+import { SettingsField } from '@alga-psa/ui/components/SettingsSection';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { handleError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -41,12 +42,19 @@ type StatusOption = {
 
 const RenewalAutomationSettings = (): React.JSX.Element => {
   const { t } = useTranslation('msp/billing-settings');
+  // One read for the whole General tab; on its own, this card still loads for itself.
+  const { load: loadBillingSettings, applySaved } = useDefaultBillingSettings();
   const [settings, setSettings] = React.useState<BillingSettings>(DEFAULT_SETTINGS);
   const [boardOptions, setBoardOptions] = React.useState<BoardOption[]>([]);
   const [statusOptions, setStatusOptions] = React.useState<StatusOption[]>([]);
   const [loading, setLoading] = React.useState(true);
   const [loadingStatuses, setLoadingStatuses] = React.useState(false);
   const [saving, setSaving] = React.useState(false);
+  // Some i18n setups hand back a fresh `t` on every render; the loads below must
+  // not re-run for it. The ref keeps the latest translator for their labels and
+  // error messages.
+  const tRef = React.useRef(t);
+  tRef.current = t;
   const policyOptions = React.useMemo(
     () => ([
       {
@@ -61,30 +69,55 @@ const RenewalAutomationSettings = (): React.JSX.Element => {
     [t]
   );
 
+  // The settings: shared with the rest of the tab, and re-read when a sibling
+  // card saves so this one never shows the value that was replaced.
   React.useEffect(() => {
     let active = true;
 
     const loadSettings = async () => {
       try {
-        const [currentSettings, boards] = await Promise.all([
-          getDefaultBillingSettings(),
-          getAllBoards(true),
-        ]);
+        const currentSettings = await loadBillingSettings();
+        if (active) {
+          setSettings(currentSettings);
+        }
+      } catch (error) {
+        if (active) {
+          handleError(error, tRef.current('general.renewal.errors.load', {
+            defaultValue: 'Failed to load renewal automation settings'
+          }));
+        }
+      }
+    };
 
+    loadSettings();
+
+    return () => {
+      active = false;
+    };
+  }, [loadBillingSettings]);
+
+  // The board options: this card's own, loaded once. Listing `t` here (which
+  // some i18n setups re-create every render) is what made this card load the
+  // boards — and the settings — three times over on open.
+  React.useEffect(() => {
+    let active = true;
+
+    const loadBoards = async () => {
+      try {
+        const boards = await getAllBoards(true);
         if (!active) {
           return;
         }
 
-        setSettings(currentSettings);
         setBoardOptions(
           boards.map((board) => ({
             value: board.board_id ?? '',
-            label: board.board_name ?? t('general.renewal.states.unnamedBoard', { defaultValue: 'Unnamed board' }),
+            label: board.board_name ?? tRef.current('general.renewal.states.unnamedBoard', { defaultValue: 'Unnamed board' }),
           }))
         );
       } catch (error) {
         if (active) {
-          handleError(error, t('general.renewal.errors.load', {
+          handleError(error, tRef.current('general.renewal.errors.load', {
             defaultValue: 'Failed to load renewal automation settings'
           }));
         }
@@ -95,12 +128,12 @@ const RenewalAutomationSettings = (): React.JSX.Element => {
       }
     };
 
-    loadSettings();
+    loadBoards();
 
     return () => {
       active = false;
     };
-  }, [t]);
+  }, []);
 
   React.useEffect(() => {
     let active = true;
@@ -152,7 +185,7 @@ const RenewalAutomationSettings = (): React.JSX.Element => {
             ? { ...current, renewalTicketStatusId: undefined }
             : current
         ));
-        handleError(error, t('general.renewal.errors.loadStatuses', {
+        handleError(error, tRef.current('general.renewal.errors.loadStatuses', {
           defaultValue: 'Failed to load renewal ticket statuses'
         }));
       } finally {
@@ -167,7 +200,7 @@ const RenewalAutomationSettings = (): React.JSX.Element => {
     return () => {
       active = false;
     };
-  }, [settings.renewalTicketBoardId, t]);
+  }, [settings.renewalTicketBoardId]);
 
   const handleSave = async () => {
     try {
@@ -186,6 +219,15 @@ const RenewalAutomationSettings = (): React.JSX.Element => {
         return;
       }
 
+      applySaved({
+        defaultRenewalMode: settings.defaultRenewalMode,
+        defaultNoticePeriodDays: settings.defaultNoticePeriodDays,
+        renewalDueDateActionPolicy: settings.renewalDueDateActionPolicy,
+        renewalTicketBoardId: settings.renewalTicketBoardId,
+        renewalTicketStatusId: settings.renewalTicketStatusId,
+        renewalTicketPriority: settings.renewalTicketPriority,
+        renewalTicketAssigneeId: settings.renewalTicketAssigneeId,
+      });
       toast.success(t('general.renewal.toast.updated', {
         defaultValue: 'Renewal automation settings have been updated.'
       }));
@@ -201,11 +243,14 @@ const RenewalAutomationSettings = (): React.JSX.Element => {
   const isCreateTicketPolicy = settings.renewalDueDateActionPolicy !== 'queue_only';
 
   return (
-    <div className="space-y-4">
-      <div className="space-y-2">
-        <Label htmlFor="renewal-due-date-action-policy">
-          {t('general.renewal.fields.dueDateAction.label', { defaultValue: 'Due Date Action' })}
-        </Label>
+    <div className="space-y-field">
+      <SettingsField
+        label={t('general.renewal.fields.dueDateAction.label', { defaultValue: 'Due date action' })}
+        htmlFor="renewal-due-date-action-policy"
+        help={t('general.renewal.fields.dueDateAction.help', {
+          defaultValue: 'Choose whether renewal due dates should create tickets or stay queue-only by default.'
+        })}
+      >
         <CustomSelect
           id="renewal-due-date-action-policy"
           options={policyOptions}
@@ -216,22 +261,16 @@ const RenewalAutomationSettings = (): React.JSX.Element => {
               renewalDueDateActionPolicy: value as BillingSettings['renewalDueDateActionPolicy'],
             }));
           }}
-          className="!w-fit"
           disabled={loading || saving}
         />
-        <p className="text-sm text-muted-foreground">
-          {t('general.renewal.fields.dueDateAction.help', {
-            defaultValue: 'Choose whether renewal due dates should create tickets or stay queue-only by default.'
-          })}
-        </p>
-      </div>
+      </SettingsField>
 
       {isCreateTicketPolicy && (
         <>
-          <div className="space-y-2">
-            <Label htmlFor="renewal-ticket-board">
-              {t('general.renewal.fields.ticketBoard.label', { defaultValue: 'Renewal Ticket Board' })}
-            </Label>
+          <SettingsField
+            label={t('general.renewal.fields.ticketBoard.label', { defaultValue: 'Renewal ticket board' })}
+            htmlFor="renewal-ticket-board"
+          >
             <CustomSelect
               id="renewal-ticket-board"
               options={boardOptions}
@@ -246,15 +285,17 @@ const RenewalAutomationSettings = (): React.JSX.Element => {
               placeholder={loading
                 ? t('general.renewal.fields.ticketBoard.placeholderLoading', { defaultValue: 'Loading boards...' })
                 : t('general.renewal.fields.ticketBoard.placeholderSelect', { defaultValue: 'Select board' })}
-              className="!w-fit"
               disabled={loading || saving}
             />
-          </div>
+          </SettingsField>
 
-          <div className="space-y-2">
-            <Label htmlFor="renewal-ticket-status">
-              {t('general.renewal.fields.ticketStatus.label', { defaultValue: 'Renewal Ticket Status' })}
-            </Label>
+          <SettingsField
+            label={t('general.renewal.fields.ticketStatus.label', { defaultValue: 'Renewal ticket status' })}
+            htmlFor="renewal-ticket-status"
+            help={t('general.renewal.fields.ticketStatus.help', {
+              defaultValue: 'Renewal ticket statuses are scoped to the selected board.'
+            })}
+          >
             <CustomSelect
               id="renewal-ticket-status"
               options={statusOptions}
@@ -274,29 +315,20 @@ const RenewalAutomationSettings = (): React.JSX.Element => {
                     defaultValue: 'Select a board first'
                   })
               }
-              className="!w-fit"
               disabled={loading || saving || loadingStatuses || !settings.renewalTicketBoardId}
             />
-            <p className="text-sm text-muted-foreground">
-              {t('general.renewal.fields.ticketStatus.help', {
-                defaultValue: 'Renewal ticket statuses are scoped to the selected board.'
-              })}
-            </p>
-          </div>
+          </SettingsField>
         </>
       )}
 
-      <div>
-        <Button
-          id="save-renewal-automation-settings"
-          onClick={handleSave}
-          disabled={loading || saving}
-        >
-          {saving
-            ? t('general.renewal.actions.saving', { defaultValue: 'Saving...' })
-            : t('general.renewal.actions.save', { defaultValue: 'Save' })}
-        </Button>
-      </div>
+      <FormActions
+        id="renewal-automation-settings"
+        saveId="save-renewal-automation-settings"
+        mode="edit"
+        isSaving={saving}
+        saveDisabled={loading}
+        onSave={handleSave}
+      />
     </div>
   );
 };

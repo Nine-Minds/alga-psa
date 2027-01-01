@@ -8,7 +8,7 @@ import { AlertTriangle, Pencil, Trash2, GripVertical, CheckCircle2, RotateCcw } 
 import { Button } from '@alga-psa/ui/components/Button';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
-import { Dialog } from '@alga-psa/ui/components/Dialog';
+import { Dialog, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import { Tooltip } from '@alga-psa/ui/components/Tooltip';
 import { SearchableSelect } from '@alga-psa/ui/components/SearchableSelect';
 import {
@@ -19,6 +19,7 @@ import { PhaseStatusScopeChip } from './status-columns';
 import { phaseBadgeClasses, timeEntryServiceChoices, type PhaseBillingBadge, type TimeEntryServiceChoice } from '@alga-psa/core';
 import { useCurrencyFormat } from '@alga-psa/ui/lib';
 import styles from './ProjectDetail.module.css';
+import { useProjectDataSource } from '../context/ProjectDataSourceContext';
 
 interface PhaseListItemProps {
   viewMode: 'kanban' | 'list' | 'billing';
@@ -109,6 +110,10 @@ export const PhaseListItem: React.FC<PhaseListItemProps> = ({
   customStatusCount,
 }) => {
   const { t } = useTranslation('features/projects');
+  const projectSource = useProjectDataSource();
+  // A non-native source admits no phase edits, deletes, completion or moves.
+  const phaseStructureLocked = projectSource.kind !== 'native' || projectSource.screen.readOnly;
+  const phaseMovesLocked = phaseStructureLocked || projectSource.screen.hidePhaseMoves;
   // toLocaleDateString() with no locale follows the browser, not the app.
   const { formatDate } = useFormatters();
   const { money, symbol } = useCurrencyFormat();
@@ -300,7 +305,7 @@ export const PhaseListItem: React.FC<PhaseListItemProps> = ({
   return (
     <li
       ref={itemRef}
-      draggable={!isBillingView && !effectiveIsEditing}
+      draggable={!isBillingView && !effectiveIsEditing && !phaseMovesLocked}
       onDragStart={handleDragStart}
       onDragEnd={handleDragEnd}
       className={`relative flex items-center justify-between px-3 py-2.5 rounded-md cursor-pointer group
@@ -320,11 +325,11 @@ export const PhaseListItem: React.FC<PhaseListItemProps> = ({
       onDrop={handleDrop}
     >
       {effectiveIsEditing ? (
-        <div className="flex flex-col w-full gap-3">
-          <div className="flex-1 min-w-0">
+        <div className="flex flex-col w-full gap-field">
+          <div className="flex-1 min-w-0 space-y-field">
             {/* Phase Name Input */}
             <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">{t('phases.phaseName')}</label>
+              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-label">{t('phases.phaseName')}</label>
               <TextArea
                 ref={nameInputRef}
                 value={editingName}
@@ -335,7 +340,7 @@ export const PhaseListItem: React.FC<PhaseListItemProps> = ({
             </div>
             {/* Description Input */}
             <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">{t('phases.phaseDescription')}</label>
+              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-label">{t('phases.phaseDescription')}</label>
               <TextArea
                 value={editingDescription ?? ''}
                 onChange={(e) => onDescriptionChange(e.target.value || null)}
@@ -347,29 +352,29 @@ export const PhaseListItem: React.FC<PhaseListItemProps> = ({
             </div>
             {/* Start Date Input */}
             <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">{t('phases.startDate')}</label>
+              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-label">{t('phases.startDate')}</label>
               <DatePicker
                 value={editingStartDate}
                 onChange={(date: Date | undefined) => onStartDateChange?.(date)}
-                placeholder={t('phases.startDatePlaceholder')}
+                label={t('phases.startDate')}
                 className="w-full"
                 clearable={true}
               />
             </div>
             {/* End Date Input */}
             <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-0.5">{t('phases.endDate')}</label>
+              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-label">{t('phases.endDate')}</label>
               <DatePicker
                 value={editingEndDate}
                 onChange={(date: Date | undefined) => onEndDateChange?.(date)}
-                placeholder={t('phases.endDatePlaceholder')}
+                label={t('phases.endDate')}
                 className="w-full"
                 clearable={true}
               />
             </div>
             {/* Default service for time entries logged against this phase's tasks */}
             <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-0.5">{t('phases.serviceLabel')}</label>
+              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-label">{t('phases.serviceLabel')}</label>
               <SearchableSelect
                 id={`phase-service-select-${phase.phase_id}`}
                 value={editingServiceId || ''}
@@ -385,7 +390,7 @@ export const PhaseListItem: React.FC<PhaseListItemProps> = ({
                 className="w-full"
                 dropdownMode="overlay"
               />
-              <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">{t('phases.serviceHelp')}</p>
+              <p className="text-xs text-gray-500 dark:text-gray-400 mt-help">{t('phases.serviceHelp')}</p>
             </div>
             {/* Status columns indicator */}
             <div className="flex items-center justify-between mt-2 pt-2 border-t border-gray-100 dark:border-gray-700">
@@ -426,9 +431,9 @@ export const PhaseListItem: React.FC<PhaseListItemProps> = ({
                   e.stopPropagation();
                   onSave(phase);
                 }}
-                title={t('phases.saveChanges')}
+                title={t('common:actions.saveChanges')}
               >
-                {t('phases.save')}
+                {t('common:actions.save')}
               </Button>
             </div>
           </div>
@@ -443,12 +448,17 @@ export const PhaseListItem: React.FC<PhaseListItemProps> = ({
           )}
           {/* Display View */}
           <div className="flex flex-col w-full min-w-0">
-            <div className="flex items-start justify-between gap-2">
-              <span className="text-lg font-bold text-gray-900 dark:text-gray-100 min-w-0 break-words">{phase.phase_name}</span>
+            <div className="flex items-start justify-between gap-toolbar">
+              <span
+                className="text-lg font-bold text-gray-900 dark:text-gray-100 min-w-0 break-words line-clamp-3"
+                title={phase.phase_name}
+              >
+                {phase.phase_name}
+              </span>
               <div className="flex shrink-0 items-center gap-1.5">
                 {isBillingView && billingBadge && (
                   <Tooltip content={billingBadge.overdue ? (
-                    <div className="space-y-1">
+                    <div className="space-y-fact">
                       <div>{money(billingBadge.amountCents, billingBadge.currency ?? undefined)}</div>
                       <div>{t(
                         'billing.schedule.phaseOverdue',
@@ -489,7 +499,7 @@ export const PhaseListItem: React.FC<PhaseListItemProps> = ({
                 type="button"
                 id={`phase-complete-nudge-${phase.phase_id}`}
                 onClick={(e) => { e.stopPropagation(); onMarkComplete?.(phase); }}
-                disabled={!canCompletePhase}
+                disabled={!canCompletePhase || phaseStructureLocked}
                 className="mt-1 inline-flex w-fit items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-700 hover:bg-amber-100 disabled:cursor-default disabled:hover:bg-amber-50 dark:bg-amber-500/10 dark:text-amber-300"
               >
                 <CheckCircle2 className="h-3 w-3" />
@@ -497,9 +507,9 @@ export const PhaseListItem: React.FC<PhaseListItemProps> = ({
               </button>
             )}
             {phase.description && (
-              <span className="text-sm text-gray-600 dark:text-gray-400 mt-1">{phase.description}</span>
+              <span className="text-sm text-gray-600 dark:text-gray-400 mt-help">{phase.description}</span>
             )}
-            <div className="mt-1 text-xs text-gray-500 dark:text-gray-400 space-y-1">
+            <div className="mt-fact text-xs text-gray-500 dark:text-gray-400 space-y-fact">
               <div>
                 {t('phases.startLabel')}: {phase.start_date
                   ? formatDate(new Date(phase.start_date), { dateStyle: 'medium' })
@@ -518,7 +528,7 @@ export const PhaseListItem: React.FC<PhaseListItemProps> = ({
             </div>
           </div>
           {/* Hover Action Buttons — absolutely positioned so they don't consume layout space */}
-          {!isBillingView && (
+          {!isBillingView && !phaseStructureLocked && (
             <div className="absolute right-2 bottom-2 flex gap-1 opacity-0 group-hover:opacity-100 bg-inherit rounded">
               {canCompletePhase && (isCompleted ? (
                 <button
@@ -534,7 +544,7 @@ export const PhaseListItem: React.FC<PhaseListItemProps> = ({
                   id={`complete-phase-${phase.phase_id}`}
                   onClick={(e) => { e.stopPropagation(); onMarkComplete?.(phase); }}
                   className="p-1 rounded text-green-600 hover:bg-green-50 dark:hover:bg-green-500/10"
-                  title={t('phases.markComplete', 'Mark phase complete')}
+                  title={t('phases.markComplete', 'Mark complete')}
                 >
                   <CheckCircle2 className="w-3 h-3" />
                 </button>
@@ -576,7 +586,7 @@ export const PhaseListItem: React.FC<PhaseListItemProps> = ({
             initialPhaseId={phase.phase_id}
             onPendingChangesChange={setStatusChangesPending}
           />
-          <div className="flex justify-end gap-2 pt-3 mt-3 border-t">
+          <DialogFooter>
             {statusChangesPending && (
               <Button
                 id={`cancel-phase-statuses-dialog-${phase.phase_id}`}
@@ -599,10 +609,10 @@ export const PhaseListItem: React.FC<PhaseListItemProps> = ({
               }}
             >
               {statusChangesPending
-                ? t('common:actions.save', { defaultValue: 'Save' })
+                ? t('common:actions.saveChanges')
                 : t('common:actions.done', { defaultValue: 'Done' })}
             </Button>
-          </div>
+          </DialogFooter>
         </Dialog>
       )}
     </li>

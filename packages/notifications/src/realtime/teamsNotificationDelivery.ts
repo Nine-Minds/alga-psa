@@ -1,5 +1,6 @@
 import logger from '@alga-psa/core/logger';
 import { isEnterprise } from '@alga-psa/core/features';
+import { getConnection, isTenantSuspended } from '@alga-psa/db';
 import type { InternalNotification } from '../types/internalNotification';
 
 /**
@@ -17,7 +18,8 @@ type TeamsNotificationCategory =
   | 'customer_reply'
   | 'approval_request'
   | 'escalation'
-  | 'sla_risk';
+  | 'sla_risk'
+  | 'new_ticket';
 
 export type TeamsNotificationDeliveryResult =
   | { status: 'skipped'; reason: string }
@@ -62,6 +64,10 @@ export async function deliverTeamsNotification(
 ): Promise<TeamsNotificationDeliveryResult> {
   if (!isEnterprise) {
     return { status: 'skipped', reason: 'ce_unavailable' };
+  }
+
+  if (await isTenantSuspended(await getConnection(notification.tenant), notification.tenant)) {
+    return { status: 'skipped', reason: 'tenant_suspended' };
   }
 
   const seam = await loadTeamsDeliverySeamModule();

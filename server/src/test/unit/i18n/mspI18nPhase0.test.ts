@@ -154,6 +154,7 @@ describe('MSP i18n Phase 0 - config', () => {
     expect(ROUTE_NAMESPACES['/msp/tickets']).toEqual([
       'common',
       'msp/core',
+      'msp/settings',
       'features/tickets',
       'msp/time-entry',
       'msp/user-activities',
@@ -357,6 +358,10 @@ describe('MSP i18n Phase 0 - portal routing expectations', () => {
     );
     expect(getNamespacesForRoute('/client-portal/tickets')).toEqual(
       ROUTE_NAMESPACES['/client-portal/tickets']
+    );
+    // The profile's Security tab mounts the shared password form (msp/profile).
+    expect(getNamespacesForRoute('/client-portal/profile')).toEqual(
+      expect.arrayContaining(['client-portal', 'msp/profile'])
     );
   });
 

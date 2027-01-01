@@ -1,11 +1,10 @@
-import { createHash } from 'node:crypto';
+import { canonicalHash } from './canonicalHash';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import { withCoManagedSharedWork, type CoManagedSharedResource, type CoManagedSharedWorkContext } from './sharedWork';
 import { recordCoManagedWorkAudit } from './sharedWorkAudit';
 import { CoManagedSharedWorkError, snapshotCoManagedSessionActor, isCoManagedUuid, type CoManagedSessionActor } from './sharedWorkIdentity';
-import { isCoManagedReadFieldHidden } from './sharedWorkRedaction';
-import { isCoManagedTaskResourceHidden, projectCoManagedChanges } from './sharedWorkProjection';
+import { isCoManagedTaskResourceHidden, projectCoManagedActorAttribution, projectCoManagedChanges } from './sharedWorkProjection';
 import { assertCoManagedProjectWorkServed } from './projectTaskGate';
 
 export const CO_MANAGED_TASK_AUDIT_OPERATIONS = ['co_managed_project_task_update', 'co_managed_project_task_assignment'] as const;
@@ -13,9 +12,7 @@ export type CoManagedTaskAuditOperation = typeof CO_MANAGED_TASK_AUDIT_OPERATION
 
 /** Stable digest of a command's meaning. Same operation id + same hash = replay; same id + other hash = misuse. */
 export function coManagedRequestHash(kind: string, resource: CoManagedSharedResource, body: unknown): string {
-  const canonical = (value: unknown): unknown => Array.isArray(value) ? value.map(canonical)
-    : value && typeof value === 'object' ? Object.fromEntries(Object.keys(value).sort().map(key => [key, canonical((value as Record<string, unknown>)[key])])) : value;
-  return createHash('sha256').update(JSON.stringify(canonical({ kind, tenant: resource.tenant, relationshipId: resource.relationshipId, id: resource.id, body }))).digest('hex');
+  return canonicalHash({ kind, tenant: resource.tenant, relationshipId: resource.relationshipId, id: resource.id, body });
 }
 
 /**
@@ -37,16 +34,8 @@ export async function findCoManagedTaskReplay<Receipt>(context: CoManagedSharedW
 export async function recordCoManagedTaskAudit(context: CoManagedSharedWorkContext, input: {
   operation: CoManagedTaskAuditOperation; operationId: string; requestHash: string; changes: Record<string, unknown>; receipt: unknown;
 }) {
-  // audit_logs has a BEFORE INSERT trigger that files the row under app.current_tenant. The request runs in the sponsor's
-  // tenant context, so pin the GUC to the customer (transaction-local) for the insert, then restore it. Same technique as
-  // delegatedAdministration.ts.
-  await context.trx.raw('select set_config(?, ?, true)', ['app.current_tenant', context.resource.tenant]);
-  try {
-    await recordCoManagedWorkAudit(context, { operation: input.operation, operationId: input.operationId, changes: input.changes,
-      details: { request_hash: input.requestHash, receipt: input.receipt } });
-  } finally {
-    await context.trx.raw('select set_config(?, ?, true)', ['app.current_tenant', context.actor.tenant]);
-  }
+  await recordCoManagedWorkAudit(context, { operation: input.operation, operationId: input.operationId,
+    changes: input.changes, details: { request_hash: input.requestHash, receipt: input.receipt } });
 }
 
 export interface CoManagedTaskHistoryEntry {
@@ -72,8 +61,8 @@ export async function listCoManagedProjectTaskHistory(db: Knex, inputActor: CoMa
         // The stored audit row keeps MSP user/team ids; the history shown to the customer carries display names only (after redaction).
         field === 'msp_assignee' && change && typeof change === 'object'
           ? [field, { kind: (change as any).kind, name: (change as any).name }] : [field, change]));
-      return { auditId: row.audit_id, at: new Date(row.timestamp).toISOString(), operation: row.operation, authorName: row.details?.actor_display_name ?? '',
-        organizationName: row.details?.actor_organization_name ?? '', changes };
+      const attribution = projectCoManagedActorAttribution(context.redactedFields, row.details);
+      return { auditId: row.audit_id, at: new Date(row.timestamp).toISOString(), operation: row.operation, ...attribution, changes };
     });
   });
 }

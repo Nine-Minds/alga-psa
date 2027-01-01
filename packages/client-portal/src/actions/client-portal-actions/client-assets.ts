@@ -6,18 +6,28 @@ import { Knex } from 'knex';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { withAuth, type AuthContext } from '@alga-psa/auth';
 import type { Asset, AssetStatus, AssetStatusKind, IUserWithRoles } from '@alga-psa/types';
-import { isClientUserType } from '@alga-psa/types';
-import { applyAssetVisibilityFilter, type ContactVisibilityContext } from '@alga-psa/authorization/portal/visibility';
 import {
   assetStatusKindForSlug,
   assetStatusLabelForSlug,
   listAssetStatusRows,
 } from '@alga-psa/assets/lib/assetStatusRegistry';
 import {
-  getAssetGroupSummariesForAssets,
-  getAssetGroupSummary,
+  getAuthorizedAssetGroupSummariesForAssets,
+  getAuthorizedAssetGroupSummary,
 } from '@alga-psa/assets/lib/assetGroups';
-import { getClientContactVisibilityContext } from './visibilityResolver';
+import type { AssetAuthUser } from '@alga-psa/assets/lib/assetReadAuthorization';
+// The portal's asset gate — visibility resolution, the client/contact filter
+// and the column allow-list — is shared with the portal reports, so the two
+// surfaces can never disagree about what a contact may see.
+import {
+  PORTAL_ASSET_COLUMNS,
+  portalAssetReadCheck,
+  resolveAssetVisibility,
+  scopedAssets,
+  serializeAsset,
+  tenantScopedTable,
+  type ContactVisibilityContext,
+} from './portalAssetScope';
 import { clientPortalActionErrorFrom, type ClientPortalActionError } from './clientPortalActionErrors';
 
 export type ClientAssetType =
@@ -76,83 +86,14 @@ const SORT_FIELDS: Record<ClientAssetSortField, string> = {
   updated_at: 'assets.updated_at',
 };
 
-function tenantScopedTable(
-  conn: Knex | Knex.Transaction,
-  table: string,
-  tenant: string,
-): Knex.QueryBuilder {
-  return tenantDb(conn, tenant).table(table);
-}
-
-function serializeAsset(asset: Asset & Record<string, unknown>): Asset {
-  const toIso = (v: unknown) =>
-    v instanceof Date ? v.toISOString() : (v as string | undefined);
+function assetGroupAuthUser(user: IUserWithRoles): AssetAuthUser {
   return {
-    ...asset,
-    created_at: toIso(asset.created_at) as string,
-    updated_at: toIso(asset.updated_at) as string,
-    purchase_date: toIso(asset.purchase_date) as string | undefined,
-    warranty_end_date: toIso(asset.warranty_end_date) as string | undefined,
+    user_id: user.user_id,
+    user_type: user.user_type === 'client' ? 'client' : user.user_type === 'service' ? 'service' : 'internal',
+    clientId: user.clientId ?? (user as IUserWithRoles & { client_id?: string | null }).client_id ?? null,
+    roles: user.roles,
   };
 }
-
-/**
- * The portal user's visibility context. Assets are scoped by the group's
- * `asset_scope` (client-wide, or only devices assigned to the contact and
- * their reports), so every read below goes through `scopedAssets`.
- */
-async function resolveAssetVisibility(
-  trx: Knex.Transaction,
-  user: IUserWithRoles,
-  tenant: string,
-): Promise<ContactVisibilityContext> {
-  if (!isClientUserType(user.user_type)) {
-    throw new Error('Unauthorized: Invalid user type for client portal');
-  }
-  if (!user.contact_id) {
-    throw new Error('Unauthorized: Contact information not found');
-  }
-  return getClientContactVisibilityContext(trx, tenant, user.contact_id);
-}
-
-/** Assets of the user's client, narrowed by their asset scope. The only way this module reads `assets`. */
-function scopedAssets(
-  trx: Knex.Transaction,
-  tenant: string,
-  visibility: ContactVisibilityContext,
-): Knex.QueryBuilder {
-  return applyAssetVisibilityFilter(tenantScopedTable(trx, 'assets', tenant), visibility, {
-    clientColumn: 'assets.client_id',
-    contactColumn: 'assets.contact_name_id',
-    // FR-E7 / FR-E7b: a shared-workspace member is visible to its users.
-    sharedWorkspace: { assetIdColumn: 'assets.asset_id', tenantColumn: 'assets.tenant' },
-  });
-}
-
-/**
- * What a client user may see of a device.
- *
- * An allow-list rather than `assets.*`: the MSP's commercial columns —
- * purchase cost and currency, supplier, order number, billing profile — sit on
- * the same row, and `select *` shipped every one of them to the browser. Add a
- * column here only when the portal is meant to show it.
- */
-const PORTAL_ASSET_COLUMNS = [
-  'assets.asset_id',
-  'assets.tenant',
-  'assets.client_id',
-  'assets.asset_type',
-  'assets.asset_tag',
-  'assets.serial_number',
-  'assets.name',
-  'assets.status',
-  'assets.location_id',
-  'assets.location',
-  'assets.purchase_date',
-  'assets.warranty_end_date',
-  'assets.created_at',
-  'assets.updated_at',
-] as const;
 
 /**
  * FR-C6: the portal names the person a device is assigned to, and `assets`
@@ -181,12 +122,16 @@ function withAssigneeName(
 async function serializeWithGroups(
   trx: Knex.Transaction,
   tenant: string,
+  user: IUserWithRoles,
+  visibility: ContactVisibilityContext,
   rows: Array<Asset & Record<string, unknown>>,
 ): Promise<Asset[]> {
-  const summaries = await getAssetGroupSummariesForAssets(
+  const summaries = await getAuthorizedAssetGroupSummariesForAssets(
     trx,
     tenant,
+    assetGroupAuthUser(user),
     rows.map((row) => row.asset_id),
+    portalAssetReadCheck(tenant, visibility),
   );
   return rows.map((row) => ({
     ...serializeAsset(row),
@@ -313,7 +258,7 @@ export const listClientAssets = withAuth(async (
       .offset(offset);
 
       return {
-        assets: await serializeWithGroups(trx, tenant, rows),
+        assets: await serializeWithGroups(trx, tenant, user, visibility, rows),
         total: Number(filteredCount?.count ?? 0),
         by_status: buildStatusSummary(statusRows, statusCounts),
         by_type: byType,
@@ -341,7 +286,7 @@ export const getClientAssets = withAuth(async (
       const visibility = await resolveAssetVisibility(trx, user, tenant);
       const assets = await withAssigneeName(trx, tenant, scopedAssets(trx, tenant, visibility))
         .orderBy('assets.updated_at', 'desc');
-      return serializeWithGroups(trx, tenant, assets);
+      return serializeWithGroups(trx, tenant, user, visibility, assets);
     });
   } catch (error) {
     const expected = clientPortalActionErrorFrom(error);
@@ -373,7 +318,13 @@ export const getClientAssetById = withAuth(async (
       if (!row) return null;
       return {
         ...serializeAsset(row),
-        group: await getAssetGroupSummary(trx, tenant, assetId),
+        group: await getAuthorizedAssetGroupSummary(
+          trx,
+          tenant,
+          assetGroupAuthUser(user),
+          assetId,
+          portalAssetReadCheck(tenant, visibility),
+        ),
       };
     });
   } catch (error) {

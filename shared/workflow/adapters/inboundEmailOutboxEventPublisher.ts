@@ -14,7 +14,9 @@
 import type { Knex } from 'knex';
 import { randomUUID } from 'node:crypto';
 import type { IEventPublisher, WorkflowActor } from '@alga-psa/types';
-import type { BuiltWorkflowPayload, WorkflowCatalogEventType } from '@alga-psa/event-schemas';
+import { withCurrentWriteOrigin } from '@alga-psa/db/writeOrigin';
+import { buildResponseStateChangedEvent, type ResponseStateChangedPayload } from '../../lib/tickets/responseState';
+import { buildWorkflowPayload, isWriteOriginEventType, type BuiltWorkflowPayload, type WorkflowCatalogEventType } from '@alga-psa/event-schemas';
 import {
   buildInboundPublisherTicketAssignedPayload,
   buildInboundPublisherTicketCommentAddedPayload,
@@ -82,6 +84,7 @@ export class InboundEmailOutboxEventPublisher implements IEventPublisher {
     publishOptions?: Record<string, unknown> | null;
   }): Promise<void> {
     const outboxId = randomUUID();
+    const payload = isWriteOriginEventType(params.eventType) ? withCurrentWriteOrigin(params.payload) : params.payload;
     await insertOutboxRow(this.ctx.trx, {
       tenant: this.ctx.tenantId,
       inbox_id: this.ctx.inboxId,
@@ -92,7 +95,7 @@ export class InboundEmailOutboxEventPublisher implements IEventPublisher {
       // `occurredAt`. Stamp it when the event is recorded (not when the
       // dispatcher publishes) so a retried publish keeps the original time.
       // Every outbox payload carries `tenantId` (the replay uses the raw event bus, no envelope).
-      payload: withOutboxOccurredAt({ tenantId: this.ctx.tenantId, ...params.payload }, new Date().toISOString()),
+      payload: withOutboxOccurredAt({ tenantId: this.ctx.tenantId, ...payload }, new Date().toISOString()),
       publish_options: params.publishOptions ?? null,
     });
   }
@@ -175,6 +178,19 @@ export class InboundEmailOutboxEventPublisher implements IEventPublisher {
       eventType: 'TICKET_COMMENT_ADDED',
       payload: buildInboundPublisherTicketCommentAddedPayload(data),
       publishOptions: isInitial ? { channel: 'internal-notifications' } : null,
+    });
+  }
+
+  /** Persist response-state changes in the same inbound-email transaction. */
+  async publishResponseStateChanged(
+    payload: ResponseStateChangedPayload,
+    options?: { eventKey?: string }
+  ): Promise<void> {
+    const event = buildResponseStateChangedEvent(payload);
+    await this.enqueue({
+      eventKey: options?.eventKey ?? 'response-state-changed',
+      eventType: event.eventType,
+      payload: buildWorkflowPayload(event.payload, event.ctx),
     });
   }
 

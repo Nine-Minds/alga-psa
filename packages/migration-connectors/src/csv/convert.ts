@@ -1,17 +1,29 @@
 import { randomUUID } from 'node:crypto';
-import { readFile, rm } from 'node:fs/promises';
-import { dirname, resolve } from 'node:path';
+import { readFile } from 'node:fs/promises';
+import { basename, dirname, isAbsolute, resolve } from 'node:path';
 import {
   AMP_ENTITY_TABLES,
   AMP_FORMAT_VERSION,
   type AmpEntityType,
   type AmpManifest,
   type AmpPackageDiagnosticRecord,
-  type AmpPackageRows,
 } from '@alga-psa/migration-spec';
 import { AmpPackageBuilder, validateAmpPackage } from '@alga-psa/migration-sdk';
-import { buildEntityRows, type CsvConversionDiagnostic, type EntityRowsInput } from './engine';
-import { parseSpreadsheet } from './parse';
+import { appendEntityRows, type CsvConversionDiagnostic, type StreamingEntityRowsInput } from './engine';
+import type { CsvFormat } from '@alga-psa/core/csvFile';
+import { requireRows, streamSpreadsheet, type StreamingSheet } from './parse';
+import {
+  describePriceBookMonetaryDestinations,
+  inferPriceBookMappingFromHeaders,
+  inferSpreadsheetMappingFromHeaders,
+  isPriceBookTarget,
+  type PriceBookMonetaryDestination,
+} from './mapping';
+import {
+  extractMarketplacePriceBookRows,
+  streamPriceBookInputs,
+  type MarketplaceSpreadsheetExtraction,
+} from './priceBook';
 import { toRfc3339Seconds } from './values';
 
 /** One source file in a conversion config. */
@@ -48,6 +60,8 @@ export interface CsvConversionResult {
   manifest: AmpManifest;
   rowCounts: Record<string, number>;
   diagnostics: CsvConversionDiagnostic[];
+  /** Total findings before the returned sample is bounded. */
+  diagnosticCount: number;
   /** Result of validating the written package. Invalid output is returned, not thrown. */
   valid: boolean;
   validationDiagnosticCount: number;
@@ -64,7 +78,19 @@ export interface RunConversionOptions {
   sourceSystem: string;
   producerName: string;
   producerVersion: string;
-  inputs: EntityRowsInput[];
+  excludeRecordTypes?: readonly string[];
+  /** Entities whose source ids also travel in `external_identifiers`. None by default. */
+  externalIdentifierTypes?: readonly AmpEntityType[];
+  ticketAttachments?: AsyncIterable<{ id: string; ticket: string; name: string; size: string }>;
+  inputs: Iterable<StreamingEntityRowsInput> | AsyncIterable<StreamingEntityRowsInput>;
+  /**
+   * Diagnostics the caller produced before the mapping engine ran (a missing
+   * optional feed, a normalization note). They join the engine's own in the
+   * package's `package_diagnostics` table and in the returned result.
+   */
+  extraDiagnostics?: CsvConversionDiagnostic[];
+  /** Observe findings in source order, before the package diagnostic sample is capped. */
+  onDiagnostic?: (diagnostic: CsvConversionDiagnostic) => void;
 }
 
 const PRODUCER_NAME = 'alga-csv-adapter';
@@ -104,21 +130,27 @@ export async function convertSpreadsheetsToAmp(configPath: string): Promise<CsvC
  */
 export async function convertSpreadsheets(
   config: CsvConvertConfig,
-  baseDir: string
+  baseDir: string,
+  onDiagnostic?: RunConversionOptions['onDiagnostic'],
 ): Promise<CsvConversionResult> {
   validateConfig(config);
 
-  const inputs: EntityRowsInput[] = [];
+  const inputs: StreamingEntityRowsInput[] = [];
+  const notes: CsvConversionDiagnostic[] = [];
   for (const entry of config.files) {
     const filePath = resolve(baseDir, entry.path);
-    const sheet = await parseSpreadsheet(filePath);
+    const sheet = await streamSpreadsheet(filePath, {}, 'spreadsheet');
+    if (config.files.length === 1) await requireRows(sheet, filePath);
+    const label = isAbsolute(entry.path) ? basename(entry.path) : entry.path;
+    notes.push(...fileFormatNotes(sheet, label));
     inputs.push({
       entityType: entry.entityType,
-      label: entry.path,
+      label,
       headers: sheet.headers,
       rows: sheet.rows,
       mapping: entry.mapping,
       defaultCurrency: config.defaultCurrency,
+      decimalMark: sheet.format?.decimalMark,
     });
   }
 
@@ -129,7 +161,30 @@ export async function convertSpreadsheets(
     producerName: PRODUCER_NAME,
     producerVersion: config.producerVersion ?? DEFAULT_PRODUCER_VERSION,
     inputs,
+    extraDiagnostics: notes,
+    onDiagnostic,
   });
+}
+
+type SheetFormat = Pick<StreamingSheet, 'format' | 'encodingAssumed'>;
+
+/** Report the detected format and flag encodings that could not be identified with certainty. */
+export function fileFormatNotes({ format, encodingAssumed }: SheetFormat, label: string, feed?: string): CsvConversionDiagnostic[] {
+  if (!format || (format.encoding === 'utf-8' && format.delimiter === ',')) return [];
+  const { encoding, delimiter, decimalMark } = format;
+  const notes: CsvConversionDiagnostic[] = [{
+    severity: 'info',
+    code: 'CSV_FILE_FORMAT',
+    message: `${label} was read as ${encoding} text with ${JSON.stringify(delimiter)} between columns.`,
+    params: { ...(feed ? { feed } : {}), encoding, delimiter, decimalMark },
+  }];
+  if (encodingAssumed) notes.push({
+    severity: 'info',
+    code: 'CSV_ENCODING_ASSUMED',
+    message: `The CSV was read using an assumed encoding of ${encoding}.`,
+    params: { encoding },
+  });
+  return notes;
 }
 
 /**
@@ -144,30 +199,56 @@ export async function runConversion(options: RunConversionOptions): Promise<CsvC
   requireNonEmpty(options.producerName, 'producerName');
   requireNonEmpty(options.producerVersion, 'producerVersion');
 
-  const diagnostics: CsvConversionDiagnostic[] = [];
-  const { entityRows, customFieldValues, rowCounts } = buildEntityRows(options.inputs, options.namespace, diagnostics);
-
-  const rows = {
-    ...entityRows,
-    custom_field_values: customFieldValues,
-    package_diagnostics: toDiagnosticRows(diagnostics),
-  } as AmpPackageRows;
-
-  // The output path is this conversion's artifact: replace any previous run's
-  // file rather than failing on the leftover SQLite schema inside it.
-  await rm(options.outputPath, { force: true });
-
-  const manifest = new AmpPackageBuilder(options.outputPath).write(
-    {
-      format_version: AMP_FORMAT_VERSION,
-      package_id: randomUUID(),
-      created_at: toRfc3339Seconds(new Date()),
-      producer_name: options.producerName,
-      producer_version: options.producerVersion,
-      source_system: options.sourceSystem,
-    },
-    rows
-  );
+  // The caller's array, not a copy: a connector's value transform runs during
+  // buildEntityRows and appends to the array it was given.
+  const diagnostics: CsvConversionDiagnostic[] = options.extraDiagnostics ?? [];
+  // Keep the established 500 package findings and a truncation count. Returned
+  // diagnostics also stay bounded; small exports retain identical diagnostics.
+  for (const type of options.excludeRecordTypes ?? []) {
+    diagnostics.push({ severity: 'info', code: 'RECORD_TYPE_EXCLUDED', message: `${type}: Excluded by operator`, params: { type } });
+  }
+  let diagnosticCount = diagnostics.length;
+  if (options.onDiagnostic) diagnostics.forEach(options.onDiagnostic);
+  diagnostics.length = Math.min(diagnostics.length, MAX_DIAGNOSTIC_ROWS);
+  Object.defineProperty(diagnostics, 'push', { configurable: true, value: (...items: CsvConversionDiagnostic[]) => {
+    diagnosticCount += items.length;
+    if (options.onDiagnostic) items.forEach(options.onDiagnostic);
+    Array.prototype.push.apply(diagnostics, items.slice(0, Math.max(0, MAX_DIAGNOSTIC_ROWS - diagnostics.length)));
+    return diagnosticCount;
+  } });
+  const builder = new AmpPackageBuilder(options.outputPath).begin({
+    format_version: AMP_FORMAT_VERSION, package_id: randomUUID(),
+    created_at: toRfc3339Seconds(new Date()), producer_name: options.producerName,
+    producer_version: options.producerVersion, source_system: options.sourceSystem,
+  });
+  let manifest: AmpManifest;
+  let rowCounts: Record<string, number>;
+  try {
+    rowCounts = await appendEntityRows(builder, options.inputs, options.namespace, diagnostics, options.excludeRecordTypes, options.externalIdentifierTypes);
+    if (options.ticketAttachments) {
+      const owner = builder.stagingDatabase.prepare('SELECT 1 FROM tickets WHERE package_record_id = ?');
+      const batch: Record<string, unknown>[] = [];
+      let count = 0;
+      for await (const file of options.ticketAttachments) {
+        if (!file.id?.trim() || !file.ticket?.trim()) throw new Error('Attachment metadata requires file and ticket identifiers.');
+        const ticket = `tickets-${file.ticket.trim()}`;
+        const detail = `Ticket ${file.ticket} — ${file.name} (${file.size} bytes). File contents unavailable.`;
+        batch.push({
+          package_record_id: `attachment-${file.id.trim()}`, reason: 'attachment_unreadable', detail,
+          // A ticket skipped for missing required fields still has an auditable source ID in detail.
+          ...(owner.get(ticket) ? { entity_type: 'tickets', entity_package_record_id: ticket } : {}),
+        });
+        if (batch.length === 500) builder.appendRows('exclusions', batch.splice(0));
+        count++;
+        diagnostics.push({ severity: 'warning', code: 'ATTACHMENT_UNREADABLE', message: detail,
+          params: { ticket: file.ticket, name: file.name, size: file.size } });
+      }
+      if (batch.length) builder.appendRows('exclusions', batch);
+      rowCounts.exclusions = count;
+    }
+    builder.appendRows('package_diagnostics', toDiagnosticRows(diagnostics, diagnosticCount) as unknown as Record<string, unknown>[]);
+    manifest = builder.finalize();
+  } finally { builder.abort(); }
 
   const validation = validateAmpPackage(options.outputPath);
 
@@ -176,8 +257,9 @@ export async function runConversion(options: RunConversionOptions): Promise<CsvC
     manifest,
     rowCounts,
     diagnostics,
+    diagnosticCount,
     valid: validation.valid,
-    validationDiagnosticCount: validation.diagnostics.length,
+    validationDiagnosticCount: validation.diagnosticCount,
     counts: rowCounts,
     validation,
   };
@@ -233,8 +315,8 @@ function requireNonEmpty(value: string, name: string): void {
  * Conversion diagnostics also land in the package's `package_diagnostics`
  * table, capped at 500 rows; a final info row records any truncation.
  */
-function toDiagnosticRows(diagnostics: CsvConversionDiagnostic[]): AmpPackageDiagnosticRecord[] {
-  const truncated = diagnostics.length > MAX_DIAGNOSTIC_ROWS;
+function toDiagnosticRows(diagnostics: CsvConversionDiagnostic[], total = diagnostics.length): AmpPackageDiagnosticRecord[] {
+  const truncated = total > MAX_DIAGNOSTIC_ROWS;
   const kept = truncated ? diagnostics.slice(0, MAX_DIAGNOSTIC_ROWS - 1) : diagnostics;
   const rows: AmpPackageDiagnosticRecord[] = kept.map((diagnostic, index) => ({
     package_record_id: `diag-${index + 1}`,
@@ -248,8 +330,159 @@ function toDiagnosticRows(diagnostics: CsvConversionDiagnostic[]): AmpPackageDia
       package_record_id: `diag-${MAX_DIAGNOSTIC_ROWS}`,
       severity: 'info',
       code: 'CSV_DIAGNOSTICS_TRUNCATED',
-      message: `${diagnostics.length - kept.length} further diagnostic(s) were truncated from this table.`,
+      message: `${total - kept.length} further diagnostic(s) were truncated from this table.`,
     });
   }
   return rows;
+}
+
+export interface PriceBookConvertConfig {
+  outputPath: string;
+  namespace: string;
+  sourceSystem: string;
+  producerVersion?: string;
+  /** Job currency, or the tenant default; read for a blank currency cell. Never defaulted here. */
+  defaultCurrency?: string;
+  path: string;
+  /** Source header -> price book target (see PRICE_BOOK_TARGETS and `price:<CCY>`). */
+  mapping: Record<string, string>;
+  /** Enable marketplace extended targets (wholesale cost, suggested retail reference, supplier offer metadata). */
+  includeMarketplace?: boolean;
+  /** What the user chose instead of the detected format of a CSV file. */
+  format?: Partial<CsvFormat>;
+}
+
+/** Convert one price book spreadsheet into an AMP package of items plus catalog prices. */
+export async function convertPriceBookSpreadsheet(
+  config: PriceBookConvertConfig,
+  baseDir: string
+): Promise<CsvConversionResult> {
+  requireNonEmpty(config.outputPath, 'outputPath');
+  requireNonEmpty(config.namespace, 'namespace');
+  requireNonEmpty(config.sourceSystem, 'sourceSystem');
+  requireNonEmpty(config.path, 'path');
+  const entries = Object.entries(config.mapping ?? {});
+  if (entries.length === 0) {
+    throw new Error('Price book mapping must be a non-empty object of source header -> price book column.');
+  }
+  for (const [header, target] of entries) {
+    if (!isPriceBookTarget(target, { includeMarketplace: config.includeMarketplace })) {
+      throw new Error(`Mapping for source column "${header}" targets "${target}", which is not a price book column.`);
+    }
+  }
+  const sheet = await streamSpreadsheet(resolve(baseDir, config.path), config.format, 'named-feed');
+  const conversionDiagnostics = fileFormatNotes(sheet, config.path);
+  const inputs = streamPriceBookInputs(sheet, config.mapping, {
+    label: config.path,
+    defaultCurrency: config.defaultCurrency,
+    decimalMark: sheet.format?.decimalMark,
+    diagnostics: conversionDiagnostics,
+    includeMarketplace: config.includeMarketplace,
+  });
+  const result = await runConversion({
+    outputPath: resolve(baseDir, config.outputPath),
+    namespace: config.namespace,
+    sourceSystem: config.sourceSystem,
+    producerName: PRODUCER_NAME,
+    producerVersion: config.producerVersion ?? DEFAULT_PRODUCER_VERSION,
+    inputs,
+    extraDiagnostics: conversionDiagnostics,
+  });
+  return result;
+}
+
+export interface SpreadsheetInspection {
+  headers: string[];
+  sampleRows: Array<Record<string, string>>;
+  /** The proposed price book mapping (header -> target). */
+  mapping: Record<string, string>;
+  /** How a CSV file was read; absent for a workbook. */
+  format?: CsvFormat;
+  /** Present when marketplace mode is enabled: labelled destinations for mapped monetary columns. */
+  monetaryDestinations?: PriceBookMonetaryDestination[];
+}
+
+const MAX_SAMPLE_VALUE = 120;
+const MAX_SAMPLE_ROWS = 5;
+
+/** The first rows, cut to a readable length. Reads the whole file, which also checks every row. */
+async function readSampleRows(sheet: StreamingSheet, limit: number): Promise<Array<Record<string, string>>> {
+  const sampleRows: Array<Record<string, string>> = [];
+  for await (const row of sheet.rows) {
+    if (sampleRows.length < limit) {
+      sampleRows.push(Object.fromEntries(
+        sheet.headers.map((header) => [header, String(row[header] ?? '').slice(0, MAX_SAMPLE_VALUE)])
+      ));
+    }
+  }
+  return sampleRows;
+}
+
+/** What the mapping step of a single-spreadsheet import shows. */
+export interface EntitySpreadsheetInspection {
+  headers: string[];
+  /** Physical labels in order, before suffixing and omitting blank columns. */
+  sourceHeaders: string[];
+  sampleRows: Array<Record<string, string>>;
+  /** The proposed mapping (header -> AMP column). Empty when no column was recognized. */
+  mapping: Record<string, string>;
+  /** How a CSV file was read; absent for a workbook. */
+  format?: CsvFormat;
+}
+
+/** Reads a file the way its conversion will, so that headers and format are the ones the mapping meets there. */
+export async function inspectEntitySpreadsheet(path: string, entityType: AmpEntityType): Promise<EntitySpreadsheetInspection> {
+  const sheet = await streamSpreadsheet(path, {}, 'spreadsheet');
+  await requireRows(sheet, path);
+  return {
+    headers: sheet.headers,
+    sourceHeaders: sheet.sourceHeaders,
+    sampleRows: await readSampleRows(sheet, MAX_SAMPLE_ROWS),
+    mapping: inferSpreadsheetMappingFromHeaders(sheet.headers, entityType),
+    ...(sheet.format ? { format: sheet.format } : {}),
+  };
+}
+
+/** Headers, a few sample rows and the inferred price book mapping, for the column mapping step. */
+export async function inspectSpreadsheet(
+  path: string,
+  options: { sampleRows?: number; includeMarketplace?: boolean; format?: Partial<CsvFormat> } = {}
+): Promise<SpreadsheetInspection> {
+  const sheet = await streamSpreadsheet(path, options.format, 'named-feed');
+  await requireRows(sheet, path);
+  const limit = Math.min(Math.max(options.sampleRows ?? MAX_SAMPLE_ROWS, 0), MAX_SAMPLE_ROWS);
+  const sampleRows = await readSampleRows(sheet, limit);
+  const mapping = inferPriceBookMappingFromHeaders(sheet.headers, {
+    includeMarketplace: options.includeMarketplace,
+  });
+  return {
+    headers: sheet.headers,
+    sampleRows,
+    mapping,
+    ...(sheet.format ? { format: sheet.format } : {}),
+    ...(options.includeMarketplace
+      ? { monetaryDestinations: describePriceBookMonetaryDestinations(mapping) }
+      : {}),
+  };
+}
+
+/**
+ * Streams a spreadsheet file and extracts marketplace wholesale cost,
+ * suggested retail reference, and sell price rows with labelled destinations.
+ */
+export async function extractMarketplaceRowsFromSpreadsheet(
+  path: string,
+  mapping: Record<string, string>,
+  options: { defaultCurrency?: string; defaultEffectiveDate?: string; format?: Partial<CsvFormat> } = {}
+): Promise<MarketplaceSpreadsheetExtraction> {
+  const sheet = await streamSpreadsheet(path, options.format, 'named-feed');
+  const rows: Array<Record<string, string>> = [];
+  for await (const row of sheet.rows) {
+    rows.push(row);
+  }
+  return extractMarketplacePriceBookRows(
+    { headers: sheet.headers, rows },
+    mapping,
+    { ...options, decimalMark: sheet.format?.decimalMark }
+  );
 }

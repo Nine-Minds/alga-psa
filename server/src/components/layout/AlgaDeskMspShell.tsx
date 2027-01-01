@@ -17,11 +17,14 @@ import { StaleActionBanner } from '@alga-psa/ui/components/StaleActionBanner';
 interface AlgaDeskMspShellProps {
   children: React.ReactNode;
   initialSidebarCollapsed?: boolean;
+  /** Rendered across the top of the content column, above the header. */
+  topBanner?: React.ReactNode;
 }
 
 export default function AlgaDeskMspShell({
   children,
   initialSidebarCollapsed = false,
+  topBanner,
 }: AlgaDeskMspShellProps): React.JSX.Element {
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -75,6 +78,7 @@ export default function AlgaDeskMspShell({
           onMenuItemClick={handleMenuItemClick}
         />
         <div className="flex-1 flex flex-col overflow-hidden">
+          {topBanner}
           <Header
             sidebarOpen={sidebarOpen}
             setSidebarOpen={setSidebarOpen}
@@ -84,7 +88,7 @@ export default function AlgaDeskMspShell({
           <PlatformNotificationBanner />
           <IntegrationHealthBanner />
           <StaleActionBanner />
-          <main className={`flex-1 overflow-hidden flex ${sidebarMode !== 'main' ? 'pt-0 pl-0 pr-3' : 'pt-2 px-3'}`}>
+          <main className={`flex-1 overflow-hidden flex ${sidebarMode === 'main' ? 'px-page-edge pt-page-top' : ''}`}>
             <Body>{children}</Body>
           </main>
         </div>

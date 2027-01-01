@@ -1,8 +1,9 @@
 'use client';
 
 import React from 'react';
-import { CalendarClock, Check, CheckCircle2, Circle, LifeBuoy, ListChecks, Plus, Ticket, Trash2, User } from 'lucide-react';
+import { CalendarClock, Check, CheckCircle2, Circle, LifeBuoy, ListChecks, Ticket, Trash2, User } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Tooltip } from '@alga-psa/ui/components/Tooltip';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -35,6 +36,9 @@ export function OpportunityStepTimeline({
   onAddStep,
   onApplyTemplate,
   onStageSelect,
+  onOpenCitation,
+  canOpenInteraction,
+  onEditEvidence,
   onCompleteStep,
   onEditStep,
   onDeleteStep,
@@ -50,6 +54,10 @@ export function OpportunityStepTimeline({
   onAddStep: (stage: PlannableStage | null) => void;
   onApplyTemplate: (stages: PlannableStage[]) => void;
   onStageSelect?: (stage: PlannableStage) => void;
+  onOpenCitation?: (type: 'interaction' | 'document', id: string) => void;
+  canOpenInteraction?: boolean;
+  /** Opens the evidence editor for a reached stage. Absent: no Edit evidence control. */
+  onEditEvidence?: (stage: PlannableStage) => void;
   onCompleteStep: (step: IOpportunityStep) => void;
   onEditStep: (step: IOpportunityStep, focus: StepEditFocus) => void;
   onDeleteStep: (step: IOpportunityStep) => void;
@@ -62,14 +70,14 @@ export function OpportunityStepTimeline({
   const unplannedRemaining = unplannedRemainingStages(steps, currentStage, templateCounts);
 
   return (
-    <div id="opportunity-step-timeline" className="space-y-4">
+    <div id="opportunity-step-timeline" className="space-y-field">
       <ol className="space-y-0.5">
         {entries.map((entry) => (
           <li
             key={entry.interaction_id}
-            className="flex gap-3 border-b border-[rgb(var(--color-border-100,241_245_249))] py-2 text-[13px] last:border-b-0"
+            className="flex gap-block border-b border-[rgb(var(--color-border-100,241_245_249))] py-2 text-[13px] last:border-b-0"
           >
-            <span className="w-20 flex-none font-mono text-[11px] text-[rgb(var(--color-text-400))]">
+            <span className="w-20 flex-none tabular-nums text-[11px] text-[rgb(var(--color-text-400))]">
               {new Date(entry.interaction_date).toLocaleDateString()}
             </span>
             <span className="min-w-0 flex-1">
@@ -111,6 +119,9 @@ export function OpportunityStepTimeline({
             onAddStep={onAddStep}
             onApplyTemplate={onApplyTemplate}
             onStageSelect={onStageSelect}
+            onOpenCitation={onOpenCitation}
+            canOpenInteraction={canOpenInteraction}
+            onEditEvidence={onEditEvidence}
             onCompleteStep={onCompleteStep}
             onEditStep={onEditStep}
             onDeleteStep={onDeleteStep}
@@ -119,7 +130,7 @@ export function OpportunityStepTimeline({
       </ol>
 
       {unplaced.length > 0 ? (
-        <div className="space-y-2">
+        <div className="space-y-head">
           <h3 className="text-[11px] font-bold uppercase tracking-wider text-[rgb(var(--color-text-400))]">
             {t('opportunities.steps.otherSteps', 'Other steps')}
           </h3>
@@ -137,11 +148,8 @@ export function OpportunityStepTimeline({
       ) : null}
 
       {isOpen ? (
-        <div className="flex flex-wrap items-center gap-2">
-          <Button id="opportunity-step-add" size="xs" variant="soft" onClick={() => onAddStep(currentStage)}>
-            <Plus className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
-            {t('opportunities.steps.add', 'Add a step')}
-          </Button>
+        <div className="flex flex-wrap items-center gap-toolbar">
+          <CreateButton id="opportunity-step-add" size="xs" variant="soft" onClick={() => onAddStep(currentStage)} label={t('opportunities.steps.add', 'Add step')} />
           {unplannedRemaining.length > 0 ? (
             <Button
               id="opportunity-step-plan-remaining"
@@ -176,6 +184,9 @@ function StageSegment({
   onAddStep,
   onApplyTemplate,
   onStageSelect,
+  onOpenCitation,
+  canOpenInteraction,
+  onEditEvidence,
   onCompleteStep,
   onEditStep,
   onDeleteStep,
@@ -190,6 +201,10 @@ function StageSegment({
   onAddStep: (stage: PlannableStage) => void;
   onApplyTemplate: (stages: PlannableStage[]) => void;
   onStageSelect?: (stage: PlannableStage) => void;
+  onOpenCitation?: (type: 'interaction' | 'document', id: string) => void;
+  canOpenInteraction?: boolean;
+  /** Opens the evidence editor for a reached stage. Absent: no Edit evidence control. */
+  onEditEvidence?: (stage: PlannableStage) => void;
   onCompleteStep: (step: IOpportunityStep) => void;
   onEditStep: (step: IOpportunityStep, focus: StepEditFocus) => void;
   onDeleteStep: (step: IOpportunityStep) => void;
@@ -236,7 +251,7 @@ function StageSegment({
   );
 
   const heading = (
-    <span className="flex flex-wrap items-center gap-2">
+    <span className="flex flex-wrap items-center gap-toolbar">
       <Badge
         variant={isCurrentStage ? 'primary' : state === 'reached' ? 'default-muted' : 'outline'}
         size="md"
@@ -255,7 +270,7 @@ function StageSegment({
   );
 
   return (
-    <li id={idBase} className="flex gap-2">
+    <li id={idBase} className="flex gap-toolbar">
       <div className="flex flex-none flex-col items-center">
         {evidence?.evidence?.detail ? (
           <Tooltip content={evidence.evidence.detail}>{dot}</Tooltip>
@@ -273,8 +288,17 @@ function StageSegment({
           />
         ) : null}
       </div>
-      <div className={`min-w-0 flex-1 ${isLast ? 'pb-1' : 'pb-4'}`}>
-        <div className="flex min-h-7 items-center gap-2">{heading}</div>
+      <div className={`min-w-0 flex-1 ${isLast ? 'pb-1' : 'pb-block'}`}>
+        <div className="flex min-h-7 items-center gap-toolbar">{heading}</div>
+        <RungDeclaration
+          idBase={idBase}
+          stage={stage}
+          reached={state === 'reached'}
+          declaration={evidence?.declaration ?? null}
+          onOpenCitation={onOpenCitation}
+          canOpenInteraction={canOpenInteraction}
+          onEditEvidence={onEditEvidence}
+        />
         {steps.length > 0 ? (
           <div className="mt-2 space-y-2">
             {steps.map((step) => (
@@ -291,10 +315,7 @@ function StageSegment({
         ) : null}
         {isOpen ? (
           <div className="mt-2 flex flex-wrap items-center gap-1.5">
-            <Button id={`${idBase}-add-step`} size="xs" variant="ghost" onClick={() => onAddStep(stage)}>
-              <Plus className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
-              {t('opportunities.steps.addHere', 'Add a step here')}
-            </Button>
+            <CreateButton id={`${idBase}-add-step`} size="xs" variant="ghost" onClick={() => onAddStep(stage)} label={t('opportunities.steps.add', 'Add step')} />
             {templateCount > 0 ? (
               <Button
                 id={`${idBase}-apply-template`}
@@ -312,6 +333,90 @@ function StageSegment({
         ) : null}
       </div>
     </li>
+  );
+}
+
+/**
+ * What a reached rung says about itself: the declaration's note, the sources it
+ * cites as links, and the control that edits both. A deleted source is a muted
+ * chip and the rung otherwise renders as normal. Identified has no checkpoint,
+ * so it has no declaration to edit.
+ */
+function RungDeclaration({
+  idBase,
+  stage,
+  reached,
+  declaration,
+  onOpenCitation,
+  canOpenInteraction,
+  onEditEvidence,
+}: {
+  idBase: string;
+  stage: PlannableStage;
+  reached: boolean;
+  declaration: IOpportunityEvidenceLadderStep['declaration'];
+  onOpenCitation?: (type: 'interaction' | 'document', id: string) => void;
+  canOpenInteraction?: boolean;
+  onEditEvidence?: (stage: PlannableStage) => void;
+}) {
+  const { t } = useTranslation('msp/opportunities');
+  const note = declaration?.note?.trim() ? declaration.note : null;
+  const citations = declaration?.citations ?? [];
+  const canEdit = Boolean(onEditEvidence) && reached && stage !== 'identified';
+  if (!note && citations.length === 0 && !canEdit) return null;
+
+  const editLabel = declaration
+    ? t('opportunities.declare.editEvidence', 'Edit evidence')
+    : t('opportunities.declare.addEvidence', 'Add evidence');
+
+  return (
+    <div id={`${idBase}-declaration`} className="mt-1 space-y-fact text-xs">
+      {note ? (
+        <p id={`${idBase}-note`} className="whitespace-pre-wrap text-[13px] text-[rgb(var(--color-text-700))]">{note}</p>
+      ) : null}
+      {citations.length > 0 ? (
+        <div className="flex min-w-0 flex-wrap items-center gap-x-toolbar gap-y-1">
+          <span className="text-[rgb(var(--color-text-500))]">{t('opportunities.declare.source', 'Source')}:</span>
+          {citations.map((citation) => {
+            if (citation.missing) {
+              return (
+                <Badge key={citation.citation_id} id={`${idBase}-source-removed-${citation.citation_id}`} variant="default-muted" size="sm">
+                  {t('opportunities.declare.sourceRemoved', 'Source removed')}
+                </Badge>
+              );
+            }
+            const fallback = citation.type === 'interaction'
+              ? t('opportunities.declare.interactionFallback', 'Interaction')
+              : t('opportunities.declare.documentFallback', 'Document');
+            const text = citation.label || fallback;
+            return onOpenCitation && (citation.type === 'document' || canOpenInteraction) ? (
+              <button
+                key={citation.citation_id}
+                id={`${idBase}-source-link-${citation.citation_id}`}
+                type="button"
+                onClick={() => onOpenCitation(citation.type, citation.id)}
+                className="min-w-0 max-w-full truncate text-[rgb(var(--color-primary-600))] hover:underline"
+                title={text}
+              >
+                {text}
+              </button>
+            ) : (
+              <span key={citation.citation_id} className="min-w-0 max-w-full truncate" title={text}>{text}</span>
+            );
+          })}
+        </div>
+      ) : null}
+      {canEdit ? (
+        <Button
+          id={`${idBase}-edit-evidence`}
+          size="xs"
+          variant="ghost"
+          onClick={() => onEditEvidence?.(stage)}
+        >
+          {editLabel}
+        </Button>
+      ) : null}
+    </div>
   );
 }
 
@@ -337,7 +442,7 @@ function StepRow({
   return (
     <div
       id={idBase}
-      className={`rounded-xl border p-3 ${
+      className={`rounded-xl border p-tile ${
         current
           ? overdue
             ? 'border-[rgb(var(--color-accent-200,254_202_202))] bg-[rgb(var(--color-accent-50,254_242_242))]'
@@ -347,7 +452,7 @@ function StepRow({
             : 'border-dashed border-[rgb(var(--color-border-200))] bg-transparent opacity-70'
       }`}
     >
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-toolbar">
         {done ? (
           <Check className="h-4 w-4 text-[rgb(var(--color-text-400))]" aria-hidden="true" />
         ) : current ? (
@@ -390,7 +495,7 @@ function StepRow({
         ) : null}
       </div>
       {isOpen && !done ? (
-        <div className="mt-2 flex flex-wrap items-center gap-1.5">
+        <div className="mt-head flex flex-wrap items-center gap-1.5">
           <Button id={`${idBase}-schedule`} size="xs" variant="ghost" onClick={() => onEdit(step, 'schedule')}>
             <CalendarClock className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
             {t('opportunities.steps.schedule', 'Schedule')}

@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
+import { Dialog, DialogContent, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import CustomSelect, { type SelectOption } from '@alga-psa/ui/components/CustomSelect';
@@ -16,6 +16,7 @@ import type { BundleStatusPropagationPreview } from '../lib/ticketBundlePropagat
 import TicketNotificationSuppressionControl, {
   type TicketNotificationSuppressionValue,
 } from './ticket/TicketNotificationSuppressionControl';
+import { useDefaultNotificationSuppression } from '../lib/notificationSuppressionDefaults';
 
 export type BulkStatusConfirmOptions = {
   suppressContactNotifications?: boolean;
@@ -63,10 +64,8 @@ export default function BulkChangeStatusDialog({
 }: BulkChangeStatusDialogProps) {
   const { t } = useTranslation(['features/tickets', 'common']);
   const [selectedStatusId, setSelectedStatusId] = useState<string>('');
-  const [notificationSuppression, setNotificationSuppression] = useState<TicketNotificationSuppressionValue>({
-    suppressContactNotifications: false,
-    suppressInternalNotifications: false,
-  });
+  const defaultNotificationSuppression = useDefaultNotificationSuppression();
+  const [notificationSuppression, setNotificationSuppression] = useState<TicketNotificationSuppressionValue>(defaultNotificationSuppression);
   const [bundlePreviews, setBundlePreviews] = useState<Record<string, BundleStatusPropagationPreview>>({});
   const [isLoadingPreviews, setIsLoadingPreviews] = useState(false);
   const [propagationMode, setPropagationMode] = useState<'children' | 'masters'>('children');
@@ -76,16 +75,13 @@ export default function BulkChangeStatusDialog({
   useEffect(() => {
     if (isOpen) {
       setSelectedStatusId('');
-      setNotificationSuppression({
-        suppressContactNotifications: false,
-        suppressInternalNotifications: false,
-      });
+      setNotificationSuppression(defaultNotificationSuppression());
       setBundlePreviews({});
       setPropagationMode('children');
       setResolution('');
       setResolutionIsInternal(false);
     }
-  }, [isOpen]);
+  }, [isOpen, defaultNotificationSuppression]);
 
   // Load the per-master propagation previews whenever a status is chosen.
   useEffect(() => {
@@ -161,17 +157,17 @@ export default function BulkChangeStatusDialog({
       onClose={onClose}
       hasUnsavedChanges={trimmedResolution.length > 0}
       id={`${idPrefix}-dialog`}
-      title={t('bulk.status.dialogTitle', 'Change Status for Selected Tickets')}
+      title={t('bulk.status.dialogTitle', 'Change status for selected tickets')}
       className="max-w-md"
     >
       <DialogContent>
         {failed.length > 0 && (
-          <Alert variant="destructive" className="mb-4">
+          <Alert variant="destructive" className="mb-block">
             <AlertDescription>
               <p className="font-medium">
                 {t('bulk.status.failedHeading', 'Status could not be updated on the following tickets:')}
               </p>
-              <ul className="mt-2 space-y-1">
+              <ul className="mt-head space-y-fact">
                 {failed.map((error) => (
                   <li key={error.ticketId}>
                     <span className="font-medium">{error.label ?? error.ticketId}</span>: {error.message}
@@ -181,10 +177,10 @@ export default function BulkChangeStatusDialog({
             </AlertDescription>
           </Alert>
         )}
-        <div className="mb-3 text-sm text-gray-600">
+        <div className="mb-block text-sm text-gray-600">
           {t('bulk.status.message', 'Set the status for {{count}} selected ticket(s):', { count: ticketCount })}
         </div>
-        <div className="mb-4">
+        <div className="mb-block">
           <CustomSelect
             id={`${idPrefix}-picker`}
             options={statuses}
@@ -199,7 +195,7 @@ export default function BulkChangeStatusDialog({
           />
         </div>
         {isClosingStatus && (
-          <div className="mb-4 space-y-2">
+          <div className="mb-field space-y-field">
             <TextArea
               id={`${idPrefix}-resolution`}
               label={
@@ -219,7 +215,7 @@ export default function BulkChangeStatusDialog({
               aria-required={isResolutionRequired ? 'true' : undefined}
               aria-describedby={`${idPrefix}-resolution-hint`}
             />
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-toolbar">
               <Switch
                 id={`${idPrefix}-resolution-internal`}
                 checked={resolutionIsInternal}
@@ -227,7 +223,7 @@ export default function BulkChangeStatusDialog({
                 disabled={isSubmitting}
               />
               <Label htmlFor={`${idPrefix}-resolution-internal`}>
-                {t('info.markResolutionInternal', 'Mark as Internal')}
+                {t('info.markResolutionInternal', 'Mark as internal')}
               </Label>
             </div>
             <p id={`${idPrefix}-resolution-hint`} className="text-xs text-gray-600">
@@ -244,7 +240,7 @@ export default function BulkChangeStatusDialog({
           </div>
         )}
         {hasBundleMasters && (
-          <Alert variant="warning" className="mb-4">
+          <Alert variant="warning" className="mb-block">
             <AlertDescription>
               <p className="font-medium">
                 {t(
@@ -253,7 +249,7 @@ export default function BulkChangeStatusDialog({
                   { masters: bundleMasterIds.length, children: affectedChildCount },
                 )}
               </p>
-              <div className="mt-2 space-y-1">
+              <div className="mt-head space-y-fact">
                 {bundleMasterIds.map((masterId) => {
                   const preview = bundlePreviews[masterId];
                   return (
@@ -263,7 +259,7 @@ export default function BulkChangeStatusDialog({
                           children: preview.affectedChildren.length,
                         })}
                       </summary>
-                      <ul className="mt-1 ml-4 list-disc">
+                      <ul className="mt-fact ml-4 list-disc">
                         {preview.affectedChildren.map((child) => (
                           <li key={child.ticket_id}>
                             {child.ticket_number ?? child.ticket_id}
@@ -275,7 +271,7 @@ export default function BulkChangeStatusDialog({
                   );
                 })}
               </div>
-              <div className="mt-3">
+              <div className="mt-block">
                 <RadioGroup
                   id={`${idPrefix}-bundle-propagation`}
                   name={`${idPrefix}-bundle-propagation`}
@@ -291,7 +287,7 @@ export default function BulkChangeStatusDialog({
             </AlertDescription>
           </Alert>
         )}
-        <div className="mb-4">
+        <div className="mb-block">
           <TicketNotificationSuppressionControl
             idPrefix={`${idPrefix}-notification-suppression`}
             value={notificationSuppression}
@@ -299,7 +295,7 @@ export default function BulkChangeStatusDialog({
             disabled={isSubmitting}
           />
         </div>
-        <div className="flex justify-end space-x-2">
+        <DialogFooter>
           <Button id={`${idPrefix}-cancel`} variant="ghost" onClick={onClose} disabled={isSubmitting}>
             {t('actions.cancel', 'Cancel')}
           </Button>
@@ -308,10 +304,10 @@ export default function BulkChangeStatusDialog({
               ? t('bulk.status.submitting', 'Updating...')
               : t('bulk.status.confirm', {
                   count: ticketCount,
-                  defaultValue: ticketCount === 1 ? 'Update {{count}} Ticket' : 'Update {{count}} Tickets',
+                  defaultValue: ticketCount === 1 ? 'Update {{count}} ticket' : 'Update {{count}} tickets',
                 })}
           </Button>
-        </div>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   );

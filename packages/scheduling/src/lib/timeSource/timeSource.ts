@@ -143,6 +143,11 @@ export type TimeSourceMethod<F extends (...args: any[]) => any> = (
 
 /** `time_sheets` and their approval lifecycle. */
 export interface TimeSourceSheets {
+  /** Resolve the owner from this source's authoritative sheet record for comment authorization. */
+  commentSubject: (
+    ctx: TimeSourceContext,
+    timeSheetId: string,
+  ) => Promise<TimeSourceValue<TimeSheetCommentSubject | null>>;
   read: TimeSourceMethod<typeof fetchTimeSheet>;
   list: TimeSourceMethod<typeof fetchTimeSheets>;
   listAll: TimeSourceMethod<typeof fetchAllTimeSheets>;
@@ -155,11 +160,27 @@ export interface TimeSourceSheets {
   requestChanges: TimeSourceMethod<typeof requestChangesForTimeSheet>;
   reverseApproval: TimeSourceMethod<typeof reverseTimeSheetApproval>;
   remove: TimeSourceMethod<typeof deleteTimeSheets>;
-  comment: TimeSourceMethod<typeof addCommentToTimeSheet>;
+  comment: (
+    ctx: TimeSourceContext,
+    timeSheetId: string,
+    comment: string,
+    commenter: TimeSheetCommenter,
+  ) => Promise<TimeSourceValue<Awaited<ReturnType<typeof addCommentToTimeSheet>>>>;
   comments: TimeSourceMethod<typeof fetchTimeSheetComments>;
   listWorkItems: TimeSourceMethod<typeof fetchWorkItemsForTimeSheet>;
   addWorkItem: TimeSourceMethod<typeof addWorkItem>;
   removeWorkItem: TimeSourceMethod<typeof deleteWorkItem>;
+}
+
+/** Server-authenticated attribution passed to a time-source comment writer. */
+export interface TimeSheetCommenter {
+  user_id: string;
+  is_approver: boolean;
+}
+
+/** Trusted ownership data returned by the sheet-owning source, never caller input. */
+export interface TimeSheetCommentSubject {
+  user_id: string;
 }
 
 /** `time_periods` and their settings. */
@@ -234,6 +255,16 @@ export interface TimeSourceTimer {
   updateDraft: TimeSourceMethod<typeof updateStopwatchDraft>;
 }
 
+/** How a provider-owned work item reads in a time sheet, an approval list or the entry editor. */
+export interface TimeSourceWorkItemDescription {
+  work_item_id: string;
+  name: string;
+  description: string;
+  type: string;
+  ticket_number?: string;
+  [extra: string]: unknown;
+}
+
 /** Work-item lookup. */
 export interface TimeSourceWork {
   /** Which work item time for this ticket is booked against. Pure: no I/O. */
@@ -245,6 +276,43 @@ export interface TimeSourceWork {
     ctx: TimeSourceContext,
     ...args: Parameters<typeof getWorkItemBillingContext>
   ) => Promise<TimeSourceValue<WorkItemBillingContext>>;
+  /**
+   * Resolve a work item the native switch does not know (`ctx.workItemType` is a provider-owned type) for display.
+   * Native always misses, so the caller keeps its own "unknown work item type" failure.
+   */
+  describeItem: (
+    ctx: TimeSourceContext,
+    db: Knex,
+    workItemType: string,
+    workItemId: string,
+  ) => Promise<TimeSourceValue<TimeSourceWorkItemDescription>>;
+  /**
+   * Provider-owned work items booked on a time sheet, to append to the native list. Native misses (0 statements).
+   */
+  listSheetItems: (
+    ctx: TimeSourceContext,
+    db: Knex,
+    timeSheetId: string,
+  ) => Promise<TimeSourceValue<TimeSourceWorkItemDescription[]>>;
+  /**
+   * Whether time on this work item may be saved without a service (the entry is then recorded by the provider as
+   * operational, non-billable time). Native always misses, so the service stays required.
+   */
+  serviceOptional: (
+    ctx: TimeSourceContext,
+    workItemType: string,
+    workItemId: string,
+  ) => Promise<TimeSourceValue<boolean>>;
+  /**
+   * Whether a registered source serves THIS tenant for THIS work item, so the tenant-level product guard
+   * (`assertPsaOnlyTenantAccess`) must not refuse a read of that work item's time. Generic: the caller never learns
+   * why. Native always misses (0 statements), so the guard runs exactly as before.
+   */
+  servesWorkItem: (
+    ctx: TimeSourceContext,
+    workItemType: string,
+    workItemId: string,
+  ) => Promise<TimeSourceValue<boolean>>;
 }
 
 /** L2's access-reduction retainer registry is called here; this card registers nothing into it. */

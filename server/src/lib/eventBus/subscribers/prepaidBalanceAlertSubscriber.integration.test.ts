@@ -14,7 +14,8 @@ import { registerFeatureFlagChecker, registerJobEnqueuer } from '@alga-psa/core'
 import { createTestDbConnection, wireLocalTestDbEnv } from '../../../../test-utils/dbConfig';
 import { currentUserRef } from '../../../../test-utils/authModuleMock';
 import { voidInvoice } from '@alga-psa/billing/actions/voidInvoiceActions';
-import { finalizeInvoiceWithKnex, hardDeleteInvoice, settlePrepaidReplenishmentInvoice } from '@alga-psa/billing/actions/invoiceModification';
+import { finalizeInvoiceWithKnex, hardDeleteInvoice } from '@alga-psa/billing/actions/invoiceModification';
+import { settlePrepaidReplenishmentInvoice } from '@alga-psa/billing/services/prepaidReplenishmentSettlement';
 import { recordExternalPayment } from '@alga-psa/billing/services/accountingSync/recordExternalPayment';
 import { handlePrepaidBalanceAlertScanRequested } from './prepaidBalanceAlertSubscriber';
 import {
@@ -374,6 +375,8 @@ async function cleanupTenant(tenantId: string): Promise<void> {
   await tenantDb(db, tenantId).table('invoice_charges').where({ tenant: tenantId }).del();
   await tenantDb(db, tenantId).table('invoices').where({ tenant: tenantId }).del();
   await tenantDb(db, tenantId).table('service_catalog').where({ tenant: tenantId }).del();
+  await tenantDb(db, tenantId).table('tax_rates').where({ tenant: tenantId }).del();
+  await tenantDb(db, tenantId).table('tax_regions').where({ tenant: tenantId }).del();
   await tenantDb(db, tenantId).table('service_types').where({ tenant: tenantId }).del();
   await tenantDb(db, tenantId).table('client_contracts').where({ tenant: tenantId }).del();
   await tenantDb(db, tenantId).table('contracts').where({ tenant: tenantId }).del();
@@ -903,6 +906,11 @@ describe('prepaid balance alert scan (DB-backed)', () => {
       ? JSON.parse(after[0].payload)
       : after[0].payload as Record<string, unknown>;
     expect(payload.usedPercent).toBe(110);
+
+    // A deactivated line is not watched any more, and its alert closes.
+    await db('contract_lines').where({ tenant: tenantId }).update({ is_active: false });
+    await handlePrepaidBalanceAlertScanRequested(scanEvent(tenantId));
+    expect(await openAlerts(tenantId)).toEqual([]);
   });
 
   // -------------------------------------------------------------------------
@@ -1862,7 +1870,7 @@ describe('prepaid balance alert scan (DB-backed)', () => {
       expect(await invoiceCount(tenantId, clientId)).toBe(1);
     });
 
-    it('uses end_date for non-renewing contracts and decision_due_date for renewing contracts', async () => {
+    it('uses end_date for non-renewing contracts and never pauses replenishment for an unblocked auto-renewing contract', async () => {
       const tenantId = await createTenant('replenishment-renewal-modes');
       createdTenants.push(tenantId);
       const nonRenewingClient = await createClient(tenantId);
@@ -1912,8 +1920,12 @@ describe('prepaid balance alert scan (DB-backed)', () => {
 
       const nonRenewingSummary = await replenishOpenPrepaidBalanceAlerts(db, tenantId, nonRenewingClient);
       expect(nonRenewingSummary).toMatchObject({ created: 1, skipped: 0 });
+      // An unblocked auto-renewing assignment is never "terminating": the queue
+      // job extends it through the decision window with no gap, so a pending
+      // decision_due_date must not pause replenishment the way it does for
+      // manual mode.
       const autoRenewingSummary = await replenishOpenPrepaidBalanceAlerts(db, tenantId, autoRenewingClient);
-      expect(autoRenewingSummary).toMatchObject({ created: 0, skipped: 1 });
+      expect(autoRenewingSummary).toMatchObject({ created: 1, skipped: 0 });
     });
 
     it('keeps draft invoices pending and records auto-issued invoices as issued until payment', async () => {
@@ -2128,6 +2140,56 @@ describe('prepaid balance alert scan (DB-backed)', () => {
         .where({ tenant: tenantId, user_id: managerId }).orderBy('created_at', 'desc').first();
       expect(internal.template_name).toBe('prepaid-replenishment-created');
       expect(String(internal.message)).toContain('was issued automatically');
+    });
+
+    it('leaves a top-up that cannot be taxed failed and retryable, with nothing written', async () => {
+      const tenantId = await createTenant('replenishment-untaxable');
+      createdTenants.push(tenantId);
+      const clientId = await createClient(tenantId);
+      await createBillingSettings(tenantId, clientId, {
+        percent: 80,
+        replenishmentTier: 'draft',
+        bucketReplenishmentMinutes: 300,
+      });
+      const today = new Date();
+      const fixture = await createBucketFixture(tenantId, clientId, {
+        totalMinutes: 1000,
+        minutesUsed: 900,
+        periodStart: today.toISOString().slice(0, 10),
+        periodEnd: new Date(today.getTime() + 30 * 86400_000).toISOString().slice(0, 10),
+      });
+      const serviceTypeId = randomUUID();
+      const taxRateId = randomUUID();
+      await db('service_types').insert({
+        id: serviceTypeId, tenant: tenantId, name: 'Untaxable service type', is_active: true, order_number: 0,
+      });
+      await db('tax_regions').insert({ tenant: tenantId, region_code: 'NO-RATE', region_name: 'No rate' });
+      await db('tax_rates').insert({
+        tenant: tenantId, tax_rate_id: taxRateId, region_code: 'NO-RATE', tax_percentage: 10,
+        start_date: '2020-01-01', is_active: false,
+      });
+      await db('service_catalog').insert({
+        tenant: tenantId, service_id: fixture.serviceId, service_name: 'Untaxable hours',
+        billing_method: 'hourly', custom_service_type_id: serviceTypeId, default_rate: 15000,
+        tax_rate_id: taxRateId,
+      });
+      await evaluatePrepaidBalanceAlertsForTenant(db, tenantId, clientId);
+
+      const refused = await replenishOpenPrepaidBalanceAlerts(db, tenantId, clientId);
+
+      expect(refused).toMatchObject({ failed: 1, created: 0 });
+      const alert = () => tenantDb(db, tenantId).table('prepaid_balance_alerts')
+        .where({ tenant: tenantId, client_id: clientId }).first();
+      expect(await alert()).toMatchObject({
+        replenishment_status: 'failed',
+        replenishment_invoice_id: null,
+        replenishment_error: expect.stringContaining('No active tax rate'),
+      });
+      expect(await invoiceCount(tenantId, clientId)).toBe(0);
+
+      await db('tax_rates').where({ tenant: tenantId, tax_rate_id: taxRateId }).update({ is_active: true });
+      expect(await replenishOpenPrepaidBalanceAlerts(db, tenantId, clientId)).toMatchObject({ created: 1 });
+      expect(await alert()).toMatchObject({ replenishment_status: 'pending', replenishment_error: null });
     });
 
     it('isolates an invoice/delivery failure and continues the tenant scan', async () => {

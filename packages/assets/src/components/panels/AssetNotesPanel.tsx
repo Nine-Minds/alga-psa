@@ -1,3 +1,4 @@
+import { useAssetSurfaceControls } from '../../context/AssetSurfaceAccessContext';
 import React, { useState } from 'react';
 import { Card, CardHeader, CardTitle, CardContent } from '@alga-psa/ui/components/Card';
 import { Button } from '@alga-psa/ui/components/Button';
@@ -13,7 +14,13 @@ interface AssetNotesPanelProps {
   assetId: string;
 }
 
-export const AssetNotesPanel: React.FC<AssetNotesPanelProps> = ({
+/** Not rendered when the server's seat authority closes asset updates: the notes are edited in place. */
+export const AssetNotesPanel: React.FC<AssetNotesPanelProps> = (props) => {
+  const { canUpdate } = useAssetSurfaceControls();
+  return canUpdate ? <AssetNotesPanelEditor {...props} /> : null;
+};
+
+const AssetNotesPanelEditor: React.FC<AssetNotesPanelProps> = ({
   assetId
 }) => {
   const { t } = useTranslation('msp/assets');
@@ -58,7 +65,7 @@ export const AssetNotesPanel: React.FC<AssetNotesPanelProps> = ({
       id="save-asset-note-btn"
       variant="ghost"
       size="sm"
-      className="h-8 gap-2 text-primary-600 hover:text-primary-700 hover:bg-primary-50"
+      className="gap-toolbar text-primary-600 hover:text-primary-700 hover:bg-primary-50"
       onClick={handleSave}
       disabled={isSaving || !!error}
     >
@@ -67,20 +74,20 @@ export const AssetNotesPanel: React.FC<AssetNotesPanelProps> = ({
       ) : (
         <Save size={14} />
       )}
-      {t('common.actions.save', { defaultValue: 'Save' })}
+      {t('common:actions.save')}
     </Button>
   );
 
   const content = (
     <>
       {error && (
-        <div className="mb-3">
+        <div className="mb-block">
           <Alert variant="destructive">
             <AlertTitle>
               {t('assetNotesPanel.errors.loadTitle', { defaultValue: 'Notes failed to load' })}
             </AlertTitle>
             <AlertDescription>
-              <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center justify-between gap-toolbar">
                 <span className="text-sm">
                   {t('assetNotesPanel.errors.loadDescription', { defaultValue: 'Could not load notes. Please try again.' })}
                 </span>

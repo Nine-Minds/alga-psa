@@ -7,7 +7,9 @@ const getCurrentTenantProductMock = vi.fn();
 const getCurrentUserMock = vi.fn();
 const getContactByContactNameIdMock = vi.fn();
 const getAllClientsMock = vi.fn();
+const getClientByIdMock = vi.fn();
 const getContactPortalPermissionsMock = vi.fn();
+const checkCurrentUserPermissionMock = vi.fn();
 const getDocumentsByEntityMock = vi.fn();
 const getInteractionsForEntityMock = vi.fn();
 const getContactStatsMock = vi.fn();
@@ -24,6 +26,11 @@ vi.mock('@/lib/productAccess', () => ({
   getCurrentTenantProduct: getCurrentTenantProductMock,
 }));
 
+// The submit-on-behalf door has its own coverage (service-requests/mspSubmitAccess.test.tsx); here it is closed.
+vi.mock('@/lib/service-requests/mspSubmitAccess', () => ({
+  currentUserCanSubmitOnBehalf: async () => false,
+}));
+
 vi.mock('@alga-psa/user-composition/actions', () => ({
   getCurrentUser: getCurrentUserMock,
 }));
@@ -31,6 +38,7 @@ vi.mock('@alga-psa/user-composition/actions', () => ({
 vi.mock('@alga-psa/clients/actions', () => ({
   getContactByContactNameId: getContactByContactNameIdMock,
   getAllClients: getAllClientsMock,
+  getClientById: getClientByIdMock,
   getContactPortalSummary: getContactPortalSummaryMock,
   getContactRelatedWork: getContactRelatedWorkMock,
   getContactStats: getContactStatsMock,
@@ -40,6 +48,7 @@ vi.mock('@alga-psa/clients/actions', () => ({
 
 vi.mock('@alga-psa/auth/actions', () => ({
   getContactPortalPermissions: getContactPortalPermissionsMock,
+  checkCurrentUserPermission: checkCurrentUserPermissionMock,
 }));
 
 vi.mock('@alga-psa/documents/actions/documentActions', () => ({
@@ -103,8 +112,9 @@ describe('MSP contact detail page product composition', () => {
     vi.clearAllMocks();
     getCurrentUserMock.mockResolvedValue({ user_id: 'user-1' });
     getContactByContactNameIdMock.mockResolvedValue({ contact_name_id: 'contact-1', full_name: 'Test Contact' });
-    getAllClientsMock.mockResolvedValue([{ client_id: 'client-1' }]);
+    getClientByIdMock.mockResolvedValue({ client_id: 'client-1', client_name: 'Acme' });
     getContactPortalPermissionsMock.mockResolvedValue({ canInvite: true, canUpdateRoles: true, canRead: true });
+    checkCurrentUserPermissionMock.mockResolvedValue(true);
     getDocumentsByEntityMock.mockResolvedValue([{ document_id: 'doc-1' }]);
     getInteractionsForEntityMock.mockResolvedValue([]);
     getContactStatsMock.mockResolvedValue(null);
@@ -127,6 +137,20 @@ describe('MSP contact detail page product composition', () => {
     expect(getContactRelatedWorkMock).not.toHaveBeenCalled();
   });
 
+  it('loads only the contact\'s own client and never the full client list', async () => {
+    getCurrentTenantProductMock.mockResolvedValue('psa');
+    getContactByContactNameIdMock.mockResolvedValue({
+      contact_name_id: 'contact-1',
+      full_name: 'Test Contact',
+      client_id: 'client-1',
+    });
+
+    await getRenderedBentoLayoutProps();
+
+    expect(getClientByIdMock).toHaveBeenCalledWith('client-1');
+    expect(getAllClientsMock).not.toHaveBeenCalled();
+  });
+
   it('keeps PSA contact detail composition for PSA tenants', async () => {
     getCurrentTenantProductMock.mockResolvedValue('psa');
 
@@ -137,5 +161,7 @@ describe('MSP contact detail page product composition', () => {
     expect(getDocumentsByEntityMock).toHaveBeenCalledWith('contact-1', 'contact');
     expect(props.showRelatedWork).toBe(true);
     expect(getContactRelatedWorkMock).toHaveBeenCalledWith('contact-1');
+    expect(checkCurrentUserPermissionMock).toHaveBeenCalledWith('contact', 'update');
+    expect(props.canUpdateContact).toBe(true);
   });
 });

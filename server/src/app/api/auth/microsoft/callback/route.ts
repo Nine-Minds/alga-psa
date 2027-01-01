@@ -27,7 +27,18 @@ import {
   MICROSOFT_EMAIL_OAUTH_SCOPES,
 } from '@alga-psa/shared/services/email/microsoftGraphEndpoints';
 import { EmailWebhookMaintenanceService } from '@alga-psa/shared/services/email/EmailWebhookMaintenanceService';
+import { getNonPublicWebhookUrlReason } from '@alga-psa/shared/services/email/webhookBaseUrl';
 import { randomBytes } from 'crypto';
+import { buildMicrosoftEmailRedirectUri } from '@alga-psa/shared/services/email/microsoftRedirectUris';
+import { resolveMicrosoftOAuthAuthority } from '@alga-psa/shared/services/email/microsoftAuthority';
+import {
+  classifyMicrosoftOAuthFailure,
+  classifySafeMicrosoftOAuthFailure,
+  describeMicrosoftOAuthFailureForMailboxFlow,
+  extractRedirectUriFromDescription,
+  MICROSOFT_OAUTH_FAILURE_ERROR_CODES,
+  toSafeMicrosoftOAuthFailure,
+} from '@alga-psa/shared/services/email/microsoftOAuthErrors';
 import { runMicrosoftOAuthCallbackDiagnostic } from '@alga-psa/shared/services/email/microsoftOAuthCallbackDiagnostic';
 
 export const dynamic = 'force-dynamic';
@@ -295,11 +306,24 @@ export async function GET(request: NextRequest) {
 
       // Callback query values may contain credentials or provider-supplied
       // private details. Retain only coarse diagnostics in application logs.
+      const redirectFailureKind = classifyMicrosoftOAuthFailure({ error, errorDescription });
       console.error('[MS OAuth] OAuth error from Microsoft:', {
         hasProviderError: Boolean(error),
         hasCode: Boolean(code),
         hasState: Boolean(state),
+        aadstsKind: redirectFailureKind,
       });
+      if (redirectFailureKind) {
+        return respondWithPostMessage({
+          type: 'oauth-callback',
+          provider: 'microsoft',
+          success: false,
+          error: MICROSOFT_OAUTH_FAILURE_ERROR_CODES[redirectFailureKind],
+          errorDescription: describeMicrosoftOAuthFailureForMailboxFlow(redirectFailureKind, {
+            redirectUri: extractRedirectUriFromDescription(errorDescription),
+          }),
+        });
+      }
       return respondWithPostMessage({
         type: 'oauth-callback',
         provider: 'microsoft',
@@ -442,10 +466,7 @@ export async function GET(request: NextRequest) {
       }
     }
 
-    // Get OAuth client credentials - prefer server-side NEXTAUTH_URL for hosted detection
     const secretProvider = await getSecretProviderInstance();
-    const nextauthUrl = process.env.NEXTAUTH_URL || (await secretProvider.getAppSecret('NEXTAUTH_URL')) || '';
-    const isHostedFlow = nextauthUrl.startsWith('https://algapsa.com');
     let clientId: string | null = null;
     let clientSecret: string | null = null;
 
@@ -483,18 +504,11 @@ export async function GET(request: NextRequest) {
     clientId = clientId?.trim() || null;
     clientSecret = clientSecret?.trim() || null;
 
-    // Resolve redirect URI with priority:
-    // CRITICAL: The redirect URI MUST match exactly what was used in the authorization URL
-    const hostedRedirect = await secretProvider.getAppSecret('MICROSOFT_REDIRECT_URI');
-    const tenantRedirect = await secretProvider.getTenantSecret(stateContext.tenant, 'microsoft_redirect_uri');
+    // The redirect URI must match the one in the authorization URL exactly. The
+    // initiate routes always record it in the signed state; the default is what
+    // they use when nothing is configured.
     const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || (await secretProvider.getAppSecret('NEXT_PUBLIC_BASE_URL')) || 'http://localhost:3000';
-
-    // Use state-provided redirectUri first (this is what was used in authorization URL)
-    const redirectUri = stateContext.redirectUri || (
-      isHostedFlow
-        ? hostedRedirect
-        : (process.env.MICROSOFT_REDIRECT_URI || tenantRedirect)
-    ) || `${baseUrl}/api/auth/microsoft/callback`;
+    const redirectUri = stateContext.redirectUri || buildMicrosoftEmailRedirectUri(baseUrl);
 
     // Log non-sensitive debug information to help diagnose invalid_client
     const maskedClientId = clientId ? `${clientId.substring(0, 4)}...${clientId.substring(clientId.length - 4)}` : 'null';
@@ -503,7 +517,7 @@ export async function GET(request: NextRequest) {
       clientId: maskedClientId,
       redirectUri,
       stateRedirectUri: stateContext.redirectUri,
-      redirectUriSource: stateContext.redirectUri ? 'state' : 'env_or_tenant'
+      redirectUriSource: stateContext.redirectUri ? 'state' : 'default'
     });
 
     if (!clientId || !clientSecret) {
@@ -524,7 +538,13 @@ export async function GET(request: NextRequest) {
 
     // Exchange authorization code for tokens
     try {
-      const tokenUrl = getMicrosoftTokenUrl('common');
+      // Same authority the authorize step used: derived from the revalidated
+      // issuer (managed -> common, tenant-owned -> profile directory ID).
+      const tokenAuthority = resolveMicrosoftOAuthAuthority({
+        issuerKind: issuerResolution?.issuerKind === 'managed' ? 'platform-managed' : 'tenant-owned',
+        profileTenantId: issuerResolution?.microsoftTenantId,
+      });
+      const tokenUrl = getMicrosoftTokenUrl(tokenAuthority);
       const params = new URLSearchParams({
         client_id: clientId,
         client_secret: clientSecret,
@@ -642,6 +662,36 @@ export async function GET(request: NextRequest) {
                   // Load credentials and authenticated user email before subscription
                   // This ensures mailbox path auto-detection works correctly
                   await adapter.connect();
+
+                  if (adapter.isSharedOrDelegatedMailbox()) {
+                    const reason = 'Shared or delegated mailbox uses polling delivery';
+                    await new EmailWebhookMaintenanceService().usePollingDelivery({
+                      providerId: provider.id,
+                      tenant: provider.tenant,
+                      reason,
+                    });
+                    console.info('[MS OAuth Callback] Shared or delegated mailbox verified; using polling delivery', {
+                      tenant: provider.tenant,
+                      providerId: provider.id,
+                      reason,
+                    });
+                    return;
+                  }
+
+                  const nonPublicReason = getNonPublicWebhookUrlReason(webhookUrl);
+                  if (nonPublicReason) {
+                    await new EmailWebhookMaintenanceService().usePollingDelivery({
+                      providerId: provider.id,
+                      tenant: provider.tenant,
+                      reason: nonPublicReason,
+                    });
+                    console.info('[MS OAuth Callback] Webhook URL is not publicly reachable; using polling delivery', {
+                      tenant: provider.tenant,
+                      providerId: provider.id,
+                      reason: nonPublicReason,
+                    });
+                    return;
+                  }
 
                   // Context logging before attempting subscription
                   const maskedToken = providerConfig.webhook_verification_token
@@ -843,16 +893,20 @@ export async function GET(request: NextRequest) {
         }
       });
     } catch (tokenError: any) {
-      const errorData = tokenError.response?.data || {};
-      const errorMessage = errorData.error_description || errorData.error || tokenError.message;
-      const errorCode = errorData.error || 'token_exchange_failed';
+      // Never log the raw axios error: `config.data` is the urlencoded token
+      // request body and contains client_secret.
+      const safeFailure = toSafeMicrosoftOAuthFailure(tokenError);
+      const errorMessage = safeFailure.errorDescription || safeFailure.error || safeFailure.message || 'Token exchange failed';
+      const errorCode = safeFailure.error || 'token_exchange_failed';
+      const failureKind = classifySafeMicrosoftOAuthFailure(safeFailure);
 
       console.error('[MS OAuth] Failed to exchange authorization code:', {
-        error: errorCode,
-        errorDescription: errorMessage,
-        status: tokenError.response?.status,
-        statusText: tokenError.response?.statusText,
-        requestUrl: tokenError.config?.url,
+        status: safeFailure.status,
+        error: safeFailure.error,
+        errorCodes: safeFailure.errorCodes,
+        errorDescription: safeFailure.errorDescription,
+        traceId: safeFailure.traceId,
+        correlationId: safeFailure.correlationId,
         redirectUri: redirectUri,
         clientId: clientId ? `${clientId.substring(0, 4)}...${clientId.substring(clientId.length - 4)}` : 'null',
         hasCode: !!code,
@@ -860,7 +914,13 @@ export async function GET(request: NextRequest) {
       });
 
       try {
-        await persistProviderError(stateContext, errorCode, errorMessage);
+        await persistProviderError(
+          stateContext,
+          failureKind ? MICROSOFT_OAUTH_FAILURE_ERROR_CODES[failureKind] : errorCode,
+          failureKind
+            ? describeMicrosoftOAuthFailureForMailboxFlow(failureKind, { redirectUri })
+            : errorMessage
+        );
       } catch (persistError: any) {
         console.warn('⚠️ Failed to persist Microsoft OAuth token exchange error:', persistError?.message || persistError);
       }
@@ -869,8 +929,12 @@ export async function GET(request: NextRequest) {
         type: 'oauth-callback',
         provider: 'microsoft',
         success: false,
-        error: errorCode,
-        errorDescription: 'Microsoft authorization failed. Please try again.'
+        error: failureKind ? MICROSOFT_OAUTH_FAILURE_ERROR_CODES[failureKind] : errorCode,
+        errorDescription: failureKind
+          ? describeMicrosoftOAuthFailureForMailboxFlow(failureKind, {
+              redirectUri: extractRedirectUriFromDescription(safeFailure.errorDescription) ?? redirectUri,
+            })
+          : 'Microsoft authorization failed. Please try again.'
       });
     }
   } catch (error: any) {

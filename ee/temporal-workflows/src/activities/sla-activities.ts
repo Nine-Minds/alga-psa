@@ -1,4 +1,4 @@
-import { Context } from '@temporalio/activity';
+import { ApplicationFailure, Context } from '@temporalio/activity';
 import { v4 as uuidv4 } from 'uuid';
 import { tenantDb, withTenantTransactionRetryReadOnly } from '@alga-psa/db';
 import type { Knex } from 'knex';
@@ -7,6 +7,7 @@ import type {
   SlaPauseReason,
 } from '@alga-psa/sla/types';
 import {
+  BusinessHoursScheduleError,
   calculateDeadline,
 } from '@alga-psa/sla/services/businessHoursCalculator';
 import {
@@ -25,11 +26,22 @@ export async function calculateNextWakeTime(input: {
 }): Promise<string> {
   const startTime = new Date(input.currentTime);
   const safeTargetMinutes = Math.max(0, input.targetMinutes);
-  const deadline = calculateDeadline(
-    input.schedule,
-    startTime,
-    safeTargetMinutes
-  );
+  let deadline: Date;
+  try {
+    deadline = calculateDeadline(
+      input.schedule,
+      startTime,
+      safeTargetMinutes
+    );
+  } catch (error) {
+    if (error instanceof BusinessHoursScheduleError) {
+      // An unusable schedule cannot produce a wake time. Retrying cannot help,
+      // and returning any timestamp would make the workflow sleep to it and
+      // record a breach — fail the activity so no false breach is scheduled.
+      throw ApplicationFailure.nonRetryable(error.message, 'sla_schedule_unusable');
+    }
+    throw error;
+  }
   const adjustedDeadline = new Date(
     deadline.getTime() + Math.max(0, input.pauseMinutes) * 60000
   );
@@ -90,6 +102,7 @@ export async function checkAndEscalate(input: {
   ticketId: string;
   phase: 'response' | 'resolution';
   thresholdPercent: number;
+  escalationLevel?: 1 | 2 | 3;
 }): Promise<void> {
   const log = logger();
 
@@ -99,7 +112,8 @@ export async function checkAndEscalate(input: {
         trx,
         input.tenantId,
         input.ticketId,
-        input.thresholdPercent
+        input.thresholdPercent,
+        input.escalationLevel
       );
 
       if (!escalationLevel) {

@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
+import { Dialog, DialogContent, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import UserAndTeamPicker from '@alga-psa/ui/components/UserAndTeamPicker';
@@ -13,6 +13,7 @@ import type { BulkTicketAssignSelection } from '../actions/ticketActions';
 import TicketNotificationSuppressionControl, {
   type TicketNotificationSuppressionValue,
 } from './ticket/TicketNotificationSuppressionControl';
+import { useDefaultNotificationSuppression } from '../lib/notificationSuppressionDefaults';
 
 interface BulkAssignTicketsDialogProps {
   isOpen: boolean;
@@ -44,20 +45,15 @@ export default function BulkAssignTicketsDialog({
   const [teams, setTeams] = useState<ITeam[]>([]);
   const [isLoadingTeams, setIsLoadingTeams] = useState(false);
   const [teamsLoadError, setTeamsLoadError] = useState<string | null>(null);
-  const [notificationSuppression, setNotificationSuppression] = useState<TicketNotificationSuppressionValue>({
-    suppressContactNotifications: false,
-    suppressInternalNotifications: false,
-  });
+  const defaultNotificationSuppression = useDefaultNotificationSuppression();
+  const [notificationSuppression, setNotificationSuppression] = useState<TicketNotificationSuppressionValue>(defaultNotificationSuppression);
 
   useEffect(() => {
     if (!isOpen) return;
     setPickerValue('');
     setPendingTeamId(null);
     setTeamsLoadError(null);
-    setNotificationSuppression({
-      suppressContactNotifications: false,
-      suppressInternalNotifications: false,
-    });
+    setNotificationSuppression(defaultNotificationSuppression());
     let cancelled = false;
     setIsLoadingTeams(true);
     getTeams()
@@ -79,7 +75,7 @@ export default function BulkAssignTicketsDialog({
     return () => {
       cancelled = true;
     };
-  }, [isOpen]);
+  }, [isOpen, defaultNotificationSuppression]);
 
   const assignableTeams = teams.filter((team) => !!team.manager_id);
 
@@ -111,17 +107,17 @@ export default function BulkAssignTicketsDialog({
       isOpen={isOpen}
       onClose={onClose}
       id={`${idPrefix}-dialog`}
-      title={t('bulk.assign.dialogTitle', 'Assign Selected Tickets')}
+      title={t('bulk.assign.dialogTitle', 'Assign selected tickets')}
       className="max-w-md"
     >
       <DialogContent>
         {failed.length > 0 && (
-          <Alert variant="destructive" className="mb-4">
+          <Alert variant="destructive" className="mb-block">
             <AlertDescription>
               <p className="font-medium">
                 {t('bulk.assign.failedHeading', 'The following tickets could not be reassigned:')}
               </p>
-              <ul className="mt-2 space-y-1">
+              <ul className="mt-head space-y-fact">
                 {failed.map((error) => (
                   <li key={error.ticketId}>
                     <span className="font-medium">{error.label ?? error.ticketId}</span>: {error.message}
@@ -132,14 +128,14 @@ export default function BulkAssignTicketsDialog({
           </Alert>
         )}
         {teamsLoadError && (
-          <Alert variant="destructive" className="mb-4">
+          <Alert variant="destructive" className="mb-block">
             <AlertDescription>{teamsLoadError}</AlertDescription>
           </Alert>
         )}
-        <div className="mb-3 text-sm text-gray-600">
+        <div className="mb-block text-sm text-gray-600">
           {t('bulk.assign.message', 'Reassign {{count}} selected ticket(s) to:', { count: ticketCount })}
         </div>
-        <div className="mb-3">
+        <div className="mb-block">
           <UserAndTeamPicker
             id={`${idPrefix}-picker`}
             value={pickerValue}
@@ -156,14 +152,14 @@ export default function BulkAssignTicketsDialog({
           />
         </div>
         {pendingTeamId && (
-          <p className="mb-6 text-xs text-gray-500">
+          <p className="mb-block text-xs text-gray-500">
             {t(
               'bulk.assign.teamHint',
               'The team lead becomes the primary assignee; other team members are added as additional agents.',
             )}
           </p>
         )}
-        <div className="mb-4">
+        <div className="mb-block">
           <TicketNotificationSuppressionControl
             idPrefix={`${idPrefix}-notification-suppression`}
             value={notificationSuppression}
@@ -171,7 +167,7 @@ export default function BulkAssignTicketsDialog({
             disabled={isSubmitting}
           />
         </div>
-        <div className="flex justify-end space-x-2">
+        <DialogFooter>
           <Button id={`${idPrefix}-cancel`} variant="ghost" onClick={onClose} disabled={isSubmitting}>
             {t('actions.cancel', 'Cancel')}
           </Button>
@@ -180,10 +176,10 @@ export default function BulkAssignTicketsDialog({
               ? t('bulk.assign.submitting', 'Reassigning...')
               : t('bulk.assign.confirm', {
                   count: ticketCount,
-                  defaultValue: ticketCount === 1 ? 'Reassign {{count}} Ticket' : 'Reassign {{count}} Tickets',
+                  defaultValue: ticketCount === 1 ? 'Reassign {{count}} ticket' : 'Reassign {{count}} tickets',
                 })}
           </Button>
-        </div>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   );

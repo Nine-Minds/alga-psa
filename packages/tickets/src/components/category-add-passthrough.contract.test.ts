@@ -15,6 +15,6 @@ describe('category picker add-new passthrough contract', () => {
     expect(source).toContain('onAddNew?: () => void;');
     expect(source).toContain('onAddNew={onAddNew}');
     // Label is now i18n-backed; TreeSelect renders the leading "+" as a <Plus/> icon.
-    expect(source).toContain("addNewLabel={t('categoryPicker.addNew', 'Add new category')}");
+    expect(source).toContain("addNewLabel={t('categoryPicker.addNew', 'New category')}");
   });
 });

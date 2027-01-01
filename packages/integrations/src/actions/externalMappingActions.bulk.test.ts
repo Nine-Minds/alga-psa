@@ -8,7 +8,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 type Row = Record<string, any>;
-const store = vi.hoisted(() => ({ mappings: [] as Array<Record<string, any>> }));
+const store = vi.hoisted(() => ({ mappings: [] as Row[], terms: [] as Row[] }));
 const mocks = vi.hoisted(() => ({
   hasPermission: vi.fn(),
   getStoredXeroConnections: vi.fn(),
@@ -19,9 +19,12 @@ const mocks = vi.hoisted(() => ({
   listItems: vi.fn(),
   listAccounts: vi.fn(),
   withTransaction: vi.fn(),
+  lockQboItemTargets: vi.fn(async () => undefined),
 }));
 
 vi.mock('@alga-psa/auth', () => ({
+  localizeActionError: async (error: Row) => error.messageKey === 'features/billing:namedTerms.incompatible'
+    ? { ...error, actionError: 'La règle associée est différente ou inconnue.' } : error,
   withAuth: (fn: (...args: any[]) => any) => async (...args: any[]) => fn(...args),
 }));
 vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: mocks.hasPermission }));
@@ -62,6 +65,7 @@ vi.mock('@alga-psa/db', () => {
       whereRaw(sql: string, bindings: unknown[] = []) { raws.push({ sql, bindings }); return builder; },
       async first() {
         if (name === 'service_catalog') return { service_id: 'exists' };
+        if (name === 'tenant_payment_terms') return store.terms.find(term => filters.every(f => matchesAll(term, f)));
         if (flags.notNull) return undefined; // no tombstones in this fake
         return store.mappings.find((m) =>
           filters.every((f) => matchesAll(m, f)) &&
@@ -90,13 +94,14 @@ vi.mock('@alga-psa/db', () => {
     createTenantKnex: vi.fn(async () => ({ knex: {} })),
     lockInvoiceForExternalSync: vi.fn(),
     lockInvoicesForExternalSync: vi.fn(),
+    lockQboItemTargets: mocks.lockQboItemTargets,
     tenantDb: () => ({ table }),
     withTransaction: mocks.withTransaction,
     writeAccountingAudit: vi.fn(async () => undefined),
   };
 });
 
-import { createExternalEntityMappings } from './externalMappingActions';
+import { createExternalEntityMappings, getMappingPaymentTerms } from './externalMappingActions';
 
 const realm = 'xero-org-1';
 const row = (id: string, external: string, kind: 'item' | 'account') => ({
@@ -113,6 +118,7 @@ const call = (rows: any[]) =>
 beforeEach(() => {
   vi.clearAllMocks();
   store.mappings = [];
+  store.terms = [];
   mocks.hasPermission.mockResolvedValue(true);
   mocks.getStoredXeroConnections.mockResolvedValue({
     'conn-1': { connectionId: 'conn-1', xeroTenantId: realm },
@@ -138,6 +144,16 @@ beforeEach(() => {
   mocks.withTransaction.mockImplementation(async (_knex: unknown, cb: any) =>
     cb({ raw: vi.fn(async () => undefined) })
   );
+});
+
+it('returns the localized mapping permission key when the term catalog is denied', async () => {
+  mocks.hasPermission.mockResolvedValue(false);
+  const result = await (getMappingPaymentTerms as any)({ user_id: 'u' }, { tenant: 't1' });
+  expect(mocks.hasPermission).toHaveBeenCalledWith({ user_id: 'u' }, 'accounting_integrations', 'catalog_read', expect.anything());
+  expect(result).toMatchObject({
+    permissionError: expect.any(String),
+    messageKey: 'msp/integrations:errors.mappings.viewPermission',
+  });
 });
 
 describe('createExternalEntityMappings', () => {
@@ -237,6 +253,53 @@ describe('createExternalEntityMappings', () => {
     expect(mocks.listItems).toHaveBeenCalledTimes(2);
   });
 
+  it('keeps a localized payment term conflict and continues with compatible rows', async () => {
+    mocks.qboRead.mockResolvedValue({ Type: 'STANDARD', DueDays: 30 });
+    const results = await call(['net_14', 'net_30'].map(id => ({
+      integration_type: 'quickbooks_online', alga_entity_type: 'payment_term',
+      alga_entity_id: id, external_entity_id: '30', external_realm_id: 'qbo-realm',
+    })));
+    expect(results).toMatchObject([
+      { alga_entity_id: 'net_14', ok: false, messageKey: 'features/billing:namedTerms.incompatible',
+        error: 'La règle associée est différente ou inconnue.' },
+      { alga_entity_id: 'net_30', ok: true, mapping: { metadata: { paymentTermRule: { kind: 'days', days: 30 } } } },
+    ]);
+    expect(store.mappings).toHaveLength(1);
+  });
+
+  it('maps a built-in and a custom term with the same rule to one QuickBooks term', async () => {
+    const id = '5af55ee8-717a-466d-a1e6-d9be5f712fd6';
+    store.terms.push({ payment_term_id: id, name: 'Thirty days', is_active: true, kind: 'days', days: 30 });
+    mocks.qboRead.mockResolvedValue({ Type: 'STANDARD', DueDays: 30 });
+    const results = await call(['net_30', id].map(alga_entity_id => ({
+      integration_type: 'quickbooks_online', alga_entity_type: 'payment_term',
+      alga_entity_id, external_entity_id: '30', external_realm_id: 'qbo-realm',
+    })));
+    expect(results).toMatchObject([{ ok: true }, { ok: true }]);
+    expect(store.mappings.map(m => m.external_entity_id)).toEqual(['30', '30']);
+  });
+
+  it('saves the following-month rule only for the same QuickBooks day with zero cutoff', async () => {
+    const id = '5af55ee8-717a-466d-a1e6-d9be5f712fd6';
+    const rule = { kind: 'next_month_day', days: 1 };
+    store.terms.push({ payment_term_id: id, name: 'First of next month', is_active: true, ...rule });
+    const mapping = {
+      integration_type: 'quickbooks_online', alga_entity_type: 'payment_term',
+      alga_entity_id: id, external_entity_id: '43', external_realm_id: 'qbo-realm',
+    };
+    const dateDriven = { Type: 'DATE_DRIVEN', DayOfMonthDue: 1, DueNextMonthDays: 0 };
+    const conflict = { ok: false, messageKey: 'features/billing:namedTerms.incompatible' };
+    mocks.qboRead.mockResolvedValue({ Type: 'STANDARD', DueDays: 15 });
+    expect(await call([{ ...mapping, alga_entity_id: 'net_30' }])).toMatchObject([conflict]);
+    mocks.qboRead.mockResolvedValue({ ...dateDriven, DueNextMonthDays: 3 });
+    expect(await call([mapping])).toMatchObject([conflict]);
+    mocks.qboRead.mockResolvedValue({ ...dateDriven, DayOfMonthDue: 2 });
+    expect(await call([mapping])).toMatchObject([conflict]);
+    mocks.qboRead.mockResolvedValue(dateDriven);
+    expect(await call([mapping])).toMatchObject([{ ok: true }]);
+    expect(store.mappings).toMatchObject([{ ...mapping, metadata: { paymentTermRule: rule } }]);
+  });
+
   it('creates the QBO client once per batch and keeps per-row existence errors', async () => {
     const qbo = (id: string, ext: string) => ({
       integration_type: 'quickbooks_online',
@@ -251,6 +314,19 @@ describe('createExternalEntityMappings', () => {
     expect(results[1].error).toMatch(/QuickBooks Item missing does not exist/);
     expect(mocks.qboCreate).toHaveBeenCalledTimes(1);
     expect(mocks.qboRead).toHaveBeenCalledTimes(3);
+    // Each QBO service row serializes on its own item target before the
+    // existence check, so item import never decides over a stale set.
+    expect(mocks.lockQboItemTargets.mock.calls.map((c: any[]) => [c[1], c[2]])).toEqual([
+      ['t1', [{ realm: 'qbo-realm', itemId: '10' }]],
+      ['t1', [{ realm: 'qbo-realm', itemId: 'missing' }]],
+      ['t1', [{ realm: 'qbo-realm', itemId: '12' }]],
+    ]);
+  });
+
+  it('does not take the QBO item-target lock for Xero rows', async () => {
+    const results = await call([row('svc-a', 'B', 'item'), row('svc-b', '200', 'account')]);
+    expect(results.map((r: any) => r.ok)).toEqual([true, true]);
+    expect(mocks.lockQboItemTargets).not.toHaveBeenCalled();
   });
 
   it('returns an empty result for an empty batch', async () => {

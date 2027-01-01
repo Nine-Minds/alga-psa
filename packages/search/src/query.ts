@@ -2,10 +2,17 @@ import type { Knex } from 'knex';
 
 import { tenantDb } from '@alga-psa/db';
 import { aclPredicateSql, type SearchAclPrincipal } from './acl';
+import { projectServiceRequestSearchIndex, SERVICE_REQUEST_SEARCH_TYPE, withServiceRequestSearchProjection } from './serviceRequestSearchAccess';
 import type { SearchObjectType } from '@alga-psa/types';
+import { restrictTicketOriginSearch } from './sql';
 
 const MAX_SEARCH_QUERY_CHARS = 200;
 const IDENTIFIER_QUERY_PATTERN = /^[A-Z]+-?\d+$/i;
+// LEVERAGE: pattern search-identifier-derivation — same partial first-chunk identifier derivation as
+// shared/ticketClients/searchIdentifier.ts (list searches). Global search also keeps this for
+// `normalized`/`isIdentifierLike` semantics, and its LIKE q.identifier || '%' still widens a full
+// hyphenated number (ALGA-2026-0002826 -> alga-2026%). Left unchanged here; migrate when global search
+// semantics are revisited.
 const IDENTIFIER_TOKEN_PATTERN = /\b[A-Z]+-?\d+\b/i;
 const HEADLINE_START_SENTINEL = '__SEARCH_MARK_START__';
 const HEADLINE_STOP_SENTINEL = '__SEARCH_MARK_STOP__';
@@ -58,6 +65,8 @@ export interface SearchQueryOptions {
   sort?: 'relevance' | 'recent';
   includeSnippets?: boolean;
   acl?: SearchAclPrincipal;
+  /** Fixed relevance time shared by a result page and its continuation cursor. */
+  rankingAsOf?: string | Date;
   /**
    * Admitted, redacted relation standing in for the tenant's raw `app_search_index`.
    * Ranking, pagination, counts and typeahead all read this one relation, so a masked
@@ -72,6 +81,8 @@ export interface SearchIndexHit {
   parentType?: SearchObjectType;
   parentId?: string;
   title: string;
+  /** A field policy hides the title, so `title` is a neutral English fallback. */
+  titleHidden?: boolean;
   subtitle?: string;
   url: string;
   score: number;
@@ -85,7 +96,7 @@ interface SearchIndexHitRow {
   object_id: string;
   parent_type: SearchObjectType | null;
   parent_id: string | null;
-  title: string;
+  title: string | null;
   subtitle: string | null;
   url: string;
   score: number | string;
@@ -98,6 +109,7 @@ interface SearchCursorPayload {
   score: number;
   updatedAt: string;
   objectId: string;
+  rankingAsOf?: string;
 }
 
 function scopedSearchIndexSql(knex: Knex, tenant: string, override?: SearchQueryOptions['searchIndex']): { sql: string; bindings: Knex.RawBinding[] } {
@@ -144,7 +156,7 @@ function normalizeLimit(limit: number | undefined): number {
   if (!Number.isFinite(parsed)) {
     return 30;
   }
-  return Math.max(1, Math.min(Math.floor(parsed), 100));
+  return Math.max(1, Math.min(Math.floor(parsed), 101));
 }
 
 function normalizeOffset(offset: number | undefined): number {
@@ -222,7 +234,8 @@ function toSearchHit(row: SearchIndexHitRow): SearchIndexHit {
     id: row.object_id,
     parentType: row.parent_type ?? undefined,
     parentId: row.parent_id ?? undefined,
-    title: row.title,
+    title: row.title ?? 'Service request',
+    ...(row.title === null ? { titleHidden: true } : {}),
     subtitle: row.subtitle ?? undefined,
     url: row.url,
     score: Number(row.score) || 0,
@@ -232,11 +245,13 @@ function toSearchHit(row: SearchIndexHitRow): SearchIndexHit {
   };
 }
 
-export function encodeSearchCursor(hit: Pick<SearchIndexHit, 'score' | 'updatedAt' | 'id'>): string {
+export function encodeSearchCursor(hit: Pick<SearchIndexHit, 'score' | 'updatedAt' | 'id'>, rankingAsOf?: string | Date): string {
+  const asOf = rankingAsOf instanceof Date ? rankingAsOf.toISOString() : rankingAsOf;
   const payload: SearchCursorPayload = {
     score: hit.score,
     updatedAt: hit.updatedAt.toISOString(),
     objectId: hit.id,
+    ...(asOf ? { rankingAsOf: asOf } : {}),
   };
   return Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
 }
@@ -262,33 +277,122 @@ export function decodeSearchCursor(cursor: string | undefined): SearchCursorPayl
     if (!Number.isFinite(updatedAt.getTime())) {
       throw new Error('Invalid cursor timestamp');
     }
+    const rankingAsOf = decoded.rankingAsOf === undefined ? undefined : new Date(decoded.rankingAsOf);
+    if (rankingAsOf && !Number.isFinite(rankingAsOf.getTime())) throw new Error('Invalid cursor ranking timestamp');
 
     return {
       score: decoded.score,
       updatedAt: updatedAt.toISOString(),
       objectId: decoded.objectId,
+      ...(rankingAsOf ? { rankingAsOf: rankingAsOf.toISOString() } : {}),
     };
   } catch (error) {
     throw new SearchQueryError('invalid_cursor', 'Search cursor is invalid');
   }
 }
 
-export async function runSearchQuery(options: SearchQueryOptions): Promise<SearchIndexHit[]> {
-  const parsed = parseQuery(options.query);
+type SqlFragment = { sql: string; bindings: Knex.RawBinding[] };
+
+/**
+ * The `q` and `matched` CTEs every search statement starts from: `matched` is each index row of an
+ * allowed type that the principal may see and the query matches. Ranking, pagination, counts and
+ * typeahead all read `matched`, so they cannot disagree about which rows exist. `matched` is NOT
+ * MATERIALIZED: a statement that reads it twice (a page and its counts) gets each read planned
+ * against the index, as two separate statements would.
+ */
+function matchedRelationSql(
+  options: Pick<SearchQueryOptions, 'knex' | 'tenant' | 'allowedTypes' | 'acl' | 'searchIndex' | 'rankingAsOf' | 'cursor'>,
+  parsed: ParsedSearchQuery,
+  index: SqlFragment,
+  serviceRequestIndexProjected: boolean,
+): SqlFragment {
+  const aclPredicate = options.acl
+    ? aclPredicateSql(options.acl, serviceRequestIndexProjected)
+    : { sql: "s.object_type <> 'service_request_submission'", bindings: [] };
+  // A principal nobody ran `prepareSearchVisibility` on carries no ticket read policy, so it reads
+  // no ticket rows. Omitting `acl` altogether is trusted internal use.
+  const sourcePredicate = options.acl
+    ? options.acl.sourceVisibility?.sql ?? "s.object_type NOT IN ('ticket', 'ticket_comment')"
+    : 'TRUE';
+  const searchIndex = restrictTicketOriginSearch(index, options.acl?.canSearchTicketOrigins === true);
+
+  return {
+    sql: `
+      q AS (
+        SELECT
+          websearch_to_tsquery('english', ?) AS tsq,
+          CASE WHEN ?::text IS NULL THEN NULL ELSE to_tsquery('english', ?::text) END AS prefix_tsq,
+          ?::text AS raw,
+          ?::text AS identifier,
+          ?::timestamptz AS ranked_at
+      ),
+      matched AS NOT MATERIALIZED (
+        SELECT s.*
+        FROM ${searchIndex.sql}
+        CROSS JOIN q
+        WHERE s.object_type = ANY(?::text[])
+          AND ${aclPredicate.sql}
+          AND ${sourcePredicate}
+          AND (
+            s.search_vector @@ q.tsq
+            OR (q.prefix_tsq IS NOT NULL AND s.search_vector @@ q.prefix_tsq)
+            OR s.title ILIKE '%' || q.raw || '%'
+            OR coalesce(s.subtitle, '') ILIKE '%' || q.raw || '%'
+            OR s.title % q.raw
+            OR coalesce(s.subtitle, '') % q.raw
+            OR (
+              q.identifier IS NOT NULL
+              AND lower(coalesce(s.metadata->>'identifier', '')) = q.identifier
+            )
+            OR (
+              q.identifier IS NOT NULL
+              AND lower(coalesce(s.metadata->>'identifier', '')) LIKE q.identifier || '%'
+            )
+          )
+      )
+    `,
+    bindings: [
+      parsed.raw,
+      parsed.prefixTsquery,
+      parsed.prefixTsquery,
+      parsed.raw,
+      parsed.identifier ?? null,
+      options.rankingAsOf ?? decodeSearchCursor(options.cursor)?.rankingAsOf ?? new Date().toISOString(),
+      ...searchIndex.bindings,
+      options.allowedTypes,
+      ...aclPredicate.bindings,
+      ...(options.acl?.sourceVisibility?.bindings ?? []),
+    ] as Knex.RawBinding[],
+  };
+}
+
+async function queryMatched<T>(
+  options: SearchQueryOptions,
+  parsed: ParsedSearchQuery,
+  statement: (matched: SqlFragment) => SqlFragment,
+): Promise<T> {
+  const index = scopedSearchIndexSql(options.knex, options.tenant, options.searchIndex);
+  const access = options.acl?.tenant === options.tenant && options.allowedTypes.includes(SERVICE_REQUEST_SEARCH_TYPE)
+    ? options.acl?.serviceRequestSearch
+    : undefined;
+  const run = async (knex: Knex, projectedTable?: string): Promise<T> => {
+    const projected = access ? projectServiceRequestSearchIndex(index, access, projectedTable) : index;
+    const { sql, bindings } = statement(matchedRelationSql(options, parsed, projected, access !== undefined));
+    return (await knex.raw(sql, bindings)) as T;
+  };
+  return access ? withServiceRequestSearchProjection(options.knex, access, run) : run(options.knex);
+}
+
+/** The `ranked` CTE (score and snippet over `matched`) and the `page` CTE (cursor, order, limit). */
+function rankedPageSql(
+  options: Pick<SearchQueryOptions, 'limit' | 'offset' | 'cursor' | 'sort' | 'includeSnippets'>,
+): SqlFragment & { orderBySql: string } {
   const limit = normalizeLimit(options.limit);
   const cursor = decodeSearchCursor(options.cursor);
   const offset = cursor ? 0 : normalizeOffset(options.offset);
   const includeSnippets = options.includeSnippets ?? true;
   const sort = options.sort ?? 'relevance';
 
-  if (options.allowedTypes.length === 0) {
-    return [];
-  }
-
-  const aclPredicate = options.acl
-    ? aclPredicateSql(options.acl)
-    : { sql: 'TRUE', bindings: [] };
-  const searchIndex = scopedSearchIndexSql(options.knex, options.tenant, options.searchIndex);
   const cursorPredicateSql = sort === 'recent'
     ? `
         ?::timestamptz IS NULL
@@ -341,15 +445,9 @@ export async function runSearchQuery(options: SearchQueryOptions): Promise<Searc
       `
     : 'NULL AS snippet';
 
-  const result = await options.knex.raw<{ rows: SearchIndexHitRow[] }>(
-    `
-      WITH q AS (
-        SELECT
-          websearch_to_tsquery('english', ?) AS tsq,
-          CASE WHEN ?::text IS NULL THEN NULL ELSE to_tsquery('english', ?::text) END AS prefix_tsq,
-          ?::text AS raw,
-          ?::text AS identifier
-      ),
+  return {
+    orderBySql,
+    sql: `
       ranked AS (
         SELECT
           s.object_type,
@@ -379,55 +477,108 @@ export async function runSearchQuery(options: SearchQueryOptions): Promise<Searc
                   ) * 0.4
               )
               * GREATEST(
-                  exp(-EXTRACT(epoch FROM (now() - s.source_updated_at)) / (90 * 86400)),
+                  exp(-EXTRACT(epoch FROM (q.ranked_at - s.source_updated_at)) / (90 * 86400)),
                   0.05
                 )
             )
           END AS score
-        FROM ${searchIndex.sql}
+        FROM matched s
         CROSS JOIN q
-        WHERE s.object_type = ANY(?::text[])
-          AND ${aclPredicate.sql}
-          AND (
-            s.search_vector @@ q.tsq
-            OR (q.prefix_tsq IS NOT NULL AND s.search_vector @@ q.prefix_tsq)
-            OR s.title ILIKE '%' || q.raw || '%'
-            OR coalesce(s.subtitle, '') ILIKE '%' || q.raw || '%'
-            OR s.title % q.raw
-            OR coalesce(s.subtitle, '') % q.raw
-            OR (
-              q.identifier IS NOT NULL
-              AND lower(coalesce(s.metadata->>'identifier', '')) = q.identifier
-            )
-            OR (
-              q.identifier IS NOT NULL
-              AND lower(coalesce(s.metadata->>'identifier', '')) LIKE q.identifier || '%'
-            )
-          )
+      ),
+      page AS (
+        SELECT *
+        FROM ranked
+        WHERE (${cursorPredicateSql})
+        ORDER BY ${orderBySql}
+        LIMIT ?
+        OFFSET ?
       )
-      SELECT *
-      FROM ranked
-      WHERE (${cursorPredicateSql})
-      ORDER BY ${orderBySql}
-      LIMIT ?
-      OFFSET ?
     `,
-    [
-      parsed.raw,
-      parsed.prefixTsquery,
-      parsed.prefixTsquery,
-      parsed.raw,
-      parsed.identifier ?? null,
-      ...searchIndex.bindings,
-      options.allowedTypes,
-      ...aclPredicate.bindings,
-      ...cursorBindings,
-      limit,
-      offset,
-    ] as Knex.RawBinding[],
-  );
+    bindings: [...cursorBindings, limit, offset] as Knex.RawBinding[],
+  };
+}
+
+function toTypeCounts(rows: Array<{ object_type: SearchObjectType; total: string | number }>): Record<SearchObjectType, number> {
+  const counts = {} as Record<SearchObjectType, number>;
+  for (const row of rows) {
+    counts[row.object_type] = Number(row.total);
+  }
+  return counts;
+}
+
+export async function runSearchQuery(options: SearchQueryOptions): Promise<SearchIndexHit[]> {
+  const parsed = parseQuery(options.query);
+  const rankingAsOf = options.rankingAsOf ?? decodeSearchCursor(options.cursor)?.rankingAsOf ?? new Date().toISOString();
+  const page = rankedPageSql(options);
+
+  if (options.allowedTypes.length === 0) {
+    return [];
+  }
+
+  const result = await queryMatched<{ rows: SearchIndexHitRow[] }>({ ...options, rankingAsOf }, parsed, matched => ({
+    sql: `
+      WITH ${matched.sql},
+      ${page.sql}
+      SELECT *
+      FROM page
+      ORDER BY ${page.orderBySql}
+    `,
+    bindings: [...matched.bindings, ...page.bindings],
+  }));
 
   return result.rows.map(toSearchHit);
+}
+
+export interface SearchPage {
+  hits: SearchIndexHit[];
+  /** Matches per type over the whole result set, not just this page. */
+  countsByType: Record<SearchObjectType, number>;
+}
+
+/**
+ * One page of hits and the per-type match counts, read from one `matched` relation in one
+ * statement. The full search answers both on every request; asking separately would cost a
+ * second round trip that re-derives the same relation.
+ */
+export async function runSearchPage(options: SearchQueryOptions): Promise<SearchPage> {
+  const parsed = parseQuery(options.query);
+  const rankingAsOf = options.rankingAsOf ?? decodeSearchCursor(options.cursor)?.rankingAsOf ?? new Date().toISOString();
+  const page = rankedPageSql(options);
+
+  if (options.allowedTypes.length === 0) {
+    return { hits: [], countsByType: {} as Record<SearchObjectType, number> };
+  }
+
+  const result = await queryMatched<{
+    rows: Array<{
+      hits: SearchIndexHitRow[] | string | null;
+      counts: Array<{ object_type: SearchObjectType; total: string | number }> | string | null;
+    }>;
+  }>({ ...options, rankingAsOf }, parsed, matched => ({
+    sql: `
+      WITH ${matched.sql},
+      ${page.sql},
+      counts AS (
+        SELECT object_type, count(*)::bigint AS total
+        FROM matched
+        GROUP BY object_type
+      )
+      SELECT
+        (SELECT coalesce(json_agg(page ORDER BY ${page.orderBySql}), '[]'::json) FROM page) AS hits,
+        (SELECT coalesce(json_agg(counts), '[]'::json) FROM counts) AS counts
+    `,
+    bindings: [...matched.bindings, ...page.bindings],
+  }));
+
+  const row = result.rows[0];
+  const hits = parseJsonColumn<SearchIndexHitRow[]>(row?.hits) ?? [];
+  const counts = parseJsonColumn<Array<{ object_type: SearchObjectType; total: string | number }>>(row?.counts) ?? [];
+  return { hits: hits.map(toSearchHit), countsByType: toTypeCounts(counts) };
+}
+
+function parseJsonColumn<T>(value: T | string | null | undefined): T | undefined {
+  if (value === null || value === undefined) return undefined;
+  return typeof value === 'string' ? (JSON.parse(value) as T) : value;
 }
 
 export async function runSearchTypeaheadQuery(
@@ -444,66 +595,22 @@ export async function countSearchMatchesByType(
   options: Omit<SearchQueryOptions, 'limit' | 'offset' | 'cursor' | 'sort' | 'includeSnippets'>,
 ): Promise<Record<SearchObjectType, number>> {
   const parsed = parseQuery(options.query);
-  const empty = {} as Record<SearchObjectType, number>;
 
   if (options.allowedTypes.length === 0) {
-    return empty;
+    return {} as Record<SearchObjectType, number>;
   }
 
-  const aclPredicate = options.acl
-    ? aclPredicateSql(options.acl)
-    : { sql: 'TRUE', bindings: [] };
-  const searchIndex = scopedSearchIndexSql(options.knex, options.tenant, options.searchIndex);
-
-  const result = await options.knex.raw<{ rows: Array<{ object_type: SearchObjectType; total: string | number }> }>(
-    `
-      WITH q AS (
-        SELECT
-          websearch_to_tsquery('english', ?) AS tsq,
-          CASE WHEN ?::text IS NULL THEN NULL ELSE to_tsquery('english', ?::text) END AS prefix_tsq,
-          ?::text AS raw,
-          ?::text AS identifier
-      )
-      SELECT s.object_type, count(*)::bigint AS total
-      FROM ${searchIndex.sql}
-      CROSS JOIN q
-      WHERE s.object_type = ANY(?::text[])
-        AND ${aclPredicate.sql}
-        AND (
-          s.search_vector @@ q.tsq
-          OR (q.prefix_tsq IS NOT NULL AND s.search_vector @@ q.prefix_tsq)
-          OR s.title ILIKE '%' || q.raw || '%'
-          OR coalesce(s.subtitle, '') ILIKE '%' || q.raw || '%'
-          OR s.title % q.raw
-          OR coalesce(s.subtitle, '') % q.raw
-          OR (
-            q.identifier IS NOT NULL
-            AND lower(coalesce(s.metadata->>'identifier', '')) = q.identifier
-          )
-          OR (
-            q.identifier IS NOT NULL
-            AND lower(coalesce(s.metadata->>'identifier', '')) LIKE q.identifier || '%'
-          )
-        )
-      GROUP BY s.object_type
+  const result = await queryMatched<{ rows: Array<{ object_type: SearchObjectType; total: string | number }> }>(options, parsed, matched => ({
+    sql: `
+      WITH ${matched.sql}
+      SELECT object_type, count(*)::bigint AS total
+      FROM matched
+      GROUP BY object_type
     `,
-    [
-      parsed.raw,
-      parsed.prefixTsquery,
-      parsed.prefixTsquery,
-      parsed.raw,
-      parsed.identifier ?? null,
-      ...searchIndex.bindings,
-      options.allowedTypes,
-      ...aclPredicate.bindings,
-    ] as Knex.RawBinding[],
-  );
+    bindings: matched.bindings,
+  }));
 
-  const counts = {} as Record<SearchObjectType, number>;
-  for (const row of result.rows) {
-    counts[row.object_type] = Number(row.total);
-  }
-  return counts;
+  return toTypeCounts(result.rows);
 }
 
 export async function countSearchMatches(
@@ -515,53 +622,14 @@ export async function countSearchMatches(
     return 0;
   }
 
-  const aclPredicate = options.acl
-    ? aclPredicateSql(options.acl)
-    : { sql: 'TRUE', bindings: [] };
-  const searchIndex = scopedSearchIndexSql(options.knex, options.tenant, options.searchIndex);
-
-  const result = await options.knex.raw<{ rows: Array<{ total: string | number }> }>(
-    `
-      WITH q AS (
-        SELECT
-          websearch_to_tsquery('english', ?) AS tsq,
-          CASE WHEN ?::text IS NULL THEN NULL ELSE to_tsquery('english', ?::text) END AS prefix_tsq,
-          ?::text AS raw,
-          ?::text AS identifier
-      )
+  const result = await queryMatched<{ rows: Array<{ total: string | number }> }>(options, parsed, matched => ({
+    sql: `
+      WITH ${matched.sql}
       SELECT count(*)::bigint AS total
-      FROM ${searchIndex.sql}
-      CROSS JOIN q
-      WHERE s.object_type = ANY(?::text[])
-        AND ${aclPredicate.sql}
-        AND (
-          s.search_vector @@ q.tsq
-          OR (q.prefix_tsq IS NOT NULL AND s.search_vector @@ q.prefix_tsq)
-          OR s.title ILIKE '%' || q.raw || '%'
-          OR coalesce(s.subtitle, '') ILIKE '%' || q.raw || '%'
-          OR s.title % q.raw
-          OR coalesce(s.subtitle, '') % q.raw
-          OR (
-            q.identifier IS NOT NULL
-            AND lower(coalesce(s.metadata->>'identifier', '')) = q.identifier
-          )
-          OR (
-            q.identifier IS NOT NULL
-            AND lower(coalesce(s.metadata->>'identifier', '')) LIKE q.identifier || '%'
-          )
-        )
+      FROM matched
     `,
-    [
-      parsed.raw,
-      parsed.prefixTsquery,
-      parsed.prefixTsquery,
-      parsed.raw,
-      parsed.identifier ?? null,
-      ...searchIndex.bindings,
-      options.allowedTypes,
-      ...aclPredicate.bindings,
-    ] as Knex.RawBinding[],
-  );
+    bindings: matched.bindings,
+  }));
 
   return Number(result.rows[0]?.total ?? 0);
 }

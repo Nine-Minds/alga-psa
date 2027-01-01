@@ -1,9 +1,10 @@
 /**
- * Compile-only SQL-shape test (no DB): the completed-payments aggregate must be
+ * Compile-only SQL-shape test (no DB): the net-payments aggregate must be
  * joined on `tenant` as well as `invoice_id`. Citus can only push the join down
  * to a single shard when the distribution key is part of it — without it the
  * query reaches for a connection on another node mid-transaction, which is how
  * the client screen's invoice lists started failing in production (2026-10).
+ *
  */
 import { describe, expect, it, vi } from 'vitest';
 import knexFactory from 'knex';
@@ -21,16 +22,23 @@ vi.mock('@alga-psa/auth', () => ({
 
 vi.mock('@alga-psa/db', () => ({
   createTenantKnex: createTenantKnexMock,
+  resolveEffectiveTimeZone: async () => 'America/New_York',
+  localDateForInstant: () => '2026-12-06',
   withTransaction: async (db: unknown, callback: (trx: unknown) => Promise<unknown>) => callback(db),
   tenantDb: () => {
     throw new Error('internal callers must not take the portal path');
   },
 }));
 
+// Client scope is not under test here (it is covered against a real database); a subject nothing narrows.
+vi.mock('../../lib/reports/clientScope/reportClientScope', () => ({
+  resolveReportClientScope: async () => ({ narrowed: false, permitsClient: async () => true }),
+}));
+
 import { getRecentClientInvoices } from './getRecentClientInvoices';
 
 describe('getRecentClientInvoices SQL shape', () => {
-  it('joins the completed-payments aggregate on the tenant distribution key', async () => {
+  it('joins the net-payments aggregate on the tenant distribution key', async () => {
     const knex = knexFactory({ client: 'pg' });
     const statements: string[] = [];
     (knex.client as any).runner = (builder: any) => ({
@@ -50,6 +58,8 @@ describe('getRecentClientInvoices SQL shape', () => {
     expect(invoices).toContain('"ip"."tenant" = "i"."tenant"');
     // The aggregate can only be joined on the key if it carries it.
     expect(invoices).toContain('group by "tenant", "invoice_id"');
+    expect(invoices).toContain('payment_date < ((?::date + 1)::timestamp AT TIME ZONE');
+    expect(invoices).toContain('"status" = ? or ("status" in (?, ?) and "amount" < ?)');
 
     log.mockRestore();
   });

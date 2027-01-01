@@ -1,7 +1,13 @@
 import type { Knex } from 'knex';
 import User from '@alga-psa/db/models/user';
+import { isMspPrincipalUserType } from '@alga-psa/types';
 import { tenantDb } from '@alga-psa/db';
 import { isPermissionSubset } from './permissionSubset';
+
+export class MspRoleGrantDeniedError extends Error {
+  readonly statusCode = 403;
+  readonly code = 'FORBIDDEN';
+}
 
 /**
  * Resolve grants from tenant-owned role data and prevent an actor from giving
@@ -11,21 +17,34 @@ export async function assertMspRoleGrantsWithinActorPermissions(
   actorUserId: string,
   tenant: string,
   db: Knex | Knex.Transaction,
-  roleIds: string[],
+  roleIds: readonly string[],
+  targetUserId?: string,
 ): Promise<void> {
   if (roleIds.length === 0) return;
 
   const scopedDb = tenantDb(db, tenant);
+  const currentRoles = targetUserId
+    ? new Set(await scopedDb.table('user_roles').where({ user_id: targetUserId }).pluck('role_id'))
+    : new Set<string>();
+  const newRoleIds = [...new Set(roleIds)].filter((id) => !currentRoles.has(id));
+  if (newRoleIds.length === 0) return;
+
   const roles = await scopedDb.table('roles')
-    .whereIn('role_id', [...new Set(roleIds)])
+    .whereIn('role_id', newRoleIds)
     .select('role_id', 'msp');
-  if (roles.length !== new Set(roleIds).size) {
+  if (roles.length !== newRoleIds.length) {
     throw new Error('Invalid role');
   }
   const mspRoleIds = roles.filter((role) => role.msp).map((role) => role.role_id);
   if (mspRoleIds.length === 0) return;
 
-  const actorRoles = await User.getUserRolesWithPermissions(db, actorUserId);
+  const actor = actorUserId && await scopedDb.table('users')
+    .where({ user_id: actorUserId, is_inactive: false })
+    .first('user_type');
+  if (!actor || !isMspPrincipalUserType(actor.user_type)) {
+    throw new MspRoleGrantDeniedError('Permission denied: MSP role grants require an active MSP principal');
+  }
+  const actorRoles = await User.getUserRolesWithPermissions(db, actorUserId, tenant);
   const actorPermissions = new Set(
     actorRoles
       .filter((role) => role.msp)
@@ -45,6 +64,6 @@ export async function assertMspRoleGrantsWithinActorPermissions(
     (permission) => `${permission.resource}:${permission.action}`,
   );
   if (!isPermissionSubset(targetPermissionKeys, actorPermissions)) {
-    throw new Error('Permission denied: Cannot assign an MSP role with permissions you do not hold');
+    throw new MspRoleGrantDeniedError('Permission denied: Cannot assign an MSP role with permissions you do not hold');
   }
 }

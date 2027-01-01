@@ -4,8 +4,10 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
-import { Card, CardContent } from '@alga-psa/ui/components/Card';
+import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
+import { SettingsField, SettingsPart, SettingsRow, SettingsSection } from '@alga-psa/ui/components/SettingsSection';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { DeleteEntityDialog } from '@alga-psa/ui';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
@@ -18,7 +20,7 @@ import {
   DropdownMenuContent,
   DropdownMenuItem
 } from '@alga-psa/ui/components/DropdownMenu';
-import { Search, MoreVertical, Pencil, Trash2, Eye, EyeOff } from 'lucide-react';
+import { MoreVertical, Pencil, Trash2, Eye, EyeOff } from 'lucide-react';
 import ClientUserDetails from './ClientUserDetails';
 import {
   getCurrentUser,
@@ -43,15 +45,19 @@ import { useDrawer } from "@alga-psa/ui";
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { ColumnDefinition } from '@alga-psa/types';
 import CustomSelect, { SelectOption } from '@alga-psa/ui/components/CustomSelect';
-import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { preCheckDeletion } from '@alga-psa/auth/lib/preCheckDeletion';
+import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
+import { useListController } from '@alga-psa/ui/hooks/useListController';
+import { Checkbox } from '@alga-psa/ui/components/Checkbox';
+import { RadioGroup } from '@alga-psa/ui/components/RadioGroup';
 
 export function UserManagementSettings() {
   const { t: tProfile } = useTranslation('client-portal');
   const { t: tCommon } = useTranslation('common');
+  const { formatDate } = useFormatters();
   const router = useRouter();
   const [users, setUsers] = useState<IUser[]>([]);
-  const [searchTerm, setSearchTerm] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [showNewUserForm, setShowNewUserForm] = useState(false);
@@ -83,15 +89,17 @@ export function UserManagementSettings() {
   const [dispositionConfirmed, setDispositionConfirmed] = useState(false);
   const { openDrawer } = useDrawer();
 
-  // Pagination state
-  const [currentPage, setCurrentPage] = useState(1);
-  const [pageSize, setPageSize] = useState(10);
-
-  // Handle page size change - reset to page 1
-  const handlePageSizeChange = (newPageSize: number) => {
-    setPageSize(newPageSize);
-    setCurrentPage(1);
-  };
+  const list = useListController({
+    id: 'client-portal-users',
+    search: { placeholder: tProfile('clientSettings.users.searchUsers') },
+    filters: [],
+    rows: users,
+    match: (user, { search }) => {
+      const term = search.toLowerCase();
+      return `${user.first_name || ''} ${user.last_name || ''}`.toLowerCase().includes(term) || user.email.toLowerCase().includes(term);
+    },
+    address: { prefix: 'users.' },
+  });
 
   useEffect(() => {
     loadData();
@@ -241,7 +249,7 @@ export function UserManagementSettings() {
       setDeleteValidation({
         canDelete: false,
         code: 'VALIDATION_FAILED',
-        message: tProfile('clientSettings.users.deleteError', 'Failed to validate user deletion'),
+        message: tProfile('clientSettings.users.deleteError', 'Failed to delete user'),
         dependencies: [],
         alternatives: []
       });
@@ -292,7 +300,7 @@ export function UserManagementSettings() {
         if (!result.success) {
           setError(
             tProfile("clientSettings.users.updateFailed", {
-              defaultValue: result.error,
+              defaultValue: "Failed to update user",
             }),
           );
           return;
@@ -329,7 +337,7 @@ export function UserManagementSettings() {
       setError(
         tProfile(
           "clientSettings.users.deleteError",
-          "Failed to prepare user deactivation",
+          "Failed to delete user",
         ),
       );
     } finally {
@@ -394,7 +402,7 @@ export function UserManagementSettings() {
       setError(
         tProfile(
           "clientSettings.users.deleteError",
-          "Failed to deactivate user",
+          "Failed to delete user",
         ),
       );
     } finally {
@@ -402,62 +410,60 @@ export function UserManagementSettings() {
     }
   };
 
-  const filteredUsers = users.filter(user => {
-    const fullName = `${user.first_name || ''} ${user.last_name || ''}`.toLowerCase();
-    return fullName.includes(searchTerm.toLowerCase()) ||
-      user.email.toLowerCase().includes(searchTerm.toLowerCase());
-  });
-
   // Define columns for DataTable
   const columns: ColumnDefinition<IUser>[] = [
     {
       title: tProfile('clientSettings.users.firstName'),
       dataIndex: 'first_name',
-      width: '15%',
+      kind: 'person',
     },
     {
       title: tProfile('clientSettings.users.lastName'),
       dataIndex: 'last_name',
-      width: '15%',
+      kind: 'person',
+      keep: 1,
     },
     {
       title: tProfile('clientSettings.users.email'),
       dataIndex: 'email',
-      width: '20%',
+      kind: 'text',
+      keep: 2,
     },
     {
       title: tProfile('clientSettings.users.phone'),
       dataIndex: 'phone',
-      width: '12%',
+      kind: 'identifier',
+      keep: 6,
       render: (value, record) => (
-        <PhoneText value={record.phone} fallback="N/A" />
+        <PhoneText value={record.phone} fallback={tProfile('account.notAvailable', { defaultValue: 'N/A' })} />
       ),
     },
     {
       title: tProfile('clientSettings.users.roles'),
       dataIndex: 'user_id',
-      width: '13%',
+      kind: 'text',
+      keep: 4,
       render: (userId) => {
         const roles = userRoles[userId] || [];
         return (
           <span className="text-sm">
             {roles.length > 0
               ? roles.map(role => role.role_name).join(', ')
-              : 'No roles assigned'}
+              : tProfile('clientSettings.users.noRolesAssigned', 'No roles assigned')}
           </span>
         );
       },
     },
     {
-      title: tProfile('clientSettings.users.lastLogin', 'Last Login'),
+      title: tProfile('clientSettings.users.lastLogin', 'Last login'),
       dataIndex: 'last_login_at',
-      width: '15%',
+      kind: 'date',
+      keep: 5,
       render: (lastLoginAt: string | null, record: IUser) => {
         if (!lastLoginAt) {
           return <span className="text-gray-400 text-sm">{tProfile('clientSettings.users.never', 'Never')}</span>;
         }
-        const date = new Date(lastLoginAt);
-        const formattedDate = date.toLocaleDateString('en-US', {
+        const formattedDate = formatDate(new Date(lastLoginAt), {
           month: 'short',
           day: 'numeric',
           year: 'numeric'
@@ -475,7 +481,8 @@ export function UserManagementSettings() {
     {
       title: tProfile('clientSettings.users.status'),
       dataIndex: 'is_inactive',
-      width: '10%',
+      kind: 'status',
+      keep: 3,
       render: (value, record) => (
         <Badge variant={record.is_inactive ? 'error' : 'success'}>
           {record.is_inactive ? tProfile('clientSettings.users.inactive') : tProfile('clientSettings.users.active')}
@@ -486,8 +493,8 @@ export function UserManagementSettings() {
       title: tProfile('clientSettings.users.actions'),
       // LEVERAGE: friction datatable-column-id — DataTable derives column id solely from dataIndex; duplicate dataIndex silently aliases renderers
       dataIndex: 'actions',
+      kind: 'actions',
       sortable: false,
-      width: '5%',
       render: (_, record) => (
         <div className="flex justify-center">
           <DropdownMenu>
@@ -497,7 +504,7 @@ export function UserManagementSettings() {
                 variant="ghost"
                 className="h-8 w-8 p-0"
               >
-                <span className="sr-only">Open menu</span>
+                <span className="sr-only">{tCommon('actions.openMenu', 'Open menu')}</span>
                 <MoreVertical className="h-4 w-4" />
               </Button>
             </DropdownMenuTrigger>
@@ -527,126 +534,107 @@ export function UserManagementSettings() {
 
   if (error) {
     return (
-      <div className="bg-destructive/10 border border-destructive/30 rounded-md p-4">
-        <p className="text-destructive">{error}</p>
-      </div>
+      <Alert variant="destructive">
+        <AlertDescription>{error}</AlertDescription>
+      </Alert>
     );
   }
 
   if (loading) {
     return (
-      <div className="animate-pulse">
-        <div className="h-8 bg-gray-200 rounded w-1/4 mb-4"></div>
-        <div className="h-32 bg-gray-200 rounded"></div>
+      <div className="animate-pulse space-y-field">
+        <div className="h-8 w-1/4 rounded bg-[rgb(var(--color-border-200))]"></div>
+        <div className="h-32 rounded bg-[rgb(var(--color-border-200))]"></div>
       </div>
     );
   }
 
   return (
-    <Card>
-      <CardContent className="pt-6">
-        <div className="flex justify-between mb-4">
-          <div className="relative">
+    <SettingsSection
+      wide
+      title={tProfile('clientSettings.tabs.userManagement')}
+      description={tProfile('clientSettings.groupDescriptions.userManagement')}
+    >
+      <ListFilterToolbar controller={list} />
+      <DataTable
+        id="client-portal-user-management-table"
+        data={list.rows}
+        columns={columns}
+        pagination={true}
+        {...list.paging}
+      />
+      <SettingsRow>
+        <CreateButton id="create-new-user-btn" onClick={() => setShowNewUserForm(true)} label={tProfile('clientSettings.users.newUser')} />
+      </SettingsRow>
+
+      {showNewUserForm && (
+        <SettingsPart title={tProfile('clientSettings.users.addNewUser')}>
+          <SettingsField label={tProfile('clientSettings.users.firstName')} htmlFor="firstName">
             <Input
-              type="text"
-              placeholder={tProfile('clientSettings.users.searchUsers')}
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="border-2 border-gray-200 focus:border-[rgb(var(--color-primary-500))] rounded-md pl-10 pr-4 py-2 w-64 outline-none bg-white"
+              id="firstName"
+              value={newUser.firstName}
+              onChange={(e) => setNewUser({ ...newUser, firstName: e.target.value })}
             />
-            <Search size={20} className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" />
-          </div>
-          <Button id="create-new-user-btn" onClick={() => setShowNewUserForm(true)}>{tProfile('clientSettings.users.addNewUser')}</Button>
-        </div>
-
-        {showNewUserForm && (
-          <div className="mb-4 p-4 border rounded-md">
-            <h3 className="text-lg font-semibold mb-2">{tProfile('clientSettings.users.addNewUser')}</h3>
-            <div className="space-y-2">
-              <div>
-                <Label htmlFor="firstName">{tProfile('clientSettings.users.firstName')}</Label>
-                <Input
-                  id="firstName"
-                  value={newUser.firstName}
-                  onChange={(e) => setNewUser({ ...newUser, firstName: e.target.value })}
-                />
-              </div>
-              <div>
-                <Label htmlFor="lastName">{tProfile('clientSettings.users.lastName')}</Label>
-                <Input
-                  id="lastName"
-                  value={newUser.lastName}
-                  onChange={(e) => setNewUser({ ...newUser, lastName: e.target.value })}
-                />
-              </div>
-              <div>
-                <Label htmlFor="email">{tProfile('clientSettings.users.email')}</Label>
-                <Input
-                  id="email"
-                  type="email"
-                  value={newUser.email}
-                  onChange={(e) => {
-                    setNewUser({ ...newUser, email: e.target.value });
-                    // Clear error when user starts typing
-                    if (error) {
-                      setError(null);
-                    }
-                  }}
-                />
-              </div>
-              <div>
-                <Label htmlFor="password">{tProfile('auth.password')}</Label>
-                <div className="relative">
-                  <Input
-                    id="password"
-                    type={showPassword ? "text" : "password"}
-                    value={newUser.password}
-                    onChange={(e) => setNewUser({ ...newUser, password: e.target.value })}
-                    className="pr-10"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword(!showPassword)}
-                    className="absolute inset-y-0 right-0 pr-3 flex items-center"
-                  >
-                    {showPassword ? (
-                      <Eye className="h-5 w-5 text-gray-400" />
-                    ) : (
-                      <EyeOff className="h-5 w-5 text-gray-400" />
-                    )}
-                  </button>
-                </div>
-              </div>
-              <div>
-                <Label htmlFor="role">{tProfile('clientSettings.users.roles')}</Label>
-                <CustomSelect
-                  value={newUser.roleId}
-                  onValueChange={(value) => setNewUser({ ...newUser, roleId: value })}
-                  options={availableRoles.map((role): SelectOption => ({
-                    value: role.role_id,
-                    label: role.role_name
-                  }))}
-                  placeholder={tProfile('clientSettings.users.selectRole', 'Select a role (optional)')}
-                />
-              </div>
-              <Button id="submit-new-user-btn" onClick={handleCreateUser}>{tProfile('clientSettings.users.createUser', 'Create User')}</Button>
+          </SettingsField>
+          <SettingsField label={tProfile('clientSettings.users.lastName')} htmlFor="lastName">
+            <Input
+              id="lastName"
+              value={newUser.lastName}
+              onChange={(e) => setNewUser({ ...newUser, lastName: e.target.value })}
+            />
+          </SettingsField>
+          <SettingsField label={tProfile('clientSettings.users.email')} htmlFor="email">
+            <Input
+              id="email"
+              type="email"
+              value={newUser.email}
+              onChange={(e) => {
+                setNewUser({ ...newUser, email: e.target.value });
+                // Clear error when user starts typing
+                if (error) {
+                  setError(null);
+                }
+              }}
+            />
+          </SettingsField>
+          <SettingsField label={tProfile('auth.password')} htmlFor="password">
+            <div className="relative">
+              <Input
+                id="password"
+                type={showPassword ? "text" : "password"}
+                value={newUser.password}
+                onChange={(e) => setNewUser({ ...newUser, password: e.target.value })}
+                className="pr-10"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword(!showPassword)}
+                className="absolute inset-y-0 right-0 pr-3 flex items-center"
+              >
+                {showPassword ? (
+                  <Eye className="h-5 w-5 text-gray-400" />
+                ) : (
+                  <EyeOff className="h-5 w-5 text-gray-400" />
+                )}
+              </button>
             </div>
-          </div>
-        )}
-
-        <div className="mt-4">
-          <DataTable
-            id="client-portal-user-management-table"
-            data={filteredUsers}
-            columns={columns}
-            pagination={true}
-            currentPage={currentPage}
-            onPageChange={setCurrentPage}
-            pageSize={pageSize}
-            onItemsPerPageChange={handlePageSizeChange}
-          />
-        </div>
-      </CardContent>
+          </SettingsField>
+          <SettingsField label={tProfile('clientSettings.users.roles')} htmlFor="role">
+            <CustomSelect
+              value={newUser.roleId}
+              onValueChange={(value) => setNewUser({ ...newUser, roleId: value })}
+              options={availableRoles.map((role): SelectOption => ({
+                value: role.role_id,
+                label: role.role_name
+              }))}
+              placeholder={tProfile('clientSettings.users.selectRole', 'Select a role (optional)')}
+            />
+          </SettingsField>
+          <SettingsRow>
+            <Button id="submit-new-user-btn" onClick={handleCreateUser}>{tProfile('clientSettings.users.createUser', 'Create user')}</Button>
+          </SettingsRow>
+        </SettingsPart>
+      )}
 
       {/* Delete Confirmation Modal */}
       <DeleteEntityDialog
@@ -655,7 +643,7 @@ export function UserManagementSettings() {
         onClose={resetDeleteState}
         onConfirmDelete={confirmDelete}
         onAlternativeAction={handleDeleteAlternativeAction}
-        entityName={userToDelete ? `${userToDelete.first_name ?? ''} ${userToDelete.last_name ?? ''}`.trim() || 'this user' : 'this user'}
+        entityName={userToDelete ? `${userToDelete.first_name ?? ''} ${userToDelete.last_name ?? ''}`.trim() || tProfile('clientSettings.users.thisUser', 'this user') : tProfile('clientSettings.users.thisUser', 'this user')}
         validationResult={deleteValidation}
         isValidating={isDeleteValidating}
         isDeleting={isDeleteProcessing}
@@ -664,11 +652,11 @@ export function UserManagementSettings() {
         id="client-portal-deactivate-user-disposition"
         isOpen={Boolean(userToDeactivate && openWorkCounts)}
         onClose={resetDispositionState}
-        title="Deactivate user and dispose of open work"
+        title={tProfile('clientSettings.users.deactivate.title', 'Deactivate user and dispose of open work')}
         className="max-w-lg"
         allowOverflow
         footer={
-          <div className="flex justify-end gap-2">
+          <div className="flex justify-end gap-toolbar">
             <Button
               id="cancel-user-deactivation-disposition"
               variant="ghost"
@@ -689,7 +677,9 @@ export function UserManagementSettings() {
                   !taskDisposition.assigneeId)
               }
             >
-              {isDeleteProcessing ? "Deactivating…" : "Deactivate user"}
+              {isDeleteProcessing
+                ? tProfile('clientSettings.users.deactivate.deactivating', 'Deactivating…')
+                : tProfile('clientSettings.users.deactivate.confirm', 'Deactivate user')}
             </Button>
           </div>
         }
@@ -698,13 +688,12 @@ export function UserManagementSettings() {
           <p className="text-sm text-[rgb(var(--color-text-700))]">
             {userToDeactivate
               ? `${userToDeactivate.first_name ?? ""} ${userToDeactivate.last_name ?? ""}`.trim() ||
-                "This user"
-              : "This user"}{" "}
-            has open work. Choose what should happen before they are
-            deactivated.
+                tProfile('clientSettings.users.deactivate.thisUserCapitalized', 'This user')
+              : tProfile('clientSettings.users.deactivate.thisUserCapitalized', 'This user')}{" "}
+            {tProfile('clientSettings.users.deactivate.openWorkPrompt', 'has open work. Choose what should happen before they are deactivated.')}
           </p>
 
-          <div className="mt-4 space-y-4">
+          <div className="mt-field space-y-field">
             {openWorkCounts && openWorkCounts.openTickets > 0 && (
               <DispositionBucket
                 bucket="tickets"
@@ -712,6 +701,7 @@ export function UserManagementSettings() {
                 disposition={ticketDisposition}
                 onChange={changeDisposition}
                 disableReassign={activeAssignees.length === 0}
+                t={tProfile}
               />
             )}
             {openWorkCounts && openWorkCounts.openProjectTasks > 0 && (
@@ -721,6 +711,7 @@ export function UserManagementSettings() {
                 disposition={taskDisposition}
                 onChange={changeDisposition}
                 disableReassign={activeAssignees.length === 0}
+                t={tProfile}
               />
             )}
 
@@ -728,7 +719,7 @@ export function UserManagementSettings() {
               taskDisposition.action === "reassign") && (
               <div>
                 <Label htmlFor="deactivation-reassignment-user">
-                  Reassign open work to
+                  {tProfile('clientSettings.users.deactivate.reassignTo', 'Reassign open work to')}
                 </Label>
                 <CustomSelect
                   id="deactivation-reassignment-user"
@@ -746,25 +737,24 @@ export function UserManagementSettings() {
                       `${user.first_name ?? ""} ${user.last_name ?? ""}`.trim() ||
                       user.email,
                   }))}
-                  placeholder="Select an active internal user"
+                  placeholder={tProfile('clientSettings.users.deactivate.selectAssignee', 'Select an active internal user')}
                   disabled={activeAssignees.length === 0}
-                  className="mt-1"
+                  className="mt-label"
                 />
                 {activeAssignees.length === 0 && (
-                  <p className="mt-1 text-sm text-destructive">
-                    No active internal user is available for reassignment.
+                  <p className="mt-help text-sm text-destructive">
+                    {tProfile('clientSettings.users.deactivate.noAssignee', 'No active internal user is available for reassignment.')}
                   </p>
                 )}
               </div>
             )}
 
             <label
-              className="flex items-start gap-2 text-sm text-[rgb(var(--color-text-700))]"
+              className="flex items-start gap-toolbar text-sm text-[rgb(var(--color-text-700))]"
               htmlFor="confirm-user-deactivation-disposition-checkbox"
             >
-              <input
+              <Checkbox
                 id="confirm-user-deactivation-disposition-checkbox"
-                type="checkbox"
                 checked={dispositionConfirmed}
                 onChange={(event) =>
                   setDispositionConfirmed(event.target.checked)
@@ -777,15 +767,18 @@ export function UserManagementSettings() {
                   ticketDisposition,
                   taskDisposition,
                   activeAssignees,
+                  tProfile,
                 )}
               </span>
             </label>
           </div>
         </DialogContent>
       </Dialog>
-    </Card>
+    </SettingsSection>
   );
 }
+
+type DispositionT = (key: string, options: Record<string, unknown> & { defaultValue: string }) => string;
 
 function DispositionBucket({
   bucket,
@@ -793,6 +786,7 @@ function DispositionBucket({
   disposition,
   onChange,
   disableReassign,
+  t,
 }: {
   bucket: "tickets" | "tasks";
   count: number;
@@ -802,37 +796,33 @@ function DispositionBucket({
     action: OpenWorkDisposition["action"],
   ) => void;
   disableReassign: boolean;
+  t: DispositionT;
 }) {
-  const label = bucket === "tickets" ? "Tickets" : "Project tasks";
+  const label = bucket === "tickets"
+    ? t("clientSettings.users.deactivate.buckets.tickets", { defaultValue: "Tickets" })
+    : t("clientSettings.users.deactivate.buckets.tasks", { defaultValue: "Project tasks" });
   return (
     <fieldset className="rounded-md border border-[rgb(var(--color-border-200))] p-3">
       <legend className="px-1 text-sm font-medium text-[rgb(var(--color-text-900))]">
-        {count} open {label.toLowerCase()}
+        {t("clientSettings.users.deactivate.openCount", { defaultValue: "{{count}} open {{label}}", count, label: label.toLowerCase() })}
       </legend>
-      <div className="mt-2 flex flex-wrap gap-4">
-        {(["reassign", "unassign", "archive"] as const).map((action) => (
-          <label
-            key={action}
-            className="flex items-center gap-1.5 text-sm text-[rgb(var(--color-text-700))]"
-            htmlFor={`deactivation-${bucket}-${action}`}
-          >
-            <input
-              id={`deactivation-${bucket}-${action}`}
-              type="radio"
-              name={`deactivation-${bucket}`}
-              value={action}
-              checked={disposition.action === action}
-              disabled={action === "reassign" && disableReassign}
-              onChange={() => onChange(bucket, action)}
-            />
-            {action === "reassign"
-              ? "Reassign"
-              : action === "unassign"
-                ? "Unassign"
-                : "Archive"}
-          </label>
-        ))}
-      </div>
+      <RadioGroup
+        id={`deactivation-${bucket}`}
+        name={`deactivation-${bucket}`}
+        orientation="horizontal"
+        className="mt-head flex-wrap"
+        value={disposition.action}
+        onChange={(action) => onChange(bucket, action as OpenWorkDisposition["action"])}
+        options={[
+          {
+            value: "reassign",
+            label: t("clientSettings.users.deactivate.actions.reassign", { defaultValue: "Reassign" }),
+            disabled: disableReassign,
+          },
+          { value: "unassign", label: t("clientSettings.users.deactivate.actions.unassign", { defaultValue: "Unassign" }) },
+          { value: "archive", label: t("clientSettings.users.deactivate.actions.archive", { defaultValue: "Archive" }) },
+        ]}
+      />
     </fieldset>
   );
 }
@@ -844,6 +834,7 @@ function buildDispositionSummary(
   assignees: Array<
     Pick<IUser, "user_id" | "first_name" | "last_name" | "email">
   >,
+  t: DispositionT,
 ): string {
   const describe = (
     count: number,
@@ -852,28 +843,32 @@ function buildDispositionSummary(
   ) => {
     if (count === 0) return null;
     if (disposition.action === "archive")
-      return `${count} ${label} will be archived`;
+      return t("clientSettings.users.deactivate.summary.archived", { defaultValue: "{{count}} {{label}} will be archived", count, label });
     if (disposition.action === "unassign")
-      return `${count} ${label} will be unassigned`;
+      return t("clientSettings.users.deactivate.summary.unassigned", { defaultValue: "{{count}} {{label}} will be unassigned", count, label });
     const assignee = assignees.find(
       (user) => user.user_id === disposition.assigneeId,
     );
     const name = assignee
       ? `${assignee.first_name ?? ""} ${assignee.last_name ?? ""}`.trim() ||
         assignee.email
-      : "the selected user";
-    return `${count} ${label} will be reassigned to ${name}`;
+      : t("clientSettings.users.deactivate.selectedUser", { defaultValue: "the selected user" });
+    return t("clientSettings.users.deactivate.summary.reassigned", { defaultValue: "{{count}} {{label}} will be reassigned to {{name}}", count, label, name });
   };
   return (
     [
       describe(
         counts.openTickets,
-        counts.openTickets === 1 ? "ticket" : "tickets",
+        counts.openTickets === 1
+          ? t("clientSettings.users.deactivate.labels.ticket", { defaultValue: "ticket" })
+          : t("clientSettings.users.deactivate.labels.tickets", { defaultValue: "tickets" }),
         tickets,
       ),
       describe(
         counts.openProjectTasks,
-        counts.openProjectTasks === 1 ? "project task" : "project tasks",
+        counts.openProjectTasks === 1
+          ? t("clientSettings.users.deactivate.labels.projectTask", { defaultValue: "project task" })
+          : t("clientSettings.users.deactivate.labels.projectTasks", { defaultValue: "project tasks" }),
         tasks,
       ),
     ]

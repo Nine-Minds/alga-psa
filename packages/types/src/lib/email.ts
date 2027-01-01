@@ -28,6 +28,8 @@ export interface EmailMessage {
   /** Internal provider selection for routed Microsoft send-as identities. */
   microsoftProviderId?: string;
   replyTo?: EmailAddress;
+  /** Disable provider POST replay and suppress provider diagnostics that may echo message data. */
+  singleAttempt?: boolean;
 }
 
 export interface EmailProviderConfig {
@@ -79,7 +81,10 @@ export interface DomainVerificationResult {
 
 export interface DnsRecord {
   type: 'TXT' | 'MX' | 'CNAME' | 'A';
+  /** Fully qualified record name. */
   name: string;
+  /** Name relative to the zone the customer edits, as the provider reports it (`@` for the zone apex). */
+  host?: string;
   value: string;
   ttl?: number;
   priority?: number;
@@ -232,11 +237,10 @@ export interface InboundTicketDefaults {
  * Options for ticket field dropdowns
  */
 export interface TicketFieldOptions {
-  boards: Array<{ id: string; name: string; is_default: boolean }>;
+  boards: Array<{ id: string; name: string; is_default: boolean; priority_type?: string | null }>;
   statuses: Array<{ id: string; name: string; is_default?: boolean; board_id?: string; board_name?: string; is_closed?: boolean }>;
-  priorities: Array<{ id: string; name: string; is_default?: boolean }>;
+  priorities: Array<{ id: string; name: string; is_default?: boolean; is_from_itil_standard?: boolean | null }>;
   categories: Array<{ id: string; name: string; parent_id?: string; board_id?: string }>;
-  clients: Array<{ id: string; name: string }>;
   users: Array<{ id: string; name: string; username: string }>;
   locations: Array<{ id: string; name: string; client_id: string }>;
 }

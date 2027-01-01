@@ -21,6 +21,7 @@ describe('recordLinks', () => {
     );
     expect(recordPath('stock_unit', ID)).toBe(`/msp/inventory/units?unitId=${ID}`);
     expect(recordPath('rma', ID)).toBe(`/msp/inventory/rma?rmaId=${ID}`);
+    expect(recordPath('product', ID)).toBe(`/msp/inventory/stock?productId=${ID}`);
     expect(recordPath('staging_container', ID, { projectId: PROJECT })).toBe(`/msp/projects/${PROJECT}/staging?containerId=${ID}`);
   });
 
@@ -69,6 +70,8 @@ describe('recordLinks', () => {
       `/msp/tickets/${ID}/extra`,
       '/msp/inventory/units',
       '/msp/inventory/rma?status=open',
+      '/msp/inventory/stock',
+      '/msp/inventory/stock?attention=1',
       `/msp/projects/${PROJECT}/staging`,
       `/msp/projects/${PROJECT}/staging/extra?containerId=${ID}`,
       '/msp/clients/abc',
@@ -81,7 +84,17 @@ describe('recordLinks', () => {
 
   it('narrows entity types', () => {
     expect(isRecordEntityType('rma')).toBe(true);
+    expect(isRecordEntityType('product')).toBe(true);
     expect(isRecordEntityType('invoice')).toBe(false);
+  });
+
+  it('keeps the product link distinct from the stock list it lands on', () => {
+    // Stock Overview is a list page the product link lands on; without ?productId= it is not a record.
+    expect(matchRecordPath('/msp/inventory/stock?productId=')).toBeNull();
+    expect(matchRecordPath(`/msp/inventory/stock?attention=1&productId=${ID}`)).toEqual({
+      entityType: 'product',
+      id: ID,
+    });
   });
 
   it('carries no secret: output is only the path derived from the id', () => {

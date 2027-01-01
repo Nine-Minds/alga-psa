@@ -21,6 +21,7 @@ type State = UserEmailPreferenceCategoryState[];
 
 export function EmailNotificationPreferences() {
   const { t } = useTranslation('common');
+  const { t: reportText } = useTranslation('msp/reports');
   const [categories, setCategories] = useState<State>([]);
   const [busy, setBusy] = useState(true);
   const [slow, setSlow] = useState(false);
@@ -108,14 +109,14 @@ export function EmailNotificationPreferences() {
 
   const message = (key: string) => t(`emailPreferences.${key}`);
   if (loadError) return (
-    <div role="alert" className="space-y-2">
+    <div role="alert" className="space-y-field">
       <p>{message('loadError')}</p>
       <Button id="retry-email-preferences-button" onClick={load} disabled={busy}>{message('retry')}</Button>
     </div>
   );
 
   return (
-    <div className="space-y-6" aria-busy={busy}>
+    <div className="space-y-field" aria-busy={busy}>
       {saveError && <p role="alert">{message('saveError')}</p>}
       {busy && <p role="status">{message(slow ? 'slow' : categories.length ? 'saving' : 'loading')}</p>}
       {categories.map(category => {
@@ -125,10 +126,10 @@ export function EmailNotificationPreferences() {
         const mixed = count > 0 && count < eligible.length;
         const categoryControl = `email-category-${category.id}`;
         return (
-          <div key={category.id} className="space-y-2">
-            <div className="flex items-center justify-between gap-3">
+          <div key={category.id} className="space-y-head">
+            <div className="flex items-center justify-between gap-toolbar">
               <div>
-                <Label htmlFor={categoryControl}>{category.name}</Label>
+                <Label htmlFor={categoryControl}>{category.name === 'Reports' ? reportText('page.title', { defaultValue: 'Reports' }) : category.name}</Label>
                 {!category.is_enabled && <p className="text-sm text-[rgb(var(--color-text-500))]">{message('disabledByAdmin')}</p>}
                 {mixed && <p className="text-sm text-[rgb(var(--color-text-500))]">{message('mixed')}</p>}
               </div>
@@ -137,14 +138,14 @@ export function EmailNotificationPreferences() {
                 disabled={busy || !eligible.length}
                 onChange={() => save(category, !checked)} />
             </div>
-            <div className="ml-6 space-y-2">
+            <div className="ml-6 space-y-head">
               {category.subtypes.map(subtype => {
                 const disabled = !category.is_enabled || !subtype.is_enabled;
                 const control = `email-subtype-${subtype.id}`;
                 return (
-                  <div key={subtype.id} className="flex items-center justify-between gap-3">
+                  <div key={subtype.id} className="flex items-center justify-between gap-toolbar">
                     <div>
-                      <Label htmlFor={control} className="text-sm">{subtype.name}</Label>
+                      <Label htmlFor={control} className="text-sm">{subtype.name === 'Scheduled Report Delivery' ? reportText('scheduledReports.title', { defaultValue: 'Scheduled reports' }) : subtype.name}</Label>
                       {disabled && <p className="text-sm text-[rgb(var(--color-text-500))]">{message('disabledByAdmin')}</p>}
                     </div>
                     <Switch id={control} checked={subtype.effective_is_enabled}

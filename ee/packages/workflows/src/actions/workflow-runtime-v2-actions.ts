@@ -53,12 +53,21 @@ import {
   WorkflowRunStepModelV2,
   WorkflowRunWaitModelV2,
   WorkflowRuntimeEventModelV2,
+  buildAutoPauseStatePatch,
+  type WorkflowDefinitionRecord,
   type WorkflowDefinitionVersionRecord,
   type WorkflowScheduleStateRecord,
 } from '@alga-psa/workflows/persistence';
 import { auditLog } from '@alga-psa/db';
 import { analytics } from '@alga-psa/analytics';
 import { EventCatalogModel } from '../models/eventCatalog';
+import {
+  filterConversationWorkflowSchemaRefs,
+  filterVisibleWorkflowEvents,
+  getHiddenConversationWorkflowEventNames,
+  isConversationWorkflowContractVisible,
+  isConversationWorkflowSchemaVisible,
+} from '../lib/featureGatedEvents';
 import {
   buildDesiredWorkflowSchedule,
   deleteWorkflowScheduleState,
@@ -72,6 +81,7 @@ import {
   recordFailedWorkflowRunLaunch,
   type WorkflowRunLaunchFailureReason
 } from '../lib/workflowRunLauncher';
+import { buildEventTriggerFireKey } from '../lib/workflowEventTriggerFireKey';
 import {
   cancelWorkflowRuntimeV2TemporalRun,
   signalWorkflowRuntimeV2Event,
@@ -115,11 +125,19 @@ import {
   buildWorkflowAuditCsvRows
 } from './workflow-audit-csv';
 import { workflowTenantDb, workflowTenantTable } from '../lib/workflowTenantDb';
+import { runWithEvaluationRequestBudget } from '@alga-psa/workflows/runtime/expressionEngine';
+import { installExpressionAdmissionTelemetry } from '../runtime/expressionAdmissionTelemetry';
+import { consumeWorkflowSimulationQuota, WorkflowSimulationRateLimitError } from '../lib/workflowSimulationRateLimit';
 import { describeManualRunPayloadFailure, type WorkflowPayloadValidationFailure } from '../authoring/payloadIssues';
 
-const throwHttpError = (status: number, message: string, details?: unknown): never => {
-  const error = new Error(message) as Error & { status?: number; details?: unknown };
+installExpressionAdmissionTelemetry();
+
+const throwHttpError = (status: number, message: string, details?: unknown, retryAfterSeconds?: number): never => {
+  const error = new Error(message) as Error & { status?: number; details?: unknown; retryAfterSeconds?: number };
   error.status = status;
+  if (retryAfterSeconds !== undefined) {
+    error.retryAfterSeconds = retryAfterSeconds;
+  }
   if (details) {
     error.details = details;
   }
@@ -603,14 +621,37 @@ const stableJson = (value: unknown): unknown => {
 
 const stableStringify = (value: unknown): string => JSON.stringify(stableJson(value));
 
+const unavailableConversationWorkflowContract = {
+  severity: 'error' as const,
+  stepPath: 'root',
+  code: 'WORKFLOW_EVENT_CONTRACT_UNAVAILABLE',
+  message: 'The selected workflow event or payload schema is unavailable.',
+};
+
+const readVisiblePayloadSchema = async (ref: string | undefined, tenant: string | null | undefined) => {
+  const registry = getSchemaRegistry();
+  return ref && await isConversationWorkflowSchemaVisible(ref, tenant ?? undefined) && registry.has(ref)
+    ? registry.toJsonSchema(ref)
+    : null;
+};
+
 const computeValidation = async (params: {
   definition: Record<string, unknown>;
   payloadSchemaRef?: string | null;
   payloadSchemaJson?: Record<string, unknown> | null;
   knex: Awaited<ReturnType<typeof createTenantKnex>>['knex'];
   tenant?: string | null;
+  pinnedPayloadSchemaRef?: string | null;
 }) => {
   const { definition, payloadSchemaRef, payloadSchemaJson, knex, tenant } = params;
+  const trigger = definition.trigger as WorkflowTrigger | undefined;
+  const eventTrigger = isWorkflowEventTrigger(trigger) ? trigger : null;
+  if (!await isConversationWorkflowContractVisible(tenant, [eventTrigger?.eventName], [
+    payloadSchemaRef, params.pinnedPayloadSchemaRef, eventTrigger?.sourcePayloadSchemaRef,
+  ])) {
+    return { status: 'error' as const, errors: [unavailableConversationWorkflowContract], warnings: [],
+      contextJson: null, payloadSchemaHash: null };
+  }
   const validation = validateWorkflowDefinition(
     definition as any,
     payloadSchemaJson ?? undefined
@@ -890,7 +931,6 @@ const computeValidation = async (params: {
     }
   };
 
-  const trigger = (definition as any)?.trigger;
   if (isWorkflowEventTrigger(trigger) && trigger.eventName.length > 0) {
     const eventName = String(trigger.eventName);
     const schemaRegistry = getSchemaRegistry();
@@ -900,9 +940,10 @@ const computeValidation = async (params: {
     const catalog = tenant ? await EventCatalogModel.getByEventType(knex, eventName, tenant) : null;
     if (tenant && !catalog && !overrideSource) {
       const knownEvents = await EventCatalogModel.getAll(knex, tenant, { limit: 2000, offset: 0 });
+      const visibleEvents = await filterVisibleWorkflowEvents(knownEvents, { tenantId: tenant });
       const suggestion = didYouMean(
         eventName,
-        knownEvents
+        visibleEvents
           .map((entry: { event_type?: unknown }) => (typeof entry.event_type === 'string' ? entry.event_type : ''))
           .filter(Boolean)
       );
@@ -917,7 +958,9 @@ const computeValidation = async (params: {
       });
     }
     const catalogRef = typeof (catalog as any)?.payload_schema_ref === 'string' ? String((catalog as any).payload_schema_ref) : null;
-    const sourceRef = overrideSource ?? catalogRef;
+    const candidateSourceRef = overrideSource ?? catalogRef;
+    const sourceRef = candidateSourceRef && await isConversationWorkflowSchemaVisible(candidateSourceRef, tenant ?? undefined)
+      ? candidateSourceRef : null;
     const sourceSchemaJson = sourceRef && schemaRegistry.has(sourceRef) ? (schemaRegistry.toJsonSchema(sourceRef) as any) : null;
     triggerSourceSchemaRef = sourceRef ?? null;
     if (!sourceRef) triggerSchemaRefStatus = 'missing';
@@ -1048,7 +1091,7 @@ const computeValidation = async (params: {
 
   if (!payloadSchemaJson && payloadSchemaRef) {
     const registry = getSchemaRegistry();
-    const refs = registry.listRefs();
+    const refs = await filterConversationWorkflowSchemaRefs(registry.listRefs(), tenant ?? undefined);
     const queryLower = payloadSchemaRef.toLowerCase();
     const suggestions = refs
       .filter((ref) => ref.toLowerCase().includes(queryLower) || ref.toLowerCase().endsWith(queryLower))
@@ -1093,14 +1136,6 @@ const WORKFLOW_RUN_PAYLOAD_LIMIT = Number.isFinite(WORKFLOW_RUN_PAYLOAD_MAX_BYTE
 const workflowRunStartLimiter = new RateLimiterMemory({
   points: Number.isFinite(WORKFLOW_RUN_RATE_LIMIT_POINTS) ? WORKFLOW_RUN_RATE_LIMIT_POINTS : 60,
   duration: Number.isFinite(WORKFLOW_RUN_RATE_LIMIT_DURATION) ? WORKFLOW_RUN_RATE_LIMIT_DURATION : 60
-});
-
-const WORKFLOW_SIMULATE_RATE_LIMIT_POINTS = Number(process.env.WORKFLOW_SIMULATE_RATE_LIMIT_POINTS ?? 60);
-const WORKFLOW_SIMULATE_RATE_LIMIT_DURATION = Number(process.env.WORKFLOW_SIMULATE_RATE_LIMIT_DURATION ?? 60);
-
-const workflowSimulateLimiter = new RateLimiterMemory({
-  points: Number.isFinite(WORKFLOW_SIMULATE_RATE_LIMIT_POINTS) ? WORKFLOW_SIMULATE_RATE_LIMIT_POINTS : 60,
-  duration: Number.isFinite(WORKFLOW_SIMULATE_RATE_LIMIT_DURATION) ? WORKFLOW_SIMULATE_RATE_LIMIT_DURATION : 60
 });
 
 const measurePayloadBytes = (payload: unknown) => {
@@ -1314,6 +1349,7 @@ const loadWorkflowScheduleStateMap = async (
 const auditWorkflowEvent = async (
   knex: Awaited<ReturnType<typeof createTenantKnex>>['knex'],
   user: AuthUser,
+  tenant: string,
   params: {
     operation: string;
     tableName: 'workflow_definitions' | 'workflow_runs';
@@ -1324,38 +1360,18 @@ const auditWorkflowEvent = async (
   }
 ) => {
   const roleNames = user.roles?.map((role) => role.role_name) ?? [];
-  const tenantId = typeof user.tenant === 'string' && user.tenant.trim().length ? user.tenant : null;
-
-  if (!tenantId) {
-    await auditLog(knex, {
-      userId: user.user_id,
-      operation: params.operation,
-      tableName: params.tableName,
-      recordId: params.recordId,
-      changedData: params.changedData ?? {},
-      details: {
-        ...params.details,
-        actorRoles: roleNames,
-        source: params.source ?? 'api'
-      }
-    });
-    return;
-  }
-
-  await knex.transaction(async (trx) => {
-    await trx.raw("select set_config('app.current_tenant', ?, true)", [tenantId]);
-    await auditLog(trx, {
-      userId: user.user_id,
-      operation: params.operation,
-      tableName: params.tableName,
-      recordId: params.recordId,
-      changedData: params.changedData ?? {},
-      details: {
-        ...params.details,
-        actorRoles: roleNames,
-        source: params.source ?? 'api'
-      }
-    });
+  await auditLog(knex, {
+    tenant,
+    userId: user.user_id,
+    operation: params.operation,
+    tableName: params.tableName,
+    recordId: params.recordId,
+    changedData: params.changedData ?? {},
+    details: {
+      ...params.details,
+      actorRoles: roleNames,
+      source: params.source ?? 'api'
+    }
   });
 };
 
@@ -1565,16 +1581,14 @@ export const createWorkflowDefinitionAction = withAuth(async (user, { tenant }, 
   const pinnedPayloadSchemaRef = normalizedDraft.pinnedPayloadSchemaRef;
   const payloadSchemaProvenance = normalizedDraft.payloadSchemaProvenance;
 
-  const schemaRegistry = getSchemaRegistry();
-  const payloadSchemaJson = definition.payloadSchemaRef && schemaRegistry.has(definition.payloadSchemaRef)
-    ? schemaRegistry.toJsonSchema(definition.payloadSchemaRef)
-    : null;
+  const payloadSchemaJson = await readVisiblePayloadSchema(definition.payloadSchemaRef, tenant);
   const validation = await computeValidation({
     definition,
     payloadSchemaRef: definition.payloadSchemaRef,
     payloadSchemaJson,
     knex,
-    tenant
+    tenant,
+    pinnedPayloadSchemaRef
   });
 
   const record = await WorkflowDefinitionModelV2.create(knex, tenant, {
@@ -1600,7 +1614,7 @@ export const createWorkflowDefinitionAction = withAuth(async (user, { tenant }, 
     updated_by: user.user_id
   });
 
-  await auditWorkflowEvent(knex, user, {
+  await auditWorkflowEvent(knex, user, tenant, {
     operation: 'workflow_definition_create',
     tableName: 'workflow_definitions',
     recordId: record.workflow_id,
@@ -1632,17 +1646,15 @@ export const validateWorkflowDefinitionDraftAction = withAuth(async (user, { ten
   await requireWorkflowPermission(user, 'manage', knex);
 
   const definition = parsed.definition;
-  const schemaRegistry = getSchemaRegistry();
-  const payloadSchemaJson = definition.payloadSchemaRef && schemaRegistry.has(definition.payloadSchemaRef)
-    ? schemaRegistry.toJsonSchema(definition.payloadSchemaRef)
-    : null;
+  const payloadSchemaJson = await readVisiblePayloadSchema(definition.payloadSchemaRef, tenant);
 
   return computeValidation({
     definition,
     payloadSchemaRef: definition.payloadSchemaRef,
     payloadSchemaJson,
     knex,
-    tenant
+    tenant,
+    pinnedPayloadSchemaRef: parsed.pinnedPayloadSchemaRef
   });
 });
 
@@ -1691,7 +1703,9 @@ async function replayStoredEventAgainstDefinition(params: {
   const event = eventId
     ? await WorkflowRuntimeEventModelV2.getById(knex, eventId, tenant)
     : await WorkflowRuntimeEventModelV2.getLatestByEventName(knex, tenant, replayEventName);
-  if (!event) {
+  if (!event || !await isConversationWorkflowContractVisible(tenant, [event.event_name], [
+    event.payload_schema_ref, eventTrigger.sourcePayloadSchemaRef, definition.payloadSchemaRef,
+  ])) {
     return { kind: 'no-event' };
   }
   const ref: StoredEventRef = {
@@ -1772,17 +1786,34 @@ async function replayStoredEventAgainstDefinition(params: {
   return { kind: 'ok', payload: mapped.payload, mappingApplied: mapped.mappingApplied, event: ref };
 }
 
+const SIMULATION_REQUEST_BUDGET = { cpuBudgetMs: 5_000, wallBudgetMs: 20_000 } as const;
+
 export const simulateWorkflowDefinitionDraftAction = withAuth(async (user, { tenant }, input: unknown) => {
   initializeWorkflowRuntimeV2();
   const parsed = SimulateWorkflowDefinitionInput.parse(input);
 
   const { knex } = await createTenantKnex();
   await requireWorkflowPermission(user, 'manage', knex);
+  const definition = parsed.definition;
+  const trigger = definition.trigger;
+  const eventTrigger = isWorkflowEventTrigger(trigger) ? trigger : null;
+  const eventName = parsed.eventType ?? eventTrigger?.eventName ?? null;
+  const replayEventName = eventTrigger?.eventName ?? null;
+  if (!await isConversationWorkflowContractVisible(tenant, [eventName, replayEventName], [
+    definition.payloadSchemaRef, eventTrigger?.sourcePayloadSchemaRef,
+  ])) {
+    return throwHttpError(404, 'Workflow event or payload schema not found');
+  }
+
   if (tenant) {
+    // Per-user and per-tenant buckets, consumed before any expression slot is requested.
     try {
-      await workflowSimulateLimiter.consume(tenant);
-    } catch {
-      throwHttpError(429, 'Workflow simulation rate limit exceeded');
+      await consumeWorkflowSimulationQuota({ tenant, userId: user.user_id, action: 'simulateWorkflowDefinitionDraft' });
+    } catch (error) {
+      if (error instanceof WorkflowSimulationRateLimitError) {
+        throwHttpError(429, error.message, undefined, error.retryAfterSeconds);
+      }
+      throw error;
     }
   }
 
@@ -1797,12 +1828,7 @@ export const simulateWorkflowDefinitionDraftAction = withAuth(async (user, { ten
     }
   }
 
-  const definition = parsed.definition;
   const schemaRegistry = getSchemaRegistry();
-  const trigger = definition.trigger;
-  const eventTrigger = isWorkflowEventTrigger(trigger) ? trigger : null;
-  const eventName = parsed.eventType ?? eventTrigger?.eventName ?? null;
-  const replayEventName = eventTrigger?.eventName ?? null;
 
   // Resolve the workflow payload the simulation runs against:
   // explicit payload > replayed event > event payload through the trigger mapping > synthesized.
@@ -1819,6 +1845,9 @@ export const simulateWorkflowDefinitionDraftAction = withAuth(async (user, { ten
       const catalog = await EventCatalogModel.getByEventType(knex, eventName, tenant);
       const catalogRef = (catalog as { payload_schema_ref?: unknown } | null)?.payload_schema_ref;
       if (typeof catalogRef === 'string' && catalogRef.trim()) {
+        if (!await isConversationWorkflowSchemaVisible(catalogRef, tenant)) {
+          return throwHttpError(404, 'Workflow event or payload schema not found');
+        }
         return catalogRef.trim();
       }
     }
@@ -1918,15 +1947,20 @@ export const simulateWorkflowDefinitionDraftAction = withAuth(async (user, { ten
     };
   }
 
-  const result = await simulateWorkflowDefinition({
-    definition,
-    payload,
-    fixtures: parsed.fixtures,
-    options: {
-      ...parsed.options,
-      tenantId: tenant ?? null
-    }
-  });
+  // One simulation's total expression work is capped as a whole (per-evaluation limits still apply):
+  // 5s CPU is 20 worst-case evaluations or thousands of ordinary ones; 20s wall stays under the
+  // typical 30s HTTP timeout so the caller gets the step error instead of a gateway timeout.
+  const result = await runWithEvaluationRequestBudget(SIMULATION_REQUEST_BUDGET, () =>
+    simulateWorkflowDefinition({
+      definition,
+      payload,
+      fixtures: parsed.fixtures,
+      options: {
+        ...parsed.options,
+        tenantId: tenant ?? null
+      }
+    })
+  );
 
   return {
     ...result,
@@ -2008,16 +2042,14 @@ export const updateWorkflowDefinitionDraftAction = withAuth(async (user, { tenan
   const pinnedPayloadSchemaRef = normalizedDraft.pinnedPayloadSchemaRef;
   const payloadSchemaProvenance = normalizedDraft.payloadSchemaProvenance;
 
-  const schemaRegistry = getSchemaRegistry();
-  const payloadSchemaJson = definition.payloadSchemaRef && schemaRegistry.has(definition.payloadSchemaRef)
-    ? schemaRegistry.toJsonSchema(definition.payloadSchemaRef)
-    : null;
+  const payloadSchemaJson = await readVisiblePayloadSchema(definition.payloadSchemaRef, tenant);
   const validation = await computeValidation({
     definition,
     payloadSchemaRef: definition.payloadSchemaRef,
     payloadSchemaJson,
     knex,
-    tenant
+    tenant,
+    pinnedPayloadSchemaRef
   });
 
   const updated = await WorkflowDefinitionModelV2.update(knex, tenant, parsed.workflowId, {
@@ -2051,7 +2083,7 @@ export const updateWorkflowDefinitionDraftAction = withAuth(async (user, { tenan
     return throwHttpError(404, 'Not found');
   }
 
-  await auditWorkflowEvent(knex, user, {
+  await auditWorkflowEvent(knex, user, tenant, {
     operation: 'workflow_definition_update',
     tableName: 'workflow_definitions',
     recordId: parsed.workflowId,
@@ -2079,6 +2111,17 @@ export const updateWorkflowDefinitionMetadataAction = withAuth(async (user, { te
     return throwHttpError(404, 'Not found');
   }
   const nextIsPaused = parsed.isPaused ?? current.is_paused ?? false;
+  const nextAutoPauseOnFailure = parsed.autoPauseOnFailure ?? current.auto_pause_on_failure ?? false;
+
+  // Auto-pause counts only runs started after the window opens; the shared helper
+  // keeps resuming/enabling here identical to every other writer of these columns.
+  const isResuming = (current.is_paused ?? false) && !nextIsPaused;
+  const autoPauseStateReset: Partial<WorkflowDefinitionRecord> = buildAutoPauseStatePatch({
+    wasPaused: current.is_paused,
+    nextPaused: nextIsPaused,
+    wasEnabled: current.auto_pause_on_failure,
+    nextEnabled: nextAutoPauseOnFailure
+  });
 
   const updated = await WorkflowDefinitionModelV2.update(knex, tenant, parsed.workflowId, {
     ...(parsed.key ? { key: parsed.key.trim() } : {}),
@@ -2086,10 +2129,11 @@ export const updateWorkflowDefinitionMetadataAction = withAuth(async (user, { te
     is_paused: nextIsPaused,
     // undefined keeps the stored value; null clears it (e.g. an emptied concurrency limit means unlimited).
     concurrency_limit: parsed.concurrencyLimit !== undefined ? parsed.concurrencyLimit : current.concurrency_limit ?? null,
-    auto_pause_on_failure: parsed.autoPauseOnFailure ?? current.auto_pause_on_failure ?? false,
+    auto_pause_on_failure: nextAutoPauseOnFailure,
     failure_rate_threshold: parsed.failureRateThreshold !== undefined ? parsed.failureRateThreshold : current.failure_rate_threshold ?? null,
     failure_rate_min_runs: parsed.failureRateMinRuns !== undefined ? parsed.failureRateMinRuns : current.failure_rate_min_runs ?? null,
     retention_policy_override: parsed.retentionPolicyOverride ?? current.retention_policy_override ?? null,
+    ...autoPauseStateReset,
     updated_by: user.user_id
   });
 
@@ -2106,7 +2150,7 @@ export const updateWorkflowDefinitionMetadataAction = withAuth(async (user, { te
     });
   }
 
-  await auditWorkflowEvent(knex, user, {
+  await auditWorkflowEvent(knex, user, tenant, {
     operation: 'workflow_definition_metadata_update',
     tableName: 'workflow_definitions',
     recordId: parsed.workflowId,
@@ -2117,7 +2161,9 @@ export const updateWorkflowDefinitionMetadataAction = withAuth(async (user, { te
       concurrencyLimit: parsed.concurrencyLimit,
       autoPauseOnFailure: parsed.autoPauseOnFailure,
       failureRateThreshold: parsed.failureRateThreshold,
-      failureRateMinRuns: parsed.failureRateMinRuns
+      failureRateMinRuns: parsed.failureRateMinRuns,
+      autoPauseEvalFrom: autoPauseStateReset.auto_pause_eval_from,
+      autoPauseCleared: isResuming ? true : undefined
     },
     details: {
       retentionPolicyOverride: parsed.retentionPolicyOverride ?? null
@@ -2276,7 +2322,7 @@ export const deleteWorkflowDefinitionAction = withAuth(async (
     };
   }
 
-  await auditWorkflowEvent(knex, user, {
+  await auditWorkflowEvent(knex, user, tenant, {
     operation: 'workflow_definition_delete',
     tableName: 'workflow_definitions',
     recordId: parsed.workflowId,
@@ -2315,6 +2361,13 @@ export const publishWorkflowDefinitionAction = withAuth(async (user, { tenant },
   const definition = { ...(parsed.definition as any ?? workflow.draft_definition), id: parsed.workflowId, version: versionToPublish };
   if (!definition) {
     return throwHttpError(400, 'No definition to publish');
+  }
+
+  const draftEventTrigger = isWorkflowEventTrigger(definition.trigger) ? definition.trigger : null;
+  if (!await isConversationWorkflowContractVisible(tenant, [draftEventTrigger?.eventName], [
+    definition.payloadSchemaRef, draftEventTrigger?.sourcePayloadSchemaRef,
+  ])) {
+    return { ok: false, errors: [unavailableConversationWorkflowContract], warnings: [] };
   }
 
   // Publish-time inference: for inferred mode, prefer the trigger event's schemaRef as the workflow payload contract.
@@ -2358,9 +2411,7 @@ export const publishWorkflowDefinitionAction = withAuth(async (user, { tenant },
     }
   }
 
-  const payloadSchemaJsonRaw = schemaRegistry.has(definition.payloadSchemaRef)
-    ? schemaRegistry.toJsonSchema(definition.payloadSchemaRef)
-    : null;
+  const payloadSchemaJsonRaw = await readVisiblePayloadSchema(definition.payloadSchemaRef, tenant);
   const payloadSchemaJson = payloadSchemaJsonRaw ? (stableJson(payloadSchemaJsonRaw) as Record<string, unknown>) : null;
   const validation = await computeValidation({
     definition,
@@ -2485,7 +2536,7 @@ export const publishWorkflowDefinitionAction = withAuth(async (user, { tenant },
     }
   }
 
-  await auditWorkflowEvent(knex, user, {
+  await auditWorkflowEvent(knex, user, tenant, {
     operation: 'workflow_definition_publish',
     tableName: 'workflow_definitions',
     recordId: parsed.workflowId,
@@ -2593,6 +2644,12 @@ export const startWorkflowRunAction = withAuth(async (user, { tenant }, input: u
   const triggerMappingProvided = triggerMapping && typeof triggerMapping === 'object' && Object.keys(triggerMapping).length > 0;
   const inputIsSourcePayload = typeof (parsed as any).sourcePayloadSchemaRef === 'string' && String((parsed as any).sourcePayloadSchemaRef).trim().length > 0;
 
+  if (!await isConversationWorkflowContractVisible(tenant, [parsed.eventType, eventTrigger?.eventName], [
+    schemaRef, parsed.sourcePayloadSchemaRef, eventTrigger?.sourcePayloadSchemaRef,
+  ])) {
+    return throwHttpError(404, 'Workflow event or payload schema not found');
+  }
+
   let effectiveSourceSchemaRef: string | null = null;
   if (inputIsSourcePayload) {
     effectiveSourceSchemaRef = String((parsed as any).sourcePayloadSchemaRef).trim();
@@ -2606,6 +2663,10 @@ export const startWorkflowRunAction = withAuth(async (user, { tenant }, input: u
     } catch {
       effectiveSourceSchemaRef = null;
     }
+  }
+
+  if (effectiveSourceSchemaRef && !await isConversationWorkflowSchemaVisible(effectiveSourceSchemaRef, tenant ?? undefined)) {
+    return throwHttpError(404, 'Workflow event or payload schema not found');
   }
 
   let finalPayload: Record<string, unknown> = parsed.payload ?? {};
@@ -2736,7 +2797,7 @@ export const startWorkflowRunAction = withAuth(async (user, { tenant }, input: u
       reason: error.reason,
       message: error.message
     });
-    await auditWorkflowEvent(knex, user, {
+    await auditWorkflowEvent(knex, user, tenant, {
       operation: 'workflow_run_start',
       tableName: 'workflow_runs',
       recordId: error.runId,
@@ -2777,7 +2838,7 @@ export const startWorkflowRunAction = withAuth(async (user, { tenant }, input: u
   }
 
   const run = await WorkflowRunModelV2.getById(knex, launchResult.runId, tenant);
-  await auditWorkflowEvent(knex, user, {
+  await auditWorkflowEvent(knex, user, tenant, {
     operation: 'workflow_run_start',
     tableName: 'workflow_runs',
     recordId: launchResult.runId,
@@ -3493,7 +3554,7 @@ export const cancelWorkflowRunAction = withAuth(async (user, { tenant }, input: 
     source: parsed.source ?? 'api'
   });
 
-  await auditWorkflowEvent(knex, user, {
+  await auditWorkflowEvent(knex, user, tenant, {
     operation: 'workflow_run_cancel',
     tableName: 'workflow_runs',
     recordId: parsed.runId,
@@ -3591,7 +3652,7 @@ export const resumeWorkflowRunFromQuotaPauseAction = withAuth(async (user, { ten
     source: parsed.source ?? 'api',
   });
 
-  await auditWorkflowEvent(knex, user, {
+  await auditWorkflowEvent(knex, user, tenant, {
     operation: 'workflow_run_resume',
     tableName: 'workflow_runs',
     recordId: parsed.runId,
@@ -3654,7 +3715,7 @@ export const replayWorkflowRunAction = withAuth(async (user, { tenant }, input: 
     source: parsed.source ?? 'api'
   });
 
-  await auditWorkflowEvent(knex, user, {
+  await auditWorkflowEvent(knex, user, tenant, {
     operation: 'workflow_run_replay',
     tableName: 'workflow_runs',
     recordId: run.run_id,
@@ -3783,7 +3844,7 @@ export const getWorkflowSchemaAction = withAuth(async (user, { tenant }, input: 
   const registry = getSchemaRegistry();
   const { knex } = await createTenantKnex();
   await requireWorkflowPermission(user, 'read', knex);
-  if (!registry.has(parsed.schemaRef)) {
+  if (!registry.has(parsed.schemaRef) || !await isConversationWorkflowSchemaVisible(parsed.schemaRef, tenant ?? undefined)) {
     return throwHttpError(404, 'Not found');
   }
   return { ref: parsed.schemaRef, schema: registry.toJsonSchema(parsed.schemaRef) };
@@ -3794,7 +3855,7 @@ export const listWorkflowSchemaRefsAction = withAuth(async (user, { tenant }) =>
   const { knex } = await createTenantKnex();
   await requireWorkflowPermission(user, 'read', knex);
   const registry = getSchemaRegistry();
-  return { refs: registry.listRefs() };
+  return { refs: await filterConversationWorkflowSchemaRefs(registry.listRefs(), tenant ?? undefined) };
 });
 
 export const searchWorkflowSchemaRefsAction = withAuth(async (user, { tenant }, input: unknown) => {
@@ -3806,8 +3867,8 @@ export const searchWorkflowSchemaRefsAction = withAuth(async (user, { tenant }, 
   await requireWorkflowPermission(user, 'read', knex);
   const registry = getSchemaRegistry();
   const queryLower = parsed.query.toLowerCase();
-  const matches = registry
-    .listRefs()
+  const refs = await filterConversationWorkflowSchemaRefs(registry.listRefs(), tenant ?? undefined);
+  const matches = refs
     .filter((ref) => ref.toLowerCase().includes(queryLower))
     .slice(0, parsed.limit ?? 100);
   return { refs: matches };
@@ -3818,7 +3879,7 @@ export const listWorkflowSchemasMetaAction = withAuth(async (user, { tenant }) =
   const { knex } = await createTenantKnex();
   await requireWorkflowPermission(user, 'read', knex);
   const registry = getSchemaRegistry();
-  const refs = registry.listRefs();
+  const refs = await filterConversationWorkflowSchemaRefs(registry.listRefs(), tenant ?? undefined);
   const items = refs.map((ref) => {
     const schema = registry.toJsonSchema(ref) as any;
     return {
@@ -3851,6 +3912,23 @@ export const submitWorkflowEventAction = withAuth(async (user, { tenant }, input
 
   const { knex } = await createTenantKnex();
   await requireWorkflowPermission(user, 'manage', knex);
+  if (!await isConversationWorkflowContractVisible(tenant, [parsed.eventName], [parsed.payloadSchemaRef])) {
+    return throwHttpError(404, 'Workflow event or payload schema not found');
+  }
+  if (parsed.eventId && tenant) {
+    const existingEvent = await WorkflowRuntimeEventModelV2.getById(knex, parsed.eventId, tenant).catch(() => null);
+    if (existingEvent) {
+      if (!await isConversationWorkflowContractVisible(tenant, [existingEvent.event_name], [existingEvent.payload_schema_ref])) {
+        return throwHttpError(404, 'Workflow event or payload schema not found');
+      }
+      return {
+        status: 'duplicate',
+        runId: existingEvent.matched_run_id ?? null,
+        startedRuns: existingEvent.matched_run_id ? [existingEvent.matched_run_id] : [],
+        eventId: existingEvent.event_id,
+      };
+    }
+  }
   let eventId: string | null = null;
   let ingestionError: string | null = null;
   let ingestionErrorStatus = 500;
@@ -3866,6 +3944,9 @@ export const submitWorkflowEventAction = withAuth(async (user, { tenant }, input
     : null;
   const submissionSchemaRef = parsed.payloadSchemaRef ? String(parsed.payloadSchemaRef) : null;
   const sourcePayloadSchemaRef = submissionSchemaRef ?? catalogSchemaRef;
+  if (sourcePayloadSchemaRef && !await isConversationWorkflowSchemaVisible(sourcePayloadSchemaRef, tenant ?? undefined)) {
+    return throwHttpError(404, 'Workflow event or payload schema not found');
+  }
   const schemaRefConflict =
     submissionSchemaRef && catalogSchemaRef && submissionSchemaRef !== catalogSchemaRef
       ? { submission: submissionSchemaRef, catalog: catalogSchemaRef }
@@ -3885,6 +3966,7 @@ export const submitWorkflowEventAction = withAuth(async (user, { tenant }, input
 
   await knex.transaction(async (trx) => {
     const createdEventRecord = await WorkflowRuntimeEventModelV2.create(trx, {
+      ...(parsed.eventId ? { event_id: parsed.eventId } : {}),
       tenant: tenant,
       event_name: parsed.eventName,
       correlation_key: correlation.key,
@@ -4065,12 +4147,19 @@ export const submitWorkflowEventAction = withAuth(async (user, { tenant }, input
     }
 
     try {
+      const triggerFireKey = buildEventTriggerFireKey({
+        tenantId: tenant,
+        workflowId: workflow.workflow_id,
+        eventId,
+        payload,
+      });
       const launched = await launchPublishedWorkflowRun(knex, {
         workflowId: workflow.workflow_id,
         workflowVersion: latest.version,
         payload: workflowPayload,
         tenantId: tenant,
         triggerType: 'event',
+        ...(triggerFireKey ? { triggerFireKey } : {}),
         triggerMetadata: {
           eventType: parsed.eventName,
           sourcePayloadSchemaRef: effectiveSourceSchemaRef,
@@ -4143,6 +4232,7 @@ export const listWorkflowEventsAction = withAuth(async (user, { tenant }, input:
   const rows = await WorkflowRuntimeEventModelV2.list(knex, {
     tenantId: tenant ?? null,
     eventName: parsed.eventName,
+    excludedEventNames: await getHiddenConversationWorkflowEventNames(tenant),
     correlationKey: parsed.correlationKey,
     from: parsed.from ?? defaultFrom,
     to: parsed.to,
@@ -4189,6 +4279,8 @@ export const listWorkflowEventsPagedAction = withAuth(async (user, { tenant }, i
     'error_message'
   );
 
+  const excludedEventNames = await getHiddenConversationWorkflowEventNames(tenant);
+  if (excludedEventNames.length) query.whereNotIn('event_name', excludedEventNames);
   if (parsed.eventName) {
     query.where('event_name', parsed.eventName);
   }
@@ -4317,6 +4409,8 @@ export const listWorkflowEventSummaryAction = withAuth(async (user, { tenant }, 
       knex.raw('count(case when error_message is not null then 1 end) as error')
     );
 
+  const excludedEventNames = await getHiddenConversationWorkflowEventNames(tenant);
+  if (excludedEventNames.length) query.whereNotIn('event_name', excludedEventNames);
   if (parsed.eventName) {
     query.where('event_name', parsed.eventName);
   }
@@ -4344,7 +4438,8 @@ export const getWorkflowEventAction = withAuth(async (user, { tenant }, input: u
   const { knex } = await createTenantKnex();
   await requireWorkflowPermission(user, 'read', knex);
 
-  const event = await WorkflowRuntimeEventModelV2.getById(knex, parsed.eventId, tenant);
+  const excludedEventNames = await getHiddenConversationWorkflowEventNames(tenant);
+  const event = await WorkflowRuntimeEventModelV2.getById(knex, parsed.eventId, tenant, excludedEventNames);
   if (!event) {
     return throwHttpError(404, 'Event not found');
   }

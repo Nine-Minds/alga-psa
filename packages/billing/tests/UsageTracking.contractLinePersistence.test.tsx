@@ -22,11 +22,13 @@ const actionMocks = vi.hoisted(() => ({
   deleteUsageRecord: vi.fn(),
   getUsageRecords: vi.fn(),
   getEligibleContractLinesForUI: vi.fn(),
-  getAllClientsForBilling: vi.fn(),
   getRemainingBucketUnits: vi.fn(),
 }));
 
-vi.mock('next/navigation', () => ({useRouter: () => ({push: vi.fn()})}));
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({push: vi.fn()}),
+  useSearchParams: () => new URLSearchParams(window.location.search),
+}));
 vi.mock('../src/actions/usageActions', () => ({
   createUsageRecord: actionMocks.createUsageRecord,
   updateUsageRecord: actionMocks.updateUsageRecord,
@@ -36,7 +38,6 @@ vi.mock('../src/actions/usageActions', () => ({
 }));
 
 vi.mock('@alga-psa/billing/actions/billingClientsActions', () => ({
-  getAllClientsForBilling: actionMocks.getAllClientsForBilling,
 }));
 
 vi.mock('@alga-psa/reporting/actions/report-actions/getRemainingBucketUnits', () => ({
@@ -53,6 +54,8 @@ const translate = (_key: string, options?: Record<string, unknown>) => {
 };
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useFormatters: () => ({ formatDate: (date: Date) => date.toISOString().slice(0, 10), formatNumber: String, formatCurrency: String }),
+  useOptionalI18n: () => null,
   useTranslation: () => ({ t: translate }),
 }));
 
@@ -129,8 +132,9 @@ vi.mock('@alga-psa/ui/components/CustomSelect', () => ({
 }));
 
 vi.mock('@alga-psa/ui/components/ClientPicker', () => ({
-  ClientPicker: ({ onSelect }: any) => (
-    <button type="button" data-testid="pick-client" onClick={() => onSelect('client-1')}>
+  ClientPicker: ({ id, onSelect }: any) => (
+    // The list filter and the Add Usage dialog each render a picker; only the dialog's is `pick-client`.
+    <button type="button" data-testid={id === 'usage-filter-client-id' ? 'pick-client-filter' : 'pick-client'} onClick={() => onSelect('client-1')}>
       pick client
     </button>
   ),
@@ -199,12 +203,12 @@ const sameNamedLines = [
   },
 ];
 
+// A list keeps its filters in the page address, so no test may see those of the one before.
+beforeEach(() => window.history.replaceState(null, '', '/'));
+
 describe('UsageTracking add-usage: contract-line persistence and default date', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    actionMocks.getAllClientsForBilling.mockResolvedValue([
-      { client_id: 'client-1', client_name: 'Solutions by Swift' },
-    ]);
     actionMocks.getUsageRecords.mockResolvedValue([]);
     actionMocks.getRemainingBucketUnits.mockResolvedValue([]);
     actionMocks.getEligibleContractLinesForUI.mockResolvedValue(sameNamedLines);
@@ -222,7 +226,7 @@ describe('UsageTracking add-usage: contract-line persistence and default date', 
     render(<UsageTracking initialServices={initialServices} />);
 
     // Open the Add Usage dialog.
-    fireEvent.click(await screen.findByRole('button', { name: /Add Usage/i }));
+    fireEvent.click(await screen.findByRole('button', { name: /New usage record/i }));
     const dialog = await screen.findByRole('dialog');
 
     // Choose client + service so eligible contract lines load.

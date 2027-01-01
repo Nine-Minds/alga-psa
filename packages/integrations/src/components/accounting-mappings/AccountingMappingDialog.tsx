@@ -56,7 +56,11 @@ export function AccountingMappingDialog({
   mappedAlgaIds,
   realmLabel
 }: AccountingMappingDialogProps) {
-  const { t } = useTranslation('msp/integrations');
+  const { t, i18n } = useTranslation('msp/integrations');
+  // English writes a field label in lower case inside a sentence. Other languages keep it as it
+  // is: German nouns are capitalised.
+  const isEnglish = (i18n?.language ?? 'en').startsWith('en');
+  const fieldInSentence = (label: string) => (isEnglish ? label.toLowerCase() : label);
   const resolvedRealmLabel = realmLabel ?? t('integrations.accounting.dialog.realmIdLabel', { defaultValue: 'Realm ID' });
   const dialogId = module.elements?.dialog ?? `${module.id}-mapping-dialog`;
 
@@ -157,6 +161,14 @@ export function AccountingMappingDialog({
     [algaEntities, mappedAlgaIds, isEditing, ownAlgaId]
   );
 
+  // A searched Alga side (clients) withholds mapped entities on the server instead of filtering a list.
+  const AlgaPicker = module.algaSearch?.Picker;
+  const excludedAlgaIds = useMemo(
+    () => Array.from(mappedAlgaIds ?? []).filter((id) => !(isEditing && id === ownAlgaId)),
+    [mappedAlgaIds, isEditing, ownAlgaId]
+  );
+  const algaPlaceholder = t('integrations.accounting.dialog.selectPlaceholder', { defaultValue: 'Select {{field}}...', field: module.labels.dialog.algaField });
+
   const externalOptions = useMemo(
     () =>
       externalEntities
@@ -190,7 +202,7 @@ export function AccountingMappingDialog({
 
     // Validate Alga entity selection
     if (!selectedAlgaId) {
-      setError(t('integrations.accounting.dialog.errors.selectAlga', { defaultValue: 'Please select {{field}}.', field: module.labels.dialog.algaField.toLowerCase() }));
+      setError(t('integrations.accounting.dialog.errors.selectAlga', { defaultValue: 'Please select {{field}}.', field: fieldInSentence(module.labels.dialog.algaField) }));
       setIsSaving(false);
       return;
     }
@@ -199,8 +211,8 @@ export function AccountingMappingDialog({
     if (!trimmedExternalId) {
       setError(
         hasExternalOptions
-          ? t('integrations.accounting.dialog.errors.selectExternal', { defaultValue: 'Please select {{field}}.', field: module.labels.dialog.externalField.toLowerCase() })
-          : t('integrations.accounting.dialog.errors.enterExternal', { defaultValue: 'Please enter {{field}}.', field: module.labels.dialog.externalField.toLowerCase() })
+          ? t('integrations.accounting.dialog.errors.selectExternal', { defaultValue: 'Please select {{field}}.', field: fieldInSentence(module.labels.dialog.externalField) })
+          : t('integrations.accounting.dialog.errors.enterExternal', { defaultValue: 'Please enter {{field}}.', field: fieldInSentence(module.labels.dialog.externalField) })
       );
       setIsSaving(false);
       return;
@@ -208,7 +220,7 @@ export function AccountingMappingDialog({
 
     const missingField = metadataFields.find((field) => field.required && !(fieldValues[field.key] ?? '').trim());
     if (missingField) {
-      setError(t('integrations.accounting.dialog.errors.enterExternal', { defaultValue: 'Please enter {{field}}.', field: missingField.label.toLowerCase() }));
+      setError(t('integrations.accounting.dialog.errors.enterExternal', { defaultValue: 'Please enter {{field}}.', field: fieldInSentence(missingField.label) }));
       setIsSaving(false);
       return;
     }
@@ -267,7 +279,7 @@ export function AccountingMappingDialog({
   const formId = `${dialogId}-form`;
 
   const footer = (
-    <div className="flex items-center justify-end gap-3">
+    <div className="flex items-center justify-end gap-toolbar">
       <Button id={cancelButtonId} type="button" variant="outline" onClick={onClose}>
         {module.labels.deleteConfirmation.cancelLabel ?? t('integrations.accounting.dialog.cancel', { defaultValue: 'Cancel' })}
       </Button>
@@ -278,8 +290,8 @@ export function AccountingMappingDialog({
         onClick={() => (document.getElementById(formId) as HTMLFormElement | null)?.requestSubmit()}
       >
         {isSaving
-          ? t('integrations.accounting.dialog.saving', { defaultValue: 'Saving…' })
-          : t('integrations.accounting.dialog.saveMapping', { defaultValue: 'Save Mapping' })}
+          ? t('common:actions.saving')
+          : t('integrations.accounting.dialog.saveMapping', { defaultValue: 'Save mapping' })}
       </Button>
     </div>
   );
@@ -287,25 +299,35 @@ export function AccountingMappingDialog({
   return (
     <Dialog id={dialogId} isOpen={isOpen} onClose={onClose} title={dialogTitle} footer={footer}>
       <DialogContent className="sm:max-w-[520px]">
-        <form id={formId} onSubmit={handleSubmit} className="space-y-6 py-4">
-          <div className="space-y-2">
+        <form id={formId} onSubmit={handleSubmit} className="space-y-field">
+          <div className="space-y-label">
             <Label htmlFor={`${module.id}-alga-select`} className="text-sm font-medium text-foreground">
               {module.labels.dialog.algaField}
             </Label>
-            <SearchableSelect
-              id={`${module.id}-alga-select`}
-              options={algaOptions}
-              value={selectedAlgaId}
-              onChange={(value: string) => setSelectedAlgaId(value || '')}
-              placeholder={t('integrations.accounting.dialog.selectPlaceholder', { defaultValue: 'Select {{field}}...', field: module.labels.dialog.algaField })}
-              required
-              className="w-full"
-              dropdownMode="overlay"
-            />
+            {AlgaPicker ? (
+              <AlgaPicker
+                id={`${module.id}-alga-select`}
+                value={selectedAlgaId}
+                onChange={setSelectedAlgaId}
+                excludeIds={excludedAlgaIds}
+                placeholder={algaPlaceholder}
+              />
+            ) : (
+              <SearchableSelect
+                id={`${module.id}-alga-select`}
+                options={algaOptions}
+                value={selectedAlgaId}
+                onChange={(value: string) => setSelectedAlgaId(value || '')}
+                placeholder={algaPlaceholder}
+                required
+                className="w-full"
+                dropdownMode="overlay"
+              />
+            )}
           </div>
 
           {targetConfig ? (
-            <div className="space-y-2">
+            <div className="space-y-label">
               <Label htmlFor={`${module.id}-target-kind-select`} className="text-sm font-medium text-foreground">
                 {targetConfig.label}
               </Label>
@@ -326,7 +348,7 @@ export function AccountingMappingDialog({
             </div>
           ) : null}
 
-          <div className="space-y-2">
+          <div className="space-y-label">
             <Label htmlFor={`${module.id}-external-select`} className="text-sm font-medium text-foreground">
               {module.labels.dialog.externalField}
             </Label>
@@ -376,7 +398,7 @@ export function AccountingMappingDialog({
           </div>
 
           {metadataFields.map((field) => (
-            <div key={field.key} className="space-y-2">
+            <div key={field.key} className="space-y-label">
               <Label htmlFor={`${module.id}-field-${field.key}`} className="text-sm font-medium text-foreground">
                 {field.label}
               </Label>
@@ -395,7 +417,7 @@ export function AccountingMappingDialog({
           ))}
 
           {context.realmId || context.realmDisplayValue ? (
-            <div className="space-y-2">
+            <div className="space-y-label">
               <Label htmlFor={`${module.id}-realm-id`} className="text-sm font-medium text-foreground">
                 {resolvedRealmLabel}
               </Label>
@@ -410,7 +432,7 @@ export function AccountingMappingDialog({
           ) : null}
 
           {module.metadata?.enableJsonEditor ? (
-            <div className="space-y-2">
+            <div className="space-y-label">
               <Label htmlFor={`${module.id}-metadata`} className="text-sm font-medium text-foreground">
                 {t('integrations.accounting.dialog.metadataLabel', { defaultValue: 'Metadata (JSON)' })}
               </Label>
@@ -419,7 +441,7 @@ export function AccountingMappingDialog({
                 value={metadataInput}
                 onChange={(event) => setMetadataInput(event.target.value)}
                 placeholder={t('integrations.accounting.dialog.metadataPlaceholder', { defaultValue: 'Optional metadata as JSON' })}
-                className="max-w-none font-mono text-xs leading-5"
+                className="max-w-none font-code text-xs leading-5"
               />
             </div>
           ) : null}

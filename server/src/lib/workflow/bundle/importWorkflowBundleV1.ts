@@ -5,6 +5,7 @@ import type { WorkflowBundleV1 } from '@alga-psa/workflows/bundle';
 import {
   WorkflowDefinitionModelV2,
   WorkflowDefinitionVersionModelV2,
+  buildAutoPauseStatePatch,
 } from '@alga-psa/workflows/persistence';
 import { validateWorkflowBundleHeaderV1 } from './validateWorkflowBundleHeaderV1';
 import { validateWorkflowBundleSchemaV1 } from './validateWorkflowBundleSchemaV1';
@@ -51,9 +52,14 @@ export const importWorkflowBundleV1 = async (
     for (const wf of bundle.workflows) {
       const db = tenantDb(trx, tenantId);
       const existing = await db.table('workflow_definitions')
-        .select('workflow_id', 'key')
+        .select('workflow_id', 'key', 'is_paused', 'auto_pause_on_failure')
         .where({ key: wf.key })
-        .first() as { workflow_id: string; key: string } | undefined;
+        .first() as {
+          workflow_id: string;
+          key: string;
+          is_paused?: boolean | null;
+          auto_pause_on_failure?: boolean | null;
+        } | undefined;
 
       if (existing) {
         if (!force) {
@@ -94,6 +100,14 @@ export const importWorkflowBundleV1 = async (
           failure_rate_threshold: wf.metadata.failureRateThreshold,
           failure_rate_min_runs: wf.metadata.failureRateMinRuns,
           retention_policy_override: wf.metadata.retentionPolicyOverride,
+          // An import can resume the workflow or switch auto-pause on; both reopen the
+          // evaluation window, so the failures already on record cannot pause it again.
+          ...buildAutoPauseStatePatch({
+            wasPaused: existing.is_paused,
+            nextPaused: wf.metadata.isPaused,
+            wasEnabled: existing.auto_pause_on_failure,
+            nextEnabled: wf.metadata.autoPauseOnFailure
+          }),
           updated_by: actorUserId
         });
       } else {

@@ -4,16 +4,15 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Skeleton } from '@alga-psa/ui/components/Skeleton';
 import { Badge, type BadgeVariant } from '@alga-psa/ui/components/Badge';
-import type { ColumnDefinition, IQuoteWithClient, QuoteStatus } from '@alga-psa/types';
+import type { ColumnDefinition, QuoteStatus } from '@alga-psa/types';
 import { useFormatQuoteStatus } from '@alga-psa/ui/hooks/useQuoteEnumOptions';
-import { getClientQuotes } from '@alga-psa/client-portal/actions';
+import { getClientQuotes, type ClientQuoteListItem } from '@alga-psa/client-portal/actions';
 import { useRouter } from 'next/navigation';
 import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
-import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
 interface QuotesTabProps {
   formatCurrency: (amount: number, currencyCode?: string) => string;
-  formatDate: (date: string | { toString(): string } | undefined | null) => string;
 }
 
 const isBillingActionError = (
@@ -35,11 +34,13 @@ const STATUS_VARIANTS: Record<QuoteStatus, BadgeVariant> = {
   archived: 'outline',
 };
 
-const QuotesTab: React.FC<QuotesTabProps> = React.memo(({ formatCurrency, formatDate }) => {
+const QuotesTab: React.FC<QuotesTabProps> = React.memo(({ formatCurrency }) => {
   const { t } = useTranslation('client-portal');
+  // quote_date names a day (stored as midnight UTC): never shift it by timezone.
+  const { formatCalendarDate } = useFormatters();
   const router = useRouter();
   const formatQuoteStatus = useFormatQuoteStatus();
-  const [quotes, setQuotes] = useState<IQuoteWithClient[]>([]);
+  const [quotes, setQuotes] = useState<ClientQuoteListItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
@@ -68,25 +69,32 @@ const QuotesTab: React.FC<QuotesTabProps> = React.memo(({ formatCurrency, format
     fetchData();
   }, [t]);
 
-  const quoteColumns: ColumnDefinition<IQuoteWithClient>[] = useMemo(() => [
+  const quoteColumns: ColumnDefinition<ClientQuoteListItem>[] = useMemo(() => [
     {
       title: t('billing.quotes.columns.quoteNumber', { defaultValue: 'Quote #' }),
       dataIndex: 'quote_number',
+      kind: 'identifier',
       render: (value, record) =>
         value || t('billing.quotes.draftQuote', { defaultValue: 'Draft {{quoteId}}', quoteId: record.quote_id }),
     },
     {
       title: t('billing.quotes.columns.title', { defaultValue: 'Title' }),
       dataIndex: 'title',
+      kind: 'name',
+      keep: 3,
     },
     {
       title: t('billing.quotes.columns.amount', { defaultValue: 'Amount' }),
       dataIndex: 'total_amount',
+      kind: 'number',
+      keep: 1,
       render: (value, record) => formatCurrency(Number(value) || 0, record.currency_code),
     },
     {
       title: t('billing.quotes.columns.status', { defaultValue: 'Status' }),
       dataIndex: 'status',
+      kind: 'status',
+      keep: 2,
       render: (value) => {
         const status = (value || 'draft') as QuoteStatus;
         return (
@@ -99,15 +107,17 @@ const QuotesTab: React.FC<QuotesTabProps> = React.memo(({ formatCurrency, format
     {
       title: t('billing.quotes.columns.date', { defaultValue: 'Date' }),
       dataIndex: 'quote_date',
-      render: (value) => formatDate(value),
+      kind: 'date',
+      keep: 4,
+      render: (value) => (value ? formatCalendarDate(value) : '—'),
     },
-  ], [formatCurrency, formatDate, formatQuoteStatus, t]);
+  ], [formatCurrency, formatCalendarDate, formatQuoteStatus, t]);
 
   if (isLoading) {
     return (
-      <div id="quotes-loading" className="py-4">
-        <div className="space-y-3">
-          <Skeleton className="h-10 w-full" />
+      <div id="quotes-loading">
+        <div className="space-y-block">
+          <Skeleton className="h-control w-full" />
           {[...Array(5)].map((_, i) => (
             <Skeleton key={i} className="h-16 w-full" />
           ))}
@@ -117,8 +127,8 @@ const QuotesTab: React.FC<QuotesTabProps> = React.memo(({ formatCurrency, format
   }
 
   return (
-    <div id="client-quotes-tab" className="py-4">
-      {error && <div className="mb-4 text-red-500">{error}</div>}
+    <div id="client-quotes-tab">
+      {error && <div className="mb-block text-red-500">{error}</div>}
       <DataTable
         id="client-portal-quotes"
         data={quotes}
@@ -134,7 +144,7 @@ const QuotesTab: React.FC<QuotesTabProps> = React.memo(({ formatCurrency, format
         onRowClick={(quote) => router.push(`/client-portal/billing/quotes/${quote.quote_id}`)}
       />
       {quotes.length === 0 && (
-        <div className="py-10 text-center">
+        <div className="p-card text-center">
           <p className="text-gray-500">{t('billing.quotes.empty', { defaultValue: 'No quotes found' })}</p>
         </div>
       )}

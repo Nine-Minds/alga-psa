@@ -1,8 +1,9 @@
 'use server';
 /* eslint-disable custom-rules/no-feature-to-feature-imports -- Quote lifecycle spans opportunities/documents in server action context */
 
+import { isClientCadenceFrequencyNotAllowedError } from '@shared/billingClients/clientCadenceFrequencyRule';
+import { clientCadenceFrequencyActionError } from '../lib/billing/clientCadenceFrequencyActionError';
 import { isMspPrincipalUserType } from '@alga-psa/types';
-import Handlebars from 'handlebars';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import type { Knex } from 'knex';
 import { withAuth } from '@alga-psa/auth/withAuth';
@@ -11,37 +12,40 @@ import { hasPermission } from '@alga-psa/auth/rbac';
 import { TenantEmailService } from '@alga-psa/email';
 import { actionError, permissionError } from '@alga-psa/ui/lib/errorHandling';
 import type { ActionMessageError, ActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
-import type { IContract, IInvoice, TemplateAst, IQuote, IQuoteItem, IQuoteListItem, PaginatedResult, QuoteConversionPreview, QuoteViewModel } from '@alga-psa/types';
+import type { TemplateAst, IQuote, IQuoteItem, IQuoteListItem, PaginatedResult, QuoteConversionPreview, QuoteViewModel } from '@alga-psa/types';
 import Quote, { type QuoteListOptions } from '../models/quote';
 import QuoteActivity from '../models/quoteActivity';
-import QuoteItem from '../models/quoteItem';
-import { recalculateQuoteFinancials } from '../services/quoteCalculationService';
+import QuoteItem, { type QuoteItemCreateOptions } from '../models/quoteItem';
+import { recalculateQuoteFinancials, resolveQuoteDraftTax, type QuoteDraftTaxInput, type QuoteDraftTaxResult } from '../services/quoteCalculationService';
 import { resolveInvoiceBillingRecipient } from '../services/invoiceBillingRecipientService';
-import { buildQuoteReminderEmailTemplate, buildQuoteSentEmailTemplate, formatQuoteDate } from '../lib/quote-email-templates';
+import { decideQuote, listQuoteDecisions } from '../services/quoteDecisionService';
+import { renderResolvedQuoteEmail, resolveQuoteEmail, type QuoteTemplateName } from '../lib/quoteEmailRendering';
+import { loadQuoteAcceptance } from '../lib/quoteAcceptance';
 import { fetchTenantParty } from '../lib/adapters/tenantPartyAdapter';
-import { mapLoadedQuoteToViewModel } from '../lib/adapters/quoteAdapters';
+import { loadClientTaxAreas } from '@alga-psa/shared/lib/quotes/quoteClientChangeTax';
+import { quoteLineImageOf, templateLineImageOf, type QuoteLineImageChoice } from '@alga-psa/shared/lib/quotes/quoteLineImages';
+import { attachQuoteLineImages, generatePendingQuoteImagePreviews, loadQuoteLineThumbnails } from '../services/quoteLineImageService';
+import { mapLoadedQuoteToViewModel, projectQuoteViewModel, resolveQuoteAcceptedByName } from '../lib/adapters/quoteAdapters';
 import { buildTenantPortalUrl } from '@alga-psa/tenancy/server';
 import { resolveEmailLocale } from '@alga-psa/notifications/notifications/emailLocaleResolver';
-import { getQuoteApprovalWorkflowSettings as loadQuoteApprovalWorkflowSettings, setQuoteApprovalWorkflowRequired as persistQuoteApprovalWorkflowRequired, type QuoteApprovalWorkflowSettings } from '../lib/quoteApprovalSettings';
-import { createQuoteItemSchema, createQuoteSchema, updateQuoteItemSchema, updateQuoteSchema } from '../schemas/quoteSchemas';
+import { getQuoteApprovalWorkflowSettings as loadQuoteApprovalWorkflowSettings, setQuoteApprovalWorkflowRequired as persistQuoteApprovalWorkflowRequired, getQuoteEmailLinkReviewSettings as loadQuoteEmailLinkReviewSettings, setQuoteEmailLinkReviewSettings as persistQuoteEmailLinkReviewSettings, type QuoteApprovalWorkflowSettings, type QuoteEmailLinkReviewSettings, validateQuoteEmailLinkLifetimeHours } from '../lib/quoteApprovalSettings';
+import { buildQuoteReviewLink, canBuildQuoteReviewLink } from '../lib/quoteReviewLink';
+import { replaceLiveQuoteAccessLink, revoke as revokeQuoteAccessLinks } from '../services/quoteAccessLinks';
+import { createQuoteItemSchema, createQuoteSchema, createQuoteSchemaInputFields, updateQuoteItemSchema, updateQuoteSchema } from '../schemas/quoteSchemas';
 import { buildQuoteConversionPreview, convertQuoteToDraftContract, convertQuoteToDraftContractAndInvoice, convertQuoteToDraftInvoice, convertQuoteToDraftSalesOrder, createPDFGenerationService } from '../services';
-import {
-  BuiltinAuthorizationKernelProvider,
-  BundleAuthorizationKernelProvider,
-  RequestLocalAuthorizationCache,
-  createAuthorizationKernel,
-  isSelfApprovalAttempt,
-  isSelfApprovalBlocked,
-  type AuthorizationRecord,
-  type AuthorizationSubject,
-} from '@alga-psa/authorization/kernel';
-import { SELF_APPROVAL_AUDIT_METADATA, allowSelfQuoteApproval, resolveAllowSelfApprovalFlag } from '@alga-psa/authorization/quoteSelfApproval';
-import { resolveBundleNarrowingRulesForEvaluation } from '@alga-psa/authorization/bundles/service';
+import { loadQuoteExternalSource } from '../services/orderedQuoteImport/mappingRepository';
+import { RequestLocalAuthorizationCache } from '@alga-psa/authorization/kernel';
+import { resolveAuthorizationSubject } from '@alga-psa/authorization/subject';
+import { createQuoteActionAuthorizer, type QuoteAction } from '@alga-psa/authorization/quoteActionAuthorization';
+import { createRecordProjectionPolicy, QUOTE_RECORD_SOURCE, QUOTE_LINE_RECORD_SOURCE, QUOTE_CONVERSION_PREVIEW_SOURCE } from '@alga-psa/authorization/recordProjectionDescriptors';
+import { SELF_APPROVAL_AUDIT_METADATA, allowSelfQuoteApproval } from '@alga-psa/authorization/quoteSelfApproval';
 import { buildAuthorizationAwarePage } from '@alga-psa/authorization/pagination';
-import { formatCurrency } from '@alga-psa/core/lib/formatters';
 import { getQuotePdfFileName } from '../lib/quoteFileNames';
 import { getClientLogoUrlsBatch } from '@alga-psa/formatting/avatarUtils';
-import { onQuoteAccepted, onQuoteSent } from '@alga-psa/opportunities/lib/quoteLifecycleHooks';
+import { QuoteLifecycleCommandError } from '@alga-psa/shared/lib/quotes/quoteLifecycleEvents';
+import { assertQuoteDecisionCommand, lockQuoteCommand, runQuoteLifecycleCommand } from '@alga-psa/shared/lib/quotes/quoteLifecycleCommands';
+import { changeQuoteOpportunity } from '@alga-psa/opportunities/lib/changeQuoteOpportunity';
+import { onQuoteSent } from '@alga-psa/opportunities/lib/quoteLifecycleHooks';
 import { QUOTE_ACTIVITY_TYPES, buildApprovalChangesRequestedActivity } from '../lib/quoteActivityTypes';
 
 type CreateQuoteInput = Omit<
@@ -57,8 +61,56 @@ type CreateQuoteInput = Omit<
   | 'version'
 > & Partial<Pick<IQuote, 'status' | 'version'>>;
 
+/**
+ * One editor draft row supplied as a create-from-template item override.
+ *
+ * `local_id` is the client-side row key: item-targeted discounts point their
+ * `applies_to_item_id` at it, and the server remaps those references onto the
+ * ids it assigns.
+ */
+export type CreateQuoteFromTemplateItemInput = Partial<
+  Omit<
+    IQuoteItem,
+    | 'quote_item_id'
+    | 'tenant'
+    | 'quote_id'
+    | 'total_price'
+    | 'net_amount'
+    | 'tax_amount'
+    // Server-captured / server-derived fields: never accepted from a caller.
+    | 'catalog_description_edited'
+    | 'image_document_id'
+    | 'image_file_id'
+    | 'image_hidden'
+    | 'created_by'
+    | 'updated_by'
+    | 'created_at'
+    | 'updated_at'
+  >
+> & {
+  local_id: string;
+  description: string;
+  quantity: number;
+  /** Distinguishes a missing applicable catalog rate from an explicit zero. */
+  needs_price?: boolean;
+  image_choice?: QuoteLineImageChoice;
+  /**
+   * The template line this row was copied from, or null for a row the user
+   * added. A user who cannot read prices or costs must send one or the other.
+   */
+  template_item_id?: string | null;
+};
+
 type CreateQuoteFromTemplateInput = Pick<CreateQuoteInput, 'client_id' | 'quote_date' | 'valid_until'>
-  & Partial<Omit<CreateQuoteInput, 'client_id' | 'quote_date' | 'valid_until' | 'is_template'>>;
+  & Partial<Omit<CreateQuoteInput, 'client_id' | 'quote_date' | 'valid_until' | 'is_template'>>
+  & {
+    /**
+     * The editor's current drafts. When present they replace the template's
+     * own rows, so edits made before the first save — above all the user's
+     * per-item location choices — survive the create.
+     */
+    items?: CreateQuoteFromTemplateItemInput[];
+  };
 
 type CreateQuoteItemInput = Omit<
   IQuoteItem,
@@ -68,11 +120,54 @@ type CreateQuoteItemInput = Omit<
   | 'net_amount'
   | 'tax_amount'
   | 'display_order'
+  | 'created_by'
+  | 'updated_by'
   | 'created_at'
   | 'updated_at'
-> & Partial<Pick<IQuoteItem, 'display_order'>>;
+> & Partial<Pick<IQuoteItem, 'display_order'>> & { image_choice?: QuoteLineImageChoice };
 
-type UpdateQuoteItemInput = Partial<IQuoteItem>;
+type UpdateQuoteItemInput = Partial<Omit<IQuoteItem, 'created_by' | 'updated_by'>> & { image_choice?: QuoteLineImageChoice };
+
+/**
+ * One editor row for `saveQuoteWithItems`. A row with `quote_item_id` is a
+ * stored line; a row without one is new. `applies_to_item_id` may name another
+ * row by its `local_id`. `service_id` only applies to new rows.
+ */
+export type SaveQuoteItemInput = UpdateQuoteItemInput & {
+  local_id: string;
+  needs_price?: boolean;
+};
+
+export interface SaveQuoteWithItemsInput {
+  quote: Partial<IQuote>;
+  /** Every line the quote should have afterwards, in display order. */
+  items: SaveQuoteItemInput[];
+  removed_item_ids: string[];
+}
+
+const QUOTE_LINES_CHANGED_MESSAGE = 'Quote lines changed since this quote was loaded. Please refresh and try again.';
+
+const QUOTE_LINE_PRICE_FIELDS = ['unit_price', 'cost', 'cost_currency'] as const;
+
+// Refusals around prices and costs the user cannot read. None may name a value.
+const HIDDEN_PRICE_REFUSALS = {
+  storedValue: {
+    message: 'A price or cost on this quote is hidden from you, so it cannot be changed. Refresh the page and save again.',
+    key: 'msp/quotes:errors.quote.hiddenPriceNotEditable',
+  },
+  templateSource: {
+    message: 'Some prices or costs on this template are hidden from you, and these lines cannot be matched to it. Refresh the page and choose the template again. If this still happens, ask someone who can see them to create the quote.',
+    key: 'msp/quotes:errors.quote.hiddenPriceTemplateUnmatched',
+  },
+  templateLine: {
+    message: 'These lines no longer match the template. Refresh the page and choose the template again.',
+    key: 'msp/quotes:errors.quote.templateLinesMismatch',
+  },
+  templateCurrency: {
+    message: "Prices on this template are hidden from you, so they cannot be copied into this currency. Use the template's currency, or ask someone who can see the prices to create the quote.",
+    key: 'msp/quotes:errors.quote.hiddenPriceCurrency',
+  },
+} as const;
 
 interface SendQuoteInput {
   email_addresses?: string[];
@@ -82,7 +177,7 @@ interface SendQuoteInput {
 }
 
 const requireBillingCreatePermission = async (user: unknown): Promise<ActionPermissionError | null> => {
-  if (!await hasPermission(user as any, 'billing', 'create')) {
+  if (!isMspPrincipalUserType((user as BillingAuthUser).user_type) || !await hasPermission(user as any, 'billing', 'create')) {
     return permissionError('Permission denied: Cannot create quotes', 'msp/quotes:errors.permissions.create');
   }
 
@@ -90,7 +185,7 @@ const requireBillingCreatePermission = async (user: unknown): Promise<ActionPerm
 };
 
 const requireBillingUpdatePermission = async (user: unknown): Promise<ActionPermissionError | null> => {
-  if (!await hasPermission(user as any, 'billing', 'update')) {
+  if (!isMspPrincipalUserType((user as BillingAuthUser).user_type) || !await hasPermission(user as any, 'billing', 'update')) {
     return permissionError('Permission denied: Cannot update quotes', 'msp/quotes:errors.permissions.update');
   }
 
@@ -106,7 +201,7 @@ const requireBillingReadPermission = async (user: unknown): Promise<ActionPermis
 };
 
 const requireBillingDeletePermission = async (user: unknown): Promise<ActionPermissionError | null> => {
-  if (!await hasPermission(user as any, 'billing', 'delete')) {
+  if (!isMspPrincipalUserType((user as BillingAuthUser).user_type) || !await hasPermission(user as any, 'billing', 'delete')) {
     return permissionError('Permission denied: Cannot delete quotes', 'msp/quotes:errors.permissions.delete');
   }
 
@@ -114,6 +209,9 @@ const requireBillingDeletePermission = async (user: unknown): Promise<ActionPerm
 };
 
 const requireSettingsUpdatePermission = async (user: unknown): Promise<ActionPermissionError | null> => {
+  if (!isMspPrincipalUserType((user as BillingAuthUser).user_type)) {
+    return permissionError('Permission denied: Cannot update quote approval settings', 'msp/quotes:errors.permissions.updateApprovalSettings');
+  }
   if (!await hasPermission(user as any, 'settings', 'update')) {
     return permissionError('Permission denied: Cannot update quote approval settings', 'msp/quotes:errors.permissions.updateApprovalSettings');
   }
@@ -122,7 +220,7 @@ const requireSettingsUpdatePermission = async (user: unknown): Promise<ActionPer
 };
 
 const requireQuoteApprovePermission = async (user: unknown): Promise<ActionPermissionError | null> => {
-  if (!await hasPermission(user as any, 'quotes', 'approve')) {
+  if (!isMspPrincipalUserType((user as BillingAuthUser).user_type) || !await hasPermission(user as any, 'quotes', 'approve')) {
     return permissionError('Permission denied: Cannot approve quotes', 'msp/quotes:errors.permissions.approve');
   }
 
@@ -149,7 +247,19 @@ function quoteActionErrorFrom(error: unknown): QuoteActionError | null {
       return actionError('Quote not found. It may have been updated or deleted. Please refresh and try again.', 'msp/quotes:errors.quote.notFoundRefresh');
     }
 
+    if (error.message === QUOTE_LINES_CHANGED_MESSAGE) {
+      return actionError(error.message, 'msp/quotes:errors.quote.linesChangedRefresh');
+    }
+    const refusal = Object.values(HIDDEN_PRICE_REFUSALS).find((candidate) => candidate.message === error.message);
+    if (refusal) {
+      return actionError(refusal.message, refusal.key);
+    }
+
     const expectedMessages = new Set([
+      'Quote content can only be edited in draft status',
+      'Quote item location_id must belong to the quote client',
+      'Quote template classification cannot be changed',
+      'Unlink the opportunity before changing the quote client',
       'Quote item updates cannot move items across quotes.',
       'Use createQuoteFromTemplate for business templates',
       'Quote is already a template',
@@ -165,6 +275,7 @@ function quoteActionErrorFrom(error: unknown): QuoteActionError | null {
       'Only sent quotes can be resent',
       'Quote templates cannot receive reminders',
       'Only sent quotes can receive reminders',
+      'Quote content can only be edited in draft status',
     ]);
 
     if (error.message === 'Quote templates cannot be marked as accepted') {
@@ -174,7 +285,7 @@ function quoteActionErrorFrom(error: unknown): QuoteActionError | null {
       return actionError(error.message, 'msp/quotes:errors.quote.onlySentCanBeAccepted');
     }
 
-    if (expectedMessages.has(error.message) || /^Quote .+ is not a template$/.test(error.message)) {
+    if (error instanceof QuoteLifecycleCommandError || expectedMessages.has(error.message) || /^Quote .+ is not a template$/.test(error.message)) {
       return actionError(error.message);
     }
   }
@@ -200,6 +311,9 @@ function quoteActionErrorFrom(error: unknown): QuoteActionError | null {
   }
   if (dbError?.code === '23514') {
     return actionError('One of the quote values is not allowed. Please review the form and try again.', 'msp/quotes:errors.quote.notAllowed');
+  }
+  if (error instanceof Error && error.message.startsWith('Set an explicit ')) {
+    return actionError(error.message, 'msp/quotes:errors.quote.priceRequired');
   }
 
   return null;
@@ -231,128 +345,31 @@ type BillingAuthUser = {
   roles?: Array<{ role_id?: string } | string>;
 };
 
-function extractRoleIdsFromUser(user: BillingAuthUser): string[] {
-  if (!Array.isArray(user.roles)) {
-    return [];
-  }
-
-  return user.roles
-    .map((role) => {
-      if (typeof role === 'string') {
-        return role;
-      }
-      return typeof role?.role_id === 'string' ? role.role_id : null;
-    })
-    .filter((value): value is string => Boolean(value));
+async function quoteActionAuthorizer(knex: Knex | Knex.Transaction, tenant: string, user: BillingAuthUser) {
+  const requestCache = new RequestLocalAuthorizationCache();
+  const subject = await resolveAuthorizationSubject(knex, { tenant, user, requestCache });
+  return createQuoteActionAuthorizer(knex, subject, (resource, action) => hasPermission(user as any, resource, action, knex), requestCache);
 }
 
-async function resolveAuthorizationSubjectForUser(
-  knex: Knex | Knex.Transaction,
-  tenant: string,
-  user: BillingAuthUser
-): Promise<AuthorizationSubject> {
-  const db = tenantDb(knex, tenant);
-  let roleIds = extractRoleIdsFromUser(user);
-  if (roleIds.length === 0) {
-    try {
-      const roleRows = await db.table('user_roles')
-        .where({ user_id: user.user_id })
-        .select<{ role_id: string }[]>('role_id');
-      roleIds = roleRows.map((row) => row.role_id);
-    } catch {
-      roleIds = [];
-    }
-  }
-
-  const [teamRows, managedRows] = await Promise.all([
-    db.table('team_members').where({ user_id: user.user_id }).select<{ team_id: string }[]>('team_id').catch(() => []),
-    db.table('users').where({ reports_to: user.user_id }).select<{ user_id: string }[]>('user_id').catch(() => []),
-  ]);
-
-  return {
-    tenant,
-    userId: user.user_id,
-    userType: user.user_type,
-    roleIds,
-    teamIds: teamRows.map((row) => row.team_id),
-    managedUserIds: managedRows.map((row) => row.user_id),
-    clientId: user.clientId ?? null,
-    portfolioClientIds: user.clientId ? [user.clientId] : [],
-  };
-}
-
-function toQuoteAuthorizationRecord(quote: Partial<IQuote>): AuthorizationRecord {
-  return {
-    id: quote.quote_id ?? null,
-    ownerUserId: quote.created_by ?? null,
-    clientId: quote.client_id ?? null,
-  };
-}
-
-function createQuoteAuthorizationKernel(knex: Knex | Knex.Transaction, includeApproveGuard = false) {
-  return createAuthorizationKernel({
-    builtinProvider: new BuiltinAuthorizationKernelProvider({
-      mutationGuards: includeApproveGuard
-        ? [
-            (input) => {
-              // Shared decision: denies self-approval unless the caller established the
-              // subject is the sole approver (mutation.allowSelfApproval).
-              if (isSelfApprovalBlocked(input)) {
-                return {
-                  allowed: false,
-                  reasons: [
-                    {
-                      stage: 'mutation' as const,
-                      sourceType: 'builtin' as const,
-                      code: 'billing_not_self_approver_denied',
-                      message: 'Approvers cannot approve their own quotes.',
-                    },
-                  ],
-                };
-              }
-
-              return {
-                allowed: true,
-                reasons: [],
-              };
-            },
-          ]
-        : [],
-    }),
-    bundleProvider: new BundleAuthorizationKernelProvider({
-      resolveRules: async (input) => {
-        try {
-          return await resolveBundleNarrowingRulesForEvaluation(knex, input);
-        } catch {
-          return [];
-        }
-      },
-    }),
-    rbacEvaluator: async () => true,
+function runActionQuoteCommand(
+  knex: Knex, tenant: string, user: BillingAuthUser, quoteId: string,
+  command: Parameters<typeof runQuoteLifecycleCommand>[1]['command'],
+  recordEffects?: Parameters<typeof runQuoteLifecycleCommand>[1]['recordEffects'],
+) {
+  return runQuoteLifecycleCommand(knex, {
+    command, tenant, quoteId, actorUserId: getActorUserId(user), write: Quote.update,
+    authorize: async (trx, action, quote) => (await quoteActionAuthorizer(trx, tenant, user))(action, quote),
+    approvalRequired: async (trx) => (await loadQuoteApprovalWorkflowSettings(trx, tenant)).approvalRequired,
+    beforeTransition: command === 'send' ? (trx) => generatePendingQuoteImagePreviews(trx, tenant, quoteId) : undefined,
+    recordEffects,
   });
 }
 
 async function authorizeQuoteReadDecision(
-  knex: Knex | Knex.Transaction,
-  tenant: string,
-  user: BillingAuthUser,
-  quote: Partial<IQuote>
+  knex: Knex | Knex.Transaction, tenant: string, user: BillingAuthUser, quote: Partial<IQuote>
 ) {
-  const subject = await resolveAuthorizationSubjectForUser(knex, tenant, user);
-  const authorizationKernel = createQuoteAuthorizationKernel(knex);
-  const decision = await authorizationKernel.authorizeResource({
-    subject,
-    resource: {
-      type: 'billing',
-      action: 'read',
-      id: quote.quote_id ?? null,
-    },
-    record: toQuoteAuthorizationRecord(quote),
-    requestCache: new RequestLocalAuthorizationCache(),
-    knex,
-  });
-
-  return { decision, subject, authorizationKernel };
+  const authorize = await quoteActionAuthorizer(knex, tenant, user);
+  return { decision: await authorize('read', quote) };
 }
 
 async function getAuthorizedQuoteForRead(
@@ -371,38 +388,74 @@ async function getAuthorizedQuoteForRead(
     return null;
   }
 
-  return applyQuoteRedactions(quote, decision.redactedFields);
+  return createRecordProjectionPolicy(decision.redactedFields, QUOTE_RECORD_SOURCE)
+    .project(quote, QUOTE_RECORD_SOURCE) as IQuote | null;
 }
 
-async function assertQuoteReadAllowedForMutation(
+async function assertAuthorizedQuoteMutation(
   knex: Knex | Knex.Transaction,
   tenant: string,
   user: BillingAuthUser,
   quoteId: string,
-  deniedMessage: string
+  deniedMessage: string,
+  action: Exclude<QuoteAction, 'read' | 'create'> = 'update'
 ): Promise<IQuote> {
+  if ('commit' in knex) {
+    const { quote } = await lockQuoteCommand(knex as Knex.Transaction, tenant, quoteId, action,
+      async (trx, name, record) => (await quoteActionAuthorizer(trx, tenant, user))(name, record));
+    return quote;
+  }
   const quote = await Quote.getById(knex, tenant, quoteId);
-  if (!quote) {
-    throw new Error(`Quote ${quoteId} not found in tenant ${tenant}`);
-  }
-
-  const { decision } = await authorizeQuoteReadDecision(knex, tenant, user, quote);
-  if (!decision.allowed) {
-    throw new Error(deniedMessage);
-  }
+  if (!quote) throw new Error(`Quote ${quoteId} not found in tenant ${tenant}`);
+  const authorize = await quoteActionAuthorizer(knex, tenant, user);
+  if (!(await authorize(action, quote)).allowed) throw new Error(deniedMessage);
 
   return quote;
 }
 
-function applyQuoteRedactions<T extends object>(value: T, redactedFields: string[]): T {
-  if (redactedFields.length === 0) {
-    return value;
+async function getQuoteCopySource(
+  trx: Knex.Transaction, tenant: string, user: BillingAuthUser, quoteId: string,
+): Promise<IQuote> {
+  const { quote } = await lockQuoteCommand(trx, tenant, quoteId, 'read',
+    async (conn, action, record) => (await quoteActionAuthorizer(conn, tenant, user))(action, record));
+  const source = quote.quote_items ? quote : await Quote.getById(trx, tenant, quoteId);
+  if (!source) throw new Error(`Quote ${quoteId} not found in tenant ${tenant}`);
+  return source;
+}
+
+async function assertQuoteCreateAllowed(
+  trx: Knex.Transaction, tenant: string, user: BillingAuthUser,
+  destination: Pick<IQuote, 'client_id' | 'created_by' | 'status'>,
+) {
+  const authorize = await quoteActionAuthorizer(trx, tenant, user);
+  if (!(await authorize('create', destination)).allowed) {
+    throw new Error('Permission denied: Cannot create quotes');
   }
-  const redacted = { ...value } as Record<string, unknown>;
-  for (const field of redactedFields) {
-    delete redacted[field];
-  }
-  return redacted as T;
+}
+
+function applyQuoteRedactions<T extends object>(value: T, redactedFields: readonly string[]): T {
+  return (createRecordProjectionPolicy(redactedFields, QUOTE_RECORD_SOURCE)
+    .project(value as Record<string, unknown>, QUOTE_RECORD_SOURCE) ?? {}) as T;
+}
+
+async function projectActionQuote<T extends IQuote>(conn: Knex, tenant: string, user: BillingAuthUser, quote: T): Promise<T> {
+  const { decision } = await authorizeQuoteReadDecision(conn, tenant, user, quote);
+  return decision.allowed ? applyQuoteRedactions(quote, decision.redactedFields) : {} as T;
+}
+
+async function projectActionItems(
+  conn: Knex, tenant: string, user: BillingAuthUser, quoteId: string, items: IQuoteItem[],
+): Promise<IQuoteItem[]> {
+  const quote = await Quote.getById(conn, tenant, quoteId);
+  if (!quote) return [];
+  const { decision } = await authorizeQuoteReadDecision(conn, tenant, user, quote);
+  if (!decision.allowed) return [];
+  const policy = createRecordProjectionPolicy(decision.redactedFields, QUOTE_RECORD_SOURCE);
+  if (!policy.project(quote, QUOTE_RECORD_SOURCE)) return [];
+  return items.flatMap((item) => {
+    const line = policy.project(item, QUOTE_LINE_RECORD_SOURCE);
+    return line ? [line as IQuoteItem] : [];
+  });
 }
 
 const QUOTE_DATE_FIELDS = [
@@ -479,45 +532,6 @@ const storeQuotePdf = async (
   return fileRecord.file_id;
 };
 
-type QuoteTemplateName = 'quote-email' | 'quote-reminder-email';
-
-interface QuoteEmailTemplate {
-  subject: string;
-  html_content: string;
-  text_content: string;
-}
-
-// Resolves the quote email template with the same precedence as invoices:
-// tenant override (locale, then English) before the system template, so
-// customisations made in Notification Settings > Email Templates are honoured.
-const getQuoteEmailTemplate = async (
-  knex: Knex | Knex.Transaction,
-  tenant: string,
-  name: QuoteTemplateName,
-  locale: string = 'en'
-): Promise<QuoteEmailTemplate | null> => {
-  const db = tenantDb(knex, tenant);
-  const languages = locale === 'en' ? ['en'] : [locale, 'en'];
-
-  for (const table of ['tenant_email_templates', 'system_email_templates']) {
-    for (const language_code of languages) {
-      const template = await db.table(table)
-        .where({ name, language_code })
-        .first<QuoteEmailTemplate | undefined>();
-
-      if (template) {
-        return {
-          subject: template.subject,
-          html_content: template.html_content,
-          text_content: template.text_content,
-        };
-      }
-    }
-  }
-
-  return null;
-};
-
 // Resolves the locale of the quote's primary recipient so the template lookup
 // matches the invoice send path; contacts are client-portal users, so the
 // client's default locale applies when the contact has no preference.
@@ -554,57 +568,6 @@ const buildQuotePortalLink = async (tenant: string, quoteId: string): Promise<st
   }
 };
 
-const renderQuoteEmail = async ({
-  knex,
-  tenant,
-  templateName,
-  quote,
-  companyName,
-  portalLink,
-  customMessage,
-  locale,
-}: {
-  knex: Knex;
-  tenant: string;
-  templateName: QuoteTemplateName;
-  quote: IQuote;
-  companyName: string;
-  portalLink?: string;
-  customMessage?: string;
-  locale?: string;
-}): Promise<{ subject: string; html: string; text: string }> => {
-  const template = await getQuoteEmailTemplate(knex, tenant, templateName, locale ?? 'en');
-
-  if (!template) {
-    const buildFallback = templateName === 'quote-reminder-email'
-      ? buildQuoteReminderEmailTemplate
-      : buildQuoteSentEmailTemplate;
-    return buildFallback({ quote, companyName, portalLink, customMessage, locale });
-  }
-
-  const templateContext = {
-    quote: {
-      number: quote.quote_number ?? quote.quote_id,
-      // LEVERAGE: pattern currency-minor-units — hard-coded /100 assumes a 2-digit currency; display/compute formatting should go through formatCurrencyFromMinorUnits (alga0002091 follow-up)
-      amount: formatCurrency((quote.total_amount ?? 0) / 100, locale ?? 'en', quote.currency_code || 'USD'),
-      validUntil: formatQuoteDate(quote.valid_until ?? null, locale),
-    },
-    company: {
-      name: companyName,
-    },
-    portalLink: portalLink?.trim() || '',
-    customMessage: customMessage?.trim() || '',
-  };
-
-  // Subject and plain-text are not HTML — disable Handlebars' HTML escape so
-  // characters like `"` in quote titles don't render as `&quot;`.
-  return {
-    subject: Handlebars.compile(template.subject, { noEscape: true })(templateContext),
-    html: Handlebars.compile(template.html_content)(templateContext),
-    text: Handlebars.compile(template.text_content, { noEscape: true })(templateContext),
-  };
-};
-
 const sendQuoteEmailWithAttachment = async ({
   tenant,
   quote,
@@ -614,6 +577,7 @@ const sendQuoteEmailWithAttachment = async ({
   html,
   text,
   senderId,
+  pdf,
 }: {
   tenant: string;
   quote: IQuote;
@@ -623,9 +587,11 @@ const sendQuoteEmailWithAttachment = async ({
   html: string;
   text: string;
   senderId?: string;
+  /** Pre-generated PDF, so per-recipient sends generate it once. */
+  pdf?: Buffer;
 }) => {
   const actorId = getActorUserId(user);
-  const pdfBuffer = await createPDFGenerationService(tenant).generatePDF({ quoteId: quote.quote_id, userId: actorId ?? '' });
+  const pdfBuffer = pdf ?? await createPDFGenerationService(tenant).generatePDF({ quoteId: quote.quote_id, userId: actorId ?? '' });
   return await TenantEmailService.getInstance(tenant).sendEmail({
     mailClass: 'sales',
     senderId,
@@ -648,7 +614,294 @@ const sendQuoteEmailWithAttachment = async ({
   });
 };
 
-export const createQuote = withAuth(async (user, { tenant }, input: CreateQuoteInput): Promise<IQuote | QuoteActionError> => {
+export interface QuoteEmailRecipientResult {
+  email: string;
+  success: boolean;
+  messageId: string | null;
+  /** Access link minted for this recipient (id only, never the token). */
+  linkId: string | null;
+  /**
+   * Set to 'not_rendered' when no link was minted because the template that
+   * rendered does not show `{{quoteReviewLink}}` (earlier links left untouched).
+   */
+  reviewLink?: 'not_rendered';
+  error?: string;
+}
+
+interface QuoteEmailDelivery {
+  /** Recipients the email was attempted for. */
+  recipients: string[];
+  /** True when at least one send succeeded. */
+  emailSent: boolean;
+  /** Legacy combined message id (setting off) or the first successful per-recipient id. */
+  messageId: string | null;
+  /** Present only when per-recipient review links were used. */
+  perRecipient?: QuoteEmailRecipientResult[];
+}
+
+const normalizeRecipientEmail = (email: string) => email.trim().toLowerCase();
+
+// Contact in the quote's client with this email (case-insensitive), if any, and
+// whether that contact has an active client-portal user.
+const resolveRecipientContact = async (
+  knex: Knex,
+  tenant: string,
+  quote: IQuote,
+  email: string
+): Promise<{ contactId: string | null; hasPortalAccess: boolean }> => {
+  if (!quote.client_id) {
+    return { contactId: null, hasPortalAccess: false };
+  }
+  const contact = await tenantDb(knex, tenant).table('contacts')
+    .select('contact_name_id')
+    .where({ client_id: quote.client_id })
+    .whereRaw('lower(email) = ?', [email])
+    .first<{ contact_name_id?: string } | undefined>();
+  if (!contact?.contact_name_id) {
+    return { contactId: null, hasPortalAccess: false };
+  }
+  const portalUser = await tenantDb(knex, tenant).table('users')
+    .select('user_id')
+    .where({ contact_id: contact.contact_name_id, user_type: 'client', is_inactive: false })
+    .first();
+  return { contactId: contact.contact_name_id, hasPortalAccess: Boolean(portalUser) };
+};
+
+/**
+ * Sends (or resends / reminds) the quote email.
+ *
+ * Setting off: exactly the original behaviour - one combined send to all
+ * recipients, no tokens minted or revoked, no review link.
+ *
+ * Setting on: one email per (deduplicated, case-folded) recipient, each with
+ * its own review link. Per recipient, in one transaction, earlier live links
+ * are revoked ('superseded') and a fresh one is minted; if the send then fails
+ * the new link is revoked, so no live link exists for an email that never
+ * went out. Other recipients are unaffected by one recipient's failure.
+ */
+const deliverQuoteEmails = async ({
+  knex,
+  tenant,
+  quote,
+  user,
+  templateName,
+  input,
+  logLabel,
+}: {
+  knex: Knex;
+  tenant: string;
+  quote: IQuote;
+  user: unknown;
+  templateName: QuoteTemplateName;
+  input: SendQuoteInput;
+  logLabel: string;
+}): Promise<QuoteEmailDelivery> => {
+  const [recipients, tenantParty, linkSettings] = await Promise.all([
+    getQuoteRecipients(knex, tenant, quote, input.email_addresses ?? []),
+    fetchTenantParty(knex, tenant),
+    loadQuoteEmailLinkReviewSettings(knex, tenant),
+  ]);
+
+  if (recipients.length === 0) {
+    return { recipients: [], emailSent: false, messageId: null };
+  }
+
+  const companyName = tenantParty?.name || 'Your Company';
+  const portalLink = await buildQuotePortalLink(tenant, quote.quote_id);
+
+  if (!linkSettings.enabled) {
+    try {
+    const recipientLocale = await resolveQuoteRecipientLocale(tenant, quote, recipients[0]);
+    const renderedEmail = renderResolvedQuoteEmail({
+      resolved: await resolveQuoteEmail(knex, tenant, templateName, recipientLocale),
+      quote,
+      companyName,
+      portalLink,
+      customMessage: input.message,
+    });
+    const subject = input.subject?.trim() || renderedEmail.subject;
+
+    const emailResult = await sendQuoteEmailWithAttachment({
+      tenant,
+      quote,
+      user,
+      recipients,
+      subject,
+      html: renderedEmail.html,
+      text: renderedEmail.text,
+      senderId: input.senderId,
+    });
+    if (!emailResult.success) {
+      console.warn(`${logLabel}:`, emailResult.error);
+    }
+    return { recipients, emailSent: emailResult.success, messageId: emailResult.messageId ?? null };
+    } catch (emailError) {
+      console.warn(`${logLabel}:`, emailError);
+      return { recipients, emailSent: false, messageId: null };
+    }
+  }
+
+  // Per-recipient path. Dedupe on trimmed + lowercased address.
+  const uniqueRecipients = Array.from(new Set(recipients.map(normalizeRecipientEmail)));
+  const actorUserId = getActorUserId(user);
+  const hasPublicOrigin = await canBuildQuoteReviewLink(tenant);
+  const pdf = await createPDFGenerationService(tenant).generatePDF({ quoteId: quote.quote_id, userId: actorUserId ?? '' });
+  const results: QuoteEmailRecipientResult[] = [];
+
+  for (const email of uniqueRecipients) {
+    let linkId: string | null = null;
+    let reviewLinkState: QuoteEmailRecipientResult['reviewLink'];
+    try {
+      const { contactId, hasPortalAccess } = await resolveRecipientContact(knex, tenant, quote, email);
+
+      // Resolve the template that will render BEFORE touching any token, so a
+      // live link is never minted for an email that will not show it.
+      const recipientLocale = await resolveQuoteRecipientLocale(tenant, quote, email);
+      const resolved = await resolveQuoteEmail(knex, tenant, templateName, recipientLocale);
+
+      let quoteReviewLink: string | undefined;
+      if (hasPublicOrigin && !resolved.rendersReviewLink) {
+        // Tenant override without {{quoteReviewLink}}: keep the portal link,
+        // mint and revoke nothing (earlier delivered links stay valid).
+        reviewLinkState = 'not_rendered';
+      } else if (hasPublicOrigin) {
+        const { link, token } = await replaceLiveQuoteAccessLink(knex, tenant, {
+          quote,
+          recipient: { contactId, email },
+          createdBy: actorUserId ?? null,
+          lifetimeHours: linkSettings.linkLifetimeHours,
+        });
+        linkId = link.link_id;
+        quoteReviewLink = (await buildQuoteReviewLink(tenant, token)) ?? undefined;
+        if (!quoteReviewLink) {
+          // The origin vanished between the check and the mint: do not leave a live link nobody received.
+          await revokeQuoteAccessLinks(knex, tenant, { linkId }, 'manual');
+          linkId = null;
+        }
+      }
+
+      const renderedEmail = renderResolvedQuoteEmail({
+        resolved,
+        quote,
+        companyName,
+        portalLink,
+        quoteReviewLink,
+        hasPortalAccess,
+        customMessage: input.message,
+      });
+      const subject = input.subject?.trim() || renderedEmail.subject;
+
+      const emailResult = await sendQuoteEmailWithAttachment({
+        tenant,
+        quote,
+        user,
+        recipients: [email],
+        subject,
+        html: renderedEmail.html,
+        text: renderedEmail.text,
+        senderId: input.senderId,
+        pdf,
+      });
+
+      if (!emailResult.success) {
+        throw new Error(emailResult.error ? String(emailResult.error) : 'Email send failed');
+      }
+      results.push({ email, success: true, messageId: emailResult.messageId ?? null, linkId, ...(reviewLinkState ? { reviewLink: reviewLinkState } : {}) });
+    } catch (error) {
+      if (linkId) {
+        try {
+          await revokeQuoteAccessLinks(knex, tenant, { linkId }, 'manual');
+        } catch (revokeError) {
+          console.error(`${logLabel}: failed to revoke link after send failure:`, revokeError);
+        }
+      }
+      const message = error instanceof Error ? error.message : String(error);
+      console.warn(`${logLabel} (recipient):`, message);
+      results.push({ email, success: false, messageId: null, linkId: null, ...(reviewLinkState ? { reviewLink: reviewLinkState } : {}), error: message });
+    }
+  }
+
+  const firstSuccess = results.find((r) => r.success);
+  return {
+    recipients: uniqueRecipients,
+    emailSent: Boolean(firstSuccess),
+    messageId: firstSuccess?.messageId ?? null,
+    perRecipient: results,
+  };
+};
+
+// Activity metadata. Setting off keeps the original shape; per-recipient adds
+// the per-recipient outcome (message id + link id, never the token).
+const buildQuoteEmailActivityMetadata = (delivery: QuoteEmailDelivery) => ({
+  recipients: delivery.recipients,
+  email_sent: delivery.emailSent,
+  message_id: delivery.messageId,
+  ...(delivery.perRecipient
+    ? {
+        deliveries: delivery.perRecipient.map((r) => ({
+          email: r.email,
+          success: r.success,
+          message_id: r.messageId,
+          link_id: r.linkId,
+          ...(r.reviewLink ? { review_link: r.reviewLink } : {}),
+          ...(r.error ? { error: r.error } : {}),
+        })),
+        failed_recipients: delivery.perRecipient.filter((r) => !r.success).map((r) => r.email),
+      }
+    : {}),
+});
+
+/**
+ * Result of a send / resend / reminder. `email_delivery` is present only when
+ * per-recipient review links were used, and lists who got the email and who
+ * did not, so callers can surface a partial failure.
+ */
+export type QuoteSendResult = IQuote & {
+  email_delivery?: {
+    sent: string[];
+    failed: Array<{ email: string; error: string }>;
+  };
+};
+
+const withEmailDelivery = (quote: IQuote, delivery: QuoteEmailDelivery): QuoteSendResult => {
+  if (!delivery.perRecipient) {
+    return quote;
+  }
+  return {
+    ...quote,
+    email_delivery: {
+      sent: delivery.perRecipient.filter((r) => r.success).map((r) => r.email),
+      failed: delivery.perRecipient.filter((r) => !r.success).map((r) => ({ email: r.email, error: r.error ?? 'Email send failed' })),
+    },
+  };
+};
+
+const describeQuoteEmailOutcome = (delivery: QuoteEmailDelivery, verb: string): string => {
+  const sent = delivery.perRecipient
+    ? delivery.perRecipient.filter((r) => r.success).map((r) => r.email)
+    : delivery.recipients;
+  const failed = delivery.perRecipient?.filter((r) => !r.success).map((r) => r.email) ?? [];
+  return failed.length > 0 ? `${verb} to ${sent.join(', ') || 'no recipients'}; failed for ${failed.join(', ')}` : `${verb} to ${sent.join(', ')}`;
+};
+
+async function linkNewQuote(
+  trx: Knex.Transaction, tenant: string, user: BillingAuthUser, quoteId: string, opportunityId: string,
+) {
+  return changeQuoteOpportunity(trx, {
+    tenant, quoteId, opportunityId, actorUserId: user.user_id,
+    authorize: async (conn, quote) => (await quoteActionAuthorizer(conn, tenant, user))('link', quote),
+  });
+}
+
+export async function createQuote(input: CreateQuoteInput) {
+  return createQuoteWithAssociation(input);
+}
+
+export async function createQuoteForOpportunity(opportunityId: string, input: CreateQuoteInput) {
+  return createQuoteWithAssociation(input, opportunityId);
+}
+
+const createQuoteWithAssociation = withAuth(async (user, { tenant }, input: CreateQuoteInput, opportunityId?: string): Promise<IQuote | QuoteActionError> => {
   return withQuoteActionErrors(async () => {
   const denied = await requireBillingCreatePermission(user);
   if (denied) {
@@ -656,10 +909,7 @@ export const createQuote = withAuth(async (user, { tenant }, input: CreateQuoteI
   }
 
   const { knex } = await createTenantKnex();
-  const parsedInput = normalizeQuoteDates(createQuoteSchema.parse({
-    ...input,
-    created_by: input.created_by ?? getActorUserId(user),
-  }));
+  const parsedInput = normalizeQuoteDates(createQuoteSchema.parse(input));
 
   // DD-2/F-2: resolve currency when not explicitly provided. Precedence:
   // explicit input -> quote's client default -> tenant default
@@ -684,17 +934,32 @@ export const createQuote = withAuth(async (user, { tenant }, input: CreateQuoteI
     }
   }
 
-  const createdQuote = await Quote.create(knex, tenant, {
+  return withTransaction(knex, async (trx) => {
+  const actor = getActorUserId(user);
+  await assertQuoteCreateAllowed(trx, tenant, user as BillingAuthUser, {
+    client_id: parsedInput.client_id, created_by: actor, status: parsedInput.is_template ? null : 'draft',
+  });
+  const createdQuote = await Quote.create(trx, tenant, {
     ...parsedInput,
+    created_by: actor,
+    updated_by: actor,
     currency_code: currencyCode,
     subtotal: input.subtotal ?? 0,
     discount_total: input.discount_total ?? 0,
     tax: input.tax ?? 0,
     total_amount: input.total_amount ?? 0,
   } as any);
-  return await Quote.getById(knex, tenant, createdQuote.quote_id) as IQuote;
+  if (opportunityId) await linkNewQuote(trx, tenant, user as BillingAuthUser, createdQuote.quote_id, opportunityId);
+  return projectActionQuote(trx, tenant, user as BillingAuthUser, (await Quote.getById(trx, tenant, createdQuote.quote_id))!);
+  });
   });
 });
+
+/** The saved quote with its lines, keeping what only the update itself could report. */
+async function reloadUpdatedQuote(knex: Knex, tenant: string, updated: IQuote): Promise<IQuote> {
+  const quote = await Quote.getById(knex, tenant, updated.quote_id) as IQuote;
+  return updated.tax_area_changes ? { ...quote, tax_area_changes: updated.tax_area_changes } : quote;
+}
 
 export const updateQuote = withAuth(async (
   user,
@@ -709,36 +974,32 @@ export const updateQuote = withAuth(async (
   }
 
   const { knex } = await createTenantKnex();
-  await assertQuoteReadAllowedForMutation(
-    knex,
+  return withTransaction(knex, async (trx) => {
+  await assertAuthorizedQuoteMutation(
+    trx,
     tenant,
     user as BillingAuthUser,
     quoteId,
     'Permission denied: Cannot update quote'
   );
-  const parsedInput = normalizeQuoteDates(updateQuoteSchema.parse({
-    ...input,
-    updated_by: input.updated_by ?? getActorUserId(user),
-  }));
+  const parsedInput = normalizeQuoteDates(updateQuoteSchema.parse(input));
+  const updatedQuote = await Quote.update(trx, tenant, quoteId, { ...parsedInput, updated_by: getActorUserId(user) } as Partial<IQuote>);
+  return projectActionQuote(trx, tenant, user as BillingAuthUser, updatedQuote);
+  });
+  });
+});
 
-  if (parsedInput.status === 'sent' || parsedInput.status === 'accepted') {
-    const updatedQuote = await withTransaction(knex, async (trx: Knex.Transaction) => {
-      const lifecyclePatch = {
-        ...parsedInput,
-        ...(parsedInput.status === 'sent' && !parsedInput.sent_at ? { sent_at: new Date().toISOString() } : {}),
-        ...(parsedInput.status === 'accepted' && !parsedInput.accepted_at ? { accepted_at: new Date().toISOString() } : {}),
-      } as Partial<IQuote>;
-      const updated = await Quote.update(trx, tenant, quoteId, lifecyclePatch);
-      if (updated.status === 'sent') await onQuoteSent(trx, updated);
-      if (updated.status === 'accepted') {
-        await onQuoteAccepted(trx, updated);
-      }
-      return updated;
-    });
-    return await Quote.getById(knex, tenant, updatedQuote.quote_id) as IQuote;
-  }
-  const updatedQuote = await Quote.update(knex, tenant, quoteId, parsedInput as Partial<IQuote>);
-  return await Quote.getById(knex, tenant, updatedQuote.quote_id) as IQuote;
+export const cancelQuote = withAuth(async (user, { tenant }, quoteId: string): Promise<IQuote | QuoteActionError> => {
+  return withQuoteActionErrors(async () => {
+    const { knex } = await createTenantKnex();
+    const { quote } = await runActionQuoteCommand(knex, tenant, user as BillingAuthUser, quoteId, 'cancel',
+      async (trx, before) => {
+        await QuoteActivity.create(trx, tenant, {
+          quote_id: quoteId, activity_type: QUOTE_ACTIVITY_TYPES.cancelled, description: 'Quote cancelled',
+          performed_by: getActorUserId(user), metadata: { previous_status: before.status },
+        });
+      });
+    return projectActionQuote(knex, tenant, user as BillingAuthUser, quote);
   });
 });
 
@@ -753,33 +1014,85 @@ export const getQuote = withAuth(async (
   }
 
   const { knex } = await createTenantKnex();
-  const quote = await getAuthorizedQuoteForRead(knex, tenant, user as BillingAuthUser, quoteId);
+  const quote = await Quote.getById(knex, tenant, quoteId);
   if (!quote) return null;
+  const { decision } = await authorizeQuoteReadDecision(knex, tenant, user as BillingAuthUser, quote);
+  if (!decision.allowed) return null;
 
-  // Resolve accepted_by UUID to a display name
-  if (quote.accepted_by) {
-    try {
-      const contact = await tenantDb(knex, tenant).table('contacts')
-        .select('full_name')
-        .where({ contact_name_id: quote.accepted_by })
-        .first<{ full_name?: string }>();
-      if (contact?.full_name) {
-        quote.accepted_by_name = contact.full_name;
-      } else {
-        const user = await tenantDb(knex, tenant).table('users')
-          .select('first_name', 'last_name')
-          .where({ user_id: quote.accepted_by })
-          .first<{ first_name?: string; last_name?: string }>();
-        if (user) {
-          quote.accepted_by_name = [user.first_name, user.last_name].filter(Boolean).join(' ').trim() || null;
-        }
-      }
-    } catch {
-      // Non-blocking
+  // The signer's display name through the one shared resolver: the recorded
+  // decision names a contact who signed through an emailed link (no users row,
+  // so accepted_by is null); accepted_by covers portal and MSP acceptances.
+  if (quote.accepted_at || quote.accepted_by) {
+    const recorded = quote.accepted_at
+      ? await loadQuoteAcceptance(knex, tenant, quote.quote_id).catch(() => null)
+      : null;
+    quote.accepted_by_name = await resolveQuoteAcceptedByName(knex, tenant, {
+      acceptedBy: quote.accepted_by,
+      signerName: recorded?.signerName,
+      signerContactId: recorded?.signerContactId,
+    });
+  }
+
+  // Who signed comes from quote_decisions: an email-link signer has no users row.
+  try {
+    quote.decisions = await listQuoteDecisions(knex, tenant, quote.quote_id);
+  } catch {
+    // Non-blocking
+  }
+
+  quote.external_source = await loadQuoteExternalSource(knex, tenant, quote.quote_id);
+
+  return createRecordProjectionPolicy(decision.redactedFields, QUOTE_RECORD_SOURCE)
+    .project(quote, QUOTE_RECORD_SOURCE) as IQuote | null;
+});
+
+/**
+ * The editor's tax and totals for its draft rows, straight from the tax engine
+ * (caps, brackets, composite rates, region fallbacks, unresolved regions). The
+ * same resolution `recalculateQuoteFinancials` stores, so the editor shows what
+ * saving will store. Read-only: runs in a tenant-scoped connection and writes
+ * nothing, so it is safe to call on every (debounced) edit.
+ */
+export const calculateQuoteDraftTax = withAuth(async (
+  user,
+  { tenant },
+  input: QuoteDraftTaxInput
+): Promise<QuoteDraftTaxResult | ActionPermissionError> => {
+  // An authoring aid: portal users never draft quotes, whatever client_id they send.
+  if ((user as BillingAuthUser).user_type === 'client') {
+    return permissionError('Permission denied: Cannot read quotes', 'msp/quotes:errors.permissions.read');
+  }
+  const denied = await requireBillingReadPermission(user);
+  if (denied) {
+    return denied;
+  }
+
+  const { knex } = await createTenantKnex();
+  // The draft's tax is billing data about its client, so it is authorized as a
+  // quote read: the saved quote (when there is one) and the draft as the editor
+  // holds it (its client may have been changed but not yet saved).
+  const billingUser = user as BillingAuthUser;
+  const readDenied = () => permissionError('Permission denied: Cannot read quotes', 'msp/quotes:errors.permissions.read');
+  let saved: IQuote | null = null;
+  if (input.quote_id) {
+    saved = await getAuthorizedQuoteForRead(knex, tenant, billingUser, input.quote_id);
+    if (!saved) {
+      return readDenied();
+    }
+  }
+  const draftClientId = input.client_id ?? saved?.client_id ?? null;
+  if (draftClientId && draftClientId !== saved?.client_id) {
+    const { decision } = await authorizeQuoteReadDecision(knex, tenant, billingUser, {
+      quote_id: saved?.quote_id,
+      created_by: saved?.created_by ?? billingUser.user_id,
+      client_id: draftClientId,
+    });
+    if (!decision.allowed) {
+      return readDenied();
     }
   }
 
-  return quote;
+  return resolveQuoteDraftTax(knex, tenant, input);
 });
 
 /**
@@ -797,10 +1110,13 @@ export const getQuoteForRendering = withAuth(async (
   }
 
   const { knex } = await createTenantKnex();
-  const quote = await getAuthorizedQuoteForRead(knex, tenant, user as BillingAuthUser, quoteId);
+  const quote = await Quote.getById(knex, tenant, quoteId);
   if (!quote) return null;
-
-  return mapLoadedQuoteToViewModel(knex, tenant, quote);
+  const { decision } = await authorizeQuoteReadDecision(knex, tenant, user as BillingAuthUser, quote);
+  if (!decision.allowed) return null;
+  const viewModel = await mapLoadedQuoteToViewModel(knex, tenant, quote);
+  await attachQuoteLineImages(knex, tenant, viewModel);
+  return projectQuoteViewModel(viewModel, decision.redactedFields);
 });
 
 export const listQuotes = withAuth(async (
@@ -820,50 +1136,25 @@ export const listQuotes = withAuth(async (
       ? Math.min(Number(options.pageSize), 200)
       : 25;
 
-  const subject = await resolveAuthorizationSubjectForUser(knex, tenant, user as BillingAuthUser);
-  const authorizationKernel = createQuoteAuthorizationKernel(knex);
-  const requestCache = new RequestLocalAuthorizationCache();
+  const authorize = await quoteActionAuthorizer(knex, tenant, user as BillingAuthUser);
+  const projections = new WeakMap<IQuoteListItem, IQuoteListItem>();
   const authorizedPage = await buildAuthorizationAwarePage<IQuoteListItem>({
     page,
     limit: pageSize,
     fetchPage: (sourcePage, sourceLimit) =>
-      Quote.listByTenant(knex, tenant, {
-        ...options,
-        page: sourcePage,
-        pageSize: sourceLimit,
-      }),
+      Quote.listByTenant(knex, tenant, { ...options, page: sourcePage, pageSize: sourceLimit }),
     authorizeRecord: async (quote) => {
-      const decision = await authorizationKernel.authorizeResource({
-        subject,
-        resource: {
-          type: 'billing',
-          action: 'read',
-          id: quote.quote_id,
-        },
-        record: toQuoteAuthorizationRecord(quote as unknown as Partial<IQuote>),
-        requestCache,
-        knex,
-      });
-      return decision.allowed;
+      const decision = await authorize('read', quote);
+      if (!decision.allowed) return false;
+      const projected = createRecordProjectionPolicy(decision.redactedFields, QUOTE_RECORD_SOURCE)
+        .project(quote, QUOTE_RECORD_SOURCE);
+      if (!projected) return false;
+      projections.set(quote, projected as IQuoteListItem);
+      return true;
     },
     scanLimit: Math.max(pageSize, 100),
   });
-  const redactedData = await Promise.all(
-    authorizedPage.data.map(async (quote) => {
-      const decision = await authorizationKernel.authorizeResource({
-        subject,
-        resource: {
-          type: 'billing',
-          action: 'read',
-          id: quote.quote_id,
-        },
-        record: toQuoteAuthorizationRecord(quote as unknown as Partial<IQuote>),
-        requestCache,
-        knex,
-      });
-      return applyQuoteRedactions(quote, decision.redactedFields ?? []);
-    })
-  );
+  const redactedData = authorizedPage.data.map((quote) => projections.get(quote)!);
 
   const clientIds = Array.from(
     new Set(redactedData.map((q) => q.client_id).filter((id): id is string => Boolean(id)))
@@ -897,14 +1188,17 @@ export const deleteQuote = withAuth(async (
   }
 
   const { knex } = await createTenantKnex();
-  await assertQuoteReadAllowedForMutation(
-    knex,
+  return withTransaction(knex, async (trx) => {
+  await assertAuthorizedQuoteMutation(
+    trx,
     tenant,
     user as BillingAuthUser,
     quoteId,
-    'Permission denied: Cannot delete quote'
+    'Permission denied: Cannot delete quote',
+    'delete'
   );
-  return await Quote.delete(knex, tenant, quoteId);
+  return await Quote.delete(trx, tenant, quoteId);
+  });
   });
 });
 
@@ -920,19 +1214,19 @@ export const addQuoteItem = withAuth(async (
   }
 
   const { knex } = await createTenantKnex();
-  const parsedInput = createQuoteItemSchema.parse({
-    ...input,
-    created_by: input.created_by ?? getActorUserId(user),
-  });
-  await assertQuoteReadAllowedForMutation(
-    knex,
+  return withTransaction(knex, async (trx) => {
+  const parsedInput = createQuoteItemSchema.parse(input);
+  await assertAuthorizedQuoteMutation(
+    trx,
     tenant,
     user as BillingAuthUser,
     parsedInput.quote_id,
     'Permission denied: Cannot update quote'
   );
 
-  return await QuoteItem.create(knex, tenant, parsedInput as any);
+  const item = await QuoteItem.create(trx, tenant, { ...parsedInput, created_by: getActorUserId(user) } as any);
+  return (await projectActionItems(trx, tenant, user as BillingAuthUser, parsedInput.quote_id, [item]))[0] ?? {} as IQuoteItem;
+  });
   });
 });
 
@@ -949,11 +1243,9 @@ export const updateQuoteItem = withAuth(async (
   }
 
   const { knex } = await createTenantKnex();
-  const parsedInput = updateQuoteItemSchema.parse({
-    ...input,
-    updated_by: input.updated_by ?? getActorUserId(user),
-  });
-  const quoteItem = await tenantDb(knex, tenant).table('quote_items')
+  return withTransaction(knex, async (trx) => {
+  const parsedInput = updateQuoteItemSchema.parse(input);
+  const quoteItem = await tenantDb(trx, tenant).table('quote_items')
     .where({ quote_item_id: quoteItemId })
     .first<{ quote_id: string; quote_item_id: string }>('quote_id', 'quote_item_id');
   if (!quoteItem) {
@@ -962,15 +1254,17 @@ export const updateQuoteItem = withAuth(async (
   if (typeof parsedInput.quote_id === 'string' && parsedInput.quote_id !== quoteItem.quote_id) {
     throw new Error('Quote item updates cannot move items across quotes.');
   }
-  await assertQuoteReadAllowedForMutation(
-    knex,
+  await assertAuthorizedQuoteMutation(
+    trx,
     tenant,
     user as BillingAuthUser,
     quoteItem.quote_id,
     'Permission denied: Cannot update quote'
   );
 
-  return await QuoteItem.update(knex, tenant, quoteItemId, parsedInput);
+  const item = await QuoteItem.update(trx, tenant, quoteItemId, { ...parsedInput, updated_by: getActorUserId(user) });
+  return (await projectActionItems(trx, tenant, user as BillingAuthUser, quoteItem.quote_id, [item]))[0] ?? {} as IQuoteItem;
+  });
   });
 });
 
@@ -986,20 +1280,22 @@ export const removeQuoteItem = withAuth(async (
   }
 
   const { knex } = await createTenantKnex();
-  const quoteItem = await tenantDb(knex, tenant).table('quote_items')
+  return withTransaction(knex, async (trx) => {
+  const quoteItem = await tenantDb(trx, tenant).table('quote_items')
     .where({ quote_item_id: quoteItemId })
     .first<{ quote_id: string; quote_item_id: string }>('quote_id', 'quote_item_id');
   if (!quoteItem) {
     throw new Error(`Quote item ${quoteItemId} not found in tenant ${tenant}`);
   }
-  await assertQuoteReadAllowedForMutation(
-    knex,
+  await assertAuthorizedQuoteMutation(
+    trx,
     tenant,
     user as BillingAuthUser,
     quoteItem.quote_id,
     'Permission denied: Cannot update quote'
   );
-  return await QuoteItem.delete(knex, tenant, quoteItemId);
+  return await QuoteItem.delete(trx, tenant, quoteItemId);
+  });
   });
 });
 
@@ -1016,14 +1312,169 @@ export const reorderQuoteItems = withAuth(async (
   }
 
   const { knex } = await createTenantKnex();
-  await assertQuoteReadAllowedForMutation(
-    knex,
+  return withTransaction(knex, async (trx) => {
+  await assertAuthorizedQuoteMutation(
+    trx,
     tenant,
     user as BillingAuthUser,
     quoteId,
     'Permission denied: Cannot update quote'
   );
-  return await QuoteItem.reorder(knex, tenant, quoteId, orderedQuoteItemIds);
+  const items = await QuoteItem.reorder(trx, tenant, quoteId, orderedQuoteItemIds);
+  return projectActionItems(trx, tenant, user as BillingAuthUser, quoteId, items);
+  });
+  });
+});
+
+// Columns the write path derives from one another: replacing the visible one
+// would also rewrite the hidden one.
+const QUOTE_COUPLED_FIELDS = [
+  ['terms_and_conditions', 'terms_and_conditions_block'],
+  ['unit_of_measure', 'unit_code'],
+  // Not a column: the choice rewrites the line's stored picture.
+  ['image_choice', 'image_document_id', 'image_file_id', 'image_hidden'],
+];
+
+/**
+ * Drops the fields this user cannot read, so the editor's stand-in for a hidden
+ * value (an empty string, 0, null) never replaces the stored one. It asks the
+ * read policy about the field, not the value: a visible null is still written.
+ */
+function withoutUnreadableFields<T extends object>(input: T, readable: (field: string) => boolean): T {
+  return Object.fromEntries(Object.entries(input).filter(([field]) =>
+    (QUOTE_COUPLED_FIELDS.find((group) => group.includes(field)) ?? [field]).every(readable))) as T;
+}
+
+/**
+ * The quote editor's save for an existing quote or business template: the
+ * header and the full line list in one transaction. A client change has to be
+ * atomic, because the header refuses lines still sited at the old client and
+ * the lines refuse sites of a client the header does not name yet.
+ */
+export const saveQuoteWithItems = withAuth(async (
+  user,
+  { tenant },
+  quoteId: string,
+  input: SaveQuoteWithItemsInput
+): Promise<IQuote | QuoteActionError> => {
+  return withQuoteActionErrors(async () => {
+  const denied = await requireBillingUpdatePermission(user);
+  if (denied) {
+    return denied;
+  }
+
+  const { knex } = await createTenantKnex();
+  return withTransaction(knex, async (trx) => {
+  // Locks the quote row, which every line writer also takes.
+  const existingQuote = await assertAuthorizedQuoteMutation(
+    trx,
+    tenant,
+    user as BillingAuthUser,
+    quoteId,
+    'Permission denied: Cannot update quote'
+  );
+  // Decided on the stored quote, before anything is written. Stored values the
+  // user cannot read are left alone; new lines keep what the user entered.
+  const { decision } = await authorizeQuoteReadDecision(trx, tenant, user as BillingAuthUser, existingQuote);
+  if (!decision.allowed) {
+    throw new Error('Permission denied: Cannot update quote');
+  }
+  const policy = createRecordProjectionPolicy(decision.redactedFields, QUOTE_RECORD_SOURCE);
+  // Filtered before parsing: a stand-in such as an empty title would not validate.
+  const header = normalizeQuoteDates(updateQuoteSchema.parse(
+    withoutUnreadableFields(input.quote, (field) => policy.readable(field, QUOTE_RECORD_SOURCE)),
+  ));
+  const actor = getActorUserId(user);
+
+  const storedIds = new Set(await tenantDb(trx, tenant).table('quote_items')
+    .where({ quote_id: quoteId })
+    .pluck('quote_item_id') as string[]);
+  const keptIds = input.items.flatMap((item) => (item.quote_item_id ? [item.quote_item_id] : []));
+  const namedIds = [...keptIds, ...input.removed_item_ids];
+  const foreignId = namedIds.find((id) => !storedIds.has(id));
+  if (foreignId) {
+    throw new Error(`Quote item ${foreignId} not found in tenant ${tenant}`);
+  }
+  // Each stored line is named exactly once; anything else means the editor's
+  // copy is out of date.
+  if (namedIds.length !== storedIds.size || new Set(namedIds).size !== namedIds.length) {
+    throw new Error(QUOTE_LINES_CHANGED_MESSAGE);
+  }
+  // The editor omits a hidden price or cost. One that arrives anyway (typed over,
+  // or an old page's stand-in) is refused rather than dropped without a word.
+  const hiddenPriceFields = QUOTE_LINE_PRICE_FIELDS.filter((field) => !policy.readable(field, QUOTE_LINE_RECORD_SOURCE));
+  if (input.items.some((item) => item.quote_item_id && hiddenPriceFields.some((field) => item[field] !== undefined))) {
+    throw new Error(HIDDEN_PRICE_REFUSALS.storedValue.message);
+  }
+
+  for (const removedId of input.removed_item_ids) {
+    await QuoteItem.delete(trx, tenant, removedId);
+  }
+
+  // A header write refuses to strand a line at the old client's location, so
+  // kept sites are cleared first; each submitted site is then checked against
+  // the new client.
+  const clientChanged = header.client_id !== undefined && header.client_id !== existingQuote.client_id;
+  // The editor still holds the old client's areas, and must not write them back.
+  const oldClientAreas = clientChanged && !existingQuote.is_template
+    ? (await loadClientTaxAreas(trx, tenant, existingQuote.client_id)).areas
+    : null;
+  if (clientChanged && keptIds.length > 0) {
+    await tenantDb(trx, tenant).table('quote_items')
+      .where({ quote_id: quoteId })
+      .whereIn('quote_item_id', keptIds)
+      .update({ location_id: null });
+  }
+
+  // A contact the user cannot see still belongs to the old client, like a site.
+  const contactReset = clientChanged && !policy.readable('contact_id', QUOTE_RECORD_SOURCE) ? { contact_id: null } : {};
+  const { tax_area_changes: taxAreaChanges } = await Quote.update(
+    trx, tenant, quoteId, { ...header, ...contactReset, updated_by: actor } as Partial<IQuote>,
+  );
+
+  const storedIdByLocalId = new Map<string, string>(
+    input.items.flatMap((item) => (item.quote_item_id ? [[item.local_id, item.quote_item_id] as const] : [])),
+  );
+  const savedIds: string[] = new Array(input.items.length);
+  // Discounts last, so a discount can target a line created by this save.
+  const writeOrder = input.items
+    .map((item, index) => ({ item, index }))
+    .sort((left, right) => Number(Boolean(left.item.is_discount)) - Number(Boolean(right.item.is_discount)));
+
+  for (const { item, index } of writeOrder) {
+    const { local_id: localId, quote_item_id: storedId, needs_price: _needsPrice, ...fields } = item;
+    // Same unmatched-target rule as createDraftItemsOnQuote: the id is kept so
+    // the discount stays item-scoped instead of widening to the whole quote.
+    const appliesToItemId = fields.applies_to_item_id
+      ? (storedIdByLocalId.get(fields.applies_to_item_id) ?? fields.applies_to_item_id)
+      : fields.applies_to_item_id;
+    const payload = {
+      ...fields,
+      applies_to_item_id: appliesToItemId,
+      // Same rule as the editor's preview: a saved line naming an old-client area is resolved again.
+      ...(storedId && fields.tax_region && oldClientAreas?.has(fields.tax_region) ? { tax_region: null } : {}),
+    };
+
+    if (storedId) {
+      const visible = withoutUnreadableFields(payload, (field) => policy.readable(field, QUOTE_LINE_RECORD_SOURCE));
+      await QuoteItem.update(trx, tenant, storedId, { ...updateQuoteItemSchema.parse(visible), updated_by: actor });
+      savedIds[index] = storedId;
+    } else {
+      const parsed = createQuoteItemSchema.parse({ ...payload, quote_id: quoteId });
+      const created = await QuoteItem.create(trx, tenant, { ...parsed, created_by: actor } as any);
+      storedIdByLocalId.set(localId, created.quote_item_id);
+      savedIds[index] = created.quote_item_id;
+    }
+  }
+
+  if (savedIds.length > 0) {
+    await QuoteItem.reorder(trx, tenant, quoteId, savedIds);
+  }
+
+  const saved = (await Quote.getById(trx, tenant, quoteId))!;
+  return projectActionQuote(trx, tenant, user as BillingAuthUser,
+    taxAreaChanges ? { ...saved, tax_area_changes: taxAreaChanges } : saved);
+  });
   });
 });
 
@@ -1048,7 +1499,12 @@ export async function copyQuoteItemsToQuote(
   tenant: string,
   targetQuoteId: string,
   sourceItems: IQuoteItem[],
-  options: { forceSelected?: boolean; createdBy?: string | null } = {}
+  options: {
+    forceSelected?: boolean;
+    createdBy?: string | null;
+    /** A line without a picture takes its product's current one, unless "No image" was chosen. */
+    fromTemplate?: boolean;
+  } = {}
 ): Promise<void> {
   const baseItems = sourceItems.filter((item) => !item.is_discount);
   const discountItems = sourceItems.filter((item) => item.is_discount);
@@ -1084,7 +1540,11 @@ export async function copyQuoteItemsToQuote(
       cost_currency: sourceItem.cost_currency ?? null,
       location_id: sourceItem.location_id ?? null,
       created_by: options.createdBy,
-    }, { catalogDescriptionSnapshot: sourceItem.catalog_description ?? null });
+    }, {
+      catalogDescriptionSnapshot: sourceItem.catalog_description ?? null,
+      catalogDescriptionEdited: sourceItem.catalog_description_edited ?? false,
+      imageSnapshot: options.fromTemplate ? templateLineImageOf(sourceItem) : quoteLineImageOf(sourceItem),
+    });
   };
 
   for (const item of baseItems) {
@@ -1105,13 +1565,191 @@ export async function copyQuoteItemsToQuote(
   }
 }
 
-export const createQuoteFromTemplate = withAuth(async (
+const TEMPLATE_ROW_FIELDS = [
+  'service_id', 'description', 'quantity', 'unit_price', 'unit_of_measure', 'unit_code', 'phase',
+  'is_optional', 'is_selected', 'is_recurring', 'billing_frequency', 'billing_method', 'is_discount',
+  'discount_type', 'discount_percentage', 'applies_to_item_id', 'applies_to_service_id', 'is_taxable',
+  'tax_region', 'tax_rate', 'location_id', 'cost', 'cost_currency',
+] as const;
+
+type StoredLineCost = NonNullable<QuoteItemCreateOptions['costSnapshot']>;
+
+/**
+ * Completes the editor's create-from-template rows with the template values this
+ * user cannot read, under the read decision on the template. A row that cannot
+ * be traced to its template line is refused while a price or cost is hidden:
+ * guessing would save it at zero.
+ */
+function fillHiddenTemplateValues(input: {
+  template: IQuote;
+  redactedFields: readonly string[];
+  currencyCode: string | null | undefined;
+  rows: CreateQuoteFromTemplateItemInput[];
+  resolveLocationId: (locationId?: string | null) => string | null;
+}): { rows: CreateQuoteFromTemplateItemInput[]; storedCosts: Map<CreateQuoteFromTemplateItemInput, StoredLineCost> } {
+  const { template, rows } = input;
+  const storedLines = new Map((template.quote_items ?? []).map((line) => [line.quote_item_id, line]));
+  const localIdByTemplateItemId = new Map<string, string>();
+  for (const row of rows) {
+    const templateItemId = row.template_item_id;
+    if (templateItemId === undefined || templateItemId === null) continue;
+    // Also stops the field being used to copy prices from another quote.
+    if (!storedLines.has(templateItemId) || localIdByTemplateItemId.has(templateItemId)) {
+      throw new Error(HIDDEN_PRICE_REFUSALS.templateLine.message);
+    }
+    localIdByTemplateItemId.set(templateItemId, row.local_id);
+  }
+
+  const policy = createRecordProjectionPolicy(input.redactedFields, QUOTE_RECORD_SOURCE);
+  const hidden = TEMPLATE_ROW_FIELDS.filter((field) => !policy.readable(field, QUOTE_LINE_RECORD_SOURCE));
+  const hiddenPrices = QUOTE_LINE_PRICE_FIELDS.filter((field) => hidden.includes(field));
+  // Rules that hide the lines themselves (or their ids) serve the editor none of them.
+  const served = policy.project(template, QUOTE_RECORD_SOURCE)?.quote_items?.length ?? 0;
+  if (served < storedLines.size
+    || (hiddenPrices.length > 0 && rows.some((row) => row.template_item_id === undefined))) {
+    throw new Error(HIDDEN_PRICE_REFUSALS.templateSource.message);
+  }
+
+  const storedCosts = new Map<CreateQuoteFromTemplateItemInput, StoredLineCost>();
+  const filled = rows.map((row) => {
+    const stored = row.template_item_id ? storedLines.get(row.template_item_id) : undefined;
+    if (!stored) return row;
+    if (hiddenPrices.some((field) => row[field] !== undefined)) {
+      throw new Error(HIDDEN_PRICE_REFUSALS.storedValue.message);
+    }
+    // Stored numbers would silently take on another currency.
+    if (hiddenPrices.includes('unit_price')
+      && !(stored.is_discount && stored.discount_type === 'percentage')
+      && (!policy.readable('currency_code', QUOTE_RECORD_SOURCE) || input.currencyCode !== template.currency_code)) {
+      throw new Error(HIDDEN_PRICE_REFUSALS.templateCurrency.message);
+    }
+
+    const values: Record<string, unknown> = Object.fromEntries(hidden.map((field) => [field, stored[field] ?? null]));
+    if (hidden.includes('location_id')) {
+      // A site the user picked for the new quote is their own choice, not a stand-in.
+      values.location_id = row.location_id ?? input.resolveLocationId(stored.location_id);
+    }
+    if (hidden.includes('applies_to_item_id') && stored.applies_to_item_id) {
+      values.applies_to_item_id = localIdByTemplateItemId.get(stored.applies_to_item_id) ?? stored.applies_to_item_id;
+    }
+    const completed = { ...row, ...values } as CreateQuoteFromTemplateItemInput;
+    if (hidden.includes('cost') || hidden.includes('cost_currency')) {
+      // The stored cost, even where a product's catalog cost has since changed.
+      storedCosts.set(completed, { cost: stored.cost ?? null, cost_currency: stored.cost_currency ?? null });
+    }
+    return completed;
+  });
+  return { rows: filled, storedCosts };
+}
+
+/**
+ * Create editor draft rows on a freshly created quote.
+ *
+ * Used by create-from-template when the user had already arranged items before
+ * saving: those drafts — including their per-item locations — are what gets
+ * persisted, instead of the template's own rows. Mirrors
+ * `copyQuoteItemsToQuote`'s two-phase create so an item-targeted discount
+ * still resolves, remapping each client `local_id` onto the id assigned here.
+ *
+ * Draft rows are caller-supplied, so they carry no catalog-description
+ * snapshot: `QuoteItem.create` re-captures the authoritative catalog text.
+ */
+async function createDraftItemsOnQuote(
+  trx: Knex.Transaction,
+  tenant: string,
+  targetQuoteId: string,
+  draftItems: CreateQuoteFromTemplateItemInput[],
+  options: {
+    createdBy?: string | null;
+    resolveLocationId: (locationId?: string | null) => string | null;
+    /** Template costs to keep in place of the catalog's current ones. */
+    storedCosts?: Map<CreateQuoteFromTemplateItemInput, StoredLineCost>;
+  }
+): Promise<void> {
+  const unresolved = draftItems.find((item) => item.needs_price === true);
+  if (unresolved) {
+    throw new Error(`Set an explicit ${unresolved.service_name ?? 'item'} price in the quote currency before saving. Enter 0 if zero is intentional.`);
+  }
+  const localToNew = new Map<string, string>();
+  const displayOrderByLocalId = new Map<string, number>();
+  draftItems.forEach((item, index) => displayOrderByLocalId.set(item.local_id, index));
+
+  const createItem = async (
+    draft: CreateQuoteFromTemplateItemInput,
+    appliesToItemId: string | null
+  ): Promise<IQuoteItem> => {
+    return QuoteItem.create(trx, tenant, {
+      quote_id: targetQuoteId,
+      service_id: draft.service_id ?? null,
+      description: draft.description,
+      quantity: draft.quantity,
+      unit_price: draft.unit_price ?? 0,
+      unit_of_measure: draft.unit_of_measure ?? null,
+      unit_code: draft.unit_code ?? null,
+      display_order: displayOrderByLocalId.get(draft.local_id) ?? 0,
+      phase: draft.phase ?? null,
+      is_optional: draft.is_optional ?? false,
+      is_selected: draft.is_selected ?? true,
+      is_recurring: draft.is_recurring ?? false,
+      billing_frequency: draft.billing_frequency ?? null,
+      billing_method: draft.billing_method ?? null,
+      is_discount: draft.is_discount ?? false,
+      discount_type: draft.discount_type ?? null,
+      discount_percentage: draft.discount_percentage ?? null,
+      applies_to_item_id: appliesToItemId,
+      applies_to_service_id: draft.applies_to_service_id ?? null,
+      is_taxable: draft.is_taxable ?? true,
+      tax_region: draft.tax_region ?? null,
+      tax_rate: draft.tax_rate ?? null,
+      cost: draft.cost ?? null,
+      cost_currency: draft.cost_currency ?? null,
+      location_id: options.resolveLocationId(draft.location_id),
+      // Override text is an explicit payload write (not the snapshot channel),
+      // so the model derives the edited flag. Only present when the editor sent it.
+      ...(draft.catalog_description !== undefined ? { catalog_description: draft.catalog_description } : {}),
+      image_choice: draft.image_choice,
+      created_by: options.createdBy,
+    } as any, { costSnapshot: options.storedCosts?.get(draft) });
+  };
+
+  for (const draft of draftItems.filter((item) => !item.is_discount)) {
+    const createdItem = await createItem(draft, null);
+    localToNew.set(draft.local_id, createdItem.quote_item_id);
+  }
+
+  for (const draft of draftItems.filter((item) => item.is_discount)) {
+    // Same unmatched-target rule as the copy path: an unresolvable target id
+    // is kept so the discount stays item-scoped and resolves to zero rather
+    // than silently widening into a whole-quote discount.
+    const remappedTarget = draft.applies_to_item_id
+      ? (localToNew.get(draft.applies_to_item_id) ?? draft.applies_to_item_id)
+      : null;
+    await createItem(draft, remappedTarget);
+  }
+}
+
+export async function createQuoteFromTemplate(templateQuoteId: string, input: CreateQuoteFromTemplateInput) {
+  return createQuoteFromTemplateWithAssociation(templateQuoteId, input);
+}
+
+export async function createQuoteFromTemplateForOpportunity(
+  opportunityId: string, templateQuoteId: string, input: CreateQuoteFromTemplateInput,
+) {
+  return createQuoteFromTemplateWithAssociation(templateQuoteId, input, opportunityId);
+}
+
+const createQuoteFromTemplateWithAssociation = withAuth(async (
   user,
   { tenant },
   templateQuoteId: string,
-  input: CreateQuoteFromTemplateInput
+  input: CreateQuoteFromTemplateInput,
+  opportunityId?: string
 ): Promise<IQuote | QuoteActionError> => {
   return withQuoteActionErrors(async () => {
+  const allowedFields = createQuoteSchemaInputFields();
+  for (const field of Object.keys(input)) {
+    if (field !== 'items' && !allowedFields.has(field)) return actionError('Invalid quote creation field');
+  }
   const denied = await requireBillingCreatePermission(user);
   if (denied) {
     return denied;
@@ -1119,17 +1757,13 @@ export const createQuoteFromTemplate = withAuth(async (
 
   const { knex } = await createTenantKnex();
 
+  const unresolvedPrice = input.items?.find((item) => item.needs_price === true);
+  if (unresolvedPrice) {
+    throw new Error(`Set an explicit ${unresolvedPrice.service_name ?? 'item'} price in the quote currency before saving. Enter 0 if zero is intentional.`);
+  }
+
   return await withTransaction(knex, async (trx) => {
-    const template = await assertQuoteReadAllowedForMutation(
-      trx,
-      tenant,
-      user as BillingAuthUser,
-      templateQuoteId,
-      'Permission denied: Cannot read quote template'
-    );
-    if (!template) {
-      throw new Error(`Quote template ${templateQuoteId} not found in tenant ${tenant}`);
-    }
+    const template = await getQuoteCopySource(trx, tenant, user as BillingAuthUser, templateQuoteId);
 
     if (!template.is_template) {
       throw new Error(`Quote ${templateQuoteId} is not a template`);
@@ -1165,31 +1799,87 @@ export const createQuoteFromTemplate = withAuth(async (
       onetime_section_title: input.onetime_section_title !== undefined
         ? input.onetime_section_title
         : template.onetime_section_title ?? null,
-      opportunity_id: input.opportunity_id ?? null,
       internal_notes: input.internal_notes ?? template.internal_notes ?? null,
       client_notes: input.client_notes ?? template.client_notes ?? null,
       terms_and_conditions: resolvedTermsAndConditions,
       terms_and_conditions_block: resolvedTermsAndConditionsBlock,
       currency_code: input.currency_code ?? template.currency_code,
       is_template: false,
-      created_by: input.created_by ?? actorUserId,
     }));
 
+    await assertQuoteCreateAllowed(trx, tenant, user as BillingAuthUser, {
+      client_id: parsedQuote.client_id, created_by: actorUserId, status: 'draft',
+    });
     const createdQuote = await Quote.create(trx, tenant, {
       ...parsedQuote,
+      created_by: actorUserId,
+      updated_by: actorUserId,
+      // `createQuoteSchema` has no template_id, so the parsed payload drops the
+      // document-layout choice and the editor's selection came back as "use
+      // default layout" after the first save. Carry it explicitly: a supplied
+      // value wins (including an explicit null, which is what the editor sends
+      // for "use default"), and a caller that omits it inherits the business
+      // template's own layout.
+      template_id: input.template_id !== undefined
+        ? (input.template_id ?? null)
+        : (template.template_id ?? null),
       subtotal: input.subtotal ?? 0,
       discount_total: input.discount_total ?? 0,
       tax: input.tax ?? 0,
       total_amount: input.total_amount ?? 0,
     } as any);
 
-    await copyQuoteItemsToQuote(trx, tenant, createdQuote.quote_id, template.quote_items ?? [], {
-      createdBy: actorUserId,
-    });
+    // Locations belong to a client. A template authored against another client
+    // (or a draft row carrying a previously selected client's location) must
+    // never pin an item to a location this quote's client does not own, so
+    // anything outside the client's own set is nulled here rather than
+    // persisted and then rendered under a foreign address. The set is the same
+    // active-locations set the editor's picker offers, so a nulled item lands
+    // in a group the user can actually re-site.
+    const clientLocationRows = parsedQuote.client_id
+      ? await tenantDb(trx, tenant).table('client_locations')
+          .select('location_id')
+          .where({ client_id: parsedQuote.client_id, is_active: true })
+      : [];
+    const clientLocationIds = new Set(
+      (clientLocationRows as Array<{ location_id?: string | null }>)
+        .map((row) => row.location_id)
+        .filter((locationId): locationId is string => Boolean(locationId))
+    );
+    const resolveLocationId = (locationId?: string | null): string | null =>
+      locationId && clientLocationIds.has(locationId) ? locationId : null;
+
+    if (Array.isArray(input.items)) {
+      const { decision } = await authorizeQuoteReadDecision(trx, tenant, user as BillingAuthUser, template);
+      const { rows, storedCosts } = fillHiddenTemplateValues({
+        template,
+        redactedFields: decision.redactedFields,
+        currencyCode: parsedQuote.currency_code,
+        rows: input.items,
+        resolveLocationId,
+      });
+      await createDraftItemsOnQuote(trx, tenant, createdQuote.quote_id, rows, {
+        createdBy: actorUserId,
+        resolveLocationId: (locationId) => locationId ?? null,
+        storedCosts,
+      });
+    } else {
+      await copyQuoteItemsToQuote(
+        trx,
+        tenant,
+        createdQuote.quote_id,
+        (template.quote_items ?? []).map((item) => ({
+          ...item,
+          location_id: resolveLocationId(item.location_id),
+        })),
+        { createdBy: actorUserId, fromTemplate: true },
+      );
+    }
 
     await recalculateQuoteFinancials(trx, tenant, createdQuote.quote_id);
 
-    return await Quote.getById(trx, tenant, createdQuote.quote_id) as IQuote;
+    if (opportunityId) await linkNewQuote(trx, tenant, user as BillingAuthUser, createdQuote.quote_id, opportunityId);
+    return projectActionQuote(trx, tenant, user as BillingAuthUser, (await Quote.getById(trx, tenant, createdQuote.quote_id))!);
   });
   });
 });
@@ -1208,19 +1898,16 @@ export const duplicateQuote = withAuth(async (
   const { knex } = await createTenantKnex();
 
   return await withTransaction(knex, async (trx) => {
-    const sourceQuote = await assertQuoteReadAllowedForMutation(
-      trx,
-      tenant,
-      user as BillingAuthUser,
-      quoteId,
-      'Permission denied: Cannot duplicate quote'
-    );
+    const sourceQuote = await getQuoteCopySource(trx, tenant, user as BillingAuthUser, quoteId);
 
     if (sourceQuote.is_template) {
       throw new Error('Use createQuoteFromTemplate for business templates');
     }
 
     const actorUserId = getActorUserId(user);
+    await assertQuoteCreateAllowed(trx, tenant, user as BillingAuthUser, {
+      client_id: sourceQuote.client_id ?? null, created_by: actorUserId, status: 'draft',
+    });
     const duplicatedQuote = await Quote.create(trx, tenant, {
       client_id: sourceQuote.client_id ?? null,
       contact_id: sourceQuote.contact_id ?? null,
@@ -1238,7 +1925,6 @@ export const duplicateQuote = withAuth(async (
       currency_code: sourceQuote.currency_code,
       tax_source: sourceQuote.tax_source ?? 'internal',
       is_template: false,
-      opportunity_id: sourceQuote.opportunity_id ?? null,
       created_by: actorUserId,
       subtotal: 0,
       discount_total: 0,
@@ -1260,7 +1946,7 @@ export const duplicateQuote = withAuth(async (
       metadata: { source_quote_id: sourceQuote.quote_id },
     });
 
-    return await Quote.getById(trx, tenant, duplicatedQuote.quote_id) as IQuote;
+    return projectActionQuote(trx, tenant, user as BillingAuthUser, (await Quote.getById(trx, tenant, duplicatedQuote.quote_id))!);
   });
   });
 });
@@ -1283,19 +1969,16 @@ export const saveQuoteAsTemplate = withAuth(async (
   const { knex } = await createTenantKnex();
 
   return await withTransaction(knex, async (trx) => {
-    const sourceQuote = await assertQuoteReadAllowedForMutation(
-      trx,
-      tenant,
-      user as BillingAuthUser,
-      quoteId,
-      'Permission denied: Cannot read quote'
-    );
+    const sourceQuote = await getQuoteCopySource(trx, tenant, user as BillingAuthUser, quoteId);
 
     if (sourceQuote.is_template) {
       throw new Error('Quote is already a template');
     }
 
     const actorUserId = getActorUserId(user);
+    await assertQuoteCreateAllowed(trx, tenant, user as BillingAuthUser, {
+      client_id: null, created_by: actorUserId, status: null,
+    });
     const templateQuote = await Quote.create(trx, tenant, {
       client_id: null,
       contact_id: null,
@@ -1321,7 +2004,7 @@ export const saveQuoteAsTemplate = withAuth(async (
       total_amount: 0,
     } as any);
 
-    await copyQuoteItemsToQuote(trx, tenant, templateQuote.quote_id, sourceQuote.quote_items ?? [], {
+    await copyQuoteItemsToQuote(trx, tenant, templateQuote.quote_id, (sourceQuote.quote_items ?? []).map((item) => ({ ...item, location_id: null })), {
       forceSelected: true,
       createdBy: actorUserId,
     });
@@ -1336,7 +2019,7 @@ export const saveQuoteAsTemplate = withAuth(async (
       metadata: { source_quote_id: sourceQuote.quote_id },
     });
 
-    return await Quote.getById(trx, tenant, templateQuote.quote_id) as IQuote;
+    return projectActionQuote(trx, tenant, user as BillingAuthUser, (await Quote.getById(trx, tenant, templateQuote.quote_id))!);
   });
   });
 });
@@ -1353,16 +2036,20 @@ export const createQuoteRevision = withAuth(async (
   }
 
   const { knex } = await createTenantKnex();
-  await assertQuoteReadAllowedForMutation(
-    knex,
+  return withTransaction(knex, async (trx) => {
+  await assertAuthorizedQuoteMutation(
+    trx,
     tenant,
     user as BillingAuthUser,
     quoteId,
     'Permission denied: Cannot update quote'
   );
-  return await withTransaction(knex, (trx) => Quote.createRevision(trx, tenant, quoteId, getActorUserId(user)));
+  const revision = await Quote.createRevision(trx, tenant, quoteId, getActorUserId(user));
+  return projectActionQuote(trx, tenant, user as BillingAuthUser, revision);
+  });
   });
 });
+
 
 export const submitQuoteForApproval = withAuth(async (
   user,
@@ -1380,26 +2067,8 @@ export const submitQuoteForApproval = withAuth(async (
   }
 
   const { knex } = await createTenantKnex();
-  const quote = await assertQuoteReadAllowedForMutation(
-    knex,
-    tenant,
-    user as BillingAuthUser,
-    quoteId,
-    'Permission denied: Cannot update quote'
-  );
-
-  if (quote.is_template) {
-    throw new Error('Quote templates cannot be submitted for approval');
-  }
-
-  if (quote.status !== 'draft') {
-    throw new Error('Only draft quotes can be submitted for approval');
-  }
-
-  return await Quote.update(knex, tenant, quoteId, {
-    status: 'pending_approval',
-    updated_by: getActorUserId(user),
-  });
+  const { quote } = await runActionQuoteCommand(knex, tenant, user as BillingAuthUser, quoteId, 'submit');
+  return projectActionQuote(knex, tenant, user as BillingAuthUser, quote);
   });
 });
 
@@ -1418,7 +2087,17 @@ export const listQuoteVersions = withAuth(async (
   if (!readableQuote) {
     return permissionError('Permission denied: Cannot read quote', 'msp/quotes:errors.permissions.readOne');
   }
-  return await Quote.listVersions(knex, tenant, quoteId);
+  const versions = await Quote.listVersions(knex, tenant, quoteId);
+  const authorize = await quoteActionAuthorizer(knex, tenant, user as BillingAuthUser);
+  const projected: IQuote[] = [];
+  for (const version of versions) {
+    const decision = await authorize('read', version);
+    if (decision.allowed) {
+      const record = createRecordProjectionPolicy(decision.redactedFields, QUOTE_RECORD_SOURCE).project(version, QUOTE_RECORD_SOURCE);
+      if (record) projected.push(record as IQuote);
+    }
+  }
+  return projected;
 });
 
 /**
@@ -1430,6 +2109,7 @@ export const listQuoteVersions = withAuth(async (
  */
 export type QuoteApprovalSettingsView = QuoteApprovalWorkflowSettings & {
   currentUserIsSoleApprover: boolean;
+  emailLinkReview: QuoteEmailLinkReviewSettings;
 };
 
 export const getQuoteApprovalSettings = withAuth(async (
@@ -1442,7 +2122,10 @@ export const getQuoteApprovalSettings = withAuth(async (
   }
 
   const { knex } = await createTenantKnex();
-  const settings = await loadQuoteApprovalWorkflowSettings(knex, tenant);
+  const [settings, emailLinkReview] = await Promise.all([
+    loadQuoteApprovalWorkflowSettings(knex, tenant),
+    loadQuoteEmailLinkReviewSettings(knex, tenant),
+  ]);
 
   const currentUserIsSoleApprover =
     settings.approvalRequired &&
@@ -1450,7 +2133,7 @@ export const getQuoteApprovalSettings = withAuth(async (
     await hasPermission(user as any, 'quotes', 'approve') &&
     await allowSelfQuoteApproval(knex, tenant, (user as any).user_id);
 
-  return { ...settings, currentUserIsSoleApprover };
+  return { ...settings, currentUserIsSoleApprover, emailLinkReview };
 });
 
 export const updateQuoteApprovalSettings = withAuth(async (
@@ -1472,6 +2155,39 @@ export const updateQuoteApprovalSettings = withAuth(async (
   });
 });
 
+export const updateQuoteEmailLinkReviewSettings = withAuth(async (
+  user,
+  { tenant },
+  input: QuoteEmailLinkReviewSettings
+): Promise<QuoteEmailLinkReviewSettings | QuoteActionError> => {
+  return withQuoteActionErrors(async () => {
+  if ((user as any).user_type === 'client') {
+    throw new Error('Permission denied: operation not available in client portal');
+  }
+
+  if (!await hasPermission(user as any, 'billing', 'update')) {
+    return permissionError('Permission denied: Cannot update quote approval settings', 'msp/quotes:errors.permissions.updateApprovalSettings');
+  }
+
+  // Validation errors are expected user input problems, not server faults.
+  let validated: QuoteEmailLinkReviewSettings;
+  try {
+    validated = {
+      enabled: input?.enabled === true,
+      linkLifetimeHours: validateQuoteEmailLinkLifetimeHours(input?.linkLifetimeHours),
+    };
+  } catch (error) {
+    return actionError(
+      error instanceof Error ? error.message : 'Invalid link lifetime',
+      'msp/quotes:errors.emailLinkReview.invalidLifetime'
+    );
+  }
+
+  const { knex } = await createTenantKnex();
+  return await persistQuoteEmailLinkReviewSettings(knex, tenant, validated);
+  });
+});
+
 export const approveQuote = withAuth(async (
   user,
   { tenant },
@@ -1485,66 +2201,17 @@ export const approveQuote = withAuth(async (
   }
 
   const { knex } = await createTenantKnex();
-  const quote = await assertQuoteReadAllowedForMutation(
-    knex,
-    tenant,
-    user as BillingAuthUser,
-    quoteId,
-    'Permission denied: Cannot approve quote'
-  );
-
-  if (quote.status !== 'pending_approval') {
-    throw new Error('Only quotes pending approval can be approved');
-  }
-
-  const subject = await resolveAuthorizationSubjectForUser(knex, tenant, user as BillingAuthUser);
-  const authorizationKernel = createQuoteAuthorizationKernel(knex, true);
-  const quoteRecord = toQuoteAuthorizationRecord(quote);
-  // Self-approval is allowed only when no OTHER active approver exists in the tenant
-  // (alga-2026-0002597). Computed here, not in the kernel, so the kernel stays DB-free.
-  const allowSelfApproval = await resolveAllowSelfApprovalFlag(knex, tenant, subject.userId, quoteRecord.ownerUserId);
-  const mutationInput = {
-    subject,
-    resource: {
-      type: 'billing',
-      action: 'approve',
-      id: quote.quote_id,
-    },
-    record: quoteRecord,
-    mutation: {
-      kind: 'approve',
-      record: quoteRecord,
-      allowSelfApproval,
-    },
-    requestCache: new RequestLocalAuthorizationCache(),
-    knex,
-  };
-  const mutationDecision = await authorizationKernel.authorizeMutation(mutationInput);
-  if (!mutationDecision.allowed) {
-    // Defers to the shared kernel decision above -- same answer the bundle
-    // not_self_approver rule and the EE guard give for this input.
-    throw new Error('Permission denied: Cannot approve your own quote');
-  }
-
-  const selfApproved = isSelfApprovalAttempt(mutationInput);
-
-  const updatedQuote = await Quote.update(knex, tenant, quoteId, {
-    status: 'approved',
-    updated_by: getActorUserId(user),
-  });
-
-  await QuoteActivity.create(knex, tenant, {
-    quote_id: quoteId,
-    activity_type: QUOTE_ACTIVITY_TYPES.approved,
-    description: comment?.trim() ? `Quote approved: ${comment.trim()}` : 'Quote approved',
-    performed_by: getActorUserId(user),
-    metadata: {
-      comment: comment?.trim() || null,
-      ...(selfApproved ? SELF_APPROVAL_AUDIT_METADATA : {}),
-    },
-  });
-
-  return updatedQuote;
+  const result = await runActionQuoteCommand(knex, tenant, user as BillingAuthUser, quoteId, 'approve',
+    async (trx, _before, _after, selfApproved) => {
+      await QuoteActivity.create(trx, tenant, {
+        quote_id: quoteId,
+        activity_type: QUOTE_ACTIVITY_TYPES.approved,
+        description: comment?.trim() ? `Quote approved: ${comment.trim()}` : 'Quote approved',
+        performed_by: getActorUserId(user),
+        metadata: { comment: comment?.trim() || null, ...(selfApproved ? SELF_APPROVAL_AUDIT_METADATA : {}) },
+      });
+    });
+  return projectActionQuote(knex, tenant, user as BillingAuthUser, result.quote);
   });
 });
 
@@ -1566,30 +2233,13 @@ export const requestQuoteApprovalChanges = withAuth(async (
   }
 
   const { knex } = await createTenantKnex();
-  const quote = await assertQuoteReadAllowedForMutation(
-    knex,
-    tenant,
-    user as BillingAuthUser,
-    quoteId,
-    'Permission denied: Cannot update quote'
-  );
-
-  if (quote.status !== 'pending_approval') {
-    throw new Error('Only quotes pending approval can be sent back for changes');
-  }
-
-  const updatedQuote = await Quote.update(knex, tenant, quoteId, {
-    status: 'draft',
-    updated_by: getActorUserId(user),
-  });
-
-  await QuoteActivity.create(knex, tenant, {
-    quote_id: quoteId,
-    ...buildApprovalChangesRequestedActivity(trimmedComment),
-    performed_by: getActorUserId(user),
-  });
-
-  return updatedQuote;
+  const result = await runActionQuoteCommand(knex, tenant, user as BillingAuthUser, quoteId, 'requestChanges',
+    async (trx) => {
+      await QuoteActivity.create(trx, tenant, {
+        quote_id: quoteId, ...buildApprovalChangesRequestedActivity(trimmedComment), performed_by: getActorUserId(user),
+      });
+    });
+  return projectActionQuote(knex, tenant, user as BillingAuthUser, result.quote);
   });
 });
 
@@ -1598,8 +2248,7 @@ export const requestQuoteApprovalChanges = withAuth(async (
  * the client portal (verbal / email acceptance). Moves sent -> accepted through the
  * normal transition map, stamps who/when, keeps an optional note, and runs the same
  * accepted-quote hook as portal acceptance so it flows into the Accepted ->
- * invoice/contract conversion path. Gated by billing:update like send/resend and the
- * generic status update.
+ * invoice/contract conversion path. Gated by billing:update like send and resend.
  */
 export const markQuoteAccepted = withAuth(async (
   user,
@@ -1608,68 +2257,27 @@ export const markQuoteAccepted = withAuth(async (
   note?: string
 ): Promise<IQuote | QuoteActionError> => {
   return withQuoteActionErrors(async () => {
-  if ((user as any).user_type === 'client') {
-    throw new Error('Permission denied: operation not available in client portal');
-  }
+    const denied = await requireBillingUpdatePermission(user);
+    if (denied) return denied;
 
-  const denied = await requireBillingUpdatePermission(user);
-  if (denied) {
-    return denied;
-  }
+    const { knex } = await createTenantKnex();
+    return withTransaction(knex, async (trx) => {
+      const quote = await assertAuthorizedQuoteMutation(
+        trx, tenant, user as BillingAuthUser, quoteId, 'Permission denied: Cannot update quote',
+      );
+      assertQuoteDecisionCommand('markAccepted', quote);
 
-  const { knex } = await createTenantKnex();
-  const quote = await assertQuoteReadAllowedForMutation(
-    knex,
-    tenant,
-    user as BillingAuthUser,
-    quoteId,
-    'Permission denied: Cannot update quote'
-  );
+      const result = await decideQuote({
+        tenantId: tenant,
+        quoteId,
+        action: 'accept',
+        actor: { kind: 'msp_user', userId: getActorUserId(user) },
+        comment: note,
+      }, trx);
 
-  if (quote.is_template) {
-    throw new Error('Quote templates cannot be marked as accepted');
-  }
-
-  if (quote.status !== 'sent') {
-    throw new Error('Only sent quotes can be marked as accepted');
-  }
-
-  const trimmedNote = note?.trim() || null;
-  const actorUserId = getActorUserId(user);
-  const acceptedAt = new Date().toISOString();
-
-  return await withTransaction(knex, async (trx: Knex.Transaction) => {
-    await Quote.update(trx, tenant, quoteId, {
-      status: 'accepted',
-      accepted_at: acceptedAt,
-      accepted_by: actorUserId,
-      updated_by: actorUserId,
+      if (result.status !== 'decided') throw new Error('Only sent quotes can be marked as accepted');
+      return projectActionQuote(trx, tenant, user as BillingAuthUser, result.quote);
     });
-
-    await QuoteActivity.create(trx, tenant, {
-      quote_id: quoteId,
-      activity_type: QUOTE_ACTIVITY_TYPES.accepted,
-      description: trimmedNote
-        ? `Quote marked as accepted by MSP on behalf of the client: ${trimmedNote}`
-        : 'Quote marked as accepted by MSP on behalf of the client',
-      performed_by: actorUserId,
-      metadata: {
-        accepted_via: 'msp',
-        accepted_by: actorUserId,
-        accepted_at: acceptedAt,
-        note: trimmedNote,
-      },
-    });
-
-    const acceptedQuote = await Quote.getById(trx, tenant, quoteId);
-    if (!acceptedQuote) {
-      throw new Error(`Quote ${quoteId} not found in tenant ${tenant}`);
-    }
-
-    await onQuoteAccepted(trx, acceptedQuote);
-
-    return acceptedQuote;
-  });
   });
 });
 
@@ -1678,7 +2286,7 @@ export const sendQuote = withAuth(async (
   { tenant },
   quoteId: string,
   input: SendQuoteInput = {}
-): Promise<IQuote | QuoteActionError> => {
+): Promise<QuoteSendResult | QuoteActionError> => {
   return withQuoteActionErrors(async () => {
   if ((user as any).user_type === 'client') {
     throw new Error('Permission denied: operation not available in client portal');
@@ -1690,38 +2298,10 @@ export const sendQuote = withAuth(async (
   }
 
   const { knex } = await createTenantKnex();
-  const quote = await assertQuoteReadAllowedForMutation(
-    knex,
-    tenant,
-    user as BillingAuthUser,
-    quoteId,
-    'Permission denied: Cannot update quote'
-  );
-
-  if (quote.is_template) {
-    throw new Error('Quote templates cannot be sent to clients');
-  }
-
-  const approvalSettings = await loadQuoteApprovalWorkflowSettings(knex, tenant);
-
-  if (approvalSettings.approvalRequired) {
-    if (quote.status !== 'approved') {
-      throw new Error('Only approved quotes can be sent when quote approval is required');
-    }
-  } else if (quote.status !== 'draft' && quote.status !== 'approved') {
-    throw new Error('Only draft or approved quotes can be sent');
-  }
-
-  // Transition to "sent" first — this publishes the quote in the client portal
   const actorUserId = getActorUserId(user);
-  await withTransaction(knex, async (trx: Knex.Transaction) => {
-    const sentQuote = await Quote.update(trx, tenant, quoteId, {
-      status: 'sent',
-      sent_at: new Date().toISOString(),
-      updated_by: actorUserId,
-    });
-    await onQuoteSent(trx, sentQuote);
-  });
+  const { quote, transitioned } = await runActionQuoteCommand(knex, tenant, user as BillingAuthUser, quoteId, 'send',
+    async (trx, _before, after) => onQuoteSent(trx, after));
+  if (!transitioned) return projectActionQuote(knex, tenant, user as BillingAuthUser, quote);
 
   // Store the generated PDF as a document associated with the quote (best-effort)
   try {
@@ -1731,55 +2311,25 @@ export const sendQuote = withAuth(async (
   }
 
   // Attempt email notification (best-effort — quote is already visible in client portal)
-  let emailSent = false;
-  let emailRecipients: string[] = [];
-  let emailMessageId: string | null = null;
+  let delivery: QuoteEmailDelivery = { recipients: [], emailSent: false, messageId: null };
   try {
-    const [recipients, tenantParty] = await Promise.all([
-      getQuoteRecipients(knex, tenant, quote, input.email_addresses ?? []),
-      fetchTenantParty(knex, tenant),
-    ]);
-
-    if (recipients.length > 0) {
-      emailRecipients = recipients;
-      const companyName = tenantParty?.name || 'Your Company';
-      const portalLink = await buildQuotePortalLink(tenant, quote.quote_id);
-      const recipientLocale = await resolveQuoteRecipientLocale(tenant, quote, recipients[0]);
-      const renderedEmail = await renderQuoteEmail({
-        knex,
-        tenant,
-        templateName: 'quote-email',
-        quote,
-        companyName,
-        portalLink,
-        customMessage: input.message,
-        locale: recipientLocale,
-      });
-      const subject = input.subject?.trim() || renderedEmail.subject;
-
-      const emailResult = await sendQuoteEmailWithAttachment({
-        tenant,
-        quote,
-        user,
-        recipients,
-        subject,
-        html: renderedEmail.html,
-        text: renderedEmail.text,
-        senderId: input.senderId,
-      });
-
-      emailSent = emailResult.success;
-      emailMessageId = emailResult.messageId ?? null;
-      if (!emailResult.success) {
-        console.warn('Quote email failed (quote is still published in client portal):', emailResult.error);
-      }
-    }
+    delivery = await deliverQuoteEmails({
+      knex,
+      tenant,
+      quote,
+      user,
+      templateName: 'quote-email',
+      input,
+      logLabel: 'Quote email failed (quote is still published in client portal)',
+    });
   } catch (emailError) {
     console.warn('Quote email failed (quote is still published in client portal):', emailError);
   }
+  const emailSent = delivery.emailSent;
+  const emailRecipients = delivery.recipients;
 
   const activityDescription = emailSent && emailRecipients.length > 0
-    ? `Quote sent to ${emailRecipients.join(', ')} and published in client portal`
+    ? `${describeQuoteEmailOutcome(delivery, 'Quote sent')} and published in client portal`
     : 'Quote published in client portal';
 
   await QuoteActivity.create(knex, tenant, {
@@ -1787,14 +2337,11 @@ export const sendQuote = withAuth(async (
     activity_type: 'sent',
     description: activityDescription,
     performed_by: actorUserId,
-    metadata: {
-      recipients: emailRecipients,
-      email_sent: emailSent,
-      message_id: emailMessageId,
-    },
+    metadata: buildQuoteEmailActivityMetadata(delivery),
   });
 
-  return await Quote.getById(knex, tenant, quoteId) as IQuote;
+  const result = withEmailDelivery((await Quote.getById(knex, tenant, quoteId))!, delivery);
+  return projectActionQuote(knex, tenant, user as BillingAuthUser, result);
   });
 });
 
@@ -1803,7 +2350,7 @@ export const resendQuote = withAuth(async (
   { tenant },
   quoteId: string,
   input: SendQuoteInput = {}
-): Promise<IQuote | QuoteActionError> => {
+): Promise<QuoteSendResult | QuoteActionError> => {
   return withQuoteActionErrors(async () => {
   if ((user as any).user_type === 'client') {
     throw new Error('Permission denied: operation not available in client portal');
@@ -1815,82 +2362,35 @@ export const resendQuote = withAuth(async (
   }
 
   const { knex } = await createTenantKnex();
-  const quote = await assertQuoteReadAllowedForMutation(
-    knex,
-    tenant,
-    user as BillingAuthUser,
-    quoteId,
-    'Permission denied: Cannot update quote'
-  );
+  const { quote } = await runActionQuoteCommand(knex, tenant, user as BillingAuthUser, quoteId, 'resend');
 
-  if (quote.is_template) {
-    throw new Error('Quote templates cannot be resent to clients');
-  }
-
-  if (quote.status !== 'sent') {
-    throw new Error('Only sent quotes can be resent');
-  }
-
-  let emailSent = false;
-  let emailRecipients: string[] = [];
-  let emailMessageId: string | null = null;
+  let delivery: QuoteEmailDelivery = { recipients: [], emailSent: false, messageId: null };
   try {
-    const [recipients, tenantParty] = await Promise.all([
-      getQuoteRecipients(knex, tenant, quote, input.email_addresses ?? []),
-      fetchTenantParty(knex, tenant),
-    ]);
-
-    if (recipients.length > 0) {
-      emailRecipients = recipients;
-      const companyName = tenantParty?.name || 'Your Company';
-      const portalLink = await buildQuotePortalLink(tenant, quote.quote_id);
-      const recipientLocale = await resolveQuoteRecipientLocale(tenant, quote, recipients[0]);
-      const renderedEmail = await renderQuoteEmail({
-        knex,
-        tenant,
-        templateName: 'quote-email',
-        quote,
-        companyName,
-        portalLink,
-        customMessage: input.message,
-        locale: recipientLocale,
-      });
-      const subject = input.subject?.trim() || renderedEmail.subject;
-
-      const emailResult = await sendQuoteEmailWithAttachment({
-        tenant,
-        quote,
-        user,
-        recipients,
-        subject,
-        html: renderedEmail.html,
-        text: renderedEmail.text,
-        senderId: input.senderId,
-      });
-
-      emailSent = emailResult.success;
-      emailMessageId = emailResult.messageId ?? null;
-      if (!emailResult.success) {
-        console.warn('Quote resend email failed:', emailResult.error);
-      }
-    }
+    delivery = await deliverQuoteEmails({
+      knex,
+      tenant,
+      quote,
+      user,
+      templateName: 'quote-email',
+      input,
+      logLabel: 'Quote resend email failed',
+    });
   } catch (emailError) {
     console.warn('Quote resend email failed:', emailError);
   }
+  const emailSent = delivery.emailSent;
+  const emailRecipients = delivery.recipients;
 
   await QuoteActivity.create(knex, tenant, {
     quote_id: quoteId,
     activity_type: 'resent',
-    description: emailSent ? `Quote resent to ${emailRecipients.join(', ')}` : 'Quote resend attempted (email not configured)',
+    description: emailSent ? describeQuoteEmailOutcome(delivery, 'Quote resent') : 'Quote resend attempted (email not configured)',
     performed_by: getActorUserId(user),
-    metadata: {
-      recipients: emailRecipients,
-      email_sent: emailSent,
-      message_id: emailMessageId,
-    },
+    metadata: buildQuoteEmailActivityMetadata(delivery),
   });
 
-  return await Quote.getById(knex, tenant, quoteId) as IQuote;
+  const result = withEmailDelivery((await Quote.getById(knex, tenant, quoteId))!, delivery);
+  return projectActionQuote(knex, tenant, user as BillingAuthUser, result);
   });
 });
 
@@ -1899,7 +2399,7 @@ export const sendQuoteReminder = withAuth(async (
   { tenant },
   quoteId: string,
   input: SendQuoteInput = {}
-): Promise<IQuote | QuoteActionError> => {
+): Promise<QuoteSendResult | QuoteActionError> => {
   return withQuoteActionErrors(async () => {
   if ((user as any).user_type === 'client') {
     throw new Error('Permission denied: operation not available in client portal');
@@ -1911,88 +2411,44 @@ export const sendQuoteReminder = withAuth(async (
   }
 
   const { knex } = await createTenantKnex();
-  const quote = await assertQuoteReadAllowedForMutation(
-    knex,
-    tenant,
-    user as BillingAuthUser,
-    quoteId,
-    'Permission denied: Cannot update quote'
-  );
+  const { quote } = await runActionQuoteCommand(knex, tenant, user as BillingAuthUser, quoteId, 'remind');
 
-  if (quote.is_template) {
-    throw new Error('Quote templates cannot receive reminders');
-  }
-
-  if (quote.status !== 'sent') {
-    throw new Error('Only sent quotes can receive reminders');
-  }
-
-  let emailSent = false;
-  let emailRecipients: string[] = [];
-  let emailMessageId: string | null = null;
+  let delivery: QuoteEmailDelivery = { recipients: [], emailSent: false, messageId: null };
   try {
-    const [recipients, tenantParty] = await Promise.all([
-      getQuoteRecipients(knex, tenant, quote, input.email_addresses ?? []),
-      fetchTenantParty(knex, tenant),
-    ]);
-
-    if (recipients.length > 0) {
-      emailRecipients = recipients;
-      const companyName = tenantParty?.name || 'Your Company';
-      const portalLink = await buildQuotePortalLink(tenant, quote.quote_id);
-      const recipientLocale = await resolveQuoteRecipientLocale(tenant, quote, recipients[0]);
-      const renderedEmail = await renderQuoteEmail({
-        knex,
-        tenant,
-        templateName: 'quote-reminder-email',
-        quote,
-        companyName,
-        portalLink,
-        customMessage: input.message,
-        locale: recipientLocale,
-      });
-      const subject = input.subject?.trim() || renderedEmail.subject;
-
-      const emailResult = await sendQuoteEmailWithAttachment({
-        tenant,
-        quote,
-        user,
-        recipients,
-        subject,
-        html: renderedEmail.html,
-        text: renderedEmail.text,
-        senderId: input.senderId,
-      });
-
-      emailSent = emailResult.success;
-      emailMessageId = emailResult.messageId ?? null;
-      if (!emailResult.success) {
-        console.warn('Quote reminder email failed:', emailResult.error);
-      }
-    }
+    delivery = await deliverQuoteEmails({
+      knex,
+      tenant,
+      quote,
+      user,
+      templateName: 'quote-reminder-email',
+      input,
+      logLabel: 'Quote reminder email failed',
+    });
   } catch (emailError) {
     console.warn('Quote reminder email failed:', emailError);
   }
+  const emailSent = delivery.emailSent;
+  const emailRecipients = delivery.recipients;
 
   await QuoteActivity.create(knex, tenant, {
     quote_id: quoteId,
     activity_type: 'reminder_sent',
-    description: emailSent ? `Quote reminder sent to ${emailRecipients.join(', ')}` : 'Quote reminder attempted (email not configured)',
+    description: emailSent ? describeQuoteEmailOutcome(delivery, 'Quote reminder sent') : 'Quote reminder attempted (email not configured)',
     performed_by: getActorUserId(user),
-    metadata: {
-      recipients: emailRecipients,
-      email_sent: emailSent,
-      message_id: emailMessageId,
-    },
+    metadata: buildQuoteEmailActivityMetadata(delivery),
   });
 
-  return await Quote.getById(knex, tenant, quoteId) as IQuote;
+  const result = withEmailDelivery((await Quote.getById(knex, tenant, quoteId))!, delivery);
+  return projectActionQuote(knex, tenant, user as BillingAuthUser, result);
   });
 });
 
 export type QuoteConversionActionError = ActionPermissionError | ActionMessageError;
 
 function quoteConversionActionErrorFrom(error: unknown): QuoteConversionActionError | null {
+  if (isClientCadenceFrequencyNotAllowedError(error)) {
+    return clientCadenceFrequencyActionError(error);
+  }
   if (!(error instanceof Error)) return null;
 
   if (error.message.startsWith('Permission denied') || error.message === 'user is not logged in') {
@@ -2029,161 +2485,53 @@ async function withQuoteConversionActionErrors<T>(work: () => Promise<T>): Promi
   }
 }
 
-export const convertQuoteToContract = withAuth(async (
-  user,
-  { tenant },
-  quoteId: string,
-): Promise<{ quote: IQuote; contract: IContract } | QuoteConversionActionError> => {
-  if ((user as any).user_type === 'client') {
+async function runActionQuoteConversion<T extends { quote: IQuote }>(
+  user: BillingAuthUser, tenant: string, quoteId: string,
+  convert: (trx: Knex.Transaction, actorUserId: string | null) => Promise<T>,
+): Promise<T | { converted: true } | QuoteConversionActionError> {
+  if (user.user_type === 'client') {
     return permissionError('Permission denied: operation not available in client portal', 'msp/billing:errors.permissions.clientPortalUnavailable');
   }
-
   return withQuoteConversionActionErrors(async () => {
-  const createDenied = await requireBillingCreatePermission(user);
-  if (createDenied) {
-    return createDenied;
-  }
+    const createDenied = await requireBillingCreatePermission(user);
+    if (createDenied) return createDenied;
+    const updateDenied = await requireBillingUpdatePermission(user);
+    if (updateDenied) return updateDenied;
 
-  const updateDenied = await requireBillingUpdatePermission(user);
-  if (updateDenied) {
-    return updateDenied;
-  }
+    const { knex } = await createTenantKnex();
+    return withTransaction(knex, async (trx) => {
+      const authorize = await quoteActionAuthorizer(trx, tenant, user);
+      const { authorization } = await lockQuoteCommand(trx, tenant, quoteId, 'convert',
+        (_conn, action, record) => authorize(action, record));
+      const result = await convert(trx, getActorUserId(user));
+      const { decision } = await authorizeQuoteReadDecision(trx, tenant, user, result.quote);
 
-  const { knex } = await createTenantKnex();
-  await assertQuoteReadAllowedForMutation(
-    knex,
-    tenant,
-    user as BillingAuthUser,
-    quoteId,
-    'Permission denied: Cannot convert quote'
-  );
-
-  return await withTransaction(knex, async (trx) => {
-    return convertQuoteToDraftContract(trx, tenant, quoteId, getActorUserId(user));
+      // Conversion records also contain quote-derived data under destination-specific fields.
+      if (!decision.allowed || decision.redactedFields.length || authorization.redactedFields.length) {
+        return { converted: true } as const;
+      }
+      return result;
+    });
   });
-  });
-});
+}
 
-/**
- * Convert an accepted quote's product one-time lines into a draft sales order
- * (invoice_mode 'on_fulfillment', sales_orders.quote_id backlink). Product lines
- * converted here are excluded from any draft-invoice conversion — the SO→invoice
- * bridge bills them at fulfillment (F001-F003, D2).
- */
-export const convertQuoteToSalesOrder = withAuth(async (
-  user,
-  { tenant },
-  quoteId: string,
-): Promise<{ quote: IQuote; so_id: string; so_number: string } | QuoteConversionActionError> => {
-  if ((user as any).user_type === 'client') {
-    return permissionError('Permission denied: operation not available in client portal', 'msp/billing:errors.permissions.clientPortalUnavailable');
-  }
+export const convertQuoteToContract = withAuth(async (user, { tenant }, quoteId: string) =>
+  runActionQuoteConversion(user as BillingAuthUser, tenant, quoteId,
+    (trx, actor) => convertQuoteToDraftContract(trx, tenant, quoteId, actor)));
 
-  return withQuoteConversionActionErrors(async () => {
-  const createDenied = await requireBillingCreatePermission(user);
-  if (createDenied) {
-    return createDenied;
-  }
+export const convertQuoteToSalesOrder = withAuth(async (user, { tenant }, quoteId: string) =>
+  runActionQuoteConversion(user as BillingAuthUser, tenant, quoteId, async (trx, actor) => {
+    const { quote, salesOrder } = await convertQuoteToDraftSalesOrder(trx, tenant, quoteId, actor);
+    return { quote, so_id: salesOrder.so_id, so_number: salesOrder.so_number };
+  }));
 
-  const updateDenied = await requireBillingUpdatePermission(user);
-  if (updateDenied) {
-    return updateDenied;
-  }
+export const convertQuoteToInvoice = withAuth(async (user, { tenant }, quoteId: string) =>
+  runActionQuoteConversion(user as BillingAuthUser, tenant, quoteId,
+    (trx, actor) => convertQuoteToDraftInvoice(trx, tenant, quoteId, actor)));
 
-  const { knex } = await createTenantKnex();
-  await assertQuoteReadAllowedForMutation(
-    knex,
-    tenant,
-    user as BillingAuthUser,
-    quoteId,
-    'Permission denied: Cannot convert quote'
-  );
-
-  return await withTransaction(knex, async (trx) => {
-    const result = await convertQuoteToDraftSalesOrder(trx, tenant, quoteId, getActorUserId(user));
-    return {
-      quote: result.quote,
-      so_id: result.salesOrder.so_id,
-      so_number: result.salesOrder.so_number,
-    };
-  });
-  });
-});
-
-export const convertQuoteToInvoice = withAuth(async (
-  user,
-  { tenant },
-  quoteId: string,
-): Promise<{ quote: IQuote; invoice: IInvoice } | QuoteConversionActionError> => {
-  if ((user as any).user_type === 'client') {
-    return permissionError('Permission denied: operation not available in client portal', 'msp/billing:errors.permissions.clientPortalUnavailable');
-  }
-
-  return withQuoteConversionActionErrors(async () => {
-  const createDenied = await requireBillingCreatePermission(user);
-  if (createDenied) {
-    return createDenied;
-  }
-
-  const updateDenied = await requireBillingUpdatePermission(user);
-  if (updateDenied) {
-    return updateDenied;
-  }
-
-  const { knex } = await createTenantKnex();
-  await assertQuoteReadAllowedForMutation(
-    knex,
-    tenant,
-    user as BillingAuthUser,
-    quoteId,
-    'Permission denied: Cannot convert quote'
-  );
-
-  return await withTransaction(knex, async (trx) => {
-    return convertQuoteToDraftInvoice(trx, tenant, quoteId, getActorUserId(user));
-  });
-  });
-});
-
-export const convertQuoteToBoth = withAuth(async (
-  user,
-  { tenant },
-  quoteId: string,
-): Promise<{ quote: IQuote; contract: IContract; invoice: IInvoice } | QuoteConversionActionError> => {
-  if ((user as any).user_type === 'client') {
-    return permissionError('Permission denied: operation not available in client portal', 'msp/billing:errors.permissions.clientPortalUnavailable');
-  }
-
-  return withQuoteConversionActionErrors(async () => {
-  const createDenied = await requireBillingCreatePermission(user);
-  if (createDenied) {
-    return createDenied;
-  }
-
-  const updateDenied = await requireBillingUpdatePermission(user);
-  if (updateDenied) {
-    return updateDenied;
-  }
-
-  const { knex } = await createTenantKnex();
-  await assertQuoteReadAllowedForMutation(
-    knex,
-    tenant,
-    user as BillingAuthUser,
-    quoteId,
-    'Permission denied: Cannot convert quote'
-  );
-
-  return await withTransaction(knex, async (trx) => {
-    const result = await convertQuoteToDraftContractAndInvoice(trx, tenant, quoteId, getActorUserId(user));
-    return {
-      quote: result.quote,
-      contract: result.contract,
-      invoice: result.invoice,
-    };
-  });
-  });
-});
+export const convertQuoteToBoth = withAuth(async (user, { tenant }, quoteId: string) =>
+  runActionQuoteConversion(user as BillingAuthUser, tenant, quoteId,
+    (trx, actor) => convertQuoteToDraftContractAndInvoice(trx, tenant, quoteId, actor)));
 
 export const getQuoteConversionPreview = withAuth(async (
   user,
@@ -2197,12 +2545,13 @@ export const getQuoteConversionPreview = withAuth(async (
   }
 
   const { knex } = await createTenantKnex();
-  const quote = await getAuthorizedQuoteForRead(knex, tenant, user as BillingAuthUser, quoteId);
-  if (!quote) {
-    throw new Error('Permission denied: Cannot read quote');
-  }
-
-  return buildQuoteConversionPreview(quote, knex, tenant);
+  const quote = await Quote.getById(knex, tenant, quoteId);
+  if (!quote) throw new Error('Permission denied: Cannot read quote');
+  const { decision } = await authorizeQuoteReadDecision(knex, tenant, user as BillingAuthUser, quote);
+  if (!decision.allowed) throw new Error('Permission denied: Cannot read quote');
+  const preview = await buildQuoteConversionPreview(quote, knex, tenant);
+  return (createRecordProjectionPolicy(decision.redactedFields, QUOTE_RECORD_SOURCE)
+    .project(preview, QUOTE_CONVERSION_PREVIEW_SOURCE) ?? {}) as QuoteConversionPreview;
   });
 });
 
@@ -2265,10 +2614,10 @@ export const getQuotePdfFileId = withAuth(async (
   }
 
   const { knex } = await createTenantKnex();
-  const quote = await getAuthorizedQuoteForRead(knex, tenant, user as BillingAuthUser, quoteId);
-  if (!quote) {
-    return null;
-  }
+  const quote = await Quote.getById(knex, tenant, quoteId);
+  if (!quote) return null;
+  const { decision } = await authorizeQuoteReadDecision(knex, tenant, user as BillingAuthUser, quote);
+  if (!decision.allowed || decision.redactedFields.length > 0) return null;
 
   const db = tenantDb(knex, tenant);
   const docQuery = db.table('document_associations as da');
@@ -2302,7 +2651,7 @@ export const regenerateQuotePdf = withAuth(async (
   }
 
   const { knex } = await createTenantKnex();
-  const quote = await assertQuoteReadAllowedForMutation(
+  const quote = await assertAuthorizedQuoteMutation(
     knex,
     tenant,
     user as BillingAuthUser,
@@ -2310,10 +2659,30 @@ export const regenerateQuotePdf = withAuth(async (
     'Permission denied: Cannot update quote'
   );
 
+  const { decision } = await authorizeQuoteReadDecision(knex, tenant, user as BillingAuthUser, quote);
+  if (!decision.allowed || decision.redactedFields.length > 0) {
+    throw new Error('Permission denied: Cannot regenerate stored quote PDF');
+  }
   const actorUserId = getActorUserId(user) ?? quote.created_by ?? 'system';
   const fileId = await storeQuotePdf(tenant, quote, actorUserId);
   return fileId;
   });
+});
+
+/** Small copies of the line pictures as embedded data, keyed by quote_item_id. Lines without one are absent. */
+export const getQuoteLineImages = withAuth(async (
+  user,
+  { tenant },
+  quoteId: string,
+): Promise<Record<string, string> | ActionPermissionError> => {
+  const denied = await requireBillingReadPermission(user);
+  if (denied) {
+    return denied;
+  }
+
+  const { knex } = await createTenantKnex();
+  const quote = await getAuthorizedQuoteForRead(knex, tenant, user as BillingAuthUser, quoteId);
+  return quote ? loadQuoteLineThumbnails(knex, tenant, quote.quote_items ?? []) : {};
 });
 
 export const downloadQuotePdf = withAuth(async (
@@ -2328,13 +2697,18 @@ export const downloadQuotePdf = withAuth(async (
   }
 
   const { knex } = await createTenantKnex();
-  const quote = await getAuthorizedQuoteForRead(knex, tenant, user as BillingAuthUser, quoteId);
+  const quote = await Quote.getById(knex, tenant, quoteId);
   if (!quote) {
     throw new Error('Permission denied: Cannot read quote');
   }
+  const { decision } = await authorizeQuoteReadDecision(knex, tenant, user as BillingAuthUser, quote);
+  if (!decision.allowed || !createRecordProjectionPolicy(decision.redactedFields, QUOTE_RECORD_SOURCE).project(quote, QUOTE_RECORD_SOURCE)) {
+    throw new Error('Permission denied: Cannot read quote');
+  }
+
 
   const pdfService = createPDFGenerationService(tenant);
-  const pdfBuffer = await pdfService.generatePDF({ quoteId, userId: user.user_id });
+  const pdfBuffer = await pdfService.generatePDF({ quoteId, userId: user.user_id, redactedFields: decision.redactedFields });
 
   return {
     pdfData: Array.from(pdfBuffer),
@@ -2348,7 +2722,12 @@ export const renderQuotePreview = withAuth(async (
   { tenant },
   quoteId: string,
   templateId?: string,
-): Promise<{ html: string; css: string } | QuoteActionError> => {
+  /**
+   * `paginate` also returns the render as the pages it prints as (`documentHtml`), so a
+   * layout with page breaks is read as separate sheets rather than one endless roll.
+   */
+  options?: { paginate?: boolean },
+): Promise<{ html: string; css: string; documentHtml?: string } | QuoteActionError> => {
   return withQuoteActionErrors(async () => {
   const denied = await requireBillingReadPermission(user);
   if (denied) {
@@ -2356,10 +2735,15 @@ export const renderQuotePreview = withAuth(async (
   }
 
   const { knex } = await createTenantKnex();
-  const quote = await getAuthorizedQuoteForRead(knex, tenant, user as BillingAuthUser, quoteId);
+  const quote = await Quote.getById(knex, tenant, quoteId);
   if (!quote) {
     throw new Error('Permission denied: Cannot read quote');
   }
+  const { decision } = await authorizeQuoteReadDecision(knex, tenant, user as BillingAuthUser, quote);
+  if (!decision.allowed || !createRecordProjectionPolicy(decision.redactedFields, QUOTE_RECORD_SOURCE).project(quote, QUOTE_RECORD_SOURCE)) {
+    throw new Error('Permission denied: Cannot read quote');
+  }
+
 
   let templateAst: TemplateAst | undefined;
   if (templateId) {
@@ -2372,7 +2756,22 @@ export const renderQuotePreview = withAuth(async (
   }
 
   const service = createPDFGenerationService(tenant);
-  const preview = await service.renderQuotePreview({ quoteId: quote.quote_id, templateAst });
-  return { html: preview.html, css: preview.css };
+  const preview = await service.renderQuotePreview({ quoteId: quote.quote_id, templateAst, redactedFields: decision.redactedFields });
+  if (!options?.paginate || !preview.templateAst) {
+    return { html: preview.html, css: preview.css };
+  }
+
+  // The reader sees the pages this quote prints as, chunked by the engine that prints them.
+  // Images are inlined first, or the chunker measures a header the reader's frame draws taller.
+  const locale = (await service.resolveRenderLocale({ quoteId: quote.quote_id })) ?? undefined;
+  const { buildTemplateHtmlDocument, inlinePreviewDocumentImages } = await import('../lib/invoice-template-ast/server-render');
+  const { paginateDocumentPreviewHtml } = await import('../lib/invoice-template-ast/previewPagination.server');
+  const paginated = await paginateDocumentPreviewHtml(
+    await inlinePreviewDocumentImages(
+      buildTemplateHtmlDocument(preview.templateAst, { html: preview.html, css: preview.css, locale }, { title: 'Quote preview' }),
+    ),
+    preview.templateAst,
+  );
+  return { html: preview.html, css: preview.css, documentHtml: paginated.html };
   });
 });

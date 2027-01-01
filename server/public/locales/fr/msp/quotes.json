@@ -19,7 +19,6 @@
       "requestChanges": "Demander des modifications",
       "resend": "Renvoyer",
       "revise": "Réviser",
-      "save": "Sauvegarder",
       "saveQuote": "Enregistrer le devis",
       "saveTemplate": "Enregistrer le modèle",
       "send": "Envoyer",
@@ -55,7 +54,7 @@
       "client": "Client",
       "contact": "Contact",
       "currency": "Devise",
-      "description": "Description/Portée",
+      "description": "Description/portée",
       "discounts": "Réductions",
       "lineItems": "Éléments de campagne",
       "poNumber": "Numéro de bon de commande",
@@ -71,7 +70,6 @@
     "states": {
       "generating": "Générateur...",
       "loading": "Chargement...",
-      "saving": "Économie...",
       "sending": "Envoi..."
     }
   },
@@ -85,6 +83,11 @@
       "approval": "File d'attente d'approbation",
       "closed": "Fermé ({{count}})",
       "sent": "Envoyé ({{count}})"
+    },
+    "tabCrumbs": {
+      "active": "Actif",
+      "sent": "Envoyé",
+      "closed": "Fermé"
     },
     "filters": {
       "allClients": "Tous les clients",
@@ -140,7 +143,6 @@
       "convertToInvoice": "Convertir en facture",
       "createNewRevision": "Créer une nouvelle révision",
       "sendQuote": "Envoyer un devis",
-      "saving": "Enregistrement…",
       "saveTemplate": "Enregistrer le modèle",
       "saveQuote": "Enregistrer le devis",
       "requestApproval": "Demander l'approbation",
@@ -153,18 +155,14 @@
       "pdf": "PDF",
       "duplicate": "Dupliquer",
       "back": "Retour",
-      "moreActions": "Plus d'actions",
       "cancel": "Annuler",
       "previewPdf": "Aperçu PDF",
-      "backToQuotes": "Retour aux devis",
-      "backToTemplates": "Retour aux modèles de devis",
       "convertToSalesOrder": "Convertir en commande client",
       "convert": "Convertir en…",
       "markAccepted": "Marquer comme accepté"
     },
     "headings": {
       "editQuote": "Modifier le devis",
-      "editTemplate": "Modifier le modèle de devis",
       "newQuote": "Nouveau devis",
       "newTemplate": "Nouveau modèle de devis",
       "quote": "Devis",
@@ -248,7 +246,8 @@
       "save": "Échec de l'enregistrement du devis",
       "saveFailed": "Échec de l'enregistrement du devis",
       "workflowAction": "Échec de {{action}}",
-      "removeItem": "Impossible de supprimer l'élément du devis"
+      "removeItem": "Impossible de supprimer l'élément du devis",
+      "loadSenders": "Impossible de charger les adresses d’expéditeur."
     },
     "loading": "Chargement du formulaire de devis...",
     "notices": {
@@ -262,29 +261,28 @@
       "resent": "Devis renvoyé.",
       "sent": "Devis envoyé au client.",
       "submittedForApproval": "Devis soumis pour approbation interne.",
-      "markedAccepted": "Devis marqué comme accepté."
+      "markedAccepted": "Devis marqué comme accepté.",
+      "imagesLeftOut": "Le devis a été envoyé sans image pour : {{lines}}"
     },
     "readOnlyNotice": "Ce devis est en lecture seule. Pour apporter des modifications, créez une nouvelle révision.",
     "validation": {
       "clientRequired": "Le client est requis",
-      "titleRequired": "Le titre est requis sauf si vous créez à partir d'un modèle"
+      "titleRequired": "Le titre est requis sauf si vous créez à partir d'un modèle",
+      "priceRequired": "Saisissez un prix explicite pour {{item}} dans la devise du devis avant l’enregistrement. Saisissez 0 si zéro est intentionnel.",
+      "unnamedItem": "cet article"
     },
     "header": {
       "editTemplate": "Modifier le modèle de devis",
       "newTemplate": "Nouveau modèle de devis",
       "editQuote": "Modifier le devis",
       "newQuote": "Nouveau devis",
-      "version": "v{{version}}",
-      "quoteTotalLabel": "Total du devis"
+      "version": "v{{version}}"
     },
     "breadcrumb": {
-      "billing": "Facturation",
-      "quoteTemplates": "Modèles de devis",
-      "quotes": "Devis",
-      "newQuote": "Nouveau devis"
+      "newQuote": "Nouveau devis",
+      "newQuoteTemplate": "Nouveau modèle de devis"
     },
     "subtitle": {
-      "template": "Modèle · {{description}}",
       "forClient": "Pour {{clientName}}",
       "expires": "Expire le {{date}}"
     },
@@ -303,7 +301,7 @@
       "title": "Essentiels",
       "subtitle": "Affiché au client sur le document du devis.",
       "titleField": "Titre",
-      "descriptionField": "Description / Portée",
+      "descriptionField": "Description / portée",
       "descriptionHelp": "Un court paragraphe qui apparaît juste sous le titre du PDF.",
       "client": "Client",
       "clientPlaceholder": "Sélectionner un client",
@@ -330,8 +328,18 @@
       "mixBoth": "récurrent et ponctuel",
       "mixRecurring": "récurrent",
       "mixOneTime": "ponctuel",
-      "addLocation": "+ Ajouter un emplacement",
+      "addLocation": "Ajouter un emplacement",
       "fromTemplate": "+ À partir du modèle"
+    },
+    "locations": {
+      "removeGroup": {
+        "title": "Supprimer cet emplacement ?",
+        "message": "Cet emplacement contient encore {{count}} ligne(s). Choisissez ce qu'elles deviennent.",
+        "moveOption": "Déplacer ces éléments vers {{location}}",
+        "ungroupOption": "Conserver ces lignes et arrêter le regroupement par site",
+        "deleteOption": "Supprimer ces éléments",
+        "confirm": "Supprimer l'emplacement"
+      }
     },
     "clientFacing": {
       "title": "Texte visible par le client",
@@ -352,8 +360,12 @@
     },
     "footer": {
       "savedAgo": "Modifications enregistrées · {{ago}}",
-      "saving": "Enregistrement…",
-      "unsaved": "Modifications non enregistrées"
+      "unsaved": "Modifications non enregistrées",
+      "justNow": "à l'instant",
+      "minutesAgo_one": "il y a {{count}} min",
+      "minutesAgo_other": "il y a {{count}} min",
+      "hoursAgo_one": "il y a {{count}} h",
+      "hoursAgo_other": "il y a {{count}} h"
     },
     "sidebar": {
       "quoteTotal": "Total du devis",
@@ -377,7 +389,9 @@
       "standardLayout": "Standard",
       "customLayout": "Personnalisé",
       "tenantDefault": "Valeur par défaut du locataire",
-      "changeLayout": "Modifier"
+      "changeLayout": "Modifier",
+      "totalsError": "La taxe et les totaux n’ont pas pu être calculés et sont masqués jusqu’à la prochaine mise à jour réussie : modifiez à nouveau les lignes ou rechargez la page.",
+      "hidden": "Masqué"
     },
     "sectionTitles": {
       "title": "Titres des sections du devis groupé",
@@ -386,6 +400,14 @@
       "oneTimeLabel": "Titre de la section ponctuelle",
       "monthlyPlaceholder": "Mensuel",
       "oneTimePlaceholder": "Unique"
+    },
+    "taxAreas": {
+      "changed_one": "Zone fiscale modifiée sur {{count}} ligne pour correspondre à {{clientName}}.",
+      "changed_other": "Zone fiscale modifiée sur {{count}} lignes pour correspondre à {{clientName}}.",
+      "kept_one": "{{count}} ligne conserve sa propre zone fiscale ({{areas}}). Vérifiez qu’elle convient à {{clientName}}.",
+      "kept_other": "{{count}} lignes conservent leur propre zone fiscale ({{areas}}). Vérifiez qu’elle convient à {{clientName}}.",
+      "useClientArea": "Utiliser la zone fiscale de {{clientName}}",
+      "newClient": "le nouveau client"
     }
   },
   "quoteDetail": {
@@ -396,7 +418,6 @@
       "openConvertedInvoice": "Ouvrir la facture convertie",
       "preview": "Aperçu",
       "saveAsTemplate": "Enregistrer comme modèle",
-      "back": "Retour",
       "openConvertedSalesOrder": "Converti en {{number}}"
     },
     "sections": {
@@ -499,10 +520,50 @@
     },
     "availability": {
       "onHand": "En stock : {{count}}"
+    },
+    "activity": {
+      "viewedViaEmailLink": {
+        "description": "Devis consulté via un lien e-mail",
+        "descriptionWithRecipient": "Devis consulté par {{email}} via un lien e-mail",
+        "type": "Consulté via un lien e-mail"
+      },
+      "types": {
+        "created": "Créé",
+        "updated": "Mis à jour",
+        "createdRevision": "Révision créée",
+        "createdFromQuote": "Créé à partir d’un devis",
+        "duplicated": "Dupliqué",
+        "statusChanged": "Statut modifié",
+        "superseded": "Remplacé",
+        "sent": "Envoyé",
+        "resent": "Renvoyé",
+        "reminderSent": "Rappel envoyé",
+        "approvalSubmitted": "Soumis pour approbation",
+        "approved": "Approuvé",
+        "changesRequested": "Modifications demandées",
+        "accepted": "Accepté",
+        "rejected": "Refusé",
+        "cancelled": "Annulé",
+        "expired": "Expiré",
+        "converted": "Converti",
+        "convertedToContract": "Converti en contrat",
+        "convertedToInvoice": "Converti en facture",
+        "convertedToSalesOrder": "Converti en commande client",
+        "convertedInvoiceDeleted": "Facture convertie supprimée",
+        "addedAsMaterials": "Ajouté en tant que matériaux",
+        "signerConfirmationClaimed": "Confirmation au signataire en cours",
+        "signerConfirmationSent": "Confirmation envoyée au signataire",
+        "signerConfirmationFailed": "Échec de la confirmation au signataire",
+        "imagesLeftOut": "Images omises",
+        "viewed": "Consulté",
+        "contractDeleted": "Contrat converti supprimé"
+      }
+    },
+    "banners": {
+      "convertedTitle": "Devis converti"
     }
   },
   "quoteLineItems": {
-    "title": "Éléments de campagne",
     "actions": {
       "addDiscount": "Ajouter une remise",
       "collapse": "Effondrement",
@@ -511,7 +572,7 @@
       "remove": "Retirer"
     },
     "billingMethods": {
-      "fixed": "Fixé",
+      "fixed": "Fixe",
       "hourly": "Horaire",
       "perUnit": "Par unité",
       "usage": "Basé sur l'utilisation"
@@ -532,12 +593,16 @@
       "itemCountOther": "Articles {{count}}",
       "noPriceInCurrency": "Pas de prix en {{currencyCode}}",
       "optional": "Facultatif",
-      "phaseSection": "Phase / Section",
+      "phaseSection": "Phase / section",
       "preselected": "Présélectionné",
       "recurring": "Récurrent",
       "service": "service",
       "setPrice": "Fixer le prix",
-      "ungroupedItems": "Éléments non regroupés"
+      "taxable": "Imposable",
+      "ungroupedItems": "Éléments non regroupés",
+      "itemCount_one": "{{count}} article",
+      "itemCount_other": "{{count}} articles",
+      "hidden": "Masqué"
     },
     "placeholders": {
       "phaseSection": "par ex. Découverte, déploiement, en cours",
@@ -565,7 +630,7 @@
         "specificService": "sur un service spécifique"
       },
       "types": {
-        "fixed": "Fixé",
+        "fixed": "Fixe",
         "percentage": "Pourcentage"
       }
     },
@@ -580,11 +645,31 @@
       "groupHeading": "Emplacement {{index}}",
       "pickerPlaceholder": "Sélectionner un emplacement",
       "unassigned": "Les éléments sans emplacement sont listés ici jusqu'à ce qu'un soit choisi.",
+      "quoteWide": "Ensemble du devis",
+      "quoteWideHint": "Les remises s’appliquent à l’ensemble du devis ; elles ne sont donc liées à aucun site.",
       "removeGroup": "Supprimer l'emplacement",
       "subtotal": "Sous-total par emplacement",
-      "addLocationButton": "+ Ajouter un emplacement",
+      "addLocationButton": "Ajouter un emplacement",
       "needMoreLocations": "Ce client n'a qu'un seul emplacement actif. Ajoutez un deuxième emplacement dans les paramètres du client pour activer les devis multi-sites.",
+      "allLocationsInUse": "Chaque emplacement actif de ce client a déjà un groupe sur ce devis.",
       "emptyGroup": "Aucun élément pour cet emplacement pour le moment."
+    },
+    "productDescription": {
+      "edited": "Modifiée pour ce devis",
+      "label": "Description du produit",
+      "matchesProduct": "Identique au produit",
+      "productGone": "Produit absent du catalogue",
+      "useCurrent": "Utiliser la description actuelle du produit"
+    },
+    "taxUnresolved": {
+      "badge": "Aucun taux de taxe pour {{region}}",
+      "badgeNoRegion": "Taux de taxe par défaut indisponible",
+      "totalsNote": "La taxe n'a pas pu être calculée pour certaines lignes. Ces lignes affichent 0 de taxe."
+    },
+    "image": {
+      "afterSave": "L’image actuelle du produit sera utilisée après l’enregistrement.",
+      "none": "Aucune image",
+      "useProduct": "Utiliser l’image actuelle du produit"
     }
   },
   "quoteRecipients": {
@@ -655,7 +740,7 @@
       "billedViaSalesOrder": "Facturé depuis la commande client {{soNumber}} à l'exécution",
       "converted": "Converti",
       "discount": "Rabais",
-      "fixed": "fixé",
+      "fixed": "fixe",
       "monthlyTotal": "Total mensuel après rabais",
       "notConverted": "Non converti"
     },
@@ -691,10 +776,6 @@
   },
   "quoteApproval": {
     "title": "Approbations de devis",
-    "description": "Examinez les devis en attente de l'approbation du responsable avant de pouvoir être envoyés aux clients.",
-    "actions": {
-      "backToQuotes": "Retour aux devis"
-    },
     "settings": {
       "label": "Approbation requise avant l’envoi",
       "enabled": "Les projets de devis doivent être approuvés avant envoi.",
@@ -721,6 +802,12 @@
       "draftDescription": "Vous êtes le seul utilisateur pouvant approuver les devis. Après avoir soumis ce devis pour approbation, vous pourrez l'approuver vous-même puis l'envoyer.",
       "pendingDescription": "Vous êtes le seul utilisateur pouvant approuver les devis ; vous pouvez donc approuver ce devis vous-même. Choisissez Approuver pour le rendre prêt à être envoyé.",
       "dialogNote": "Vous êtes le seul approbateur ; approuver votre propre devis est donc autorisé. L'approbation est enregistrée comme une auto-approbation."
+    },
+    "emailLinkReview": {
+      "label": "Permettre aux clients de consulter et d'approuver les devis depuis le lien de l'e-mail sans se connecter",
+      "lifetimeLabel": "Durée de validité du lien (heures)",
+      "lifetimePlaceholder": "Par défaut : jusqu'à l'expiration du devis",
+      "lifetimeHelp": "Entre 24 et 2160 heures. Laisser vide pour utiliser la date d'expiration du devis (30 jours à défaut)."
     }
   },
   "quoteTemplates": {
@@ -732,7 +819,7 @@
       "description": "Utilisez Enregistrer comme modèle à partir d'un devis pour créer votre premier modèle réutilisable."
     },
     "actions": {
-      "createQuoteFromTemplate": "Créer un devis à partir d'un modèle",
+      "createQuoteFromTemplate": "Nouveau devis à partir d'un modèle",
       "delete": "Supprimer",
       "editTemplate": "Modifier le modèle",
       "templateActions": "Actions du modèle"
@@ -769,7 +856,6 @@
   },
   "templateEditor": {
     "actions": {
-      "backToLayouts": "Retour aux mises en page",
       "rerun": "Rediffusion",
       "saveLayout": "Enregistrer la mise en page"
     },
@@ -778,8 +864,6 @@
       "copyOf": "Copie de {{name}}",
       "standardTemplate": "Modèle standard"
     },
-    "title": "Éditeur de mise en page de devis",
-    "description": "Concevez la mise en page du devis à l'aide de l'éditeur visuel, puis prévisualisez-la avec des exemples de données.",
     "errors": {
       "exportAst": "Échec de l'exportation du modèle AST à partir de l'espace de travail visuel : {{message}}",
       "load": "Échec du chargement de l'éditeur de modèle de devis",
@@ -792,16 +876,13 @@
       "quoteDetailLoad": "Échec du chargement des détails du devis."
     },
     "fields": {
-      "layoutDetails": "Détails de mise en page",
+      "created": "Créé {{time}}",
+      "notSaved": "Pas encore enregistré",
+      "savedAt": "Enregistré {{time}}",
       "templateName": "Nom du modèle",
       "version": "Version"
     },
-    "footer": {
-      "created": "Créé :",
-      "lastUpdated": "Dernière mise à jour :"
-    },
     "headings": {
-      "editLayout": "Modifier la présentation du devis",
       "newLayout": "Nouvelle présentation du devis"
     },
     "placeholders": {
@@ -823,14 +904,30 @@
       "noQuotesFound": "Aucun devis trouvé.",
       "selectQuote": "Sélectionner un devis",
       "selectQuoteHint": "Sélectionnez un devis pour prévisualiser la sortie liée aux données.",
-      "loadingQuoteDetails": "Chargement des détails du devis…"
+      "loadingQuoteDetails": "Chargement des détails du devis…",
+      "frameTitle": "Aperçu du devis",
+      "zoom": {
+        "fit": "Ajuster",
+        "actual": "100 %",
+        "label": "Zoom de l’aperçu",
+        "fitWithScale": "Ajuster ({{percent}} %)"
+      }
     },
     "pipeline": {
       "render": "Rendu",
       "shape": "Forme",
       "renderFailed": "Échec du rendu.",
       "shapeFailed": "Échec de la mise en forme.",
-      "shapingFailed": "La mise en forme a échoué."
+      "shapingFailed": "La mise en forme a échoué.",
+      "severities": {
+        "error": "Erreur"
+      },
+      "statuses": {
+        "idle": "En attente",
+        "running": "En cours",
+        "success": "Succès",
+        "error": "Erreur"
+      }
     },
     "tabs": {
       "code": "Code",
@@ -838,16 +935,15 @@
       "preview": "Aperçu",
       "transforms": "Transformations",
       "visual": "Visuel"
+    },
+    "titles": {
+      "edit": "Modifier la mise en page : {{name}}"
     }
   },
   "templatesPage": {
     "title": "Mises en page des devis",
-    "description": "Concevez les mises en page utilisées pour afficher les PDF et les aperçus des devis.",
     "actions": {
       "openMenu": "Ouvrir le menu"
-    },
-    "cards": {
-      "availableLayouts": "Dispositions disponibles"
     },
     "dialogs": {
       "deleteConfirm": "Etes-vous sûr de vouloir supprimer « {{name}} » ?"
@@ -881,6 +977,7 @@
       "formInvalid": "Le formulaire de devis contient des valeurs non valides. Veuillez le vérifier et réessayer.",
       "notFoundRefresh": "Devis introuvable. Il a peut-être été mis à jour ou supprimé. Veuillez actualiser la page et réessayer.",
       "itemNotFoundRefresh": "Ligne de devis introuvable. Elle a peut-être été mise à jour ou supprimée. Veuillez actualiser la page et réessayer.",
+      "linesChangedRefresh": "Les lignes du devis ont changé depuis son chargement. Veuillez actualiser la page et réessayer.",
       "templateNotFoundRefresh": "Modèle de devis introuvable. Il a peut-être été mis à jour ou supprimé. Veuillez actualiser la page et réessayer.",
       "invalidValue": "L’une des valeurs de devis sélectionnées n’est pas valide. Veuillez actualiser la page et réessayer.",
       "referenceMissing": "Le devis, le client, le contact ou le service sélectionné n’existe plus. Veuillez actualiser la page et réessayer.",
@@ -889,7 +986,33 @@
       "missingField": "Un champ obligatoire du devis est manquant.",
       "missingFieldNamed": "Un champ obligatoire du devis est manquant : {{field}}.",
       "templateCannotBeAccepted": "Les modèles de devis ne peuvent pas être marqués comme acceptés",
-      "onlySentCanBeAccepted": "Seuls les devis envoyés peuvent être marqués comme acceptés"
+      "onlySentCanBeAccepted": "Seuls les devis envoyés peuvent être marqués comme acceptés",
+      "priceRequired": "Saisissez un prix explicite pour l’article dans la devise du devis avant l’enregistrement. Saisissez 0 si le zéro est intentionnel.",
+      "hiddenPriceNotEditable": "Un prix ou un coût de ce devis vous est masqué et ne peut donc pas être modifié. Actualisez la page et enregistrez à nouveau.",
+      "hiddenPriceTemplateUnmatched": "Certains prix ou coûts de ce modèle vous sont masqués et ces lignes ne peuvent pas lui être associées. Actualisez la page et choisissez à nouveau le modèle. Si le problème persiste, demandez à une personne qui peut les voir de créer le devis.",
+      "templateLinesMismatch": "Ces lignes ne correspondent plus au modèle. Actualisez la page et choisissez à nouveau le modèle.",
+      "hiddenPriceCurrency": "Les prix de ce modèle vous sont masqués et ne peuvent donc pas être copiés dans cette devise. Utilisez la devise du modèle ou demandez à une personne qui peut voir les prix de créer le devis."
+    },
+    "emailLinkReview": {
+      "invalidLifetime": "La durée du lien doit être un nombre entier d'heures entre 24 et 2160"
     }
+  },
+  "quoteDecision": {
+    "accepted": {
+      "emailLink": "Accepté par {{signer}} via le lien e-mail, {{date}}",
+      "portal": "Accepté par {{signer}} via le portail client, {{date}}",
+      "mspMarked": "Marqué comme accepté par le MSP au nom du client, {{date}}",
+      "external": "Commandé par {{signer}} dans un outil de devis externe, {{date}}"
+    },
+    "rejected": {
+      "emailLink": "Refusé par {{signer}} via le lien e-mail, {{date}}",
+      "portal": "Refusé par {{signer}} via le portail client, {{date}}"
+    },
+    "title": "({{title}})"
+  },
+  "quoteExternalSource": {
+    "orderedWithNumber": "Commandé dans {{source}}, n° {{number}}",
+    "ordered": "Commandé dans {{source}}",
+    "open": "Ouvrir dans {{source}}"
   }
 }

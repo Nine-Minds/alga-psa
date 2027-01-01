@@ -7,12 +7,20 @@
 import React, { useState, useEffect } from 'react';
 import toast from 'react-hot-toast';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@alga-psa/ui/components/Card';
+import {
+  SettingsField,
+  SettingsPart,
+  SettingsRow,
+  SettingsSection,
+  SettingsSections,
+  SettingsSwitchField,
+} from '@alga-psa/ui/components/SettingsSection';
 import { Button } from '@alga-psa/ui/components/Button';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
-import { Label } from '@alga-psa/ui/components/Label';
 import { Alert, AlertDescription, AlertTitle } from '@alga-psa/ui/components/Alert';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@alga-psa/ui/components/Tabs';
+import { CustomTabs } from '@alga-psa/ui/components/CustomTabs';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import {
   getErrorMessage,
@@ -20,8 +28,7 @@ import {
   type ActionMessageError,
 } from '@alga-psa/ui/lib/errorHandling';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
-import { Switch } from '@alga-psa/ui/components/Switch';
-import { Globe, Send, Inbox, Mail, Eye, EyeOff, CheckCircle, XCircle } from 'lucide-react';
+import { Send, Inbox, Eye, EyeOff, CheckCircle, XCircle } from 'lucide-react';
 import { useTier } from 'server/src/context/TierContext';
 import {
   getManagedEmailDomains,
@@ -300,7 +307,7 @@ export const ManagedEmailSettings: React.FC<EmailSettingsProps> = () => {
       const mailbox = microsoftMailboxes.find(m => m.providerId === existing?.config?.inboundProviderId)
         || microsoftMailboxes.find(m => m.status === 'connected');
       if (!mailbox) {
-        toast.error(t('managed.outbound.microsoft.noneConnected', 'Authorize a Microsoft 365 mailbox on the Inbound Email tab first.'));
+        toast.error(t('managed.outbound.microsoft.noneConnected', 'Authorize a Microsoft 365 mailbox on the Inbound email tab first.'));
         setOutboundProvider(resolveOutboundProvider(emailSettings.emailProvider));
         return;
       }
@@ -416,7 +423,7 @@ export const ManagedEmailSettings: React.FC<EmailSettingsProps> = () => {
     setSmtpTestResult(null);
     try {
       // Persist current edits first so the test reflects what's on screen.
-      // The masked password ('***') is resolved to the stored secret server-side.
+      // The masked password ('***') means "unchanged"; the saved password is resolved from the secret store server-side.
       const updated = await persistSmtpSettings();
       if (!updated) return;
       const result = await testOutboundEmail(smtpTestRecipient.trim() || undefined);
@@ -523,409 +530,360 @@ export const ManagedEmailSettings: React.FC<EmailSettingsProps> = () => {
   const outboundDomain = getOutboundDomain(emailSettings);
   const microsoftMailbox = getMicrosoftConfig()?.config.mailbox?.trim() || '';
 
-  return (
-    <Tabs value={activeTab} onValueChange={(value) => setActiveTab(value as 'inbound' | 'outbound')} className="w-full">
-      <TabsList className="grid w-full grid-cols-2 mb-6">
-        <TabsTrigger value="inbound" className="flex items-center gap-2">
-          <Inbox className="h-4 w-4" />
-          {t('managed.tabs.inboundEmail')}
-        </TabsTrigger>
-        <TabsTrigger value="outbound" className="flex items-center gap-2">
-          <Send className="h-4 w-4" />
-          {t('managed.tabs.outboundEmail')}
-        </TabsTrigger>
-      </TabsList>
+  const outboundContent = (
+    <SettingsSections>
+      <p className="text-sm text-muted-foreground">{t('managed.outbound.intro')}</p>
 
-      <TabsContent value="outbound" className="space-y-6">
-        <div className="text-sm text-muted-foreground mb-4">
-          {t('managed.outbound.intro')}
-        </div>
+      <SettingsSection
+        title={t('managed.outbound.providerTitle')}
+        description={t('managed.outbound.providerDescription')}
+      >
+        <SettingsField
+          help={outboundProvider === 'resend'
+            ? t('managed.outbound.resendDescription')
+            : outboundProvider === 'microsoft'
+            ? t('managed.outbound.microsoft.description', 'Messages are sent as the selected mailbox through Microsoft Graph and saved to Sent Items.')
+            : t('managed.outbound.smtpDescription')}
+        >
+          <CustomSelect
+            id="outbound-provider-select"
+            value={outboundProvider}
+            disabled={outboundBusy}
+            onValueChange={(val: string) => handleProviderSwitch(val as OutboundProvider)}
+            options={[
+              ...(canUseManagedEmail
+                ? [{ value: 'resend', label: t('managed.outbound.providerOptions.resend') }]
+                : []),
+              { value: 'smtp', label: t('managed.outbound.providerOptions.smtp') },
+              {
+                value: 'microsoft',
+                label: t('managed.outbound.providerOptions.microsoft', 'Microsoft 365 (Microsoft Graph)')
+              }
+            ]}
+            placeholder={t('managed.outbound.providerPlaceholder')}
+          />
+        </SettingsField>
+      </SettingsSection>
 
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Mail className="h-5 w-5" />
-              {t('managed.outbound.providerTitle')}
-            </CardTitle>
-            <CardDescription>
-              {t('managed.outbound.providerDescription')}
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <CustomSelect
-              id="outbound-provider-select"
-              value={outboundProvider}
-              disabled={outboundBusy}
-              onValueChange={(val: string) => handleProviderSwitch(val as OutboundProvider)}
-              options={[
-                ...(canUseManagedEmail
-                  ? [{ value: 'resend', label: t('managed.outbound.providerOptions.resend') }]
-                  : []),
-                { value: 'smtp', label: t('managed.outbound.providerOptions.smtp') },
-                {
-                  value: 'microsoft',
-                  label: t('managed.outbound.providerOptions.microsoft', 'Microsoft 365 (Microsoft Graph)')
-                }
-              ]}
-              placeholder={t('managed.outbound.providerPlaceholder')}
-            />
-            <p className="text-sm text-muted-foreground mt-2">
-              {outboundProvider === 'resend'
-                ? t('managed.outbound.resendDescription')
-                : outboundProvider === 'microsoft'
-                ? t('managed.outbound.microsoft.description', 'Messages are sent as the selected mailbox through Microsoft Graph and saved to Sent Items.')
-                : t('managed.outbound.smtpDescription')}
-            </p>
-          </CardContent>
-        </Card>
-
-        {outboundProvider === 'resend' && canUseManagedEmail && (
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <Globe className="h-5 w-5" />
-                {t('managed.outbound.domainsTitle')}
-              </CardTitle>
-              <CardDescription>
-                {t('managed.outbound.domainsDescription')}
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-5">
-              <div className="space-y-4">
-                <div>
-                  <Label htmlFor="managed-domain-input">{t('managed.outbound.domainLabel')}</Label>
-                  <Input
-                    id="managed-domain-input"
-                    placeholder={t('managed.outbound.domainPlaceholder')}
-                    value={newDomain}
-                    onChange={(e) => setNewDomain(e.target.value)}
-                  />
-                </div>
-              </div>
-              <div className="flex justify-end">
-                <Button
-                  id="add-managed-domain-button"
-                  onClick={handleAddDomain}
-                  disabled={!newDomain.trim() || busyDomain !== null}
-                >
-                  {t('managed.outbound.addDomainButton')}
-                </Button>
-              </div>
-
-              <ManagedDomainList
-                domains={domains}
-                loading={loadingDomains}
-                busyDomain={busyDomain}
-                onRefresh={handleRefreshDomain}
-                onDelete={(domain) => setPendingDomainRemoval(domain)}
+      {outboundProvider === 'resend' && canUseManagedEmail && (
+        <SettingsSection
+          title={t('managed.outbound.domainsTitle')}
+          description={t('managed.outbound.domainsDescription')}
+        >
+          <SettingsField label={t('managed.outbound.domainLabel')} htmlFor="managed-domain-input">
+            <SettingsRow>
+              <Input
+                id="managed-domain-input"
+                containerClassName="min-w-[12rem] flex-1"
+                placeholder={t('managed.outbound.domainPlaceholder')}
+                value={newDomain}
+                onChange={(e) => setNewDomain(e.target.value)}
               />
-            </CardContent>
-          </Card>
-        )}
+              <CreateButton
+                id="add-managed-domain-button"
+                onClick={handleAddDomain}
+                disabled={!newDomain.trim() || busyDomain !== null}
+                label={t('managed.outbound.addDomainButton')}
+              />
+            </SettingsRow>
+          </SettingsField>
 
-        {outboundProvider === 'microsoft' && (
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <Mail className="h-5 w-5" />
-                {t('managed.outbound.microsoft.configTitle', 'Microsoft 365 Configuration')}
-              </CardTitle>
-              <CardDescription>
-                {t('managed.outbound.microsoft.configDescription', 'Choose which authorized Microsoft 365 mailbox sends outbound email.')}
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              <div>
-                <Label htmlFor="microsoft-outbound-mailbox">
-                  {t('managed.outbound.microsoft.mailboxLabel', 'Sending Mailbox')}
-                </Label>
-                <CustomSelect
-                  id="microsoft-outbound-mailbox"
-                  value={getMicrosoftConfig()?.config?.inboundProviderId || ''}
-                  disabled={outboundBusy || microsoftMailboxes.length === 0}
-                  onValueChange={handleMicrosoftMailboxSelect}
-                  options={microsoftMailboxes.map(mailbox => ({
-                    value: mailbox.providerId,
-                    label: `${mailbox.providerName} — ${mailbox.mailbox}${mailbox.status === 'connected' ? '' : ` (${mailbox.status})`}`
-                  }))}
-                  placeholder={t('managed.outbound.microsoft.mailboxPlaceholder', 'Select a connected Microsoft 365 mailbox')}
-                />
-              </div>
-              {microsoftMailboxError ? (
-                <p className="text-sm text-red-600 dark:text-red-400">{microsoftMailboxError}</p>
-              ) : microsoftMailboxes.length === 0 ? (
-                <p className="text-sm text-muted-foreground">
-                  {t('managed.outbound.microsoft.none', 'Add and authorize a Microsoft 365 provider on the Inbound Email tab first.')}
-                </p>
-              ) : (
-                <p className="text-sm text-muted-foreground">
-                  {t('managed.outbound.microsoft.help', 'Messages are sent as this mailbox through Microsoft Graph and saved to Sent Items. Reconnect existing mailboxes to grant Mail.Send.')}
-                </p>
-              )}
-            </CardContent>
-          </Card>
-        )}
+          <ManagedDomainList
+            domains={domains}
+            loading={loadingDomains}
+            busyDomain={busyDomain}
+            onRefresh={handleRefreshDomain}
+            onDelete={(domain) => setPendingDomainRemoval(domain)}
+          />
+        </SettingsSection>
+      )}
 
-        {outboundProvider === 'smtp' && (
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <Mail className="h-5 w-5" />
-                {t('managed.outbound.smtpConfigTitle')}
-              </CardTitle>
-              <CardDescription>
-                {t('managed.outbound.smtpConfigDescription')}
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-5">
-              {(() => {
-                const smtpConfig = getSmtpConfig();
-                return (
-                  <div className="space-y-4">
-                    <div className="grid grid-cols-2 gap-4">
-                      <div>
-                        <Label htmlFor="smtp-host">{t('managed.outbound.smtp.hostLabel')}</Label>
-                        <Input
-                          id="smtp-host"
-                          value={smtpConfig?.config.host || ''}
-                          placeholder={t('managed.outbound.smtp.hostPlaceholder')}
-                          onChange={(e) => updateSmtpField('host', e.target.value)}
-                        />
-                      </div>
-                      <div>
-                        <Label htmlFor="smtp-port">{t('managed.outbound.smtp.portLabel')}</Label>
-                        <Input
-                          id="smtp-port"
-                          type="number"
-                          value={smtpConfig?.config.port || 587}
-                          placeholder="587"
-                          onChange={(e) => updateSmtpField('port', parseInt(e.target.value) || 587)}
-                        />
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-4">
-                      <div>
-                        <Label htmlFor="smtp-username">{t('managed.outbound.smtp.usernameLabel')}</Label>
-                        <Input
-                          id="smtp-username"
-                          value={smtpConfig?.config.username || ''}
-                          placeholder={t('managed.outbound.smtp.usernamePlaceholder')}
-                          onChange={(e) => updateSmtpField('username', e.target.value)}
-                        />
-                      </div>
-                      <div>
-                        <Label htmlFor="smtp-password">{t('managed.outbound.smtp.passwordLabel')}</Label>
-                        <div className="relative">
-                          <Input
-                            id="smtp-password"
-                            type={showSmtpPassword ? 'text' : 'password'}
-                            value={smtpConfig?.config.password === '***' ? '' : smtpConfig?.config.password || ''}
-                            placeholder={t('managed.outbound.smtp.passwordPlaceholder')}
-                            onChange={(e) => updateSmtpField('password', e.target.value)}
-                          />
-                          <button
-                            type="button"
-                            className="absolute inset-y-0 right-0 pr-3 flex items-center"
-                            onClick={() => setShowSmtpPassword(!showSmtpPassword)}
-                          >
-                            {showSmtpPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-
-                    <p className="text-sm text-muted-foreground">
-                      {t('managed.outbound.smtp.authHint')}
-                    </p>
-
-                    <div className="grid grid-cols-2 gap-4">
-                      <div>
-                        <Label htmlFor="smtp-from">{t('managed.outbound.smtp.fromLabel')}</Label>
-                        <Input
-                          id="smtp-from"
-                          type="email"
-                          value={smtpConfig?.config.from || ''}
-                          placeholder={t('managed.outbound.smtp.fromPlaceholder')}
-                          onChange={(e) => updateSmtpField('from', e.target.value)}
-                        />
-                        <p className="text-sm text-muted-foreground mt-1">
-                          {t('managed.outbound.smtp.fromHelp')}
-                        </p>
-                      </div>
-                      <div>
-                        <Label htmlFor="smtp-from-name">
-                          {adminT('email.senderIdentities.notification.nameLabel')}
-                        </Label>
-                        <Input
-                          id="smtp-from-name"
-                          value={smtpConfig?.config.fromName || ''}
-                          placeholder={adminT('email.senderIdentities.notification.namePlaceholder')}
-                          onChange={(e) => updateSmtpField('fromName', e.target.value)}
-                        />
-                        <p className="text-sm text-muted-foreground mt-1">
-                          {adminT('email.senderIdentities.notification.nameHelp', {
-                            company: emailSettings?.tenantCompanyName
-                              || adminT('email.senderIdentities.notification.companyFallback'),
-                          })}
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="border-t pt-4 space-y-4">
-                      <h4 className="text-sm font-medium">
-                        {t('managed.outbound.smtp.security.title')}
-                      </h4>
-
-                      <div className="flex items-center space-x-2">
-                        <Switch
-                          id="smtp-secure"
-                          checked={smtpConfig?.config.secure ?? (Number(smtpConfig?.config.port) === 465)}
-                          onCheckedChange={(checked: boolean) => updateSmtpField('secure', checked)}
-                        />
-                        <Label htmlFor="smtp-secure">
-                          {t('managed.outbound.smtp.security.secure')}
-                        </Label>
-                      </div>
-
-                      <div className="flex items-center space-x-2">
-                        <Switch
-                          id="smtp-require-tls"
-                          checked={smtpConfig?.config.requireTLS ?? false}
-                          onCheckedChange={(checked: boolean) => updateSmtpField('requireTLS', checked)}
-                        />
-                        <Label htmlFor="smtp-require-tls">
-                          {t('managed.outbound.smtp.security.requireTls')}
-                        </Label>
-                      </div>
-
-                      <div className="flex items-center space-x-2">
-                        <Switch
-                          id="smtp-reject-unauthorized"
-                          checked={smtpConfig?.config.rejectUnauthorized !== false}
-                          onCheckedChange={(checked: boolean) => updateSmtpField('rejectUnauthorized', checked)}
-                        />
-                        <Label htmlFor="smtp-reject-unauthorized">
-                          {t('managed.outbound.smtp.security.verifyCert')}
-                        </Label>
-                      </div>
-                      <p className="text-sm text-muted-foreground">
-                        {t('managed.outbound.smtp.security.verifyCertHint')}
-                      </p>
-                    </div>
-
-                    <div className="flex justify-end">
-                      <Button
-                        id="save-smtp-settings"
-                        onClick={handleSaveSmtp}
-                        disabled={outboundBusy}
-                      >
-                        {savingSmtp ? t('managed.outbound.smtp.savingButton') : t('managed.outbound.smtp.saveButton')}
-                      </Button>
-                    </div>
-
-                    <div className="border-t pt-4 space-y-4">
-                      <h4 className="text-sm font-medium flex items-center gap-2">
-                        <Send className="h-4 w-4" />
-                        {t('managed.outbound.smtp.test.title')}
-                      </h4>
-                      <p className="text-sm text-muted-foreground">
-                        {t('managed.outbound.smtp.test.description')}
-                      </p>
-                      <div className="flex items-end gap-2">
-                        <div className="flex-1">
-                          <Label htmlFor="test-recipient">
-                            {t('managed.outbound.smtp.test.recipientLabel')}
-                          </Label>
-                          <Input
-                            id="test-recipient"
-                            type="email"
-                            value={smtpTestRecipient}
-                            placeholder={t('managed.outbound.smtp.test.recipientPlaceholder')}
-                            onChange={(e) => setSmtpTestRecipient(e.target.value)}
-                          />
-                        </div>
-                        <Button
-                          id="test-outbound-email"
-                          variant="outline"
-                          onClick={handleTestSmtp}
-                          disabled={outboundBusy}
-                        >
-                          {testingSmtp
-                            ? t('managed.outbound.smtp.test.testingButton')
-                            : t('managed.outbound.smtp.test.runButton')}
-                        </Button>
-                      </div>
-                      {smtpTestResult && (
-                        <div className={`flex items-start gap-2 text-sm ${smtpTestResult.success ? 'text-green-600' : 'text-red-600'}`}>
-                          {smtpTestResult.success
-                            ? <CheckCircle className="h-4 w-4 mt-0.5 shrink-0" />
-                            : <XCircle className="h-4 w-4 mt-0.5 shrink-0" />}
-                          <span>{smtpTestResult.success ? smtpTestResult.message : smtpTestResult.error}</span>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                );
-              })()}
-            </CardContent>
-          </Card>
-        )}
-
-        {emailSettings && (
-          <EmailSenderCardsProvider>
-          <div className="space-y-4">
-            <EmailSenderAddressesCard
-              transport={outboundProvider}
-              verifiedDomains={domains.filter((domain) => domain.status === 'verified').map((domain) => domain.domain)}
-              microsoftMailboxes={microsoftMailboxes.map((mailbox) => ({ providerId: mailbox.providerId, mailbox: mailbox.mailbox, providerName: mailbox.providerName }))}
+      {outboundProvider === 'microsoft' && (
+        <SettingsSection
+          title={t('managed.outbound.microsoft.configTitle', 'Microsoft 365 configuration')}
+          description={t('managed.outbound.microsoft.configDescription', 'Choose which authorized Microsoft 365 mailbox sends outbound email.')}
+        >
+          <SettingsField
+            label={t('managed.outbound.microsoft.mailboxLabel', 'Sending mailbox')}
+            htmlFor="microsoft-outbound-mailbox"
+          >
+            <CustomSelect
+              id="microsoft-outbound-mailbox"
+              value={getMicrosoftConfig()?.config?.inboundProviderId || ''}
+              disabled={outboundBusy || microsoftMailboxes.length === 0}
+              onValueChange={handleMicrosoftMailboxSelect}
+              options={microsoftMailboxes.map(mailbox => ({
+                value: mailbox.providerId,
+                label: `${mailbox.providerName} — ${mailbox.mailbox}${mailbox.status === 'connected' ? '' : ` (${mailbox.status})`}`
+              }))}
+              placeholder={t('managed.outbound.microsoft.mailboxPlaceholder', 'Select a connected Microsoft 365 mailbox')}
             />
-            <EmailSenderRoutingCard transport={outboundProvider} />
-          </div>
-          </EmailSenderCardsProvider>
-        )}
+          </SettingsField>
+          {microsoftMailboxError ? (
+            <p className="text-sm text-red-600 dark:text-red-400">{microsoftMailboxError}</p>
+          ) : microsoftMailboxes.length === 0 ? (
+            <p className="text-sm text-muted-foreground">
+              {t('managed.outbound.microsoft.none', 'Add and authorize a Microsoft 365 provider on the Inbound email tab first.')}
+            </p>
+          ) : (
+            <p className="text-sm text-muted-foreground">
+              {t('managed.outbound.microsoft.help', 'Messages are sent as this mailbox through Microsoft Graph and saved to Sent Items. Reconnect existing mailboxes to grant Mail.Send.')}
+            </p>
+          )}
+        </SettingsSection>
+      )}
 
-        {emailSettings && (
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <Send className="h-5 w-5" />
-                {t('managed.outbound.diagnosticsButton', 'Run Outbound Diagnostics')}
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              <Button
-                id="open-outbound-diagnostics"
-                variant="outline"
-                onClick={() => setDiagnosticsOpen(true)}
-                disabled={outboundBusy || smtpDirty}
-                aria-describedby="outbound-diagnostics-save-help"
-              >
-                <Send className="h-4 w-4 mr-2" />
-                {t('managed.outbound.diagnosticsButton', 'Run Outbound Diagnostics')}
-              </Button>
-              {smtpDirty && (
-                <p id="outbound-diagnostics-save-help" className="text-sm text-muted-foreground">
-                  {t('managed.outbound.diagnosticsSaveHelp', { defaultValue: 'Save or discard your changes before checking the outbound settings.' })}
+      {outboundProvider === 'smtp' && (
+        <SettingsSection
+          title={t('managed.outbound.smtpConfigTitle')}
+          description={t('managed.outbound.smtpConfigDescription')}
+        >
+          {(() => {
+            const smtpConfig = getSmtpConfig();
+            return (
+              <>
+                <div className="grid grid-cols-1 gap-field sm:grid-cols-2">
+                  <SettingsField
+                    label={t('managed.outbound.smtp.hostLabel')}
+                    htmlFor="smtp-host"
+                  >
+                    <Input
+                      id="smtp-host"
+                      value={smtpConfig?.config.host || ''}
+                      placeholder={t('managed.outbound.smtp.hostPlaceholder')}
+                      onChange={(e) => updateSmtpField('host', e.target.value)}
+                    />
+                  </SettingsField>
+                  <SettingsField
+                    label={t('managed.outbound.smtp.portLabel')}
+                    htmlFor="smtp-port"
+                  >
+                    <NumericInput
+                      id="smtp-port"
+                      maxDecimals={0}
+                      min={1}
+                      max={65535}
+                      value={smtpConfig?.config.port || 587}
+                      onChange={(value) => updateSmtpField('port', value ?? 587)}
+                    />
+                  </SettingsField>
+                </div>
+
+                <div className="grid grid-cols-1 gap-field sm:grid-cols-2">
+                  <SettingsField
+                    label={t('managed.outbound.smtp.usernameLabel')}
+                    htmlFor="smtp-username"
+                  >
+                    <Input
+                      id="smtp-username"
+                      value={smtpConfig?.config.username || ''}
+                      placeholder={t('managed.outbound.smtp.usernamePlaceholder')}
+                      onChange={(e) => updateSmtpField('username', e.target.value)}
+                    />
+                  </SettingsField>
+                  <SettingsField
+                    label={t('managed.outbound.smtp.passwordLabel')}
+                    htmlFor="smtp-password"
+                  >
+                    <div className="relative">
+                      <Input
+                        id="smtp-password"
+                        type={showSmtpPassword ? 'text' : 'password'}
+                        value={smtpConfig?.config.password === '***' ? '' : smtpConfig?.config.password || ''}
+                        placeholder={t('managed.outbound.smtp.passwordPlaceholder')}
+                        onChange={(e) => updateSmtpField('password', e.target.value)}
+                      />
+                      <button
+                        type="button"
+                        className="absolute inset-y-0 right-3 flex items-center"
+                        onClick={() => setShowSmtpPassword(!showSmtpPassword)}
+                      >
+                        {showSmtpPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                      </button>
+                    </div>
+                  </SettingsField>
+                </div>
+
+                <p className="text-sm text-muted-foreground">
+                  {t('managed.outbound.smtp.authHint')}
                 </p>
-              )}
-            </CardContent>
-          </Card>
-        )}
 
-        <OutboundEmailDiagnosticsDialog
-          isOpen={diagnosticsOpen}
-          onClose={() => setDiagnosticsOpen(false)}
-          hasUnsavedChanges={smtpDirty}
-        />
-      </TabsContent>
+                <div className="grid grid-cols-1 gap-field sm:grid-cols-2">
+                  <SettingsField
+                    label={t('managed.outbound.smtp.fromLabel')}
+                    htmlFor="smtp-from"
+                    help={t('managed.outbound.smtp.fromHelp')}
+                  >
+                    <Input
+                      id="smtp-from"
+                      type="email"
+                      value={smtpConfig?.config.from || ''}
+                      placeholder={t('managed.outbound.smtp.fromPlaceholder')}
+                      onChange={(e) => updateSmtpField('from', e.target.value)}
+                    />
+                  </SettingsField>
+                  <SettingsField
+                    label={adminT('email.senderIdentities.notification.nameLabel')}
+                    htmlFor="smtp-from-name"
+                    help={adminT('email.senderIdentities.notification.nameHelp', {
+                      company: emailSettings?.tenantCompanyName
+                        || adminT('email.senderIdentities.notification.companyFallback'),
+                    })}
+                  >
+                    <Input
+                      id="smtp-from-name"
+                      value={smtpConfig?.config.fromName || ''}
+                      placeholder={adminT('email.senderIdentities.notification.namePlaceholder')}
+                      onChange={(e) => updateSmtpField('fromName', e.target.value)}
+                    />
+                  </SettingsField>
+                </div>
 
-      <TabsContent value="inbound" className="space-y-6">
-        <div className="text-sm text-muted-foreground mb-4">
-          {t('managed.inbound.intro')}
-        </div>
-        <EmailProviderConfiguration />
-      </TabsContent>
+                <SettingsPart title={t('managed.outbound.smtp.security.title')}>
+                  <SettingsSwitchField
+                    id="smtp-secure"
+                    checked={smtpConfig?.config.secure ?? (Number(smtpConfig?.config.port) === 465)}
+                    onCheckedChange={(checked: boolean) => updateSmtpField('secure', checked)}
+                    label={t('managed.outbound.smtp.security.secure')}
+                  />
+
+                  <SettingsSwitchField
+                    id="smtp-require-tls"
+                    checked={smtpConfig?.config.requireTLS ?? false}
+                    onCheckedChange={(checked: boolean) => updateSmtpField('requireTLS', checked)}
+                    label={t('managed.outbound.smtp.security.requireTls')}
+                  />
+
+                  <SettingsSwitchField
+                    id="smtp-reject-unauthorized"
+                    checked={smtpConfig?.config.rejectUnauthorized !== false}
+                    onCheckedChange={(checked: boolean) => updateSmtpField('rejectUnauthorized', checked)}
+                    label={t('managed.outbound.smtp.security.verifyCert')}
+                    help={t('managed.outbound.smtp.security.verifyCertHint')}
+                  />
+                </SettingsPart>
+
+                <SettingsRow>
+                  <Button
+                    id="save-smtp-settings"
+                    onClick={handleSaveSmtp}
+                    disabled={outboundBusy}
+                  >
+                    {savingSmtp ? t('common:actions.saving') : t('managed.outbound.smtp.saveButton')}
+                  </Button>
+                </SettingsRow>
+
+                <SettingsPart
+                  title={t('managed.outbound.smtp.test.title')}
+                  help={t('managed.outbound.smtp.test.description')}
+                >
+                  <SettingsRow>
+                    <SettingsField
+                      label={t('managed.outbound.smtp.test.recipientLabel')}
+                      htmlFor="test-recipient"
+                      className="min-w-[12rem] flex-1"
+                    >
+                      <Input
+                        id="test-recipient"
+                        type="email"
+                        value={smtpTestRecipient}
+                        placeholder={t('managed.outbound.smtp.test.recipientPlaceholder')}
+                        onChange={(e) => setSmtpTestRecipient(e.target.value)}
+                      />
+                    </SettingsField>
+                    <Button
+                      id="test-outbound-email"
+                      variant="outline"
+                      onClick={handleTestSmtp}
+                      disabled={outboundBusy}
+                    >
+                      {testingSmtp
+                        ? t('managed.outbound.smtp.test.testingButton')
+                        : t('managed.outbound.smtp.test.runButton')}
+                    </Button>
+                  </SettingsRow>
+                  {smtpTestResult && (
+                    <div className={`flex items-start gap-toolbar text-sm ${smtpTestResult.success ? 'text-green-600' : 'text-red-600'}`}>
+                      {smtpTestResult.success
+                        ? <CheckCircle className="h-5 w-4 shrink-0" />
+                        : <XCircle className="h-5 w-4 shrink-0" />}
+                      <span>{smtpTestResult.success ? smtpTestResult.message : smtpTestResult.error}</span>
+                    </div>
+                  )}
+                </SettingsPart>
+              </>
+            );
+          })()}
+        </SettingsSection>
+      )}
+
+      {emailSettings && (
+        <EmailSenderCardsProvider>
+          <EmailSenderAddressesCard
+            transport={outboundProvider}
+            verifiedDomains={domains.filter((domain) => domain.status === 'verified').map((domain) => domain.domain)}
+            microsoftMailboxes={microsoftMailboxes.map((mailbox) => ({ providerId: mailbox.providerId, mailbox: mailbox.mailbox, providerName: mailbox.providerName }))}
+          />
+          <EmailSenderRoutingCard transport={outboundProvider} />
+        </EmailSenderCardsProvider>
+      )}
+
+      {emailSettings && (
+        <SettingsSection
+          title={t('managed.outbound.diagnosticsButton', 'Run outbound diagnostics')}
+          description={t('managed.outbound.diagnosticsDescription', 'Check the saved outbound settings step by step. You can also send a test message.')}
+        >
+          <Button
+            id="open-outbound-diagnostics"
+            variant="outline"
+            onClick={() => setDiagnosticsOpen(true)}
+            disabled={outboundBusy || smtpDirty}
+            aria-describedby="outbound-diagnostics-save-help"
+          >
+            <Send className="h-4 w-4 mr-2" />
+            {t('managed.outbound.diagnosticsButton', 'Run outbound diagnostics')}
+          </Button>
+          {smtpDirty && (
+            <p id="outbound-diagnostics-save-help" className="text-sm text-muted-foreground">
+              {t('managed.outbound.diagnosticsSaveHelp', { defaultValue: 'Save or discard your changes before checking the outbound settings.' })}
+            </p>
+          )}
+        </SettingsSection>
+      )}
+
+      <OutboundEmailDiagnosticsDialog
+        isOpen={diagnosticsOpen}
+        onClose={() => setDiagnosticsOpen(false)}
+        hasUnsavedChanges={smtpDirty}
+      />
+    </SettingsSections>
+  );
+
+  return (
+    <>
+      <CustomTabs
+        value={activeTab}
+        onTabChange={(value) => setActiveTab(value as 'inbound' | 'outbound')}
+        tabs={[
+          {
+            id: 'inbound',
+            label: t('managed.tabs.inboundEmail'),
+            icon: Inbox,
+            content: (
+              <div className="space-y-field">
+                <p className="text-sm text-muted-foreground">{t('managed.inbound.intro')}</p>
+                <EmailProviderConfiguration />
+              </div>
+            ),
+          },
+          {
+            id: 'outbound',
+            label: t('managed.tabs.outboundEmail'),
+            icon: Send,
+            content: outboundContent,
+          },
+        ]}
+      />
       <ConfirmationDialog
         isOpen={!!pendingDomainRemoval}
         onClose={() => setPendingDomainRemoval(null)}
@@ -941,7 +899,7 @@ export const ManagedEmailSettings: React.FC<EmailSettingsProps> = () => {
         isConfirming={Boolean(pendingDomainRemoval && busyDomain === pendingDomainRemoval)}
         id="managed-email-remove-domain"
       />
-    </Tabs>
+    </>
   );
 };
 

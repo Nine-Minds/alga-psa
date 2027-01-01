@@ -19,7 +19,7 @@ the AlgaPSA API under the **user's own** API token, inheriting their RBAC/ABAC. 
 governance — the user's MCP client is the human-in-the-loop.
 
 **Setup:**
-1. AlgaPSA → **Settings → API Keys** → create a key.
+1. AlgaPSA → **Profile → API keys** (API & MCP in Enterprise) → create a key.
 2. Add to the MCP client config:
    ```json
    {
@@ -41,7 +41,7 @@ A networked MCP endpoint (`POST /api/mcp`, Streamable HTTP / JSON-RPC) that auth
 **agents** via the tenant's identity provider and enforces governance: distinct agent
 identity, RBAC, and an exportable audit trail. Pro-only.
 
-The admin UI (**Settings → MCP Server**) is available to all Pro tenants. The server endpoints (`POST /api/mcp`, `/.well-known/oauth-protected-resource`, and the `/api/v1/mcp/*` admin APIs) are live for any Pro instance regardless of whether agents have been provisioned.
+The admin UI (**Settings → Data & integration → MCP server**) is available to all Pro tenants. The server endpoints (`POST /api/mcp`, `/.well-known/oauth-protected-resource`, and the `/api/v1/mcp/*` admin APIs) are live for any Pro instance regardless of whether agents have been provisioned.
 
 ### Auth model — OAuth 2.1 resource server (IdP delegation)
 
@@ -61,7 +61,7 @@ the configured **subject claim** to a provisioned agent.
 Registering an IdP used to mean typing a raw issuer + JWKS URL + audience. Three layers
 now remove that friction, mirroring how AlgaPSA's own Google/Microsoft SSO works.
 
-**1. Provider presets (any edition).** In **Settings → MCP Server** the trusted-IdP form
+**1. Provider presets (any edition).** In **Settings → Data & integration → MCP server** the trusted-IdP form
 offers **Microsoft Entra**, **Google**, or **Custom** instead of free text:
 
 - **Google** — enter only the **audience**. Issuer is fixed (`https://accounts.google.com`),
@@ -102,7 +102,7 @@ agents (auth-code + PKCE through the shared app); the customer configures nothin
 directory.
 
 **4. "Connect with Microsoft/Google" (hosted, interactive).** With the shared apps present, the
-**Settings → MCP Server** agent form shows **Connect with Microsoft** / **Connect with Google**
+**Settings → Data & integration → MCP server** agent form shows **Connect with Microsoft** / **Connect with Google**
 buttons (`/api/v1/mcp/connect/start` → consent popup → `/api/v1/mcp/connect/callback`). The
 callback reads the returned id_token's `iss`/`sub` and the screen pre-fills the agent's issuer +
 subject — no client-id or service-account id to paste. The flow is **inert**: it discards every
@@ -118,7 +118,7 @@ carries `azp` / a service-account `sub`).
 
 ### Admin setup (the journey)
 
-Either from the UI (**Settings → MCP Server**, EE only) or the admin API:
+Either from the UI (**Settings → Data & integration → MCP server**, EE only) or the admin API:
 
 1. **Register the trusted IdP** — pick **Google** / **Microsoft Entra** (preset) or **Custom**.
    On hosted SaaS with built-ins, skip this entirely.
@@ -150,6 +150,25 @@ directory, then provision the agent with its `client_id` (Entra `azp`/`appid`) o
 `sub` (Google) as the subject. The subject-claim guidance in the form names the right claim per
 provider.
 
+### Capabilities and event subscriptions
+
+`initialize` advertises `tools`. In a workspace where an Admin switched events on, it also advertises
+`capabilities.extensions["io.modelcontextprotocol/events"]` and the older top-level `capabilities.events`,
+and the server answers `server/discover` (protocol 2026-07-28) with the same capabilities. With events
+off, which is the default, `server/discover` and every `events/*` method answer `-32601`.
+
+A client can then subscribe to ticket events and receive them at its own callback URL.
+See [MCP event subscriptions](./mcp-events.md).
+
+### Connected clients
+
+People see and disconnect the AI apps they connected themselves under **Profile → API & MCP**. Admins see
+the active connections of everyone in the workspace, including deactivated people, under **Settings → Security →
+API & MCP**, and can disconnect any of them. The *Last active* date there is approximate: it is the last time
+the app renewed its access. A disconnect revokes the app's tokens and deletes its event subscriptions at once.
+When an Admin does it from that list, the `mcp_connection.admin_revoked` entry in `audit_logs` records who did
+it, whose connection it was and which app.
+
 ### Admin API reference (EE, session-admin or API-key auth)
 
 | Method | Path | |
@@ -159,6 +178,7 @@ provider.
 | GET/POST | `/api/v1/mcp/agents` | list / provision agents (duplicate `(issuer, subject)` → `409`) |
 | GET | `/api/v1/mcp/roles` | assignable MSP roles |
 | GET | `/api/v1/mcp/audit` | export agent audit (`?agentId=`, `?limit=`) |
+| GET/PUT | `/api/v1/mcp/events/settings` | read / change the event subscription switch (`{ "enabled": true }`) |
 
 ## Edition matrix
 
@@ -167,6 +187,13 @@ provider.
 | Local stdio connector (user-scoped) | ✓ | ✓ |
 | Registry endpoint (`/api/v1/meta/mcp-registry`) | ✓ | ✓ |
 | Remote MCP server (`/api/mcp`) + agent identity + IdP auth + audit | — | ✓ |
+| Ticket event subscriptions over MCP | — | ✓ |
+
+## Migration note — existing IdP registrations without an audience
+
+Migration `20261030090000_deactivate_agent_idp_providers_without_audience.cjs` (shipped 2026-10-30) automatically deactivates any `agent_idp_providers` row whose `audience` column is NULL or blank.
+
+If you registered a trusted IdP before the audience field was required, that registration is now deactivated and token validation will reject new agent connections against it. To restore access, open **Settings → Data & integration → MCP server**, delete the deactivated provider entry, and re-add it with an explicit audience value. See [The easy path — provider presets](#the-easy-path--provider-presets-reuse-and-hosted-built-ins) for the correct audience per provider type.
 
 ## Known MVP limitations
 
@@ -179,3 +206,21 @@ provider.
   in-process dispatch is a later optimization.
 - **Not yet in MVP** (Phase 3): agent-specific ABAC policy, approval gates (human-in-the-loop),
   and quotas/rate-limits.
+
+## Security note: audit redaction of returned secrets (alga-2026-0003021, f2)
+
+`mcp_agent_audit` (and so `GET /api/v1/mcp/audit`) no longer stores secrets that tools return,
+e.g. the `signing_secret` from `POST /api/v1/webhooks/{id}/secret/rotate`. Redaction happens in
+`writeAgentAudit` (`redactToolResult` / `redactToolArguments` in `@alga-psa/agent-tooling`); the tool
+response to the agent is unchanged. Keys named `signing_secret`, `client_secret`, `secret`, `password`,
+`private_key`, `api_key`, `webhook_secret`, or ending in `_secret` / `_password` / `_token` are replaced
+with `[redacted]` (deliberately broad).
+
+**Release note:** secrets returned before this fix may still be in existing audit rows. Run the
+remediation (idempotent, per tenant) and **rotate any webhook signing secrets that were rotated via
+MCP before the fix** — removing the stored copy does not un-leak it:
+
+```
+npx tsx ee/server/scripts/redact-mcp-audit-secrets.ts --tenant=<tenant-id> --dry-run
+npx tsx ee/server/scripts/redact-mcp-audit-secrets.ts --tenant=<tenant-id>     # or --all-tenants
+```

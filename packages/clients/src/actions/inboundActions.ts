@@ -1,3 +1,4 @@
+import { assertClientPatchKeepsSeatArrangement } from '@alga-psa/core/config/deletion';
 import { randomUUID } from 'node:crypto';
 import type { Knex } from 'knex';
 import { queueContactCreated, queueContactUpdated } from '../lib/contactEvents';
@@ -13,6 +14,11 @@ import {
   createClientWithDefaults,
   type CreateClientWithDefaultsData,
 } from '@alga-psa/shared/models/clientCreation';
+import {
+  normalizeBillingCurrencyCode,
+  syncSystemManagedDefaultContractCurrency,
+  SystemManagedDefaultContractCurrencyConflictError,
+} from '@alga-psa/shared/billingClients/defaultContract';
 
 import { CLIENT_SINCE_FORMAT_MESSAGE, toClientSinceDate } from '../lib/clientSince';
 
@@ -160,6 +166,38 @@ const upsertClientByExternalIdAction: InboundActionDefinition<UpsertClientByExte
             );
           }
 
+          // LEVERAGE: pattern client-inactive-write — every clients.is_inactive write asks the seat arrangement guard in its transaction
+          await assertClientPatchKeepsSeatArrangement(trx, ctx.tenant, existingMapping.algaEntityId, payload);
+
+          const previousCurrencyCode = normalizeBillingCurrencyCode(current.default_currency_code);
+          const nextCurrencyCode = typeof payload.default_currency_code === 'string'
+            ? payload.default_currency_code
+            : previousCurrencyCode;
+          if (nextCurrencyCode !== previousCurrencyCode) {
+            try {
+              await syncSystemManagedDefaultContractCurrency(trx, {
+                tenant: ctx.tenant,
+                clientId: existingMapping.algaEntityId,
+                targetCurrencyCode: nextCurrencyCode,
+                onBlocked: 'throw',
+              });
+            } catch (error) {
+              if (error instanceof SystemManagedDefaultContractCurrencyConflictError) {
+                throwInboundFailure(
+                  'VALIDATION_ERROR',
+                  error.message,
+                  'client',
+                  mappedValues.external_id,
+                  {
+                    entity_id: existingMapping.algaEntityId,
+                    reason: error.reason,
+                    target_currency_code: error.targetCurrencyCode,
+                  },
+                );
+              }
+              throw error;
+            }
+          }
           const [updated] = await tenantDb(trx, ctx.tenant).table<IClient>('clients')
             .where({ client_id: existingMapping.algaEntityId })
             .update({
@@ -271,6 +309,8 @@ const setClientActiveByExternalIdAction: InboundActionDefinition<SetClientActive
         .where({ client_id: lookup.algaEntityId })
         .first('is_inactive');
 
+      // LEVERAGE: pattern client-inactive-write — every clients.is_inactive write asks the seat arrangement guard in its transaction
+      await assertClientPatchKeepsSeatArrangement(trx, ctx.tenant, lookup.algaEntityId, { is_inactive: !mappedValues.active });
       const [client] = await tenantDb(trx, ctx.tenant).table<IClient>('clients')
         .where({ client_id: lookup.algaEntityId })
         .update({
@@ -391,7 +431,9 @@ const upsertContactByExternalIdAction: InboundActionDefinition<UpsertContactByEx
           };
 
           const before = await ContactModel.getContactById(existingMapping.algaEntityId, ctx.tenant, trx);
-          const updated = await ContactModel.updateContact(existingMapping.algaEntityId, input, ctx.tenant, trx);
+          const updated = await ContactModel.updateContact(existingMapping.algaEntityId, input, ctx.tenant, trx, {
+            source: 'inbound_webhook',
+          });
           if (before) {
             queueContactUpdated(trx, ctx.tenant, before as any, updated as any, Object.keys(input).filter((k) => (input as any)[k] !== undefined));
           }
@@ -469,7 +511,9 @@ function buildClientPayload(mappedValues: UpsertClientByExternalIdMappedValues):
 
   assignIfPresent(payload, 'url', mappedValues.url);
   assignIfPresent(payload, 'billing_email', mappedValues.email);
-  assignIfPresent(payload, 'default_currency_code', mappedValues.default_currency_code);
+  if (typeof mappedValues.default_currency_code === 'string' && mappedValues.default_currency_code.trim().length > 0) {
+    payload.default_currency_code = normalizeBillingCurrencyCode(mappedValues.default_currency_code);
+  }
   assignIfPresent(payload, 'notes', mappedValues.notes);
 
   if (mappedValues.client_since !== undefined) {

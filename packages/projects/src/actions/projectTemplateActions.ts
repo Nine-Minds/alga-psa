@@ -1,5 +1,9 @@
 'use server';
 
+import { resolveMeetingDocumentBrowserActor } from '@alga-psa/auth/lib/meetingDocumentActor';
+import { associateCopiedTaskDescriptionImages } from '@shared/lib/taskDescriptionUploadSession';
+
+import { assertProjectCreateAllowed } from '../lib/projectReadAuthorization';
 import { Knex } from 'knex';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { withAuth } from '@alga-psa/auth';
@@ -90,7 +94,7 @@ function projectTemplateActionErrorFrom(error: unknown): ProjectTemplateActionEr
 
   if (error instanceof Error) {
     if (error.message.startsWith('Permission denied')) {
-      return permissionError(error.message);
+      return permissionError(error.message, /description/i.test(error.message) ? 'projects:errors.permissions.descriptionImages' : undefined);
     }
     if (
       EXPECTED_TEMPLATE_ACTION_MESSAGES.some((message) => error.message === message) ||
@@ -380,6 +384,7 @@ export const createTemplateFromProject = withAuth(async (
         })
         .returning('*');
 
+      await associateCopiedTaskDescriptionImages(trx, tenant, user, templateTask.template_task_id, task, 'template', undefined, { identify: () => resolveMeetingDocumentBrowserActor(user!, tenant) });
       taskMap.set(task.task_id, templateTask.template_task_id);
 
       // Copy additional agents from task_resources if enabled
@@ -475,7 +480,11 @@ export const applyTemplate = withAuth(async (
     const { knex } = await createTenantKnex();
     const projectId = await withTransaction(knex, async (trx: Knex.Transaction) => {
       await checkPermission(user, 'project', 'create', trx);
-      return applyProjectTemplate(trx, tenant, templateId, projectData);
+      await assertProjectCreateAllowed(trx, tenant, user, {
+        client_id: projectData.client_id,
+        assigned_to: projectData.assigned_to,
+      });
+      return applyProjectTemplate(trx, tenant, templateId, projectData, user);
     });
 
     const createdAt = new Date();
@@ -769,6 +778,7 @@ export const duplicateTemplate = withAuth(async (
             template_phase_id: newPhaseId,
             task_name: task.task_name,
             description: task.description,
+            description_rich_text: task.description_rich_text,
             estimated_hours: task.estimated_hours,
             duration_days: task.duration_days,
             start_offset_days: task.start_offset_days ?? null,
@@ -779,6 +789,7 @@ export const duplicateTemplate = withAuth(async (
           })
           .returning('*');
 
+        await associateCopiedTaskDescriptionImages(trx, tenant, user, newTask.template_task_id, task, 'template', undefined, { identify: () => resolveMeetingDocumentBrowserActor(user!, tenant) });
         taskMap.set(task.template_task_id, newTask.template_task_id);
       }
 
@@ -1333,7 +1344,7 @@ export const addTemplateTask = withAuth(async (
   phaseId: string,
   taskData: {
     task_name: string;
-    description?: string;
+    description?: string | null;
     estimated_hours?: number;
     duration_days?: number;
     start_offset_days?: number | null;
@@ -1397,6 +1408,8 @@ export const addTemplateTask = withAuth(async (
       })
       .returning('*');
 
+    await associateCopiedTaskDescriptionImages(trx, tenant, user, newTask.template_task_id, newTask, 'template', undefined, { identify: () => resolveMeetingDocumentBrowserActor(user!, tenant) });
+
     // Update template timestamp
     await tenantScopedTable(trx, 'project_templates', tenant)
       .where({ template_id: phase.template_id })
@@ -1418,8 +1431,8 @@ export const updateTemplateTask = withAuth(async (
   taskId: string,
   data: {
     task_name?: string;
-    description?: string;
-    description_rich_text?: string;
+    description?: string | null;
+    description_rich_text?: string | null;
     estimated_hours?: number;
     duration_days?: number;
     start_offset_days?: number | null;
@@ -1439,6 +1452,10 @@ export const updateTemplateTask = withAuth(async (
     return await withTransaction(knex, async (trx: Knex.Transaction) => {
     await checkPermission(user, 'project', 'update', trx);
 
+    const previousTask = await tenantScopedTable(trx, 'project_template_tasks', tenant)
+      .where({ template_task_id: taskId })
+      .forUpdate().first();
+
     const [updated] = await tenantScopedTable(trx, 'project_template_tasks', tenant)
       .where({ template_task_id: taskId })
       .update(data)
@@ -1446,6 +1463,10 @@ export const updateTemplateTask = withAuth(async (
 
     if (!updated) {
       throw new Error('Task not found');
+    }
+
+    if (data.description !== undefined || data.description_rich_text !== undefined) {
+      await associateCopiedTaskDescriptionImages(trx, tenant, user, taskId, updated, 'template', previousTask, { identify: () => resolveMeetingDocumentBrowserActor(user!, tenant) });
     }
 
     // Get phase to update template timestamp

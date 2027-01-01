@@ -1,3 +1,4 @@
+import { insertTestAssets } from '../../../../../shared/test-utils/assetFixtures';
 /**
  * pollHuntressIncidents end to end: the real poller, the real incident
  * processor and a real migrated database, with the algasim Huntress emulator
@@ -73,8 +74,6 @@ const pHighId = uuidv4();
 const pLowId = uuidv4();
 const integrationId = uuidv4();
 const assetId = uuidv4();
-/** A category id that is not in `categories`, to fail one incident on purpose. */
-const missingCategoryId = uuidv4();
 
 const MAPPED_ORG = 500;
 const UNMAPPED_ORG = 600;
@@ -139,6 +138,9 @@ async function resetBoth(settingsPatch: Record<string, unknown> = {}) {
   await tenantTable('comment_threads').where({ tenant: tenantId }).del().catch(() => undefined);
   await tenantTable('asset_associations').where({ tenant: tenantId }).del();
   await tenantTable('rmm_alerts').where({ tenant: tenantId }).del();
+  // An automated create whose configured priority or category did not fit the board writes one
+  // activity entry naming the fall-back, and ticket_audit_logs.ticket_id references the ticket.
+  await tenantTable('ticket_audit_logs').where({ tenant: tenantId }).del();
   await tenantTable('tickets').where({ tenant: tenantId }).del();
   await tenantTable('tenant_external_entity_mappings').where({ tenant: tenantId }).del();
   await tenantTable('rmm_organization_mappings')
@@ -329,7 +331,7 @@ beforeAll(async () => {
     auto_create_tickets: true,
   });
 
-  await tenantTable('assets').insert({
+  await insertTestAssets(db, {
     tenant: tenantId,
     asset_id: assetId,
     asset_type: 'workstation',
@@ -352,6 +354,7 @@ afterAll(async () => {
     'comment_threads',
     'asset_associations',
     'rmm_alerts',
+    'ticket_audit_logs',
     'tickets',
     'tenant_external_entity_mappings',
     'rmm_organization_mappings',
@@ -550,40 +553,55 @@ describe('pollHuntressIncidents against the Huntress emulator', { shuffle: false
   it(
     'advances the cursor only past successes and records the failure',
     async () => {
-      // The configured category row does not exist, and only a mapped-org
-      // ticket carries a category (tickets_tenant_category_id_foreign), so the
-      // middle incident fails its insert while its unmapped neighbours do not.
-      await resetBoth({ categoryId: missingCategoryId });
+      // The middle incident must fail its ticket insert. No configured field can do that any
+      // more: an automated create keeps the ticket and repairs the board-owned fields instead —
+      // a priority of the wrong family becomes the board's default and a category that is not
+      // the board's is dropped (R6 of ee/plans/2026-11-21-itil-remediation), so the dangling
+      // category id this case used to rely on is no longer an error. A trigger on the one
+      // title the broken incident produces fails exactly that insert and nothing else.
+      await resetBoth();
       await seedOrgsAndAgent();
-      const first = (
-        await seed('incident', { organization_id: UNMAPPED_ORG, severity: 'low', subject: 'LOW - first' })
-      ).incident_report;
-      host.clock.advance('10m');
-      const broken = (
-        await seed('incident', { organization_id: MAPPED_ORG, severity: 'critical', subject: 'CRITICAL - breaks' })
-      ).incident_report;
-      host.clock.advance('10m');
-      const third = (
-        await seed('incident', { organization_id: UNMAPPED_ORG, severity: 'high', subject: 'HIGH - never reached' })
-      ).incident_report;
+      await db.raw(`CREATE FUNCTION fail_huntress_incident_ticket() RETURNS trigger LANGUAGE plpgsql AS $$
+        BEGIN
+          IF NEW.title LIKE '%CRITICAL - breaks%' THEN RAISE EXCEPTION 'forced Huntress ticket insert failure'; END IF;
+          RETURN NEW;
+        END $$`);
+      await db.raw(`CREATE TRIGGER fail_huntress_incident_ticket BEFORE INSERT ON tickets
+        FOR EACH ROW EXECUTE FUNCTION fail_huntress_incident_ticket()`);
+      try {
+        const first = (
+          await seed('incident', { organization_id: UNMAPPED_ORG, severity: 'low', subject: 'LOW - first' })
+        ).incident_report;
+        host.clock.advance('10m');
+        const broken = (
+          await seed('incident', { organization_id: MAPPED_ORG, severity: 'critical', subject: 'CRITICAL - breaks' })
+        ).incident_report;
+        host.clock.advance('10m');
+        const third = (
+          await seed('incident', { organization_id: UNMAPPED_ORG, severity: 'high', subject: 'HIGH - never reached' })
+        ).incident_report;
 
-      const result = await poll();
-      expect(result.success).toBe(false);
-      expect(result.processed).toBe(1);
-      expect(result.failed).toBe(1);
-      expect(result.error).toBeTruthy();
+        const result = await poll();
+        expect(result.success).toBe(false);
+        expect(result.processed).toBe(1);
+        expect(result.failed).toBe(1);
+        expect(result.error).toBeTruthy();
 
-      const row = await integrationRow();
-      expect(row.sync_status).toBe('error');
-      expect(row.sync_error).toBeTruthy();
-      // The cursor stops at the last success, so the failed incident and
-      // everything after it are retried next cycle.
-      expect(row.parsed.incidentCursor).toBe(first.updated_at);
+        const row = await integrationRow();
+        expect(row.sync_status).toBe('error');
+        expect(row.sync_error).toBeTruthy();
+        // The cursor stops at the last success, so the failed incident and
+        // everything after it are retried next cycle.
+        expect(row.parsed.incidentCursor).toBe(first.updated_at);
 
-      const alerts = await tenantTable('rmm_alerts').where({ tenant: tenantId }).select('external_alert_id');
-      expect(alerts.map((a) => a.external_alert_id)).toEqual([String(first.id)]);
-      expect(alerts.map((a) => a.external_alert_id)).not.toContain(String(third.id));
-      expect(alerts.map((a) => a.external_alert_id)).not.toContain(String(broken.id));
+        const alerts = await tenantTable('rmm_alerts').where({ tenant: tenantId }).select('external_alert_id');
+        expect(alerts.map((a) => a.external_alert_id)).toEqual([String(first.id)]);
+        expect(alerts.map((a) => a.external_alert_id)).not.toContain(String(third.id));
+        expect(alerts.map((a) => a.external_alert_id)).not.toContain(String(broken.id));
+      } finally {
+        await db.raw('DROP TRIGGER fail_huntress_incident_ticket ON tickets');
+        await db.raw('DROP FUNCTION fail_huntress_incident_ticket()');
+      }
     },
     TEST_TIMEOUT
   );

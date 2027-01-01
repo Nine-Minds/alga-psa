@@ -391,7 +391,7 @@ describe('InvoiceTemplateEditor preview workspace integration', () => {
       expect((fieldNode?.props as any)?.metadata?.fieldBorderStyle).toBe('none');
     });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Save Template' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save template' }));
     await waitFor(() => expect(saveInvoiceTemplateMock).toHaveBeenCalledTimes(1));
 
     const savedAst = saveInvoiceTemplateMock.mock.calls[0]?.[0]?.templateAst;
@@ -429,7 +429,7 @@ describe('InvoiceTemplateEditor preview workspace integration', () => {
       );
     });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Save Template' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save template' }));
     await waitFor(() => expect(saveInvoiceTemplateMock).toHaveBeenCalledTimes(1));
 
     const savedAst = saveInvoiceTemplateMock.mock.calls[0]?.[0]?.templateAst;
@@ -459,7 +459,7 @@ describe('InvoiceTemplateEditor preview workspace integration', () => {
     render(<InvoiceTemplateEditor templateId="tpl-1" />);
     await waitFor(() => expect(screen.getByTestId('designer-visual-workspace')).toBeTruthy());
     fireEvent.click(screen.getByText('Switch Preview'));
-    fireEvent.click(screen.getByRole('button', { name: 'Save Template' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save template' }));
 
     await waitFor(() => expect(saveInvoiceTemplateMock).toHaveBeenCalled());
     const payload = saveInvoiceTemplateMock.mock.calls[0][0];
@@ -483,7 +483,7 @@ describe('InvoiceTemplateEditor preview workspace integration', () => {
       useInvoiceDesignerStore.getState().setTransforms(transformedWorkspaceState);
     });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Save Template' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save template' }));
     await waitFor(() => expect(saveInvoiceTemplateMock).toHaveBeenCalled());
 
     const payload = saveInvoiceTemplateMock.mock.calls.at(-1)?.[0];
@@ -546,7 +546,7 @@ describe('InvoiceTemplateEditor preview workspace integration', () => {
       useInvoiceDesignerStore.getState().setTransforms(transformedWorkspaceState);
     });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Save Template' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save template' }));
     await waitFor(() => expect(saveInvoiceTemplateMock).toHaveBeenCalled());
 
     const savedPayload = saveInvoiceTemplateMock.mock.calls.at(-1)?.[0];
@@ -599,7 +599,7 @@ describe('InvoiceTemplateEditor preview workspace integration', () => {
       useInvoiceDesignerStore.getState().setTransforms(reorderedTransforms);
     });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Save Template' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save template' }));
     await waitFor(() => expect(saveInvoiceTemplateMock).toHaveBeenCalled());
 
     const savedPayload = saveInvoiceTemplateMock.mock.calls.at(-1)?.[0];
@@ -656,7 +656,7 @@ describe('InvoiceTemplateEditor preview workspace integration', () => {
     const editor = screen.getByTestId('monaco-mock');
     fireEvent.change(editor, { target: { value: '// manually edited source should be ignored' } });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Save Template' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save template' }));
     await waitFor(() => expect(saveInvoiceTemplateMock).toHaveBeenCalled());
     const payload = saveInvoiceTemplateMock.mock.calls.at(-1)?.[0];
     expect(payload.templateAst).toMatchObject({
@@ -739,7 +739,7 @@ describe('InvoiceTemplateEditor preview workspace integration', () => {
       )?.metadata?.collectionBindingKey
     ).toBe('lineItems.grouped');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Save Template' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save template' }));
     await waitFor(() => expect(saveInvoiceTemplateMock).toHaveBeenCalledTimes(1));
 
     const savedAst = saveInvoiceTemplateMock.mock.calls[0]?.[0]?.templateAst;
@@ -812,7 +812,7 @@ describe('InvoiceTemplateEditor preview workspace integration', () => {
       );
     });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Save Template' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save template' }));
     await waitFor(() => expect(saveInvoiceTemplateMock).toHaveBeenCalledTimes(1));
 
     const savedAst = saveInvoiceTemplateMock.mock.calls[0]?.[0]?.templateAst;
@@ -870,7 +870,7 @@ describe('InvoiceTemplateEditor preview workspace integration', () => {
       });
     });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Save Template' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save template' }));
     await waitFor(() => expect(saveInvoiceTemplateMock).toHaveBeenCalledTimes(1));
 
     const savedAst = saveInvoiceTemplateMock.mock.calls[0]?.[0]?.templateAst;

@@ -4,7 +4,9 @@
 import React from 'react';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { DataTablePreferencesProvider } from '@alga-psa/ui/components/DataTablePreferences';
 import BoardsSettings from './BoardsSettings';
+import { TICKET_COLUMNS } from '../../lib/ticketColumnCatalog';
 import { toast } from 'react-hot-toast';
 
 const getAllBoardsMock = vi.fn();
@@ -15,7 +17,15 @@ const getAllPrioritiesMock = vi.fn();
 const getAllUsersMock = vi.fn();
 const getSlaPoliciesMock = vi.fn();
 const getTeamsMock = vi.fn();
+const checkCurrentUserPermissionsMock = vi.fn(async (checks: Array<{ resource: string; action: string }>) =>
+  checks.map((c) => ({ ...c, granted: true }))
+);
 const useFeatureFlagMock = vi.fn(() => ({ enabled: false }));
+
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), back: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
+}));
 
 vi.mock('@alga-psa/tickets/actions', () => ({
   getAllBoards: (...args: unknown[]) => getAllBoardsMock(...args),
@@ -44,7 +54,8 @@ const listEmailSendersMock = vi.fn(async () => ({ senders: [], routes: [] }));
 const listSelectableSendersMock = vi.fn(async () => ({ effectiveSenderAddress: 'provider@example.test', effectiveSenderDisplayName: 'Support' }));
 const setEmailSenderRouteMock = vi.fn();
 const clearEmailSenderRouteMock = vi.fn();
-const renderBoardsSettings = () => render(<BoardsSettings listEmailSenders={listEmailSendersMock} listSelectableSenders={listSelectableSendersMock} setEmailSenderRoute={setEmailSenderRouteMock} clearEmailSenderRoute={clearEmailSenderRouteMock} />);
+// The MSP layout always provides the table preferences.
+const renderBoardsSettings = () => render(<DataTablePreferencesProvider pageSizes={{}} onPageSizesChange={() => {}}><BoardsSettings listEmailSenders={listEmailSendersMock} listSelectableSenders={listSelectableSendersMock} setEmailSenderRoute={setEmailSenderRouteMock} clearEmailSenderRoute={clearEmailSenderRouteMock} /></DataTablePreferencesProvider>);
 
 vi.mock('@alga-psa/tickets/actions/board-actions/boardActions', () => ({
   getAllBoards: (...args: unknown[]) => getAllBoardsMock(...args),
@@ -73,6 +84,19 @@ vi.mock('../../actions/close-rules/closeRuleActions', () => ({
   createBoardAutoCloseRule: vi.fn(),
   updateBoardAutoCloseRule: vi.fn(),
   deleteBoardAutoCloseRule: vi.fn(),
+}));
+
+vi.mock('../../actions/board-actions/boardNotificationActions', () => ({
+  getBoardNotificationSettings: vi.fn().mockResolvedValue({ rules: [], default_watcher_user_ids: [] }),
+  listAvailableChatNotificationChannelsAction: vi.fn().mockResolvedValue([]),
+  saveBoardNotificationSettings: vi.fn().mockResolvedValue(undefined),
+}));
+
+vi.mock('../../actions/ticketCategoryActions', () => ({
+  getTicketCategoriesByBoard: vi.fn().mockResolvedValue({
+    categories: [],
+    boardConfig: { category_type: 'custom', priority_type: 'custom' },
+  }),
 }));
 
 vi.mock('@alga-psa/reference-data/actions', () => ({
@@ -126,6 +150,11 @@ vi.mock('@alga-psa/teams/actions/team-actions/teamActionErrors', () => ({
   isTeamActionError: () => false,
 }));
 
+vi.mock('@alga-psa/auth/actions/permissionActions', () => ({
+  checkCurrentUserPermissions: (...args: [Array<{ resource: string; action: string }>]) =>
+    checkCurrentUserPermissionsMock(...args),
+}));
+
 vi.mock('@alga-psa/ui/hooks', () => ({
   useFeatureFlag: () => useFeatureFlagMock(),
 }));
@@ -149,8 +178,10 @@ vi.mock('@alga-psa/ui/lib/errorHandling', () => ({
 }));
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useFormatters: () => ({ formatDate: String }),
+  useOptionalI18n: () => null,
   useTranslation: () => ({
-    t: (key: string) => key,
+    t: (key: string, options?: { columns?: number }) => (options?.columns === undefined ? key : `${key}:${options.columns}`),
   }),
 }));
 
@@ -302,6 +333,9 @@ describe('BoardsSettings ticket status copy flow', () => {
       },
     });
     vi.clearAllMocks();
+    checkCurrentUserPermissionsMock.mockImplementation(async (checks) =>
+      checks.map((check) => ({ ...check, granted: true }))
+    );
     useFeatureFlagMock.mockReturnValue({ enabled: false });
     getAllBoardsMock.mockResolvedValue([
       {
@@ -395,6 +429,44 @@ describe('BoardsSettings ticket status copy flow', () => {
         })
       );
     });
+  });
+
+  it('a new board shares new tickets with the client’s default group unless it is switched off', async () => {
+    getBoardTicketStatusesMock.mockResolvedValue([
+      { status_id: 'status-open', name: 'Open', is_closed: false, is_default: true, order_number: 10 },
+      { status_id: 'status-closed', name: 'Closed', is_closed: true, is_default: false, order_number: 20 },
+    ]);
+    renderBoardsSettings();
+    await waitFor(() => expect(document.querySelector('[id^="board-row-"]')).toBeTruthy());
+    fireEvent.click(screen.getByTestId('add-board-button'));
+    fireEvent.change(screen.getByLabelText('ticketing.boards.fields.boardName.label'), { target: { value: 'HR' } });
+    fireEvent.change(screen.getByTestId('copy-ticket-statuses-select'), { target: { value: 'board-source' } });
+    await waitFor(() => expect(getBoardTicketStatusesMock).toHaveBeenCalledWith('board-source'));
+    await waitFor(() => expect(document.getElementById('inline-ticket-status-name-0')).toBeTruthy());
+
+    expandSection('display');
+    const setting = screen.getByTestId('board-use-client-default-contact-group') as HTMLInputElement;
+    expect(setting.checked).toBe(true);
+    fireEvent.click(setting);
+    fireEvent.click(screen.getByTestId('save-board-button'));
+    await waitFor(() => expect(createBoardMock).toHaveBeenCalledWith(expect.objectContaining({ use_client_default_contact_group: false })));
+  });
+
+  it('counts a saved view without the contact group column that an older one still stores', async () => {
+    getAllBoardsMock.mockResolvedValue([
+      {
+        board_id: 'board-source',
+        board_name: 'Support',
+        display_order: 10,
+        is_inactive: false,
+        list_view_settings: { columnVisibility: { contact_group: true } },
+      },
+    ]);
+    renderBoardsSettings();
+    await waitFor(() => expect(document.querySelector('[id^="board-row-"]')).toBeTruthy());
+    fireEvent.click(document.getElementById('board-row-board-source') as HTMLElement);
+    const shown = TICKET_COLUMNS.filter((column) => column.kind !== 'folded' && !column.hiddenByDefault).length;
+    expect(await screen.findByText(`ticketing.boards.appearance.summary.columns:${shown}`)).toBeTruthy();
   });
 
   it('replaces copied draft statuses when the source board selection changes', async () => {
@@ -559,6 +631,9 @@ describe('BoardsSettings ticket status copy flow', () => {
     await waitFor(() => {
       expect(getBoardTicketStatusesMock).toHaveBeenCalledWith('board-source');
     });
+    await waitFor(() => {
+      expect(screen.getByTestId('save-board-button')).toBeEnabled();
+    });
 
     expandSection('display');
     expect(screen.getByTestId('enable_live_ticket_timer')).toBeChecked();
@@ -719,6 +794,9 @@ describe('BoardsSettings ticket status copy flow', () => {
     await waitFor(() => {
       expect(getBoardTicketStatusesMock).toHaveBeenCalledWith('board-source');
     });
+    await waitFor(() => {
+      expect(screen.getByTestId('save-board-button')).toBeEnabled();
+    });
 
     // Editor opened in edit mode with the clicked board's name loaded.
     expect(screen.getByDisplayValue('Support')).toBeInTheDocument();
@@ -749,7 +827,7 @@ describe('BoardsSettings ticket status copy flow', () => {
     fireEvent.click(screen.getByTestId('board-ticket-email-sender-save'));
 
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith('The SMTP sender needs confirmation.'));
-    expect(toast.success).not.toHaveBeenCalledWith('Ticket sender saved');
+    expect(toast.success).not.toHaveBeenCalledWith('ticketing.boards.emailSender.saved');
   });
 
   it('keeps the editor open after saving changes to an existing board', async () => {
@@ -815,6 +893,43 @@ describe('BoardsSettings ticket status copy flow', () => {
     // so the name now appears more than once. The assertion is still "the saved
     // name is reflected in the editor".
     expect(screen.getAllByText('Support Renamed').length).toBeGreaterThan(0);
+  });
+
+  it('keeps save disabled until the existing board editor data has loaded', async () => {
+    let resolveStatuses!: (statuses: Array<{
+      status_id: string;
+      name: string;
+      is_closed: boolean;
+      is_default: boolean;
+      order_number: number;
+    }>) => void;
+    getBoardTicketStatusesMock.mockReturnValueOnce(new Promise((resolve) => {
+      resolveStatuses = resolve;
+    }));
+
+    renderBoardsSettings();
+
+    await waitFor(() => {
+      expect(document.getElementById('board-row-board-source')).toBeTruthy();
+    });
+    fireEvent.click(document.getElementById('board-row-board-source') as HTMLElement);
+
+    await waitFor(() => {
+      expect(getBoardTicketStatusesMock).toHaveBeenCalledWith('board-source');
+    });
+    expect(screen.getByTestId('save-board-button')).toBeDisabled();
+
+    resolveStatuses([{
+      status_id: 'status-open',
+      name: 'Support Open',
+      is_closed: false,
+      is_default: true,
+      order_number: 10,
+    }]);
+
+    await waitFor(() => {
+      expect(screen.getByTestId('save-board-button')).toBeEnabled();
+    });
   });
 
   it('shows an incomplete auto-close rule error inside the Automation section, not a top banner', async () => {
@@ -931,5 +1046,55 @@ describe('BoardsSettings ticket status copy flow', () => {
 
     expect(document.getElementById('board-row-board-11')).toBeInTheDocument();
     expect(document.getElementById('board-row-board-15')).toBeInTheDocument();
+  });
+});
+
+describe('BoardsSettings permission gating (ticket_settings)', () => {
+  const grant = (...actions: string[]) =>
+    checkCurrentUserPermissionsMock.mockImplementation(async (checks) =>
+      checks.map((c) => ({ ...c, granted: c.resource === 'ticket_settings' && actions.includes(c.action) }))
+    );
+
+  beforeEach(() => {
+    getAllBoardsMock.mockResolvedValue([
+      { board_id: 'board-a', board_name: 'Support', display_order: 10, is_inactive: false, is_default: false },
+      { board_id: 'board-b', board_name: 'Field Ops', display_order: 20, is_inactive: false, is_default: false },
+    ]);
+    getAllPrioritiesMock.mockResolvedValue([]);
+    getAllUsersMock.mockResolvedValue([]);
+    getSlaPoliciesMock.mockResolvedValue([]);
+    getTeamsMock.mockResolvedValue([]);
+  });
+
+  it('hides Add Board, Edit and Delete when the user has no ticket_settings permissions', async () => {
+    grant();
+    renderBoardsSettings();
+    await waitFor(() => expect(checkCurrentUserPermissionsMock).toHaveBeenCalled());
+    await waitFor(() => expect(screen.getAllByText('Support').length).toBeGreaterThan(0));
+    expect(checkCurrentUserPermissionsMock).toHaveBeenCalledWith([
+      { resource: 'ticket_settings', action: 'create' },
+      { resource: 'ticket_settings', action: 'update' },
+      { resource: 'ticket_settings', action: 'delete' },
+    ]);
+    expect(screen.queryByTestId('add-board-button')).toBeNull();
+    expect(screen.queryByTestId('board-actions-menu-board-a')).toBeNull();
+    expect(screen.queryByText('ticketing.boards.actions.edit')).toBeNull();
+    expect(screen.queryByText('ticketing.boards.actions.delete')).toBeNull();
+  });
+
+  it('shows each control only for the action the user holds', async () => {
+    grant('update');
+    renderBoardsSettings();
+    await waitFor(() => expect(screen.getAllByText('ticketing.boards.actions.edit').length).toBe(2));
+    expect(screen.queryByTestId('add-board-button')).toBeNull();
+    expect(screen.queryByText('ticketing.boards.actions.delete')).toBeNull();
+  });
+
+  it('shows Add Board and Delete (but not Edit) for create+delete', async () => {
+    grant('create', 'delete');
+    renderBoardsSettings();
+    await waitFor(() => expect(screen.getByTestId('add-board-button')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getAllByText('ticketing.boards.actions.delete').length).toBe(2));
+    expect(screen.queryByText('ticketing.boards.actions.edit')).toBeNull();
   });
 });

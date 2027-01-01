@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { commercialTimeEntryRowFilter } from '../../../../test-utils/commercialTimeEntryMock';
 
 type Row = Record<string, any>;
 
@@ -196,6 +197,12 @@ function createQueryBuilder(rows: Row[]) {
         return builder;
       }
 
+      const commercialOnly = commercialTimeEntryRowFilter(sql);
+      if (commercialOnly) {
+        resultRows = resultRows.filter(commercialOnly);
+        return builder;
+      }
+
       throw new Error(`Unsupported whereRaw expression: ${sql}`);
     }),
     orderBy: vi.fn((column: string, direction: 'asc' | 'desc' = 'asc') => {
@@ -236,7 +243,11 @@ const mocks = vi.hoisted(() => {
       throw new Error(`relation "${normalizedTableName}" does not exist`);
     }
 
-    return createQueryBuilder(rowsByTable[normalizedTableName] ?? []);
+    const rows = rowsByTable[normalizedTableName] ?? [];
+    // These rows stand for periods joined to their contract line, which is active unless a test says otherwise.
+    return createQueryBuilder(normalizedTableName === 'recurring_service_periods'
+      ? rows.map((row) => ({ is_active: true, ...row }))
+      : rows);
   }) as any;
   trx.raw = vi.fn((sql: string) => sql);
 

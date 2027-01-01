@@ -20,10 +20,29 @@ import { MAX_LABELS_PER_REQUEST } from '@alga-psa/types';
 const mockListAssets = vi.fn();
 const mockGetClientMaintenanceSummaries = vi.fn();
 const mockGetAssetTypes = vi.fn();
-const mockGetAssetCountsByType = vi.fn();
+
+vi.mock('@alga-psa/ui/hooks/useFeatureFlag', () => ({
+  useFeatureFlag: () => ({ enabled: false, loading: false, error: null, resolved: true }),
+}));
+// S36: the dashboard imports the checkout actions and dialog; stub them so the server-action graph (next-auth) is not loaded.
+vi.mock('../actions/assetCheckoutActions', () => ({
+  bulkCheckOutAssets: vi.fn(),
+  bulkCheckInAssets: vi.fn(),
+}));
+vi.mock('./checkouts/CheckOutDialog', () => ({ CheckOutDialog: () => null }));
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(window.location.search),
+}));
 
 vi.mock('./custody/CustodyBadge', () => ({ useCustodyBadges: () => new Map(), CustodyBadge: () => null }));
 vi.mock('./warranty/RmaBadge', () => ({ useRmaBadges: () => new Map(), RmaBadge: () => null }));
+vi.mock('../actions/assetNumberingActions', () => ({
+  createMinimalAssetForLabelIntake: vi.fn(),
+  completeScannedAssetReservation: vi.fn(),
+  findAssetByScannedTag: vi.fn(),
+}));
+
 vi.mock('../actions/assetActions', () => ({
   listAssets: (...args: unknown[]) => mockListAssets(...args),
   bulkUpdateAssets: vi.fn(),
@@ -44,7 +63,7 @@ vi.mock('../actions/assetDrawerActions', () => ({
 
 vi.mock('../actions/clientLookupActions', () => ({
   getVendorOptionsForAssets: vi.fn(async () => []),
-  getAllClientsForAssets: vi.fn(async () => []),
+  getClientByIdForAssets: vi.fn(async () => null),
   getClientLocationsForAssets: vi.fn(async () => []),
 }));
 
@@ -59,20 +78,19 @@ vi.mock('../actions/assetStatusActions', () => ({
   ]),
 }));
 
-vi.mock('../actions/assetStatisticsActions', () => ({
-  getAssetCountsByType: (...args: unknown[]) => mockGetAssetCountsByType(...args),
-}));
-
 vi.mock('../context/AssetCrossFeatureContext', () => ({
   useAssetCrossFeature: () => ({ renderQuickAddTicket: () => null }),
 }));
 
 // Named views have their own tests; here they only need to stay out of the way
 // (the real hook reaches the server actions and the auth stack).
-vi.mock('@alga-psa/list-views/hooks', () => ({
-  useListViews: () => ({}),
+vi.mock('@alga-psa/list-views/actions/listViewActions', () => ({}));
+vi.mock('@alga-psa/list-views/hooks', async (original) => ({
+  ...(await original<object>()),
+  useListViews: () => ({ isLoading: false, views: [] }),
+  useOpenedListViews: () => ({ address: new URLSearchParams(window.location.search), hasFilters: false }),
 }));
-vi.mock('@alga-psa/list-views/components', () => ({ ListViewPicker: () => null }));
+vi.mock('@alga-psa/list-views/components', () => ({ ListViewMenu: () => null }));
 vi.mock('./QuickAddAsset', () => ({ QuickAddAsset: () => null }));
 vi.mock('./AssetCommandPalette', () => ({ AssetCommandPalette: () => null }));
 vi.mock('./AssetDetailDrawerClient', () => ({ AssetDetailDrawerClient: () => null }));
@@ -94,6 +112,8 @@ const stableT = (key: string, options?: Record<string, unknown>) => {
 const stableTranslation = { t: stableT };
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useFormatters: () => ({ formatDate: (date: Date) => date.toISOString().slice(0, 10), formatNumber: String, formatCurrency: String }),
+  useOptionalI18n: () => null,
   useTranslation: () => stableTranslation,
 }));
 
@@ -155,6 +175,7 @@ vi.mock('@alga-psa/ui/components/Checkbox', () => ({
 }));
 
 vi.mock('@alga-psa/ui/components/Dialog', () => ({
+  DialogFooter: ({ children }: any) => <div>{children}</div>,
   Dialog: ({ isOpen, children, footer }: any) => (isOpen ? <div>{children}{footer}</div> : null),
   DialogContent: ({ children }: any) => <div>{children}</div>,
 }));
@@ -264,10 +285,16 @@ const pick = (id: string) => waitFor(() => {
 
 function setup(count: number) {
   const all = Array.from({ length: count }, (_, i) => asset(`a${i}`));
-  mockListAssets.mockResolvedValue({ assets: all, total: all.length, page: 1, limit: count });
-  render(<AssetDashboardClient initialAssets={{ assets: all, total: all.length, page: 1, limit: count } as AssetListResponse} />);
+  const response: AssetListResponse = {
+    assets: all, total: all.length, page: 1, limit: count, asset_type_counts: { workstation: count },
+  };
+  mockListAssets.mockResolvedValue(response);
+  render(<AssetDashboardClient initialAssets={response} />);
   return all;
 }
+
+// A list keeps its filters in the page address, so no test may see those of the one before.
+beforeEach(() => window.history.replaceState(null, '', '/'));
 
 describe('AssetDashboardClient bulk print labels', () => {
   beforeEach(() => {
@@ -276,8 +303,6 @@ describe('AssetDashboardClient bulk print labels', () => {
     mockGetClientMaintenanceSummaries.mockResolvedValue({});
     mockGetAssetTypes.mockReset();
     mockGetAssetTypes.mockResolvedValue([]);
-    mockGetAssetCountsByType.mockReset();
-    mockGetAssetCountsByType.mockResolvedValue({});
   });
   afterEach(cleanup);
 

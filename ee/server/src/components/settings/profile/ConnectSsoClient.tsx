@@ -7,16 +7,16 @@ import {
   authorizeSsoLinkingAction,
   prepareSsoLinkResolutionAction,
 } from "@ee/lib/actions/auth/connectSso";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@alga-psa/ui/components/Card";
 import { Input } from "@alga-psa/ui/components/Input";
-import { Label } from "@alga-psa/ui/components/Label";
+import { SettingsField, SettingsRow, SettingsSection, SettingsSections } from "@alga-psa/ui/components/SettingsSection";
 import { Button } from "@alga-psa/ui/components/Button";
 import { Alert, AlertDescription } from "@alga-psa/ui/components/Alert";
 import { Badge } from "@alga-psa/ui/components/Badge";
+import { Tooltip } from "@alga-psa/ui/components/Tooltip";
 import { SSO_PROFILE_TAB_URL } from "@alga-psa/auth/lib/sso/linkStateCookie";
 import { PROVIDER_SETUP_ENTRY_PATH } from "@alga-psa/types";
 import clsx from "clsx";
-import { Loader2, ShieldCheck, KeyRound, LogIn } from "lucide-react";
+import { Loader2, KeyRound, LogIn } from "lucide-react";
 import { SiKeycloak } from "react-icons/si";
 import { GoogleIcon } from '@alga-psa/ui/components/GoogleIcon';
 import { useTranslation } from "@alga-psa/ui/lib/i18n/client";
@@ -117,6 +117,15 @@ const LINK_ERROR_CODES = [
   "user_type_mismatch",
   "tenant_mismatch",
 ] as const;
+
+// Google / Microsoft applications live on the product's provider page (it
+// differs by product, hence the neutral entry path); the tenant's Keycloak
+// realm is configured under Security → Single Sign-On.
+const KEYCLOAK_SETUP_PATH = "/msp/security-settings?tab=single-sign-on";
+
+function providerSetupPath(providerId: string): string {
+  return providerId === "keycloak" ? KEYCLOAK_SETUP_PATH : PROVIDER_SETUP_ENTRY_PATH;
+}
 
 function isKnownLinkErrorCode(code: string | undefined): code is (typeof LINK_ERROR_CODES)[number] {
   return typeof code === "string" && (LINK_ERROR_CODES as readonly string[]).includes(code);
@@ -293,7 +302,7 @@ export default function ConnectSsoClient({
   };
 
   return (
-    <div className="space-y-6">
+    <SettingsSections>
       {linkErrorMessage && (
         <Alert variant="destructive" id="sso-link-error">
           <AlertDescription>
@@ -303,235 +312,234 @@ export default function ConnectSsoClient({
         </Alert>
       )}
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <ShieldCheck className="h-5 w-5 text-primary" /> {t("connectSso.verify.title")}
-          </CardTitle>
-          <CardDescription>
-            {t("connectSso.verify.description")}
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={handleAuthorize} className="space-y-4 max-w-xl">
-            <div>
-              <Label htmlFor="email">{t("connectSso.verify.signedInAs")}</Label>
-              <Input id="email" value={email} disabled className="bg-muted/50" />
-            </div>
-            <div>
-              <Label htmlFor="password">{t("connectSso.verify.currentPassword")}</Label>
+      <SettingsSection title={t("connectSso.verify.title")} description={t("connectSso.verify.description")}>
+        <form onSubmit={handleAuthorize} className="space-y-field">
+          <SettingsField label={t("connectSso.verify.signedInAs")} htmlFor="email">
+            <Input id="email" value={email} disabled className="bg-muted/50" />
+          </SettingsField>
+          <SettingsField label={t("connectSso.verify.currentPassword")} htmlFor="password">
+            <Input
+              id="password"
+              type="password"
+              autoComplete="current-password"
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              required
+            />
+          </SettingsField>
+          {requiresTwoFactor && (
+            <SettingsField label={t("connectSso.verify.twoFactorCode")} htmlFor="twoFactor">
               <Input
-                id="password"
-                type="password"
-                autoComplete="current-password"
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
-                required
+                id="twoFactor"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                value={twoFactorCode}
+                onChange={(event) => setTwoFactorCode(event.target.value)}
+                placeholder={t("connectSso.verify.twoFactorPlaceholder")}
+                maxLength={6}
+                className="w-short-control"
               />
-            </div>
-            {requiresTwoFactor && (
-              <div>
-                <Label htmlFor="twoFactor">{t("connectSso.verify.twoFactorCode")}</Label>
-                <Input
-                  id="twoFactor"
-                  inputMode="numeric"
-                  autoComplete="one-time-code"
-                  value={twoFactorCode}
-                  onChange={(event) => setTwoFactorCode(event.target.value)}
-                  placeholder={t("connectSso.verify.twoFactorPlaceholder")}
-                  maxLength={6}
-                />
-              </div>
-            )}
-            {formError && (
-              <Alert variant="destructive">
-                <AlertDescription>{formError}</AlertDescription>
-              </Alert>
-            )}
-            {formSuccess && (
-              <Alert>
-                <AlertDescription>{formSuccess}</AlertDescription>
-              </Alert>
-            )}
-            <div className="flex items-center gap-3">
-              <Button id="verify-credentials" type="submit" disabled={isPending}>
-                {isPending ? (
-                  <>
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    {t("connectSso.verify.verifying")}
-                  </>
-                ) : (
-                  <>
-                    <KeyRound className="mr-2 h-4 w-4" />
-                    {t("connectSso.verify.verifyCredentials")}
-                  </>
-                )}
-              </Button>
-              {reauthComplete && (
-                <Button id="reset" type="button" variant="ghost" onClick={handleReset}>
-                  {t("connectSso.verify.reset")}
-                </Button>
-              )}
-            </div>
-          </form>
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <LogIn className="h-5 w-5 text-primary" /> {t("connectSso.providers.title")}
-          </CardTitle>
-          <CardDescription>
-            {t("connectSso.providers.description")}
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          {!hasConfiguredProvider && (
+            </SettingsField>
+          )}
+          {formError && (
             <Alert variant="destructive">
-              <AlertDescription>
-                {canConfigureProviders
-                  ? t("connectSso.providers.noneConfiguredAdmin", {
-                      defaultValue: "No SSO providers are configured yet. Set up your organization's Google or Microsoft application first.",
-                    })
-                  : t("connectSso.providers.noneConfigured")}
-                {canConfigureProviders && (
-                  <div className="mt-2">
-                    {/* Product-neutral: the page that holds provider credentials differs by product. */}
-                    <Button id="connect-sso-open-provider-setup" type="button" variant="link" className="h-auto p-0"
-                      onClick={() => window.location.assign(PROVIDER_SETUP_ENTRY_PATH)}>
-                      {t("connectSso.providers.openProviderSetup", { defaultValue: "Set up an SSO provider" })}
-                    </Button>
-                  </div>
-                )}
-              </AlertDescription>
+              <AlertDescription>{formError}</AlertDescription>
             </Alert>
           )}
+          {formSuccess && (
+            <Alert>
+              <AlertDescription>{formSuccess}</AlertDescription>
+            </Alert>
+          )}
+          <SettingsRow>
+            <Button id="verify-credentials" type="submit" disabled={isPending}>
+              {isPending ? (
+                <>
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  {t("connectSso.verify.verifying")}
+                </>
+              ) : (
+                <>
+                  <KeyRound className="mr-2 h-4 w-4" />
+                  {t("connectSso.verify.verifyCredentials")}
+                </>
+              )}
+            </Button>
+            {reauthComplete && (
+              <Button id="reset" type="button" variant="ghost" onClick={handleReset}>
+                {t("connectSso.verify.reset")}
+              </Button>
+            )}
+          </SettingsRow>
+        </form>
+      </SettingsSection>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {providerOptions.map((provider) => {
-              const disabled = !provider.configured || !reauthComplete || !reauthNonce;
-              const branding = providerBranding[provider.id] ?? providerBranding.default;
+      <SettingsSection title={t("connectSso.providers.title")} description={t("connectSso.providers.description")}>
+        {!hasConfiguredProvider && (
+          <Alert variant="destructive">
+            <AlertDescription>
+              {canConfigureProviders
+                ? t("connectSso.providers.noneConfiguredAdmin", {
+                    defaultValue: "No SSO providers are configured yet. Use the setup link on a provider below to get started.",
+                  })
+                : t("connectSso.providers.noneConfigured")}
+            </AlertDescription>
+          </Alert>
+        )}
 
-              return (
-                <div
-                  key={provider.id}
-                  role="button"
-                  tabIndex={disabled ? -1 : 0}
-                  onClick={() => {
-                    if (!disabled) {
-                      void handleProviderClick(provider.id);
-                    }
-                  }}
-                  onKeyDown={(e) => {
-                    if (!disabled && (e.key === "Enter" || e.key === " ")) {
-                      e.preventDefault();
-                      void handleProviderClick(provider.id);
-                    }
-                  }}
-                  className={clsx(
-                    "p-8 rounded-lg border-2 transition-all duration-200",
-                    branding.cardClass,
-                    disabled ? "opacity-50 cursor-not-allowed" : "hover:shadow-md cursor-pointer"
-                  )}
-                  style={{
-                    borderColor:
-                      provider.id === "google" ? "#4285F4" :
-                      provider.id === "azure-ad" || provider.id === "microsoft" ? "#6264A7" :
-                      provider.id === "keycloak" ? "#4D4D4D" :
-                      "rgb(var(--color-primary-500))",
-                    backgroundColor:
-                      provider.id === "google" ? "rgba(66, 133, 244, 0.05)" :
-                      provider.id === "azure-ad" || provider.id === "microsoft" ? "rgba(98, 100, 167, 0.05)" :
-                      provider.id === "keycloak" ? "rgba(77, 77, 77, 0.05)" :
-                      "rgb(var(--color-primary-500) / 0.05)"
-                  }}
-                >
-                  <div className="flex flex-col items-center text-center space-y-4">
-                    <div className={clsx(
-                      "w-32 h-32 rounded-full flex items-center justify-center flex-shrink-0",
-                      branding.iconBg
-                    )}>
-                      {branding.icon}
-                    </div>
-                    <div>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-field">
+          {providerOptions.map((provider) => {
+            const disabled = !provider.configured || !reauthComplete || !reauthNonce;
+            const branding = providerBranding[provider.id] ?? providerBranding.default;
+            // A configured provider is only blocked by the verification step above.
+            const needsVerification = disabled && provider.configured;
+
+            const card = (
+              <div
+                key={provider.id}
+                role="button"
+                tabIndex={disabled ? -1 : 0}
+                onClick={() => {
+                  if (!disabled) {
+                    void handleProviderClick(provider.id);
+                  }
+                }}
+                onKeyDown={(e) => {
+                  if (!disabled && (e.key === "Enter" || e.key === " ")) {
+                    e.preventDefault();
+                    void handleProviderClick(provider.id);
+                  }
+                }}
+                className={clsx(
+                  "p-card rounded-lg border-2 transition-all duration-200",
+                  branding.cardClass,
+                  disabled ? "cursor-not-allowed" : "hover:shadow-md cursor-pointer",
+                  // An unconfigured card dims its body only, so the setup hint stays readable.
+                  needsVerification && "opacity-50"
+                )}
+                style={{
+                  borderColor:
+                    provider.id === "google" ? "#4285F4" :
+                    provider.id === "azure-ad" || provider.id === "microsoft" ? "#6264A7" :
+                    provider.id === "keycloak" ? "#4D4D4D" :
+                    "rgb(var(--color-primary-500))",
+                  backgroundColor:
+                    provider.id === "google" ? "rgba(66, 133, 244, 0.05)" :
+                    provider.id === "azure-ad" || provider.id === "microsoft" ? "rgba(98, 100, 167, 0.05)" :
+                    provider.id === "keycloak" ? "rgba(77, 77, 77, 0.05)" :
+                    "rgb(var(--color-primary-500) / 0.05)"
+                }}
+              >
+                <div className="flex flex-col items-center text-center space-y-4">
+                  <div className={clsx(
+                    "w-32 h-32 rounded-full flex items-center justify-center flex-shrink-0",
+                    branding.iconBg,
+                    !provider.configured && "opacity-50"
+                  )}>
+                    {branding.icon}
+                  </div>
+                  <div>
+                    <div className={clsx(!provider.configured && "opacity-50")}>
                       <h3 className="font-semibold text-lg mb-2">{provider.name}</h3>
                       <p className="text-sm text-muted-foreground">{provider.description}</p>
-                      {!provider.configured && (
-                        <p className="text-xs text-destructive mt-2 font-medium">
+                    </div>
+                    {!provider.configured && (
+                      <div id={`provider-${provider.id}-not-configured`} className="mt-2 space-y-1 text-xs">
+                        <p className="text-destructive font-medium">
                           {t("connectSso.providers.notConfigured")}
                         </p>
-                      )}
-                    </div>
-                    <Button
-                      id={`provider-${provider.id}`}
-                      type="button"
-                      className={clsx(
-                        "w-full mt-4",
-                        branding.buttonClass
-                      )}
-                      variant={branding.buttonVariant ?? "secondary"}
-                      disabled={disabled}
-                      onClick={(event) => {
-                        // The whole card is a button too; without this the click
-                        // bubbles and starts a second OAuth flow.
-                        event.stopPropagation();
-                        void handleProviderClick(provider.id);
-                      }}
-                    >
-                      {t(branding.buttonLabelKey)}
-                    </Button>
+                        {canConfigureProviders ? (
+                          <Button
+                            id={`provider-${provider.id}-setup`}
+                            type="button"
+                            variant="link"
+                            className="h-auto p-0 text-xs"
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              window.location.assign(providerSetupPath(provider.id));
+                            }}
+                          >
+                            {t("connectSso.providers.setUpProvider", {
+                              defaultValue: "Set up {{provider}}",
+                              provider: provider.name,
+                            })}
+                          </Button>
+                        ) : (
+                          <p className="text-muted-foreground">
+                            {t("connectSso.providers.askAdministrator", {
+                              defaultValue: "Ask your administrator to set it up.",
+                            })}
+                          </p>
+                        )}
+                      </div>
+                    )}
                   </div>
+                  <Button
+                    id={`provider-${provider.id}`}
+                    type="button"
+                    className={clsx(
+                      "w-full mt-4",
+                      branding.buttonClass
+                    )}
+                    variant={branding.buttonVariant ?? "secondary"}
+                    disabled={disabled}
+                    onClick={(event) => {
+                      // The whole card is a button too; without this the click
+                      // bubbles and starts a second OAuth flow.
+                      event.stopPropagation();
+                      void handleProviderClick(provider.id);
+                    }}
+                  >
+                    {t(branding.buttonLabelKey)}
+                  </Button>
                 </div>
-              );
-            })}
-          </div>
-        </CardContent>
-      </Card>
+              </div>
+            );
 
-      <Card>
-        <CardHeader>
-          <CardTitle>{t("connectSso.linked.title")}</CardTitle>
-          <CardDescription>
-            {t("connectSso.linked.description")}
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          {linkedAccounts.length === 0 ? (
-            <p className="text-muted-foreground text-sm">
-              {t("connectSso.linked.empty")}
-            </p>
-          ) : (
-            <div className="space-y-3">
-              {linkedAccounts.map((account) => (
-                <div
-                  key={`${account.provider}-${account.provider_account_id}`}
-                  className="flex flex-col gap-2 rounded-md border p-4 md:flex-row md:items-center md:justify-between"
-                >
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <Badge variant="secondary" className="capitalize">
-                        {account.provider}
-                      </Badge>
-                      <span className="text-sm font-medium">
-                        {account.provider_email ?? email}
-                      </span>
-                    </div>
-                    <p className="text-xs text-muted-foreground">
-                      {t("connectSso.linked.linkedAt", { date: new Date(account.linked_at).toLocaleString() })}
-                    </p>
+            return needsVerification ? (
+              <Tooltip key={provider.id} content={t("connectSso.verify.verifyBeforeProvider")}>
+                {card}
+              </Tooltip>
+            ) : card;
+          })}
+        </div>
+      </SettingsSection>
+
+      <SettingsSection title={t("connectSso.linked.title")} description={t("connectSso.linked.description")}>
+        {linkedAccounts.length === 0 ? (
+          <p className="text-muted-foreground text-sm">
+            {t("connectSso.linked.empty")}
+          </p>
+        ) : (
+          <div className="space-y-field">
+            {linkedAccounts.map((account) => (
+              <div
+                key={`${account.provider}-${account.provider_account_id}`}
+                className="flex flex-col gap-2 rounded-md border p-tile md:flex-row md:items-center md:justify-between"
+              >
+                <div>
+                  <div className="flex items-center gap-2">
+                    <Badge variant="secondary" className="capitalize">
+                      {account.provider}
+                    </Badge>
+                    <span className="text-sm font-medium">
+                      {account.provider_email ?? email}
+                    </span>
                   </div>
-                  <div className="text-xs text-muted-foreground md:text-right">
-                    {account.last_used_at
-                      ? t("connectSso.linked.lastUsed", { date: new Date(account.last_used_at).toLocaleString() })
-                      : t("connectSso.linked.notUsedYet")}
-                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    {t("connectSso.linked.linkedAt", { date: new Date(account.linked_at).toLocaleString() })}
+                  </p>
                 </div>
-              ))}
-            </div>
-          )}
-        </CardContent>
-      </Card>
-    </div>
+                <div className="text-xs text-muted-foreground md:text-right">
+                  {account.last_used_at
+                    ? t("connectSso.linked.lastUsed", { date: new Date(account.last_used_at).toLocaleString() })
+                    : t("connectSso.linked.notUsedYet")}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </SettingsSection>
+    </SettingsSections>
   );
 }

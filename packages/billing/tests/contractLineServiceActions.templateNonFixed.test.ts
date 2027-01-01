@@ -18,6 +18,7 @@ function makeBuilder(table: string) {
   builder.orderByRaw = () => builder;
   builder.forUpdate = () => builder;
   builder.select = () => builder;
+  builder.forUpdate = () => builder;
   builder.first = async () => matching()[0];
   builder.insert = async (row: Row) => {
     rows().push({ ...row });
@@ -39,6 +40,7 @@ const trx: any = (table: string) => makeBuilder(table);
 trx.fn = { now: () => 'now' };
 trx.transaction = async (cb: (t: any) => unknown) => cb(trx);
 
+vi.mock('../src/lib/billing/billingMutationLock', () => ({ lockTenantBilling: vi.fn() }));
 vi.mock('@alga-psa/db', () => ({
   createTenantKnex: async () => ({ knex: trx }),
   tenantDb: (connection: any) => ({ table: (table: string) => connection(table) }),
@@ -131,13 +133,17 @@ describe('template line service management for non-Fixed lines', () => {
     });
   });
 
-  it('keeps Fixed template lines writing only base rows', async () => {
+  it('writes a bundle fixed row for a Fixed template add', async () => {
     seed('Fixed');
     const { addServiceToContractLine } = await import('../src/actions/contractLineServiceActions');
     await addServiceToContractLine('tl-1', 'svc-1', 2);
     expect(rowsOf('contract_template_line_service_configuration')[0]).toMatchObject({
       configuration_type: 'Fixed',
       quantity: 2,
+    });
+    expect(rowsOf('contract_template_line_service_fixed_config')[0]).toMatchObject({
+      pricing_basis: 'bundle',
+      base_rate: null,
     });
     expect(rowsOf('contract_template_line_service_hourly_config')).toHaveLength(0);
     expect(rowsOf('contract_template_line_service_usage_config')).toHaveLength(0);

@@ -28,6 +28,7 @@ const OPEN_PLACEHOLDER_BEFORE_CARET = /\{\{\s*([A-Za-z_$][A-Za-z0-9_$.[\]-]*)?$/
  * Inserts `{{path}}` at the caret. A placeholder the user already started (`{{vars.cl`) is
  * completed instead of duplicated.
  */
+// LEVERAGE: pattern template-token-insert — origin of the caret-intent insert now generalized in @alga-psa/ui TemplateTokenInput; candidate to build on it
 export const insertTextTemplateField = (
   text: string,
   selectionStart: number,
@@ -215,7 +216,7 @@ export const WorkflowTextTemplateEditor: React.FC<{
         </div>
       )}
 
-      <div className="flex items-start justify-between gap-2">
+      <div className="flex items-start justify-between gap-toolbar">
         <p className="text-[11px] text-[rgb(var(--color-text-500))]">
           {loopNames.length > 0
             ? t('textTemplateEditor.hintInLoop', {
@@ -269,7 +270,7 @@ export const WorkflowTextTemplateEditor: React.FC<{
         )}
       >
         <DialogContent>
-          <div className="space-y-3">
+          <div className="space-y-field">
             <TemplateTextArea
               id={`${idPrefix}-text-template-expanded`}
               value={template}

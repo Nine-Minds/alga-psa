@@ -1,6 +1,7 @@
 import PgBoss, { Job } from 'pg-boss';
 import logger from '@alga-psa/core/logger';
 import { getPostgresConnection } from '@alga-psa/db';
+import { runWithWriteOrigin } from '@alga-psa/db/writeOrigin';
 import { JobService } from '../../../services/job.service';
 import { StorageService } from '@alga-psa/storage/StorageService';
 import { JobStatus } from '../../../types/job';
@@ -23,6 +24,21 @@ import { createTenantKnex, runWithTenant } from '../../db';
  * the unified IJobRunner interface. It maintains backward compatibility
  * with existing job handlers while enabling the abstraction layer.
  */
+/**
+ * pg-boss expires a job after 15 minutes by default and hands it to another
+ * worker, which is fine for a job that cannot outlive that and wrong for one
+ * that can: `migration_prepare` converts for hours, and a re-queued attempt
+ * beside the live one would convert the same sources twice. A handler that
+ * declares a longer `timeoutMs` gets it as its expiry; nothing gets less than
+ * pg-boss's own default, so no existing job is cut shorter than it is today.
+ */
+const PGBOSS_DEFAULT_EXPIRY_MS = 15 * 60 * 1000;
+
+function expiryFor(handler: JobHandlerConfig<any> | undefined): { expireInSeconds: number } | Record<string, never> {
+  const declared = handler?.timeoutMs ?? 0;
+  return declared > PGBOSS_DEFAULT_EXPIRY_MS ? { expireInSeconds: Math.ceil(declared / 1000) } : {};
+}
+
 export class PgBossJobRunner implements IJobRunner {
   private static instance: PgBossJobRunner | null = null;
   private boss: PgBoss;
@@ -185,11 +201,12 @@ export class PgBossJobRunner implements IJobRunner {
             : undefined;
 
           // Replacing a handler updates execution without creating another worker.
-          await (this.handlers.get(config.name) ?? config).handler(jobData.jobServiceId || job.id, {
+          const current = this.handlers.get(config.name) ?? config;
+          await runWithWriteOrigin({ kind: 'system' }, () => current.handler(jobData.jobServiceId || job.id, {
             ...jobData,
             jobExecutionId: job.id,
             jobScheduledAt
-          });
+          }));
 
           // Update status to completed. For cron-driven recurring jobs the
           // record represents the schedule (one row per schedule, not per
@@ -265,7 +282,7 @@ export class PgBossJobRunner implements IJobRunner {
     const externalId = await this.boss.send(jobName, {
       ...data,
       jobServiceId: jobRecord.jobId,
-    });
+    }, expiryFor(this.handlers.get(jobName)));
 
     // Update job record with external ID
     if (externalId) {

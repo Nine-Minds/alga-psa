@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const fixture = vi.hoisted(() => ({
   hasPermission: vi.fn(),
   actorRoles: vi.fn(),
+  pending: null as null | { invitationId: string; seatInvitation: boolean },
   invitationRows: [] as Array<Record<string, unknown>>,
   delivered: [] as Array<Record<string, unknown>>,
   targetRoles: [
@@ -20,6 +21,7 @@ function tableQuery(name: string) {
   const query: any = {
     where: () => query,
     whereNull: () => query,
+    whereRaw: () => query,
     whereNot: () => query,
     whereIn: (_column: string, ids: string[]) => {
       query.ids = ids;
@@ -32,7 +34,7 @@ function tableQuery(name: string) {
     },
     first: async () => {
       if (name === 'roles') return fixture.targetRoles.find((role) => role.role_id === query.criteria?.role_id);
-      if (name === 'users') return undefined;
+      if (name === 'users' && query.criteria?.user_id) return { user_type: 'internal' };
       if (name === 'user_invitations') return undefined;
       if (name === 'tenant_companies') return { client_name: 'Example MSP' };
       return undefined;
@@ -104,6 +106,7 @@ vi.mock('../../lib/internalUserLicenseGuard', () => ({
 }));
 vi.mock('@alga-psa/licensing', () => ({
   assertCoManagedSeatAdmission: vi.fn(),
+  findPendingInvitation: vi.fn(async () => fixture.pending),
   CoManagedAdmissionError: class CoManagedAdmissionError extends Error {},
 }));
 vi.mock('../../lib/coManagedInvitationCapability', () => ({ isCoManagedInvitationServed: vi.fn() }));
@@ -112,6 +115,7 @@ import { sendUserInvitation } from './userInvitationActions';
 
 describe('sendUserInvitation authorization boundary', () => {
   beforeEach(() => {
+    fixture.pending = null;
     fixture.hasPermission.mockReset();
     fixture.actorRoles.mockReset();
     fixture.invitationRows.length = 0;
@@ -138,6 +142,15 @@ describe('sendUserInvitation authorization boundary', () => {
     expect(result.error).toMatch(/Cannot assign an MSP role/);
     expect(fixture.invitationRows).toHaveLength(0);
     expect(fixture.delivered).toHaveLength(0);
+  });
+
+  it('denies a resend with an elevated role before refreshing the pending row', async () => {
+    fixture.pending = { invitationId: 'existing', seatInvitation: false };
+    await expect(sendUserInvitation({
+      email: 'pending@example.test', firstName: 'Pending', lastName: 'User', roleId: 'admin-role',
+    })).resolves.toMatchObject({ success: false, errorCode: 'PERMISSION_DENIED_INVITE' });
+    expect(fixture.invitationRows).toEqual([]);
+    expect(fixture.delivered).toEqual([]);
   });
 
   it('persists and delivers an invitation for an eligible role', async () => {

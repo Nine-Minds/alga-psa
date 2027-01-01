@@ -27,6 +27,12 @@ import type { Knex } from 'knex';
 import { resolveTenantAppBase } from '@alga-psa/tenancy/server';
 import { buildTenantPortalSlug } from '@shared/utils/tenantSlug';
 import { getTenantDefaultLocale } from '@alga-psa/notifications/notifications/emailLocaleResolver';
+import { formatCurrencyWithSymbol } from '@alga-psa/core/formatters';
+import { filterRecipientsWhoCanReadProject } from '../../notifications/projectNotificationAudience';
+import { deliverUserMentionEmails, prefetchMentionRecipients, renderMentionComment } from '../../notifications/mentionEmailDelivery';
+import { extractMentionUserIds, individualMentionIds } from '../../notifications/mentionRecipients';
+import { resolveNotificationLinks } from '../../utils/notificationLinkResolver';
+import { normalizeRecipientEmail } from './watcherRecipients';
 
 /**
  * Get the base URL from NEXTAUTH_URL environment variable
@@ -203,10 +209,7 @@ function formatProjectBillingAmount(
 ): string {
   const currencyCode = currency?.trim() || 'USD';
   try {
-    return new Intl.NumberFormat(locale, {
-      style: 'currency',
-      currency: currencyCode,
-    }).format(amountCents / 100);
+    return formatCurrencyWithSymbol(amountCents / 100, locale, currencyCode);
   } catch {
     return `${currencyCode} ${(amountCents / 100).toFixed(2)}`;
   }
@@ -341,12 +344,13 @@ async function fetchTaskResourceEmails(
  * @param params - Same params as sendEventEmail
  * @param subtypeName - Name of the notification subtype (e.g., "Project Created")
  * @param recipientUserId - Optional user ID for preference checking (only for internal users)
+ * @returns whether a message went out or was queued for retry
  */
 async function sendNotificationIfEnabled(
   params: Omit<SendEmailParams, 'mailClass'>,
   subtypeName: string,
   recipientUserId?: string
-): Promise<void> {
+): Promise<boolean> {
   try {
     const { knex } = await createTenantKnex();
     const scopedDb = tenantDb(knex, params.tenantId);
@@ -360,7 +364,7 @@ async function sendNotificationIfEnabled(
         recipient: params.to,
         subtypeName
       });
-      return;
+      return false;
     }
 
     // 2. Look up notification subtype ID
@@ -375,7 +379,7 @@ async function sendNotificationIfEnabled(
       });
       // Continue anyway to avoid breaking existing functionality
       await sendEventEmail({ ...params, mailClass: 'project' });
-      return;
+      return true;
     }
 
     // 3. Check tenant-specific subtype setting
@@ -390,7 +394,7 @@ async function sendNotificationIfEnabled(
         tenantId: params.tenantId,
         recipient: params.to
       });
-      return;
+      return false;
     }
 
     // 4. Check tenant-specific category setting
@@ -405,7 +409,7 @@ async function sendNotificationIfEnabled(
         tenantId: params.tenantId,
         recipient: params.to
       });
-      return;
+      return false;
     }
 
     // 5. For internal users, check user preferences and rate limiting
@@ -424,7 +428,7 @@ async function sendNotificationIfEnabled(
           subtypeName,
           recipient: params.to
         });
-        return;
+        return false;
       }
 
       // Rate limiting is now centralized in TenantEmailService.sendEmail()
@@ -458,6 +462,7 @@ async function sendNotificationIfEnabled(
       }
     }
 
+    return true;
   } catch (error) {
     const isEmailProviderError =
       typeof error === 'object' &&
@@ -472,7 +477,7 @@ async function sendNotificationIfEnabled(
         recipient: params.to,
         tenantId: params.tenantId
       });
-      return;
+      return false;
     }
 
     if (isEmailProviderError && (error as any).isRetryable === true) {
@@ -491,7 +496,7 @@ async function sendNotificationIfEnabled(
           recipient: params.to,
           tenantId: params.tenantId
         });
-        return;
+        return true;
       }
     }
 
@@ -519,26 +524,46 @@ function escapeHtml(value: string): string {
 
 const CHANGE_LIST_STYLE = 'margin:0;padding:0;list-style:none;';
 const CHANGE_ITEM_STYLE = 'margin:0 0 10px 0;padding:0;';
-const CHANGE_FIELD_LABEL_STYLE = 'font-weight:600;color:#1f2933;';
-const CHANGE_OLD_VALUE_STYLE = 'color:#94595d;text-decoration:line-through;word-break:break-word;';
-const CHANGE_NEW_VALUE_STYLE = 'color:#0a7c3c;font-weight:600;word-break:break-word;';
+const CHANGE_FIELD_LABEL_STYLE = 'font-size:13px;font-weight:600;color:#475467;';
+const CHANGE_OLD_VALUE_STYLE = 'color:#667085;text-decoration:line-through;word-break:break-word;';
+const CHANGE_NEW_VALUE_STYLE = 'color:#1f2933;font-weight:600;word-break:break-word;';
 const CHANGE_SINGLE_VALUE_STYLE = 'color:#1f2933;word-break:break-word;';
 
-function renderChangeItemHtml(fieldLabel: string, oldValue: string | null, newValue: string): string {
-  const fieldHtml = `<div style="${CHANGE_FIELD_LABEL_STYLE}">${escapeHtml(fieldLabel)}</div>`;
-  if (oldValue === null) {
-    return `<li style="${CHANGE_ITEM_STYLE}">${fieldHtml}<div style="${CHANGE_SINGLE_VALUE_STYLE}">${escapeHtml(newValue)}</div></li>`;
+/**
+ * One field change, as stock templates lay it out with {{#each project.changeItems}}.
+ * Templates own the colors, so a tenant's email branding restyles the list; the
+ * pre-rendered `project.changes` HTML is kept for templates customized before this.
+ */
+interface ProjectEmailChangeItem {
+  label: string;
+  /** '' when the change carries no previous value: shown as a single value. */
+  oldValue: string;
+  newValue: string;
+}
+
+function renderChangeItemHtml(item: ProjectEmailChangeItem): string {
+  const fieldHtml = `<div style="${CHANGE_FIELD_LABEL_STYLE}">${escapeHtml(item.label)}</div>`;
+  if (!item.oldValue) {
+    return `<li style="${CHANGE_ITEM_STYLE}">${fieldHtml}<div style="${CHANGE_SINGLE_VALUE_STYLE}">${escapeHtml(item.newValue)}</div></li>`;
   }
-  return `<li style="${CHANGE_ITEM_STYLE}">${fieldHtml}<div style="${CHANGE_OLD_VALUE_STYLE}">${escapeHtml(oldValue)}</div><div style="${CHANGE_NEW_VALUE_STYLE}">${escapeHtml(newValue)}</div></li>`;
+  return `<li style="${CHANGE_ITEM_STYLE}">${fieldHtml}<div style="${CHANGE_OLD_VALUE_STYLE}">${escapeHtml(item.oldValue)}</div><div style="${CHANGE_NEW_VALUE_STYLE}">${escapeHtml(item.newValue)}</div></li>`;
+}
+
+/** The legacy `project.changes` fragment for the "Changes Made" email box. */
+function renderChangeItemsHtml(items: ProjectEmailChangeItem[]): string {
+  if (items.length === 0) {
+    return '';
+  }
+  return `<ul style="${CHANGE_LIST_STYLE}">${items.map(renderChangeItemHtml).join('')}</ul>`;
 }
 
 /**
- * Format changes record into an HTML fragment for use in the "Changes Made" email box.
+ * Resolve a changes record (ids → names) into change items.
  */
-async function formatChanges(db: any, changes: Record<string, unknown>, tenantId: string): Promise<string> {
-  const items = await Promise.all(
-    Object.entries(changes).map(async ([field, value]) => {
-      const fieldLabel = formatFieldName(field);
+async function resolveChangeItems(db: any, changes: Record<string, unknown>, tenantId: string): Promise<ProjectEmailChangeItem[]> {
+  return Promise.all(
+    Object.entries(changes).map(async ([field, value]): Promise<ProjectEmailChangeItem> => {
+      const label = formatFieldName(field);
       if (typeof value === 'object' && value !== null) {
         const { from, to, previous, new: newValue } = value as {
           from?: unknown;
@@ -550,23 +575,19 @@ async function formatChanges(db: any, changes: Record<string, unknown>, tenantId
         if (from !== undefined && to !== undefined) {
           const fromValue = await resolveValue(db, field, from, tenantId);
           const toValue = await resolveValue(db, field, to, tenantId);
-          return renderChangeItemHtml(fieldLabel, fromValue, toValue);
+          return { label, oldValue: fromValue, newValue: toValue };
         }
 
         if (previous !== undefined && newValue !== undefined) {
           const fromValue = await resolveValue(db, field, previous, tenantId);
           const toValue = await resolveValue(db, field, newValue, tenantId);
-          return renderChangeItemHtml(fieldLabel, fromValue, toValue);
+          return { label, oldValue: fromValue, newValue: toValue };
         }
       }
       const resolvedValue = await resolveValue(db, field, value, tenantId);
-      return renderChangeItemHtml(fieldLabel, null, resolvedValue);
+      return { label, oldValue: '', newValue: resolvedValue };
     })
   );
-  if (items.length === 0) {
-    return '';
-  }
-  return `<ul style="${CHANGE_LIST_STYLE}">${items.join('')}</ul>`;
 }
 
 /**
@@ -961,7 +982,8 @@ async function handleProjectUpdated(event: ProjectUpdatedEvent): Promise<void> {
     });
 
     // Format changes with database lookups
-    const formattedChanges = await formatChanges(db, payload.changes || {}, tenantId);
+    const changeItems = await resolveChangeItems(db, payload.changes || {}, tenantId);
+    const formattedChanges = renderChangeItemsHtml(changeItems);
 
     // Log the formatted changes
     logger.info('[ProjectEmailSubscriber] Formatted changes:', {
@@ -988,6 +1010,7 @@ async function handleProjectUpdated(event: ProjectUpdatedEvent): Promise<void> {
         manager: project.manager_first_name && project.manager_last_name ?
           `${project.manager_first_name} ${project.manager_last_name}` : 'Unassigned',
         changes: formattedChanges,
+        changeItems,
         updatedBy: updater ? `${updater.first_name} ${updater.last_name}` : updaterUserId,
         url,
         client: project.client_name || 'No Client'
@@ -1129,7 +1152,8 @@ async function handleProjectClosed(event: ProjectClosedEvent): Promise<void> {
     const closedDescriptionHtml = closedDescriptionFormatting ? closedDescriptionFormatting.html : '';
 
     const { internalUrl, portalUrl } = await resolveProjectLinks(db, tenantId, project.project_id);
-    const formattedClosedChanges = await formatChanges(db, payload.changes || {}, tenantId);
+    const closedChangeItems = await resolveChangeItems(db, payload.changes || {}, tenantId);
+    const formattedClosedChanges = renderChangeItemsHtml(closedChangeItems);
     const closedByValue = await resolveValue(db, 'closed_by', closedByUserId, tenantId);
     const closedAtValue = new Date().toISOString();
     const buildContext = (url: string) => ({
@@ -1145,6 +1169,7 @@ async function handleProjectClosed(event: ProjectClosedEvent): Promise<void> {
         startDate: project.start_date,
         endDate: project.end_date,
         changes: formattedClosedChanges,
+        changeItems: closedChangeItems,
         closedBy: closedByValue,
         closedAt: closedAtValue,
         url,
@@ -1456,9 +1481,9 @@ async function handleProjectTaskAssigned(event: ProjectTaskAssignedEvent): Promi
 }
 
 /**
- * Handle task comment added events
+ * Handle task comment added events. Returns the addresses the comment's email reached.
  */
-async function handleTaskCommentAdded(event: TaskCommentAddedEvent): Promise<void> {
+async function handleTaskCommentAdded(event: TaskCommentAddedEvent): Promise<Set<string> | undefined> {
   const { payload } = event;
   const { tenantId, taskId, projectId, userId, commentContent } = payload;
 
@@ -1574,16 +1599,20 @@ async function handleTaskCommentAdded(event: TaskCommentAddedEvent): Promise<voi
           customerUsers: assignees.map((a) => ({ kind: 'customer_user' as const, principalId: a.user_id, email: a.email })),
         })
       : null;
+    const admittedAssigneeIds = new Set(await filterRecipientsWhoCanReadProject(
+      db, tenantId, task.project_id, assignees.map((assignee) => assignee.user_id),
+    ));
 
     // Send email to each assignee (excluding the comment author)
+    const reachedEmails = new Set<string>();
     for (const assignee of assignees) {
-      if (assignee.user_id === userId) {
+      if (assignee.user_id === userId || !admittedAssigneeIds.has(assignee.user_id)) {
         continue;
       }
       const planned = recipients?.find((r) => r.principalId === assignee.user_id);
       if (recipients && !planned) continue;
 
-      await sendNotificationIfEnabled({
+      const sent = await sendNotificationIfEnabled({
         tenantId,
         to: assignee.email,
         subject: `New Comment on Task: ${task.task_name}`,
@@ -1592,8 +1621,10 @@ async function handleTaskCommentAdded(event: TaskCommentAddedEvent): Promise<voi
         replyContext,
         ...(planned ? { delivery: taskCommentDelivery(payload.taskCommentId, planned) } : {}),
       }, 'Task Comment Added', assignee.user_id);
+      if (sent) reachedEmails.add(normalizeRecipientEmail(assignee.email));
     }
 
+    return reachedEmails;
   } catch (error) {
     logger.error('[ProjectEmailSubscriber] Error handling task comment added event:', {
       error,
@@ -1603,6 +1634,68 @@ async function handleTaskCommentAdded(event: TaskCommentAddedEvent): Promise<voi
     throw error;
   }
 }
+
+/**
+ * Emails the internal users mentioned by name in a new task comment (`@everyone` is in-app only),
+ * except those its standard email already reached. Best-effort: a failure is logged and never
+ * reaches the event handler, because a rethrow would redeliver the event and repeat those emails.
+ */
+async function sendTaskCommentMentionEmails(
+  event: TaskCommentAddedEvent,
+  reachedEmails: ReadonlySet<string>,
+): Promise<void> {
+  const { tenantId, taskId, userId, taskCommentId, commentContent } = event.payload;
+  try {
+    const mentionedIds = individualMentionIds(extractMentionUserIds(commentContent)).filter((id) => id !== userId);
+    if (mentionedIds.length === 0) return;
+
+    const { knex: db } = await createTenantKnex(tenantId);
+    const scopedDb = tenantDb(db, tenantId);
+    const taskQuery = scopedDb.table('project_tasks as t')
+      .select({ task_id: 't.task_id', task_name: 't.task_name', phase_id: 't.phase_id', project_name: 'p.project_name', project_id: 'p.project_id' });
+    scopedDb.tenantJoin(taskQuery, 'project_phases as ph', 'ph.phase_id', 't.phase_id', { type: 'left' });
+    scopedDb.tenantJoin(taskQuery, 'projects as p', 'p.project_id', 'ph.project_id', {
+      type: 'left',
+      rootTenantColumn: 'ph.tenant',
+    });
+    const task = await taskQuery.where('t.task_id', taskId).first();
+    if (!task) {
+      logger.warn('[ProjectEmailSubscriber] Skipping mention emails; task not found', { eventId: event.id, tenantId, taskId });
+      return;
+    }
+
+    const batch = await prefetchMentionRecipients(db, tenantId, mentionedIds);
+    const unreachedIds = mentionedIds.filter((id) => {
+      const target = batch.forUser(id);
+      return target && !reachedEmails.has(normalizeRecipientEmail(target.email));
+    });
+    // Same project-read admission as the in-app mention.
+    const recipients = await filterRecipientsWhoCanReadProject(db, tenantId, task.project_id, unreachedIds);
+    if (recipients.length === 0) return;
+
+    const author = await scopedDb.table('users').select('first_name', 'last_name').where({ user_id: userId }).first();
+    const { internalUrl } = await resolveNotificationLinks(db, tenantId, {
+      type: 'project_task',
+      projectId: task.project_id,
+      taskId,
+      phaseId: task.phase_id,
+      taskCommentId,
+    });
+    await deliverUserMentionEmails(db, tenantId, recipients, {
+      authorName: author ? `${author.first_name} ${author.last_name}` : 'Someone',
+      entityType: 'task comment',
+      entityName: task.task_name,
+      contextName: task.project_name,
+      url: internalUrl,
+      mailClass: 'project',
+      entityId: task.task_id,
+    }, batch, await renderMentionComment(db, tenantId, commentContent));
+  } catch (error) {
+    logger.error('[ProjectEmailSubscriber] Mention emails failed', { eventId: event.id, tenantId, taskId, error });
+  }
+}
+
+export const projectEmailSubscriberTestHarness = { handleTaskCommentAdded, handleProjectEvent };
 
 /**
  * Handle all project events
@@ -1641,9 +1734,12 @@ async function handleProjectEvent(event: BaseEvent): Promise<void> {
     case 'PROJECT_TASK_ASSIGNED':
       await handleProjectTaskAssigned(validatedEvent as ProjectTaskAssignedEvent);
       break;
-    case 'TASK_COMMENT_ADDED':
-      await handleTaskCommentAdded(validatedEvent as TaskCommentAddedEvent);
+    case 'TASK_COMMENT_ADDED': {
+      const commentEvent = validatedEvent as TaskCommentAddedEvent;
+      const reachedEmails = await handleTaskCommentAdded(commentEvent);
+      if (reachedEmails) await sendTaskCommentMentionEmails(commentEvent, reachedEmails);
       break;
+    }
     case 'PROJECT_MILESTONE_READY':
       await handleProjectBillingNotificationEmail(validatedEvent as ProjectMilestoneReadyEvent);
       break;

@@ -8,17 +8,21 @@ function readControllerSource(): string {
 }
 
 describe('Quote controller authorization parity contract', () => {
-  it('T037: applies quote parent-read narrowing before quote-scoped reads and mutations', () => {
+  it('T017 admits mutations in the service under the actual action and keeps controller reads projected', () => {
     const source = readControllerSource();
-
+    const service = fs.readFileSync(path.resolve(__dirname, '../../../lib/api/services/QuoteService.ts'), 'utf8');
     expect(source).toContain('private async assertQuoteReadAllowed(');
-    expect(source).toContain("resource: 'billing'");
-    expect(source).toContain('const quote = await this.assertQuoteReadAllowed(apiRequest, id);');
-    expect(source).toContain('await this.assertQuoteReadAllowed(apiRequest, id, knex);');
-    expect(source).toContain('await this.assertQuoteReadAllowed(apiRequest, quoteId, knex);');
-    expect(source).toContain('const existingQuote = await this.assertQuoteReadAllowed(apiRequest, id, knex);');
-    expect(source).toContain('await this.assertQuoteApproveAllowed(apiRequest, existingQuote as Record<string, any>);');
-    expect(source).toContain('update() {');
-    expect(source).toContain('delete() {');
+    expect(source).toContain('private async projectMutationResponse(');
+    for (const name of ['update', 'delete', 'addItem', 'updateItem', 'deleteItem', 'reorderItems', 'send',
+      'resend', 'remind', 'submitForApproval', 'approve', 'requestChanges', 'cancel', 'archive', 'createRevision', 'convert']) {
+      const start = source.indexOf(`  ${name}() {`);
+      expect(start).toBeGreaterThanOrEqual(0);
+      const next = source.slice(start + 1).search(/^  \w+\(\) \{/m);
+      expect(source.slice(start, next < 0 ? undefined : start + next + 1)).not.toContain('assertQuoteReadAllowed(');
+    }
+    expect(service).toContain("authorizeLockedQuote(trx, context, 'delete'");
+    expect(service).toContain("authorizeLockedQuote(trx, context, 'convert'");
+    expect(service).toContain('runQuoteLifecycleCommand(knex');
+    expect(service).toContain('createQuoteActionAuthorizer(trx, subject');
   });
 });

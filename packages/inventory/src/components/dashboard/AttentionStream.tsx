@@ -12,7 +12,7 @@ import type {
   AttentionItem,
   AttentionKind,
 } from '../../actions/inventoryDashboardActions';
-import { AgePill, Dot, count, shortDate, useCurrencyFormat, type CurrencyFormat } from './shared';
+import { AgePill, Dot, count, shortCalendarDate, shortDate, useCurrencyFormat, type CurrencyFormat } from './shared';
 
 type Filter = 'all' | AttentionCategory;
 
@@ -90,6 +90,9 @@ function kindLabel(item: AttentionItem, t: ReturnType<typeof useTranslation>['t'
     ghost_tech: t('dashboard.attention.kind.ghost', 'ghost usage'),
     rma_vendor: t('dashboard.attention.kind.rmaAging', 'rma aging'),
     rma_client: t('dashboard.attention.kind.rmaClient', 'replacement'),
+    rma_vendor_return: paramNumber(item, 'overdue_days') > 0
+      ? t('dashboard.attention.kind.rmaVendorReturnOverdue', 'overdue vendor return')
+      : t('dashboard.attention.kind.rmaVendorReturnApproaching', 'vendor return due soon'),
     price_creep_so: t('dashboard.attention.kind.priceCreep', 'price creep'),
     price_creep_quotes: t('dashboard.attention.kind.priceCreep', 'price creep'),
     price_creep_bill: t('dashboard.attention.kind.billCreep', 'bill creep'),
@@ -144,6 +147,16 @@ function rowFact(item: AttentionItem, t: ReturnType<typeof useTranslation>['t'])
       });
     case 'rma_client':
       return t('dashboard.attention.fact.rmaClient', 'replacement unit still owed');
+    case 'rma_vendor_return':
+      return paramNumber(item, 'overdue_days') > 0
+        ? t('dashboard.attention.fact.rmaVendorReturnOverdue', 'vendor return due {{date}} — {{days}}d overdue', {
+            date: shortCalendarDate(param(item, 'return_by')),
+            days: paramNumber(item, 'overdue_days'),
+          })
+        : t('dashboard.attention.fact.rmaVendorReturnApproaching', 'vendor return due {{date}} — {{days}}d remaining', {
+            date: shortCalendarDate(param(item, 'return_by')),
+            days: paramNumber(item, 'days_until_due'),
+          });
     case 'price_creep_so':
       return t('dashboard.attention.fact.priceCreepSo', 'still priced at old cost');
     case 'price_creep_quotes':
@@ -223,6 +236,10 @@ function rowMeta(item: AttentionItem, t: ReturnType<typeof useTranslation>['t'])
         service: param(item, 'service_name'),
         days: paramNumber(item, 'days_remaining'),
       });
+    case 'rma_vendor_return':
+      return t('dashboard.attention.meta.rmaVendorReturn', '{{ref}} · vendor return deadline', {
+        ref: param(item, 'rma_reference') || item.name || t('dashboard.attention.refFallback', 'RMA'),
+      });
     case 'price_creep_so':
       return t('dashboard.attention.meta.priceCreepSo', '{{so}} · margin exposure if fulfilled as-is', {
         so: param(item, 'so_number'),
@@ -233,7 +250,7 @@ function rowMeta(item: AttentionItem, t: ReturnType<typeof useTranslation>['t'])
       });
     case 'price_creep_bill':
       return t('dashboard.attention.meta.priceCreepBill', '{{bill}} · flagged vs matching PO', {
-        bill: param(item, 'bill_number') || t('dashboard.attention.refFallback', 'bill'),
+        bill: param(item, 'bill_number') || t('features/inventory:dashboard.attention.refFallback', 'RMA'),
       });
     case 'bills_overdue':
       return t('dashboard.attention.meta.billsOverdue', 'oldest overdue {{days}}d', { days: item.age_days ?? 0 });
@@ -320,6 +337,7 @@ function RowIcon({ item }: { item: AttentionItem }) {
       return <Truck className={cls} />;
     case 'rma_vendor':
     case 'rma_client':
+    case 'rma_vendor_return':
       return <RotateCcw className={cls} />;
     case 'count_approval':
       return <ListChecks className={cls} />;
@@ -342,13 +360,13 @@ function AttentionRow({ item }: { item: AttentionItem }) {
   return (
     <div
       id={`inventory-dashboard-attention-row-${item.id}`}
-      className="grid grid-cols-[auto_1fr_auto] gap-3 border-t border-[rgb(var(--color-border-100))] px-4 py-3 transition-colors hover:bg-[rgb(var(--color-primary-50)/0.45)] md:grid-cols-[auto_1fr_auto_auto]"
+      className="grid grid-cols-[auto_1fr_auto] gap-block border-t border-[rgb(var(--color-border-100))] px-tile-x py-tile-y transition-colors hover:bg-[rgb(var(--color-primary-50)/0.45)] md:grid-cols-[auto_1fr_auto_auto]"
     >
-      <div className="pt-4">
+      <div className="pt-block">
         <Dot tone={item.band === 'red' ? 'red' : item.band === 'amber' ? 'amber' : 'info'} />
       </div>
       <div className="min-w-0">
-        <div className="mb-1.5 flex min-w-0 items-center gap-2">
+        <div className="mb-1.5 flex min-w-0 items-center gap-toolbar">
           <span className={cn('inline-flex flex-shrink-0 items-center gap-1 rounded-md px-2 py-0.5 text-[10px] font-semibold lowercase', chipTone[item.category])}>
             <RowIcon item={item} />
             {kindLabel(item, t)}
@@ -374,10 +392,10 @@ function AttentionRow({ item }: { item: AttentionItem }) {
             rowFact(item, t)
           )}
         </div>
-        <div className="mt-1 truncate text-xs text-[rgb(var(--color-text-500))]">{rowMeta(item, t)}</div>
+        <div className="mt-fact truncate text-xs text-[rgb(var(--color-text-500))]">{rowMeta(item, t)}</div>
       </div>
       <div className="min-w-[72px] flex-shrink-0 text-right">
-        <div className={cn('font-mono text-sm font-medium text-[rgb(var(--color-text-900))]', rowMetric.hot && 'text-red-600 dark:text-red-400')}>
+        <div className={cn('tabular-nums text-sm font-medium text-[rgb(var(--color-text-900))]', rowMetric.hot && 'text-red-600 dark:text-red-400')}>
           {rowMetric.main}
         </div>
         {rowMetric.sub ? <div className="mt-0.5 text-[11px] text-[rgb(var(--color-text-500))]">{rowMetric.sub}</div> : null}
@@ -410,8 +428,8 @@ export function AttentionStream({ items, urgentCount }: AttentionStreamProps) {
   return (
     <BentoTile id="inventory-dashboard-attention-stream" className="min-w-0" title={undefined}>
       <div className="flex flex-col">
-        <div className="flex flex-col gap-3 pb-3 sm:flex-row sm:items-start sm:justify-between">
-          <div className="flex min-w-0 items-center gap-2">
+        <div className="flex flex-col gap-toolbar pb-block sm:flex-row sm:items-start sm:justify-between">
+          <div className="flex min-w-0 items-center gap-toolbar">
             <AlertTriangle className="h-4 w-4 flex-shrink-0 text-red-500" />
             <h2 className="truncate text-sm font-semibold text-[rgb(var(--color-text-800))]">
               {t('dashboard.attention.title', 'Needs attention')}
@@ -443,7 +461,7 @@ export function AttentionStream({ items, urgentCount }: AttentionStreamProps) {
         </div>
 
         {filtered.length === 0 ? (
-          <div id="inventory-dashboard-attention-empty" className="border-t border-[rgb(var(--color-border-100))] py-8 text-center text-sm text-[rgb(var(--color-text-400))]">
+          <div id="inventory-dashboard-attention-empty" className="border-t border-[rgb(var(--color-border-100))] p-empty text-center text-sm text-[rgb(var(--color-text-400))]">
             {t('dashboard.attention.allClear', 'All clear — nothing needs attention right now.')}
           </div>
         ) : (
@@ -452,7 +470,7 @@ export function AttentionStream({ items, urgentCount }: AttentionStreamProps) {
             if (rows.length === 0) return null;
             return (
               <section key={band} id={`inventory-dashboard-attention-band-${band}`}>
-                <div className="flex items-center gap-2 border-t border-[rgb(var(--color-border-100))] px-4 py-2">
+                <div className="flex items-center gap-toolbar border-t border-[rgb(var(--color-border-100))] px-tile-x py-2">
                   <Dot tone={band === 'red' ? 'red' : band === 'amber' ? 'amber' : 'info'} />
                   <div className="text-[10px] font-semibold uppercase tracking-wider text-[rgb(var(--color-text-500))]">
                     {bandLabel(band, t)}
@@ -470,7 +488,7 @@ export function AttentionStream({ items, urgentCount }: AttentionStreamProps) {
           })
         )}
 
-        <div className="flex flex-col gap-2 border-t border-[rgb(var(--color-border-100))] px-4 py-3 text-xs text-[rgb(var(--color-text-500))] sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-toolbar border-t border-[rgb(var(--color-border-100))] px-tile-x py-tile-y text-xs text-[rgb(var(--color-text-500))] sm:flex-row sm:items-center sm:justify-between">
           <span>{t('dashboard.attention.footer', 'Ranked by dollar + customer impact · refreshed just now')}</span>
           <AgePill days={null} />
         </div>

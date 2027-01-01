@@ -99,15 +99,20 @@ vi.mock('@alga-psa/shared/lib/ticketCommentAttachments', () => ({
   persistCommentPublication: vi.fn(async () => undefined),
   reconcileCommentAttachments: vi.fn(async () => undefined),
 }));
-vi.mock('../lib/clientPortalVisibility.server', () => ({
+vi.mock('@alga-psa/authorization/portal/visibility.server', () => ({
   getClientContactVisibilityContext: async (_trx: unknown, _tenant: string, contactId: string) => {
     const ctx = visibilityByContact[contactId];
     if (!ctx) throw new Error('visibility unresolved');
     return ctx;
   },
 }));
-vi.mock('@alga-psa/authorization/bundles/service', () => ({
+vi.mock('@alga-psa/authorization/bundles/service', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@alga-psa/authorization/bundles/service')>()),
   resolveBundleNarrowingRulesForEvaluation: vi.fn(async () => []),
+  authorizationEvaluationSnapshotQuery: vi.fn(() => ({ as: () => null })),
+  loadAuthorizationEvaluationSnapshot: vi.fn(async () => ({
+    roleIds: [], teamIds: [], managedUserIds: [], rules: [],
+  })),
 }));
 
 import { persistCommentPublication } from '@alga-psa/shared/lib/ticketCommentAttachments';
@@ -123,7 +128,7 @@ function clientUser(overrides: Record<string, unknown> = {}) {
 const internalUser = { user_id: 'internal-1', user_type: 'internal', tenant: 'tenant-1', roles: [{ role_id: 'r' }] };
 const visibility = () => ({
   effectiveTicketScope: 'contact', ticketScope: 'contact', contactId: 'contact-1', clientId: 'client-1',
-  visibleBoardIds: ['board-1'], grantedTicketProfileIds: [], isClientAdmin: false, visibilityGroupId: 'group-1',
+  visibleBoardIds: ['board-1'], grantedTicketProfileIds: [], isClientAdmin: false, visibilityGroupIds: ['group-1'],
 });
 const ticket = (overrides: Record<string, unknown> = {}) => ({
   ticket_id: 'ticket-1', tenant: 'tenant-1', client_id: 'client-1', board_id: 'board-1',

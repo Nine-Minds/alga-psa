@@ -1,19 +1,23 @@
 'use client';
 
-import React, { useState, useCallback, useEffect } from 'react';
+import React, { useState, useCallback, useEffect, useRef } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
 import { Input } from '@alga-psa/ui/components/Input';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { Label } from '@alga-psa/ui/components/Label';
 import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
-import { Dialog } from '@alga-psa/ui/components/Dialog';
+import { Dialog, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import SearchableSelect from '@alga-psa/ui/components/SearchableSelect';
 import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
-import { useQuickAddClient } from '@alga-psa/ui/context';
+import { useClientPickerSearch, useQuickAddClient } from '@alga-psa/ui/context';
 import { Badge, type BadgeVariant } from '@alga-psa/ui/components/Badge';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import {
@@ -23,6 +27,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@alga-psa/ui/components/DropdownMenu';
+import { ListPage, ListPageHeading } from '@alga-psa/ui/components/ListToolbar';
 import { ChevronDown, MoreHorizontal, RotateCcw, Trash2 } from 'lucide-react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { usePageCreateShortcut, useDialogSubmitShortcut } from '@alga-psa/ui/keyboard-shortcuts';
@@ -58,6 +63,9 @@ import {
   type FulfillAndInvoiceFn,
   type GenerateInvoiceFn,
 } from './SalesOrderDetail';
+import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
+import { linkFilter } from '@alga-psa/ui/components/ListFilters';
+import { useListController } from '@alga-psa/ui/hooks/useListController';
 
 /**
  * The Sales Order document types a user can download. All three render from the same SO data;
@@ -199,8 +207,6 @@ export interface SalesOrdersManagerProps {
   loadErrorMessage?: string;
   /** Active stock locations for the fulfill dialog's source selector. */
   locations?: IStockLocation[];
-  /** Clients for the create-SO client picker. */
-  clients?: IClient[];
   /** Sellable services/products for the line-item picker (fetched by the page from billing). */
   services?: SalesOrderServiceOption[];
   /** Billing-owned actions passed from the page (billing → inventory dependency). */
@@ -219,7 +225,6 @@ export function SalesOrdersManager({
   initialSos,
   loadErrorMessage,
   locations = [],
-  clients = [],
   services = [],
   fulfillAndInvoice,
   generateInvoice,
@@ -232,8 +237,6 @@ export function SalesOrdersManager({
   const searchParams = useSearchParams();
   const { t } = useTranslation('features/inventory');
   const { renderQuickAddClient } = useQuickAddClient();
-  const attentionFilter = searchParams?.get('attention');
-  const showInvoiceableOnly = attentionFilter === 'invoiceable';
   const requestedServiceId = searchParams?.get('service_id') || null;
   const createRequested = searchParams?.get('create') === '1';
   const INVOICE_MODE_OPTIONS: { value: SalesOrderInvoiceMode; label: string }[] = [
@@ -261,9 +264,9 @@ export function SalesOrdersManager({
   );
   const requestedService = requestedServiceId ? serviceById.get(requestedServiceId) : undefined;
   const documentLabels: Record<string, string> = {
-    'sales-order': t('salesOrders.documents.salesOrder', 'Order Confirmation'),
-    'packing-slip': t('salesOrders.documents.packingSlip', 'Packing Slip'),
-    'pick-list': t('salesOrders.documents.pickList', 'Pick List'),
+    'sales-order': t('salesOrders.documents.salesOrder', 'Order confirmation'),
+    'packing-slip': t('salesOrders.documents.packingSlip', 'Packing slip'),
+    'pick-list': t('salesOrders.documents.pickList', 'Pick list'),
   };
   const statusLabel = (status: string): string => {
     switch (status) {
@@ -288,7 +291,6 @@ export function SalesOrdersManager({
   const [sos, setSos] = useState<ISalesOrder[]>(initialSos || []);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [form, setForm] = useState<FormState>(emptyForm());
-  const [clientOptions, setClientOptions] = useState<IClient[]>(clients);
   const [clientFilterState, setClientFilterState] = useState<'all' | 'active' | 'inactive'>('active');
   const [clientTypeFilter, setClientTypeFilter] = useState<'all' | 'company' | 'individual'>('all');
   const [isQuickAddClientOpen, setIsQuickAddClientOpen] = useState(false);
@@ -301,9 +303,27 @@ export function SalesOrdersManager({
   // every action button disables while any mutation is pending.
   const [busy, setBusy] = useState<string | null>(null);
 
+  // Both filters are set by links alone. With `create` the service is what the new order starts with.
+  const list = useListController({
+    id: 'sales-orders',
+    filters: [
+      {
+        ...linkFilter({ key: 'attention', text: t('salesOrders.filters.invoiceable', 'Fulfilled, not invoiced') }),
+        parse: ([raw]) => (raw === 'invoiceable' ? raw : undefined),
+      },
+      ...(createRequested ? [] : [linkFilter({
+        key: 'service_id',
+        text: t('salesOrders.filters.kit', 'Kit: {{kit}}', { kit: requestedService?.service_name || requestedServiceId }),
+      })]),
+    ],
+    rows: sos,
+    match: (so, { values }) => !values.attention || asNumber(so.invoiceable_amount) > 0,
+  });
+  const listedServiceId = list.query.values.service_id || undefined;
+
   const reload = useCallback(async () => {
     try {
-      const result = await listSalesOrders({});
+      const result = await listSalesOrders({ serviceId: listedServiceId });
       if (isReturnedActionError(result)) {
         toast.error(getErrorMessage(result));
         return;
@@ -313,7 +333,15 @@ export function SalesOrdersManager({
       console.error(e);
       toast.error(t('salesOrders.loadError', 'Failed to load sales orders'));
     }
-  }, [t]);
+  }, [t, listedServiceId]);
+
+  // The page came with the orders of the service in its address.
+  const loadedServiceId = useRef(listedServiceId);
+  useEffect(() => {
+    if (loadedServiceId.current === listedServiceId) return;
+    loadedServiceId.current = listedServiceId;
+    void reload();
+  }, [listedServiceId, reload]);
 
   useEffect(() => {
     if (loadErrorMessage) {
@@ -329,12 +357,29 @@ export function SalesOrdersManager({
 
   // Currency is a property of who you bill, not a per-order choice: derive it from the picked
   // client and render it read-only (falling back to the tenant default when the client has none).
+  // The picker searches on the server and never holds the client list, so the picked client's currency
+  // is read by id through the shell's searcher; a created client already carries it.
+  const { searchClients } = useClientPickerSearch();
+  const latestPickedClientRef = useRef<string | null>(null);
   const onClientSelect = (clientId: string | null, createdClient?: IClient) => {
-    const picked = createdClient ?? (clientId
-      ? clientOptions.find((client) => client.client_id === clientId)
-      : undefined);
-    const nextCurrency = picked?.default_currency_code || (clientId ? defaultCurrencyCode : '');
-    setForm((f) => ({
+    latestPickedClientRef.current = clientId;
+    if (!clientId || createdClient) {
+      applyClientCurrency(clientId, createdClient?.default_currency_code || (clientId ? defaultCurrencyCode : ''));
+      return;
+    }
+    // Until the lookup answers the order sits on the tenant currency, the same fallback as a client with none.
+    applyClientCurrency(clientId, defaultCurrencyCode);
+    searchClients?.({ ids: [clientId], status: 'all' })
+      .then(({ clients }) => {
+        if (latestPickedClientRef.current !== clientId) return;
+        const currency = clients.find((client) => client.client_id === clientId)?.default_currency_code;
+        applyClientCurrency(clientId, currency || defaultCurrencyCode);
+      })
+      .catch(() => undefined);
+  };
+
+  const applyClientCurrency = (clientId: string | null, nextCurrency: string) => {
+    setForm((f) => (f.client_id === (clientId ?? '') && f.currency_code === nextCurrency) ? f : ({
       ...f,
       client_id: clientId ?? '',
       currency_code: nextCurrency,
@@ -554,19 +599,11 @@ export function SalesOrdersManager({
     }
   };
 
-  const visibleSos = React.useMemo(
-    () => sos.filter((so) => !showInvoiceableOnly || asNumber(so.invoiceable_amount) > 0),
-    [sos, showInvoiceableOnly],
-  );
-
-  const clearAttentionFilter = () => {
-    router.push('/msp/inventory/sales-orders');
-  };
-
   const columns: ColumnDefinition<ISalesOrder>[] = [
     {
-      title: t('salesOrders.columns.soNumber', 'SO Number'),
+      title: t('salesOrders.columns.soNumber', 'SO number'),
       dataIndex: 'so_number',
+      kind: 'identifier',
       render: (_: any, rec: ISalesOrder) => (
         <button
           id={`view-so-${rec.so_id}`}
@@ -581,11 +618,15 @@ export function SalesOrdersManager({
     {
       title: t('salesOrders.columns.client', 'Client'),
       dataIndex: 'client_name',
+      kind: 'text',
+      keep: 1,
       render: (_: any, rec: ISalesOrder) => rec.client_name?.trim() || rec.client_id,
     },
     {
       title: t('salesOrders.columns.amount', 'Amount'),
       dataIndex: 'total_amount',
+      kind: 'number',
+      keep: 3,
       headerClassName: NUM_HEADER,
       cellClassName: `${NUM_CELL} font-medium text-gray-900`,
       render: (_: any, rec: ISalesOrder) => money(rec.total_amount, rec.currency_code),
@@ -593,6 +634,8 @@ export function SalesOrdersManager({
     {
       title: t('salesOrders.columns.fulfillment', 'Fulfillment'),
       dataIndex: 'quantity_fulfilled_total',
+      kind: 'status',
+      keep: 4,
       headerClassName: NUM_HEADER,
       cellClassName: NUM_CELL,
       render: (_: any, rec: ISalesOrder) => {
@@ -600,7 +643,7 @@ export function SalesOrdersManager({
         const fulfilled = asNumber(rec.quantity_fulfilled_total);
         if (ordered <= 0) return t('common.emptyValue', '—');
         return (
-          <div className="flex items-center justify-end gap-2">
+          <div className="flex items-center justify-end gap-toolbar">
             <span>{fulfilled} / {ordered}</span>
             {asNumber(rec.drop_ship_line_count) > 0 && (
               <Badge variant="info" size="sm">
@@ -614,13 +657,15 @@ export function SalesOrdersManager({
     {
       title: t('salesOrders.columns.invoiceable', 'Invoiceable'),
       dataIndex: 'invoiceable_amount',
+      kind: 'status',
+      keep: 5,
       headerClassName: NUM_HEADER,
       cellClassName: NUM_CELL,
       render: (_: any, rec: ISalesOrder) => {
         const amount = asNumber(rec.invoiceable_amount);
         if (amount <= 0) return t('common.emptyValue', '—');
         return (
-          <div className="flex items-center justify-end gap-2">
+          <div className="flex items-center justify-end gap-toolbar">
             <span className="font-medium text-gray-900">{money(amount, rec.currency_code)}</span>
             <Badge variant="success" size="sm">
               {t('salesOrders.badges.readyToInvoice', 'Ready')}
@@ -632,6 +677,8 @@ export function SalesOrdersManager({
     {
       title: t('common.status', 'Status'),
       dataIndex: 'status',
+      kind: 'status',
+      keep: 2,
       render: (value: any) => {
         const variant = STATUS_VARIANTS[value] ?? ('secondary' as BadgeVariant);
         return (
@@ -641,14 +688,17 @@ export function SalesOrdersManager({
         );
       },
     },
-    { title: t('salesOrders.columns.invoiceMode', 'Invoice Mode'), dataIndex: 'invoice_mode' },
-    { title: t('salesOrders.columns.currency', 'Currency'), dataIndex: 'currency_code' },
+    { title: t('salesOrders.columns.invoiceMode', 'Invoice mode'), dataIndex: 'invoice_mode', kind: 'text', keep: 6 },
+    { title: t('salesOrders.columns.currency', 'Currency'), dataIndex: 'currency_code', kind: 'identifier', keep: 7 },
     {
       title: t('common.actions', 'Actions'),
       dataIndex: 'so_id',
-      width: '300px',
+      kind: 'actions',
+      keep: 'always',
+      // Row buttons cannot end in "…": wide enough for them in every language.
+      minWidth: '370px',
       render: (_: any, rec: ISalesOrder) => (
-        <div className="flex gap-2">
+        <div className="flex gap-toolbar">
           <Button
             id={`confirm-so-${rec.so_id}`}
             variant="soft"
@@ -731,54 +781,31 @@ export function SalesOrdersManager({
   ];
 
   return (
-    <div className="p-6 space-y-4" id="sales-orders-page">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-semibold">{t('salesOrders.title', 'Sales Orders')}</h1>
-        <Button id="sales-orders-add-button" onClick={openCreate}>
-          {t('salesOrders.addSalesOrder', 'Add Sales Order')}
-        </Button>
-      </div>
+    <ListPage edge="shell" id="sales-orders-page">
+      <ListPageHeading
+        title={t('salesOrders.title', 'Sales orders')}
+        actions={
+          <CreateButton id="sales-orders-add-button" onClick={openCreate} label={t('salesOrders.newSalesOrder', 'New sales order')} />
+        }
+      />
 
-      {showInvoiceableOnly && (
-        <div className="flex items-center gap-3 rounded-md border border-amber-200 bg-amber-50 px-3 py-2">
-          <span className="text-sm text-amber-900">
-            {t('salesOrders.filters.invoiceableActive', 'Showing sales orders with fulfilled, uninvoiced items.')}
-          </span>
-          <Button id="sales-orders-clear-attention-filter" variant="link" size="sm" onClick={clearAttentionFilter}>
-            {t('common.clear', 'Clear')}
-          </Button>
-        </div>
-      )}
+      {list.isFiltered && <ListFilterToolbar controller={list} className="mb-block" />}
 
-      {requestedServiceId && !createRequested && (
-        <div className="flex items-center gap-3 rounded-md border border-[rgb(var(--color-primary-200))] bg-[rgb(var(--color-primary-50))] px-3 py-2">
-          <span className="text-sm text-[rgb(var(--color-text-800))]">
-            {t('salesOrders.filters.kitUsageActive', 'Showing sales orders using {{kit}}.', {
-              kit: requestedService?.service_name || requestedServiceId,
-            })}
-          </span>
-          <Button id="sales-orders-clear-service-filter" variant="link" size="sm" onClick={clearAttentionFilter}>
-            {t('common.clear', 'Clear')}
-          </Button>
-        </div>
-      )}
-
-      <DataTable id="sales-orders-table" data={visibleSos} columns={columns} />
+      <DataTable id="sales-orders-table" data={list.rows} columns={columns} {...list.paging} />
 
       <Dialog
         isOpen={dialogOpen}
         onClose={() => setDialogOpen(false)}
-        title={t('salesOrders.addSalesOrder', 'Add Sales Order')}
+        title={t('salesOrders.addSalesOrder', 'Add sales order')}
         id="sales-order-dialog"
       >
-        <div className="space-y-4 p-1">
+        <div className="space-y-field">
           {/* Order details — who it's for (currency follows from that) and their reference. */}
-          <div className="grid grid-cols-2 gap-3 items-start">
-            <div className="space-y-1">
+          <div className="grid grid-cols-2 gap-field items-start">
+            <div className="space-y-label">
               <label className="block text-sm font-medium">{t('salesOrders.columns.client', 'Client')}</label>
               <ClientPicker
                 id="sales-order-client"
-                clients={clientOptions}
                 selectedClientId={form.client_id || null}
                 onSelect={onClientSelect}
                 filterState={clientFilterState}
@@ -788,19 +815,19 @@ export function SalesOrdersManager({
                 onAddNew={() => setIsQuickAddClientOpen(true)}
               />
             </div>
-            <div className="space-y-1">
+            <div className="space-y-label">
               <label className="block text-sm font-medium">{t('salesOrders.columns.currency', 'Currency')}</label>
               {/* Read-only: currency is a property of who you bill, derived on client select. */}
               <div
                 id="sales-order-currency"
-                className="h-10 flex items-center rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] px-3 text-sm text-[rgb(var(--color-text-700))]"
+                className="h-control flex items-center rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] px-3 text-sm text-[rgb(var(--color-text-700))]"
               >
                 {form.currency_code || t('salesOrders.currencyFromClient', 'Set from client')}
               </div>
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 gap-field">
             <Input
               id="sales-order-client-po"
               label={t('salesOrders.fields.clientPoNumber', 'Client PO number')}
@@ -808,13 +835,12 @@ export function SalesOrdersManager({
               onChange={(e) => setForm({ ...form, client_po_number: e.target.value })}
             />
             <div>
-              <Label className="block mb-1" htmlFor="sales-order-expected-ship-date">
+              <Label className="block mb-label" htmlFor="sales-order-expected-ship-date">
                 {t('salesOrders.fields.expectedShipDate', 'Expected ship date')}
               </Label>
               <DatePicker
                 id="sales-order-expected-ship-date"
                 label={t('salesOrders.fields.expectedShipDate', 'Expected ship date')}
-                placeholder={t('salesOrders.fields.expectedShipDate', 'Expected ship date')}
                 clearable
                 className="w-full"
                 value={dateFromString(form.expected_ship_date)}
@@ -827,12 +853,10 @@ export function SalesOrdersManager({
           <div className="space-y-2">
             <div className="flex items-center justify-between">
               <label className="block text-sm font-medium">{t('salesOrders.fields.items', 'Items')}</label>
-              <Button id="sales-order-add-line" variant="outline" size="sm" onClick={addLine}>
-                {t('salesOrders.actions.addLine', 'Add Line')}
-              </Button>
+              <CreateButton id="sales-order-add-line" variant="outline" size="sm" onClick={addLine} label={t('salesOrders.actions.addLine', 'Add line')} />
             </div>
             {/* Column headers once, so each row carries inputs only. */}
-            <div className="flex gap-2 items-center text-xs font-medium text-gray-600">
+            <div className="flex gap-toolbar items-center text-xs font-medium text-gray-600">
               <div className="flex-1">{t('salesOrders.fields.service', 'Service')}</div>
               <div className="w-32">{t('salesOrders.fields.fulfillment', 'Fulfillment')}</div>
               <div className="w-20 text-right">{t('salesOrders.fields.qty', 'Qty')}</div>
@@ -842,12 +866,12 @@ export function SalesOrdersManager({
               <div className="w-8" />
             </div>
             {/* Keep the footer reachable when a large order pushes past the fold. */}
-            <div className="max-h-[22rem] overflow-y-auto space-y-2 pr-1">
+            <div className="max-h-[22rem] overflow-y-auto space-y-toolbar pr-1">
               {form.lines.map((line, idx) => {
                 const missingService = !line.service_id && Number(line.quantity_ordered) > 0;
                 const badQty = Boolean(line.service_id) && !(Number(line.quantity_ordered) > 0);
                 return (
-                  <div key={idx} className="flex gap-2 items-start" id={`sales-order-line-${idx}`}>
+                  <div key={idx} className="flex gap-toolbar items-start" id={`sales-order-line-${idx}`}>
                     <div className="flex-1">
                       <SearchableSelect
                         id={`sales-order-line-service-${idx}`}
@@ -861,7 +885,7 @@ export function SalesOrdersManager({
                         maxListHeight="250px"
                       />
                       {missingService && (
-                        <p className="mt-1 text-xs text-[rgb(var(--color-accent-500))]">
+                        <p className="mt-help text-xs text-[rgb(var(--color-accent-500))]">
                           {t('salesOrders.pickServiceForLine', 'Pick a service for this line.')}
                         </p>
                       )}
@@ -877,17 +901,16 @@ export function SalesOrdersManager({
                       />
                     </div>
                     <div className="w-20">
-                      <Input
+                      <NumericInput
                         id={`sales-order-line-qty-${idx}`}
-                        type="number"
-                        min="1"
-                        step="1"
                         className="text-right tabular-nums"
-                        value={line.quantity_ordered}
-                        onChange={(e) => setLine(idx, { quantity_ordered: e.target.value })}
+                        maxDecimals={0}
+                        min={1}
+                        value={textToNumber(line.quantity_ordered)}
+                        onChange={(value) => setLine(idx, { quantity_ordered: numberToText(value) })}
                       />
                       {badQty && (
-                        <p className="mt-1 text-xs text-[rgb(var(--color-accent-500))]">
+                        <p className="mt-help text-xs text-[rgb(var(--color-accent-500))]">
                           {t('salesOrders.qtyPositive', 'Must be > 0.')}
                         </p>
                       )}
@@ -905,7 +928,7 @@ export function SalesOrdersManager({
                         })}
                       />
                       {line.is_kit && (
-                        <div className="mt-1 flex items-start justify-between gap-2 text-xs">
+                        <div className="mt-1 flex items-start justify-between gap-toolbar text-xs">
                           <span className={line.price_overridden ? 'text-[rgb(var(--color-accent-600))]' : 'text-[rgb(var(--color-text-500))]'}>
                             {line.kit_currency && line.kit_currency.toUpperCase() !== currency.toUpperCase() && !line.price_overridden
                               ? t('salesOrders.kitPrice.currencyMismatch', 'Kit price is configured in {{kitCurrency}}. Enter a {{orderCurrency}} price for this sales order.', {
@@ -962,12 +985,12 @@ export function SalesOrdersManager({
           </div>
 
           {/* Billing & allocation — kept visible; helper text spells out the consequence. */}
-          <div className="space-y-3 rounded-md border border-[rgb(var(--color-border-200))] p-3">
+          <div className="space-y-field rounded-md border border-[rgb(var(--color-border-200))] p-tile">
             <label className="block text-sm font-medium">
               {t('salesOrders.billingAllocation', 'Billing & allocation')}
             </label>
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1">
+            <div className="grid grid-cols-2 gap-field">
+              <div className="space-y-fact">
                 <CustomSelect
                   id="sales-order-invoice-mode"
                   label={t('salesOrders.fields.invoiceMode', 'When to invoice')}
@@ -984,7 +1007,7 @@ export function SalesOrdersManager({
                   )}
                 </p>
               </div>
-              <div className="space-y-1">
+              <div className="space-y-fact">
                 <CustomSelect
                   id="sales-order-allocation-mode"
                   label={t('salesOrders.fields.allocationMode', 'How to allocate stock')}
@@ -1012,21 +1035,23 @@ export function SalesOrdersManager({
             onChange={(e) => setForm({ ...form, notes: e.target.value })}
           />
 
-          <div className="flex items-center justify-between border-t border-[rgb(var(--color-border-200))] pt-3">
+          <div className="flex items-center justify-between border-t border-[rgb(var(--color-border-200))] pt-field">
             <span className="text-sm text-gray-600">{t('salesOrders.total', 'Total')}</span>
             <span id="sales-order-total" className="text-base font-semibold tabular-nums">
               {money(totalMinor, currency)}
             </span>
           </div>
 
-          <div className="flex justify-end gap-2 pt-1">
-            <Button id="sales-order-cancel" variant="outline" onClick={() => setDialogOpen(false)}>
-              {t('common.cancel', 'Cancel')}
-            </Button>
-            <Button id="sales-order-save" onClick={save} disabled={!canSave}>
-              {saving ? t('common.saving', 'Saving…') : t('common.save', 'Save')}
-            </Button>
-          </div>
+          <DialogFooter>
+            <FormActions
+              id="sales-order"
+              mode="create"
+              isSaving={saving}
+              saveDisabled={!canSave}
+              onCancel={() => setDialogOpen(false)}
+              onSave={save}
+            />
+          </DialogFooter>
         </div>
       </Dialog>
 
@@ -1034,15 +1059,6 @@ export function SalesOrdersManager({
         open: isQuickAddClientOpen,
         onOpenChange: setIsQuickAddClientOpen,
         onClientAdded: (newClient) => {
-          setClientOptions((currentClients) => {
-            const existingIndex = currentClients.findIndex(
-              (client) => client.client_id === newClient.client_id,
-            );
-            if (existingIndex === -1) return [...currentClients, newClient];
-            const nextClients = [...currentClients];
-            nextClients[existingIndex] = newClient;
-            return nextClients;
-          });
           onClientSelect(newClient.client_id, newClient);
         },
         skipSuccessDialog: true,
@@ -1086,7 +1102,7 @@ export function SalesOrdersManager({
           emailTarget
             ? t(
                 'salesOrders.emailDialog.message',
-                "Email the Order Confirmation for {{number}} to the client's billing contact?",
+                "Email the Order confirmation for {{number}} to the client's billing contact?",
                 { number: emailTarget.so_number },
               )
             : ''
@@ -1095,6 +1111,6 @@ export function SalesOrdersManager({
         cancelLabel={t('common.cancel', 'Cancel')}
         isConfirming={emailing}
       />
-    </div>
+    </ListPage>
   );
 }

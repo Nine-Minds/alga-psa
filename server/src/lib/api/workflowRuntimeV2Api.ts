@@ -3,9 +3,11 @@ import { NextResponse } from 'next/server';
 import { ZodError } from 'zod';
 import type { IUserWithRoles } from '@alga-psa/types';
 import { runWithApiKeyUser } from '@alga-psa/auth';
+import { runWithWriteOrigin } from '@alga-psa/db/writeOrigin';
 import { authenticateApiKeyRequest } from 'server/src/lib/api/middleware/apiAuthMiddleware';
+import { apiWriteOrigin } from 'server/src/lib/api/middleware/apiWriteOrigin';
 
-type StatusError = Error & { status?: number; statusCode?: number; details?: unknown };
+type StatusError = Error & { status?: number; statusCode?: number; details?: unknown; retryAfterSeconds?: number };
 
 /**
  * Run a workflow-surface route action with dual authentication: browser/MSP
@@ -21,7 +23,7 @@ export async function runWorkflowV2RouteWithAuth<T>(req: NextRequest, fn: () => 
   }
   const apiRequest = await authenticateApiKeyRequest(req);
   const user = apiRequest.context!.user as unknown as IUserWithRoles;
-  return runWithApiKeyUser(user, fn);
+  return runWithWriteOrigin(apiWriteOrigin(apiRequest.context!), () => runWithApiKeyUser(user, fn));
 }
 
 export function handleWorkflowV2ApiError(error: unknown) {
@@ -38,7 +40,12 @@ export function handleWorkflowV2ApiError(error: unknown) {
   const message = err instanceof Error ? err.message : 'Unexpected error';
 
   if (typeof status === 'number') {
-    return NextResponse.json({ error: message, ...(err.details ? { details: err.details } : {}) }, { status });
+    // 429s from the rate limiters and from EvaluationBusyError carry retryAfterSeconds.
+    const retryAfter = status === 429 && typeof err.retryAfterSeconds === 'number' ? Math.max(1, Math.ceil(err.retryAfterSeconds)) : undefined;
+    return NextResponse.json(
+      { error: message, ...(err.details ? { details: err.details } : {}) },
+      { status, ...(retryAfter !== undefined ? { headers: { 'Retry-After': String(retryAfter) } } : {}) }
+    );
   }
 
   if (

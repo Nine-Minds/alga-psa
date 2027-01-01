@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
+import { setContactGroups } from '../../../test-utils/contactGroups';
 import { createTestDbConnection, wireLocalTestDbEnv } from '../../../test-utils/dbConfig';
 
 const dbRef = vi.hoisted(() => ({
@@ -51,27 +52,30 @@ vi.mock('server/src/lib/eventBus/publishers', async (importOriginal) => ({
   publishWorkflowEvent: publishWorkflowEventMock,
 }));
 
-// The per-record authorization decision is the seam exercised by the
-// resource-denial tests: coarse RBAC stays granted, the kernel says no.
-const authorizationKernelMock = vi.hoisted(() => ({
-  authorizeResource: vi.fn(async () => ({ allowed: true })),
-  useRealKernel: false,
-}));
+// Exercise the real kernel for reads and mutations; control only its policy snapshot.
 const bundleRulesMock = vi.hoisted(() => vi.fn<() => Promise<import('@alga-psa/authorization/kernel').BundleNarrowingRule[]>>(async () => []));
-vi.mock('@alga-psa/authorization/bundles/service', () => ({
-  resolveBundleNarrowingRulesForEvaluation: bundleRulesMock,
+vi.mock('@alga-psa/authorization/bundles/service', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@alga-psa/authorization/bundles/service')>()),
+  // Supply snapshot rows while keeping subject resolution and policy evaluation real.
+  loadAuthorizationEvaluationSnapshot: vi.fn(async () => ({
+    roleIds: [],
+    teamIds: [],
+    managedUserIds: [],
+    rules: (await bundleRulesMock()).map((rule) => ({
+      rule_id: rule.id,
+      resource_type: rule.resource,
+      action: rule.action,
+      template_key: rule.templateKey,
+      constraint_key: null,
+      config: {
+        selectedBoardIds: rule.selectedBoardIds,
+        selectedClientIds: rule.selectedClientIds,
+        constraints: rule.constraints,
+        redactedFields: rule.redactedFields,
+      },
+    })),
+  })),
 }));
-vi.mock('@alga-psa/authorization/kernel', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@alga-psa/authorization/kernel')>();
-  return {
-    ...actual,
-    createAuthorizationKernel: (input: Parameters<typeof actual.createAuthorizationKernel>[0]) =>
-      authorizationKernelMock.useRealKernel
-        ? actual.createAuthorizationKernel(input)
-        : { authorizeResource: authorizationKernelMock.authorizeResource },
-  };
-});
-
 vi.mock('@alga-psa/event-bus', () => ({
   getEventBus: vi.fn(() => ({ publish: vi.fn() })),
   ServerEventPublisher: class {},
@@ -167,11 +171,8 @@ describe('ticket external system links', () => {
     publishEventMock.mockResolvedValue(undefined);
     publishWorkflowEventMock.mockReset();
     publishWorkflowEventMock.mockResolvedValue(undefined);
-    authorizationKernelMock.useRealKernel = false;
     bundleRulesMock.mockReset();
     bundleRulesMock.mockResolvedValue([]);
-    authorizationKernelMock.authorizeResource.mockReset();
-    authorizationKernelMock.authorizeResource.mockResolvedValue({ allowed: true });
   });
 
   it('migration keeps pre-existing rows private, defaults new rows private, rejects shared comments, and rolls back', async () => {
@@ -238,7 +239,7 @@ describe('ticket external system links', () => {
     expect(await addExternalLink({ ticket_id: ticketId, entity_type: 'comment', system: 'generic',
       external_id: uuidv4(), url: 'https://example.com', portal_visible: true })).toMatchObject({ code: 'invalid_visibility' });
     const [imported] = await db.transaction((trx) => persistExternalLinksForCreate(trx, fixture.tenantId, ticketId,
-      [{ system: 'generic', external_id: uuidv4(), url: 'https://example.com', portal_visible: true }], fixture.userId));
+      [{ system: 'generic', external_id: uuidv4(), url: 'https://example.com', portal_visible: true }], { type: 'user', userId: fixture.userId }));
     expect(imported.portal_visible).toBe(false);
     const commentId = await insertResolutionComment(db, fixture, ticketId);
     const commentLink = expectActionSuccess(await addExternalLink({ ticket_id: ticketId, entity_type: 'comment',
@@ -297,7 +298,8 @@ describe('ticket external system links', () => {
         tenant, group_id: groupId, board_id: fixture.boardId,
       });
       await scopedDbFor(tenant).table('contacts').where({ contact_name_id: otherFixture.contactId })
-        .update({ client_id: fixture.clientId, portal_visibility_group_id: groupId });
+        .update({ client_id: fixture.clientId });
+      await setContactGroups(db, tenant, otherFixture.contactId, groupId);
       userRef.user = denied;
       expect(isReturnedActionError(await getClientTicketDetails(ticketId))).toBe(true);
       userRef.user = allowed;
@@ -449,6 +451,92 @@ describe('ticket external system links', () => {
     expect(missSystem).toBeNull();
   });
 
+  it('T320: the same id on two sites is two records; the same site is still refused', async () => {
+    const externalId = `site-${uuidv4()}`;
+    const [first, second, third] = [await insertTicket(db, fixture), await insertTicket(db, fixture), await insertTicket(db, fixture)];
+    const mirror = (ticket_id: string, realm: string) =>
+      addExternalLink({ ticket_id, system: 'github', realm, external_id: externalId, relationship: 'mirror' });
+    const persistMirror = (ticketId: string, realm: string) => db.transaction((trx) =>
+      persistExternalLinksForCreate(trx, fixture.tenantId, ticketId,
+        [{ system: 'github', realm, external_id: externalId, relationship: 'mirror' }], { type: 'user', userId: fixture.userId }));
+
+    expectActionSuccess(await mirror(first, 'acme/one'));
+    expectActionSuccess(await mirror(second, 'acme/two'));
+    expect(await persistMirror(third, 'acme/three')).toHaveLength(1);
+    expect(await mirror(third, 'acme/one')).toMatchObject({ code: 'duplicate_external_link' });
+    await expect(persistMirror(first, 'acme/two')).rejects.toMatchObject({ code: 'duplicate_external_link' });
+
+    // Changing the relationship re-checks against the link's own site only.
+    const freeSite = expectActionSuccess(await addExternalLink({ ticket_id: first, system: 'github', realm: 'acme/four', external_id: externalId }));
+    expect(expectActionSuccess(await updateExternalLink(freeSite.link_id, { relationship: 'mirror' })).relationship).toBe('mirror');
+    const takenSite = expectActionSuccess(await addExternalLink({ ticket_id: first, system: 'github', realm: 'acme/two', external_id: externalId }));
+    expect(await updateExternalLink(takenSite.link_id, { relationship: 'mirror' })).toMatchObject({ code: 'duplicate_external_link' });
+  });
+
+  it('T323: links entered by URL only are identified by the site the URL names', async () => {
+    const externalId = `url-${uuidv4()}`;
+    const [first, second, third] = [await insertTicket(db, fixture), await insertTicket(db, fixture), await insertTicket(db, fixture)];
+    const url = (repo: string, page = 'issues') => `https://github.com/acme/${repo}/${page}/${externalId}`;
+    const mirror = (ticket_id: string, link: { realm?: string; url?: string }) =>
+      addExternalLink({ ticket_id, system: 'github', external_id: externalId, relationship: 'mirror', ...link });
+
+    expect(expectActionSuccess(await mirror(first, { url: url('one') }))).toMatchObject({ realm: 'acme/one', url: url('one') });
+    expect(expectActionSuccess(await mirror(second, { url: url('two') }))).toMatchObject({ realm: 'acme/two' });
+
+    // The same record, whichever way each of the two links was entered.
+    expectActionSuccess(await mirror(third, { realm: 'acme/three' }));
+    expect(await mirror(first, { url: url('three', 'pull') })).toMatchObject({ code: 'duplicate_external_link' });
+    expect(await mirror(third, { realm: 'acme/one' })).toMatchObject({ code: 'duplicate_external_link' });
+    await expect(db.transaction((trx) => persistExternalLinksForCreate(trx, fixture.tenantId, third,
+      [{ system: 'github', external_id: externalId, url: url('two'), relationship: 'mirror' }],
+      { type: 'user', userId: fixture.userId }))).rejects.toMatchObject({ code: 'duplicate_external_link' });
+  });
+
+  it('T324: a link stored earlier by URL only is still the same record as a new one', async () => {
+    const externalId = `legacy-${uuidv4()}`;
+    const [old, other] = [await insertTicket(db, fixture), await insertTicket(db, fixture)];
+    const url = `https://github.com/acme/one/issues/${externalId}`;
+    const store = (ticket_id: string, relationship: string) => scopedDbFor(fixture.tenantId).table('external_entity_links').insert({
+      tenant: fixture.tenantId, ticket_id, entity_id: ticket_id, entity_type: 'ticket', system: 'github',
+      external_id: externalId, realm: null, url, relationship,
+    });
+    const add = (ticket_id: string, relationship: 'mirror' | 'reference') =>
+      addExternalLink({ ticket_id, system: 'github', external_id: externalId, url, relationship });
+    const find = async (realm?: string) =>
+      expectActionSuccess(await findTicketByExternalLink({ system: 'github', external_id: externalId, realm }));
+
+    await store(old, 'mirror');
+    await store(old, 'reference');
+    expect(await add(other, 'mirror')).toMatchObject({ code: 'duplicate_external_link' });
+    expect(await add(old, 'reference')).toMatchObject({ code: 'duplicate_external_link' });
+
+    // A second ticket may cite it; both are on one site, so the oldest answers.
+    expect(expectActionSuccess(await add(other, 'reference')).realm).toBe('acme/one');
+    expect(await find()).toMatchObject({ ticket_id: old });
+    expect(await find('acme/one')).toMatchObject({ ticket_id: old });
+  });
+
+  it('T321: lookup takes the site, and reports an ambiguity instead of guessing without it', async () => {
+    const externalId = `lookup-${uuidv4()}`;
+    const [first, second, third] = [await insertTicket(db, fixture), await insertTicket(db, fixture), await insertTicket(db, fixture)];
+    const add = async (ticket_id: string, realm: string | null) => expectActionSuccess(await addExternalLink({
+      ticket_id, system: 'generic', realm, external_id: externalId, url: 'https://example.com/record',
+    }));
+    const find = async (realm?: string) =>
+      expectActionSuccess(await findTicketByExternalLink({ system: 'generic', external_id: externalId, realm }));
+
+    // Two tickets citing one record on one site: the oldest answers, as before.
+    await add(first, 'site-one');
+    await add(second, 'site-one');
+    expect(await find()).toMatchObject({ ticket_id: first });
+
+    await add(third, null);
+    expect(await find()).toMatchObject({ ambiguous: true, candidates: [{ ticket_id: first }, { ticket_id: third }] });
+    expect(await find('site-one')).toMatchObject({ ticket_id: first });
+    expect(await find('')).toMatchObject({ ticket_id: third });
+    expect(await find('site-two')).toBeNull();
+  });
+
   it('T305: deleting a custom system in use is refused with usage count; unused systems delete', async () => {
     const key = `custom:vendor_${uuidv4().slice(0, 6)}`;
     expectActionSuccess(
@@ -526,13 +614,40 @@ describe('ticket external system links', () => {
     expect(audits.every((row: any) => row.source === 'external_link')).toBe(true);
   });
 
+  it('T322: history and events name the site, so links that differ only by it stay distinguishable', async () => {
+    const ticketId = await insertTicket(db, fixture);
+    const externalId = `history-${uuidv4()}`;
+    const link = (realm?: string) => ({ system: 'github', external_id: externalId, ...(realm ? { realm } : { url: 'https://example.com/42' }) });
+    publishEventMock.mockClear();
+
+    const one = expectActionSuccess(await addExternalLink({ ticket_id: ticketId, ...link('acme/one') }));
+    await db.transaction((trx) => persistExternalLinksForCreate(trx, fixture.tenantId, ticketId,
+      [link('acme/two')], { type: 'user', userId: fixture.userId }));
+    const bare = expectActionSuccess(await addExternalLink({ ticket_id: ticketId, ...link() }));
+    expectActionSuccess(await updateExternalLink(one.link_id, { portal_visible: true }));
+    expectActionSuccess(await removeExternalLink(one.link_id));
+
+    const audits = await scopedDbFor(fixture.tenantId).table('ticket_audit_logs').where({ ticket_id: ticketId });
+    expect(audits.map((row: any) => `${row.event_type.replace('TICKET_EXTERNAL_LINK_', '')} ${row.details.realm}`).sort()).toEqual([
+      'ADDED acme/one', 'ADDED acme/two', 'ADDED null', 'REMOVED acme/one', 'UPDATED acme/one',
+    ]);
+
+    const events = publishEventMock.mock.calls.map((call: any[]) => call[0]);
+    expect(events.map((event) => [event.eventType, event.payload.linkId, event.payload.realm])).toEqual([
+      ['TICKET_EXTERNAL_LINK_ADDED', one.link_id, 'acme/one'],
+      ['TICKET_EXTERNAL_LINK_ADDED', bare.link_id, null],
+      ['TICKET_EXTERNAL_LINK_UPDATED', one.link_id, 'acme/one'],
+      ['TICKET_EXTERNAL_LINK_REMOVED', one.link_id, 'acme/one'],
+    ]);
+  });
+
   async function expectRollback(
     ticketId: string,
     links: Array<{ system: string; external_id: string; relationship?: 'origin' | 'mirror' | 'reference' }>,
   ): Promise<void> {
     await expect(
       db.transaction((trx) =>
-        persistExternalLinksForCreate(trx, fixture.tenantId, ticketId, links, fixture.userId),
+        persistExternalLinksForCreate(trx, fixture.tenantId, ticketId, links, { type: 'user', userId: fixture.userId }),
       ),
     ).rejects.toThrow();
     const rows = await scopedDbFor(fixture.tenantId)
@@ -564,7 +679,7 @@ describe('ticket external system links', () => {
 
     // A single valid link persists and writes its planned audit entry inline.
     const first = await db.transaction((trx) =>
-      persistExternalLinksForCreate(trx, fixture.tenantId, ticketId, [{ system: 'github', realm: 'acme/repo', external_id: 'atomic-ok' }], fixture.userId),
+      persistExternalLinksForCreate(trx, fixture.tenantId, ticketId, [{ system: 'github', realm: 'acme/repo', external_id: 'atomic-ok' }], { type: 'user', userId: fixture.userId }),
     );
     expect(first).toHaveLength(1);
 
@@ -702,6 +817,13 @@ describe('ticket external system links', () => {
       ),
     );
     expect(right.data.map((t: any) => t.ticket_id)).toContain(ticketId);
+
+    // external_realm narrows that same row: acme.atlassian.net belongs to the jira link only.
+    const bySite = async (external_realm: string) => (await runWithTenant(fixture.tenantId, () =>
+      service.list({ filters: { external_id: 'f-42', external_realm } as any, limit: 100 }, context),
+    )).data.map((t: any) => t.ticket_id);
+    expect(await bySite('acme/repo')).toContain(ticketId);
+    expect(await bySite('acme.atlassian.net')).not.toContain(ticketId);
   });
 
   it('T316: the real create service rejects conflicting inline links and leaves no residue', async () => {
@@ -799,7 +921,13 @@ describe('ticket external system links', () => {
 
     // Coarse RBAC is fully granted; only the per-record kernel denies.
     hasPermissionMock.mockResolvedValue(true);
-    authorizationKernelMock.authorizeResource.mockResolvedValue({ allowed: false });
+    bundleRulesMock.mockResolvedValue([{
+      id: 'denied-board',
+      resource: 'ticket',
+      action: 'read',
+      templateKey: 'selected_boards',
+      selectedBoardIds: [uuidv4()],
+    }]);
 
     expect(await getTicketExternalLinks(ticketId)).toMatchObject({
       permissionError: expect.stringMatching(/Permission denied/),
@@ -883,7 +1011,6 @@ describe('ticket external system links', () => {
 
       // Use the actual kernel and providers: rules match their action exactly.
       // This read-only rule must also protect mutations, even with update RBAC.
-      authorizationKernelMock.useRealKernel = true;
       bundleRulesMock.mockResolvedValue([{
         id: 'restricted-board',
         resource: 'ticket',
@@ -910,6 +1037,21 @@ describe('ticket external system links', () => {
         .where({ ticket_id: ticketId }).orderBy('audit_id')).toEqual(auditsBefore);
       expect(publishEventMock).not.toHaveBeenCalled();
       expect(publishWorkflowEventMock).not.toHaveBeenCalled();
+
+      // Allow the same board and prove the real mutation path can now persist changes.
+      bundleRulesMock.mockResolvedValue([{
+        id: 'restricted-board',
+        resource: 'ticket',
+        action: restrictedAction,
+        templateKey: 'selected_boards',
+        selectedBoardIds: [fixture.boardId],
+      }]);
+      expectActionSuccess(await updateExternalLink(link.link_id, { external_status: 'allowed' }));
+      expect(await scopedDbFor(fixture.tenantId).table('external_entity_links')
+        .where({ link_id: link.link_id }).first()).toMatchObject({ external_status: 'allowed' });
+      expectActionSuccess(await removeExternalLink(link.link_id));
+      expect(await scopedDbFor(fixture.tenantId).table('external_entity_links')
+        .where({ link_id: link.link_id })).toEqual([]);
     },
   );
 

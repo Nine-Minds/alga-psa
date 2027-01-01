@@ -251,9 +251,23 @@ const primary: CollectionDescriptor = {
   fields: fields(['label', 'description', 'quantity', 'rate', 'rateKind', 'rateDisplay', 'amount', 'servicePeriodStart', 'servicePeriodEnd', 'servicePeriodLabel'], ['quantity', 'rate', 'amount']),
   presets: (t) => buildTicketGroupColumnPresets(t).map((preset) => ({ ...preset, key: preset.key.replace('totalHours', 'quantity').replace('totalAmount', 'amount') })),
 };
+// Rows of a Fixed bundle (`item.components`). Not a table source on its own:
+// it feeds the binding pickers for a table's "Bundle component rows" cells.
+// `unitPrice`/`total` are only present in data when the template binds them.
+const component: CollectionDescriptor = {
+  documentKind: 'invoice', id: 'components', path: 'item.components', presets: () => [],
+  fields: fields(
+    ['name', 'quantity', 'quantityChange', 'periodLabelStart', 'periodLabelEnd', 'pricingBasis', 'unitPrice', 'total'],
+    ['quantity', 'quantityChange', 'unitPrice', 'total'],
+  ),
+};
 const items: CollectionDescriptor = {
   documentKind: 'invoice', id: 'lineItems', path: 'items', presets: buildColumnPresets,
-  fields: fields(['description', 'quantity', 'unitPrice', 'total', 'unit_code', 'unit_label', 'servicePeriodStart', 'servicePeriodEnd', 'servicePeriodLabel', 'billingTiming'], ['quantity', 'unitPrice', 'total']),
+  fields: [
+    ...fields(['description', 'subtitle', 'quantity', 'unitPrice', 'total', 'unit_code', 'unit_label', 'servicePeriodStart', 'servicePeriodEnd', 'servicePeriodLabel', 'billingTiming'], ['quantity', 'unitPrice', 'total']),
+    { name: 'components', type: 'array' },
+  ],
+  nested: { components: component },
 };
 export const INVOICE_COLLECTION_DESCRIPTORS = [items, ticket, entry, primary];
 
@@ -324,16 +338,16 @@ export function resolveCollectionDescriptor(id: string, transforms?: TemplateTra
 
 // Binding ids are the data contract; only their display labels are translated.
 export const buildCollectionBindingLabels = (t: TFunction): Record<string, string> => ({
-  lineItems: t('invoiceDesigner.tableEditor.bindings.lineItems', { defaultValue: 'All Line Items' }),
+  lineItems: t('invoiceDesigner.tableEditor.bindings.lineItems', { defaultValue: 'All line items' }),
   phases: t('invoiceDesigner.tableEditor.bindings.phases', { defaultValue: 'Phases' }),
-  recurringItems: t('invoiceDesigner.tableEditor.bindings.recurringItems', { defaultValue: 'Recurring Items' }),
-  onetimeItems: t('invoiceDesigner.tableEditor.bindings.onetimeItems', { defaultValue: 'One-time Items' }),
-  serviceItems: t('invoiceDesigner.tableEditor.bindings.serviceItems', { defaultValue: 'Service Items' }),
-  productItems: t('invoiceDesigner.tableEditor.bindings.productItems', { defaultValue: 'Product Items' }),
+  recurringItems: t('invoiceDesigner.tableEditor.bindings.recurringItems', { defaultValue: 'Recurring items' }),
+  onetimeItems: t('invoiceDesigner.tableEditor.bindings.onetimeItems', { defaultValue: 'One-time items' }),
+  serviceItems: t('invoiceDesigner.tableEditor.bindings.serviceItems', { defaultValue: 'Service items' }),
+  productItems: t('invoiceDesigner.tableEditor.bindings.productItems', { defaultValue: 'Product items' }),
   items: t('invoiceDesigner.tableEditor.bindings.items', { defaultValue: 'Items' }),
-  ticketGroups: t('invoiceDesigner.tableEditor.bindings.ticketGroups', { defaultValue: 'Billed Time by Ticket' }),
-  ticketPresentationRows: t('invoiceDesigner.tableEditor.bindings.ticketPresentationRows', { defaultValue: 'Charges by Ticket' }),
-  timeEntries: t('invoiceDesigner.tableEditor.bindings.timeEntries', { defaultValue: 'Billed Time Entries' }),
+  ticketGroups: t('invoiceDesigner.tableEditor.bindings.ticketGroups', { defaultValue: 'Billed time by ticket' }),
+  ticketPresentationRows: t('invoiceDesigner.tableEditor.bindings.ticketPresentationRows', { defaultValue: 'Charges by ticket' }),
+  timeEntries: t('invoiceDesigner.tableEditor.bindings.timeEntries', { defaultValue: 'Billed time entries' }),
 });
 
 export const humanizeCollectionBindingLabel = (bindingId: string, _path: string, t: TFunction): string => {

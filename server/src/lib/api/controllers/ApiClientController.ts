@@ -15,11 +15,14 @@ import {
   updateClientLocationSchema,
   clientMergePreviewRequestSchema,
   clientMergeRequestSchema,
-  setBillingProfileContactsSchema
+  createClientBillingProfileSchema,
+  updateClientBillingProfileSchema,
+  setBillingProfileContactsSchema,
+  setBillingProfileInvoiceCopyRecipientsSchema,
+  setInvoiceCopyRecipientsSchema
 } from '../schemas/client';
-import { 
-  runWithTenant 
-} from '../../db';
+import { contactFilterSchema } from '../schemas/contact';
+import { runWithApiContext } from '../middleware/apiWriteOrigin';
 import {
   AuthenticatedApiRequest,
   NotFoundError,
@@ -29,6 +32,10 @@ import {
   handleApiError
 } from '../middleware/apiMiddleware';
 import { ZodError } from 'zod';
+
+// LEVERAGE: pattern path-uuid-validation — ApiBaseController.extractIdFromPath repeats this regex twice; a shared
+// path-param parser in the base controller would replace the per-controller copies.
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export class ApiClientController extends ApiBaseController {
   private clientService: ClientService;
@@ -65,7 +72,7 @@ export class ApiClientController extends ApiBaseController {
         const apiRequest = await this.authenticate(req) as AuthenticatedApiRequest;
 
         // Run within tenant context
-        return await runWithTenant(apiRequest.context.tenant, async () => {
+        return await runWithApiContext(apiRequest.context, async () => {
           await this.checkPermission(apiRequest, this.options.permissions?.read || 'read');
           const stats = await this.clientService.getClientStats(apiRequest.context!);
           return createSuccessResponse(stats);
@@ -91,7 +98,7 @@ export class ApiClientController extends ApiBaseController {
         const clientId = pathParts[clientsIndex + 1];
 
         // Run within tenant context
-        return await runWithTenant(apiRequest.context.tenant, async () => {
+        return await runWithApiContext(apiRequest.context, async () => {
           await this.checkPermission(apiRequest, this.options.permissions?.read || 'read');
 
           // Verify client exists
@@ -104,12 +111,28 @@ export class ApiClientController extends ApiBaseController {
           const page = parseInt(url.searchParams.get('page') || '1');
           const limit = Math.min(parseInt(url.searchParams.get('limit') || '25'), 100);
 
+          // The client-scoped list accepts the contact filters that make sense inside one client,
+          // validated by the same schema /api/v1/contacts uses; client_id stays ours, so a query
+          // string cannot widen the scope past the client in the path.
+          let filters: Record<string, unknown>;
+          try {
+            const { client_id: _scoped, ...parsed } = contactFilterSchema
+              .partial()
+              .parse(Object.fromEntries(url.searchParams.entries()));
+            filters = parsed;
+          } catch (error) {
+            if (error instanceof ZodError) {
+              throw new ValidationError('Validation failed', error.issues);
+            }
+            throw error;
+          }
+
           // Use ContactService to get contacts for this client
           const contacts = await this.contactService.list(
-            { 
-              page, 
+            {
+              page,
               limit,
-              filters: { client_id: clientId } 
+              filters: { ...filters, client_id: clientId }
             },
             apiRequest.context!
           );
@@ -142,7 +165,7 @@ export class ApiClientController extends ApiBaseController {
         const clientId = pathParts[clientsIndex + 1];
 
         // Run within tenant context
-        return await runWithTenant(apiRequest.context.tenant, async () => {
+        return await runWithApiContext(apiRequest.context, async () => {
           await this.checkPermission(apiRequest, this.options.permissions?.update || 'update');
 
           // Verify client exists
@@ -183,9 +206,8 @@ export class ApiClientController extends ApiBaseController {
     const clientsIndex = pathParts.findIndex(part => part === 'clients');
     const clientId = pathParts[clientsIndex + 1];
     const locationId = pathParts[pathParts.indexOf('locations', clientsIndex) + 1];
-    const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-    if (!clientId || !uuid.test(clientId)) throw new ValidationError('Invalid client ID format');
-    if (!locationId || !uuid.test(locationId)) throw new ValidationError('Invalid location ID format');
+    if (!clientId || !UUID_PATTERN.test(clientId)) throw new ValidationError('Invalid client ID format');
+    if (!locationId || !UUID_PATTERN.test(locationId)) throw new ValidationError('Invalid location ID format');
     return { clientId, locationId };
   }
 
@@ -198,7 +220,7 @@ export class ApiClientController extends ApiBaseController {
         const apiRequest = await this.authenticate(req) as AuthenticatedApiRequest;
         const { clientId, locationId } = this.locationPathIds(req);
 
-        return await runWithTenant(apiRequest.context.tenant, async () => {
+        return await runWithApiContext(apiRequest.context, async () => {
           await this.checkPermission(apiRequest, this.options.permissions?.update || 'update');
 
           const client = await this.clientService.getById(clientId, apiRequest.context!);
@@ -234,7 +256,7 @@ export class ApiClientController extends ApiBaseController {
         const apiRequest = await this.authenticate(req) as AuthenticatedApiRequest;
         const { clientId, locationId } = this.locationPathIds(req);
 
-        return await runWithTenant(apiRequest.context.tenant, async () => {
+        return await runWithApiContext(apiRequest.context, async () => {
           await this.checkPermission(apiRequest, this.options.permissions?.update || 'update');
 
           const client = await this.clientService.getById(clientId, apiRequest.context!);
@@ -266,7 +288,7 @@ export class ApiClientController extends ApiBaseController {
         const clientId = pathParts[clientsIndex + 1];
 
         // Run within tenant context
-        return await runWithTenant(apiRequest.context.tenant, async () => {
+        return await runWithApiContext(apiRequest.context, async () => {
           await this.checkPermission(apiRequest, this.options.permissions?.read || 'read');
 
           // Verify client exists
@@ -301,6 +323,15 @@ export class ApiClientController extends ApiBaseController {
     return index === -1 ? undefined : parts[index + 1];
   }
 
+  /** pathSegmentAfter for an id segment: a present but malformed UUID is a 400, not a database error. */
+  private uuidSegmentAfter(req: NextRequest, segment: string, label: string): string | undefined {
+    const value = this.pathSegmentAfter(req, segment);
+    if (value && !UUID_PATTERN.test(value)) {
+      throw new ValidationError(`Invalid ${label} ID format`);
+    }
+    return value;
+  }
+
   private async parseBody<T>(req: NextRequest, schema: { parse: (value: unknown) => T }): Promise<T> {
     try {
       return schema.parse(await req.json());
@@ -325,7 +356,7 @@ export class ApiClientController extends ApiBaseController {
         const apiRequest = await this.authenticate(req) as AuthenticatedApiRequest;
         const clientId = this.pathSegmentAfter(req, 'clients');
 
-        return await runWithTenant(apiRequest.context.tenant, async () => {
+        return await runWithApiContext(apiRequest.context, async () => {
           await this.checkPermission(apiRequest, this.options.permissions?.update || 'update');
 
           const client = clientId ? await this.clientService.getById(clientId, apiRequest.context!) : null;
@@ -359,7 +390,7 @@ export class ApiClientController extends ApiBaseController {
         const apiRequest = await this.authenticate(req) as AuthenticatedApiRequest;
         const clientId = this.pathSegmentAfter(req, 'clients');
 
-        return await runWithTenant(apiRequest.context.tenant, async () => {
+        return await runWithApiContext(apiRequest.context, async () => {
           await this.checkPermission(apiRequest, this.options.permissions?.update || 'update');
           await this.checkPermission(apiRequest, this.options.permissions?.delete || 'delete');
 
@@ -412,6 +443,113 @@ export class ApiClientController extends ApiBaseController {
     };
   }
 
+  listBillingProfiles() {
+    return async (req: NextRequest): Promise<NextResponse> => {
+      try {
+        const apiRequest = await this.authenticate(req) as AuthenticatedApiRequest;
+
+        return await runWithApiContext(apiRequest.context, async () => {
+          await this.checkPermission(apiRequest, this.options.permissions?.read || 'read');
+          const clientId = this.uuidSegmentAfter(req, 'clients', 'client');
+          if (!clientId) {
+            throw new NotFoundError('Client not found');
+          }
+          const profiles = await this.clientService.listBillingProfiles(clientId, apiRequest.context!);
+          return createSuccessResponse(profiles);
+        });
+      } catch (error) {
+        return handleApiError(error);
+      }
+    };
+  }
+
+  getBillingProfile() {
+    return async (req: NextRequest): Promise<NextResponse> => {
+      try {
+        const apiRequest = await this.authenticate(req) as AuthenticatedApiRequest;
+
+        return await runWithApiContext(apiRequest.context, async () => {
+          await this.checkPermission(apiRequest, this.options.permissions?.read || 'read');
+          const clientId = this.uuidSegmentAfter(req, 'clients', 'client');
+          const profileId = this.uuidSegmentAfter(req, 'billing-profiles', 'billing profile');
+          if (!clientId || !profileId) {
+            throw new NotFoundError('Billing profile not found for this client');
+          }
+          const profile = await this.clientService.getBillingProfile(clientId, profileId, apiRequest.context!);
+          return createSuccessResponse(profile);
+        });
+      } catch (error) {
+        return handleApiError(error);
+      }
+    };
+  }
+
+  createBillingProfile() {
+    return async (req: NextRequest): Promise<NextResponse> => {
+      try {
+        const apiRequest = await this.authenticate(req) as AuthenticatedApiRequest;
+
+        return await runWithApiContext(apiRequest.context, async () => {
+          await this.checkPermission(apiRequest, this.options.permissions?.update || 'update');
+          const clientId = this.uuidSegmentAfter(req, 'clients', 'client');
+          if (!clientId) {
+            throw new NotFoundError('Client not found');
+          }
+          const body = await this.parseBody(req, createClientBillingProfileSchema);
+          const profile = await this.clientService.createBillingProfile(clientId, body, apiRequest.context!);
+          return createSuccessResponse(profile, 201);
+        });
+      } catch (error) {
+        return handleApiError(error);
+      }
+    };
+  }
+
+  /** PATCH and PUT: both change only the fields that are sent. */
+  updateBillingProfile() {
+    return async (req: NextRequest): Promise<NextResponse> => {
+      try {
+        const apiRequest = await this.authenticate(req) as AuthenticatedApiRequest;
+
+        return await runWithApiContext(apiRequest.context, async () => {
+          await this.checkPermission(apiRequest, this.options.permissions?.update || 'update');
+          const clientId = this.uuidSegmentAfter(req, 'clients', 'client');
+          const profileId = this.uuidSegmentAfter(req, 'billing-profiles', 'billing profile');
+          if (!clientId || !profileId) {
+            throw new NotFoundError('Billing profile not found for this client');
+          }
+          const body = await this.parseBody(req, updateClientBillingProfileSchema);
+          const profile = await this.clientService.updateBillingProfile(clientId, profileId, body, apiRequest.context!);
+          return createSuccessResponse(profile);
+        });
+      } catch (error) {
+        return handleApiError(error);
+      }
+    };
+  }
+
+  /** Needs client:update, like the web app: a profile is a part of the client, not a client. */
+  deleteBillingProfile() {
+    return async (req: NextRequest): Promise<NextResponse> => {
+      try {
+        const apiRequest = await this.authenticate(req) as AuthenticatedApiRequest;
+
+        return await runWithApiContext(apiRequest.context, async () => {
+          await this.checkPermission(apiRequest, this.options.permissions?.update || 'update');
+          const clientId = this.uuidSegmentAfter(req, 'clients', 'client');
+          const profileId = this.uuidSegmentAfter(req, 'billing-profiles', 'billing profile');
+          if (!clientId || !profileId) {
+            throw new NotFoundError('Billing profile not found for this client');
+          }
+          await this.clientService.deleteBillingProfile(clientId, profileId, apiRequest.context!);
+          return new NextResponse(null, { status: 204 });
+        });
+      } catch (error) {
+        return handleApiError(error);
+      }
+    };
+  }
+
   getBillingProfileContacts() {
     return async (req: NextRequest): Promise<NextResponse> => {
       try {
@@ -419,7 +557,7 @@ export class ApiClientController extends ApiBaseController {
         const clientId = this.pathSegmentAfter(req, 'clients');
         const profileId = this.pathSegmentAfter(req, 'billing-profiles');
 
-        return await runWithTenant(apiRequest.context.tenant, async () => {
+        return await runWithApiContext(apiRequest.context, async () => {
           await this.checkPermission(apiRequest, this.options.permissions?.read || 'read');
           if (!clientId || !profileId) {
             throw new NotFoundError('Billing profile not found for this client');
@@ -444,7 +582,7 @@ export class ApiClientController extends ApiBaseController {
         const clientId = this.pathSegmentAfter(req, 'clients');
         const profileId = this.pathSegmentAfter(req, 'billing-profiles');
 
-        return await runWithTenant(apiRequest.context.tenant, async () => {
+        return await runWithApiContext(apiRequest.context, async () => {
           await this.checkPermission(apiRequest, this.options.permissions?.update || 'update');
           if (!clientId || !profileId) {
             throw new NotFoundError('Billing profile not found for this client');
@@ -464,6 +602,98 @@ export class ApiClientController extends ApiBaseController {
             apiRequest.context!
           );
           return createSuccessResponse(contacts);
+        });
+      } catch (error) {
+        return handleApiError(error);
+      }
+    };
+  }
+
+  getInvoiceCopyRecipients() {
+    return async (req: NextRequest): Promise<NextResponse> => {
+      try {
+        const apiRequest = await this.authenticate(req) as AuthenticatedApiRequest;
+
+        return await runWithApiContext(apiRequest.context, async () => {
+          await this.checkPermission(apiRequest, this.options.permissions?.read || 'read');
+          const clientId = this.uuidSegmentAfter(req, 'clients', 'client');
+          if (!clientId) {
+            throw new NotFoundError('Client not found');
+          }
+          const list = await this.clientService.getInvoiceCopyRecipients(
+            clientId, apiRequest.context!
+          );
+          return createSuccessResponse(list);
+        });
+      } catch (error) {
+        return handleApiError(error);
+      }
+    };
+  }
+
+  setInvoiceCopyRecipients() {
+    return async (req: NextRequest): Promise<NextResponse> => {
+      try {
+        const apiRequest = await this.authenticate(req) as AuthenticatedApiRequest;
+
+        return await runWithApiContext(apiRequest.context, async () => {
+          await this.checkPermission(apiRequest, this.options.permissions?.update || 'update');
+          const clientId = this.uuidSegmentAfter(req, 'clients', 'client');
+          if (!clientId) {
+            throw new NotFoundError('Client not found');
+          }
+          const body = await this.parseBody(req, setInvoiceCopyRecipientsSchema);
+          const list = await this.clientService.setInvoiceCopyRecipients(
+            clientId, body.recipients, apiRequest.context!
+          );
+          return createSuccessResponse(list);
+        });
+      } catch (error) {
+        return handleApiError(error);
+      }
+    };
+  }
+
+  getBillingProfileInvoiceCopyRecipients() {
+    return async (req: NextRequest): Promise<NextResponse> => {
+      try {
+        const apiRequest = await this.authenticate(req) as AuthenticatedApiRequest;
+
+        return await runWithApiContext(apiRequest.context, async () => {
+          await this.checkPermission(apiRequest, this.options.permissions?.read || 'read');
+          const clientId = this.uuidSegmentAfter(req, 'clients', 'client');
+          const profileId = this.uuidSegmentAfter(req, 'billing-profiles', 'billing profile');
+          if (!clientId || !profileId) {
+            throw new NotFoundError('Billing profile not found for this client');
+          }
+          const list = await this.clientService.getBillingProfileInvoiceCopyRecipients(
+            clientId, profileId, apiRequest.context!
+          );
+          return createSuccessResponse(list);
+        });
+      } catch (error) {
+        return handleApiError(error);
+      }
+    };
+  }
+
+  setBillingProfileInvoiceCopyRecipients() {
+    return async (req: NextRequest): Promise<NextResponse> => {
+      try {
+        const apiRequest = await this.authenticate(req) as AuthenticatedApiRequest;
+
+        return await runWithApiContext(apiRequest.context, async () => {
+          await this.checkPermission(apiRequest, this.options.permissions?.update || 'update');
+          const clientId = this.uuidSegmentAfter(req, 'clients', 'client');
+          const profileId = this.uuidSegmentAfter(req, 'billing-profiles', 'billing profile');
+          if (!clientId || !profileId) {
+            throw new NotFoundError('Billing profile not found for this client');
+          }
+          const body = await this.parseBody(req, setBillingProfileInvoiceCopyRecipientsSchema);
+          const list = await this.clientService.setBillingProfileInvoiceCopyRecipients(
+            clientId, profileId, body, apiRequest.context!
+          );
+          return createSuccessResponse(list);
         });
       } catch (error) {
         return handleApiError(error);

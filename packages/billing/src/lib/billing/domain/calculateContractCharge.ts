@@ -4,6 +4,7 @@ import {
   computeBucketPeriodState,
   computeDiscountsAndAdjustments,
   computeFixedCharges,
+  fixedChargeKey,
   computeHourBlockDrawCharges,
   computeCadencePrepaidBlockCharges,
   computePrepaidBlockCharges,
@@ -240,6 +241,7 @@ export function normalizeResolvedContractCharge(input: {
           ticketTitle: entry.ticket_title,
           ticketDescription: entry.ticket_description,
           projectTaskName: entry.project_task_name,
+          ...(entry.work_source_id ? { workSourceKind: entry.work_source_kind, workSourceId: entry.work_source_id } : {}),
           projectId: entry.project_id,
           projectPhaseId: entry.project_phase_id,
           phaseRateOverride: charge.inputs.resolvePhaseRateOverride?.(entry.project_phase_id, entry.service_id),
@@ -515,6 +517,7 @@ export function calculateNormalizedContractCharge(
             ticket_title: entry.ticketTitle,
             ticket_description: entry.ticketDescription,
             project_task_name: entry.projectTaskName,
+            ...(entry.workSourceId ? { work_source_kind: entry.workSourceKind, work_source_id: entry.workSourceId } : {}),
             project_id: entry.projectId,
             project_phase_id: entry.projectPhaseId,
             work_item_billing_profile_id: entry.billingProfileId,
@@ -764,14 +767,25 @@ function calculateContractChargeImpl(
     };
   };
   switch (obligation.kind) {
-    case "fixed":
+    case "fixed": {
+      const fixed = associate(
+        computeFixedCharges(obligation.inputs, obligation.taxContext),
+      );
+      // A mismatched pair would explain one service's charge with another's math.
+      for (const [index, charge] of fixed.charges.entries()) {
+        const explanation = fixed.explanations[index];
+        if (explanation.chargeKey !== fixedChargeKey(charge)) {
+          throw new Error(
+            `Fixed charge ${fixedChargeKey(charge)} on contract line ${charge.client_contract_line_id} was paired with the explanation for ${explanation.chargeKey}`,
+          );
+        }
+      }
       return {
         kind: obligation.kind,
         executionMode: obligation.executionMode,
-        ...associate(
-          computeFixedCharges(obligation.inputs, obligation.taxContext),
-        ),
+        ...fixed,
       };
+    }
     case "hourly":
       return {
         kind: obligation.kind,

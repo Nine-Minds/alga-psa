@@ -25,11 +25,13 @@ import { Input } from '@alga-psa/ui/components/Input';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { Label } from '@alga-psa/ui/components/Label';
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Separator } from '@alga-psa/ui/components/Separator';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Card } from '@alga-psa/ui/components/Card';
+import { SettingsField, SettingsRow } from '@alga-psa/ui/components/SettingsSection';
 import EntityImageUpload from '@alga-psa/ui/components/EntityImageUpload';
 import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -338,6 +340,7 @@ const TeamDetails: React.FC<TeamDetailsProps> = ({ teamId, onUpdate }): React.JS
     {
       title: t('teams.details.table.member'),
       dataIndex: 'user_id',
+      kind: 'name',
       render: (_value: unknown, member: ITeamMember) => {
         const isPending = pendingAdditions.includes(member.user_id);
         return (
@@ -361,7 +364,7 @@ const TeamDetails: React.FC<TeamDetailsProps> = ({ teamId, onUpdate }): React.JS
     {
       title: t('teams.details.table.role'),
       dataIndex: 'role',
-      width: '120px',
+      kind: 'status',
       render: (_value: unknown, member: ITeamMember) => {
         // Show Lead badge based on pending manager selection, not just server data
         const isLead = selectedManagerId
@@ -383,7 +386,7 @@ const TeamDetails: React.FC<TeamDetailsProps> = ({ teamId, onUpdate }): React.JS
       title: '',
       id: 'actions',
       dataIndex: 'user_id',
-      width: '80px',
+      kind: 'actions',
       sortable: false,
       render: (_value: unknown, member: ITeamMember) => (
         <Button
@@ -400,7 +403,7 @@ const TeamDetails: React.FC<TeamDetailsProps> = ({ teamId, onUpdate }): React.JS
   ];
 
   return (
-    <Card className="space-y-4 p-4">
+    <Card className="space-y-field p-card">
       {error && <p className="text-accent-500">{error}</p>}
 
       {/* Header: Avatar + Name + Metadata */}
@@ -534,9 +537,8 @@ const TeamDetails: React.FC<TeamDetailsProps> = ({ teamId, onUpdate }): React.JS
       <Separator />
 
       {/* Team Lead + Add Member on one row */}
-      <div className="flex gap-4">
-        <div>
-          <Label className="mb-2 block">{t('teams.details.fields.teamLead')}</Label>
+      <SettingsRow>
+        <SettingsField label={t('teams.details.fields.teamLead')}>
           <UserPicker
             id="team-lead-picker"
             value={selectedManagerId || ''}
@@ -544,14 +546,13 @@ const TeamDetails: React.FC<TeamDetailsProps> = ({ teamId, onUpdate }): React.JS
             users={activeUsers}
             getUserAvatarUrlsBatch={getUserAvatarUrlsBatchAction}
             labelStyle="none"
-            buttonWidth="fit"
+            buttonWidth="full"
             size="sm"
             placeholder={t('teams.details.placeholders.selectTeamLead')}
             unassignedLabel={t('teams.details.placeholders.noTeamLead')}
           />
-        </div>
-        <div>
-          <Label className="mb-2 block">{t('teams.details.fields.addMember')}</Label>
+        </SettingsField>
+        <SettingsField label={t('teams.details.fields.addMember')}>
           <UserPicker
             id="add-member-picker"
             value=""
@@ -559,19 +560,26 @@ const TeamDetails: React.FC<TeamDetailsProps> = ({ teamId, onUpdate }): React.JS
             users={availableUsersForAdd}
             getUserAvatarUrlsBatch={getUserAvatarUrlsBatchAction}
             labelStyle="none"
-            buttonWidth="fit"
+            buttonWidth="full"
             size="sm"
             placeholder={t('teams.details.placeholders.selectUserToAdd')}
           />
-        </div>
-      </div>
+        </SettingsField>
+      </SettingsRow>
 
       {/* Unsaved changes alert */}
       {hasUnsavedChanges && (
         <Alert variant="info" id="unsaved-changes-alert">
-          <AlertDescription className="flex items-center justify-between">
+          <AlertDescription className="flex flex-wrap items-center justify-between gap-toolbar">
             <span>{t('teams.details.alert.unsavedChanges')}</span>
-            <div className="flex gap-2">
+            <FormActions
+              id="team-changes"
+              saveId="save-team-changes-btn"
+              mode="edit"
+              isSaving={isSaving}
+              onSave={() => void handleSaveAll()}
+              size="sm"
+            >
               <Button
                 id="discard-changes-btn"
                 variant="outline"
@@ -581,15 +589,7 @@ const TeamDetails: React.FC<TeamDetailsProps> = ({ teamId, onUpdate }): React.JS
               >
                 {t('teams.details.actions.discard')}
               </Button>
-              <Button
-                id="save-team-changes-btn"
-                size="sm"
-                onClick={() => void handleSaveAll()}
-                disabled={isSaving}
-              >
-                {isSaving ? t('experimentalFeatures.actions.saving') : t('teams.details.actions.saveChanges')}
-              </Button>
-            </div>
+            </FormActions>
           </AlertDescription>
         </Alert>
       )}
@@ -598,7 +598,7 @@ const TeamDetails: React.FC<TeamDetailsProps> = ({ teamId, onUpdate }): React.JS
 
       {/* Team Members */}
       <div>
-        <Label className="mb-2">{t('teams.details.table.teamMembers')}</Label>
+        <Label className="mb-label block">{t('teams.details.table.teamMembers')}</Label>
         <DataTable id="team-members-table"
           columns={memberColumns}
           data={displayMembers}

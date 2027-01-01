@@ -10,6 +10,8 @@ vi.mock('@alga-psa/db/models/user', () => ({
 vi.mock('@alga-psa/db', () => ({
   tenantDb: () => ({
     table: (name: string) => {
+      if (name === 'users') return { where: () => ({ first: async () => ({ user_type: 'internal' }) }) };
+      if (name === 'user_roles') return { where: () => ({ pluck: async () => ['retained-role'] }) };
       if (name === 'roles') return {
         whereIn: (_column: string, ids: string[]) => ({
           select: async () => targetRoles.filter((role) => ids.includes(role.role_id)),
@@ -55,6 +57,12 @@ describe('MSP role grant authorization', () => {
 
     await expect(assertMspRoleGrantsWithinActorPermissions('actor', 'tenant', {} as any, ['eligible']))
       .resolves.toBeUndefined();
+  });
+
+  it('leaves a retained role alone when another role is removed', async () => {
+    await expect(assertMspRoleGrantsWithinActorPermissions('actor', 'tenant', {} as any, ['retained-role'], 'target'))
+      .resolves.toBeUndefined();
+    expect(actorRoles).not.toHaveBeenCalled();
   });
 
   it('does not treat client-only grants on the actor as MSP authority', async () => {

@@ -13,7 +13,8 @@ vi.mock('next-auth/react', () => {
 });
 
 import { FeatureFlagBootstrapProvider } from '../capability/bootstrapContext';
-import { useCapability } from './useCapability';
+import { CAPABILITY_KEYS } from '@alga-psa/core/capability';
+import { useCapability, useServedCapabilities } from './useCapability';
 
 const withBootstrap = (flags: Record<string, boolean | string>) =>
   ({ children }: { children: ReactNode }) => (
@@ -37,9 +38,9 @@ describe('useCapability', () => {
     expect(result.current).toEqual({ enabled: true, admitted: false, resolved: true });
   });
 
-  it('does not treat the release flag alone as the capability', () => {
+  it('does not treat some other bootstrapped flag as the capability', () => {
     const { result } = renderHook(() => useCapability('co-managed'), {
-      wrapper: withBootstrap({ 'release-v2-0-feature': true }),
+      wrapper: withBootstrap({ 'sample-release-flag': true }),
     });
     expect(result.current).toMatchObject({ enabled: false, admitted: false, resolved: false });
   });
@@ -62,5 +63,64 @@ describe('useCapability', () => {
     vi.stubEnv('NEXT_PUBLIC_FORCE_CAPABILITIES', 'co-managed:maybe');
     const { result } = renderHook(() => useCapability('co-managed'));
     expect(result.current).toMatchObject({ enabled: false, admitted: false });
+  });
+
+  it('reads ticket-conversations independently of co-managed, in both directions', () => {
+    const bootstrap = {
+      'capability:co-managed': true,
+      'capability:co-managed:admit': true,
+      'capability:ticket-conversations': false,
+      'capability:ticket-conversations:admit': true,
+    };
+    const tc = renderHook(() => useCapability('ticket-conversations'), { wrapper: withBootstrap(bootstrap) });
+    const cm = renderHook(() => useCapability('co-managed'), { wrapper: withBootstrap(bootstrap) });
+    expect(tc.result.current).toEqual({ enabled: false, admitted: true, resolved: true });
+    expect(cm.result.current).toEqual({ enabled: true, admitted: true, resolved: true });
+
+    const flipped = {
+      'capability:co-managed': false,
+      'capability:co-managed:admit': false,
+      'capability:ticket-conversations': true,
+      'capability:ticket-conversations:admit': true,
+    };
+    const tc2 = renderHook(() => useCapability('ticket-conversations'), { wrapper: withBootstrap(flipped) });
+    const cm2 = renderHook(() => useCapability('co-managed'), { wrapper: withBootstrap(flipped) });
+    expect(tc2.result.current).toEqual({ enabled: true, admitted: true, resolved: true });
+    expect(cm2.result.current).toEqual({ enabled: false, admitted: false, resolved: true });
+  });
+
+  it('a co-managed bootstrap alone leaves ticket-conversations unresolved and closed', () => {
+    const { result } = renderHook(() => useCapability('ticket-conversations'), {
+      wrapper: withBootstrap({ 'capability:co-managed': true, 'capability:co-managed:admit': true, 'release-v2-0-feature': true }),
+    });
+    expect(result.current).toMatchObject({ enabled: false, admitted: false, resolved: false });
+  });
+});
+
+describe('useServedCapabilities', () => {
+  it('is empty when nothing was bootstrapped', () => {
+    const { result } = renderHook(() => useServedCapabilities());
+    expect([...result.current]).toEqual([]);
+  });
+
+  it('holds exactly the capabilities useCapability reports as enabled', () => {
+    const { result } = renderHook(() => useServedCapabilities(), {
+      wrapper: withBootstrap({ 'capability:co-managed': false, 'capability:co-managed-seat': true }),
+    });
+    expect([...result.current]).toEqual(['co-managed-seat']);
+  });
+
+  it('covers every registered capability key, including ticket-conversations', () => {
+    const all = Object.fromEntries(CAPABILITY_KEYS.map((key) => [`capability:${key}`, true]));
+    const { result } = renderHook(() => useServedCapabilities(), { wrapper: withBootstrap(all) });
+    expect([...result.current].sort()).toEqual([...CAPABILITY_KEYS].sort());
+    expect(result.current.has('ticket-conversations')).toBe(true);
+  });
+
+  it('serves nothing for an admitted-only capability (admission is not serving)', () => {
+    const { result } = renderHook(() => useServedCapabilities(), {
+      wrapper: withBootstrap({ 'capability:co-managed-seat': false, 'capability:co-managed-seat:admit': true }),
+    });
+    expect(result.current.has('co-managed-seat')).toBe(false);
   });
 });

@@ -3,7 +3,9 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, ArrowRight, Loader2 } from 'lucide-react';
 import type { IClient } from '@alga-psa/types';
+import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Button } from '@alga-psa/ui/components/Button';
+import { Badge } from '@alga-psa/ui/components/Badge';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
@@ -17,13 +19,17 @@ import {
   isActionMessageError,
   isActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
+import { RadioGroup } from '@alga-psa/ui/components/RadioGroup';
 import {
   applyClientMergeAccountingRemap,
   mergeClientIntoParent,
   previewClientMerge,
   type ClientMergePreview,
 } from '../../actions/clientMergeActions';
+import { getClientById } from '../../actions/queryActions';
+import { searchClientsForPicker } from '../../actions/clientPickerActions';
 import type { ContractDateChoice } from '../../lib/clientMergePlan';
+import { LineCycleChangeItems } from './LineCycleChangeItems';
 
 /**
  * Absorbing a client into another as a billing profile.
@@ -52,8 +58,6 @@ interface MergeClientsDialogProps {
   onClose: () => void;
   /** The client the merge was launched from; pre-selected as the destination. */
   targetClientId: string;
-  /** Omitted when the caller has no list to hand; loaded on open instead. */
-  clients?: IClient[];
   onMerged?: () => void;
 }
 
@@ -82,12 +86,9 @@ export const MergeClientsDialog: React.FC<MergeClientsDialogProps> = ({
   isOpen,
   onClose,
   targetClientId: initialTargetClientId,
-  clients: providedClients,
   onMerged,
 }) => {
   const { t } = useTranslation('msp/clients');
-  const [loadedClients, setLoadedClients] = useState<IClient[]>([]);
-  const clients = providedClients ?? loadedClients;
   const [step, setStep] = useState<WizardStep>('select');
   // FR-G2: the default keeps today's behaviour — the merged site stays billed
   // under its own profile.
@@ -98,6 +99,9 @@ export const MergeClientsDialog: React.FC<MergeClientsDialogProps> = ({
   const [isLoadingPreview, setIsLoadingPreview] = useState(false);
   const [isMerging, setIsMerging] = useState(false);
   const [contactProfiles, setContactProfiles] = useState<Record<string, ContactAssignmentState>>({});
+  // Per contact, the whole location set after the merge. Pre-filled with the links as they stand,
+  // so doing nothing moves them unchanged; a "Use it" click re-points one of them.
+  const [contactLocations, setContactLocations] = useState<Record<string, Array<{ locationId: string; isPrimary: boolean }>>>({});
   const [contractChoices, setContractChoices] = useState<Record<string, ContractChoiceState>>({});
   const [pinPortalGrants, setPinPortalGrants] = useState(true);
   const [confirmText, setConfirmText] = useState('');
@@ -121,24 +125,65 @@ export const MergeClientsDialog: React.FC<MergeClientsDialogProps> = ({
     if (isOpen) reset();
   }, [isOpen, reset]);
 
+  // The chosen source client and its recorded parent are read by id; the tenant's client list is
+  // never loaded (the pickers search on the server).
+  const [sourceClient, setSourceClient] = useState<IClient | null>(null);
+  const [recordedParent, setRecordedParent] = useState<IClient | null>(null);
   useEffect(() => {
-    if (!isOpen || providedClients) return;
-    // Loaded lazily so the client page does not pay for a list nobody opens.
+    let cancelled = false;
+    setSourceClient(null);
+    setRecordedParent(null);
+    if (!isOpen || !sourceClientId) return;
     void (async () => {
       try {
-        const { getAllClients } = await import('../../actions/queryActions');
-        setLoadedClients(await getAllClients(false));
+        const source = await getClientById(sourceClientId);
+        if (cancelled || !source || isReturnedActionError(source)) return;
+        setSourceClient(source);
+        const parentId = (source.properties?.parent_client_id as string | undefined) ?? null;
+        if (!parentId) return;
+        const parent = await getClientById(parentId);
+        if (!cancelled && parent && !isReturnedActionError(parent)) setRecordedParent(parent);
       } catch (error) {
-        toast.error(getErrorMessage(error));
+        if (!cancelled) toast.error(getErrorMessage(error));
       }
     })();
-  }, [isOpen, providedClients]);
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, sourceClientId]);
 
-  const sourceClient = clients.find((client) => client.client_id === sourceClientId) ?? null;
-  const recordedParentId = (sourceClient?.properties?.parent_client_id as string | undefined) ?? null;
-  const recordedParent = recordedParentId
-    ? clients.find((client) => client.client_id === recordedParentId) ?? null
-    : null;
+  /** The per-contact location sets as they stand, in the shape both the dry run and the merge take. */
+  const locationAssignments = useCallback(
+    () => Object.entries(contactLocations).map(([contactNameId, locations]) => ({ contactNameId, locations })),
+    [contactLocations],
+  );
+
+  /**
+   * Re-runs the dry run with the chosen location sets and keeps only its blockers: the operator's
+   * own choices are not reset, so this cannot be folded into loadPreview.
+   */
+  const revalidatePreview = useCallback(async () => {
+    if (!sourceClientId || !targetClientId) return true;
+    setIsLoadingPreview(true);
+    try {
+      const result = await previewClientMerge({
+        sourceClientId,
+        targetClientId,
+        contactLocationAssignments: locationAssignments(),
+      });
+      if (isReturnedActionError(result)) {
+        toast.error(getErrorMessage(result));
+        return false;
+      }
+      setPreview(result);
+      return result.blockers.length === 0;
+    } catch (error) {
+      toast.error(getErrorMessage(error));
+      return false;
+    } finally {
+      setIsLoadingPreview(false);
+    }
+  }, [locationAssignments, sourceClientId, targetClientId]);
 
   const loadPreview = useCallback(async () => {
     if (!sourceClientId || !targetClientId) return;
@@ -165,6 +210,12 @@ export const MergeClientsDialog: React.FC<MergeClientsDialogProps> = ({
             canViewProfileTickets: false,
           }]),
       ));
+      // Pre-filled from the current links, suggestion *not* applied: nothing is re-pointed without
+      // the operator's click.
+      setContactLocations(Object.fromEntries(result.contacts.map((contact) => [
+        contact.contactNameId,
+        contact.locations.map((location) => ({ locationId: location.locationId, isPrimary: location.isPrimary })),
+      ])));
       setContractChoices(Object.fromEntries(result.contracts.map((contract) => [
         contract.clientContractId,
         { choice: contract.suggestedChoice, cutoverDate: contract.suggestedCutoverDate },
@@ -188,6 +239,39 @@ export const MergeClientsDialog: React.FC<MergeClientsDialogProps> = ({
    * abort the whole merge at COMMIT rather than fail this row — so the picker
    * moves the flag instead of letting the operator create the conflict.
    */
+  /** Toggle one location in a contact's set; a lone link is the primary one. */
+  const toggleContactLocation = useCallback((contactNameId: string, locationId: string, checked: boolean) => {
+    setContactLocations((current) => {
+      const existing = current[contactNameId] ?? [];
+      const next = checked
+        ? [...existing, { locationId, isPrimary: false }]
+        : existing.filter((link) => link.locationId !== locationId);
+      const primary = next.length === 1
+        ? next[0].locationId
+        : next.find((link) => link.isPrimary)?.locationId ?? null;
+      return {
+        ...current,
+        [contactNameId]: next.map((link) => ({ locationId: link.locationId, isPrimary: link.locationId === primary })),
+      };
+    });
+  }, []);
+
+  /** The one-click "Use it": swap this link for the matching target location, keeping the primary flag. */
+  const swapToTargetLocation = useCallback((contactNameId: string, fromLocationId: string, toLocationId: string) => {
+    setContactLocations((current) => {
+      const existing = current[contactNameId] ?? [];
+      const replaced = existing.find((link) => link.locationId === fromLocationId);
+      if (!replaced) return current;
+      const withoutBoth = existing.filter(
+        (link) => link.locationId !== fromLocationId && link.locationId !== toLocationId,
+      );
+      return {
+        ...current,
+        [contactNameId]: [...withoutBoth, { locationId: toLocationId, isPrimary: replaced.isPrimary }],
+      };
+    });
+  }, []);
+
   const updateContactAssignment = useCallback((
     contactNameId: string,
     patch: Partial<ContactAssignmentState>,
@@ -228,6 +312,9 @@ export const MergeClientsDialog: React.FC<MergeClientsDialogProps> = ({
       setStep('contacts');
       return;
     }
+    // Leaving the Contacts step, the chosen location sets go through the engine's own guard before
+    // the operator is allowed any further; a refusal shows as a blocker on this step.
+    if (step === 'contacts' && !(await revalidatePreview())) return;
     const index = STEP_ORDER.indexOf(step);
     setStep(STEP_ORDER[Math.min(index + 1, STEP_ORDER.length - 1)]);
   };
@@ -255,6 +342,7 @@ export const MergeClientsDialog: React.FC<MergeClientsDialogProps> = ({
           choice: choice.choice,
           cutoverDate: choice.choice === 'cutover' ? choice.cutoverDate : null,
         })),
+        contactLocationAssignments: locationAssignments(),
         pinPortalGrants,
         billingStrategy,
         // Accounting is a separate, post-merge confirmation (Q8): nothing is
@@ -328,7 +416,7 @@ export const MergeClientsDialog: React.FC<MergeClientsDialogProps> = ({
   };
 
   const renderSelect = () => (
-    <div className="space-y-4">
+    <div className="space-y-field">
       <p className="text-sm text-gray-600">
         {t('mergeClients.description', {
           defaultValue:
@@ -336,13 +424,13 @@ export const MergeClientsDialog: React.FC<MergeClientsDialogProps> = ({
         })}
       </p>
 
-      <div className="space-y-2">
+      <div className="space-y-label">
         <label className="text-sm font-medium text-gray-700">
           {t('mergeClients.sourceLabel', { defaultValue: 'Client to merge' })}
         </label>
         <ClientPicker
           id="merge-source-client-picker"
-          clients={clients}
+          searchClients={searchClientsForPicker}
           selectedClientId={sourceClientId}
           onSelect={(clientId) => {
             setSourceClientId(clientId);
@@ -354,13 +442,13 @@ export const MergeClientsDialog: React.FC<MergeClientsDialogProps> = ({
         />
       </div>
 
-      <div className="space-y-2">
+      <div className="space-y-label">
         <label className="text-sm font-medium text-gray-700">
           {t('mergeClients.targetLabel', { defaultValue: 'Destination client' })}
         </label>
         <ClientPicker
           id="merge-target-client-picker"
-          clients={clients}
+          searchClients={searchClientsForPicker}
           selectedClientId={targetClientId}
           onSelect={(clientId) => {
             setTargetClientId(clientId);
@@ -373,7 +461,7 @@ export const MergeClientsDialog: React.FC<MergeClientsDialogProps> = ({
         {/* The recorded parent is a suggestion, never a requirement: most
             tenants never fill the field in. */}
         {recordedParent && recordedParent.client_id !== targetClientId && (
-          <div className="flex items-center gap-2 text-xs text-gray-600">
+          <div className="flex items-center gap-toolbar text-xs text-gray-600">
             <span>
               {t('mergeClients.recordedParent', {
                 defaultValue: '"{{source}}" records "{{parent}}" as its parent client.',
@@ -399,7 +487,7 @@ export const MergeClientsDialog: React.FC<MergeClientsDialogProps> = ({
   );
 
   const renderContacts = () => (
-    <div className="space-y-3">
+    <div className="space-y-block">
       <p className="text-sm text-gray-600">
         {t('mergeClients.contactsDescription', {
           defaultValue:
@@ -416,6 +504,7 @@ export const MergeClientsDialog: React.FC<MergeClientsDialogProps> = ({
             <tr className="text-left text-xs uppercase tracking-wide text-gray-500">
               <th className="py-1">{t('mergeClients.contactColumn', { defaultValue: 'Contact' })}</th>
               <th className="py-1">{t('mergeClients.profileColumn', { defaultValue: 'Billing profile' })}</th>
+              <th className="py-1">{t('mergeClients.locationsColumn', { defaultValue: 'Locations' })}</th>
               <th className="w-20 py-1">{t('mergeClients.managerColumn', { defaultValue: 'Manager' })}</th>
               <th className="w-32 py-1">
                 {t('mergeClients.seesTicketsColumn', { defaultValue: 'Sees profile tickets' })}
@@ -442,6 +531,76 @@ export const MergeClientsDialog: React.FC<MergeClientsDialogProps> = ({
                       placeholder={t('mergeClients.noProfile', { defaultValue: 'No profile' })}
                       className="w-56"
                     />
+                  </td>
+                  <td className="pr-3">
+                    <div id={`merge-contact-locations-${contact.contactNameId}`} className="space-y-1">
+                      {contact.workArrangement === 'remote' && (
+                        <Badge id={`merge-contact-remote-${contact.contactNameId}`} variant="secondary">
+                          {t('mergeClients.remoteBadge', { defaultValue: 'Remote' })}
+                        </Badge>
+                      )}
+                      {(preview?.locationsAfterMerge ?? []).length === 0 ? (
+                        <p className="text-xs text-gray-500">
+                          {t('mergeClients.noLocationsAfterMerge', { defaultValue: 'No locations' })}
+                        </p>
+                      ) : (
+                        (preview?.locationsAfterMerge ?? []).map((location) => {
+                          const chosen = (contactLocations[contact.contactNameId] ?? [])
+                            .find((link) => link.locationId === location.locationId);
+                          return (
+                            <div key={location.locationId} className="flex items-center gap-toolbar">
+                              <Checkbox
+                                id={`merge-contact-location-${contact.contactNameId}-${location.locationId}`}
+                                label={location.locationName || t('mergeClients.unnamedLocation', { defaultValue: 'Location' })}
+                                checked={Boolean(chosen)}
+                                onChange={(event) =>
+                                  toggleContactLocation(contact.contactNameId, location.locationId, event.target.checked)
+                                }
+                              />
+                              {location.fromSource && (
+                                <span className="text-xs text-gray-500">
+                                  {t('mergeClients.movingFrom', {
+                                    defaultValue: 'moving from {{client}}',
+                                    client: preview?.sourceClientName ?? '',
+                                  })}
+                                </span>
+                              )}
+                              {chosen?.isPrimary && (
+                                <span className="text-xs text-gray-500">
+                                  {t('mergeClients.primaryLocation', { defaultValue: 'Primary' })}
+                                </span>
+                              )}
+                            </div>
+                          );
+                        })
+                      )}
+                      {/* One hint per link that has a same-named target location. The swap only
+                          happens on the click: nothing is re-pointed behind the operator's back. */}
+                      {contact.locations
+                        .filter((link) => link.suggestedTargetLocationId
+                          && (contactLocations[contact.contactNameId] ?? []).some((chosen) => chosen.locationId === link.locationId))
+                        .map((link) => (
+                          <p key={`hint-${link.locationId}`} className="text-xs text-gray-500">
+                            {t('mergeClients.targetAlsoHas', {
+                              defaultValue: '{{client}} also has "{{location}}"',
+                              client: preview?.targetClientName ?? '',
+                              location: link.locationName ?? '',
+                            })}{' '}
+                            <button
+                              type="button"
+                              id={`merge-contact-use-target-${contact.contactNameId}-${link.locationId}`}
+                              className="text-[rgb(var(--color-primary-600))] underline"
+                              onClick={() => swapToTargetLocation(
+                                contact.contactNameId,
+                                link.locationId,
+                                link.suggestedTargetLocationId!,
+                              )}
+                            >
+                              {t('mergeClients.useIt', { defaultValue: 'Use it' })}
+                            </button>
+                          </p>
+                        ))}
+                    </div>
                   </td>
                   <td>
                     <Checkbox
@@ -472,14 +631,32 @@ export const MergeClientsDialog: React.FC<MergeClientsDialogProps> = ({
     </div>
   );
 
+  // The first period was worked out for the original dates; a cutover starts it on another day.
+  const keepsOriginalDates = Object.values(contractChoices).every((choice) => choice.choice === 'original');
+  const renderBillingCycleChanges = () => (preview?.billingCycleChanges.length ?? 0) > 0 && (
+    <Alert variant="warning" id="merge-billing-cycle-changes">
+      <AlertDescription>
+        <ul className="list-disc space-y-fact pl-5">
+          {preview?.billingCycleChanges.map((change) => (
+            <LineCycleChangeItems
+              key={`${change.previousBillingCycle}-${change.billingCycle}`}
+              change={keepsOriginalDates ? change : { ...change, shortFirstPeriod: null }}
+            />
+          ))}
+        </ul>
+      </AlertDescription>
+    </Alert>
+  );
+
   const renderContracts = () => (
-    <div className="space-y-3">
+    <div className="space-y-block">
       <p className="text-sm text-gray-600">
         {t('mergeClients.contractsDescription', {
           defaultValue:
-            'Moving a contract with its original dates changes no billing period. A cutover ends the contract on the old client and starts a copy on the destination from the date you choose.',
+            'A cutover ends the contract on the old client and starts a copy on the destination from the date you choose. Billing periods stay as they are unless a contract line changes its billing cycle, which is shown here.',
         })}
       </p>
+      {renderBillingCycleChanges()}
       {(preview?.contracts.length ?? 0) === 0 ? (
         <p className="text-sm text-gray-500">
           {t('mergeClients.noContracts', { defaultValue: 'This client has no contracts.' })}
@@ -489,8 +666,8 @@ export const MergeClientsDialog: React.FC<MergeClientsDialogProps> = ({
           {preview?.contracts.map((contract) => {
             const choice = contractChoices[contract.clientContractId];
             return (
-              <li key={contract.clientContractId} className="space-y-2 px-3 py-2">
-                <div className="flex items-center justify-between gap-3">
+              <li key={contract.clientContractId} className="space-y-2 px-tile-x py-list-row">
+                <div className="flex items-center justify-between gap-block">
                   <div className="min-w-0">
                     <p className="truncate text-sm font-medium">
                       {contract.contractName ?? t('mergeClients.unnamedContract', { defaultValue: 'Contract' })}
@@ -548,8 +725,8 @@ export const MergeClientsDialog: React.FC<MergeClientsDialogProps> = ({
   );
 
   const renderOptions = () => (
-    <div className="space-y-4">
-      <div className="flex items-start gap-3 rounded-md border border-gray-200 p-3">
+    <div className="space-y-field">
+      <div className="flex items-start gap-toolbar rounded-md border border-gray-200 p-tile">
         <Checkbox
           id="merge-pin-portal-grants"
           checked={pinPortalGrants}
@@ -566,7 +743,7 @@ export const MergeClientsDialog: React.FC<MergeClientsDialogProps> = ({
             })}
           </p>
           {(preview?.unrestrictedPortalUserIds.length ?? 0) > 0 && (
-            <p className="mt-1 text-xs text-gray-500">
+            <p className="mt-fact text-xs text-gray-500">
               {t('mergeClients.pinGrantsCount', {
                 defaultValue: '{{count}} portal user(s) affected',
                 count: preview?.unrestrictedPortalUserIds.length ?? 0,
@@ -577,11 +754,11 @@ export const MergeClientsDialog: React.FC<MergeClientsDialogProps> = ({
       </div>
 
       {(preview?.visibilityGroupRenames.length ?? 0) > 0 && (
-        <div className="rounded-md border border-gray-200 p-3">
+        <div className="rounded-md border border-gray-200 p-tile">
           <p className="text-sm font-medium">
-            {t('mergeClients.groupRenames', { defaultValue: 'Visibility groups renamed to avoid a clash' })}
+            {t('mergeClients.groupRenames', { defaultValue: 'Contact groups renamed to avoid a clash' })}
           </p>
-          <ul className="mt-1 space-y-1 text-xs text-gray-600">
+          <ul className="mt-fact space-y-fact text-xs text-gray-600">
             {preview?.visibilityGroupRenames.map((rename) => (
               <li key={rename.groupId} className="flex items-center gap-1">
                 <span>{rename.from}</span>
@@ -596,7 +773,7 @@ export const MergeClientsDialog: React.FC<MergeClientsDialogProps> = ({
   );
 
   const renderAssets = () => (
-    <div id="merge-assets-section" className="space-y-4">
+    <div id="merge-assets-section" className="space-y-block">
       <p className="text-sm text-gray-600">
         {t('mergeClients.assetsDescription', {
           defaultValue:
@@ -604,8 +781,8 @@ export const MergeClientsDialog: React.FC<MergeClientsDialogProps> = ({
         })}
       </p>
 
-      <div className="rounded-md border border-gray-200 p-3">
-        <ul className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs text-gray-600">
+      <div className="rounded-md border border-gray-200 p-tile">
+        <ul className="grid grid-cols-2 gap-x-block gap-y-fact text-xs text-gray-600">
           <li className="flex justify-between">
             <span>{t('mergeClients.assetsTotal', { defaultValue: 'Assets' })}</span>
             <span className="font-medium">{preview?.assets.total ?? 0}</span>
@@ -616,11 +793,11 @@ export const MergeClientsDialog: React.FC<MergeClientsDialogProps> = ({
           </li>
         </ul>
         {(preview?.assets.byRmmOrganization.length ?? 0) > 0 ? (
-          <ul className="mt-2 space-y-1 border-t border-gray-100 pt-2 text-xs text-gray-600">
+          <ul className="mt-2 space-y-fact border-t border-gray-100 pt-2 text-xs text-gray-600">
             {preview?.assets.byRmmOrganization.map((organization) => (
               <li
                 key={`${organization.integrationId}:${organization.externalOrganizationId}`}
-                className="flex justify-between gap-2"
+                className="flex justify-between gap-toolbar"
               >
                 <span className="truncate">
                   {organization.provider}: {organization.externalOrganizationName || organization.externalOrganizationId}
@@ -635,33 +812,33 @@ export const MergeClientsDialog: React.FC<MergeClientsDialogProps> = ({
       </div>
 
       {/* FR-G3: one choice, governing every moving row with no explicit profile. */}
-      <div id="merge-billing-strategy" className="space-y-2 rounded-md border border-gray-200 p-3">
+      <div id="merge-billing-strategy" className="space-y-2 rounded-md border border-gray-200 p-tile">
         <p className="text-sm font-medium">
           {t('mergeClients.billingStrategyHeading', { defaultValue: 'Bill merged work and devices under' })}
         </p>
-        {([
-          ['source_profile', t('mergeClients.billingStrategySource', {
-            defaultValue: '{{source}} billing profile, kept as a separate profile on {{target}}',
-            source: preview?.sourceClientName ?? '',
-            target: preview?.targetClientName ?? '',
-          })],
-          ['target_default', t('mergeClients.billingStrategyTarget', {
-            defaultValue: '{{target}} default billing profile',
-            target: preview?.targetClientName ?? '',
-          })],
-        ] as const).map(([value, label]) => (
-          <label key={value} className="flex items-start gap-2 text-sm" htmlFor={`merge-billing-strategy-${value}`}>
-            <input
-              id={`merge-billing-strategy-${value}`}
-              type="radio"
-              name="merge-billing-strategy"
-              className="mt-1"
-              checked={billingStrategy === value}
-              onChange={() => setBillingStrategy(value)}
-            />
-            <span>{label}</span>
-          </label>
-        ))}
+        <RadioGroup
+          name="merge-billing-strategy"
+          label={t('mergeClients.billingStrategyHeading', { defaultValue: 'Bill merged work and devices under' })}
+          value={billingStrategy}
+          onChange={(strategy) => setBillingStrategy(strategy as typeof billingStrategy)}
+          options={[
+            {
+              value: 'source_profile',
+              label: t('mergeClients.billingStrategySource', {
+                defaultValue: '{{source}} billing profile, kept as a separate profile on {{target}}',
+                source: preview?.sourceClientName ?? '',
+                target: preview?.targetClientName ?? '',
+              }),
+            },
+            {
+              value: 'target_default',
+              label: t('mergeClients.billingStrategyTarget', {
+                defaultValue: '{{target}} default billing profile',
+                target: preview?.targetClientName ?? '',
+              }),
+            },
+          ]}
+        />
         <p className="text-xs text-gray-500">
           {t('mergeClients.billingStrategyHelp', {
             defaultValue:
@@ -677,28 +854,44 @@ export const MergeClientsDialog: React.FC<MergeClientsDialogProps> = ({
   );
 
   const renderConfirm = () => (
-    <div className="space-y-4">
-      <div className="rounded-md border border-gray-200 p-3">
+    <div className="space-y-field">
+      <div className="rounded-md border border-gray-200 p-tile">
         <p className="text-sm font-medium">
           {t('mergeClients.previewHeading', { defaultValue: 'What will move' })}
         </p>
-        <ul className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 text-xs text-gray-600">
+        <ul className="mt-head grid grid-cols-2 gap-x-block gap-y-fact text-xs text-gray-600">
           {Object.entries(preview?.counts ?? {})
             .filter(([, count]) => count > 0)
             .map(([label, count]) => (
               <li key={label} className="flex justify-between">
-                <span>{label}</span>
+                <span>{label === 'telephony call record' ? t('mergeClients.callRecords', { defaultValue: 'Call records' }) : label}</span>
                 <span className="font-medium">{count}</span>
               </li>
             ))}
         </ul>
       </div>
 
-      <div className="rounded-md border border-gray-200 p-3">
+      {renderBillingCycleChanges()}
+
+      {/* Stated before the merge, not discovered after it: how many links travel and how many the
+          operator re-pointed on the Contacts step. */}
+      <p id="merge-contact-location-summary" className="text-xs text-gray-600">
+        {t('mergeClients.contactLocationSummary', {
+          defaultValue: '{{count}} contact location links, {{repointed}} re-pointed',
+          count: Object.values(contactLocations).reduce((total, links) => total + links.length, 0),
+          repointed: (preview?.contacts ?? []).reduce((total, contact) => {
+            const before = new Set(contact.locations.map((link) => link.locationId));
+            return total + (contactLocations[contact.contactNameId] ?? [])
+              .filter((link) => !before.has(link.locationId)).length;
+          }, 0),
+        })}
+      </p>
+
+      <div className="rounded-md border border-gray-200 p-tile">
         <p className="text-sm font-medium">
           {t('mergeClients.profilesHeading', { defaultValue: 'Billing profiles after the merge' })}
         </p>
-        <ul className="mt-1 space-y-1 text-xs text-gray-600">
+        <ul className="mt-fact space-y-fact text-xs text-gray-600">
           {preview?.profiles.map((profile) => (
             <li key={profile.billingProfileId} className="flex items-center gap-1">
               <span>{profile.currentName}</span>
@@ -722,7 +915,7 @@ export const MergeClientsDialog: React.FC<MergeClientsDialogProps> = ({
   );
 
   const renderAccounting = () => (
-    <div className="space-y-3">
+    <div className="space-y-block">
       <p className="text-sm text-gray-600">
         {t('mergeClients.accountingDescription', {
           defaultValue:
@@ -731,7 +924,7 @@ export const MergeClientsDialog: React.FC<MergeClientsDialogProps> = ({
       </p>
       <ul className="divide-y divide-gray-200 rounded-md border border-gray-200">
         {mergedPreview?.externalMappings.map((mapping) => (
-          <li key={mapping.mappingId} className="flex items-start gap-3 px-3 py-2">
+          <li key={mapping.mappingId} className="flex items-start gap-toolbar px-tile-x py-list-row">
             <Checkbox
               id={`merge-remap-${mapping.mappingId}`}
               checked={Boolean(remapChoices[mapping.mappingId])}
@@ -762,7 +955,7 @@ export const MergeClientsDialog: React.FC<MergeClientsDialogProps> = ({
   const body = () => {
     if (isLoadingPreview) {
       return (
-        <div className="flex items-center gap-2 py-8 text-sm text-gray-600">
+        <div className="flex items-center gap-toolbar py-empty text-sm text-gray-600">
           <Loader2 className="h-4 w-4 animate-spin" />
           {t('mergeClients.loadingPreview', { defaultValue: 'Working out what would move…' })}
         </div>
@@ -774,10 +967,10 @@ export const MergeClientsDialog: React.FC<MergeClientsDialogProps> = ({
     // Shown from the moment the preview lands: the Next button disables on a
     // blocker, and a disabled button with no reason beside it is a dead end.
     return (
-      <div className="space-y-4">
-        <div className="flex items-start gap-2 rounded-md border border-red-200 bg-red-50 p-3">
+      <div className="space-y-block">
+        <div className="flex items-start gap-toolbar rounded-md border border-red-200 bg-red-50 p-tile">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
-          <ul className="space-y-1 text-sm text-red-700">
+          <ul className="space-y-fact text-sm text-red-700">
             {blockers.map((blocker) => (
               <li key={blocker.code}>{blocker.message}</li>
             ))}

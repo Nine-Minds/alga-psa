@@ -1,14 +1,18 @@
 import Projects from '@alga-psa/projects/components/Projects';
-import { getAllClientsForProjects, getProjects } from '@alga-psa/projects/actions/projectActions';
+import { getProjects } from '@alga-psa/projects/actions/projectActions';
 import { findTagsByEntityIds, findAllTagsByType, isTagActionError } from '@alga-psa/tags/actions';
-import type { IClient, IProject, ITag } from '@alga-psa/types';
+import type { IProject, ITag } from '@alga-psa/types';
 import { isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import type { Metadata } from 'next';
 import { getServerTranslation } from '@alga-psa/ui/lib/i18n/serverOnly';
-import type { ProjectListFilters } from '@alga-psa/projects/components/Projects';
+import { PROJECT_LIST_ADDRESS, PROJECT_LIST_PARAMS } from '@alga-psa/projects/lib/projectListAddress';
+import { addressedListView, type ProjectListViewFilters } from '@alga-psa/list-views';
+import { loadInitialListView } from '@alga-psa/list-views/lib/loadInitialListView';
+import { toListAddress } from '@alga-psa/ui/lib/listAddress';
 import { enforceServerProductRoute } from '@/lib/serverProductRouteGuard';
-import CoManagedProjectTaskQueueLink from '@/components/co-managed/CoManagedProjectTaskQueueLink';
 import { getSmartSearchAvailability } from '@enterprise/lib/actions/smartSearchActions';
+import { getCurrentProductPrincipal } from '@/lib/productAccess';
+import { CO_MANAGED_SEAT_SURFACE } from '@shared/services/productSurfaceKinds';
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getServerTranslation(undefined, 'metadata');
@@ -28,15 +32,19 @@ export default async function ProjectsPage({ searchParams }: ProjectsPageProps) 
     return boundary;
   }
 
-  const [projectsResult, clientsData, params, smartSearchAvailable] = await Promise.all([
+  // What the address asks for: a saved view, or the filters the list keeps there. With neither, the
+  // user's default view opens.
+  const requestedView = addressedListView(toListAddress(await searchParams), PROJECT_LIST_PARAMS, PROJECT_LIST_ADDRESS);
+
+  const [projectsResult, initialListViews, smartSearchAvailable, principal] = await Promise.all([
     getProjects(),
-    getAllClientsForProjects() as Promise<IClient[]>,
-    searchParams,
+    loadInitialListView<ProjectListViewFilters>('projects', requestedView ?? undefined, requestedView === undefined),
     // Decided on the server so the Smart search affordance is right on first
     // paint. The CE stub answers false; any failure hides it.
     getSmartSearchAvailability('project')
       .then((result) => result?.available === true)
       .catch(() => false),
+    getCurrentProductPrincipal(),
   ]);
 
   const projectsData: IProject[] = isActionPermissionError(projectsResult) ? [] : projectsResult;
@@ -71,74 +79,15 @@ export default async function ProjectsPage({ searchParams }: ProjectsPageProps) 
     initialProjectTags[tag.tagged_id].push(tag);
   }
 
-  // Parse search parameters into initial filter values
-  const initialFilters: Partial<ProjectListFilters> = {};
-
-  if (params?.searchQuery && typeof params.searchQuery === 'string') {
-    initialFilters.searchQuery = params.searchQuery;
-  }
-  if (params?.status && typeof params.status === 'string') {
-    if (params.status === 'all' || params.status === 'active' || params.status === 'inactive') {
-      initialFilters.status = params.status;
-    }
-  }
-  if (params?.projectStatus && typeof params.projectStatus === 'string') {
-    initialFilters.projectStatus = params.projectStatus;
-  }
-  if (params?.clientId && typeof params.clientId === 'string') {
-    initialFilters.clientId = params.clientId;
-  }
-  if (params?.contactId && typeof params.contactId === 'string') {
-    initialFilters.contactId = params.contactId;
-  }
-  if (params?.managerId && typeof params.managerId === 'string') {
-    initialFilters.managerId = params.managerId;
-  }
-  if (params?.tags) {
-    const normalizeTags = (raw: string | string[]) => {
-      const values = Array.isArray(raw) ? raw : raw.split(',');
-      const decoded = values
-        .map(tag => (typeof tag === 'string' ? decodeURIComponent(tag) : String(tag)).trim())
-        .filter(tag => tag.length > 0);
-      return Array.from(new Set(decoded));
-    };
-    initialFilters.tags = normalizeTags(params.tags);
-  }
-  if (params?.deadlineType && typeof params.deadlineType === 'string') {
-    const allowedTypes = ['before', 'after', 'on', 'between'] as const;
-    if ((allowedTypes as readonly string[]).includes(params.deadlineType)) {
-      initialFilters.deadlineType = params.deadlineType as ProjectListFilters['deadlineType'];
-      if (params.deadlineDate && typeof params.deadlineDate === 'string') {
-        initialFilters.deadlineDate = params.deadlineDate;
-      }
-      if (params.deadlineEndDate && typeof params.deadlineEndDate === 'string') {
-        initialFilters.deadlineEndDate = params.deadlineEndDate;
-      }
-    }
-  }
-
-  // Parse pagination
-  const page = params?.page && typeof params.page === 'string' ? parseInt(params.page, 10) : undefined;
-  const pageSize = params?.pageSize && typeof params.pageSize === 'string' ? parseInt(params.pageSize, 10) : undefined;
-  if (page && Number.isFinite(page) && page > 0) {
-    initialFilters.page = page;
-  }
-  if (pageSize && Number.isFinite(pageSize) && pageSize > 0) {
-    initialFilters.pageSize = pageSize;
-  }
-
   return (
-    <>
-    <CoManagedProjectTaskQueueLink />
     <Projects
       initialProjects={projectsData}
-      clients={clientsData}
-      initialFilters={initialFilters}
+      initialListViews={initialListViews}
       initialProjectTags={initialProjectTags}
       initialAllUniqueTags={allProjectTags}
+      canCreateProjects={principal.surfaceKind !== CO_MANAGED_SEAT_SURFACE}
       smartSearchAvailable={smartSearchAvailable}
     />
-    </>
   );
 }
 

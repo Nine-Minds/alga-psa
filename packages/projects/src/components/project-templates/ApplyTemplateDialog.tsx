@@ -11,14 +11,13 @@ import { RadioGroup } from '@alga-psa/ui/components/RadioGroup';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { IProjectTemplate, IStatus } from '@alga-psa/types';
-import { IClient } from '@alga-psa/types';
 import { useToast } from '@alga-psa/ui';
 import { useRouter } from 'next/navigation';
 import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
 import { useQuickAddClient } from '@alga-psa/ui/context';
 import { QuickAddStatus } from '@alga-psa/ui/components/QuickAddStatus';
 import { getTemplates, applyTemplate } from '../../actions/projectTemplateActions';
-import { getAllClientsForProjects, getProjectStatuses } from '../../actions/projectActions';
+import { getProjectStatuses } from '../../actions/projectActions';
 import { createStatus as createStatusAction } from '@alga-psa/reference-data/actions';
 import {
   getErrorMessage,
@@ -27,6 +26,7 @@ import {
 } from '@alga-psa/ui/lib/errorHandling';
 import { TEMPLATE_STATUS_MAPPINGS_UNRESOLVED_MESSAGE } from '../../lib/templateStatusMappingUtils';
 import { useTranslation } from 'react-i18next';
+import { invalidateReferenceList } from '@alga-psa/ui/lib/referenceData';
 
 interface ApplyTemplateDialogProps {
   open: boolean;
@@ -47,7 +47,6 @@ export function ApplyTemplateDialog({ open, onClose, onSuccess, initialTemplateI
   const { toast } = useToast();
   const { renderQuickAddClient } = useQuickAddClient();
   const [templates, setTemplates] = useState<IProjectTemplate[]>([]);
-  const [clients, setClients] = useState<IClient[]>([]);
   const [statuses, setStatuses] = useState<IStatus[]>([]);
   const [loading, setLoading] = useState(false);
   const [showQuickAddStatus, setShowQuickAddStatus] = useState(false);
@@ -118,9 +117,8 @@ export function ApplyTemplateDialog({ open, onClose, onSuccess, initialTemplateI
 
   async function loadData() {
     try {
-      const [templatesData, clientsData, projectStatusesResult] = await Promise.all([
+      const [templatesData, projectStatusesResult] = await Promise.all([
         getTemplates(),
-        getAllClientsForProjects(),
         getProjectStatuses()
       ]);
 
@@ -133,7 +131,6 @@ export function ApplyTemplateDialog({ open, onClose, onSuccess, initialTemplateI
         return;
       }
       setTemplates(templatesData);
-      setClients(clientsData);
       if (!isActionPermissionError(projectStatusesResult)) {
         setStatuses(projectStatusesResult);
       }
@@ -197,6 +194,8 @@ export function ApplyTemplateDialog({ open, onClose, onSuccess, initialTemplateI
         return;
       }
 
+      invalidateReferenceList('projectsWithPhases');
+
       toast({
         title: t('common:actions.create', 'Create'),
         description: t('templates.apply.createdSuccess', 'Project created from template successfully')
@@ -221,7 +220,7 @@ export function ApplyTemplateDialog({ open, onClose, onSuccess, initialTemplateI
   }
 
   const footer = (
-    <div className="flex gap-4 justify-end">
+    <div className="flex gap-toolbar justify-end">
       <Button
         id="apply-template-cancel"
         type="button"
@@ -238,7 +237,7 @@ export function ApplyTemplateDialog({ open, onClose, onSuccess, initialTemplateI
       >
         {loading
           ? t('templates.apply.creating', 'Creating...')
-          : t('templates.apply.create', 'Create Project')}
+          : t('templates.apply.create', 'Create project')}
       </Button>
     </div>
   );
@@ -248,12 +247,12 @@ export function ApplyTemplateDialog({ open, onClose, onSuccess, initialTemplateI
     <Dialog
       isOpen={open}
       onClose={onClose}
-      title={t('templates.apply.title', 'Create Project from Template')}
+      title={t('templates.apply.title', 'Create project from template')}
       className="max-w-3xl"
       disableFocusTrap
       footer={footer}
     >
-      <form id="apply-template-dialog-form" onSubmit={handleSubmit} className="space-y-6">
+      <form id="apply-template-dialog-form" onSubmit={handleSubmit} className="space-y-field">
           {submitError && (
             <Alert variant="destructive">
               <AlertDescription>
@@ -261,7 +260,7 @@ export function ApplyTemplateDialog({ open, onClose, onSuccess, initialTemplateI
                 {submitError === TEMPLATE_STATUS_MAPPINGS_UNRESOLVED_MESSAGE && (
                   <a
                     href={`/msp/projects/templates/${formData.template_id}`}
-                    className="mt-2 inline-block text-sm font-medium underline"
+                    className="mt-fact inline-block text-sm font-medium underline"
                   >
                     {t('templates.statuses.repair_status_columns')}
                   </a>
@@ -282,7 +281,7 @@ export function ApplyTemplateDialog({ open, onClose, onSuccess, initialTemplateI
             </Alert>
           )}
           <div>
-            <label className="block text-sm font-medium mb-2">
+            <label className="block text-sm font-medium mb-label">
               {t('templates.apply.templateLabel', 'Template *')}
             </label>
             <CustomSelect
@@ -299,8 +298,8 @@ export function ApplyTemplateDialog({ open, onClose, onSuccess, initialTemplateI
           </div>
 
           <div>
-            <label className="block text-sm font-medium mb-2">
-              {t('templates.apply.projectNameLabel', 'Project Name *')}
+            <label className="block text-sm font-medium mb-label">
+              {t('templates.apply.projectNameLabel', 'Project name *')}
             </label>
             <Input
               id="apply-template-project-name"
@@ -312,12 +311,11 @@ export function ApplyTemplateDialog({ open, onClose, onSuccess, initialTemplateI
           </div>
 
           <div>
-            <label className="block text-sm font-medium mb-2">
+            <label className="block text-sm font-medium mb-label">
               {t('templates.apply.clientLabel', 'Client *')}
             </label>
             <ClientPicker
               id="apply-template-client"
-              clients={clients}
               selectedClientId={formData.client_id || null}
               onSelect={(clientId) => setFormData({ ...formData, client_id: clientId || '' })}
               filterState={clientFilterState}
@@ -331,7 +329,7 @@ export function ApplyTemplateDialog({ open, onClose, onSuccess, initialTemplateI
           </div>
 
           <div>
-            <label className="block text-sm font-medium mb-2">
+            <label className="block text-sm font-medium mb-label">
               {t('templates.apply.statusLabel', 'Status *')}
             </label>
             <CustomSelect
@@ -342,56 +340,56 @@ export function ApplyTemplateDialog({ open, onClose, onSuccess, initialTemplateI
                 value: s.status_id,
                 label: s.name
               }))}
-              placeholder={t('templates.apply.statusPlaceholder', 'Select Status')}
+              placeholder={t('templates.apply.statusPlaceholder', 'Select status')}
               onAddNew={() => setShowQuickAddStatus(true)}
-              addNewLabel={t('templates.apply.addStatus', 'Add new status')}
+              addNewLabel={t('settings.statuses.create_new', 'New status')}
               className={hasAttemptedSubmit && !formData.status_id ? 'ring-1 ring-red-500' : ''}
             />
           </div>
 
           <div>
-            <label className="block text-sm font-medium mb-2">
-              {t('templates.apply.startDateLabel', 'Start Date (Optional)')}
+            <label className="block text-sm font-medium mb-label">
+              {t('templates.apply.startDateLabel', 'Start date (optional)')}
             </label>
             <DatePicker
               id="apply-template-start-date"
               value={startDate}
               onChange={setStartDate}
-              placeholder={t('templates.apply.startDatePlaceholder', 'Select start date')}
+              label={t('templates.apply.startDateLabel', 'Start date (optional)')}
               clearable
             />
           </div>
 
           {/* Customization Options Section */}
-          <div className="border-t pt-6">
-            <h3 className="text-lg font-semibold mb-4">
-              {t('templates.apply.customizationOptions', 'Customization Options')}
+          <div className="border-t pt-field">
+            <h3 className="text-lg font-semibold mb-head">
+              {t('templates.apply.customizationOptions', 'Customization options')}
             </h3>
 
-            <div className="space-y-4">
+            <div className="space-y-field">
               {/* Copy Options */}
               <div>
-                <Label className="block text-sm font-medium mb-3">
-                  {t('templates.apply.elementsToCopy', 'Template Elements to Copy')}
+                <Label className="block text-sm font-medium mb-label">
+                  {t('templates.apply.elementsToCopy', 'Template elements to copy')}
                 </Label>
-                <div className="space-y-2 ml-2">
+                <div className="space-y-field ml-2">
                   <Checkbox
                     id="copy-phases-checkbox"
-                    label={t('templates.apply.copyPhases', 'Copy Phases')}
+                    label={t('templates.apply.copyPhases', 'Copy phases')}
                     checked={options.copyPhases}
                     onChange={(e) => setOptions({ ...options, copyPhases: e.target.checked })}
                     containerClassName="mb-2"
                   />
                   <Checkbox
                     id="copy-statuses-checkbox"
-                    label={t('templates.apply.copyStatuses', 'Copy Statuses')}
+                    label={t('templates.apply.copyStatuses', 'Copy statuses')}
                     checked={options.copyStatuses}
                     onChange={(e) => setOptions({ ...options, copyStatuses: e.target.checked })}
                     containerClassName="mb-2"
                   />
                   <Checkbox
                     id="copy-tasks-checkbox"
-                    label={t('templates.apply.copyTasks', 'Copy Tasks')}
+                    label={t('templates.apply.copyTasks', 'Copy tasks')}
                     checked={options.copyTasks}
                     onChange={(e) => {
                       setOptions({
@@ -407,7 +405,7 @@ export function ApplyTemplateDialog({ open, onClose, onSuccess, initialTemplateI
                   />
                   <Checkbox
                     id="copy-dependencies-checkbox"
-                    label={t('templates.apply.copyDependencies', 'Copy Dependencies')}
+                    label={t('templates.apply.copyDependencies', 'Copy dependencies')}
                     checked={options.copyDependencies}
                     disabled={!options.copyTasks}
                     onChange={(e) => setOptions({ ...options, copyDependencies: e.target.checked })}
@@ -415,7 +413,7 @@ export function ApplyTemplateDialog({ open, onClose, onSuccess, initialTemplateI
                   />
                   <Checkbox
                     id="copy-checklists-checkbox"
-                    label={t('templates.apply.copyChecklists', 'Copy Checklists')}
+                    label={t('templates.apply.copyChecklists', 'Copy checklists')}
                     checked={options.copyChecklists}
                     disabled={!options.copyTasks}
                     onChange={(e) => setOptions({ ...options, copyChecklists: e.target.checked })}
@@ -423,7 +421,7 @@ export function ApplyTemplateDialog({ open, onClose, onSuccess, initialTemplateI
                   />
                   <Checkbox
                     id="copy-services-checkbox"
-                    label={t('templates.apply.copyTaskServices', 'Copy Task Services')}
+                    label={t('templates.apply.copyTaskServices', 'Copy task services')}
                     checked={options.copyServices}
                     disabled={!options.copyTasks}
                     onChange={(e) => setOptions({ ...options, copyServices: e.target.checked })}
@@ -434,8 +432,8 @@ export function ApplyTemplateDialog({ open, onClose, onSuccess, initialTemplateI
 
               {/* Assignment Options */}
               <div>
-                <Label className="block text-sm font-medium mb-3">
-                  {t('templates.apply.taskAssignments', 'Task Assignments')}
+                <Label className="block text-sm font-medium mb-label">
+                  {t('templates.apply.taskAssignments', 'Task assignments')}
                 </Label>
                 <RadioGroup
                   id="task-assignment-option"
@@ -458,15 +456,6 @@ export function ApplyTemplateDialog({ open, onClose, onSuccess, initialTemplateI
       open: isQuickAddClientOpen,
       onOpenChange: setIsQuickAddClientOpen,
       onClientAdded: (newClient) => {
-        setClients((currentClients) => {
-          const existingIndex = currentClients.findIndex(
-            (client) => client.client_id === newClient.client_id,
-          );
-          if (existingIndex === -1) return [...currentClients, newClient];
-          const nextClients = [...currentClients];
-          nextClients[existingIndex] = newClient;
-          return nextClients;
-        });
         setFormData((current) => ({ ...current, client_id: newClient.client_id }));
       },
       skipSuccessDialog: true,

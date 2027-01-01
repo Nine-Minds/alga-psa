@@ -13,6 +13,8 @@ const deny = (): never => { throw new CoManagedSharedWorkError(); };
 interface ManagementContext {
   trx: Knex.Transaction; actor: CoManagedSessionActor; subject: AuthorizationSubject;
   home: ReturnType<typeof tenantDb>; owner: any; action: 'read' | 'manage';
+  /** The subject's full assigned rule set; the queue policy derives closed bundles from it. */
+  allRules: BundleNarrowingRule[];
   clientRules: BundleNarrowingRule[]; boardRules: BundleNarrowingRule[]; managementRules: BundleNarrowingRule[];
   redactions: string[]; canManage: boolean;
 }
@@ -30,28 +32,42 @@ async function withManagement<T>(db: Knex, inputActor: CoManagedSessionActor, ac
     const credential = await lockCoManagedLocalAuthentication(trx, actor);
     for (const [resource, operation] of [['co_management', action], ['client', 'read'], ['ticket', 'read']])
       if (!await hasCoManagedLocalPermission(trx, actor, resource, operation, true)) deny();
-    const rules = async (type: string, operation: string) => (await resolveBundleNarrowingRulesForEvaluation(trx,
-      { subject: credential.subject, resource: { type, action: operation }, knex: trx }, { lock: true }))
-      .filter(rule => rule.resource === type && rule.action === operation);
-    const clientRules = await rules('client', 'read'), boardRules = await rules('ticket', 'read'), managementRules = await rules('co_management', action);
+    // One snapshot of the full assigned rule set (it does not depend on the resource asked about).
+    const allRules = await resolveBundleNarrowingRulesForEvaluation(trx,
+      { subject: credential.subject, resource: { type: 'co_management', action }, knex: trx }, { lock: true });
+    const rules = (type: string, operation: string) => allRules.filter(rule => rule.resource === type && rule.action === operation);
+    const clientRules = rules('client', 'read'), boardRules = rules('ticket', 'read'), managementRules = rules('co_management', action);
     const canManage = await hasCoManagedLocalPermission(trx, actor, 'co_management', 'manage', true);
-    const result = await work({ trx, actor, subject: credential.subject, home, owner, action, clientRules, boardRules, managementRules,
+    const result = await work({ trx, actor, subject: credential.subject, home, owner, action, allRules, clientRules, boardRules, managementRules,
       redactions: [...clientRules, ...boardRules, ...managementRules].flatMap(rule => rule.redactedFields ?? []), canManage });
     await credential.assertCurrent();
     return result;
   });
 }
 
+/** The live read admission (same locks, RBAC and rule snapshot as management reads) for readers outside this file. */
+export interface CoManagedReadContext {
+  trx: Knex.Transaction; home: ReturnType<typeof tenantDb>;
+  hidden(names: string[]): boolean;
+  authorize(base: Knex.QueryBuilder): Knex.QueryBuilder;
+  /** Policy columns for a client with no board or owner (they fail closed under board-narrowed rules). */
+  policyColumns(client: string): Record<string, unknown>;
+}
+export function withCoManagedReadContext<T>(db: Knex, actor: CoManagedSessionActor, work: (context: CoManagedReadContext) => Promise<T>) {
+  return withManagement(db, actor, 'read', context => work({ trx: context.trx, home: context.home,
+    hidden: names => hidden(context, names), authorize: base => authorizeProjection(context, base), policyColumns: client => policyColumns(context, client, context.trx.raw('NULL::uuid')) }));
+}
+
 const hidden = (context: ManagementContext, names: string[]) => isCoManagedReadFieldHidden(context.redactions, names);
 function authorizeProjection(context: ManagementContext, base: Knex.QueryBuilder) {
   const query = context.trx.from(base.as('q'));
-  for (const [resourceType, action, rules] of [
-    ['client', 'read', context.clientRules], ['ticket', 'read', context.boardRules], ['co_management', context.action, context.managementRules],
-  ] as const) applyCoManagedQueuePolicy(query, context.subject, rules, { resourceType, action, shared: true, ownerAvailable: false });
+  for (const [resourceType, action] of [
+    ['client', 'read'], ['ticket', 'read'], ['co_management', context.action],
+  ] as const) applyCoManagedQueuePolicy(query, context.subject, context.allRules, { resourceType, action, shared: true, ownerAvailable: false });
   if (hidden(context, ['client_id', 'clients.client_id', 'board_id', 'boards.board_id', 'tickets.board_id', 'operation_id', 'co_managed_provisioning_operations.operation_id'])) query.whereRaw('false');
   return query;
 }
-function policyColumns(context: ManagementContext, client: string, board: string) {
+function policyColumns(context: ManagementContext, client: string, board: string | Knex.Raw) {
   return { auth_client: client, auth_board: board, auth_owner: context.trx.raw('NULL::uuid'),
     auth_assigned: context.trx.raw('NULL::uuid'), auth_team: context.trx.raw('NULL::uuid') };
 }
@@ -65,7 +81,7 @@ function setupChoices(context: ManagementContext) {
     policyColumns(context, 'c.client_id', 'b.board_id')));
 }
 
-const workspaceNames = ['name', 'client_name', 'clients.client_name', 'workspaceName', 'workspace_name', 'request.workspaceName', 'co_managed_provisioning_operations.request.workspaceName'];
+export const workspaceNames = ['name', 'client_name', 'clients.client_name', 'workspaceName', 'workspace_name', 'request.workspaceName', 'co_managed_provisioning_operations.request.workspaceName'];
 const administratorEmails = ['email', 'administratorEmail', 'administrator', 'request.administrator', 'request.administrator.email', 'co_managed_provisioning_operations.request.administrator'];
 
 export async function getCoManagedManagementOptions(db: Knex, actor: CoManagedSessionActor, search = '', selectedClientId?: string) {
@@ -449,7 +465,7 @@ export async function getCoManagedClientManagement(db: Knex, actor: CoManagedSes
   });
   // A cancelled setup does not block a new one; a live or retained (departed)
   // relationship does. Only then is the provisioning authority evaluated.
-  // LEVERAGE: pattern co-managed-setup-open — "no live and no retained relationship" is also derived in CoManagedClientView and CoManagedClientSummary
+  // LEVERAGE: pattern co-managed-setup-open — "no live and no retained relationship" is also derived in CoManagedClientView and in this policy
   const setupOpen = !view.inconsistent && view.relationships.every(entry => entry.ended && !entry.retained);
   return { ...view, canSetUp: setupOpen && view.canManage && await canManageCoManagedClient(db, actor, clientId) };
 }

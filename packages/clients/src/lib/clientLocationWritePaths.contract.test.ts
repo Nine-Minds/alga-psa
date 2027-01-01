@@ -1,6 +1,7 @@
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { productionSourceFiles } from '../../../../scripts/lib/production-source-files.mjs';
 
 /**
  * Coverage ledger for every `client_locations` write path. Each path either publishes
@@ -26,7 +27,7 @@ describe('client_locations write-path publisher coverage', () => {
   });
 
   it.each([
-    ['CSV client import', 'packages/clients/src/actions/clientActions.ts', 'queueClientLocationCreated'],
+    ['CSV client import', 'packages/clients/src/lib/recordsImport/clientRowImporter.ts', 'queueClientLocationCreated'],
     ['Xero CSV client import', 'packages/integrations/src/services/xeroCsvClientSyncService.ts', 'CLIENT_LOCATION_CREATED'],
     ['Xero CSV client import (update)', 'packages/integrations/src/services/xeroCsvClientSyncService.ts', 'CLIENT_LOCATION_UPDATED'],
     ['onboarding saveClientInfo/createClient', 'packages/onboarding/src/actions/onboarding-actions/onboardingActions.ts', 'queueClientLocationCreated'],
@@ -57,7 +58,7 @@ describe('client_locations write-path publisher coverage', () => {
  */
 const PUBLISHED_WRITERS: Record<string, string> = {
   'packages/clients/src/models/clientLocation.ts': 'queueClientLocationUpdated',
-  'packages/clients/src/actions/clientActions.ts': 'queueClientLocationCreated',
+  'packages/clients/src/lib/recordsImport/clientRowImporter.ts': 'queueClientLocationCreated',
   'packages/clients/src/lib/clientMergeEngine.ts': 'queueClientLocationUpdated',
   'packages/integrations/src/services/xeroCsvClientSyncService.ts': 'CLIENT_LOCATION_UPDATED',
   'packages/onboarding/src/actions/onboarding-actions/onboardingActions.ts': 'queueClientLocationUpdated',
@@ -65,6 +66,8 @@ const PUBLISHED_WRITERS: Record<string, string> = {
 };
 
 const SILENT_WRITERS: Record<string, string> = {
+  'packages/clients/src/actions/clientActions.ts':
+    'only deleteClient writes here now, removing the locations with the client (a cascade, silent by design). The CSV import moved to recordsImport/clientRowImporter.ts',
   'ee/temporal-workflows/src/db/tenant-operations.ts':
     'tenant creation seeds the first location of a brand-new tenant; no webhook can exist yet',
   'packages/clients/src/actions/inboundActions.ts':
@@ -75,33 +78,15 @@ const SILENT_WRITERS: Record<string, string> = {
 const SILENT_DELETE_ONLY_NOTES = 'client hard delete removes the locations with the client; deletes cascade silently by design';
 
 const WRITE_VERB = /\.(insert|update|del|delete|upsert)\(/;
-const SKIP_DIR = /(^|\/)(node_modules|dist|migrations|generated|__tests__|test|tests|test-utils)$|^\.next|\.next/;
-
-function walk(dir: string, out: string[]): void {
-  for (const name of readdirSync(dir)) {
-    const full = path.join(dir, name);
-    if (SKIP_DIR.test(name)) continue;
-    const st = statSync(full);
-    if (st.isDirectory()) walk(full, out);
-    else if (/\.(ts|tsx)$/.test(name) && !/\.(test|d)\.tsx?$/.test(name)) out.push(full);
-  }
-}
 
 function writersOfClientLocations(): string[] {
-  const files: string[] = [];
-  for (const base of ['packages', 'server/src', 'shared', 'ee/server/src', 'ee/temporal-workflows/src']) {
-    const abs = path.join(root, base);
-    try {
-      if (statSync(abs).isDirectory()) walk(abs, files);
-    } catch {
-      /* optional tree */
-    }
-  }
+  const files = productionSourceFiles(root, ['packages', 'server/src', 'shared', 'ee/server/src', 'ee/temporal-workflows/src'])
+    .filter((file: string) => !/(^|\/)migrations\//.test(file));
   const writers: string[] = [];
   for (const file of files) {
-    const lines = readFileSync(file, 'utf8').split('\n');
+    const lines = read(file).split('\n');
     const writes = lines.some((line, i) => line.includes("'client_locations'") && WRITE_VERB.test(lines.slice(i, i + 9).join(' ')));
-    if (writes) writers.push(path.relative(root, file));
+    if (writes) writers.push(file);
   }
   return writers.sort();
 }

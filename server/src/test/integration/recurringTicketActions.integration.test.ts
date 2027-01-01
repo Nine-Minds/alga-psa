@@ -1,3 +1,4 @@
+import { insertTestAssets } from '../../../../shared/test-utils/assetFixtures';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
@@ -214,7 +215,7 @@ describe('recurring ticket actions (integration)', () => {
       const wrongCategory = await actions.createRecurringTicketDefinition(
         definitionInput(f, { overrides: { category: { category_id: f.categoryId, subcategory_id: null } } }) as any
       );
-      expect((wrongCategory as any).actionError).toContain('does not belong to the selected board');
+      expect((wrongCategory as any).actionError).toContain('does not belong to board');
       expect((await tenantDb(testDb, f.tenant).table('recurring_ticket_definitions')).length).toBe(0);
     });
 
@@ -355,7 +356,7 @@ describe('recurring ticket actions (integration)', () => {
       await scoped.table('contacts').insert({ tenant: f.tenant, contact_name_id: contactId, full_name: 'Casey', email: 'casey@example.com', client_id: f.clientId });
       const assetA = uuidv4();
       const assetB = uuidv4();
-      await scoped.table('assets').insert([
+      await insertTestAssets(testDb, [
         { tenant: f.tenant, asset_id: assetA, asset_type: 'workstation', client_id: f.clientId, asset_tag: 'A', name: 'A', status: 'active' },
         { tenant: f.tenant, asset_id: assetB, asset_type: 'workstation', client_id: f.clientId, asset_tag: 'B', name: 'B', status: 'active' },
       ]);
@@ -402,7 +403,7 @@ describe('recurring ticket actions (integration)', () => {
       const wrongBoard: any = await actions.updateRecurringTicketClient(categoryRow.definition_client_id, {
         overrides: { board: { board_id: f.boardId, status_id: null } }, contact_id: null, location_id: null, asset_ids: [],
       });
-      expect(wrongBoard.actionError).toContain('does not belong to the selected board');
+      expect(wrongBoard.actionError).toContain('does not belong to board');
     });
   });
 

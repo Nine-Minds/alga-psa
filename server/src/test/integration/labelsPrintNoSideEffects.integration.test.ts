@@ -61,11 +61,21 @@ vi.mock('knex', async (importOriginal) => {
 vi.mock('../../../../packages/billing/src/services/browserPoolService', () => ({
   browserPoolService: {
     getBrowser: async () => ({
-      newPage: async () => ({
-        setContent: async (html: string) => {
-          rec.pages.push(html);
-        },
-        pdf: async () => Buffer.from('%PDF-1.4 stub'),
+      // Rendering runs in an isolated context with JS disabled and requests intercepted.
+      createBrowserContext: async () => ({
+        newPage: async () => ({
+          setJavaScriptEnabled: async () => undefined,
+          setRequestInterception: async () => undefined,
+          on: () => undefined,
+          setContent: async (html: string) => {
+            rec.pages.push(html);
+          },
+          emulateMediaType: async () => undefined,
+          // The worksheet overflow check; the stub page has no layout, so nothing is clipped.
+          evaluate: async () => [],
+          pdf: async () => Buffer.from('%PDF-1.4 stub'),
+          close: async () => undefined,
+        }),
         close: async () => undefined,
       }),
     }),
@@ -80,6 +90,7 @@ const WATCHED_TABLES = [
   'stock_levels', 'stock_units', 'stock_movements', 'invoices', 'invoice_charges', 'time_entries',
   'assets', 'asset_history', 'asset_associations', 'tickets', 'documents', 'document_associations',
   'document_templates', 'document_template_assignments', 'external_files', 'audit_logs',
+  'next_number', 'asset_tag_claims', 'asset_number_reservations', 'asset_tag_audit',
 ];
 
 async function snapshot(): Promise<Record<string, { count: number; maxUpdatedAt: string | null }>> {

@@ -1,6 +1,8 @@
 /* eslint-env node */
 'use server';
 
+import { quickBooksTermRule, type QuickBooksTermFields } from '@alga-psa/shared/billingClients/paymentTermMapping';
+import type { PaymentTermRule } from '@alga-psa/shared/billingClients/paymentTermRules';
 import logger from '@alga-psa/core/logger';
 import { withAuth } from '@alga-psa/auth';
 import { revalidatePath } from 'next/cache';
@@ -12,6 +14,7 @@ import {
   isQboAutomatedSalesTaxEnabled,
   setQboAutomatedSalesTaxEnabled
 } from '../lib/qbo/qboTaxSettings';
+import { setTenantQboEnvironmentSetting } from '../lib/qbo/qboEnvironmentSettings';
 import {
   clearQboCompanyCountryCacheForTenant,
   getQboCompanyCountry,
@@ -27,6 +30,7 @@ import {
   QboClientService,
   QBO_CLIENT_ID_SECRET_NAME,
   QBO_CLIENT_SECRET_SECRET_NAME,
+  getExplicitTenantQboEnvironment,
   getQboEnvironment,
   getQboOAuthScopes,
   getQboRedirectUri,
@@ -50,6 +54,7 @@ interface QboCredentials {
   realmId: string;
   accessTokenExpiresAt: string; // Store as ISO string
   refreshTokenExpiresAt: string; // Store as ISO string
+  environment?: QboEnvironment; // Stamped at callback time; absent on older connections
 }
 
 // Define the expected response structure based on Sec 5.5.2
@@ -59,6 +64,8 @@ export interface QboConnectionSummary {
   status: 'active' | 'expired' | 'error';
   lastValidatedAt?: string | null;
   error?: string | null;
+  /** The Intuit environment this realm lives in; drives the app.qbo deep link. */
+  environment?: QboEnvironment;
 }
 
 export interface QboCredentialStatus {
@@ -84,6 +91,16 @@ export interface QboConnectionStatus {
   redirectUri: string;
   scopes: string[];
   environment: QboEnvironment;
+  /**
+   * Where `environment` came from: 'tenant' when this tenant explicitly chose
+   * it, 'deployment' when it is only the deployment-wide default. The two are
+   * not interchangeable — Intuit accepts an app's Development keys only against
+   * sandbox companies, so a tenant that deliberately picked sandbox must bring
+   * its own app, while a deployment-wide sandbox default (dev, self-host) may
+   * legitimately use the shared app. Callers that gate on "needs own keys" must
+   * read this, not `environment` alone.
+   */
+  environmentSource: 'tenant' | 'deployment';
   credentials: QboCredentialStatus;
   /**
    * Durable disconnect state, when a disconnect has been started. Non-null
@@ -121,6 +138,7 @@ function qboConnectionStatusError(
     redirectUri: '',
     scopes: getQboOAuthScopes(),
     environment: getQboEnvironment(),
+    environmentSource: 'deployment',
     credentials: {
       clientIdConfigured: false,
       clientSecretConfigured: false,
@@ -310,7 +328,7 @@ type QboTaxRateRow = {
   RateValue?: number | string;
 };
 
-type QboTermRow = {
+type QboTermRow = QuickBooksTermFields & {
   Id?: string;
   id?: string;
   Name?: string;
@@ -458,6 +476,7 @@ function normalizeCustomerRow(row: QboCustomerRow): QboCustomer {
 
 function normalizeTermRow(row: QboTermRow): QboTerm {
   return {
+    rule: quickBooksTermRule(row),
     id: row.Id ?? row.id ?? '',
     name: row.Name ?? row.name ?? ''
   };
@@ -725,6 +744,7 @@ export interface QboTaxCode { // Exporting for use in components
 }
 
 export interface QboTerm { // Exporting for use in components
+  rule: PaymentTermRule | null;
   id: string; // QBO SalesTermRef.value
   name: string; // Qbo Term Name
 }
@@ -914,7 +934,7 @@ export const getQboItems = withAuth(async (
   }
 
   const result = await fetchQboCatalog(tenant, 'items', targetRealm, async (qboClient) => {
-    const qboItems = await qboClient.query<QboItemRow>('SELECT Id, Name FROM Item');
+    const qboItems = await queryAllPages<QboItemRow>(qboClient, 'SELECT Id, Name FROM Item');
     return qboItems.map(normalizeItemRow);
   });
   if (!('rows' in result)) return result;
@@ -965,10 +985,13 @@ export const getQboConnectionStatus = withAuth(async (
     clientSecretMasked: clientSecret ? maskSecret(clientSecret) : undefined,
     source: resolvedCredentials?.source ?? null
   };
+  const explicitEnvironment = await getExplicitTenantQboEnvironment(tenant);
+  const tenantEnvironment = explicitEnvironment ?? getQboEnvironment();
   const baseStatus = {
     redirectUri,
     scopes: getQboOAuthScopes(),
-    environment: getQboEnvironment(),
+    environment: tenantEnvironment,
+    environmentSource: (explicitEnvironment ? 'tenant' : 'deployment') as 'tenant' | 'deployment',
     credentials: credentialStatus
   };
 
@@ -1048,7 +1071,8 @@ export const getQboConnectionStatus = withAuth(async (
         displayName,
         status,
         lastValidatedAt,
-        error: summaryError
+        error: summaryError,
+        environment: credentials.environment ?? tenantEnvironment
       });
     }
 
@@ -1251,6 +1275,70 @@ export const getQboTaxCodes = withAuth(async (
 });
 
 /**
+ * Chooses the Intuit environment this tenant connects to.
+ *
+ * Only valid while nothing is connected: a realm ID and its tokens exist in one
+ * environment only, so switching with a live connection would leave the stored
+ * credentials pointing at a host that does not know them. Sandbox additionally
+ * requires the tenant's own Intuit app (Development keys) — enforced where the
+ * OAuth credentials are resolved, not here, so the connect route and the
+ * settings card both see it.
+ */
+export const setQboEnvironment = withAuth(async (
+  user,
+  { tenant },
+  options: { environment: QboEnvironment }
+): Promise<{ success: boolean; environment?: QboEnvironment; error?: string }> => {
+  try {
+    const accessError = await getQboUpdateAccessError(user);
+    if (accessError) {
+      return { success: false, error: accessError };
+    }
+
+    const environment = options?.environment;
+    if (environment !== 'sandbox' && environment !== 'production') {
+      return { success: false, error: 'Choose either the Intuit sandbox or production environment.' };
+    }
+
+    const { knex } = await createTenantKnex();
+
+    const disconnect = await getProviderDisconnectStatusInfo(knex, tenant, PROVIDER_QBO).catch(() => null);
+    if (disconnect && disconnect.status !== 'finalized') {
+      return {
+        success: false,
+        error: 'QuickBooks is being disconnected. Wait for the disconnect to finish before changing the Intuit environment.'
+      };
+    }
+
+    const credentials = await getTenantCredentialMap(tenant);
+    if (Object.keys(credentials).length > 0) {
+      return {
+        success: false,
+        error: 'Disconnect QuickBooks before changing the Intuit environment. The connected company and its tokens exist only in the environment they were authorized in.'
+      };
+    }
+
+    await setTenantQboEnvironmentSetting(knex, tenant, environment);
+
+    logger.info('QBO Intuit environment updated', { tenantId: tenant, environment });
+
+    await writeAccountingAudit(knex, tenant, 'accounting_environment_changed', {
+      userId: user.user_id,
+      provider: 'qbo',
+      details: { environment },
+    }).catch((error) => {
+      logger.warn('Failed to write QBO environment audit entry', { tenantId: tenant, error });
+    });
+
+    revalidatePath('/msp/settings');
+    return { success: true, environment };
+  } catch (error: unknown) {
+    logger.error('Failed to update the QBO Intuit environment', { tenantId: tenant, error });
+    return { success: false, error: 'Failed to update the Intuit environment. Please try again.' };
+  }
+});
+
+/**
  * Reads whether QuickBooks Automated Sales Tax (AST) mode is enabled for a realm.
  */
 export const getQboAutomatedSalesTaxMode = withAuth(async (
@@ -1386,8 +1474,8 @@ export const getQboTerms = withAuth(async (
   }
 
   const result = await fetchQboCatalog(tenant, 'paymentTerms', targetRealm, async (qboClient) => {
-    const qboTerms = await qboClient.query<QboTermRow>('SELECT Id, Name FROM Term');
-    return qboTerms.map(normalizeTermRow);
+    const qboTerms = await qboClient.query<QboTermRow>('SELECT * FROM Term');
+    return qboTerms.filter(row => row.Active !== false).map(normalizeTermRow);
   });
   if (!('rows' in result)) return result;
 

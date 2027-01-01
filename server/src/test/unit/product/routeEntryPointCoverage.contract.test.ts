@@ -19,12 +19,12 @@ const KNOWN_UNLINKED_ROUTES: Record<string, string> = {
   '/msp/assets/integrations': 'FeaturePlaceholder stub; link it when the feature ships',
   '/msp/assets/policies': 'FeaturePlaceholder stub; link it when the feature ships',
   '/msp/co-management/customer-tickets': 'capability-gated (co-managed serves) queue of tickets customers shared with the sponsor; its rows link to the shared-ticket screen, and the nav entry arrives when the L1b Oversight shell absorbs this route',
+  '/msp/co-management/departure': 'capability-gated (co-managed serves) departure screen for either side of a relationship, reached from the co-managed workspace; a nav entry arrives with the L1b Oversight shell',
   '/msp/chat': 'chat ships as the right-sidebar overlay, not as a route',
   // TODO: real gap — the KB review queue (KnowledgeBasePage activeTab="review")
   // has no entry point anywhere in the app. Add one, then drop this entry.
   '/msp/knowledge-base/review': 'REPORTED GAP: no entry point; the review queue is unreachable until one is added',
   '/msp/marketing': 'index-only redirect to /msp/marketing/calendar; the nav sub-items link to the marketing subpages directly',
-  '/msp/settings/mcp-server': 'deliberate: the MCP settings link is delivered by email, not surfaced in the settings rail',
   '/msp/share_document': 'emailed document-share links land here; no in-app entry point',
   '/msp/surveys/responses/dynamic-segment': 'deliberate: survey response links are delivered by email',
   '/msp/test': 'internal test-only pages, deliberately unlinked from all navigation',

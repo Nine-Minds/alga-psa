@@ -43,8 +43,8 @@ describe('system-managed default contract list/detail guards', () => {
     expect(source).toContain('disabled={isSaving || isSystemManagedDefault}');
     expect(source).toContain('<TabsTrigger value="lines" disabled={isSystemManagedDefault}>');
     expect(source).toContain('<TabsTrigger value="pricing" disabled={isSystemManagedDefault}>');
-    expect(source).toContain("t('contractDetail.tabs.lines', { defaultValue: 'Contract Lines' })");
-    expect(source).toContain("t('contractDetail.tabs.pricing', { defaultValue: 'Pricing Schedules' })");
+    expect(source).toContain("t('contractDetail.tabs.lines', { defaultValue: 'Contract lines' })");
+    expect(source).toContain("t('contractDetail.tabs.pricing', { defaultValue: 'Pricing schedules' })");
     expect(source).toContain('isReadOnly={isSystemManagedDefault}');
     expect(source).toContain('{!isSystemManagedDefault ? (');
     expect(source).toContain('id="delete-contract-btn"');

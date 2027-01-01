@@ -1,6 +1,7 @@
 // @ts-nocheck
 'use server';
 
+import { readInvoiceSnapshot } from '@alga-psa/shared/billingClients/invoiceTermSnapshot';
 import { isClientUserType } from '@alga-psa/types';
 import { tenantDb, withTransaction } from '@alga-psa/db';
 import { Knex } from 'knex';
@@ -8,11 +9,15 @@ import { Temporal } from '@js-temporal/polyfill';
 import {
   IInvoice,
   InvoiceViewModel,
-  IInvoiceCharge
+  IInvoiceCharge,
+  InvoiceBundleRowsLayout
 } from '@alga-psa/types';
 import { createTenantKnex } from '@alga-psa/db';
 import { toPlainDate, formatLocationAddress } from '@alga-psa/core';
 import Invoice from '@alga-psa/billing/models/invoice';
+import { templateUsesComponentPricing, decideBundleLoad } from '@alga-psa/billing/lib/invoice-template-ast/componentPricing';
+import { extractBundleRowsLayout } from '@alga-psa/billing/lib/invoice-template-ast/bundleChildRows';
+import { resolveClientInvoiceTemplate } from '../lib/resolveClientInvoiceTemplate';
 import { getClientContractPurchaseOrderContext, getPurchaseOrderConsumedCents } from '@alga-psa/billing/services/purchaseOrderService';
 import { withAuth } from '@alga-psa/auth';
 import { withSerializableAuth } from './serializableAuth';
@@ -75,6 +80,8 @@ async function assertClientPortalInvoiceAccess(
   const invoice = await tenantDb(knex, tenant).table('invoices')
     .where({ invoice_id: invoiceId })
     .whereNot('status', 'draft')
+    // Waiting for its accounting-system number: not client-facing yet.
+    .whereNot('invoice_number_source', 'pending_external')
     .first('client_id');
   if (!invoice || invoice.client_id !== portalClientId) {
     return permissionError('Permission denied: invoice access denied', 'msp/invoicing:errors.permissions.invoiceAccess');
@@ -249,8 +256,10 @@ async function getBasicInvoiceViewModel(invoice: IInvoice, client: any): Promise
   return {
     invoice_id: invoice.invoice_id,
     invoice_number: invoice.invoice_number,
+    invoice_number_source: invoice.invoice_number_source ?? 'alga',
     client_id: invoice.client_id,
     po_number: invoice.po_number ?? null,
+    ...readInvoiceSnapshot(invoice),
     payment_method: invoice.payment_method ?? null,
     client_contract_id: invoice.client_contract_id ?? null,
     client: {
@@ -491,6 +500,7 @@ export const fetchInvoicesPaginated = withAuth(async (
           'invoices.invoice_id',
           'invoices.client_id',
           'invoices.invoice_number',
+          'invoices.invoice_number_source',
           'invoices.po_number',
           'invoices.client_contract_id',
           'invoices.billing_profile_id',
@@ -500,6 +510,8 @@ export const fetchInvoicesPaginated = withAuth(async (
           },
           'invoices.invoice_date',
           'invoices.due_date',
+          'invoices.payment_term_id', 'invoices.payment_term_name', 'invoices.payment_term_rule',
+          'invoices.payment_term_source', 'invoices.due_date_overridden',
           'invoices.status',
           'invoices.is_manual',
           'invoices.draft_adjustment_revision',
@@ -633,17 +645,25 @@ export const fetchInvoicesByClient = withAuth(async (
         }
       );
 
-      return await query
+      const clientQuery = query
         .where({
           'invoices.client_id': clientId,
           'invoices.tenant': tenant
-        })
+        });
+      // Portal callers never see an invoice still waiting for its accounting-system number.
+      if (user.user_type === 'client') {
+        clientQuery.where('invoices.invoice_number_source', '<>', 'pending_external');
+      }
+      return await clientQuery
         .select(
           'invoices.invoice_id',
           'invoices.client_id',
           'invoices.invoice_number',
+          'invoices.invoice_number_source',
           'invoices.invoice_date',
           'invoices.due_date',
+          'invoices.payment_term_id', 'invoices.payment_term_name', 'invoices.payment_term_rule',
+          'invoices.payment_term_source', 'invoices.due_date_overridden',
           'invoices.status',
           'invoices.is_manual',
           'invoices.draft_adjustment_revision',
@@ -746,19 +766,26 @@ export const fetchInvoicesByContract = withAuth(async (
       db.tenantJoin(query, 'client_contracts', 'invoices.client_contract_id', 'client_contracts.client_contract_id');
       db.tenantJoin(query, 'clients', 'invoices.client_id', 'clients.client_id');
 
-      return await query
+      const contractQuery = query
         .where({
           'invoices.client_contract_id': contractId,
           'invoices.tenant': tenant
-        })
+        });
+      if (user.user_type === 'client') {
+        contractQuery.where('invoices.invoice_number_source', '<>', 'pending_external');
+      }
+      return await contractQuery
         .select(
           'invoices.invoice_id',
           'invoices.client_id',
           'invoices.invoice_number',
+          'invoices.invoice_number_source',
           'invoices.po_number',
           'invoices.client_contract_id',
           'invoices.invoice_date',
           'invoices.due_date',
+          'invoices.payment_term_id', 'invoices.payment_term_name', 'invoices.payment_term_rule',
+          'invoices.payment_term_source', 'invoices.due_date_overridden',
           'invoices.status',
           'invoices.is_manual',
           'invoices.draft_adjustment_revision',
@@ -796,6 +823,38 @@ export const fetchInvoicesByContract = withAuth(async (
   }
 });
 
+/**
+ * Bundle-component load options for an invoice read.
+ *
+ * Component names/quantities always load. Component *prices* are client-visible
+ * data once serialized to the portal browser, so for client-portal callers they
+ * load only when the invoice's resolved template binds one
+ * (`templateUsesComponentPricing`). MSP users already see every price.
+ */
+async function resolveBundleLoadOptions(
+  knex: Knex | Knex.Transaction,
+  tenant: string,
+  user: InvoiceQueryUser,
+  invoiceId: string,
+): Promise<{
+  includeBundlePresentation: boolean;
+  includeBundleComponentAmounts: boolean;
+  /** Client readers only: how their template draws component rows, for non-template surfaces. */
+  bundleRowsLayout?: InvoiceBundleRowsLayout | null;
+}> {
+  if (!isClientUserType(user.user_type)) return decideBundleLoad('msp', null);
+  const invoice = await tenantDb(knex, tenant).table('invoices').where({ invoice_id: invoiceId }).first('client_id');
+  const { templateId, templates } = await resolveClientInvoiceTemplate(knex, tenant, invoice?.client_id);
+  const template = templates.find((entry) => entry.template_id === templateId);
+  const ast = (template?.templateAst ?? null) as Parameters<typeof templateUsesComponentPricing>[0] | null;
+  // Unknown/missing template fails closed; see decideBundleLoad.
+  const decision = decideBundleLoad('client', ast);
+  return {
+    ...decision,
+    bundleRowsLayout: decision.includeBundlePresentation ? extractBundleRowsLayout(ast) : null,
+  };
+}
+
 export const getInvoiceForRendering = withAuth(async (
   user,
   { tenant },
@@ -819,7 +878,11 @@ export const getInvoiceForRendering = withAuth(async (
 
     // Existing-invoice preview refresh and rerender must hydrate through the full
     // detail-aware reader so canonical recurring periods survive after persistence.
-    const invoice = await Invoice.getFullInvoiceById(knex, tenant, invoiceId);
+    const { bundleRowsLayout, ...bundleLoad } = await resolveBundleLoadOptions(knex, tenant, user, invoiceId);
+    const invoice = await Invoice.getFullInvoiceById(knex, tenant, invoiceId, bundleLoad);
+    if (bundleRowsLayout !== undefined) {
+      invoice.bundle_rows_layout = bundleRowsLayout;
+    }
     return enrichInvoiceWithProjectRenderingData(
       knex,
       tenant,
@@ -850,7 +913,13 @@ export const getEnrichedInvoiceViewModel = withSerializableAuth(withAuth(async (
 
   let loadedInvoice: InvoiceViewModel;
   try {
-    loadedInvoice = await Invoice.getFullInvoiceById(knex, tenant, invoiceId);
+    loadedInvoice = await Invoice.getFullInvoiceById(
+      knex,
+      tenant,
+      invoiceId,
+      // The WASM view model is template-rendered; it needs no separate row layout.
+      (({ bundleRowsLayout: _layout, ...bundleLoad }) => bundleLoad)(await resolveBundleLoadOptions(knex, tenant, user, invoiceId)),
+    );
   } catch (error) {
     // A draft can be hard-deleted while its preview request is still in
     // flight. Missing is a normal terminal state for this nullable reader,
@@ -932,39 +1001,16 @@ export const getResolvedInvoiceTemplateId = withSerializableAuth(withAuth(async 
     return denied;
   }
 
-  const db = tenantDb(knex, tenant);
-
-  const invoice = await db.table('invoices')
+  const invoice = await tenantDb(knex, tenant).table('invoices')
     .select('client_id')
-    .where({
-      invoice_id: invoiceId,
-      tenant
-    })
+    .where({ invoice_id: invoiceId, tenant })
     .first();
 
   if (!invoice?.client_id) {
     return null;
   }
 
-  try {
-    const client = await db.table('clients')
-      .select('invoice_template_id')
-      .where({
-        client_id: invoice.client_id,
-        tenant
-      })
-      .first();
-
-    if (client?.invoice_template_id) {
-      return client.invoice_template_id;
-    }
-  } catch {
-    // Fall back to tenant default template selection below.
-  }
-
-  const templates = await Invoice.getAllTemplates(knex, tenant);
-  const defaultTemplate = templates.find((template) => template.is_default || template.isTenantDefault) ?? templates[0];
-  return defaultTemplate?.template_id ?? null;
+  return (await resolveClientInvoiceTemplate(knex, tenant, invoice.client_id)).templateId;
 }));
 
 export type InvoicePurchaseOrderSummary = {

@@ -1,10 +1,13 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { CoManagedFeatureBoundary } from './CoManagedFeatureBoundary';
+import { CoManagedUpgradeEntry } from './CoManagedUpgrade';
 import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { getCoManagedWorkspaceState, type CoManagedWorkspaceState } from '@/lib/actions/coManagedWorkspaceActions';
 import CoManagedRelationshipHistory from './CoManagedRelationshipHistory';
+import { CoManagedAmpExportEntry } from './CoManagedAmpExport';
 
 /** `/msp/co-managed` for a customer workspace: its own relationship — who
  * sponsors it, its seats — and the relationship's event history. */
@@ -19,11 +22,14 @@ export default function CoManagedCustomerHome() {
     return () => { live = false; };
   }, []);
 
-  if (failed) return <div role="alert" className="p-6">{t('coManaged.workspace.error', { defaultValue: 'Co-managed IT could not be loaded.' })}</div>;
-  if (!state) return <div role="status" className="p-6">{t('coManaged.workspace.loading', { defaultValue: 'Loading…' })}</div>;
+  if (failed) return <div role="alert">{t('coManaged.workspace.error', { defaultValue: 'Co-managed IT could not be loaded.' })}</div>;
+  if (!state) return <div role="status">{t('coManaged.workspace.loading', { defaultValue: 'Loading…' })}</div>;
 
   return (
-    <div id="co-managed-customer-home" className="mx-auto max-w-4xl space-y-4 p-6">
+    <div id="co-managed-customer-home" className="mx-auto max-w-4xl space-y-block pb-page-edge">
+      {/* Customer side only (this component is the co_managed home); renders nothing unless the capability serves. */}
+      <CoManagedAmpExportEntry />
+      {/* Customer side only (this component is the co_managed home); renders nothing unless the capability serves. */}
       {state.kind === 'none' && (
         <p className="text-sm text-[rgb(var(--color-text-600))]">
           {t('coManaged.workspace.none', { defaultValue: 'This workspace has no co-managed IT relationship.' })}
@@ -33,13 +39,13 @@ export default function CoManagedCustomerHome() {
         <Card id="co-managed-home-relationship">
           <CardHeader><CardTitle>{t('coManaged.workspace.title', { defaultValue: 'Co-managed IT' })}</CardTitle></CardHeader>
           <CardContent>
-            <dl className="grid gap-3 sm:grid-cols-2 text-sm">
+            <dl className="grid gap-field sm:grid-cols-2 text-sm">
               <div>
                 <dt className="text-[rgb(var(--color-text-500))]">{t('coManaged.workspace.sponsor', { defaultValue: 'Managed by' })}</dt>
                 <dd className="font-medium">{state.sponsorName ?? '—'}</dd>
               </div>
               <div>
-                <dt className="text-[rgb(var(--color-text-500))]">{t('coManaged.provisioning.seats', { defaultValue: 'Seats' })}</dt>
+                <dt className="text-[rgb(var(--color-text-500))]">{t('coManaged.provisioning.seats', { defaultValue: 'Technician seats' })}</dt>
                 <dd className="font-medium">
                   {state.seats == null ? '—'
                     : state.usedSeats != null
@@ -51,6 +57,7 @@ export default function CoManagedCustomerHome() {
           </CardContent>
         </Card>
       )}
+      <CoManagedFeatureBoundary mode="serves"><CoManagedUpgradeEntry /></CoManagedFeatureBoundary>
       {state.kind !== 'none' && <CoManagedRelationshipHistory idPrefix="co-managed-home" />}
     </div>
   );

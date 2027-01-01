@@ -32,6 +32,13 @@ import {
 } from '../../lib/microsoftEmailAdminConsent';
 import { invalidateEntraDirectConnectionOnRebind } from '../../lib/entraBindingInvalidation';
 import { computeEntraCallbackUrl } from '@alga-psa/shared/services/entra/entraCallbackUrl';
+import {
+  buildMicrosoftCalendarRedirectUri,
+  buildMicrosoftEmailRedirectUri,
+  buildMicrosoftEmailSetupRedirectUri,
+} from '@alga-psa/shared/services/email/microsoftRedirectUris';
+import { MICROSOFT_CALENDAR_OAUTH_SCOPES } from '@alga-psa/shared/services/email/microsoftGraphEndpoints';
+import { reconcileMicrosoftPlatformAppProfile } from '../../lib/microsoftPlatformApp';
 import { resolveMicrosoftBindingCandidateProfile } from '../../lib/microsoftConsumerProfileResolution';
 import {
   backfillMicrosoftEmailProviderIssuerMetadata,
@@ -175,6 +182,7 @@ export interface MicrosoftProfileStatusResponse {
   redirectUris?: {
     sso: string;
     email?: string;
+    emailSetup?: string;
     calendar?: string;
     teamsTab?: string;
     teamsBot?: string;
@@ -806,8 +814,9 @@ function getMicrosoftIntegrationMetadata(baseUrl: string): NonNullable<
 > {
   return {
     redirectUris: {
-      email: `${baseUrl}/api/auth/microsoft/callback`,
-      calendar: `${baseUrl}/api/auth/microsoft/calendar/callback`,
+      email: buildMicrosoftEmailRedirectUri(baseUrl),
+      emailSetup: buildMicrosoftEmailSetupRedirectUri(baseUrl),
+      calendar: buildMicrosoftCalendarRedirectUri(baseUrl),
       sso: `${baseUrl}/api/auth/callback/azure-ad`,
       teamsTab: `${baseUrl}/api/teams/auth/callback/tab`,
       teamsBot: `${baseUrl}/api/teams/auth/callback/bot`,
@@ -824,11 +833,7 @@ function getMicrosoftIntegrationMetadata(baseUrl: string): NonNullable<
         'profile',
         'email',
       ],
-      calendar: [
-        'https://graph.microsoft.com/Calendars.ReadWrite',
-        'https://graph.microsoft.com/Mail.Read',
-        'offline_access',
-      ],
+      calendar: [...MICROSOFT_CALENDAR_OAUTH_SCOPES],
       sso: ['openid', 'profile', 'email'],
       teams: ['openid', 'profile', 'email', 'offline_access'],
       entra: [...ENTRA_DIRECT_DISPLAY_SCOPES],
@@ -848,7 +853,7 @@ function getVisibleMicrosoftIntegrationMetadata(
   return {
     redirectUris: {
       sso: redirectUris.sso,
-      ...(visibleConsumers.has('email') ? { email: redirectUris.email } : {}),
+      ...(visibleConsumers.has('email') ? { email: redirectUris.email, emailSetup: redirectUris.emailSetup } : {}),
       ...(visibleConsumers.has('calendar') ? { calendar: redirectUris.calendar } : {}),
       ...(visibleConsumers.has('teams')
         ? {
@@ -1015,9 +1020,9 @@ async function createMicrosoftProfileInternal(
   );
 
   if (!displayName) return { success: false, error: 'Microsoft profile display name is required' };
-  if (!clientId) return { success: false, error: 'Microsoft OAuth Client ID is required' };
-  if (!clientSecret) return { success: false, error: 'Microsoft OAuth Client Secret is required' };
-  if (!tenantIdProvided) return { success: false, error: 'Microsoft Tenant ID is required' };
+  if (!clientId) return { success: false, error: 'Microsoft OAuth client ID is required' };
+  if (!clientSecret) return { success: false, error: 'Microsoft OAuth client secret is required' };
+  if (!tenantIdProvided) return { success: false, error: 'Microsoft tenant ID is required' };
 
   let createdProfileId: string | null = null;
   let createdSecretRef: string | null = null;
@@ -1130,6 +1135,7 @@ async function createMicrosoftProfileInternal(
   }
 }
 
+// LEVERAGE: friction microsoft-email-named-setup — this creator is shared by the supplied-app and the manual (tenant-owned, email-only) setup paths and is imported by tests/UI under its email-specific name, so it is not mechanically renamable; it now takes the capabilities explicitly (default email only).
 export async function createMicrosoftEmailProfilePendingConsentInternal(
   user: any,
   tenant: string,
@@ -1138,6 +1144,7 @@ export async function createMicrosoftEmailProfilePendingConsentInternal(
     clientId: string;
     clientSecret: string;
     tenantId: string;
+    capabilities?: MicrosoftProfileConsumer[];
   }
 ): Promise<{
   success: boolean;
@@ -1145,9 +1152,10 @@ export async function createMicrosoftEmailProfilePendingConsentInternal(
   profileId?: string;
   displayName?: string;
 }> {
+  const { capabilities, ...profileInput } = input;
   const created = await createMicrosoftProfileInternal(user, tenant, {
-    ...input,
-    capabilities: ['email'],
+    ...profileInput,
+    capabilities: capabilities && capabilities.length > 0 ? capabilities : ['email'],
     requiresEmailAdminConsent: true,
   });
   if (!created.success || !created.profile) {
@@ -1206,8 +1214,8 @@ export async function getMicrosoftEmailSetupMetadataInternal(): Promise<{
   const baseUrl = await getDeploymentBaseUrl();
   return {
     baseUrl,
-    mailboxRedirectUri: `${baseUrl}/api/auth/microsoft/callback`,
-    setupRedirectUri: `${baseUrl}/api/auth/microsoft/email-setup/callback`,
+    mailboxRedirectUri: buildMicrosoftEmailRedirectUri(baseUrl),
+    setupRedirectUri: buildMicrosoftEmailSetupRedirectUri(baseUrl),
     returnTo: `${baseUrl}${PROVIDER_SETUP_ENTRY_PATH}`,
   };
 }
@@ -1280,8 +1288,8 @@ async function updateMicrosoftProfileInternal(
       : normalizeMicrosoftProfileCapabilities(input.capabilities, []);
 
     if (!nextDisplayName) return { success: false, error: 'Microsoft profile display name is required' };
-    if (!nextClientId) return { success: false, error: 'Microsoft OAuth Client ID is required' };
-    if (!nextTenantId) return { success: false, error: 'Microsoft Tenant ID is required' };
+    if (!nextClientId) return { success: false, error: 'Microsoft OAuth client ID is required' };
+    if (!nextTenantId) return { success: false, error: 'Microsoft tenant ID is required' };
 
     const allRows = await getTenantMicrosoftProfiles(knex, tenant);
     if (getDuplicateProfileName(allRows, nextDisplayName, existing.profile_id)) {
@@ -1851,8 +1859,21 @@ export const getMicrosoftIntegrationStatus = withAuth(async (
   try {
     if (isClientPortalUser(user)) return { success: false, error: 'Forbidden' };
 
+    // The one deliberate write on this status path: bring the tenant's consented
+    // supplied-app profile up to what the platform app serves (see
+    // microsoftPlatformApp.ts). It never touches legacy/unmigrated state or
+    // tenant-owned profiles, and is a no-op when the supplied app isn't offered.
+    // A failure must not break the status read.
+    try {
+      await reconcileMicrosoftPlatformAppProfile(tenant);
+    } catch (reconcileError) {
+      console.warn('[microsoftActions] supplied-app reconcile failed', {
+        tenant,
+        error: reconcileError instanceof Error ? reconcileError.message : 'unknown',
+      });
+    }
     const profiles = await readMicrosoftProfilesForTenant(tenant);
-    // STRICTLY READ-ONLY. This status powers both the Microsoft email settings
+    // Apart from the reconcile above, STRICTLY READ-ONLY. This status powers both the Microsoft email settings
     // page and the Teams settings profile picker, so it must never write to
     // microsoft_profiles, microsoft_profile_consumer_bindings,
     // microsoft_email_provider_config, or the secret provider. The conservative
@@ -1934,10 +1955,10 @@ export const saveMicrosoftIntegrationSettings = withAuth(async (
     if (!(await canManageMicrosoftSettings(user))) return { success: false, error: 'Forbidden' };
 
     const clientId = normalizeMicrosoftClientId(input.clientId ?? '');
-    if (!clientId) return { success: false, error: 'Microsoft OAuth Client ID is required' };
+    if (!clientId) return { success: false, error: 'Microsoft OAuth client ID is required' };
 
     const clientSecret = (input.clientSecret || '').trim();
-    if (!clientSecret) return { success: false, error: 'Microsoft OAuth Client Secret is required' };
+    if (!clientSecret) return { success: false, error: 'Microsoft OAuth client secret is required' };
 
     const tenantId = normalizeTenantId(input.tenantId);
 

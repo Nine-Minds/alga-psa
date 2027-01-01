@@ -12,7 +12,8 @@
     "nextMonth": "Próximo mês",
     "cellWithCount": "Nomeações {{date}}, {{count}}",
     "moreAria": "Mostre {{count}} mais em {{date}}",
-    "requestOnDate": "Solicitar agendamento em {{date}}"
+    "requestOnDate": "Solicitar agendamento em {{date}}",
+    "eventAtTime": "{{name}} às {{time}}"
   },
   "modal": {
     "title": "Solicitar agendamento",
@@ -31,6 +32,8 @@
     "description": "Escolha o serviço com o qual você precisa de ajuda",
     "selectService": "Selecione um serviço",
     "serviceLabel": "Serviço",
+    "preselectedServiceNotice": "Este serviço já está selecionado para você — siga para escolher uma data.",
+    "serviceReadOnlyLabel": "Serviço selecionado",
     "ticketLabel": "Link para ticket existente (opcional)",
     "selectTicket": "Selecione um ticket",
     "noTicket": "Sem ticket",
@@ -45,7 +48,7 @@
     "selectedDate": "Data selecionada"
   },
   "step3": {
-    "title": "Selecione Tempo e Técnico",
+    "title": "Selecione tempo e técnico",
     "description": "Escolha o horário de sua preferência e, opcionalmente, selecione um técnico",
     "selectTime": "Horários disponíveis",
     "minutes": "min",
@@ -131,14 +134,15 @@
     "dateTime": "Data e hora",
     "teamsMeeting": "Reunião de equipes",
     "joinTeamsMeeting": "Participe da reunião de equipes",
-    "technician": "Técnico Designado",
+    "technician": "Técnico designado",
     "linkedTicket": "Ticket vinculado",
     "description": "Descrição",
     "created": "Solicitado",
     "approved": "Aprovado",
     "cancelButton": "Cancelar compromisso",
     "downloadRecording": "Baixar gravação",
-    "viewTranscript": "Ver transcrição"
+    "viewTranscript": "Ver transcrição",
+    "approvedBy": "Aprovado: {{date}} por {{name}}"
   },
   "cancel": {
     "title": "Cancelar compromisso",
@@ -158,5 +162,5 @@
     "declined": "Recusado:",
     "invalidDateTime": "Data/hora inválida"
   },
-  "backToAppointments": "Voltar para compromissos"
+  "notAvailable": "N/D"
 }

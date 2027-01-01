@@ -8,12 +8,11 @@ import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
 import { createPrepaymentInvoice } from '@alga-psa/billing/actions/creditActions';
-import type { IClient } from '@alga-psa/types';
+import { useBillingClient } from '../../hooks/useBillingClient';
 import { toMinorUnits } from '@alga-psa/core';
 import { useTranslation } from 'react-i18next';
 
 interface PrepaymentInvoicesProps {
-  clients: IClient[];
   onGenerateSuccess: () => void;
 }
 
@@ -29,7 +28,7 @@ function getReturnedActionError(value: unknown): string | null {
       : null;
 }
 
-const PrepaymentInvoices: React.FC<PrepaymentInvoicesProps> = ({ clients, onGenerateSuccess }) => {
+const PrepaymentInvoices: React.FC<PrepaymentInvoicesProps> = ({ onGenerateSuccess }) => {
   const { t, i18n } = useTranslation('msp/invoicing');
   const [selectedClient, setSelectedClient] = useState<string | null>(null);
   const [amount, setAmount] = useState<number | undefined>();
@@ -38,7 +37,7 @@ const PrepaymentInvoices: React.FC<PrepaymentInvoicesProps> = ({ clients, onGene
   const [error, setError] = useState<string | null>(null);
   const [filterState, setFilterState] = useState<'all' | 'active' | 'inactive'>('active');
   const [clientTypeFilter, setClientTypeFilter] = useState<'all' | 'company' | 'individual'>('all');
-  const selectedClientRecord = clients.find((client) => client.client_id === selectedClient);
+  const { client: selectedClientRecord, isLoading: isClientLoading } = useBillingClient(selectedClient);
   const currencyCode = selectedClientRecord?.default_currency_code || 'USD';
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -86,30 +85,29 @@ const PrepaymentInvoices: React.FC<PrepaymentInvoicesProps> = ({ clients, onGene
 
   return (
     <Card>
-      <div className="p-6">
-        <h2 className="text-lg font-semibold mb-4">
-          {t('prepayment.titles.prepayment', { defaultValue: 'Generate Prepayment Invoice' })}
+      <div className="p-card">
+        <h2 className="text-lg font-semibold mb-title">
+          {t('prepayment.titles.prepayment', { defaultValue: 'Generate prepayment invoice' })}
         </h2>
-        <p className="mb-4 text-sm text-muted-foreground">
+        <p className="mb-block text-sm text-muted-foreground">
           {t('prepayment.descriptions.prepayment', {
             defaultValue: 'Prepayment invoices create client credit for future value. They do not create recurring service periods; later recurring invoices keep their own service-period coverage.',
           })}
         </p>
 
         {error && (
-          <Alert variant="destructive" className="mb-4">
+          <Alert variant="destructive" className="mb-block">
             <AlertDescription>{error}</AlertDescription>
           </Alert>
         )}
 
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit} className="space-y-field">
           <div>
-            <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
+            <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-label">
               {t('prepayment.fields.client', { defaultValue: 'Client' })}
             </label>
             <ClientPicker
               id='client-picker'
-              clients={clients}
               selectedClientId={selectedClient}
               onSelect={(clientId) => {
                 setSelectedClient(clientId);
@@ -123,7 +121,7 @@ const PrepaymentInvoices: React.FC<PrepaymentInvoicesProps> = ({ clients, onGene
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
+            <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-label">
               {t('prepayment.fields.amount', { defaultValue: 'Amount' })}
             </label>
             <CurrencyInput
@@ -131,13 +129,12 @@ const PrepaymentInvoices: React.FC<PrepaymentInvoicesProps> = ({ clients, onGene
               value={amount}
               onChange={setAmount}
               currencyCode={currencyCode}
-              placeholder={t('prepayment.placeholders.amount', { defaultValue: 'Enter amount' })}
               className="w-full"
             />
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
+            <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-label">
               {t('prepayment.fields.descriptionOptional', { defaultValue: 'Description (optional)' })}
             </label>
             <Input
@@ -154,13 +151,13 @@ const PrepaymentInvoices: React.FC<PrepaymentInvoicesProps> = ({ clients, onGene
           <Button
             id='generate-button'
             type="submit"
-            disabled={isGenerating || !selectedClient || amount === undefined || amount <= 0}
+            disabled={isGenerating || !selectedClient || isClientLoading || amount === undefined || amount <= 0}
             className="w-full"
           >
             {isGenerating
               ? t('prepayment.actions.generating', { defaultValue: 'Generating...' })
               : t('prepayment.actions.generatePrepayment', {
-                  defaultValue: 'Generate Prepayment Invoice',
+                  defaultValue: 'Generate prepayment invoice',
                 })}
           </Button>
         </form>

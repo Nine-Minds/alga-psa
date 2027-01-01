@@ -136,7 +136,13 @@ Whichever slot the credentials come from, the Azure app registration they name m
 - **Multi-tenant sign-in** (supported account types: *Accounts in any organizational
   directory*). Per-client sync mints tokens against each managed tenant's authority; a
   single-tenant registration can never do that, and every sync fails with
-  `invalid_grant`/`AADSTS700016` no matter what else is configured.
+  `invalid_grant`/`AADSTS700016` no matter what else is configured. Entra Direct always
+  signs in through the `common` authority, so a single-tenant app is rejected at connect
+  time with `AADSTS50194`. AlgaPSA shows a message that asks you to make the app
+  multi-tenant. A multi-tenant app is recommended for every Microsoft integration.
+  Email and calendar also support a single-tenant app when its directory ID is on the
+  Microsoft profile. If you run a single-tenant app for those, register a separate
+  multi-tenant app for Entra.
 - **Delegated Microsoft Graph permissions** (from
   `ee/server/src/lib/integrations/entra/auth/directScopes.ts`): `User.Read`,
   `ManagedTenants.Read.All`, `Directory.Read.All`, plus `offline_access`. Grant admin
@@ -343,8 +349,14 @@ transient). An optional per-run digest is off by default. Stored in
 
 ## Diagnostics
 
-The Connection tab (**Run diagnostics**, beside **Test connection**) and the Overview
-attention list open the same `EntraDiagnosticsDialog`. Diagnostics are **on demand only**:
+Before your first sync, select **Run diagnostics** in the setup wizard once your
+connection is saved. The action is available on **Connect**, **Find tenants**,
+**Match to clients**, and **Preview & pilot**. If a preview fails, you can also
+open diagnostics directly from the error. After your first sync, use **Run
+diagnostics** in the console's **Connection** tab or the **Overview** attention
+list. Both entry points require permission to read system settings.
+
+Diagnostics are **on demand only**:
 there is no scheduler, alert, history table, or feature flag. They are **read-only** — the
 only write any check can make is the same refreshed-token persistence the sync path already
 performs, and no check calls `updateEntraConnectionValidation`, writes discovery or

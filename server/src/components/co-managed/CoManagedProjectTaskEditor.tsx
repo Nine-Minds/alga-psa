@@ -3,9 +3,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { Input } from '@alga-psa/ui/components/Input';
+import { ListPageHeading, ListPage } from '@alga-psa/ui/components/ListToolbar';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
   editCoManagedProjectTaskAction, getCoManagedProjectTaskSnapshotAction, listCoManagedProjectTaskStatusOptionsAction,
@@ -13,6 +15,7 @@ import {
 import { newCoManagedOperationId } from './coManagedOperationId';
 import CoManagedProjectTaskAssignment from './CoManagedProjectTaskAssignment';
 import CoManagedProjectTaskHistory from './CoManagedProjectTaskHistory';
+import CoManagedProjectTaskConversation from './CoManagedProjectTaskConversation';
 
 type Snapshot = NonNullable<Awaited<ReturnType<typeof getCoManagedProjectTaskSnapshotAction>>>;
 type Patch = Snapshot['values'];
@@ -88,34 +91,43 @@ export default function CoManagedProjectTaskEditor({ customerTenant, relationshi
     onChanged={name => { if (name) setAssigned(name); void reload(); }} />;
   const statusNames = Object.fromEntries(statuses.map(option => [option.statusMappingId, option.name]));
 
-  return <div id="co-managed-task-editor" className="min-w-0 space-y-6">
-    <h1 className="text-3xl font-bold text-[rgb(var(--color-text-900))]">{t('coManaged.sharedTasks.taskHeading', { defaultValue: 'Shared task' })}</h1>
-    {!loaded && <p role="status">{t('coManaged.loading')}</p>}
-    {loaded && !snapshot && <>
-      <Alert><AlertDescription id="co-managed-task-no-reference">
-        {t('coManaged.sharedTasks.noReference', { defaultValue: 'You can edit this task once it is assigned to you or your team. If you cannot assign it, it is not available to you.' })}</AlertDescription></Alert>
-      {assignment}
-    </>}
-    {snapshot && <>
-      <section className="space-y-3">
-        <Input id="co-managed-task-name" label={t('coManaged.sharedTasks.fieldName', { defaultValue: 'Name' })} value={name} onChange={event => setName(event.target.value)}
-          disabled={snapshot.values.task_name === undefined || status === 'saving'} />
-        {snapshot.values.project_status_mapping_id !== undefined && <CustomSelect id="co-managed-task-status" label={t('coManaged.sharedTasks.fieldStatus', { defaultValue: 'Status' })}
-          value={statusId} options={statuses.map(option => ({ value: option.statusMappingId, label: option.name }))} onValueChange={setStatusId} disabled={status === 'saving'} />}
-        {snapshot.values.due_date !== undefined && <DatePicker id="co-managed-task-due" label={t('coManaged.sharedTasks.fieldDue', { defaultValue: 'Due date' })}
-          value={due ? new Date(due) : undefined} onChange={date => setDue(date ? date.toISOString() : null)} clearable disabled={status === 'saving'} />}
-        {status === 'conflict' && <Alert variant="destructive"><AlertDescription id="co-managed-task-conflict">
-          <p>{t('coManaged.sharedTasks.conflict', { defaultValue: 'This task changed since you opened it, so your edit was not saved.' })}</p>
-          <Button id="co-managed-task-reload" variant="outline" size="sm" className="mt-2" onClick={() => void reloadLatest()}>
-            {t('coManaged.sharedTasks.reloadLatest', { defaultValue: 'Reload latest' })}</Button></AlertDescription></Alert>}
-        {status === 'rejected' && <Alert variant="destructive"><AlertDescription id="co-managed-task-rejected">
-          {t('coManaged.sharedTasks.rejected', { defaultValue: 'This task could not be saved.' })}</AlertDescription></Alert>}
-        {status === 'saved' && <p id="co-managed-task-saved" role="status">{t('coManaged.sharedTasks.saved', { defaultValue: 'Saved.' })}</p>}
-        <Button id="co-managed-task-save" disabled={!dirty || status === 'saving' || status === 'conflict'} onClick={() => void save()}>
-          {t('coManaged.sharedTasks.save', { defaultValue: 'Save' })}</Button>
-      </section>
-      {assignment}
-    </>}
-    {loaded && <CoManagedProjectTaskHistory customerTenant={customerTenant} relationshipId={relationshipId} taskId={taskId} reloadKey={historyKey} statusNames={statusNames} />}
-  </div>;
+  return <ListPage id="co-managed-task-editor">
+    <ListPageHeading title={t('coManaged.sharedTasks.taskHeading', { defaultValue: 'Shared task' })} />
+    <div className="space-y-block">
+      {!loaded && <p role="status">{t('coManaged.loading')}</p>}
+      {loaded && !snapshot && <>
+        <Alert><AlertDescription id="co-managed-task-no-reference">
+          {t('coManaged.sharedTasks.noReference', { defaultValue: 'You can edit this task once it is assigned to you or your team. If you cannot assign it, it is not available to you.' })}</AlertDescription></Alert>
+        {assignment}
+      </>}
+      {snapshot && <>
+        <section className="space-y-field">
+          <Input id="co-managed-task-name" label={t('coManaged.sharedTasks.fieldName', { defaultValue: 'Name' })} value={name} onChange={event => setName(event.target.value)}
+            disabled={snapshot.values.task_name === undefined || status === 'saving'} />
+          {snapshot.values.project_status_mapping_id !== undefined && <CustomSelect id="co-managed-task-status" label={t('coManaged.sharedTasks.fieldStatus', { defaultValue: 'Status' })}
+            value={statusId} options={statuses.map(option => ({ value: option.statusMappingId, label: option.name }))} onValueChange={setStatusId} disabled={status === 'saving'} />}
+          {snapshot.values.due_date !== undefined && <DatePicker id="co-managed-task-due" label={t('coManaged.sharedTasks.fieldDue', { defaultValue: 'Due date' })}
+            value={due ? new Date(due) : undefined} onChange={date => setDue(date ? date.toISOString() : null)} clearable disabled={status === 'saving'} />}
+          {status === 'conflict' && <Alert variant="destructive"><AlertDescription id="co-managed-task-conflict">
+            <p>{t('coManaged.sharedTasks.conflict', { defaultValue: 'This task changed since you opened it, so your edit was not saved.' })}</p>
+            <Button id="co-managed-task-reload" variant="outline" size="sm" className="mt-head" onClick={() => void reloadLatest()}>
+              {t('coManaged.sharedTasks.reloadLatest', { defaultValue: 'Reload latest' })}</Button></AlertDescription></Alert>}
+          {status === 'rejected' && <Alert variant="destructive"><AlertDescription id="co-managed-task-rejected">
+            {t('coManaged.sharedTasks.rejected', { defaultValue: 'This task could not be saved.' })}</AlertDescription></Alert>}
+          {status === 'saved' && <p id="co-managed-task-saved" role="status">{t('coManaged.sharedTasks.saved', { defaultValue: 'Saved.' })}</p>}
+          <FormActions
+            id="co-managed-task"
+            mode="edit"
+            isSaving={status === 'saving'}
+            saveDisabled={!dirty || status === 'conflict'}
+            onSave={() => void save()}
+            className="justify-start"
+          />
+        </section>
+        {assignment}
+        <CoManagedProjectTaskConversation resource={{ kind: 'project_task', tenant: customerTenant, relationshipId, id: taskId }} />
+      </>}
+      {loaded && <CoManagedProjectTaskHistory customerTenant={customerTenant} relationshipId={relationshipId} taskId={taskId} reloadKey={historyKey} statusNames={statusNames} />}
+    </div>
+  </ListPage>;
 }

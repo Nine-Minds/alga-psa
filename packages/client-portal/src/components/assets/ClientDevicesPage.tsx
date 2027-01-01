@@ -5,8 +5,6 @@ import type { Asset, ColumnDefinition } from '@alga-psa/types';
 import { Card, CardContent } from '@alga-psa/ui/components/Card';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Input } from '@alga-psa/ui/components/Input';
-import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { Skeleton } from '@alga-psa/ui/components/Skeleton';
@@ -16,19 +14,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@alga-psa/ui/components/DropdownMenu';
-import {
-  Laptop,
-  Server,
-  Smartphone,
-  Printer,
-  Network,
-  HardDrive,
-  CheckCircle2,
-  AlertTriangle,
-  Search,
-  MoreVertical,
-  PlusCircle,
-} from 'lucide-react';
+import { Laptop, Server, Smartphone, Printer, Network, HardDrive, CheckCircle2, AlertTriangle, MoreVertical, Plus } from 'lucide-react';
 import {
   listClientAssets,
   type ClientAssetType,
@@ -38,6 +24,13 @@ import {
 } from '@alga-psa/client-portal/actions';
 import { useTranslation, useFormatters } from '@alga-psa/ui/lib/i18n/client';
 import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
+import {
+  ListCard,
+  ListCardBody,
+  ListPage,
+  ListPageHeading,
+  ListToolbarSurface,
+} from '@alga-psa/ui/components/ListToolbar';
 import { useSetClientPortalHeader } from '../layout/ClientPortalPageContext';
 import { AssetDetails } from './AssetDetails';
 import { ClientAddTicket } from '../tickets/ClientAddTicket';
@@ -46,6 +39,9 @@ import {
   portalAssetStatusVariant,
   tallyPortalDeviceStatuses,
 } from './portalAssetStatus';
+import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
+import { selectFilter } from '@alga-psa/ui/components/ListFilters';
+import { useListController } from '@alga-psa/ui/hooks/useListController';
 
 const isReturnedActionError = (
   value: unknown
@@ -88,7 +84,7 @@ function labelForType(type: Asset['asset_type'], t: TranslateFn) {
   }
 }
 
-const PAGE_SIZE = 10;
+const SORT_FIELDS: readonly string[] = ['name', 'asset_type', 'status', 'updated_at'];
 
 export function ClientDevicesPage() {
   const { t } = useTranslation('client-portal');
@@ -100,17 +96,6 @@ export function ClientDevicesPage() {
     [t],
   );
 
-  const [search, setSearch] = useState('');
-  const [debouncedSearch, setDebouncedSearch] = useState('');
-  const [typeFilter, setTypeFilter] = useState<ClientAssetType | 'all'>('all');
-  // A status slug, or 'all'. The options come from the statuses the client's
-  // devices are actually in, so a tenant status is filterable too (FR-B5).
-  const [statusFilter, setStatusFilter] = useState<string>('all');
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(PAGE_SIZE);
-  const [sortBy, setSortBy] = useState<ClientAssetSortField>('updated_at');
-  const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('desc');
-
   const [response, setResponse] = useState<ListClientAssetsResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -119,17 +104,53 @@ export function ClientDevicesPage() {
   const [selectedAsset, setSelectedAsset] = useState<Asset | null>(null);
   const [ticketAsset, setTicketAsset] = useState<Asset | null>(null);
 
-  // Debounce search input.
-  useEffect(() => {
-    const trimmed = search.trim();
-    const handle = window.setTimeout(() => setDebouncedSearch(trimmed), 250);
-    return () => window.clearTimeout(handle);
-  }, [search]);
+  // One reading of a status for every row, the filter and the details dialog:
+  // the tenant's label for the slug, localized for the builtins.
+  const statusSummaries = useMemo<ClientAssetStatusSummary[]>(() => response?.by_status ?? [], [response]);
+  const statusBySlug = useMemo(
+    () => new Map(statusSummaries.map((summary) => [summary.slug, summary])),
+    [statusSummaries],
+  );
+  const statusLabel = (slug: string | null | undefined) =>
+    portalAssetStatusLabel(t, slug, slug ? statusBySlug.get(slug)?.label : undefined);
 
-  // Reset to page 1 when filters change.
-  useEffect(() => {
-    setPage(1);
-  }, [debouncedSearch, typeFilter, statusFilter]);
+  const list = useListController({
+    id: 'devices',
+    search: { placeholder: t('devices.searchPlaceholder', 'Search by name, tag, or serial') },
+    filters: [
+      selectFilter({
+        key: 'type',
+        name: t('devices.columns.type', 'Type'),
+        all: 'all',
+        options: [
+          { value: 'all', label: t('devices.filters.allTypes', 'All types') },
+          { value: 'workstation', label: t('devices.types.workstation', 'Workstations') },
+          { value: 'server', label: t('devices.types.server', 'Servers') },
+          { value: 'mobile_device', label: t('devices.types.mobile', 'Mobile') },
+          { value: 'printer', label: t('devices.types.printer', 'Printers') },
+          { value: 'network_device', label: t('devices.types.network', 'Network') },
+          { value: 'unknown', label: t('devices.types.unknown', 'Other') },
+        ],
+      }),
+      selectFilter({
+        key: 'status',
+        name: t('devices.columns.status', 'Status'),
+        all: 'all',
+        optionsLoadLater: true,
+        // The tenant's own statuses, not a hardcoded Active/Inactive
+        // pair that left a device in repair unfindable.
+        options: [
+          { value: 'all', label: t('devices.filters.allStatuses', 'All statuses') },
+          ...statusSummaries.map((summary) => ({
+            value: summary.slug,
+            label: statusLabel(summary.slug),
+          })),
+        ],
+      }),
+    ],
+    defaultSort: { by: 'updated_at', direction: 'desc' },
+  });
+  const { query } = list;
 
   // Fetch.
   useEffect(() => {
@@ -139,13 +160,13 @@ export function ClientDevicesPage() {
     (async () => {
       try {
         const result = await listClientAssets({
-          page,
-          limit: pageSize,
-          search: debouncedSearch || undefined,
-          asset_type: typeFilter === 'all' ? undefined : typeFilter,
-          status: statusFilter === 'all' ? undefined : statusFilter,
-          sort_by: sortBy,
-          sort_direction: sortDirection,
+          page: query.page,
+          limit: query.pageSize,
+          search: query.search.trim() || undefined,
+          asset_type: query.values.type === 'all' ? undefined : query.values.type,
+          status: query.values.status === 'all' ? undefined : query.values.status,
+          sort_by: query.sort?.by as ClientAssetSortField,
+          sort_direction: query.sort?.direction,
         });
         if (requestIdRef.current === id) {
           if (isReturnedActionError(result)) {
@@ -159,23 +180,13 @@ export function ClientDevicesPage() {
       } catch (err) {
         console.error('Failed to load assets', err);
         if (requestIdRef.current === id) {
-          setError('Failed to load devices');
+          setError(t('devices.loadFailed', { defaultValue: 'Failed to load devices' }));
         }
       } finally {
         if (requestIdRef.current === id) setLoading(false);
       }
     })();
-  }, [page, pageSize, debouncedSearch, typeFilter, statusFilter, sortBy, sortDirection]);
-
-  // One reading of a status for every row, the filter and the details dialog:
-  // the tenant's label for the slug, localized for the builtins.
-  const statusSummaries = useMemo<ClientAssetStatusSummary[]>(() => response?.by_status ?? [], [response]);
-  const statusBySlug = useMemo(
-    () => new Map(statusSummaries.map((summary) => [summary.slug, summary])),
-    [statusSummaries],
-  );
-  const statusLabel = (slug: string | null | undefined) =>
-    portalAssetStatusLabel(t, slug, slug ? statusBySlug.get(slug)?.label : undefined);
+  }, [query]);
 
   const summaryTiles = useMemo(() => {
     if (!response) return [];
@@ -190,6 +201,7 @@ export function ClientDevicesPage() {
     {
       title: t('devices.columns.name', 'Name'),
       dataIndex: 'name',
+      kind: 'name',
       render: (value: string, record: Asset) => (
         <button
           type="button"
@@ -203,11 +215,15 @@ export function ClientDevicesPage() {
     {
       title: t('devices.columns.type', 'Type'),
       dataIndex: 'asset_type',
+      kind: 'text',
+      keep: 3,
       render: (value: Asset['asset_type']) => labelForType(value, t),
     },
     {
       title: t('devices.columns.status', 'Status'),
       dataIndex: 'status',
+      kind: 'status',
+      keep: 1,
       // F021: the column said "Active" for every slug that was not `inactive`,
       // so a device the MSP put in a custom status contradicted its own
       // details panel. Both read the slug through the same helper now, and the
@@ -224,6 +240,8 @@ export function ClientDevicesPage() {
       // AssetDetails, which says the same thing about the same row.
       title: t('assets.columns.assignedTo', 'Assigned to'),
       dataIndex: 'contact_name',
+      kind: 'person',
+      keep: 2,
       sortable: false,
       render: (value: string | null | undefined, record: Asset) =>
         record.group?.kind === 'shared_workspace'
@@ -236,11 +254,15 @@ export function ClientDevicesPage() {
     {
       title: t('devices.columns.location', 'Location'),
       dataIndex: 'location',
+      kind: 'text',
+      keep: 4,
       render: (value?: string) => value || t('devices.notAvailable', 'N/A'),
     },
     {
       title: t('devices.columns.updated', 'Updated'),
       dataIndex: 'updated_at',
+      kind: 'date',
+      keep: 5,
       render: (value: string) => {
         try {
           const d = new Date(value);
@@ -257,6 +279,8 @@ export function ClientDevicesPage() {
     {
       title: t('devices.columns.actions', 'Actions'),
       dataIndex: 'asset_id',
+      kind: 'actions',
+      keep: 'always',
       sortable: false,
       render: (_value: string, record: Asset) => (
         <DropdownMenu>
@@ -265,7 +289,7 @@ export function ClientDevicesPage() {
               id={`devices-row-actions-${record.asset_id}`}
               variant="ghost"
               size="sm"
-              className="h-8 w-8 p-0"
+              className="h-control w-control p-0"
               onClick={(e) => e.stopPropagation()}
               aria-label={t('devices.rowActionsLabel', 'Row actions')}
             >
@@ -277,8 +301,8 @@ export function ClientDevicesPage() {
               id={`devices-create-ticket-${record.asset_id}`}
               onSelect={() => setTicketAsset(record)}
             >
-              <PlusCircle className="mr-2 h-4 w-4" />
-              {t('devices.createTicket', 'Create ticket')}
+              <Plus className="mr-toolbar h-4 w-4" />
+              {t('devices.createTicket', 'Add ticket')}
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
@@ -289,7 +313,7 @@ export function ClientDevicesPage() {
   if (error && !response) {
     return (
       <Card>
-        <CardContent className="p-8 text-center text-[rgb(var(--color-text-700))]">
+        <CardContent className="p-empty text-center text-[rgb(var(--color-text-700))]">
           {error}
         </CardContent>
       </Card>
@@ -301,14 +325,17 @@ export function ClientDevicesPage() {
   // FR-B5: "active" is the deployable kind, not "anything but inactive".
   const { deviceCount, activeCount, allActive, attention } = tallyPortalDeviceStatuses(statusSummaries);
 
-  const showEmptyState = !loading && total === 0 && !debouncedSearch && typeFilter === 'all' && statusFilter === 'all';
+  const showEmptyState = !loading && total === 0 && !list.isFiltered;
 
   return (
-    <div className="space-y-6">
+    <ListPage edge="shell">
+      <ListPageHeading
+        title={t('nav.myDevices', { defaultValue: 'My devices' })}
+      />
       {/* Status banner */}
       {response && deviceCount > 0 && (
         allActive ? (
-          <div className="flex items-center gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3">
+          <div className="mb-block flex items-center gap-toolbar rounded-xl border border-emerald-200 bg-emerald-50 p-tile">
             <CheckCircle2 className="h-5 w-5 text-emerald-600" />
             <div className="min-w-0">
               <div className="text-sm font-medium text-emerald-900">
@@ -320,7 +347,7 @@ export function ClientDevicesPage() {
             </div>
           </div>
         ) : (
-          <div className="flex items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3">
+          <div className="mb-block flex items-center gap-toolbar rounded-xl border border-amber-200 bg-amber-50 p-tile">
             <AlertTriangle className="h-5 w-5 text-amber-600" />
             <div className="min-w-0">
               <div className="text-sm font-medium text-amber-900">
@@ -351,19 +378,19 @@ export function ClientDevicesPage() {
 
       {/* Summary tiles (current page) */}
       {summaryTiles.length > 0 && (
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+        <div className="mb-block grid grid-cols-2 gap-block sm:grid-cols-3 lg:grid-cols-6">
           {summaryTiles.map(({ type, count }) => {
             const Icon = iconForType(type);
             return (
               <div
                 key={type}
-                className="rounded-xl border border-[rgb(var(--color-border-100))] bg-[rgb(var(--color-card))] px-4 py-3"
+                className="rounded-xl border border-[rgb(var(--color-border-100))] bg-[rgb(var(--color-card))] p-tile"
               >
-                <div className="flex items-center gap-2 text-[rgb(var(--color-text-600))]">
+                <div className="flex items-center gap-toolbar text-[rgb(var(--color-text-600))]">
                   <Icon className="h-4 w-4" />
                   <span className="text-xs">{labelForType(type, t)}</span>
                 </div>
-                <div className="mt-1 text-2xl font-semibold text-[rgb(var(--color-text-900))]">
+                <div className="mt-label text-2xl font-semibold text-[rgb(var(--color-text-900))]">
                   {count}
                 </div>
               </div>
@@ -372,78 +399,25 @@ export function ClientDevicesPage() {
         </div>
       )}
 
-      {/* Filters */}
-      <Card>
-        <CardContent className="p-4">
-          <div className="mb-4 flex flex-wrap items-center gap-3">
-            <div className="relative w-full max-w-xs">
-              <Search className="absolute left-2 top-1/2 h-4 w-4 -translate-y-1/2 text-[rgb(var(--color-text-400))]" />
-              <Input
-                id="devices-search"
-                placeholder={t('devices.searchPlaceholder', 'Search by name, tag, or serial')}
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                className="pl-8"
-              />
-            </div>
-            <CustomSelect
-              data-automation-id="devices-type-filter"
-              value={typeFilter}
-              onValueChange={(v) => setTypeFilter(v as ClientAssetType | 'all')}
-              options={[
-                { value: 'all', label: t('devices.filters.allTypes', 'All types') },
-                { value: 'workstation', label: t('devices.types.workstation', 'Workstations') },
-                { value: 'server', label: t('devices.types.server', 'Servers') },
-                { value: 'mobile_device', label: t('devices.types.mobile', 'Mobile') },
-                { value: 'printer', label: t('devices.types.printer', 'Printers') },
-                { value: 'network_device', label: t('devices.types.network', 'Network') },
-                { value: 'unknown', label: t('devices.types.unknown', 'Other') },
-              ]}
-            />
-            <CustomSelect
-              data-automation-id="devices-status-filter"
-              value={statusFilter}
-              onValueChange={setStatusFilter}
-              // The tenant's own statuses, not a hardcoded Active/Inactive
-              // pair that left a device in repair unfindable.
-              options={[
-                { value: 'all', label: t('devices.filters.allStatuses', 'All statuses') },
-                ...statusSummaries.map((summary) => ({
-                  value: summary.slug,
-                  label: statusLabel(summary.slug),
-                })),
-              ]}
-            />
-            {(search || typeFilter !== 'all' || statusFilter !== 'all') && (
-              <Button
-                id="devices-clear-filters"
-                variant="ghost"
-                size="sm"
-                onClick={() => {
-                  setSearch('');
-                  setTypeFilter('all');
-                  setStatusFilter('all');
-                }}
-              >
-                {t('devices.clearFilters', 'Clear filters')}
-              </Button>
-            )}
-          </div>
-
+      <ListCard>
+        <ListToolbarSurface>
+          <ListFilterToolbar controller={list} />
+        </ListToolbarSurface>
+        <ListCardBody>
           {showEmptyState ? (
-            <div className="p-8 text-center">
-              <HardDrive className="mx-auto mb-3 h-12 w-12 text-[rgb(var(--color-text-400))]" />
+            <div className="p-card text-center">
+              <HardDrive className="mx-auto mb-head h-12 w-12 text-[rgb(var(--color-text-400))]" />
               <div className="text-base font-medium text-[rgb(var(--color-text-900))]">
                 {t('devices.empty.title', 'No devices yet')}
               </div>
-              <p className="mt-1 text-sm text-[rgb(var(--color-text-600))]">
+              <p className="mt-label text-sm text-[rgb(var(--color-text-600))]">
                 {t('devices.empty.body', 'Devices your provider manages will appear here.')}
               </p>
             </div>
           ) : loading && !response ? (
-            <div className="space-y-2">
+            <div className="space-y-head">
               {Array.from({ length: 5 }).map((_, i) => (
-                <Skeleton key={i} className="h-10 w-full" />
+                <Skeleton key={i} className="h-control w-full" />
               ))}
             </div>
           ) : (
@@ -452,28 +426,16 @@ export function ClientDevicesPage() {
               data={assets}
               columns={columns}
               pagination
-              currentPage={page}
-              onPageChange={setPage}
-              pageSize={pageSize}
-              onItemsPerPageChange={(size) => {
-                setPageSize(size);
-                setPage(1);
-              }}
+              {...list.table}
               totalItems={total}
-              manualSorting={true}
-              sortBy={sortBy}
-              sortDirection={sortDirection}
               onSortChange={(field, direction) => {
-                if (field in { name: 1, asset_type: 1, status: 1, updated_at: 1 }) {
-                  setSortBy(field as ClientAssetSortField);
-                  setSortDirection(direction);
-                }
+                if (SORT_FIELDS.includes(field)) list.table.onSortChange(field, direction);
               }}
               onRowClick={(asset) => setSelectedAsset(asset as Asset)}
             />
           )}
-        </CardContent>
-      </Card>
+        </ListCardBody>
+      </ListCard>
 
       <Dialog
         isOpen={!!selectedAsset}
@@ -501,7 +463,7 @@ export function ClientDevicesPage() {
         assetId={ticketAsset?.asset_id}
         assetName={ticketAsset?.name}
       />
-    </div>
+    </ListPage>
   );
 }
 

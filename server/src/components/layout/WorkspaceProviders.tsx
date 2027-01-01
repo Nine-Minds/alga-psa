@@ -1,9 +1,16 @@
 "use client";
 
 import React from "react";
+import dynamic from "next/dynamic";
 import { useProduct } from "@/context/ProductContext";
 import ClientCoManagedIntegration from '@/components/co-managed/CoManagedClientIntegration';
 import type { ClientCoManagedIntegrationProps } from '@alga-psa/clients/context/ClientCrossFeatureContext';
+import type { ClientMarketplaceAllocationsPanelProps } from '@enterprise/components/marketplace/ClientMarketplaceAllocationsPanel';
+
+const ClientMarketplaceAllocationsPanel = dynamic<ClientMarketplaceAllocationsPanelProps>(
+  () => import('@enterprise/components/marketplace/ClientMarketplaceAllocationsPanel'),
+  { ssr: false }
+);
 import { DrawerOutlet } from "@alga-psa/ui";
 import { ActivityDrawerProvider } from "@alga-psa/msp-composition/user-activities/ActivityDrawerProvider";
 import { SchedulingProviderWithCallbacks } from '@alga-psa/scheduling/providers/SchedulingProviderWithCallbacks';
@@ -20,18 +27,24 @@ import { QuickAddClientProviderWithCallbacks } from '@alga-psa/clients/providers
 import { MspAssetCrossFeatureProvider } from '@alga-psa/msp-composition/assets/MspAssetCrossFeatureProvider';
 import { MspDocumentsCrossFeatureProvider } from '@alga-psa/msp-composition/documents/MspDocumentsCrossFeatureProvider';
 import { MspSchedulingCrossFeatureProvider } from '@alga-psa/msp-composition/scheduling/MspSchedulingCrossFeatureProvider';
+import CoManagedProjectEffortProvider from '@/components/co-managed/CoManagedProjectEffortProvider';
 import { MspActivityCrossFeatureProvider } from '@alga-psa/msp-composition/workflows/MspActivityCrossFeatureProvider';
 
 interface WorkspaceProvidersProps {
   children: React.ReactNode;
+  includeDrawerOutlet?: boolean;
 }
 
-export default function WorkspaceProviders({ children }: WorkspaceProvidersProps) {
+export default function WorkspaceProviders({ children, includeDrawerOutlet = true }: WorkspaceProvidersProps) {
   const { isAlgaDesk } = useProduct();
   // App-owned co-managed client integration, injected through the composition
   // seam so packages/clients never imports server or enterprise code.
   const renderClientCoManagedIntegration = React.useCallback(
     (props: ClientCoManagedIntegrationProps) => <ClientCoManagedIntegration {...props} />,
+    []
+  );
+  const renderClientMarketplaceAllocations = React.useCallback(
+    (props: { clientId: string }) => <ClientMarketplaceAllocationsPanel clientId={props.clientId} />,
     []
   );
 
@@ -51,14 +64,19 @@ export default function WorkspaceProviders({ children }: WorkspaceProvidersProps
         <MspClientIntegrationProvider>
           <ActivityDrawerProvider>
             <MspClientDrawerProvider>
-              <MspClientCrossFeatureProvider clientCoManagedIntegration={renderClientCoManagedIntegration}>
+              <MspClientCrossFeatureProvider
+                clientCoManagedIntegration={renderClientCoManagedIntegration}
+                clientMarketplaceAllocations={renderClientMarketplaceAllocations}
+              >
                 <MspAssetCrossFeatureProvider>
                   <MspDocumentsCrossFeatureProvider>
                     <MspSchedulingCrossFeatureProvider>
                       <MspActivityCrossFeatureProvider>
                         <QuickAddClientProviderWithCallbacks>
-                          {children}
-                          <DrawerOutlet />
+                          <CoManagedProjectEffortProvider>
+                            {children}
+                            {includeDrawerOutlet && <DrawerOutlet />}
+                          </CoManagedProjectEffortProvider>
                         </QuickAddClientProviderWithCallbacks>
                       </MspActivityCrossFeatureProvider>
                     </MspSchedulingCrossFeatureProvider>

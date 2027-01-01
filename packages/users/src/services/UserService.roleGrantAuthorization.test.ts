@@ -13,8 +13,11 @@ function queryFor(table: string) {
     where: (criteria: Record<string, any>) => { q.criteria = criteria; return q; },
     andWhere: (column: string, value: unknown) => { q.filters ??= {}; q.filters[column] = value; return q; },
     select: () => q,
+    whereRaw: () => q,
+    whereNot: () => q,
+    pluck: async () => fixture.assignments.slice(),
     first: async () => table === 'users'
-      ? (q.filters?.email || q.filters?.username)
+      ? q.criteria?.user_id === 'actor' ? { user_type: 'internal' } : (q.filters?.email || q.filters?.username)
         ? undefined
         : fixture.users.find((user) => !q.criteria?.user_id || user.user_id === q.criteria.user_id) ?? { user_id: 'target-user' }
       : undefined,
@@ -49,6 +52,16 @@ vi.mock('@alga-psa/db', () => ({
   createTenantKnex: async () => ({ knex: db, tenant: 'tenant-1' }),
   withTransaction: async (_knex: unknown, callback: (trx: any) => unknown) => callback(db),
   validateSystemContext: () => undefined,
+  lockClientPortalMutations: async () => undefined,
+  assertUserRoleFloor: async () => ({ ok: true }),
+  isUserRoleFloorRejected: () => false,
+  assertSeatTechnicianWrite: async () => undefined,
+  addUserRoles: async (_trx: unknown, _tenant: string, _userId: string, roleIds: string[]) => {
+    fixture.assignments.push(...roleIds);
+  },
+  setUserRoles: async (_trx: unknown, _tenant: string, _userId: string, roleIds: string[]) => {
+    fixture.assignments.splice(0, fixture.assignments.length, ...roleIds);
+  },
 }));
 vi.mock('@alga-psa/db/models/user', () => ({ default: { getUserRolesWithPermissions: fixture.actorRoles } }));
 vi.mock('@alga-psa/db/models/userPreferences', () => ({ default: { upsert: vi.fn() } }));
@@ -88,6 +101,7 @@ describe('UserService MSP role grant authorization', () => {
 
   it('rejects UserService.create before inserting the account or role assignment', async () => {
     const service = new UserService();
+    (service as any).emailExistsInAnotherTenant = async () => false;
 
     await expect(service.create({
       username: 'new@example.test', email: 'new@example.test', password: 'secret', role_ids: ['admin-role'], user_type: 'internal',
@@ -109,6 +123,7 @@ describe('UserService MSP role grant authorization', () => {
     fixture.targetPermissions.splice(0, fixture.targetPermissions.length,
       { role_id: 'eligible-role', resource: 'ticket', action: 'read', msp: true });
     const service = new UserService();
+    (service as any).emailExistsInAnotherTenant = async () => false;
     (service as any).createDefaultUserPreferences = async () => undefined;
     (service as any).logUserActivity = async () => undefined;
     (service as any).enhanceUsersWithDetails = async (users: any[]) => users;

@@ -11,6 +11,7 @@ import type {
 } from './contracts';
 import { rmmAlertRuleActionsSchema } from './contracts';
 import { computeDedupKey } from './dedupKey';
+import { persistRmmAlertMetadata } from './metadata';
 import { evaluateAlertRules } from './ruleEvaluator';
 import { findMatchingWindow } from './windowMatcher';
 import { addAlertInternalNote, createTicketForAlert, providerLabel } from './ticketCreator';
@@ -22,6 +23,7 @@ import {
   publishTicketTransitionsAfterCommit,
 } from '../../lib/tickets/ticketLifecycleEvents';
 import { ticketUpdateStamp } from '../../lib/tickets/ticketUpdateStamp';
+import { conditionTriggerDisposition } from './conditionLifecycle';
 import { buildTicketClosedPayload } from '../../lib/tickets/ticketWorkflowEventPayloads';
 
 /**
@@ -37,6 +39,14 @@ export interface ProcessRmmAlertEventOptions {
    * again against the event's occurredAt).
    */
   reprocessSuppressed?: boolean;
+  /**
+   * An alert that matched no ticket-creating rule is recorded without a
+   * ticket. For a poller whose conditions only re-fire on a state change that
+   * is terminal: a rule added afterwards would never reach the alert. When a
+   * caller re-offers such an alert deliberately, this lets the live row
+   * re-enter rule evaluation instead of being dropped as a redelivery.
+   */
+  retryUnticketed?: boolean;
 }
 
 export async function processRmmAlertEvent(
@@ -119,12 +129,29 @@ async function processTriggered(
 ): Promise<RmmAlertProcessingResult> {
   const { knex, deps } = ctx;
   const warnings: string[] = [];
-  const context = await resolveAlertContext(knex, event);
+  let resolvedAssetId: string | null = null;
   const dedupKey = computeDedupKey(event);
 
   const result = await withTransaction(knex, async (trx): Promise<RmmAlertProcessingResult> => {
     const db = tenantDb(trx, event.tenantId);
 
+    if (event.raw.__alga_condition_lifecycle === true) {
+      // Lock the durable condition row in the same transaction as alert/ticket
+      // writes. A recovery transition either wins first (and suppresses this
+      // stale trigger) or waits until this trigger commits, preserving order.
+      const current = await db.table('rmm_condition_states').where({
+        integration_id: event.integrationId,
+        scope_key: String(event.raw.scopeKey ?? ''),
+        subject_key: String(event.raw.subjectKey ?? ''),
+        condition_key: String(event.raw.conditionKey ?? ''),
+      }).forUpdate().first('state', 'current_outage_id');
+      const disposition = conditionTriggerDisposition(event, current);
+      if (disposition === 'defer') return { outcome: 'deferred', ticketId: null, warnings };
+      if (disposition === 'obsolete') return { outcome: 'skipped', ticketId: null, warnings };
+    }
+
+    const context = await resolveAlertContext(trx, event);
+    resolvedAssetId = context.assetId;
     const existing = await db.table('rmm_alerts')
       .where({
         integration_id: event.integrationId,
@@ -146,7 +173,11 @@ async function processTriggered(
     const linkedTicketGone = existing && duplicateStatuses.includes(existing.status) && existing.ticket_id
       ? await isLinkedTicketClosedOrMissing(db, existing.ticket_id)
       : false;
-    if (existing && duplicateStatuses.includes(existing.status) && !linkedTicketGone) {
+    // A deliberate re-offer of an alert that never got a ticket is not a
+    // redelivery either: it is the only way a rule added after the fact can
+    // still open the ticket.
+    const unticketedRetry = Boolean(options.retryUnticketed) && Boolean(existing) && !existing?.ticket_id;
+    if (existing && duplicateStatuses.includes(existing.status) && !linkedTicketGone && !unticketedRetry) {
       const refresh: Record<string, unknown> = { updated_at: new Date().toISOString() };
       if (existing.device_name == null && event.deviceName != null) refresh.device_name = event.deviceName;
       await db.table('rmm_alerts')
@@ -160,8 +191,8 @@ async function processTriggered(
       };
     }
 
+    // No tenant here: Citus rejects an UPDATE that sets the distribution column.
     const baseRow = {
-      tenant: event.tenantId,
       integration_id: event.integrationId,
       external_alert_id: event.externalAlertId,
       external_device_id: event.externalDeviceId ?? null,
@@ -176,7 +207,7 @@ async function processTriggered(
       dedup_key: dedupKey,
       triggered_at: event.occurredAt,
       last_occurrence_at: event.occurredAt,
-      metadata: JSON.stringify(event.raw),
+      metadata: JSON.stringify(persistRmmAlertMetadata(event)),
       updated_at: new Date().toISOString(),
     };
 
@@ -189,7 +220,7 @@ async function processTriggered(
         .update({ ...baseRow, ticket_id: null, resolved_at: null, suppressed_by_window_id: null });
     } else {
       const inserted = await db.table('rmm_alerts')
-        .insert({ ...baseRow, created_at: new Date().toISOString() })
+        .insert({ tenant: event.tenantId, ...baseRow, created_at: new Date().toISOString() })
         .returning(['alert_id']);
       alertId = inserted[0].alert_id;
     }
@@ -206,7 +237,7 @@ async function processTriggered(
     if (matchedWindow) {
       await db.table('rmm_alerts')
         .where({ alert_id: alertId })
-        .update({ status: 'suppressed', suppressed_by_window_id: matchedWindow.window_id });
+        .update({ status: 'suppressed', suppressed_by_window_id: matchedWindow.window_id, updated_at: new Date().toISOString() });
       return {
         outcome: 'suppressed',
         alertId,
@@ -224,7 +255,7 @@ async function processTriggered(
     if (evaluation.rule) {
       await db.table('rmm_alerts')
         .where({ alert_id: alertId })
-        .update({ matched_rule_id: evaluation.rule.rule_id });
+        .update({ matched_rule_id: evaluation.rule.rule_id, updated_at: new Date().toISOString() });
     }
 
     const actions = parseActions(evaluation.rule, warnings);
@@ -262,10 +293,10 @@ async function processTriggered(
       const occurrence = Number(sibling.occurrence_count ?? 1) + 1;
       await db.table('rmm_alerts')
         .where({ alert_id: alertId })
-        .update({ ticket_id: sibling.ticket_id });
+        .update({ ticket_id: sibling.ticket_id, updated_at: new Date().toISOString() });
       await db.table('rmm_alerts')
         .where({ alert_id: sibling.sibling_alert_id })
-        .update({ occurrence_count: occurrence, last_occurrence_at: event.occurredAt });
+        .update({ occurrence_count: occurrence, last_occurrence_at: event.occurredAt, updated_at: new Date().toISOString() });
       await addAlertInternalNote(
         trx,
         event.tenantId,
@@ -296,7 +327,7 @@ async function processTriggered(
     });
     await db.table('rmm_alerts')
       .where({ alert_id: alertId })
-      .update({ ticket_id: ticket.ticket_id, auto_ticket_created: true });
+      .update({ ticket_id: ticket.ticket_id, auto_ticket_created: true, updated_at: new Date().toISOString() });
 
     return {
       outcome: 'ticket_created',
@@ -307,8 +338,8 @@ async function processTriggered(
     };
   });
 
-  if (result.outcome !== 'suppressed' && result.outcome !== 'skipped') {
-    await publishSafely(ctx, 'RMM_ALERT_TRIGGERED', event, result, context.assetId);
+  if (result.outcome !== 'suppressed' && result.outcome !== 'skipped' && result.outcome !== 'deferred') {
+    await publishSafely(ctx, 'RMM_ALERT_TRIGGERED', event, result, resolvedAssetId);
     if (result.outcome === 'ticket_created' && result.ticketId) {
       await publishRmmTicketCreated({
         tenantId: event.tenantId,
@@ -317,7 +348,7 @@ async function processTriggered(
       });
     }
     if (result.outcome === 'ticket_created' && result.matchedRuleId) {
-      await notifySafely(ctx, event, result, context.assetId);
+      await notifySafely(ctx, event, result, resolvedAssetId);
     }
   }
 
@@ -341,6 +372,7 @@ async function processReset(
         integration_id: event.integrationId,
         external_alert_id: event.externalAlertId,
       })
+      .forUpdate()
       .first('alert_id', 'status', 'ticket_id', 'matched_rule_id', 'asset_id');
 
     if (!existing || existing.status === 'resolved' || existing.status === 'auto_resolved') {
@@ -370,7 +402,7 @@ async function processReset(
       if (!ticket) {
         await db.table('rmm_alerts')
           .where({ alert_id: existing.alert_id })
-          .update({ ticket_id: null });
+          .update({ ticket_id: null, updated_at: new Date().toISOString() });
         warnings.push(`Linked ticket ${existing.ticket_id} no longer exists; alert resolved without ticket update`);
         existing.ticket_id = null;
       }
@@ -432,7 +464,7 @@ async function processReset(
             }
             await db.table('rmm_alerts')
               .where({ alert_id: existing.alert_id })
-              .update({ status: 'auto_resolved' });
+              .update({ status: 'auto_resolved', updated_at: new Date().toISOString() });
             await addAlertInternalNote(
               trx,
               event.tenantId,

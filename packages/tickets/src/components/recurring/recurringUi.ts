@@ -53,8 +53,9 @@ export function dateToCalendarString(date: Date): string {
 
 /**
  * The occurrence `reason` for display. The generator stores machine codes for the skip reasons
- * (`client_inactive`, `previous_open:<ticket number>`) and English free text for missed/failed
- * ones; codes are localized, free text is shown as stored.
+ * (`client_inactive`, `no_matching_assets`, `previous_open:<ticket number>`) and English free text
+ * for missed/failed ones; codes are localized, free text is shown as stored. A failure the generator
+ * can name — `invalid_asset_rule:<detail>` — carries its detail after the code.
  */
 export function describeOccurrenceReason(
   reason: string | null,
@@ -62,6 +63,14 @@ export function describeOccurrenceReason(
 ): string {
   if (!reason) return '';
   if (reason === 'client_inactive') return t('recurring.history.reasons.clientInactive', 'The client was inactive');
+  if (reason === 'no_matching_assets') {
+    return t('recurring.history.reasons.noMatchingAssets', 'No device matched the asset rule for this client');
+  }
+  if (reason.startsWith('invalid_asset_rule:')) {
+    return t('recurring.history.reasons.invalidAssetRule', 'The asset rule could not be read; edit the schedule\'s assets: {{detail}}', {
+      detail: reason.slice('invalid_asset_rule:'.length).trim(),
+    });
+  }
   const previous = /^previous_open:(.+)$/.exec(reason);
   if (previous) {
     return t('recurring.history.reasons.previousOpen', 'Ticket {{number}} from the previous occurrence is still open', {

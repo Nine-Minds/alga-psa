@@ -38,12 +38,9 @@ describe('AutomaticInvoices i18n wiring contract', () => {
     // column (the open date now rides on the Status pill).
     // Option-3 data-first toolbar: the redundant "Ready to Invoice" heading was
     // dropped (the page title + view-tab labels already name the context), and the
-    // quick-filter chips + date range moved behind the Filters popover
-    // (filters.title); dateRange/search still resolve from inside it.
+    // quick filters + date range stand in the shared filter row.
     const keyChecks = [
-      'automaticInvoices.filters.title',
       'automaticInvoices.ready.dateRange',
-      'automaticInvoices.ready.search',
       'automaticInvoices.ready.filterPlaceholder',
       'automaticInvoices.ready.columns.group',
       'automaticInvoices.ready.columns.status',
@@ -92,6 +89,7 @@ describe('AutomaticInvoices i18n wiring contract', () => {
       'automaticInvoices.incompatibilityReasons.currencyDiffers',
       'automaticInvoices.incompatibilityReasons.taxTreatmentDiffers',
       'automaticInvoices.incompatibilityReasons.exportShapeDiffers',
+      'automaticInvoices.incompatibilityReasons.billingProfileDiffers',
     ];
 
     expect(source).toContain('AUTOMATIC_INVOICE_GROUP_LABELS');
@@ -236,8 +234,8 @@ describe('AutomaticInvoices i18n wiring contract', () => {
     const keyChecks = [
       'automaticInvoices.materializationGap.title',
       'automaticInvoices.materializationGap.description',
-      'automaticInvoices.materializationGap.labels.servicePeriod',
-      'automaticInvoices.materializationGap.labels.invoiceWindow',
+      'automaticInvoices.materializationGap.servicePeriodRange',
+      'automaticInvoices.materializationGap.invoiceWindowRange',
       'automaticInvoices.materializationGap.labels.scheduleKey',
       'automaticInvoices.materializationGap.reviewLink',
       'automaticInvoices.materializationGap.helpText',

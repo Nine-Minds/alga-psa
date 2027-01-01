@@ -12,7 +12,6 @@ function readRepoFile(relativePath: string): string {
 
 const sources = {
   displaySettings: readRepoFile('packages/tickets/src/actions/ticketDisplaySettings.ts'),
-  materialCatalog: readRepoFile('packages/tickets/src/actions/materialCatalogActions.ts'),
   inventoryMaterials: readRepoFile('packages/inventory/src/lib/materials.ts'),
   checklistItems: readRepoFile('packages/tickets/src/actions/checklists/ticketChecklistActions.ts'),
   checklistTemplates: readRepoFile('packages/tickets/src/actions/checklists/checklistTemplateActions.ts'),
@@ -56,13 +55,12 @@ describe('ticket close/checklist/material facade contract', () => {
     }
   });
 
-  it('keeps migrated ticket helper roots behind tenantDb', () => {
+  it('keeps migrated ticket helper roots free of handwritten tenant predicates', () => {
     const facadeSources = Object.entries(sources)
-      .filter(([name]) => name !== 'materialCatalog' && name !== 'inventoryMaterials')
+      .filter(([name]) => name !== 'inventoryMaterials')
       .map(([, source]) => source);
 
     for (const source of facadeSources) {
-      expect(source).toContain('tenantDb');
       expect(source).not.toContain('createTenantScopedQuery');
       expect(source).not.toMatch(/\.where\(\{[^}\n]*(?:\btenant\b|['"][^'"]*\.tenant['"])/);
       expect(source).not.toMatch(/\.andWhere\([^)\n]*(?:\btenant\b|['"][^'"]*\.tenant['"])/);
@@ -73,17 +71,19 @@ describe('ticket close/checklist/material facade contract', () => {
       }
     }
 
-    expect(sources.materialCatalog).toContain("from '@alga-psa/inventory/lib'");
-    expect(sources.materialCatalog).toContain("listMaterials(db, tenant, 'ticket', ticketId)");
-    expect(sources.materialCatalog).toContain("{ ...input, parent_type: 'ticket', parent_id: input.ticket_id }");
-    expect(sources.materialCatalog).toContain("deleteMaterial(db, tenant, 'ticket', ticketMaterialId");
+    // Material delegation, authorization and transaction identity are exercised
+    // by materialCatalogActions.authorization.test.ts.
   });
 
   it('uses facade joins for the migrated tenant-table joins', () => {
-    // The canonical inventory service deliberately stays importable without the
-    // server-action stack, so pin its equivalent explicit tenant predicates.
-    expect(sources.inventoryMaterials).toContain("this.on('m.service_id', '=', 'sc.service_id').andOn('m.tenant', '=', 'sc.tenant')");
-    expect(sources.inventoryMaterials).toContain(".where({ 'm.tenant': tenant, [`m.${cfg.parentCol}`]: parentId })");
+    // The shared inventory list uses facade-scoped roots and joins; its other
+    // paths retain their explicit tenant predicates.
+    expect(sources.inventoryMaterials).toContain('const scoped = tenantDb(trx, tenant);');
+    expect(sources.inventoryMaterials).toContain('scoped.table(`${cfg.table} as m`)');
+    expect(sources.inventoryMaterials).toContain('.where({ [`m.${cfg.parentCol}`]: parentId })');
+    expect(sources.inventoryMaterials).toContain("scoped.tenantJoin(query, 'service_catalog as sc', 'm.service_id', 'sc.service_id', { type: 'left' })");
+    expect(sources.inventoryMaterials).toContain("scoped.tenantJoin(query, 'product_inventory_settings as pis', 'm.service_id', 'pis.service_id', { type: 'left' })");
+    expect(sources.inventoryMaterials).toContain('WHERE sm.tenant = ? AND sm.tenant = m.tenant AND sm.source_doc_type = ?');
     expect(sources.inventoryMaterials).toContain(".where({ tenant, [cfg.parentPk]: input.parent_id })");
     expect(sources.inventoryMaterials).toContain(".where({ tenant, service_id: input.service_id, item_kind: 'product' })");
 

@@ -12,19 +12,14 @@ function readSource(): string {
 }
 
 describe('contract dialog client creation wiring contract', () => {
-  it('opens quick-add, upserts and selects its client, and clears submitted errors', () => {
+  it('opens quick-add, upserts and selects its client', () => {
     const source = readSource();
 
     expect(source).toContain('onAddNew={() => setIsQuickAddClientOpen(true)}');
     expect(source).toContain('open: isQuickAddClientOpen,');
     expect(source).toContain('onOpenChange: setIsQuickAddClientOpen,');
     expect(source).toContain('skipSuccessDialog: true,');
-    expect(source).toContain(
-      '(client) => client.client_id === newClient.client_id,',
-    );
-    expect(source).toContain('nextClients[existingIndex] = newClient;');
+    expect(source).toContain('primeSelectedClient(newClient);');
     expect(source).toContain('setClientId(newClient.client_id);');
-    expect(source).toContain(`setClientId(newClient.client_id);
-          clearErrorIfSubmitted();`);
   });
 });

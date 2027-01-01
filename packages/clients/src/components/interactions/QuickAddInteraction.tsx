@@ -3,23 +3,36 @@
 
 import React, { useState, useEffect, useMemo, useCallback, Suspense } from 'react';
 import dynamic from 'next/dynamic';
-import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
-import { Button } from '@alga-psa/ui/components/Button';
+import { Dialog } from '@alga-psa/ui/components/Dialog';
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { FormField } from '@alga-psa/ui/components/FormField';
+import { FormRow } from '@alga-psa/ui/components/FormSection';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Switch } from '@alga-psa/ui/components/Switch';
 import RichTextEditorSkeleton from '@alga-psa/ui/components/skeletons/RichTextEditorSkeleton';
 
 // Dynamic import for TextEditor
+// A component, not inline JSX, so the skeleton title can reach useTranslation
+// from the module-scope dynamic() options.
+function NotesEditorSkeleton() {
+  const { t } = useTranslation('msp/clients');
+  return <RichTextEditorSkeleton height="150px" title={t('interactions.quickAdd.fields.notes.label', { defaultValue: 'Interaction notes' })} />;
+}
+
 const TextEditor = dynamic<any>(() => import('@alga-psa/ui/editor').then((mod) => mod.TextEditor), {
-  loading: () => <RichTextEditorSkeleton height="150px" title="Interaction Notes" />,
+  loading: () => <NotesEditorSkeleton />,
   ssr: false
 });
 import { DateTimePicker } from '@alga-psa/ui/components/DateTimePicker';
 import { PartialBlock } from '@blocknote/core';
 import InteractionIcon from '@alga-psa/ui/components/InteractionIcon';
-import { getInteractionById, getAllClients, getAllContacts, getClientById } from '@alga-psa/clients/actions';
+import { getInteractionById, getAllContacts, getClientById } from '@alga-psa/clients/actions';
+import { searchClientsForPicker } from '@alga-psa/clients/actions/clientPickerActions';
 import { addInteraction, updateInteraction, getInteractionStatuses } from '@alga-psa/clients/actions';
 import { getAllInteractionTypes } from '@alga-psa/clients/actions';
 import { IInteraction, IInteractionType } from '@alga-psa/types';
@@ -34,7 +47,6 @@ import { getAllUsersBasicAsync } from '../../lib/usersHelpers';
 import { clampDuration, durationFromRange } from '../../lib/durationHelpers';
 import { IUser } from '@shared/interfaces/user.interfaces';
 import { IContact } from '@alga-psa/types';
-import { IClient } from '@alga-psa/types';
 import { ReflectionContainer } from '@alga-psa/ui/ui-reflection/ReflectionContainer';
 import { useAutomationIdAndRegister } from '@alga-psa/ui/ui-reflection/useAutomationIdAndRegister';
 import { ButtonComponent, FormFieldComponent } from '@alga-psa/ui/ui-reflection/types';
@@ -56,8 +68,10 @@ const isReturnedActionError = (value: unknown): value is ActionMessageError | Ac
 
 // The duration fields cannot represent more than a day, so the date pickers must not
 // accept a range they would have to misreport. Same rule the server reconciles against.
-const END_BEFORE_START_MESSAGE = 'End time must be on or after the start time.';
-const RANGE_TOO_LONG_MESSAGE = "Interactions can't be longer than 24 hours.";
+const END_BEFORE_START_KEY = 'interactions.quickAdd.endBeforeStart';
+const END_BEFORE_START_DEFAULT = 'End time must be on or after the start time.';
+const RANGE_TOO_LONG_KEY = 'interactions.quickAdd.rangeTooLong';
+const RANGE_TOO_LONG_DEFAULT = "Interactions can't be longer than 24 hours.";
 
 // Keyed by the capability reason the Teams service returns, so the copy under
 // interactions.quickAdd.teams.reason.* stays greppable despite the dynamic key.
@@ -110,7 +124,6 @@ export function QuickAddInteraction({
   const [interactionTypes, setInteractionTypes] = useState<IInteractionType[]>([]);
   const [statuses, setStatuses] = useState<any[]>([]);
   const [users, setUsers] = useState<IUser[]>([]);
-  const [clients, setClients] = useState<IClient[]>([]);
   const [clientFilterState, setClientFilterState] = useState<'all' | 'active' | 'inactive'>('all');
   const [clientTypeFilter, setClientTypeFilter] = useState<'all' | 'company' | 'individual'>('all');
   const [contacts, setContacts] = useState<IContact[]>([]);
@@ -119,11 +132,12 @@ export function QuickAddInteraction({
   const tenant = useTenant()!;
   const { data: session } = useSession();
   const { t } = useTranslation('msp/clients');
+  const END_BEFORE_START_MESSAGE = t(END_BEFORE_START_KEY, { defaultValue: END_BEFORE_START_DEFAULT });
+  const RANGE_TOO_LONG_MESSAGE = t(RANGE_TOO_LONG_KEY, { defaultValue: RANGE_TOO_LONG_DEFAULT });
   const clientCrossFeature = useOptionalClientCrossFeature();
-  const [hasAttemptedSubmit, setHasAttemptedSubmit] = useState(false);
-  const [validationErrors, setValidationErrors] = useState<string[]>([]);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
   const [loadErrors, setLoadErrors] = useState<string[]>([]);
-  const [endTimeError, setEndTimeError] = useState('');
   const [teamsMeetingCapability, setTeamsMeetingCapability] = useState<{ available: boolean; reason?: string; sendMeetingInvites?: boolean } | null>(null);
   const [createTeamsMeeting, setCreateTeamsMeeting] = useState(false);
   const [isTeamsCapabilityLoading, setIsTeamsCapabilityLoading] = useState(false);
@@ -194,10 +208,8 @@ export function QuickAddInteraction({
 
   const handleClose = () => {
     resetSchedulingState();
-    setHasAttemptedSubmit(false);
-    setValidationErrors([]);
+    setSaveError(null);
     setLoadErrors([]);
-    setEndTimeError('');
     setIsQuickAddContactOpen(false);
     onClose();
   };
@@ -207,109 +219,95 @@ export function QuickAddInteraction({
     id: `${id}-type-select`,
     type: 'formField',
     fieldType: 'select',
-    label: 'Interaction Type',
-    helperText: 'Select the type of interaction (phone call, email, meeting, etc.)'
+    label: t('interactions.quickAdd.fields.type.label', { defaultValue: 'Interaction type' }),
+    helperText: t('interactions.quickAdd.fields.type.helper', { defaultValue: 'Select the type of interaction (phone call, email, meeting, etc.)' })
   });
 
   const { automationIdProps: titleInputProps } = useAutomationIdAndRegister<FormFieldComponent>({
     id: `${id}-title-input`,
     type: 'formField',
     fieldType: 'textField',
-    label: 'Interaction Title',
-    helperText: 'Enter a descriptive title for this interaction'
+    label: t('interactions.quickAdd.fields.title.label', { defaultValue: 'Interaction title' }),
+    helperText: t('interactions.quickAdd.fields.title.helper', { defaultValue: 'Enter a descriptive title for this interaction' })
   });
 
   const { automationIdProps: notesEditorProps } = useAutomationIdAndRegister<FormFieldComponent>({
     id: `${id}-notes-editor`,
     type: 'formField',
     fieldType: 'textField',
-    label: 'Interaction Notes',
-    helperText: 'Add detailed notes about this interaction'
+    label: t('interactions.quickAdd.fields.notes.label', { defaultValue: 'Interaction notes' }),
+    helperText: t('interactions.quickAdd.fields.notes.helper', { defaultValue: 'Add detailed notes about this interaction' })
   });
 
   const { automationIdProps: statusSelectProps } = useAutomationIdAndRegister<FormFieldComponent>({
     id: `${id}-status-select`,
     type: 'formField',
     fieldType: 'select',
-    label: 'Interaction Status',
-    helperText: 'Set the current status of this interaction'
+    label: t('interactions.quickAdd.fields.status.label', { defaultValue: 'Interaction status' }),
+    helperText: t('interactions.quickAdd.fields.status.helper', { defaultValue: 'Set the current status of this interaction' })
   });
 
   const { automationIdProps: userPickerProps } = useAutomationIdAndRegister<FormFieldComponent>({
     id: `${id}-user-picker`,
     type: 'formField',
     fieldType: 'select',
-    label: 'Assigned User',
-    helperText: 'Select the user responsible for this interaction'
+    label: t('interactions.quickAdd.fields.user.label', { defaultValue: 'Assigned user' }),
+    helperText: t('interactions.quickAdd.fields.user.helper', { defaultValue: 'Select the user responsible for this interaction' })
   });
 
   const { automationIdProps: clientPickerProps } = useAutomationIdAndRegister<FormFieldComponent>({
     id: `${id}-client-picker`,
     type: 'formField',
     fieldType: 'select',
-    label: 'Associated Client',
-    helperText: 'Select the client this interaction is related to'
+    label: t('interactions.quickAdd.fields.client.label', { defaultValue: 'Associated client' }),
+    helperText: t('interactions.quickAdd.fields.client.helper', { defaultValue: 'Select the client this interaction is related to' })
   });
 
   const { automationIdProps: contactPickerProps } = useAutomationIdAndRegister<FormFieldComponent>({
     id: `${id}-contact-picker`,
     type: 'formField',
     fieldType: 'select',
-    label: 'Associated Contact',
-    helperText: 'Select the contact this interaction is with'
+    label: t('interactions.quickAdd.fields.contact.label', { defaultValue: 'Associated contact' }),
+    helperText: t('interactions.quickAdd.fields.contact.helper', { defaultValue: 'Select the contact this interaction is with' })
   });
 
   const { automationIdProps: startTimeProps } = useAutomationIdAndRegister<FormFieldComponent>({
     id: `${id}-start-time`,
     type: 'formField',
     fieldType: 'textField',
-    label: 'Start Time',
-    helperText: 'When did this interaction start?'
+    label: t('interactions.quickAdd.fields.startTime.label', { defaultValue: 'Start time' }),
+    helperText: t('interactions.quickAdd.fields.startTime.helper', { defaultValue: 'When did this interaction start?' })
   });
 
   const { automationIdProps: endTimeProps } = useAutomationIdAndRegister<FormFieldComponent>({
     id: `${id}-end-time`,
     type: 'formField',
     fieldType: 'textField',
-    label: 'End Time',
-    helperText: 'When did this interaction end?'
+    label: t('interactions.quickAdd.fields.endTime.label', { defaultValue: 'End time' }),
+    helperText: t('interactions.quickAdd.fields.endTime.helper', { defaultValue: 'When did this interaction end?' })
   });
 
   const { automationIdProps: durationHoursProps } = useAutomationIdAndRegister<FormFieldComponent>({
     id: `${id}-duration-hours`,
     type: 'formField',
     fieldType: 'textField',
-    label: 'Duration Hours',
-    helperText: 'Duration hours of the interaction'
+    label: t('interactions.quickAdd.fields.durationHours.label', { defaultValue: 'Duration hours' }),
+    helperText: t('interactions.quickAdd.fields.durationHours.helper', { defaultValue: 'Duration hours of the interaction' })
   });
 
   const { automationIdProps: durationMinutesProps } = useAutomationIdAndRegister<FormFieldComponent>({
     id: `${id}-duration-minutes`,
     type: 'formField',
     fieldType: 'textField',
-    label: 'Duration Minutes',
-    helperText: 'Duration minutes of the interaction'
-  });
-
-  const { automationIdProps: cancelButtonProps } = useAutomationIdAndRegister<ButtonComponent>({
-    id: `${id}-cancel-button`,
-    type: 'button',
-    label: 'Cancel',
-    helperText: 'Cancel creating/editing this interaction'
-  });
-
-  const { automationIdProps: saveButtonProps } = useAutomationIdAndRegister<ButtonComponent>({
-    id: `${id}-save-button`,
-    type: 'button',
-    label: isEditMode ? 'Update Interaction' : 'Save Interaction',
-    helperText: isEditMode ? 'Save changes to this interaction' : 'Create this new interaction'
+    label: t('interactions.quickAdd.fields.durationMinutes.label', { defaultValue: 'Duration minutes' }),
+    helperText: t('interactions.quickAdd.fields.durationMinutes.helper', { defaultValue: 'Duration minutes of the interaction' })
   });
 
   const { automationIdProps: closeButtonProps } = useAutomationIdAndRegister<ButtonComponent>({
     id: `${id}-close-button`,
     type: 'button',
-    label: 'Close Dialog',
-    helperText: 'Close the interaction dialog'
+    label: t('interactions.quickAdd.actions.close', { defaultValue: 'Close dialog' }),
+    helperText: t('interactions.quickAdd.actions.closeHelper', { defaultValue: 'Close the interaction dialog' })
   });
 
   useEffect(() => {
@@ -350,9 +348,6 @@ export function QuickAddInteraction({
 
         // Edit mode and standalone creation both need entity pickers.
         if (isEditMode || isStandaloneCreate) {
-          const clientsList = await getAllClients();
-          setClients(clientsList);
-          
           // Get all contacts - the ContactPicker will filter by client internally
           const allContacts = await getAllContacts();
           setContacts(allContacts);
@@ -416,13 +411,6 @@ export function QuickAddInteraction({
       }
       setStartTime(storedStart);
       setEndTime(storedEnd);
-      // Surface a stored range that exceeds the cap so saving the edit forces the user to
-      // reconcile it rather than re-submitting the mismatch.
-      setEndTimeError(
-        storedStart && storedEnd && durationFromRange(storedStart, storedEnd).exceedsCap
-          ? RANGE_TOO_LONG_MESSAGE
-          : '',
-      );
       setSelectedUserId(editingInteraction.user_id || '');
       setSelectedContactId(editingInteraction.contact_name_id || '');
       setSelectedClientId(editingInteraction.client_id || '');
@@ -628,7 +616,7 @@ export function QuickAddInteraction({
 
   // A stored duration is exactly end − start, so the range wins whenever the form holds
   // both ends of it; the duration fields only speak for themselves when it doesn't.
-  // Submission already rejects an inverted or over-cap range, so this stays within the cap.
+  // The form already rejects an inverted or over-cap range, so this stays within the cap.
   const getSubmittedDurationMinutes = (): number => {
     if (startTime && endTime) {
       const { totalMinutes } = durationFromRange(startTime, endTime);
@@ -646,7 +634,6 @@ export function QuickAddInteraction({
     if (totalMinutes > 0) {
       const newEndTime = new Date(date.getTime() + totalMinutes * 60000);
       setEndTime(newEndTime);
-      setEndTimeError('');
       return;
     }
 
@@ -655,17 +642,12 @@ export function QuickAddInteraction({
       if (rangeMinutes < 0) {
         // Auto-correct: set end time to match start time
         setEndTime(date);
-        setEndTimeError(''); // Clear error since we auto-corrected
         setDurationHours('');
         setDurationMinutes('');
-      } else if (exceedsCap) {
-        // The duration fields cannot hold this range, so flag it instead of writing
-        // an out-of-range duration the submit would then clamp away.
-        setEndTimeError(RANGE_TOO_LONG_MESSAGE);
-      } else {
+      } else if (!exceedsCap) {
+        // The duration fields cannot hold a longer range; the end time field says so.
         setDurationHours(hours > 0 ? hours.toString() : '');
         setDurationMinutes(minutes > 0 ? minutes.toString() : '');
-        setEndTimeError('');
       }
     }
   };
@@ -681,19 +663,13 @@ export function QuickAddInteraction({
     if (startTime) {
       const { totalMinutes, exceedsCap } = durationFromRange(startTime, date);
       if (totalMinutes < 0) {
-        setEndTimeError(END_BEFORE_START_MESSAGE);
         // A stale duration would otherwise re-derive End from Start on the next Start pick.
         setDurationHours('');
         setDurationMinutes('');
         return;
       }
-      if (exceedsCap) {
-        setEndTimeError(RANGE_TOO_LONG_MESSAGE);
-        return;
-      }
+      if (exceedsCap) return;
     }
-
-    setEndTimeError('');
 
     // If we have a start time, the duration is exactly the range it spans
     if (startTime) {
@@ -704,15 +680,9 @@ export function QuickAddInteraction({
   };
 
   // Handle duration hours change (max 24 hours to prevent unreasonable durations)
-  const handleDurationHoursChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const newHours = e.target.value;
-    const parsedHours = parseInt(newHours);
-    let nextHours = newHours;
-    if (!isNaN(parsedHours)) {
-      nextHours = Math.min(Math.max(parsedHours, 0), 24).toString();
-    }
+  const handleDurationHoursChange = (hours: number | undefined) => {
+    const nextHours = numberToText(hours === undefined ? undefined : Math.min(Math.max(hours, 0), 24));
     setDurationHours(nextHours);
-    setEndTimeError(''); // Clear any previous error
 
     // If we have a start time, update end time
     if (startTime) {
@@ -723,14 +693,9 @@ export function QuickAddInteraction({
   };
 
   // Handle duration minutes change (0-59 range)
-  const handleDurationMinutesChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const newMinutes = e.target.value;
-    const parsedMinutes = parseInt(newMinutes);
-    const clampedMinutes = !isNaN(parsedMinutes)
-      ? Math.min(Math.max(parsedMinutes, 0), 59).toString()
-      : newMinutes;
+  const handleDurationMinutesChange = (minutes: number | undefined) => {
+    const clampedMinutes = numberToText(minutes === undefined ? undefined : Math.min(Math.max(minutes, 0), 59));
     setDurationMinutes(clampedMinutes);
-    setEndTimeError(''); // Clear any previous error
 
     // If we have a start time, update end time
     if (startTime) {
@@ -759,60 +724,33 @@ export function QuickAddInteraction({
     }
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setHasAttemptedSubmit(true);
-    
-    const errors: string[] = [];
-    
+  const isClientMissing = isStandaloneCreate && !selectedClientId;
+  const startTimeError = teamsMeetingWillSchedule && !startTime
+    ? t('interactions.quickAdd.teams.startRequired', { defaultValue: 'Enter a start time. A Teams meeting needs one.' })
+    : null;
+  // No state path may submit a range the duration fields cannot represent: the payload duration
+  // is always exactly end − start.
+  const getEndTimeError = (): string | null => {
+    if (!endTime) {
+      return teamsMeetingWillSchedule
+        ? t('interactions.quickAdd.teams.endRequired', { defaultValue: 'Enter an end time. A Teams meeting needs one.' })
+        : null;
+    }
+    if (!startTime) return null;
+    const { totalMinutes, exceedsCap } = durationFromRange(startTime, endTime);
+    if (totalMinutes < 0) return END_BEFORE_START_MESSAGE;
+    return exceedsCap ? RANGE_TOO_LONG_MESSAGE : null;
+  };
+
+  const handleSubmit = async () => {
     if (!session?.user?.id) {
       console.error('User not authenticated');
       return;
     }
 
-    if (!typeId) {
-      errors.push('Please select an interaction type');
-    }
-    if (!title.trim()) {
-      errors.push('Title is required');
-    }
-    if (isStandaloneCreate && !selectedClientId) {
-      errors.push(t('interactions.quickAdd.clientRequired', {
-        defaultValue: 'Select a client for this interaction',
-      }));
-    }
-    // No state path may submit a range the duration field cannot represent: the payload
-    // duration below is always exactly end − start.
-    if (startTime && endTime) {
-      const { totalMinutes, exceedsCap } = durationFromRange(startTime, endTime);
-      if (totalMinutes < 0) {
-        errors.push('End time must be on or after the start time');
-        setEndTimeError(END_BEFORE_START_MESSAGE);
-      } else if (exceedsCap) {
-        errors.push(RANGE_TOO_LONG_MESSAGE);
-        setEndTimeError(RANGE_TOO_LONG_MESSAGE);
-      }
-    }
-    if (createTeamsMeeting && canCreateTeamsMeeting) {
-      if (!startTime) {
-        errors.push(t('interactions.quickAdd.teams.startRequired', {
-          defaultValue: 'Start time is required to create a Teams meeting',
-        }));
-      }
-      if (!endTime) {
-        errors.push(t('interactions.quickAdd.teams.endRequired', {
-          defaultValue: 'End time is required to create a Teams meeting',
-        }));
-      }
-    }
-    
-    if (errors.length > 0) {
-      setValidationErrors(errors);
-      return;
-    }
-    
-    setValidationErrors([]);
-  
+    setSaveError(null);
+    setIsSaving(true);
+
     try {
       const interactionData: Partial<IInteraction> = {
         title,
@@ -929,10 +867,7 @@ export function QuickAddInteraction({
         setSelectedContactId('');
         setSelectedClientId('');
         setIsNotesContentReady(false);
-        setHasAttemptedSubmit(false);
-        setValidationErrors([]);
         setLoadErrors([]);
-        setEndTimeError('');
         setTeamsMeetingCapability(null);
         setCreateTeamsMeeting(false);
         setMeetingAttendees([]);
@@ -945,14 +880,15 @@ export function QuickAddInteraction({
       const message = error instanceof Error
         ? error.message
         : t('interactions.quickAdd.saveFailed', { defaultValue: 'The interaction could not be saved. Please try again.' });
-      setHasAttemptedSubmit(true);
-      setValidationErrors([message]);
+      setSaveError(message);
+    } finally {
+      setIsSaving(false);
     }
   };
 
   const getTypeLabel = (type: IInteractionType) => {
     return (
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-toolbar">
         <InteractionIcon icon={type.icon} typeName={type.type_name} />
         <span>{type.type_name}</span>
       </div>
@@ -976,7 +912,7 @@ export function QuickAddInteraction({
         options.unshift({
           value: currentTypeId,
           label: (
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-toolbar">
               <InteractionIcon icon={editingInteraction?.icon} typeName={typeName} />
               <span className="capitalize">{typeName}</span>
             </div>
@@ -990,480 +926,432 @@ export function QuickAddInteraction({
     [interactionTypes, editingInteraction]
   );
 
-  const footer = (
-          <div className="flex gap-2 w-full">
-      <Button
-        id="cancel-interaction-button"
-        type="button"
-        variant="outline"
-        className="flex-1"
-        onClick={handleClose}
-      >
-        Cancel
-      </Button>
-      <Button
-        id="save-interaction-button"
-        type="button"
-        onClick={() => (document.getElementById('quick-add-interaction-form') as HTMLFormElement | null)?.requestSubmit()}
-        className={`flex-1 ${!typeId || !title.trim() ? 'opacity-50' : ''}`}
-        disabled={!typeId || !title.trim() || !!endTimeError}
-      >
-        {isEditMode ? 'Update Interaction' : 'Save Interaction'}
-      </Button>
-    </div>
-  );
-
   return (
-    <ReflectionContainer id={id} label="Quick Add Interaction">
+    <ReflectionContainer id={id} label={t('interactions.quickAdd.reflectionLabel', { defaultValue: 'Quick add interaction' })}>
       <Dialog
         isOpen={isOpen}
         onClose={handleClose}
-        title={isEditMode ? 'Edit Interaction' : 'Add New Interaction'}
-        className="max-w-2xl"
-        hideCloseButton={false}
-        footer={footer}
+        title={isEditMode
+          ? t('interactions.quickAdd.dialog.editTitle', { defaultValue: 'Edit interaction' })
+          : t('interactions.quickAdd.dialog.createTitle', { defaultValue: 'New interaction' })}
+        footer={
+          <FormActions
+            id="interaction"
+            cancelId="cancel-interaction-button"
+            saveId="save-interaction-button"
+            form="quick-add-interaction-form"
+            mode={isEditMode ? 'edit' : 'create'}
+            isSaving={isSaving}
+            onCancel={handleClose}
+          />
+        }
       >
-        <DialogContent>
-            <form id="quick-add-interaction-form" onSubmit={handleSubmit} className="space-y-4" noValidate>
-              {loadErrors.length > 0 && (
-                <Alert variant="destructive">
-                  <AlertDescription>
-                    <ul className="list-disc pl-5 text-sm">
-                      {loadErrors.map((err, index) => (
-                        <li key={index}>{err}</li>
-                      ))}
-                    </ul>
-                  </AlertDescription>
-                </Alert>
-              )}
-              {hasAttemptedSubmit && validationErrors.length > 0 && (
-                <Alert variant="destructive">
-                  <AlertDescription>
-                    Please fix the following errors:
-                    <ul className="list-disc pl-5 mt-1 text-sm">
-                      {validationErrors.map((err, index) => (
-                        <li key={index}>{err}</li>
-                      ))}
-                    </ul>
-                  </AlertDescription>
-                </Alert>
-              )}
-              <CustomSelect
-                  {...typeSelectProps}
-                  options={typeOptions}
-                  value={typeId}
-                  onValueChange={setTypeId}
-                  placeholder="Select Interaction Type"
-                  className={`w-fit ${hasAttemptedSubmit && !typeId ? 'ring-1 ring-red-500' : ''}`}
-                  required
-                />
-                <Input
-                  {...titleInputProps}
-                  type="text"
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                  placeholder="Title"
-                  required
-                  className={hasAttemptedSubmit && !title.trim() ? 'border-red-500' : ''}
-                />
+        <Form id="quick-add-interaction-form" onSubmit={() => void handleSubmit()} error={saveError}>
+          {loadErrors.length > 0 && (
+            <Alert variant="destructive">
+              <AlertDescription>
+                <ul className="list-disc pl-5 text-sm">
+                  {loadErrors.map((err, index) => (
+                    <li key={index}>{err}</li>
+                  ))}
+                </ul>
+              </AlertDescription>
+            </Alert>
+          )}
+          <FormField
+            label={t('interactions.quickAdd.fields.type.label', { defaultValue: 'Interaction type' })}
+            required
+            error={typeId ? null : t('interactions.quickAdd.typeRequired', { defaultValue: 'Select an interaction type.' })}
+          >
+            <CustomSelect
+              {...typeSelectProps}
+              options={typeOptions}
+              value={typeId}
+              onValueChange={setTypeId}
+              placeholder={t('interactions.quickAdd.fields.type.placeholder', { defaultValue: 'Select interaction type' })}
+            />
+          </FormField>
+          <FormField
+            label={t('interactions.quickAdd.fields.titleShort', { defaultValue: 'Title' })}
+            required
+            error={title.trim() ? null : t('interactions.quickAdd.titleRequired', { defaultValue: 'Enter a title.' })}
+          >
+            <Input
+              {...titleInputProps}
+              type="text"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+            />
+          </FormField>
 
-                {isOnlineMeetingType && !isEditMode && (
-                  <div className="space-y-3">
-                    {canCreateTeamsMeeting ? (
-                      <>
-                        <Switch
-                          id={`${id}-create-teams-meeting-toggle`}
-                          checked={createTeamsMeeting}
-                          onCheckedChange={setCreateTeamsMeeting}
-                          label={t('interactions.quickAdd.teams.createToggle', {
-                            defaultValue: 'Create Teams meeting',
-                          })}
-                        />
-                        {createTeamsMeeting && (
-                          <>
-                            <MeetingAttendeesPicker
-                              id={`${id}-attendees`}
-                              users={users}
-                              contacts={contacts}
-                              clientId={meetingClientId}
-                              defaultAttendees={defaultAttendees}
-                              getUserAvatarUrlsBatch={getUserAvatarUrlsBatchAction}
-                              onAttendeesChange={setMeetingAttendees}
-                            />
-                            <p id={`${id}-meeting-summary`} className="text-xs text-gray-600">
-                              {teamsMeetingCapability?.sendMeetingInvites === false
-                                ? t('interactions.quickAdd.teams.invitesDisabled', {
-                                    defaultValue:
-                                      'Email invites are turned off in Teams integration settings — attendees will not be notified by Microsoft.',
-                                  })
-                                : t('interactions.quickAdd.teams.invitesSummary', {
-                                    defaultValue:
-                                      'Microsoft will email calendar invites to: {{recipients}}.',
-                                    recipients: [
-                                      ...meetingAttendees
-                                        .map((attendee) => attendee.emailAddress)
-                                        .filter(Boolean),
-                                      t('interactions.quickAdd.teams.invitesSummaryYou', { defaultValue: 'you (creator)' }),
-                                    ].join(', '),
-                                  })}{' '}
-                              {isSchedulingForOthers
-                                ? t('interactions.quickAdd.schedule.addHelpOthers', {
-                                    defaultValue: "A schedule entry will be added to the selected users' AlgaPSA calendars.",
-                                  })
-                                : t('interactions.quickAdd.teams.scheduleSummary', {
-                                    defaultValue: 'A schedule entry will be added to your AlgaPSA calendar.',
-                                  })}
-                            </p>
-                          </>
-                        )}
-                      </>
-                    ) : (
-                      <p className="text-sm text-gray-600">
-                        {isTeamsCapabilityLoading
-                          ? t('interactions.quickAdd.teams.checkingCapability', {
-                              defaultValue: 'Checking Teams meeting availability...',
-                            })
-                          : t('interactions.quickAdd.teams.unavailable', {
-                              defaultValue: 'Teams meeting creation is not available for this tenant.',
-                            }) + (teamsMeetingCapability?.reason
-                              ? ' ' + t(`interactions.quickAdd.teams.reason.${teamsMeetingCapability.reason}`, {
-                                  defaultValue: TEAMS_UNAVAILABLE_REASON_COPY[teamsMeetingCapability.reason] ?? '',
-                                })
-                              : '')}
-                      </p>
-                    )}
-                  </div>
-                )}
-
-                {isStandaloneCreate && (
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    <div className="space-y-2">
-                      <label className="text-sm font-medium">
-                        {t('interactions.overall.columns.client', { defaultValue: 'Client' })}
-                      </label>
-                      <ClientPicker
-                        id={`${id}-client-picker`}
-                        clients={clients}
-                        onSelect={handleClientSelect}
-                        selectedClientId={selectedClientId}
-                        filterState={clientFilterState}
-                        onFilterStateChange={setClientFilterState}
-                        clientTypeFilter={clientTypeFilter}
-                        onClientTypeFilterChange={setClientTypeFilter}
-                        fitContent={false}
-                        onAddNew={() => setIsQuickAddClientOpen(true)}
-                      />
-                    </div>
-                    <div className="space-y-2">
-                      <label className="text-sm font-medium">
-                        {t('interactions.overall.columns.contact', { defaultValue: 'Contact' })}
-                      </label>
-                      <ContactPicker
-                        id={`${id}-contact-picker`}
-                        contacts={contacts}
-                        value={selectedContactId}
-                        onValueChange={(value) => setSelectedContactId(value || '')}
-                        clientId={selectedClientId}
-                        placeholder={selectedClientId
-                          ? t('interactions.quickAdd.contactPlaceholder', { defaultValue: 'Select contact' })
-                          : t('interactions.quickAdd.selectClientFirst', { defaultValue: 'Select client first' })}
-                        disabled={!selectedClientId}
-                        buttonWidth="full"
-                        onAddNew={selectedClientId ? () => setIsQuickAddContactOpen(true) : undefined}
-                      />
-                    </div>
-                  </div>
-                )}
-              
-                {/* Notes right under title */}
-                <div className="space-y-2">
-                  <label className="text-sm font-medium">Notes</label>
-                  <div>
-                    {/* Only render TextEditor when content is ready */}
-                    {isNotesContentReady ? (
-                      <Suspense fallback={<RichTextEditorSkeleton height="150px" title="Interaction Notes" />}>
-                        <TextEditor
-                          key={isEditMode ? `edit-${editingInteraction?.interaction_id}` : 'add'}
-                          {...notesEditorProps}
-                          initialContent={notesContent}
-                          onContentChange={setNotesContent}
-                        />
-                      </Suspense>
-                    ) : (
-                      <div className="w-full h-[100px] bg-gray-100 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg flex items-center justify-center">
-                        <span className="text-gray-500 dark:text-gray-400">Loading editor...</span>
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-              {/* Edit mode fields in 2-column layout */}
-              {isEditMode && (
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="space-y-4">
-                    {/* Status - fit content */}
-                    <div className="space-y-2">
-                      <label className="text-sm font-medium">Status</label>
-                      <CustomSelect
-                        options={statuses.map((status) => ({ 
-                          value: status.status_id, 
-                          label: status.name 
-                        }))}
-                        value={statusId}
-                        onValueChange={setStatusId}
-                        placeholder="Select Status"
-                        className="w-fit"
-                      />
-                    </div>
-                    
-                    {/* User under status */}
-                    <div className="space-y-2">
-                      <label className="text-sm font-medium">User</label>
-                      <UserPicker
-                        users={users}
-                        value={selectedUserId}
-                        onValueChange={setSelectedUserId}
-                        getUserAvatarUrlsBatch={getUserAvatarUrlsBatchAction}
-                        placeholder="Select User"
-                        buttonWidth="fit"
-                      />
-                    </div>
-                  </div>
-                  
-                  <div className="space-y-4">
-                    {/* Client in right column */}
-                    <div className="space-y-2">
-                      <label className="text-sm font-medium">Client</label>
-                      <ClientPicker
-                        id={`${id}-client-picker`}
-                        clients={clients}
-                        onSelect={handleClientSelect}
-                        selectedClientId={selectedClientId}
-                        filterState={clientFilterState}
-                        onFilterStateChange={setClientFilterState}
-                        clientTypeFilter={clientTypeFilter}
-                        onClientTypeFilterChange={setClientTypeFilter}
-                        fitContent={true}
-                        onAddNew={() => setIsQuickAddClientOpen(true)}
-                      />
-                    </div>
-                    
-                    {/* Contact in right column */}
-                    <div className="space-y-2">
-                      <label className="text-sm font-medium">Contact</label>
-                      <ContactPicker
-                        id={`${id}-contact-picker`}
-                        contacts={contacts}
-                        value={selectedContactId || ''}
-                        onValueChange={(value) => setSelectedContactId(value || '')}
-                        clientId={selectedClientId}
-                        placeholder={!selectedClientId ? "Select client first" : "Select Contact"}
-                        disabled={!selectedClientId}
-                        buttonWidth="fit"
-                        onAddNew={selectedClientId ? () => setIsQuickAddContactOpen(true) : undefined}
-                      />
-                    </div>
-                  </div>
-                </div>
-              )}
-              <QuickAddContact
-                isOpen={isQuickAddContactOpen}
-                onClose={() => setIsQuickAddContactOpen(false)}
-                onContactAdded={(newContact) => {
-                  setContacts((prevContacts) => {
-                    const existingIndex = prevContacts.findIndex((contact) => contact.contact_name_id === newContact.contact_name_id);
-                    if (existingIndex >= 0) {
-                      const nextContacts = [...prevContacts];
-                      nextContacts[existingIndex] = newContact;
-                      return nextContacts;
-                    }
-                    return [...prevContacts, newContact];
-                  });
-                  setSelectedContactId(newContact.contact_name_id);
-                  setIsQuickAddContactOpen(false);
-                }}
-                clients={clients}
-                selectedClientId={selectedClientId}
-              />
-              <QuickAddClient
-                open={isQuickAddClientOpen}
-                onOpenChange={setIsQuickAddClientOpen}
-                onClientAdded={(newClient) => {
-                  setClients((currentClients) => {
-                    const existingIndex = currentClients.findIndex(
-                      (client) => client.client_id === newClient.client_id,
-                    );
-                    if (existingIndex === -1) return [...currentClients, newClient];
-                    const nextClients = [...currentClients];
-                    nextClients[existingIndex] = newClient;
-                    return nextClients;
-                  });
-                  handleClientSelect(newClient.client_id);
-                }}
-                skipSuccessDialog
-              />
-              
-              {/* Status and owner for non-edit mode - shown for create mode */}
-              {!isEditMode && (
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="space-y-2">
-                    <label className="text-sm font-medium">
-                      {t('interactions.overall.columns.status', { defaultValue: 'Status' })}
-                    </label>
-                    <CustomSelect
-                      options={statuses.map((status) => ({
-                        value: status.status_id,
-                        label: status.name
-                      }))}
-                      value={statusId}
-                      onValueChange={setStatusId}
-                      placeholder="Select Status"
-                      className="w-fit"
-                    />
-                  </div>
-                  {/* Whose interaction this is, on every create path — a plain field on the
-                      record, so logging a call for a colleague needs no schedule permission. */}
-                  <div className="space-y-2">
-                    <label className="text-sm font-medium">
-                      {t('interactions.quickAdd.assignedTo.label', { defaultValue: 'Assigned To' })}
-                    </label>
-                    <UserPicker
-                      {...userPickerProps}
-                      users={users}
-                      value={selectedUserId}
-                      onValueChange={handleAssignedUserChange}
-                      getUserAvatarUrlsBatch={getUserAvatarUrlsBatchAction}
-                      placeholder={t('interactions.quickAdd.assignedTo.placeholder', {
-                        defaultValue: 'Select user',
-                      })}
-                      buttonWidth="full"
-                    />
-                  </div>
-                </div>
-              )}
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-1">
-                  <label className="text-sm font-medium">Start Time</label>
-                  <DateTimePicker
-                    id={`${id}-start-time`}
-                    value={startTime}
-                    onChange={(date) => {
-                      if (date) {
-                        handleStartTimeChange(date);
-                      } else {
-                        setStartTime(undefined);
-                        setDurationHours('');
-                        setDurationMinutes('');
-                      }
-                    }}
-                    placeholder="Select start time"
-                    label="Start Time"
-                    clearable
-                  />
-                </div>
-                <div className="space-y-1">
-                  <label className="text-sm font-medium">End Time</label>
-                  <DateTimePicker
-                    id={`${id}-end-time`}
-                    value={endTime}
-                    onChange={(date) => {
-                      if (date) {
-                        handleEndTimeChange(date);
-                      } else {
-                        setEndTime(undefined);
-                        setEndTimeError('');
-                        setDurationHours('');
-                        setDurationMinutes('');
-                      }
-                    }}
-                    placeholder="Select end time"
-                    label="End Time"
-                    minDate={startTime}
-                    clearable
-                  />
-                  {endTimeError && (
-                    <p className="text-xs text-red-600">{endTimeError}</p>
-                  )}
-                </div>
-              </div>
-              <div className="space-y-1">
-                <label className="text-sm font-medium">Duration</label>
-                <div className="flex items-center gap-3">
-                  <div className="flex items-center gap-2">
-                    <Input
-                      {...durationHoursProps}
-                      type="number"
-                      value={durationHours}
-                      onChange={handleDurationHoursChange}
-                      placeholder="0"
-                      min="0"
-                      max="24"
-                      className="w-20"
-                    />
-                    <span className="text-sm text-muted-foreground">hours</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Input
-                      {...durationMinutesProps}
-                      type="number"
-                      value={durationMinutes}
-                      onChange={handleDurationMinutesChange}
-                      placeholder="0"
-                      min="0"
-                      max="59"
-                      className="w-20"
-                    />
-                    <span className="text-sm text-muted-foreground">minutes</span>
-                  </div>
-                </div>
-              </div>
-              {(canAddToSchedule || canPickScheduleAssignees) && (
-                <div className="space-y-2">
-                  {canAddToSchedule && (
+          {isOnlineMeetingType && !isEditMode && (
+            <>
+              {canCreateTeamsMeeting ? (
+                <>
+                  <FormField
+                    layout="inline"
+                    label={t('interactions.quickAdd.teams.createToggle', {
+                      defaultValue: 'Create Teams meeting',
+                    })}
+                  >
                     <Switch
-                      id={`${id}-add-to-schedule-toggle`}
-                      checked={addToSchedule}
-                      onCheckedChange={(checked) => {
-                        setHasTouchedScheduleToggle(true);
-                        setAddToSchedule(checked);
-                      }}
-                      label={t('interactions.quickAdd.schedule.addToggle', {
-                        defaultValue: 'Add to schedule',
-                      })}
+                      id={`${id}-create-teams-meeting-toggle`}
+                      checked={createTeamsMeeting}
+                      onCheckedChange={setCreateTeamsMeeting}
                     />
+                  </FormField>
+                  {createTeamsMeeting && (
+                    <>
+                      <MeetingAttendeesPicker
+                        id={`${id}-attendees`}
+                        users={users}
+                        contacts={contacts}
+                        clientId={meetingClientId}
+                        defaultAttendees={defaultAttendees}
+                        getUserAvatarUrlsBatch={getUserAvatarUrlsBatchAction}
+                        onAttendeesChange={setMeetingAttendees}
+                      />
+                      <p id={`${id}-meeting-summary`} className="text-xs text-muted-foreground">
+                        {teamsMeetingCapability?.sendMeetingInvites === false
+                          ? t('interactions.quickAdd.teams.invitesDisabled', {
+                              defaultValue:
+                                'Email invites are turned off in Teams integration settings — attendees will not be notified by Microsoft.',
+                            })
+                          : t('interactions.quickAdd.teams.invitesSummary', {
+                              defaultValue:
+                                'Microsoft will email calendar invites to: {{recipients}}.',
+                              recipients: [
+                                ...meetingAttendees
+                                  .map((attendee) => attendee.emailAddress)
+                                  .filter(Boolean),
+                                t('interactions.quickAdd.teams.invitesSummaryYou', { defaultValue: 'you (creator)' }),
+                              ].join(', '),
+                            })}{' '}
+                        {isSchedulingForOthers
+                          ? t('interactions.quickAdd.schedule.addHelpOthers', {
+                              defaultValue: "A schedule entry will be added to the selected users' AlgaPSA calendars.",
+                            })
+                          : t('interactions.quickAdd.teams.scheduleSummary', {
+                              defaultValue: 'A schedule entry will be added to your AlgaPSA calendar.',
+                            })}
+                      </p>
+                    </>
                   )}
-                  {canPickScheduleAssignees && (
-                    <MultiUserPicker
-                      id={`${id}-schedule-assignees`}
-                      label={t('interactions.quickAdd.schedule.assigneesLabel', {
-                        defaultValue: 'Schedule for',
-                      })}
-                      values={scheduleAssignedUserIds}
-                      onValuesChange={handleScheduleAssigneesChange}
-                      users={users}
-                      getUserAvatarUrlsBatch={getUserAvatarUrlsBatchAction}
-                      placeholder={t('interactions.quickAdd.schedule.assigneesPlaceholder', {
-                        defaultValue: 'Select users',
-                      })}
-                      showSearch
-                    />
-                  )}
-                  {/* Only promise a calendar entry when one is actually going to be created. */}
-                  {willCreateScheduleEntry && (
-                    <p className="text-xs text-gray-600">
-                      {isSchedulingForOthers
-                        ? t('interactions.quickAdd.schedule.addHelpOthers', {
-                            defaultValue: "A schedule entry will be added to the selected users' AlgaPSA calendars.",
+                </>
+              ) : (
+                <p className="text-sm text-muted-foreground">
+                  {isTeamsCapabilityLoading
+                    ? t('interactions.quickAdd.teams.checkingCapability', {
+                        defaultValue: 'Checking Teams meeting availability...',
+                      })
+                    : t('interactions.quickAdd.teams.unavailable', {
+                        defaultValue: 'Teams meeting creation is not available for this tenant.',
+                      }) + (teamsMeetingCapability?.reason
+                        ? ' ' + t(`interactions.quickAdd.teams.reason.${teamsMeetingCapability.reason}`, {
+                            defaultValue: TEAMS_UNAVAILABLE_REASON_COPY[teamsMeetingCapability.reason] ?? '',
                           })
-                        : t('interactions.quickAdd.schedule.addHelp', {
-                            defaultValue: 'A schedule entry will be added to your AlgaPSA calendar.',
-                          })}
-                    </p>
-                  )}
-                </div>
+                        : '')}
+                </p>
               )}
-            </form>
-        </DialogContent>
+            </>
+          )}
+
+          {isStandaloneCreate && (
+            <FormRow>
+              <FormField
+                label={t('interactions.overall.columns.client', { defaultValue: 'Client' })}
+                required
+                error={isClientMissing ? t('interactions.quickAdd.clientRequired', { defaultValue: 'Select a client.' }) : null}
+              >
+                <ClientPicker
+                  id={`${id}-client-picker`}
+                  searchClients={searchClientsForPicker}
+                  onSelect={handleClientSelect}
+                  selectedClientId={selectedClientId}
+                  filterState={clientFilterState}
+                  onFilterStateChange={setClientFilterState}
+                  clientTypeFilter={clientTypeFilter}
+                  onClientTypeFilterChange={setClientTypeFilter}
+                  fitContent={false}
+                  onAddNew={() => setIsQuickAddClientOpen(true)}
+                />
+              </FormField>
+              <FormField label={t('interactions.overall.columns.contact', { defaultValue: 'Contact' })}>
+                <ContactPicker
+                  id={`${id}-contact-picker`}
+                  contacts={contacts}
+                  value={selectedContactId}
+                  onValueChange={(value) => setSelectedContactId(value || '')}
+                  clientId={selectedClientId}
+                  placeholder={selectedClientId
+                    ? t('interactions.quickAdd.contactPlaceholder', { defaultValue: 'Select contact' })
+                    : t('interactions.quickAdd.selectClientFirst', { defaultValue: 'Select client first' })}
+                  disabled={!selectedClientId}
+                  buttonWidth="full"
+                  onAddNew={selectedClientId ? () => setIsQuickAddContactOpen(true) : undefined}
+                />
+              </FormField>
+            </FormRow>
+          )}
+
+          {/* Notes right under title */}
+          <FormField label={t('interactions.quickAdd.fields.notesShort', { defaultValue: 'Notes' })}>
+            {/* Only render TextEditor when content is ready */}
+            {isNotesContentReady ? (
+              <Suspense fallback={<RichTextEditorSkeleton height="150px" title={t('interactions.quickAdd.fields.notes.label', { defaultValue: 'Interaction notes' })} />}>
+                <TextEditor
+                  key={isEditMode ? `edit-${editingInteraction?.interaction_id}` : 'add'}
+                  {...notesEditorProps}
+                  initialContent={notesContent}
+                  onContentChange={setNotesContent}
+                />
+              </Suspense>
+            ) : (
+              <div className="w-full h-[100px] bg-gray-100 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg flex items-center justify-center">
+                <span className="text-gray-500 dark:text-gray-400">{t('interactions.quickAdd.loadingEditor', { defaultValue: 'Loading editor...' })}</span>
+              </div>
+            )}
+          </FormField>
+
+          {/* Edit mode fields in 2-column layout */}
+          {isEditMode && (
+            <FormRow>
+              <FormField label={t('interactions.overall.columns.status', { defaultValue: 'Status' })}>
+                <CustomSelect
+                  options={statuses.map((status) => ({ 
+                    value: status.status_id, 
+                    label: status.name 
+                  }))}
+                  value={statusId}
+                  onValueChange={setStatusId}
+                  placeholder={t('interactions.quickAdd.fields.status.placeholder', { defaultValue: 'Select status' })}
+                />
+              </FormField>
+              <FormField label={t('interactions.quickAdd.fields.clientShort', { defaultValue: 'Client' })}>
+                <ClientPicker
+                  id={`${id}-client-picker`}
+                  searchClients={searchClientsForPicker}
+                  onSelect={handleClientSelect}
+                  selectedClientId={selectedClientId}
+                  filterState={clientFilterState}
+                  onFilterStateChange={setClientFilterState}
+                  clientTypeFilter={clientTypeFilter}
+                  onClientTypeFilterChange={setClientTypeFilter}
+                  fitContent={false}
+                  onAddNew={() => setIsQuickAddClientOpen(true)}
+                />
+              </FormField>
+              <FormField label={t('interactions.quickAdd.fields.userShort', { defaultValue: 'User' })}>
+                <UserPicker
+                  users={users}
+                  value={selectedUserId}
+                  onValueChange={setSelectedUserId}
+                  getUserAvatarUrlsBatch={getUserAvatarUrlsBatchAction}
+                  placeholder={t('interactions.quickAdd.fields.user.placeholder', { defaultValue: 'Select user' })}
+                  buttonWidth="full"
+                />
+              </FormField>
+              <FormField label={t('interactions.quickAdd.fields.contactShort', { defaultValue: 'Contact' })}>
+                <ContactPicker
+                  id={`${id}-contact-picker`}
+                  contacts={contacts}
+                  value={selectedContactId || ''}
+                  onValueChange={(value) => setSelectedContactId(value || '')}
+                  clientId={selectedClientId}
+                  placeholder={!selectedClientId
+                    ? t('interactions.quickAdd.selectClientFirst', { defaultValue: 'Select client first' })
+                    : t('interactions.quickAdd.fields.contact.placeholder', { defaultValue: 'Select contact' })}
+                  disabled={!selectedClientId}
+                  buttonWidth="full"
+                  onAddNew={selectedClientId ? () => setIsQuickAddContactOpen(true) : undefined}
+                />
+              </FormField>
+            </FormRow>
+          )}
+          <QuickAddContact
+            isOpen={isQuickAddContactOpen}
+            onClose={() => setIsQuickAddContactOpen(false)}
+            onContactAdded={(newContact) => {
+              setContacts((prevContacts) => {
+                const existingIndex = prevContacts.findIndex((contact) => contact.contact_name_id === newContact.contact_name_id);
+                if (existingIndex >= 0) {
+                  const nextContacts = [...prevContacts];
+                  nextContacts[existingIndex] = newContact;
+                  return nextContacts;
+                }
+                return [...prevContacts, newContact];
+              });
+              setSelectedContactId(newContact.contact_name_id);
+              setIsQuickAddContactOpen(false);
+            }}
+            selectedClientId={selectedClientId}
+          />
+          <QuickAddClient
+            open={isQuickAddClientOpen}
+            onOpenChange={setIsQuickAddClientOpen}
+            onClientAdded={(newClient) => {
+              handleClientSelect(newClient.client_id);
+            }}
+            skipSuccessDialog
+          />
+
+          {/* Status and owner for non-edit mode - shown for create mode */}
+          {!isEditMode && (
+            <FormRow>
+              <FormField label={t('interactions.overall.columns.status', { defaultValue: 'Status' })}>
+                <CustomSelect
+                  options={statuses.map((status) => ({
+                    value: status.status_id,
+                    label: status.name
+                  }))}
+                  value={statusId}
+                  onValueChange={setStatusId}
+                  placeholder={t('interactions.quickAdd.fields.status.placeholder', { defaultValue: 'Select status' })}
+                />
+              </FormField>
+              {/* Whose interaction this is, on every create path — a plain field on the
+                  record, so logging a call for a colleague needs no schedule permission. */}
+              <FormField label={t('interactions.quickAdd.assignedTo.label', { defaultValue: 'Assigned to' })}>
+                <UserPicker
+                  {...userPickerProps}
+                  users={users}
+                  value={selectedUserId}
+                  onValueChange={handleAssignedUserChange}
+                  getUserAvatarUrlsBatch={getUserAvatarUrlsBatchAction}
+                  placeholder={t('interactions.quickAdd.assignedTo.placeholder', {
+                    defaultValue: 'Select user',
+                  })}
+                  buttonWidth="full"
+                />
+              </FormField>
+            </FormRow>
+          )}
+          <FormRow>
+            <FormField
+              label={t('interactions.quickAdd.fields.startTime.label', { defaultValue: 'Start time' })}
+              required={teamsMeetingWillSchedule}
+              error={startTimeError}
+            >
+              <DateTimePicker
+                id={`${id}-start-time`}
+                value={startTime}
+                onChange={(date) => {
+                  if (date) {
+                    handleStartTimeChange(date);
+                  } else {
+                    setStartTime(undefined);
+                    setDurationHours('');
+                    setDurationMinutes('');
+                  }
+                }}
+                clearable
+              />
+            </FormField>
+            <FormField
+              label={t('interactions.quickAdd.fields.endTime.label', { defaultValue: 'End time' })}
+              required={teamsMeetingWillSchedule}
+              error={getEndTimeError()}
+            >
+              <DateTimePicker
+                id={`${id}-end-time`}
+                value={endTime}
+                onChange={(date) => {
+                  if (date) {
+                    handleEndTimeChange(date);
+                  } else {
+                    setEndTime(undefined);
+                    setDurationHours('');
+                    setDurationMinutes('');
+                  }
+                }}
+                minDate={startTime}
+                clearable
+              />
+            </FormField>
+          </FormRow>
+          <FormField label={t('interactions.quickAdd.fields.duration', { defaultValue: 'Duration' })}>
+            <div className="flex items-center gap-toolbar">
+              <div className="flex items-center gap-toolbar">
+                <NumericInput
+                  {...durationHoursProps}
+                  aria-label={t('interactions.quickAdd.fields.durationHours.label', { defaultValue: 'Duration hours' })}
+                  className="w-20"
+                  maxDecimals={0}
+                  min={0}
+                  max={24}
+                  value={textToNumber(durationHours)}
+                  onChange={handleDurationHoursChange}
+                />
+                <span className="text-sm text-muted-foreground">{t('interactions.quickAdd.fields.hours', { defaultValue: 'hours' })}</span>
+              </div>
+              <div className="flex items-center gap-toolbar">
+                <NumericInput
+                  {...durationMinutesProps}
+                  aria-label={t('interactions.quickAdd.fields.durationMinutes.label', { defaultValue: 'Duration minutes' })}
+                  className="w-20"
+                  maxDecimals={0}
+                  min={0}
+                  max={59}
+                  value={textToNumber(durationMinutes)}
+                  onChange={handleDurationMinutesChange}
+                />
+                <span className="text-sm text-muted-foreground">{t('interactions.quickAdd.fields.minutes', { defaultValue: 'minutes' })}</span>
+              </div>
+            </div>
+          </FormField>
+          {(canAddToSchedule || canPickScheduleAssignees) && (
+            <div className="space-y-field">
+              {canAddToSchedule && (
+                <FormField
+                  layout="inline"
+                  label={t('interactions.quickAdd.schedule.addToggle', {
+                    defaultValue: 'Add to schedule',
+                  })}
+                >
+                  <Switch
+                    id={`${id}-add-to-schedule-toggle`}
+                    checked={addToSchedule}
+                    onCheckedChange={(checked) => {
+                      setHasTouchedScheduleToggle(true);
+                      setAddToSchedule(checked);
+                    }}
+                  />
+                </FormField>
+              )}
+              {canPickScheduleAssignees && (
+                <FormField
+                  label={t('interactions.quickAdd.schedule.assigneesLabel', {
+                    defaultValue: 'Schedule for',
+                  })}
+                >
+                  <MultiUserPicker
+                    id={`${id}-schedule-assignees`}
+                    values={scheduleAssignedUserIds}
+                    onValuesChange={handleScheduleAssigneesChange}
+                    users={users}
+                    getUserAvatarUrlsBatch={getUserAvatarUrlsBatchAction}
+                    placeholder={t('interactions.quickAdd.schedule.assigneesPlaceholder', {
+                      defaultValue: 'Select users',
+                    })}
+                    showSearch
+                  />
+                </FormField>
+              )}
+              {/* Only promise a calendar entry when one is actually going to be created. */}
+              {willCreateScheduleEntry && (
+                <p className="text-xs text-muted-foreground">
+                  {isSchedulingForOthers
+                    ? t('interactions.quickAdd.schedule.addHelpOthers', {
+                        defaultValue: "A schedule entry will be added to the selected users' AlgaPSA calendars.",
+                      })
+                    : t('interactions.quickAdd.schedule.addHelp', {
+                        defaultValue: 'A schedule entry will be added to your AlgaPSA calendar.',
+                      })}
+                </p>
+              )}
+            </div>
+          )}
+        </Form>
       </Dialog>
     </ReflectionContainer>
   );

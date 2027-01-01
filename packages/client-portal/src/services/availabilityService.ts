@@ -135,7 +135,7 @@ export async function getAvailableTimeSlots(
       minNoticeHours = serviceSettings.minimum_notice_hours ?? 24;
     }
 
-    // Get day of week (0 = Sunday, 6 = Saturday) in UTC
+    // UTC midnight represents the requested calendar date independently of the server timezone.
     const dayOfWeek = targetDate.getUTCDay();
 
     // Check for company-wide exceptions first (user_id is NULL)
@@ -479,8 +479,9 @@ export async function isSlotAvailable(
     const end = new Date(start);
     end.setMinutes(end.getMinutes() + duration);
 
-    const date = start.toISOString().split('T')[0];
-    const dayOfWeek = start.getDay();
+    const tz = tenantTimezone || 'UTC';
+    const date = formatInTimeZone(start, tz, 'yyyy-MM-dd');
+    const dayOfWeek = new Date(`${date}T00:00:00Z`).getUTCDay();
 
     // Check for company-wide exceptions first
     const companyWideException = await scopedDb.table('availability_exceptions')
@@ -575,10 +576,8 @@ export async function isSlotAvailable(
       const [whStartHour, whStartMinute] = userHours.start_time.split(':').map(Number);
       const [whEndHour, whEndMinute] = userHours.end_time.split(':').map(Number);
 
-      const tz = tenantTimezone || 'UTC';
-      const dateStr = start.toISOString().split('T')[0];
-      const whStart = zonedTimeToUtc(dateStr, whStartHour, whStartMinute, tz);
-      const whEnd = zonedTimeToUtc(dateStr, whEndHour, whEndMinute, tz);
+      const whStart = zonedTimeToUtc(date, whStartHour, whStartMinute, tz);
+      const whEnd = zonedTimeToUtc(date, whEndHour, whEndMinute, tz);
 
       if (start < whStart || end > whEnd) {
         continue;
@@ -711,6 +710,7 @@ export async function getAvailableServicesForClient(
     // Now get services from the contract lines (contract_lines contains contract_id directly)
     const servicesQuery = scopedDb.table('contract_lines as cl')
       .whereIn('cl.contract_id', contractIds)
+      .where('cl.is_active', true)
       .select(
         'sc.service_id',
         'sc.service_name',
@@ -718,7 +718,8 @@ export async function getAvailableServicesForClient(
         'st.name as service_type',
         'sc.billing_method as billing_mode',
         'sc.item_kind',
-        'sc.default_rate'
+        'sc.default_rate',
+        'sc.unit_of_measure'
       )
       .distinct();
     scopedDb.tenantJoin(servicesQuery, 'contract_line_services as cls', 'cl.contract_line_id', 'cls.contract_line_id');
@@ -755,6 +756,7 @@ export async function getServicesForPublicBooking(
         'sc.billing_method as billing_mode',
         'sc.item_kind',
         'sc.default_rate',
+        'sc.unit_of_measure',
         'avs.config_json'
       )
       .distinct();
@@ -763,6 +765,43 @@ export async function getServicesForPublicBooking(
     const services = await servicesQuery;
 
     return services;
+  });
+}
+
+export interface PortalBookingConfig {
+  /** Only list services the MSP configured under Service Rules, never contract-derived ones. */
+  hideContractServices: boolean;
+  /** Service preselected for the client so booking needs no service choice. */
+  defaultServiceId: string | null;
+  /** Let clients see a service's price while booking. Opt-out, so it stays on by default. */
+  showServiceRates: boolean;
+}
+
+/**
+ * Read the tenant-wide portal booking curation set by the MSP in the
+ * Service Rules tab of Availability Settings (stored on the general_settings
+ * row, which is tenant-wide rather than per-service).
+ */
+export async function getPortalBookingConfig(
+  tenantId: string
+): Promise<PortalBookingConfig> {
+  return runWithTenant(tenantId, async () => {
+    const { knex } = await createTenantKnex();
+    const setting = await tenantDb(knex, tenantId).table('availability_settings')
+      .where({ setting_type: 'general_settings' })
+      .select('config_json')
+      .first();
+
+    const config = (setting?.config_json ?? {}) as Record<string, any>;
+    const defaultServiceId = config.default_portal_service_id;
+
+    return {
+      hideContractServices: config.hide_contract_services === true,
+      defaultServiceId: typeof defaultServiceId === 'string' && defaultServiceId.trim() !== ''
+        ? defaultServiceId
+        : null,
+      showServiceRates: config.show_service_rates !== false,
+    };
   });
 }
 

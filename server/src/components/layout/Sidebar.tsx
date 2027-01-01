@@ -3,8 +3,9 @@ import { usePathname, useSearchParams, useRouter } from 'next/navigation';
 import Image from 'next/image';
 import * as Tooltip from '@radix-ui/react-tooltip';
 import { ChevronLeft, ExternalLink } from 'lucide-react';
-import { getAppVersion } from '@alga-psa/core';
+import { getAppVersion } from '@alga-psa/core/version';
 import { CollapseToggleButton } from '@alga-psa/ui/components/CollapseToggleButton';
+import { sideMenu } from '@alga-psa/ui/components/sideMenu';
 import { DynamicNavigationSlot } from '@alga-psa/ui/components/extensions/DynamicNavigationSlot';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { useSurfaceIsLight } from '@alga-psa/ui/hooks/useSurfaceIsLight';
@@ -23,6 +24,7 @@ import { useMspBranding } from './MspBrandingContext';
 import { pickLogoForSurface } from './mspBranding';
 import SidebarMenuItem from './SidebarMenuItem';
 import SidebarSubMenuItem from './SidebarSubMenuItem';
+import SidebarCollapsedFlyout from './SidebarCollapsedFlyout';
 import SidebarBottomMenuItem from './SidebarBottomMenuItem';
 import GitHubStarButton from './GitHubStarButton';
 import SearchPalette from '@/components/search/SearchPalette';
@@ -58,7 +60,7 @@ const Sidebar: React.FC<SidebarProps> = ({
   onBackToMain,
   onMenuItemClick,
   appDisplayName = 'AlgaPSA',
-  appLogoAlt = 'AlgaPSA Logo',
+  appLogoAlt,
   settingsSectionsOverride,
   billingSectionsOverride,
   extensionsSectionsOverride,
@@ -153,6 +155,12 @@ const Sidebar: React.FC<SidebarProps> = ({
     return searchParams?.get('tab') === targetTab;
   };
 
+  // Routes that belong to a section without being one of its listed links, so a
+  // section row stays highlighted across its whole subtree (any /msp/settings
+  // page keeps Settings lit, even after "Back to Main").
+  const isRelatedPathActive = (paths: readonly string[]) =>
+    paths.some((related) => pathname === related || (pathname?.startsWith(`${related}/`) ?? false));
+
   const toggleSubmenu = (name: string) => {
     setOpenSubmenu(openSubmenu === name ? null : name);
   };
@@ -178,26 +186,39 @@ const Sidebar: React.FC<SidebarProps> = ({
     items: section.items.map(translateMenuItem),
   });
 
-  const renderMenuItem = (item: MenuItem) => {
+  const renderMenuItem = (item: MenuItem, idPrefix: 'menu' | 'bottom-menu' = 'menu') => {
+    const itemId = `${idPrefix}-${item.name.toLowerCase().replace(/\s+/g, '-')}`;
+    const menuItem = (
+      <SidebarMenuItem
+        id={itemId}
+        item={item}
+        isActive={isActive}
+        isRelatedPathActive={isRelatedPathActive}
+        sidebarOpen={sidebarOpen}
+        openSubmenu={openSubmenu}
+        onToggleSubmenu={toggleSubmenu}
+        onMenuItemClick={onMenuItemClick}
+      />
+    );
+
     if (sidebarOpen) {
+      const isExpanded = Boolean(item.subItems) && openSubmenu === item.name;
       return (
-        <li key={item.name}>
-          <SidebarMenuItem
-            id={`menu-${item.name.toLowerCase().replace(/\s+/g, '-')}`}
-            item={item}
-            isActive={isActive}
-            sidebarOpen={sidebarOpen}
-            openSubmenu={openSubmenu}
-            onToggleSubmenu={toggleSubmenu}
-            onMenuItemClick={onMenuItemClick}
-          />
+        // An open section is bracketed by the same hairline the rail already uses
+        // under the last bottom item, so its sub-items read as one marked group.
+        <li
+          key={item.name}
+          className={isExpanded ? 'my-1 py-1 border-y border-sidebar-text/20' : undefined}
+          data-automation-id={isExpanded ? `sidebar-section-open-${itemId}` : undefined}
+        >
+          {menuItem}
           {item.subItems && openSubmenu === item.name && (
-            <ul className="ml-4 mt-2 space-y-1">
+            <ul className={`ml-4 mt-2 ${sideMenu.list}`}>
               {item.subItems.map((subItem: MenuItem): React.JSX.Element => (
                 <li key={subItem.name}>
                   <SidebarSubMenuItem
                     item={subItem}
-                    parentId={`menu-${item.name.toLowerCase().replace(/\s+/g, '-')}`}
+                    parentId={itemId}
                     isActive={isActive}
                     onMenuItemClick={onMenuItemClick}
                   />
@@ -209,35 +230,30 @@ const Sidebar: React.FC<SidebarProps> = ({
       );
     }
 
+    // Collapsed: a flyout beside the rail carries the sub-item labels, because
+    // a stack of 4rem-wide sub-icons is unreadable.
+    if (item.subItems) {
+      return (
+        <SidebarCollapsedFlyout
+          key={item.name}
+          label={item.name}
+          parentId={itemId}
+          subItems={item.subItems}
+          open={openSubmenu === item.name}
+          onOpenChange={(next) => setOpenSubmenu(next ? item.name : null)}
+          isActive={isActive}
+          onMenuItemClick={onMenuItemClick}
+        >
+          {menuItem}
+        </SidebarCollapsedFlyout>
+      );
+    }
+
     return (
       <Tooltip.Provider delayDuration={300} key={item.name}>
         <Tooltip.Root>
           <Tooltip.Trigger asChild>
-            <li>
-              <SidebarMenuItem
-                id={`menu-${item.name.toLowerCase().replace(/\s+/g, '-')}`}
-                item={item}
-                isActive={isActive}
-                sidebarOpen={sidebarOpen}
-                openSubmenu={openSubmenu}
-                onToggleSubmenu={toggleSubmenu}
-                onMenuItemClick={onMenuItemClick}
-              />
-              {item.subItems && openSubmenu === item.name && (
-                <ul className="ml-4 mt-2 space-y-1">
-                  {item.subItems.map((subItem: MenuItem): React.JSX.Element => (
-                    <li key={subItem.name}>
-                      <SidebarSubMenuItem
-                        item={subItem}
-                        parentId={`menu-${item.name.toLowerCase().replace(/\s+/g, '-')}`}
-                        isActive={isActive}
-                        onMenuItemClick={onMenuItemClick}
-                      />
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </li>
+            <li>{menuItem}</li>
           </Tooltip.Trigger>
           <Tooltip.Portal>
             <Tooltip.Content
@@ -273,7 +289,18 @@ const Sidebar: React.FC<SidebarProps> = ({
 
   const sectionsToRender = rawSectionsToRender.map(translateSection);
   const translatedBottomMenuItems = bottomMenuItems.map(translateMenuItem);
-  const backToMainLabel = t('sidebar.backToMain', { defaultValue: 'Back to Main' });
+  const backToMainLabel = t('sidebar.backToMain', { defaultValue: 'Back to main' });
+  // A swapped nav with no name of its own leaves the user guessing which section
+  // replaced the main menu, so each sub mode states it.
+  const modeTitle = isSettingsMode
+    ? t('sidebar.settings', { defaultValue: 'Settings' })
+    : isBillingMode
+      ? t('nav.billing.label', { defaultValue: 'Billing' })
+      : isExtensionsMode
+        ? t('nav.extensions', { defaultValue: 'Extensions' })
+        : isInventoryMode
+          ? t('nav.inventory.label', { defaultValue: 'Inventory' })
+          : null;
 
   // Determine automation ID based on mode
   const sidebarAutomationId = isSettingsMode
@@ -292,12 +319,12 @@ const Sidebar: React.FC<SidebarProps> = ({
       data-automation-id={sidebarAutomationId}
       className={`bg-sidebar-bg text-sidebar-text h-screen flex flex-col relative ${
         disableTransition ? '' : 'transition-all duration-300 ease-in-out'
-      } ${sidebarOpen ? 'w-64' : 'w-16'}`}
+      } ${sideMenu.width(sidebarOpen)}`}
       style={{ width: sidebarOpen ? '16rem' : '4rem' }}
     >
       <a
         href="/msp/dashboard"
-        className="p-4 flex items-center space-x-2 hover:bg-white/10 cursor-pointer"
+        className={`${sideMenu.brandRow} hover:bg-sidebar-text/10 cursor-pointer`}
         aria-label={t('sidebar.goToDashboard', { defaultValue: 'Go to dashboard' })}
         id="logo-home-link"
       >
@@ -307,7 +334,7 @@ const Sidebar: React.FC<SidebarProps> = ({
           <img
             src={tenantWideLogoUrl}
             alt={brandDisplayName}
-            className="h-14 w-auto max-w-full object-contain object-left"
+            className={sideMenu.wideLogo}
             onError={() => setFailedWideLogoUrl(tenantWideLogoUrl)}
             data-automation-id="sidebar-wide-logo"
           />
@@ -326,9 +353,9 @@ const Sidebar: React.FC<SidebarProps> = ({
               <div className="w-8 h-8 bg-[rgb(var(--color-primary-600))] rounded-full flex items-center justify-center overflow-hidden flex-shrink-0">
                 <Image
                   src="/images/avatar-purple-background.png"
-                  alt={t('sidebar.logoAlt', { defaultValue: appLogoAlt })}
-                  width={200}
-                  height={200}
+                  alt={appLogoAlt ?? t('sidebar.logoAlt', { defaultValue: 'AlgaPSA logo' })}
+                  width={32}
+                  height={32}
                   className="w-full h-full object-cover"
                 />
               </div>
@@ -338,9 +365,14 @@ const Sidebar: React.FC<SidebarProps> = ({
         )}
       </a>
 
-      {/* Back to Main button - shown in settings and billing modes. The logo
-          link above already pads its bottom, so only the button's own padding
-          separates the two. */}
+      {/* Search sits directly under the logo in every mode, so it never moves
+          when the nav swaps. */}
+      <SearchPalette
+        collapsed={!sidebarOpen}
+        onCollapsedClick={() => setSidebarOpen(true)}
+      />
+
+      {/* Swapped-nav header: the mode's own name, then the way back out. */}
       {isSubMode && (
         <div
           className={`px-2 pb-2 transition-all duration-200 ease-out ${
@@ -351,13 +383,22 @@ const Sidebar: React.FC<SidebarProps> = ({
               : 'opacity-100 translate-x-0'
           }`}
         >
+          {sidebarOpen && modeTitle && (
+            <h2
+              id="sidebar-mode-title"
+              data-automation-id="sidebar-mode-title"
+              className="px-2 pt-1 pb-2 text-base font-semibold text-sidebar-text truncate"
+            >
+              {modeTitle}
+            </h2>
+          )}
           {sidebarOpen ? (
             <button
               id="settings-back-to-main-button"
               onClick={handleBackToMain}
-              className="w-full px-3 py-2 flex items-center gap-2 text-base text-sidebar-icon hover:text-sidebar-text hover:bg-white/10 rounded-md transition-colors"
+              className={`${sideMenu.entry(true)} w-[calc(100%-1rem)] text-base text-sidebar-icon hover:text-sidebar-text transition-colors`}
             >
-              <ChevronLeft className="h-5 w-5" />
+              <ChevronLeft className={`h-5 w-5 flex-shrink-0 ${sideMenu.iconGap(true)}`} />
               <span>{backToMainLabel}</span>
             </button>
           ) : (
@@ -367,9 +408,9 @@ const Sidebar: React.FC<SidebarProps> = ({
                   <button
                     id="settings-back-to-main-button"
                     onClick={handleBackToMain}
-                    className="w-full p-2 flex items-center justify-center text-sidebar-icon hover:text-sidebar-text hover:bg-white/10 rounded-md transition-colors"
+                    className={`${sideMenu.entry(false)} text-sidebar-icon hover:text-sidebar-text transition-colors`}
                   >
-                    <ChevronLeft className="h-4 w-4" />
+                    <ChevronLeft className="h-5 w-5" />
                   </button>
                 </Tooltip.Trigger>
                 <Tooltip.Portal>
@@ -378,7 +419,9 @@ const Sidebar: React.FC<SidebarProps> = ({
                     side="right"
                     sideOffset={5}
                   >
-                    {backToMainLabel}
+                    {/* Collapsed has no room for the mode title, so the tooltip
+                        carries both the mode and the way back. */}
+                    {modeTitle ? `${modeTitle} — ${backToMainLabel}` : backToMainLabel}
                     <Tooltip.Arrow style={{ fill: 'rgb(var(--color-submenu-bg))' }} />
                   </Tooltip.Content>
                 </Tooltip.Portal>
@@ -388,12 +431,7 @@ const Sidebar: React.FC<SidebarProps> = ({
         </div>
       )}
 
-      <SearchPalette
-        collapsed={!sidebarOpen}
-        onCollapsedClick={() => setSidebarOpen(true)}
-      />
-
-      <nav className={`${isSubMode ? 'mt-0' : 'mt-1'} flex-grow min-h-0 overflow-y-auto overscroll-contain sidebar-nav`}>
+      <nav className={`${isSubMode ? 'mt-0' : sideMenu.navTop} ${sideMenu.nav}`}>
         <div
           className={`transition-all duration-200 ease-out ${
             isTransitioning
@@ -404,17 +442,17 @@ const Sidebar: React.FC<SidebarProps> = ({
           }`}
         >
         {sectionsToRender.map((section, sectionIndex) => (
-          <div key={section.id ?? (section.title || `nav-section-${sectionIndex}`)} className="px-2">
+          <div key={section.id ?? (section.title || `nav-section-${sectionIndex}`)} className={sideMenu.section}>
             {sidebarOpen && section.title ? (
-              <p className={`text-xs uppercase tracking-wide text-sidebar-text/60 px-2 mb-2 ${sectionIndex === 0 ? 'mt-0' : 'mt-6'}`} aria-label={section.title}>
+              <p className={sideMenu.sectionLabel(sectionIndex === 0)} aria-label={section.title}>
                 {section.title}
               </p>
             ) : (
               !sidebarOpen && section.title ? (
-                <div className={`h-px bg-sidebar-text/20 ${sectionIndex === 0 ? 'mt-0 mb-3' : 'my-3'}`} aria-hidden="true" />
+                <div className={sideMenu.sectionDivider(sectionIndex === 0)} aria-hidden="true" />
               ) : null
             )}
-            <ul className="space-y-1">
+            <ul className={sideMenu.list}>
               {section.items.map((item) => renderMenuItem(item))}
             </ul>
           </div>
@@ -431,7 +469,7 @@ const Sidebar: React.FC<SidebarProps> = ({
       {/* Bottom menu items - only in main mode */}
       {!isSubMode && (
         <div
-          className={`mt-auto transition-all duration-200 ease-out ${
+          className={`${sideMenu.bottom} transition-all duration-200 ease-out ${
             isTransitioning
               ? transitionDirection === 'out'
                 ? 'opacity-0 translate-x-[-10px]'
@@ -439,40 +477,16 @@ const Sidebar: React.FC<SidebarProps> = ({
               : 'opacity-100 translate-x-0'
           }`}
         >
-          <ul className="space-y-1">
-            {translatedBottomMenuItems.map((item): React.JSX.Element => (
-              <li key={item.name}>
-                <SidebarMenuItem
-                  id={`bottom-menu-${item.name.toLowerCase().replace(/\s+/g, '-')}`}
-                  item={item}
-                  isActive={isActive}
-                  sidebarOpen={sidebarOpen}
-                  openSubmenu={openSubmenu}
-                  onToggleSubmenu={toggleSubmenu}
-                  onMenuItemClick={onMenuItemClick}
-                />
-                {item.subItems && openSubmenu === item.name && (
-                  <ul className="ml-4 mt-2 space-y-1">
-                    {item.subItems.map((subItem: MenuItem): React.JSX.Element => (
-                      <li key={subItem.name}>
-                        <SidebarSubMenuItem
-                          item={subItem}
-                          parentId={`bottom-menu-${item.name.toLowerCase().replace(/\s+/g, '-')}`}
-                          isActive={isActive}
-                          onMenuItemClick={onMenuItemClick}
-                        />
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </li>
-            ))}
-          </ul>
+          <div className={sideMenu.section}>
+            <ul className={sideMenu.list}>
+              {translatedBottomMenuItems.map((item) => renderMenuItem(item, 'bottom-menu'))}
+            </ul>
+          </div>
         </div>
       )}
 
       {/* Version info */}
-      <div className="px-4 py-3 border-t border-sidebar-text/20">
+      <div className={`${sideMenu.footerText} ${sideMenu.footer}`}>
         <div className="flex items-center justify-between">
           <a
             id="app-version-link"
@@ -480,7 +494,7 @@ const Sidebar: React.FC<SidebarProps> = ({
             target="_blank"
             rel="noopener noreferrer"
             className="text-xs text-sidebar-text/60 hover:text-sidebar-text transition-colors flex items-center gap-1"
-            title={sidebarOpen ? undefined : `Version ${appVersion}`}
+            title={sidebarOpen ? undefined : t('sidebar.version', { defaultValue: 'Version {{version}}', version: appVersion })}
           >
             {sidebarOpen ? (
               <>
@@ -499,7 +513,7 @@ const Sidebar: React.FC<SidebarProps> = ({
             href="https://github.com/Nine-Minds/alga-psa/releases"
             target="_blank"
             rel="noopener noreferrer"
-            title={`Powered by AlgaPSA v${appVersion}`}
+            title={t('sidebar.poweredByVersion', { defaultValue: 'Powered by AlgaPSA v{{version}}', version: appVersion })}
             className={`mt-1.5 flex items-center gap-1.5 text-[11px] text-sidebar-text/60 hover:text-sidebar-text transition-colors ${
               sidebarOpen ? '' : 'justify-center'
             }`}
@@ -507,8 +521,8 @@ const Sidebar: React.FC<SidebarProps> = ({
             <Image
               src="/images/avatar-purple-background.png"
               alt=""
-              width={200}
-              height={200}
+              width={32}
+              height={32}
               aria-hidden="true"
               className={`rounded-full object-cover ${sidebarOpen ? 'w-3.5 h-3.5' : 'w-4 h-4'}`}
             />
@@ -529,7 +543,7 @@ const Sidebar: React.FC<SidebarProps> = ({
         collapsedLabel={t('sidebar.expandSidebar', { defaultValue: 'Expand sidebar' })}
         expandedLabel={t('sidebar.collapseSidebar', { defaultValue: 'Collapse sidebar' })}
         onClick={() => setSidebarOpen(!sidebarOpen)}
-        className="absolute -right-3 top-12 z-10"
+        className={sideMenu.collapseToggle}
       />
     </aside>
   );

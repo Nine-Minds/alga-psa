@@ -3,6 +3,7 @@ import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Input } from '@alga-psa/ui/components/Input';
 import ColorPicker from '@alga-psa/ui/components/ColorPicker';
+import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { getNodeMetadata } from '../../utils/nodeProps';
 import type { DesignerNode } from '../../state/designerStore';
 import { useInvoiceDesignerStore } from '../../state/designerStore';
@@ -15,6 +16,9 @@ import {
 } from '../../utils/translatableText';
 import { StandardLabelControl } from './StandardLabelControl';
 import { getStandardDocumentLabel } from '../../../../lib/invoice-template-ast/standardDocumentLabels';
+import { resolveDocumentCanonicalBindings } from '../../fields/documentBindingCatalog';
+import { resolveDesignerDocumentKind } from '../../utils/documentKind';
+import { designerLabelFallback } from '../../fields/fieldTranslationKey';
 
 type Props = {
   node: DesignerNode;
@@ -95,9 +99,28 @@ const setInlineColor = (
 // Rows a totals block can add; value paths are the render model's totals. Labels
 // are the standard document labels of the same name (namespace `documents`), so a
 // new row translates for each recipient like the rows a preset ships with.
-const TOTALS_ROW_PRESETS: Array<{ id: string; label: TranslatableRef; valuePath: string }> = (
-  ['subtotal', 'tax', 'total'] as const
-).map((id) => ({ id, label: getStandardDocumentLabel(`labels.${id}`)!, valuePath: id }));
+export const TOTALS_ROW_PRESET_DEFINITIONS: Array<{
+  id: string;
+  label: TranslatableRef;
+  hideWhenZero?: boolean;
+}> = [
+  ...(['subtotal', 'tax', 'total'] as const).map((id) => ({
+    id,
+    label: getStandardDocumentLabel(`labels.${id}`)!,
+  })),
+  // Opt-in discount rows (alga0002295). `subtotal` stays net of discounts, so the layout
+  // `grossSubtotal / discountTotal / subtotal` adds up without double-counting.
+  { id: 'grossSubtotal', label: getStandardDocumentLabel('labels.subtotalBeforeDiscounts')! },
+  { id: 'discountTotal', label: getStandardDocumentLabel('labels.discounts')!, hideWhenZero: true },
+];
+
+const getTotalsRowPresets = (documentKind: ReturnType<typeof resolveDesignerDocumentKind>) => {
+  const valueBindings = resolveDocumentCanonicalBindings(documentKind).values ?? {};
+  return TOTALS_ROW_PRESET_DEFINITIONS.flatMap((preset) => {
+    const binding = valueBindings[preset.id];
+    return binding ? [{ ...preset, valuePath: binding.path }] : [];
+  });
+};
 
 const HEX_COLOR_RE = /^#(?:[0-9a-fA-F]{6})$/;
 
@@ -129,7 +152,7 @@ const RowColorControl: React.FC<ColorControlProps> = ({
   const inputId = `${domBaseId}-value`;
   return (
     <div>
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex items-center justify-between gap-toolbar">
         <label htmlFor={inputId} className="block text-[10px] font-medium text-slate-500 dark:text-slate-400">
           {label}
         </label>
@@ -143,7 +166,7 @@ const RowColorControl: React.FC<ColorControlProps> = ({
           ✕
         </button>
       </div>
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-toolbar">
         <Input
           id={inputId}
           data-automation-id={`${domBaseId}-value`}
@@ -165,7 +188,7 @@ const RowColorControl: React.FC<ColorControlProps> = ({
             <button
               type="button"
               id={`${domBaseId}-color-picker`}
-              className="h-8 w-8 shrink-0 rounded border border-slate-300 dark:border-slate-600 bg-white dark:bg-[rgb(var(--color-card))] p-0.5 transition-colors hover:border-slate-400 dark:hover:border-slate-500"
+              className="h-control w-control shrink-0 rounded border border-slate-300 dark:border-slate-600 bg-white dark:bg-[rgb(var(--color-card))] p-0.5 transition-colors hover:border-slate-400 dark:hover:border-slate-500"
               title={label}
               aria-label={label}
             >
@@ -182,6 +205,9 @@ export const TotalsRowsEditorWidget: React.FC<Props> = ({ node }) => {
   const { t } = useTranslation('msp/invoicing');
   const setNodeProp = useInvoiceDesignerStore((state) => state.setNodeProp);
   const currentNode = useInvoiceDesignerStore((state) => state.nodesById[node.id] as DesignerNode | undefined);
+  const nodes = useInvoiceDesignerStore((state) => state.nodes);
+  const documentKind = useMemo(() => resolveDesignerDocumentKind(nodes), [nodes]);
+  const presets = useMemo(() => getTotalsRowPresets(documentKind), [documentKind]);
 
   const metadata = useMemo(() => getNodeMetadata(currentNode ?? node), [currentNode, node]);
   const rows = useMemo(() => readRows(metadata), [metadata]);
@@ -236,7 +262,7 @@ export const TotalsRowsEditorWidget: React.FC<Props> = ({ node }) => {
 
   const addRow = useCallback(
     (presetId: string) => {
-      const preset = TOTALS_ROW_PRESETS.find((candidate) => candidate.id === presetId);
+      const preset = presets.find((candidate) => candidate.id === presetId);
       if (!preset) return;
       const takenIds = new Set(rows.map((row) => String(row.id)));
       let id = preset.id;
@@ -254,12 +280,13 @@ export const TotalsRowsEditorWidget: React.FC<Props> = ({ node }) => {
             format: 'currency',
             type: 'currency',
             emphasize: preset.id === 'total',
+            ...(preset.hideWhenZero ? { hideWhenZero: true } : {}),
           },
         ],
         true
       );
     },
-    [rows, t, updateRows]
+    [presets, rows, updateRows]
   );
 
   const clearRowColors = useCallback(
@@ -284,7 +311,7 @@ export const TotalsRowsEditorWidget: React.FC<Props> = ({ node }) => {
       <span className="text-[11px] text-slate-400 dark:text-slate-500">
         {t('invoiceDesigner.totalsRowsEditor.addRow', { defaultValue: 'Add row:' })}
       </span>
-      {TOTALS_ROW_PRESETS.map((preset) => (
+      {presets.map((preset) => (
         <button
           key={preset.id}
           type="button"
@@ -292,7 +319,7 @@ export const TotalsRowsEditorWidget: React.FC<Props> = ({ node }) => {
           className="inline-flex h-6 items-center rounded-md border border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-slate-50 dark:bg-[rgb(var(--color-background))] px-2 text-[11px] font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
           onClick={() => addRow(preset.id)}
         >
-          {t(`invoiceDesigner.totalsRowsEditor.presets.${preset.id}`, { defaultValue: preset.label.defaultValue })}
+          {t(`invoiceDesigner.totalsRowsEditor.presets.${preset.id}`, { defaultValue: designerLabelFallback(preset.label.defaultValue) })}
         </button>
       ))}
     </div>
@@ -300,8 +327,8 @@ export const TotalsRowsEditorWidget: React.FC<Props> = ({ node }) => {
 
   if (rows.length === 0) {
     return (
-      <div className="space-y-2">
-        <div className="rounded-lg border border-dashed border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-[rgb(var(--color-background))] px-3 py-4 text-center text-xs text-slate-500 dark:text-slate-400">
+      <div className="space-y-board-card">
+        <div className="rounded-lg border border-dashed border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-[rgb(var(--color-background))] p-empty text-center text-xs text-slate-500 dark:text-slate-400">
           {t('invoiceDesigner.totalsRowsEditor.empty', { defaultValue: 'No rows yet. Add one below.' })}
         </div>
         {addRowControl}
@@ -310,7 +337,7 @@ export const TotalsRowsEditorWidget: React.FC<Props> = ({ node }) => {
   }
 
   return (
-    <div className="space-y-2" data-automation-id="designer-totals-rows-editor">
+    <div className="space-y-field" data-automation-id="designer-totals-rows-editor">
       {rows.map((row, index) => {
         const rowId = String(row.id);
         const domBaseId = `designer-totals-row-${sanitizeDomId(rowId)}`;
@@ -320,7 +347,7 @@ export const TotalsRowsEditorWidget: React.FC<Props> = ({ node }) => {
         const label = resolveRowDisplayLabel(row);
         return (
           <div key={rowId} className={panelClass} data-automation-id={`${domBaseId}-card`}>
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center justify-between gap-toolbar">
               <div className="flex min-w-0 items-center gap-1.5">
                 <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded bg-slate-100 dark:bg-slate-800 text-[10px] font-medium text-slate-500 dark:text-slate-400 tabular-nums">
                   {index + 1}
@@ -392,14 +419,21 @@ export const TotalsRowsEditorWidget: React.FC<Props> = ({ node }) => {
                 onUseFixedText={() => updateRow(rowId, { __astLabelI18n: undefined, [TRANSLATION_OPT_OUT_KEY]: true }, true)}
               />
             </div>
-            <label className="flex items-center gap-2 text-[11px] text-slate-600 dark:text-slate-400">
-              <input
+            <label className="flex items-center gap-toolbar text-[11px] text-slate-600 dark:text-slate-400">
+              <Checkbox
                 id={`${domBaseId}-emphasize`}
-                type="checkbox"
                 checked={row.emphasize === true}
                 onChange={(event) => updateRow(rowId, { emphasize: event.target.checked }, true)}
               />
               {t('invoiceDesigner.totalsRowsEditor.emphasize', { defaultValue: 'Emphasize (grand total style)' })}
+            </label>
+            <label className="flex items-center gap-toolbar text-[11px] text-slate-600 dark:text-slate-400">
+              <Checkbox
+                id={`${domBaseId}-hide-when-zero`}
+                checked={row.hideWhenZero === true}
+                onChange={(event) => updateRow(rowId, { hideWhenZero: event.target.checked ? true : undefined }, true)}
+              />
+              {t('invoiceDesigner.totalsRowsEditor.hideWhenZero', { defaultValue: 'Hide when zero' })}
             </label>
 
             <RowColorControl

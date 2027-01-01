@@ -5,7 +5,7 @@ const findUserByEmailAndTypeMock = vi.fn();
 const findUsersByEmailAndTypeMock = vi.fn();
 const findUserByEmailMock = vi.fn();
 const getTenantIdBySlugMock = vi.fn();
-const getPortalDomainByHostnameMock = vi.fn();
+const resolveTenantFromPortalDomainMock = vi.fn();
 const verifyPasswordMock = vi.fn();
 
 vi.mock('@alga-psa/db/models/user', () => ({
@@ -21,12 +21,25 @@ vi.mock('@alga-psa/db', () => ({
   getTenantIdBySlug: (...args: unknown[]) => getTenantIdBySlugMock(...args),
 }));
 
+// No tenant login policy is configured in these tests; the policy gate must be a no-op.
+vi.mock('../lib/authPolicyStore', () => ({
+  loadTenantAuthPolicy: async () => ({
+    requireSsoForInternalUsers: false,
+    require2faForInternalUsers: false,
+    require2faForClientUsers: false,
+    allowKnownDevice2faSkip: false,
+    passwordBreakGlassUserIds: [],
+    passwordAuthDisabledAt: null,
+  }),
+  recordLoginRefusal: vi.fn(),
+}));
+
 vi.mock('@alga-psa/db/admin', () => ({
   getAdminConnection: async () => ({}),
 }));
 
-vi.mock('../lib/PortalDomainModel', () => ({
-  getPortalDomainByHostname: (...args: unknown[]) => getPortalDomainByHostnameMock(...args),
+vi.mock('../lib/portalDomainTenant', () => ({
+  resolveTenantFromPortalDomain: (...args: unknown[]) => resolveTenantFromPortalDomainMock(...args),
 }));
 
 vi.mock('@alga-psa/core/encryption', () => ({
@@ -187,18 +200,14 @@ describe('authenticateUser tenant scoping', () => {
   });
 
   it('resolves the tenant from an active portal domain and scopes the lookup to it', async () => {
-    getPortalDomainByHostnameMock.mockResolvedValue({
-      tenant: NINE_MINDS_TENANT,
-      domain: 'portal.nineminds.com',
-      status: 'active',
-    });
+    resolveTenantFromPortalDomainMock.mockResolvedValue(NINE_MINDS_TENANT);
     findUserByEmailTenantAndTypeMock.mockResolvedValue(clientUser(NINE_MINDS_TENANT, 'u-nine'));
 
     const user = await authenticateUser('tinus@example.com', 'correct-horse', 'client', {
       portalDomain: 'Portal.NineMinds.com',
     });
 
-    expect(getPortalDomainByHostnameMock).toHaveBeenCalledWith({}, 'portal.nineminds.com');
+    expect(resolveTenantFromPortalDomainMock).toHaveBeenCalledWith('Portal.NineMinds.com');
     expect(findUserByEmailTenantAndTypeMock).toHaveBeenCalledWith(
       'tinus@example.com',
       NINE_MINDS_TENANT,
@@ -207,12 +216,9 @@ describe('authenticateUser tenant scoping', () => {
     expect(user?.tenant).toBe(NINE_MINDS_TENANT);
   });
 
-  it('ignores a portal domain whose row is not active and stays ambiguity-safe', async () => {
-    getPortalDomainByHostnameMock.mockResolvedValue({
-      tenant: NINE_MINDS_TENANT,
-      domain: 'portal.nineminds.com',
-      status: 'pending_dns',
-    });
+  it('ignores a portal domain that resolves to no tenant and stays ambiguity-safe', async () => {
+    // The shared helper answers null for a host with no active portal domain.
+    resolveTenantFromPortalDomainMock.mockResolvedValue(null);
     findUsersByEmailAndTypeMock.mockResolvedValue([
       clientUser(OTHER_MSP_TENANT, 'u-other'),
       clientUser(NINE_MINDS_TENANT, 'u-nine'),

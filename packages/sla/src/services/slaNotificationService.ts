@@ -463,6 +463,8 @@ async function getRecipients(
 
     const escalationManagers = await escalationManagersQuery
       .where('em.board_id', context.boardId)
+      // A client user saved as manager must not receive ticket details.
+      .where('u.user_type', 'internal')
       .select(
         'u.user_id',
         'u.email',
@@ -549,8 +551,8 @@ async function sendEmailNotification(
 
     registerAfterCommit(
       trx,
-      () =>
-        emailService.sendNotification({
+      async () => {
+        await emailService.sendNotification({
           mailClass: 'ticket',
           boardId,
           tenant,
@@ -559,7 +561,8 @@ async function sendEmailNotification(
           emailAddress,
           templateName,
           data: data as Record<string, string | number | boolean>
-        }),
+        });
+      },
       `sla-notification-email ${templateName} user=${recipient.user_id}`
     );
 

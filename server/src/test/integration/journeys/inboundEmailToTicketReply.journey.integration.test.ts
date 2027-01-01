@@ -4,6 +4,7 @@ import { v4 as uuidv4 } from 'uuid';
 
 import { tenantDb } from '@alga-psa/db';
 import { createTestDbConnection } from '../../../../test-utils/dbConfig';
+import { stampSenderAuth } from '@alga-psa/shared/lib/email/__tests__/senderAuthFixtures';
 
 // P0 journey (docs: journey-first testing pivot): the through-line an MSP's
 // support mailbox actually walks — a customer email arrives and is resolved
@@ -320,7 +321,7 @@ describe('journey: inbound email → ticket → threaded reply → agent reply o
     const PROVIDER_THREAD = `journey-thread-${uuidv4().slice(0, 8)}`;
     const SUBJECT = `Printer on fire ${uuidv4().slice(0, 6)}`;
 
-    const inboundEmail = (overrides: Record<string, unknown>) => ({
+    const inboundEmail = (overrides: Record<string, unknown>) => stampSenderAuth({
       provider: 'google',
       providerId,
       tenant: tenantId,
@@ -336,7 +337,7 @@ describe('journey: inbound email → ticket → threaded reply → agent reply o
         'Authentication-Results': `mx.google.com; dkim=pass header.d=${contactEmail.split('@')[1]}; spf=pass smtp.mailfrom=${contactEmail}`,
       },
       ...overrides,
-    });
+    } as any);
 
     // --- Step 1: first customer email becomes a NEW ticket for the matched
     // client/contact (sender match, not provider-default fallback). ---
@@ -479,6 +480,10 @@ describe('journey: inbound email → ticket → threaded reply → agent reply o
       .first<any>();
     expect(replyToken).toBeTruthy();
     expect(replyToken.comment_id).toBe(agentCommentId);
+    const replyTokenExpiry = new Date(replyToken.expires_at).getTime();
+    expect(Number.isFinite(replyTokenExpiry)).toBe(true);
+    expect(replyTokenExpiry).toBeGreaterThan(Date.now());
+    expect(replyTokenExpiry).toBeLessThanOrEqual(Date.now() + 30 * 24 * 60 * 60 * 1000);
 
     // ...and the send is logged with the on-wire RFC id (async best-effort write).
     const sendLog = await waitFor(
@@ -543,5 +548,87 @@ describe('journey: inbound email → ticket → threaded reply → agent reply o
         reason: `Google provider config not found for provider ${providerId}`,
       })]);
     }
+  }, HOOK_TIMEOUT);
+
+  it('a contact group member is mailed the agent’s reply, and answers onto the ticket by token, by headers and through the workflow', async () => {
+    const { setContactGroups } = await import('../../../../test-utils/contactGroups');
+    const { TicketModel } = await import('@alga-psa/shared/models/ticketModel');
+    const rows = (table: string) => tenantTable<any>(db, tenantId, table);
+    const [acme, requester, member, group, ticketId] = Array.from({ length: 5 }, () => uuidv4());
+    const requesterEmail = `requester-${requester.slice(0, 6)}@group.example`;
+    const memberEmail = `member-${member.slice(0, 6)}@group.example`;
+    await rows('clients').insert({ tenant: tenantId, client_id: acme, client_name: 'Group customer' });
+    await rows('contacts').insert([
+      { tenant: tenantId, contact_name_id: requester, client_id: acme, full_name: 'Requester', email: requesterEmail },
+      { tenant: tenantId, contact_name_id: member, client_id: acme, full_name: 'Member', email: memberEmail },
+    ]);
+    await rows('client_portal_visibility_groups').insert({ tenant: tenantId, group_id: group, client_id: acme, name: 'Approvers', limits_portal_visibility: false });
+    await setContactGroups(db, tenantId, member, group);
+    await rows('tickets').insert({
+      tenant: tenantId, ticket_id: ticketId, ticket_number: `G-${ticketId.slice(0, 8)}`, title: 'New laptop', client_id: acme,
+      contact_name_id: requester, contact_group_id: group, board_id: boardId, status_id: statusId, priority_id: priorityId,
+      entered_by: agentUserId, entered_at: new Date(), attributes: {},
+    });
+
+    const content = textBlocks('Please approve the quote.');
+    const { comment_id: agentCommentId } = await db.transaction((trx) => TicketModel.createComment({
+      ticket_id: ticketId, content, is_internal: false, author_type: 'internal', author_id: agentUserId,
+    }, tenantId, trx));
+    outboundSends.length = 0;
+    await handleTicketEvent({
+      id: uuidv4(), eventType: 'TICKET_COMMENT_ADDED', timestamp: new Date().toISOString(),
+      payload: { tenantId, ticketId, userId: agentUserId, comment: { id: agentCommentId, content, author: 'Journey Agent', isInternal: false } },
+    } as any);
+
+    expect(outboundSends.map((send) => send.to.map((to: any) => to.email))).toEqual([[requesterEmail], [memberEmail]]);
+    const toMember = outboundSends[1];
+    // Each copy carries a reply token of its own.
+    const tokens = await rows('email_reply_tokens').where({ ticket_id: ticketId }).select('token', 'recipient_email');
+    expect(tokens.map((row) => row.recipient_email).sort()).toEqual([memberEmail, requesterEmail].sort());
+    const memberToken = tokens.find((row) => row.recipient_email === memberEmail)!.token;
+    expect(toMember.text).toContain(memberToken);
+    expect(toMember.text).not.toContain(tokens.find((row) => row.recipient_email === requesterEmail)!.token);
+    const outboundMessageId = toMember.headers['Message-ID'];
+    await waitFor(() => rows('email_sending_logs').where({ rfc_message_id: outboundMessageId }).first(), 'send log of the member copy');
+
+    const reply = (overrides: Record<string, unknown>) => processInboundEmailInApp({
+      tenantId, providerId,
+      emailData: stampSenderAuth({
+        id: `<member-${uuidv4()}@group.example>`, provider: 'google', providerId, tenant: tenantId, receivedAt: new Date().toISOString(),
+        from: { email: memberEmail, name: 'Member' }, to: [{ email: providerMailbox, name: 'Support' }], attachments: [],
+        subject: 'Re: New laptop',
+        headers: { 'Authentication-Results': `mx.google.com; dkim=pass header.d=group.example; spf=pass smtp.mailfrom=${memberEmail}` },
+        ...overrides,
+      } as any) as any,
+    });
+    const byToken = await reply({ body: { text: `Approved by token.\n\n${toMember.text}` } });
+    const byHeaders = await reply({ inReplyTo: outboundMessageId, references: [outboundMessageId], body: { text: 'Approved by headers.' } });
+
+    expect(byToken).toMatchObject({ outcome: 'replied', matchedBy: 'reply_token', ticketId });
+    expect(byHeaders).toMatchObject({ outcome: 'replied', matchedBy: 'thread_headers', ticketId });
+
+    // The same reply through the workflow actions, as the workflow route chains them.
+    const { getActionRegistryV2 } = await import('@alga-psa/shared/workflow/runtime/registries/actionRegistry');
+    const { registerEmailWorkflowActionsV2 } = await import('@alga-psa/shared/workflow/runtime/actions/registerEmailWorkflowActions');
+    if (!getActionRegistryV2().get('create_comment_from_email', 1)) registerEmailWorkflowActionsV2();
+    const act = (id: string, input: unknown): Promise<any> => {
+      const action = getActionRegistryV2().get(id, 1)!;
+      return action.handler(action.inputSchema.parse(input), { tenantId } as any);
+    };
+    const { match } = await act('find_ticket_by_reply_token', { token: memberToken });
+    expect(match.ticketId).toBe(ticketId);
+    const { contact } = await act('find_contact_by_email', { email: memberEmail, ticketId: match.ticketId });
+    expect(contact.contact_id).toBe(member);
+    const byWorkflow = await act('create_comment_from_email', {
+      ticket_id: match.ticketId, content: 'Approved by workflow.', source: 'email', author_type: 'contact', contact_id: contact.contact_id,
+    });
+
+    for (const commentId of [
+      ...([byToken, byHeaders] as Array<{ commentId: string }>).map((reply) => reply.commentId), byWorkflow.comment_id,
+    ]) {
+      expect(await rows('comments').where({ comment_id: commentId }).first())
+        .toMatchObject({ ticket_id: ticketId, author_type: 'client', contact_id: member, is_internal: false });
+    }
+    expect(await rows('tickets').where({ client_id: acme })).toHaveLength(1);
   }, HOOK_TIMEOUT);
 });

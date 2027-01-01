@@ -1,6 +1,6 @@
 'use server';
 
-import { getLicenseUsage, type LicenseUsage } from '../license/get-license-usage';
+import { getLicenseUsage, type LicenseUsage } from '@alga-psa/licensing/server';
 import { getSession } from '@alga-psa/auth';
 import type { AddOnKey } from '@alga-psa/types';
 import {
@@ -9,8 +9,11 @@ import {
   checkAccountManagementDeletePermission,
 } from '@alga-psa/auth/actions';
 import { getStripeService, AppleIapBillingError } from '../stripe/StripeService';
+import { billingCustomerUnverifiedResult } from '../stripe/billingCustomerUnverified';
+import { NO_EXISTING_SUBSCRIPTION } from '../billingErrorCodes';
 import { getConnection } from '@/lib/db/db';
 import { tenantDb } from '@alga-psa/db';
+import { countLicensedInternalUsers } from '@alga-psa/licensing';
 import logger from '@alga-psa/core/logger';
 import { sendCancellationRequestEmail } from '@alga-psa/email/sendCancellationRequestEmail';
 import { resolveEmailLocale } from '@alga-psa/notifications/notifications/emailLocaleResolver';
@@ -111,6 +114,7 @@ export async function getInvoicePreviewAction(
     remainingAmount: number;
   };
   error?: string;
+  errorCode?: string;
 }> {
   try {
     const session = await getSession();
@@ -151,6 +155,7 @@ export async function getInvoicePreviewAction(
       return {
         success: false,
         error: 'No existing subscription found',
+        errorCode: NO_EXISTING_SUBSCRIPTION,
       };
     }
 
@@ -163,6 +168,8 @@ export async function getInvoicePreviewAction(
     };
   } catch (error) {
     logger.error('[getInvoicePreviewAction] Error getting invoice preview:', error);
+    const unverified = billingCustomerUnverifiedResult(error);
+    if (unverified) return unverified;
     return {
       success: false,
       error: 'Failed to get invoice preview',
@@ -257,6 +264,8 @@ export async function createLicenseCheckoutSessionAction(
     };
   } catch (error: any) {
     logger.error('[createLicenseCheckoutSessionAction] Error processing license update:', error);
+    const unverified = billingCustomerUnverifiedResult(error);
+    if (unverified) return unverified;
 
     // Handle Stripe payment errors with user-friendly messages
     let errorMessage = 'Failed to process license update';
@@ -343,6 +352,7 @@ export async function getAddLicensesPreviewAction(
     trialEnd: string | null;
   };
   error?: string;
+  errorCode?: string;
 }> {
   try {
     const session = await getSession();
@@ -365,7 +375,7 @@ export async function getAddLicensesPreviewAction(
     );
 
     if (!preview) {
-      return { success: false, error: 'No existing subscription found' };
+      return { success: false, error: 'No existing subscription found', errorCode: NO_EXISTING_SUBSCRIPTION };
     }
 
     return {
@@ -378,6 +388,8 @@ export async function getAddLicensesPreviewAction(
     };
   } catch (error) {
     logger.error('[getAddLicensesPreviewAction] Error getting invoice preview:', error);
+    const unverified = billingCustomerUnverifiedResult(error);
+    if (unverified) return unverified;
     return { success: false, error: 'Failed to get invoice preview' };
   }
 }
@@ -1048,18 +1060,7 @@ export async function cancelSubscriptionAction(): Promise<ICancelSubscriptionRes
  * Used for validating license reductions
  */
 async function getActiveUserCount(tenantId: string): Promise<number> {
-  const knex = await getConnection(tenantId);
-  const db = tenantDb(knex, tenantId);
-
-  const result = await db.table('users')
-    .where({
-      user_type: 'internal',
-      is_inactive: false
-    })
-    .count('user_id as count')
-    .first();
-
-  return parseInt(result?.count as string || '0', 10);
+  return countLicensedInternalUsers(await getConnection(tenantId), tenantId);
 }
 
 /**
@@ -1127,7 +1128,7 @@ async function reduceLicenseCount(
     if (newQuantity >= currentQuantity) {
       return {
         success: false,
-        error: `Cannot reduce licenses. Current: ${currentQuantity}, Requested: ${newQuantity}. Use the 'Add Licenses' flow to increase licenses.`,
+        error: `Cannot reduce licenses. Current: ${currentQuantity}, Requested: ${newQuantity}. Use the 'Add licenses' flow to increase licenses.`,
       };
     }
 
@@ -1185,6 +1186,8 @@ async function reduceLicenseCount(
     };
   } catch (error) {
     logger.error('[reduceLicenseCount] Error:', error);
+    const unverified = billingCustomerUnverifiedResult(error);
+    if (unverified) return unverified;
     return {
       success: false,
       error: 'Failed to reduce license count',
@@ -1296,6 +1299,8 @@ export async function getScheduledLicenseChangesAction(): Promise<{
     };
   } catch (error) {
     logger.error('[getScheduledLicenseChangesAction] Error:', error);
+    const unverified = billingCustomerUnverifiedResult(error);
+    if (unverified) return unverified;
     return {
       success: false,
       error: 'Failed to get scheduled license changes',
@@ -1341,6 +1346,8 @@ export async function upgradeTierAction(
     }
   } catch (error) {
     logger.error('[upgradeTierAction] Error:', error);
+    const unverified = billingCustomerUnverifiedResult(error);
+    if (unverified) return unverified;
     return {
       success: false,
       error: 'Failed to upgrade plan',
@@ -1375,6 +1382,8 @@ export async function downgradeTierAction(
     return await stripeService.downgradeTier(session.user.tenant, interval);
   } catch (error) {
     logger.error('[downgradeTierAction] Error:', error);
+    const unverified = billingCustomerUnverifiedResult(error);
+    if (unverified) return unverified;
     return {
       success: false,
       error: 'Failed to downgrade plan',
@@ -1429,6 +1438,8 @@ export async function purchaseAddOnAction(
     };
   } catch (error) {
     logger.error('[purchaseAddOnAction] Error:', error);
+    const unverified = billingCustomerUnverifiedResult(error);
+    if (unverified) return unverified;
     return {
       success: false,
       error: 'Failed to purchase add-on',
@@ -1507,6 +1518,8 @@ export async function getUpgradePreviewAction(
     return await stripeService.getUpgradePreview(session.user.tenant, targetTier, interval);
   } catch (error) {
     logger.error('[getUpgradePreviewAction] Error:', error);
+    const unverified = billingCustomerUnverifiedResult(error);
+    if (unverified) return unverified;
     return {
       success: false,
       error: 'Failed to get upgrade preview',
@@ -1539,6 +1552,8 @@ export async function switchBillingIntervalAction(
     return await stripeService.switchBillingInterval(session.user.tenant, newInterval);
   } catch (error) {
     logger.error('[switchBillingIntervalAction] Error:', error);
+    const unverified = billingCustomerUnverifiedResult(error);
+    if (unverified) return unverified;
     return {
       success: false,
       error: 'Failed to switch billing interval',
@@ -1580,6 +1595,8 @@ export async function getIntervalSwitchPreviewAction(
     return await stripeService.getIntervalSwitchPreview(session.user.tenant, newInterval);
   } catch (error) {
     logger.error('[getIntervalSwitchPreviewAction] Error:', error);
+    const unverified = billingCustomerUnverifiedResult(error);
+    if (unverified) return unverified;
     return {
       success: false,
       error: 'Failed to get interval switch preview',
@@ -1611,6 +1628,8 @@ export async function startSoloProTrialAction(): Promise<{ success: boolean; err
     return await stripeService.startSoloProTrial(session.user.tenant);
   } catch (error) {
     logger.error('[startSoloProTrialAction] Error:', error);
+    const unverified = billingCustomerUnverifiedResult(error);
+    if (unverified) return unverified;
     return {
       success: false,
       error: 'Failed to start Pro trial',
@@ -1770,6 +1789,8 @@ export async function startIapUpgradeAction(
     }
   } catch (error) {
     logger.error('[startIapUpgradeAction] Error:', error);
+    const unverified = billingCustomerUnverifiedResult(error);
+    if (unverified) return unverified;
     return {
       success: false,
       error: 'Failed to start Apple upgrade',

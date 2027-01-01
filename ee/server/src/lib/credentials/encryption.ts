@@ -22,6 +22,7 @@
 import crypto from 'node:crypto';
 import logger from '@alga-psa/core/logger';
 import { getSecret } from '@alga-psa/core/secrets';
+import { resolveVaultToken, type VaultTokenReader } from '@alga-psa/core/vaultToken';
 
 export const CREDENTIAL_SCHEME_VAULT_TRANSIT = 'vault-transit:v1';
 export const CREDENTIAL_SCHEME_AES_GCM = 'aes-256-gcm:v1';
@@ -55,7 +56,7 @@ const TRANSIT_KEY_DEFAULT = 'alga-credentials';
 
 export interface TransitConfig {
   addr: string;
-  token: string;
+  readToken: VaultTokenReader;
   key: string;
   mount: string;
   namespace?: string;
@@ -63,14 +64,14 @@ export interface TransitConfig {
 
 export function resolveTransitConfig(): TransitConfig | null {
   const addr = process.env.ALGA_VAULT_ADDR || process.env.VAULT_ADDR;
-  const token = process.env.ALGA_VAULT_TOKEN || process.env.VAULT_TOKEN;
-  if (!addr || !token) {
+  const readToken = resolveVaultToken(process.env.ALGA_VAULT_TOKEN);
+  if (!addr || !readToken) {
     return null;
   }
   const key = process.env.ALGA_VAULT_CREDENTIALS_TRANSIT_KEY || TRANSIT_KEY_DEFAULT;
   const mount = process.env.ALGA_VAULT_TRANSIT_MOUNT || TRANSIT_MOUNT_DEFAULT;
   const namespace = process.env.ALGA_VAULT_NAMESPACE || process.env.VAULT_NAMESPACE;
-  return { addr, token, key, mount, namespace: namespace || undefined };
+  return { addr, readToken, key, mount, namespace: namespace || undefined };
 }
 
 /** Write-scheme selection: Vault Transit when configured, else AES-256-GCM. */
@@ -91,10 +92,10 @@ function transitUrl(cfg: TransitConfig, operation: 'encrypt' | 'decrypt'): strin
   return `${addr}/v1/${mount}/${operation}/${key}`;
 }
 
-function transitHeaders(cfg: TransitConfig): Record<string, string> {
+async function transitHeaders(cfg: TransitConfig): Promise<Record<string, string>> {
   const headers: Record<string, string> = {
     'content-type': 'application/json',
-    'x-vault-token': cfg.token,
+    'x-vault-token': await cfg.readToken(),
   };
   if (cfg.namespace) {
     headers['x-vault-namespace'] = cfg.namespace;
@@ -106,11 +107,11 @@ async function encryptWithVault(plaintext: string, cfg: TransitConfig): Promise<
   const url = transitUrl(cfg, 'encrypt');
   const resp = await fetch(url, {
     method: 'POST',
-    headers: transitHeaders(cfg),
+    headers: await transitHeaders(cfg),
     body: JSON.stringify({ plaintext: Buffer.from(plaintext, 'utf8').toString('base64') }),
   });
   if (!resp.ok) {
-    throw new Error(`Vault Transit encrypt failed (HTTP ${resp.status}); check VAULT_ADDR/VAULT_TOKEN and that the transit key "${cfg.key}" exists.`);
+    throw new Error(`Vault Transit encrypt failed (HTTP ${resp.status}); check VAULT_ADDR, the Vault token and that the transit key "${cfg.key}" exists.`);
   }
   const data = (await resp.json()) as { data?: { ciphertext?: unknown } };
   const ciphertext = data?.data?.ciphertext;
@@ -124,7 +125,7 @@ async function decryptWithVault(ciphertext: string, cfg: TransitConfig): Promise
   const url = transitUrl(cfg, 'decrypt');
   const resp = await fetch(url, {
     method: 'POST',
-    headers: transitHeaders(cfg),
+    headers: await transitHeaders(cfg),
     body: JSON.stringify({ ciphertext }),
   });
   if (!resp.ok) {
@@ -162,22 +163,36 @@ async function getAesKey(): Promise<Buffer> {
 /** Reset the cached AES key — test hook and a re-provisioning backstop. */
 export function resetCredentialAesKeyCache(): void {
   aesKeyPromise = null;
+  startupValidationFailed = false;
 }
 
-/**
- * Startup guard for the credentials vault (EE-only). Throws an actionable
- * operator error when neither Vault Transit is configured nor the AES key
- * (`credential_encryption_key` / `CREDENTIAL_ENCRYPTION_KEY`) is provisioned.
- * Called at server boot so a misconfigured vault fails loudly up front instead
- * of on the user's first save — empty-password rows never needed the key, but
- * a non-empty password does (and the current environments that broke did not
- * have it provisioned).
- */
-export async function assertCredentialEncryptionConfigured(): Promise<void> {
-  if (isVaultTransitConfigured()) {
-    return;
+let startupValidationFailed = false;
+
+/** Validate the active write scheme and, when available, a stored ciphertext. */
+export async function assertCredentialEncryptionConfigured(
+  loadSample?: (scheme: CredentialEncryptionScheme) => Promise<string | null>,
+): Promise<void> {
+  try {
+    const scheme = schemeForNewWrites();
+    const transit = resolveTransitConfig();
+    if (scheme === CREDENTIAL_SCHEME_AES_GCM) await getAesKey();
+    if (loadSample) {
+      const sample = await loadSample(scheme);
+      if (sample) {
+        await decryptCredentialValue(sample, scheme);
+      } else if (transit) {
+        const probe = 'credential vault startup validation';
+        const encrypted = await encryptWithVault(probe, transit);
+        if (await decryptWithVault(encrypted, transit) !== probe) {
+          throw new Error('Credential vault Transit validation failed');
+        }
+      }
+    }
+    startupValidationFailed = false;
+  } catch (error) {
+    startupValidationFailed = true;
+    throw error;
   }
-  await getAesKey();
 }
 
 /** Pure AES-256-GCM encrypt; payload layout `enc:{b64(iv(12)+tag(16)+ct)}`. */
@@ -216,6 +231,9 @@ export async function encryptCredentialValues(values: CredentialValueSet): Promi
     return { passwordCiphertext: null, otpSecretCiphertext: null, scheme: schemeForNewWrites() };
   }
 
+  if (startupValidationFailed) {
+    throw new Error('Credential vault encryption is unavailable. Check the configured key and restart the application.');
+  }
   const scheme = schemeForNewWrites();
   if (scheme === CREDENTIAL_SCHEME_VAULT_TRANSIT) {
     const cfg = resolveTransitConfig();

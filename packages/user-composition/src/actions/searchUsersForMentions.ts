@@ -1,22 +1,10 @@
 'use server';
 
-import { createTenantKnex, tenantDb } from '@alga-psa/db';
+import { createTenantKnex } from '@alga-psa/db';
 import { withAuth } from '@alga-psa/auth';
+import { findMentionUsers, type MentionUser as FoundMentionUser } from '../lib/mentionUsers';
 
-export interface MentionUser {
-  user_id: string;
-  username: string;
-  display_name: string;
-  email: string;
-  avatar_url: string | null;
-}
-
-interface MentionUserRow {
-  user_id: string;
-  username: string | null;
-  display_name: string;
-  email: string;
-}
+export type MentionUser = FoundMentionUser;
 
 /**
  * Search for users to mention in comments
@@ -24,53 +12,14 @@ interface MentionUserRow {
  * Only returns active internal users from the same tenant
  */
 export const searchUsersForMentions = withAuth(async (
-  _user,
+  currentUser,
   { tenant },
   query: string = ''
 ): Promise<MentionUser[]> => {
   const { knex } = await createTenantKnex();
 
   try {
-    console.log('[searchUsersForMentions] Searching with query:', query);
-    const searchPattern = `%${query.toLowerCase()}%`;
-
-    let queryBuilder = tenantDb(knex, tenant)
-      .table('users')
-      .select(
-        'user_id',
-        'username',
-        knex.raw("CONCAT(first_name, ' ', last_name) as display_name"),
-        'email'
-      )
-      .andWhere('user_type', 'internal') // Only internal MSP users can be mentioned
-      .andWhere('is_inactive', false); // Only active users
-
-    // Add search filter if query is provided
-    if (query && query.trim()) {
-      queryBuilder = queryBuilder.andWhere(function() {
-        this.whereRaw('LOWER(username) LIKE ?', [searchPattern])
-          .orWhereRaw('LOWER(first_name) LIKE ?', [searchPattern])
-          .orWhereRaw('LOWER(last_name) LIKE ?', [searchPattern])
-          .orWhereRaw("LOWER(CONCAT(first_name, ' ', last_name)) LIKE ?", [searchPattern]);
-      });
-    }
-
-    const users = await queryBuilder
-      .orderBy('first_name')
-      .limit(10) as unknown as MentionUserRow[];
-
-    console.log('[searchUsersForMentions] Found users:', users.length);
-
-    const results = users.map(user => ({
-      user_id: user.user_id,
-      username: user.username || user.email.split('@')[0], // Fallback to email prefix if no username
-      display_name: user.display_name,
-      email: user.email,
-      avatar_url: null // TODO: Add avatar support when implemented
-    }));
-
-    console.log('[searchUsersForMentions] Returning results:', results);
-    return results;
+    return await findMentionUsers(knex, tenant, currentUser, query);
   } catch (error) {
     console.error('[searchUsersForMentions] Error:', error);
     throw error;

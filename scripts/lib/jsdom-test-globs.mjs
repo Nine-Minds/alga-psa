@@ -49,7 +49,7 @@ export const NODE_PINNED_FILES = [
   'packages/clients/src/components/clients/ClientDetails.huduDocumentsSection.wiring.test.ts',
   'packages/clients/src/components/clients/ClientDetails.inboundDestination.wiring.test.ts',
   'packages/clients/src/components/clients/ClientDetails.pulseRefresh.wiring.test.ts',
-  'packages/clients/src/components/contacts/ContactDetails.inboundDestination.wiring.test.ts',
+  'packages/clients/src/components/contacts/ContactDetailsEdit.inboundDestination.wiring.test.ts',
 ];
 
 // Compiles the glob dialect the patterns above are written in — `**/`, `*`,
@@ -122,13 +122,33 @@ export function partitionByEnvironment(files, cwd = repositoryRoot) {
   return { jsdom: jsdom.sort(), node: node.sort() };
 }
 
-// The two vitest projects a partition becomes. `extends: true` re-reads the
-// lane's own config file so each project keeps its aliases, setup files and
-// pool settings; vite concatenates merged arrays, so a project can only narrow
-// through `exclude` — each one drops the other half by explicit path.
+// The two vitest projects a partition becomes for a lane whose root `include`
+// is a handful of globs. `extends: true` re-reads the lane's own config file so
+// each project keeps its aliases, setup files and pool settings; vite
+// concatenates merged arrays, so such a project can only narrow through
+// `exclude` — each one drops the other half by explicit path.
 export function environmentProjects({ jsdom, node }) {
   return [
     { extends: true, test: { name: 'jsdom', environment: 'jsdom', exclude: node } },
     { extends: true, test: { name: 'node', environment: 'node', exclude: jsdom } },
+  ];
+}
+
+// The same two projects for a lane whose root `include` is already an explicit
+// file list (the server unit shards): each project carries its own half as its
+// include and the lane leaves the root `include` empty, so neither has to drop
+// the other half by path.
+//
+// Narrowing by `exclude` is what a literal include list cannot afford. Vitest
+// globs each project's include with tinyglobby, and the cost is the product of
+// the include and the ignore list: on shard 1 of 4 (1305 literal includes, the
+// jsdom project ignoring 959 paths and the node project 346) `vitest list`
+// peaked at 8.27GB RSS and died on the 8192MB heap limit. The same partition
+// narrowed by include peaks at 0.29GB and lists in 2s instead of 28s. Keep
+// shard-sized lists on this one.
+export function environmentProjectsByInclude({ jsdom, node }) {
+  return [
+    { extends: true, test: { name: 'jsdom', environment: 'jsdom', include: jsdom } },
+    { extends: true, test: { name: 'node', environment: 'node', include: node } },
   ];
 }

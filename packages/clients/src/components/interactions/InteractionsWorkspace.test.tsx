@@ -1,8 +1,12 @@
 // @vitest-environment jsdom
 import React from 'react';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(window.location.search),
+}));
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
   useTranslation: (namespace: string) => ({
     t: (key: string, options?: { defaultValue?: string }) => {
@@ -22,6 +26,9 @@ vi.mock('./OverallInteractionsFeed', () => ({
 
 import InteractionsWorkspace from './InteractionsWorkspace';
 
+// A list keeps its filters in the page address, so no test may see those of the one before.
+beforeEach(() => window.history.replaceState(null, '', '/'));
+
 describe('InteractionsWorkspace', () => {
   afterEach(cleanup);
 
@@ -30,7 +37,6 @@ describe('InteractionsWorkspace', () => {
       <InteractionsWorkspace
         users={[]}
         contacts={[]}
-        clients={[]}
         callsPanel={<div>Phone call workspace</div>}
       />,
     );
@@ -43,7 +49,7 @@ describe('InteractionsWorkspace', () => {
   });
 
   it('does not advertise calls when telephony is unavailable', () => {
-    render(<InteractionsWorkspace users={[]} contacts={[]} clients={[]} />);
+    render(<InteractionsWorkspace users={[]} contacts={[]} />);
 
     expect(screen.queryByRole('tab', { name: 'Localized calls' })).toBeNull();
     expect(screen.getByRole('tab', { name: 'Localized interaction feed' })).toBeTruthy();

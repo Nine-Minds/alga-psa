@@ -7,6 +7,7 @@ import { appointmentMeetingProvider } from '../lib/appointmentMeetingCreation';
 import { createTenantKnex, tenantDb, User } from '@alga-psa/db';
 import { withTransaction, resolveEffectiveTimeZone } from '@alga-psa/db';
 import { Knex } from 'knex';
+import { normalizeDateOnly, tryNormalizeDateOnly } from '@alga-psa/types';
 import { withAuth, hasPermission } from '@alga-psa/auth';
 import { v4 as uuidv4 } from 'uuid';
 import {
@@ -85,6 +86,12 @@ export interface IAppointmentRequest {
   online_meeting_artifacts?: OnlineMeetingAppointmentArtifact[];
   created_at: Date;
   updated_at: Date;
+}
+
+function normalizeRequestDate(
+  request: Omit<IAppointmentRequest, 'requested_date'> & { requested_date: string | Date }
+): IAppointmentRequest {
+  return { ...request, requested_date: normalizeDateOnly(request.requested_date) };
 }
 
 export interface AppointmentRequestResult<T> {
@@ -370,7 +377,7 @@ export const getAppointmentRequestById = withAuth(async (
       return { success: false, error: 'Appointment request not found' };
     }
 
-    return { success: true, data: request as IAppointmentRequest };
+    return { success: true, data: normalizeRequestDate(request) };
   } catch (error) {
     console.error('Error fetching appointment request:', error);
     const message = appointmentRequestActionErrorMessage(error, 'Failed to fetch appointment request');
@@ -536,7 +543,7 @@ export const getAppointmentRequests = withAuth(async (
       return await query;
     });
 
-    return { success: true, data: requests as IAppointmentRequest[] };
+    return { success: true, data: requests.map(normalizeRequestDate) };
   } catch (error) {
     console.error('Error fetching appointment requests:', error);
     const message = appointmentRequestActionErrorMessage(error, 'Failed to fetch appointment requests');
@@ -589,7 +596,7 @@ export const getAppointmentRequestsByTicketId = withAuth(async (
       return await query;
     });
 
-    return { success: true, data: requests as IAppointmentRequest[] };
+    return { success: true, data: requests.map(normalizeRequestDate) };
   } catch (error) {
     console.error('Error fetching appointment requests by ticket ID:', error);
     const message = appointmentRequestActionErrorMessage(error, 'Failed to fetch appointment requests');
@@ -674,7 +681,7 @@ export const approveAppointmentRequest = withAuth(async (
           throw new Error('Assigned user not found');
         }
         // Human-work guard (R5.3): a technician assigned to an appointment must be an active internal user.
-        await assertHumanWorkAssignee(trx, tenant, [validatedData.assigned_user_id]);
+        await assertHumanWorkAssignee(trx, tenant, [validatedData.assigned_user_id], { kind: 'unscoped', surface: 'appointment_request' });
 
         const service = await trxTenantDb.table('service_catalog')
           .where({
@@ -686,7 +693,7 @@ export const approveAppointmentRequest = withAuth(async (
           throw new Error('Service not found');
         }
 
-        const fallbackDate = normalizeDateValue(request.requested_date);
+        const fallbackDate = tryNormalizeDateOnly(request.requested_date);
         const fallbackTime = normalizeTimeValue(request.requested_time);
 
         if (!fallbackDate || !fallbackTime) {
@@ -696,7 +703,7 @@ export const approveAppointmentRequest = withAuth(async (
         const finalDate = validatedData.final_date ?? fallbackDate;
         const finalTime = (validatedData.final_time ?? fallbackTime).slice(0, 5);
         const approvalUsesRequestedFallback = !validatedData.final_date && !validatedData.final_time;
-        const dateStr = normalizeDateValue(finalDate);
+        const dateStr = tryNormalizeDateOnly(finalDate);
 
         if (!dateStr) {
           throw new Error('Invalid final date provided for approval');
@@ -809,7 +816,7 @@ export const approveAppointmentRequest = withAuth(async (
       }
 
       // Use final date/time if provided, otherwise use requested
-      const fallbackDate = normalizeDateValue(request.requested_date);
+      const fallbackDate = tryNormalizeDateOnly(request.requested_date);
       const fallbackTime = normalizeTimeValue(request.requested_time);
 
       if (!fallbackDate || !fallbackTime) {
@@ -831,7 +838,7 @@ export const approveAppointmentRequest = withAuth(async (
         throw new Error('Assigned user not found');
       }
       // Human-work guard (R5.3): a technician assigned to an appointment must be an active internal user.
-      await assertHumanWorkAssignee(trx, tenant, [validatedData.assigned_user_id]);
+      await assertHumanWorkAssignee(trx, tenant, [validatedData.assigned_user_id], { kind: 'unscoped', surface: 'appointment_request' });
 
       // Get service details
       const service = await trxTenantDb.table('service_catalog')
@@ -845,7 +852,7 @@ export const approveAppointmentRequest = withAuth(async (
       }
 
       // Create or update schedule entry
-      const dateStr = normalizeDateValue(finalDate);
+      const dateStr = tryNormalizeDateOnly(finalDate);
       if (!dateStr) {
         throw new Error('Invalid final date provided for approval');
       }
@@ -1477,7 +1484,7 @@ export const declineAppointmentRequest = withAuth(async (
           clientUserId,
           serviceId: request.service_id,
           serviceName: service.service_name,
-          requestedDate: request.requested_date,
+          requestedDate: normalizeDateOnly(request.requested_date),
           requestedTime: request.requested_time,
           requestedDuration: request.requested_duration,
           isAuthenticated: request.is_authenticated,
@@ -1514,7 +1521,7 @@ export const declineAppointmentRequest = withAuth(async (
 
           // requested_date/requested_time are the requester's wall-clock; label their timezone.
           const declineTz = (request as any).requester_timezone || 'UTC';
-          const declineDateStr = normalizeDateValue(request.requested_date) || '';
+          const declineDateStr = tryNormalizeDateOnly(request.requested_date) || '';
           const declineTimeStr = normalizeTimeValue(request.requested_time) || '';
           const declineTzLabel = declineDateStr && declineTimeStr
             ? ` (${formatInTimeZone(fromZonedTime(`${declineDateStr}T${declineTimeStr}:00`, declineTz), declineTz, 'zzz')})`
@@ -2139,16 +2146,6 @@ async function formatEmailDateTime(instant: Date, timeZone: string): Promise<{ d
   const date = await formatDate(formatInTimeZone(instant, timeZone, 'yyyy-MM-dd'));
   const time = await formatTime(formatInTimeZone(instant, timeZone, 'HH:mm'));
   return { date, time: `${time} (${formatInTimeZone(instant, timeZone, 'zzz')})` };
-}
-
-function normalizeDateValue(value: string | Date | null | undefined): string | null {
-  if (!value) {
-    return null;
-  }
-  if (typeof value === 'string') {
-    return value.slice(0, 10);
-  }
-  return value.toISOString().split('T')[0];
 }
 
 function normalizeTimeValue(value: string | Date | null | undefined): string | null {

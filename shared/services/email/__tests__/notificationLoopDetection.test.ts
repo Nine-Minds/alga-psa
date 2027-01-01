@@ -120,8 +120,8 @@ function buildEmailData(overrides: Partial<EmailMessageDetails> = {}): EmailMess
     providerId: 'provider-1',
     tenant: 'tenant-1',
     receivedAt: '2026-02-11T00:00:00.000Z',
-    from: { email: 'hello@jayscomputers.com.au' },
-    to: [{ email: 'jamie@jayscomputers.com.au' }],
+    from: { email: 'hello@msp.test' },
+    to: [{ email: 'tech@msp.test' }],
     subject: 'Ticket Updated: TK-1',
     body: { text: 'Full template body.' },
     attachments: [],
@@ -144,8 +144,8 @@ describe('detectOutboundNotificationLoop', () => {
         id: 1,
         tenant: 'tenant-1',
         status: 'sent',
-        from_address: 'hello@jayscomputers.com.au',
-        to_addresses: ['jamie@jayscomputers.com.au'],
+        from_address: 'hello@msp.test',
+        to_addresses: ['tech@msp.test'],
         entity_type: 'ticket',
         entity_id: 'ticket-old',
         subject: 'Ticket Updated: TK-100',
@@ -156,8 +156,8 @@ describe('detectOutboundNotificationLoop', () => {
         id: 2,
         tenant: 'tenant-1',
         status: 'sent',
-        from_address: 'hello@jayscomputers.com.au',
-        to_addresses: ['someone-else@jayscomputers.com.au'],
+        from_address: 'hello@msp.test',
+        to_addresses: ['someone-else@msp.test'],
         entity_type: 'ticket',
         entity_id: 'ticket-unrelated-newer',
         subject: 'Ticket Assigned: TK-999',
@@ -176,8 +176,8 @@ describe('detectOutboundNotificationLoop', () => {
           'x-auto-response-suppress': 'OOF, AutoReply, AutoForward',
         },
       }),
-      senderEmail: 'hello@jayscomputers.com.au',
-      providerMailboxEmail: 'jamie@jayscomputers.com.au',
+      senderEmail: 'hello@msp.test',
+      providerMailboxEmail: 'tech@msp.test',
       conversationToken: undefined, // force Tier 2 (no token extracted)
       now: new Date('2026-02-13T00:00:00.000Z'),
     });
@@ -194,8 +194,8 @@ describe('detectOutboundNotificationLoop', () => {
         id: 3,
         tenant: 'tenant-1',
         status: 'sent',
-        from_address: 'hello@jayscomputers.com.au',
-        to_addresses: ['someone-else@jayscomputers.com.au'],
+        from_address: 'hello@msp.test',
+        to_addresses: ['someone-else@msp.test'],
         entity_type: 'ticket',
         entity_id: 'ticket-unrelated',
         subject: 'Ticket Assigned: TK-999',
@@ -211,8 +211,8 @@ describe('detectOutboundNotificationLoop', () => {
         subject: 'Ticket Updated: TK-100',
         headers: { 'auto-submitted': 'auto-generated' },
       }),
-      senderEmail: 'hello@jayscomputers.com.au',
-      providerMailboxEmail: 'jamie@jayscomputers.com.au',
+      senderEmail: 'hello@msp.test',
+      providerMailboxEmail: 'tech@msp.test',
       conversationToken: undefined,
       now: new Date('2026-02-13T00:00:00.000Z'),
     });
@@ -227,8 +227,8 @@ describe('detectOutboundNotificationLoop', () => {
         id: 4,
         tenant: 'tenant-1',
         status: 'sent',
-        from_address: 'hello@jayscomputers.com.au',
-        to_addresses: ['jamie@jayscomputers.com.au'],
+        from_address: 'hello@msp.test',
+        to_addresses: ['tech@msp.test'],
         entity_type: 'ticket',
         entity_id: 'ticket-probe',
         subject: 'Ticket Updated: TK-PROBE',
@@ -245,8 +245,8 @@ describe('detectOutboundNotificationLoop', () => {
         // No automated headers: a human's mail client did not add them.
         headers: {},
       }),
-      senderEmail: 'hello@jayscomputers.com.au',
-      providerMailboxEmail: 'jamie@jayscomputers.com.au',
+      senderEmail: 'hello@msp.test',
+      providerMailboxEmail: 'tech@msp.test',
       conversationToken: token,
     });
 
@@ -264,8 +264,8 @@ describe('detectOutboundNotificationLoop', () => {
         id: 5,
         tenant: 'tenant-1',
         status: 'sent',
-        from_address: 'hello@jayscomputers.com.au',
-        to_addresses: ['jamie@jayscomputers.com.au'],
+        from_address: 'hello@msp.test',
+        to_addresses: ['tech@msp.test'],
         entity_type: 'ticket',
         entity_id: 'ticket-exact-subject',
         subject: 'Ticket Updated: TK-200',
@@ -281,8 +281,8 @@ describe('detectOutboundNotificationLoop', () => {
         subject: 'Ticket Updated: TK-200',
         headers: {},
       }),
-      senderEmail: 'hello@jayscomputers.com.au',
-      providerMailboxEmail: 'jamie@jayscomputers.com.au',
+      senderEmail: 'hello@msp.test',
+      providerMailboxEmail: 'tech@msp.test',
       conversationToken: token,
     });
 
@@ -297,8 +297,8 @@ describe('detectOutboundNotificationLoop', () => {
         id: 6,
         tenant: 'tenant-OTHER',
         status: 'sent',
-        from_address: 'hello@jayscomputers.com.au',
-        to_addresses: ['jamie@jayscomputers.com.au'],
+        from_address: 'hello@msp.test',
+        to_addresses: ['tech@msp.test'],
         entity_type: 'ticket',
         entity_id: 'ticket-other-tenant',
         subject: 'Ticket Updated: TK-100',
@@ -314,12 +314,144 @@ describe('detectOutboundNotificationLoop', () => {
         subject: 'Ticket Updated: TK-100',
         headers: { 'auto-submitted': 'auto-generated' },
       }),
-      senderEmail: 'hello@jayscomputers.com.au',
-      providerMailboxEmail: 'jamie@jayscomputers.com.au',
+      senderEmail: 'hello@msp.test',
+      providerMailboxEmail: 'tech@msp.test',
       conversationToken: 'cross-tenant-token',
     });
 
     expect(result.isLoop).toBe(false);
     expect(result.evidence.tokenHashMatched).toBe(false);
+  });
+});
+
+describe('detectOutboundNotificationLoop: notification addressed to a group or forwarding address', () => {
+  const TOKEN = 'group-recipient-token';
+  const OUTBOUND_FROM = 'hello@msp.test';
+  const SUBJECT = 'Ticket Updated: TK-300';
+  const STAMPED = { 'Auto-Submitted': 'auto-generated' };
+
+  const run = async (
+    { senderEmail = OUTBOUND_FROM, providerMailboxEmail = 'inbox@msp.test', ...email }:
+      Partial<EmailMessageDetails> & { senderEmail?: string; providerMailboxEmail?: string },
+  ) => {
+    const { detectOutboundNotificationLoop } = await import('../notificationLoopDetection');
+    return detectOutboundNotificationLoop({
+      tenantId: 'tenant-1',
+      emailData: buildEmailData({ from: { email: senderEmail }, to: [{ email: 'group@client.example' }], subject: SUBJECT, ...email }),
+      senderEmail,
+      providerMailboxEmail,
+      conversationToken: TOKEN,
+      now: new Date('2026-02-11T00:00:00.000Z'),
+    });
+  };
+
+  beforeEach(() => {
+    seededRows = [
+      {
+        id: 20,
+        tenant: 'tenant-1',
+        status: 'sent',
+        from_address: OUTBOUND_FROM,
+        to_addresses: ['group@client.example'],
+        entity_type: 'ticket',
+        entity_id: 'ticket-300',
+        subject: SUBJECT,
+        created_at: '2026-02-10T00:00:00.000Z',
+        reply_token_hash: replyTokenHash(TOKEN),
+      },
+    ];
+  });
+
+  it.each([
+    ['Auto-Submitted', { headers: STAMPED }, 'auto-submitted'],
+    ['an outbound From on another domain than the mailbox', { headers: STAMPED, providerMailboxEmail: 'support@example.com' }, 'auto-submitted'],
+    ['only X-Auto-Response-Suppress', { headers: { 'X-Auto-Response-Suppress': 'OOF, AutoReply' } }, 'x-auto-response-suppress'],
+    [
+      'X-Auto-Response-Suppress and Precedence: list',
+      { headers: { Precedence: 'list', 'X-Auto-Response-Suppress': 'OOF, AutoReply' } },
+      'x-auto-response-suppress',
+    ],
+  ])('suppresses with %s', async (_label, input, notificationStamp) => {
+    const result = await run(input);
+    expect(result).toMatchObject({ isLoop: true, tier: 'reply_token_ledger', matchedLogId: 20 });
+    expect(result.evidence).toMatchObject({
+      recipientMatchedLoggedSend: false,
+      recipientIndependentMatch: true,
+      notificationStamp,
+    });
+  });
+
+  it.each([
+    ['a "Re:" reply from the shared From address', { subject: `Re: ${SUBJECT}`, headers: {} }],
+    ['an unstamped message with the subject unchanged', { headers: {} }],
+    ['a group-delivered "Re:" reply', { subject: `Re: ${SUBJECT}`, headers: { Precedence: 'list' } }],
+    ['a group-delivered reply with the subject unchanged', { headers: { Precedence: 'list' } }],
+    ['Auto-Submitted: no', { headers: { 'Auto-Submitted': 'no' } }],
+    ['a stamped message with a different subject', { subject: `Automatic reply: ${SUBJECT}`, headers: STAMPED }],
+    ['a client auto-reply quoting the token', { senderEmail: 'client@client.example', headers: { 'Auto-Submitted': 'auto-replied' } }],
+  ])('does not suppress %s', async (_label, input) => {
+    const result = await run(input);
+    expect(result.isLoop).toBe(false);
+    expect(result.evidence).toMatchObject({ tokenHashMatched: true, recipientIndependentMatch: false });
+  });
+});
+
+describe('detectThreadHeaderSelfAutomatedLoop', () => {
+  const ticketLog = (overrides: Partial<FakeLogRow> = {}): FakeLogRow => ({
+    id: 10,
+    tenant: 'tenant-1',
+    status: 'sent',
+    from_address: 'support@msp.test',
+    to_addresses: ['queue-dl@msp.test'],
+    entity_type: 'ticket',
+    entity_id: 'ticket-1',
+    subject: 'New Ticket: TK-1',
+    created_at: '2026-02-10T00:00:00.000Z',
+    reply_token_hash: null,
+    ...overrides,
+  });
+  const automatedHeaders = { 'auto-submitted': 'auto-generated' };
+  const run = async (emailOverrides: Partial<EmailMessageDetails>, senderEmail: string | null = 'support@msp.test', ticketId = 'ticket-1') => {
+    const { detectThreadHeaderSelfAutomatedLoop } = await import('../notificationLoopDetection');
+    return detectThreadHeaderSelfAutomatedLoop({
+      tenantId: 'tenant-1',
+      ticketId,
+      emailData: buildEmailData({ from: { email: 'support@msp.test' }, ...emailOverrides }),
+      senderEmail,
+    });
+  };
+
+  beforeEach(() => {
+    seededRows = [];
+  });
+
+  it('flags an automated message from an address that sent notifications for this ticket', async () => {
+    seededRows = [ticketLog()];
+    const result = await run({ headers: automatedHeaders });
+    expect(result.isLoop).toBe(true);
+    expect(result.tier).toBe('thread_header_self_automated');
+    expect(result.matchedEntityId).toBe('ticket-1');
+  });
+
+  it('does not flag a human reply from the same address (no automated signal), without querying the ledger', async () => {
+    seededRows = [ticketLog()];
+    const result = await run({ subject: 'Re: New Ticket: TK-1' });
+    expect(result.isLoop).toBe(false);
+    expect(result.evidence.fallbackLookupAttempted).toBe(false);
+  });
+
+  it('does not flag an automated message (e.g. out-of-office) from an address we never sent this ticket from', async () => {
+    seededRows = [ticketLog({ from_address: 'other-sender@msp.test' })];
+    expect((await run({ headers: automatedHeaders })).isLoop).toBe(false);
+  });
+
+  it('does not use a send for a different ticket or another tenant', async () => {
+    seededRows = [ticketLog({ entity_id: 'ticket-2' }), ticketLog({ id: 11, tenant: 'tenant-2' })];
+    expect((await run({ headers: automatedHeaders })).isLoop).toBe(false);
+  });
+
+  it('does not flag when the sender is unknown', async () => {
+    seededRows = [ticketLog()];
+    expect((await run({ headers: automatedHeaders }, null)).isLoop).toBe(false);
   });
 });

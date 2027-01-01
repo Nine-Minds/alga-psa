@@ -22,7 +22,11 @@ import { writeAgentAudit } from './agentAudit';
 import { resolvePublicBaseUrl, resolveInternalBaseUrl } from './baseUrl';
 import { looksLikeAlgaToken, verifyAccessToken } from './oauth/tokens';
 import { isGrantActive } from './oauth/grants';
+import { discoverResult, serverCapabilities } from './events/capabilities';
+import type { McpEventsOwner } from './events/owner';
+import { shouldAdvertiseEvents } from './events/settings';
 import { mintUserSessionKey } from './oauth/userSession';
+import { isApiCredentialsRefusedError } from '@alga-psa/authorization/subject/principalKind';
 
 // Minimal Streamable-HTTP MCP server. Handles JSON-RPC over POST with single
 // application/json responses (sufficient for initialize / tools/list /
@@ -34,6 +38,7 @@ import { mintUserSessionKey } from './oauth/userSession';
 // through the authorization kernel (see docs/plans/.../design.md §10).
 
 const PROTOCOL_VERSION = '2025-06-18';
+const SERVER_INFO = { name: 'alga-psa', version: '0.1.0' };
 
 interface JsonRpcMessage {
   jsonrpc?: string;
@@ -49,7 +54,12 @@ interface DispatchCtx {
   // When set, this is an agent session — tool calls are attributed + audited.
   agentId?: string;
   tenant?: string;
+  owner: McpEventsOwner;
+  protocolVersionHeader: string | null;
 }
+
+/** Header that makes a service-principal key act as a named user (PRD R5). */
+const ACT_AS_HEADER = 'x-alga-act-as';
 
 interface ToolOutcome {
   content: Array<{ type: 'text'; text: string }>;
@@ -85,8 +95,10 @@ async function selfFetch(
   path: string,
   init: RequestInit,
   apiKey: string,
+  actAsUserId?: string | null,
 ): Promise<{ status: number; ok: boolean; data: unknown }> {
   const headers: Record<string, string> = { ...(init.headers as Record<string, string>), 'x-api-key': apiKey };
+  if (actAsUserId) headers[ACT_AS_HEADER] = actAsUserId;
   const res = await fetch(`${baseUrl}${path}`, { ...init, headers });
   const text = await res.text().catch(() => '');
   let data: unknown = text;
@@ -98,6 +110,32 @@ async function selfFetch(
     }
   }
   return { status: res.status, ok: res.ok, data };
+}
+
+/** Only agent sessions may delegate; a plain API key never forwards the header. */
+function actAsFromArgs(args: Record<string, unknown>, ctx: DispatchCtx): string | null {
+  if (!ctx.agentId) return null;
+  const value = args.act_as_user_id;
+  return typeof value === 'string' && value.trim() ? value.trim() : null;
+}
+
+/** Adds the optional `actAsUserId` argument to the call tool, for agent sessions only. */
+function withActAsArgument<T extends { name: string }>(tools: T[]): T[] {
+  return tools.map((tool) => {
+    if (tool.name !== CALL_API_ENDPOINT_TOOL) return tool;
+    const t = tool as unknown as { description?: string; inputSchema?: { properties?: Record<string, unknown> } };
+    return {
+      ...tool,
+      description: `${t.description ?? ''} Optional "act_as_user_id": run the call as that internal user (their permissions intersected with this agent's) when the agent is allowed to act as users. Human-owned work (time entries, approvals, public comments, bookings) without it fails with ACT_AS_REQUIRED.`.trim(),
+      inputSchema: {
+        ...t.inputSchema,
+        properties: {
+          ...(t.inputSchema?.properties ?? {}),
+          act_as_user_id: { type: 'string', description: 'User id to act as. Requires act-as to be enabled for this agent.' },
+        },
+      },
+    } as T;
+  });
 }
 
 async function dispatchTool(name: string, args: Record<string, unknown>, ctx: DispatchCtx): Promise<ToolOutcome> {
@@ -115,7 +153,7 @@ async function dispatchTool(name: string, args: Record<string, unknown>, ctx: Di
     if (args.limit !== undefined && args.limit !== null) params.set('limit', String(args.limit));
     if (args.cursor) params.set('cursor', String(args.cursor));
     if (args.sort) params.set('sort', String(args.sort));
-    const r = await selfFetch(ctx.baseUrl, `/api/v1/search?${params.toString()}`, { method: 'GET' }, ctx.apiKey);
+    const r = await selfFetch(ctx.baseUrl, `/api/v1/search?${params.toString()}`, { method: 'GET' }, ctx.apiKey, actAsFromArgs(args, ctx));
     return { content: textContent(r.data), isError: !r.ok, statusCode: r.status };
   }
 
@@ -134,7 +172,7 @@ async function dispatchTool(name: string, args: Record<string, unknown>, ctx: Di
       (init.headers as Record<string, string>)['content-type'] = 'application/json';
       init.body = built.body;
     }
-    const r = await selfFetch(ctx.baseUrl, path, init, ctx.apiKey);
+    const r = await selfFetch(ctx.baseUrl, path, init, ctx.apiKey, actAsFromArgs(args, ctx));
     return { content: textContent({ status: r.status, ok: r.ok, data: r.data }), isError: !r.ok, statusCode: r.status };
   }
 
@@ -166,8 +204,8 @@ async function handleOne(m: JsonRpcMessage, ctx: DispatchCtx): Promise<object | 
     case 'initialize':
       return rpcResult(id, {
         protocolVersion: (m.params?.protocolVersion as string) ?? PROTOCOL_VERSION,
-        capabilities: { tools: {} },
-        serverInfo: { name: 'alga-psa', version: '0.1.0' },
+        capabilities: serverCapabilities(await shouldAdvertiseEvents(ctx.owner.tenant)),
+        serverInfo: SERVER_INFO,
         instructions: MCP_SERVER_INSTRUCTIONS,
       });
     case 'notifications/initialized':
@@ -176,7 +214,7 @@ async function handleOne(m: JsonRpcMessage, ctx: DispatchCtx): Promise<object | 
     case 'ping':
       return rpcResult(id, {});
     case 'tools/list':
-      return rpcResult(id, { tools: buildMetaToolDefinitions({ edition: 'ce' }) });
+      return rpcResult(id, { tools: withActAsArgument(buildMetaToolDefinitions({ edition: 'ce' })) });
     case 'tools/call': {
       const name = (m.params?.name as string) ?? '';
       const args = (m.params?.arguments as Record<string, unknown>) ?? {};
@@ -203,6 +241,7 @@ async function handleOne(m: JsonRpcMessage, ctx: DispatchCtx): Promise<object | 
             agentId: ctx.agentId,
             tool: name,
             arguments: redactToolArguments(name, args),
+            actAsUserId: actAsFromArgs(args, ctx),
             ok: !out.isError,
             statusCode: out.statusCode ?? null,
             decision,
@@ -214,6 +253,18 @@ async function handleOne(m: JsonRpcMessage, ctx: DispatchCtx): Promise<object | 
       }
       return rpcResult(id, out);
     }
+    case 'server/discover':
+      // Answered only with events on: it moves dual-era clients to protocol 2026-07-28, tools included.
+      return await shouldAdvertiseEvents(ctx.owner.tenant)
+        ? rpcResult(id, discoverResult(SERVER_INFO, MCP_SERVER_INSTRUCTIONS))
+        : rpcError(id, -32601, `Method not found: ${m.method}`);
+    case 'events/list':
+    case 'events/subscribe':
+    case 'events/unsubscribe': {
+      // Loaded on demand: tool traffic does not need the authorization and webhook modules.
+      const { handleEventsRpc } = await import('./events/rpc');
+      return { jsonrpc: '2.0', id, ...(await handleEventsRpc(ctx.owner, m.method, m.params, ctx.protocolVersionHeader)) };
+    }
     default:
       return rpcError(id, -32601, `Method not found: ${m?.method}`);
   }
@@ -223,6 +274,8 @@ interface ResolvedAuth {
   apiKey: string;
   agentId?: string;
   tenant?: string;
+  /** Who is calling, by the credential that outlives this request. */
+  owner: McpEventsOwner;
 }
 
 /**
@@ -248,8 +301,25 @@ async function resolveAuth(
     if (!(await isGrantActive(claims.grantId))) {
       return { ok: false, status: 401, error: 'Authorization was revoked', wwwAuthenticate: true };
     }
-    const sessionKey = await mintUserSessionKey({ tenant: claims.tenant, userId: claims.userId });
-    return { ok: true, auth: { apiKey: sessionKey, tenant: claims.tenant } };
+    let sessionKey: string;
+    try {
+      sessionKey = await mintUserSessionKey({ tenant: claims.tenant, userId: claims.userId });
+    } catch (error) {
+      // A principal kind that holds no API credentials (a seat technician) has no MCP access, whatever grant
+      // it holds. Refused here, before any tool is dispatched.
+      if (isApiCredentialsRefusedError(error)) return { ok: false, status: 403, error: error.message };
+      throw error;
+    }
+    return {
+      ok: true,
+      auth: {
+        apiKey: sessionKey,
+        tenant: claims.tenant,
+        owner: {
+          tenant: claims.tenant, ownerKind: 'mcp_user', ownerUserId: claims.userId, ownerConnectionId: claims.grantId,
+        },
+      },
+    };
   }
 
   // (2) IdP-delegated agent JWT (legacy/unattended path — unchanged).
@@ -259,19 +329,58 @@ async function resolveAuth(
     // negative narrowing of a boolean-discriminated union doesn't narrow there.
     if (res.ok === false) return { ok: false, status: res.status, error: res.error };
     const { resolved } = res.ctx;
-    const sessionKey = await mintAgentSessionKey({
-      tenant: resolved.tenant,
-      agentId: resolved.agent.agent_id,
-      backingUserId: resolved.backingUserId as string,
-    });
-    return { ok: true, auth: { apiKey: sessionKey, agentId: resolved.agent.agent_id, tenant: resolved.tenant } };
+    let sessionKey: string;
+    try {
+      sessionKey = await mintAgentSessionKey({
+        tenant: resolved.tenant,
+        agentId: resolved.agent.agent_id,
+        backingUserId: resolved.backingUserId as string,
+      });
+    } catch (error) {
+      // A valid IdP token can outlive the tenant's Pro entitlement. Report the
+      // expected denial at the authentication boundary, before any dispatch.
+      if (error instanceof Error && 'code' in error && error.code === 'TIER_ACCESS_DENIED') {
+        return { ok: false, status: 403, error: error.message };
+      }
+      // Name/code match, not instanceof: the class may cross a module seam.
+      const err = error as { name?: string; message?: string };
+      if ((err as { name?: string }).name === 'AgentInactiveError') {
+        return { ok: false, status: 403, error: err.message ?? 'Agent is inactive' };
+      }
+      throw error;
+    }
+    return {
+      ok: true,
+      auth: {
+        apiKey: sessionKey,
+        agentId: resolved.agent.agent_id,
+        tenant: resolved.tenant,
+        owner: {
+          tenant: resolved.tenant,
+          ownerKind: 'mcp_agent',
+          ownerUserId: resolved.backingUserId as string,
+          ownerConnectionId: resolved.agent.agent_id,
+        },
+      },
+    };
   }
 
   const apiKey = xApiKey ?? bearer;
   if (!apiKey) return { ok: false, status: 401, error: 'Authentication required', wwwAuthenticate: true };
   const keyRecord = await ApiKeyServiceForApi.validateApiKeyAnyTenant(apiKey);
   if (!keyRecord) return { ok: false, status: 401, error: 'Invalid or expired API key' };
-  return { ok: true, auth: { apiKey } };
+  return {
+    ok: true,
+    auth: {
+      apiKey,
+      owner: {
+        tenant: keyRecord.tenant,
+        ownerKind: 'mcp_api_key',
+        ownerUserId: keyRecord.user_id,
+        ownerConnectionId: keyRecord.api_key_id,
+      },
+    },
+  };
 }
 
 export async function handleMcpJsonRpc(req: NextRequest): Promise<NextResponse> {
@@ -305,6 +414,8 @@ export async function handleMcpJsonRpc(req: NextRequest): Promise<NextResponse> 
     baseUrl: resolveInternalBaseUrl(),
     agentId: auth.agentId,
     tenant: auth.tenant,
+    owner: auth.owner,
+    protocolVersionHeader: req.headers.get('mcp-protocol-version'),
   };
 
   const responses: object[] = [];

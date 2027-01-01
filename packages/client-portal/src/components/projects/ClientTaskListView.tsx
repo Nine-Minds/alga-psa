@@ -2,7 +2,9 @@
 // TODO: Hook return type issues with useResponsiveColumns
 'use client';
 
-import React, { useState, useMemo, useEffect } from 'react';
+import RichTextViewer from '@alga-psa/ui/editor/RichTextViewer';
+
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { format } from 'date-fns';
 import { getDateFnsLocale } from '@alga-psa/ui';
@@ -19,6 +21,7 @@ import {
 import { Tooltip } from '@alga-psa/ui/components/Tooltip';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import TaskDocumentUpload from './TaskDocumentUpload';
+import { RequesterTaskConversation } from './RequesterTaskConversation';
 import Spinner from '@alga-psa/ui/components/Spinner';
 import UserAvatar from '@alga-psa/ui/components/UserAvatar';
 import TeamAvatar from '@alga-psa/ui/components/TeamAvatar';
@@ -80,11 +83,14 @@ interface TaskDependency {
 }
 
 interface ClientTaskListViewProps {
+  projectId: string;
   phases: Phase[];
   tasks: Task[];
   config: IClientPortalConfig;
   loading?: boolean;
   taskDependencies?: { [taskId: string]: { predecessors: TaskDependency[]; successors: TaskDependency[] } };
+  /** A taskId already authorized by ProjectDetailView's requester shared-work lookup. */
+  linkedTaskId?: string | null;
 }
 
 // Progress bar component
@@ -100,11 +106,13 @@ function ProgressBar({ percentage }: { percentage: number }) {
 }
 
 export default function ClientTaskListView({
+  projectId,
   phases,
   tasks,
   config,
   loading = false,
-  taskDependencies
+  taskDependencies,
+  linkedTaskId = null
 }: ClientTaskListViewProps) {
   const { t, i18n } = useTranslation('features/projects');
   const dateLocale = getDateFnsLocale(i18n.language);
@@ -112,6 +120,7 @@ export default function ClientTaskListView({
     new Set(phases.map(p => p.phase_id))
   );
   const [expandedStatuses, setExpandedStatuses] = useState<Set<string>>(new Set());
+  const expandedLinkedTaskRef = useRef<string | null>(null);
 
   const showPhases = config.show_phases ?? false;
   const showTasks = config.show_tasks ?? false;
@@ -201,6 +210,8 @@ export default function ClientTaskListView({
     return cols;
   }, [visibleFields, showDependencies, allowUploads, isResponsiveColumnVisible]);
 
+  const unknownStatusLabel = t('projectList.statusUnknown', { defaultValue: 'Unknown' });
+
   // Group tasks by phase and status
   const phaseGroups = useMemo(() => {
     return phases.map(phase => {
@@ -210,7 +221,7 @@ export default function ClientTaskListView({
       const statusMap = new Map<string, StatusGroup>();
 
       phaseTasks.forEach(task => {
-        const statusName = task.custom_name || task.status_name || 'Unknown';
+        const statusName = task.custom_name || task.status_name || unknownStatusLabel;
         if (!statusMap.has(statusName)) {
           statusMap.set(statusName, {
             project_status_mapping_id: task.project_status_mapping_id,
@@ -229,7 +240,7 @@ export default function ClientTaskListView({
         totalTasks: phaseTasks.length
       };
     });
-  }, [phases, tasks]);
+  }, [phases, tasks, unknownStatusLabel]);
 
   // Auto-expand statuses that have tasks
   useEffect(() => {
@@ -244,6 +255,21 @@ export default function ClientTaskListView({
     });
     setExpandedStatuses(statusesWithTasks);
   }, [phaseGroups]);
+
+  // Consume an eligible deep link once its task has a phase and status group. This is a
+  // one-shot expansion so later user collapse choices are not overridden by rerenders.
+  useEffect(() => {
+    if (!linkedTaskId || expandedLinkedTaskRef.current === linkedTaskId) return;
+    const containingGroup = phaseGroups.find(group => group.statusGroups.some(statusGroup =>
+      statusGroup.tasks.some(task => task.task_id === linkedTaskId)));
+    const taskStatusGroup = containingGroup?.statusGroups.find(statusGroup =>
+      statusGroup.tasks.some(task => task.task_id === linkedTaskId));
+    if (!containingGroup || !taskStatusGroup) return;
+
+    expandedLinkedTaskRef.current = linkedTaskId;
+    setExpandedPhases(previous => new Set(previous).add(containingGroup.phase.phase_id));
+    setExpandedStatuses(previous => new Set(previous).add(`${containingGroup.phase.phase_id}:${taskStatusGroup.status_name}`));
+  }, [linkedTaskId, phaseGroups]);
 
   const togglePhase = (phaseId: string) => {
     setExpandedPhases(prev => {
@@ -272,7 +298,7 @@ export default function ClientTaskListView({
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center py-12">
+      <div className="flex items-center justify-center py-empty">
         <Spinner size="lg" />
       </div>
     );
@@ -280,7 +306,7 @@ export default function ClientTaskListView({
 
   if (phases.length === 0 && tasks.length === 0) {
     return (
-      <div className="text-center py-8 text-gray-500">
+      <div className="text-center py-empty text-gray-500">
         {showTasks
           ? t('tasks.noTasks', 'No tasks to display')
           : t('phases.noPhases', 'No phases to display')}
@@ -312,49 +338,49 @@ export default function ClientTaskListView({
           </colgroup>
           <thead className="bg-white border-b border-gray-200">
             <tr>
-              <th className="px-3 py-3" />
+              <th className="px-3 py-list-row" />
               {shouldShowColumn('task_name') && (
-                <th className="px-3 py-3 text-left text-xs font-medium text-gray-500">
+                <th className="px-3 py-list-row text-left text-xs font-medium text-gray-500">
                   {t('tasks.taskName')}
                 </th>
               )}
               {shouldShowColumn('dependencies') && (
-                <th className="px-3 py-3 text-left text-xs font-medium text-gray-500">
+                <th className="px-3 py-list-row text-left text-xs font-medium text-gray-500">
                   {t('tasks.dependencies')}
                 </th>
               )}
               {shouldShowColumn('checklist_progress') && (
-                <th className="px-3 py-3 text-left text-xs font-medium text-gray-500">
+                <th className="px-3 py-list-row text-left text-xs font-medium text-gray-500">
                   {t('tasks.checklist')}
                 </th>
               )}
               {shouldShowColumn('assigned_to') && (
-                <th className="px-3 py-3 text-left text-xs font-medium text-gray-500">
+                <th className="px-3 py-list-row text-left text-xs font-medium text-gray-500">
                   {t('tasks.assignee')}
                 </th>
               )}
               {shouldShowColumn('estimated_hours') && (
-                <th className="px-3 py-3 text-left text-xs font-medium text-gray-500">
+                <th className="px-3 py-list-row text-left text-xs font-medium text-gray-500">
                   {t('tasks.estHours')}
                 </th>
               )}
               {shouldShowColumn('actual_hours') && (
-                <th className="px-3 py-3 text-left text-xs font-medium text-gray-500">
+                <th className="px-3 py-list-row text-left text-xs font-medium text-gray-500">
                   {t('tasks.hoursLogged')}
                 </th>
               )}
               {shouldShowColumn('start_date') && (
-                <th className="px-3 py-3 text-left text-xs font-medium text-gray-500">
-                  {t('tasks.startDate', 'Start Date')}
+                <th className="px-3 py-list-row text-left text-xs font-medium text-gray-500">
+                  {t('tasks.startDate', 'Start date')}
                 </th>
               )}
               {shouldShowColumn('due_date') && (
-                <th className="px-3 py-3 text-left text-xs font-medium text-gray-500">
+                <th className="px-3 py-list-row text-left text-xs font-medium text-gray-500">
                   {t('tasks.dueDate')}
                 </th>
               )}
               {shouldShowColumn('document_uploads') && (
-                <th className="px-3 py-3 text-left text-xs font-medium text-gray-500">
+                <th className="px-3 py-list-row text-left text-xs font-medium text-gray-500">
                   {t('tasks.attachments')}
                 </th>
               )}
@@ -375,8 +401,8 @@ export default function ClientTaskListView({
                 className="bg-white hover:bg-gray-50 cursor-pointer transition-colors"
                 onClick={() => togglePhase(phase.phase_id)}
               >
-                <div className="px-3 py-3">
-                  <div className="flex items-start gap-2">
+                <div className="p-tile">
+                  <div className="flex items-start gap-toolbar">
                     <div className="pt-0.5 text-gray-400">
                       {isPhaseExpanded ? (
                         <ChevronDown className="h-5 w-5" />
@@ -385,13 +411,17 @@ export default function ClientTaskListView({
                       )}
                     </div>
                     <div className="flex-1 min-w-0">
-                      <div className="flex items-center justify-between gap-4">
+                      <div className="flex items-center justify-between gap-block">
                         <div className="flex-1 min-w-0">
-                          <div className="flex items-center gap-2 flex-wrap">
+                          <div className="flex items-center gap-toolbar flex-wrap">
                             <span className="text-base font-semibold text-gray-900">{phase.phase_name}</span>
                             {showTasks && (
                               <span className="chip-primary inline-flex items-center px-2 py-0.5 rounded text-xs font-medium">
-                                {totalTasks} {totalTasks === 1 ? t('task', 'task') : t('tasks.title', 'tasks').toLowerCase()}
+                                {t('phases.taskCount', {
+                                  count: totalTasks,
+                                  defaultValue_one: '{{count}} task',
+                                  defaultValue_other: '{{count}} tasks',
+                                })}
                               </span>
                             )}
                           </div>
@@ -403,17 +433,17 @@ export default function ClientTaskListView({
 
                           {/* Phase dates - always show if available */}
                           {(phase.start_date || phase.end_date) && (
-                            <div className="flex items-center gap-4 mt-2 text-sm text-gray-500">
+                            <div className="flex items-center gap-block mt-fact text-sm text-gray-500">
                               {phase.start_date && (
                                 <span className="flex items-center gap-1">
                                   <Calendar className="w-3.5 h-3.5" />
-                                  {t('startDate', 'Start')}: {format(new Date(phase.start_date), 'PP', { locale: dateLocale })}
+                                  {t('startDate', 'Start date')}: {format(new Date(phase.start_date), 'PP', { locale: dateLocale })}
                                 </span>
                               )}
                               {phase.end_date && (
                                 <span className="flex items-center gap-1">
                                   <Calendar className="w-3.5 h-3.5" />
-                                  {t('endDate', 'End')}: {format(new Date(phase.end_date), 'PP', { locale: dateLocale })}
+                                  {t('endDate', 'End date')}: {format(new Date(phase.end_date), 'PP', { locale: dateLocale })}
                                 </span>
                               )}
                             </div>
@@ -422,7 +452,7 @@ export default function ClientTaskListView({
 
                         {/* Completion percentage */}
                         {showPhaseCompletion && phase.completion_percentage !== undefined && (
-                          <div className="flex items-center gap-3 flex-shrink-0">
+                          <div className="flex items-center gap-toolbar flex-shrink-0">
                             <ProgressBar percentage={phase.completion_percentage} />
                             <div className="text-right min-w-[60px]">
                               <span className="text-lg font-bold text-[rgb(var(--color-primary-600))]">
@@ -455,7 +485,7 @@ export default function ClientTaskListView({
                           className="bg-gray-50 hover:bg-gray-100 cursor-pointer transition-colors py-2 px-3"
                           onClick={() => toggleStatus(phase.phase_id, statusGroup.status_name)}
                         >
-                          <div className="flex items-center gap-2 pl-6">
+                          <div className="flex items-center gap-toolbar pl-6">
                             {isStatusExpanded ? (
                               <ChevronDown className="h-4 w-4 text-gray-400" />
                             ) : (
@@ -495,14 +525,15 @@ export default function ClientTaskListView({
                                   key={task.task_id}
                                   className={`${index % 2 === 0 ? 'bg-gray-50' : 'bg-white'} hover:bg-primary/10 transition-colors`}
                                 >
-                                  <td className="px-3 py-3" />
+                                  <td className="px-3 py-list-row" />
 
                                   {/* Task Name */}
                                   {shouldShowColumn('task_name') && (
-                                    <td className="px-3 py-3 text-sm text-gray-700">
+                                    <td className="px-3 py-list-row text-sm text-gray-700">
                                       <div className="pl-6 truncate">
-                                        <div className="flex items-center gap-2">
+                                        <div className="flex items-center gap-toolbar">
                                           <span className="font-medium text-gray-900">{task.task_name}</span>
+                                          <RequesterTaskConversation projectId={projectId} taskId={task.task_id} />
                                           {visibleFields.includes('priority') && task.priority_name && (
                                             <Tooltip content={`${t('tasks.priorityLevel', 'Priority level')}: ${task.priority_name}`}>
                                               <div
@@ -513,7 +544,7 @@ export default function ClientTaskListView({
                                           )}
                                         </div>
                                         {visibleFields.includes('description') && task.description && (
-                                          <p className="text-xs text-gray-500 mt-0.5 line-clamp-1">{task.description}</p>
+                                          <RichTextViewer className="text-xs text-gray-500 mt-0.5 line-clamp-1" content={task.description} />
                                         )}
                                       </div>
                                     </td>
@@ -521,7 +552,7 @@ export default function ClientTaskListView({
 
                                   {/* Dependencies */}
                                   {shouldShowColumn('dependencies') && (
-                                    <td className="px-3 py-3 text-sm text-gray-700">
+                                    <td className="px-3 py-list-row text-sm text-gray-700">
                                       {(() => {
                                         const deps = taskDependencies?.[task.task_id];
                                         if (!deps || (deps.predecessors.length === 0 && deps.successors.length === 0)) {
@@ -536,7 +567,7 @@ export default function ClientTaskListView({
                                               <div className="text-xs space-y-2">
                                                 {deps.predecessors.length > 0 && (
                                                   <div>
-                                                    <div className="font-medium text-gray-300 mb-1">{t('dependencies.dependsOn', 'Depends on')}:</div>
+                                                    <div className="font-medium text-gray-300 mb-label">{t('dependencies.dependsOn', 'Depends on')}:</div>
                                                     {deps.predecessors.map((d, i) => {
                                                       const isBlocking = d.dependency_type === 'blocks' || d.dependency_type === 'blocked_by';
                                                       return (
@@ -552,7 +583,7 @@ export default function ClientTaskListView({
                                                 )}
                                                 {deps.successors.length > 0 && (
                                                   <div>
-                                                    <div className="font-medium text-gray-300 mb-1">{t('dependencies.blocks', 'Blocks')}:</div>
+                                                    <div className="font-medium text-gray-300 mb-label">{t('dependencies.blocks', 'Blocks')}:</div>
                                                     {deps.successors.map((d, i) => {
                                                       const isBlocking = d.dependency_type === 'blocks' || d.dependency_type === 'blocked_by';
                                                       return (
@@ -581,13 +612,13 @@ export default function ClientTaskListView({
 
                                   {/* Checklist Progress */}
                                   {shouldShowColumn('checklist_progress') && (
-                                    <td className="px-3 py-3 text-sm text-gray-700">
+                                    <td className="px-3 py-list-row text-sm text-gray-700">
                                       {task.checklist_total != null && task.checklist_total > 0 && (
                                         <Tooltip
                                           content={
                                             task.checklist_items && task.checklist_items.length > 0 ? (
-                                              <div className="text-xs space-y-1 max-w-xs">
-                                                <div className="font-medium text-gray-300 mb-1">{t('tasks.checklistItems', 'Checklist Items')}:</div>
+                                              <div className="text-xs space-y-fact max-w-xs">
+                                                <div className="font-medium text-gray-300 mb-label">{t('tasks.checklistItems', 'Checklist items')}:</div>
                                                 {task.checklist_items.map((item: { item_name: string; completed: boolean }, i: number) => (
                                                   <div key={i} className="flex items-center gap-1.5">
                                                     <CheckSquare className={`h-3 w-3 ${item.completed ? 'text-green-400' : 'text-gray-400'}`} />
@@ -611,8 +642,8 @@ export default function ClientTaskListView({
 
                                   {/* Assignee */}
                                   {shouldShowColumn('assigned_to') && (
-                                    <td className="px-3 py-3 text-sm text-gray-700">
-                                      <div className="flex items-center gap-2 min-w-0">
+                                    <td className="px-3 py-list-row text-sm text-gray-700">
+                                      <div className="flex items-center gap-toolbar min-w-0">
                                         {task.assigned_to_name && task.assigned_to_id ? (
                                           <UserAvatar
                                             userId={task.assigned_to_id}
@@ -643,10 +674,10 @@ export default function ClientTaskListView({
                                         {task.additional_agents && task.additional_agents.length > 0 && (
                                           <Tooltip
                                             content={
-                                              <div className="text-xs space-y-1.5">
-                                                <div className="font-medium text-gray-300 mb-1">{t('tasks.additionalAgents', 'Additional Agents')}:</div>
+                                              <div className="text-xs space-y-fact">
+                                                <div className="font-medium text-gray-300 mb-label">{t('tasks.additionalAgents', 'Additional agents')}:</div>
                                                 {task.additional_agents.map((agent, i) => (
-                                                  <div key={i} className="flex items-center gap-2">
+                                                  <div key={i} className="flex items-center gap-toolbar">
                                                     <UserAvatar
                                                       userId={agent.user_id}
                                                       userName={agent.user_name}
@@ -679,35 +710,35 @@ export default function ClientTaskListView({
 
                                   {/* Estimated Hours */}
                                   {shouldShowColumn('estimated_hours') && (
-                                    <td className="px-3 py-3 text-sm text-gray-700">
+                                    <td className="px-3 py-list-row text-sm text-gray-700">
                                       {task.estimated_hours != null && (task.estimated_hours / 60).toFixed(1)}
                                     </td>
                                   )}
 
                                   {/* Actual Hours */}
                                   {shouldShowColumn('actual_hours') && (
-                                    <td className="px-3 py-3 text-sm text-gray-700">
+                                    <td className="px-3 py-list-row text-sm text-gray-700">
                                       {task.actual_hours != null && (task.actual_hours / 60).toFixed(1)}
                                     </td>
                                   )}
 
                                   {/* Start Date */}
                                   {shouldShowColumn('start_date') && (
-                                    <td className="px-3 py-3 text-sm text-gray-700">
+                                    <td className="px-3 py-list-row text-sm text-gray-700">
                                       {task.start_date && format(new Date(task.start_date), 'PP', { locale: dateLocale })}
                                     </td>
                                   )}
 
                                   {/* Due Date */}
                                   {shouldShowColumn('due_date') && (
-                                    <td className="px-3 py-3 text-sm text-gray-700">
+                                    <td className="px-3 py-list-row text-sm text-gray-700">
                                       {task.due_date && format(new Date(task.due_date), 'PP', { locale: dateLocale })}
                                     </td>
                                   )}
 
                                   {/* Document Upload */}
                                   {shouldShowColumn('document_uploads') && (
-                                    <td className="px-3 py-3 text-sm text-gray-700">
+                                    <td className="px-3 py-list-row text-sm text-gray-700">
                                       <TaskDocumentUpload taskId={task.task_id} compact />
                                     </td>
                                   )}
@@ -724,8 +755,8 @@ export default function ClientTaskListView({
 
               {/* Empty state for phase */}
               {showTasks && isPhaseExpanded && totalTasks === 0 && (
-                <div className="py-4 text-center text-sm text-gray-400 bg-gray-50">
-                  {t('tasks.noTasks', 'No tasks in this phase')}
+                <div className="p-empty text-center text-sm text-gray-400 bg-gray-50">
+                  {t('tasks.noTasks', 'No tasks to display')}
                 </div>
               )}
             </div>

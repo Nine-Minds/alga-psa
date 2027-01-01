@@ -236,7 +236,7 @@ export function registerTeamsWorkflowActionsV2(): void {
       icon: 'teams'
     },
     handler: async (input, ctx) => {
-      const { tenantId, knex } = await requireTeamsIntegration(ctx);
+      const { tenantId, knex, context } = await requireTeamsIntegration(ctx);
 
       const microsoftUserId = await resolveMicrosoftAccountId(knex, tenantId, input.user_id);
       if (!microsoftUserId) {
@@ -258,6 +258,8 @@ export function registerTeamsWorkflowActionsV2(): void {
 
       const support = await loadTeamsRuntimeSupport();
       await support.sendConversationMessage({
+        tenantId,
+        context,
         serviceUrl: reference.serviceUrl,
         conversationId: reference.conversationId,
         text: input.message
@@ -288,7 +290,7 @@ export function registerTeamsWorkflowActionsV2(): void {
       icon: 'teams'
     },
     handler: async (input, ctx) => {
-      const { tenantId, knex } = await requireTeamsIntegration(ctx);
+      const { tenantId, knex, context } = await requireTeamsIntegration(ctx);
 
       const serviceUrl = await getAnyTenantServiceUrl(knex, tenantId);
       if (!serviceUrl) {
@@ -303,6 +305,8 @@ export function registerTeamsWorkflowActionsV2(): void {
       const support = await loadTeamsRuntimeSupport();
       try {
         const result = await support.createChannelConversation({
+          tenantId,
+          context,
           serviceUrl,
           channelId: input.channel_id,
           text: input.message

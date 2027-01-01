@@ -20,28 +20,16 @@ import {
 import { 
   ApiKeyServiceForApi 
 } from '../../services/apiKeyServiceForApi';
+import { hasApiContextPermission } from '../middleware/apiContextPermission';
 import { findUserByIdForApi } from '@alga-psa/users/actions';
-import { 
-  runWithTenant 
-} from '../../db';
+import { runWithApiContext } from '../middleware/apiWriteOrigin';
 import { 
   getConnection 
 } from '../../db/db';
 import { 
   hasPermission 
 } from '../../auth/rbac';
-import {
-  assertInternalApiUser,
-  ApiRequest,
-  AuthenticatedApiRequest,
-  UnauthorizedError,
-  ForbiddenError,
-  NotFoundError,
-  ValidationError,
-  createSuccessResponse,
-  createPaginatedResponse,
-  handleApiError
-} from '../middleware/apiMiddleware';
+import { ApiRequest, AuthenticatedApiRequest, ForbiddenError, NotFoundError, NotImplementedError, UnauthorizedError, ValidationError, buildAuthenticatedApiContext, createPaginatedResponse, createSuccessResponse, handleApiError } from '../middleware/apiMiddleware';
 import { ZodError } from 'zod';
 
 export class ApiTeamController extends ApiBaseController {
@@ -98,14 +86,13 @@ export class ApiTeamController extends ApiBaseController {
         }
 
         // Get user
-        const user = await findUserByIdForApi(keyRecord.user_id, tenantId!);
-
-        assertInternalApiUser(user);
+        const apiAuthContext = await buildAuthenticatedApiContext(keyRecord, req);
+    const user = apiAuthContext.user;
 
         // Check permissions
         const db = await getConnection(tenantId!);
-        const hasReadPermission = await hasPermission(
-          user,
+        const hasReadPermission = await hasApiContextPermission(
+          apiAuthContext,
           'team',
           'read',
           db
@@ -146,7 +133,7 @@ export class ApiTeamController extends ApiBaseController {
         };
 
         // Execute search within tenant context
-        const results = await runWithTenant(tenantId!, async () => {
+        const results = await runWithApiContext(apiAuthContext, async () => {
           return await this.teamService.searchTeams(searchFilters, {
             userId: user.user_id,
             user,
@@ -198,14 +185,13 @@ export class ApiTeamController extends ApiBaseController {
         }
 
         // Get user
-        const user = await findUserByIdForApi(keyRecord.user_id, tenantId!);
-
-        assertInternalApiUser(user);
+        const apiAuthContext = await buildAuthenticatedApiContext(keyRecord, req);
+    const user = apiAuthContext.user;
 
         // Check permissions
         const db = await getConnection(tenantId!);
-        const hasReadPermission = await hasPermission(
-          user,
+        const hasReadPermission = await hasApiContextPermission(
+          apiAuthContext,
           'team',
           'read',
           db
@@ -216,7 +202,7 @@ export class ApiTeamController extends ApiBaseController {
         }
 
         // Get statistics within tenant context
-        const stats = await runWithTenant(tenantId!, async () => {
+        const stats = await runWithApiContext(apiAuthContext, async () => {
           return await this.teamService.getTeamStatistics({
             userId: user.user_id,
             user,
@@ -231,72 +217,34 @@ export class ApiTeamController extends ApiBaseController {
     };
   }
 
-  /**
-   * Get team hierarchy
-   */
-  getHierarchy() {
+  getTeamHierarchy() {
     return async (req: NextRequest): Promise<NextResponse> => {
       try {
-        // Authenticate
-        const apiKey = req.headers.get('x-api-key');
-        
-        if (!apiKey) {
-          throw new UnauthorizedError('API key required');
-        }
-
-        // Extract tenant ID
-        let tenantId = req.headers.get('x-tenant-id');
-        let keyRecord;
-
-        if (tenantId) {
-          keyRecord = await ApiKeyServiceForApi.validateApiKeyForTenant(apiKey, tenantId);
-        } else {
-          keyRecord = await ApiKeyServiceForApi.validateApiKeyAnyTenant(apiKey);
-          if (keyRecord) {
-            tenantId = keyRecord.tenant;
-          }
-        }
-        
-        if (!keyRecord) {
-          throw new UnauthorizedError('Invalid API key');
-        }
-
-        // Get user
-        const user = await findUserByIdForApi(keyRecord.user_id, tenantId!);
-
-        assertInternalApiUser(user);
-
-        // Check permissions
-        const db = await getConnection(tenantId!);
-        const hasReadPermission = await hasPermission(
-          user,
-          'team',
-          'read',
-          db
-        );
-
-        if (!hasReadPermission) {
-          throw new ForbiddenError('Permission denied: Cannot read team hierarchy');
-        }
-
-        // Get team ID from URL
-        const url = new URL(req.url);
-        const teamId = url.pathname.split('/').pop();
-        
-        if (!teamId) {
-          throw new ValidationError('Team ID is required');
-        }
-
-        // Get hierarchy within tenant context
-        const hierarchy = await runWithTenant(tenantId!, async () => {
-          return await this.teamService.getFullHierarchy(teamId, {
-            userId: user.user_id,
-            user,
-            tenant: tenantId!
-          });
+        const apiRequest = await this.authenticate(req);
+        return await this.runWithApiKeyContext(apiRequest, async () => {
+          await this.checkPermission(apiRequest, 'read');
+          const hierarchy = await this.teamService.getTeamHierarchy(apiRequest.context);
+          return createSuccessResponse(hierarchy, 200, undefined, apiRequest);
         });
+      } catch (error) {
+        return handleApiError(error);
+      }
+    };
+  }
 
-        return createSuccessResponse(hierarchy);
+  getTeamHierarchyById() {
+    return async (req: NextRequest): Promise<NextResponse> => {
+      try {
+        const apiRequest = await this.authenticate(req);
+        return await this.runWithApiKeyContext(apiRequest, async () => {
+          await this.checkPermission(apiRequest, 'read');
+          const teamId = await this.extractIdFromPath(apiRequest);
+          if (!teamId) {
+            throw new ValidationError('Team ID is required');
+          }
+          const hierarchy = await this.teamService.getFullHierarchy(teamId, apiRequest.context);
+          return createSuccessResponse(hierarchy, 200, undefined, apiRequest);
+        });
       } catch (error) {
         return handleApiError(error);
       }
@@ -334,17 +282,16 @@ export class ApiTeamController extends ApiBaseController {
         }
 
         // Get user
-        const user = await findUserByIdForApi(keyRecord.user_id, tenantId!);
-
-        assertInternalApiUser(user);
+        const apiAuthContext = await buildAuthenticatedApiContext(keyRecord, req);
+    const user = apiAuthContext.user;
 
         // Extract team ID from path
         const teamId = await this.extractIdFromPath(req);
 
         // Check permissions
         const db = await getConnection(tenantId!);
-        const hasReadPermission = await hasPermission(
-          user,
+        const hasReadPermission = await hasApiContextPermission(
+          apiAuthContext,
           'team',
           'read',
           db
@@ -355,7 +302,7 @@ export class ApiTeamController extends ApiBaseController {
         }
 
         // Get members within tenant context
-        const members = await runWithTenant(tenantId!, async () => {
+        const members = await runWithApiContext(apiAuthContext, async () => {
           return await this.teamService.getTeamMembers(teamId, {
             userId: user.user_id,
             user,
@@ -401,17 +348,16 @@ export class ApiTeamController extends ApiBaseController {
         }
 
         // Get user
-        const user = await findUserByIdForApi(keyRecord.user_id, tenantId!);
-
-        assertInternalApiUser(user);
+        const apiAuthContext = await buildAuthenticatedApiContext(keyRecord, req);
+    const user = apiAuthContext.user;
 
         // Extract team ID from path
         const teamId = await this.extractIdFromPath(req);
 
         // Check permissions
         const db = await getConnection(tenantId!);
-        const hasUpdatePermission = await hasPermission(
-          user,
+        const hasUpdatePermission = await hasApiContextPermission(
+          apiAuthContext,
           'team',
           'update',
           db
@@ -434,7 +380,7 @@ export class ApiTeamController extends ApiBaseController {
         }
 
         // Add member within tenant context
-        const result = await runWithTenant(tenantId!, async () => {
+        const result = await runWithApiContext(apiAuthContext, async () => {
           return await this.teamService.addTeamMember(teamId, memberData, {
             userId: user.user_id,
             user,
@@ -480,9 +426,8 @@ export class ApiTeamController extends ApiBaseController {
         }
 
         // Get user
-        const user = await findUserByIdForApi(keyRecord.user_id, tenantId!);
-
-        assertInternalApiUser(user);
+        const apiAuthContext = await buildAuthenticatedApiContext(keyRecord, req);
+    const user = apiAuthContext.user;
 
         // Extract IDs from path
         const url = new URL(req.url);
@@ -494,8 +439,8 @@ export class ApiTeamController extends ApiBaseController {
 
         // Check permissions
         const db = await getConnection(tenantId!);
-        const hasUpdatePermission = await hasPermission(
-          user,
+        const hasUpdatePermission = await hasApiContextPermission(
+          apiAuthContext,
           'team',
           'update',
           db
@@ -506,7 +451,7 @@ export class ApiTeamController extends ApiBaseController {
         }
 
         // Remove member within tenant context
-        await runWithTenant(tenantId!, async () => {
+        await runWithApiContext(apiAuthContext, async () => {
           await this.teamService.removeTeamMember(teamId, userId, {
             userId: user.user_id,
             user,
@@ -552,17 +497,16 @@ export class ApiTeamController extends ApiBaseController {
         }
 
         // Get user
-        const user = await findUserByIdForApi(keyRecord.user_id, tenantId!);
-
-        assertInternalApiUser(user);
+        const apiAuthContext = await buildAuthenticatedApiContext(keyRecord, req);
+    const user = apiAuthContext.user;
 
         // Extract team ID from path
         const teamId = await this.extractIdFromPath(req);
 
         // Check permissions
         const db = await getConnection(tenantId!);
-        const hasUpdatePermission = await hasPermission(
-          user,
+        const hasUpdatePermission = await hasApiContextPermission(
+          apiAuthContext,
           'team',
           'update',
           db
@@ -585,7 +529,7 @@ export class ApiTeamController extends ApiBaseController {
         }
 
         // Add members within tenant context
-        const result = await runWithTenant(tenantId!, async () => {
+        const result = await runWithApiContext(apiAuthContext, async () => {
           return await this.teamService.bulkAddTeamMembers(teamId, membersData, {
             userId: user.user_id,
             tenant: tenantId!,
@@ -631,17 +575,16 @@ export class ApiTeamController extends ApiBaseController {
         }
 
         // Get user
-        const user = await findUserByIdForApi(keyRecord.user_id, tenantId!);
-
-        assertInternalApiUser(user);
+        const apiAuthContext = await buildAuthenticatedApiContext(keyRecord, req);
+    const user = apiAuthContext.user;
 
         // Extract team ID from path
         const teamId = await this.extractIdFromPath(req);
 
         // Check permissions
         const db = await getConnection(tenantId!);
-        const hasUpdatePermission = await hasPermission(
-          user,
+        const hasUpdatePermission = await hasApiContextPermission(
+          apiAuthContext,
           'team',
           'update',
           db
@@ -664,7 +607,7 @@ export class ApiTeamController extends ApiBaseController {
         }
 
         // Assign manager within tenant context
-        const result = await runWithTenant(tenantId!, async () => {
+        const result = await runWithApiContext(apiAuthContext, async () => {
           return await this.teamService.assignManager(teamId, managerData.manager_id, {
             userId: user.user_id,
             user,
@@ -710,17 +653,16 @@ export class ApiTeamController extends ApiBaseController {
         }
 
         // Get user
-        const user = await findUserByIdForApi(keyRecord.user_id, tenantId!);
-
-        assertInternalApiUser(user);
+        const apiAuthContext = await buildAuthenticatedApiContext(keyRecord, req);
+    const user = apiAuthContext.user;
 
         // Extract team ID from path
         const teamId = await this.extractIdFromPath(req);
 
         // Check permissions
         const db = await getConnection(tenantId!);
-        const hasReadPermission = await hasPermission(
-          user,
+        const hasReadPermission = await hasApiContextPermission(
+          apiAuthContext,
           'team',
           'read',
           db
@@ -745,7 +687,7 @@ export class ApiTeamController extends ApiBaseController {
         }
 
         // Get analytics within tenant context
-        const analytics = await runWithTenant(tenantId!, async () => {
+        const analytics = await runWithApiContext(apiAuthContext, async () => {
           return await this.teamService.getTeamAnalytics(teamId, {
             userId: user.user_id,
             user,
@@ -791,17 +733,16 @@ export class ApiTeamController extends ApiBaseController {
         }
 
         // Get user
-        const user = await findUserByIdForApi(keyRecord.user_id, tenantId!);
-
-        assertInternalApiUser(user);
+        const apiAuthContext = await buildAuthenticatedApiContext(keyRecord, req);
+    const user = apiAuthContext.user;
 
         // Extract team ID from path
         const teamId = await this.extractIdFromPath(req);
 
         // Check permissions
         const db = await getConnection(tenantId!);
-        const hasReadPermission = await hasPermission(
-          user,
+        const hasReadPermission = await hasApiContextPermission(
+          apiAuthContext,
           'team',
           'read',
           db
@@ -812,7 +753,7 @@ export class ApiTeamController extends ApiBaseController {
         }
 
         // Get projects within tenant context
-        const projects = await runWithTenant(tenantId!, async () => {
+        const projects = await runWithApiContext(apiAuthContext, async () => {
           return await this.teamService.getTeamProjects(teamId, {
             userId: user.user_id,
             tenant: tenantId!,
@@ -858,17 +799,16 @@ export class ApiTeamController extends ApiBaseController {
         }
 
         // Get user
-        const user = await findUserByIdForApi(keyRecord.user_id, tenantId!);
-
-        assertInternalApiUser(user);
+        const apiAuthContext = await buildAuthenticatedApiContext(keyRecord, req);
+    const user = apiAuthContext.user;
 
         // Extract team ID from path
         const teamId = await this.extractIdFromPath(req);
 
         // Check permissions
         const db = await getConnection(tenantId!);
-        const hasUpdatePermission = await hasPermission(
-          user,
+        const hasUpdatePermission = await hasApiContextPermission(
+          apiAuthContext,
           'team',
           'update',
           db
@@ -882,7 +822,7 @@ export class ApiTeamController extends ApiBaseController {
         const body = await req.json();
 
         // Grant permission within tenant context
-        const result = await runWithTenant(tenantId!, async () => {
+        const result = await runWithApiContext(apiAuthContext, async () => {
           return await this.teamService.grantPermission(
             teamId,
             body.resource || body.permission,
@@ -934,17 +874,16 @@ export class ApiTeamController extends ApiBaseController {
         }
 
         // Get user
-        const user = await findUserByIdForApi(keyRecord.user_id, tenantId!);
-
-        assertInternalApiUser(user);
+        const apiAuthContext = await buildAuthenticatedApiContext(keyRecord, req);
+    const user = apiAuthContext.user;
 
         // Extract team ID from path
         const teamId = await this.extractIdFromPath(req);
 
         // Check permissions
         const db = await getConnection(tenantId!);
-        const hasReadPermission = await hasPermission(
-          user,
+        const hasReadPermission = await hasApiContextPermission(
+          apiAuthContext,
           'team',
           'read',
           db
@@ -955,7 +894,7 @@ export class ApiTeamController extends ApiBaseController {
         }
 
         // Get permissions within tenant context
-        const permissions = await runWithTenant(tenantId!, async () => {
+        const permissions = await runWithApiContext(apiAuthContext, async () => {
           return await this.teamService.getTeamPermissions(teamId, {
             userId: user.user_id,
             tenant: tenantId!,
@@ -1001,9 +940,8 @@ export class ApiTeamController extends ApiBaseController {
         }
 
         // Get user
-        const user = await findUserByIdForApi(keyRecord.user_id, tenantId!);
-
-        assertInternalApiUser(user);
+        const apiAuthContext = await buildAuthenticatedApiContext(keyRecord, req);
+    const user = apiAuthContext.user;
 
         // Extract permission ID from path
         const url = new URL(req.url);
@@ -1018,8 +956,8 @@ export class ApiTeamController extends ApiBaseController {
 
         // Check permissions
         const db = await getConnection(tenantId!);
-        const hasUpdatePermission = await hasPermission(
-          user,
+        const hasUpdatePermission = await hasApiContextPermission(
+          apiAuthContext,
           'team',
           'update',
           db
@@ -1030,7 +968,7 @@ export class ApiTeamController extends ApiBaseController {
         }
 
         // Revoke permission within tenant context
-        await runWithTenant(tenantId!, async () => {
+        await runWithApiContext(apiAuthContext, async () => {
           await this.teamService.revokePermission(permissionId, {
             userId: user.user_id,
             user,
@@ -1045,141 +983,15 @@ export class ApiTeamController extends ApiBaseController {
     };
   }
 
-  /**
-   * Create team hierarchy
-   */
-  createHierarchy() {
+  rejectHierarchyMutation() {
     return async (req: NextRequest): Promise<NextResponse> => {
       try {
-        // Authenticate
-        const apiKey = req.headers.get('x-api-key');
-        
-        if (!apiKey) {
-          throw new UnauthorizedError('API key required');
-        }
-
-        // Extract tenant ID
-        let tenantId = req.headers.get('x-tenant-id');
-        let keyRecord;
-
-        if (tenantId) {
-          keyRecord = await ApiKeyServiceForApi.validateApiKeyForTenant(apiKey, tenantId);
-        } else {
-          keyRecord = await ApiKeyServiceForApi.validateApiKeyAnyTenant(apiKey);
-          if (keyRecord) {
-            tenantId = keyRecord.tenant;
-          }
-        }
-        
-        if (!keyRecord) {
-          throw new UnauthorizedError('Invalid API key');
-        }
-
-        // Get user
-        const user = await findUserByIdForApi(keyRecord.user_id, tenantId!);
-
-        assertInternalApiUser(user);
-
-        // Extract team ID from path
-        const teamId = await this.extractIdFromPath(req);
-
-        // Check permissions
-        const db = await getConnection(tenantId!);
-        const hasUpdatePermission = await hasPermission(
-          user,
-          'team',
-          'update',
-          db
-        );
-
-        if (!hasUpdatePermission) {
-          throw new ForbiddenError('Permission denied: Cannot update team hierarchy');
-        }
-
-        // Parse and validate request body
-        const body = await req.json();
-
-        // Create hierarchy within tenant context
-        const result = await runWithTenant(tenantId!, async () => {
-          return await this.teamService.createHierarchy(
-            teamId,
-            body.parent_team_id,
-            {
-              userId: user.user_id,
-              user,
-              tenant: tenantId!
-            }
-          );
+        const apiRequest = await this.authenticate(req);
+        return await this.runWithApiKeyContext(apiRequest, async () => {
+          await this.checkPermission(apiRequest, 'update');
+          await this.extractIdFromPath(apiRequest);
+          throw new NotImplementedError('Team hierarchy relationships are not supported');
         });
-
-        return createSuccessResponse(result, 201);
-      } catch (error) {
-        return handleApiError(error);
-      }
-    };
-  }
-
-  /**
-   * Remove team from hierarchy
-   */
-  removeFromHierarchy() {
-    return async (req: NextRequest): Promise<NextResponse> => {
-      try {
-        // Authenticate
-        const apiKey = req.headers.get('x-api-key');
-        
-        if (!apiKey) {
-          throw new UnauthorizedError('API key required');
-        }
-
-        // Extract tenant ID
-        let tenantId = req.headers.get('x-tenant-id');
-        let keyRecord;
-
-        if (tenantId) {
-          keyRecord = await ApiKeyServiceForApi.validateApiKeyForTenant(apiKey, tenantId);
-        } else {
-          keyRecord = await ApiKeyServiceForApi.validateApiKeyAnyTenant(apiKey);
-          if (keyRecord) {
-            tenantId = keyRecord.tenant;
-          }
-        }
-        
-        if (!keyRecord) {
-          throw new UnauthorizedError('Invalid API key');
-        }
-
-        // Get user
-        const user = await findUserByIdForApi(keyRecord.user_id, tenantId!);
-
-        assertInternalApiUser(user);
-
-        // Extract team ID from path
-        const teamId = await this.extractIdFromPath(req);
-
-        // Check permissions
-        const db = await getConnection(tenantId!);
-        const hasUpdatePermission = await hasPermission(
-          user,
-          'team',
-          'update',
-          db
-        );
-
-        if (!hasUpdatePermission) {
-          throw new ForbiddenError('Permission denied: Cannot update team hierarchy');
-        }
-
-        // Remove from hierarchy within tenant context
-        await runWithTenant(tenantId!, async () => {
-          await this.teamService.removeFromHierarchy(teamId, {
-            userId: user.user_id,
-            user,
-            tenant: tenantId!
-          });
-        });
-
-        return new NextResponse(null, { status: 204 });
       } catch (error) {
         return handleApiError(error);
       }
@@ -1217,14 +1029,13 @@ export class ApiTeamController extends ApiBaseController {
         }
 
         // Get user
-        const user = await findUserByIdForApi(keyRecord.user_id, tenantId!);
-
-        assertInternalApiUser(user);
+        const apiAuthContext = await buildAuthenticatedApiContext(keyRecord, req);
+    const user = apiAuthContext.user;
 
         // Check permissions
         const db = await getConnection(tenantId!);
-        const hasUpdatePermission = await hasPermission(
-          user,
+        const hasUpdatePermission = await hasApiContextPermission(
+          apiAuthContext,
           'team',
           'update',
           db
@@ -1238,7 +1049,7 @@ export class ApiTeamController extends ApiBaseController {
         const body = await req.json();
 
         // Bulk update within tenant context
-        const result = await runWithTenant(tenantId!, async () => {
+        const result = await runWithApiContext(apiAuthContext, async () => {
           const bulkUpdates = body.team_ids.map((id: string) => ({
             id,
             data: body.updates
@@ -1292,14 +1103,13 @@ export class ApiTeamController extends ApiBaseController {
         }
 
         // Get user
-        const user = await findUserByIdForApi(keyRecord.user_id, tenantId!);
-
-        assertInternalApiUser(user);
+        const apiAuthContext = await buildAuthenticatedApiContext(keyRecord, req);
+    const user = apiAuthContext.user;
 
         // Check permissions
         const db = await getConnection(tenantId!);
-        const hasDeletePermission = await hasPermission(
-          user,
+        const hasDeletePermission = await hasApiContextPermission(
+          apiAuthContext,
           'team',
           'delete',
           db
@@ -1313,7 +1123,7 @@ export class ApiTeamController extends ApiBaseController {
         const body = await req.json();
 
         // Bulk delete within tenant context
-        await runWithTenant(tenantId!, async () => {
+        await runWithApiContext(apiAuthContext, async () => {
           await this.teamService.bulkDelete(body.team_ids, {
             userId: user.user_id,
             user,

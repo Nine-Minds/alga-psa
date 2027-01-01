@@ -4,6 +4,7 @@ import React, { createContext, useContext, useState, useEffect, ReactNode, useCa
 import type { ITag, TaggedEntityType } from '@alga-psa/types';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { getAllTags, updateTagColor, updateTagText, deleteAllTagsByText, checkTagPermissions, isTagActionError } from '../actions';
+import { invalidateReferenceList, ALL_TAG_LIST_KEYS, tagReferenceListKey } from '@alga-psa/ui/lib/referenceData';
 
 interface TagPermissions {
   canAddExisting: boolean;
@@ -12,6 +13,9 @@ interface TagPermissions {
   canEditText: boolean;
   canDelete: boolean;
   canDeleteAll: boolean;
+  canDeleteDefinition?: boolean;
+  /** True only for a caller a resolver governs (a seat technician): it applies existing tags and creates none. */
+  resolverGoverned?: boolean;
 }
 
 interface TagContextType {
@@ -29,6 +33,42 @@ interface TagContextType {
 }
 
 const TagContext = createContext<TagContextType | undefined>(undefined);
+
+export type { TagPermissions };
+
+/**
+ * Tag data a page already has from its own server load, left here for the
+ * provider to use instead of a mount round trip (see `useSeedTags`).
+ *
+ * Module-level rather than a provider prop because the provider is mounted once,
+ * in the MSP layout, above every page that could offer a seed — and because the
+ * first consumer is usually a *child* of the seeding page, whose effects run
+ * before the page's own. The offer is therefore made during render and read
+ * lazily, whenever something first asks for tags or permissions.
+ */
+interface TagSeed {
+  tags?: ITag[];
+  permissions?: Partial<Record<TaggedEntityType, TagPermissions>>;
+}
+
+let tagSeed: TagSeed | null = null;
+
+/** Offer (or, with null, withdraw) server-loaded tag data. */
+export function seedTagContext(seed: TagSeed | null): void {
+  tagSeed = seed;
+}
+
+/** The offered tag list, once: a later refetch must reach the server. */
+function takeSeededTags(): ITag[] | null {
+  const seeded = tagSeed?.tags;
+  if (!seeded) return null;
+  tagSeed = { ...tagSeed, tags: undefined };
+  return seeded;
+}
+
+function seededPermissions(entityType: TaggedEntityType): TagPermissions | null {
+  return tagSeed?.permissions?.[entityType] ?? null;
+}
 
 export const TagProvider = ({ children }: { children: ReactNode }) => {
   const [tags, setTags] = useState<ITag[]>([]);
@@ -52,6 +92,16 @@ export const TagProvider = ({ children }: { children: ReactNode }) => {
       return;
     }
     lastFetchRef.current = now;
+
+    // The page that is opening already loaded the tags on the server; use them
+    // once instead of asking for them again. Every later refetch (after a tag
+    // edit, say) goes to the server as before.
+    const seeded = takeSeededTags();
+    if (seeded) {
+      setTags(seeded);
+      setTagsLoaded(true);
+      return;
+    }
 
     setIsLoading(true);
     try {
@@ -94,6 +144,7 @@ export const TagProvider = ({ children }: { children: ReactNode }) => {
       if (isTagActionError(result)) {
         throw result;
       }
+      invalidateReferenceList([...ALL_TAG_LIST_KEYS]);
       // Skip automatic refetch - let individual components handle their own updates
     } catch (error) {
       console.error("Failed to update tag color:", error);
@@ -123,6 +174,7 @@ export const TagProvider = ({ children }: { children: ReactNode }) => {
       if (isTagActionError(result)) {
         throw result;
       }
+      invalidateReferenceList([...ALL_TAG_LIST_KEYS]);
       // Skip automatic refetch - let individual components handle their own updates
     } catch (error) {
       console.error("Failed to update tag text:", error);
@@ -144,6 +196,8 @@ export const TagProvider = ({ children }: { children: ReactNode }) => {
       if (isTagActionError(result)) {
         throw result;
       }
+      const listKey = tagReferenceListKey(taggedType);
+      if (listKey) invalidateReferenceList(listKey);
       // Skip automatic refetch - let individual components handle their own updates
     } catch (error) {
       console.error("Failed to delete tags:", error);
@@ -165,6 +219,16 @@ export const TagProvider = ({ children }: { children: ReactNode }) => {
     // Check if there's already a pending request for this entityType
     if (pendingPermissions.current[entityType]) {
       return pendingPermissions.current[entityType]!;
+    }
+
+    // Checked on the server for the page that is opening. Written to the ref as
+    // well as to state because the asking component's effect and this one are in
+    // the same commit: the ref is what the next caller reads.
+    const offered = seededPermissions(entityType);
+    if (offered) {
+      permissionsRef.current = { ...permissionsRef.current, [entityType]: offered };
+      setPermissions(current => ({ ...current, [entityType]: offered }));
+      return offered;
     }
 
     // Create a new promise and cache it
@@ -213,7 +277,7 @@ export const TagProvider = ({ children }: { children: ReactNode }) => {
   );
 };
 
-export const useTags = () => {
+export const useTags = (autoLoad = true) => {
   const { t } = useTranslation('common');
   const context = useContext(TagContext);
   if (context === undefined) {
@@ -223,10 +287,10 @@ export const useTags = () => {
   // Lazy load tags on first access
   useEffect(() => {
     // Only fetch if not already loaded and not currently loading
-    if (!context.tagsLoaded && !context.isLoading) {
+    if (autoLoad && !context.tagsLoaded && !context.isLoading) {
       context.refetchTags();
     }
-  }, [context]);
+  }, [autoLoad, context]);
 
   return context;
 };

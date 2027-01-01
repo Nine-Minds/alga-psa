@@ -1,10 +1,12 @@
 import { createContactSchema, updateContactSchema } from '../../schemas/contact';
+import { BILLING_CYCLES } from '@alga-psa/shared/billingClients/clientCadenceFrequencyRule';
 import { ApiOpenApiRegistry, zOpenApi } from '../registry';
 import {
   clientLocationResponseSchema,
   clientResponseSchema,
   clientStatsResponseSchema,
 } from '../../schemas/client';
+import { LINE_BILLING_PROFILE_DESCRIPTION } from '../../schemas/contractLineSchemas';
 import {
   registerArrayEnvelope,
   registerPaginatedEnvelope,
@@ -25,6 +27,14 @@ export function registerClientContactRoutes(registry: ApiOpenApiRegistry) {
   const ClientContractLineIdParam = registry.registerSchema(
     'ClientContractLineIdParam',
     zOpenApi.object({ id: zOpenApi.string().guid() }),
+  );
+
+  const RemoveContractLineQuery = registry.registerSchema(
+    'RemoveContractLineQuery',
+    zOpenApi.object({
+      discard_unbilled_periods: zOpenApi.enum(['true', 'false']).optional()
+        .describe('true removes the line without invoicing its finished service periods. Their fees are given up for good.'),
+    }),
   );
 
   const ClientListQuery = registry.registerSchema(
@@ -74,7 +84,7 @@ export function registerClientContactRoutes(registry: ApiOpenApiRegistry) {
           description: 'Deprecated legacy input. Send tax_id_number instead.',
         }),
       }).catchall(zOpenApi.unknown()).optional(),
-      payment_terms: zOpenApi.string().optional(),
+      payment_terms: zOpenApi.string().nullable().optional().describe('Built-in term key or active tenant payment term UUID. Null or empty inherits the tenant default.'),
       billing_cycle: zOpenApi.enum(['weekly', 'bi-weekly', 'monthly', 'quarterly', 'semi-annually', 'annually']),
       credit_limit: zOpenApi.number().min(0).optional(),
       default_currency_code: zOpenApi.string().min(3).max(3).optional(),
@@ -98,6 +108,9 @@ export function registerClientContactRoutes(registry: ApiOpenApiRegistry) {
   );
 
   const ClientUpdateBody = ClientBody.omit({ email: true, phone_no: true, address: true }).extend({
+    payment_terms: zOpenApi.string().nullable().optional().describe(
+      'Choose a built-in key or active tenant payment term UUID. Null or empty inherits the tenant default. Existing legacy text or archived terms may be returned unchanged.',
+    ),
     deactivate_contacts: zOpenApi.boolean().optional().describe(
       'With is_inactive=true: also deactivate the client\'s contacts and their portal users (default true). Requires contact:update when true.',
     ),
@@ -123,6 +136,7 @@ export function registerClientContactRoutes(registry: ApiOpenApiRegistry) {
       fax: zOpenApi.string().optional(),
       email: zOpenApi.string().email().optional(),
       notes: zOpenApi.string().optional(),
+      default_billing_profile_id: zOpenApi.string().guid().nullable().optional().describe('Billing profile pre-filled on new tickets and assets at this location. It does not move contract charges: assign the contract or the contract line for that. Must be an active profile of the client in the path; null clears it.'),
       is_active: zOpenApi.boolean().optional(),
     }),
   );
@@ -147,6 +161,9 @@ export function registerClientContactRoutes(registry: ApiOpenApiRegistry) {
       is_inactive: zOpenApi.enum(['true', 'false']).optional(),
       has_client: zOpenApi.enum(['true', 'false']).optional(),
       client_name: zOpenApi.string().optional(),
+      location_id: zOpenApi.string().uuid().optional()
+        .describe('Contacts linked to this client location in any role, primary or not.'),
+      work_arrangement: zOpenApi.enum(['on_site', 'hybrid', 'remote']).optional(),
     }),
   );
 
@@ -211,6 +228,14 @@ export function registerClientContactRoutes(registry: ApiOpenApiRegistry) {
       is_active: zOpenApi.boolean().optional(),
       custom_rate: zOpenApi.number().min(0).optional(),
       client_contract_id: zOpenApi.string().guid().optional(),
+      billing_profile_id: zOpenApi.string().guid().nullable().optional().describe(LINE_BILLING_PROFILE_DESCRIPTION),
+      // The assignment clones a template line onto the client's contract. A
+      // client-cadence line bills once per CLIENT billing period at its full
+      // rate, so a template frequency the client's cycle does not match needs an
+      // explicit answer instead of being accepted and ignored.
+      divergent_frequency_resolution: zOpenApi
+        .enum(['contract-cadence', 'client-period'])
+        .optional(),
     }),
   );
 
@@ -222,6 +247,35 @@ export function registerClientContactRoutes(registry: ApiOpenApiRegistry) {
         message: zOpenApi.string(),
         details: zOpenApi.unknown().optional(),
       }),
+    }),
+  );
+
+  // The client locations a person works at, primary first. Address fields are read through from the
+  // client location, so a caller never has to fetch it separately.
+  const ContactLocationLink = registry.registerSchema(
+    'ContactLocationLink',
+    zOpenApi.object({
+      location_id: zOpenApi.string().uuid(),
+      location_name: zOpenApi.string().nullable(),
+      is_primary: zOpenApi.boolean(),
+      is_active: zOpenApi.boolean(),
+      address_line1: zOpenApi.string().nullable().optional(),
+      address_line2: zOpenApi.string().nullable().optional(),
+      address_line3: zOpenApi.string().nullable().optional(),
+      city: zOpenApi.string().nullable().optional(),
+      state_province: zOpenApi.string().nullable().optional(),
+      postal_code: zOpenApi.string().nullable().optional(),
+      country_code: zOpenApi.string().nullable().optional(),
+      country_name: zOpenApi.string().nullable().optional(),
+    }),
+  );
+
+  const ContactGroupLink = registry.registerSchema(
+    'ContactGroupLink',
+    zOpenApi.object({
+      group_id: zOpenApi.string().guid(),
+      name: zOpenApi.string(),
+      limits_portal_visibility: zOpenApi.boolean(),
     }),
   );
 
@@ -270,6 +324,14 @@ export function registerClientContactRoutes(registry: ApiOpenApiRegistry) {
       primary_email_custom_type_id: zOpenApi.string().guid().nullable().optional(),
       primary_email_type: zOpenApi.string().nullable().optional(),
       notes: zOpenApi.string().nullable().optional(),
+      work_arrangement: zOpenApi.enum(['on_site', 'hybrid', 'remote']).nullable().optional(),
+      locations: zOpenApi.array(ContactLocationLink).optional(),
+      contact_groups: zOpenApi.array(ContactGroupLink).optional().describe(
+        'Contact groups the contact is in. Read-only here: change them through /api/v1/contacts/{id}/contact-groups.',
+      ),
+      removedGroups: zOpenApi.array(zOpenApi.object({ group_id: zOpenApi.string().guid(), name: zOpenApi.string() })).optional().describe(
+        'On an update that changes client_id: the groups of the previous client the contact was taken out of.',
+      ),
       avatarUrl: zOpenApi.string().nullable().optional(),
       tags: zOpenApi.array(zOpenApi.string()).optional(),
       client_name: zOpenApi.string().nullable().optional(),
@@ -317,6 +379,10 @@ export function registerClientContactRoutes(registry: ApiOpenApiRegistry) {
       client_name: zOpenApi.string().nullable(),
       default_phone_number: zOpenApi.string().nullable(),
       default_phone_type: zOpenApi.string().nullable(),
+      work_arrangement: zOpenApi.string().nullable().optional(),
+      // `format=json` returns the links; `format=csv` flattens them into the Locations and
+      // Primary Location columns ("Warehouse; Head office").
+      locations: zOpenApi.array(ContactLocationLink).optional(),
     }),
   );
 
@@ -468,10 +534,10 @@ export function registerClientContactRoutes(registry: ApiOpenApiRegistry) {
     method: 'get',
     path: '/api/v1/clients/{id}/contacts',
     summary: 'List contacts for client',
-    description: 'Returns paginated contacts filtered by client_id after client existence check.',
+    description: 'Returns paginated contacts filtered by client_id after client existence check. Each row carries work_arrangement, locations[] and contact_groups[]; accepts the same location_id and work_arrangement filters as /api/v1/contacts (a client_id in the query is ignored — the path wins).',
     tags: [clientTag],
     security: [{ ApiKeyAuth: [] }],
-    request: { params: ClientIdParam },
+    request: { params: ClientIdParam, query: ContactListQuery },
     responses: {
       200: { description: 'Client contacts returned.', schema: PaginatedContactEnvelope },
       400: { description: 'Invalid client id format.', schema: ApiError },
@@ -488,7 +554,7 @@ export function registerClientContactRoutes(registry: ApiOpenApiRegistry) {
     method: 'get',
     path: '/api/v1/clients/{id}/locations',
     summary: 'List client locations',
-    description: 'Returns locations associated with client_id after client existence check.',
+    description: 'Returns locations associated with client_id after client existence check. Each row carries contact_count: how many contacts work at that location, which is also why deleting it would be refused.',
     tags: [clientTag],
     security: [{ ApiKeyAuth: [] }],
     request: { params: ClientIdParam },
@@ -562,6 +628,19 @@ export function registerClientContactRoutes(registry: ApiOpenApiRegistry) {
         suggestedChoice: zOpenApi.enum(['original', 'cutover']),
         suggestedCutoverDate: zOpenApi.string(),
       })),
+      billingCycleChanges: zOpenApi.array(zOpenApi.object({
+        previousBillingCycle: zOpenApi.enum(BILLING_CYCLES),
+        billingCycle: zOpenApi.enum(BILLING_CYCLES),
+        linesAffected: zOpenApi.number().describe('Active contract lines that move from the one cycle to the other.'),
+        clientCadenceLineCount: zOpenApi.number()
+          .describe('Those among them with a rate per period. The rate is not converted: each charges its full amount once per new period.'),
+        shortFirstPeriod: zOpenApi.object({
+          lineCount: zOpenApi.number(),
+          start: zOpenApi.string(),
+          end: zOpenApi.string().describe('Exclusive.'),
+        }).nullable()
+          .describe('The earliest first period cut short by service already billed. It still charges the full rate. Worked out for contracts that keep their original dates.'),
+      })).describe('Contract lines of the source client that bill on another cycle after the merge. A moved profile is no longer the default, so its billing cycle applies only if it bills separately; otherwise its lines follow the default profile of this client. Empty when nothing changes.'),
       assets: zOpenApi.object({
         total: zOpenApi.number().describe('Assets that would move to the destination client.'),
         byRmmOrganization: zOpenApi.array(zOpenApi.object({
@@ -674,7 +753,7 @@ export function registerClientContactRoutes(registry: ApiOpenApiRegistry) {
     path: '/api/v1/clients/{id}/merge/preview',
     summary: 'Preview a client merge',
     description:
-      'Dry run of absorbing source_client_id into this client as a billing profile. Writes nothing; returns the profiles that would move, per-entity row counts, the contacts and contracts needing a decision, the portal users whose billing-segment access would widen, the accounting mappings that would need re-pointing, and any blockers.',
+      'Dry run of absorbing source_client_id into this client as a billing profile. Writes nothing; returns the profiles that would move, per-entity row counts, the contacts and contracts needing a decision, the contract lines whose billing cycle would change and with it what they charge, the portal users whose billing-segment access would widen, the accounting mappings that would need re-pointing, and any blockers.',
     tags: [clientTag],
     security: [{ ApiKeyAuth: [] }],
     request: { params: ClientMergeIdParams, body: { schema: ClientMergePreviewBody } },
@@ -695,7 +774,7 @@ export function registerClientContactRoutes(registry: ApiOpenApiRegistry) {
     path: '/api/v1/clients/{id}/merge',
     summary: 'Merge a client into this one',
     description:
-      'Absorbs source_client_id into this client as a billing profile. The source\'s billing profiles are re-parented keeping their ids, so invoices, billing cycles, payment methods, credits and tax settings follow them; tickets, contacts, projects, assets, contracts, locations and portal visibility groups move to this client. The source client is archived with a forwarding marker. Irreversible. Requires client update and delete.',
+      'Absorbs source_client_id into this client as a billing profile. The source\'s billing profiles are re-parented keeping their ids, so invoices, billing cycles, payment methods, credits and tax settings follow them; tickets, contacts, projects, assets, contracts, locations and portal visibility groups move to this client. Contract lines that bill on another cycle afterwards keep their rate per period, and their unbilled periods are rebuilt; the merge preview lists them in billingCycleChanges. The source client is archived with a forwarding marker. Irreversible. Requires client update and delete.',
     tags: [clientTag],
     security: [{ ApiKeyAuth: [] }],
     request: { params: ClientMergeIdParams, body: { schema: ClientMergeBody } },
@@ -882,7 +961,7 @@ export function registerClientContactRoutes(registry: ApiOpenApiRegistry) {
     method: 'get',
     path: '/api/v1/contacts',
     summary: 'List contacts',
-    description: 'Inherited ApiBaseController list route for contacts.',
+    description: 'Inherited ApiBaseController list route for contacts. Each row carries work_arrangement (on_site | hybrid | remote), contact_groups[] and locations[] — the client locations the person works at, primary first, with the address fields read through from the client. Filterable by location_id (contacts linked to that location in any role) and work_arrangement.',
     tags: [contactTag],
     security: [{ ApiKeyAuth: [] }],
     request: { query: ContactListQuery },
@@ -901,7 +980,7 @@ export function registerClientContactRoutes(registry: ApiOpenApiRegistry) {
     method: 'post',
     path: '/api/v1/contacts',
     summary: 'Create contact',
-    description: 'Inherited ApiBaseController create route for contacts.',
+    description: 'Inherited ApiBaseController create route for contacts. Accepts work_arrangement and locations[{location_id, is_primary}]; every location must belong to the contact\'s client (a location of another client returns 400 contact_location_client_mismatch) and at most one may be primary. A single link is made primary automatically.',
     tags: [contactTag],
     security: [{ ApiKeyAuth: [] }],
     request: { body: { schema: ContactBody } },
@@ -920,7 +999,7 @@ export function registerClientContactRoutes(registry: ApiOpenApiRegistry) {
     method: 'get',
     path: '/api/v1/contacts/{id}',
     summary: 'Get contact',
-    description: 'Inherited ApiBaseController get route for one contact_name_id.',
+    description: 'Inherited ApiBaseController get route for one contact_name_id. Carries work_arrangement, contact_groups[] and locations[] (location_id, location_name, is_primary, is_active and the address fields); an unlinked contact returns an empty array.',
     tags: [contactTag],
     security: [{ ApiKeyAuth: [] }],
     request: { params: ContactIdParam },
@@ -940,7 +1019,7 @@ export function registerClientContactRoutes(registry: ApiOpenApiRegistry) {
     method: 'put',
     path: '/api/v1/contacts/{id}',
     summary: 'Update contact',
-    description: 'Inherited ApiBaseController update route for one contact_name_id.',
+    description: 'Inherited ApiBaseController update route for one contact_name_id. work_arrangement and locations[] behave as on create; locations omitted leaves the links untouched, an empty array removes them all, and changing client_id removes them (a location never crosses clients). Changing client_id also takes the contact out of its contact groups; removedGroups names them. A different email replaces the primary address and drops the old one unless it is re-sent in additional_email_addresses (sending one of the contact\'s own additional addresses with no additional_email_addresses in the body promotes it and keeps the old primary as an additional row, leaving the contact\'s other addresses alone); an address already used by another contact is refused.',
     tags: [contactTag],
     security: [{ ApiKeyAuth: [] }],
     request: { params: ContactIdParam, body: { schema: ContactUpdateBody } },
@@ -1028,7 +1107,7 @@ export function registerClientContactRoutes(registry: ApiOpenApiRegistry) {
     method: 'get',
     path: '/api/v1/contacts/search',
     summary: 'Search contacts',
-    description: 'Runs advanced contact search with explicit API-key auth and contact:read permission check.',
+    description: 'Runs advanced contact search with explicit API-key auth and contact:read permission check. Rows carry work_arrangement, locations[] and contact_groups[] like the list response.',
     tags: [contactTag],
     security: [{ ApiKeyAuth: [] }],
     request: { query: ContactSearchQuery },
@@ -1047,7 +1126,7 @@ export function registerClientContactRoutes(registry: ApiOpenApiRegistry) {
     method: 'get',
     path: '/api/v1/contacts/export',
     summary: 'Export contacts',
-    description: 'Exports contacts as CSV or JSON using explicit API-key auth and contact:read permission.',
+    description: 'Exports contacts as CSV or JSON using explicit API-key auth and contact:read permission. CSV gains Work Arrangement, Locations ("Warehouse; Head office") and Primary Location columns; JSON rows carry work_arrangement and locations[].',
     tags: [contactTag],
     security: [{ ApiKeyAuth: [] }],
     request: { query: ContactExportQuery },
@@ -1083,7 +1162,7 @@ export function registerClientContactRoutes(registry: ApiOpenApiRegistry) {
     path: '/api/v1/client-contract-lines',
     summary: 'List client contract lines',
     description:
-      'Lists client contract lines — contract_lines rows that belong to client contracts (joined via contract_id), with the owning client_id and client_contract_id surfaced. Supports client_id, contract_line_id, service_category, is_active, has_custom_rate, and start/end-date-range filters plus page/limit pagination. Authenticated and tenant-scoped via withApiKeyRouteAuth.',
+      'Lists client contract lines — contract_lines rows that belong to client contracts (joined via contract_id), with the owning client_id and client_contract_id surfaced. Supports client_id, contract_line_id, service_category, is_active, has_custom_rate, and start/end-date-range filters plus page/limit pagination. Authenticated and tenant-scoped via withApiKeyRouteAuth. Requires billing:read.',
     tags: [contractTag],
     security: [{ ApiKeyAuth: [] }],
     request: { query: ClientContractLineQuery },
@@ -1091,6 +1170,7 @@ export function registerClientContactRoutes(registry: ApiOpenApiRegistry) {
       200: { description: 'Paginated client contract lines returned.', schema: ClientContractLineListEnvelope },
       400: { description: 'Invalid query parameters.', schema: ApiError },
       401: { description: 'x-api-key missing/invalid.', schema: ApiError },
+      403: { description: 'Permission denied: billing:read is required.', schema: ApiError },
       500: { description: 'Unhandled failure.', schema: ApiError },
     },
     extensions: {
@@ -1104,7 +1184,7 @@ export function registerClientContactRoutes(registry: ApiOpenApiRegistry) {
     method: 'post',
     path: '/api/v1/client-contract-lines',
     summary: 'Assign contract line to client',
-    description: 'Assigns one contract line to a client by cloning a template line into the client contract, using createClientContractLineSchema validation. Authenticated and tenant-scoped via withApiKeyRouteAuth.',
+    description: 'Assigns one contract line to a client by cloning a template line into the client contract, using createClientContractLineSchema validation. A template line that invoices on the client billing schedule at a frequency other than the billing cycle it would bill on requires divergent_frequency_resolution; without it the request is refused (400) and nothing is written. Authenticated and tenant-scoped via withApiKeyRouteAuth. Requires billing:create.',
     tags: [contractTag],
     security: [{ ApiKeyAuth: [] }],
     request: { body: { schema: ClientContractLineBody } },
@@ -1112,6 +1192,7 @@ export function registerClientContactRoutes(registry: ApiOpenApiRegistry) {
       201: { description: 'Client contract line assignment created.', schema: ClientContractLineEnvelope },
       400: { description: 'Invalid request payload.', schema: ApiError },
       401: { description: 'x-api-key missing/invalid.', schema: ApiError },
+      403: { description: 'Permission denied: billing:create is required.', schema: ApiError },
       500: { description: 'Unhandled assignment failure.', schema: ApiError },
     },
     extensions: {
@@ -1126,15 +1207,18 @@ export function registerClientContactRoutes(registry: ApiOpenApiRegistry) {
     method: 'delete',
     path: '/api/v1/client-contract-lines/{id}',
     summary: 'Unassign contract line from client',
-    description: 'Deactivates the client-owned contract line for the provided id. Authenticated and tenant-scoped via withApiKeyRouteAuth.',
+    description: 'A contract line can be removed on and after the date it is invoiced through, once every service period with a fee that has ended is invoiced; an invoice of any status counts, so delete a draft first to remove a line it bills ahead. To remove a line without invoicing its finished periods, send discard_unbilled_periods=true: their fees are given up for good. The line is deactivated, not deleted, and later invoices leave it out, including approved time and usage already assigned to the line and not yet invoiced: Billing > Automatic Invoices lists that work as not billed until the line is active again. Prepaid hours already paid for on the line stay usable: they cover work on its services that no active contract line covers, until they are used up or expire. Removing a line that is already inactive answers 204 and changes nothing. Authenticated and tenant-scoped via withApiKeyRouteAuth. Requires billing:delete.',
     tags: [contractTag],
     security: [{ ApiKeyAuth: [] }],
-    request: { params: ClientContractLineIdParam },
+    request: { params: ClientContractLineIdParam, query: RemoveContractLineQuery },
     responses: {
       204: { description: 'Client contract line unassigned.', emptyBody: true },
-      400: { description: 'Invalid assignment id format.', schema: ApiError },
+      400: { description: 'Invalid assignment id format or query parameter.', schema: ApiError },
       401: { description: 'x-api-key missing/invalid.', schema: ApiError },
-      500: { description: 'Unassignment failure.', schema: ApiError },
+      403: { description: 'Permission denied: billing:delete is required.', schema: ApiError },
+      404: { description: 'Client contract line not found.', schema: ApiError },
+      409: { description: 'Nothing was changed. error.details.reason is INVOICED_THROUGH (the line is invoiced through error.details.date), UNBILLED_PERIODS (service periods with a fee that ended by error.details.date are not invoiced), ACTIVE_BUCKET_USAGE (its bucket of hours has usage in a period that ends on error.details.date) or SHARED_BY_ASSIGNMENTS (its contract has more than one active assignment for this client).', schema: ApiError },
+      500: { description: 'Unexpected failure.', schema: ApiError },
     },
     extensions: {
       'x-tenant-scoped': true,

@@ -18,6 +18,8 @@ interface EntraIntegrationPageProps {
    * applies when the prop is omitted.
    */
   canUseCipp?: boolean;
+  /** The back control of the route, first in the title row of either mode. */
+  back?: React.ReactNode;
 }
 
 /**
@@ -27,6 +29,7 @@ interface EntraIntegrationPageProps {
  */
 export default function EntraIntegrationPage({
   canUseCipp: cippAvailable = true,
+  back,
 }: EntraIntegrationPageProps): React.JSX.Element {
   const { t } = useTranslation('msp/integrations');
   const [status, setStatus] = React.useState<EntraStatusResponse | null>(null);
@@ -70,12 +73,15 @@ export default function EntraIntegrationPage({
     }
 
     if (callbackStatus === 'failure') {
-      setCallbackError(t(buildEntraCallbackErrorKey(params.get('error'))));
+      setCallbackError(
+        t(buildEntraCallbackErrorKey(params.get('error')), { redirectUri: params.get('redirect_uri') ?? '' })
+      );
     }
 
     params.delete('entra_status');
     params.delete('error');
     params.delete('message');
+    params.delete('redirect_uri');
     const query = params.toString();
     window.history.replaceState(
       null,
@@ -86,8 +92,9 @@ export default function EntraIntegrationPage({
 
   const mode = selectEntraSurfaceMode({ hasCompletedFirstSync: status?.hasCompletedFirstSync });
 
-  return (
-    <div className="space-y-4" id="entra-integration-page" data-entra-surface-mode={mode}>
+  // Said under the page header, which either mode draws itself.
+  const notice = callbackError || statusError ? (
+    <>
       {callbackError ? (
         <p className="text-sm text-destructive" id="entra-callback-error">
           {callbackError}
@@ -98,9 +105,15 @@ export default function EntraIntegrationPage({
           {statusError}
         </p>
       ) : null}
+    </>
+  ) : null;
 
+  return (
+    <div className="h-full" id="entra-integration-page" data-entra-surface-mode={mode}>
       {mode === 'setup' ? (
         <EntraSetupWizard
+          back={back}
+          notice={notice}
           status={status}
           statusLoading={statusLoading}
           cippAvailable={cippAvailable}
@@ -108,6 +121,8 @@ export default function EntraIntegrationPage({
         />
       ) : (
         <EntraConsole
+          back={back}
+          notice={notice}
           status={status}
           cippAvailable={cippAvailable}
           onStatusChanged={loadStatus}

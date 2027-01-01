@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import type { IClientLocation, IContact } from '@alga-psa/types';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
-import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { ContactPicker } from '@alga-psa/ui/components/ContactPicker';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
@@ -114,7 +114,6 @@ export function RecurringClientOverridesDialog({
   isOpen, onClose, definitionId, definitionClientId, onSaved,
 }: RecurringClientOverridesDialogProps) {
   const { t } = useTranslation('features/tickets');
-  const reference = useTicketFieldReferenceData();
   const { renderAssetPicker } = useRecurringTicketsCrossFeature();
   const [detail, setDetail] = useState<RecurringDefinitionDetail | null>(null);
   const [contacts, setContacts] = useState<IContact[]>([]);
@@ -125,6 +124,7 @@ export function RecurringClientOverridesDialog({
   const [saving, setSaving] = useState(false);
 
   const client = detail?.clients.find((candidate) => candidate.definition_client_id === definitionClientId) ?? null;
+  const reference = useTicketFieldReferenceData('recurring_ticket', client?.client_id ?? null);
   const idPrefix = 'recurring-client-overrides';
 
   useEffect(() => {
@@ -207,20 +207,20 @@ export function RecurringClientOverridesDialog({
   };
 
   const footer = (
-    <div className="flex justify-end gap-2">
-      <Button id={`${idPrefix}-cancel`} type="button" variant="outline" onClick={onClose} disabled={saving}>
-        {t('recurring.actions.cancel', 'Cancel')}
-      </Button>
-      <Button id={`${idPrefix}-save`} type="button" onClick={() => void save()} disabled={saving || !draft}>
-        {saving ? t('recurring.actions.saving', 'Saving…') : t('recurring.actions.save', 'Save')}
-      </Button>
-    </div>
+    <FormActions
+      id={idPrefix}
+      mode="edit"
+      isSaving={saving}
+      saveDisabled={!draft}
+      onCancel={onClose}
+      onSave={() => void save()}
+    />
   );
 
   const none = t('recurring.overrides.noneValue', 'None');
 
   const groupBlock = (group: GroupKey, title: string, enabled: boolean, body: React.ReactNode) => (
-    <section key={group} className="space-y-3 rounded-md border border-[rgb(var(--color-border-200))] p-3">
+    <section key={group} className="space-y-field rounded-md border border-[rgb(var(--color-border-200))] p-tile">
       <Checkbox
         id={`${idPrefix}-${group}-override`}
         label={title}
@@ -254,10 +254,10 @@ export function RecurringClientOverridesDialog({
           <Alert variant="destructive"><AlertDescription>{loadError}</AlertDescription></Alert>
         )}
         {!loadError && (!detail || !draft || reference.loading) && (
-          <div className="flex justify-center py-8" role="status"><Spinner size="md" /></div>
+          <div className="flex justify-center py-empty" role="status"><Spinner size="md" /></div>
         )}
         {detail && draft && client && !reference.loading && (
-          <div className="space-y-4">
+          <div className="space-y-block">
             <p className="text-sm text-[rgb(var(--color-text-600))]">
               {t('recurring.overrides.intro', 'Choose the ticket fields this client sets differently from the recurring ticket. Everything else is inherited and follows later changes to the recurring ticket.')}
             </p>
@@ -298,7 +298,7 @@ export function RecurringClientOverridesDialog({
                 />
               ))}
 
-            <section className="space-y-3">
+            <section className="space-y-field">
               <h3 className="text-sm font-semibold">{t('recurring.overrides.attachedTo', 'Attached to the generated ticket')}</h3>
               <div>
                 <Label htmlFor={`${idPrefix}-contact`}>{t('recurring.overrides.contact', 'Contact')}</Label>
@@ -309,7 +309,19 @@ export function RecurringClientOverridesDialog({
                   clientId={client.client_id}
                   buttonWidth="full"
                   placeholder={t('recurring.overrides.contactPlaceholder', 'No contact')}
-                  onValueChange={(contactId) => setDraft({ ...draft, contactId })}
+                  onValueChange={(contactId) => {
+                    // An empty Location is a question nobody answered, so the chosen person's own
+                    // site answers it. A location already picked here is left alone.
+                    const picked = contacts.find((contact) => contact.contact_name_id === contactId);
+                    const links = picked?.locations ?? [];
+                    const primary = links.find((link) => link.is_primary)
+                      ?? (links.length === 1 ? links[0] : null);
+                    setDraft({
+                      ...draft,
+                      contactId,
+                      locationId: draft.locationId || (primary?.location_id ?? ''),
+                    });
+                  }}
                 />
               </div>
               <div>

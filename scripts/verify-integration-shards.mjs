@@ -6,7 +6,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { compareExecutionEvidence, reconcileExecution } from './lib/test-execution-evidence.mjs';
 import { reconcileTestShards } from './lib/test-sharding.mjs';
-import { repositoryTestFiles } from './lib/test-discovery.mjs';
+import { readShardDurations } from './lib/server-unit-durations.mjs';
+import { integrationTestDirectories, isIntegrationTest, isPostgresIntegrationTest, isWorkspaceDbTest, repositoryTestFiles } from './lib/test-discovery.mjs';
 import { testRevision } from './lib/test-revision.mjs';
 import { readChangedFiles, selectIntegration } from './lib/integration-selection.mjs';
 
@@ -55,8 +56,8 @@ try {
       } catch (error) { failures.push(`Shard ${index}: ${error.message}`); }
     }
     result = reconcileTestShards({ shards, suite: 'integration', revision: source.revision, mode: 'selected', total,
-      jobResult: process.env.INTEGRATION_JOB_RESULT || 'missing' });
-    const candidates = repositoryTestFiles(root).filter(file => file.startsWith('server/src/test/integration/') || file.startsWith('ee/temporal-workflows/src/__tests__/integration/'));
+      jobResult: process.env.INTEGRATION_JOB_RESULT || 'missing', weights: readShardDurations(root, 'integration')?.durationsMs ?? null });
+    const candidates = repositoryTestFiles(root).filter(file => isIntegrationTest(file) && isPostgresIntegrationTest(file));
     const manifest = JSON.parse(readFileSync(path.join(root, 'server/src/test/integration/tier1.manifest.json'), 'utf8'));
     const floor = manifest.paths.map(file => path.relative(root, path.resolve(root, 'server', file)).split(path.sep).join('/'));
     let required = candidates;
@@ -69,9 +70,9 @@ try {
           const temporary = mkdtempSync(path.join(tmpdir(), 'alga-gate-affected-'));
           try {
             const collectedPath = path.join(temporary, 'files.json');
+            const integrationDirs = integrationTestDirectories.map(dir => path.posix.relative('server', dir));
             const collection = spawnSync(process.execPath, [path.join(root, 'node_modules/vitest/vitest.mjs'),
-              'list', '--filesOnly', '--changed', base, 'src/test/integration',
-              '../ee/temporal-workflows/src/__tests__/integration', `--json=${collectedPath}`],
+              'list', '--filesOnly', '--changed', base, ...integrationDirs, `--json=${collectedPath}`],
             { cwd: path.join(root, 'server'), encoding: 'utf8', timeout: 120_000 });
             if (collection.status !== 0) throw new Error(collection.stderr || 'Affected collection failed');
             const collected = JSON.parse(readFileSync(collectedPath, 'utf8'));
@@ -79,6 +80,7 @@ try {
             for (const entry of collected) {
               if (typeof entry.file !== 'string') throw new Error('Missing affected file identity');
               const file = path.relative(root, path.resolve(root, 'server', entry.file)).split(path.sep).join('/');
+              if (isWorkspaceDbTest(file)) continue;
               if (!candidates.includes(file)) throw new Error(`Unknown affected integration file: ${file}`);
               required.push(file);
             }

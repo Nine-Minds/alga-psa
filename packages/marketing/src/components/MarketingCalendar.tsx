@@ -5,7 +5,10 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { toast } from 'react-hot-toast';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { EmptyState } from '@alga-psa/ui/components/EmptyState';
+import { PageHeader } from '@alga-psa/ui/components/PageHeader';
+import ViewSwitcher from '@alga-psa/ui/components/ViewSwitcher';
 import { CalendarDays } from 'lucide-react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import type { IMarketingChannel, ISocialPostQueueItem } from '@alga-psa/types';
@@ -166,7 +169,7 @@ export function MarketingCalendar({
     return (
       <div
         key={item.target_id}
-        className={`flex items-start gap-3 rounded-md border p-3 ${
+        className={`flex items-start gap-toolbar rounded-md border p-tile ${
           isAwaiting
             ? 'border-amber-200 bg-amber-50 dark:border-amber-900/40 dark:bg-amber-900/10'
             : 'border-[rgb(var(--color-border-100))]'
@@ -174,7 +177,7 @@ export function MarketingCalendar({
       >
         <PlatformChip platform={item.channel_platform} />
         <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-toolbar">
             <span className="truncate text-sm font-semibold text-[rgb(var(--color-text-800))]">
               {item.content_title}
             </span>
@@ -186,7 +189,7 @@ export function MarketingCalendar({
             {item.rendered_text}
           </p>
           {isAwaiting ? (
-            <div className="mt-2 flex items-center gap-2">
+            <div className="mt-head flex items-center gap-toolbar">
               <CopyTextButton id={`marketing-calendar-copy-${item.target_id}`} text={item.rendered_text} />
               <Button
                 id={`marketing-calendar-mark-${item.target_id}`}
@@ -211,7 +214,7 @@ export function MarketingCalendar({
               </span>
             </div>
           ) : (
-            <div className="mt-1.5 text-xs text-[rgb(var(--color-text-400))]">
+            <div className="mt-help text-xs text-[rgb(var(--color-text-400))]">
               {[formatTime(item.scheduled_at), item.channel_name].filter(Boolean).join(' · ')}
             </div>
           )}
@@ -221,47 +224,40 @@ export function MarketingCalendar({
   };
 
   return (
-    <div className="p-6">
-      <div className="mb-4 flex items-center">
-        <div className="min-w-0">
-          <h1 className="text-lg font-semibold text-[rgb(var(--color-text-900))]">
-            {t('marketing.calendar.title', 'Marketing calendar')}
-          </h1>
-          <p className="text-xs text-[rgb(var(--color-text-500))]">{rangeLabel}</p>
-        </div>
-        <div className="ml-auto flex flex-shrink-0 items-center gap-2">
-          <div className="flex overflow-hidden rounded-md border border-[rgb(var(--color-border-200))] text-xs font-medium">
-            <Button
-              id="marketing-calendar-view-month"
+    <div className="pb-page-edge">
+      <PageHeader
+        className="mb-page-head"
+        title={t('marketing.calendar.title', 'Marketing calendar')}
+        subtitle={rangeLabel}
+        actions={
+          <>
+            <ViewSwitcher
+              size="sm"
+              currentView={view}
+              onChange={setView}
+              options={[
+                {
+                  value: 'month',
+                  label: t('marketing.calendar.viewMonth', 'Month'),
+                  id: 'marketing-calendar-view-month',
+                },
+                {
+                  value: 'agenda',
+                  label: t('marketing.calendar.viewAgenda', 'Agenda'),
+                  id: 'marketing-calendar-view-agenda',
+                },
+              ]}
+            />
+            <CreateButton
+              id="marketing-calendar-new-post"
               type="button"
-              size="xs"
-              variant={view === 'month' ? 'soft' : 'ghost'}
-              className="rounded-none"
-              onClick={() => setView('month')}
-            >
-              {t('marketing.calendar.viewMonth', 'Month')}
-            </Button>
-            <Button
-              id="marketing-calendar-view-agenda"
-              type="button"
-              size="xs"
-              variant={view === 'agenda' ? 'soft' : 'ghost'}
-              className="rounded-none border-l border-[rgb(var(--color-border-200))]"
-              onClick={() => setView('agenda')}
-            >
-              {t('marketing.calendar.viewAgenda', 'Agenda')}
-            </Button>
-          </div>
-          <Button
-            id="marketing-calendar-new-post"
-            type="button"
-            size="sm"
-            onClick={() => router.push('/msp/marketing/posts?create=1')}
-          >
-            {t('marketing.calendar.newPost', 'New post')}
-          </Button>
-        </div>
-      </div>
+              size="sm"
+              onClick={() => router.push('/msp/marketing/posts?create=1')}
+              label={t('marketing.calendar.newPost', 'New post')}
+            />
+          </>
+        }
+      />
 
       {isEmpty ? (
         <EmptyState
@@ -272,21 +268,20 @@ export function MarketingCalendar({
             'Create a post from the Posts page and it will show up here on its scheduled day.'
           )}
           action={
-            <Button
+            <CreateButton
               id="marketing-calendar-empty-new-post"
               type="button"
               size="sm"
               onClick={() => router.push('/msp/marketing/posts?create=1')}
-            >
-              {t('marketing.calendar.newPost', 'New post')}
-            </Button>
+              label={t('marketing.calendar.newPost', 'New post')}
+            />
           }
         />
       ) : (
-        <div className="flex items-start gap-4">
+        <div className="flex items-start gap-block">
           {view === 'month' ? (
-            <div className="min-w-0 flex-1 rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-4">
-              <div className="mb-3 text-sm font-semibold text-[rgb(var(--color-text-800))]">
+            <div className="min-w-0 flex-1 rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-tile">
+              <div className="mb-head text-sm font-semibold text-[rgb(var(--color-text-800))]">
                 {monthGrid.monthLabel}
               </div>
               <div className="grid grid-cols-7 gap-px overflow-hidden rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-200))] text-xs">
@@ -306,7 +301,7 @@ export function MarketingCalendar({
                     }`}
                   >
                     <div
-                      className={`mb-1 text-[10px] font-semibold ${
+                      className={`mb-label text-[10px] font-semibold ${
                         isSameDay(cell.date, new Date())
                           ? 'text-[rgb(var(--color-primary-600))]'
                           : 'text-[rgb(var(--color-text-400))]'
@@ -341,18 +336,18 @@ export function MarketingCalendar({
               </div>
             </div>
           ) : (
-          <div className="min-w-0 flex-1 space-y-4">
+          <div className="min-w-0 flex-1 space-y-block">
             {upcomingGroups.length === 0 && (
-              <div className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-4 text-sm text-[rgb(var(--color-text-500))]">
+              <div className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-tile text-sm text-[rgb(var(--color-text-500))]">
                 {t('marketing.calendar.noUpcoming', 'Nothing scheduled in this range.')}
               </div>
             )}
             {upcomingGroups.map((group) => (
               <div
                 key={group.key}
-                className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-4"
+                className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-tile"
               >
-                <div className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-[rgb(var(--color-text-400))]">
+                <div className="mb-head text-[10px] font-semibold uppercase tracking-wider text-[rgb(var(--color-text-400))]">
                   {group.label}
                 </div>
                 <div className="space-y-2">{group.items.map(renderAgendaItem)}</div>
@@ -360,13 +355,13 @@ export function MarketingCalendar({
             ))}
 
             {published.length > 0 && (
-              <div className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-4">
-                <div className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-[rgb(var(--color-text-400))]">
+              <div className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-tile">
+                <div className="mb-label text-[10px] font-semibold uppercase tracking-wider text-[rgb(var(--color-text-400))]">
                   {t('marketing.calendar.publishedRecently', 'Published recently')}
                 </div>
                 <ul className="divide-y divide-[rgb(var(--color-border-100))]">
                   {published.map((item) => (
-                    <li key={item.target_id} className="flex items-center gap-2 py-1.5">
+                    <li key={item.target_id} className="flex items-center gap-toolbar py-1.5">
                       <span className="h-1.5 w-1.5 flex-shrink-0 rounded-full bg-emerald-500" />
                       <span className="truncate text-sm text-[rgb(var(--color-text-600))]">{item.content_title}</span>
                       <span className="ml-auto flex-shrink-0 text-xs text-[rgb(var(--color-text-400))]">
@@ -384,9 +379,9 @@ export function MarketingCalendar({
           )}
 
           {/* Right rail */}
-          <div className="w-72 flex-shrink-0 space-y-4">
+          <div className="w-72 flex-shrink-0 space-y-block">
             {awaiting.length > 0 && (
-              <div className="flex min-w-0 flex-col rounded-lg border border-amber-200 bg-amber-50 p-4 dark:border-amber-900/40 dark:bg-amber-900/10">
+              <div className="flex min-w-0 flex-col rounded-lg border border-amber-200 bg-amber-50 p-tile dark:border-amber-900/40 dark:bg-amber-900/10">
                 <div className="mb-1 flex items-center">
                   <span className="text-sm font-semibold text-amber-900 dark:text-amber-200">
                     {t('marketing.calendar.needsPublishing', 'Needs publishing')}
@@ -405,7 +400,7 @@ export function MarketingCalendar({
                 <p className="text-xs text-amber-800 dark:text-amber-300">
                   {t('marketing.calendar.needsPublishingHint', 'Copy the text, publish on the platform, then mark it published.')}
                 </p>
-                <div className="mt-2 space-y-2">
+                <div className="mt-head space-y-board-card">
                   {awaiting.map((item) => (
                     <div key={item.target_id} className="rounded-md border border-amber-200 bg-white p-2.5 dark:border-amber-900/40 dark:bg-transparent">
                       <div className="truncate text-sm font-medium text-[rgb(var(--color-text-800))]">
@@ -415,7 +410,7 @@ export function MarketingCalendar({
                         {item.channel_name}
                         {overdueLabel(item.scheduled_at) ? ` · ${overdueLabel(item.scheduled_at)}` : ''}
                       </div>
-                      <div className="mt-2 flex gap-1.5">
+                      <div className="mt-head flex gap-1.5">
                         <CopyTextButton id={`marketing-rail-copy-${item.target_id}`} text={item.rendered_text} />
                         <Button
                           id={`marketing-rail-mark-${item.target_id}`}
@@ -442,11 +437,11 @@ export function MarketingCalendar({
               </div>
             )}
 
-            <div className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-4">
-              <div className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-[rgb(var(--color-text-400))]">
+            <div className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-tile">
+              <div className="mb-head text-[10px] font-semibold uppercase tracking-wider text-[rgb(var(--color-text-400))]">
                 {t('marketing.calendar.thisWeek', 'This week')}
               </div>
-              <div className="space-y-1.5 text-sm">
+              <div className="space-y-fact text-sm">
                 <div className="flex justify-between">
                   <span className="text-[rgb(var(--color-text-500))]">{t('marketing.calendar.stats.published', 'Published')}</span>
                   <span className="font-medium text-[rgb(var(--color-text-800))]">{stats.published}</span>
@@ -462,8 +457,8 @@ export function MarketingCalendar({
               </div>
             </div>
 
-            <div className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-4">
-              <div className="mb-2 flex items-center">
+            <div className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-tile">
+              <div className="mb-head flex items-center">
                 <span className="truncate text-sm font-semibold text-[rgb(var(--color-text-800))]">
                   {t('marketing.calendar.channels', 'Channels')}
                 </span>
@@ -481,7 +476,7 @@ export function MarketingCalendar({
               ) : (
                 <ul className="divide-y divide-[rgb(var(--color-border-100))]">
                   {channels.map((channel) => (
-                    <li key={channel.channel_id} className="flex items-center gap-2 py-1.5">
+                    <li key={channel.channel_id} className="flex items-center gap-toolbar py-1.5">
                       <PlatformChip platform={channel.platform} />
                       <span className="truncate text-sm text-[rgb(var(--color-text-700))]">{channel.name}</span>
                       <span className="ml-auto flex-shrink-0 text-xs text-[rgb(var(--color-text-400))]">

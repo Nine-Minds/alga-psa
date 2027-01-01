@@ -37,7 +37,7 @@ export interface ImageCropDialogProps {
  * is smaller on each axis: the window may hang past the image's edge (the
  * server pads that with transparency), but the image can never leave it.
  */
-const clampPosition = (
+export const clampPosition = (
   position: { x: number; y: number },
   zoom: number,
   media: MediaSize | null,
@@ -142,7 +142,7 @@ export function ImageCropDialog({
         </DialogDescription>
 
         <div
-          className="relative mt-4 h-64 w-full overflow-hidden rounded-md bg-[rgb(var(--color-border-100))]"
+          className="relative mt-block h-64 w-full overflow-hidden rounded-md bg-[rgb(var(--color-border-100))]"
           data-automation-id={`${id}-stage`}
         >
           {imageUrl && (
@@ -159,7 +159,9 @@ export function ImageCropDialog({
               restrictPosition={false}
               onCropChange={setPosition}
               onZoomChange={setZoom}
-              onMediaLoaded={setMedia}
+              // Not onMediaLoaded: that fires before the cover pass, so it reports the
+              // contain-fitted size. This one reports every size the media is drawn at.
+              setMediaSize={setMedia}
               onCropSizeChange={setCropSize}
               onCropComplete={(percentages) => setArea(percentages)}
               mediaProps={{ alt: imageName }}
@@ -167,7 +169,7 @@ export function ImageCropDialog({
           )}
         </div>
 
-        <div className="mt-4 flex flex-wrap items-center gap-6">
+        <div className="mt-block flex flex-wrap items-center gap-block">
           <div className="flex flex-1 items-center gap-2 text-sm">
             <label htmlFor={`${id}-zoom`} className="shrink-0 text-[rgb(var(--color-text-600))]">
               {t('profile.imageUpload.zoom', 'Zoom')}
@@ -230,14 +232,12 @@ export function ImageCropDialog({
         </div>
 
         <DialogFooter>
-          <div className="mt-4 flex justify-end gap-2">
-            <Button id={`${id}-cancel`} variant="outline" onClick={onClose} disabled={isConfirming}>
-              {tCore('common.cancel', 'Cancel')}
-            </Button>
-            <Button id={`${id}-confirm`} onClick={handleConfirm} disabled={!area || isConfirming}>
-              {t('profile.imageUpload.applyCrop', 'Use this crop')}
-            </Button>
-          </div>
+          <Button id={`${id}-cancel`} variant="outline" onClick={onClose} disabled={isConfirming}>
+            {tCore('common.cancel', 'Cancel')}
+          </Button>
+          <Button id={`${id}-confirm`} onClick={handleConfirm} disabled={!area || isConfirming}>
+            {t('profile.imageUpload.applyCrop', 'Use this crop')}
+          </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

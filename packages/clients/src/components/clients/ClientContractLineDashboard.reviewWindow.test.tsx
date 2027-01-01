@@ -4,6 +4,7 @@
 import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
+import { getRemainingBucketUnits } from '@alga-psa/reporting/actions';
 import ClientContractLineDashboard from './ClientContractLineDashboard';
 import { ClientCrossFeatureProvider } from '../../context/ClientCrossFeatureContext';
 
@@ -27,6 +28,20 @@ describe('ClientContractLineDashboard unresolved-charge review window', () => {
   afterEach(() => {
     cleanup();
     vi.useRealTimers();
+  });
+
+  it('renders the catch-all label when a pool and its service are unnamed', async () => {
+    vi.mocked(getRemainingBucketUnits).mockResolvedValueOnce([{
+      contract_line_id: 'line', contract_line_name: 'Retainer', service_id: '', service_name: '',
+      display_label: '', covers_all_services: true, total_minutes: 600, minutes_used: 0,
+      rolled_over_minutes: 0, remaining_minutes: 600,
+    }]);
+    render(
+      <ClientCrossFeatureProvider value={{} as any}>
+        <ClientContractLineDashboard clientId="client-1" />
+      </ClientCrossFeatureProvider>,
+    );
+    expect(await screen.findByText('Retainer - All services')).toBeInTheDocument();
   });
 
   // The dashboard range is "last 30 days" including today; the review's window

@@ -4,26 +4,22 @@ import React, { useEffect, useState, useTransition } from "react";
 import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import type { TFunction } from "i18next";
-import {
-  AlertTriangle,
-  CheckCircle2,
-  ChevronDown,
-  Crown,
-  ExternalLink,
-  KeyRound,
-  RefreshCw,
-  ShieldCheck,
-  Sparkles,
-  TicketCheck,
-} from "lucide-react";
+import { ExternalLink, RefreshCw, Sparkles } from "lucide-react";
 import { Button } from "@alga-psa/ui/components/Button";
+import { Alert, AlertDescription } from "@alga-psa/ui/components/Alert";
+import { Badge, type BadgeVariant } from "@alga-psa/ui/components/Badge";
+import { Input } from "@alga-psa/ui/components/Input";
+import { TextArea } from "@alga-psa/ui/components/TextArea";
+import { SettingsPageFrame } from "@alga-psa/ui/components/SettingsPageFrame";
 import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@alga-psa/ui/components/Card";
+  SettingsFact,
+  SettingsFacts,
+  SettingsPart,
+  SettingsRow,
+  SettingsSection,
+  SettingsSections,
+} from "@alga-psa/ui/components/SettingsSection";
+import SettingsTabSkeleton from "@alga-psa/ui/components/skeletons/SettingsTabSkeleton";
 import {
   getLicenseStatus,
   submitLicense,
@@ -32,13 +28,17 @@ import {
   refreshLicenseNow,
 } from "@/lib/actions/licenseManagementActions";
 import type { LicenseStatus } from "@/lib/actions/licenseManagementActions";
+import { notifyLicenseStatusChanged } from "./LicenseBanner";
 import {
   getErrorMessage,
   isActionPermissionError,
 } from "@alga-psa/ui/lib/errorHandling";
 import { isEnterpriseEdition } from "@/lib/features";
 import ApplianceAiSection from "@/components/licenses/ApplianceAiSection";
-import { useTranslation } from "@alga-psa/ui/lib/i18n/client";
+import { ServicePrincipalUsageRow } from "@enterprise/components/service-principals/ServicePrincipalUsageRow";
+import { TIER_FEATURES, tierHasFeature, type TenantTier } from "@alga-psa/types";
+import { useFormatters, useTranslation } from "@alga-psa/ui/lib/i18n/client";
+import { Code } from "@alga-psa/ui/components/Code";
 
 type Tone = "neutral" | "success" | "warning" | "danger" | "premium";
 
@@ -79,11 +79,144 @@ function tierLabel(tier: string | null, t: TFunction) {
   });
 }
 
+/**
+ * Localized text for a failed "Refresh license now". The two check-in failures
+ * that need their own wording are keyed by `code`; anything else falls back to
+ * the action's English `error`.
+ */
+function refreshErrorMessage(
+  result: { error?: string; code?: string; status?: LicenseStatus },
+  t: TFunction,
+  formatLocaleDate: ReturnType<typeof useFormatters>["formatDate"],
+): string | undefined {
+  if (result.code === "credential_revoked") {
+    return t("managementPage.errors.credentialRevoked", {
+      defaultValue:
+        "This appliance’s license credential was revoked. Connect it again with a new claim code from the licensing portal.",
+    });
+  }
+  if (result.code === "subscription_lapsed" && result.status?.storedLicenseWrongTenant) {
+    // What ended is the other registration's subscription, not this appliance's.
+    const { state, expiresAt } = result.status;
+    const head = t("managementPage.errors.otherRegistrationEnded", {
+      defaultValue:
+        "The Pro subscription that ended belongs to a different registration, not to this appliance.",
+    });
+    return state === "trial" && expiresAt
+      ? `${head} ${t("managementPage.errors.trialNotAffected", {
+          date: formatLocaleDate(expiresAt, { month: "short", day: "numeric", year: "numeric" }),
+          defaultValue: "Your Pro trial is not affected and keeps running until {{date}}.",
+        })}`
+      : `${head} ${t("managementPage.errors.activateCorrectLicense", {
+          defaultValue: "Activate the correct license to unlock paid features.",
+        })}`;
+  }
+  if (result.code === "subscription_lapsed") {
+    const sub = result.status?.subscription;
+    const date = formatDate(sub?.endsAt ?? result.status?.expiresAt ?? null);
+    const stillPro = sub?.phase === "ending";
+    const paymentFailed = sub?.cause === "payment_failed";
+    const head = paymentFailed
+      ? stillPro
+        ? date
+          ? t("managementPage.errors.subscriptionEndingPaymentFailed", {
+              date,
+              defaultValue: "Your Pro subscription ended — payment failed. Pro ends on {{date}}.",
+            })
+          : t("managementPage.errors.subscriptionEndingPaymentFailedNoDate", {
+              defaultValue: "Your Pro subscription ended — payment failed.",
+            })
+        : t("managementPage.errors.subscriptionEndedPaymentFailed", {
+            defaultValue: "Pro ended — payment failed. Your appliance runs Essentials.",
+          })
+      : stillPro
+      ? date
+        ? t("managementPage.errors.subscriptionEnding", {
+            date,
+            defaultValue: "Your Pro subscription has been cancelled. Pro ends on {{date}}.",
+          })
+        : t("managementPage.errors.subscriptionEndingNoDate", {
+            defaultValue: "Your Pro subscription has been cancelled.",
+          })
+      : t("managementPage.errors.subscriptionEnded", {
+          defaultValue: "Your Pro subscription has ended. This appliance is on the free edition.",
+        });
+    return sub?.resubscribeUrl
+      ? `${head} ${t("managementPage.errors.resubscribeAt", {
+          url: sub.resubscribeUrl,
+          defaultValue: "Resubscribe at {{url}}.",
+        })}`
+      : `${head} ${t("managementPage.errors.resubscribeToRestore", {
+          defaultValue: "Resubscribe to restore Pro.",
+        })}`;
+  }
+  return result.error;
+}
+
+/**
+ * Localized text for a refused claim code, keyed by `code`; anything else falls
+ * back to the action's English `error`.
+ */
+function claimCodeErrorMessage(
+  result: { error?: string; code?: string },
+  t: TFunction,
+): string | undefined {
+  switch (result.code) {
+    case "tenant_mismatch":
+      return t("managementPage.errors.claimCodeTenantMismatch", {
+        defaultValue:
+          "This activation code belongs to a different registration, so nothing was changed on this appliance. In the licensing portal, open the registration for this appliance and issue an activation code there. If Pro was bought under the other registration, contact Nine Minds support to move it.",
+      });
+    case "install_code_not_activation":
+      return t("managementPage.errors.installCodeNotActivation", {
+        defaultValue:
+          "This is an install code, not an activation code, so nothing was activated. After buying Pro, get an activation code from the licensing portal and enter it here.",
+      });
+    case "superseded_claim_code":
+      return t("managementPage.errors.claimCodeSuperseded", {
+        defaultValue:
+          "This claim code was replaced by a newer one. Use the newest code from the licensing portal.",
+      });
+    case "invalid_claim_code":
+      return t("managementPage.errors.claimCodeInvalid", {
+        defaultValue: "Invalid claim code. Check the code and try again.",
+      });
+    case "expired_claim_code":
+      return t("managementPage.errors.claimCodeExpired", {
+        defaultValue:
+          "This claim code has expired. Request a new one from the licensing portal.",
+      });
+    case "consumed_claim_code":
+      return t("managementPage.errors.claimCodeConsumed", {
+        defaultValue: "This claim code has already been used.",
+      });
+    case "invalid_license_response":
+      return t("managementPage.errors.claimCodeLicenseUnusable", {
+        defaultValue:
+          "The license service returned a license that cannot be used on this appliance, so nothing was changed. Contact Nine Minds support.",
+      });
+    case "server_error":
+      return t("managementPage.errors.licenseServiceUnavailable", {
+        defaultValue: "The license service is not available right now. Try again shortly.",
+      });
+    case "license_service_unreachable":
+      return t("managementPage.errors.licenseServiceUnreachable", {
+        defaultValue:
+          "This appliance could not reach the license service. Check the appliance’s internet connection and try again.",
+      });
+    case "registration_rejected":
+      return t("managementPage.errors.claimCodeRejected", {
+        defaultValue: "Registration failed. Check the claim code and try again.",
+      });
+    default:
+      return result.error;
+  }
+}
+
 function statusPresentation(
   status: LicenseStatus,
   t: TFunction,
 ): {
-  eyebrow: string;
   title: string;
   description: string;
   badge: string;
@@ -92,9 +225,6 @@ function statusPresentation(
   switch (status.state) {
     case "trial":
       return {
-        eyebrow: t("managementPage.status.trial.eyebrow", {
-          defaultValue: "Pro trial",
-        }),
         title: t("managementPage.status.trial.title", {
           defaultValue: "Your Pro trial is active",
         }),
@@ -116,14 +246,32 @@ function statusPresentation(
       };
     case "licensed":
       return {
-        eyebrow: t("managementPage.status.licensed.eyebrow", {
-          defaultValue: "Paid license",
-        }),
         title: t("managementPage.status.licensed.title", {
           tier: tierLabel(status.tier, t),
           defaultValue: "{{tier}} is active",
         }),
-        description: status.expiresAt
+        description: status.subscription?.phase === "payment_failed"
+          ? t("managementPage.status.licensed.descriptionPaymentFailed", {
+              defaultValue: "Pro is active, but the last renewal payment failed. Update your payment method to keep Pro.",
+            })
+          : status.subscription?.phase === "ending" && status.subscription.cause === "term"
+          ? t("managementPage.status.licensed.descriptionTermEnds", {
+              date: formatDate(status.subscription.endsAt ?? status.expiresAt),
+              defaultValue: "Pro is active through {{date}}, when its fixed term ends.",
+            })
+          : status.subscription?.phase === "ending" && status.subscription.cause === "payment_failed"
+          ? t("managementPage.status.licensed.descriptionPaymentFailedEnded", {
+              date: formatDate(status.subscription.endsAt ?? status.expiresAt),
+              defaultValue:
+                "Your Pro subscription ended — payment failed. Pro stays active through {{date}}.",
+            })
+          : status.subscription?.phase === "ending"
+          ? t("managementPage.status.licensed.descriptionEnding", {
+              date: formatDate(status.subscription.endsAt ?? status.expiresAt),
+              defaultValue:
+                "Your subscription has been cancelled. Pro stays active through {{date}}.",
+            })
+          : status.expiresAt
           ? t("managementPage.status.licensed.descriptionWithExpiry", {
               date: formatDate(status.expiresAt),
               defaultValue: "Your license is active through {{date}}.",
@@ -137,10 +285,22 @@ function statusPresentation(
         tone: "success",
       };
     case "license_expired":
+      if (status.subscription?.phase === "lapsed") {
+        return {
+          title: t("managementPage.status.subscriptionLapsed.title", {
+            defaultValue: "You’re now on the free edition",
+          }),
+          description: t("managementPage.status.subscriptionLapsed.description", {
+            defaultValue:
+              "Your Pro subscription has ended. Your data is kept, and Pro features turn back on when you resubscribe.",
+          }),
+          badge: t("managementPage.status.subscriptionLapsed.badge", {
+            defaultValue: "Free edition",
+          }),
+          tone: "warning",
+        };
+      }
       return {
-        eyebrow: t("managementPage.status.licenseExpired.eyebrow", {
-          defaultValue: "License needs attention",
-        }),
         title: t("managementPage.status.licenseExpired.title", {
           defaultValue: "Your license has expired",
         }),
@@ -155,9 +315,6 @@ function statusPresentation(
       };
     case "license_wrong_tenant":
       return {
-        eyebrow: t("managementPage.status.licenseWrongTenant.eyebrow", {
-          defaultValue: "License needs attention",
-        }),
         title: t("managementPage.status.licenseWrongTenant.title", {
           defaultValue: "This license is not valid here",
         }),
@@ -172,9 +329,6 @@ function statusPresentation(
       };
     case "trial_expired":
       return {
-        eyebrow: t("managementPage.status.trialExpired.eyebrow", {
-          defaultValue: "Essentials",
-        }),
         title: t("managementPage.status.trialExpired.title", {
           defaultValue: "You’re running Essentials",
         }),
@@ -191,9 +345,6 @@ function statusPresentation(
     case "trial_available":
     default:
       return {
-        eyebrow: t("managementPage.status.essentials.eyebrow", {
-          defaultValue: "Essentials",
-        }),
         title: t("managementPage.status.essentials.title", {
           defaultValue: "You’re running Essentials",
         }),
@@ -209,40 +360,13 @@ function statusPresentation(
   }
 }
 
-function toneClasses(tone: Tone) {
-  switch (tone) {
-    case "success":
-      return {
-        badge:
-          "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-700/60 dark:bg-emerald-950/40 dark:text-emerald-300",
-        icon: "bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300",
-      };
-    case "warning":
-      return {
-        badge:
-          "border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-700/60 dark:bg-amber-950/40 dark:text-amber-300",
-        icon: "bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300",
-      };
-    case "danger":
-      return {
-        badge:
-          "border-red-200 bg-red-50 text-red-700 dark:border-red-700/60 dark:bg-red-950/40 dark:text-red-300",
-        icon: "bg-red-100 text-red-700 dark:bg-red-950/60 dark:text-red-300",
-      };
-    case "premium":
-      return {
-        badge:
-          "border-purple-200 bg-purple-50 text-purple-700 dark:border-purple-700/60 dark:bg-purple-950/40 dark:text-purple-300",
-        icon: "bg-purple-100 text-purple-700 dark:bg-purple-950/60 dark:text-purple-300",
-      };
-    default:
-      return {
-        badge:
-          "border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] text-[rgb(var(--color-text-700))] dark:border-[rgb(var(--color-border-200))] dark:bg-[rgb(var(--color-border-100))] dark:text-[rgb(var(--color-text-600))]",
-        icon: "chip-primary",
-      };
-  }
-}
+const TONE_BADGE: Record<Tone, BadgeVariant> = {
+  neutral: "default-muted",
+  success: "success",
+  warning: "warning",
+  danger: "error",
+  premium: "primary",
+};
 
 /**
  * In-app License management page.
@@ -252,12 +376,15 @@ function toneClasses(tone: Tone) {
  */
 export default function LicenseManagementPage() {
   const { t } = useTranslation("msp/licensing");
+  const { formatDate: formatLocaleDate } = useFormatters();
   const [status, setStatus] = useState<LicenseStatus | null>(null);
   const [loading, setLoading] = useState(true);
   const [licenseKey, setLicenseKey] = useState("");
   const [claimCode, setClaimCode] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
+  // Null until somebody folds the code group by hand; it opens itself when the license needs attention.
+  const [codeOpen, setCodeOpen] = useState<boolean | null>(null);
   const [isPending, startTransition] = useTransition();
   const router = useRouter();
   const { update: updateSession } = useSession();
@@ -296,6 +423,7 @@ export default function LicenseManagementPage() {
       console.error("Failed to refresh session after license change:", error);
     }
     setStatus(newStatus);
+    notifyLicenseStatusChanged();
   }
 
   function handleSubmitLicense() {
@@ -339,7 +467,7 @@ export default function LicenseManagementPage() {
         );
       } else {
         setError(
-          result.error ??
+          claimCodeErrorMessage(result, t) ??
             t("managementPage.errors.activateClaimCode", {
               defaultValue: "Failed to activate claim code.",
             }),
@@ -385,8 +513,9 @@ export default function LicenseManagementPage() {
           }),
         );
       } else {
-        setError(
-          result.error ??
+        // A soft lapse still stored new subscription context — show it.
+        if (result.status) await refresh(result.status);
+        setError(refreshErrorMessage(result, t, formatLocaleDate) ??
             t("managementPage.errors.refreshLicense", {
               defaultValue: "Failed to refresh the license.",
             }),
@@ -395,326 +524,385 @@ export default function LicenseManagementPage() {
     });
   }
 
+  const frame = (children: React.ReactNode) => (
+    <SettingsPageFrame
+      edge="bottom"
+      title={t("managementPage.title", { defaultValue: "License" })}
+      subtitle={t("managementPage.subtitle", {
+        defaultValue: "Manage the feature tier for this self-hosted appliance.",
+      })}
+    >
+      <SettingsSections>{children}</SettingsSections>
+    </SettingsPageFrame>
+  );
+
   if (loading) {
-    return (
-      <div className="mx-auto w-full max-w-5xl p-6 text-[rgb(var(--color-text-700))]">
-        <Card className="border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))]">
-          <CardContent className="space-y-4 pt-6">
-            <div className="h-4 w-32 animate-pulse rounded skeleton-fill" />
-            <div className="h-8 w-72 animate-pulse rounded skeleton-fill" />
-            <div className="h-4 w-full max-w-xl animate-pulse rounded skeleton-fill" />
-          </CardContent>
-        </Card>
-      </div>
-    );
+    return frame(<SettingsTabSkeleton />);
   }
 
   if (!status?.selfHostMode) {
-    return (
-      <div className="mx-auto w-full max-w-5xl p-6">
-        <Card className="border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))]">
-          <CardHeader>
-            <CardTitle className="text-[rgb(var(--color-text-900))]">
-              {t("managementPage.notSelfHost.title", {
-                defaultValue: "License",
-              })}
-            </CardTitle>
-            <CardDescription>
-              {t("managementPage.notSelfHost.description", {
-                defaultValue:
-                  "License management is only available for self-hosted installations.",
-              })}
-            </CardDescription>
-          </CardHeader>
-        </Card>
-      </div>
+    return frame(
+      <SettingsSection
+        title={t("managementPage.notSelfHost.title", { defaultValue: "License" })}
+        description={t("managementPage.notSelfHost.sectionDescription")}
+      >
+        <p className="text-sm text-muted-foreground">
+          {t("managementPage.notSelfHost.description", {
+            defaultValue:
+              "License management is only available for self-hosted installations.",
+          })}
+        </p>
+      </SettingsSection>,
     );
   }
 
   const presentation = statusPresentation(status, t);
-  const classes = toneClasses(presentation.tone);
   const canStartTrial = !status.trialUsed && status.state !== "licensed";
   const needsLicenseAttention =
     status.state === "license_expired" ||
-    status.state === "license_wrong_tenant";
+    status.state === "license_wrong_tenant" ||
+    status.storedLicenseWrongTenant === true;
+  const showCode = codeOpen ?? needsLicenseAttention;
   const showLicenseRefresh = status.connected;
   const lastCheckIn = formatDateTime(status.lastCheckinAt);
   const expiresAt = formatDate(status.expiresAt);
+  const subscriptionEndDate = formatDate(
+    status.subscription?.endsAt ?? null,
+  );
+  const paymentFailed = status.subscription?.phase === "payment_failed";
+  const paymentRetryDate = status.subscription?.nextRetryAt
+    ? formatLocaleDate(status.subscription.nextRetryAt, { month: "short", day: "numeric", year: "numeric" })
+    : null;
 
-  return (
-    <div className="mx-auto w-full max-w-5xl space-y-6 p-6 text-[rgb(var(--color-text-700))]">
-      <header className="space-y-2">
-        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[rgb(var(--color-primary-600))] dark:text-[rgb(var(--color-primary-300))]">
-          {t("managementPage.eyebrow", { defaultValue: "Appliance licensing" })}
-        </p>
-        <h1 className="text-3xl font-semibold tracking-tight text-[rgb(var(--color-text-900))]">
-          {t("managementPage.title", { defaultValue: "License" })}
-        </h1>
-        <p className="max-w-2xl text-sm text-[rgb(var(--color-text-500))]">
-          {t("managementPage.subtitle", {
-            defaultValue:
-              "Manage the feature tier for this self-hosted appliance.",
-          })}
-        </p>
-      </header>
-
+  return frame(
+    <>
       {error ? (
-        <div
-          className="flex items-start gap-3 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-800 dark:border-red-700/60 dark:bg-red-950/40 dark:text-red-200"
-          role="alert"
-        >
-          <AlertTriangle
-            className="mt-0.5 h-4 w-4 flex-shrink-0"
-            aria-hidden="true"
-          />
-          <span>{error}</span>
-        </div>
+        <Alert variant="destructive">
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
       ) : null}
 
       {successMsg ? (
-        <div
-          className="flex items-start gap-3 rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800 dark:border-emerald-700/60 dark:bg-emerald-950/40 dark:text-emerald-200"
-          role="status"
-        >
-          <CheckCircle2
-            className="mt-0.5 h-4 w-4 flex-shrink-0"
-            aria-hidden="true"
-          />
-          <span>{successMsg}</span>
-        </div>
+        <Alert variant="success" role="status">
+          <AlertDescription>{successMsg}</AlertDescription>
+        </Alert>
       ) : null}
 
-      <Card className="overflow-hidden border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))]">
-        <CardHeader className="border-b border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))]/70 dark:bg-[rgb(var(--color-border-100))]/40">
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-            <div className="flex gap-4">
-              <div
-                className={`flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-2xl ${classes.icon}`}
-              >
-                <ShieldCheck className="h-6 w-6" aria-hidden="true" />
-              </div>
-              <div className="space-y-2">
-                <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[rgb(var(--color-text-500))]">
-                  {presentation.eyebrow}
-                </p>
-                <div>
-                  <CardTitle className="text-2xl text-[rgb(var(--color-text-900))]">
-                    {presentation.title}
-                  </CardTitle>
-                  <CardDescription className="mt-2 max-w-2xl text-[rgb(var(--color-text-600))]">
-                    {presentation.description}
-                  </CardDescription>
-                </div>
-              </div>
-            </div>
-            <span
-              className={`inline-flex w-fit items-center rounded-full border px-3 py-1 text-xs font-medium ${classes.badge}`}
+      {canStartTrial ? (
+        <SettingsSection
+          title={t("managementPage.trialCta.title", {
+            defaultValue: "Try Pro for 15 days",
+          })}
+          description={t("managementPage.trialCta.description", {
+            defaultValue:
+              "Unlock automation, advanced integrations, and the full Pro feature set. No credit card required; the appliance returns to Essentials when the trial ends.",
+          })}
+        >
+          <SettingsRow>
+            <Button
+              id="license-start-enterprise-trial"
+              onClick={handleStartTrial}
+              disabled={isPending}
+              className="gap-toolbar"
             >
-              {presentation.badge}
-            </span>
-          </div>
-        </CardHeader>
+              <Sparkles className="h-4 w-4" aria-hidden="true" />
+              {isPending
+                ? t("managementPage.actions.startingTrial", {
+                    defaultValue: "Starting…",
+                  })
+                : t("managementPage.actions.startTrial", {
+                    defaultValue: "Start 15-day Pro trial",
+                  })}
+            </Button>
+          </SettingsRow>
+        </SettingsSection>
+      ) : null}
 
-        <CardContent className="space-y-6 pt-6">
-          {canStartTrial ? (
-            <section className="relative overflow-hidden rounded-2xl border border-[rgb(var(--color-primary-300))] bg-[rgb(var(--color-primary-50))] p-5 dark:border-[rgb(var(--color-primary-400)/0.35)] dark:bg-[rgb(var(--color-primary-400)/0.12)]">
-              <div
-                className="absolute right-6 top-6 h-24 w-24 rounded-full bg-[rgb(var(--color-primary-300)/0.25)] blur-2xl"
-                aria-hidden="true"
-              />
-              <div className="relative flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-                <div className="flex gap-4">
-                  <div className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl bg-white text-[rgb(var(--color-primary-600))] shadow-sm dark:bg-[rgb(var(--color-border-100))] dark:text-[rgb(var(--color-primary-700))]">
-                    <Crown className="h-5 w-5" aria-hidden="true" />
-                  </div>
-                  <div>
-                    <h2 className="text-lg font-semibold text-[rgb(var(--color-text-900))]">
-                      {t("managementPage.trialCta.title", {
-                        defaultValue: "Try Pro for 15 days",
-                      })}
-                    </h2>
-                    <p className="mt-1 max-w-2xl text-sm text-[rgb(var(--color-text-600))]">
-                      {t("managementPage.trialCta.description", {
-                        defaultValue:
-                          "Unlock automation, advanced integrations, and the full Pro feature set. No credit card required; the appliance returns to Essentials when the trial ends.",
-                      })}
-                    </p>
-                  </div>
-                </div>
-                <Button
-                  id="license-start-enterprise-trial"
-                  onClick={handleStartTrial}
-                  disabled={isPending}
-                  className="w-full gap-2 md:w-auto"
-                >
-                  <Sparkles className="h-4 w-4" aria-hidden="true" />
-                  {isPending
-                    ? t("managementPage.actions.startingTrial", {
-                        defaultValue: "Starting…",
-                      })
-                    : t("managementPage.actions.startTrial", {
-                        defaultValue: "Start 15-day Pro trial",
-                      })}
-                </Button>
-              </div>
-            </section>
-          ) : null}
-
-          <section className="grid gap-3 sm:grid-cols-2">
-            <div className="rounded-xl border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] p-4">
-              <p className="text-xs font-medium uppercase tracking-[0.12em] text-[rgb(var(--color-text-400))]">
-                {t("managementPage.details.currentTier", {
-                  defaultValue: "Current tier",
+      <SettingsSection
+        title={presentation.title}
+        badges={<Badge variant={TONE_BADGE[presentation.tone]}>{presentation.badge}</Badge>}
+        description={presentation.description}
+      >
+        {status.state === "trial" && status.storedLicenseWrongTenant ? (
+          <Alert id="license-stored-wrong-tenant-alert" variant="warning">
+            <AlertDescription>
+              <p className="font-medium text-[rgb(var(--color-text-900))]">
+                {t("managementPage.status.storedLicenseWrongTenant.title", {
+                  defaultValue: "The stored license belongs to a different registration",
                 })}
               </p>
-              <p className="mt-2 text-lg font-semibold text-[rgb(var(--color-text-900))]">
-                {tierLabel(status.tier, t)}
+              <p>
+                {t("managementPage.status.storedLicenseWrongTenant.description", {
+                  date: status.expiresAt
+                    ? formatLocaleDate(status.expiresAt, { month: "short", day: "numeric", year: "numeric" })
+                    : "",
+                  defaultValue:
+                    "Your Pro trial keeps running until {{date}}, but the stored license will not take over after that. Activate the correct license before the trial ends to keep Pro.",
+                })}
               </p>
-            </div>
+            </AlertDescription>
+          </Alert>
+        ) : null}
 
-            {expiresAt ? (
-              <div className="rounded-xl border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] p-4">
-                <p className="text-xs font-medium uppercase tracking-[0.12em] text-[rgb(var(--color-text-400))]">
-                  {t("managementPage.details.expires", {
-                    defaultValue: "Expires",
-                  })}
-                </p>
-                <p className="mt-2 text-lg font-semibold text-[rgb(var(--color-text-900))]">
-                  {expiresAt}
-                </p>
-                {status.daysRemaining !== null ? (
-                  <p className="mt-1 text-sm text-[rgb(var(--color-text-500))]">
-                    {t("managementPage.details.daysRemaining", {
-                      count: status.daysRemaining,
-                      defaultValue: "{{count}} days remaining",
-                    })}
-                  </p>
-                ) : null}
-              </div>
-            ) : null}
-
-            {status.customer ? (
-              <div className="rounded-xl border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] p-4">
-                <p className="text-xs font-medium uppercase tracking-[0.12em] text-[rgb(var(--color-text-400))]">
-                  {t("managementPage.details.licensedTo", {
-                    defaultValue: "Licensed to",
-                  })}
-                </p>
-                <p className="mt-2 text-lg font-semibold text-[rgb(var(--color-text-900))]">
-                  {status.customer}
-                </p>
-              </div>
-            ) : null}
-
-            {showLicenseRefresh ? (
-              <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 dark:border-emerald-700/60 dark:bg-emerald-950/30">
-                <div className="flex items-center gap-2 text-emerald-700 dark:text-emerald-300">
-                  <RefreshCw className="h-4 w-4" aria-hidden="true" />
-                  <p className="text-xs font-medium uppercase tracking-[0.12em]">
-                    {t("managementPage.details.refreshLabel", {
-                      defaultValue: "License refresh",
-                    })}
-                  </p>
-                </div>
-                <p className="mt-2 text-lg font-semibold text-emerald-800 dark:text-emerald-200">
-                  {t("managementPage.details.connected", {
-                    defaultValue: "Connected",
-                  })}
-                </p>
-                {lastCheckIn ? (
-                  <p className="mt-1 text-sm text-emerald-700/80 dark:text-emerald-200/80">
-                    {t("managementPage.details.lastCheckIn", {
-                      timestamp: lastCheckIn,
-                      defaultValue: "Last check-in: {{timestamp}}",
-                    })}
-                  </p>
-                ) : null}
-                <Button
-                  id="license-refresh-now"
-                  variant="outline"
-                  onClick={handleRefreshLicense}
-                  disabled={isPending}
-                  className="mt-3 gap-2"
-                >
-                  <RefreshCw className="h-4 w-4" aria-hidden="true" />
-                  {isPending
-                    ? t("managementPage.actions.refreshing", {
-                        defaultValue: "Refreshing…",
+        {status.subscription ? (
+          <section id="license-subscription-lapse-section">
+            <Alert
+              id="license-subscription-lapse-alert"
+              variant={status.subscription.phase === "lapsed" || paymentFailed || status.subscription.cause === "payment_failed" ? "destructive" : "warning"}
+            >
+              <AlertDescription className="space-y-block">
+                <p className="font-medium text-[rgb(var(--color-text-900))]">
+                  {paymentFailed
+                    ? paymentRetryDate
+                      ? t("managementPage.lapse.paymentFailedTitle", {
+                          date: paymentRetryDate,
+                          defaultValue: "Payment failed — we’ll retry on {{date}}. Update your payment method to keep Pro.",
+                        })
+                      : t("managementPage.lapse.paymentFailedTitleNoRetry", {
+                          defaultValue: "Payment failed. Update your payment method to keep Pro.",
+                        })
+                    : status.subscription.phase === "lapsed" && status.subscription.cause === "payment_failed"
+                    ? t("managementPage.lapse.paymentFailedEndedTitle", {
+                        defaultValue: "Pro ended — payment failed. Your appliance runs Essentials.",
                       })
-                    : t("managementPage.actions.refreshNow", {
-                        defaultValue: "Refresh license now",
-                      })}
-                </Button>
-                <p className="mt-2 text-xs text-emerald-700/80 dark:text-emerald-200/80">
-                  {t("managementPage.details.refreshHelp", {
+                    : status.subscription.phase === "lapsed"
+                    ? t("managementPage.lapse.lapsedTitle", {
+                        defaultValue: "You’re now on the free edition. Resubscribe to restore Pro.",
+                      })
+                    : status.subscription.cause === "payment_failed"
+                      ? t("managementPage.lapse.paymentFailedEndingTitle", {
+                          defaultValue: "Your Pro subscription ended — payment failed.",
+                        })
+                    : status.subscription.cause === "term"
+                      ? t("managementPage.lapse.termEndsTitle", {
+                          defaultValue: "Your Pro term is ending.",
+                        })
+                      : t("managementPage.lapse.endingTitle", {
+                          defaultValue: "Your Pro subscription has been cancelled.",
+                        })}
+                </p>
+                {subscriptionEndDate ? (
+                  <p>
+                    {paymentFailed
+                      ? t("managementPage.lapse.paymentFailedEndsOn", {
+                          date: subscriptionEndDate,
+                          defaultValue: "Pro ends on {{date}} if payment keeps failing.",
+                        })
+                      : status.subscription.phase === "lapsed"
+                      ? t("managementPage.lapse.endedOn", {
+                          date: subscriptionEndDate,
+                          defaultValue: "Pro ended on {{date}}.",
+                        })
+                      : t("managementPage.lapse.endsOn", {
+                          date: subscriptionEndDate,
+                          defaultValue: "Pro ends on {{date}}.",
+                        })}
+                  </p>
+                ) : null}
+                {paymentFailed ? null : (
+                <p>
+                  {t("managementPage.lapse.dataKept", {
                     defaultValue:
-                      "Applies seat or plan changes made in the portal immediately.",
+                      "Nothing is deleted. Your data stays in place and Pro features turn back on after you resubscribe and refresh the license.",
                   })}
                 </p>
-              </div>
-            ) : null}
+                )}
+                <div className="flex flex-wrap items-center gap-toolbar">
+                  {paymentFailed && status.subscription.updatePaymentUrl ? (
+                    <Button id="license-update-payment-link" asChild>
+                      <a
+                        href={status.subscription.updatePaymentUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="gap-2"
+                      >
+                        <ExternalLink className="h-4 w-4" aria-hidden="true" />
+                        {t("managementPage.lapse.updatePaymentMethod", {
+                          defaultValue: "Update payment method",
+                        })}
+                      </a>
+                    </Button>
+                  ) : null}
+                  {/* Fall back to the licensing portal when the server sent no URL. */}
+                  {!paymentFailed && (status.subscription.resubscribeUrl || PORTAL_URL) ? (
+                    <Button id="license-lapse-resubscribe-link" asChild>
+                      <a
+                        href={status.subscription.resubscribeUrl ?? PORTAL_URL}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="gap-2"
+                      >
+                        <ExternalLink className="h-4 w-4" aria-hidden="true" />
+                        {t("managementPage.lapse.resubscribe", {
+                          defaultValue: "Resubscribe",
+                        })}
+                      </a>
+                    </Button>
+                  ) : null}
+                  {showLicenseRefresh ? (
+                    <Button
+                      id="license-lapse-refresh-now"
+                      variant="outline"
+                      onClick={handleRefreshLicense}
+                      disabled={isPending}
+                      className="gap-toolbar"
+                    >
+                      <RefreshCw className="h-4 w-4" aria-hidden="true" />
+                      {isPending
+                        ? t("managementPage.actions.refreshing", {
+                            defaultValue: "Refreshing…",
+                          })
+                        : t("managementPage.actions.refreshNow", {
+                            defaultValue: "Refresh license now",
+                          })}
+                    </Button>
+                  ) : null}
+                </div>
+              </AlertDescription>
+            </Alert>
           </section>
+        ) : null}
 
-          {status.state === "licensed" ? (
-            <section className="flex flex-col gap-3 rounded-xl border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] p-4 sm:flex-row sm:items-center sm:justify-between">
-              <div>
-                <h3 className="font-semibold text-[rgb(var(--color-text-900))]">
-                  {t("managementPage.portal.manageTitle", {
-                    defaultValue: "Seats, billing, and activation codes",
+        <SettingsFacts>
+          <SettingsFact
+            label={t("managementPage.details.currentTier", {
+              defaultValue: "Current tier",
+            })}
+          >
+            {tierLabel(status.tier, t)}
+          </SettingsFact>
+          {expiresAt ? (
+            <SettingsFact
+              label={t("managementPage.details.expires", {
+                defaultValue: "Expires",
+              })}
+            >
+              {expiresAt}
+              {status.daysRemaining !== null ? (
+                <span className="block text-muted-foreground">
+                  {t("managementPage.details.daysRemaining", {
+                    count: status.daysRemaining,
+                    defaultValue: "{{count}} days remaining",
                   })}
-                </h3>
-                <p className="mt-1 max-w-2xl text-sm text-[rgb(var(--color-text-500))]">
-                  {t("managementPage.portal.manageDescription", {
-                    defaultValue:
-                      "Add or remove seats, update billing, or reissue an activation code in the licensing portal. Sign in with your registered email — no password needed.",
+                </span>
+              ) : null}
+            </SettingsFact>
+          ) : null}
+          {status.customer ? (
+            <SettingsFact
+              label={t("managementPage.details.licensedTo", {
+                defaultValue: "Licensed to",
+              })}
+            >
+              {status.customer}
+            </SettingsFact>
+          ) : null}
+          {showLicenseRefresh ? (
+            <SettingsFact
+              label={t("managementPage.details.refreshLabel", {
+                defaultValue: "License refresh",
+              })}
+            >
+              {t("managementPage.details.connected", {
+                defaultValue: "Connected",
+              })}
+              {lastCheckIn ? (
+                <span className="block text-muted-foreground">
+                  {t("managementPage.details.lastCheckIn", {
+                    timestamp: lastCheckIn,
+                    defaultValue: "Last check-in: {{timestamp}}",
                   })}
-                </p>
-              </div>
+                </span>
+              ) : null}
+            </SettingsFact>
+          ) : null}
+        </SettingsFacts>
+
+        <ServicePrincipalUsageRow
+          hasPro={status.tier ? tierHasFeature(status.tier as TenantTier, TIER_FEATURES.SERVICE_PRINCIPALS) : false}
+          className="flex items-center justify-between rounded-lg border border-border p-tile text-sm"
+        />
+
+        {showLicenseRefresh ? (
+          <div>
+            <SettingsRow>
               <Button
-                id="license-manage-in-portal"
+                id="license-refresh-now"
                 variant="outline"
-                asChild
-                className="w-full gap-2 whitespace-nowrap sm:w-auto"
+                onClick={handleRefreshLicense}
+                disabled={isPending}
+                className="gap-toolbar"
               >
-                <a href={PORTAL_URL} target="_blank" rel="noopener noreferrer">
-                  <ExternalLink className="h-4 w-4" aria-hidden="true" />
-                  {t("managementPage.actions.manageInPortal", {
-                    defaultValue: "Manage license in portal",
-                  })}
-                </a>
+                <RefreshCw className="h-4 w-4" aria-hidden="true" />
+                {isPending
+                  ? t("managementPage.actions.refreshing", {
+                      defaultValue: "Refreshing…",
+                    })
+                  : t("managementPage.actions.refreshNow", {
+                      defaultValue: "Refresh license now",
+                    })}
               </Button>
-            </section>
-          ) : (
-            <section className="flex flex-col gap-3 rounded-xl border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] p-4 sm:flex-row sm:items-center sm:justify-between">
-              <div>
-                <h3 className="font-semibold text-[rgb(var(--color-text-900))]">
-                  {t("managementPage.portal.buyTitle", {
-                    defaultValue: "Ready to buy AlgaPSA Pro?",
-                  })}
-                </h3>
-                <p className="mt-1 max-w-2xl text-sm text-[rgb(var(--color-text-500))]">
-                  {t("managementPage.portal.buyDescription", {
-                    defaultValue:
-                      "Purchase in the licensing portal — sign in with your registered email, pick your seat count, and you'll get a one-time activation code to enter below. Your appliance upgrades in place.",
-                  })}
-                </p>
-              </div>
-              <Button
-                id="license-buy-pro-in-portal"
-                asChild
-                className="w-full gap-2 whitespace-nowrap sm:w-auto"
-              >
-                <a href={PORTAL_URL} target="_blank" rel="noopener noreferrer">
-                  <ExternalLink className="h-4 w-4" aria-hidden="true" />
-                  {t("managementPage.actions.buyInPortal", {
-                    defaultValue: "Buy Pro in the portal",
-                  })}
-                </a>
-              </Button>
-            </section>
-          )}
-        </CardContent>
-      </Card>
+            </SettingsRow>
+            <p className="mt-help text-sm text-muted-foreground">
+              {t("managementPage.details.refreshHelp", {
+                defaultValue:
+                  "Applies seat or plan changes made in the portal immediately.",
+              })}
+            </p>
+          </div>
+        ) : null}
+      </SettingsSection>
+
+      {status.state === "licensed" ? (
+        <SettingsSection
+          title={t("managementPage.portal.manageTitle", {
+            defaultValue: "Seats, billing, and activation codes",
+          })}
+          description={t("managementPage.portal.manageDescription", {
+            defaultValue:
+              "Add or remove seats, update billing, or reissue an activation code in the licensing portal. Sign in with your registered email — no password needed.",
+          })}
+        >
+          <SettingsRow>
+            <Button
+              id="license-manage-in-portal"
+              variant="outline"
+              asChild
+            >
+              <a href={PORTAL_URL} target="_blank" rel="noopener noreferrer" className="gap-2">
+                <ExternalLink className="h-4 w-4" aria-hidden="true" />
+                {t("managementPage.actions.manageInPortal", {
+                  defaultValue: "Manage license in portal",
+                })}
+              </a>
+            </Button>
+          </SettingsRow>
+        </SettingsSection>
+      ) : (
+        <SettingsSection
+          title={t("managementPage.portal.buyTitle", {
+            defaultValue: "Ready to buy AlgaPSA Pro?",
+          })}
+          description={t("managementPage.portal.buyDescription", {
+            defaultValue:
+              "Purchase in the licensing portal — sign in with your registered email, pick your seat count, and you'll get a one-time activation code to enter below. Your appliance upgrades in place.",
+          })}
+        >
+          <SettingsRow>
+            <Button
+              id="license-buy-pro-in-portal"
+              asChild
+            >
+              <a href={PORTAL_URL} target="_blank" rel="noopener noreferrer" className="gap-2">
+                <ExternalLink className="h-4 w-4" aria-hidden="true" />
+                {t("managementPage.actions.buyInPortal", {
+                  defaultValue: "Buy Pro in the portal",
+                })}
+              </a>
+            </Button>
+          </SettingsRow>
+        </SettingsSection>
+      )}
 
       {/* Appliance AI add-on: data-sharing consent + credits balance.
           Enterprise-only surface; the section itself self-manages loading and
@@ -722,160 +910,125 @@ export default function LicenseManagementPage() {
           page. Renders on this self-host page by construction. */}
       {isEnterpriseEdition() ? <ApplianceAiSection /> : null}
 
-      <details
-        className="group rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] card-elevated"
-        open={needsLicenseAttention}
+      <SettingsSection
+        title={t("managementPage.advanced.summary", {
+          defaultValue: "Have a license code or key?",
+        })}
+        description={t("managementPage.advanced.description")}
+        collapse={{
+          id: "license-code-toggle",
+          collapsed: !showCode,
+          onToggle: () => setCodeOpen(!showCode),
+        }}
       >
-        <summary className="flex cursor-pointer list-none items-center justify-between gap-4 px-5 py-4 text-sm font-medium text-[rgb(var(--color-text-800))] marker:hidden">
-          <span className="flex items-center gap-2">
-            <KeyRound
-              className="h-4 w-4 text-[rgb(var(--color-primary-500))]"
-              aria-hidden="true"
+        <p className="max-w-prose text-sm text-muted-foreground">
+          {t("managementPage.advanced.introPrefix", {
+            defaultValue:
+              "Enter the activation code or offline key you received from the",
+          })}{" "}
+          <a
+            href={PORTAL_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="font-medium text-[rgb(var(--color-primary-600))] underline underline-offset-2 dark:text-[rgb(var(--color-primary-300))]"
+          >
+            {t("managementPage.advanced.introLink", {
+              defaultValue: "licensing portal",
+            })}
+          </a>{" "}
+          {t("managementPage.advanced.introSuffix", {
+            defaultValue: "or from Nine Minds support.",
+          })}
+        </p>
+
+        <SettingsPart
+          title={t("managementPage.advanced.claimCode.title", {
+            defaultValue: "Activate with claim code",
+          })}
+          help={t("managementPage.advanced.claimCode.description", {
+            defaultValue:
+              "Use the 8-character code from the licensing portal or a paid-license email. This also enables automatic license refresh.",
+          })}
+        >
+          <SettingsRow>
+            <Input
+              id="license-claim-code"
+              type="text"
+              value={claimCode}
+              onChange={(e) => setClaimCode(e.target.value.toUpperCase().replace(/[\s-]/g, ""))}
+              placeholder="XXXXXXXX"
+              maxLength={8}
+              className="font-code uppercase"
             />
-            {t("managementPage.advanced.summary", {
-              defaultValue: "Have a license code or key?",
-            })}
-          </span>
-          <ChevronDown
-            className="h-4 w-4 text-[rgb(var(--color-text-400))] transition-transform group-open:rotate-180"
-            aria-hidden="true"
-          />
-        </summary>
-        <div className="space-y-5 border-t border-[rgb(var(--color-border-200))] px-5 pb-5 pt-4">
-          <p className="max-w-3xl text-sm text-[rgb(var(--color-text-500))]">
-            {t("managementPage.advanced.introPrefix", {
-              defaultValue:
-                "Enter the activation code or offline key you received from the",
-            })}{" "}
-            <a
-              href={PORTAL_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="font-medium text-[rgb(var(--color-primary-600))] underline underline-offset-2 dark:text-[rgb(var(--color-primary-300))]"
+            <Button
+              id="license-activate-claim-code"
+              variant="outline"
+              onClick={handleConnectAppliance}
+              disabled={isPending || claimCode.length < 8}
             >
-              {t("managementPage.advanced.introLink", {
-                defaultValue: "licensing portal",
-              })}
-            </a>{" "}
-            {t("managementPage.advanced.introSuffix", {
-              defaultValue: "or from Nine Minds support.",
+              {isPending
+                ? t("managementPage.actions.activating", {
+                    defaultValue: "Activating…",
+                  })
+                : t("managementPage.actions.applyClaimCode", {
+                    defaultValue: "Apply claim code",
+                  })}
+            </Button>
+          </SettingsRow>
+        </SettingsPart>
+
+        <SettingsPart
+          title={t("managementPage.advanced.licenseKey.title", {
+            defaultValue: "Paste a license key",
+          })}
+          help={t("managementPage.advanced.licenseKey.description", {
+            defaultValue:
+              "Use this for offline keys downloaded from the licensing portal (air-gapped installs) or issued by support.",
+          })}
+        >
+          <TextArea
+            id="license-manual-key"
+            value={licenseKey}
+            onChange={(e) => setLicenseKey(e.target.value)}
+            rows={4}
+            placeholder="eyJhbGci…"
+            className="font-code"
+            wrapperClassName="mb-0 px-0"
+          />
+          <SettingsRow>
+            <Button
+              id="license-activate-manual-key"
+              variant="outline"
+              onClick={handleSubmitLicense}
+              disabled={isPending || !licenseKey.trim()}
+            >
+              {isPending
+                ? t("managementPage.actions.activating", {
+                    defaultValue: "Activating…",
+                  })
+                : t("managementPage.actions.activateLicenseKey", {
+                    defaultValue: "Activate license key",
+                  })}
+            </Button>
+          </SettingsRow>
+        </SettingsPart>
+
+        {status.tenantId ? (
+          <SettingsPart
+            title={t("managementPage.advanced.installationId.title", {
+              defaultValue: "Installation ID",
             })}
-          </p>
-
-          <div className="grid gap-4 lg:grid-cols-2">
-            <section className="rounded-xl border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] p-4">
-              <div className="flex items-start gap-3">
-                <div className="chip-primary flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg">
-                  <TicketCheck className="h-4 w-4" aria-hidden="true" />
-                </div>
-                <div>
-                  <h3 className="font-semibold text-[rgb(var(--color-text-900))]">
-                    {t("managementPage.advanced.claimCode.title", {
-                      defaultValue: "Activate with claim code",
-                    })}
-                  </h3>
-                  <p className="mt-1 text-sm text-[rgb(var(--color-text-500))]">
-                    {t("managementPage.advanced.claimCode.description", {
-                      defaultValue:
-                        "Use the 8-character code from the licensing portal or a paid-license email. This also enables automatic license refresh.",
-                    })}
-                  </p>
-                </div>
-              </div>
-              <div className="mt-4 flex flex-col gap-2 sm:flex-row">
-                <input
-                  id="license-claim-code"
-                  type="text"
-                  value={claimCode}
-                  onChange={(e) => setClaimCode(e.target.value.toUpperCase().replace(/[\s-]/g, ""))}
-                  placeholder="XXXXXXXX"
-                  maxLength={8}
-                  className="min-h-10 flex-1 rounded-md border border-[rgb(var(--color-border-300))] bg-[rgb(var(--color-card))] px-3 py-2 font-mono text-sm uppercase tracking-[0.12em] text-[rgb(var(--color-text-900))] placeholder:text-[rgb(var(--color-text-400))] focus:border-[rgb(var(--color-primary-400))] focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-500)/0.25)]"
-                />
-                <Button
-                  id="license-activate-claim-code"
-                  variant="outline"
-                  onClick={handleConnectAppliance}
-                  disabled={isPending || claimCode.length < 8}
-                  className="whitespace-nowrap"
-                >
-                  {isPending
-                    ? t("managementPage.actions.activating", {
-                        defaultValue: "Activating…",
-                      })
-                    : t("managementPage.actions.applyClaimCode", {
-                        defaultValue: "Apply claim code",
-                      })}
-                </Button>
-              </div>
-            </section>
-
-            <section className="rounded-xl border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] p-4">
-              <div className="flex items-start gap-3">
-                <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg bg-[rgb(var(--color-border-100))] text-[rgb(var(--color-text-600))]">
-                  <KeyRound className="h-4 w-4" aria-hidden="true" />
-                </div>
-                <div>
-                  <h3 className="font-semibold text-[rgb(var(--color-text-900))]">
-                    {t("managementPage.advanced.licenseKey.title", {
-                      defaultValue: "Paste a license key",
-                    })}
-                  </h3>
-                  <p className="mt-1 text-sm text-[rgb(var(--color-text-500))]">
-                    {t("managementPage.advanced.licenseKey.description", {
-                      defaultValue:
-                        "Use this for offline keys downloaded from the licensing portal (air-gapped installs) or issued by support.",
-                    })}
-                  </p>
-                </div>
-              </div>
-              <textarea
-                id="license-manual-key"
-                value={licenseKey}
-                onChange={(e) => setLicenseKey(e.target.value)}
-                rows={4}
-                placeholder="eyJhbGci…"
-                className="mt-4 w-full rounded-md border border-[rgb(var(--color-border-300))] bg-[rgb(var(--color-card))] px-3 py-2 font-mono text-xs text-[rgb(var(--color-text-900))] placeholder:text-[rgb(var(--color-text-400))] focus:border-[rgb(var(--color-primary-400))] focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-500)/0.25)]"
-              />
-              <div className="mt-3 flex justify-end">
-                <Button
-                  id="license-activate-manual-key"
-                  variant="outline"
-                  onClick={handleSubmitLicense}
-                  disabled={isPending || !licenseKey.trim()}
-                >
-                  {isPending
-                    ? t("managementPage.actions.activating", {
-                        defaultValue: "Activating…",
-                      })
-                    : t("managementPage.actions.activateLicenseKey", {
-                        defaultValue: "Activate license key",
-                      })}
-                </Button>
-              </div>
-            </section>
-          </div>
-
-          {status.tenantId ? (
-            <div className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] p-3 text-sm dark:bg-[rgb(var(--color-border-100))]/40">
-              <p className="font-medium text-[rgb(var(--color-text-800))]">
-                {t("managementPage.advanced.installationId.title", {
-                  defaultValue: "Installation ID",
-                })}
-              </p>
-              <p className="mt-1 text-[rgb(var(--color-text-500))]">
-                {t("managementPage.advanced.installationId.description", {
-                  defaultValue:
-                    "Support may ask for this ID when issuing a manual license key.",
-                })}
-              </p>
-              <code className="mt-2 block break-all rounded bg-[rgb(var(--color-card))] px-2 py-1 font-mono text-xs text-[rgb(var(--color-text-700))]">
-                {status.tenantId}
-              </code>
-            </div>
-          ) : null}
-        </div>
-      </details>
-    </div>
+            help={t("managementPage.advanced.installationId.description", {
+              defaultValue:
+                "Support may ask for this ID when issuing a manual license key.",
+            })}
+          >
+            <Code boxed className="block break-all px-label py-fact text-xs">
+              {status.tenantId}
+            </Code>
+          </SettingsPart>
+        ) : null}
+      </SettingsSection>
+    </>,
   );
 }

@@ -30,9 +30,11 @@ vi.mock('../actions', () => ({
 }));
 vi.mock('react-hot-toast', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock('@alga-psa/ui/lib/i18n/client', () => {
-  const t = (key: string, fallback?: string, values?: Record<string, unknown>) =>
-    (fallback ?? key).replace(/{{(\w+)}}/g, (_m, n) => String(values?.[n] ?? ''));
-  return { useTranslation: () => ({ t }), useOptionalI18n: () => null };
+  const t = (key: string, fallback?: string | { defaultValue?: string }, values?: Record<string, unknown>) =>
+    ((typeof fallback === 'object' ? fallback.defaultValue : fallback) ?? key).replace(/{{(\w+)}}/g, (_m, n) => String(values?.[n] ?? ''));
+  return {
+  useFormatters: () => ({ formatDate: (date: Date) => date.toISOString().slice(0, 10), formatNumber: String, formatCurrency: String }),
+  useTranslation: () => ({ t }), useOptionalI18n: () => null };
 });
 vi.mock('@alga-psa/ui/lib', () => ({ useCurrencyFormat: () => ({ money: (n: number) => `$${n}` }) }));
 vi.mock('@alga-psa/ui/keyboard-shortcuts', () => ({ usePageCreateShortcut: () => {}, useDialogSubmitShortcut: () => {} }));
@@ -51,7 +53,7 @@ vi.mock('@alga-psa/ui/components/DataTable', () => ({
 vi.mock('@alga-psa/ui/components/Button', () => ({
   Button: React.forwardRef<HTMLButtonElement, any>(({ children, variant, size, ...props }, ref) => <button ref={ref} {...props}>{children}</button>),
 }));
-vi.mock('@alga-psa/ui/components/Dialog', () => ({ Dialog: () => null }));
+vi.mock('@alga-psa/ui/components/Dialog', () => ({ DialogFooter: ({ children }: any) => <div>{children}</div>, Dialog: () => null }));
 vi.mock('@alga-psa/ui/components/Input', () => ({ Input: () => null }));
 vi.mock('@alga-psa/ui/components/CustomSelect', () => ({ default: () => null }));
 vi.mock('@alga-psa/ui/components/CustomTabs', () => ({ default: () => null }));
@@ -81,7 +83,8 @@ const mk = (status: string, i: number) => ({
   rma_reference: `VEND-${i}`,
   rma_type: 'standard',
   status,
-  returned_unit_id: null,
+  // `dead_unit_owed` is shared with the stock track; a returned unit keeps it on the stock-track label.
+  returned_unit_id: status === 'dead_unit_owed' ? '5c1e0000-0000-4000-8000-000000000001' : null,
   client_name: 'Acme',
   opened_at: '2026-01-01T00:00:00Z',
 });
@@ -116,6 +119,15 @@ describe('RmaManager warranty statuses (T008)', () => {
     expect(table.textContent).not.toMatch(/dead_unit_returned|Dead unit returned/i);
   });
 
+  it('labels a warranty-claim dead_unit_owed (no returned unit) as going to the vendor', () => {
+    const warranty = { ...mk('dead_unit_owed', 1), rma_type: 'advance_replacement', returned_unit_id: null };
+    const stock = mk('dead_unit_owed', 2);
+    render(<RmaManager initialCases={[warranty, stock] as any} initialDeadOwed={[]} />);
+    const rows = screen.getByTestId('rma-cases-table').querySelectorAll('tbody tr');
+    expect(rows[0].textContent).toContain('Dead unit to vendor');
+    expect(rows[1].textContent).toContain('Dead unit owed');
+  });
+
   it('renders rma_number in the RMA # column, falling back to the vendor reference', () => {
     const noNumber = { ...mk('open', 2), rma_number: null };
     render(<RmaManager initialCases={[mk('warranty_review', 1), noNumber] as any} initialDeadOwed={[]} />);
@@ -134,7 +146,7 @@ describe('RmaManager warranty statuses (T008)', () => {
     const rows = screen.getByTestId('rma-cases-table').querySelectorAll('tbody tr');
     expect(rows).toHaveLength(1);
     expect(rows[0].textContent).toContain(LABELS[status]);
-    expect(document.getElementById('rma-clear-status-filter')).toBeTruthy();
+    expect(document.getElementById('rma-filter-status-remove')).toBeTruthy();
   });
 
   it('ignores a status that the DB CHECK does not allow', () => {
@@ -142,7 +154,7 @@ describe('RmaManager warranty statuses (T008)', () => {
     const cases = DB_STATUSES.map((s, i) => mk(s, i + 1));
     render(<RmaManager initialCases={cases as any} initialDeadOwed={[]} />);
     expect(screen.getByTestId('rma-cases-table').querySelectorAll('tbody tr')).toHaveLength(DB_STATUSES.length);
-    expect(document.getElementById('rma-clear-status-filter')).toBeNull();
+    expect(document.getElementById('rma-filter-status-remove')).toBeNull();
   });
 
   it('looks up the mirrored vendor-case system for the opened RMA, not before a case is open', async () => {

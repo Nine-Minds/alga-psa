@@ -13,7 +13,7 @@ const h = vi.hoisted(() => {
     // alga-2026-0002672: the service now validates the status slug against the
     // registry and routes the assignee through setAssetAssignee, which writes
     // asset_assignments and asset_history and checks group membership.
-    asset_statuses: [], asset_assignments: [], asset_history: [],
+    asset_statuses: [], asset_assignments: [], asset_history: [], checkouts: [],
     asset_group_members: [], asset_groups: [], client_billing_profiles: [],
   };
   const updates: Array<{ table: string; patch: Row }> = [];
@@ -23,6 +23,7 @@ const h = vi.hoisted(() => {
     private wheres: Array<Record<string, any>> = [];
     private notWheres: Array<Record<string, any>> = [];
     private nullWheres: string[] = [];
+    private inWheres: Array<{ col: string; values: any[] }> = [];
     constructor(private readonly table: string) {}
 
     where(arg: any, op?: any, value?: any) {
@@ -41,6 +42,13 @@ const h = vi.hoisted(() => {
     }
     whereNull(col: string) {
       this.nullWheres.push(col.split('.').pop()!);
+      return this;
+    }
+    whereIn(col: string, values: any[]) {
+      this.inWheres.push({ col: col.split('.').pop()!, values });
+      return this;
+    }
+    forUpdate() {
       return this;
     }
     join(_table: string, _on: unknown) {
@@ -75,7 +83,8 @@ const h = vi.hoisted(() => {
         (row) =>
           this.wheres.every((w) => Object.entries(w).every(([k, v]) => row[k] === v)) &&
           !this.notWheres.some((w) => Object.entries(w).every(([k, v]) => row[k] === v)) &&
-          this.nullWheres.every((col) => row[col] === null || row[col] === undefined)
+          this.nullWheres.every((col) => row[col] === null || row[col] === undefined) &&
+          this.inWheres.every(({ col, values }) => values.includes(row[col]))
       );
     }
     async first(..._cols: string[]) {
@@ -96,6 +105,10 @@ const h = vi.hoisted(() => {
         inserts.push({ table: this.table, row: entry });
         const copy: Row = this.table === 'assets' ? { asset_id: 'new-asset', ...entry } : { ...entry };
         if (this.table === 'asset_assignments' && copy.unassigned_at === undefined) copy.unassigned_at = null;
+        if (this.table === 'checkouts') {
+          if (copy.checkout_id === undefined) copy.checkout_id = `co-${(state.checkouts?.length ?? 0) + 1}`;
+          if (copy.checked_in_at === undefined) copy.checked_in_at = null;
+        }
         (state[this.table] ??= []).push(copy);
         return copy;
       });
@@ -133,7 +146,25 @@ vi.mock('@alga-psa/assets/lib/assetAttributeWrites', () => ({
   serializeAttributesForInsert: vi.fn((value: unknown) => JSON.stringify(value)),
 }));
 
+// Identity arbitration is covered by the PostgreSQL persistence suite. These
+// lightweight query doubles exercise extension/assignment behavior only.
+vi.mock('@alga-psa/shared/services/assetNumbering', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@alga-psa/shared/services/assetNumbering')>();
+  return {
+    ...actual,
+    assetTagClaimsRequired: vi.fn(async () => true),
+    claimAssetTag: vi.fn(async () => undefined),
+    prepareAssetIdentity: vi.fn(async (_trx: unknown, args: { assetTag?: string }) => ({
+      asset_id: 'new-asset',
+      asset_tag: args.assetTag ?? 'AUTO-00001',
+      asset_tag_normalized: actual.normalizeAssetTag(args.assetTag ?? 'AUTO-00001'),
+      asset_tag_legacy_exempt: false,
+    })),
+  };
+});
+
 import { AssetService } from '../../../lib/api/services/AssetService';
+import { assetTagClaimsRequired, claimAssetTag, normalizeAssetTag, prepareAssetIdentity } from '@alga-psa/shared/services/assetNumbering';
 
 const TENANT = 'tenant-1';
 const CLIENT_A = 'client-a';
@@ -150,8 +181,9 @@ let service: AssetService;
 
 beforeEach(() => {
   h.state.assets = [
-    { tenant: TENANT, asset_id: ASSET_ID, client_id: CLIENT_A, asset_type: 'workstation', location_id: null, contact_name_id: CONTACT_A },
+    { tenant: TENANT, asset_id: ASSET_ID, client_id: CLIENT_A, asset_type: 'workstation', ownership: 'client', status: 'active', location_id: null, contact_name_id: CONTACT_A },
   ];
+  h.state.checkouts = [];
   h.state.contacts = [
     { tenant: TENANT, contact_name_id: CONTACT_A, client_id: CLIENT_A, contact_kind: 'person' },
     { tenant: TENANT, contact_name_id: CONTACT_B, client_id: CLIENT_B, contact_kind: 'person' },
@@ -183,6 +215,19 @@ const baseCreate = {
 } as any;
 
 describe('AssetService.create contact assignment', () => {
+  it('consumes an optional reservation inside the insert transaction and strips its request field', async () => {
+    await service.create({ ...baseCreate, asset_number_reservation_id: 'reservation-1' }, context);
+
+    expect(prepareAssetIdentity).toHaveBeenCalledWith(h.knex, {
+      tenant: TENANT,
+      clientId: CLIENT_A,
+      assetTag: 'WS-1',
+      reservationId: 'reservation-1',
+    });
+    expect(h.inserts[0].row).toMatchObject({ asset_tag: 'WS-1', asset_tag_normalized: normalizeAssetTag('WS-1') });
+    expect(h.inserts[0].row).not.toHaveProperty('asset_number_reservation_id');
+  });
+
   it('stores a contact of the asset client', async () => {
     await service.create({ ...baseCreate, contact_name_id: CONTACT_A }, context);
     // The insert leaves the column null and setAssetAssignee fills it, so the
@@ -203,6 +248,25 @@ describe('AssetService.create contact assignment', () => {
 });
 
 describe('AssetService.update contact assignment', () => {
+  it('normalizes and transactionally claims a changed physical tag', async () => {
+    h.state.assets[0].asset_tag = 'OLD-1';
+
+    await service.update(ASSET_ID, { asset_tag: ' New-Tag ' } as any, context);
+
+    expect(assetTagClaimsRequired).toHaveBeenCalledWith(h.knex, TENANT);
+    expect(claimAssetTag).toHaveBeenCalledWith(h.knex, {
+      tenant: TENANT,
+      assetTag: ' New-Tag ',
+      ownerKind: 'asset',
+      ownerId: ASSET_ID,
+    });
+    expect(h.updates.find(({ table }) => table === 'assets')?.patch).toMatchObject({
+      asset_tag_normalized: normalizeAssetTag(' New-Tag '),
+      asset_tag_legacy_exempt: false,
+      asset_tag_managed: true,
+    });
+  });
+
   it('assigns a valid contact', async () => {
     h.state.assets[0].contact_name_id = null;
     await service.update(ASSET_ID, { contact_name_id: CONTACT_A } as any, context);

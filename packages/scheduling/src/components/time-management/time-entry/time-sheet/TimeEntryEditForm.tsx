@@ -2,24 +2,24 @@
 
 import { memo, useCallback, useEffect, useMemo, useState, useRef } from 'react';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { useTimeEntryMode } from '../../../../context/TimeEntryModeContext';
 import { getEligibleContractLinesForUI, getClientIdForWorkItem } from '../../../../lib/contractLineDisambiguation';
 import { BillingAttributionInspector } from '@alga-psa/ui/components/BillingAttributionInspector';
-import { getSchedulingClientById } from '../../../../actions/clientInteractionLookupActions';
-import { formatISO, isSameDay, parseISO, setHours, setMinutes, setSeconds } from 'date-fns';
+import { formatISO, parseISO, setHours, setMinutes, setSeconds } from 'date-fns';
 import { IService } from '@alga-psa/types';
-import { Input } from '@alga-psa/ui/components/Input';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Switch } from '@alga-psa/ui/components/Switch';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { TimePicker } from '@alga-psa/ui/components/TimePicker';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { MinusCircle, XCircle, Info, AlertTriangle } from 'lucide-react';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
-import SearchableSelect from '@alga-psa/ui/components/SearchableSelect';
 import { Tooltip } from '@alga-psa/ui/components/Tooltip';
 import { TimeEntryFormProps } from './types';
+import { TimeEntryDurationFields, parseDurationInputValue } from './TimeEntryDurationFields';
+import { TimeEntryServiceSelect } from './TimeEntryServiceSelect';
 import { resolvePrefilledServiceSource } from './serviceSourceBadge';
-import { calculateDuration, clampDurationToSameDay, clampDurationToZonedSameDay, formatTimeForInput, parseTimeToDate, getDurationParts } from './utils';
+import { calculateDuration, clampDurationToSameDay, clampDurationToZonedSameDay, formatTimeForInput, parseTimeToDate, getDurationParts, getTimeEntryValidationErrors } from './utils';
 import {
   dateOnlyToLocalDate,
   dateToPlainDate,
@@ -43,7 +43,7 @@ const SHEET_STATUS_FALLBACKS: Record<string, string> = {
   DRAFT: 'Draft',
   SUBMITTED: 'Submitted',
   APPROVED: 'Approved',
-  CHANGES_REQUESTED: 'Changes Requested',
+  CHANGES_REQUESTED: 'Changes requested',
 };
 
 const parseDateOnlyLocal = (value: string): Date => {
@@ -71,6 +71,13 @@ const buildZonedTimeInstant = (
   );
 };
 
+/**
+ * Billable minutes for a new duration. A duration of 0 is a field emptied while typing (it cannot be
+ * saved), so it keeps the billable choice: storing 0 would mark the entry as not billable.
+ */
+const billableMinutesFor = (billableMinutes: number, durationMinutes: number): number =>
+  billableMinutes === 0 || durationMinutes === 0 ? billableMinutes : durationMinutes;
+
 const TimeEntryEditForm = memo(function TimeEntryEditForm({
   id,
   entry,
@@ -91,7 +98,11 @@ const TimeEntryEditForm = memo(function TimeEntryEditForm({
   workTimeZone,
   isNewEntry = false,
   isSaving = false,
-  disableSave = false
+  disableSave = false,
+  serviceOptional = false,
+  errors: externalErrors,
+  showErrors: externalShowErrors = false,
+  initialEligibleContractLines,
 }: TimeEntryFormProps) {
   const { t } = useTranslation('msp/time-entry');
   const { formatDate } = useFormatters();
@@ -106,6 +117,10 @@ const TimeEntryEditForm = memo(function TimeEntryEditForm({
         : formatTimeForInput(value instanceof Date ? value : parseISO(value)),
     [useSubjectZone, workTimeZone],
   );
+  // The time source said this work needs no service: with none chosen the entry is operational (never billed).
+  const isOperational = serviceOptional && !entry?.service_id?.trim();
+  // Server-resolved mode (seat technician): the commercial fields are not rendered and their loaders never run.
+  const operationalMode = useTimeEntryMode() === 'operational';
   const latestEntry = useRef(entry);
   latestEntry.current = entry;
   // Use work item times for ad-hoc entries - only update if values actually changed
@@ -134,19 +149,6 @@ const TimeEntryEditForm = memo(function TimeEntryEditForm({
     [entry?.start_time, entry?.end_time]
   );
 
-  const serviceOptions = useMemo(() => {
-    if (!services) return [];
-    return services.map((service): { value: string; label: string } => ({
-      value: service.id,
-      label: service.name
-    }))
-  }, [services]);
-
-  const selectedService = useMemo(() =>
-    services.find(s => s.id === entry?.service_id),
-    [services, entry?.service_id] // Added services dependency
-  );
-
   const serviceSourceLabel = useMemo(() => {
     const source = resolvePrefilledServiceSource(entry);
     if (!source) return null;
@@ -158,18 +160,26 @@ const TimeEntryEditForm = memo(function TimeEntryEditForm({
     return t(`timeEntryForm.serviceSource.${source}`, { defaultValue: defaults[source] });
   }, [entry, t]);
 
-  const [validationErrors, setValidationErrors] = useState<{
+  const [localValidationErrors, setValidationErrors] = useState<{
     startTime?: string;
     endTime?: string;
     duration?: string;
+    date?: string;
     service?: string;
     contractLine?: string;
   }>({});
 
-  const [showErrors, setShowErrors] = useState(false);
+  const [localShowErrors, setShowErrors] = useState(false);
+  // A parent that validates on its own (the drawer's footer Save bypasses handleSave below) hands its
+  // field errors down; they render in the same slots as the form's own.
+  const validationErrors = useMemo(
+    () => ({ ...localValidationErrors, ...externalErrors }),
+    [localValidationErrors, externalErrors],
+  );
+  const showErrors = localShowErrors || externalShowErrors;
   // null = eligibility still loading (or nothing to look up yet).
   const [eligibleContractLines, setEligibleContractLines] = useState<EligiblePlanUI[] | null>(null);
-  const [clientId, setClientId] = useState<string | null>(null);
+  const [clientId, setClientId] = useState<string | null>(() => entry?.client_id ?? null);
   // Provenance (decision A): the picker shows only when the choice is ambiguous
   // (several eligible lines, no single bucket-overlay line), or when the entry
   // already carries a user-picked ('explicit') line among several. When the
@@ -252,55 +262,19 @@ const TimeEntryEditForm = memo(function TimeEntryEditForm({
     };
   }, [periodCatalog, selectedDate, formatDate, t]);
 
-  const validateTimes = useCallback(() => {
-    if (!entry?.start_time || !entry?.end_time) return false;
-    const startTime = parseISO(entry.start_time);
-    const endTime = parseISO(entry.end_time);
-    const duration = calculateDuration(startTime, endTime);
-    const newErrors: typeof validationErrors = {};
-
-    if (Number.isNaN(startTime.getTime()) || Number.isNaN(endTime.getTime())) {
-      newErrors.duration = t('timeEntryForm.validation.invalidTimeRange', {
-        defaultValue: 'Enter a valid time range'
-      });
-    } else if (
-      useSubjectZone
-        ? workDateInTimeZone(entry.start_time, workTimeZone) !== workDateInTimeZone(entry.end_time, workTimeZone)
-        : !isSameDay(startTime, endTime)
-    ) {
-      newErrors.duration = t('timeEntryForm.validation.durationSameDay', {
-        defaultValue: 'Duration must end on the same day'
-      });
-      newErrors.endTime = t('timeEntryForm.validation.endSameDay', {
-        defaultValue: 'End time must be on the same day as start time'
-      });
-    }
-
-    if (startTime >= endTime) {
-      newErrors.startTime = t('timeEntryForm.validation.startBeforeEnd', {
-        defaultValue: 'Start time must be earlier than end time'
-      });
-      newErrors.endTime = t('timeEntryForm.validation.endAfterStart', {
-        defaultValue: 'End time must be later than start time'
-      });
-    }
-
-    if (duration <= 0) {
-      newErrors.duration = t('timeEntryForm.validation.durationMinimum', {
-        defaultValue: 'Duration must be at least 1 minute'
-      });
-    } else if (duration < 1) {
-      newErrors.duration = t('timeEntryForm.validation.minimumDuration', {
-        defaultValue: 'Minimum duration is 1 minute'
-      });
-    }
-
+  const validateTimes = useCallback((span = entry) => {
+    if (!span?.start_time || !span?.end_time) return false;
+    const newErrors = getTimeEntryValidationErrors(
+      { start_time: span.start_time, end_time: span.end_time },
+      useSubjectZone ? workTimeZone : undefined,
+    );
     setValidationErrors(newErrors);
     return Object.keys(newErrors).length === 0;
-  }, [entry?.start_time, entry?.end_time, t, useSubjectZone, workTimeZone]);
+  }, [entry, useSubjectZone, workTimeZone]);
 
   // Get client ID from entry or work item
   useEffect(() => {
+    if (operationalMode) return; // Only contract-line eligibility needs the client; operational reads none.
     const fetchClientId = async () => {
       let resolvedClientId: string | null = null;
       if (entry?.client_id) {
@@ -328,7 +302,7 @@ const TimeEntryEditForm = memo(function TimeEntryEditForm({
     };
 
     fetchClientId();
-  }, [entry?.client_id, entry?.work_item_id, clientId]); // Added work_item_id and clientId dependencies
+  }, [operationalMode, entry?.client_id, entry?.work_item_id, clientId]); // Added work_item_id and clientId dependencies
 
   // Subject-zone calendar day of the entry (YYYY-MM-DD), the unit eligibility is judged in.
   const workDate = useMemo(() => {
@@ -342,31 +316,14 @@ const TimeEntryEditForm = memo(function TimeEntryEditForm({
     }
   }, [entry?.start_time, useSubjectZone, workTimeZone]);
 
-  // Load eligible contract lines and set default tax region when service or client ID changes
+  // Load eligible contract lines when service, date, or client ID changes
   useEffect(() => {
+    if (operationalMode) return; // No client, contract or tax lookup on the operational surface.
     let cancelled = false;
     const loadDataAndSetDefaults = async () => {
-      // --- Removed Tax Region / Default Rate Logic ---
-      // Tax details are now determined by the backend based on service_id's tax_rate_id
-      // --- End Removed Logic ---
-
-      let clientDetails: any | null = null;
       let currentEligiblePlans: EligiblePlanUI[] = [];
 
-      // 1. Fetch Client Details (if clientId exists) - Still needed for plan logic
-      if (clientId) {
-        try {
-          clientDetails = await getSchedulingClientById(clientId);
-          console.log('Fetched client details:', clientDetails);
-        } catch (error) {
-          console.error('Error fetching client details:', error);
-          clientDetails = null; // Ensure it's null on error
-        }
-      } else {
-        console.log('No client ID available, cannot fetch client details.');
-      }
-
-      // 2. Load Eligible Contract Lines (dependent on service and client)
+      // Load Eligible Contract Lines (dependent on service and client)
       if (cancelled) return;
       const basisKey = String(entry?.entry_id ?? entry?.tempId ?? '');
       const prevBasis = lineBasisRef.current;
@@ -394,6 +351,23 @@ const TimeEntryEditForm = memo(function TimeEntryEditForm({
         console.log('No client ID available, using default contract line logic (no specific lines loaded)');
         setEligibleContractLines([]);
       } else {
+        const matchesPreloaded =
+          !lineNeedsRevalidationRef.current &&
+          initialEligibleContractLines &&
+          initialEligibleContractLines.clientId === clientId &&
+          initialEligibleContractLines.serviceId === entry.service_id &&
+          (!workDate || initialEligibleContractLines.workDate === workDate);
+
+        if (matchesPreloaded) {
+          const filteredPlans = (initialEligibleContractLines.lines as EligiblePlanUI[]).filter(plan => {
+            const start = String(plan.start_date).slice(0, 10);
+            const end = plan.end_date ? String(plan.end_date).slice(0, 10) : null;
+            return !workDate || (start <= workDate && (!end || end >= workDate));
+          });
+          setEligibleContractLines(filteredPlans);
+          return;
+        }
+
         // Fetch and filter plans only if service and client are known
         setEligibleContractLines(null);
         try {
@@ -416,7 +390,7 @@ const TimeEntryEditForm = memo(function TimeEntryEditForm({
           setEligibleContractLines(currentEligiblePlans);
           console.log('Eligible contract lines loaded:', currentEligiblePlans);
 
-          // 3. Drop a stale choice. If the service/date/client changed and the chosen
+          // Drop a stale choice. If the service/date/client changed and the chosen
           // line is no longer eligible, clear it so it can't be saved against a
           // line that doesn't cover this entry. We deliberately do NOT auto-fill a
           // default here: a line the form sends is stamped 'explicit' by
@@ -451,7 +425,7 @@ const TimeEntryEditForm = memo(function TimeEntryEditForm({
       loadDataAndSetDefaults();
     }
     return () => { cancelled = true; };
-  }, [entry?.entry_id, entry?.tempId, entry?.work_item_id, entry?.service_id, clientId, entry?.start_time, workDate, index, onUpdateEntry]);
+  }, [operationalMode, entry?.entry_id, entry?.tempId, entry?.work_item_id, entry?.service_id, clientId, entry?.start_time, workDate, index, onUpdateEntry, initialEligibleContractLines]);
 
 const updateBillableDuration = useCallback((updatedEntry: typeof entry, newDuration: number) => {
   const durationToSet = Math.max(0, newDuration);
@@ -490,7 +464,7 @@ const updateBillableDuration = useCallback((updatedEntry: typeof entry, newDurat
       return;
     }
 
-    if (!entry?.service_id?.trim()) {
+    if (!isOperational && !entry?.service_id?.trim()) {
       setValidationErrors(prev => ({
         ...prev,
         service: t('timeEntryForm.validation.serviceRequired', {
@@ -507,7 +481,7 @@ const updateBillableDuration = useCallback((updatedEntry: typeof entry, newDurat
 
     // Call parent's onSave with the current entry
     onSave(index);
-  }, [onSave, validateTimes, entry?.service_id, index, setShowErrors, t]);
+  }, [onSave, validateTimes, entry?.service_id, isOperational, index, setShowErrors, t]);
 
   const handleTimeChange = useCallback((type: 'start' | 'end', value: string) => {
     if (!isEditable || !entry) return;
@@ -536,23 +510,12 @@ const updateBillableDuration = useCallback((updatedEntry: typeof entry, newDurat
 
     setValidationErrors({});
     if (showErrors) {
-      validateTimes();
+      validateTimes(updatedEntry);
     }
   }, [isEditable, entry, index, markEntryAsDirty, onUpdateEntry, onUpdateTimeInputs, showErrors, updateBillableDuration, validateTimes, useSubjectZone, workTimeZone]);
 
 
 
-
-  const parseDurationInputValue = useCallback((value: string): number => {
-    if (value.trim() === '') return 0;
-
-    const parsedValue = Number(value);
-    if (!Number.isFinite(parsedValue) || parsedValue < 0) {
-      return 0;
-    }
-
-    return Math.floor(parsedValue);
-  }, []);
 
   const handleDurationChange = useCallback((type: 'hours' | 'minutes', value: string) => {
     if (!isEditable || !entry) return;
@@ -581,7 +544,7 @@ const updateBillableDuration = useCallback((updatedEntry: typeof entry, newDurat
       ? clampDurationToZonedSameDay(startTime, requestedTotalMinutes, workTimeZone as string)
       : clampDurationToSameDay(startTime, requestedTotalMinutes);
 
-    const newBillableDuration = entry.billable_duration === 0 ? 0 : totalMinutes;
+    const newBillableDuration = billableMinutesFor(entry.billable_duration, totalMinutes);
 
     const updatedEntry = markEntryAsDirty({
       ...entry,
@@ -617,12 +580,12 @@ const updateBillableDuration = useCallback((updatedEntry: typeof entry, newDurat
       duration: durationError,
     }));
     if (showErrors && !durationError) {
-      validateTimes();
+      validateTimes(updatedEntry);
     }
-  }, [durationHours, durationMinutes, entry, index, isEditable, markEntryAsDirty, onUpdateEntry, onUpdateTimeInputs, parseDurationInputValue, showErrors, t, validateTimes, useSubjectZone, workTimeZone, formatInputTime]);
+  }, [durationHours, durationMinutes, entry, index, isEditable, markEntryAsDirty, onUpdateEntry, onUpdateTimeInputs, showErrors, t, validateTimes, useSubjectZone, workTimeZone, formatInputTime]);
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-field">
       <TimeEntryChangeRequestPanel changeRequests={entry?.change_requests} />
 
       {/* Only show delete button and status for existing entries that have been saved */}
@@ -630,29 +593,36 @@ const updateBillableDuration = useCallback((updatedEntry: typeof entry, newDurat
         <div className="flex items-center justify-between">
           <div className="flex items-center">
             {entry?.isDirty && (
-              <span className="text-yellow-500 text-sm mr-2">
+              <span className="text-yellow-500 text-sm mr-toolbar">
                 {t('timeEntryForm.labels.unsavedChanges', { defaultValue: 'Unsaved changes' })}
               </span>
             )}
           </div>
-          <div className="flex space-x-2">
+          <div className="flex space-x-toolbar">
             <Button
               id={`${id}-delete-entry-${index}-btn`}
               onClick={() => onDelete(index)}
               variant="destructive"
               disabled={!isEditable}
             >
-              {t('timeEntryForm.labels.deleteTimeEntry', { defaultValue: 'Delete Time Entry' })}
+              {t('timeEntryForm.labels.deleteTimeEntry', { defaultValue: 'Delete time entry' })}
             </Button>
           </div>
         </div>
       )}
 
-      <div className="space-y-1.5">
-        <label htmlFor={`${id}-service-${index}`} className="flex items-center gap-2 text-sm font-medium text-gray-700">
+      {/* Commercial fields: not rendered in operational mode (the server resolved the mode). */}
+      {!operationalMode && (<>
+      <div className="space-y-label">
+        <label htmlFor={`${id}-service-${index}`} className="flex items-center gap-toolbar text-sm font-medium text-gray-700">
           <span>
-            {t('timeEntryForm.labels.service', { defaultValue: 'Service' })} <span className="text-red-500">*</span>
+            {t('timeEntryForm.labels.service', { defaultValue: 'Service' })} {!serviceOptional && <span className="text-red-500">*</span>}
           </span>
+          {isOperational && (
+            <span className="chip-primary inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-medium">
+              {t('timeEntryForm.labels.operational', { defaultValue: 'Operational - not billed' })}
+            </span>
+          )}
           {/* Where the prefilled service came from (task → phase → project).
               Disappears as soon as the value no longer matches the prefill. */}
           {serviceSourceLabel && (
@@ -661,10 +631,10 @@ const updateBillableDuration = useCallback((updatedEntry: typeof entry, newDurat
             </span>
           )}
         </label>
-        <SearchableSelect
+        <TimeEntryServiceSelect
           id={`${id}-service-${index}`}
-          // A saved service missing from the list (e.g. no longer hourly) shows the placeholder, not its raw id.
-          value={selectedService?.id ?? ''}
+          services={services}
+          value={entry?.service_id}
           onChange={(value) => {
             if (entry) {
               const isServiceOverridden = entry._isServicePrefilled && value !== entry._originalServiceId;
@@ -681,14 +651,9 @@ const updateBillableDuration = useCallback((updatedEntry: typeof entry, newDurat
             }
           }}
           disabled={!isEditable}
-          options={serviceOptions}
-          placeholder={t('timeEntryForm.placeholders.selectService', { defaultValue: 'Select a service' })}
-          searchPlaceholder={t('timeEntryForm.placeholders.searchServices', { defaultValue: 'Search services...' })}
-          emptyMessage={t('timeEntryForm.options.noServicesFound', { defaultValue: 'No services found' })}
-          dropdownMode="overlay"
         />
         {showErrors && validationErrors.service && (
-          <span className="text-sm text-red-500">{validationErrors.service}</span>
+          <span id={`${id}-service-error`} className="text-sm text-red-500">{validationErrors.service}</span>
         )}
       </div>
 
@@ -698,8 +663,8 @@ const updateBillableDuration = useCallback((updatedEntry: typeof entry, newDurat
       )}
 
       {showContractLineSelector && eligibleContractLines && (
-        <div className="space-y-1.5">
-          <label className="block text-sm font-medium text-gray-700 mb-1" htmlFor={`contract-line-${index}`}>
+        <div className="space-y-label">
+          <label className="block text-sm font-medium text-gray-700 mb-label" htmlFor={`contract-line-${index}`}>
             {t('timeEntryForm.labels.contractLine', { defaultValue: 'Contract line' })}
           </label>
           <CustomSelect
@@ -752,13 +717,15 @@ const updateBillableDuration = useCallback((updatedEntry: typeof entry, newDurat
         />
       )}
 
+      </>)}
+
       {/*
         Date field — shown for both new and existing entries so a saved entry can be moved to a
         different day. Bounded to the entry's time period (when known) so it stays in the same time
         sheet, or, with a period catalog, to the days on editable sheets; see periodBounds above.
       */}
-      <div className="space-y-1.5">
-        <label className="block text-sm font-medium text-gray-700 mb-1">
+      <div className="space-y-label">
+        <label className="block text-sm font-medium text-gray-700 mb-label">
           {t('timeEntryForm.labels.date', { defaultValue: 'Date' })} <span className="text-red-500">*</span>
         </label>
         <DatePicker
@@ -801,7 +768,7 @@ const updateBillableDuration = useCallback((updatedEntry: typeof entry, newDurat
               ...entry,
               start_time: formatISO(newStartTime),
               end_time: formatISO(newEndTime),
-              billable_duration: entry.billable_duration === 0 ? 0 : durationMinutes,
+              billable_duration: billableMinutesFor(entry.billable_duration, durationMinutes),
             }));
             onUpdateTimeInputs({
               [`start-${index}`]: formatInputTime(newStartTime),
@@ -816,11 +783,14 @@ const updateBillableDuration = useCallback((updatedEntry: typeof entry, newDurat
                 : undefined,
             }));
           }}
-          placeholder={t('timeEntryForm.placeholders.selectDate', { defaultValue: 'Select date' })}
+          label={t('timeEntryForm.labels.date', { defaultValue: 'Date' })}
           disabled={!isEditable}
           clearable={false}
           isDateDisabled={isDateDisabled}
         />
+        {showErrors && validationErrors.date && (
+          <span id={`${id}-date-error`} className="text-sm text-destructive">{validationErrors.date}</span>
+        )}
         {sheetForSelectedDate && (
           <p id={`${id}-sheet-hint`} className="text-xs text-[rgb(var(--color-text-500))]">
             {t('workItemEntry.sheetHint', {
@@ -832,16 +802,15 @@ const updateBillableDuration = useCallback((updatedEntry: typeof entry, newDurat
         )}
       </div>
 
-      <div className="grid gap-4 md:grid-cols-2">
-        <div className="space-y-1.5">
+      <div className="grid gap-field md:grid-cols-2">
+        <div className="space-y-label">
           <label className="block text-sm font-medium text-gray-700">
-            {t('timeEntryForm.labels.startTime', { defaultValue: 'Start Time' })}
+            {t('timeEntryForm.labels.startTime', { defaultValue: 'Start time' })}
           </label>
           <TimePicker
             id={`${id}-start-time-${index}`}
             value={timeInputs[`start-${index}`] || (entry?.start_time ? formatInputTime(entry.start_time) : '')}
             onChange={(value) => handleTimeChange('start', value)}
-            allowManualInput
             disabled={!isEditable}
             className="w-full"
           />
@@ -849,15 +818,14 @@ const updateBillableDuration = useCallback((updatedEntry: typeof entry, newDurat
             <span className="text-sm text-red-500">{validationErrors.startTime}</span>
           )}
         </div>
-        <div className="space-y-1.5">
+        <div className="space-y-label">
           <label className="block text-sm font-medium text-gray-700">
-            {t('timeEntryForm.labels.endTime', { defaultValue: 'End Time' })}
+            {t('timeEntryForm.labels.endTime', { defaultValue: 'End time' })}
           </label>
           <TimePicker
             id={`${id}-end-time-${index}`}
             value={timeInputs[`end-${index}`] || (entry?.end_time ? formatInputTime(entry.end_time) : '')}
             onChange={(value) => handleTimeChange('end', value)}
-            allowManualInput
             disabled={!isEditable}
             className="w-full"
           />
@@ -871,67 +839,38 @@ const updateBillableDuration = useCallback((updatedEntry: typeof entry, newDurat
         <label className="block text-sm font-medium text-gray-700">
           {t('timeEntryForm.labels.duration', { defaultValue: 'Duration' })}
         </label>
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="flex items-center gap-2">
-            <Input
-              id={`${id}-duration-hours-${index}`}
-              type="number"
-              min="0"
-              value={durationHours}
-              onChange={(e) => handleDurationChange('hours', e.target.value)}
-              disabled={!isEditable}
-              containerClassName="w-[5.5rem]"
-              className="text-center"
-            />
-            <span className="text-sm font-medium text-gray-500">
-              {t('common.units.hoursShort', { defaultValue: 'h' })}
-            </span>
-            <Input
-              id={`${id}-duration-minutes-${index}`}
-              type="number"
-              min="0"
-              max="59"
-              value={durationMinutes}
-              onChange={(e) => handleDurationChange('minutes', e.target.value)}
-              disabled={!isEditable}
-              containerClassName="w-[4.5rem]"
-              className="text-center"
-            />
-            <span className="text-sm font-medium text-gray-500">
-              {t('common.units.minutesShort', { defaultValue: 'm' })}
-            </span>
-          </div>
-          <div className="inline-flex h-10 items-center gap-3 px-1">
-            <Switch
-              id={`${id}-billable-duration-${index}`}
-              checked={entry?.billable_duration > 0}
-              disabled={!isEditable}
-              onCheckedChange={(checked) => {
-                if (entry?.start_time && entry?.end_time) {
-                  const duration = calculateDuration(
-                    parseISO(entry.start_time),
-                    parseISO(entry.end_time)
-                  );
+        <TimeEntryDurationFields
+          hoursId={`${id}-duration-hours-${index}`}
+          minutesId={`${id}-duration-minutes-${index}`}
+          hours={durationHours}
+          minutes={durationMinutes}
+          onDurationChange={handleDurationChange}
+          disabled={!isEditable}
+          billable={operationalMode ? undefined : {
+            id: `${id}-billable-duration-${index}`,
+            checked: !isOperational && entry?.billable_duration > 0,
+            disabled: !isEditable || isOperational,
+            onCheckedChange: (checked) => {
+              if (entry?.start_time && entry?.end_time) {
+                const duration = calculateDuration(
+                  parseISO(entry.start_time),
+                  parseISO(entry.end_time)
+                );
 
-                  console.log('Toggle billable switch:', { checked, duration });
+                console.log('Toggle billable switch:', { checked, duration });
 
-                  onUpdateEntry(
-                    index,
-                    markEntryAsDirty(
-                      checked
-                        ? { ...entry, billable_duration: duration }
-                        : { ...entry, billable_duration: 0 }
-                    )
-                  );
-                }
-              }}
-              className="data-[state=checked]:bg-primary-500"
-            />
-            <span className="text-sm font-medium text-gray-700">
-              {t('timeEntryForm.labels.billable', { defaultValue: 'Billable' })}
-            </span>
-          </div>
-        </div>
+                onUpdateEntry(
+                  index,
+                  markEntryAsDirty(
+                    checked
+                      ? { ...entry, billable_duration: duration }
+                      : { ...entry, billable_duration: 0 }
+                  )
+                );
+              }
+            },
+          }}
+        />
         {(showErrors || Boolean(validationErrors.duration)) && validationErrors.duration && (
           <span className="text-sm text-red-500">
             {validationErrors.duration}
@@ -939,7 +878,7 @@ const updateBillableDuration = useCallback((updatedEntry: typeof entry, newDurat
         )}
       </div>
 
-      <div className="space-y-1.5">
+      <div className="space-y-label">
         <label className="block text-sm font-medium text-gray-700">
           {t('timeEntryForm.labels.notes', { defaultValue: 'Notes' })}
         </label>
@@ -962,21 +901,15 @@ const updateBillableDuration = useCallback((updatedEntry: typeof entry, newDurat
 
       {/* Only show save button for multi-entry editing (when onSave is provided) */}
       {isEditable && onSave && (
-        <div className="flex justify-end border-t border-gray-200 pt-4">
-          <div className="flex flex-col items-end gap-2">
-            <Button
-              id={`${id}-save-entry-${index}-btn`}
-              onClick={handleSave}
-              variant="default"
-              size="default"
-              className="w-32"
-              disabled={disableSave}
-            >
-              {isSaving
-                ? t('common.actions.saving', { defaultValue: 'Saving...' })
-                : t('common.actions.saveGeneric', { defaultValue: 'Save' })}
-            </Button>
-          </div>
+        <div className="flex justify-end border-t border-gray-200 pt-block">
+          <FormActions
+            id={`${id}-entry-${index}`}
+            saveId={`${id}-save-entry-${index}-btn`}
+            mode={entry?.entry_id && !isNewEntry ? 'edit' : 'create'}
+            isSaving={isSaving}
+            saveDisabled={disableSave}
+            onSave={handleSave}
+          />
         </div>
       )}
     </div>

@@ -1,9 +1,14 @@
 import type { Knex } from 'knex';
-import { tenantDb } from './tenantDb';
 import { v4 as uuidv4 } from 'uuid';
+import { tenantDb } from './tenantDb';
+import { withViaPrincipal } from './viaPrincipal';
 
-interface AuditLogParams {
+export interface AuditLogParams {
+  /** Workspace that owns the audited event, independent of the database connection. */
+  tenant: string;
   userId?: string;
+  /** Principal the user's request came through; recorded as `via_principal_user_id` in details. */
+  viaPrincipalUserId?: string | null;
   operation: string;
   tableName: string;
   recordId: string;
@@ -12,39 +17,18 @@ interface AuditLogParams {
 }
 
 export async function auditLog(
-  knex: Knex,
-  params: AuditLogParams
-) {
-  try {
-    // If the current request hasn't established the tenant GUC, skip logging to avoid aborting the transaction.
-    let tenantValue: string | null = null;
-    try {
-      const tenantCheck = await knex.raw("select current_setting('app.current_tenant', true) as tenant");
-      tenantValue = Array.isArray(tenantCheck?.rows)
-        ? tenantCheck.rows[0]?.tenant
-        : (tenantCheck as any)?.[0]?.tenant;
-
-      if (!tenantValue) {
-        console.warn('Skipping audit log insert; app.current_tenant GUC is unavailable in this context.');
-        return;
-      }
-    } catch (gucError) {
-      console.warn('Skipping audit log insert; unable to read app.current_tenant GUC.', gucError);
-      return;
-    }
-
-    await tenantDb(knex, tenantValue).table('audit_logs').insert({
-      audit_id: uuidv4(),
-      user_id: params.userId,
-      operation: params.operation,
-      table_name: params.tableName,
-      record_id: params.recordId,
-      changed_data: params.changedData,
-      details: params.details,
-      timestamp: new Date().toISOString()
-    });
-  } catch (error) {
-    console.error('Failed to write audit log:', error);
-    throw new Error('Failed to write audit log');
-  }
+  knex: Knex | Knex.Transaction,
+  params: AuditLogParams,
+): Promise<void> {
+  await tenantDb(knex, params.tenant).table('audit_logs').insert({
+    audit_id: uuidv4(),
+    tenant: params.tenant,
+    user_id: params.userId,
+    operation: params.operation,
+    table_name: params.tableName,
+    record_id: params.recordId,
+    changed_data: params.changedData,
+    details: withViaPrincipal(params, params.details, 'via_principal_user_id'),
+    timestamp: new Date().toISOString(),
+  });
 }

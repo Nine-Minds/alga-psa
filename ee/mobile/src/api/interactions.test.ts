@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { createInteraction, listInteractionTypes, listInteractions } from "./interactions";
+import { createInteraction, listInteractionTypes, listInteractions, pickableInteractionTypes } from "./interactions";
 import type { ApiClient } from "./client";
 
 function mockClient(response: unknown = { ok: true, data: { data: [] } }): ApiClient {
@@ -34,6 +34,13 @@ describe("interactions api", () => {
       signal: undefined,
       headers: { "x-api-key": apiKey },
     });
+  });
+
+  it("pickable types are the tenant's own, or everything when the tenant has none", () => {
+    const system = { type_id: "sys-call", type_name: "Call", is_system: true };
+    const tenant = { type_id: "t-call", type_name: "Call", is_system: false };
+    expect(pickableInteractionTypes([system, tenant])).toEqual([tenant]);
+    expect(pickableInteractionTypes([system])).toEqual([system]);
   });
 
   it("list filters by opportunity", async () => {

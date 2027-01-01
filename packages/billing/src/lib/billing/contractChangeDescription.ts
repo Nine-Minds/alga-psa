@@ -2,6 +2,7 @@ export interface ContractChangeDescriptionSource {
   adjustment_period_start?: unknown;
   adjustment_period_end?: unknown;
   mid_period_effective_date?: unknown;
+  segment_end_date?: unknown;
   quantity_delta?: unknown;
   unit_rate_cents?: unknown;
   covered_days?: unknown;
@@ -36,8 +37,10 @@ export function describeContractChange(
   currencyCode: unknown,
 ): string {
   const periodStart = dateOnly(source.adjustment_period_start);
+  const periodEnd = dateOnly(source.adjustment_period_end);
   const start = dateOnly(source.mid_period_effective_date);
-  const end = dateOnly(source.adjustment_period_end);
+  const segmentEnd = dateOnly(source.segment_end_date);
+  const end = segmentEnd ?? periodEnd;
   const delta = canonicalNumber(source.quantity_delta);
   const rateCents = canonicalNumber(source.unit_rate_cents);
   const covered = canonicalNumber(source.covered_days);
@@ -53,7 +56,7 @@ export function describeContractChange(
       validCurrency = false;
     }
   }
-  const hasCanonicalCalculation = Boolean(start && end && periodStart && periodStart <= start && start < end && validNumbers && validCurrency &&
+  const hasCanonicalCalculation = Boolean(start && end && periodStart && periodEnd && periodStart <= start && start < end && end <= periodEnd && validNumbers && validCurrency &&
     delta !== null && rateCents !== null && covered !== null && full !== null && amount !== null &&
     delta !== 0 && rateCents >= 0 && Number.isInteger(covered) &&
     Number.isInteger(full) && covered > 0 && full >= covered &&

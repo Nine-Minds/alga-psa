@@ -1,6 +1,8 @@
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
+import { recordTicketAssigneeChange } from '@alga-psa/db';
 import { assertHumanWorkAssignee } from '../../lib/humanWork/assertHumanWorkAssignee';
+import { assertActorMayAssign } from '../../lib/humanWork/seatAssigneeAudience';
 
 export type RemoveTeamFromTicketMode = 'remove_all' | 'keep_all' | 'selective';
 
@@ -98,9 +100,14 @@ export async function assignTeamToTicketCore(
   const existingIds = new Set(existingResources.map((row: { additional_user_id: string }) => row.additional_user_id));
   const toInsert = memberIds.filter((userId) => !existingIds.has(userId));
 
+  await assertActorMayAssign(trx, tenant, actorUserId, [...(ticket.assigned_to ? [] : [resolvedAssignedTo]), ...toInsert]);
+
   // Human-work guard: validate only what this write sets (a newly defaulted lead; an existing
   // assignee is left alone) and the members about to become resources, before any write.
-  await assertHumanWorkAssignee(trx, tenant, [...(ticket.assigned_to ? [] : [resolvedAssignedTo]), ...toInsert]);
+  await assertHumanWorkAssignee(trx, tenant, [...(ticket.assigned_to ? [] : [resolvedAssignedTo]), ...toInsert], {
+    kind: 'ticket',
+    ticketId,
+  });
 
   await tenantScopedTable(trx, 'tickets', tenant)
     .where({ ticket_id: ticketId })
@@ -110,6 +117,11 @@ export async function assignTeamToTicketCore(
       updated_by: actorUserId,
       updated_at: new Date()
     });
+
+  if (!ticket.assigned_to) {
+    // LEVERAGE: pattern ticket-assignee-write — every tickets.assigned_to change advances the seat work revision in its transaction
+    await recordTicketAssigneeChange(trx, tenant, ticketId);
+  }
 
   if (toInsert.length > 0) {
     await tenantScopedTable(trx, 'ticket_resources', tenant).insert(
@@ -134,7 +146,7 @@ export async function assignTeamToTicketCore(
 export async function removeTeamFromTicketCore(
   trx: Knex.Transaction,
   tenant: string,
-  actorUserId: string,
+  actorUserId: string | null,
   ticketId: string,
   options: RemoveTeamFromTicketOptions
 ): Promise<void> {
@@ -168,4 +180,42 @@ export async function removeTeamFromTicketCore(
       updated_by: actorUserId,
       updated_at: new Date()
     });
+}
+
+/** Apply a ticket column patch using the screen's non-destructive team semantics. */
+export async function applyTicketTeamColumnChange(
+  trx: Knex.Transaction,
+  tenant: string,
+  actorUserId: string | null,
+  ticketId: string,
+  change: { currentTeamId: string | null; nextTeamId: string | null },
+): Promise<void> {
+  if (change.nextTeamId) {
+    await assignTeamToTicketCore(trx, tenant, actorUserId, ticketId, change.nextTeamId);
+  } else if (change.currentTeamId) {
+    await removeTeamFromTicketCore(trx, tenant, actorUserId, ticketId, { mode: 'keep_all' });
+  }
+}
+
+/**
+ * After a principal write, discard additional agents and drop the team on a
+ * person-to-unassigned transition. Explicit team writes resolve through the
+ * assignment core instead; unrelated edits leave legacy team-only rows alone.
+ * Callers detach resource foreign keys before changing the principal.
+ */
+export async function dropTicketTeamOnUnassignment(
+  trx: Knex.Transaction,
+  tenant: string,
+  actorUserId: string | null,
+  ticketId: string,
+  previousAssignedTo: string | null | undefined,
+  assignedTo: string | null | undefined,
+  teamWasSupplied = false,
+): Promise<boolean> {
+  if (!previousAssignedTo || assignedTo !== null || teamWasSupplied) return false;
+  await tenantScopedTable(trx, 'ticket_resources', tenant).where({ ticket_id: ticketId }).delete();
+  const ticket = await tenantScopedTable(trx, 'tickets', tenant).where({ ticket_id: ticketId }).first();
+  if (!ticket?.assigned_team_id) return false;
+  await removeTeamFromTicketCore(trx, tenant, actorUserId, ticketId, { mode: 'remove_all' });
+  return true;
 }

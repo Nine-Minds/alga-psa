@@ -6,15 +6,14 @@ import { withAuth } from '@alga-psa/auth';
 import { deleteEntityWithValidation } from '@alga-psa/core/server';
 import { publishEvent } from '@alga-psa/event-bus/publishers';
 import type { DeletionValidationResult } from '@alga-psa/types';
-import { IStatus, ItemType } from '@alga-psa/types';
+import { IStatus, ItemType, type IUserWithRoles } from '@alga-psa/types';
+import { readableBoardIdsForOptions } from '@alga-psa/shared/lib/boardOptionAccess';
+import { loadStatuses, statusesQuery } from '../../lib/referenceListQueries';
 import { createWorkItemStatusNameFilterValue } from './workItemStatusFilter';
 import { actionError } from '@alga-psa/ui/lib/errorHandling';
 import { statusActionErrorFrom, type StatusActionError } from './statusActionErrors';
 
 type StatusSearchEventType = 'STATUS_CREATED' | 'STATUS_UPDATED' | 'STATUS_DELETED';
-
-const statusesQuery = (trx: Knex | Knex.Transaction, tenant: string) =>
-  tenantDb(trx, tenant).table<IStatus>('statuses');
 
 function statusDeleteErrorMessage(error: unknown): string {
   const message = error instanceof Error ? error.message : typeof error === 'string' ? error : '';
@@ -55,37 +54,25 @@ export const getStatuses = withAuth(async (_user, { tenant }, type?: ItemType, b
     // Get the database connection with tenant
     const {knex: db} = await createTenantKnex();
 
-    return await withTransaction(db, async (trx: Knex.Transaction) => {
-      // Build query
-      const query = statusesQuery(trx, tenant)
-        .select('*')
-        .orderBy('order_number');
-
-      // Add type filter if specified
-      if (type) {
-        query.where({ status_type: type });
-        if (type === ('ticket' as ItemType)) {
-          query.whereNotNull('board_id');
-          if (boardId) {
-            query.andWhere({ board_id: boardId });
-          }
-        }
-      }
-
-      return await query;
-    });
+    return await loadStatuses(db, tenant, type, boardId);
   } catch (error) {
     console.error('Error fetching ticket statuses:', error);
     throw error;
   }
 });
 
-export const getTicketStatuses = withAuth(async (_user, { tenant }, boardId?: string | null) => {
+export const getTicketStatuses = withAuth(async (user, { tenant }, boardId?: string | null) => {
   try {
     // Get the database connection with tenant
     const {knex: db} = await createTenantKnex();
 
     return await withTransaction(db, async (trx: Knex.Transaction) => {
+      // A board's statuses follow the board: a seat technician gets them only for a board it may read, and with
+      // no board named gets the statuses of the boards it may read, never the tenant's whole set.
+      const readableBoardIds = await readableBoardIdsForOptions(trx, tenant, user as IUserWithRoles);
+      if (readableBoardIds && (boardId ? !readableBoardIds.includes(boardId) : readableBoardIds.length === 0)) {
+        return [] as IStatus[];
+      }
       // Fetch statuses for the current tenant
       const statuses = await statusesQuery(trx, tenant)
         .where({
@@ -94,6 +81,8 @@ export const getTicketStatuses = withAuth(async (_user, { tenant }, boardId?: st
         .modify((queryBuilder) => {
           if (boardId) {
             queryBuilder.andWhere({ board_id: boardId });
+          } else if (readableBoardIds) {
+            queryBuilder.whereIn('board_id', readableBoardIds);
           }
         })
         .select('*')
@@ -367,8 +356,8 @@ export const getWorkItemStatusOptions = withAuth(async (_user, { tenant }, itemT
       }
 
       const options: StatusOption[] = [
-        { value: 'all_open', label: 'All Open' },
-        { value: 'all_closed', label: 'All Closed' },
+        { value: 'all_open', label: 'All open' },
+        { value: 'all_closed', label: 'All closed' },
         ...Array.from(seenNames.entries()).map(([name, { is_closed }]) => ({
           value: createWorkItemStatusNameFilterValue(name),
           label: name,

@@ -3,13 +3,15 @@ import {
   FilePlus,
   FileMinus,
   FileOutput,
+  CreditCard,
   Percent,
   Layers3,
   FolderTree,
   Calendar,
   Gauge,
   BarChart3,
-  Package
+  Package,
+  AlertTriangle
 } from 'lucide-react';
 
 export interface BillingTabDefinition {
@@ -19,6 +21,7 @@ export interface BillingTabDefinition {
   href: string;
   icon: React.ElementType;
   requiredPermission?: string;
+  requiredAnyPermission?: readonly string[];
 }
 
 export type BillingTabValue =
@@ -31,6 +34,7 @@ export type BillingTabValue =
   | 'contract-lines'
   | 'invoicing'
   | 'invoice-templates'
+  | 'payments'
   | 'billing-cycles'
   | 'service-periods'
   | 'products'
@@ -39,7 +43,8 @@ export type BillingTabValue =
   | 'service-catalog'
   | 'tax-rates'
   | 'usage-tracking'
-  | 'reports';
+  | 'reports'
+  | 'marketplace-issues';
 
 export const billingTabDefinitions: BillingTabDefinition[] = [
   {
@@ -51,28 +56,28 @@ export const billingTabDefinitions: BillingTabDefinition[] = [
   },
   {
     value: 'quote-templates',
-    label: 'Quote Layouts',
+    label: 'Quote layouts',
     labelKey: 'dashboard.tabs.quoteLayouts',
     href: '/msp/billing?tab=quote-templates',
     icon: FileMinus
   },
   {
     value: 'quote-business-templates',
-    label: 'Quote Templates',
+    label: 'Quote templates',
     labelKey: 'dashboard.tabs.quoteTemplates',
     href: '/msp/billing?tab=quote-business-templates',
     icon: FileText
   },
   {
     value: 'client-contracts',
-    label: 'Client Contracts',
+    label: 'Client contracts',
     labelKey: 'dashboard.tabs.clientContracts',
     href: '/msp/billing?tab=client-contracts',
     icon: FileText
   },
   {
     value: 'accounting-exports',
-    label: 'Accounting Exports',
+    label: 'Accounting exports',
     labelKey: 'dashboard.tabs.accountingExports',
     href: '/msp/billing?tab=accounting-exports',
     icon: FileOutput,
@@ -80,7 +85,7 @@ export const billingTabDefinitions: BillingTabDefinition[] = [
   },
   {
     value: 'contract-templates',
-    label: 'Contract Templates',
+    label: 'Contract templates',
     labelKey: 'dashboard.tabs.contractTemplates',
     href: '/msp/billing?tab=contract-templates',
     icon: FileText
@@ -94,10 +99,24 @@ export const billingTabDefinitions: BillingTabDefinition[] = [
   },
   {
     value: 'invoice-templates',
-    label: 'Invoice Layouts',
+    label: 'Invoice layouts',
     labelKey: 'dashboard.tabs.invoiceLayouts',
     href: '/msp/billing?tab=invoice-templates',
     icon: FileMinus
+  },
+  {
+    value: 'payments',
+    label: 'Payments',
+    labelKey: 'dashboard.tabs.payments',
+    href: '/msp/billing?tab=payments',
+    icon: CreditCard,
+    requiredAnyPermission: [
+      'algapay:manage_connection',
+      'algapay:refund',
+      'algapay:withdraw',
+      'invoice:read',
+      'billing:read',
+    ]
   },
   {
     value: 'tax-rates',
@@ -108,28 +127,28 @@ export const billingTabDefinitions: BillingTabDefinition[] = [
   },
   {
     value: 'contract-lines',
-    label: 'Contract Line Presets',
+    label: 'Contract line presets',
     labelKey: 'dashboard.tabs.contractLinePresets',
     href: '/msp/billing?tab=contract-lines',
     icon: Layers3
   },
   {
     value: 'billing-cycles',
-    label: 'Billing Cycles',
+    label: 'Billing cycles',
     labelKey: 'dashboard.tabs.billingCycles',
     href: '/msp/billing?tab=billing-cycles',
     icon: Calendar
   },
   {
     value: 'service-periods',
-    label: 'Service Periods',
+    label: 'Service periods',
     labelKey: 'dashboard.tabs.servicePeriods',
     href: '/msp/billing?tab=service-periods',
     icon: Calendar
   },
   {
     value: 'usage-tracking',
-    label: 'Usage Tracking',
+    label: 'Usage tracking',
     labelKey: 'dashboard.tabs.usageTracking',
     href: '/msp/billing?tab=usage-tracking',
     icon: Gauge
@@ -143,14 +162,14 @@ export const billingTabDefinitions: BillingTabDefinition[] = [
   },
   {
     value: 'service-types',
-    label: 'Service Types',
+    label: 'Service types',
     labelKey: 'dashboard.tabs.serviceTypes',
     href: '/msp/billing?tab=service-types',
     icon: Layers3
   },
   {
     value: 'service-categories',
-    label: 'Service Categories',
+    label: 'Service categories',
     labelKey: 'dashboard.tabs.serviceCategories',
     href: '/msp/billing?tab=service-categories',
     icon: FolderTree
@@ -168,5 +187,13 @@ export const billingTabDefinitions: BillingTabDefinition[] = [
     labelKey: 'dashboard.tabs.products',
     href: '/msp/billing?tab=products',
     icon: Package
+  },
+  {
+    value: 'marketplace-issues',
+    label: 'Issue queue',
+    labelKey: 'dashboard.tabs.marketplaceIssues',
+    href: '/msp/billing?tab=marketplace-issues',
+    icon: AlertTriangle,
+    requiredAnyPermission: ['billing:read', 'invoice:read']
   }
 ];

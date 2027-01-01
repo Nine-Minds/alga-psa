@@ -67,15 +67,17 @@ vi.mock('@alga-psa/ui/components/onboarding/WizardProgress', () => ({
 vi.mock('@alga-psa/ui/components/onboarding/WizardNavigation', () => ({
   WizardNavigation: ({
     onNext,
+    isNextDisabled,
     onSaveDraft,
     onFinish,
   }: {
     onNext: () => void;
+    isNextDisabled: boolean;
     onSaveDraft: () => void;
     onFinish: () => void;
   }) => (
     <div>
-      <button type="button" onClick={onNext}>
+      <button type="button" onClick={onNext} disabled={isNextDisabled}>
         Next
       </button>
       <button type="button" onClick={onSaveDraft}>
@@ -150,12 +152,10 @@ vi.mock('@alga-psa/billing/actions/billingSettingsActions', () => ({
 }));
 
 const billingClients = vi.hoisted(() => ({
-  getAllClientsForBilling: vi.fn(),
   getClientByIdForBilling: vi.fn(),
 }));
 
 vi.mock('@alga-psa/billing/actions/billingClientsActions', () => ({
-  getAllClientsForBilling: billingClients.getAllClientsForBilling,
   getClientByIdForBilling: billingClients.getClientByIdForBilling,
 }));
 
@@ -186,10 +186,7 @@ describe('ContractWizard fixed lines', () => {
   beforeEach(() => {
     cleanup();
     vi.clearAllMocks();
-    billingClients.getAllClientsForBilling.mockResolvedValue([
-      { client_id: 'client-cool', client_name: 'Cool Cars', default_currency_code: 'USD' },
-    ]);
-    billingClients.getClientByIdForBilling.mockResolvedValue({ client_name: 'Cool Cars' });
+    billingClients.getClientByIdForBilling.mockResolvedValue({ client_name: 'Cool Cars', billing_cycle: 'monthly' });
   });
 
   afterEach(() => {
@@ -215,6 +212,7 @@ describe('ContractWizard fixed lines', () => {
   });
 
   const goTo = async (user: ReturnType<typeof userEvent.setup>, nexts: number) => {
+    await waitFor(() => expect(screen.getByText('Next')).toBeEnabled());
     for (let i = 0; i < nexts; i += 1) {
       await act(async () => {
         await user.click(screen.getByText('Next'));

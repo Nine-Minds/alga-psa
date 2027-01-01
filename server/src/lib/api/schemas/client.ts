@@ -6,6 +6,9 @@
  * Legacy client.ts exports are maintained for backward compatibility.
  */
 
+import { INVOICE_COPY_RECIPIENT_LIMIT } from '@alga-psa/shared/billingClients/invoiceCopyRecipientRules';
+import { PREFERRED_PAYMENT_METHODS } from '@alga-psa/shared/billingClients/paymentPreferences';
+import { paymentTermAssignmentSchema, storedPaymentTermSchema } from '@alga-psa/shared/billingClients/paymentTermRules';
 import { z } from 'zod';
 import { normalizeLocale } from '@alga-psa/core/i18n/config';
 import {
@@ -85,7 +88,7 @@ const clientBodySchema = z.object({
   tax_id_number: z.string().optional(),
   notes: z.string().optional(),
   properties: clientPropertiesInputSchema,
-  payment_terms: z.string().optional(),
+  payment_terms: paymentTermAssignmentSchema,
   billing_cycle: z.enum(['weekly', 'bi-weekly', 'monthly', 'quarterly', 'semi-annually', 'annually']),
   credit_limit: z.number().min(0).optional(),
   default_currency_code: z.string().trim().min(3).max(3).transform((value) => value.toUpperCase()).optional(),
@@ -119,6 +122,7 @@ function rejectClientLocationFields(data: Record<string, unknown>, ctx: z.Refine
 export const createClientSchema = clientBodySchema;
 export const updateClientSchema = createUpdateSchema(clientBodySchema)
   .extend({
+    payment_terms: storedPaymentTermSchema,
     // With is_inactive=true: also deactivate the client's contacts and portal users (default) or
     // leave them active (false). Ignored otherwise; never written to the clients row.
     deactivate_contacts: z.boolean().optional(),
@@ -174,6 +178,7 @@ export const clientResponseSchema = z.object({
   invoice_template_id: uuidSchema.nullable(),
   billing_contact_id: uuidSchema.nullable(),
   billing_email: z.string().nullable(),
+  default_contact_group_id: uuidSchema.nullable().optional().describe('The contact group new tickets of this client are shared with, or null. Read-only here: set it with is_client_default on the contact group.'),
   account_manager_id: uuidSchema.nullable(),
   account_manager_full_name: z.string().nullable().optional(),
   client_since: z.string().nullable().optional(),
@@ -206,6 +211,8 @@ export const createClientLocationSchema = z.object({
   fax_extension: locationFaxExtensionField,
   email: locationEmailField,
   notes: z.string().nullable().optional(),
+  // Pre-fills new tickets and assets at the location; contract charges do not follow it.
+  default_billing_profile_id: uuidSchema.nullable().optional(),
   is_active: z.boolean().optional().default(true)
 });
 
@@ -239,7 +246,10 @@ export const clientLocationResponseSchema = z.object({
   fax_extension: z.string().nullable().optional(),
   email: z.string().nullable(),
   notes: z.string().nullable(),
+  default_billing_profile_id: uuidSchema.nullable().optional(),
   is_active: z.boolean(),
+  /** How many contacts work at this location; a non-zero count is why a delete is refused. */
+  contact_count: z.number().int().min(0).optional(),
   created_at: z.string().datetime(),
   updated_at: z.string().datetime(),
   tenant: uuidSchema
@@ -267,10 +277,10 @@ export const clientStatsResponseSchema = z.object({
   total_clients: z.number(),
   active_clients: z.number(),
   inactive_clients: z.number(),
-  clients_by_billing_cycle: z.record(z.string(), z.number()),
+  clients_by_billing_cycle: z.record(z.string(), z.number()).optional(),
   clients_by_client_type: z.record(z.string(), z.number()),
-  total_credit_balance: z.number(),
-  average_credit_balance: z.number()
+  total_credit_balance: z.number().optional(),
+  average_credit_balance: z.number().optional()
 });
 
 // Export types for TypeScript
@@ -354,6 +364,140 @@ export const billingProfileContactSchema = z.object({
 export const setBillingProfileContactsSchema = z.object({
   contacts: z.array(billingProfileContactSchema)
 });
+
+// ---------------------------------------------------------------------------
+// Billing profiles
+// ---------------------------------------------------------------------------
+
+/** Billing settings of a profile that need `billing:read`; left out of the response without it. */
+const billingProfileSettingsResponseShape = z.object({
+  bill_to_name: z.string().nullable(),
+  bill_to_location_id: uuidSchema.nullable(),
+  bill_to_location_name: z.string().nullable(),
+  billing_contact_id: uuidSchema.nullable(),
+  billing_contact_name: z.string().nullable(),
+  billing_email: z.string().nullable(),
+  is_tax_exempt: z.boolean().nullable(),
+  tax_exemption_certificate: z.string().nullable(),
+  tax_id_number: z.string().nullable(),
+  po_number: z.string().nullable(),
+  po_required: z.boolean().nullable(),
+  invoice_delivery_method: z.string().nullable(),
+  invoice_template_id: uuidSchema.nullable(),
+  invoice_template_name: z.string().nullable(),
+  billing_cycle: z.string().nullable(),
+  payment_terms: z.string().nullable(),
+  preferred_payment_method: z.string().nullable(),
+  no_invoice_copies: z.boolean()
+}).partial().shape;
+
+export const BILLING_PROFILE_PERMISSIONED_FIELDS = Object.keys(billingProfileSettingsResponseShape) as Array<
+  keyof typeof billingProfileSettingsResponseShape
+>;
+
+/**
+ * A client billing profile as stored. Settings that are nullable mean
+ * "inherit from the client", so null is returned as null, not resolved.
+ * `*_name` fields are display names for the matching `*_id`; null when the id is unset.
+ * `client_name` is deliberately omitted: the profile is read under /clients/{id}.
+ */
+export const clientBillingProfileResponseSchema = z.object({
+  billing_profile_id: uuidSchema,
+  client_id: uuidSchema,
+  name: z.string(),
+  is_default: z.boolean(),
+  is_system_managed_default: z.boolean(),
+  is_active: z.boolean(),
+  bills_separately: z.boolean(),
+  ...billingProfileSettingsResponseShape,
+  created_at: z.string().nullable(),
+  updated_at: z.string().nullable()
+});
+
+export type ClientBillingProfileResponse = z.infer<typeof clientBillingProfileResponseSchema>;
+
+const inheritableText = z.string().trim().min(1).nullable().optional();
+
+/** Writable profile settings. Omitted is untouched; null goes back to inheriting from the client. */
+const billingProfileSettingsBody = z.object({
+  bills_separately: z.boolean().optional(),
+  bill_to_name: inheritableText,
+  bill_to_location_id: uuidSchema.nullable().optional(),
+  billing_contact_id: uuidSchema.nullable().optional(),
+  billing_email: emailFieldSchema.nullable().optional(),
+  is_tax_exempt: z.boolean().nullable().optional(),
+  tax_exemption_certificate: inheritableText,
+  tax_id_number: inheritableText,
+  po_number: inheritableText,
+  po_required: z.boolean().nullable().optional(),
+  invoice_delivery_method: z.enum(['email', 'mail', 'portal']).nullable().optional(),
+  invoice_template_id: uuidSchema.nullable().optional(),
+  billing_cycle: z.enum(['weekly', 'bi-weekly', 'monthly', 'quarterly', 'semi-annually', 'annually']).nullable().optional()
+    .describe('How often the contract lines invoiced on this profile are billed. Applies while the profile bills separately or is the default. Each period charges the line rate once; the rate is not scaled. Changing it rebuilds unbilled periods and keeps billed ones. null uses the billing cycle of the client.'),
+  // The shared rules check the term against the tenant's list and keep a stored legacy value valid.
+  payment_terms: storedPaymentTermSchema,
+  preferred_payment_method: z.enum(PREFERRED_PAYMENT_METHODS).nullable().optional(),
+  no_invoice_copies: z.boolean().optional()
+});
+
+// Strict: a mistyped setting must be refused, not reported as saved.
+export const createClientBillingProfileSchema = billingProfileSettingsBody.extend({
+  name: z.string().trim().min(1, 'A billing profile needs a name')
+}).strict();
+
+export const updateClientBillingProfileObjectSchema = billingProfileSettingsBody.extend({
+  name: z.string().trim().min(1, 'A billing profile needs a name').optional(),
+  is_default: z.boolean().optional(),
+  is_active: z.boolean().optional()
+}).strict();
+
+export const updateClientBillingProfileSchema = updateClientBillingProfileObjectSchema.refine(
+  (body) => Object.values(body).some((value) => value !== undefined),
+  { message: 'Send at least one field to change' }
+);
+
+export type CreateClientBillingProfileData = z.infer<typeof createClientBillingProfileSchema>;
+export type UpdateClientBillingProfileData = z.infer<typeof updateClientBillingProfileSchema>;
+
+// ---------------------------------------------------------------------------
+// Invoice copy recipients
+// ---------------------------------------------------------------------------
+
+/** One person to copy: a contact, optionally at one of their additional addresses, or a plain address. */
+export const invoiceCopyRecipientInputSchema = z.object({
+  contact_name_id: uuidSchema.optional(),
+  contact_email_address: z.string().nullable().optional(),
+  email: z.string().optional(),
+  name: z.string().nullable().optional()
+}).strict();
+
+/** PUT replaces the whole list. Strict, so `no_copies` on the client's own list is refused, not ignored. */
+export const setInvoiceCopyRecipientsSchema = z.object({
+  recipients: z.array(invoiceCopyRecipientInputSchema).max(INVOICE_COPY_RECIPIENT_LIMIT)
+}).strict();
+
+export const setBillingProfileInvoiceCopyRecipientsSchema = setInvoiceCopyRecipientsSchema.extend({
+  no_copies: z.boolean().optional()
+});
+
+export const invoiceCopyRecipientsResponseSchema = z.object({
+  recipients: z.array(z.object({
+    recipient_id: uuidSchema,
+    contact_name_id: uuidSchema.nullable(),
+    contact_email_address: z.string().nullable(),
+    name: z.string().nullable(),
+    email: z.string().nullable(),
+    status: z.enum(['send', 'skipped']),
+    skip_reason: z.enum(['inactive_contact', 'invalid_email', 'contact_not_on_client', 'address_removed', 'duplicate']).nullable()
+  }))
+});
+
+export const billingProfileInvoiceCopyRecipientsResponseSchema = invoiceCopyRecipientsResponseSchema.extend({
+  no_copies: z.boolean()
+});
+
+export type InvoiceCopyRecipientsResponse = z.infer<typeof invoiceCopyRecipientsResponseSchema>;
+export type BillingProfileInvoiceCopyRecipientsResponse = z.infer<typeof billingProfileInvoiceCopyRecipientsResponseSchema>;
 
 export type ClientMergePreviewRequest = z.infer<typeof clientMergePreviewRequestSchema>;
 export type ClientMergeRequest = z.infer<typeof clientMergeRequestSchema>;

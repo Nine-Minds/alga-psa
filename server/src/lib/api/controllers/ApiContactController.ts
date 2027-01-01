@@ -16,22 +16,13 @@ import {
 import { 
   ApiKeyServiceForApi 
 } from '../../services/apiKeyServiceForApi';
+import { hasApiContextPermission } from '../middleware/apiContextPermission';
 import { findUserByIdForApi } from '@alga-psa/users/actions';
-import { 
-  runWithTenant 
-} from '../../db';
+import { runWithApiContext } from '../middleware/apiWriteOrigin';
 import { 
   hasPermission 
 } from '../../auth/rbac';
-import {
-  assertInternalApiUser,
-  ApiRequest,
-  UnauthorizedError,
-  ForbiddenError,
-  ValidationError,
-  createSuccessResponse,
-  handleApiError
-} from '../middleware/apiMiddleware';
+import { ApiRequest, ForbiddenError, UnauthorizedError, ValidationError, buildAuthenticatedApiContext, createSuccessResponse, handleApiError } from '../middleware/apiMiddleware';
 import { ZodError } from 'zod';
 
 export class ApiContactController extends ApiBaseController {
@@ -64,7 +55,7 @@ export class ApiContactController extends ApiBaseController {
     return async (req: NextRequest): Promise<NextResponse> => {
       try {
         const apiRequest = await this.authenticate(req);
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           await this.checkPermission(apiRequest, 'update');
           const contactId = await this.extractIdFromPath(apiRequest);
           const formData = await req.formData();
@@ -88,7 +79,7 @@ export class ApiContactController extends ApiBaseController {
     return async (req: NextRequest): Promise<NextResponse> => {
       try {
         const apiRequest = await this.authenticate(req);
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           await this.checkPermission(apiRequest, 'update');
           const contactId = await this.extractIdFromPath(apiRequest);
           const result = await this.contactService.deleteAvatar(contactId, apiRequest.context!);
@@ -131,22 +122,23 @@ export class ApiContactController extends ApiBaseController {
         }
 
         // Get user
-        const user = await findUserByIdForApi(keyRecord.user_id, tenantId!);
-
-        assertInternalApiUser(user);
+        const apiAuthContext = await buildAuthenticatedApiContext(keyRecord, req);
+    const user = apiAuthContext.user;
 
         // Create request with context
         const apiRequest = req as ApiRequest;
         apiRequest.context = {
-          userId: keyRecord.user_id,
+          userId: apiAuthContext.userId,
+          viaPrincipalUserId: apiAuthContext.viaPrincipalUserId ?? null,
           tenant: keyRecord.tenant,
           user
         };
 
         // Run within tenant context
-        return await runWithTenant(tenantId!, async () => {
+        return await runWithApiContext(apiAuthContext, async () => {
           // Check permissions
-          const hasAccess = await hasPermission(user, 'contact', 'read');
+          const hasAccess = await hasApiContextPermission(
+          apiAuthContext, 'contact', 'read');
           if (!hasAccess) {
             throw new ForbiddenError('Permission denied: Cannot read contact');
           }
@@ -211,22 +203,23 @@ export class ApiContactController extends ApiBaseController {
         }
 
         // Get user
-        const user = await findUserByIdForApi(keyRecord.user_id, tenantId!);
-
-        assertInternalApiUser(user);
+        const apiAuthContext = await buildAuthenticatedApiContext(keyRecord, req);
+    const user = apiAuthContext.user;
 
         // Create request with context
         const apiRequest = req as ApiRequest;
         apiRequest.context = {
-          userId: keyRecord.user_id,
+          userId: apiAuthContext.userId,
+          viaPrincipalUserId: apiAuthContext.viaPrincipalUserId ?? null,
           tenant: keyRecord.tenant,
           user
         };
 
         // Run within tenant context
-        return await runWithTenant(tenantId!, async () => {
+        return await runWithApiContext(apiAuthContext, async () => {
           // Check permissions
-          const hasAccess = await hasPermission(user, 'contact', 'read');
+          const hasAccess = await hasApiContextPermission(
+          apiAuthContext, 'contact', 'read');
           if (!hasAccess) {
             throw new ForbiddenError('Permission denied: Cannot read contact');
           }
@@ -308,22 +301,23 @@ export class ApiContactController extends ApiBaseController {
         }
 
         // Get user
-        const user = await findUserByIdForApi(keyRecord.user_id, tenantId!);
-
-        assertInternalApiUser(user);
+        const apiAuthContext = await buildAuthenticatedApiContext(keyRecord, req);
+    const user = apiAuthContext.user;
 
         // Create request with context
         const apiRequest = req as ApiRequest;
         apiRequest.context = {
-          userId: keyRecord.user_id,
+          userId: apiAuthContext.userId,
+          viaPrincipalUserId: apiAuthContext.viaPrincipalUserId ?? null,
           tenant: keyRecord.tenant,
           user
         };
 
         // Run within tenant context
-        return await runWithTenant(tenantId!, async () => {
+        return await runWithApiContext(apiAuthContext, async () => {
           // Check permissions
-          const hasAccess = await hasPermission(user, 'contact', 'read');
+          const hasAccess = await hasApiContextPermission(
+          apiAuthContext, 'contact', 'read');
           if (!hasAccess) {
             throw new ForbiddenError('Permission denied: Cannot read contact');
           }

@@ -11,6 +11,29 @@ import {
 } from '../../lib/service-requests/providers/registry';
 import { getServiceRequestEnterpriseProviderRegistrations } from '../../../../ee/server/src/lib/service-requests/providers';
 
+
+function clientReadScope(tenant: string, clientId: string): any {
+  return {
+    tenant,
+    subject: null,
+    rules: [],
+    requestCache: null,
+    contactVisibility: {
+      ticketScope: 'client',
+      effectiveTicketScope: 'client',
+      isClientAdmin: false,
+      contactId: 'test-contact',
+      clientId,
+      visibilityGroupIds: [],
+      visibleBoardIds: null,
+      grantedTicketProfileIds: [],
+      defaultBillingProfileId: null,
+      serviceRequestScope: 'client',
+      effectiveServiceRequestScope: 'client',
+    },
+  };
+}
+
 describe('service request version integrity', () => {
   let db: Knex;
   let tenantColumns: Record<string, unknown>;
@@ -184,12 +207,12 @@ describe('service request version integrity', () => {
     const detail = await getClientServiceRequestSubmissionDetail(
       db,
       tenant,
-      clientId,
+      clientReadScope(tenant, clientId),
       submission.submissionId
     );
 
     expect(detail).not.toBeNull();
-    expect(detail?.definition_version_id).toBe(version1Id);
+    expect(detail).not.toHaveProperty('definition_version_id');
     expect(detail?.submitted_payload).toEqual({
       employee_name: 'Alice Version One',
     });

@@ -1,3 +1,4 @@
+import { mainStreamCommentSql } from '@alga-psa/shared/lib/commentAudience';
 import type { Knex } from 'knex';
 import { hasPermission } from '@alga-psa/auth';
 import { tenantDb } from '@alga-psa/db';
@@ -18,10 +19,12 @@ import {
   TicketCloseValidationError,
   CLOSE_RULE_REQUIRED_FIELDS,
   CLOSE_RULE_REQUIRED_FIELD_LABELS,
+  pickCloseRulePendingFields,
   type CloseRuleId,
   type CloseRuleFailure,
   type CloseRuleBypassSource,
   type CloseRuleRequiredField,
+  type CloseRulePendingFields,
   type EnforceTicketCloseRulesOptions,
   type EnforceTicketCloseRulesResult,
 } from './closeRuleConstants';
@@ -46,12 +49,14 @@ export {
   TicketCloseValidationError,
   CLOSE_RULE_REQUIRED_FIELDS,
   CLOSE_RULE_REQUIRED_FIELD_LABELS,
+  pickCloseRulePendingFields,
 };
 export type {
   CloseRuleId,
   CloseRuleFailure,
   CloseRuleBypassSource,
   CloseRuleRequiredField,
+  CloseRulePendingFields,
   EnforceTicketCloseRulesOptions,
   EnforceTicketCloseRulesResult,
 };
@@ -95,6 +100,7 @@ async function evaluateGates(
   if (rules.require_resolution_comment) {
     const resolutionComment = await tenantScopedTable(trx, 'comments', tenant)
       .where({ ticket_id: ticketId })
+      .whereRaw('?', [mainStreamCommentSql(trx, 'comments')])
       .where(function resolutionMarkers() {
         this.where('is_resolution', true).orWhereRaw("metadata->>'closes_ticket' = 'true'");
       })

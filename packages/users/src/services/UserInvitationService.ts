@@ -1,9 +1,10 @@
 import { createTenantKnex, tenantDb, requireTenantId, withTransaction } from '@alga-psa/db';
+import type { IUser } from '@alga-psa/types';
 import { getCurrentUser } from '@alga-psa/user-composition/actions';
 import { checkPortalInvitationLimit, formatRateLimitError } from '@alga-psa/auth';
 import crypto from 'crypto';
 import { Knex } from 'knex';
-import { isCoManagedInvitationServed } from '../lib/coManagedInvitationCapability';
+import { isCoManagedInvitationServed, isCoManagedSeatInvitationServed, seatAssignmentOfInvitation } from '../lib/coManagedInvitationCapability';
 
 export interface UserInvitation {
   invitation_id: string;
@@ -52,10 +53,18 @@ export class UserInvitationService {
 
   /**
    * Create a new team invitation within a transaction.
+   *
+   * `validityDays` is the tenant's resolved setting (see
+   * `../lib/userInvitationValidity`), and the expiry is computed in the
+   * database (`now() + make_interval`) to avoid timezone/DST drift. A resend
+   * rotates the pending invitation's token and resets its expiry to the full
+   * period, so the window the new email states is the window the row holds.
    */
   static async createInvitationWithTransaction(
-    params: { email: string; firstName: string; lastName: string; roleId: string | null },
-    trx: Knex.Transaction
+    params: { email: string; firstName: string; lastName: string; roleId: string; pendingInvitationId?: string },
+    trx: Knex.Transaction,
+    validityDays: number,
+    user: IUser
   ): Promise<{
     success: boolean;
     invitationId?: string;
@@ -63,11 +72,6 @@ export class UserInvitationService {
     error?: string;
   }> {
     try {
-      const user = await getCurrentUser();
-      if (!user) {
-        return { success: false, error: 'Unauthorized' };
-      }
-
       const tenant = await requireTenantId(trx);
 
       const rateLimitResult = await checkPortalInvitationLimit(`internal:${user.user_id}`);
@@ -78,32 +82,64 @@ export class UserInvitationService {
 
       const token = this.generateSecureToken();
       const normalizedEmail = params.email.trim().toLowerCase();
+      const expiresAt = trx.raw('now() + make_interval(days => ?)', [validityDays]);
 
-      // Supersede every active invitation for this address, including
-      // duplicates from before normalized lookups. Keep their history and
-      // issue a new token so an earlier email cannot redeem a replacement.
-      await tenantDb(trx, tenant).table('user_invitations')
-        .where({ email_normalized: normalizedEmail, used_at: null })
+      // Reuse an existing active invitation for the same email to allow
+      // resending without erroring.
+      const grant = { granted_by: user.user_id, role_id: params.roleId };
+      const existingInvitation = params.pendingInvitationId ? await tenantDb(trx, tenant).table('user_invitations')
+        .where({ invitation_id: params.pendingInvitationId, email_normalized: normalizedEmail, used_at: null })
         .where('expires_at', '>', trx.fn.now())
-        .update({
-          used_at: trx.fn.now(),
-          metadata: trx.raw('metadata || ?::jsonb', [JSON.stringify({ revoked: true })]),
-        });
+        .forUpdate().first() : undefined;
+
+      if (params.pendingInvitationId && !existingInvitation) {
+        return { success: false, error: 'This invitation changed. Please try again.' };
+      }
+      if (existingInvitation) {
+        if (existingInvitation.metadata?.co_managed_initial_admin || seatAssignmentOfInvitation(existingInvitation.metadata)) {
+          return { success: false, error: 'This invitation must be managed through co-management.' };
+        }
+        // Refresh the pending invitation on resend: the email is rendered
+        // from the latest params, so persist the same name/role for the
+        // account created at acceptance, and restart the full validity window
+        // the email promises.
+        await tenantDb(trx, tenant).table('user_invitations')
+          .where({ invitation_id: existingInvitation.invitation_id })
+          .update({
+            first_name: params.firstName,
+            last_name: params.lastName,
+            role_id: params.roleId,
+            token,
+            metadata: { ...existingInvitation.metadata, role_grant: grant },
+            expires_at: expiresAt
+          });
+
+        return {
+          success: true,
+          invitationId: existingInvitation.invitation_id,
+          token
+        };
+      }
+
+      const existingInternalUser = await tenantDb(trx, tenant).table('users')
+        .where({ user_type: 'internal' }).whereRaw('lower(trim(email)) = ?', [normalizedEmail])
+        .first('user_id');
 
       const [invitation] = await tenantDb(trx, tenant).table('user_invitations')
         .insert({
           tenant,
           email: normalizedEmail,
           email_normalized: normalizedEmail,
+          invited_user_id: existingInternalUser?.user_id ?? null,
           first_name: params.firstName,
           last_name: params.lastName,
           role_id: params.roleId,
           token,
-          // Use DB time for expiration: now() + 24 hours
-          expires_at: trx.raw("now() + interval '24 hours'"),
+          // Use DB time for expiration: now() + the tenant's validity
+          expires_at: expiresAt,
           metadata: {
             created_by: user.user_id,
-            role_grant: { granted_by: user.user_id, role_id: params.roleId },
+            role_grant: grant,
             invited_by_name: `${user.first_name || ''} ${user.last_name || ''}`.trim() || user.username
           }
         })
@@ -176,6 +212,12 @@ export class UserInvitationService {
             error: 'Invalid or expired invitation token',
             errorCode: 'INVALID_OR_EXPIRED_TOKEN' as const
           };
+        }
+
+        // A seat invitation is the seat shape's: it closes with `co-managed-seat`, before the invitee's
+        // details are exposed, exactly where the co-managed product check above closes for workspaces.
+        if (seatAssignmentOfInvitation(invitation.metadata) && !await isCoManagedSeatInvitationServed(tokenTenant)) {
+          return { valid: false, error: 'This feature is not available.', errorCode: 'CAPABILITY_UNAVAILABLE' };
         }
 
         return {

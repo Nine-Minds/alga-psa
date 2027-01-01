@@ -4,12 +4,14 @@ import { IProjectTask, ProjectStatus, IProjectTicketLinkWithDetails, ITaskType, 
 import { ITag } from '@alga-psa/types';
 import { IPriority, IStandardPriority } from '@alga-psa/types';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
-import { Circle, Plus, Eye, EyeOff } from 'lucide-react';
+import { Circle, Eye, EyeOff } from 'lucide-react';
 import TaskCard from './TaskCard';
 import styles from './ProjectDetail.module.css';
 import { IUserWithRoles } from '@alga-psa/types';
 import { useState, useRef } from 'react';
+import { useProjectDataSource } from '../context/ProjectDataSourceContext';
 import { useTheme } from 'next-themes';
 import { useTranslation } from 'react-i18next';
 import { darkenColor } from '@alga-psa/ui/lib/colorUtils';
@@ -122,6 +124,9 @@ export const StatusColumn: React.FC<StatusColumnProps> = ({
   const { resolvedTheme } = useTheme();
   const isDark = resolvedTheme === 'dark';
   const { isSelected, setTasksSelected } = useTaskSelection();
+  const projectSource = useProjectDataSource();
+  const addCardHidden = projectSource.kind !== 'native' || projectSource.screen.hideCreate || projectSource.screen.readOnly;
+  const dropHidden = projectSource.screen.hideKanbanDrag || projectSource.screen.readOnly;
   const [isDraggedOver, setIsDraggedOver] = useState(false);
   const [dragOverTaskId, setDragOverTaskId] = useState<string | null>(null);
   const [dropPosition, setDropPosition] = useState<'before' | 'after' | null>(null);
@@ -197,7 +202,7 @@ export const StatusColumn: React.FC<StatusColumnProps> = ({
     const draggedTaskId = e.dataTransfer.getData('text/plain');
     const draggedTask = tasks.find(t => t.task_id === draggedTaskId);
     
-    if (!draggedTask) {
+    if (!draggedTask || dropHidden) {
       return;
     }
 
@@ -364,7 +369,7 @@ export const StatusColumn: React.FC<StatusColumnProps> = ({
     >
       {!hideHeader && (
         <div className={`font-bold ${zoomLevel <= 30 ? 'text-xs p-2' : 'text-sm p-3'} rounded-t-lg`}>
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center justify-between gap-toolbar">
             {statusTaskIds.length > 0 && (
               <Checkbox
                 id={`select-status-column-${status.project_status_mapping_id}`}
@@ -377,7 +382,7 @@ export const StatusColumn: React.FC<StatusColumnProps> = ({
               />
             )}
             <div
-              className={`flex ${isRevealedHidden ? styles.revealedHiddenHeader : ''} ${configuredColor ? '' : darkBackgroundColor} ${zoomLevel <= 30 ? 'rounded-xl border px-2 py-1.5' : 'rounded-2xl border-2 ps-3 py-3 pe-4'} ${configuredColor ? '' : borderColor} shadow-sm items-center min-w-0 flex-1`}
+              className={`flex ${isRevealedHidden ? styles.revealedHiddenHeader : ''} ${configuredColor ? '' : darkBackgroundColor} ${zoomLevel <= 30 ? 'rounded-xl border px-2 py-1.5' : 'rounded-2xl border-2 ps-3 py-tile-y pe-4'} ${configuredColor ? '' : borderColor} shadow-sm items-center min-w-0 flex-1`}
               style={configuredColor ? {
                 backgroundColor: isDark ? darkenColor(configuredColor, 0.60) : lightenColor(configuredColor, 0.70),
                 borderColor: isDark ? darkenColor(configuredColor, 0.40) : lightenColor(configuredColor, 0.40)
@@ -389,19 +394,15 @@ export const StatusColumn: React.FC<StatusColumnProps> = ({
               </span>
             </div>
             <div className={`${styles.statusHeader} flex-shrink-0 flex items-center`}>
-              <Button
+              {!addCardHidden && <CreateButton
                 id={`add-task-button-${status.status_id}`}
-                variant="default"
-                size="sm"
+                collapse="always"
                 onClick={() => onAddCard(status)}
                 disabled={isAddingTask || !selectedPhase}
-                tooltipText={t('projectDetail.addTask', 'Add Task')}
-                tooltip={true}
-                className={zoomLevel <= 30 ? '!w-5 !h-5 !p-0 !min-w-0' : '!w-6 !h-6 !p-0 !min-w-0'}
+                className={zoomLevel <= 30 ? '!w-5 !h-5 !min-h-0 [&_svg]:h-3 [&_svg]:w-3' : '!w-6 !h-6 !min-h-0'}
                 data-project-tree-data={JSON.stringify(projectTreeData)}
-              >
-                <Plus className={zoomLevel <= 30 ? 'w-3 h-3 text-white' : 'w-4 h-4 text-white'} />
-              </Button>
+                label={t('projectDetail.addTask', 'Add task')}
+              />}
               <span
                 className={`${zoomLevel <= 30 ? 'text-[10px] px-1.5' : 'text-xs px-2'} font-medium py-0.5 rounded-full`}
                 style={configuredColor ? {
@@ -421,7 +422,7 @@ export const StatusColumn: React.FC<StatusColumnProps> = ({
                     ? t('projectDetail.showColumn', 'Show column')
                     : t('projectDetail.hideColumn', 'Hide column')}
                   tooltip={true}
-                  className={`${zoomLevel <= 30 ? '!w-5 !h-5' : '!w-6 !h-6'} !p-0 !min-w-0 text-gray-400 hover:text-gray-600`}
+                  className={`${zoomLevel <= 30 ? '!w-5 !h-5 !min-h-0' : '!w-6 !h-6 !min-h-0'} !p-0 !min-w-0 text-gray-400 hover:text-gray-600`}
                 >
                   {isRevealedHidden
                     ? <Eye className={zoomLevel <= 30 ? 'w-3 h-3' : 'w-3.5 h-3.5'} />

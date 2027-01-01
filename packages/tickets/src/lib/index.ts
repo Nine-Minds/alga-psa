@@ -1,4 +1,11 @@
+export { TICKET_DRAWER_WIDTH } from './ticketDrawer';
 export { createTicketColumns } from './ticket-columns';
+export {
+  ticketReadFieldHidden,
+  ticketReadMask,
+  ticketRedactionKey,
+  redactTicketReadPayload,
+} from './ticketReadRedaction';
 export {
   hashString,
   statusPillHue,
@@ -11,6 +18,7 @@ export {
 } from './ticketListPresentation';
 export {
   TICKET_COLUMNS,
+  TICKET_LIST_COLUMNS,
   TOGGLEABLE_TICKET_COLUMNS,
   resolveTicketColumnVisibility,
   resolveTicketColumnOrder,
@@ -30,7 +38,6 @@ export {
   buildBoardArrivalFilters,
   captureTicketViewSettings,
   resolveTicketViewSettings,
-  ticketViewDiffersFromSaved,
   validateCapturedFilters,
 } from './ticketViewSettings';
 export type {
@@ -68,6 +75,7 @@ export {
   normalizeTicketListPageSize,
   parseTicketListPresentation,
   parseTicketListScope,
+  parseTicketListWorkspace,
   resetQualifiedTicketListPresentation,
   serializeTicketListQuery,
   switchTicketListView,
@@ -98,6 +106,7 @@ export {
 export type { TicketListIdentity, TicketListIdentitySource } from './ticketListIdentity';
 export { calculateItilPriority, ItilLabels } from './itilUtils';
 export { getCommentResponseSource, getLatestCustomerResponseSource } from './responseSource';
+export { isTicketOpenerComment, getTicketOpenerAttachmentCount } from './ticketOpenerComment';
 export { resolveCommentAuthor } from './commentAuthorResolution';
 export {
   convertProseMirrorToTicketRichTextBlocks,
@@ -111,6 +120,10 @@ export {
 } from './ticketRichText';
 export { extractTicketRichTextHtml } from './ticketRichTextHtml';
 export {
+  removeTicketRichTextImageUrls,
+  replaceTicketRichTextImageUrls,
+} from './ticketRichTextImages';
+export {
   parseTicketMobileEditorNativeToWebMessage,
   parseTicketMobileEditorWebToNativeMessage,
   serializeTicketMobileEditorMessage,
@@ -120,8 +133,6 @@ export { TicketMobileEditorRuntime } from './ticketMobileEditorRuntime';
 export {
   applyTicketVisibilityFilter,
   ticketMatchesVisibility,
-  VISIBILITY_GROUP_MISMATCH_ERROR,
-  VISIBILITY_GROUP_MISSING_ERROR,
 } from './clientPortalVisibility';
 // getClientContactVisibilityContext is server-only because it imports the DB
 // facade. Import it from './clientPortalVisibility.server' in server actions.
@@ -160,7 +171,7 @@ export type {
   TicketRichTextProseMirrorNode,
 } from './ticketRichText';
 export type { TicketMobileEditorRuntimeOptions } from './ticketMobileEditorRuntime';
-export { getTicketOrigin, TICKET_ORIGIN_OTHER } from './ticketOrigin';
+export { getTicketOrigin, TICKET_ORIGIN_IMPORT, TICKET_ORIGIN_OTHER } from './ticketOrigin';
 export type { ResolvedTicketOrigin } from './ticketOrigin';
 export {
   isBuiltInExternalSystemKey,
@@ -185,12 +196,14 @@ export {
   TicketCloseValidationError,
   CLOSE_RULE_REQUIRED_FIELDS,
   CLOSE_RULE_REQUIRED_FIELD_LABELS,
+  pickCloseRulePendingFields,
 } from './closeRuleConstants';
 export type {
   CloseRuleFailure,
   CloseRuleId,
   CloseRuleBypassSource,
   CloseRuleRequiredField,
+  CloseRulePendingFields,
   EnforceTicketCloseRulesOptions,
   EnforceTicketCloseRulesResult,
 } from './closeRuleConstants';

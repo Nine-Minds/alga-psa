@@ -6,7 +6,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getServerTranslation(undefined, 'metadata');
 
   return {
-    title: t('msp.workflowEditor.new.title', { defaultValue: 'New Workflow' }),
+    title: t('msp.workflowEditor.new.title', { defaultValue: 'New workflow' }),
   };
 }
 

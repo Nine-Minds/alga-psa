@@ -78,7 +78,7 @@ const Office365ReceiverNode = ({ data, id }: NodeProps<Office365ReceiverNodeData
       </div>
       <div style={{ marginBottom: '10px' }}>
         <label htmlFor="clientSecret" style={{ display: 'block', marginBottom: '5px' }}>
-          {t('designer.nodes.clientSecret', { defaultValue: 'Client Secret:' })}
+          {t('designer.nodes.clientSecret', { defaultValue: 'Client secret:' })}
         </label>
         <InputFieldSelector
           value={nodeData.clientSecret || { template: '', type: { value: '' } }}
@@ -98,7 +98,7 @@ const Office365ReceiverNode = ({ data, id }: NodeProps<Office365ReceiverNodeData
       </div>
       <div style={{ marginBottom: '10px' }}>
         <label htmlFor="userEmail" style={{ display: 'block', marginBottom: '5px' }}>
-          {t('designer.nodes.userEmail', { defaultValue: 'User Email:' })}
+          {t('designer.nodes.userEmail', { defaultValue: 'User email:' })}
         </label>
         <InputFieldSelector
           value={nodeData.userEmail || { template: '', type: { value: '' } }}

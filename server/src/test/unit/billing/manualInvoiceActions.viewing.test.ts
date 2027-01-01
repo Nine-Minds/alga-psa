@@ -90,6 +90,14 @@ const mocks = vi.hoisted(() => {
   };
 });
 
+// The tenant-local date helper reads tenant_settings through a real DB; these
+// suites fake the DB at a coarser grain, so pin the helper at its boundary (UTC).
+vi.mock('@alga-psa/db', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@alga-psa/db')>();
+  const { Temporal } = await import('@js-temporal/polyfill');
+  return { ...actual, resolveTenantToday: async () => Temporal.Now.plainDateISO('UTC') };
+});
+
 vi.mock('@alga-psa/auth', () => ({
   withAuth: (action: (...args: any[]) => Promise<unknown>) =>
     (...args: any[]) =>
@@ -106,6 +114,10 @@ vi.mock('@alga-psa/auth', () => ({
 
 vi.mock('@alga-psa/auth/rbac', () => ({
   hasPermission: vi.fn(async () => true),
+}));
+
+vi.mock('../../../../../packages/billing/src/lib/billing/billingMutationLock', () => ({
+  lockTenantBilling: vi.fn(async () => undefined),
 }));
 
 vi.mock('../../../../../packages/billing/src/services/invoiceService', () => ({
@@ -170,7 +182,7 @@ describe('manual invoice edit and viewing compatibility', () => {
     });
 
     expect(mocks.persistManualInvoiceCharges).toHaveBeenCalledTimes(1);
-    expect(mocks.recalculateInvoice).toHaveBeenCalledWith('invoice-1');
+    expect(mocks.recalculateInvoice).toHaveBeenCalledWith('invoice-1', expect.anything(), 'tenant-1');
     expect(mocks.getFullInvoiceById).toHaveBeenCalledWith(expect.anything(), 'tenant-1', 'invoice-1');
     expect(mocks.deleteCalls).toEqual([
       {
@@ -212,7 +224,7 @@ describe('manual invoice edit and viewing compatibility', () => {
     });
 
     expect(mocks.persistManualInvoiceCharges).toHaveBeenCalledTimes(1);
-    expect(mocks.recalculateInvoice).toHaveBeenCalledWith('invoice-1');
+    expect(mocks.recalculateInvoice).toHaveBeenCalledWith('invoice-1', expect.anything(), 'tenant-1');
 
     expect(result.success).toBe(true);
     const recurringCharge = result.invoice.invoice_charges.find((charge: any) => charge.item_id === 'recurring-1');

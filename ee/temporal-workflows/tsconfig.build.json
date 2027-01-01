@@ -10,11 +10,13 @@
     "../../packages/jobs/src/lib/jobRunnerAccessor.ts",
     "../../packages/jobs/src/lib/jobs/runners/TemporalJobRunner.ts",
     "../packages/workflows/src/runtime/core.ts",
+    "../server/src/lib/tax-providers/index.ts",
     "../../packages/event-schemas/src/index.ts",
     "../../packages/authorization/src/kernel/index.ts",
     "../../packages/authorization/src/bundles/service.ts",
     "../../packages/licensing/src/index.ts",
-    "../../packages/validation/src/index.ts"
+    "../../packages/validation/src/index.ts",
+    "../../packages/sla/src/services/slaNotificationService.ts"
   ],
   "exclude": [
     "node_modules",

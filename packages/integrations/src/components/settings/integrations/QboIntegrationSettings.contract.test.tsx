@@ -12,6 +12,7 @@ const saveQboCredentialsMock = vi.hoisted(() => vi.fn());
 const disconnectQboMock = vi.hoisted(() => vi.fn());
 const getQboAutomatedSalesTaxModeMock = vi.hoisted(() => vi.fn());
 const setQboAutomatedSalesTaxModeMock = vi.hoisted(() => vi.fn());
+const setQboEnvironmentMock = vi.hoisted(() => vi.fn());
 
 vi.mock('next/navigation', () => ({
   useSearchParams: useSearchParamsMock
@@ -28,7 +29,8 @@ vi.mock('@alga-psa/integrations/actions', () => ({
   saveQboCredentials: async (...args: unknown[]) => saveQboCredentialsMock(...args),
   disconnectQbo: async (...args: unknown[]) => disconnectQboMock(...args),
   getQboAutomatedSalesTaxMode: async (...args: unknown[]) => getQboAutomatedSalesTaxModeMock(...args),
-  setQboAutomatedSalesTaxMode: async (...args: unknown[]) => setQboAutomatedSalesTaxModeMock(...args)
+  setQboAutomatedSalesTaxMode: async (...args: unknown[]) => setQboAutomatedSalesTaxModeMock(...args),
+  setQboEnvironment: async (...args: unknown[]) => setQboEnvironmentMock(...args)
 }));
 
 vi.mock('../../../actions/qboActions', () => ({
@@ -37,6 +39,33 @@ vi.mock('../../../actions/qboActions', () => ({
   disconnectQbo: async (...args: unknown[]) => disconnectQboMock(...args),
   getQboAutomatedSalesTaxMode: async (...args: unknown[]) => getQboAutomatedSalesTaxModeMock(...args),
   setQboAutomatedSalesTaxMode: async (...args: unknown[]) => setQboAutomatedSalesTaxModeMock(...args),
+  setQboEnvironment: async (...args: unknown[]) => setQboEnvironmentMock(...args),
+}));
+
+// The real CustomSelect is a Radix popover; a native select keeps the contract
+// (value in, value out) observable in jsdom.
+vi.mock('@alga-psa/ui/components/CustomSelect', () => ({
+  default: ({ id, value, onValueChange, options, disabled }: {
+    id?: string;
+    value?: string | null;
+    onValueChange?: (value: string) => void;
+    options?: Array<{ value: string; label: React.ReactNode }>;
+    disabled?: boolean;
+  }) => (
+    <select
+      id={id}
+      data-testid={id}
+      value={value ?? ''}
+      disabled={disabled}
+      onChange={(event) => onValueChange?.(event.target.value)}
+    >
+      {(options ?? []).map((option) => (
+        <option key={option.value} value={option.value}>
+          {typeof option.label === 'string' ? option.label : option.value}
+        </option>
+      ))}
+    </select>
+  )
 }));
 
 // The accounting-capability hook is exercised per-test through this mutable
@@ -73,6 +102,7 @@ const disconnectedStatus = {
     'email'
   ],
   environment: 'sandbox' as const,
+  environmentSource: 'deployment' as const,
   credentials: {
     clientIdConfigured: false,
     clientSecretConfigured: false,
@@ -98,6 +128,7 @@ describe('QboIntegrationSettings contracts', () => {
     disconnectQboMock.mockResolvedValue({ success: true });
     getQboAutomatedSalesTaxModeMock.mockResolvedValue({ enabled: false });
     setQboAutomatedSalesTaxModeMock.mockResolvedValue({ success: true });
+    setQboEnvironmentMock.mockResolvedValue({ success: true, environment: 'sandbox' });
   });
 
   afterEach(() => {
@@ -121,14 +152,14 @@ describe('QboIntegrationSettings contracts', () => {
     });
   });
 
-  it('T051: shows Sandbox environment badge when environment is sandbox', async () => {
+  it('T051: the environment selector shows Sandbox when the tenant is on sandbox', async () => {
     getQboConnectionStatusMock.mockResolvedValue(disconnectedStatus);
     const { default: QboIntegrationSettings } = await import('./QboIntegrationSettings');
 
     render(<QboIntegrationSettings />);
 
     await waitFor(() => {
-      expect(screen.getByText('Sandbox')).toBeInTheDocument();
+      expect(screen.getByTestId('qbo-environment-select')).toHaveValue('sandbox');
     });
   });
 
@@ -136,7 +167,7 @@ describe('QboIntegrationSettings contracts', () => {
     const { default: QboIntegrationSettings } = await import('./QboIntegrationSettings');
 
     render(<QboIntegrationSettings />);
-    expect(await screen.findByRole('link', { name: 'Open Accounting Exports' })).toHaveAttribute(
+    expect(await screen.findByRole('link', { name: 'Open Accounting exports' })).toHaveAttribute(
       'href',
       '/msp/billing?tab=accounting-exports',
     );
@@ -149,10 +180,10 @@ describe('QboIntegrationSettings contracts', () => {
     render(<QboIntegrationSettings />);
 
     await waitFor(() => expect(getQboConnectionStatusMock).toHaveBeenCalled());
-    expect(screen.queryByRole('link', { name: 'Open Accounting Exports' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Open Accounting exports' })).not.toBeInTheDocument();
   });
 
-  it('T052: shows Production environment badge when environment is production', async () => {
+  it('T052: the environment selector shows Production when the tenant is on production', async () => {
     getQboConnectionStatusMock.mockResolvedValue({
       ...disconnectedStatus,
       environment: 'production'
@@ -162,7 +193,7 @@ describe('QboIntegrationSettings contracts', () => {
     render(<QboIntegrationSettings />);
 
     await waitFor(() => {
-      expect(screen.getByText('Production')).toBeInTheDocument();
+      expect(screen.getByTestId('qbo-environment-select')).toHaveValue('production');
     });
   });
 
@@ -353,7 +384,7 @@ describe('QboIntegrationSettings contracts', () => {
     render(<QboIntegrationSettings />);
 
     expect((await screen.findAllByText('QuickBooks CSV remains available')).length).toBeGreaterThan(0);
-    expect(screen.getByText(/Billing → Accounting Exports/)).toBeInTheDocument();
+    expect(screen.getByText(/Billing → Accounting exports/)).toBeInTheDocument();
   });
 
   it('T063: syncHealthSlot is rendered when a default connection exists', async () => {
@@ -632,10 +663,10 @@ describe('QboIntegrationSettings contracts', () => {
 
     // Nothing asks for keys: no fields, no redirect URI, no save button.
     expect(document.getElementById('qbo-client-id')).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Save QuickBooks Credentials' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Save QuickBooks credentials' })).not.toBeInTheDocument();
     expect(screen.queryByText('https://example.com/api/integrations/qbo/callback')).not.toBeInTheDocument();
     expect(screen.getByText(/No credentials needed/i)).toBeInTheDocument();
-    expect(screen.getByText('Shared Intuit App')).toBeInTheDocument();
+    expect(screen.getByText('Shared Intuit app')).toBeInTheDocument();
     // Connect is live without any credential work.
     await waitFor(() => {
       expect(screen.getAllByRole('button', { name: 'Connect QuickBooks' })[0]).not.toBeDisabled();
@@ -646,7 +677,7 @@ describe('QboIntegrationSettings contracts', () => {
     await waitFor(() => {
       expect(document.getElementById('qbo-client-id')).not.toBeNull();
     });
-    expect(screen.getByRole('button', { name: 'Save QuickBooks Credentials' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Save QuickBooks credentials' })).toBeInTheDocument();
     expect(screen.getByText('https://example.com/api/integrations/qbo/callback')).toBeInTheDocument();
   });
 
@@ -669,5 +700,165 @@ describe('QboIntegrationSettings contracts', () => {
     // No toggle: there is no shared app to fall back to, so the fields are simply shown.
     expect(screen.queryByRole('button', { name: /Use your own Intuit app/i })).not.toBeInTheDocument();
     expect(document.getElementById('qbo-client-id')).not.toBeNull();
+  });
+  // --- Intuit environment selector ---
+
+  it('T077: the environment selector saves the tenant choice', async () => {
+    getQboConnectionStatusMock.mockResolvedValue({
+      ...disconnectedStatus,
+      environment: 'production',
+      credentials: { ...disconnectedStatus.credentials, clientIdConfigured: true, clientSecretConfigured: true, ready: true, source: 'tenant' as const }
+    });
+
+    const { default: QboIntegrationSettings } = await import('./QboIntegrationSettings');
+    render(<QboIntegrationSettings />);
+
+    const select = await screen.findByTestId('qbo-environment-select');
+    expect(select).not.toBeDisabled();
+
+    fireEvent.change(select, { target: { value: 'sandbox' } });
+
+    await waitFor(() => {
+      expect(setQboEnvironmentMock).toHaveBeenCalledWith({ environment: 'sandbox' });
+    });
+  });
+
+  it('T078: the selector is locked while a company is connected, with a disconnect-first hint', async () => {
+    getQboConnectionStatusMock.mockResolvedValue({
+      ...disconnectedStatus,
+      connected: true,
+      connections: [{ realmId: 'realm-123', displayName: 'Acme Inc', status: 'active' as const, environment: 'production' as const }],
+      defaultRealmId: 'realm-123',
+      defaultConnection: { realmId: 'realm-123', displayName: 'Acme Inc', status: 'active' as const },
+      environment: 'production',
+      credentials: { ...disconnectedStatus.credentials, ready: true, source: 'tenant' as const }
+    });
+
+    const { default: QboIntegrationSettings } = await import('./QboIntegrationSettings');
+    render(<QboIntegrationSettings />);
+
+    const select = await screen.findByTestId('qbo-environment-select');
+    expect(select).toBeDisabled();
+    expect(document.getElementById('qbo-environment-locked-hint')).not.toBeNull();
+    expect(screen.getByText(/Disconnect QuickBooks before switching environments/i)).toBeInTheDocument();
+  });
+
+  // The state the server actually produces once a tenant picks sandbox without
+  // its own app: resolveQboOAuthCredentials refuses the shared app, so
+  // credentials.source is null — never 'app'. The warning must key off the
+  // stored tenant keys, not the resolved source.
+  it('T079: a tenant that picked sandbox with no own app is told it needs Development keys', async () => {
+    getQboConnectionStatusMock.mockResolvedValue({
+      ...disconnectedStatus,
+      environment: 'sandbox',
+      environmentSource: 'tenant' as const,
+      credentials: {
+        clientIdConfigured: false,
+        clientSecretConfigured: false,
+        ready: false,
+        source: null
+      }
+    });
+
+    const { default: QboIntegrationSettings } = await import('./QboIntegrationSettings');
+    render(<QboIntegrationSettings />);
+
+    const alert = await waitFor(() => {
+      const node = document.getElementById('qbo-credential-source-alert');
+      expect(node).not.toBeNull();
+      return node as HTMLElement;
+    });
+    expect(alert.textContent).toMatch(/Development keys/i);
+    // "No Intuit app is available yet" is wrong on a deployment that provides
+    // a shared app — it just cannot be used against a sandbox company.
+    expect(alert.textContent).not.toMatch(/No Intuit app is available yet/i);
+  });
+
+  // Dev, test and self-host deployments resolve sandbox from QBO_ENVIRONMENT /
+  // NODE_ENV without the tenant asking for it, and the server deliberately
+  // lets them use app-level keys. They must not be nagged to register an app.
+  it('T079b: a deployment-wide sandbox default on the shared app shows no Development-keys warning', async () => {
+    getQboConnectionStatusMock.mockResolvedValue({
+      ...disconnectedStatus,
+      environment: 'sandbox',
+      environmentSource: 'deployment' as const,
+      credentials: { ...disconnectedStatus.credentials, ready: true, source: 'app' as const }
+    });
+
+    const { default: QboIntegrationSettings } = await import('./QboIntegrationSettings');
+    render(<QboIntegrationSettings />);
+
+    await waitFor(() => {
+      expect(screen.getByTestId('qbo-environment-select')).toHaveValue('sandbox');
+    });
+    expect(document.getElementById('qbo-environment-sandbox-keys-alert')).toBeNull();
+    expect(document.getElementById('qbo-credential-source-alert')?.textContent).not.toMatch(/Development keys/i);
+  });
+
+  it('T079c: picking sandbox on a shared app warns before the save confirms', async () => {
+    getQboConnectionStatusMock.mockResolvedValue({
+      ...disconnectedStatus,
+      environment: 'production',
+      environmentSource: 'deployment' as const,
+      credentials: { ...disconnectedStatus.credentials, ready: true, source: 'app' as const }
+    });
+    // Hold the save open so the optimistic render is observable.
+    let releaseSave: (() => void) | undefined;
+    setQboEnvironmentMock.mockImplementation(
+      () => new Promise((resolve) => {
+        releaseSave = () => resolve({ success: true });
+      })
+    );
+
+    const { default: QboIntegrationSettings } = await import('./QboIntegrationSettings');
+    render(<QboIntegrationSettings />);
+
+    const select = await screen.findByTestId('qbo-environment-select');
+    fireEvent.change(select, { target: { value: 'sandbox' } });
+
+    await waitFor(() => {
+      expect(document.getElementById('qbo-environment-sandbox-keys-alert')).not.toBeNull();
+    });
+    expect(screen.getByText(/only accept the Development keys/i)).toBeInTheDocument();
+    releaseSave?.();
+  });
+
+  it('T080: production on the shared app shows no Development-keys warning', async () => {
+    getQboConnectionStatusMock.mockResolvedValue({
+      ...disconnectedStatus,
+      environment: 'production',
+      credentials: { ...disconnectedStatus.credentials, ready: true, source: 'app' as const }
+    });
+
+    const { default: QboIntegrationSettings } = await import('./QboIntegrationSettings');
+    render(<QboIntegrationSettings />);
+
+    await waitFor(() => {
+      expect(screen.getByTestId('qbo-environment-select')).toHaveValue('production');
+    });
+    expect(document.getElementById('qbo-environment-sandbox-keys-alert')).toBeNull();
+  });
+
+  it('T081: a rejected environment change reverts the selector and surfaces the error', async () => {
+    getQboConnectionStatusMock.mockResolvedValue({
+      ...disconnectedStatus,
+      environment: 'production',
+      credentials: { ...disconnectedStatus.credentials, ready: true, source: 'tenant' as const }
+    });
+    setQboEnvironmentMock.mockResolvedValue({
+      success: false,
+      error: 'Disconnect QuickBooks before changing the Intuit environment.'
+    });
+
+    const { default: QboIntegrationSettings } = await import('./QboIntegrationSettings');
+    render(<QboIntegrationSettings />);
+
+    const select = await screen.findByTestId('qbo-environment-select');
+    fireEvent.change(select, { target: { value: 'sandbox' } });
+
+    await waitFor(() => {
+      expect(screen.getByText('Disconnect QuickBooks before changing the Intuit environment.')).toBeInTheDocument();
+    });
+    expect(screen.getByTestId('qbo-environment-select')).toHaveValue('production');
   });
 });

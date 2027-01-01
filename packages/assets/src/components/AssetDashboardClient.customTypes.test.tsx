@@ -9,19 +9,39 @@
 
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import AssetDashboardClient from './AssetDashboardClient';
-import type { AssetListResponse } from '@alga-psa/types';
+import type { AssetListResponse, AssetQueryParams } from '@alga-psa/types';
 
 const mockListAssets = vi.fn();
 const mockGetClientMaintenanceSummaries = vi.fn();
 const mockGetAssetTypes = vi.fn();
 const mockGetAssetCountsByType = vi.fn();
 
+vi.mock('@alga-psa/ui/hooks/useFeatureFlag', () => ({
+  useFeatureFlag: () => ({ enabled: false, loading: false, error: null, resolved: true }),
+}));
+// S36: the dashboard imports the checkout actions and dialog; stub them so the server-action graph (next-auth) is not loaded.
+vi.mock('../actions/assetCheckoutActions', () => ({
+  bulkCheckOutAssets: vi.fn(),
+  bulkCheckInAssets: vi.fn(),
+}));
+vi.mock('./checkouts/CheckOutDialog', () => ({ CheckOutDialog: () => null }));
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(window.location.search),
+}));
+
 vi.mock('./custody/CustodyBadge', () => ({ useCustodyBadges: () => new Map(), CustodyBadge: () => null }));
 vi.mock('./warranty/RmaBadge', () => ({ useRmaBadges: () => new Map(), RmaBadge: () => null }));
+vi.mock('../actions/assetNumberingActions', () => ({
+  createMinimalAssetForLabelIntake: vi.fn(),
+  completeScannedAssetReservation: vi.fn(),
+  findAssetByScannedTag: vi.fn(),
+}));
+
 vi.mock('../actions/assetActions', () => ({
   listAssets: (...args: unknown[]) => mockListAssets(...args),
   bulkUpdateAssets: vi.fn(),
@@ -42,8 +62,8 @@ vi.mock('../actions/assetDrawerActions', () => ({
 
 vi.mock('../actions/clientLookupActions', () => ({
   getVendorOptionsForAssets: vi.fn(async () => []),
-  getAllClientsForAssets: vi.fn(async () => []),
   getClientLocationsForAssets: vi.fn(async () => []),
+  getClientByIdForAssets: vi.fn(async () => null),
 }));
 
 vi.mock('../actions/assetTypeRegistryActions', () => ({
@@ -67,10 +87,13 @@ vi.mock('../context/AssetCrossFeatureContext', () => ({
 
 // Named views have their own tests; here they only need to stay out of the way
 // (the real hook reaches the server actions and the auth stack).
-vi.mock('@alga-psa/list-views/hooks', () => ({
-  useListViews: () => ({}),
+vi.mock('@alga-psa/list-views/actions/listViewActions', () => ({}));
+vi.mock('@alga-psa/list-views/hooks', async (original) => ({
+  ...(await original<object>()),
+  useListViews: () => ({ isLoading: false, views: [] }),
+  useOpenedListViews: () => ({ address: new URLSearchParams(window.location.search), hasFilters: false }),
 }));
-vi.mock('@alga-psa/list-views/components', () => ({ ListViewPicker: () => null }));
+vi.mock('@alga-psa/list-views/components', () => ({ ListViewMenu: () => null }));
 vi.mock('./QuickAddAsset', () => ({ QuickAddAsset: () => null }));
 vi.mock('./AssetCommandPalette', () => ({ AssetCommandPalette: () => null }));
 vi.mock('./AssetDetailDrawerClient', () => ({ AssetDetailDrawerClient: () => null }));
@@ -92,6 +115,8 @@ const stableT = (key: string, options?: Record<string, unknown>) => {
 const stableTranslation = { t: stableT };
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useFormatters: () => ({ formatDate: (date: Date) => date.toISOString().slice(0, 10), formatNumber: String, formatCurrency: String }),
+  useOptionalI18n: () => null,
   useTranslation: () => stableTranslation,
 }));
 
@@ -155,6 +180,7 @@ vi.mock('@alga-psa/ui/components/Checkbox', () => ({
 }));
 
 vi.mock('@alga-psa/ui/components/Dialog', () => ({
+  DialogFooter: ({ children }: any) => <div>{children}</div>,
   Dialog: ({ isOpen, children, footer }: any) => (isOpen ? <div>{children}{footer}</div> : null),
   DialogContent: ({ children }: any) => <div>{children}</div>,
 }));
@@ -187,7 +213,7 @@ vi.mock('@alga-psa/ui/components/DropdownMenu', () => ({
   DropdownMenu: ({ children }: any) => <div>{children}</div>,
   DropdownMenuTrigger: ({ children }: any) => <>{children}</>,
   DropdownMenuContent: ({ children }: any) => <div>{children}</div>,
-  DropdownMenuItem: ({ children, id }: any) => <div id={id}>{children}</div>,
+  DropdownMenuItem: ({ children, id, onSelect }: any) => <div id={id} onClick={onSelect}>{children}</div>,
   DropdownMenuSeparator: () => null,
 }));
 
@@ -280,17 +306,41 @@ const workstationEntry = {
 };
 
 function initialAssets(): AssetListResponse {
-  return { assets: allAssets, total: allAssets.length, page: 1, limit: 10 } as AssetListResponse;
+  return {
+    assets: allAssets,
+    total: allAssets.length,
+    page: 1,
+    limit: 10,
+    asset_type_counts: { workstation: 1, door_access: 1, mystery_thing: 1 },
+  };
 }
+
+// A list keeps its filters in the page address, so no test may see those of the one before.
+beforeEach(() => window.history.replaceState(null, '', '/'));
 
 describe('AssetDashboardClient custom types (T314)', () => {
   beforeEach(() => {
     mockListAssets.mockReset();
-    mockListAssets.mockImplementation(async (params: any) => {
-      const filtered = params?.asset_type
-        ? allAssets.filter((item) => item.asset_type === params.asset_type)
+    mockListAssets.mockImplementation(async (params: AssetQueryParams) => {
+      const search = params.search?.toLowerCase();
+      const matching = search
+        ? allAssets.filter((item) => item.name.toLowerCase().includes(search))
         : allAssets;
-      return { assets: filtered, total: filtered.length, page: params?.page ?? 1, limit: params?.limit ?? 10 };
+      const typeFilter = params?.asset_types ?? (params?.asset_type ? [params.asset_type] : []);
+      const filtered = typeFilter.length > 0
+        ? matching.filter((item) => typeFilter.includes(item.asset_type))
+        : matching;
+      const asset_type_counts: Record<string, number> = {};
+      for (const item of matching) {
+        asset_type_counts[item.asset_type] = (asset_type_counts[item.asset_type] ?? 0) + 1;
+      }
+      return {
+        assets: filtered,
+        total: filtered.length,
+        page: params?.page ?? 1,
+        limit: params?.limit ?? 10,
+        asset_type_counts,
+      };
     });
     mockGetClientMaintenanceSummaries.mockReset();
     mockGetClientMaintenanceSummaries.mockResolvedValue({});
@@ -317,8 +367,8 @@ describe('AssetDashboardClient custom types (T314)', () => {
       expect(table.textContent).toContain('Door Access System');
     });
     expect(table.textContent).toContain('Workstation');
-    // Unknown slug keeps the historical title-cased fallback.
-    expect(table.textContent).toContain('Mystery Thing');
+    // Unknown slugs use sentence case.
+    expect(table.textContent).toContain('Mystery thing');
     expect(table.textContent).not.toContain('door_access');
     // Custom registry icon renders in the type cell.
     expect(screen.getAllByTestId('custom-type-icon').length).toBeGreaterThan(0);
@@ -328,20 +378,18 @@ describe('AssetDashboardClient custom types (T314)', () => {
     render(<AssetDashboardClient initialAssets={initialAssets()} />);
 
     // Filter option appears once the registry resolves.
-    const checkbox = await waitFor(() => {
-      const el = document.getElementById('type-checkbox-door_access');
+    const option = await waitFor(() => {
+      const el = document.getElementById('assets-filter-type-door_access');
       expect(el).toBeTruthy();
-      return el as HTMLInputElement;
+      return el!;
     });
+    expect(option.textContent).toContain('Door Access System');
 
-    const optionRow = document.getElementById('filter-type-door_access')!;
-    expect(optionRow.textContent).toContain('Door Access System');
-
-    await userEvent.click(checkbox);
+    await userEvent.click(option);
 
     await waitFor(() => {
       expect(mockListAssets).toHaveBeenLastCalledWith(
-        expect.objectContaining({ asset_type: 'door_access' })
+        expect.objectContaining({ asset_types: ['door_access'] })
       );
     });
 
@@ -353,6 +401,38 @@ describe('AssetDashboardClient custom types (T314)', () => {
     });
   });
 
+  it('joins the results of every selected type bubble in one request per click', async () => {
+    render(<AssetDashboardClient initialAssets={initialAssets()} />);
+
+    const doorChip = await waitFor(() => {
+      const el = document.getElementById('asset-type-breakdown-door_access');
+      expect(el).toBeTruthy();
+      return el as HTMLButtonElement;
+    });
+    await waitFor(() => expect(mockListAssets).toHaveBeenCalled());
+    mockListAssets.mockClear();
+
+    await userEvent.click(doorChip);
+    await waitFor(() => {
+      expect(mockListAssets).toHaveBeenLastCalledWith(expect.objectContaining({ asset_types: ['door_access'] }));
+    });
+    await userEvent.click(document.getElementById('asset-type-breakdown-workstation')!);
+
+    await waitFor(() => {
+      expect(mockListAssets).toHaveBeenLastCalledWith(
+        expect.objectContaining({ asset_types: ['door_access', 'workstation'] })
+      );
+    });
+    const table = document.getElementById('asset-table')!;
+    await waitFor(() => {
+      expect(table.textContent).toContain('Door 42');
+      expect(table.textContent).toContain('WS-1');
+      expect(table.textContent).not.toContain('Mystery Box');
+    });
+    expect(mockListAssets).toHaveBeenCalledTimes(2);
+    expect(mockListAssets.mock.calls.every(([params]) => params.asset_type === undefined)).toBe(true);
+  });
+
   it('shows the by-type breakdown with registry labels (F313 wiring)', async () => {
     render(<AssetDashboardClient initialAssets={initialAssets()} />);
 
@@ -361,5 +441,63 @@ describe('AssetDashboardClient custom types (T314)', () => {
       expect(chip).toBeTruthy();
       expect(chip!.textContent).toContain('Door Access System');
     });
+  });
+
+  it('updates the list and facet together from one action when search changes', async () => {
+    render(<AssetDashboardClient initialAssets={initialAssets()} />);
+    await waitFor(() => expect(mockListAssets).toHaveBeenCalled());
+    mockListAssets.mockClear();
+
+    fireEvent.change(screen.getByPlaceholderText('Search by name, tag, serial number, or source ID'), { target: { value: 'Door' } });
+
+    await waitFor(() => {
+      expect(mockListAssets).toHaveBeenCalledWith(expect.objectContaining({ search: 'Door' }));
+      expect(document.getElementById('asset-table')?.textContent).toContain('Door 42');
+      expect(document.getElementById('asset-table')?.textContent).not.toContain('WS-1');
+      expect(document.getElementById('asset-type-breakdown-door_access')?.textContent).toContain('1');
+      expect(document.getElementById('asset-type-breakdown-workstation')).toBeNull();
+    });
+    expect(mockListAssets).toHaveBeenCalledTimes(1);
+    expect(mockGetAssetCountsByType).not.toHaveBeenCalled();
+  });
+
+  it('ignores a stale list response for both rows and type counts', async () => {
+    render(<AssetDashboardClient initialAssets={initialAssets()} />);
+    await waitFor(() => expect(mockListAssets).toHaveBeenCalled());
+
+    let resolveSlow: (response: AssetListResponse) => void = () => {
+      throw new Error('Slow request was not started');
+    };
+    let resolveFast: (response: AssetListResponse) => void = () => {
+      throw new Error('Fast request was not started');
+    };
+    mockListAssets.mockImplementation((params: AssetQueryParams) => {
+      if (params.search === 'slow') {
+        return new Promise<AssetListResponse>((resolve) => { resolveSlow = resolve; });
+      }
+      if (params.search === 'fast') {
+        return new Promise<AssetListResponse>((resolve) => { resolveFast = resolve; });
+      }
+      throw new Error(`Unexpected asset search: ${params.search}`);
+    });
+
+    const search = screen.getByPlaceholderText('Search by name, tag, serial number, or source ID');
+    fireEvent.change(search, { target: { value: 'slow' } });
+    await waitFor(() => expect(mockListAssets).toHaveBeenCalledWith(expect.objectContaining({ search: 'slow' })));
+    fireEvent.change(search, { target: { value: 'fast' } });
+    await waitFor(() => expect(mockListAssets).toHaveBeenCalledWith(expect.objectContaining({ search: 'fast' })));
+
+    await act(async () => resolveFast({
+      assets: [allAssets[0]], total: 1, page: 1, limit: 10, asset_type_counts: { workstation: 1 },
+    }));
+    await act(async () => resolveSlow({
+      assets: [allAssets[1]], total: 1, page: 1, limit: 10, asset_type_counts: { door_access: 99 },
+    }));
+
+    expect(document.getElementById('asset-table')?.textContent).toContain('WS-1');
+    expect(document.getElementById('asset-table')?.textContent).not.toContain('Door 42');
+    expect(document.getElementById('asset-type-breakdown-workstation')?.textContent).toContain('1');
+    expect(document.getElementById('asset-type-breakdown-door_access')).toBeNull();
+    expect(mockGetAssetCountsByType).not.toHaveBeenCalled();
   });
 });

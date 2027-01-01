@@ -1,5 +1,6 @@
 import { bootstrapInboundWebhookActions } from './actions/bootstrap';
 import { evaluateFieldMapping } from './actions/mappingEvaluator';
+import { EvaluationBusyError } from '@alga-psa/workflows/runtime/expressionEngine';
 import {
   getAction,
   type InboundActionDefinition,
@@ -11,6 +12,7 @@ import { buildWorkflowWebhookEnvelope } from './workflowEnvelope';
 import { assertInboundWebhookWorkflowHandlersAvailable } from './editionGate';
 import { launchPublishedWorkflowRun } from '@alga-psa/workflows/lib/workflowRunLauncher';
 import { createTenantKnex } from '@alga-psa/db';
+import { runWithWriteOrigin } from '@alga-psa/db/writeOrigin';
 
 export class InboundWebhookMappingError extends Error {
   public readonly statusCode = 400;
@@ -55,7 +57,7 @@ export class InboundWebhookActionError extends Error {
 }
 
 export interface DispatchInboundWebhookHandlerInput {
-  webhook: Pick<InboundWebhookConfigLookupRow, 'tenant' | 'slug' | 'handler_type' | 'handler_config'>;
+  webhook: Pick<InboundWebhookConfigLookupRow, 'tenant' | 'inbound_webhook_id' | 'slug' | 'handler_type' | 'handler_config'>;
   deliveryId: string;
   idempotencyKey: string | null;
   body: unknown;
@@ -70,7 +72,11 @@ export async function dispatchInboundWebhookHandler(
   await bootstrapInboundWebhookActions();
 
   if (input.webhook.handler_type === 'direct_action') {
-    return dispatchDirectAction(input);
+    // Also for a replay or a test started from the app: the change is still the webhook's.
+    return runWithWriteOrigin(
+      { kind: 'inbound_webhook', id: input.webhook.inbound_webhook_id },
+      () => dispatchDirectAction(input),
+    );
   }
 
   if (input.webhook.handler_type === 'workflow') {
@@ -95,6 +101,8 @@ async function dispatchDirectAction(input: DispatchInboundWebhookHandlerInput): 
   try {
     mappedValues = validateMappedValues(action, await evaluateFieldMapping(input.body, fieldMapping));
   } catch (error) {
+    // Admission fails closed: a busy evaluator is a retryable 429, not a mapping failure.
+    if (error instanceof EvaluationBusyError) throw error;
     const message = error instanceof Error ? error.message : 'Inbound webhook field mapping failed';
     throw new InboundWebhookMappingError(message);
   }

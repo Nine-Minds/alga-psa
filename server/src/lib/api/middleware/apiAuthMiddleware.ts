@@ -5,7 +5,7 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { ApiKeyServiceForApi } from '../../services/apiKeyServiceForApi';
-import { runWithTenant } from '../../db';
+import { runWithApiContext } from './apiWriteOrigin';
 import type { IUserWithRoles } from '@alga-psa/types';
 import { runWithApiKeyUser } from '@alga-psa/auth';
 import { getAdminConnection } from '@alga-psa/db';
@@ -86,7 +86,7 @@ export async function authenticateApiKeyRequest(
   }
 
   const apiRequest = req as AuthenticatedApiRequest;
-  apiRequest.context = await buildAuthenticatedApiContext(keyRecord);
+  apiRequest.context = await buildAuthenticatedApiContext(keyRecord, req);
   apiRequest.context.rateLimit = await enforceApiRateLimit(apiRequest, apiRequest.context);
 
   return apiRequest;
@@ -110,7 +110,7 @@ export async function withApiKeyAuth(
 
       // Run the handler within the tenant context and with the API-key user
       // established, so `withAuth`-wrapped server actions resolve the caller.
-      return await runWithTenant(apiRequest.context!.tenant, async () => {
+      return await runWithApiContext(apiRequest.context!, async () => {
         const user = apiRequest.context!.user as unknown as IUserWithRoles;
         return await runWithApiKeyUser(user, () => handler(apiRequest));
       });

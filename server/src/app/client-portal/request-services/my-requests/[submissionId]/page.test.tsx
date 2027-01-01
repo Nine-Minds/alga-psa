@@ -46,20 +46,49 @@ describe('MyRequestDetailPage', () => {
     cleanup();
   });
 
+  it('renders a readable request whose execution status and outcome events are hidden', async () => {
+    getMyServiceRequestSubmissionDetailAction.mockResolvedValue({
+      submission_id: 'masked-request',
+      request_name: 'Readable request with hidden status',
+      submitted_payload: {},
+      submitted_at: '2026-12-21T14:30:00.000Z',
+      form_schema_snapshot: { fields: [] },
+      audit_events: [{ audit_id: 'created', operation: 'service_request_submission_created', timestamp: '2026-12-21T14:30:00.000Z' }],
+      attachments: [],
+    });
+    render(await MyRequestDetailPage({ params: Promise.resolve({ submissionId: 'masked-request' }) }));
+    expect(screen.getByRole('heading', { name: 'Readable request with hidden status' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'History' })).toBeInTheDocument();
+    expect(screen.getByText('Request submitted')).toBeInTheDocument();
+    expect(screen.queryByText(/pending|failed|cancelled/i)).not.toBeInTheDocument();
+  });
+
+  it('omits the history section when history is withheld', async () => {
+    getMyServiceRequestSubmissionDetailAction.mockResolvedValue({
+      submission_id: 'withheld-history',
+      request_name: 'Readable request with withheld history',
+      submitted_payload: {},
+      form_schema_snapshot: { fields: [] },
+    });
+    render(await MyRequestDetailPage({ params: Promise.resolve({ submissionId: 'withheld-history' }) }));
+
+    expect(screen.getByRole('heading', { name: 'Readable request with withheld history' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'History' })).not.toBeInTheDocument();
+    expect(screen.queryByText('Request submitted')).not.toBeInTheDocument();
+    expect(screen.queryByText('No history recorded yet.')).not.toBeInTheDocument();
+  });
+
   it('renders snapshot-aware answers and linked ticket references for submission history detail', async () => {
     getMyServiceRequestSubmissionDetailAction.mockResolvedValue({
       submission_id: 'submission-1',
-      definition_id: 'definition-1',
-      definition_version_id: 'version-1',
       request_name: 'Access Request',
       submitted_payload: {
         access_level: 'standard',
         needs_manager_approval: true,
       },
       execution_status: 'succeeded',
-      execution_error_summary: null,
       created_ticket_id: 'ticket-123',
-      workflow_execution_id: 'workflow-456',
+      ticket_number: '100150',
       submitted_at: '2026-03-29T14:30:00.000Z',
       form_schema_snapshot: {
         fields: [
@@ -89,11 +118,8 @@ describe('MyRequestDetailPage', () => {
         {
           submission_attachment_id: 'attachment-1',
           field_key: 'supporting_quote',
-          file_id: 'file-1',
           file_name: 'quote.pdf',
           mime_type: 'application/pdf',
-          file_size: '1024',
-          created_at: '2026-03-29T14:30:00.000Z',
         },
       ],
     });
@@ -107,12 +133,46 @@ describe('MyRequestDetailPage', () => {
     expect(screen.getByText('Standard Access')).toBeInTheDocument();
     expect(screen.getByText('Yes')).toBeInTheDocument();
     const submittedAnswersSection = screen
-      .getByRole('heading', { name: 'Submitted Answers' })
+      .getByRole('heading', { name: 'Submitted answers' })
       .closest('section');
     expect(submittedAnswersSection).not.toBeNull();
     expect(within(submittedAnswersSection as HTMLElement).getByText('quote.pdf')).toBeInTheDocument();
 
-    const ticketLink = screen.getByRole('link', { name: 'ticket-123' });
+    expect(screen.getByRole('heading', { name: 'History' })).toBeInTheDocument();
+    expect(screen.getByText('No history recorded yet.')).toBeInTheDocument();
+    const ticketLink = screen.getByRole('link', { name: '#100150' });
     expect(ticketLink).toHaveAttribute('href', '/client-portal/tickets/ticket-123');
+    expect(screen.queryByText('submission-1')).not.toBeInTheDocument();
+    expect(screen.queryByText('ticket-123')).not.toBeInTheDocument();
+  });
+
+  it('falls back to a "View ticket" link when the ticket number did not resolve', async () => {
+    getMyServiceRequestSubmissionDetailAction.mockResolvedValue({
+      submission_id: 'submission-1',
+      definition_id: 'definition-1',
+      definition_version_id: 'version-1',
+      definition_version_number: 1,
+      request_name: 'Access Request',
+      submitted_payload: {},
+      execution_status: 'succeeded',
+      execution_error_summary: null,
+      created_ticket_id: 'ticket-123',
+      ticket_number: null,
+      workflow_execution_id: null,
+      submitted_at: '2026-03-29T14:30:00.000Z',
+      form_schema_snapshot: { fields: [] },
+      audit_events: [],
+      attachments: [],
+    });
+
+    render(
+      await MyRequestDetailPage({
+        params: Promise.resolve({ submissionId: 'submission-1' }),
+      })
+    );
+
+    const ticketLink = screen.getByRole('link', { name: /view ticket/i });
+    expect(ticketLink).toHaveAttribute('href', '/client-portal/tickets/ticket-123');
+    expect(screen.queryByText('ticket-123')).not.toBeInTheDocument();
   });
 });

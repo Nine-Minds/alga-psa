@@ -17,6 +17,11 @@ vi.mock('@alga-psa/db', () => ({
   isValidTenantSlug: (value: string) => value.includes('-'),
 }));
 
+const getTeamsBrandNameForTenantMock = vi.fn();
+vi.mock('@alga-psa/ee-microsoft-teams/lib/teams/resolveTeamsBrandName', () => ({
+  getTeamsBrandNameForTenant: (...args: unknown[]) => getTeamsBrandNameForTenantMock(...args),
+}));
+
 const { resolveTeamsTabAuthState } = await import('../../../../../../ee/server/src/lib/teams/resolveTeamsTabAuthState');
 
 describe('resolveTeamsTabAuthState', () => {
@@ -64,6 +69,18 @@ describe('resolveTeamsTabAuthState', () => {
     expect(getSessionWithRevocationCheckMock).toHaveBeenCalledTimes(1);
     expect(getSessionMock).not.toHaveBeenCalled();
     expect(resolveTeamsMicrosoftProviderConfigMock).toHaveBeenCalledWith('tenant-1');
+  });
+
+  it('names the app of the tenant in the address on the sign-in screen', async () => {
+    getSessionWithRevocationCheckMock.mockResolvedValue(null);
+    getTeamsBrandNameForTenantMock.mockResolvedValue('Contoso IT Desk');
+
+    await expect(resolveTeamsTabAuthState({ expectedTenantId: 'tenant-1' })).resolves.toEqual({
+      status: 'unauthenticated',
+      message: 'Sign in with your MSP account to open Contoso IT Desk in Teams.',
+      brandName: 'Contoso IT Desk',
+    });
+    expect(getTeamsBrandNameForTenantMock).toHaveBeenCalledWith('tenant-1');
   });
 
   it('T152/T158/T159/T160/T162/T168/T174: rejects unauthenticated, wrong-tenant, wrong-Microsoft-tenant, unresolved tenant-slug, unauthorized, and client-user Teams requests', async () => {

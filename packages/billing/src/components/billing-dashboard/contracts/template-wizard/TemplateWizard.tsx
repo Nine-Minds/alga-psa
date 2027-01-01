@@ -19,7 +19,8 @@ import {
   getUnsupportedRecurringAuthoringCombinationMessage,
 } from '@shared/billingClients/recurringAuthoringValidation';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import { getFixedServiceBasisIssue } from '../../../../lib/fixedServiceBasis';
+import { getFixedServiceBasisIssue, isUnitFixedService } from '../../../../lib/fixedServiceBasis';
+import { DEFAULT_HOURLY_MINUTES } from '../../../../constants/billing';
 import { prepaidLineDraftsToSubmission, type PrepaidBlockLineDraft } from '../prepaidBlockConfigDraft';
 
 const TEMPLATE_STEPS_COUNT = 6;
@@ -48,6 +49,9 @@ export interface TemplateWizardData {
   /** Base currency of the template; empty until the tenant default has loaded. */
   currency_code: string;
   enable_proration?: boolean;
+  /** Invoice title/subtitle for the Fixed bundle line (optional). */
+  invoice_line_description?: string;
+  invoice_line_subtitle?: string;
   fixed_services: Array<{
     service_id: string;
     service_name?: string;
@@ -90,6 +94,7 @@ interface TemplateWizardProps {
 
 export function TemplateWizard({ open, onOpenChange, onComplete }: TemplateWizardProps) {
   const { t } = useTranslation('msp/contracts');
+  const { t: tLines } = useTranslation('msp/contract-lines');
   const [currentStep, setCurrentStep] = useState(0);
   const [isSaving, setIsSaving] = useState(false);
   const [errors, setErrors] = useState<Record<number, string>>({});
@@ -108,6 +113,9 @@ export function TemplateWizard({ open, onOpenChange, onComplete }: TemplateWizar
     product_services: [],
     hourly_services: [],
     usage_services: [],
+    // Prefilled, not a placeholder: the hourly default is a value the author sees and can change.
+    minimum_billable_time: DEFAULT_HOURLY_MINUTES,
+    round_up_to_nearest: DEFAULT_HOURLY_MINUTES,
     prepaid_block_drafts: [],
   });
   const formatList = useMemo(
@@ -116,12 +124,12 @@ export function TemplateWizard({ open, onOpenChange, onComplete }: TemplateWizar
   );
   const stepLabels = useMemo(
     () => ([
-      t('templateWizard.steps.templateBasics', { defaultValue: 'Template Basics' }),
-      t('templateWizard.steps.fixedFeeBlocks', { defaultValue: 'Fixed Fee Blocks' }),
+      t('templateWizard.steps.templateBasics', { defaultValue: 'Template basics' }),
+      t('templateWizard.steps.fixedFeeBlocks', { defaultValue: 'Fixed fee blocks' }),
       t('templateWizard.steps.products', { defaultValue: 'Products' }),
-      t('templateWizard.steps.hourlyBlocks', { defaultValue: 'Hourly Blocks' }),
-      t('templateWizard.steps.usageBasedBlocks', { defaultValue: 'Usage-Based Blocks' }),
-      t('templateWizard.steps.reviewPublish', { defaultValue: 'Review & Publish' }),
+      t('templateWizard.steps.hourlyBlocks', { defaultValue: 'Hourly blocks' }),
+      t('templateWizard.steps.usageBasedBlocks', { defaultValue: 'Usage-based blocks' }),
+      t('templateWizard.steps.reviewPublish', { defaultValue: 'Review & publish' }),
     ]),
     [t]
   );
@@ -154,6 +162,8 @@ export function TemplateWizard({ open, onOpenChange, onComplete }: TemplateWizar
         product_services: [],
         hourly_services: [],
         usage_services: [],
+        minimum_billable_time: DEFAULT_HOURLY_MINUTES,
+        round_up_to_nearest: DEFAULT_HOURLY_MINUTES,
         prepaid_block_drafts: [],
       });
       setErrors({});
@@ -172,6 +182,8 @@ export function TemplateWizard({ open, onOpenChange, onComplete }: TemplateWizar
     billing_timing: wizardData.billing_timing ?? 'arrears',
     enable_proration: wizardData.enable_proration ?? false,
     fixed_services: wizardData.fixed_services ?? [],
+    invoice_line_description: wizardData.invoice_line_description?.trim() || null,
+    invoice_line_subtitle: wizardData.invoice_line_subtitle?.trim() || null,
     product_services: wizardData.product_services ?? [],
     hourly_services: wizardData.hourly_services ?? [],
     usage_services: wizardData.usage_services ?? [],
@@ -273,6 +285,18 @@ export function TemplateWizard({ open, onOpenChange, onComplete }: TemplateWizar
     }
   };
 
+  // Contract creation reads a $0 unit price as "use the catalog price".
+  const getZeroUnitRateError = (): string | null => {
+    const free = wizardData.fixed_services.find(
+      (service) => service.service_id && isUnitFixedService(service) && service.unit_rate === 0,
+    );
+    if (!free) return null;
+    return tLines('errors.service.unitRateZero', {
+      defaultValue: 'Enter a price above zero for "{{service}}", or leave it blank to use the catalog price.',
+      service: free.service_name || free.service_id,
+    });
+  };
+
   const validateStep = async (stepIndex: number): Promise<boolean> => {
     setErrors((prev) => ({ ...prev, [stepIndex]: '' }));
 
@@ -323,6 +347,14 @@ export function TemplateWizard({ open, onOpenChange, onComplete }: TemplateWizar
         }
         return true;
       }
+      case 1: {
+        const zeroUnitRateError = getZeroUnitRateError();
+        if (zeroUnitRateError) {
+          setErrors((prev) => ({ ...prev, [stepIndex]: zeroUnitRateError }));
+          return false;
+        }
+        return true;
+      }
       case 5: {
         const hasServices =
           wizardData.fixed_services.length > 0 ||
@@ -353,6 +385,12 @@ export function TemplateWizard({ open, onOpenChange, onComplete }: TemplateWizar
         const recurringAuthoringError = getRecurringAuthoringValidationError();
         if (recurringAuthoringError) {
           setErrors((prev) => ({ ...prev, [stepIndex]: recurringAuthoringError }));
+          return false;
+        }
+        // Again here: Skip and the step markers leave step 1 unvalidated.
+        const zeroUnitRateError = getZeroUnitRateError();
+        if (zeroUnitRateError) {
+          setErrors((prev) => ({ ...prev, [stepIndex]: zeroUnitRateError }));
           return false;
         }
         const invalidUnitService = wizardData.fixed_services.find((service) => {
@@ -447,6 +485,8 @@ export function TemplateWizard({ open, onOpenChange, onComplete }: TemplateWizar
         product_services: [],
         hourly_services: [],
         usage_services: [],
+        minimum_billable_time: DEFAULT_HOURLY_MINUTES,
+        round_up_to_nearest: DEFAULT_HOURLY_MINUTES,
         prepaid_block_drafts: [],
       });
     } catch (error) {
@@ -476,8 +516,8 @@ export function TemplateWizard({ open, onOpenChange, onComplete }: TemplateWizar
       backLabel={t('wizard.nav.back', { defaultValue: 'Back' })}
       nextLabel={t('templateWizard.actions.continue', { defaultValue: 'Continue' })}
       skipLabel={t('wizard.nav.skip', { defaultValue: 'Skip' })}
-      finishLabel={t('templateWizard.actions.publishTemplate', { defaultValue: 'Publish Template' })}
-      savingLabel={t('wizard.nav.saving', { defaultValue: 'Saving...' })}
+      finishLabel={t('templateWizard.actions.publishTemplate', { defaultValue: 'Publish template' })}
+      savingLabel={t('common:actions.saving')}
       completingLabel={t('wizard.nav.completing', { defaultValue: 'Completing...' })}
     />
   );
@@ -486,12 +526,12 @@ export function TemplateWizard({ open, onOpenChange, onComplete }: TemplateWizar
     <Dialog
       isOpen={open}
       onClose={() => onOpenChange(false)}
-      title={t('templateWizard.title.createContractTemplate', { defaultValue: 'Create Contract Template' })}
+      title={t('templateWizard.title.createContractTemplate', { defaultValue: 'Create contract template' })}
       className="max-w-4xl max-h-[90vh]"
       footer={wizardFooter}
     >
-      <div className="flex flex-col h-full bg-[rgb(var(--color-card))] rounded-lg">
-        <div className="flex-shrink-0 px-6 pt-6">
+      <div>
+        <div className="mb-block">
           <WizardProgress
             steps={stepLabels}
             currentStep={currentStep}
@@ -500,7 +540,7 @@ export function TemplateWizard({ open, onOpenChange, onComplete }: TemplateWizar
           />
         </div>
 
-        <div className="flex-1 overflow-y-auto px-6 py-6 space-y-4">
+        <div className="space-y-block">
           {currentStep === 0 && (
             <TemplateContractBasicsStep
               data={wizardData}

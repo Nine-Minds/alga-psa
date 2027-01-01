@@ -7,6 +7,7 @@ const boardUpdates: Array<Record<string, unknown>> = [];
 const hasPermissionMock = vi.fn();
 const createTenantKnexMock = vi.fn();
 const withTransactionMock = vi.fn();
+let afterCommit: Array<() => unknown> = [];
 const saveBoardTicketStatusesForBoardMock = vi.fn();
 const publishEventMock = vi.fn();
 
@@ -28,7 +29,15 @@ vi.mock('@alga-psa/auth', () => ({
 
 vi.mock('@alga-psa/db', () => ({
   createTenantKnex: (...args: any[]) => createTenantKnexMock(...args),
-  withTransaction: (...args: any[]) => withTransactionMock(...args),
+  registerAfterCommit: (_trx: unknown, hook: () => unknown) => afterCommit.push(hook),
+  withTransaction: async (...args: any[]) => {
+    afterCommit = [];
+    try {
+      const result = await withTransactionMock(...args);
+      for (const hook of afterCommit) await hook();
+      return result;
+    } finally { afterCommit = []; }
+  },
   tenantDb: (conn: any, _tenant: string) => ({
     table: (table: string) => conn(table),
   }),
@@ -149,15 +158,27 @@ describe('updateBoard portal status-configuration guard', () => {
     );
   });
 
-  it('T033: updateBoard without ticket_statuses does not require ticket_settings:update', async () => {
+  it('T033: updateBoard without ticket_statuses still requires ticket_settings:update', async () => {
     hasPermissionMock.mockResolvedValue(false);
 
     const { updateBoard } = await import('./boardActions');
 
     const result = await updateBoard('board-a', { board_name: 'Renamed' } as any);
 
-    expect(isReturnedActionError(result)).toBe(false);
+    expect(result).toMatchObject({ permissionError: expect.stringContaining('Permission denied') });
     expect(saveBoardTicketStatusesForBoardMock).not.toHaveBeenCalled();
-    expect(boardUpdates).toHaveLength(1);
+    expect(boardUpdates).toHaveLength(0);
+  });
+
+  it('denies a client principal before checking permissions or mutating the board', async () => {
+    currentUser = { user_id: 'client-1', user_type: 'client', tenant: 'tenant-1' };
+    hasPermissionMock.mockResolvedValue(true);
+
+    const { updateBoard } = await import('./boardActions');
+    const result = await updateBoard('board-a', { board_name: 'Renamed' } as any);
+
+    expect(result).toMatchObject({ permissionError: expect.stringContaining('Permission denied') });
+    expect(hasPermissionMock).not.toHaveBeenCalled();
+    expect(boardUpdates).toHaveLength(0);
   });
 });

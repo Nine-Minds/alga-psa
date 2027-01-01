@@ -125,6 +125,21 @@ describe('permission catalog structure', () => {
     expect(collectCatalogErrors()).toEqual([]);
   });
 
+  it.each(['algadesk', 'psa', 'co_managed'])('keeps permission administration unique and Admin-only in %s', (product) => {
+    const entries = catalog.getProductPermissions(product)
+      .filter((entry: any) => entry.resource === 'permission');
+    expect(entries.map((entry: any) => entry.action).sort()).toEqual(['create', 'delete', 'read', 'update']);
+    const identities = entries.map(catalog.permissionIdentity);
+    for (const entry of entries) {
+      expect(entry.msp).toBe(true);
+      expect(entry.client).toBe(false);
+    }
+    for (const [role, grants] of roleGrants.compileRoleGrants(product)) {
+      const administration = grants.identities.filter((identity: string) => identities.includes(identity));
+      expect(administration.sort(), `${product} ${role}`).toEqual(role === 'msp:Admin' ? [...identities].sort() : []);
+    }
+  });
+
   it.each([
     ['duplicate identity', [
       { resource: 'ticket', action: 'read', msp: true, client: false, description: 'd', products: ['psa'], defaultGrants: {} },
@@ -300,6 +315,29 @@ describe('permission catalog synchronization', () => {
     expect(statements.filter((statement) => statement.startsWith('insert') || statement.startsWith('update'))).toEqual([]);
   });
 
+  // The client-portal report permissions are the feature's visibility
+  // switch: they are provisioned so an MSP can grant them from the Client
+  // Portal permissions matrix, and granted to nobody until one does — not even
+  // the client-portal Admin, which no tenant can be without.
+  it('provisions the portal report permissions without granting them to any role', async () => {
+    const { knex, tables } = makeKnex(tenantFixture('psa'));
+    await syncPermissionCatalog(knex, TENANT, 'psa');
+
+    const reportPermissions = tables.permissions.filter((row) =>
+      ['warranty_report', 'audit_report', 'service_summary_report'].includes(row.resource as string));
+    expect(reportPermissions.map((row) => `${row.resource}:${row.action}`).sort())
+      .toEqual(['audit_report:read', 'service_summary_report:read', 'warranty_report:read']);
+    expect(reportPermissions.every((row) => row.msp === false && row.client === true)).toBe(true);
+
+    const reportPermissionIds = new Set(reportPermissions.map((row) => row.permission_id));
+    expect(tables.role_permissions.filter((grant) => reportPermissionIds.has(grant.permission_id))).toEqual([]);
+    // Re-running on an existing tenant adds no grant either.
+    const before = tables.role_permissions.length;
+    await syncPermissionCatalog(knex, TENANT, 'psa');
+    expect(tables.role_permissions).toHaveLength(before);
+    expect(tables.role_permissions.filter((grant) => reportPermissionIds.has(grant.permission_id))).toEqual([]);
+  });
+
   it('never issues a DELETE', async () => {
     const { knex, statements } = makeKnex(tenantFixture('psa'));
     await syncPermissionCatalog(knex, TENANT, 'psa');
@@ -386,14 +424,47 @@ describe('permission catalog synchronization', () => {
 
   it('fails the tenant when a required default role is missing or ambiguous', async () => {
     const missing = tenantFixture('psa');
-    missing.roles = missing.roles.filter((role) => !(role.role_name === 'Dispatcher' && role.msp));
+    missing.roles = missing.roles.filter((role) => !(role.role_name === 'Admin' && role.client));
     await expect(syncPermissionCatalog(makeKnex(missing).knex, TENANT, 'psa'))
-      .rejects.toThrow(/has no psa default role \(role_name="Dispatcher"/);
+      .rejects.toThrow(/has no psa default role \(role_name="Admin", msp=false, client=true\)/);
 
     const ambiguous = tenantFixture('psa');
     ambiguous.roles.push({ tenant: TENANT, role_id: 'second-admin', role_name: 'Admin', msp: true, client: false });
     await expect(syncPermissionCatalog(makeKnex(ambiguous).knex, TENANT, 'psa'))
       .rejects.toThrow(/2 roles matching the psa default role identity/);
+  });
+
+  // Only the two protected Admin roles are required. A tenant that deleted or renamed its
+  // client "User" role (the Cloud Solution Pros incident) must still receive every permission
+  // row and every other role's grants; the absent role just gets nothing.
+  it('still reconciles a tenant that lost a non-required default role, granting nothing to it', async () => {
+    const fixture = tenantFixture('psa');
+    const dropped = fixture.roles.find((role) => role.role_name === 'User' && role.client)!;
+    fixture.roles = fixture.roles.filter((role) => role !== dropped);
+    const { knex, tables } = makeKnex(fixture);
+
+    const result = await syncPermissionCatalog(knex, TENANT, 'psa');
+
+    const psaIdentities = catalog.getProductPermissions('psa').map(catalog.permissionIdentity).sort();
+    expect(tables.permissions.map(catalog.permissionIdentity).sort()).toEqual(psaIdentities);
+    expect(tables.role_permissions.some((grant) => grant.role_id === dropped.role_id)).toBe(false);
+    for (const role of fixture.roles) {
+      const expected = roleGrants.compileRoleGrants('psa').get(`${role.msp ? 'msp' : 'client'}:${role.role_name}`)!.identities.length;
+      expect(tables.role_permissions.filter((grant) => grant.role_id === role.role_id).length, role.role_name).toBe(expected);
+    }
+    expect(result.insertedPermissions.length).toBe(psaIdentities.length);
+
+    const plan = buildCatalogPlan({ tenantId: TENANT, product: 'psa', permissions: [], roles: fixture.roles, rolePermissions: [] });
+    expect(plan.errors).toEqual([]);
+    expect(plan.roleResolution.find((role: any) => role.roleKey === 'client:User').status).toBe('missing');
+
+    // A duplicated non-required role is likewise skipped rather than guessed.
+    const duplicated = tenantFixture('psa');
+    duplicated.roles.push({ tenant: TENANT, role_id: 'second-technician', role_name: 'Technician', msp: true, client: false });
+    const duplicatedPlan = buildCatalogPlan({ tenantId: TENANT, product: 'psa', permissions: [], roles: duplicated.roles, rolePermissions: [] });
+    expect(duplicatedPlan.errors).toEqual([]);
+    expect(duplicatedPlan.roleResolution.find((role: any) => role.roleKey === 'msp:Technician').status).toBe('ambiguous');
+    expect(duplicatedPlan.missingGrants.some((grant: any) => grant.roleKey === 'msp:Technician')).toBe(false);
   });
 
   it('grants a legacy default role when present and skips it silently when absent', async () => {

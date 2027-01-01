@@ -567,6 +567,115 @@ describe('workflow bundle v1 import/export', () => {
     expect(versions[0].version).toBe(1);
   });
 
+  it('force import reopens the auto-pause evaluation window when it resumes or enables auto-pause', async () => {
+    const buildAutoPauseBundle = (metadata: { isPaused: boolean; autoPauseOnFailure: boolean }) => ({
+      format: 'alga-psa.workflow-bundle',
+      formatVersion: 1,
+      exportedAt: new Date().toISOString(),
+      workflows: [
+        {
+          key: 'test.auto-pause-reimport',
+          metadata: {
+            name: 'Auto pause reimport',
+            description: null,
+            payloadSchemaRef: TEST_SCHEMA_REF,
+            payloadSchemaMode: 'pinned',
+            pinnedPayloadSchemaRef: TEST_SCHEMA_REF,
+            trigger: null,
+            isSystem: false,
+            isVisible: true,
+            concurrencyLimit: null,
+            failureRateThreshold: 0.5,
+            failureRateMinRuns: 2,
+            retentionPolicyOverride: null,
+            ...metadata
+          },
+          dependencies: {
+            actions: [{ actionId: 'test.echo', version: 1 }],
+            nodeTypes: ['action.call', 'state.set'],
+            schemaRefs: [TEST_SCHEMA_REF]
+          },
+          draft: {
+            draftVersion: 1,
+            definition: {
+              id: uuidv4(),
+              ...buildWorkflowDefinition({
+                steps: [stateSetStep('state-1', 'READY'), actionCallStep({ id: 'echo-1', actionId: 'test.echo' }), returnStep('done')],
+                payloadSchemaRef: TEST_SCHEMA_REF
+              })
+            }
+          },
+          publishedVersions: [
+            {
+              version: 1,
+              definition: {
+                id: uuidv4(),
+                ...buildWorkflowDefinition({
+                  steps: [stateSetStep('state-1', 'READY'), actionCallStep({ id: 'echo-1', actionId: 'test.echo' }), returnStep('done')],
+                  payloadSchemaRef: TEST_SCHEMA_REF
+                })
+              },
+              payloadSchemaJson: null
+            }
+          ]
+        }
+      ]
+    });
+
+    const created = await importWorkflowBundleV1(
+      db,
+      tenantId,
+      buildAutoPauseBundle({ isPaused: false, autoPauseOnFailure: false })
+    );
+    const workflowId = created.createdWorkflows[0].workflowId;
+
+    // The runtime auto-paused it after a bad patch.
+    await tenantTable('workflow_definitions').where({ workflow_id: workflowId }).update({
+      is_paused: true,
+      auto_pause_on_failure: true,
+      auto_paused_at: '2026-12-01T00:00:00.000Z',
+      auto_pause_details: JSON.stringify({ failureRate: 1, failedCount: 2, finishedCount: 2 }),
+      auto_pause_eval_from: null
+    });
+
+    // Re-importing the bundle resumes it; the failures that paused it must not
+    // pause it again on the next failure.
+    await importWorkflowBundleV1(
+      db,
+      tenantId,
+      buildAutoPauseBundle({ isPaused: false, autoPauseOnFailure: true }),
+      { force: true }
+    );
+
+    const resumed = await tenantTable('workflow_definitions').where({ workflow_id: workflowId }).first();
+    expect(resumed.is_paused).toBe(false);
+    expect(resumed.auto_paused_at).toBeNull();
+    expect(resumed.auto_pause_details).toBeNull();
+    expect(resumed.auto_pause_eval_from).toBeTruthy();
+
+    // Switching auto-pause off and back on through an import opens a fresh window too.
+    await importWorkflowBundleV1(
+      db,
+      tenantId,
+      buildAutoPauseBundle({ isPaused: false, autoPauseOnFailure: false }),
+      { force: true }
+    );
+    await tenantTable('workflow_definitions').where({ workflow_id: workflowId }).update({
+      auto_pause_eval_from: '2026-01-01T00:00:00.000Z'
+    });
+    await importWorkflowBundleV1(
+      db,
+      tenantId,
+      buildAutoPauseBundle({ isPaused: false, autoPauseOnFailure: true }),
+      { force: true }
+    );
+
+    const reenabled = await tenantTable('workflow_definitions').where({ workflow_id: workflowId }).first();
+    expect(reenabled.auto_pause_on_failure).toBe(true);
+    expect(new Date(reenabled.auto_pause_eval_from).getTime())
+      .toBeGreaterThan(new Date('2026-01-01T00:00:00.000Z').getTime());
+  });
+
   it('import is transactional: if any DB write fails, no workflow_definitions or workflow_definition_versions are persisted', async () => {
     const bundle = {
       format: 'alga-psa.workflow-bundle',

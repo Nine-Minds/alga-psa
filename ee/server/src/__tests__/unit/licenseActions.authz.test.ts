@@ -14,7 +14,7 @@ const mocks = vi.hoisted(() => ({
   emailCalls: vi.fn(),
 }));
 
-vi.mock('../../lib/license/get-license-usage', () => ({ getLicenseUsage: vi.fn() }));
+vi.mock('@alga-psa/licensing/server', () => ({ getLicenseUsage: vi.fn() }));
 vi.mock('@alga-psa/auth', () => ({ getSession: mocks.getSession }));
 vi.mock('@alga-psa/auth/actions', () => ({
   checkAccountManagementPermission: mocks.read,
@@ -127,6 +127,17 @@ const namesAt = (...levels: Level[]) =>
   Object.keys(CLASSIFICATION).filter((n) => levels.includes(CLASSIFICATION[n].level));
 
 describe('license-actions account_management authorization', () => {
+  it('returns the license reduction permission error before touching Stripe or the database', async () => {
+    setRole(ROLES.readOnly);
+
+    await expect(actions.reduceLicenseCountAction(2)).resolves.toEqual({
+      success: false,
+      error: 'You do not have permission to reduce license count',
+    });
+    expect(mocks.update).toHaveBeenCalledOnce();
+    expect(sideEffects()).toBe(0);
+  });
+
   describe.each(namesAt('update', 'delete'))('read-only role: %s', (name) => {
     it('is denied with no Stripe/DB/email side effects', async () => {
       setRole(ROLES.readOnly);
@@ -205,6 +216,11 @@ describe('license-actions source guard', () => {
     visit(fn);
     return { levels, direct };
   }
+
+  it('keeps the internal license helpers private', () => {
+    expect(actions).not.toHaveProperty('getActiveUserCount');
+    expect(actions).not.toHaveProperty('reduceLicenseCount');
+  });
 
   it('every exported action is classified (new actions must be added to CLASSIFICATION)', () => {
     const unclassified = [...exported.keys()].filter(

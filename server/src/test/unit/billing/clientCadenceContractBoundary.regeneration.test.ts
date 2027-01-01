@@ -65,6 +65,9 @@ class FakeQuery {
   orWhereNull(column: string) { return this.add('or', (row) => row[col(column)] == null); }
   whereNotNull(column: string) { return this.add('and', (row) => row[col(column)] != null); }
   orWhereNotNull(column: string) { return this.add('or', (row) => row[col(column)] != null); }
+  whereIn(column: string, values: unknown[]) {
+    return this.add('and', (row) => values.includes(row[col(column)]));
+  }
   whereNotIn(column: string, values: unknown[]) {
     return this.add('and', (row) => !values.includes(row[col(column)]));
   }
@@ -92,6 +95,8 @@ class FakeQuery {
       case 'recurring_service_periods as rsp':
       case 'recurring_service_periods':
         return fixtures.periods;
+      case 'client_billing_profiles':
+        return [];
       default:
         throw new Error(`FakeQuery: unexpected table ${this.tableName}`);
     }
@@ -212,7 +217,8 @@ async function regenerate() {
   const { replenishClientCadenceServicePeriods } = await import(
     '@alga-psa/shared/billingClients/clientCadenceScheduleRegeneration'
   );
-  await replenishClientCadenceServicePeriods({} as any, {
+  // raw() serves the tenant billing lock taken before period writes.
+  await replenishClientCadenceServicePeriods({ raw: async () => ({ rows: [] }) } as any, {
     tenant: TENANT,
     clientId: CLIENT,
     billingCycle: 'monthly',

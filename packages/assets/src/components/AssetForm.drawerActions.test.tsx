@@ -19,15 +19,31 @@ const mockGetAssetTypes = vi.fn();
 const mockGetVendors = vi.fn();
 const mockRouterBack = vi.fn();
 
+const mockUseFeatureFlag = vi.hoisted(() => vi.fn((..._args: unknown[]) => ({ enabled: false, loading: false, error: null, resolved: true })));
+vi.mock('@alga-psa/ui/hooks/useFeatureFlag', () => ({
+  useFeatureFlag: (...args: unknown[]) => mockUseFeatureFlag(...args),
+}));
+vi.mock('./custody/custodyClient', () => ({ useCustodyUsers: () => [] }));
+vi.mock('../actions/assetCheckoutActions', () => ({
+  getAssetCheckouts: vi.fn(async () => ({ open_checkout: null, checkouts: [] })),
+  checkOutAsset: vi.fn(),
+  checkInAsset: vi.fn(),
+}));
+
 vi.mock('../actions/assetActions', () => ({
   getAsset: (...args: unknown[]) => mockGetAsset(...args),
   updateAsset: (...args: unknown[]) => mockUpdateAsset(...args),
 }));
 
+vi.mock('../actions/assetNumberingActions', () => ({
+  previewAssetNumber: vi.fn(),
+}));
+
+vi.mock('@alga-psa/ui/components/ClientPicker', () => ({
+  ClientPicker: () => <div data-testid="client-picker" />,
+}));
+
 vi.mock('../actions/clientLookupActions', () => ({
-  getAllClientsForAssets: vi.fn(async () => [
-    { client_id: 'b0000000-0000-4000-8000-00000000000b', client_name: 'Acme Inc' },
-  ]),
   getClientLocationsForAssets: vi.fn(async () => []),
   getClientContactsForAssets: vi.fn(async () => []),
   getVendorOptionsForAssets: (...args: unknown[]) => mockGetVendors(...args),
@@ -45,6 +61,7 @@ vi.mock('../actions/assetStatusActions', () => ({
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), refresh: vi.fn(), back: mockRouterBack }),
+  useSearchParams: () => new URLSearchParams(),
 }));
 
 vi.mock('next/link', () => ({
@@ -56,9 +73,6 @@ vi.mock('react-hot-toast', () => ({
   toast: { success: vi.fn(), error: vi.fn() },
 }));
 
-vi.mock('@radix-ui/themes', () => ({
-  Text: ({ children }: any) => <span>{children}</span>,
-}));
 
 vi.mock('@alga-psa/ui', () => ({
   useClientDrawer: () => ({ openClientDrawer: vi.fn() }),
@@ -76,7 +90,7 @@ vi.mock('@alga-psa/ui/lib/i18n/client', () => {
     }
     return result;
   };
-  return { useTranslation: () => ({ t }) };
+  return { useOptionalI18n: () => undefined, useTranslation: () => ({ t }) };
 });
 
 vi.mock('@alga-psa/ui/components/Card', () => ({
@@ -187,6 +201,7 @@ describe('AssetForm actions in a drawer', () => {
     expect(document.getElementById('form-actions')).not.toBeNull();
     expect(document.getElementById('save-button')).not.toBeNull();
     expect(document.getElementById('cancel-button')).not.toBeNull();
+    expect(document.getElementById('asset-form-back')).not.toBeNull();
   });
 
   it('drops the trailing action row when the drawer owns the buttons', async () => {
@@ -196,6 +211,8 @@ describe('AssetForm actions in a drawer', () => {
     expect(document.getElementById('form-actions')).toBeNull();
     expect(document.getElementById('save-button')).toBeNull();
     expect(document.getElementById('cancel-button')).toBeNull();
+    // The drawer's title bar names the form; a back arrow here would lead to the page behind it.
+    expect(document.getElementById('asset-form-back')).toBeNull();
     // The footer button submits by name, so the id has to stay.
     expect(document.getElementById('asset-edit-form')?.tagName).toBe('FORM');
   });

@@ -12,7 +12,8 @@
     "nextMonth": "Nästa månad",
     "cellWithCount": "{{date}}, antal bokningar: {{count}}",
     "moreAria": "Visa {{count}} fler för {{date}}",
-    "requestOnDate": "Begär bokning den {{date}}"
+    "requestOnDate": "Begär bokning den {{date}}",
+    "eventAtTime": "{{name}} kl. {{time}}"
   },
   "modal": {
     "title": "Begär bokning",
@@ -31,6 +32,8 @@
     "description": "Välj den tjänst du behöver hjälp med",
     "selectService": "Välj en tjänst",
     "serviceLabel": "Tjänst",
+    "preselectedServiceNotice": "Den här tjänsten är redan vald för dig – fortsätt till att välja datum.",
+    "serviceReadOnlyLabel": "Vald tjänst",
     "ticketLabel": "Koppla till befintligt ärende (valfritt)",
     "selectTicket": "Välj ett ärende",
     "noTicket": "Inget ärende",
@@ -138,7 +141,8 @@
     "approved": "Godkänd",
     "cancelButton": "Avboka",
     "downloadRecording": "Ladda ner inspelning",
-    "viewTranscript": "Visa transkription"
+    "viewTranscript": "Visa transkription",
+    "approvedBy": "Godkänd: {{date}} av {{name}}"
   },
   "cancel": {
     "title": "Avboka",
@@ -158,5 +162,5 @@
     "declined": "Avböjd:",
     "invalidDateTime": "Ogiltigt datum eller klockslag"
   },
-  "backToAppointments": "Tillbaka till bokningar"
+  "notAvailable": "Saknas"
 }

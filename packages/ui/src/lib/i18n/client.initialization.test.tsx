@@ -27,6 +27,8 @@ vi.mock('i18next-http-backend', () => ({ default: {} }));
 vi.mock('react-i18next', () => ({
   initReactI18next: {},
   useTranslation: () => ({ t: (key: string) => key }),
+  // The provider renders a route-seeded instance through I18nextProvider; these tests exercise the singleton.
+  I18nextProvider: ({ children }: { children: unknown }) => children,
 }));
 
 const { I18nProvider } = await import('./client');

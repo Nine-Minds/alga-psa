@@ -8,19 +8,20 @@ import { ExternalLinkValidationError } from '@alga-psa/tickets/actions/externalL
  * errors (not 500 INTERNAL_ERROR), preserving the machine-readable code.
  */
 
-const throwState = vi.hoisted(() => ({ error: null as unknown }));
+const throwState = vi.hoisted(() => ({ error: null as unknown, createInput: null as unknown }));
 
-const authorizeReadMock = vi.hoisted(() => vi.fn(async () => true));
+const authorizeReadMock = vi.hoisted(() => vi.fn(async (input?: { record?: object }): Promise<object | null> => input?.record ?? {}));
 
 const linkActionState = vi.hoisted(() => ({
   findResult: null as unknown,
+  mutationResult: null as unknown,
 }));
 
 vi.mock('@alga-psa/tickets/actions/externalLinks/externalLinkActions', () => ({
   findTicketByExternalLink: vi.fn(async () => linkActionState.findResult),
-  getTicketExternalLinks: vi.fn(async () => []),
-  addExternalLink: vi.fn(),
-  updateExternalLink: vi.fn(),
+  getTicketExternalLinks: vi.fn(async () => [{ link_id: '77777777-7777-4777-8777-777777777777' }]),
+  addExternalLink: vi.fn(async () => linkActionState.mutationResult),
+  updateExternalLink: vi.fn(async () => linkActionState.mutationResult),
   removeExternalLink: vi.fn(),
 }));
 
@@ -74,15 +75,26 @@ vi.mock('@/lib/productSurfaceRegistry', () => ({
   resolveProductApiBehavior: vi.fn(() => 'allowed'),
 }));
 
-vi.mock('@/lib/api/controllers/authorizationKernel', () => ({
-  authorizeApiResourceRead: authorizeReadMock,
-  buildAuthorizationPrincipalSubject: vi.fn(() => ({})),
-}));
+vi.mock('@/lib/api/controllers/authorizationKernel', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/api/controllers/authorizationKernel')>();
+  return {
+    ...actual,
+    projectApiResourceRead: vi.fn(async (input) => {
+      if (!(await authorizeReadMock(input))) return null;
+      return actual.projectApiResourceRead({ ...input, user: undefined, apiKeyId: undefined });
+    }),
+    authorizeApiResource: authorizeReadMock,
+  };
+});
 
 // The service is the seam that raises the inline-link validation failure.
 vi.mock('../../../lib/api/services/TicketService', () => ({
   TicketService: class {
-    async create() {
+    async create(data: unknown) {
+      throwState.createInput = data;
+      if (throwState.error == null) {
+        return { ticket_id: '22222222-2222-2222-2222-222222222222', assigned_to: null, assigned_team_id: null };
+      }
       throw throwState.error;
     }
     async addComment() {
@@ -103,6 +115,8 @@ vi.mock('../../../lib/api/services/TicketService', () => ({
 
 import { POST as createTicketPOST } from '../../../app/api/v1/tickets/route';
 import { POST as createCommentPOST } from '../../../app/api/v1/tickets/[id]/comments/route';
+import { POST as addExternalLinkPOST } from '../../../app/api/v1/tickets/[id]/external-links/route';
+import { PATCH as updateExternalLinkPATCH } from '../../../app/api/v1/tickets/[id]/external-links/[linkId]/route';
 import { GET as byExternalLinkGET } from '../../../app/api/v1/tickets/by-external-link/route';
 import { handleApiError } from '../../../lib/api/middleware/apiMiddleware';
 
@@ -120,15 +134,57 @@ function apiHeaders() {
 describe('external-link validation failures map to structured API errors', () => {
   beforeEach(() => {
     throwState.error = null;
+    throwState.createInput = null;
     authorizeReadMock.mockReset();
-    authorizeReadMock.mockResolvedValue(true);
+    authorizeReadMock.mockResolvedValue({});
     linkActionState.findResult = null;
+    linkActionState.mutationResult = null;
+  });
+
+  it('accepts explicit assignment nulls through POST validation and forwards them to the service', async () => {
+    const request = new NextRequest('http://localhost/api/v1/tickets', {
+      method: 'POST',
+      headers: apiHeaders(),
+      body: JSON.stringify({
+        title: 'Explicitly unassigned',
+        client_id: CLIENT,
+        board_id: BOARD,
+        status_id: STATUS,
+        priority_id: PRIORITY,
+        assigned_to: null,
+        assigned_team_id: null,
+      }),
+    });
+
+    const response = await createTicketPOST(request);
+    expect(response.status).toBe(201);
+    expect(throwState.createInput).toMatchObject({ assigned_to: null, assigned_team_id: null });
+  });
+
+  it('keeps omitted assignment fields omitted through POST validation', async () => {
+    const request = new NextRequest('http://localhost/api/v1/tickets', {
+      method: 'POST',
+      headers: apiHeaders(),
+      body: JSON.stringify({
+        title: 'Use board defaults',
+        client_id: CLIENT,
+        board_id: BOARD,
+        status_id: STATUS,
+        priority_id: PRIORITY,
+      }),
+    });
+
+    const response = await createTicketPOST(request);
+    expect(response.status).toBe(201);
+    expect(throwState.createInput).not.toHaveProperty('assigned_to');
+    expect(throwState.createInput).not.toHaveProperty('assigned_team_id');
   });
 
   it('maps every external-link failure code to a 4xx status preserving the code', () => {
     const cases: Array<[string, number]> = [
       ['origin_exists', 409],
       ['duplicate_external_link', 409],
+      ['ambiguous_external_link', 409],
       ['system_in_use', 409],
       ['url_required', 422],
       ['system_not_found', 422],
@@ -251,12 +307,12 @@ describe('external-link validation failures map to structured API errors', () =>
     expect((await response.json()).error.code).toBe('system_not_found');
   });
 
-  it('returns 403 for a restricted principal on the by-external-link lookup', async () => {
+  it('returns 404 (not 403, which would confirm the ticket) for a restricted principal on the by-external-link lookup', async () => {
     linkActionState.findResult = {
       ticket_id: TICKET,
       link: { link_id: 'link-1', system: 'github', external_id: '1' },
     };
-    authorizeReadMock.mockResolvedValue(false);
+    authorizeReadMock.mockResolvedValue(null);
 
     const request = new NextRequest(
       'http://localhost/api/v1/tickets/by-external-link?system=github&external_id=1',
@@ -264,7 +320,7 @@ describe('external-link validation failures map to structured API errors', () =>
     );
 
     const response = await byExternalLinkGET(request);
-    expect(response.status).toBe(403);
+    expect(response.status).toBe(404);
   });
 
   it('returns the ticket and link on the by-external-link lookup when the principal may read it', async () => {
@@ -272,7 +328,7 @@ describe('external-link validation failures map to structured API errors', () =>
       ticket_id: TICKET,
       link: { link_id: 'link-1', system: 'github', external_id: '1' },
     };
-    authorizeReadMock.mockResolvedValue(true);
+    authorizeReadMock.mockResolvedValue({});
 
     const request = new NextRequest(
       'http://localhost/api/v1/tickets/by-external-link?system=github&external_id=1',
@@ -283,5 +339,61 @@ describe('external-link validation failures map to structured API errors', () =>
     expect(response.status).toBe(200);
     const body = await response.json();
     expect(body.data.ticket_id).toBe(TICKET);
+  });
+
+  it.each([
+    ['duplicate_external_link', 'That external record is already linked', 409, 'duplicate_external_link'],
+    ['origin_exists', 'This entity already has an origin link', 409, 'origin_exists'],
+    ['invalid_url', 'URL must be a valid http(s) URL', 400, 'BAD_REQUEST'],
+  ])('answers a refused link mutation (%s) with its own status', async (code, actionError, status, expectedCode) => {
+    linkActionState.mutationResult = { actionError, code };
+    const path = `http://localhost/api/v1/tickets/${TICKET}/external-links`;
+    const responses = [
+      await addExternalLinkPOST(new NextRequest(path, {
+        method: 'POST', headers: apiHeaders(), body: JSON.stringify({ system: 'github', realm: 'acme/repo', external_id: '1' }),
+      })),
+      await updateExternalLinkPATCH(new NextRequest(`${path}/77777777-7777-4777-8777-777777777777`, {
+        method: 'PATCH', headers: apiHeaders(), body: JSON.stringify({ relationship: 'origin' }),
+      })),
+    ];
+    for (const response of responses) {
+      expect(response.status).toBe(status);
+      expect((await response.json()).error).toEqual({ code: expectedCode, message: actionError });
+    }
+  });
+
+  describe('by-external-link on a record that exists on several sites', () => {
+    const lookup = () => byExternalLinkGET(new NextRequest(
+      'http://localhost/api/v1/tickets/by-external-link?system=github&external_id=42', { headers: apiHeaders() },
+    ));
+    beforeEach(() => {
+      linkActionState.findResult = {
+        ambiguous: true,
+        candidates: ['acme/one', 'acme/two'].map((realm) => ({
+          ticket_id: TICKET, link: { link_id: realm, system: 'github', external_id: '42', realm },
+        })),
+      };
+    });
+
+    it('answers 409 ambiguous_external_link without naming a ticket or a site', async () => {
+      const response = await lookup();
+      expect(response.status).toBe(409);
+      const text = await response.text();
+      expect(JSON.parse(text).error.code).toBe('ambiguous_external_link');
+      expect(text).not.toContain(TICKET);
+      expect(text).not.toContain('acme/');
+    });
+
+    it('returns the only match the caller may read', async () => {
+      authorizeReadMock.mockResolvedValueOnce(null);
+      const response = await lookup();
+      expect(response.status).toBe(200);
+      expect((await response.json()).data.link.realm).toBe('acme/two');
+    });
+
+    it('answers 404 when the caller may read none of them', async () => {
+      authorizeReadMock.mockResolvedValue(null);
+      expect((await lookup()).status).toBe(404);
+    });
   });
 });

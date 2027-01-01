@@ -21,6 +21,7 @@ import { registerCompletionProvider, type ExpressionContext, type JsonSchema } f
 import { registerHoverProvider } from './hoverProvider';
 import { registerSignatureHelpProvider } from './signatureHelpProvider';
 import { createDiagnosticsProvider, validateExpression } from './diagnosticsProvider';
+import { setExpressionEditorTranslator } from './workflowMetaDescriptions';
 import { insertTextIntoMonacoEditor } from '@alga-psa/workflows/expression-authoring';
 import { getPathInsertionStart, normalizeInsertedText } from './insertionText';
 import { useCaretIntent } from '../caretIntent';
@@ -172,6 +173,7 @@ export const ExpressionEditor = forwardRef<ExpressionEditorHandle, ExpressionEdi
     ref
   ) {
     const { t } = useTranslation('msp/workflows');
+    const { t: tCommon } = useTranslation('common');
     const { resolvedTheme } = useTheme();
     const isDark = resolvedTheme === 'dark';
     const editorRef = useRef<monaco.editor.IStandaloneCodeEditor | null>(null);
@@ -184,6 +186,10 @@ export const ExpressionEditor = forwardRef<ExpressionEditorHandle, ExpressionEdi
     const [isFocused, setIsFocused] = useState(false);
     const [isLoading, setIsLoading] = useState(true);
     const placeholderCollectionRef = useRef<monaco.editor.IEditorDecorationsCollection | null>(null);
+
+    useEffect(() => {
+      setExpressionEditorTranslator(t);
+    }, [t]);
 
     // Keep context ref updated and sync to global registry
     useEffect(() => {
@@ -502,7 +508,6 @@ export const ExpressionEditor = forwardRef<ExpressionEditorHandle, ExpressionEdi
 
         // Font
         fontSize: 13,
-        fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
         fontLigatures: false,
 
         // Features
@@ -572,7 +577,7 @@ export const ExpressionEditor = forwardRef<ExpressionEditorHandle, ExpressionEdi
             autoCorrect="off"
             wrap={singleLine ? 'off' : 'soft'}
             aria-label={ariaLabel || t('expressionEditor.ariaLabel', { defaultValue: 'Expression editor' })}
-            className="h-full w-full resize-none bg-transparent px-2 py-1 pr-12 font-mono text-[13px] leading-5 text-[rgb(var(--color-text-900))] outline-none placeholder:text-gray-400"
+            className="h-full w-full resize-none bg-transparent px-2 py-1 pr-12 font-code text-[13px] leading-5 text-[rgb(var(--color-text-900))] outline-none placeholder:text-gray-400"
             style={{ whiteSpace: singleLine ? 'pre' : 'pre-wrap' }}
           />
           {!disabled && !readOnly && value ? (
@@ -594,7 +599,7 @@ export const ExpressionEditor = forwardRef<ExpressionEditorHandle, ExpressionEdi
       <div className={wrapperClasses} style={{ height: computedHeight }}>
         {isLoading && (
           <div className="flex items-center justify-center h-full text-gray-400 text-sm">
-            Loading editor...
+            {tCommon('skeletons.editor.loading', { defaultValue: 'Loading editor...' })}
           </div>
         )}
         <Editor

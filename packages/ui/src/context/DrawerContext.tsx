@@ -4,7 +4,8 @@ import Drawer from '../components/Drawer';
 import { guardActiveDismiss } from '../components/DismissGuard';
 import React, { createContext, useContext, useEffect, useRef, useState, ReactNode, useCallback, useReducer } from 'react';
 import type { Activity, ActivityType } from '@alga-psa/types';
-import { ChevronLeft, ChevronRight, X } from 'lucide-react';
+import { ChevronRight } from 'lucide-react';
+import BackNav from '../components/BackNav';
 import { Button } from '../components/Button';
 import { useCatalogShortcut, useShortcutScope } from '../keyboard-shortcuts';
 import { useTranslation } from '../lib/i18n/client';
@@ -369,11 +370,14 @@ export const DrawerProvider: React.FC<{ children: ReactNode }> = ({ children }) 
  * Renders the managed drawer UI for DrawerProvider.
  * Place this inside all context providers so drawer content inherits the full provider tree.
  */
-export const DrawerOutlet: React.FC = () => {
+export const DrawerOutlet: React.FC<{
+  wrapContent?: (content: React.ReactNode) => React.ReactNode;
+}> = ({ wrapContent }) => {
   const { t } = useTranslation('common');
   const { closeDrawer, goBack, goForward, canGoBack, canGoForward, currentEntry, history, registerOutlet } = useDrawer();
   useEffect(() => registerOutlet?.(), [registerOutlet]);
   const isOpen = history.length > 0 && currentEntry !== null;
+  const body = currentEntry && <DrawerContent content={currentEntry.content} onMount={currentEntry.onMount} />;
   const title = currentEntry?.type === 'form' && !currentEntry.title
     ? t('drawer.formTitle', { title: currentEntry.metadata?.activity.title, defaultValue: `${currentEntry.metadata?.activity.title} - Form` })
     : currentEntry?.title;
@@ -383,75 +387,26 @@ export const DrawerOutlet: React.FC = () => {
       isOpen={isOpen}
       onClose={closeDrawer}
       isInDrawer={history.length > 1}
-      hideCloseButton={true}
+      closeButtonId="drawer-close-button"
       drawerVariant="nested"
       width={currentEntry?.width}
+      title={title}
+      barStart={canGoBack ? (
+        <BackNav id="drawer-back-button" onBack={() => guardActiveDismiss(goBack)} backTo="previous" />
+      ) : null}
+      barEnd={canGoForward ? (
+        <Button
+          id="drawer-forward-button"
+          variant="ghost"
+          onClick={() => guardActiveDismiss(goForward)}
+          className="w-control px-0"
+          aria-label={t('drawer.actions.goForward', { defaultValue: 'Go forward' })}
+        >
+          <ChevronRight className="h-4 w-4" />
+        </Button>
+      ) : null}
     >
-      {currentEntry && (
-        <div className="flex flex-col h-full relative">
-          {(title || canGoBack || canGoForward) ? (
-            <div className="flex items-center justify-between mb-4 border-b pb-3">
-              <div className="flex items-center">
-                {canGoBack && (
-                  <Button
-                    id="drawer-back-button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => guardActiveDismiss(goBack)}
-                    className="mr-2"
-                    aria-label={t('drawer.actions.goBack', { defaultValue: 'Go back' })}
-                  >
-                    <ChevronLeft className="h-4 w-4" />
-                  </Button>
-                )}
-                {title && <h2 className="text-xl font-semibold">{title}</h2>}
-              </div>
-              <div className="flex items-center">
-                {canGoForward && (
-                  <Button
-                    id="drawer-forward-button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => guardActiveDismiss(goForward)}
-                    className="mr-2"
-                    aria-label={t('drawer.actions.goForward', { defaultValue: 'Go forward' })}
-                  >
-                    <ChevronRight className="h-4 w-4" />
-                  </Button>
-                )}
-                <Button
-                  id="drawer-close-button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => guardActiveDismiss(closeDrawer)}
-                  aria-label={t('drawer.actions.close', { defaultValue: 'Close drawer' })}
-                >
-                  <X className="h-4 w-4" />
-                </Button>
-              </div>
-            </div>
-          ) : (
-            <div className="flex justify-end">
-              <Button
-                id="drawer-close-button"
-                variant="ghost"
-                size="sm"
-                onClick={() => guardActiveDismiss(closeDrawer)}
-                aria-label={t('drawer.actions.close', { defaultValue: 'Close drawer' })}
-                className="hover:bg-gray-100 dark:hover:bg-[rgb(var(--color-border-100))]"
-              >
-                <X className="h-4 w-4" />
-              </Button>
-            </div>
-          )}
-          <div className="flex-1 overflow-auto">
-            <DrawerContent
-              content={currentEntry.content}
-              onMount={currentEntry.onMount}
-            />
-          </div>
-        </div>
-      )}
+      {currentEntry && (wrapContent ? wrapContent(body) : body)}
     </Drawer>
   );
 };
@@ -466,7 +421,7 @@ const DrawerContent: React.FC<DrawerContentProps> = ({ content, onMount }) => {
   }, [onMount]);
 
   if (isLoading) {
-    return <div className="flex justify-center items-center p-8">
+    return <div className="flex items-center justify-center py-empty">
       <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary-500"></div>
     </div>;
   }

@@ -20,6 +20,13 @@ vi.mock('@alga-psa/auth', () => ({
 vi.mock('@alga-psa/auth/rbac', () => ({
   hasPermission: vi.fn(async () => true),
 }));
+// The profitability action runs the reports hub's access gate, which needs a real session subject and
+// the tenant's product; these tests call the action with a bare tenant and pin its arithmetic against a
+// real database, so the gate (tested in `packages/reporting`) is stubbed open.
+vi.mock('@alga-psa/reporting/catalog/assertReportAccess', () => ({
+  assertReportAccess: vi.fn(async () => undefined),
+  reportAccessRefusal: vi.fn(async () => null),
+}));
 
 vi.mock('@alga-psa/db', async (importOriginal) => ({
   ...await importOriginal<typeof import('@alga-psa/db')>(),
@@ -65,6 +72,7 @@ vi.mock('@alga-psa/event-bus/publishers', () => ({
 }));
 
 import { getInvoiceLineCogsForTenant } from '../src/actions/invoiceCogsActions';
+import { getProfitabilitySummary } from '../src/actions/profitabilityReportActions';
 import { AccountingExportService } from '../src/services/accountingExportService';
 import { AccountingExportRepository } from '../src/repositories/accountingExportRepository';
 import { AccountingAdapterRegistry } from '../src/adapters/accounting/registry';
@@ -74,41 +82,38 @@ let knex: Knex;
 let trx: Knex.Transaction;
 let TENANT: string;
 let CLIENT: string;
-let USER: string | null;
+let USER: string;
 let SERVICE_A: string;
 let SERVICE_B: string;
 let TICKET: string;
 
-beforeAll(async () => {
+beforeAll(() => {
   knex = createWorkspaceTestDbConnection();
-
-  TENANT = (await knex('tenants').select('tenant').first()).tenant;
-  const ticket = await knex('tickets')
-    .where({ tenant: TENANT })
-    .whereNotNull('client_id')
-    .select('ticket_id', 'client_id')
-    .first();
-  if (!ticket) {
-    throw new Error('money-story tests require a seeded ticket with client_id');
-  }
-  TICKET = ticket.ticket_id;
-  CLIENT = ticket.client_id;
-  USER = (await knex('users').where({ tenant: TENANT }).select('user_id').first())?.user_id ?? null;
-
-  const services = await knex('service_catalog')
-    .where({ tenant: TENANT })
-    .orderBy('service_id')
-    .limit(2)
-    .select('service_id');
-  if (services.length < 2) {
-    throw new Error('money-story tests require at least two seeded services');
-  }
-  SERVICE_A = services[0].service_id;
-  SERVICE_B = services[1].service_id;
 });
+
+// The workspace DB is migrated but not always seeded (a suite that ran earlier
+// may have rebuilt it without seeds), so each test owns the rows it reads.
+async function createTenantFixture(): Promise<void> {
+  [TENANT, CLIENT, USER, TICKET, SERVICE_A, SERVICE_B] = Array.from({ length: 6 }, () => randomUUID());
+  const serviceTypeId = randomUUID();
+
+  await trx('tenants').insert({ tenant: TENANT, client_name: 'Money story', email: `${TENANT}@example.invalid` });
+  await trx('clients').insert({ tenant: TENANT, client_id: CLIENT, client_name: 'Money story client', default_currency_code: 'USD' });
+  await trx('users').insert({
+    tenant: TENANT, user_id: USER, username: USER, email: `${USER}@example.invalid`,
+    hashed_password: 'synthetic', user_type: 'internal',
+  });
+  await trx('tickets').insert({ tenant: TENANT, ticket_id: TICKET, ticket_number: `MS-${TICKET.slice(0, 8)}`, client_id: CLIENT, title: 'Money story ticket' });
+  await trx('service_types').insert({ id: serviceTypeId, tenant: TENANT, name: 'Money story hardware' });
+  await trx('service_catalog').insert([SERVICE_A, SERVICE_B].map((serviceId, index) => ({
+    tenant: TENANT, service_id: serviceId, service_name: `Money story item ${index + 1}`,
+    billing_method: 'fixed', custom_service_type_id: serviceTypeId,
+  })));
+}
 
 beforeEach(async () => {
   trx = await knex.transaction();
+  await createTenantFixture();
   mockedTenant = TENANT;
   mockedKnex = trx;
   qboQuery.mockReset();
@@ -359,6 +364,51 @@ describe('S5 money story backend', () => {
       cogs_total: null,
       margin_ratio: null,
     });
+
+    const getReportSummary = () => Reflect.apply(getProfitabilitySummary, null, [
+      null,
+      { tenant: TENANT },
+      { startDate: '2036-02-03', endDate: '2036-02-03' },
+    ]);
+    const reportBeforeReturn = await getReportSummary();
+    await insertFiltered('stock_movements', {
+      tenant: TENANT,
+      movement_id: randomUUID(),
+      movement_type: 'return_restock',
+      service_id: SERVICE_B,
+      quantity: 1,
+      cogs_cost: -1_500,
+      source_doc_type: 'ticket_material',
+      source_doc_id: materialId,
+      performed_by: USER,
+      created_at: createdAt,
+    });
+    const afterReturn = await getInvoiceLineCogsForTenant(trx, TENANT, invoiceId);
+    expect(afterReturn.find((row) => row.item_id === materialItemId)).toMatchObject({
+      cogs_total: 4_500,
+      line_amount: 10_000,
+      margin_ratio: 0.55,
+    });
+    expect(afterReturn.find((row) => row.item_id === soItemId)?.cogs_total).toBe(7_000);
+    const reportAfterReturn = await getReportSummary();
+    expect(reportAfterReturn.materialCost).toBe(reportBeforeReturn.materialCost - 1_500);
+
+    await insertFiltered('stock_movements', {
+      tenant: TENANT,
+      movement_id: randomUUID(),
+      movement_type: 'return_restock',
+      service_id: SERVICE_B,
+      quantity: 1,
+      cogs_cost: 1_000,
+      source_doc_type: 'ticket_material',
+      source_doc_id: materialId,
+      performed_by: USER,
+      created_at: createdAt,
+    });
+    const afterPositiveReturn = await getInvoiceLineCogsForTenant(trx, TENANT, invoiceId);
+    expect(afterPositiveReturn.find((row) => row.item_id === materialItemId)?.cogs_total).toBe(3_500);
+    const reportAfterPositiveReturn = await getReportSummary();
+    expect(reportAfterPositiveReturn.materialCost).toBe(reportAfterReturn.materialCost - 1_000);
   });
 
   it('T017: vendor_bill export builds a QBO Bill payload, records line status, and is mapping-idempotent', async () => {

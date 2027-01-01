@@ -16,6 +16,8 @@
     "description": "Wählen Sie den Service, bei dem Sie Unterstützung benötigen",
     "selectService": "Wählen Sie einen Service aus",
     "serviceLabel": "Dienst",
+    "preselectedServiceNotice": "Dieser Service ist bereits für Sie ausgewählt – fahren Sie mit der Datumsauswahl fort.",
+    "serviceReadOnlyLabel": "Ausgewählter Service",
     "ticketLabel": "Mit bestehendem Ticket verknüpfen (Optional)",
     "selectTicket": "Wählen Sie ein Ticket",
     "noTicket": "Kein Ticket",
@@ -123,7 +125,8 @@
     "teamsMeeting": "Teams-Besprechung",
     "joinTeamsMeeting": "An Teams-Besprechung teilnehmen",
     "downloadRecording": "Aufzeichnung herunterladen",
-    "viewTranscript": "Transkript anzeigen"
+    "viewTranscript": "Transkript anzeigen",
+    "approvedBy": "Genehmigt: {{date}} von {{name}}"
   },
   "cancel": {
     "title": "Termin stornieren",
@@ -156,7 +159,8 @@
     "nextMonth": "Nächster Monat",
     "cellWithCount": "{{date}}, {{count}} Termine",
     "moreAria": "{{count}} weitere am {{date}} anzeigen",
-    "requestOnDate": "Termin am {{date}} anfragen"
+    "requestOnDate": "Termin am {{date}} anfragen",
+    "eventAtTime": "{{name}} um {{time}}"
   },
-  "backToAppointments": "Zurück zu Terminen"
+  "notAvailable": "k. A."
 }

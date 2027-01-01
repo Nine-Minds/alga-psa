@@ -11,10 +11,23 @@ import {
   getVisiblePublishedServiceRequestDefinitionDetail,
   submitPortalServiceRequest,
   resolveSubmissionVisibility,
-  validateSubmissionAgainstPublishedSchema,
-  type ServiceRequestPortalDefinitionDetail,
+  collectSubmissionValidationIssues,
+  resolveLookupOptionsForFields,
+  type LookupOption,
+  toPortalFormViewWithEquipment,
+  applyEquipmentFlagToDetail,
+  ServiceRequestSubmissionValidationError,
+  type ServiceRequestPortalFormView,
 } from '../../../../lib/service-requests';
-import { CLIENT_SUBMISSION_KEY_FIELD_NAME } from './clientSubmissionKey';
+import type { FormFieldIssue } from '../../../../lib/service-requests/formValidation';
+import { getServerTranslation } from '@alga-psa/ui/lib/i18n/serverOnly';
+import { getFieldElementKind } from '@alga-psa/ui/form-fields';
+import { CLIENT_SUBMISSION_KEY_FIELD_NAME } from '../../../../components/service-requests/clientSubmissionKey';
+
+export type RequestServicePortalFormWithLookups = ServiceRequestPortalFormView & {
+  /** Server-resolved options for each lookup field, keyed by field key; `{}` when the form has none. */
+  lookupOptions: Record<string, LookupOption[]>;
+};
 
 function buildRequestServiceDefinitionRedirectUrl(
   definitionId: string,
@@ -54,6 +67,30 @@ function buildRequestServiceCatalogRedirectUrl(
     : '/client-portal/request-services';
 }
 
+/**
+ * The server's own validation failures, in the requester's language. The browser blocks these
+ * first with the same wording; this path is what a bypassed or stale form falls back to, and it
+ * must not answer a client user in English.
+ */
+// LEVERAGE: pattern service-request-issue-message — same rendering as lib/service-requests/submissionIssueMessages.ts (this 'use server' file cannot export it); import that one here.
+async function describeSubmissionIssuesForRequester(
+  issues: ReadonlyArray<FormFieldIssue>
+): Promise<string> {
+  const { t } = await getServerTranslation(undefined, 'client-portal/service-requests');
+  const sentences = issues.map((entry) => {
+    if (entry.issue.rule === 'required') {
+      return `"${entry.label}": ${t('detail.requiredField')}`;
+    }
+    if (entry.issue.customMessage) {
+      return `"${entry.label}": ${entry.issue.customMessage}`;
+    }
+    return `"${entry.label}": ${t(`detail.validation.${entry.issue.rule}`, {
+      ...(entry.issue.params ?? {}),
+    })}`;
+  });
+  return `${t('detail.unableToSubmit')}: ${sentences.join('; ')}`;
+}
+
 function requestServiceSubmitErrorMessage(error: unknown): string {
   if (!(error instanceof Error)) {
     return 'Unable to submit request. Please review the form and try again.';
@@ -63,6 +100,7 @@ function requestServiceSubmitErrorMessage(error: unknown): string {
     return 'This request form is no longer available.';
   }
 
+  // Includes lookup refusals ("Invalid selection for "<field label>""), which name the field.
   if (error.message.startsWith('Submission validation failed:')) {
     return `Please fix the form: ${error.message.replace('Submission validation failed:', '').trim()}`;
   }
@@ -78,11 +116,17 @@ function requestServiceSubmitErrorMessage(error: unknown): string {
   return 'Unable to submit request. Please review the form and try again.';
 }
 
+/**
+ * The portal form for one definition the requester can see, plus the options for its lookup fields.
+ * Lookup options ride on this action on purpose: there is no general "list contacts" action, scope is
+ * derived from the session's client (never a parameter), and a definition that is not visible yields
+ * nothing at all. Forms without lookup fields get an empty map and no extra query.
+ */
 export const getRequestServiceDefinitionDetailAction = withAuth(async (
   currentUser: IUserWithRoles,
   { tenant }: AuthContext,
   definitionId: string
-): Promise<ServiceRequestPortalDefinitionDetail | null> => {
+): Promise<RequestServicePortalFormWithLookups | null> => {
   if (!isClientUserType(currentUser.user_type)) {
     return null;
   }
@@ -90,16 +134,23 @@ export const getRequestServiceDefinitionDetailAction = withAuth(async (
   const { knex } = await createTenantKnex();
   return withTransaction(knex, async (trx) => {
     const clientId = await getAuthenticatedClientId(trx, currentUser.user_id, tenant);
-    return getVisiblePublishedServiceRequestDefinitionDetail(
+    const requester = { clientId, contactId: currentUser.contact_id ?? null };
+    const detail = await getVisiblePublishedServiceRequestDefinitionDetail(
       trx,
-      {
-        tenant,
-        requesterUserId: currentUser.user_id,
-        clientId,
-        contactId: currentUser.contact_id ?? null,
-      },
+      { tenant, requesterUserId: currentUser.user_id, ...requester },
       definitionId
     );
+    if (!detail) {
+      return null;
+    }
+    const lookupOptions = await resolveLookupOptionsForFields(
+      trx,
+      tenant,
+      (detail.formSchema as { fields?: unknown } | null)?.fields,
+      requester
+    );
+    // S41: carries the requester's client's requestable equipment when the form has an Equipment field.
+    return { ...(await toPortalFormViewWithEquipment(trx, tenant, clientId, detail)), lookupOptions };
   });
 });
 
@@ -142,7 +193,7 @@ export const submitRequestServiceDefinitionAction = withAuth(async (
   const { knex } = await createTenantKnex();
   const outcome = await withTransaction(knex, async (trx) => {
     const clientId = await getAuthenticatedClientId(trx, currentUser.user_id, tenant);
-    const detail = await getVisiblePublishedServiceRequestDefinitionDetail(
+    const loadedDetail = await getVisiblePublishedServiceRequestDefinitionDetail(
       trx,
       {
         tenant,
@@ -153,12 +204,14 @@ export const submitRequestServiceDefinitionAction = withAuth(async (
       definitionId
     );
 
-    if (!detail) {
+    if (!loadedDetail) {
       return {
         status: 'error' as const,
         message: 'not_visible',
       };
     }
+    // With `asset-checkout` off a published Equipment field is not part of the form (S41).
+    const detail = await applyEquipmentFlagToDetail(tenant, loadedDetail);
 
     const fields = Array.isArray((detail.formSchema as any)?.fields)
       ? ((detail.formSchema as any).fields as any[])
@@ -171,6 +224,19 @@ export const submitRequestServiceDefinitionAction = withAuth(async (
 
     for (const field of fields) {
       if (!field || typeof field.key !== 'string') {
+        continue;
+      }
+
+      // A display block carries no answer and never appears in a payload.
+      if (getFieldElementKind(field.type) === 'display') {
+        continue;
+      }
+
+      if (field.type === 'multi-select') {
+        const selected = formData
+          .getAll(field.key)
+          .filter((entry): entry is string => typeof entry === 'string');
+        payload[field.key] = selected;
         continue;
       }
 
@@ -207,7 +273,7 @@ export const submitRequestServiceDefinitionAction = withAuth(async (
     const visiblePendingUploads = pendingUploads.filter((upload) =>
       visibleFieldKeySet.has(upload.fieldKey)
     );
-    const validationErrors = validateSubmissionAgainstPublishedSchema({
+    const validationIssues = collectSubmissionValidationIssues({
       formSchema: detail.formSchema,
       payload,
       attachments: visiblePendingUploads.map((upload) => ({
@@ -216,10 +282,10 @@ export const submitRequestServiceDefinitionAction = withAuth(async (
       })),
       visibleFieldKeys,
     });
-    if (validationErrors.length > 0) {
+    if (validationIssues.length > 0) {
       return {
         status: 'error' as const,
-        message: `Submission validation failed: ${validationErrors.join('; ')}`,
+        message: await describeSubmissionIssuesForRequester(validationIssues),
       };
     }
 
@@ -257,11 +323,16 @@ export const submitRequestServiceDefinitionAction = withAuth(async (
         tenant,
         definitionId,
         requesterUserId: currentUser.user_id,
+        // The requester filed this themselves: no separate submitter.
+        submittedByUserId: null,
         clientId,
         contactId: currentUser.contact_id ?? null,
         payload,
         attachments,
         clientSubmissionKey,
+        // Execution may hand work to other connections (workflow launch), so it runs after
+        // this transaction commits, on the plain tenant connection.
+        deferExecution: true,
       });
 
       // A replayed retry returns the original submission; the files uploaded
@@ -275,10 +346,8 @@ export const submitRequestServiceDefinitionAction = withAuth(async (
       }
 
       return {
-        status: 'success' as const,
-        submissionId: result.submissionId,
-        createdTicketId: result.createdTicketId ?? null,
-        redirectUrl: result.redirectUrl ?? null,
+        status: 'recorded' as const,
+        recorded: result,
       };
     } catch (error) {
       await Promise.allSettled(
@@ -287,9 +356,15 @@ export const submitRequestServiceDefinitionAction = withAuth(async (
         )
       );
 
+      // The server validates once more against the published schema it just read; if that
+      // second pass rejects the submission the requester hears it in their language too,
+      // never the English the error message carries for the API and the logs.
       return {
         status: 'error' as const,
-        message: requestServiceSubmitErrorMessage(error),
+        message:
+          error instanceof ServiceRequestSubmissionValidationError
+            ? await describeSubmissionIssuesForRequester(error.issues)
+            : requestServiceSubmitErrorMessage(error),
       };
     }
   });
@@ -300,19 +375,48 @@ export const submitRequestServiceDefinitionAction = withAuth(async (
         error: outcome.message,
       })
     );
+    return;
   }
+
+  // The submission (and its uploaded files) is committed. Execute it on the plain connection so
+  // the workflow engine can see the rows. A failed execution is stored on the submission and the
+  // requester still lands on the catalog as before. If execution throws even after the service
+  // recorded a failure (it could not write that either), the submission still exists: send the
+  // requester to the catalog banner for it, never back to the form, where a retry would
+  // look like a fresh submission. The uploaded files stay because the committed submission
+  // references them.
+  let settled = outcome.recorded;
+  let executionThrew = false;
+  if (settled.runDeferredExecution) {
+    try {
+      settled = await settled.runDeferredExecution(knex);
+    } catch {
+      executionThrew = true;
+    }
+  }
+  // redirect() throws to unwind; keep it outside the try/catch above so it is not swallowed.
+  if (executionThrew) {
+    redirect(
+      buildRequestServiceCatalogRedirectUrl({
+        submitted: outcome.recorded.submissionId,
+      })
+    );
+  }
+  const submitted = {
+    submissionId: settled.submissionId,
+    redirectUrl: settled.redirectUrl ?? null,
+  };
 
   // Execution providers that need a post-submit redirect (e.g. license-order
   // → Stripe Checkout) surface an absolute URL; send the customer straight
   // there. Next's redirect() supports absolute/external URLs.
-  if (outcome.redirectUrl) {
-    redirect(outcome.redirectUrl);
+  if (submitted.redirectUrl) {
+    redirect(submitted.redirectUrl);
   }
 
   redirect(
     buildRequestServiceCatalogRedirectUrl({
-      submitted: outcome.submissionId,
-      ticketId: outcome.createdTicketId,
+      submitted: submitted.submissionId,
     })
   );
 });

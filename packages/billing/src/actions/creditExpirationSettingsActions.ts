@@ -11,6 +11,11 @@ import {
   type ActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
 import { updateClientBillingSettings as updateClientBillingSettingsShared } from '@shared/billingClients/billingSettings';
+import {
+  DEFAULT_CREDIT_EXPIRATION_DAYS,
+  DEFAULT_ENABLE_CREDIT_EXPIRATION,
+  getDefaultCreditExpirationNotificationDays,
+} from '@alga-psa/shared/billingClients/billingSettingsDefaults';
 
 type CreditExpirationSettingsResult = ICreditExpirationSettings | ActionMessageError | ActionPermissionError;
 type CreditExpirationMutationResult =
@@ -56,26 +61,20 @@ export const getCreditExpirationSettings = withAuth(async (
 
   const defaultSettings = await db.table('default_billing_settings').first();
 
-  let enableCreditExpiration = true;
-  if (clientSettings?.enable_credit_expiration !== undefined) {
-    enableCreditExpiration = clientSettings.enable_credit_expiration;
-  } else if (defaultSettings?.enable_credit_expiration !== undefined) {
-    enableCreditExpiration = defaultSettings.enable_credit_expiration;
-  }
+  const enableCreditExpiration =
+    clientSettings?.enable_credit_expiration ??
+    defaultSettings?.enable_credit_expiration ??
+    DEFAULT_ENABLE_CREDIT_EXPIRATION;
 
-  let creditExpirationDays: number | undefined;
-  if (clientSettings?.credit_expiration_days !== undefined) {
-    creditExpirationDays = clientSettings.credit_expiration_days;
-  } else if (defaultSettings?.credit_expiration_days !== undefined) {
-    creditExpirationDays = defaultSettings.credit_expiration_days;
-  }
+  const creditExpirationDays =
+    clientSettings?.credit_expiration_days ??
+    defaultSettings?.credit_expiration_days ??
+    DEFAULT_CREDIT_EXPIRATION_DAYS;
 
-  let creditExpirationNotificationDays: number[] | undefined;
-  if (clientSettings?.credit_expiration_notification_days !== undefined) {
-    creditExpirationNotificationDays = clientSettings.credit_expiration_notification_days;
-  } else if (defaultSettings?.credit_expiration_notification_days !== undefined) {
-    creditExpirationNotificationDays = defaultSettings.credit_expiration_notification_days;
-  }
+  const creditExpirationNotificationDays =
+    clientSettings?.credit_expiration_notification_days ??
+    defaultSettings?.credit_expiration_notification_days ??
+    getDefaultCreditExpirationNotificationDays();
 
   return {
     enable_credit_expiration: enableCreditExpiration,

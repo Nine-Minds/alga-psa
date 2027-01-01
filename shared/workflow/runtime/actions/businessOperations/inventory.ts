@@ -54,7 +54,7 @@ async function loadInventoryCore(): Promise<any> {
   // Keep shared independent from the inventory package at build time: inventory
   // already depends on shared, while deployed workflow runtimes compose both.
   const moduleName = '@alga-psa/inventory/lib';
-  return import(moduleName);
+  return import(/* webpackIgnore: true */ moduleName);
 }
 
 function numberValue(value: unknown): number {
@@ -246,12 +246,14 @@ export function registerInventoryActions(): void {
         await requirePermission(ctx, tx, { resource: 'purchase_order', action: 'create' });
         try {
           const inventory = await loadInventoryCore();
+          const currency = await inventory.resolveTenantCurrency(tx.trx, tx.tenantId);
           const core = await inventory.createPurchaseOrderDraftCore(
             tx.trx,
             tx.tenantId,
             tx.actorUserId,
             {
               vendor_id: input.vendor_id,
+              currency_code: currency,
               ship_to_location_id: input.ship_to_location_id,
               lines: input.lines.map((line) => ({
                 service_id: line.service_id,

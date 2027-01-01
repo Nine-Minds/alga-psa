@@ -28,7 +28,6 @@ const actionMocks = vi.hoisted(() => ({
   deleteUsageRecord: vi.fn(),
   getUsageRecords: vi.fn(),
   getEligibleContractLinesForUI: vi.fn(),
-  getAllClientsForBilling: vi.fn(),
   getRemainingBucketUnits: vi.fn(),
 }));
 
@@ -37,7 +36,10 @@ beforeEach(() => {
   actionMocks.getRemainingBucketUnits.mockReset().mockResolvedValue([]);
 });
 
-vi.mock('next/navigation', () => ({useRouter: () => ({push: actionMocks.push})}));
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({push: actionMocks.push}),
+  useSearchParams: () => new URLSearchParams(window.location.search),
+}));
 vi.mock('../src/actions/usagePeriodTotalActions', () => ({
   upsertUsagePeriodTotal: actionMocks.upsertUsagePeriodTotal,
   getUsagePeriodEntryContext: actionMocks.getUsagePeriodEntryContext,
@@ -51,7 +53,6 @@ vi.mock('../src/actions/usageActions', () => ({
 }));
 
 vi.mock('@alga-psa/billing/actions/billingClientsActions', () => ({
-  getAllClientsForBilling: actionMocks.getAllClientsForBilling,
 }));
 
 vi.mock('@alga-psa/reporting/actions/report-actions/getRemainingBucketUnits', () => ({
@@ -68,6 +69,8 @@ const translate = (_key: string, options?: Record<string, unknown>) => {
 };
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useFormatters: () => ({ formatDate: (date: Date) => date.toISOString().slice(0, 10), formatNumber: String, formatCurrency: String }),
+  useOptionalI18n: () => null,
   useTranslation: () => ({ t: translate }),
 }));
 
@@ -144,8 +147,9 @@ vi.mock('@alga-psa/ui/components/CustomSelect', () => ({
 }));
 
 vi.mock('@alga-psa/ui/components/ClientPicker', () => ({
-  ClientPicker: ({ onSelect }: any) => (
-    <button type="button" data-testid="pick-client" onClick={() => onSelect('client-1')}>
+  ClientPicker: ({ id, onSelect }: any) => (
+    // The list filter and the Add Usage dialog each render a picker; only the dialog's is `pick-client`.
+    <button type="button" data-testid={id === 'usage-filter-client-id' ? 'pick-client-filter' : 'pick-client'} onClick={() => onSelect('client-1')}>
       pick client
     </button>
   ),
@@ -205,9 +209,9 @@ const eligibleLines = [
   },
 ];
 
-/** Opens the Add Usage dialog and fills client + service so the form is submittable. */
+/** Opens the new usage dialog and fills client + service so the form is submittable. */
 async function openAndFillAddDialog() {
-  fireEvent.click(await screen.findByRole('button', { name: /Add Usage/i }));
+  fireEvent.click(await screen.findByRole('button', { name: /New usage record/i }));
   await screen.findByRole('dialog');
   fireEvent.click(screen.getByTestId('pick-client'));
   fireEvent.click(screen.getByTestId('option-service-select-svc-1'));
@@ -217,12 +221,12 @@ async function openAndFillAddDialog() {
   );
 }
 
+// A list keeps its filters in the page address, so no test may see those of the one before.
+beforeEach(() => window.history.replaceState(null, '', '/'));
+
 describe('UsageTracking add-usage request_id replay key', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    actionMocks.getAllClientsForBilling.mockResolvedValue([
-      { client_id: 'client-1', client_name: 'Solutions by Swift' },
-    ]);
     actionMocks.getUsageRecords.mockResolvedValue([]);
     actionMocks.getRemainingBucketUnits.mockResolvedValue([]);
     actionMocks.getEligibleContractLinesForUI.mockResolvedValue(eligibleLines);
@@ -288,9 +292,6 @@ describe('UsageTracking add-usage request_id replay key', () => {
 describe('UsageTracking service-period deep-link context', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    actionMocks.getAllClientsForBilling.mockResolvedValue([
-      { client_id: 'client-1', client_name: 'Solutions by Swift' },
-    ]);
     actionMocks.getUsageRecords.mockResolvedValue([]);
     actionMocks.getRemainingBucketUnits.mockResolvedValue([]);
     actionMocks.getEligibleContractLinesForUI.mockResolvedValue(eligibleLines);
@@ -327,7 +328,7 @@ describe('UsageTracking service-period deep-link context', () => {
       await screen.findByText(/Showing usage for the service period/),
     ).toBeTruthy();
     const callsBeforeClear = actionMocks.getUsageRecords.mock.calls.length;
-    fireEvent.click(document.getElementById('usage-period-filter-clear-button')!);
+    fireEvent.click(document.getElementById('usage-filter-period-remove')!);
 
     // Clearing removes the note and reloads without the period bounds.
     await waitFor(() =>
@@ -382,7 +383,6 @@ describe('UsageTracking service-period deep-link context', () => {
 describe('UsageTracking contextual period reporting', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    actionMocks.getAllClientsForBilling.mockResolvedValue([{client_id: 'client-1', client_name: 'Synthetic Client'}]);
     actionMocks.getUsageRecords.mockResolvedValue([]);
     actionMocks.getRemainingBucketUnits.mockResolvedValue([]);
     actionMocks.getEligibleContractLinesForUI.mockResolvedValue(eligibleLines);
@@ -392,7 +392,7 @@ describe('UsageTracking contextual period reporting', () => {
     actionMocks.getUsagePeriodEntryContext.mockResolvedValue({measurement_mode: 'period_total', total});
     render(<UsageTracking initialServices={initialServices} initialClientId="client-1" initialServiceId="svc-1"
       initialContractLineId="line-a" initialConfigId="config-a" initialPeriodStart="2026-08-01" initialPeriodEnd="2026-09-01" returnToPreview />);
-    const input = await screen.findByRole('spinbutton', {name: 'Period count for Managed Seats'});
+    const input = await screen.findByRole('textbox', {name: 'Period count for Managed Seats'});
     expect((input as HTMLInputElement).value).toBe(total ? '10' : '');
     // For the null case the expected value is '' both before and after the
     // context load, so the assertion above cannot tell "loaded" from "still
@@ -418,7 +418,6 @@ describe('UsageTracking contextual period reporting', () => {
 describe('UsageTracking bucket failure recovery', () => {
   it.each(['thrown', 'returned'])('clears a previous balance on %s failure and retries without losing usage or filters', async (failureKind) => {
     vi.clearAllMocks();
-    actionMocks.getAllClientsForBilling.mockResolvedValue([]);
     actionMocks.getUsageRecords.mockResolvedValue([{ usage_id: 'retained-usage', comments: 'Retained usage row' }]);
     actionMocks.getRemainingBucketUnits
       .mockResolvedValueOnce([{ contract_line_id: 'line-a', service_id: 'svc-1', display_label: 'Old balance', remaining_minutes: 120 }])
@@ -449,7 +448,6 @@ describe('UsageTracking bucket failure recovery', () => {
 
 it('ignores a late bucket response from the previously selected client', async () => {
   vi.clearAllMocks();
-  actionMocks.getAllClientsForBilling.mockResolvedValue([]);
   actionMocks.getUsageRecords.mockResolvedValue([]);
   let finishOld!: (value: any) => void;
   let finishCurrent!: (value: any) => void;

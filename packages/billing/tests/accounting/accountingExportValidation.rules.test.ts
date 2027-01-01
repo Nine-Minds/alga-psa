@@ -81,7 +81,7 @@ function createFakeKnex(state: FakeState) {
 
   const knex: any = (table: string) => {
     const builder: any = {};
-    for (const method of ['where', 'andWhere', 'whereIn', 'select', 'orderBy']) {
+    for (const method of ['where', 'andWhere', 'whereIn', 'whereNotNull', 'whereRaw', 'select', 'orderBy']) {
       builder[method] = (...args: any[]) => {
         for (const arg of args) {
           if (typeof arg === 'function') arg.call(builder, builder);
@@ -93,11 +93,14 @@ function createFakeKnex(state: FakeState) {
       updates.push({ table, patch });
       return Promise.resolve(1);
     };
+    builder.pluck = (column: string) =>
+      Promise.resolve((tableData[table]?.() ?? []).filter(row => row.refund_origin_leg_id).map(row => row[column]));
     builder.first = () => Promise.resolve(tableData[table]?.()[0]);
     builder.then = (onFulfilled: any, onRejected: any) =>
       Promise.resolve(tableData[table]?.() ?? []).then(onFulfilled, onRejected);
     return builder;
   };
+  knex.raw = vi.fn();
   knex.__updates = updates;
   // These mapping fixtures have no contract-change settlement table.
   knex.schema = { hasTable: vi.fn(async () => false) };
@@ -169,6 +172,21 @@ async function run(state: FakeState, resolver = createFakeResolver()) {
 }
 
 describe('AccountingExportValidation.ensureMappingsForBatch', () => {
+  it('blocks an AlgaPay credit note before checking provider tax codes', async () => {
+    const state = baseState({
+      batch: { batch_id: 'batch-1', tenant: TENANT, adapter_type: 'quickbooks_online', target_realm: 'company-a' },
+      invoices: [{ invoice_id: 'inv-1', client_id: 'client-1', invoice_type: 'credit_note',
+        tax_source: 'internal', refund_origin_leg_id: 'leg-1' }],
+      charges: [{ item_id: 'charge-1', invoice_id: 'inv-1', service_id: 'svc-1',
+        tax_region: 'NY', tax_amount: 25 }],
+    });
+    const { repo, resolver } = await run(state);
+    expect(repo.errors).toEqual([expect.objectContaining({ code: 'adjustment_credit_note_not_exportable' })]);
+    expect(repo.updateBatchStatus).toHaveBeenCalledWith('batch-1', { status: 'needs_attention' });
+    expect(resolver.resolveTaxCodeMapping).not.toHaveBeenCalled();
+    expect(allowedLineTaxCodesMock).not.toHaveBeenCalled();
+  });
+
   beforeEach(() => {
     vi.clearAllMocks();
     allowedLineTaxCodesMock.mockReset();
@@ -228,6 +246,39 @@ describe('AccountingExportValidation.ensureMappingsForBatch', () => {
       charges: [{ item_id: 'charge-1', service_id: null, is_manual: false, net_amount: 100, tax_amount: 0 }],
       fixedDetails: [{ item_id: 'charge-1', item_detail_id: 'detail-1', service_id: 'svc-1', allocated_amount: 99, tax_amount: 0 }],
     }))).rejects.toThrow('Fixed-plan allocation totals do not match');
+  });
+
+  // alga-2026-0003122: tax delegated to the accounting system leaves both levels
+  // at zero, and a disagreement has to say which side is wrong.
+  it('validates a pending_external fixed-plan parent whose allocations carry no tax', async () => {
+    const state = baseState({
+      charges: [{ item_id: 'charge-1', invoice_id: 'inv-1', service_id: null, is_manual: false, net_amount: 93_000, tax_amount: 0 }],
+      fixedDetails: [
+        { item_id: 'charge-1', item_detail_id: 'detail-1', service_id: 'svc-1', allocated_amount: 25_000, tax_amount: 0 },
+        { item_id: 'charge-1', item_detail_id: 'detail-2', service_id: 'svc-2', allocated_amount: 68_000, tax_amount: 0 },
+      ],
+      invoices: [{ invoice_id: 'inv-1', invoice_number: 'INV-000013', client_id: 'client-1', tax_source: 'pending_external' }],
+      services: [
+        { service_id: 'svc-1', service_name: 'Managed Backup' },
+        { service_id: 'svc-2', service_name: 'Monitoring' },
+      ],
+    });
+    const { repo, resolver } = await run(state);
+
+    expect(repo.errors).toEqual([]);
+    expect(repo.updateBatchStatus).toHaveBeenCalledWith('batch-1', { status: 'ready' });
+    expect(resolver.resolveServiceMapping.mock.calls.map(([args]: any[]) => args.serviceId)).toEqual(['svc-1', 'svc-2']);
+  });
+
+  it('names the invoice and both tax sums when a fixed-plan parent disagrees with its allocations', async () => {
+    await expect(run(baseState({
+      charges: [{ item_id: 'charge-1', invoice_id: 'inv-1', service_id: null, is_manual: false, net_amount: 25_000, tax_amount: 0 }],
+      fixedDetails: [{ item_id: 'charge-1', item_detail_id: 'detail-1', service_id: 'svc-1', allocated_amount: 25_000, tax_amount: 2_500 }],
+      invoices: [{ invoice_id: 'inv-1', invoice_number: 'INV-000013', client_id: 'client-1', tax_source: 'pending_external' }],
+    }))).rejects.toThrow(
+      'Fixed-plan allocation totals do not match charge charge-1 on invoice INV-000013: '
+      + 'parent net 25000 / tax 0, allocations net 25000 / tax 2500; repair the invoice before export.'
+    );
   });
 
   it('flags charges that have no associated service', async () => {
@@ -481,7 +532,7 @@ describe('AccountingExportValidation.ensureMappingsForBatch', () => {
           expect.objectContaining({
             code: 'invalid_tax_mapping',
             message:
-              'Tax region DEFAULT is mapped to QuickBooks tax code "Out of scope (0%)", which QuickBooks rejects on Automated Sales Tax companies. Map it to TAX or NON under Settings → Integrations → Accounting → QuickBooks → Tax Codes.',
+              'Tax region DEFAULT is mapped to QuickBooks tax code "Out of scope (0%)", which QuickBooks rejects on Automated Sales Tax companies. Map it to TAX or NON under Settings → Integrations → Accounting → QuickBooks → Tax codes.',
             metadata: expect.objectContaining({
               tax_region: 'DEFAULT',
               external_entity_id: '2',
@@ -606,17 +657,12 @@ describe('AccountingExportValidation.ensureMappingsForBatch', () => {
       );
     });
 
-    it('flags unmapped client payment terms', async () => {
+    it('leaves optional payment term lookup to the adapter', async () => {
       const resolver = createFakeResolver({ resolvePaymentTermMapping: vi.fn(async () => null) });
       const { repo } = await run(qboState(), resolver);
 
-      expect(repo.errors).toContainEqual(
-        expect.objectContaining({
-          code: 'missing_payment_term_mapping',
-          message: 'No payment term mapping for net_30',
-          metadata: expect.objectContaining({ client_id: 'client-1', payment_terms: 'net_30' }),
-        })
-      );
+      expect(repo.errors.some(error => error.code === 'missing_payment_term_mapping')).toBe(false);
+      expect(resolver.resolvePaymentTermMapping).not.toHaveBeenCalled();
     });
 
     it('does not apply QuickBooks rules to non-QuickBooks adapters', async () => {

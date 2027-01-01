@@ -8,6 +8,7 @@ import {
   formatCurrencyValue,
   parseCurrencyValue,
 } from './CurrencyInput';
+import { CurrencyFormatProvider } from '../lib/currency/useCurrencyFormat';
 
 let mockLocale: string | null = 'en';
 
@@ -140,6 +141,27 @@ describe('CurrencyInput component', () => {
     expect(screen.getByText('¥').getAttribute('aria-hidden')).toBe('true');
     expect((screen.getByRole('textbox') as HTMLInputElement).value).toBe('1,234');
   });
+
+  it("takes the tenant's currency when none is given", () => {
+    render(
+      <CurrencyFormatProvider currencyCode="EUR"><CurrencyInput id="c" value={1} /></CurrencyFormatProvider>,
+    );
+
+    expect(screen.getByText('€')).toBeTruthy();
+  });
+
+  it('does not round an amount that has decimals its currency lacks', () => {
+    render(<CurrencyInput id="c" value={12.5} currencyCode="JPY" />);
+
+    expect((screen.getByRole('textbox') as HTMLInputElement).value).toBe('12.5');
+  });
+
+  it('adorns with the product symbol, not the ISO code, for ZAR', () => {
+    render(<CurrencyInput id="c" value={1234.56} currencyCode="ZAR" />);
+
+    expect(screen.getByText('R').getAttribute('aria-hidden')).toBe('true');
+    expect(screen.queryByText('ZAR')).toBeNull();
+  });
 });
 
 describe('CurrencyInput with a controlled parent', () => {
@@ -218,6 +240,69 @@ describe('CurrencyInput with a controlled parent', () => {
 
     fireEvent.blur(input);
     expect(input.value).toBe('');
+  });
+
+  it('puts a parent default back only when the field is left, and takes no minus from 0 up', () => {
+    function PriceHarness() {
+      const [cents, setCents] = React.useState(1000);
+      return <CurrencyInput id="c" min={0} value={cents / 100} onChange={(next) => setCents(Math.round((next ?? 0) * 100))} />;
+    }
+    render(<PriceHarness />);
+    const input = screen.getByRole('textbox') as HTMLInputElement;
+
+    fireEvent.change(input, { target: { value: '' } });
+    expect(input.value).toBe('');
+    fireEvent.blur(input);
+    expect(input.value).toBe('0.00');
+
+    fireEvent.change(input, { target: { value: '-5' } });
+    expect(input.value).toBe('5');
+  });
+
+  it('applies the upper bound when left or on Enter, not while typing', () => {
+    const onChange = vi.fn();
+    render(<CurrencyInput id="c" value={null} max={100} onChange={onChange} />);
+    const input = screen.getByRole('textbox') as HTMLInputElement;
+    expect(input.value).toBe('');
+
+    fireEvent.change(input, { target: { value: '150' } });
+    expect(onChange).toHaveBeenLastCalledWith(150);
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(onChange).toHaveBeenLastCalledWith(100);
+    expect(input.value).toBe('100.00');
+
+    fireEvent.change(input, { target: { value: '101' } });
+    fireEvent.blur(input);
+    expect(input.value).toBe('100.00');
+  });
+
+  it('passes the other input props on and calls the caller’s handlers', () => {
+    const onBlur = vi.fn();
+    const onKeyDown = vi.fn();
+    const ref = React.createRef<HTMLInputElement>();
+    render(<CurrencyInput aria-label="Rate" name="rate" error="Enter a rate" ref={ref} onBlur={onBlur} onKeyDown={onKeyDown} />);
+    const input = screen.getByRole('textbox', { name: 'Rate' }) as HTMLInputElement;
+    expect(ref.current).toBe(input);
+    expect(input.name).toBe('rate');
+    expect(screen.getByText('Enter a rate')).toBeTruthy();
+    fireEvent.keyDown(input, { key: 'Escape' });
+    fireEvent.blur(input);
+    expect(onKeyDown).toHaveBeenCalledTimes(1);
+    expect(onBlur).toHaveBeenCalledTimes(1);
+  });
+
+  it('ignores the mouse wheel, focused or not', () => {
+    const onValueChange = vi.fn();
+    render(<ControlledHarness initialValue={10} onValueChange={onValueChange} />);
+    const input = screen.getByRole('textbox') as HTMLInputElement;
+    // Not prevented: the page scrolls as usual.
+    expect(fireEvent.wheel(input, { deltaY: -100 })).toBe(true);
+    input.focus();
+    expect(fireEvent.wheel(input, { deltaY: 100 })).toBe(true);
+    expect(document.activeElement).toBe(input);
+    expect(input.type).toBe('text');
+    expect(input.value).toBe('10.00');
+    expect(onValueChange).not.toHaveBeenCalled();
   });
 
   it('still picks up external value changes (form reset)', () => {

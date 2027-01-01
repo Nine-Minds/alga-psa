@@ -3,7 +3,16 @@ import { randomUUID } from 'node:crypto';
 import type { NextFunction, Request, Response, Router } from 'express';
 import { route } from '@alga-psa/emulator-host';
 import type { HostEnv } from '@alga-psa/emulator-host';
-import { GraphApiError, publicEvent, publicOnlineMeeting, publicSubscription, publicTeam } from './core';
+import {
+  GraphApiError,
+  OAuthError,
+  publicEvent,
+  publicOnlineMeeting,
+  publicSubscription,
+  publicTeam,
+  UNATTRIBUTED_TRANSCRIPT_TYPE,
+  unattributedTranscript,
+} from './core';
 import type { MsGraphCore } from './core';
 import { BOT_FRAMEWORK_ISSUER, botFrameworkJwks } from './botFramework';
 import { entraJwks } from './entraOidc';
@@ -24,6 +33,18 @@ function decodePath(path: string): string {
   } catch {
     return path;
   }
+}
+
+/** `$select` as Graph applies it: the named properties, and always `id`. */
+function parseSelect(raw: unknown): Set<string> | null {
+  if (typeof raw !== 'string') return null;
+  const fields = raw.split(',').map((field) => field.trim()).filter(Boolean);
+  return fields.length > 0 ? new Set(fields) : null;
+}
+
+function applySelect(full: Record<string, unknown>, select: Set<string> | null): Record<string, unknown> {
+  if (!select) return full;
+  return Object.fromEntries(Object.entries(full).filter(([key]) => key === 'id' || select.has(key)));
 }
 
 /**
@@ -58,6 +79,18 @@ function formUrlDecode(value: string): string {
   } catch {
     return value;
   }
+}
+
+function escapeHtml(value: string): string {
+  return value.replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`);
+}
+
+/** The "Sign in" error page login.microsoftonline.com renders instead of redirecting. */
+function oauthErrorPage(err: OAuthError): string {
+  return `<!DOCTYPE html><html><head><title>Sign in to your account</title></head><body>`
+    + `<h1>Sign in</h1><div id="errorText">${escapeHtml(err.description)}</div>`
+    + `<p>Trace ID: ${escapeHtml(err.ids.traceId)}<br>Correlation ID: ${escapeHtml(err.ids.correlationId)}<br>`
+    + `Timestamp: ${escapeHtml(err.ids.timestamp)}</p></body></html>`;
 }
 
 /**
@@ -110,13 +143,30 @@ export function wire(router: Router, core: MsGraphCore, env: HostEnv): void {
     if (!clientId || !redirectUri) {
       throw new GraphApiError(400, { error: 'invalid_client' });
     }
-    const code = core.authorize(clientId, redirectUri, {
-      authorityTenant: String(req.params.tenant),
-      nonce: req.query.nonce ? String(req.query.nonce) : undefined,
-      scope: req.query.scope ? String(req.query.scope) : undefined,
-      codeChallenge: req.query.code_challenge ? String(req.query.code_challenge) : undefined,
-      codeChallengeMethod: req.query.code_challenge_method ? String(req.query.code_challenge_method) : undefined,
-    });
+    let code: string;
+    try {
+      code = core.authorize(clientId, redirectUri, {
+        nonce: req.query.nonce ? String(req.query.nonce) : undefined,
+        scope: req.query.scope ? String(req.query.scope) : undefined,
+        codeChallenge: req.query.code_challenge ? String(req.query.code_challenge) : undefined,
+        codeChallengeMethod: req.query.code_challenge_method ? String(req.query.code_challenge_method) : undefined,
+        authorityTenant: String(req.params.tenant),
+      });
+    } catch (err) {
+      if (!(err instanceof OAuthError)) throw err;
+      if (err.aadsts === 50194) {
+        // Audience errors are returned to the (registered) redirect URI.
+        const callback = new URL(redirectUri);
+        callback.searchParams.set('error', err.error);
+        callback.searchParams.set('error_description', err.body.error_description);
+        if (req.query.state) callback.searchParams.set('state', String(req.query.state));
+        res.redirect(302, callback.toString());
+        return;
+      }
+      // 50011 / 700016 / 50020: Microsoft-hosted error page, never a redirect.
+      res.status(400).type('html').send(oauthErrorPage(err));
+      return;
+    }
     const callback = new URL(redirectUri);
     callback.searchParams.set('code', code);
     if (req.query.state) {
@@ -131,14 +181,19 @@ export function wire(router: Router, core: MsGraphCore, env: HostEnv): void {
       res.status(fault.status).json(fault.body);
       return;
     }
-    res.json(
-      core.grantToken({
-        ...clientSecretBasicCredentials(req),
-        ...req.body,
-        authorityTenant: String(req.params.tenant),
-        oidcIssuer: `${req.protocol}://${req.get('host')}/${encodeURIComponent(String(req.params.tenant))}/v2.0`,
-      }),
-    );
+    try {
+      res.json(
+        core.grantToken({
+          ...clientSecretBasicCredentials(req),
+          ...req.body,
+          authorityTenant: String(req.params.tenant),
+          oidcIssuer: `${req.protocol}://${req.get('host')}/${encodeURIComponent(String(req.params.tenant))}/v2.0`,
+        }),
+      );
+    } catch (err) {
+      if (!(err instanceof OAuthError)) throw err;
+      res.status(err.status).json(err.body);
+    }
   });
 
   router.get('/:tenant/v2.0/adminconsent', (req, res) => {
@@ -360,13 +415,17 @@ export function wire(router: Router, core: MsGraphCore, env: HostEnv): void {
   graph.get('/me/calendar', (_req, res) => res.json(primaryCalendar));
   graph.get('/me/calendars', (_req, res) => res.json({ value: [primaryCalendar] }));
   graph.get('/me/calendarView/delta', (req, res) => {
-    const allowed = new Set(['startDateTime', 'endDateTime', '$deltatoken', '$skiptoken']);
+    // $select is how a client asks for type/seriesMasterId/originalStart, which
+    // Graph omits by default — without them an expanded occurrence is
+    // indistinguishable from a standalone event.
+    const allowed = new Set(['startDateTime', 'endDateTime', '$deltatoken', '$skiptoken', '$select']);
     const token = req.query.$deltatoken || req.query.$skiptoken;
     if (Object.keys(req.query).some(key => !allowed.has(key)) ||
         (req.query.$deltatoken && req.query.$skiptoken) ||
         (token && (req.query.startDateTime || req.query.endDateTime))) {
       throw new GraphApiError(400, { error: { code: 'Request_UnsupportedQuery' } });
     }
+    const select = parseSelect(req.query.$select);
     const prefer = req.get('prefer') ?? '';
     if (prefer && !/^odata\.maxpagesize=\d+$/.test(prefer)) {
       throw new GraphApiError(400, { error: { code: 'Request_UnsupportedQuery' } });
@@ -380,8 +439,14 @@ export function wire(router: Router, core: MsGraphCore, env: HostEnv): void {
     });
     const next = new URL(`${req.protocol}://${req.get('host')}/v1.0/me/calendarView/delta`);
     next.searchParams.set(result.skipToken ? '$skiptoken' : '$deltatoken', result.skipToken ?? result.deltaToken!);
-    res.json({ value: result.value.map(event => '@removed' in event ? event : publicEvent(event)),
-      [result.skipToken ? '@odata.nextLink' : '@odata.deltaLink']: next.toString() });
+    // Graph's own next/delta links carry the original $select forward.
+    if (typeof req.query.$select === 'string') next.searchParams.set('$select', req.query.$select);
+    res.json({
+      value: result.value.map(event => '@removed' in event
+        ? event
+        : applySelect(publicEvent(event) as Record<string, unknown>, select)),
+      [result.skipToken ? '@odata.nextLink' : '@odata.deltaLink']: next.toString(),
+    });
   });
   const ownedEvent = (id: string) => {
     const event = core.getCalendarEvent(id);
@@ -420,7 +485,17 @@ export function wire(router: Router, core: MsGraphCore, env: HostEnv): void {
     await deliverCalendarNotifications(core, event, 'created', env);
     res.status(201).json(publicEvent(event));
   }));
+  // Both shapes serve the same item: the adapter reads a series master through
+  // /me/events/{seriesMasterId}, and its own calendar events through
+  // /me/calendar/events/{id}. Either way the master carries its recurrence.
+  graph.get(['/me/calendar/events/:eventId/instances', '/me/events/:eventId/instances'], (req, res) => {
+    const master = ownedEvent(String(req.params.eventId));
+    const instances = core.listCalendarInstances(master, Date.parse(String(req.query.startDateTime)), Date.parse(String(req.query.endDateTime)));
+    const select = parseSelect(req.query.$select);
+    res.json({ value: instances.map(event => applySelect(publicEvent(event) as Record<string, unknown>, select)) });
+  });
   graph.get('/me/calendar/events/:eventId', (req, res) => res.json(publicEvent(ownedEvent(String(req.params.eventId)))));
+  graph.get('/me/events/:eventId', (req, res) => res.json(publicEvent(ownedEvent(String(req.params.eventId)))));
   graph.patch('/me/calendar/events/:eventId', route(async (req, res) => {
     ownedEvent(String(req.params.eventId));
     const event = core.updateCalendarEvent(String(req.params.eventId), req.body ?? {});
@@ -459,15 +534,9 @@ export function wire(router: Router, core: MsGraphCore, env: HostEnv): void {
     }
     const top = Number.parseInt(String(req.query.$top ?? ''), 10);
     if (Number.isFinite(top) && top >= 0) events = events.slice(0, top);
-    const select = typeof req.query.$select === 'string'
-      ? new Set(req.query.$select.split(',').map(field => field.trim()).filter(Boolean))
-      : null;
+    const select = parseSelect(req.query.$select);
     res.json({
-      value: events.map(event => {
-        const full = publicEvent(event) as Record<string, unknown>;
-        if (!select) return full;
-        return Object.fromEntries(Object.entries(full).filter(([key]) => key === 'id' || select.has(key)));
-      }),
+      value: events.map(event => applySelect(publicEvent(event) as Record<string, unknown>, select)),
     });
   });
 
@@ -510,10 +579,62 @@ export function wire(router: Router, core: MsGraphCore, env: HostEnv): void {
     res.status(204).end();
   });
 
+  // Tenant-wide transcript settings answer the way Microsoft does: 403 with the
+  // reason in innerError.code. Meetings and ad hoc calls share them.
+  const refuseTranscript = (req: Request, res: Response, code: string, message: string): never => {
+    const requestId = String(res.get('request-id'));
+    throw new GraphApiError(403, {
+      error: {
+        code: 'Forbidden',
+        message,
+        innerError: {
+          code,
+          message,
+          date: core.env.clock.now().toISOString().slice(0, 19),
+          'request-id': requestId,
+          'client-request-id': req.get('client-request-id') ?? requestId,
+        },
+      },
+    });
+  };
+
+  const requireArtifactAccess = (kind: 'recording' | 'transcript', req: Request, res: Response) => {
+    if (kind === 'transcript' && !core.teamsMeetingConfiguration.enableGraphTranscriptAccess) {
+      refuseTranscript(req, res, 'GraphAccessToTranscriptsDisabled', 'Graph API access to transcripts is disabled for this tenant.');
+    }
+  };
+
+  const sendArtifactContent = (
+    req: Request,
+    res: Response,
+    artifact: { kind: 'recording' | 'transcript'; content: string; contentType: string },
+  ) => {
+    if (artifact.kind === 'transcript') {
+      // Only the Accept header selects this format. That $format answers 400 is an assumption.
+      if (String(req.query.$format ?? '').replace(' ', '+') === UNATTRIBUTED_TRANSCRIPT_TYPE) {
+        throw new GraphApiError(400, { error: { code: 'BadRequest', message: 'Invalid format specified.' } });
+      }
+      if (req.get('accept')?.includes(UNATTRIBUTED_TRANSCRIPT_TYPE)) {
+        res.type(UNATTRIBUTED_TRANSCRIPT_TYPE).send(unattributedTranscript(artifact.content));
+        return;
+      }
+      if (!core.teamsMeetingConfiguration.enableAttributedTranscripts) {
+        refuseTranscript(
+          req,
+          res,
+          'SpeakerAttributionNotAllowed',
+          `Speaker-attributed transcript content is disabled for this tenant. Retry with Accept '${UNATTRIBUTED_TRANSCRIPT_TYPE}'.`,
+        );
+      }
+    }
+    res.type(artifact.contentType).send(artifact.content);
+  };
+
   for (const kind of ['recording', 'transcript'] as const) {
     const segment = kind === 'recording' ? 'recordings' : 'transcripts';
 
     graph.get(`/users/:userId/onlineMeetings/:meetingId/${segment}`, (req, res) => {
+      requireArtifactAccess(kind, req, res);
       res.json({
         value: core.listMeetingArtifacts(kind, String(req.params.meetingId)).map((artifact) => ({
           id: artifact.id,
@@ -523,8 +644,9 @@ export function wire(router: Router, core: MsGraphCore, env: HostEnv): void {
     });
 
     graph.get(`/users/:userId/onlineMeetings/:meetingId/${segment}/:artifactId/content`, (req, res) => {
+      requireArtifactAccess(kind, req, res);
       const artifact = core.getMeetingArtifact(kind, String(req.params.meetingId), String(req.params.artifactId));
-      res.type(artifact.contentType).send(artifact.content);
+      sendArtifactContent(req, res, artifact);
     });
   }
 
@@ -538,13 +660,15 @@ export function wire(router: Router, core: MsGraphCore, env: HostEnv): void {
     const segment = kind === 'recording' ? 'recordings' : 'transcripts';
 
     graph.get(`/users/:userId/adhocCalls/:callId/${segment}/:artifactId`, (req, res) => {
+      requireArtifactAccess(kind, req, res);
       const artifact = core.getCallArtifact(kind, String(req.params.callId), String(req.params.artifactId));
       res.json({ id: artifact.id, callId: artifact.callId, createdDateTime: artifact.createdDateTime });
     });
 
     graph.get(`/users/:userId/adhocCalls/:callId/${segment}/:artifactId/content`, (req, res) => {
+      requireArtifactAccess(kind, req, res);
       const artifact = core.getCallArtifact(kind, String(req.params.callId), String(req.params.artifactId));
-      res.type(artifact.contentType).send(artifact.content);
+      sendArtifactContent(req, res, artifact);
     });
   }
 
@@ -558,6 +682,7 @@ export function wire(router: Router, core: MsGraphCore, env: HostEnv): void {
       throw new GraphApiError(400, { error: { code: 'BadRequest', message: `Resource not found for the segment '${fn}'.` } });
     }
     const kind = match[1] === 'getAllRecordings' ? ('recording' as const) : ('transcript' as const);
+    requireArtifactAccess(kind, req, res);
     const args: Record<string, string> = {};
     for (const pair of match[2].split(',')) {
       const eq = pair.indexOf('=');

@@ -5,6 +5,7 @@ import knexLib from 'knex';
 import { toCalendarDateStringInTimeZone } from '@alga-psa/core';
 import { expiredHourBlocksHandler } from '../src/lib/handlers/expiredHourBlocksHandler';
 import { expiringHourBlocksNotificationHandler } from '../src/lib/handlers/expiringHourBlocksNotificationHandler';
+import { reownBlocksForRenewalActivation } from '@alga-psa/billing/services/prepaidBlockRenewalService';
 
 // Guarded DB tests for the Prepaid Block parts of the hour-block jobs (plan
 // sections 6 and 9): the expiry job writes its auto_expiration audit row and
@@ -105,6 +106,7 @@ async function insertContractBlock(w: W, opts: { total: number; remaining: numbe
 }
 
 afterEach(async () => {
+  vi.useRealTimers();
   if (!db) return;
   publishEventMock.mockClear();
   await db('role_permissions').where({ tenant }).delete();
@@ -154,6 +156,59 @@ describe.runIf(enabled)('Prepaid Block expiry job', () => {
 });
 
 describe.runIf(enabled)('Prepaid Block expiring-soon notification', () => {
+  it.each([
+    { now: '2026-12-25T04:30:00Z', expiration: '2026-12-31', days: 7, owner: 'Gold Support' },
+    // UTC has crossed the handoff, but New York still belongs to the source term.
+    { now: '2027-01-01T04:30:00Z', expiration: '2027-01-07', days: 7, owner: 'Gold Support' },
+    { now: '2027-01-01T05:00:00Z', expiration: '2027-01-07', days: 6, owner: 'Renewed Support' },
+  ])('names the effective owner after activation at $now', async ({ now, expiration, days, owner }) => {
+    const w = await setup();
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-01T12:00:00Z'));
+    await db('tenant_settings').where({ tenant }).update({ settings: { timezone: 'America/New_York' } });
+    await db('default_billing_settings').where({ tenant })
+      .update({ credit_expiration_notification_days: [days] });
+    const renewalContractId = uuidv4();
+    const renewalLineId = uuidv4();
+    const renewalAssignmentId = uuidv4();
+    await db('contracts').insert({
+      tenant, contract_id: renewalContractId, contract_name: 'Renewed Support',
+      currency_code: 'EUR', status: 'active', renewal_of_contract_id: w.contractId,
+    });
+    await db('client_contracts').insert({
+      tenant, client_contract_id: renewalAssignmentId, client_id: w.clientId,
+      contract_id: renewalContractId, start_date: '2027-01-01', is_active: true,
+    });
+    await db('contract_lines').insert({
+      tenant, contract_line_id: renewalLineId, contract_id: renewalContractId,
+      contract_line_name: 'Renewed block', contract_line_type: 'Hourly',
+    });
+    await db('contract_line_services').insert({ tenant, contract_line_id: renewalLineId, service_id: w.serviceId });
+    await db('contract_line_prepaid_blocks').insert({
+      tenant, contract_line_id: renewalLineId, block_minutes: 600, block_price: 100000,
+      expiry_months: 12, sold_as_service_id: w.serviceId,
+    });
+    const blockId = await insertContractBlock(w, {
+      total: 600, remaining: 120, expiration, purchasedAt: '2026-01-01T00:00:00Z',
+    });
+    await db.transaction((trx) => reownBlocksForRenewalActivation(trx, tenant, {
+      sourceClientContractId: w.clientContractId, renewalContractId, userId: w.userId,
+    }));
+    expect(await db('hour_blocks').where({ tenant, block_id: blockId }).first())
+      .toMatchObject({ contract_line_id: renewalLineId, remaining_minutes: 120 });
+
+    vi.setSystemTime(new Date(now));
+    await expiringHourBlocksNotificationHandler({ tenantId: tenant });
+    expect(publishEventMock).toHaveBeenCalledTimes(1);
+    expect(publishEventMock.mock.calls[0][0]).toMatchObject({
+      eventType: 'HOUR_BLOCK_EXPIRING',
+      payload: {
+        tenantId: tenant, clientId: w.clientId, daysBeforeExpiration: days,
+        blocks: [{ blockId, remainingMinutes: 120, expirationDate: expiration, contractName: owner }],
+      },
+    });
+  });
+
   it('includes contract blocks and names their contract', async () => {
     const w = await setup();
     const blockId = await insertContractBlock(w, { total: 600, remaining: 120, expiration: shiftDays(7), purchasedAt: '2025-06-01T00:00:00Z' });

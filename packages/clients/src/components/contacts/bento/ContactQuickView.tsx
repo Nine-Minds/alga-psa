@@ -12,7 +12,10 @@ import type {
 interface ContactQuickViewProps {
   id?: string;
   contact: IContact;
-  clients: IClient[];
+  /** @deprecated Ignored; see ContactBentoLayout. */
+  clients?: IClient[];
+  /** Name of the contact's client when the caller has it. */
+  clientName?: string | null;
   documents?: IDocument[];
   interactions?: IInteraction[];
   tags?: ITag[];
@@ -26,6 +29,7 @@ interface ContactQuickViewProps {
     canUpdateRoles: boolean;
     canRead: boolean;
   };
+  canUpdateContact?: boolean;
   onContactUpdated?: () => Promise<void> | void;
   onChangesSaved?: () => void;
   onDocumentCreated?: () => Promise<void>;
