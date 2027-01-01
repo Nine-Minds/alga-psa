@@ -32,7 +32,7 @@ function buildHarness(opts: HarnessOptions) {
     const chain: any = {};
     const passthrough = [
       'where', 'andWhere', 'orWhere', 'whereNull', 'whereIn', 'join', 'leftJoin',
-      'select', 'orderBy', 'max', 'groupBy', 'limit',
+      'select', 'orderBy', 'max', 'groupBy', 'limit', 'forUpdate',
     ];
     for (const method of passthrough) {
       chain[method] = vi.fn(() => chain);
@@ -47,6 +47,7 @@ function buildHarness(opts: HarnessOptions) {
             quote_date: '2026-01-01',
             currency_code: 'USD',
             tax_source: 'internal',
+            status: 'draft',
           };
         case 'clients':
           return opts.client ?? { region_code: 'US-MN', is_tax_exempt: false };

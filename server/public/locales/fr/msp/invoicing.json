@@ -438,6 +438,7 @@
       "INVALID_QUANTITY": "La quantité doit être supérieure à zéro.",
       "priceRequired": "Cet article n’a pas de prix catalogue. Saisissez un tarif avant d’enregistrer.",
       "NO_TAX_RATE": "Aucun taux de taxe actif n'a été trouvé pour {{region}} à la date du {{date}}.",
+      "INVALID_DEFAULT_TAX_RATE": "Le taux de taxe par défaut ne peut pas être appliqué à ce client. Vérifiez le taux par défaut et les paramètres fiscaux du client, puis réessayez.",
       "DISCOUNT_TARGET_NOT_FOUND": "Le service {{serviceId}} associé à cette remise est introuvable.",
       "INVALID_PAYMENT_TERM": "Cette condition de paiement est indisponible. Actualisez la page et choisissez une condition active.",
       "INVOICE_NUMBER_CONFLICT": "Ce numéro de facture est déjà utilisé.",
@@ -3169,6 +3170,10 @@
       "label_ticketDescriptionRichText": {
         "label": "Description du ticket mise en forme",
         "description": "Description structurée du ticket pour les éléments de texte enrichi des feuilles de travail client pleine page."
+      },
+      "label_ownershipNote": {
+        "label": "Mention de propriété",
+        "description": "Chemin des données : {{path}}"
       }
     },
     "canvas": {
@@ -3832,7 +3837,8 @@
       "missingFieldNamed": "Un champ obligatoire de la facture est manquant : {{field}}.",
       "billingProfileUnavailable": "Le profil de facturation sélectionné n'est pas disponible pour ce client.",
       "deleteNotDraft": "Seules les factures brouillon peuvent être supprimées ; annulez plutôt la facture.",
-      "deleteHasPayments": "Les factures avec des paiements enregistrés ne peuvent pas être supprimées."
+      "deleteHasPayments": "Les factures avec des paiements enregistrés ne peuvent pas être supprimées.",
+      "linkedAdjustmentSource": "Un remboursement ou un retour AlgaPay est enregistré sur cette facture. Elle ne peut pas être définalisée ni supprimée."
     },
     "billingCycle": {
       "notFoundRefresh": "Cycle de facturation introuvable. Il a peut-être été mis à jour ou supprimé. Veuillez actualiser la page et réessayer.",
@@ -3880,7 +3886,9 @@
       "paymentsRecordedMixed": "Annulez les paiements de cette facture ({{sources}}) avant de l’annuler.",
       "creditNoteCreditApplied": "Cet avoir comporte du crédit appliqué. Annulez l’application du crédit avant d’annuler l’avoir.",
       "activeAttemptReservation": "Une tentative d’encaissement AlgaPay est en cours pour cette facture. Attendez qu’elle soit terminée et rapprochée avant d’annuler la facture.",
-      "remoteAlreadySettled": "Cette facture a déjà été réglée dans AlgaPay. Rapprochez le paiement avant d’annuler la facture."
+      "remoteAlreadySettled": "Cette facture a déjà été réglée dans AlgaPay. Rapprochez le paiement avant d’annuler la facture.",
+      "linkedRefundNote": "Cet avoir enregistre une correction de remboursement AlgaPay. Il ne peut pas être annulé, supprimé, définalisé ni modifié.",
+      "linkedAdjustmentSource": "Cette facture comporte une correction de remboursement AlgaPay comptabilisée ou en cours. L’annuler compterait le remboursement deux fois."
     },
     "reversePayment": {
       "permissionDenied": "Accès refusé : l’annulation des paiements de factures nécessite l’autorisation de paiement de facture.",
