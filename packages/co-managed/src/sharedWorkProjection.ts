@@ -17,7 +17,9 @@ export const isCoManagedTaskResourceHidden = (redactedFields: readonly string[])
   if (typeof field !== 'string') throw new CoManagedSharedWorkError();
   return field === '*' || field === 'fields' || (CO_MANAGED_TASK_RESOURCE_ALIASES as readonly string[]).includes(field.startsWith('fields.') ? field.slice(7) : field);
 });
-export const CO_MANAGED_TASK_NAME_ALIASES = ['task_name', 'taskName', 'values.task_name', 'values.taskName', 'project_tasks.task_name', 'tasks.task_name'] as const;
+export const CO_MANAGED_TASK_NAME_ALIASES: readonly string[] = [...new Set([
+  'taskName', 'values.taskName', 'values.task_name', ...projectFamilyFieldNames('project_tasks', 'task_name'),
+])];
 export const CO_MANAGED_PROJECT_NAME_ALIASES = ['project_name', 'projectName', 'values.project_name', 'values.projectName', 'projects.project_name', 'project', 'project_id', 'projects'] as const;
 export const CO_MANAGED_ORGANIZATION_NAME_ALIASES = ['client_name', 'organization_name', 'values.organization_name', 'organizationName', 'values.organizationName', 'tenants', 'organizations.organization_name', 'project_tasks.organization_name', 'co_managed_project_task_references.organization_name'] as const;
 /** The assignee display name; same aliases the ticket assignment surface uses for the assignee (users/teams are its sources). */

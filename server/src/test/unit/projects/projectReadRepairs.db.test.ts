@@ -1377,6 +1377,20 @@ describe('project read repair on PostgreSQL', () => {
     }
   });
 
+  it('omits a redacted project column from list and detail reads instead of returning it as null', async () => {
+    mask('description', 'projects.budgeted_hours');
+    const list = await getProjects();
+    const detail = await getProjectDetails(project);
+    if (!Array.isArray(list) || !('project' in detail)) throw new Error('Expected readable project on both surfaces');
+    const row = list.find((entry) => entry.project_id === project);
+    for (const record of [row, detail.project]) {
+      expect(record).toBeDefined();
+      expect(record).not.toHaveProperty('description');
+      expect(record).not.toHaveProperty('budgeted_hours');
+      expect(record).toHaveProperty('project_name');
+    }
+  });
+
   it('withholds the checklist ratio from the CSV export, and never reads the checklist, when the checklist is hidden', async () => {
     await trx()('task_checklist_items').insert([
       { tenant: state.tenant, task_id: task, item_name: 'Private step one', completed: true, order_number: 1 },

@@ -14,6 +14,10 @@ import {
 } from './sharedWorkProjection';
 
 const projectTitleAliases = recordReadFieldAliases('project', 'project_name');
+// A task row carries its project's name too. Redacting that one column hides the name on a project row as well,
+// but redacting the whole task resource hides task data only, so a project row answers to the name alone.
+const FOREIGN_PROJECT_TITLE_ALIASES = projectTitleAliases.filter((alias) => alias.startsWith('project_tasks.'));
+const OWN_PROJECT_TITLE_ALIASES = projectTitleAliases.filter((alias) => !FOREIGN_PROJECT_TITLE_ALIASES.includes(alias));
 
 const taskCommentBodyAliases = [
   'comments', 'comment_content', ...coManagedConversationBodySources,
@@ -46,13 +50,16 @@ export function coManagedProjectFamilyMask(redactedFields: readonly string[], ki
     dropRow: (isTask ? projectTaskIdentityHidden(redactedFields) : projectIdentityHidden(redactedFields))
       || isCoManagedResourceHidden(redactedFields, fields.resource)
       || hidden(indexPlumbing ? [...fields.identifier, ...indexPlumbing, `${source}.updated_at`, `${source}.created_at`] : fields.identifier),
-    title: hidden(['title', ...(kind === 'project' ? projectTitleAliases : fields.title)]),
+    title: kind === 'project'
+      ? hidden(['title', ...OWN_PROJECT_TITLE_ALIASES]) || FOREIGN_PROJECT_TITLE_ALIASES.some((alias) => redactedFields.includes(alias))
+      : hidden(['title', ...fields.title]),
     // A project row's second line is its own number — what the project indexer writes as the subtitle and
     // as the searchable identifier — so the project-number redaction decides it, by the same rule the
     // project list hides that column under. A phase or task row shows its project's name instead.
     subtitle: kind === 'project'
       ? hidden(['subtitle']) || coManagedColumnHidden(redactedFields, 'projects', 'project_number', CO_MANAGED_PROJECT_COLUMNS.project_number)
-      : hidden(['subtitle', ...projectTitleAliases]),
+      : hidden(['subtitle', ...OWN_PROJECT_TITLE_ALIASES]) || FOREIGN_PROJECT_TITLE_ALIASES.some((alias) => redactedFields.includes(alias))
+        || (isTask && hidden(FOREIGN_PROJECT_TITLE_ALIASES)),
     body: hidden(['body', ...fields.description]),
   };
 }

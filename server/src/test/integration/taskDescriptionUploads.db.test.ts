@@ -108,6 +108,15 @@ vi.mock('@alga-psa/projects/lib/projectReadAuthorization', () => ({
     governed: auth.governed,
   }),
   createProjectReadDecider: async () => async () => ({ allowed: auth.projectAllowed, redactedFields: [], governed: false }),
+  authorizeProjectsByIds: async (trx: any, tenant: string, _user: unknown, projectIds: string[]) => {
+    const rows = await trx('projects').where({ tenant }).whereIn('project_id', projectIds);
+    return rows.map((project: any) => ({
+      project,
+      allowed: auth.projectAllowed && (!auth.readableProject || auth.readableProject === project.project_id),
+      redactedFields: [],
+      governed: auth.governed,
+    }));
+  },
 }));
 import { createTemplateFromProject, duplicateTemplate, updateTemplateTask } from '@alga-psa/projects/actions/projectTemplateActions';
 import { updateTemplateFromEditor, saveTemplateAsNew, createTemplateFromWizard } from '@alga-psa/projects/actions/projectTemplateWizardActions';
