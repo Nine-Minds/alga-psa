@@ -1,8 +1,10 @@
 import type { Knex } from 'knex';
 import { selectEffectiveCatalogRate } from './effectiveCatalogRate';
-import { priceBookCreatedCatalogItemIds, publishedServicePriceRows } from './publishedPriceBookRows';
+import { priceBookCreatedCatalogItemIds, publishedServicePriceRows, type EffectivePriceRow } from './publishedPriceBookRows';
 import { todayCalendarDate } from './serviceCatalogPricing';
 import { getEffectiveTenantDefaultCurrency } from './tenantDefaultCurrency';
+
+type CurrentCatalogPriceRow = EffectivePriceRow & { rate: number | string };
 
 export async function resolveCurrentCatalogRates(
   trx: Knex.Transaction,
@@ -18,7 +20,7 @@ export async function resolveCurrentCatalogRates(
     publishedServicePriceRows(trx, tenant)
       .whereIn('service_id', serviceIds)
       .where('effective_date', '<=', today)
-      .select('service_id', 'currency_code', 'rate', 'effective_date', 'display_order', 'is_retired'),
+      .select<CurrentCatalogPriceRow[]>('service_id', 'currency_code', 'rate', 'effective_date', 'display_order', 'is_retired'),
     priceBookCreatedCatalogItemIds(trx, tenant, serviceIds),
   ]);
   const rowsByService = new Map<string, typeof priceRows>();
