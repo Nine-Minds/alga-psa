@@ -1,3 +1,4 @@
+import { CO_MANAGED_ACTOR_ORGANIZATION_NAME_ALIASES } from './sharedWorkProjection';
 import { canonicalHash } from './canonicalHash';
 import type { Knex } from 'knex';
 import { assertCoManagedOperationalWrite } from '@alga-psa/licensing/lifecycle';
@@ -47,7 +48,7 @@ export async function withAuthority<T>(db: Knex, actor: CoManagedSessionActor, r
   const authorize = actor.tenant === resource.tenant ? withCoManagedCustomerTicket : withCoManagedSharedWork;
   return authorize(db, actor, resource, 'update', context => authorize(context.trx, actor, resource, 'read', async read => {
     if (isCoManagedReadFieldHidden([...context.redactedFields, ...read.redactedFields], [...coManagedConversationBodySources,
-      ...coManagedConversationAuthorSources, ...coManagedConversationAttachmentSources, 'comments', 'comment_threads', 'co_management_conversation_drafts', ...(privateStore ? ['co_management_private_comments', 'co_management_private_threads', 'co_management_thread_transfers'] : [])])) deny();
+      ...coManagedConversationAuthorSources, ...CO_MANAGED_ACTOR_ORGANIZATION_NAME_ALIASES, ...coManagedConversationAttachmentSources, 'comments', 'comment_threads', 'co_management_conversation_drafts', ...(privateStore ? ['co_management_private_comments', 'co_management_private_threads', 'co_management_thread_transfers'] : [])])) deny();
     await assertCoManagedSessionUnexpired(context.trx, actor);
     const result = await work(context);
     await assertCoManagedSessionUnexpired(context.trx, actor); await assertCoManagedOperationalWrite(context.trx, resource.tenant);

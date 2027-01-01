@@ -49,7 +49,8 @@
       "submitted": "Submitted",
       "status": "Status",
       "details": "Details",
-      "ticket": "Ticket"
+      "ticket": "Ticket",
+      "lastUpdated": "Last updated"
     },
     "view": "View",
     "unknownDate": "Unknown",
@@ -61,7 +62,8 @@
       "awaiting_payment": "Waiting for payment",
       "unpaid": "Not paid"
     },
-    "noTicket": "No ticket"
+    "noTicket": "No ticket",
+    "unknownTicketStatus": "Status unavailable"
   },
   "submissionDetail": {
     "statusSection": "Status",
@@ -83,7 +85,16 @@
       "service_request_submission_payment_not_completed": "Payment was not completed"
     },
     "unnamedAttachment": "Attachment",
-    "lookupUnavailable": "(no longer available)"
+    "lookupUnavailable": "(no longer available)",
+    "requester": "Requested by {{name}}",
+    "lastUpdated": "Last updated {{date}}",
+    "conversationTitle": "Conversation",
+    "conversationEmpty": "No updates yet.",
+    "conversationUnavailable": "This request conversation is unavailable.",
+    "replyEmpty": "Enter a reply.",
+    "replyFailed": "Could not post your reply.",
+    "refreshFailed": "Could not refresh the conversation.",
+    "conversationAttachments": "Conversation attachments"
   },
   "recent": {
     "title": "Your recent requests",

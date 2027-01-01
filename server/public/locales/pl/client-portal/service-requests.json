@@ -49,7 +49,8 @@
       "submitted": "Przesłano",
       "status": "Status",
       "details": "Szczegóły",
-      "ticket": "Zgłoszenie"
+      "ticket": "Zgłoszenie",
+      "lastUpdated": "Ostatnia aktualizacja"
     },
     "view": "Zobacz",
     "unknownDate": "Nieznana",
@@ -61,7 +62,8 @@
       "awaiting_payment": "Oczekuje na płatność",
       "unpaid": "Nieopłacone"
     },
-    "noTicket": "Brak zgłoszenia"
+    "noTicket": "Brak zgłoszenia",
+    "unknownTicketStatus": "Stan niedostępny"
   },
   "submissionDetail": {
     "statusSection": "Status",
@@ -83,7 +85,16 @@
       "service_request_submission_payment_not_completed": "Płatność nie została ukończona"
     },
     "unnamedAttachment": "Załącznik",
-    "lookupUnavailable": "(już niedostępne)"
+    "lookupUnavailable": "(już niedostępne)",
+    "requester": "Zgłaszający: {{name}}",
+    "lastUpdated": "Ostatnia aktualizacja: {{date}}",
+    "conversationTitle": "Rozmowa",
+    "conversationEmpty": "Brak aktualizacji.",
+    "conversationUnavailable": "Rozmowa dotycząca tego zgłoszenia jest niedostępna.",
+    "replyEmpty": "Wpisz odpowiedź.",
+    "replyFailed": "Nie udało się opublikować odpowiedzi.",
+    "refreshFailed": "Nie udało się odświeżyć rozmowy.",
+    "conversationAttachments": "Załączniki do rozmowy"
   },
   "recent": {
     "title": "Twoje ostatnie zgłoszenia",

@@ -49,7 +49,8 @@
       "submitted": "Inskickad",
       "status": "Status",
       "details": "Detaljer",
-      "ticket": "Ärende"
+      "ticket": "Ärende",
+      "lastUpdated": "Senast uppdaterad"
     },
     "view": "Visa",
     "unknownDate": "Okänt",
@@ -61,7 +62,8 @@
       "awaiting_payment": "Väntar på betalning",
       "unpaid": "Inte betald"
     },
-    "noTicket": "Inget ärende"
+    "noTicket": "Inget ärende",
+    "unknownTicketStatus": "Status inte tillgänglig"
   },
   "submissionDetail": {
     "statusSection": "Status",
@@ -83,7 +85,16 @@
       "service_request_submission_payment_not_completed": "Betalningen slutfördes inte"
     },
     "unnamedAttachment": "Bilaga",
-    "lookupUnavailable": "(inte längre tillgänglig)"
+    "lookupUnavailable": "(inte längre tillgänglig)",
+    "requester": "Begärd av {{name}}",
+    "lastUpdated": "Senast uppdaterad {{date}}",
+    "conversationTitle": "Konversation",
+    "conversationEmpty": "Inga uppdateringar än.",
+    "conversationUnavailable": "Konversationen för den här begäran är inte tillgänglig.",
+    "replyEmpty": "Skriv ett svar.",
+    "replyFailed": "Det gick inte att publicera ditt svar.",
+    "refreshFailed": "Det gick inte att uppdatera konversationen.",
+    "conversationAttachments": "Bilagor till konversationen"
   },
   "recent": {
     "title": "Dina senaste förfrågningar",

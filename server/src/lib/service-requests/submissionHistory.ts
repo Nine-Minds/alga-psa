@@ -1,3 +1,10 @@
+import { canOpenTicketInPortalTicketsSurface, readablePortalTicketLinkIds } from '@alga-psa/authorization/portal/ticketAccess.server';
+import {
+  joinServiceRequestLinkedTicket,
+  linkedTicketColumns,
+  withLatestPublicReplyTimes,
+  type LinkedTicketActivity,
+} from './clientLinkedTicketQuery';
 import type { Knex } from 'knex';
 import type { ServiceRequestSubmissionExecutionStatus } from '@alga-psa/shared/lib/serviceRequests/executionStatus';
 import { tenantDb } from '@alga-psa/db';
@@ -33,7 +40,15 @@ export interface ServiceRequestSubmissionHistoryDetail {
   linked_service_name_snapshot: string | null;
 }
 
-export interface ServiceRequestClientSubmissionListRow {
+interface ServiceRequestClientLinkedTicketFields {
+  ticket_status_id?: string | null;
+  ticket_status_name?: string | null;
+  ticket_status_is_closed?: boolean | null;
+  ticket_updated_at?: Date | string | null;
+  can_view_ticket_link?: boolean;
+}
+
+export interface ServiceRequestClientSubmissionListRow extends ServiceRequestClientLinkedTicketFields {
   submission_id: string;
   request_name?: string;
   execution_status?: ServiceRequestSubmissionExecutionStatus;
@@ -49,7 +64,8 @@ export interface ServiceRequestClientSubmissionListRow {
  * execution id, raw error text, definition/version ids and numbers) are
  * deliberately absent so a portal page cannot render them.
  */
-export interface ServiceRequestClientSubmissionDetail {
+export interface ServiceRequestClientSubmissionDetail extends ServiceRequestClientLinkedTicketFields {
+  requester_name?: string | null;
   submission_id: string;
   request_name?: string;
   submitted_payload?: Record<string, unknown>;
@@ -405,18 +421,14 @@ export async function listClientServiceRequestSubmissions(
 ): Promise<ServiceRequestClientSubmissionListRow[]> {
   const db = tenantDb(knex, tenant);
   const query = db.table('service_request_submissions as submission');
-  db.tenantJoin(query, 'tickets as ticket', 'ticket.ticket_id', 'submission.created_ticket_id', {
-    type: 'left',
-    rootTenantColumn: 'submission.tenant',
-  });
-  const authorizedRows = await selectReadableServiceRequests(knex, readScope, query, {
+  joinServiceRequestLinkedTicket(db, query);
+  const authorizedRows = await selectReadableServiceRequests<ServiceRequestAuthorizationRow & LinkedTicketActivity>(knex, readScope, query, {
     columns: [
       'submission.submission_id',
       'submission.request_name',
       'submission.execution_status',
       'submission.created_at as submitted_at',
-      'submission.created_ticket_id',
-      'ticket.ticket_number',
+      ...linkedTicketColumns,
       'submission.client_id',
       'submission.contact_id',
       'submission.requester_user_id',
@@ -425,7 +437,13 @@ export async function listClientServiceRequestSubmissions(
     newestFirst: true,
   });
 
-  return authorizedRows.map((row) => {
+  const ticketIds = [...new Set(authorizedRows.flatMap(row =>
+    typeof row.created_ticket_id === 'string' ? [row.created_ticket_id] : []))];
+  const visibleTicketIds = readScope.subject?.userId
+    ? await readablePortalTicketLinkIds(knex, tenant, readScope.subject.userId, ticketIds)
+    : new Set<string>();
+  const rows = await withLatestPublicReplyTimes(knex, tenant, authorizedRows);
+  return rows.map((row) => {
     const {
       client_id: _clientId,
       contact_id: _contactId,
@@ -433,7 +451,11 @@ export async function listClientServiceRequestSubmissions(
       submitted_by_user_id: _submittedByUserId,
       ...dto
     } = row;
-    return dto as unknown as ServiceRequestClientSubmissionListRow;
+    const projected = dto as unknown as ServiceRequestClientSubmissionListRow;
+    return {
+      ...projected,
+      ...(projected.created_ticket_id && { can_view_ticket_link: visibleTicketIds.has(projected.created_ticket_id) }),
+    };
   });
 }
 
@@ -540,9 +562,13 @@ export async function getClientServiceRequestSubmissionDetail(
   db.tenantJoin(query, 'service_request_definition_versions as version', 'version.version_id', 'submission.definition_version_id', {
     rootTenantColumn: 'submission.tenant',
   });
-  db.tenantJoin(query, 'tickets as ticket', 'ticket.ticket_id', 'submission.created_ticket_id', {
-    type: 'left',
-    rootTenantColumn: 'submission.tenant',
+  joinServiceRequestLinkedTicket(db, query);
+  db.tenantJoin(query, 'contacts as requester_contact', 'requester_contact.contact_name_id', 'submission.contact_id', {
+    type: 'left', rootTenantColumn: 'submission.tenant',
+    on: join => join.andOn('requester_contact.client_id', '=', 'submission.client_id'),
+  });
+  db.tenantJoin(query, 'users as requester', 'requester.user_id', 'submission.requester_user_id', {
+    type: 'left', rootTenantColumn: 'submission.tenant',
   });
   query.where({
     'submission.submission_id': submissionId,
@@ -568,8 +594,10 @@ export async function getClientServiceRequestSubmissionDetail(
       'submission.requester_user_id',
       'submission.submitted_by_user_id',
       'submission.execution_status',
-      'submission.created_ticket_id',
-      'ticket.ticket_number',
+      ...linkedTicketColumns,
+      'requester_contact.full_name as requester_contact_name',
+      'requester.first_name as requester_first_name',
+      'requester.last_name as requester_last_name',
       'submission.created_at as submitted_at',
       'version.form_schema_snapshot',
     ],
@@ -588,8 +616,13 @@ export async function getClientServiceRequestSubmissionDetail(
           return field?.type !== 'file-upload' && typeof key === 'string' && isSubmissionAnswerHidden(key, redactions) ? [key] : [];
         })
         : [];
+      const { requester_contact_name, requester_first_name, requester_last_name, ...submission } = row;
+      const userName = [requester_first_name, requester_last_name].filter(name => typeof name === 'string').join(' ').trim();
       return {
-        ...row,
+        ...submission,
+        requester_name: typeof requester_contact_name === 'string' && requester_contact_name.trim()
+          ? requester_contact_name.trim()
+          : userName || null,
         audit_actor_name: true,
         audit_events: true,
         lookup_labels: true,
@@ -642,12 +675,16 @@ export async function getClientServiceRequestSubmissionDetail(
     requester_user_id?: string | null;
     submitted_by_user_id?: string | null;
   };
+  const [linkedRow] = await withLatestPublicReplyTimes(knex, tenant, [clientRow]);
   const requester = {
     clientId: rowClientId ?? readScope.contactVisibility?.clientId ?? '',
     contactId: submissionContactId,
   };
   return {
-    ...clientRow,
+    ...linkedRow,
+    ...(clientRow.created_ticket_id && readScope.subject?.userId && {
+      can_view_ticket_link: await canOpenTicketInPortalTicketsSurface(knex, tenant, readScope.subject.userId, clientRow.created_ticket_id),
+    }),
     ...(withheldSnapshot ? await presentAnswersWithoutSnapshot(
       knex, tenant, withheldSnapshot, clientRow.submitted_payload, requester, showLookupLabels,
     ) : showLookupLabels && {

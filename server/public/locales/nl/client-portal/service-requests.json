@@ -49,7 +49,8 @@
       "submitted": "Ingediend",
       "status": "Status",
       "details": "Details",
-      "ticket": "Ticket"
+      "ticket": "Ticket",
+      "lastUpdated": "Laatst bijgewerkt"
     },
     "view": "Bekijken",
     "unknownDate": "Onbekend",
@@ -61,7 +62,8 @@
       "awaiting_payment": "Wacht op betaling",
       "unpaid": "Niet betaald"
     },
-    "noTicket": "Geen ticket"
+    "noTicket": "Geen ticket",
+    "unknownTicketStatus": "Status niet beschikbaar"
   },
   "submissionDetail": {
     "statusSection": "Status",
@@ -83,7 +85,16 @@
       "service_request_submission_payment_not_completed": "Betaling is niet voltooid"
     },
     "unnamedAttachment": "Bijlage",
-    "lookupUnavailable": "(niet meer beschikbaar)"
+    "lookupUnavailable": "(niet meer beschikbaar)",
+    "requester": "Aangevraagd door {{name}}",
+    "lastUpdated": "Laatst bijgewerkt op {{date}}",
+    "conversationTitle": "Gesprek",
+    "conversationEmpty": "Nog geen updates.",
+    "conversationUnavailable": "Het gesprek bij deze aanvraag is niet beschikbaar.",
+    "replyEmpty": "Voer een reactie in.",
+    "replyFailed": "Uw reactie kon niet worden geplaatst.",
+    "refreshFailed": "Het gesprek kon niet worden vernieuwd.",
+    "conversationAttachments": "Bijlagen bij het gesprek"
   },
   "recent": {
     "title": "Uw recente verzoeken",

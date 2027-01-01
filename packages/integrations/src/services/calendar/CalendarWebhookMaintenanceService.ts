@@ -1,3 +1,4 @@
+import { MicrosoftCalendarRefreshError } from '@alga-psa/shared/services/email/microsoftOAuthErrors';
 // LEVERAGE: friction calendar-sync-duplicate-copies — stale copy of
 // ee/packages/calendar/src/lib/services/calendar (and utils/calendar). The live
 // path is @alga-psa/ee-calendar; the recurring-series import fix landed there
@@ -213,7 +214,7 @@ export class CalendarWebhookMaintenanceService {
         // Update provider status on success
         await this.updateProviderStatus(config.id, config.tenant, {
           status: 'connected',
-          errorMessage: null
+          errorMessage: adapter.getProviderStatusWarning() ?? null
         });
 
         // Emit PostHog event (EE only)
@@ -238,7 +239,7 @@ export class CalendarWebhookMaintenanceService {
         };
       } catch (error: any) {
         // Check for 404 ResourceNotFound
-        if (this.isResourceNotFoundError(error)) {
+        if (!(error instanceof MicrosoftCalendarRefreshError) && this.isResourceNotFoundError(error)) {
           logger.warn(`Subscription not found (404) for ${config.id}, attempting to recreate`);
           return await this.recreateSubscription(adapter, config);
         }
@@ -264,7 +265,9 @@ export class CalendarWebhookMaintenanceService {
       if (consecutiveFailures >= 3) {
         await this.updateProviderStatus(config.id, config.tenant, {
           status: 'error',
-          errorMessage: `Webhook renewal failed ${consecutiveFailures} times: ${error.message}`
+          errorMessage: error instanceof MicrosoftCalendarRefreshError
+            ? error.message
+            : `Webhook renewal failed ${consecutiveFailures} times: ${error.message}`
         });
       }
 
@@ -322,7 +325,7 @@ export class CalendarWebhookMaintenanceService {
       // Update provider status on success
       await this.updateProviderStatus(config.id, config.tenant, {
         status: 'connected',
-        errorMessage: null
+        errorMessage: adapter.getProviderStatusWarning() ?? null
       });
 
       // Emit PostHog event (EE only)
