@@ -31,6 +31,8 @@ Destinations in the table are **T** for `algapay_transaction_identities.metadata
 | M applyDisputeResolved 2318/2368 | H | `transaction_id` | Provider resolution transaction | Audit only in H. S3 reads the discrepancy transaction columns | history inventory, discrepancy transaction cases |
 | M reconcileSnapshotReversal 2609 via applyReversalCorrection | T, P, B | `reversal_id` | Provider return reference | Return deduplication and billing consistency only | history and posting inventories, snapshot return |
 
+[externalRefundHold.ts](externalRefundHold.ts) adds two values the quote reader does not match on. M writes `legacy_refund_command_id` to T `metadata` when an unacknowledged refund command provisionally claims a refund. M also writes review rows of kind `other` with dedupe key `external_refund:<transaction_id>`.
+
 Historical aliases include `refund_id` on applied T and P and `algapay_refund_id` on failures. B's optional `reversed_payment_id` requires `reversedPaymentRowId`, which M never supplies. Connection and delegation metadata scope and validate the posting. Attempt IDs, notes, payout IDs and reference strings cannot introduce ownership.
 
 ### Other persisted links
@@ -67,3 +69,5 @@ Other coordination writers can preserve or override a hold. None of these named 
 | Guard 1474, 1636, 1705, 1844–1860, 2051, 2167 | `unfinalize_revocation_pending`, `authority_expired`, `remote_already_settled`, `collection_pending`, `connection_unavailable` | Revocation, expired authority, terminal remote state, collection or connectivity | Pending action and delegation state | Separate coordination repair | blocked policy |
 | [Mutation handlers](delegationMutationHandlers.ts) 235–356, 483–543, 687–749 via blockedReasonOverride | `active_collection_attempt`, `remote_already_settled`, `remote_already_withdrawn`, `amend_below_paid`, `authority_expired`, `renewal_remote_balance_changed`, sanitized provider code or `amend_conflict`, `withdraw_conflict`, `renew_conflict` | Amend, withdraw or renew conflicts | Remote request patch | Separate coordination repair | blocked policy and unknown reason |
 | [Delegation actions](../../actions/algapayDelegationActions.ts) 509, 1026–1167 | null, `active_attempt_reservation`, `authority_expired`, `connection_unavailable` | Clear or retain pending action after delegation reconciliation | Updated coordination and mismatch history | Clear state evaluated independently, named blockers require coordination repair | null and blocked policy |
+
+An unresolved `external_refund:` review row holds collection for its invoice, read directly from the discrepancy table and independent of `coordination_state`. Staff resolution releases it. It adds no coordination hold reason.

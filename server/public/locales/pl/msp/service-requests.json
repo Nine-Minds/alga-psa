@@ -339,7 +339,9 @@
         "pending": "Oczekuje",
         "succeeded": "Zakończone",
         "failed": "Nieudane",
-        "cancelled": "Anulowane"
+        "cancelled": "Anulowane",
+        "awaiting_payment": "Oczekuje na płatność",
+        "unpaid": "Nieopłacone"
       },
       "requesterUser": "Zgłaszający użytkownik",
       "client": "Klient",
@@ -371,7 +373,9 @@
         "service_request_submission_cancelled": "Zgłoszenie anulowane",
         "service_request_submission_mapping_applied": "Zastosowano mapowanie odpowiedzi",
         "service_request_submission_mapping_field_applied": "Zaktualizowano zmapowane pole",
-        "service_request_submission_mapping_field_failed": "Zmapowane pole nie powiodło się"
+        "service_request_submission_mapping_field_failed": "Zmapowane pole nie powiodło się",
+        "service_request_submission_awaiting_payment": "Oczekuje na płatność",
+        "service_request_submission_payment_not_completed": "Płatność nie została ukończona"
       },
       "mapping": {
         "title": "Mapowanie odpowiedzi",
@@ -1026,6 +1030,11 @@
     "failedTitle": "Zgłoszenie zapisane, ale przetwarzanie nie powiodło się",
     "failedBody": "Zgłoszenie zostało zapisane, ale jego przetwarzanie nie powiodło się. Powód znajdziesz w szczegółach przesłania zgłoszenia.",
     "pendingTitle": "Zgłoszenie zapisane",
-    "pendingBody": "Zgłoszenie zostało zapisane i jest nadal przetwarzane."
+    "pendingBody": "Zgłoszenie zostało zapisane i jest nadal przetwarzane.",
+    "awaitingPaymentTitle": "Zgłoszenie zapisane, oczekuje na płatność",
+    "awaitingPaymentBody": "Zamówienie zostanie ukończone dopiero po opłaceniu przez klienta i wydaniu licencji.",
+    "unpaidTitle": "Zgłoszenie zapisane, nieopłacone",
+    "unpaidBody": "Proces płatności zakończył się bez zapłaty. Zgłoszenie można wysłać ponownie.",
+    "cancelledTitle": "To zgłoszenie zostało anulowane"
   }
 }

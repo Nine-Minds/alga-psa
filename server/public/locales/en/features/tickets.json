@@ -285,6 +285,7 @@
     "matchMode": "Match",
     "excludingLabel": "Excluding {{label}}",
     "droppedFromLink": "Some filters in this link are not valid and were ignored.",
+    "invalidReportLink": "This report link is invalid. Open the report to get a new link.",
     "clearFilters": "Clear filters",
     "location": "Location",
     "requesterLocation": "Requester location"
@@ -726,6 +727,19 @@
   },
   "dashboard": {
     "title": "Ticketing dashboard",
+    "stats": {
+      "title": "Ticket stats",
+      "open": "Open",
+      "unassigned": "Unassigned",
+      "slaAtRisk": "SLA at risk",
+      "slaBreached": "SLA breached",
+      "awaitingCustomer": "Awaiting customer",
+      "clear": "Clear {{filter}} filter",
+      "loading": "Loading ticket counts…",
+      "unavailable": "Ticket counts are unavailable for this view.",
+      "reports": "Reports",
+      "reportFilter": "Report filter applied"
+    },
     "addTicket": "New ticket",
     "shareTooltip": "Print, import and export",
     "exportCsv": "Export CSV",

@@ -34,6 +34,9 @@ vi.mock('@alga-psa/auth', async () => {
   return { ...createAuthModuleMock(), withAuth, hasPermission: async () => true, localizeActionError: async <T>(result: T) => result };
 });
 vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: vi.fn(async () => true) }));
+// Workflow time entry asks for ticket permissions here. The real check resolves roles through `runWithTenant`,
+// which the db mock above turns into a pass-through.
+vi.mock('@alga-psa/authorization/rbac', () => ({ hasPermission: vi.fn(async () => true) }));
 vi.mock('@alga-psa/authorization/clientScopeAuthorization', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@alga-psa/authorization/clientScopeAuthorization')>()),
   createClientScopeContext: async () => ({ permits: async () => true }),
