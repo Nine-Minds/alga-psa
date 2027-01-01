@@ -45,8 +45,36 @@ export interface TenantFirstMatchingJoinOptions {
 // `db.table<Row>(...)` or knex object-form selects (`.select({ col: 'a.col' })`).
 type DynamicTenantRow = any;
 
+/** What `knex(name)` returns for a table declared in `Knex.Tables`. */
+export type TenantTableBuilder<TName extends Knex.TableNames> = Knex.QueryBuilder<
+  Knex.TableType<TName>,
+  Knex.ResolveTableType<Knex.TableType<TName>>[]
+>;
+
+/**
+ * The builder `tenantDb(...).table(name)` returns for a table name type: the declared, typed builder when `name`
+ * is a table in knex's `Tables` (see `@alga-psa/types` `documentKnexTables`), otherwise the dynamic builder.
+ * A package that wraps `tenantDb(...).table(name)` in its own helper types that helper as
+ * `<T extends string>(..., table: T): TenantTable<T>` so the wrapper inherits the declared table types.
+ */
+export type TenantTable<TName extends string> = string extends TName
+  ? Knex.QueryBuilder<DynamicTenantRow, DynamicTenantRow[]>
+  : [TName] extends [Knex.TableNames]
+    ? IsUnion<TName> extends true
+      ? Knex.QueryBuilder<DynamicTenantRow, DynamicTenantRow[]>
+      : TenantTableBuilder<TName>
+    : Knex.QueryBuilder<DynamicTenantRow, DynamicTenantRow[]>;
+// A generic writer that takes its table name as data (a migration applier) names a union, not one table: it stays dynamic.
+type IsUnion<T, U = T> = T extends unknown ? ([U] extends [T] ? false : true) : never;
+
 export interface TenantDb {
   readonly tenant: string;
+  /**
+   * A bare table name that is declared in knex's `Tables` (see `@alga-psa/types` `documentKnexTables`) yields a
+   * builder typed by that declaration, exactly as `knex('documents')` does; any other expression (aliases,
+   * undeclared tables) stays the dynamic builder below.
+   */
+  table<TName extends string>(tableName: TName): TenantTable<TName>;
   table<Row extends object = DynamicTenantRow>(tableExpression: string): Knex.QueryBuilder<Row, Row[]>;
   parentScopedTable<Row extends object = DynamicTenantRow>(tableExpression: string): Knex.QueryBuilder<Row, Row[]>;
   insertParentScoped<Row extends object = DynamicTenantRow>(
@@ -260,6 +288,8 @@ export function tenantDb(conn: Knex | Knex.Transaction, tenantInput: string | nu
     });
   }
 
+  function table<TName extends string>(tableName: TName): TenantTable<TName>;
+  function table<Row extends object = DynamicTenantRow>(tableExpression: string): Knex.QueryBuilder<Row, Row[]>;
   function table<Row extends object = DynamicTenantRow>(
     tableExpression: string
   ): Knex.QueryBuilder<Row, Row[]> {

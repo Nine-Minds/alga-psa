@@ -3,7 +3,7 @@
  * audience column or the complete `audienceColumns()` pair, never one column alone.
  */
 import type { Knex } from 'knex';
-import { audienceColumns } from '@shared/lib/documentCreationAudience';
+import { audienceColumns } from '@alga-psa/types';
 import Document from './document';
 
 declare const trx: Knex.Transaction;

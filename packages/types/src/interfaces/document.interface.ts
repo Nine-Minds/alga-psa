@@ -1,10 +1,18 @@
+import type { Knex } from "knex";
 import { TenantEntity } from ".";
 
 /** Who may read a document or folder; see shared/lib/contentAudience.ts (same three values). */
 export type DocumentContentAudience = 'requester' | 'shared_it' | 'organization_private';
 
-/** Type-only brand: only `audienceColumns()` (below) produces this. */
-export declare const audienceColumnsBrand: unique symbol;
+/**
+ * Type-only brands on the column VALUES: only `audienceColumns()` (below) mints them. The brand sits on the
+ * value, not on a sibling key, so a hand-written `is_client_visible: true` placed after `...audienceColumns(x)`
+ * replaces a branded value with a plain one and no longer compiles. Both brands are assignable to the plain
+ * `DocumentContentAudience` / `boolean`, so reads are unaffected.
+ */
+export declare const audienceValueBrand: unique symbol;
+export type BrandedAudience = DocumentContentAudience & { readonly [audienceValueBrand]: 'audience' };
+export type BrandedClientVisible = boolean & { readonly [audienceValueBrand]: 'is_client_visible' };
 
 /**
  * The stored `{ audience, is_client_visible }` pair. It is minted by one helper from one audience, so the
@@ -12,9 +20,8 @@ export declare const audienceColumnsBrand: unique symbol;
  * two columns (`DocumentInsert`, `DocumentFolderInsert`, ...) makes writing either one by hand a compile error.
  */
 export interface AudienceColumns {
-    readonly audience: DocumentContentAudience;
-    readonly is_client_visible: boolean;
-    readonly [audienceColumnsBrand]: true;
+    readonly audience: BrandedAudience;
+    readonly is_client_visible: BrandedClientVisible;
 }
 
 /**
@@ -28,7 +35,7 @@ export interface AudienceColumns {
  * without depending on `@alga-psa/shared`; `shared/lib/documentCreationAudience` re-exports it.
  */
 export function audienceColumns(audience: DocumentContentAudience): AudienceColumns {
-    return { audience, is_client_visible: audience === 'requester' } as AudienceColumns;
+    return { audience, is_client_visible: audience === 'requester' } as unknown as AudienceColumns;
 }
 
 /**
@@ -162,8 +169,18 @@ export interface IDocumentContent extends TenantEntity {
 /** The two audience columns are written only through `AudienceColumns`. */
 export type WithoutAudienceColumns<T> = Omit<T, 'audience' | 'is_client_visible'>;
 export type DocumentInput = WithoutAudienceColumns<Omit<IDocument, 'document_id'>>;
-/** A document row as written: every other column, plus the audience pair from `audienceColumns()`. */
-export type DocumentInsert = WithoutAudienceColumns<IDocument> & AudienceColumns;
+/**
+ * A document row as written: the NOT NULL columns without a database default are required, every other column
+ * is optional (`type_id`, `order_number`, ... default or accept NULL), plus the audience pair from `audienceColumns()`.
+ */
+export type DocumentRequiredInsertKeys = 'tenant' | 'document_name' | 'user_id' | 'created_by';
+/** `documents.content`: inline text for a document with no stored file. It is written, but `IDocument` does not list it. */
+export type InlineContentColumn = { content?: string | null };
+type DocumentWriteColumns = WriteColumns<WithoutAudienceColumns<IDocument>>;
+export type DocumentInsert = Pick<DocumentWriteColumns, DocumentRequiredInsertKeys> &
+  Partial<Omit<DocumentWriteColumns, DocumentRequiredInsertKeys>> &
+  InlineContentColumn &
+  AudienceColumns;
 /**
  * An update writes either no audience column or the complete branded pair (`...audienceColumns(a)`). A bare
  * `Partial<AudienceColumns>` would let `{ is_client_visible: true }` through (Partial drops the brand), so the
@@ -171,7 +188,18 @@ export type DocumentInsert = WithoutAudienceColumns<IDocument> & AudienceColumns
  */
 export type NoAudienceColumns = { audience?: never; is_client_visible?: never };
 export type AudienceColumnsOrNone = AudienceColumns | NoAudienceColumns;
-export type DocumentUpdate = Partial<WithoutAudienceColumns<IDocument>> & AudienceColumnsOrNone;
+/**
+ * What the database accepts for a non-audience column on write, which is wider than the row read back: an
+ * optional column may be cleared with `null`, and a timestamp may be a `Date`, an ISO string or a SQL expression
+ * (`trx.fn.now()`). The audience pair is excluded from this mapping and is never widened.
+ */
+export type WriteColumns<T> = {
+  [K in keyof T]: (undefined extends T[K] ? T[K] | null : T[K]) | ([Extract<T[K], Date>] extends [never] ? never : string | Knex.Raw);
+};
+export type UpdateColumns<T> = Partial<WriteColumns<T>>;
+export type DocumentUpdate = UpdateColumns<WithoutAudienceColumns<IDocument>> & InlineContentColumn & AudienceColumnsOrNone;
+/** A `DocumentInsert` that also carries the columns `IDocument` requires and a writer supplies (`document_id` is optional on insert: it has a database default), for a writer that hands the new row on as an `IDocument`. */
+export type InsertedDocument = DocumentInsert & Pick<IDocument, 'document_id' | 'type_id' | 'order_number'>;
 export type DocumentContentInput = Omit<IDocumentContent, 'id'>;
 
 // Input type for updating document content
@@ -197,11 +225,18 @@ export interface IDocumentFolder extends TenantEntity {
   entity_id?: string | null;
   entity_type?: string | null;
   /** Derived from `audience` (`=== 'requester'`); read-only so no writer sets it by hand. */
-  readonly is_client_visible?: boolean;
-  readonly audience?: DocumentContentAudience;
+  readonly is_client_visible: boolean;
+  readonly audience: DocumentContentAudience;
 }
 
-export type DocumentFolderInsert = WithoutAudienceColumns<IDocumentFolder> & AudienceColumns;
+export type DocumentFolderRequiredInsertKeys = 'tenant' | 'folder_path' | 'folder_name';
+type DocumentFolderWriteColumns = WriteColumns<WithoutAudienceColumns<IDocumentFolder>>;
+/** A folder row as written: path and name required (`folder_id` has a database default; `parent_folder_id` and the owner default to NULL), plus the audience pair. */
+export type DocumentFolderInsert = Pick<DocumentFolderWriteColumns, DocumentFolderRequiredInsertKeys> &
+  Partial<Omit<DocumentFolderWriteColumns, DocumentFolderRequiredInsertKeys>> &
+  AudienceColumns;
+/** A folder update writes either no audience column or the complete branded pair, like `DocumentUpdate`. */
+export type DocumentFolderUpdate = UpdateColumns<WithoutAudienceColumns<IDocumentFolder>> & AudienceColumnsOrNone;
 
 export interface IFolderNode {
   path: string;
