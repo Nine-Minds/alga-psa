@@ -17,6 +17,7 @@ import { deleteInvoiceWithKnex, finalizeInvoiceWithKnex, unfinalizeInvoice } fro
 import { FinancialService } from '../../lib/api/services/FinancialService';
 import { InvoiceService } from '../../lib/api/services/InvoiceService';
 import { handleApiError } from '../../lib/api/middleware/apiMiddleware';
+import { ApiFinancialController } from '../../lib/api/controllers/ApiFinancialController';
 import {
   bulkApplyCredit, expectRefundNoteProtected, expectReopenRefused, expectTransactionEditsRefused, expectVoidRefused,
   linkedRecordServices,
@@ -1623,6 +1624,146 @@ describe('T002 linked AlgaPay corrections refuse generic mutation (issued credit
     }
     await expect(financial.update(randomUUID(), { amount: 1 } as any, ctx))
       .rejects.toThrow('Resource not found or permission denied');
+  });
+
+  const forgedRefusal = /restoration of an AlgaPay refund credit draw/;
+
+  /** Refused with a 409 that leaves every financial record and the audit log alone. */
+  async function expectRefused(f: Fixture, call: () => Promise<unknown>, reason = forgedRefusal) {
+    const books = async () => [
+      await tenantBooks(context.db, f.tenant),
+      await f.db.table('audit_logs').orderBy('audit_id'),
+    ];
+    const before = await books();
+    const error: any = await call().then(() => null, (failure) => failure);
+    expect(error?.message).toMatch(reason);
+    expect(handleApiError(error).status).toBe(409);
+    expect(await books()).toEqual(before);
+  }
+
+  /** Refund credit drawn onto a target invoice and onto a control, with the target's forged restoration. */
+  async function forgeryFixture() {
+    const { f, issued } = await issuedFixture();
+    const target = await drawnInvoice(f, 3000);
+    const control = await drawnInvoice(f, 1500);
+    const application = await f.db.table('transactions')
+      .where({ invoice_id: target, type: 'credit_application' }).first();
+    const forged = {
+      tenant: f.tenant, client_id: f.client.client_id, invoice_id: target, amount: 3000, balance_after: 0,
+      type: 'credit_adjustment', status: 'completed', metadata: { reversal_of: application.transaction_id },
+    };
+    return { f, issued, target, control, forged, ...linkedRecordServices(context.db, f.tenant, f.actor) };
+  }
+
+  /** A normal void restores exactly the target's own draw, once. */
+  async function expectOwnDrawRestoredOnce(f: Fixture, target: string, control: string) {
+    expect(await available(f)).toBe(500);
+    const untouched = await invoiceBooks(f, control);
+
+    expect(await voidInvoice(target, 'T002 void')).toEqual({ success: true });
+    expect(await available(f)).toBe(3500);
+    expect((await restorations(f, target)).map(row => Number(row.amount))).toEqual([3000]);
+
+    await voidInvoice(target, 'T002 repeat');
+    await context.db.transaction(trx =>
+      reverseCreditApplicationsForInvoice(trx, f.tenant, target, f.actor, 'T002 replay'));
+    expect(await available(f)).toBe(3500);
+    expect(await restorations(f, target)).toHaveLength(1);
+    expect(await invoiceBooks(f, control)).toEqual(untouched);
+  }
+
+  it('refuses to create a forged restoration of a linked draw through any create path', async () => {
+    const { f, issued, target, control, forged, financial, ctx } = await forgeryFixture();
+    const controller = new ApiFinancialController();
+    (controller as any).financialService = financial;
+    let body: unknown;
+    vi.spyOn(controller as any, 'authenticate').mockResolvedValue({ context: ctx, json: async () => body });
+    vi.spyOn(controller as any, 'checkPermission').mockResolvedValue(undefined);
+
+    // Readers do not all filter on invoice or status, so neither narrows the rule.
+    for (const variant of [
+      forged,
+      { ...forged, status: 'pending' },
+      { ...forged, status: 'failed' },
+      { ...forged, invoice_id: control },
+      { ...forged, invoice_id: undefined },
+    ]) {
+      await expectRefused(f, () => financial.createTransaction(variant as any, ctx));
+      await expectRefused(f, () => financial.create(variant as any, ctx));
+    }
+
+    // `POST /financial/invoices/[id]/items` is served by the controller's `create()`.
+    body = forged;
+    const before = await tenantBooks(context.db, f.tenant);
+    const response = await controller.create()({} as any);
+    expect(response.status).toBe(409);
+    expect(await tenantBooks(context.db, f.tenant)).toEqual(before);
+
+    for (const type of ['payment', 'partial_payment', 'credit_application']) {
+      await expectRefused(f, () => financial.create(
+        { ...forged, type, invoice_id: issued.creditNoteInvoiceId, metadata: undefined } as any, ctx),
+      /records an AlgaPay refund correction/);
+    }
+
+    await expectOwnDrawRestoredOnce(f, target, control);
+  });
+
+  it('refuses to edit an ordinary row into a forged restoration, in one step or several', async () => {
+    const { f, target, control, forged, financial, ctx } = await forgeryFixture();
+    const patch: Record<string, Record<string, unknown>> = {
+      type: { type: forged.type },
+      invoice_id: { invoice_id: target },
+      metadata: { metadata: forged.metadata },
+    };
+    const ordinaryRow = async () => (await financial.create(
+      { client_id: f.client.client_id, type: 'service_adjustment', amount: 3000, status: 'completed' } as any, ctx,
+    )).transaction_id;
+    const edit = (id: string, data: Record<string, unknown>) => () => financial.update(id, data as any, ctx);
+
+    const single = await ordinaryRow();
+    await expectRefused(f, edit(single, { ...patch.type, ...patch.invoice_id, ...patch.metadata }));
+    await financial.delete(single, ctx);
+
+    for (const order of [
+      ['type', 'invoice_id', 'metadata'], ['type', 'metadata', 'invoice_id'],
+      ['invoice_id', 'type', 'metadata'], ['invoice_id', 'metadata', 'type'],
+      ['metadata', 'type', 'invoice_id'], ['metadata', 'invoice_id', 'type'],
+    ]) {
+      const id = await ordinaryRow();
+      // The step that completes the `credit_adjustment` and `reversal_of` pair is the refused one.
+      const completing = Math.max(order.indexOf('type'), order.indexOf('metadata'));
+      for (const [step, field] of order.entries()) {
+        if (step === completing) await expectRefused(f, edit(id, patch[field]));
+        else await edit(id, patch[field])();
+      }
+      await financial.delete(id, ctx);
+    }
+
+    await expectOwnDrawRestoredOnce(f, target, control);
+  });
+
+  it('still creates and edits adjustments that restore no linked draw', async () => {
+    const { f, forged, financial, ctx } = await forgeryFixture();
+    const invoiceId = await targetInvoice(f, f.originalProfile.billing_profile_id, currency);
+    const ordinary = await financial.create(
+      { ...forged, invoice_id: invoiceId, type: 'credit_application', metadata: undefined } as any, ctx);
+
+    for (const metadata of [
+      undefined, { note: 'no link' }, { reversal_of: ordinary.transaction_id },
+      { reversal_of: randomUUID() }, { reversal_of: 'INV-12' },
+    ]) {
+      const row = { ...forged, invoice_id: invoiceId, metadata };
+      const created = [
+        ((await financial.createTransaction(row as any, ctx)).data as any).transaction_id,
+        (await financial.create(row as any, ctx)).transaction_id,
+      ];
+      for (const id of created) {
+        expect(await financial.update(id, { amount: 250 } as any, ctx)).toMatchObject({ transaction_id: id });
+        await financial.update(id, { type: 'credit_adjustment', invoice_id: invoiceId, metadata } as any, ctx);
+      }
+    }
+    expect(await f.db.table('transactions').where({ invoice_id: invoiceId, type: 'credit_adjustment' }))
+      .toHaveLength(10);
   });
 
   it('has the database reject direct writes that would break the refund origin', async () => {

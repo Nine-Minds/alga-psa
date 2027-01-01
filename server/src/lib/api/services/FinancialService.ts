@@ -17,7 +17,13 @@
  */
 
 import type { Knex } from 'knex';
-import { assertNotLinkedRefundNote, isLinkedAdjustmentTransaction, LINKED_TRANSACTION_MESSAGE } from '@alga-psa/billing/lib/algapayLinkedRecords';
+import {
+  assertNotLinkedRefundNote,
+  isLinkedAdjustmentTransaction,
+  LINKED_RESTORATION_MESSAGE,
+  LINKED_TRANSACTION_MESSAGE,
+  restoresLinkedCreditApplication,
+} from '@alga-psa/billing/lib/algapayLinkedRecords';
 import { hasApiContextPermission } from '../middleware/apiContextPermission';
 import { BaseService, ServiceContext, ListResult, tenantDb } from '@alga-psa/db';
 import { resolveReportClientScope } from '@alga-psa/reporting/lib/reports/clientScope';
@@ -416,9 +422,7 @@ export class FinancialService extends BaseService<ITransaction> {
     const { knex } = await this.getKnex();
     
     return withTransaction(knex, async (trx) => {
-      if (data.invoice_id && INVOICE_SETTLEMENT_TYPES.has(data.type)) {
-        await assertNotLinkedRefundNote(trx, context.tenant, data.invoice_id);
-      }
+      await this.assertCreatableTransaction(trx, context.tenant, data);
 
       // Calculate balance after transaction
       const lastTransaction = await tenantDb(trx, context.tenant).table('transactions')
@@ -462,18 +466,37 @@ export class FinancialService extends BaseService<ITransaction> {
   }
 
   /**
+   * Generic create. Replaces BaseService.create so it refuses the same rows as
+   * createTransaction.
+   */
+  async create(data: Partial<ITransaction>, context: ServiceContext): Promise<ITransaction> {
+    return this.mutationTransaction(context, async (trx) => {
+      await this.assertCreatableTransaction(trx, context.tenant, data);
+      const [result] = await this.buildTenantScopedQuery(trx, context)
+        .insert(await this.addCreateAuditFields(trx, data, context))
+        .returning('*');
+      return result as ITransaction;
+    });
+  }
+
+  /**
    * Generic edit. Replaces BaseService.update so the checks and the write share
-   * one transaction. It also refuses to turn a row into what createTransaction
-   * refuses to write.
+   * one transaction. It also refuses to turn a row into what the create paths
+   * refuse to write.
    */
   async update(id: string, data: Partial<ITransaction>, context: ServiceContext): Promise<ITransaction> {
     return this.mutationTransaction(context, async (trx) => {
       const existing = await this.lockUnlinkedTransaction(trx, context.tenant, id, data.invoice_id);
-      if (existing && (data.type || data.invoice_id)) {
-        const next = { ...existing, ...data };
-        if (next.invoice_id && INVOICE_SETTLEMENT_TYPES.has(next.type)) {
+      if (existing) {
+        // Knex leaves a column alone when its patch value is undefined.
+        const next = {
+          ...existing,
+          ...Object.fromEntries(Object.entries(data).filter(([, value]) => value !== undefined)),
+        };
+        if ((data.type || data.invoice_id) && next.invoice_id && INVOICE_SETTLEMENT_TYPES.has(next.type)) {
           await assertNotLinkedRefundNote(trx, context.tenant, next.invoice_id);
         }
+        await this.assertNotForgedRestoration(trx, context.tenant, next);
       }
 
       const [result] = await this.buildTenantScopedQuery(trx, context)
@@ -493,6 +516,29 @@ export class FinancialService extends BaseService<ITransaction> {
       await this.lockUnlinkedTransaction(trx, context.tenant, id);
       await this.buildTenantScopedQuery(trx, context).where(this.primaryKey, id).delete();
     });
+  }
+
+  /** What no create path may write. */
+  private async assertCreatableTransaction(
+    trx: Knex.Transaction,
+    tenant: string,
+    row: Partial<ITransaction>
+  ): Promise<void> {
+    if (row.invoice_id && row.type && INVOICE_SETTLEMENT_TYPES.has(row.type)) {
+      await assertNotLinkedRefundNote(trx, tenant, row.invoice_id);
+    }
+    await this.assertNotForgedRestoration(trx, tenant, row);
+  }
+
+  /** A forged restoration would make a void skip the real one. */
+  private async assertNotForgedRestoration(
+    trx: Knex.Transaction,
+    tenant: string,
+    row: Partial<ITransaction>
+  ): Promise<void> {
+    if (await restoresLinkedCreditApplication(trx, tenant, row)) {
+      throw new ConflictError(LINKED_RESTORATION_MESSAGE);
+    }
   }
 
   /**

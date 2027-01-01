@@ -39,6 +39,9 @@ export const LINKED_PAYMENT_MESSAGE =
 export const LINKED_TRANSACTION_MESSAGE =
   'This transaction belongs to an AlgaPay refund correction and cannot be edited, deleted, approved, rejected or reversed.';
 
+export const LINKED_RESTORATION_MESSAGE =
+  'A restoration of an AlgaPay refund credit draw cannot be recorded through transaction create or edit.';
+
 async function findRefundNoteKind(
   conn: Knex | Knex.Transaction,
   tenant: string,
@@ -182,6 +185,30 @@ interface LinkableTransaction {
   metadata?: Record<string, unknown> | string | null;
 }
 
+/** The only form readers of `reversal_of` can match against a transaction ID. */
+const TRANSACTION_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function parseMetadata(metadata: LinkableTransaction['metadata']): Record<string, unknown> | null | undefined {
+  return typeof metadata === 'string' ? JSON.parse(metadata) as Record<string, unknown> : metadata;
+}
+
+/**
+ * True for a row that readers take as the restoration of a linked credit
+ * application. Safe on caller input: `reversal_of` is free-form.
+ */
+export async function restoresLinkedCreditApplication(
+  conn: Knex | Knex.Transaction,
+  tenant: string,
+  transaction: Pick<LinkableTransaction, 'type' | 'metadata'>,
+): Promise<boolean> {
+  if (transaction.type !== 'credit_adjustment') return false;
+  const reversalOf = parseMetadata(transaction.metadata)?.reversal_of;
+  if (typeof reversalOf !== 'string' || !TRANSACTION_ID_PATTERN.test(reversalOf)) return false;
+  return Boolean(await tenantDb(conn, tenant).table('algapay_adjustment_effects')
+    .where({ effect_kind: 'credit_application', transaction_id: reversalOf })
+    .first('effect_id'));
+}
+
 /**
  * A linked posting, the restoration row of a linked credit application, or the
  * ledger side of an adjustment's source payment.
@@ -195,16 +222,9 @@ export async function isLinkedAdjustmentTransaction(
   const effects = () => db.table('algapay_adjustment_effects');
   if (await effects().where({ transaction_id: transaction.transaction_id }).first('effect_id')) return true;
 
-  const metadata = typeof transaction.metadata === 'string'
-    ? JSON.parse(transaction.metadata) as Record<string, unknown>
-    : transaction.metadata;
+  if (await restoresLinkedCreditApplication(conn, tenant, transaction)) return true;
 
-  if (transaction.type === 'credit_adjustment' && typeof metadata?.reversal_of === 'string') {
-    return Boolean(await effects()
-      .where({ effect_kind: 'credit_application', transaction_id: metadata.reversal_of })
-      .first('effect_id'));
-  }
-
+  const metadata = parseMetadata(transaction.metadata);
   const providerTransactionId = metadata?.algapay_transaction_id;
   if (
     transaction.invoice_id &&
