@@ -6,7 +6,12 @@ import Spinner from '@alga-psa/ui/components/Spinner';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { toast } from 'react-hot-toast';
-import { handleError } from '@alga-psa/ui/lib/errorHandling';
+import {
+  getErrorMessage,
+  handleError,
+  isActionMessageError,
+  isActionPermissionError,
+} from '@alga-psa/ui/lib/errorHandling';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
   Clock,
@@ -45,15 +50,19 @@ export default function KBReviewDashboard({
     try {
       // Load articles in review
       const reviewResult = await getArticles(1, 50, { status: 'review' });
-      if (!('code' in reviewResult)) {
-        setArticlesInReview((reviewResult as { articles: IKBArticleWithDocument[] }).articles);
+      if (isActionPermissionError(reviewResult) || isActionMessageError(reviewResult)) {
+        toast.error(getErrorMessage(reviewResult));
+        return;
       }
+      setArticlesInReview(reviewResult.articles);
 
       // Load stale articles (past review due date)
       const staleResult = await getStaleArticles();
-      if (!('code' in staleResult)) {
-        setStaleArticles(staleResult as IKBArticleWithDocument[]);
+      if (isActionPermissionError(staleResult) || isActionMessageError(staleResult)) {
+        toast.error(getErrorMessage(staleResult));
+        return;
       }
+      setStaleArticles(staleResult);
     } catch (error) {
       handleError(error, tRef.current('reviewDashboard.feedback.loadError', { defaultValue: 'Failed to load review data' }));
     } finally {
