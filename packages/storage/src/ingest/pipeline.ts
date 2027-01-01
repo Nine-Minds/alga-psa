@@ -11,7 +11,7 @@ import {
   type WriteSessionHandle,
 } from '../providers/StorageProvider';
 import { UploadSizeLimitError } from './errors';
-import { resolveUploadMime } from './mime';
+import { hasUtf16LeBom, resolveUploadMime } from './mime';
 
 /** Bytes of the stream head handed to file-type. */
 export const SNIFF_HEAD_BYTES = 4100;
@@ -44,7 +44,9 @@ export interface SniffHead extends Transform {
   readonly detectedMime: string | undefined;
   readonly resolvedMime: string | undefined;
 }
-export function sniffHead(decide: (detectedMime: string | undefined, info: { empty: boolean }) => string): SniffHead {
+export function sniffHead(
+  decide: (detectedMime: string | undefined, info: { empty: boolean; utf16LeBom: boolean }) => string
+): SniffHead {
   let head: Buffer[] = [];
   let headBytes = 0;
   let decided = false;
@@ -56,7 +58,7 @@ export function sniffHead(decide: (detectedMime: string | undefined, info: { emp
     const buf = Buffer.concat(head, headBytes);
     head = [];
     detectedMime = (await fileTypeFromBuffer(new Uint8Array(buf)))?.mime;
-    resolvedMime = decide(detectedMime, { empty: buf.length === 0 });
+    resolvedMime = decide(detectedMime, { empty: buf.length === 0, utf16LeBom: hasUtf16LeBom(buf) });
     return buf;
   };
 
@@ -262,7 +264,8 @@ export interface IngestResult {
 
 /**
  * Standard upload composition: byteCounter -> sniffHead -> sha256Stage -> writeSessionSink.
- * `allowedMimeTypes: null` skips the content sniff (system artifacts, whose MIME product code chose).
+ * `allowedMimeTypes: null` skips the content sniff. Only for bytes whose MIME product code chose;
+ * anything a user or email sender labelled must pass a list.
  * On any failure the session is aborted, so no object remains; the caller creates the row only on success.
  */
 export async function ingestToWriteSession(

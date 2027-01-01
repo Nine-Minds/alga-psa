@@ -1,4 +1,5 @@
 import { SERVICE_REQUEST_EXECUTION_MODES } from 'server/src/lib/service-requests/domain';
+import { ServiceRequestExecutionRetryLaterError } from 'server/src/lib/service-requests/providers/contracts';
 import type {
   ServiceRequestExecutionProvider,
   ServiceRequestExecutionResult,
@@ -20,6 +21,7 @@ import {
   INTERACTIVE_ENGINE_CONNECT_TIMEOUT_MS,
   isWorkflowRunLaunchError,
   launchPublishedWorkflowRun,
+  WorkflowRunStartPendingError,
 } from '@alga-psa/workflows/lib/workflowRunLauncher';
 import { WorkflowRunModelV2 } from '@alga-psa/workflows/persistence';
 import {
@@ -179,6 +181,8 @@ async function executeWorkflowSubmission(input: {
       executionKey: `service-request:${input.submissionId}`,
       // The requester is waiting on this call.
       engineConnectTimeoutMs: INTERACTIVE_ENGINE_CONNECT_TIMEOUT_MS,
+      // A retried request picks up its own run, starting it if the engine never got it.
+      resumeExistingRun: true,
     });
     if (!launch.created) {
       // The fire key matched a run from an earlier attempt for this submission. It is not proof
@@ -199,6 +203,12 @@ async function executeWorkflowSubmission(input: {
       workflowExecutionId: launch.runId,
     };
   } catch (error) {
+    if (error instanceof WorkflowRunStartPendingError) {
+      throw new ServiceRequestExecutionRetryLaterError(error.message, {
+        createdTicketId: input.createdTicketId,
+        workflowExecutionId: error.runId,
+      });
+    }
     return {
       status: 'failed',
       errorSummary: workflowLaunchErrorSummary(error),
@@ -425,6 +435,21 @@ const licenseOrderExecutionProvider: ServiceRequestExecutionProvider = {
         errorSummary: error instanceof Error ? error.message : 'Checkout creation failed.',
       };
     }
+  },
+  /**
+   * Never run again: the checkout URL is not stored, so a second run could not send the
+   * customer to pay. Only an issued license makes an interrupted order a success.
+   */
+  settleInterrupted({ workflowExecutionId }) {
+    if (workflowExecutionId?.startsWith('license-issued-')) {
+      return { status: 'succeeded' };
+    }
+    return {
+      status: 'failed',
+      errorSummary:
+        'This license order was interrupted before the customer was sent to the payment page. '
+        + 'Check Stripe for this request. If it was not paid, the customer can order again.',
+    };
   },
   /**
    * A license order is the only in-app record of money and of the license it bought: the

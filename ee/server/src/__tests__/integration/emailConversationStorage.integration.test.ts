@@ -2429,7 +2429,9 @@ describe('S25 inbound email conversations', () => {
   describe.each(['legacy', 'durable'] as const)('T023 %s reply files and automated mail', (path) => {
     it('puts each file on the conversation message once and records the ones it cannot hold', async () => {
       const f = await world();
-      const png = Buffer.from('89504e470d0a1a0a', 'hex');
+      // Real image bytes: conversation files pass the same content check as ticket attachments.
+      const png = Buffer.from(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
       const msg = await fileReply(f, {
         references: [f.a.issued],
         html: '<p>See the attached files.</p><img src="cid:photo@vendor"><img src="data:image/gif;base64,R0lGODdh">',

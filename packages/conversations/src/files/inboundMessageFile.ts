@@ -22,8 +22,8 @@ export interface InboundMessageFile { fileName: string; mimeType: string; conten
 /** `gone`: the conversation or message was deleted. Nothing was kept. */
 export type InboundMessageFileResult = { status: 'stored'; fileId: string } | { status: 'gone' };
 
-/** The importer has already applied the upload policy, which product-extracted images are
- * exempt from, so this goes to the provider directly. */
+/** The importer has already checked each file's bytes against the allowlist for its origin.
+ * Body images have a wider list than the upload policy, so this goes to the provider directly. */
 const storage: ConversationFileStorage = {
   async upload(path, content, mimeType) {
     const { StorageProviderFactory } = await import('@alga-psa/storage/StorageProviderFactory');
