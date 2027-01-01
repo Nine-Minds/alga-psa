@@ -13,6 +13,7 @@ import { withAuth, hasPermission } from '@alga-psa/auth';
 import { getSecretProviderInstance } from '@alga-psa/core/secrets';
 import logger from '@alga-psa/core/logger';
 import { tenantDb } from '@alga-psa/db';
+import { isMissingPaymentRelation } from '@alga-psa/shared/billingClients/billingProfilePayments';
 import { createStripeClient } from '../payments/stripeClient';
 import {
   STRIPE_WEBHOOK_EVENTS, StripeWebhookEndpointCreationError, bindLegacyStripeWebhookConfig,
@@ -43,6 +44,11 @@ interface PaymentActionResult<T = void> {
   data?: T;
   error?: string;
   code?: string;
+}
+
+/** Payment setup needs billing rights; every refusal has the same shape and code. */
+function paymentPermissionDenied(action: string) {
+  return { success: false as const, error: `Permission denied: Cannot ${action}`, code: 'stripe-payment/permission-denied' };
 }
 
 /**
@@ -143,6 +149,7 @@ export const getPaymentConfigAction = withAuth(async (user, { tenant }): Promise
 
     return { success: true, data: displayConfig };
   } catch (error) {
+    if (isMissingPaymentRelation(error, 'payment_provider_configs')) return { success: true, data: null };
     logger.error('[PaymentActions] Failed to get payment config', { error });
     return { success: false, error: 'Failed to get payment configuration' };
   }
@@ -175,6 +182,8 @@ export const connectStripeAction = withAuth(async (
   credentials: StripeCredentials
 ): Promise<PaymentActionResult<{ publishableKey: string; webhookConfigured: boolean }>> => {
   try {
+    const { knex } = await createTenantKnex();
+    if (!(await hasPermission(user, 'billing', 'update', knex))) return paymentPermissionDenied('connect Stripe');
     if (!credentials.publishableKey.startsWith('pk_')) {
       return { success: false, error: 'Invalid publishable key format (should start with pk_)' };
     }
@@ -182,7 +191,11 @@ export const connectStripeAction = withAuth(async (
     let accountId: string;
     try {
       accountId = await verifyNonPlatformStripeAccount(stripe);
-    } catch {
+    } catch (error) {
+      // A missing installation setting is not the key's fault: say what to set.
+      if (error instanceof StripeAccountRefusalError && error.code === 'stripe-payment/platform-identity-unavailable') {
+        return { success: false, error: error.message, code: error.code };
+      }
       return {
         success: false,
         error: 'Unable to verify a non-platform Stripe account. Check the API key and contact your operator if the problem persists.',
@@ -190,7 +203,6 @@ export const connectStripeAction = withAuth(async (
       };
     }
 
-    const { knex } = await createTenantKnex();
     const existing = await stripeConfigQuery(knex, tenant).first();
     const existingAccountId = existing?.configuration?.stripe_account_id;
     if (existingAccountId && existingAccountId !== accountId) {
@@ -269,9 +281,10 @@ export const connectStripeAction = withAuth(async (
 });
 
 /** Disconnect locally even if the remote account or credentials no longer verify. */
-export const disconnectStripeAction = withAuth(async (_user, { tenant }): Promise<PaymentActionResult> => {
+export const disconnectStripeAction = withAuth(async (user, { tenant }): Promise<PaymentActionResult> => {
   try {
     const { knex } = await createTenantKnex();
+    if (!(await hasPermission(user, 'billing', 'update', knex))) return paymentPermissionDenied('disconnect Stripe');
     await bindLegacyStripeWebhookConfig(knex, tenant).catch(() => undefined);
     const cleanup = await knex.transaction(async (trx) => {
       const config = await stripeConfigQuery(trx, tenant).forUpdate().first();
@@ -309,13 +322,13 @@ export const updatePaymentSettingsAction = withAuth(async (
   { tenant },
   settings: Partial<PaymentSettings>
 ): Promise<PaymentActionResult<PaymentSettings>> => {
-  const expirationError = validatePaymentSettingsInput(settings);
-  if (expirationError) {
-    return { success: false, error: expirationError };
-  }
-
   try {
     const { knex } = await createTenantKnex();
+    if (!(await hasPermission(user, 'billing', 'update', knex))) return paymentPermissionDenied('change payment settings');
+    const expirationError = validatePaymentSettingsInput(settings);
+    if (expirationError) {
+      return { success: false, error: expirationError };
+    }
 
     // Get current config
     const config = await tenantDb(knex, tenant).table<IPaymentProviderConfig>('payment_provider_configs')
@@ -367,7 +380,7 @@ export const testStripeConnectionAction = withAuth(async (user, { tenant }): Pro
     const { knex } = await createTenantKnex();
     // Verification can write the tenant's first account binding, so it needs the same permission as import.
     if (!(await hasPermission(user, 'billing', 'update', knex))) {
-      return { success: false, error: 'Permission denied: Cannot test the Stripe connection', code: 'stripe-payment/permission-denied' };
+      return paymentPermissionDenied('test the Stripe connection');
     }
     const config = await stripeConfigQuery(knex, tenant).where({ is_enabled: true }).first();
     const { accountId } = await verifyStripeTenantConfiguration(knex, tenant, config);
@@ -418,12 +431,13 @@ export const saveStripeWebhookSecretAction = withAuth(async (
   webhookSecret: string
 ): Promise<PaymentActionResult> => {
   try {
+    const { knex } = await createTenantKnex();
+    if (!(await hasPermission(user, 'billing', 'update', knex))) return paymentPermissionDenied('save the Stripe webhook secret');
     // Validate webhook secret format
     if (!webhookSecret.startsWith('whsec_')) {
       return { success: false, error: 'Invalid webhook secret format (should start with whsec_)' };
     }
 
-    const { knex } = await createTenantKnex();
     const secretProvider = await getSecretProviderInstance();
 
     const name = `stripe_payment_webhook_secret_${randomUUID()}`;
@@ -464,6 +478,7 @@ export const saveStripeWebhookSecretAction = withAuth(async (
 export const retryStripeWebhookConfigurationAction = withAuth(async (user, { tenant }): Promise<PaymentActionResult<{ webhookConfigured: boolean }>> => {
   try {
     const { knex } = await createTenantKnex();
+    if (!(await hasPermission(user, 'billing', 'update', knex))) return paymentPermissionDenied('configure the Stripe webhook');
     await bindLegacyStripeWebhookConfig(knex, tenant);
     let webhook: Awaited<ReturnType<typeof stageStripeWebhook>> | undefined;
     let commitAttempted = false;

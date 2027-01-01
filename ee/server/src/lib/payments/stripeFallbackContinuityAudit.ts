@@ -65,6 +65,8 @@ export interface StripeAccountVerification {
 
 export interface StripeAccountAuditOptions {
   platformAccountId?: string;
+  /** False only where tenant Stripe works without a platform account id (`isPlatformStripeAccountIdRequired`). */
+  platformAccountRequired?: boolean;
   lookupAccount: (secret: string) => Promise<string | undefined>;
 }
 
@@ -146,8 +148,9 @@ async function verifyAuditAccount(secret: string, config: StripeConfigRow, optio
     const status = (error as { statusCode?: number } | null)?.statusCode;
     issues.push(status === 401 || status === 403 ? 'account-lookup-denied' : 'account-lookup-failed');
   }
-  if (!options.platformAccountId) issues.push('platform-identity-unavailable');
-  else if (accountId === options.platformAccountId) issues.push('platform-account');
+  if (!options.platformAccountId) {
+    if (options.platformAccountRequired !== false) issues.push('platform-identity-unavailable');
+  } else if (accountId === options.platformAccountId) issues.push('platform-account');
   const bound = config.configuration?.stripe_account_id;
   if (bound && accountId && bound !== accountId) issues.push('binding-mismatch');
   const fingerprint = config.configuration?.stripe_credential_fingerprint;

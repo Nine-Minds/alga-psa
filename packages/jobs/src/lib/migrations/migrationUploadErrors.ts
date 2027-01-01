@@ -1,3 +1,5 @@
+import type { AmpDiagnostic } from '@alga-psa/migration-sdk';
+
 /**
  * Closed set of error codes the migration upload path may return — the
  * job-creation endpoint, and the chunked upload session the dialog drives
@@ -9,6 +11,8 @@ export const MIGRATION_UPLOAD_ERROR_CODES = [
   /** The tenant is held for a full import; no other import can run beside it. */
   'TENANT_IMPORT_ACTIVE',
   'AMP_SPREADSHEET_INVALID',
+  /** A column goes to a field this record type does not have, or a required field has no column. */
+  'AMP_SPREADSHEET_MAPPING_INVALID',
   'PRICE_BOOK_INVALID',
   'PRICE_BOOK_PERMISSION_DENIED',
   'AMP_MSP_FILES_INVALID',
@@ -40,6 +44,12 @@ export const MIGRATION_UPLOAD_ERROR_CODES = [
   'AMP_LIMIT_EXCEEDED',
   'AMP_UPLOAD_SIZE_MISMATCH',
   'AMP_SPREADSHEET_NO_RECOGNIZED_HEADERS',
+  'AMP_SPREADSHEET_ROW_WIDTH',
+  'AMP_SPREADSHEET_MALFORMED_QUOTES',
+  'AMP_SPREADSHEET_NO_HEADER',
+  'AMP_SPREADSHEET_UNDETECTABLE_DELIMITER',
+  'AMP_SPREADSHEET_UNREADABLE_WORKBOOK',
+  'AMP_SPREADSHEET_NO_WORKSHEET',
   // What is wrong with a CSV file; the same five are failure codes of a job.
   'AMP_CSV_EMPTY',
   'AMP_CSV_NO_HEADER',
@@ -126,6 +136,44 @@ export function csvReadFailure(
   const { code, detail } = (error ?? {}) as { code?: unknown; detail?: { row?: number; found?: number; expected?: number } };
   const uploadCode = typeof code === 'string' && code.startsWith('csv_') ? `AMP_${code.toUpperCase()}` : '';
   return isMigrationUploadErrorCode(uploadCode) ? { error: uploadCode, ...detail } : null;
+}
+
+const SPREADSHEET_PARSE_PARAMS = {
+  ROW_WIDTH: ['row', 'expected', 'actual'],
+  MALFORMED_QUOTES: ['row'],
+  NO_HEADER: [],
+  UNDETECTABLE_DELIMITER: [],
+  UNREADABLE_WORKBOOK: [],
+  NO_WORKSHEET: [],
+} as const;
+
+/** Accept only the integer fields that belong to the inspection error code. */
+export function spreadsheetParseFailure(failure: { code: string; params?: unknown }) {
+  if (!Object.hasOwn(SPREADSHEET_PARSE_PARAMS, failure.code)) return null;
+  const code = failure.code as keyof typeof SPREADSHEET_PARSE_PARAMS;
+  const fields = failure.params as Record<string, unknown> | undefined;
+  const params: Record<string, number> = {};
+  for (const field of SPREADSHEET_PARSE_PARAMS[code]) {
+    const value = fields?.[field];
+    if (typeof value === 'number' && Number.isSafeInteger(value) && value >= 0) params[field] = value;
+  }
+  return { error: `AMP_SPREADSHEET_${code}` as const, params };
+}
+
+/** The only preparation finding currently interpolated into the spreadsheet failure message. */
+export function spreadsheetFailureFindings(code: unknown, diagnostics: readonly AmpDiagnostic[]): AmpDiagnostic[] {
+  if (code !== 'csv_column_count' && code !== 'csv_unclosed_quote') return [];
+  const finding = diagnostics.find((item: { code?: unknown }) => item?.code === code);
+  if (!finding) return [];
+
+  const { row, found, expected } = finding as AmpDiagnostic & { row?: number; found?: number; expected?: number };
+  return [{
+    code: finding.code,
+    message: '',
+    ...(typeof row === 'number' && Number.isSafeInteger(row) && row > 0 ? { row } : {}),
+    ...(code === 'csv_column_count' && typeof found === 'number' && Number.isSafeInteger(found) && found >= 0 ? { found } : {}),
+    ...(code === 'csv_column_count' && typeof expected === 'number' && Number.isSafeInteger(expected) && expected > 0 ? { expected } : {}),
+  }];
 }
 
 /** Log an unrecognized (or storage-layer) throw with tenant and route context. */

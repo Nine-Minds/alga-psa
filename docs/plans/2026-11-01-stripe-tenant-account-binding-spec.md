@@ -174,3 +174,14 @@ records which account it was evaluated against.
 - **Legacy unclaimed customers in a tenant's own account** remain adoptable by design; the guard is that the
   account is provably the tenant's. If an operator later re-points a tenant's credentials at another
   account, adoption must stop — which the mismatch check in §2.2 enforces.
+
+## 7. Amendments (2027-01-01, merge with main)
+
+These replace the matching statements above.
+
+- `getStripePaymentConfig` no longer exists. Tenant code resolves credentials through `verifyStripeTenantConfiguration` and builds clients with `createStripeClient` (`stripeTenantAccount.ts`, `stripeClient.ts`).
+- **Disconnected connections.** `verifyStripeReconciliationConfiguration` also accepts a disabled configuration, with the same account verification and the tenant's own credential reference. It is used only to reconcile bank debits that were already submitted. Charges, setup and import require an enabled connection.
+- **Bank accounts** need the same proof as cards: attached to the mapped customer, in the verified account, and not claimed by another tenant, client, billing profile or account. Cards and banks share one check (`savedPaymentMethodStanding`). It runs at enrollment, at default selection, at setup completion and before a debit is submitted. Accounts waiting for microdeposit verification are unattached by design. A failed Stripe call is retried and is not treated as wrong ownership. Reconciling a submitted debit does not run the check.
+- **Import review.** The classifier takes the verified account ID on both the browser and server sides and uses `ownershipOf` for customers, cards and bank accounts.
+- **Payment setup permission.** Connect, disconnect, payment settings, webhook secret and webhook retry require `billing:update`, checked before any Stripe call, secret access or write.
+- **Platform account ID.** `STRIPE_PLATFORM_ACCOUNT_ID` is required on hosted installations, and on self-hosted installations that have a platform Stripe key. It is optional only on a self-hosted installation (`isSelfHostLicensing()`) with no platform key. A failed key lookup counts as required. The waiver covers only the platform comparison; account lookup, binding and mismatch refusal always apply. Tenant code receives a yes/no answer (`platformStripeRequirement.ts`), never the key.

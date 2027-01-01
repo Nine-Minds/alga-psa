@@ -230,8 +230,6 @@ describe('ITIL create writers wiring', () => {
         'ee/server/src/lib/integrations/huntress/incidents/ticketCreator.ts',
         'shared/models/ticketModel.ts',
         'shared/rmm/alerts/ticketCreator.ts',
-        // Not a production write path: used by one integration test only (SCRATCHPAD code checks).
-        'shared/services/emailService.ts',
       ].sort()
     );
   });

@@ -39,12 +39,12 @@ describe('StripePaymentProvider against repository emulator', () => {
     process.env.STRIPE_API_BASE_URL = stripeBase;
     await control('seed/config', { secretKey: 'sk_test_algasim', accountId: 'acct_review_4089' });
     await control('seed/customer', { id: 'cus_review4089legacy', email: 'legacy@example.invalid', name: 'Legacy Customer' });
-    await control('seed/payment-method', { id: 'pm_review4089legacy', customer: 'cus_review4089legacy', isDefault: true, offSession: true });
+    await control('seed/payment-method', { id: 'pm_review4089legacy', type: 'card', customer: 'cus_review4089legacy', isDefault: true, offSession: true });
     await control('seed/customer', {
       id: 'cus_review4089conflict', email: 'conflict@example.invalid', name: 'Other Tenant Customer',
       metadata: { tenant_id: 'tenant_other', stripe_account_id: 'acct_review_4089' },
     });
-    await control('seed/payment-method', { id: 'pm_review4089conflict', customer: 'cus_review4089conflict', isDefault: true, offSession: true });
+    await control('seed/payment-method', { id: 'pm_review4089conflict', type: 'card', customer: 'cus_review4089conflict', isDefault: true, offSession: true });
   });
 
   it('discovers a legacy tenant account through the SDK and persists its binding before payment data access', async () => {
@@ -74,14 +74,17 @@ describe('StripePaymentProvider against repository emulator', () => {
 
     const now = new Date('2026-11-02T00:00:00Z');
     const alga = {
-      tenantId: 'tenant_review', accountId: 'acct_review_4089', now, supportedCurrencies: ['USD'],
+      tenantId: 'tenant_review', accountId: 'acct_review_4089', now, supportedCurrencies: ['USD'], newClientCurrency: 'usd',
+      clients: [{ clientId: 'client_review', clientName: 'Review Client', isInactive: false, currency: 'usd' }],
+      pendingImports: [], permissions: { createClient: false, createProfile: false },
       profiles: [{ clientId: 'client_review', billingProfileId: 'profile_review', clientName: 'Review Client', profileName: 'Default', isActive: true, currency: 'usd' }],
       mappings: [], paymentMethods: [], enrolledProfileIds: [],
     };
-    expect(classifyImport({ rows: [{ rowId: 'legacy', clientId: 'client_review', billingProfileId: 'profile_review', customerId: legacy!.id }], customers: [legacy!], alga }).rows[0])
-      .toMatchObject({ action: 'adopt', needsCustomerStamp: true, cards: [{ action: 'import', setAsDefault: true, scaRisk: false }] });
-    expect(classifyImport({ rows: [{ rowId: 'conflict', clientId: 'client_review', billingProfileId: 'profile_review', customerId: conflict!.id }], customers: [conflict!], alga }).rows[0])
-      .toMatchObject({ action: 'conflict', reason: 'customer-metadata-owned-by-other' });
+    const target = { kind: 'profile' as const, clientId: 'client_review', billingProfileId: 'profile_review' };
+    expect(classifyImport({ rows: [{ rowId: 'legacy', target, customerId: legacy!.id }], customers: [legacy!], alga }).rows[0])
+      .toMatchObject({ action: 'adopt', needsCustomerStamp: true, methods: [{ action: 'import', setAsDefault: true, scaRisk: false }] });
+    expect(classifyImport({ rows: [{ rowId: 'conflict', target, customerId: conflict!.id }], customers: [conflict!], alga }).rows[0])
+      .toMatchObject({ action: 'blocked', reason: 'customer-metadata-owned-by-other' });
 
     const stamp = importMetadata('tenant_review', 'client_review', 'profile_review', 'acct_review_4089');
     await provider.updateCustomerMetadata(legacy!.id, stamp, 'review-import-attempt-1');
@@ -89,7 +92,7 @@ describe('StripePaymentProvider against repository emulator', () => {
     const stamped = await provider.getCustomerImportSnapshot(legacy!.id);
     expect(stamped?.metadata).toMatchObject(stamp);
     expect(stamped?.paymentMethods[0].metadata).toMatchObject(stamp);
-    expect(classifyImport({ rows: [{ rowId: 'again', clientId: 'client_review', billingProfileId: 'profile_review', customerId: legacy!.id }], customers: [stamped!], alga: {
+    expect(classifyImport({ rows: [{ rowId: 'again', target, customerId: legacy!.id }], customers: [stamped!], alga: {
       ...alga,
       mappings: [{ clientId: 'client_review', billingProfileId: 'profile_review', customerId: legacy!.id, accountId: 'acct_review_4089' }],
       paymentMethods: [{ paymentMethodId: 'local-pm', externalPaymentMethodId: 'pm_review4089legacy', clientId: 'client_review', billingProfileId: 'profile_review', isDefault: true, isDeleted: false, status: 'active' }],

@@ -34,7 +34,7 @@ vi.mock('@alga-psa/ui/lib/i18n/client', async () => {
     'msp/assets': JSON.parse(readFileSync(resolve(__dirname, `../../../../public/locales/${language}/msp/assets.json`), 'utf8')),
   }]));
   await i18n.init({ resources, fallbackLng: false, interpolation: { escapeValue: false } });
-  return { useTranslation: (namespace: string) => ({ t: i18n.getFixedT(locale.language, namespace), i18n: { language: locale.language } }) };
+  return { useFormatters: () => ({ formatDate: String }), useTranslation: (namespace: string) => ({ t: i18n.getFixedT(locale.language, namespace), i18n: { language: locale.language } }) };
 });
 const actions = vi.hoisted(() => ({ cancel: vi.fn(), summary: vi.fn(), records: vi.fn(), provenance: vi.fn(), retained: vi.fn(), jobs: vi.fn(), details: vi.fn(), options: vi.fn(), preflight: vi.fn(), preflightRecords: vi.fn(), resolveConflict: vi.fn(), setImporterWins: vi.fn(), save: vi.fn(), execute: vi.fn(), runPreflight: vi.fn(), csv: vi.fn(), limit: vi.fn(async () => ({ maxFileSize: 500 * 1024 * 1024 })), upload: vi.fn(async ({ file }: any) => ({ file_id: 'file-1', file_name: file.name, mime_type: file.type, file_size: file.size })) }));
 vi.mock('@/lib/migrations/tenantImportActions', () => ({}));
@@ -75,6 +75,9 @@ vi.mock('@alga-psa/ui/components/Dialog', () => ({
   Dialog: ({ isOpen, children, footer }: any) => isOpen ? <div role="dialog">{children}{footer}</div> : null,
   DialogContent: ({ children }: any) => <div>{children}</div>, DialogFooter: ({ children }: any) => <div>{children}</div>,
 }));
+import { SPREADSHEET_FIELD_LABELS, spreadsheetFieldLabel } from '../../../components/settings/migrations/spreadsheetMappingLabels';
+import { spreadsheetMappingTargets } from '@alga-psa/migration-connectors/spreadsheetMapping';
+import { MIGRATION_SPREADSHEET_ENTITY_TYPES } from '../../../lib/migrations/types';
 import MigrationRunPanel from '../../../components/settings/migrations/MigrationRunPanel';
 import MigrationResultsPanel from '../../../components/settings/migrations/MigrationResultsPanel';
 import MigrationJobsHome from '../../../components/settings/migrations/MigrationJobsHome';
@@ -328,15 +331,15 @@ it('localizes missing parents in failed contract and time entry outcomes', async
 it('updates result filter and target labels on a language switch without reloading records', async () => {
   const view = render(<MigrationResultsPanel details={{ ...details, state: 'completed' }} />);
   await screen.findByText('SOURCE-123');
-  expect(within(element('amp-outcome-entity-filter')).getByRole('option', { name: copy().entities.work_items })).toHaveValue('work_items');
+  expect(within(element('migration-results-filter-entity')).getByRole('option', { name: copy().entities.work_items })).toHaveValue('work_items');
   locale.language = 'sv';
   view.rerender(<MigrationResultsPanel details={{ ...details, state: 'completed' }} />);
-  expect(within(element('amp-outcome-entity-filter')).getByRole('option', { name: copy().entities.work_items })).toHaveValue('work_items');
-  expect(screen.getByText(`${copy().entities.work_items}: TARGET-123`)).toBeTruthy();
+  expect(within(element('migration-results-filter-entity')).getByRole('option', { name: copy().entities.work_items })).toHaveValue('work_items');
+  expect(screen.getByText('TARGET-123').parentElement).toHaveTextContent(`${copy().entities.work_items}: TARGET-123`);
   expect(actions.summary).toHaveBeenCalledOnce();
   expect(actions.records).toHaveBeenCalledOnce();
   expect(actions.provenance).toHaveBeenCalledOnce();
-  fireEvent.change(element('amp-outcome-entity-filter'), { target: { value: 'work_items' } });
+  fireEvent.change(element('migration-results-filter-entity'), { target: { value: 'work_items' } });
   await waitFor(() => expect(actions.records).toHaveBeenLastCalledWith('job-123', { entityType: 'work_items', action: undefined, limit: 200 }));
 });
 
@@ -468,6 +471,67 @@ it('names the row of a CSV file that could not be read, and the file of an expor
   actions.details.mockResolvedValue({ ...failed, sourceType: 'connectwise-psa-csv', sourceFiles: [] });
   render(<MigrationJobDetail migrationJobId="job-123" onBack={vi.fn()} />);
   await screen.findByText(`tickets.csv: ${sentence}`);
+});
+
+it.each([
+  ['spreadsheet_unreadable_workbook', 'spreadsheetUnreadableWorkbook'],
+  ['spreadsheet_no_worksheet', 'spreadsheetNoWorksheet'],
+  ['spreadsheet_undetectable_delimiter', 'spreadsheetUndetectableDelimiter'],
+])('translates background spreadsheet failure %s without exposing worker prose', async (failureCode, key) => {
+  actions.details.mockResolvedValue({
+    ...details, state: 'failed', sourceType: 'generic', failureCode,
+    error: 'Worker prose with /tmp/private.xlsx',
+    failureDiagnostics: [{ code: failureCode, message: 'English diagnostic prose' }],
+  });
+  render(<MigrationJobDetail migrationJobId="job-123" onBack={vi.fn()} />);
+  await screen.findByText(translator()(`importExport.migration.failures.${key}`));
+  expect(document.body).not.toHaveTextContent('/tmp/private.xlsx');
+  expect(document.body).not.toHaveTextContent('English diagnostic prose');
+});
+
+it('renders the generic spreadsheet failure without showing legacy exception details', async () => {
+  actions.details.mockResolvedValue({
+    ...details, state: 'failed', sourceType: 'generic', failureCode: 'conversion_failed',
+    error: "ENOENT: no such file or directory, open '/tmp/amp-prepare-a21/source.csv'",
+    failureDiagnostics: [{ code: 'AMP_NOT_SQLITE', message: 'Could not read /tmp/amp-prepare-a21/source.csv' }],
+  });
+  render(<MigrationJobDetail migrationJobId="job-123" onBack={vi.fn()} />);
+  await screen.findByText(translator()('importExport.migration.failures.conversionFailed'));
+  expect(document.body).not.toHaveTextContent('/tmp/amp-prepare-a21');
+});
+
+it.each(['en', 'de'])('shows all five distinct spreadsheet skip reasons in %s', async (language) => {
+  locale.language = language;
+  const reasons = [
+    { code: 'CSV_INVALID_TIMESTAMP', params: { column: 'Scheduled' } },
+    { code: 'CSV_MISSING_REQUIRED', params: { columns: 'ticket_package_record_id' } },
+    { code: 'CSV_MISSING_REQUIRED', params: { columns: 'body, ticket_package_record_id' } },
+    { code: 'CSV_INVALID_TIMESTAMP', params: { column: 'Published' } },
+    { code: 'CSV_INVALID_FLAG', params: { column: 'Internal' } },
+  ];
+  actions.details.mockResolvedValue({
+    ...details, state: 'failed', sourceType: 'generic', failureCode: 'no_importable_records', failureDiagnostics: [],
+    error: 'The converted package carries no record any entity could import',
+    conversionNotes: reasons.map(reason => ({ ...reason, severity: 'warning', message: 'English skip reason' })),
+    conversionNoteCount: 5,
+  });
+  render(<MigrationJobDetail migrationJobId="job-123" onBack={vi.fn()} />);
+  const t = translator();
+  await screen.findByText(t('importExport.migration.failures.noImportableRecords'));
+  const notes = await screen.findByTestId('amp-job-conversion-notes');
+  const key = 'importExport.migration.conversion.';
+  const messages = [
+    t(key + 'invalidValue', { column: 'Scheduled' }),
+    t(key + 'missingRequired', { columns: 'ticket_package_record_id' }),
+    t(key + 'missingRequired', { columns: 'body, ticket_package_record_id' }),
+    t(key + 'invalidValue', { column: 'Published' }),
+    t(key + 'invalidValue', { column: 'Internal' }),
+  ];
+  expect(within(notes).getAllByRole('listitem')).toHaveLength(5);
+  expect(messages.map(message => within(notes).getByText(message).closest('li')))
+    .toEqual(within(notes).getAllByRole('listitem'));
+  expect(notes).not.toHaveTextContent('English skip reason');
+  expect(document.body).not.toHaveTextContent('The converted package carries no record');
 });
 
 it('shows no conversion-notes panel for a job that carried none', async () => {
@@ -605,4 +669,21 @@ it('updates an upload error without resubmitting the file', async () => {
   expect(fetch).toHaveBeenCalledOnce();
   expect(actions.jobs).toHaveBeenCalledOnce();
   expect(onSelectJob).not.toHaveBeenCalled();
+});
+
+it.each(['en', ...locales])('names every field a spreadsheet column can go to in %s', (language) => {
+  locale.language = language;
+  const { fields } = copy().spreadsheet;
+  expect(Object.keys(fields).sort()).toEqual([...Object.keys(SPREADSHEET_FIELD_LABELS), 'other_link'].sort());
+  if (language === 'en') expect(fields).toMatchObject(SPREADSHEET_FIELD_LABELS);
+  const t = translator();
+  for (const entityType of MIGRATION_SPREADSHEET_ENTITY_TYPES) {
+    const names = spreadsheetMappingTargets(entityType).map((target) => {
+      const label = spreadsheetFieldLabel(entityType, target.value, t as never);
+      // Only a link may go by the name of its column.
+      if (!target.link) expect(label).not.toContain('_');
+      return label;
+    });
+    expect(new Set(names).size).toBe(names.length);
+  }
 });

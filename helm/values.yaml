@@ -155,6 +155,12 @@ correlationPathsJson: ""
 imap:
   privateTargetAllowlist: ""
 
+# Exact deployment-owned hosts/IPs that tenant Keycloak (OIDC) settings may
+# reach at a private address. Empty keeps private destinations denied. Only the
+# application server reads it.
+oidc:
+  privateTargetAllowlist: ""
+
 # Development Pod Configuration
 devPod:
   enabled: false
@@ -673,6 +679,13 @@ mobileAppLinks:
 # Additional environment variables for the server container, as Kubernetes env
 # entries. Use for settings that differ between hosted regions, for example
 # RESEND_DEFAULT_REGION.
+# Tenant Stripe payments
+stripe:
+  # Stripe account ID (acct_...) that belongs to the platform. Not a secret.
+  # Required on hosted installs and wherever a platform Stripe key is configured.
+  # Set the same value on the temporal-worker chart.
+  platformAccountId: ""
+
 extraEnv: []
 
 # Hosted Environment Configuration

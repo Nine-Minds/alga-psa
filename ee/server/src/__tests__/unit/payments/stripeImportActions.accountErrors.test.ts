@@ -24,9 +24,10 @@ vi.mock('../../../lib/payments/StripePaymentProvider', () => ({ createStripePaym
 
 import {
   executeStripeImportAction,
-  previewStripeImportAction,
-  proposeStripeImportMatchesAction,
+  getStripeImportReviewAction,
+  readStripeImportCustomersAction,
 } from '../../../lib/actions/stripe-import-actions';
+import { STRIPE_PLATFORM_ACCOUNT_ID_MISSING_MESSAGE, StripeAccountRefusalError } from '../../../lib/payments/stripeTenantAccount';
 
 const actionCases = [
   ['no-tenant-stripe-account', 'This tenant has no Stripe account configured. Connect a tenant Stripe account in Billing settings to enable imports.'],
@@ -35,9 +36,9 @@ const actionCases = [
 ] as const;
 
 const actions = [
-  ['preview', () => previewStripeImportAction({ rows: [] })],
-  ['propose', () => proposeStripeImportMatchesAction()],
-  ['execute', () => executeStripeImportAction({ rows: [], planDigest: '', attestedRowIds: [] })],
+  ['review', () => getStripeImportReviewAction()],
+  ['read', () => readStripeImportCustomersAction({ customerIds: ['cus_1'] })],
+  ['execute', () => executeStripeImportAction({ rows: [] })],
 ] as const;
 
 describe('Stripe import action configuration errors', () => {
@@ -58,4 +59,14 @@ describe('Stripe import action configuration errors', () => {
       expect(gateway.updateSavedPaymentMethodMetadata).not.toHaveBeenCalled();
     },
   );
+
+  it.each(actions)('%s tells the administrator what to set when the platform account ID is missing', async (_name, invoke) => {
+    gateway.getVerifiedAccountId.mockRejectedValueOnce(
+      new StripeAccountRefusalError('stripe-payment/platform-identity-unavailable', STRIPE_PLATFORM_ACCOUNT_ID_MISSING_MESSAGE));
+
+    expect(await invoke()).toMatchObject({ success: false, code: 'stripe-payment/platform-identity-unavailable',
+      error: expect.stringContaining('STRIPE_PLATFORM_ACCOUNT_ID') });
+    expect(gateway.listCustomersForImport).not.toHaveBeenCalled();
+    expect(gateway.getCustomerImportSnapshot).not.toHaveBeenCalled();
+  });
 });

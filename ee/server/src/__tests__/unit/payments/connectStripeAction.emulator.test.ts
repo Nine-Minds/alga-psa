@@ -16,7 +16,10 @@ const fakeKnex: any = {
   transaction: async (fn: any) => fn(fakeKnex),
 };
 
-vi.mock('@alga-psa/auth', () => ({ withAuth: (fn: any) => (...args: any[]) => fn({ user_id: 'user-1' }, { tenant: 'tenant-emulator' }, ...args) }));
+vi.mock('@alga-psa/auth', () => ({
+  hasPermission: vi.fn(async () => true),
+  withAuth: (fn: any) => (...args: any[]) => fn({ user_id: 'user-1' }, { tenant: 'tenant-emulator' }, ...args),
+}));
 vi.mock('@alga-psa/core/logger', () => ({ default: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() } }));
 vi.mock('@alga-psa/core/secrets', () => ({ getSecretProviderInstance: vi.fn(async () => ({
   getTenantSecret: vi.fn(async (_tenant: string, name: string) => state.secrets.get(name) ?? null),

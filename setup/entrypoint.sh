@@ -219,6 +219,14 @@ main() {
             log "Copying migration utils..."
             cp -R /app/server/migrations/utils /app/server/combined-migrations/ 2>/dev/null || true
 
+            # Enterprise permission catalog entries. The setup images stage them
+            # here; the Enterprise server image already carries them in utils.
+            if [ -d /app/ee/setup/permission-catalog ]; then
+                log "Copying Enterprise permission catalog..."
+                mkdir -p /app/server/combined-migrations/utils/permissions/contributions
+                cp /app/ee/setup/permission-catalog/*.cjs /app/server/combined-migrations/utils/permissions/contributions/
+            fi
+
             # Create a temporary knexfile in /app/server where node_modules exist
             log "Creating temporary knexfile for EE..."
             cat > /app/server/knexfile-ee.cjs << 'EOF'

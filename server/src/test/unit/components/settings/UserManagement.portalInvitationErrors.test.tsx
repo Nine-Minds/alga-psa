@@ -28,6 +28,9 @@ vi.mock('@alga-psa/users/actions/user-actions/userActions', () => ({ addUser: vi
 vi.mock('@alga-psa/users/actions/user-actions/userInvitationActions', () => ({
   sendUserInvitation: vi.fn(), getUserInvitations: vi.fn(async () => []), revokeUserInvitation: vi.fn(),
 }));
+vi.mock('@alga-psa/client-portal/actions/client-portal-actions/clientPortalFeatureSettingsActions', () => ({
+  getClientPortalFeatureSettings: vi.fn(async () => ({ invitationValidityDays: 7 })), updateClientPortalFeatureSettings: vi.fn(),
+}));
 vi.mock('@alga-psa/clients/actions/queryActions', () => ({
   getContactsByClient: vi.fn(async () => [contact]), getAllContacts: vi.fn(async () => [contact]),
 }));
@@ -42,7 +45,7 @@ vi.mock('@/lib/actions/licensingActions', () => ({
   getLicenseUsageAction: vi.fn(async () => ({ success: false })),
   getUserSeatAvailabilityAction: vi.fn(async () => null),
 }));
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }), useSearchParams: () => new URLSearchParams() }));
 vi.mock('@alga-psa/clients/components/contacts/QuickAddContact', () => ({ default: () => null }));
 vi.mock('@alga-psa/ui/components/UserPicker', () => ({ default: () => null }));
 vi.mock('@alga-psa/ui/components/ClientPicker', () => ({ ClientPicker: () => null }));
@@ -59,7 +62,7 @@ vi.mock('@/components/settings/general/CopyClientPortalLinkButton', () => ({ Cop
 vi.mock('@/components/settings/general/org-chart/OrgChart', () => ({ default: () => null }));
 vi.mock('@/components/settings/general/UserList', () => ({ default: () => null }));
 vi.mock('@/components/settings/general/SeatTechnicianUsers', () => ({ default: () => null }));
-vi.mock('@alga-psa/ui/lib/i18n/client', () => ({ useTranslation: () => ({ t: mocks.t }) }));
+vi.mock('@alga-psa/ui/lib/i18n/client', () => ({ useFormatters: () => ({ formatDate: String }), useTranslation: () => ({ t: mocks.t }) }));
 
 import UserManagement from '@/components/settings/general/UserManagement';
 

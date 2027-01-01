@@ -18,8 +18,9 @@ const PREVIEW_ROWS = 5;
 /**
  * The MSP's view of the lines this card deliberately did NOT rewrite.
  *
- * A client-cadence line whose stored `billing_frequency` is not the client's
- * billing cycle bills its full rate once per CLIENT period — a "quarterly"
+ * A client-cadence line whose stored `billing_frequency` is not the cycle it
+ * bills on (the client's, or its billing profile's own) bills its full rate once
+ * per period of that cycle — a "quarterly"
  * 900.00 line on a monthly client bills 900.00 a month. Those rows are never
  * changed silently (an unrelated edit leaves them alone, and so does a client
  * cycle change), so they are listed here and resolved by an explicit choice on
@@ -118,10 +119,10 @@ export function ContractCadenceFrequencyAuditPanel() {
           {t('cadenceFrequencyAudit.description', {
             count: totalCount,
             defaultValue:
-              "{{count}} contract line(s) invoice on their client's billing schedule but state a different billing frequency. Each bills its full rate once per client billing period while it is active. Open the contract line and either bill it on the contract's own schedule or confirm the rate per client period.",
+              "{{count}} contract line(s) invoice on their client's billing schedule but state a different billing frequency. Each bills its full rate once per billing period while it is active. The period is the client's, or the billing profile's if it sets its own cycle. Open the contract line and either bill it on the contract's own schedule or confirm the rate per billing period.",
           })}
         </p>
-        <ul className="mt-1 list-disc space-y-0.5 pl-5 text-sm">
+        <ul className="mt-fact list-disc space-y-0.5 pl-5 text-sm">
           {rows.map((row) => (
             <li key={row.contractLineId}>
               <Link href={`/msp/billing?tab=contracts&contractId=${encodeURIComponent(row.contractId)}`} className="underline">
@@ -132,7 +133,7 @@ export function ContractCadenceFrequencyAuditPanel() {
                   // Cadence names are translated: a raw token leaves English
                   // inside this sentence for every other language.
                   frequency: formatCadence(row.authoredFrequency),
-                  cycle: formatCadence(row.clientBillingCycle),
+                  cycle: formatCadence(row.billingCycle),
                   // Dormant configuration is not current billing: an inactive
                   // line, contract or client assignment — or one whose dates do
                   // not cover today — charges nothing, so the row says what it
@@ -145,12 +146,12 @@ export function ContractCadenceFrequencyAuditPanel() {
               <p>
                 {!row.isCurrentlyBilling
                   ? t('cadenceFrequencyAudit.amountDormant', {
-                      defaultValue: 'Not billing today: the contract line, its contract or its client assignment is inactive, or its dates do not cover today. Once it is live it bills the rate once per client billing period.',
+                      defaultValue: 'Not billing today: the contract line, its contract or its client assignment is inactive, or its dates do not cover today. Once it is live it bills the rate once per billing period.',
                     })
                   : row.periodCents != null && row.billedMonthlyCents != null && row.authoredMonthlyCents != null
                   ? t('cadenceFrequencyAudit.amount', {
                       amount: money(row.periodCents, row.currencyCode),
-                      cycle: formatCadence(row.clientBillingCycle),
+                      cycle: formatCadence(row.billingCycle),
                       billedMonthly: money(row.billedMonthlyCents, row.currencyCode),
                       authoredMonthly: money(row.authoredMonthlyCents, row.currencyCode),
                       defaultValue: '{{amount}} per {{cycle}} period; monthly value {{billedMonthly}} (authored frequency: {{authoredMonthly}}/month).',

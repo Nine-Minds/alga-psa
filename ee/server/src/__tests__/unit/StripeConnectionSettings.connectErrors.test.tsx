@@ -9,15 +9,17 @@ const mocks = vi.hoisted(() => ({
   testStripeConnectionAction: vi.fn(),
   getPaymentConfigAction: vi.fn(),
   toastError: vi.fn(),
+  disconnectStripeAction: vi.fn(),
+  retryStripeWebhookConfigurationAction: vi.fn(),
 }));
 
 vi.mock('react-hot-toast', () => ({ default: { error: mocks.toastError, success: vi.fn() } }));
 vi.mock('@ee/lib/actions/payment-actions', () => ({
   getPaymentConfigAction: mocks.getPaymentConfigAction,
   connectStripeAction: mocks.connectStripeAction,
-  disconnectStripeAction: vi.fn(),
+  disconnectStripeAction: mocks.disconnectStripeAction,
   testStripeConnectionAction: mocks.testStripeConnectionAction,
-  retryStripeWebhookConfigurationAction: vi.fn(),
+  retryStripeWebhookConfigurationAction: mocks.retryStripeWebhookConfigurationAction,
 }));
 vi.mock('@ee/lib/actions/stripe-import-actions', () => ({
   previewStripeImportAction: vi.fn(),
@@ -96,5 +98,32 @@ describe('StripeConnectionSettings test connection refusals', () => {
     mocks.testStripeConnectionAction.mockRejectedValue(new Error('internal detail'));
     await clickTestConnection();
     expect(mocks.toastError).toHaveBeenCalledWith('Connection test failed');
+  });
+});
+
+describe('StripeConnectionSettings permission refusals', () => {
+  const refusal = (error: string) => ({ success: false, code: 'stripe-payment/permission-denied', error });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    loadedConfig({ is_enabled: true });
+  });
+
+  it('shows why disconnect was refused', async () => {
+    mocks.disconnectStripeAction.mockResolvedValue(refusal('Permission denied: Cannot disconnect Stripe'));
+    const { container } = render(<StripeConnectionSettings />);
+    await waitFor(() => expect(container.querySelector('#disconnect-stripe')).not.toBeNull());
+    fireEvent.click(container.querySelector('#disconnect-stripe')!);
+    await waitFor(() => expect(document.querySelector('#disconnect-stripe-dialog-confirm')).not.toBeNull());
+    fireEvent.click(document.querySelector('#disconnect-stripe-dialog-confirm')!);
+    await waitFor(() => expect(mocks.toastError).toHaveBeenCalledWith('Permission denied: Cannot disconnect Stripe'));
+  });
+
+  it('shows why a webhook retry was refused', async () => {
+    mocks.retryStripeWebhookConfigurationAction.mockResolvedValue(refusal('Permission denied: Cannot configure the Stripe webhook'));
+    const { container } = render(<StripeConnectionSettings />);
+    await waitFor(() => expect(container.querySelector('#retry-webhook-config')).not.toBeNull());
+    fireEvent.click(container.querySelector('#retry-webhook-config')!);
+    await waitFor(() => expect(mocks.toastError).toHaveBeenCalledWith('Permission denied: Cannot configure the Stripe webhook'));
   });
 });

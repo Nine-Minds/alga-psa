@@ -8,9 +8,13 @@ export interface OperatorStripeConfig {
   publishableKey: string;
 }
 
-export async function getOperatorStripeSecretKey(): Promise<string | null> {
+/** With `strict`, a secret store that cannot be read throws instead of looking like "no key". */
+export async function getOperatorStripeSecretKey(options?: { strict?: boolean }): Promise<string | null> {
   const secretProvider = await getSecretProviderInstance();
-  return await secretProvider.getAppSecret('stripe_secret_key') || process.env.STRIPE_SECRET_KEY || null;
+  const stored = options
+    ? await secretProvider.getAppSecret('stripe_secret_key', options)
+    : await secretProvider.getAppSecret('stripe_secret_key');
+  return stored || process.env.STRIPE_SECRET_KEY || null;
 }
 
 /**

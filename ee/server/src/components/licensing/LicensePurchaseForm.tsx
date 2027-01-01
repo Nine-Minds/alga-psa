@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
-import { Input } from '@alga-psa/ui/components/Input';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Label } from '@alga-psa/ui/components/Label';
 import { Button } from '@alga-psa/ui/components/Button';
 import {
@@ -249,7 +249,7 @@ export default function LicensePurchaseForm({ className }: LicensePurchaseFormPr
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="mb-4">
+            <div className="mb-block">
               <p className="text-sm text-gray-600">
                 {t('subscriptionForm.checkout.summary', {
                   defaultValue: 'You are purchasing {{quantity}} {{licenseLabel}} at {{price}} per license per {{interval}}.',
@@ -259,7 +259,7 @@ export default function LicensePurchaseForm({ className }: LicensePurchaseFormPr
                   interval: getIntervalLabel(pricing?.interval),
                 })}
               </p>
-              <p className="text-lg font-semibold mt-2">
+              <p className="text-lg font-semibold mt-label">
                 {t('subscriptionForm.checkout.total', {
                   defaultValue: 'Total: {{total}}/{{interval}}',
                   total: formatCurrency(totalPrice, (pricing?.currency || 'USD').toUpperCase()),
@@ -272,7 +272,7 @@ export default function LicensePurchaseForm({ className }: LicensePurchaseFormPr
               <EmbeddedCheckout />
             </EmbeddedCheckoutProvider>
 
-            <div className="mt-4">
+            <div className="mt-block">
               <Button
                 id="cancel-checkout-button"
                 variant="outline"
@@ -299,15 +299,15 @@ export default function LicensePurchaseForm({ className }: LicensePurchaseFormPr
       <div className={className}>
         <Card>
           <CardHeader>
-            <CardTitle className="flex items-center gap-2">
+            <CardTitle className="flex items-center gap-toolbar">
               <ShoppingCart className="h-5 w-5" />
               {t('subscriptionForm.title', { defaultValue: 'Manage license subscription' })}
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <Alert variant="info" className="mb-4">
+            <Alert variant="info" className="mb-block">
               <AlertDescription>
-                <p className="text-sm font-medium mb-1">
+                <p className="text-sm font-medium mb-fact">
                   {t('subscriptionForm.solo.title', {
                     defaultValue: 'Solo includes one user',
                   })}
@@ -330,7 +330,7 @@ export default function LicensePurchaseForm({ className }: LicensePurchaseFormPr
               {t('subscriptionForm.solo.upgradeCta', {
                 defaultValue: 'Upgrade to Pro',
               })}
-              <ArrowRight className="ml-2 h-4 w-4" />
+              <ArrowRight className="ml-toolbar h-4 w-4" />
             </Button>
           </CardContent>
         </Card>
@@ -351,7 +351,7 @@ export default function LicensePurchaseForm({ className }: LicensePurchaseFormPr
     const monthlyDifference = newMonthlyCost - currentMonthlyCost;
 
     const footer = (
-      <div className="flex justify-end space-x-2">
+      <div className="flex justify-end space-x-toolbar">
         <Button
           id="cancel-confirmation-button"
           variant="outline"
@@ -384,15 +384,15 @@ export default function LicensePurchaseForm({ className }: LicensePurchaseFormPr
         title={t('subscriptionForm.confirmation.title', { defaultValue: 'Confirm license update' })}
         footer={footer}
       >
-          <p className="text-sm text-gray-600 mb-4">
+          <p className="text-sm text-gray-600 mb-block">
             {t('subscriptionForm.confirmation.increaseDescription', {
               defaultValue: 'Review the details of your license increase before confirming.',
             })}
           </p>
 
-          <div className="space-y-4">
+          <div className="space-y-block">
             {/* Cost Breakdown */}
-            <div className="rounded-lg border p-4 bg-muted/50 space-y-3">
+            <div className="rounded-lg border p-tile bg-muted/50 space-y-block">
               <div className="flex justify-between items-center">
                 <span className="text-sm text-muted-foreground">
                   {t('subscriptionForm.confirmation.currentMonthlyCost', { defaultValue: 'Current monthly cost' })}
@@ -413,7 +413,7 @@ export default function LicensePurchaseForm({ className }: LicensePurchaseFormPr
                   })}
                 </span>
               </div>
-              <div className="border-t pt-3">
+              <div className="border-t pt-field">
                 <div className="flex justify-between items-center">
                   <span className="text-sm text-muted-foreground">
                     {t('subscriptionForm.confirmation.newMonthlyCost', { defaultValue: 'New monthly cost' })}
@@ -447,7 +447,7 @@ export default function LicensePurchaseForm({ className }: LicensePurchaseFormPr
 
             {/* Payment Method */}
             {paymentMethod && (
-              <div className="flex items-center gap-3 p-3 border rounded-lg">
+              <div className="flex items-center gap-block p-tile border rounded-lg">
                 <CreditCard className="h-5 w-5 text-gray-500" />
                 <div className="flex-1">
                   <p className="text-sm font-medium">
@@ -475,7 +475,7 @@ export default function LicensePurchaseForm({ className }: LicensePurchaseFormPr
             {/* Billing Impact */}
             <div className="space-y-2">
               {isTrialing ? (
-                <div className="flex items-start gap-2 text-sm">
+                <div className="flex items-start gap-toolbar text-sm">
                   <Calendar className="h-4 w-4 text-blue-500 mt-0.5" />
                   <div>
                     <p className="font-medium">
@@ -492,7 +492,7 @@ export default function LicensePurchaseForm({ className }: LicensePurchaseFormPr
                 </div>
               ) : (
                 <>
-                  <div className="flex items-start gap-2 text-sm">
+                  <div className="flex items-start gap-toolbar text-sm">
                     <AlertCircle className="h-4 w-4 text-blue-500 mt-0.5" />
                     <div>
                       <p className="font-medium">
@@ -527,7 +527,7 @@ export default function LicensePurchaseForm({ className }: LicensePurchaseFormPr
       {renderConfirmationModal()}
       <Card>
         <CardHeader>
-          <CardTitle className="flex items-center gap-2">
+          <CardTitle className="flex items-center gap-toolbar">
             <ShoppingCart className="h-5 w-5" />
             {t('subscriptionForm.title', { defaultValue: 'Manage license subscription' })}
           </CardTitle>
@@ -535,12 +535,12 @@ export default function LicensePurchaseForm({ className }: LicensePurchaseFormPr
         <CardContent>
           {/* Current Usage Display */}
           {currentUsage && (
-            <Alert variant="info" showIcon={false} className="mb-6">
+            <Alert variant="info" showIcon={false} className="mb-block">
               <AlertDescription>
-                <h3 className="text-sm font-medium mb-2">
+                <h3 className="text-sm font-medium mb-head">
                   {t('subscriptionForm.usage.title', { defaultValue: 'Current license usage' })}
                 </h3>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-toolbar">
                   <div className="text-2xl font-bold">
                     {currentUsage.used}
                   </div>
@@ -556,11 +556,11 @@ export default function LicensePurchaseForm({ className }: LicensePurchaseFormPr
             </Alert>
           )}
 
-          {customerUnverified && <BillingCustomerUnverifiedNotice className="mb-4" />}
+          {customerUnverified && <BillingCustomerUnverifiedNotice className="mb-block" />}
 
           {/* Error Display */}
           {error && (
-            <Alert variant="destructive" className="mb-4">
+            <Alert variant="destructive" className="mb-block">
               <AlertDescription>
                 <p className="text-sm font-medium">
                   {tCommon('status.error', { defaultValue: 'Error' })}
@@ -570,26 +570,21 @@ export default function LicensePurchaseForm({ className }: LicensePurchaseFormPr
             </Alert>
           )}
 
-          <div className="space-y-4">
+          <div className="space-y-field">
             {/* How many to add */}
             <div>
               <Label htmlFor="licenses-to-add">
                 {t('subscriptionForm.fields.licensesToAdd', { defaultValue: 'Licenses to add' })}
               </Label>
-              <Input
+              <NumericInput
                 id="licenses-to-add"
-                type="number"
-                min={1}
-                step={1}
-                value={additional}
-                onChange={(e) => {
-                  const value = parseInt(e.target.value, 10);
-                  setAdditional(Number.isNaN(value) ? 1 : Math.max(1, value));
-                }}
-                onWheel={(e) => e.currentTarget.blur()}
                 className="max-w-xs"
+                maxDecimals={0}
+                min={1}
+                value={additional}
+                onChange={(value) => setAdditional(value ?? 1)}
               />
-              <p className="text-xs text-gray-500 mt-1">
+              <p className="text-xs text-gray-500 mt-help">
                 {t('subscriptionForm.help.licensesToAdd', {
                   defaultValue: 'Enter how many licenses to add. Your new total updates below.',
                 })}
@@ -597,7 +592,7 @@ export default function LicensePurchaseForm({ className }: LicensePurchaseFormPr
             </div>
 
             {/* Resulting total (read-only) */}
-            <div className="p-4 bg-gray-50 rounded-lg space-y-2" id="license-total-summary">
+            <div className="p-tile bg-gray-50 rounded-lg space-y-2" id="license-total-summary">
               <div className="flex justify-between text-sm">
                 <span className="text-gray-600">
                   {t('subscriptionForm.summary.currentLicenses', { defaultValue: 'Current licenses' })}
@@ -663,7 +658,7 @@ export default function LicensePurchaseForm({ className }: LicensePurchaseFormPr
             </Button>
 
             {/* Information */}
-            <div className="text-xs text-gray-500 space-y-1">
+            <div className="text-xs text-gray-500 space-y-fact">
               <p>
                 • {t('subscriptionForm.info.addsToTotal', {
                   defaultValue: 'Licenses are added to your current total. To reduce licenses, visit Account management.',

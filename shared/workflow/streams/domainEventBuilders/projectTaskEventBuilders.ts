@@ -1,6 +1,7 @@
 import {
   builtWorkflowPayload,
   type BuiltWorkflowPayload,
+  type ProjectTaskChecklistChanges,
   type ProjectTaskDeletedSnapshot,
 } from '@alga-psa/event-schemas';
 
@@ -145,6 +146,24 @@ export function buildProjectTaskUpdatedPayload(params: {
     ...(params.phaseId ? { phaseId: params.phaseId } : {}),
     ...(params.userId ? { userId: params.userId } : {}),
     timestamp: updatedAt,
+  });
+}
+
+export function buildProjectTaskChecklistUpdatedPayload(params: {
+  projectId: string;
+  taskId: string;
+  phaseId?: string;
+  updatedByUserId?: string;
+  updatedAt?: Date | string;
+  checklist: ProjectTaskChecklistChanges;
+}): Record<string, unknown> & BuiltWorkflowPayload<'PROJECT_TASK_CHECKLIST_UPDATED'> {
+  return builtWorkflowPayload('PROJECT_TASK_CHECKLIST_UPDATED', {
+    projectId: params.projectId,
+    taskId: params.taskId,
+    ...(params.phaseId ? { phaseId: params.phaseId } : {}),
+    ...(params.updatedByUserId ? { updatedByUserId: params.updatedByUserId } : {}),
+    ...(params.updatedAt ? { updatedAt: normalizeValue(params.updatedAt) } : {}),
+    checklist: params.checklist,
   });
 }
 

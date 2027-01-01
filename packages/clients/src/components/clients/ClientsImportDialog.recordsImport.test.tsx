@@ -134,6 +134,16 @@ describe('ClientsImportDialog with a background import', () => {
     expect(onImportComplete).toHaveBeenCalledTimes(1);
   });
 
+  it('recognizes the column names of a German file', async () => {
+    await importCsv(windows1252('Firma;E-Mail;Straße;PLZ;Ort;Land;Bemerkungen;Umsatz\nMüller GmbH;info@mueller.example;Hauptstr. 1;50667;Köln;Deutschland;VIP;viel\n'));
+    const [header, row] = await uploaded();
+    const values = Object.fromEntries(header.split(',').map((name, index) => [JSON.parse(name), JSON.parse(row.split(',')[index])]));
+    expect(values).toMatchObject({
+      client_name: 'Müller GmbH', email: 'info@mueller.example', address_line1: 'Hauptstr. 1', postal_code: '50667', city: 'Köln', country: 'Deutschland', notes: 'VIP',
+    });
+    expect(row).not.toContain('viel');
+  });
+
   it('sends what the row says: a blank cell of a mapped column, and nothing for an unmapped one', async () => {
     await importCsv('client_name,website,client_since,is_inactive,other\nAcme,acme.example,2015-03-01,true,n\nGamma,,,,\n');
     expect(await uploaded()).toEqual([
@@ -187,6 +197,8 @@ describe('ClientsImportDialog with a background import', () => {
     });
     await choose('');
     expect(screen.getByText(/This file is empty/)).toBeInTheDocument();
+    await choose(';;\n;;\n');
+    expect(screen.getByText(/This file has no header row/)).toBeInTheDocument();
     await choose('client_name,notes\nAcme,"open\n');
     expect(screen.getByText(/quotation mark in row 2 is not closed/)).toBeInTheDocument();
     await choose(Uint8Array.of(0x61, 0x81, 0xff));
@@ -194,6 +206,21 @@ describe('ClientsImportDialog with a background import', () => {
     await choose('client_name,notes\nAcme\n');
     expect(screen.getByText(/No row has as many columns as the header row/)).toBeInTheDocument();
     expect(document.getElementById('mapping-preview-btn')).toBeDisabled();
+  });
+
+  it('shows the encoding error for malformed BOM-marked UTF-8', async () => {
+    render(open());
+    const bytes = Uint8Array.of(
+      ...new TextEncoder().encode('\uFEFFclient_name,notes\nAcme,'),
+      0xc3,
+    );
+    await act(async () => {
+      fireEvent.change(screen.getByTestId('csv-file'), {
+        target: { files: [{ name: 'clients.csv', arrayBuffer: async () => bytes.buffer }] },
+      });
+    });
+    expect(screen.getByText(/text encoding of this file could not be read/)).toBeInTheDocument();
+    expect(screen.queryByText('Acme')).not.toBeInTheDocument();
   });
 
   it('marks a name that differs only in case as existing, and asks about large files in parts', async () => {

@@ -59,7 +59,7 @@ describe('Stripe tenant account binding', () => {
 
   it('fails closed without a trusted platform identity', async () => {
     vi.stubEnv('STRIPE_PLATFORM_ACCOUNT_ID', undefined);
-    await expect(new StripePaymentProvider('t1').getCustomerImportSnapshot('cus_1')).rejects.toThrow('platform account identity is unavailable');
+    await expect(new StripePaymentProvider('t1').getCustomerImportSnapshot('cus_1')).rejects.toThrow('STRIPE_PLATFORM_ACCOUNT_ID');
     expect(customerRetrieve).not.toHaveBeenCalled();
   });
 

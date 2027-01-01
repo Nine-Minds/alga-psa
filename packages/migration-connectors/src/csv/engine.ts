@@ -18,6 +18,15 @@ import {
 } from '@alga-psa/migration-spec';
 import { fileRowOf } from './fileRows';
 import {
+  CLIENT_NAME_COLUMN,
+  CURRENCY_FALLBACK,
+  DERIVED_COLUMNS,
+  FULL_NAME_COLUMN,
+  MONEY_COLUMN_CURRENCY,
+  REQUIRED_ANY_OF_COLUMNS,
+  requiredColumns,
+} from './mappingTargets';
+import {
   normalizeBooleanFlag,
   normalizeCurrencyCode,
   normalizeDateOnly,
@@ -97,35 +106,12 @@ export interface BuiltEntityRows {
   rowCounts: Record<string, number>;
 }
 
-/** Columns the converter derives itself; mapping onto them is a config error. */
-const DERIVED_COLUMNS = ['package_record_id', 'external_identifier_namespace', 'extension_json'];
-
-/**
- * Mapping targets the engine derives from source data rather than copying
- * verbatim. They are not AMP columns, so they are valid only where the engine
- * knows how to expand them.
- */
-export const FULL_NAME_COLUMN = 'full_name';
-export const CLIENT_NAME_COLUMN = 'client_name';
 const SPECIAL_MAPPING_TARGETS: ReadonlySet<string> = new Set([FULL_NAME_COLUMN, CLIENT_NAME_COLUMN]);
 /** Price book producers carry an unreadable price's text and reason into `extension_json` (catalog_prices only). */
 const PRICE_EXTENSION_TARGETS: ReadonlySet<string> = new Set([
   AMP_PRICE_TEXT_EXTENSION_KEY, AMP_PRICE_ERROR_EXTENSION_KEY, AMP_COST_TEXT_EXTENSION_KEY, AMP_COST_ERROR_EXTENSION_KEY,
 ]);
 
-/** Money column -> the currency column that supplies its minor-unit exponent. */
-export const MONEY_COLUMN_CURRENCY: Readonly<Record<string, string>> = {
-  price_minor: 'price_currency',
-  cost_minor: 'cost_currency',
-  unit_cost_minor: 'cost_currency',
-  rate_minor: 'currency',
-};
-/**
- * A sheet with one generic `Currency` column maps it to `price_currency`; cost
- * falls back to it when the row has no cost currency of its own, so a cost is
- * never read or stored under the tenant currency when the sheet declared one.
- */
-const CURRENCY_FALLBACK: Readonly<Record<string, string>> = { cost_currency: 'price_currency' };
 const CURRENCY_COLUMNS: ReadonlySet<string> = new Set(['price_currency', 'cost_currency', 'currency']);
 const FLAG_COLUMNS: ReadonlySet<string> = new Set(['is_internal', 'is_active', 'is_preferred', 'billable']);
 const MAX_LEAD_TIME_DAYS = 3650;
@@ -139,54 +125,13 @@ const MONEY_FAILURE_MESSAGES: Record<MoneyParseFailure, string> = {
   ambiguous: 'it can mean a decimal number or thousands',
 };
 
-const TIMESTAMP_COLUMNS = ['created_at', 'updated_at', 'closed_at'];
-
-/**
- * Non-reference columns a row must carry to be writable at all; rows missing
- * one are skipped with a diagnostic instead of producing an invalid package.
- * Mirrors the validator's required-text rules (spec `NOT NULL` columns).
- */
-const REQUIRED_TEXT_COLUMNS: Partial<Record<AmpEntityType, readonly string[]>> = {
-  organizations: ['name'],
-  locations: ['name'],
-  // Contacts must be applicable: email is always required, and at least one
-  // name column is required via REQUIRED_ANY_OF_COLUMNS below.
-  contacts: ['email'],
-  tickets: ['title'],
-  ticket_comments: ['body'],
-  assets: ['name'],
-  contracts: ['name'],
-  time_entries: ['starts_at'],
-  products: ['name'],
-  services: ['name'],
-  catalog_prices: [],
-  vendor_products: ['vendor_name'],
-};
-
-/** When declared, at least one of these columns must be non-empty. */
-const REQUIRED_ANY_OF_COLUMNS: Partial<Record<AmpEntityType, readonly string[]>> = {
-  contacts: ['first_name', 'last_name'],
-  // A price-list row must say which product it prices: either a product
-  // record from the same package or a SKU matched against the tenant catalog.
-  vendor_products: ['product_package_record_id', 'product_sku'],
-  // Catalog price rows without an item key are retained so the price-book
-  // planner can report their original source row alongside actionable rows.
-};
+const TIMESTAMP_COLUMNS = ['created_at', 'updated_at', 'closed_at', 'scheduled_at', 'published_at'];
+const DATE_COLUMNS = ['purchase_date', 'warranty_ends_on'];
 
 interface BuiltRecord {
   record: Record<string, unknown>;
   sourceRow: number;
   label: string;
-}
-
-function requiredColumns(entityType: AmpEntityType): string[] {
-  // Catalog price rows may reach the price-book planner without an item key;
-  // it reports the source-row error there instead of dropping it in conversion.
-  if (entityType === 'catalog_prices') return [...(REQUIRED_TEXT_COLUMNS[entityType] ?? [])];
-  const references = AMP_ENTITY_REFERENCES[entityType]
-    .filter((reference) => reference.required)
-    .map((reference) => reference.column);
-  return [...(REQUIRED_TEXT_COLUMNS[entityType] ?? []), ...references];
 }
 
 /** Cut a string to at most `maxBytes` of UTF-8 without splitting a character. */
@@ -591,8 +536,9 @@ function createRowConsumer(
             continue;
           }
           record[target] = normalized;
-        } else if (target === 'purchase_date') {
-          const normalized = normalizeDateOnly(transformed);
+        } else if (DATE_COLUMNS.includes(target)) {
+          // An Excel date cell arrives as midnight UTC.
+          const normalized = normalizeDateOnly(transformed.replace(/T00:00:00Z$/, ''));
           if (normalized === undefined) {
             warn(
               'CSV_INVALID_DATE',

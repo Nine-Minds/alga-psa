@@ -24,13 +24,13 @@ if (operation === 'reset') {
 } else if (operation === 'seed') {
   await call('/control/stripe/seed/config', { secretKey: 'sk_test_algasim', accountId: 'acct_review_4089' });
   await call('/control/stripe/seed/customer', { email: 'legacy-4089@example.invalid', name: 'Legacy review customer', id: 'cus_review4089legacy' });
-  await call('/control/stripe/seed/payment-method', { id: 'pm_review4089legacy', customer: 'cus_review4089legacy', isDefault: true, offSession: true, last4: '4242', brand: 'visa' });
+  await call('/control/stripe/seed/payment-method', { id: 'pm_review4089legacy', type: 'card', customer: 'cus_review4089legacy', isDefault: true, offSession: true, card: { last4: '4242', brand: 'visa' } });
   await call('/control/stripe/seed/customer', {
     email: 'conflict-4089@example.invalid', name: 'Ownership conflict customer', id: 'cus_review4089conflict',
     metadata: { tenant_id: 'tenant_other_4089', stripe_account_id: 'acct_review_4089' },
   });
   await call('/control/stripe/seed/payment-method', {
-    id: 'pm_review4089conflict', customer: 'cus_review4089conflict', isDefault: true, offSession: true, last4: '0005', brand: 'visa',
+    id: 'pm_review4089conflict', type: 'card', customer: 'cus_review4089conflict', isDefault: true, offSession: true, card: { last4: '0005', brand: 'visa' },
   });
   // The QA tenant's legacy configuration already references this endpoint; auto-pay enrollment reconciles its events.
   await call('/control/stripe/seed/webhook-endpoint', {

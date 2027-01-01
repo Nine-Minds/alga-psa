@@ -273,6 +273,7 @@ export async function createBoardCore(
       inbound_reply_ai_ack_suppression_enabled: boardData.inbound_reply_ai_ack_suppression_enabled,
       enable_live_ticket_timer: resolveBoardStopwatchEnabled(boardData.enable_live_ticket_timer),
       client_portal_visible: boardData.client_portal_visible ?? undefined,
+      use_client_default_contact_group: boardData.use_client_default_contact_group,
       is_pinned: boardData.is_pinned,
     },
     {

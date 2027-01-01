@@ -360,8 +360,12 @@ jobs:
 
       - name: Build and export ${{ matrix.service }}
         id: export_image
+        # GHCR sometimes rejects the manifest with "blob unknown to registry"
+        # right after accepting its layers. The checks below fail the job at
+        # once for any other error and otherwise allow two more pushes.
+        continue-on-error: true
         uses: docker/build-push-action@v6
-        with:
+        with: &export_inputs
           context: ${{ matrix.context || '.' }}
           file: ${{ matrix.dockerfile }}
           platforms: linux/amd64
@@ -391,6 +395,29 @@ jobs:
           cache-from: ${{ matrix.cache && format('type=gha,version=2,scope=fresh-install-{0}', matrix.service) || '' }}
           cache-to: ${{ matrix.cache && format('type=gha,version=2,scope=fresh-install-{0},mode=max,ignore-error=true,timeout=3m', matrix.service) || '' }}
 
+      - name: Check whether the failed push can be repeated
+        id: failed_push
+        if: steps.export_image.outcome == 'failure'
+        run: node scripts/registry-retry.mjs check-failed-push 30
+
+      - name: Push ${{ matrix.service }} again
+        id: export_again
+        if: steps.failed_push.outcome == 'success'
+        continue-on-error: true
+        uses: docker/build-push-action@v6
+        with: *export_inputs
+
+      - name: Check whether the second failed push can be repeated
+        id: failed_again
+        if: steps.export_again.outcome == 'failure'
+        run: node scripts/registry-retry.mjs check-failed-push 90
+
+      - name: Push ${{ matrix.service }} a last time
+        id: export_last
+        if: steps.failed_again.outcome == 'success'
+        uses: docker/build-push-action@v6
+        with: *export_inputs
+
       - name: Compress image for transfer
         if: env.IMAGE_TRANSPORT == 'artifact'
         env:
@@ -407,9 +434,9 @@ jobs:
           BUILD_IMAGE: ${{ matrix.image }}
           BUILD_DOCKERFILE: ${{ matrix.dockerfile }}
           BUILD_PLATFORM: linux/amd64
-          BUILD_CONFIG_IMAGE_ID: ${{ steps.export_image.outputs.imageid }}
-          BUILD_REPORTED_DIGEST: ${{ steps.export_image.outputs.digest }}
-          BUILD_METADATA: ${{ steps.export_image.outputs.metadata }}
+          BUILD_CONFIG_IMAGE_ID: ${{ steps.export_last.outputs.imageid || steps.export_again.outputs.imageid || steps.export_image.outputs.imageid }}
+          BUILD_REPORTED_DIGEST: ${{ steps.export_last.outputs.digest || steps.export_again.outputs.digest || steps.export_image.outputs.digest }}
+          BUILD_METADATA: ${{ steps.export_last.outputs.metadata || steps.export_again.outputs.metadata || steps.export_image.outputs.metadata }}
         run: node scripts/record-docker-archive-build.mjs "$IMAGE_ARCHIVE" "$BUILD_RECORD"
 
       - name: Record actual published candidate image identity
@@ -421,9 +448,9 @@ jobs:
           BUILD_IMAGE: ${{ matrix.image }}
           BUILD_DOCKERFILE: ${{ matrix.dockerfile }}
           BUILD_PLATFORM: linux/amd64
-          BUILD_CONFIG_IMAGE_ID: ${{ steps.export_image.outputs.imageid }}
-          BUILD_REPORTED_DIGEST: ${{ steps.export_image.outputs.digest }}
-          BUILD_METADATA: ${{ steps.export_image.outputs.metadata }}
+          BUILD_CONFIG_IMAGE_ID: ${{ steps.export_last.outputs.imageid || steps.export_again.outputs.imageid || steps.export_image.outputs.imageid }}
+          BUILD_REPORTED_DIGEST: ${{ steps.export_last.outputs.digest || steps.export_again.outputs.digest || steps.export_image.outputs.digest }}
+          BUILD_METADATA: ${{ steps.export_last.outputs.metadata || steps.export_again.outputs.metadata || steps.export_image.outputs.metadata }}
           BUILD_REGISTRY_REFERENCE: ${{ env.REGISTRY_REFERENCE }}
           BUILD_REGISTRY_TAG: ${{ env.REGISTRY_TAG }}
         run: |
@@ -440,8 +467,8 @@ jobs:
         if: env.IMAGE_TRANSPORT == 'registry' && matrix.prebuild
         env:
           TREE: ${{ steps.tree.outputs.tree }}
-          BUILD_REPORTED_DIGEST: ${{ steps.export_image.outputs.digest }}
-        run: docker buildx imagetools create --tag "$REGISTRY_REFERENCE:tree-$TREE" "$REGISTRY_REFERENCE@$BUILD_REPORTED_DIGEST"
+          BUILD_REPORTED_DIGEST: ${{ steps.export_last.outputs.digest || steps.export_again.outputs.digest || steps.export_image.outputs.digest }}
+        run: node scripts/registry-retry.mjs docker buildx imagetools create --tag "$REGISTRY_REFERENCE:tree-$TREE" "$REGISTRY_REFERENCE@$BUILD_REPORTED_DIGEST"
 
       - name: Upload image build record
         uses: actions/upload-artifact@v4

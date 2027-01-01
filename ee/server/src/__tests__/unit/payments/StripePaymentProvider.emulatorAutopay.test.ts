@@ -67,8 +67,9 @@ describe('autopay through the tenant-bound Stripe account', () => {
     sdk = new Stripe(SECRET_KEY, { host: '127.0.0.1', port: addresses.ports.stripe, protocol: 'http' });
     await control('seed/customer', { id: 'cus_autopay_legacy', email: 'autopay@example.invalid', name: 'Autopay customer',
       metadata: { tenant_id: 'tenant_autopay', client_id: 'client_autopay', billing_profile_id: 'profile_autopay', stripe_account_id: 'acct_review_4089' } });
-    await control('seed/payment-method', { id: 'pm_autopay_ok', customer: 'cus_autopay_legacy', last4: '4242', isDefault: true });
-    await control('seed/payment-method', { id: 'pm_autopay_declined', customer: 'cus_autopay_legacy', last4: '0002' });
+    await control('seed/payment-method', { id: 'pm_autopay_ok', type: 'card', customer: 'cus_autopay_legacy', card: { last4: '4242' }, isDefault: true });
+    await control('seed/payment-method', { id: 'pm_autopay_declined', type: 'card', customer: 'cus_autopay_legacy', card: { last4: '0002' },
+      outcome: 'decline', declineCode: 'generic_decline' });
   });
 
   beforeEach(async () => {
@@ -114,7 +115,7 @@ describe('autopay through the tenant-bound Stripe account', () => {
     const before = (await intentsFor('cus_autopay_legacy')).length;
     await control('seed/config', { accountId: 'acct_review_other' });
     await expect(new StripePaymentProvider('tenant_autopay').chargeSavedPaymentMethod(chargeRequest('attempt-mismatch')))
-      .rejects.toBeInstanceOf(StripeTenantAccountMismatchError);
+      .rejects.toMatchObject({ cause: expect.any(StripeTenantAccountMismatchError) });
     await control('seed/config', { accountId: 'acct_review_4089' });
     expect(await intentsFor('cus_autopay_legacy')).toHaveLength(before);
   });

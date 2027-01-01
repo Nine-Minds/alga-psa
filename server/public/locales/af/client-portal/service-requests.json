@@ -42,7 +42,8 @@
   "myRequests": {
     "title": "My versoeke",
     "browseServices": "Blaai deur dienste",
-    "empty": "U het nog geen diensversoeke ingedien nie.",
+    "empty": "Geen diensversoeke om te wys nie.",
+    "unnamedRequest": "Naamlose versoek",
     "columns": {
       "request": "Versoek",
       "submitted": "Ingedien",
@@ -91,7 +92,13 @@
     "title": "U versoeke"
   },
   "submittedBanner": {
-    "summary": "{{requestName}}, op {{date}} ingedien"
+    "summary": "{{requestName}}, op {{date}} ingedien",
+    "failedTitle": "Versoek ontvang, maar nie verwerk nie",
+    "failedBody": "U versoek is ontvang en gestoor, maar kon nie outomaties verwerk word nie. Moenie dit weer indien nie. Kontak u diensverskaffer.",
+    "pendingTitle": "Versoek ontvang",
+    "pendingBody": "U versoek is ontvang en word steeds verwerk.",
+    "cancelledTitle": "Versoek gekanselleer",
+    "cancelledBody": "Hierdie versoek is gekanselleer en word nie verwerk nie. Kontak u diensverskaffer as u vrae het."
   },
   "ticketReference": {
     "label": "Ondersteuningskaartjie",

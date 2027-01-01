@@ -8,47 +8,26 @@ import type {
   StripeCheckoutSession,
   StripeEvent,
   StripeAddressInput,
+  StripeErrorType,
 } from './core';
 import type { HostedOnboardingSession, StripeAccount } from './connect';
 import { deliverEvent } from './notifier';
+import type { StripeOperation } from './operations';
+import { idempotent, wirePayments } from './wirePayments';
 
-const OPERATIONS = [
-  'customers.list',
-  'customers.create',
-  'customers.retrieve',
-  'checkout.sessions.create',
-  'checkout.sessions.retrieve',
-  'checkout.sessions.expire',
-  'webhook_endpoints.create',
-  'webhook_endpoints.retrieve',
-  'webhook_endpoints.update',
-  'webhook_endpoints.delete',
-  'webhook_endpoints.list',
-  'accounts.create',
-  'accounts.retrieve',
-  'accounts.update',
-  'accounts.list',
-  'accounts.delete',
-  'accounts.reject',
-  'accounts.capabilities.list',
-  'accounts.capabilities.retrieve',
-  'accounts.capabilities.update',
-  'accounts.login_links.create',
-  'account_links.create',
-] as const;
-
-const KNOWN_ERROR_TYPES = new Set([
+const KNOWN_ERROR_TYPES = new Set<string>([
   'invalid_request_error',
   'authentication_error',
   'api_error',
   'card_error',
+  'idempotency_error',
 ]);
 
-function checkFault(core: StripeEmulatorCore, operation: string): void {
+export function checkFault(core: StripeEmulatorCore, operation: StripeOperation): void {
   const fault = core.consumeOperationFault(operation);
   if (fault) {
     const errorType = KNOWN_ERROR_TYPES.has(fault.code)
-      ? (fault.code as 'invalid_request_error' | 'authentication_error' | 'api_error' | 'card_error')
+      ? (fault.code as StripeErrorType)
       : 'api_error';
     throw new StripeWireError(fault.status, fault.message, errorType, fault.code);
   }
@@ -65,22 +44,20 @@ function bearerAuth(core: StripeEmulatorCore): RequestHandler {
   };
 }
 
-function hostedBaseFromRequest(req: Request, core: StripeEmulatorCore): string {
+export function hostedBaseFromRequest(req: Request, core: StripeEmulatorCore): string {
   if (core.hostedBaseUrl) return core.hostedBaseUrl.replace(/\/$/, '');
   const host = req.get('host') || 'localhost';
   const protocol = req.protocol || 'http';
   return `${protocol}://${host}`;
 }
 
-function expandIncludes(expand: unknown, name: string): boolean {
-  // Express 5's default "simple" query parser leaves `expand[]=` as the literal
-  // key `expand[]`; normalize both forms.
-  const raw = Array.isArray(expand) ? expand : expand ? [expand] : [];
-  return raw.map(String).includes(name);
-}
-
-function sessionResponse(core: StripeEmulatorCore, session: StripeCheckoutSession, expand: unknown): StripeCheckoutSession {
-  if (expandIncludes(expand, 'payment_intent') && session.payment_intent) {
+function sessionResponse(core: StripeEmulatorCore, session: StripeCheckoutSession, query: Request['query']): StripeCheckoutSession {
+  // Express's simple parser keeps bracketed query keys as written. Stripe's
+  // SDK uses expand[0], while direct callers may use expand[] or expand.
+  const expansions = Object.entries(query)
+    .filter(([key]) => key === 'expand' || /^expand\[\d*\]$/.test(key))
+    .flatMap(([, value]) => value);
+  if (expansions.includes('payment_intent') && session.payment_intent) {
     const intent = core.paymentIntents.get(session.payment_intent);
     return { ...session, payment_intent: intent ?? session.payment_intent } as StripeCheckoutSession;
   }
@@ -103,7 +80,7 @@ function formatMoney(cents: number, currency: string): string {
   return `${currency.toUpperCase()} ${(cents / 100).toFixed(2)}`;
 }
 
-function escapeHtml(value: string): string {
+export function escapeHtml(value: string): string {
   return value.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 }
 
@@ -277,17 +254,16 @@ export function wire(router: Router, core: StripeEmulatorCore, env: HostEnv): vo
   v1.post('/customers', route((req, res) => {
     checkFault(core, 'customers.create');
     const body = (req.body ?? {}) as Record<string, unknown>;
-    const email = typeof body.email === 'string' ? body.email : '';
-    if (!email) {
-      throw new StripeWireError(400, 'Missing required param: email.');
-    }
-    res.json(core.createCustomer({
+    // Recorded as sent: unknown accounts were always accepted here.
+    const account = req.get('stripe-account')?.trim() || null;
+    idempotent(core, req, res, account, () => core.createCustomer({
       id: typeof body.id === 'string' ? body.id : undefined,
-      email,
+      email: typeof body.email === 'string' ? body.email : null,
       name: typeof body.name === 'string' ? body.name : undefined,
       metadata: (body.metadata ?? {}) as Record<string, string>,
       address: addressParam(body.address),
       phone: typeof body.phone === 'string' ? body.phone : undefined,
+      account,
     }));
   }));
 
@@ -301,44 +277,6 @@ export function wire(router: Router, core: StripeEmulatorCore, env: HostEnv): vo
     res.json(core.updateCustomer(String(req.params.id), {
       metadata: body.metadata && typeof body.metadata === 'object' ? body.metadata : undefined,
       invoice_settings: body.invoice_settings && typeof body.invoice_settings === 'object' ? body.invoice_settings : undefined,
-    }));
-  }));
-
-  v1.get('/customers/:id/payment_methods', route((req, res) => {
-    const result = core.listCustomerPaymentMethods(String(req.params.id));
-    res.json(result);
-  }));
-
-  v1.get('/payment_methods/:id', route((req, res) => { res.json(core.getPaymentMethod(String(req.params.id))); }));
-  v1.post('/payment_methods/:id', route((req, res) => {
-    const body = (req.body ?? {}) as Record<string, any>;
-    res.json(core.updatePaymentMethod(String(req.params.id), body.metadata ?? {}));
-  }));
-
-  v1.get('/setup_intents', route((req, res) => {
-    const customer = typeof req.query.customer === 'string' ? req.query.customer : undefined;
-    res.json(core.listSetupIntents(customer));
-  }));
-
-  v1.get('/payment_intents', route((req, res) => {
-    const customer = typeof req.query.customer === 'string' ? req.query.customer : undefined;
-    res.json(core.listPaymentIntents(customer));
-  }));
-
-  v1.post('/payment_intents', route((req, res) => {
-    checkFault(core, 'payment_intents.create');
-    const body = (req.body ?? {}) as Record<string, any>;
-    const header = req.headers['idempotency-key'];
-    res.json(core.createPaymentIntent({
-      amount: Number(body.amount),
-      currency: String(body.currency ?? ''),
-      customer: String(body.customer ?? ''),
-      payment_method: String(body.payment_method ?? ''),
-      confirm: body.confirm === true || body.confirm === 'true',
-      off_session: body.off_session === true || body.off_session === 'true',
-      metadata: (body.metadata ?? {}) as Record<string, string>,
-      description: typeof body.description === 'string' ? body.description : undefined,
-      idempotencyKey: typeof header === 'string' && header ? header : undefined,
     }));
   }));
 
@@ -419,7 +357,7 @@ export function wire(router: Router, core: StripeEmulatorCore, env: HostEnv): vo
   v1.get('/checkout/sessions/:id', route((req, res) => {
     checkFault(core, 'checkout.sessions.retrieve');
     const session = core.getCheckoutSession(String(req.params.id));
-    res.json(sessionResponse(core, session, req.query.expand ?? (req.query as Record<string, unknown>)['expand[]']));
+    res.json(sessionResponse(core, session, req.query));
   }));
 
   v1.get('/checkout/sessions', route((req, res) => {
@@ -647,6 +585,8 @@ export function wire(router: Router, core: StripeEmulatorCore, env: HostEnv): vo
     checkFault(core, 'webhook_endpoints.delete');
     res.json(core.deleteWebhookEndpoint(String(req.params.id)));
   }));
+
+  wirePayments(router, v1, core);
 
   // ── Browser-facing simulated Checkout ────────────────────────────────────
 

@@ -164,6 +164,8 @@ export type ConversionTask =
       entityType: string;
       sourceSystem: string;
       defaultCurrency?: string;
+      /** Source column -> AMP column, as the user confirmed it. Without one the converter goes by the headers. */
+      mapping?: Record<string, string>;
     }
   | { kind: 'seal'; staged: AmpStagedPackage; attachments: readonly AmpAttachmentInput[]; outputPath: string }
   | { kind: 'validate'; packagePath: string };
@@ -377,6 +379,18 @@ function failureCode(code: string | undefined): MigrationFailureCode {
   switch (code) {
     case 'package_rejected':
       return 'package_rejected';
+    case 'ROW_WIDTH':
+      return 'csv_column_count';
+    case 'MALFORMED_QUOTES':
+      return 'csv_unclosed_quote';
+    case 'NO_HEADER':
+      return 'csv_no_header';
+    case 'UNREADABLE_WORKBOOK':
+      return 'spreadsheet_unreadable_workbook';
+    case 'NO_WORKSHEET':
+      return 'spreadsheet_no_worksheet';
+    case 'UNDETECTABLE_DELIMITER':
+      return 'spreadsheet_undetectable_delimiter';
     case 'csv_empty':
     case 'csv_no_header':
     case 'csv_column_count':

@@ -7,7 +7,7 @@ const SUBMISSION_ID = 'c0ffee00-0000-4000-8000-000000000001';
 const PLATFORM = 'whsec_platform';
 
 /** The submission row the webhook looks up, or undefined once an MSP user deleted it. */
-let submissionRow: { tenant: string; client_id: string } | undefined;
+let submissionRow: { tenant: string; client_id: string; execution_status?: string } | undefined;
 const tablesTouched: Array<{ tenant: string; name: string }> = [];
 const startApplianceLicenseIssuance = vi.fn(async () => {});
 
@@ -130,6 +130,22 @@ describe('license order webhook tenant discovery', () => {
     expect(startApplianceLicenseIssuance).toHaveBeenCalledWith('pi_1', expect.objectContaining({
       tenant: SUBMISSION_TENANT,
       clientId: 'c0ffee00-0000-4000-8000-0000000000c2',
+    }));
+  });
+
+  it('issues the license for an order that recovery had marked failed', async () => {
+    submissionRow = {
+      tenant: SUBMISSION_TENANT,
+      client_id: 'c0ffee00-0000-4000-8000-0000000000c2',
+      execution_status: 'failed',
+    };
+
+    const res = await legacyPOST(req(licenseEvent({ tenant: METADATA_TENANT })));
+
+    expect(await res.json()).toMatchObject({ purpose: 'license_order', processed: true });
+    expect(startApplianceLicenseIssuance).toHaveBeenCalledWith('pi_1', expect.objectContaining({
+      tenant: SUBMISSION_TENANT,
+      submissionId: SUBMISSION_ID,
     }));
   });
 

@@ -291,6 +291,19 @@ describeDb('T040: a seat technician and documents, the knowledge base and creden
       }
     });
 
+    it('tells the screen the same: a readable article offers the technician no edit, status or delete action', async () => {
+      asUser(f.tech);
+      expect(((await getArticle(f.article.client)) as any).permissions)
+        .toEqual({ canEdit: false, canChangeStatus: false, canDelete: false });
+      expect(((await getArticlesWithTags(1, 50, {})) as any).permissions)
+        .toEqual({ canCreate: false, canUpdate: false, canDelete: false });
+      asUser(f.msp);
+      expect(((await getArticle(f.article.client)) as any).permissions)
+        .toEqual({ canEdit: true, canChangeStatus: true, canDelete: true });
+      expect(((await getArticlesWithTags(1, 50, {})) as any).permissions)
+        .toEqual({ canCreate: true, canUpdate: true, canDelete: true });
+    });
+
     it('an ordinary MSP user sees every article', async () => {
       asUser(f.msp);
       const page = await getArticles(1, 50, {}) as any;

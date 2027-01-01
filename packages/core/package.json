@@ -1,6 +1,6 @@
 {
   "name": "@alga-psa/core",
-  "version": "2.1.1",
+  "version": "2.1.2",
   "private": true,
   "type": "module",
   "sideEffects": false,
@@ -74,6 +74,10 @@
     "./csvValues": {
       "import": "./dist/lib/csvValues.js",
       "types": "./src/lib/csvValues.ts"
+    },
+    "./germanColumnNames": {
+      "import": "./dist/lib/germanColumnNames.js",
+      "types": "./src/lib/germanColumnNames.ts"
     },
     "./documentServingPolicy": {
       "import": "./dist/lib/documentServingPolicy.js",

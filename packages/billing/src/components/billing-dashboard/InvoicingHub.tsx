@@ -15,6 +15,7 @@ import ProjectBillingReviewTab from './invoicing/ProjectBillingReviewTab';
 import { getReadyEntryCount } from '@alga-psa/billing/actions/projectBillingScheduleActions';
 import { useTranslation } from 'react-i18next';
 import { isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
+import { ListPage } from '@alga-psa/ui/components/ListToolbar';
 
 interface InvoicingHubProps {
   initialServices: IService[];
@@ -74,7 +75,7 @@ const InvoicingHub: React.FC<InvoicingHubProps> = ({ initialServices }) => {
         value: 'automatic',
         textValue: t('generateTab.types.automatic', { defaultValue: 'Automatic invoices' }),
         label: (
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-toolbar">
             <Receipt className="h-4 w-4" />
             <span>{t('generateTab.types.automatic', { defaultValue: 'Automatic invoices' })}</span>
           </div>
@@ -84,7 +85,7 @@ const InvoicingHub: React.FC<InvoicingHubProps> = ({ initialServices }) => {
         value: 'manual',
         textValue: t('generateTab.types.manual', { defaultValue: 'Manual invoice' }),
         label: (
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-toolbar">
             <FileText className="h-4 w-4" />
             <span>{t('generateTab.types.manual', { defaultValue: 'Manual invoice' })}</span>
           </div>
@@ -94,7 +95,7 @@ const InvoicingHub: React.FC<InvoicingHubProps> = ({ initialServices }) => {
         value: 'prepayment',
         textValue: t('generateTab.types.prepayment', { defaultValue: 'Prepayment' }),
         label: (
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-toolbar">
             <Coins className="h-4 w-4" />
             <span>{t('generateTab.types.prepayment', { defaultValue: 'Prepayment' })}</span>
           </div>
@@ -122,7 +123,7 @@ const InvoicingHub: React.FC<InvoicingHubProps> = ({ initialServices }) => {
   // Only the Generate sub-tab is type-scoped, so the selector rides the tab bar
   // there and disappears on Drafts/Finalized.
   const typeSelector = activeSubTab === 'generate' ? (
-    <div className="ml-auto self-center pb-1">
+    <div className="ml-auto self-center pb-label">
       <CustomSelect
         value={invoiceType}
         onValueChange={(value: string) => setInvoiceType(value as InvoiceType)}
@@ -141,18 +142,9 @@ const InvoicingHub: React.FC<InvoicingHubProps> = ({ initialServices }) => {
   };
   useTabCrumb(tabLabels[activeSubTab]);
 
-  // The page title shares the tab-bar row (data-first chrome) instead of taking
-  // its own line above the tabs.
-  const titleHeading = (
-    <h2 className="mr-6 text-xl font-bold">
-      {t('hub.title', { defaultValue: 'Invoicing' })}
-    </h2>
-  );
-
   return (
-    <div>
+    <ListPage edge="shell">
       <CustomTabs
-        startContent={titleHeading}
         tabs={[
           {
             id: 'generate',
@@ -211,7 +203,7 @@ const InvoicingHub: React.FC<InvoicingHubProps> = ({ initialServices }) => {
         onTabChange={handleTabChange}
         extraContent={typeSelector}
       />
-    </div>
+    </ListPage>
   );
 };
 

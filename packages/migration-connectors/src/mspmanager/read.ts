@@ -15,7 +15,7 @@ import { fileRowOf, withFileRow, streamSpreadsheet, parseXlsxSheets, type Parsed
 /** Extensions tried per feed, in order. */
 const FEED_EXTENSIONS = ['.json', '.csv', '.xlsx'] as const;
 
-export interface FeedFile extends StreamingSheet {
+export interface FeedFile extends Pick<StreamingSheet, 'headers' | 'rows' | 'format'> {
   /** File name the rows came from, for diagnostics. */
   label: string;
 }
@@ -46,7 +46,7 @@ export async function readFeedFile(
       const sheet = parseODataJson(await readFile(path, 'utf8'), path, expectedColumns);
       return { label: candidate, headers: sheet.headers, rows: { async *[Symbol.asyncIterator]() { yield* sheet.rows; } } };
     }
-    const sheet = await streamSpreadsheet(path);
+    const sheet = await streamSpreadsheet(path, {}, 'named-feed');
     return { label: candidate, format: sheet.format, ...canonicalizeSheet(sheet, expectedColumns) };
   }
   return null;
@@ -121,7 +121,7 @@ export async function readWorkbookFeeds(
     throw new Error(`MSP Manager dump directory ${inputDir} has more than one workbook: ${workbooks.join(', ')}. Keep one.`);
   }
   const workbook = workbooks[0];
-  let unclaimed = await parseXlsxSheets(join(inputDir, workbook));
+  let unclaimed = await parseXlsxSheets(join(inputDir, workbook), 'last-value');
   specs = specs.filter(spec => !ignored.includes(spec.feed));
   unclaimed = unclaimed.filter(sheet => !ignored.some(feed => sheetFeedKey(sheet.name) === normalizeKey(feed)));
   const claim = (spec: WorkbookFeedSpec, sheet: ParsedWorksheet) => {
@@ -199,7 +199,7 @@ export function parseODataJson(
   text: string,
   path: string,
   expectedColumns: readonly string[],
-): ParsedSheet {
+): Pick<ParsedSheet, 'headers' | 'rows'> {
   let parsed: unknown;
   try {
     parsed = JSON.parse(text);
@@ -248,7 +248,7 @@ export function parseODataJson(
  * from, so `customer id`, `CustomerId` and `CUSTOMERID` all resolve. Unknown
  * headers keep their own spelling and become custom field values.
  */
-function canonicalizeSheet(sheet: { headers: string[]; rows: Iterable<Record<string, string>> | AsyncIterable<Record<string, string>> }, expectedColumns: readonly string[]): StreamingSheet {
+function canonicalizeSheet(sheet: { headers: string[]; rows: Iterable<Record<string, string>> | AsyncIterable<Record<string, string>> }, expectedColumns: readonly string[]): Pick<StreamingSheet, 'headers' | 'rows'> {
   const canonical = canonicalColumnLookup(expectedColumns);
   const renamed = new Map<string, string>();
   for (const header of sheet.headers) {

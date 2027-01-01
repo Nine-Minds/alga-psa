@@ -134,6 +134,15 @@ describe('Stripe fallback continuity audit', () => {
     });
   });
 
+  it('accepts a missing platform account ID only where the installation does not require it', async () => {
+    const knex = fakeKnex({ payment_provider_configs: [config('tenant')] });
+    const report = await auditStripeFallbackContinuity(knex as any, { getTenantSecret: async () => 'key' }, NOW, {
+      platformAccountRequired: false,
+      lookupAccount: async () => 'acct_tenant',
+    });
+    expect(report.accountVerification).toMatchObject({ verified: 1, issues: {} });
+  });
+
   it('reports a fully ready population as having no tenants at risk', () => {
     expect(classifyStripeContinuity([{ tenant: 'a', activity: { ...none, activeSavedCards: 3 }, credentialState: 'ready' }], NOW))
       .toMatchObject({ tenantsExamined: 1, ready: 1, atRisk: [] });

@@ -96,6 +96,7 @@ vi.mock('@alga-psa/db', () => ({
   })),
 }));
 
+import { STRIPE_PLATFORM_ACCOUNT_ID_MISSING_MESSAGE } from '../../../lib/payments/stripeTenantAccount';
 import { connectStripeAction, disconnectStripeAction, retryStripeWebhookConfigurationAction, saveStripeWebhookSecretAction, testStripeConnectionAction } from '../../../lib/actions/payment-actions';
 import { reconcileStripeWebhookEvents } from '../../../lib/payments/stripeWebhookEvents';
 import { StripePaymentProvider } from '../../../lib/payments/StripePaymentProvider';
@@ -439,7 +440,7 @@ describe('testStripeConnectionAction refusals', () => {
     ['missing billing:update', () => { hasPermission.mockResolvedValueOnce(false); },
       'stripe-payment/permission-denied', 'Permission denied: Cannot test the Stripe connection'],
     ['an unavailable platform account ID', () => { vi.stubEnv('STRIPE_PLATFORM_ACCOUNT_ID', ''); },
-      'stripe-payment/platform-identity-unavailable', 'Stripe platform account identity is unavailable. Contact your operator.'],
+      'stripe-payment/platform-identity-unavailable', STRIPE_PLATFORM_ACCOUNT_ID_MISSING_MESSAGE],
     ['a key for the platform account', () => { store.accountId = 'acct_platform'; },
       'stripe-payment/platform-account-refused', 'The platform Stripe account cannot be used for tenant payments'],
     ['an account other than the bound one', () => { store.row!.configuration.stripe_account_id = 'acct_original'; },

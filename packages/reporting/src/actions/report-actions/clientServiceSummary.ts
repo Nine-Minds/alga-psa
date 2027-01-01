@@ -338,6 +338,7 @@ async function buildTickets(
         contactColumn: 't.contact_name_id',
         billingProfileColumn: 't.billing_profile_id',
         watchListColumn: 't.attributes',
+        contactGroupColumn: 't.contact_group_id',
       });
     }
     return query;

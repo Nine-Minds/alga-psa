@@ -177,43 +177,53 @@ function api(path, ...options) {
   return transfer('gh', ['api', ...options, 'repos/' + process.env.GITHUB_REPOSITORY + '/actions/' + path]);
 }
 
-async function waitForImages(service) {
-  const env = process.env;
+export async function waitForImages(service, { env = process.env, request = api, now = Date.now, wait = sleep } = {}) {
   const run = 'runs/' + env.GITHUB_RUN_ID;
   const check = releaseCheck(env, path => execFileSync('gh', ['api', 'repos/' + env.GITHUB_REPOSITORY + '/actions/' + path],
     { timeout: 5000, maxBuffer: 65536, stdio: 'pipe' }));
   if (service && !servers.includes(service)) throw new Error('Unexpected server ' + service);
   // One poller for the matrix. A shard only polls if its server record
   // was still absent at checkout, while the other pulls are running.
-  const start = Date.now();
-  const deadline = start + (service ? 15 : 65) * 60000;
+  const start = now();
+  // Shards are released up to 12 minutes before a server image is exported,
+  // and its push, inspection and tag can each wait minutes for the registry.
+  const deadline = start + (service ? 35 : 65) * 60000;
+  const listJobs = async () => JSON.parse(await request(run + '/attempts/' + env.GITHUB_RUN_ATTEMPT + '/jobs?per_page=100', '--paginate', '--slurp'))
+    .flatMap(page => page.jobs);
+  let nextBuilderCheck = start + 10 * 60000;
   // Service pulls take several minutes. Avoid eleven immediate lookups
   // for an artifact the initial download has just found to be absent.
-  if (service) await sleep(60000);
-  while (Date.now() < deadline) {
+  if (service) await wait(60000);
+  while (now() < deadline) {
     if (!service) {
-      const pages = JSON.parse(await api(run + '/attempts/' + env.GITHUB_RUN_ATTEMPT + '/jobs?per_page=100', '--paginate', '--slurp'));
-      const phase = await check(pages.flatMap(page => page.jobs));
+      const phase = await check(await listJobs());
       console.log('Candidate images: ' + phase);
       if (phase !== 'building') return;
     } else {
       const name = 'fresh-install-build-record-' + service;
-      const { artifacts } = JSON.parse(await api(run + '/artifacts?name=' + name));
+      const { artifacts } = JSON.parse(await request(run + '/artifacts?name=' + name));
       if (artifacts.length > 1) throw new Error('Ambiguous build record ' + name);
       if (artifacts.length === 1) {
         const artifact = artifacts[0];
         if (artifact.name !== name || artifact.expired || !Number.isSafeInteger(artifact.id)) throw new Error('Invalid artifact ' + name);
-        const record = verifyRecord(await api('artifacts/' + artifact.id + '/zip'), artifact.digest, service, env);
+        const record = verifyRecord(await request('artifacts/' + artifact.id + '/zip'), artifact.digest, service, env);
         writeFileSync(join(env.BUILD_RECORD_DIRECTORY, service + '-build.json'), JSON.stringify(record), { flag: 'wx' });
-        console.log('Received ' + name + ' after ' + Math.round((Date.now() - start) / 1000) + 's');
+        console.log('Received ' + name + ' after ' + Math.round((now() - start) / 1000) + 's');
         return;
+      }
+      // Stop when a builder failed. Rarely, as every shard shares the API
+      // quota, and a failed lookup only means waiting for the record.
+      if (now() >= nextBuilderCheck) {
+        nextBuilderCheck = now() + 5 * 60000;
+        const jobs = await listJobs().catch(() => []);
+        inspectBuilders(jobs);
       }
     }
     // Check less often during the long compilation and any extended
     // registry stall. Keep the usual packaging window responsive.
-    const elapsed = Date.now() - start;
+    const elapsed = now() - start;
     const slow = service ? elapsed > 8 * 60000 : elapsed < 10 * 60000;
-    await sleep(slow ? 60000 : 20000);
+    await wait(slow ? 60000 : 20000);
   }
   throw new Error('Timed out waiting for ' + (service || 'candidate image builders'));
 }

@@ -5,20 +5,20 @@ import { Skeleton } from '@alga-psa/ui/components/Skeleton';
 
 const TimeEntrySkeletons = memo(function TimeEntrySkeletons() {
   return (
-    <div className="space-y-4">
+    <div className="space-y-block">
       {[1, 2].map((i) => (
-        <div key={`skeleton-${i}`} className="border p-4 rounded">
-          <div className="space-y-4">
-            <div className="grid grid-cols-2 gap-4">
-              <Skeleton className="h-10 w-full" />
-              <Skeleton className="h-10 w-full" />
+        <div key={`skeleton-${i}`} className="border p-tile rounded">
+          <div className="space-y-block">
+            <div className="grid grid-cols-2 gap-block">
+              <Skeleton className="h-control w-full" />
+              <Skeleton className="h-control w-full" />
             </div>
-            <div className="grid grid-cols-2 gap-4">
-              <Skeleton className="h-10 w-full" />
-              <Skeleton className="h-10 w-full" />
+            <div className="grid grid-cols-2 gap-block">
+              <Skeleton className="h-control w-full" />
+              <Skeleton className="h-control w-full" />
             </div>
-            <Skeleton className="h-10 w-full" />
-            <Skeleton className="h-10 w-full" />
+            <Skeleton className="h-control w-full" />
+            <Skeleton className="h-control w-full" />
           </div>
         </div>
       ))}

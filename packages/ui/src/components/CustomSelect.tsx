@@ -1,14 +1,16 @@
 'use client';
 
 import React, { useEffect, useMemo, useId, useRef } from 'react';
-import { ChevronDown, Plus } from 'lucide-react';
+import { ChevronDown } from 'lucide-react';
 import * as RadixSelect from '@radix-ui/react-select';
-import { Button } from './Button';
+import { CreateButton } from './CreateButton';
 import { useModality } from './ModalityContext';
 import { FormFieldComponent, AutomationProps } from '../ui-reflection/types';
 import { useAutomationIdAndRegister } from '../ui-reflection/useAutomationIdAndRegister';
 import { useTranslation } from '../lib/i18n/client';
 import { cn } from '../lib/utils';
+import { FIELD_LABEL_CLASS, RequiredMark } from './FieldParts';
+import { useFormFieldControl } from './FormFieldContext';
 
 export interface SelectOption {
   value: string;
@@ -32,9 +34,9 @@ export interface StyleProps {
 type SelectSize = 'sm' | 'md' | 'lg';
 
 const sizeClasses: Record<SelectSize, string> = {
-  sm: 'h-8 text-xs px-2',
-  md: 'h-9 text-sm px-3',
-  lg: 'h-12 text-base px-4',
+  sm: 'h-control-sm text-xs px-2',
+  md: 'h-control text-sm px-3',
+  lg: 'h-control-lg text-base px-4',
 };
 
 interface CustomSelectProps {
@@ -45,6 +47,8 @@ interface CustomSelectProps {
   onOpenChange?: (open: boolean) => void;
   placeholder?: string;
   className?: string;
+  /** Classes for the box around label and trigger, e.g. `mb-0` when help text follows. */
+  containerClassName?: string;
   disabled?: boolean;
   customStyles?: StyleProps;
   label?: string;
@@ -94,13 +98,14 @@ const CustomSelect = ({
   onOpenChange,
   placeholder,
   className = '',
+  containerClassName,
   disabled = false,
   customStyles,
-  label,
+  label: ownLabel,
   id,
   "data-automation-type": dataAutomationType = 'select',
   "data-automation-id": dataAutomationId,
-  required = false,
+  required: ownRequired = false,
   allowClear = false,
   modal,
   showPlaceholderInDropdown = true,
@@ -116,6 +121,10 @@ const CustomSelect = ({
   // Generate a stable ID for this select instance
   const generatedId = useId();
   const selectId = id || generatedId;
+  const field = useFormFieldControl(selectId);
+  const label = field.labelText ?? ownLabel;
+  const required = ownRequired || field.required;
+  const labelId = field.labelId ?? `${selectId}-label`;
   
   // Ensure option values are unique to avoid duplicate keys in Radix lists
   const uniqueOptions = useMemo(() => {
@@ -235,15 +244,11 @@ const CustomSelect = ({
   const containerId = finalAutomationProps.id ? `${finalAutomationProps.id}-container` : undefined;
 
   return (
-    <div className={label ? 'mb-4' : ''} id={containerId} data-automation-type={dataAutomationType} suppressHydrationWarning>
-      {label && (
-        <label
-          id={`${selectId}-label`}
-          htmlFor={selectId}
-          className="block text-sm font-medium text-foreground mb-1"
-        >
+    <div className={cn(label && !field.inField && 'mb-field', field.inField && 'w-full', containerClassName)} id={containerId} data-automation-type={dataAutomationType} suppressHydrationWarning>
+      {label && !field.inField && (
+        <label id={labelId} htmlFor={selectId} className={cn(FIELD_LABEL_CLASS, 'mb-label')}>
+          {required && <RequiredMark />}
           {label}
-          {required && <span className="text-[rgb(var(--color-text-500))] ml-0.5" aria-hidden="true">*</span>}
         </label>
       )}
       <RadixSelect.Root
@@ -309,7 +314,8 @@ const CustomSelect = ({
             overflow-hidden
           `, className, customStyles?.trigger)}
           aria-label={label ? undefined : resolvedPlaceholder}
-          aria-labelledby={label ? `${selectId}-label` : undefined}
+          aria-labelledby={label ? labelId : undefined}
+          {...field.aria}
           suppressHydrationWarning
           onPointerDown={(e) => {
             // Prevent click events from bubbling up to parent dialogs
@@ -420,12 +426,12 @@ const CustomSelect = ({
             {onAddNew && (
               <>
                 <div className="border-t border-border" />
-                <Button
+                <CreateButton
                   id="custom-select-add-new-btn"
                   type="button"
                   variant="ghost"
                   size="sm"
-                  className="w-full justify-start gap-2 rounded-none text-primary"
+                  className="w-full justify-start rounded-none text-primary"
                   onPointerDown={(e) => {
                     e.preventDefault();
                     // Close dropdown by dispatching Escape on the trigger, then open the add-new UI
@@ -437,10 +443,8 @@ const CustomSelect = ({
                       onAddNew?.();
                     });
                   }}
-                >
-                  <Plus className="h-4 w-4" />
-                  {addNewLabel ?? t('form.addNew', { defaultValue: 'Add new' })}
-                </Button>
+                  label={addNewLabel ?? t('actions.add')}
+                />
               </>
             )}
           </RadixSelect.Content>

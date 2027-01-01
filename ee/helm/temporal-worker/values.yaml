@@ -43,6 +43,10 @@ temporal:
   # Maximum concurrent workflow task executions
   maxConcurrentWorkflowTaskExecutions: 10
 
+maintenanceTrackerRetirement:
+  # Historical sweep only. Enable after verifying hosted rows and Temporal namespace continuity.
+  enabled: false
+
 # NM Store configuration
 nm_store:
   baseUrl: ""  # Set to your NM Store service URL
@@ -162,6 +166,8 @@ tolerations: []
 affinity: {}
 
 # Additional environment variables
+# Tenant deletion and native jobs read and remove tenant files from this worker: give it the same
+# STORAGE_* values as the server.
 extraEnv: []
   # - name: EXTRA_VAR
   #   value: "extra-value"
@@ -263,6 +269,10 @@ stripe:
     key: "STRIPE_SECRET_KEY"
   # Master billing tenant ID (organization tenant ID for billing operations)
   masterBillingTenantId: ""  # Should be set via override or secret
+  # Stripe account ID (acct_...) that belongs to the platform, used by tenant auto-pay. Not a secret.
+  # Required on hosted installs and wherever a platform Stripe key is configured.
+  # Must match the value on the application server.
+  platformAccountId: ""
 
 # Application configuration
 applicationUrl: ""  # Set to your application URL (e.g., https://example.com)

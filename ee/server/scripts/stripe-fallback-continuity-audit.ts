@@ -8,6 +8,7 @@ import { getAdminConnection } from '@alga-psa/db';
 import { getSecretProviderInstance } from '@alga-psa/core/secrets';
 import { createStripeClient } from '../src/lib/payments/stripeClient';
 import { platformStripeAccountId } from '../src/lib/payments/stripeTenantAccount';
+import { isPlatformStripeAccountIdRequired } from '../src/lib/payments/platformStripeRequirement';
 import { auditStripeFallbackContinuity } from '../src/lib/payments/stripeFallbackContinuityAudit';
 
 async function main(): Promise<void> {
@@ -20,6 +21,7 @@ async function main(): Promise<void> {
       await trx.raw('SET TRANSACTION READ ONLY');
       report = await auditStripeFallbackContinuity(trx, secrets, new Date(), {
         platformAccountId: platformStripeAccountId(),
+        platformAccountRequired: await isPlatformStripeAccountIdRequired(),
         lookupAccount: async (secret) => (await createStripeClient(secret).accounts.retrieve()).id,
       });
     } finally {

@@ -503,8 +503,8 @@ describe('stripe emulator wire contract', { shuffle: false }, () => {
   it('confirms off-session PaymentIntents against saved cards with Stripe decline semantics and idempotent replay', async () => {
     const sdk = new Stripe(SECRET_KEY, { host: new URL(base).hostname, port: Number(new URL(base).port), protocol: 'http' });
     await controlPost('/control/stripe/seed/customer', { id: 'cus_autopay', email: 'autopay@example.invalid' });
-    await controlPost('/control/stripe/seed/payment-method', { id: 'pm_autopay_ok', customer: 'cus_autopay', last4: '4242' });
-    await controlPost('/control/stripe/seed/payment-method', { id: 'pm_autopay_decline', customer: 'cus_autopay', last4: '0002' });
+    await controlPost('/control/stripe/seed/payment-method', { id: 'pm_autopay_ok', type: 'card', customer: 'cus_autopay' });
+    await controlPost('/control/stripe/seed/payment-method', { id: 'pm_autopay_decline', type: 'card', customer: 'cus_autopay', card: { last4: '0002' }, outcome: 'decline', declineCode: 'generic_decline' });
     await controlPost('/control/stripe/seed/customer', { id: 'cus_autopay_other', email: 'other@example.invalid' });
 
     const params = { amount: 12500, currency: 'usd', customer: 'cus_autopay', payment_method: 'pm_autopay_ok',
