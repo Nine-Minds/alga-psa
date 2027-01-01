@@ -582,7 +582,9 @@ export const getInvoices = withAuth(async (user, { tenant }): Promise<Invoice[] 
     const query = tenantDb(trx, tenant).table('invoices')
       .where({
         client_id: clientId
-      });
+      })
+      // Not client-facing until the accounting system has numbered it.
+      .where('invoice_number_source', '<>', 'pending_external');
     const scope = algaPayEnabled ? await resolvePortalInvoiceScope(trx, tenant, user) : null;
     if (scope) restrictToInvoiceScope(query, scope, 'billing_profile_id');
     return await query

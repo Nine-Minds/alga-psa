@@ -92,12 +92,28 @@ async function openableInvoices(conn: Conn, tenant: string, scope: ClientCreditS
     .whereIn('invoice_id', invoiceIds)
     .where({ client_id: scope.clientId })
     .whereNotNull('finalized_at')
-    .whereNot('status', 'draft');
+    .whereNot('status', 'draft')
+    // Waiting for its accounting-system number: not client-facing yet.
+    .whereNot('invoice_number_source', 'pending_external');
   restrictToInvoiceScope(query, scope, 'billing_profile_id');
   for (const row of await query.select('invoice_id', 'invoice_number') as Row[]) {
     refs.set(row.invoice_id, projectInvoiceRef(row.invoice_id, row.invoice_number));
   }
   return refs;
+}
+
+/**
+ * Invoices whose number did not start out as Alga's own. Some credit
+ * descriptions quote the number they were written with, which for these is a
+ * provisional one, so such a description is withheld.
+ */
+async function externallyNumbered(conn: Conn, tenant: string, invoiceIds: Array<string | null | undefined>) {
+  const ids = unique(invoiceIds);
+  if (!ids.length) return new Set<string>();
+  return new Set(await tenantDb(conn, tenant).table('invoices')
+    .whereIn('invoice_id', ids)
+    .whereNot('invoice_number_source', 'alga')
+    .pluck('invoice_id') as string[]);
 }
 
 const refsFor = (refs: Map<string, ClientInvoiceRef>, ids: Array<string | null | undefined>): ClientInvoiceRef[] =>
@@ -128,6 +144,8 @@ async function creditOrigins(conn: Conn, tenant: string, creditIds: string[]) {
     'e.credit_tracking_id', 'e.credit_note_invoice_id', 'a.source_invoice_id') as Row[])
     .map((row) => [row.credit_tracking_id, row]));
 
+  const withheld = await externallyNumbered(conn, tenant, rows.map((row) => row.invoice_id));
+
   for (const row of rows) {
     const effect = issued.get(row.credit_id);
     const fromNote = row.type === 'credit_issuance_from_negative_invoice';
@@ -136,7 +154,7 @@ async function creditOrigins(conn: Conn, tenant: string, creditIds: string[]) {
       sourceInvoiceId: effect ? effect.source_invoice_id : fromNote ? null : row.invoice_id ?? null,
       creditNoteId: effect ? effect.credit_note_invoice_id : fromNote ? row.invoice_id ?? null : null,
       type: row.type ?? null,
-      description: row.description ?? null,
+      description: withheld.has(row.invoice_id) ? null : row.description ?? null,
     });
   }
   return origins;
@@ -369,6 +387,8 @@ async function hydrateEvents(conn: Conn, tenant: string, scope: ClientCreditScop
   const due = await amountsDue(conn, tenant, scope,
     cashRows.filter((row) => row.mode === 'repayment').map((row) => row.source_invoice_id));
 
+  const withheld = await externallyNumbered(conn, tenant, ledgerRows.map((row) => row.invoice_id));
+
   for (const row of ledgerRows) {
     const reversal = Boolean((row.metadata as Row | null)?.reversal_of);
     const kind = clientCreditEventKind(row.type, reversal);
@@ -401,7 +421,7 @@ async function hydrateEvents(conn: Conn, tenant: string, scope: ClientCreditScop
       description: projectCreditDescription({
         type: row.type,
         refundOriginLegId: row.refund_origin_leg_id,
-        description: row.description,
+        description: withheld.has(row.invoice_id) ? null : row.description,
       }),
       clientSafeText: issuanceEffects.get(row.transaction_id)?.client_safe_text,
     }));
@@ -603,14 +623,15 @@ export async function listScopedClientCredits(conn: Conn, tenant: string, scope:
       'credit_tracking.credit_id', 'credit_tracking.amount', 'credit_tracking.remaining_amount',
       'credit_tracking.created_at', 'credit_tracking.expiration_date', 'credit_tracking.is_expired',
       'credit_tracking.currency_code', 'credit_tracking.refund_origin_leg_id',
-      'issue.type', 'issue.description',
+      'issue.type', 'issue.description', 'issue.invoice_id',
     );
+  const withheld = await externallyNumbered(conn, tenant, rows.map((row) => row.invoice_id));
   return rows.map((row) => ({
     credit_id: String(row.credit_id),
     description: projectCreditDescription({
       type: row.type,
       refundOriginLegId: row.refund_origin_leg_id,
-      description: row.description,
+      description: withheld.has(row.invoice_id) ? null : row.description,
     }),
     amount: Number(row.amount ?? 0),
     remaining_amount: Number(row.remaining_amount ?? 0),
@@ -641,6 +662,7 @@ export async function listScopedClientCreditLedger(conn: Conn, tenant: string, s
     .select('t.transaction_id', 't.type', 't.description', 't.amount', 't.created_at', 't.invoice_id',
       't.currency_code', 't.refund_origin_leg_id');
   const refs = await openableInvoices(conn, tenant, scope, unique(rows.map((row) => row.invoice_id)));
+  const withheld = await externallyNumbered(conn, tenant, rows.map((row) => row.invoice_id));
   return rows.map((row) => {
     const invoice = refs.get(row.invoice_id);
     return {
@@ -649,7 +671,7 @@ export async function listScopedClientCreditLedger(conn: Conn, tenant: string, s
       description: projectCreditDescription({
         type: row.type,
         refundOriginLegId: row.refund_origin_leg_id,
-        description: row.description,
+        description: withheld.has(row.invoice_id) ? null : row.description,
       }),
       amount: Number(row.amount ?? 0),
       balance_after: null,

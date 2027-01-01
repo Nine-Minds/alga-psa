@@ -439,6 +439,8 @@ export const getRecentActivity = withAuth(async (
         if (profileScope) restrictToInvoiceScope(invoicesQuery, profileScope, 'inv.billing_profile_id');
         invoices = await invoicesQuery
           .whereNotNull('inv.finalized_at')
+          // Still waiting for its accounting-system number: not client-facing yet.
+          .where('inv.invoice_number_source', '<>', 'pending_external')
           .where({
             'inv.client_id': clientId
           })

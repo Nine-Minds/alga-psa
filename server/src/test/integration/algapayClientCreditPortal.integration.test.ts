@@ -674,6 +674,64 @@ describe('portal refunds and credit, scoped to permitted billing profiles', () =
     }
   });
 
+  it('keeps an invoice still waiting for its accounting number out of every portal view', async () => {
+    // A client of its own, with a refund record so the per-invoice section is open.
+    const other = await createOrdinaryCreditClient();
+    await createRefund(
+      { ...world, clientId: other.clientId, profiles: other.profiles },
+      { profile: 'head', currency: 'CAD', mode: 'refund', cash: 500 },
+    );
+    const provisional = `PROV-${randomUUID().slice(0, 8)}`;
+    const pending = { invoice_number: provisional, invoice_number_source: 'pending_external' };
+    const source = (await insertInvoice(other.clientId, other.profiles.head, 'CAD', 900, pending)).invoiceId;
+    // The description quotes the number, as project-deposit and negative-invoice credit do.
+    await addOrdinaryCredit(other.clientId, other.profiles.head, 'CAD', 900, `Credit from invoice ${provisional}`, source);
+    const consumer = (await insertInvoice(other.clientId, other.profiles.head, 'CAD', 300, {
+      ...pending, invoice_number: `${provisional}-USED`,
+    })).invoiceId;
+    await runWithTenant(context.tenant, () => applyCreditToInvoiceInternal(
+      context.tenant, { user_id: world.actor } as any, other.clientId, consumer, 300, { systemPolicy: true },
+    ));
+
+    for (const user of [other.restricted, other.unrestricted]) {
+      as(user);
+      const overview = ok(await getClientRefundCreditOverview());
+      const { events } = await allHistory(50);
+      // The events and the remaining credit stay; only the invoice is withheld.
+      expect(events.filter((event) => event.kind === 'credit_applied' && event.amountMinor === 300))
+        .toEqual([expect.objectContaining({ invoice: null })]);
+      expect(events.filter((event) => event.kind === 'credit_issued' && event.amountMinor === 900))
+        .toEqual([expect.objectContaining({ sourceInvoices: [], description: null })]);
+      const shown = JSON.stringify([
+        overview, events, await getClientCreditSummary(), await getClientCreditHistory(), await getRecentActivity(),
+      ]);
+      for (const hidden of [provisional, source, consumer]) expect(shown).not.toContain(hidden);
+
+      const missing = await getClientInvoiceCreditHistory({ invoiceId: randomUUID() });
+      expect(missing).toHaveProperty('actionError');
+      for (const invoiceId of [source, consumer]) {
+        expect(await getClientInvoiceCreditHistory({ invoiceId })).toEqual(missing);
+      }
+    }
+
+    for (const flag of [true, false]) {
+      context.flag = flag;
+      for (const user of [other.restricted, other.unrestricted]) {
+        as(user);
+        const listed = [
+          ...await invoiceIdsOf(),
+          ...(ok(await getInvoices()) as any[]).map((invoice) => invoice.id as string),
+        ];
+        expect(listed).toContain(other.invoices[0]);
+        expect(listed).not.toContain(source);
+        expect(listed).not.toContain(consumer);
+        const history = ok(await getClientCreditHistory());
+        expect(history.map((entry) => entry.invoice_number)).not.toContain(`${provisional}-USED`);
+        expect(history.map((entry) => entry.invoice_number)).not.toContain(provisional);
+      }
+    }
+  });
+
   it('denies every invoice action for a sibling profile exactly like a missing invoice', async () => {
     as(world.restricted);
     const actions: Array<(id: string) => Promise<unknown>> = [

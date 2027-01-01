@@ -104,7 +104,9 @@ export const getClientInvoiceCreditHistory = withAuth(async (
   return withCreditScope<ClientCreditEventPage | ClientCreditActionError>(user, tenant, async (trx, scope) => {
     const invoice = tenantDb(trx, tenant).table('invoices')
       .where({ invoice_id: parsed.data.invoiceId, client_id: scope.clientId })
-      .whereNot('status', 'draft');
+      .whereNot('status', 'draft')
+      // Waiting for its accounting-system number: answers like a missing invoice.
+      .whereNot('invoice_number_source', 'pending_external');
     restrictToInvoiceScope(invoice, scope, 'billing_profile_id');
     if (!await invoice.first('invoice_id')) return invoiceNotFound();
     // The invoice section belongs to refunds: without any in scope it stays empty.
