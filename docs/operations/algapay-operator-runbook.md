@@ -212,12 +212,15 @@ A repayment refund leaves the original invoice owed again. Alga writes nothing t
 
 The close is refused unless Xero shows the removed original and, for a part repayment, the named payment, on the original invoice and contact, with the same currency, sale total, tax and account, and an amount due equal to Alga's. Polling also reports that the removed payment could not be reversed locally (`linked_adjustment_payment`). That is expected, since Alga posted the repayment already: dismiss the task.
 
+**Other adjustments on the same payment.** An ordinary refund or a split on the payment depends on it too. From step 3 until the repayment is closed, their operations show `review` (`provider_evidence_unavailable_or_conflicting`), or `blocked` (`xero_refund_account_unavailable`) if the refund is not yet exported. This is expected: close the repayment, and they recover on the next sync without writing anything twice. A refund made later leaves the account the removed payment was received into, which must still be active, able to take payments and in the same currency. A payment removed without a closed repayment behind it keeps them held.
+
 A closed exception returns to `review` when Xero stops matching, or when the invoice balance later changes (for example the client pays again). Once Xero and Alga agree again, close it with the same reference.
 
 These cases stay open:
 
 - The retained payment recorded for a closed repayment is later deleted. The closure is bound to that PaymentID.
-- One payment is partly repaid twice. Only the later repayment can be closed, on a payment carrying its reference.
+- One payment is partly repaid twice. Only the later repayment can be closed, on a payment carrying its reference. The earlier one stays in `review`, even if it was closed before. Closing the later one is enough to release the other adjustments on the payment.
+- A repayment that cannot be closed at all (none was ever closed for the payment) also leaves the other adjustments on that payment held.
 
 ## 4. Installation replacement and writer transfer
 

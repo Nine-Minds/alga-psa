@@ -177,6 +177,26 @@ class XeroAdjustmentProvider implements AdjustmentAccountingProvider {
     return true;
   }
 
+  /**
+   * The payment the client's money arrived in. Correcting a repayment removes it
+   * in Xero, which must not strand the other adjustments made against it: once
+   * that correction is verified, the removed payment still states the amount,
+   * invoice and account. Any other removal is unexplained.
+   */
+  private async originalPayment(paymentId: string, organisationId: string): Promise<Row | undefined> {
+    const payment = await (await this.xero()).getPayment(paymentId);
+    if (payment?.Status === 'AUTHORISED') return payment;
+    if (payment?.Status !== 'DELETED') return;
+    const db = await this.db();
+    // A repayment has no step until a person's correction of it is verified.
+    const query = db.table('algapay_accounting_steps as step')
+      .where({ 'step.adapter_type': ADAPTER, 'step.organisation_id': organisationId })
+      .whereRaw("step.prerequisite_ids->>'payment' = ?", [paymentId]);
+    db.tenantJoin(query, 'accounting_sync_operations as owner', 'owner.op_id', 'step.op_id');
+    const verified = await query.where({ 'owner.operation': 'algapay_repayment_reversal' }).first('step.op_id');
+    return verified ? payment : undefined;
+  }
+
   // --- Lookup ---
 
   async lookup(request: AdjustmentAccountingStepRequest): Promise<AdjustmentAccountingLookup> {
@@ -306,8 +326,9 @@ class XeroAdjustmentProvider implements AdjustmentAccountingProvider {
   private async refundAccountId(request: AdjustmentAccountingStepRequest) {
     const xero = await this.xero();
     const currency = currencyOf(request);
-    const original = request.prerequisiteIds.payment && await xero.getPayment(request.prerequisiteIds.payment);
-    if (!original || original.Status !== 'AUTHORISED' || !original.Account?.AccountID) {
+    const { payment: paymentId } = request.prerequisiteIds;
+    const original = paymentId ? await this.originalPayment(paymentId, request.binding.organisationId) : undefined;
+    if (!original?.Account?.AccountID) {
       refuse('xero_refund_account_unavailable');
     }
     const account = await xero.getAccountRecord(original.Account.AccountID);
@@ -643,10 +664,10 @@ class XeroAdjustmentProvider implements AdjustmentAccountingProvider {
     if (!note) return;
 
     const original = await xero.getInvoiceRecord(sourceIds.invoice);
-    const payment = await xero.getPayment(sourceIds.payment);
+    const payment = await this.originalPayment(sourceIds.payment, binding.organisationId);
     if (!original || ['VOIDED', 'DELETED'].includes(original.Status) ||
       original.Contact?.ContactID !== sourceIds.customer || original.CurrencyCode !== currency ||
-      !payment || payment.Status !== 'AUTHORISED' || payment.Invoice?.InvoiceID !== sourceIds.invoice) return;
+      !payment || payment.Invoice?.InvoiceID !== sourceIds.invoice) return;
 
     const openReceivablesMinor: Record<string, number> = {};
     for (const invoiceId of invoiceIds) {
