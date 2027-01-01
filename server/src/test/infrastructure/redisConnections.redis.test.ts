@@ -104,14 +104,16 @@ beforeAll(async () => {
   storageDb = await createStorageDatabase();
 });
 
-// Redis drops a closed client from CLIENT LIST asynchronously; take no
-// baseline until the previous test's connections are gone from it.
+// Start every test from no connections. A closed client leaves CLIENT LIST
+// asynchronously, and the event bus loop of the previous test can finish its
+// last pass after closeAll() and reopen the shared client.
 beforeEach(async () => {
   let previous = -1;
   await expect.poll(async () => {
     const current = await connectionCount();
-    const settled = current === previous;
+    const settled = current === 0 && previous === 0;
     previous = current;
+    if (current > 0) await closeAll();
     return settled;
   }, { interval: 300, timeout: 10_000 }).toBe(true);
 });
