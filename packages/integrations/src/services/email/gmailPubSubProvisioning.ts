@@ -1,4 +1,8 @@
-'use server';
+// Deliberately NOT a 'use server' module. Everything exported from a
+// 'use server' file becomes a client-invokable server action, and this function
+// has no auth guard: it spends the tenant's Google service-account key on behalf
+// of whatever tenant it is given. Callers authorize first (or are trusted system
+// jobs). Keep this file out of every 'use server' barrel and package export.
 
 import * as google from 'googleapis/build/src/apis/pubsub/index.js';
 import { getSecretProviderInstance } from '@alga-psa/core/secrets';
@@ -6,18 +10,19 @@ import {
   GMAIL_PUBLISHER_ROLE,
   GMAIL_PUSH_SERVICE_ACCOUNT,
   GmailPubSubSetupError,
+  getGmailPubSubNames,
 } from '../../utils/email/gmailPubSub';
 
-export interface SetupPubSubRequest {
-  tenantId: string;
+export interface ProvisionGmailPubSubRequest {
+  /** From a session, a job row, or OAuth state matched to the session. */
+  tenant: string;
   projectId: string;
-  topicName: string;
-  subscriptionName: string;
-  webhookUrl: string;
 }
 
-export interface SetupPubSubResult {
+export interface ProvisionGmailPubSubResult {
   success: true;
+  topicName: string;
+  subscriptionName: string;
   topicPath: string;
   subscriptionPath: string;
   webhookUrl: string;
@@ -27,7 +32,17 @@ export interface SetupPubSubResult {
   audience: string;
 }
 
-export async function setupPubSub(request: SetupPubSubRequest): Promise<SetupPubSubResult> {
+/**
+ * Provision the tenant's Gmail topic and push subscription. Names and the push
+ * URL are derived here; callers cannot choose where notifications are delivered.
+ */
+export async function provisionGmailPubSub({
+  tenant,
+  projectId,
+}: ProvisionGmailPubSubRequest): Promise<ProvisionGmailPubSubResult> {
+  const { topicName, subscriptionName, webhookUrl } = await getGmailPubSubNames(tenant);
+  const request = { tenant, projectId, topicName, subscriptionName, webhookUrl };
+
   console.log(`🔧 Starting Pub/Sub setup for project ${request.projectId}:`, {
     topicName: request.topicName,
     subscriptionName: request.subscriptionName,
@@ -37,7 +52,7 @@ export async function setupPubSub(request: SetupPubSubRequest): Promise<SetupPub
   try {
     // Get Google service account credentials
     const secretProvider = await getSecretProviderInstance();
-    const serviceAccountKey = await secretProvider.getTenantSecret(request.tenantId, 'google_service_account_key');
+    const serviceAccountKey = await secretProvider.getTenantSecret(request.tenant, 'google_service_account_key');
     
     if (!serviceAccountKey) {
       console.error('❌ Google service account credentials not found');
@@ -231,8 +246,10 @@ export async function setupPubSub(request: SetupPubSubRequest): Promise<SetupPub
     }
 
     console.log(`✅ Pub/Sub setup completed successfully for project ${request.projectId}`);
-    const result: SetupPubSubResult = {
+    const result: ProvisionGmailPubSubResult = {
       success: true,
+      topicName: request.topicName,
+      subscriptionName: request.subscriptionName,
       topicPath,
       subscriptionPath,
       webhookUrl: request.webhookUrl,

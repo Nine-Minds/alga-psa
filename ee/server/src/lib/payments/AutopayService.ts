@@ -70,9 +70,9 @@ export class AutopayService {
   static async create(tenantId: string): Promise<AutopayService> { return new AutopayService(tenantId, await getConnection()); }
   /** One collector per invoice: a non-direct owner (e.g. AlgaPay) never gets a direct scheduler. */
   private static async directAutopayAllowed(tenantId: string, invoiceId: string): Promise<boolean> {
-    const { owner } = await resolveInvoiceCollectionOwner({ tenantId, invoiceId, purpose: 'autopay' });
-    if (ownerPermitsDirectAutopay(owner)) return true;
-    logger.info('[AutopayService] Invoice is not collected directly; skipping direct auto-pay', { tenantId, invoiceId, owner });
+    const resolution = await resolveInvoiceCollectionOwner({ tenantId, invoiceId, purpose: 'autopay' });
+    if (ownerPermitsDirectAutopay(resolution)) return true;
+    logger.info('[AutopayService] Invoice is not collected directly; skipping direct auto-pay', { tenantId, invoiceId, owner: resolution.owner });
     return false;
   }
   static async startInvoiceAutopay(tenantId: string, invoiceId: string): Promise<void> {
@@ -289,10 +289,11 @@ export class AutopayService {
   }
 
   async prepareInvoiceAutopay(invoiceId: string): Promise<{ status: 'skip'; reason: string } | { attemptId: string; scheduledFor: string; processingStartedAt?: string }> {
-    const { owner, reason } = await resolveInvoiceCollectionOwner({
+    const resolution = await resolveInvoiceCollectionOwner({
       tenantId: this.tenantId, invoiceId, purpose: 'autopay', knex: this.knex, failClosedOnDirectLookupError: true,
     });
-    if (!ownerPermitsDirectAutopay(owner) || isCollectionHold(reason)) {
+    const { owner, reason } = resolution;
+    if (!ownerPermitsDirectAutopay(resolution) || isCollectionHold(reason)) {
       logger.info('[AutopayService] Skipping prepareInvoiceAutopay for non-direct owner', { tenantId: this.tenantId, invoiceId, owner });
       return { status: 'skip', reason: 'not_direct_owner' };
     }
@@ -438,7 +439,7 @@ export class AutopayService {
       if (collectionBlocked && !claimedHere) {
         return { status: 'processing', processingStartedAt: new Date(attempt.updated_at).toISOString() };
       }
-      if (collectionBlocked || (verifyCollection ? owner !== 'direct' : !ownerPermitsDirectAutopay(owner))) {
+      if (collectionBlocked || (verifyCollection ? owner !== 'direct' : !ownerPermitsDirectAutopay(collection))) {
         logger.info('[AutopayService] Cancelling direct auto-pay attempt for non-direct owner', { tenantId: this.tenantId, invoiceId: attempt.invoice_id, attemptId, owner });
         return await cancel('not_direct_owner');
       }
@@ -574,8 +575,8 @@ export class AutopayService {
     const profile = await this.table('client_billing_profiles').where({ billing_profile_id: attempt.billing_profile_id, is_active: true }).first();
     const provider = createStripePaymentProvider(this.tenantId);
     // Checkout holds are cleared below, so they are recoverable at this point.
-    const { owner, reason } = await this.verifyCollection(attempt.invoice_id, attempt.attempt_id, true);
-    if (!ownerPermitsDirectAutopay(owner) || isCollectionHold(reason)) {
+    const checked = await this.verifyCollection(attempt.invoice_id, attempt.attempt_id, true);
+    if (!ownerPermitsDirectAutopay(checked) || isCollectionHold(checked.reason)) {
       return this.abandonBankAttempt(attempt.attempt_id, 'not_direct_owner');
     }
     const eligible = (config?.settings as any)?.autopayEnabled === true
@@ -633,7 +634,7 @@ export class AutopayService {
       // Holds and Checkout exposure may have appeared since the reservation.
       if (await hasDirectCheckoutExposure(trx, this.tenantId, attempt.invoice_id)) { held = true; return null; }
       const collection = await this.verifyCollection(attempt.invoice_id, attempt.attempt_id, false, trx);
-      if (!ownerPermitsDirectAutopay(collection.owner) || isCollectionHold(collection.reason)) { held = true; return null; }
+      if (!ownerPermitsDirectAutopay(collection) || isCollectionHold(collection.reason)) { held = true; return null; }
       const paid = await db.table('invoice_payments').where({ invoice_id: attempt.invoice_id }).sum('amount as total').first();
       const amount = collection.verifiedBalanceDue
         ?? computeBalanceDue({ totalAmount: Number(invoice.total_amount), creditApplied: Number(invoice.credit_applied ?? 0), totalPaid: Number(paid?.total ?? 0) });
@@ -1086,13 +1087,13 @@ export class AutopayService {
     const candidates = [...result].map(([invoiceId, hasOpenAttempt]) => ({ invoiceId, hasOpenAttempt }));
     const permitted = await Promise.all(
       candidates.map(async (item) => {
-        const { owner } = await resolveInvoiceCollectionOwner({
+        const resolution = await resolveInvoiceCollectionOwner({
           tenantId: this.tenantId,
           invoiceId: item.invoiceId,
           purpose: 'autopay',
           knex: this.knex,
         });
-        return ownerPermitsDirectAutopay(owner) ? item : null;
+        return ownerPermitsDirectAutopay(resolution) ? item : null;
       }),
     );
     return permitted.filter((item): item is { invoiceId: string; hasOpenAttempt: boolean } => item !== null);
