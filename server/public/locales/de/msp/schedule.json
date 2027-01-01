@@ -679,7 +679,7 @@
         "phone": "Telefon"
       },
       "requestedDateTimeLabel": "Gewünschtes Datum und Uhrzeit",
-      "assignTechnicianLabel": "Techniker zuweisen *",
+      "assignTechnicianLabel": "Techniker zuweisen",
       "assignTechnicianPlaceholder": "Techniker auswählen",
       "scheduledDateTimeLabel": "Geplantes Datum und Uhrzeit",
       "noNotes": "Keine Notizen vorhanden",

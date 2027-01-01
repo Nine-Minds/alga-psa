@@ -679,7 +679,7 @@
         "phone": "Telefoon"
       },
       "requestedDateTimeLabel": "Aangevraagde datum en tyd",
-      "assignTechnicianLabel": "Wys tegnikus toe *",
+      "assignTechnicianLabel": "Wys tegnikus toe",
       "assignTechnicianPlaceholder": "Kies tegnikus",
       "scheduledDateTimeLabel": "Geskeduleerde datum en tyd",
       "generateTeamsMeeting": "Skep skakel na Microsoft Teams-vergadering",

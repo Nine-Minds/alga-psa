@@ -1,7 +1,7 @@
 'use client';
 
 import { FormField } from '@alga-psa/ui/components/FormField';
-import { Form } from '@alga-psa/ui/components/Form';
+import { Form, type FormHandle } from '@alga-psa/ui/components/Form';
 import { Skeleton } from '@alga-psa/ui/components/Skeleton';
 
 import { useFeatureFlag } from '@alga-psa/ui/hooks/useFeatureFlag';
@@ -228,6 +228,7 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
   const [isAppointmentRequest, setIsAppointmentRequest] = useState(false);
   const [appointmentRequestData, setAppointmentRequestData] = useState<IAppointmentRequest | null>(null);
   const [showDeclineForm, setShowDeclineForm] = useState(false);
+  const entryForm = useRef<FormHandle>(null);
   const [declineReason, setDeclineReason] = useState('');
   const [assignedTechnicianId, setAssignedTechnicianId] = useState<string>('');
   const [generateTeamsMeeting, setGenerateTeamsMeeting] = useState(true);
@@ -762,12 +763,7 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
   const handleApproveRequest = async () => {
     if (!event || !event.work_item_id) return;
 
-    if (!assignedTechnicianId) {
-      toast.error(t('entryPopup.appointmentRequest.toasts.assignTechnicianRequired', {
-        defaultValue: 'Please assign a technician',
-      }));
-      return;
-    }
+    if (isProcessing || !entryForm.current?.check() || !assignedTechnicianId) return;
 
     setIsProcessing(true);
     try {
@@ -817,12 +813,7 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
   const handleDeclineRequest = async () => {
     if (!event || !event.work_item_id) return;
 
-    if (!declineReason.trim()) {
-      toast.error(t('entryPopup.appointmentRequest.toasts.declineReasonRequired', {
-        defaultValue: 'Please provide a reason for declining',
-      }));
-      return;
-    }
+    if (isProcessing || !entryForm.current?.check() || !declineReason.trim()) return;
 
     setIsProcessing(true);
     try {
@@ -1080,7 +1071,19 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
     setIsDeleteDialogOpen(true);
   };
 
-  const footer = !showSave ? null : (
+  const deleteButton = showDeleteButton ? (
+    <Button
+      id="delete-entry-btn"
+      type="button"
+      variant="ghost"
+      className="mr-auto gap-1 text-red-500 hover:text-red-600 hover:bg-red-500/10"
+      onClick={startDelete}
+    >
+      <Trash2 className="w-4 h-4" />
+      {t('entryPopup.actions.delete', { defaultValue: 'Delete entry' })}
+    </Button>
+  ) : null;
+  const footer = !showSave ? deleteButton : (
     <FormActions
       id="schedule-entry"
       form="schedule-entry-form"
@@ -1090,25 +1093,14 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
       mode={isEditing ? 'edit' : 'create'}
       isSaving={savingEntry}
       saveDisabled={isEditing && !canEditFields}
-      extra={showDeleteButton && (
-          <Button
-            id="delete-entry-btn"
-            type="button"
-            variant="ghost"
-            className="mr-auto gap-1 text-red-500 hover:text-red-600 hover:bg-red-500/10"
-            onClick={startDelete}
-          >
-            <Trash2 className="w-4 h-4" />
-            {t('entryPopup.actions.delete', { defaultValue: 'Delete entry' })}
-          </Button>
-      )}
+      extra={deleteButton}
     />
   );
 
   const content = (
     <>
       {isInDrawer && <DrawerHeader title={popupTitle} />}
-      <Form id="schedule-entry-form" nested={!showSave} onSubmit={handleSave} error={hasAttemptedSubmit && validationErrors.join(' ')}>
+      <Form ref={entryForm} id="schedule-entry-form" nested={!showSave} onSubmit={handleSave} error={hasAttemptedSubmit && validationErrors.join(' ')}>
         {/* Display message for private events */}
         {privateEventMessage && (
           <Alert variant="warning" className="mb-block">
@@ -1287,12 +1279,15 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
                   </AlertDescription>
                 </Alert>
 
-                <div>
+                <FormField
+                  label={t('entryPopup.appointmentRequest.assignTechnicianLabel', { defaultValue: 'Assign technician' })}
+                  required={!showDeclineForm}
+                  error={!showDeclineForm && !assignedTechnicianId
+                    ? t('entryPopup.appointmentRequest.toasts.assignTechnicianRequired', { defaultValue: 'Please assign a technician' })
+                    : null}
+                >
                   <UserPicker
                     id="assign-technician-request"
-                    label={t('entryPopup.appointmentRequest.assignTechnicianLabel', {
-                      defaultValue: 'Assign technician *',
-                    })}
                     users={users}
                     value={assignedTechnicianId}
                     onValueChange={setAssignedTechnicianId}
@@ -1303,7 +1298,7 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
                     userTypeFilter="internal"
                     buttonWidth="full"
                   />
-                </div>
+                </FormField>
 
                 {teamsMeetingCapability?.available && (
                   <div>
@@ -1344,7 +1339,7 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
                     <Button
                       id="approve-appointment-request"
                       onClick={handleApproveRequest}
-                      disabled={isProcessing || !assignedTechnicianId}
+                      disabled={isProcessing}
                       className="flex-1"
                       type="button"
                     >
@@ -1367,7 +1362,7 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
                   <div className="space-y-field pt-field border-t">
                     <FormField label={t('entryPopup.appointmentRequest.declineReasonLabel', {
                           defaultValue: 'Reason for declining',
-                        })} required error={String((declineReason) ?? '').trim() ? null : t('common:form.missing.enterValue')}>
+                        })} required error={declineReason.trim() ? null : t('entryPopup.appointmentRequest.toasts.declineReasonRequired', { defaultValue: 'Please provide a reason for declining' })}>
                       <TextArea
                         id="decline-reason"
                         value={declineReason}
@@ -1384,7 +1379,7 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
                         id="confirm-decline-request"
                         variant="destructive"
                         onClick={handleDeclineRequest}
-                        disabled={isProcessing || !declineReason.trim()}
+                        disabled={isProcessing}
                         className="flex-1"
                         type="button"
                       >

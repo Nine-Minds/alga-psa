@@ -679,7 +679,7 @@
         "phone": "Telefone"
       },
       "requestedDateTimeLabel": "Data e hora solicitadas",
-      "assignTechnicianLabel": "Atribuir técnico *",
+      "assignTechnicianLabel": "Atribuir técnico",
       "assignTechnicianPlaceholder": "Selecione o técnico",
       "scheduledDateTimeLabel": "Data e hora agendadas",
       "generateTeamsMeeting": "Gerar link de reunião do Microsoft Teams",

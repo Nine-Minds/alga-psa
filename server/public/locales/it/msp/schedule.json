@@ -679,7 +679,7 @@
         "phone": "Telefono"
       },
       "requestedDateTimeLabel": "Data e ora richieste",
-      "assignTechnicianLabel": "Assegna tecnico *",
+      "assignTechnicianLabel": "Assegna tecnico",
       "assignTechnicianPlaceholder": "Seleziona tecnico",
       "scheduledDateTimeLabel": "Data e ora pianificate",
       "noNotes": "Nessuna nota fornita",

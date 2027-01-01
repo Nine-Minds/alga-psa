@@ -679,7 +679,7 @@
         "phone": "Telefon"
       },
       "requestedDateTimeLabel": "Önskat datum och klockslag",
-      "assignTechnicianLabel": "Tilldela tekniker *",
+      "assignTechnicianLabel": "Tilldela tekniker",
       "assignTechnicianPlaceholder": "Välj tekniker",
       "scheduledDateTimeLabel": "Schemalagt datum och klockslag",
       "generateTeamsMeeting": "Skapa länk till Microsoft Teams-möte",

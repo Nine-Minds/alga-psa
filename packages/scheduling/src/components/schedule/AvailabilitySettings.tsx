@@ -13,7 +13,6 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from '@alga-psa/ui/component
 import { Input } from '@alga-psa/ui/components/Input';
 import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Button } from '@alga-psa/ui/components/Button';
-import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Switch } from '@alga-psa/ui/components/Switch';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import SearchableSelect, { SelectOption } from '@alga-psa/ui/components/SearchableSelect';
@@ -484,12 +483,11 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
     }
   };
 
+  const [addingException, setAddingException] = useState(false);
+  const canAddException = activeTab === 'exceptions' && canManageSystemSettings;
   const handleAddException = async () => {
-    if (!selectedDate) {
-      toast.error(t('availabilitySettings.exceptions.feedback.selectDateError', { defaultValue: 'Please select a date' }));
-      return;
-    }
-
+    if (!canAddException || addingException || !selectedDate) return;
+    setAddingException(true);
     try {
       const dateStr = normalizeDateOnly(selectedDate);
       const result = await addAvailabilityException({
@@ -516,6 +514,8 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
       }
     } catch (error) {
       handleError(error, t('availabilitySettings.exceptions.feedback.addError', { defaultValue: 'Failed to add exception' }));
+    } finally {
+      setAddingException(false);
     }
   };
 
@@ -813,7 +813,17 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
       onClose={onClose}
       id="availability-settings"
       title={t('availabilitySettings.dialog.title', { defaultValue: 'Availability settings' })}
-      footer={!isLoading && (canSaveGeneral || canSaveHours || canSaveBooking) && (
+      footer={!isLoading && canAddException ? (
+        <FormActions
+          id="availability-exception-actions"
+          mode="create"
+          form="availability-exception"
+          saveId="add-exception"
+          saveLabel={t('availabilitySettings.exceptions.actions.add', { defaultValue: 'Add exception' })}
+          isSaving={addingException}
+          onCancel={onClose}
+        />
+      ) : !isLoading && (canSaveGeneral || canSaveHours || canSaveBooking) && (
         <FormActions
           id="availability-actions"
           mode="edit"
@@ -1362,8 +1372,12 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
             <div className="grid grid-cols-2 gap-field">
               <div>
                 <p className="text-lg font-semibold mb-head">{t('availabilitySettings.exceptions.form.title', { defaultValue: 'Add exception' })}</p>
-                <div className="space-y-field">
-                  <FormField label={t('availabilitySettings.exceptions.form.date.label', { defaultValue: 'Select date' })}>
+                <Form id="availability-exception" onSubmit={handleAddException}>
+                  <FormField
+                    label={t('availabilitySettings.exceptions.form.date.label', { defaultValue: 'Select date' })}
+                    required
+                    error={selectedDate ? null : t('availabilitySettings.exceptions.feedback.selectDateError', { defaultValue: 'Please select a date' })}
+                  >
                     <Calendar
                       mode="single"
                       selected={selectedDate}
@@ -1400,13 +1414,7 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
                       placeholder={t('availabilitySettings.exceptions.form.reason.placeholder', { defaultValue: 'Holiday, time off, etc.' })}
                     />
                   </FormField>
-
-                  {canManageSystemSettings && <CreateButton
-                    id="add-exception"
-                    onClick={handleAddException}
-                    label={t('availabilitySettings.exceptions.actions.add', { defaultValue: 'Add exception' })}
-                  />}
-                </div>
+                </Form>
               </div>
 
               <div>

@@ -679,7 +679,7 @@
         "phone": "Telefoon"
       },
       "requestedDateTimeLabel": "Gevraagde datum en tijd",
-      "assignTechnicianLabel": "Technicus toewijzen *",
+      "assignTechnicianLabel": "Technicus toewijzen",
       "assignTechnicianPlaceholder": "Selecteer technicus",
       "scheduledDateTimeLabel": "Geplande datum en tijd",
       "noNotes": "Geen aantekeningen verstrekt",

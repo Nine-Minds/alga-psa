@@ -136,6 +136,7 @@ vi.mock('@alga-psa/ui/components/Switch', () => ({
 
 vi.mock('@alga-psa/ui/components/Alert', () => ({
   Alert: ({ children }: any) => <div>{children}</div>,
+  AlertTitle: ({ children }: any) => <div>{children}</div>,
   AlertDescription: ({ children }: any) => <div>{children}</div>,
 }));
 
@@ -178,8 +179,8 @@ vi.mock('@alga-psa/ui/components/TimePicker', () => ({
 vi.mock('@alga-psa/ui/components/Calendar', () => ({
   Calendar: ({ onSelect }: { onSelect: (date: Date) => void }) => (
     <div>
-      <button onClick={() => onSelect(new Date(2026, 11, 25))}>Select December 25</button>
-      <button onClick={() => onSelect(new Date(2027, 0, 1))}>Select January 1</button>
+      <button type="button" onClick={() => onSelect(new Date(2026, 11, 25))}>Select December 25</button>
+      <button type="button" onClick={() => onSelect(new Date(2027, 0, 1))}>Select January 1</button>
     </div>
   ),
 }));
@@ -277,6 +278,18 @@ beforeEach(() => {
 });
 
 describe('availability exception calendar dates', () => {
+  it('links an empty date from the footer without adding an exception', async () => {
+    bootstrap();
+    addAvailabilityException.mockClear();
+    render(<AvailabilitySettings isOpen onClose={() => {}} />);
+    fireEvent.click(await screen.findByTestId('tab-exceptions'));
+    const add = screen.getByTestId('add-exception');
+    expect(add).toHaveAttribute('form', 'availability-exception');
+    fireEvent.click(add);
+    expect(await screen.findByText('Please select a date')).toBeInTheDocument();
+    expect(addAvailabilityException).not.toHaveBeenCalled();
+  });
+
   it.each([
     ['Australia/Sydney', 'December 25', '2026-12-25', -660],
     ['America/Los_Angeles', 'December 25', '2026-12-25', 480],

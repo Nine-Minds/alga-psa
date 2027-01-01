@@ -2,8 +2,9 @@
  * @vitest-environment jsdom
  */
 import React from 'react';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { declineAppointmentRequest, getAppointmentRequestById } from '@alga-psa/scheduling/actions';
 import Drawer from '@alga-psa/ui/components/Drawer';
 import EntryPopup from '../src/components/schedule/EntryPopup';
 
@@ -19,7 +20,7 @@ vi.mock('@alga-psa/scheduling/actions', () => ({
   declineAppointmentRequest: vi.fn(),
   getTeamsMeetingCapability: vi.fn().mockResolvedValue({ success: true, data: { available: false } }),
   getAppointmentRequestById: vi.fn(),
-  getWorkItemById: vi.fn(),
+  getWorkItemById: vi.fn().mockResolvedValue(null),
 }));
 
 vi.mock('@alga-psa/user-composition/actions', () => ({
@@ -67,6 +68,28 @@ describe('EntryPopup button row', () => {
     expect(document.getElementById('schedule-entry-form')).toBeTruthy();
     expect(document.getElementById('schedule-entry-form')?.tagName).not.toBe('FORM');
     expect(screen.queryByRole('button', { name: /save/i })).toBeNull();
+  });
+
+  it('keeps Delete without Save on pending requests and checks the decline reason', async () => {
+    vi.mocked(getAppointmentRequestById).mockResolvedValue({ success: true, data: { status: 'pending' } } as any);
+    const pending = React.cloneElement(popup(false), {
+      onDelete: vi.fn(),
+      event: {
+        entry_id: 'pending', title: 'Appointment', work_item_type: 'appointment_request',
+        work_item_id: 'request', scheduled_start: new Date(), scheduled_end: new Date(),
+        assigned_user_ids: [], can_edit: true,
+      },
+    });
+    const { rerender } = render(pending);
+    await screen.findByText('Pending appointment request');
+    expect(screen.getByRole('button', { name: 'Delete entry' })).toBeEnabled();
+    expect(screen.queryByRole('button', { name: /save/i })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Decline' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm decline' }));
+    expect(await screen.findByText('Please provide a reason for declining')).toBeInTheDocument();
+    expect(declineAppointmentRequest).not.toHaveBeenCalled();
+    rerender(React.cloneElement(pending, { viewOnly: true }));
+    expect(screen.queryByRole('button', { name: /save|delete entry/i })).toBeNull();
   });
 
   it('pins the dialog footer outside the scrolling form', () => {
