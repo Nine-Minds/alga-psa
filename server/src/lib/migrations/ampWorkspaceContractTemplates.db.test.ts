@@ -101,7 +101,7 @@ function asOlder(path: string, name: string): string {
   try {
     const { content_sha256: _content, ...manifest } = reader.manifestRows()[0], rows: Record<string, Record<string, unknown>[]> = {};
     for (const table of AMP_ALLOWLISTED_TABLES) {
-      if (table === 'amp_manifest' || ([...AMP_211_TABLES, ...AMP_212_TABLES, ...AMP_213_TABLES] as string[]).includes(table)) continue;
+      if (table === 'amp_manifest' || table === 'protected_files' || ([...AMP_211_TABLES, ...AMP_212_TABLES, ...AMP_213_TABLES] as string[]).includes(table)) continue;
       rows[table] = reader.allRows(table as AmpTable).map(row => Object.fromEntries(Object.entries(row).filter(([column]) => ![AMP_211_COLUMNS, AMP_212_COLUMNS].some(added => added[table]?.includes(column)))));
     }
     new AmpPackageBuilder(older).write({ ...manifest, format_version: '2.10.0' }, rows);

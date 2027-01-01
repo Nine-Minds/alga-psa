@@ -3,7 +3,8 @@
 import { useState, useEffect } from 'react';
 import type { IStatus } from '@alga-psa/types';
 import { Button } from '@alga-psa/ui/components/Button';
-import { ChevronUp, ChevronDown, Plus, X, ChevronRight, Circle } from 'lucide-react';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
+import { ChevronUp, ChevronDown, X, ChevronRight, Circle } from 'lucide-react';
 import { QuickAddStatus } from '@alga-psa/ui/components/QuickAddStatus';
 import { createTenantProjectStatus } from '../actions/projectTaskStatusActions';
 import {
@@ -179,8 +180,8 @@ export function ProjectTaskStatusSelector({
 
       {/* Collapsed view - show summary only */}
       {!isExpanded && selectedStatuses.length > 0 && (
-        <div className="text-sm text-gray-600 p-3 bg-gray-50 rounded-lg border">
-          <div className="flex items-center gap-2 flex-wrap">
+        <div className="text-sm text-gray-600 p-tile bg-gray-50 rounded-lg border">
+          <div className="flex items-center gap-toolbar flex-wrap">
             {selectedStatuses.map((selected, index) => {
               const status = getStatusDetails(selected.status_id);
               if (!status) return null;
@@ -207,42 +208,38 @@ export function ProjectTaskStatusSelector({
       {/* Expanded view - full customization */}
       {isExpanded && (
         <>
-          <div className="flex justify-between items-center mb-2">
+          <div className="flex justify-between items-center mb-field">
             <span className="text-xs text-gray-600">
               {phaseId
                 ? t('settings.statuses.customize_phase', 'Customize task statuses for this phase')
                 : t('settings.statuses.customize_project', 'Customize task statuses for this project')}
             </span>
-            <div className="flex gap-2">
+            <div className="flex gap-toolbar">
               {unselectedStatuses.length > 0 && (
-                <Button
+                <CreateButton
                   type="button"
                   variant="ghost"
                   size="sm"
                   onClick={() => setShowAvailableList(!showAvailableList)}
                   id="toggle-available-statuses"
-                >
-                  <Plus className="w-4 h-4 mr-1" />
-                  {t('settings.statuses.add_existing', 'Add existing')}
-                </Button>
+                  label={t('settings.statuses.add_existing', 'Add existing')}
+                />
               )}
-              <Button
+              <CreateButton
                 type="button"
                 variant="ghost"
                 size="sm"
                 onClick={() => setShowQuickAddStatus(true)}
                 id="create-new-status-button"
-              >
-                <Plus className="w-4 h-4 mr-1" />
-                {t('settings.statuses.create_new', 'Create new')}
-              </Button>
+                label={t('settings.statuses.create_new', 'New status')}
+              />
             </div>
           </div>
 
           {/* Available statuses dropdown */}
           {showAvailableList && unselectedStatuses.length > 0 && (
-            <div className="border rounded-lg p-3 bg-gray-50 space-y-2">
-              <div className="text-xs font-medium text-gray-600 mb-2">
+            <div className="border rounded-lg p-tile bg-gray-50 space-y-head">
+              <div className="text-xs font-medium text-gray-600 mb-head">
                 {t('settings.statuses.available_statuses_click_add', 'Available statuses (click to add):')}
               </div>
               {unselectedStatuses.map((status) => (
@@ -260,7 +257,7 @@ export function ProjectTaskStatusSelector({
                 >
                   {status.color && (
                     <Circle
-                      className="w-4 h-4 mr-2"
+                      className="w-4 h-4 mr-toolbar"
                       fill={status.color}
                       stroke={status.color}
                     />
@@ -286,7 +283,7 @@ export function ProjectTaskStatusSelector({
                 return (
                   <div
                     key={selected.status_id}
-                    className="flex items-center gap-2 p-3 bg-white hover:bg-gray-50"
+                    className="flex items-center gap-toolbar px-tile-x py-list-row bg-white hover:bg-gray-50"
                   >
                     {/* Reorder buttons */}
                     <div className="flex flex-col gap-0.5">
@@ -351,12 +348,12 @@ export function ProjectTaskStatusSelector({
               })}
             </div>
           ) : (
-            <div className="text-sm text-gray-500 p-4 bg-gray-50 rounded-lg border-2 border-dashed">
-              <p className="font-medium mb-1">
+            <div className="text-sm text-gray-500 p-tile bg-gray-50 rounded-lg border-2 border-dashed">
+              <p className="font-medium mb-fact">
                 {t('settings.statuses.none_selected', 'No statuses selected')}
               </p>
               <p className="text-xs">
-                {t('settings.statuses.selector_none_selected_hint', 'Click "Add existing" to select from available statuses, or "Create new" to add a new status.')}
+                {t('settings.statuses.selector_none_selected_hint', 'Click "Add existing" to select from available statuses, or "New status" to add a new status.')}
               </p>
             </div>
           )}
@@ -369,7 +366,7 @@ export function ProjectTaskStatusSelector({
 
       {/* Error message */}
       {error && (
-        <p className="text-xs text-destructive mt-1">{error}</p>
+        <p className="text-xs text-destructive mt-fact">{error}</p>
       )}
 
       {/* Quick Add Status Dialog */}

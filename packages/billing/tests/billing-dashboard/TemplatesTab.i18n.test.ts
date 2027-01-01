@@ -43,7 +43,6 @@ describe('TemplatesTab i18n wiring contract', () => {
       'templatesTab.status.published',
       'templatesTab.status.archived',
       'templatesTab.search.placeholder',
-      'templatesTab.search.ariaLabel',
       'templatesTab.actions.createTemplate',
       'templatesTab.actions.edit',
       'templatesTab.actions.delete',

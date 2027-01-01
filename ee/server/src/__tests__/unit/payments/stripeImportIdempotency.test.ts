@@ -5,11 +5,35 @@ vi.mock('@alga-psa/billing/services/invoiceBillingRecipientService', () => ({ re
 vi.mock('../../../lib/payments/StripePaymentProvider', () => ({ createStripePaymentProvider: vi.fn() }));
 
 import { customerStampIdempotencyKey, StripeCustomerImportService, type StripeImportGateway } from '../../../lib/payments/StripeCustomerImportService';
+import { classifyImport, rowFingerprint, type AlgaState } from '../../../lib/payments/stripeImportClassifier';
+import { redactAlgaState, redactCustomer } from '../../../lib/payments/stripeImportRedaction';
 
-const row = (customerId = 'cus_1') => ({
-  rowId: 'r1', action: 'adopt', reason: undefined, clientId: 'c1', billingProfileId: 'p1', customerId,
-  needsCustomerStamp: true, needsMapping: false, cards: [], customerEmail: null, customerName: null,
-}) as any;
+const row = (customerId = 'cus_1') => ({ customerId, clientId: 'c1', billingProfileId: 'p1' });
+
+const PM = {
+  id: 'pm_1', type: 'card', created: 1, metadata: {}, offSessionEvidence: true,
+  card: { brand: 'visa', last4: '4242', expMonth: 12, expYear: 2040, fingerprint: null },
+};
+
+const ALGA: AlgaState = {
+  tenantId: 't1', now: new Date('2026-10-20T00:00:00Z'), supportedCurrencies: ['USD'], newClientCurrency: 'usd',
+  clients: [{ clientId: 'c1', clientName: 'Acme', isInactive: false, currency: 'usd' }],
+  profiles: [{ clientId: 'c1', billingProfileId: 'p1', clientName: 'Acme', profileName: 'Default', isActive: true, currency: 'usd' }],
+  mappings: [], paymentMethods: [], enrolledProfileIds: [], pendingImports: [], permissions: { createClient: true, createProfile: true },
+};
+
+/** Runs one row exactly as a reviewer who saw `methods` would submit it. */
+async function importRow(gateway: StripeImportGateway, knex: any, store: { metadata: Record<string, string> }, methods: any[] = []) {
+  const customer = () => ({ id: 'cus_1', email: null, name: null, currency: null, defaultPaymentMethodId: null,
+    metadata: { ...store.metadata }, paymentMethods: methods });
+  gateway.getCustomerImportSnapshot = async () => customer();
+  const service = new StripeCustomerImportService('t1', knex, gateway);
+  vi.spyOn(service, 'loadAlgaState').mockResolvedValue(ALGA);
+  vi.spyOn(service as any, 'assertStillOwned').mockResolvedValue({ is_active: true });
+  const input = { rowId: 'r1', customerId: 'cus_1', target: { kind: 'profile' as const, clientId: 'c1', billingProfileId: 'p1' } };
+  const seen = classifyImport({ rows: [input], customers: [redactCustomer(customer())], alga: redactAlgaState(ALGA) }).rows[0];
+  return (await service.execute([{ ...input, digest: rowFingerprint(seen) }], { permissions: ALGA.permissions }))[0];
+}
 
 /** Replays by idempotency key like Stripe: a reused key returns the first response and writes nothing. */
 function replayingGateway(store: { metadata: Record<string, string> }, opts: { lands?: boolean } = {}) {
@@ -37,14 +61,12 @@ describe('Stripe customer import stamp idempotency and verification', () => {
   it('re-stamps after drift with a fresh key per attempt', async () => {
     const store = { metadata: {} as Record<string, string> };
     const { gateway, keys } = replayingGateway(store);
-    const service = new StripeCustomerImportService('t1', knexStub(), gateway);
-    const plan = { rows: [row()] } as any;
 
-    expect((await service.execute(plan))[0].status).toBe('imported');
+    expect((await importRow(gateway, knexStub(), store)).status).toBe('imported');
     expect(store.metadata).toMatchObject({ tenant_id: 't1', client_id: 'c1', billing_profile_id: 'p1', source: 'alga_import' });
 
     store.metadata = {}; // drift
-    expect((await service.execute(plan))[0].status).toBe('imported');
+    expect((await importRow(gateway, knexStub(), store)).status).toBe('imported');
     expect(keys[1]).not.toBe(keys[0]);
     expect(store.metadata.client_id).toBe('c1');
   });
@@ -53,20 +75,20 @@ describe('Stripe customer import stamp idempotency and verification', () => {
     const store = { metadata: {} as Record<string, string> };
     const { gateway } = replayingGateway(store, { lands: false });
     const knex = knexStub();
-    const result = (await new StripeCustomerImportService('t1', knex, gateway).execute({ rows: [row()] } as any))[0];
+    const result = await importRow(gateway, knex, store);
     expect(result.status).toBe('failed');
     expect(result.error).toMatch(/did not persist/);
     expect(knex.transaction).not.toHaveBeenCalled();
   });
 
   it('fails the row when a card stamp does not land', async () => {
-    const { gateway } = replayingGateway({ metadata: {} });
+    const store = { metadata: { tenant_id: 't1', client_id: 'c1', billing_profile_id: 'p1' } };
+    const { gateway } = replayingGateway(store);
     (gateway.updateSavedPaymentMethodMetadata as any).mockResolvedValue({});
     const knex = knexStub();
-    const r = row(); r.needsCustomerStamp = false;
-    r.cards = [{ action: 'import', externalPaymentMethodId: 'pm_1' }];
-    const result = (await new StripeCustomerImportService('t1', knex, gateway).execute({ rows: [r] } as any))[0];
+    const result = await importRow(gateway, knex, store, [PM]);
     expect(result.status).toBe('failed');
+    expect(gateway.updateSavedPaymentMethodMetadata).toHaveBeenCalled();
     expect(knex.transaction).not.toHaveBeenCalled();
   });
 

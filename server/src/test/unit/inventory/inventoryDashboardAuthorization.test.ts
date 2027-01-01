@@ -7,6 +7,9 @@ const mocks = vi.hoisted(() => ({
   createTenantKnex: vi.fn(),
   queryReturns: vi.fn(),
   filterReadableAssets: vi.fn(),
+  ghostTicketNarrowing: vi.fn(),
+  queryGhostUsageReport: vi.fn(),
+  applyRmaClientScope: vi.fn(),
 }));
 
 vi.mock('@alga-psa/auth', () => ({
@@ -18,15 +21,36 @@ vi.mock('@alga-psa/db', () => ({
   createTenantKnex: mocks.createTenantKnex,
   withTransaction: (db: Knex, fn: (trx: Knex) => unknown) => fn(db),
   resolveEffectiveTimeZone: async () => 'UTC',
+  // The vendor-return gate looks up each asset's current client before the record check.
+  tenantDb: () => ({
+    table: () => ({
+      whereIn: () => ({
+        select: async () => [
+          { asset_id: 'restricted-asset', client_id: 'restricted-client' },
+          { asset_id: 'readable-asset', client_id: 'readable-client' },
+        ],
+      }),
+    }),
+  }),
 }));
+// Both scopes this dashboard applies are asserted below. Their SQL runs on a real database in
+// rmaReadAuthorization.db.test.ts and ghostUsage.db.test.ts.
+vi.mock('@alga-psa/inventory/lib/ghostUsageScope', () => ({ ghostTicketNarrowing: mocks.ghostTicketNarrowing }));
+vi.mock('@alga-psa/inventory/lib/ghostUsage', () => ({ queryGhostUsageReport: mocks.queryGhostUsageReport }));
+vi.mock('@alga-psa/reporting/catalog/assertReportAccess', () => ({ reportAccessRefusal: async () => null }));
+vi.mock('@alga-psa/authorization/clientScopeAuthorization', () => ({
+  createClientScopeContext: async () => ({ narrowing: async () => ({ apply: mocks.applyRmaClientScope }) }),
+}));
+vi.mock('@alga-psa/authorization/clientReadScope', () => ({ resolveClientReadScope: async () => ({ narrowed: false }) }));
 vi.mock('@alga-psa/assets/lib/assetReadAuthorization', () => ({
   createAssetReadContext: async () => ({}),
   filterReadableAssets: mocks.filterReadableAssets,
 }));
 vi.mock('@alga-psa/inventory/lib/tenantCurrency', () => ({ resolveTenantCurrency: async () => 'EUR' }));
-vi.mock('@alga-psa/inventory/lib/dashboardQueries', () => ({
+// queryGhostWeek stays real: it is where the ghost-usage ticket scope is applied.
+vi.mock('@alga-psa/inventory/lib/dashboardQueries', async (importOriginal) => ({
   queryOverdueAdvanceVendorReturns: mocks.queryReturns,
-  queryGhostWeek: async () => ({ count: 0, est_total: null, techs: [] }),
+  queryGhostWeek: (await importOriginal<typeof import('@alga-psa/inventory/lib/dashboardQueries')>()).queryGhostWeek,
   queryUnbilled: async () => ({ total: 0, from_stock: { rows: [] }, dropship: { so_count: 0, amount: 0 }, ghost: { count: 0, amount: null } }),
   queryPriceCreep: async () => null,
   queryRmaReceivables: async () => ({ rows: [] }),
@@ -53,8 +77,11 @@ function emptyDashboardDb(): Knex {
   for (const method of ['where', 'andWhere', 'whereIn', 'whereNotNull', 'whereRaw', 'andWhereRaw', 'join', 'leftJoin', 'joinRaw', 'groupBy', 'orderBy', 'orderByRaw', 'select', 'count', 'sum']) {
     query[method] = () => query;
   }
-  return Object.assign(() => query, { raw: () => ({}) }) as unknown as Knex;
+  query.as = () => query;
+  return Object.assign(() => query, { raw: () => ({}), from: () => query }) as unknown as Knex;
 }
+
+const narrowGhostTickets = () => {};
 
 const returns: OverdueAdvanceVendorReturn[] = [
   {
@@ -77,6 +104,28 @@ describe('inventory dashboard vendor-return authorization', () => {
     mocks.queryReturns.mockResolvedValue(returns);
     mocks.filterReadableAssets.mockImplementation(async (_trx, _tenant, _ctx, assets) =>
       assets.filter((asset: { asset_id: string }) => asset.asset_id === 'readable-asset'));
+    mocks.applyRmaClientScope.mockImplementation((query) => query);
+    mocks.ghostTicketNarrowing.mockResolvedValue(narrowGhostTickets);
+    mocks.queryGhostUsageReport.mockResolvedValue({ funnel: { candidates: 3 }, candidates: [], worklist: [] });
+  });
+
+  it('narrows the ghost-usage tile by ticket scope and the RMA rows by client scope', async () => {
+    const result = await getInventoryDashboardData();
+
+    expect(mocks.ghostTicketNarrowing).toHaveBeenCalledWith(
+      expect.anything(), 'tenant', { user_id: 'user', tenant: 'tenant' });
+    expect(mocks.queryGhostUsageReport).toHaveBeenCalledWith(
+      expect.anything(), 'tenant', expect.anything(), 500, narrowGhostTickets);
+    expect(result).toMatchObject({ ghost_week: { count: 3 } });
+
+    // This week's RMAs are narrowed, and the receivables query is handed the same narrowing.
+    expect(mocks.applyRmaClientScope).toHaveBeenCalled();
+    expect(mocks.queryReturns).toHaveBeenCalledWith(
+      expect.anything(), 'tenant', expect.any(String), expect.any(Function));
+    mocks.applyRmaClientScope.mockClear();
+    const narrowRmaCases = mocks.queryReturns.mock.calls[0][3];
+    narrowRmaCases('rma-query');
+    expect(mocks.applyRmaClientScope).toHaveBeenCalledWith('rma-query');
   });
 
   it('omits unreadable returns from attention and urgent counts while retaining readable returns', async () => {

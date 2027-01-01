@@ -76,18 +76,18 @@ export default function TeamPerformanceView({ range, onWindowLoaded }: { range: 
 
   return (
     <>
-      <div className="space-y-4">
+      <div className="space-y-block">
       <RosterScopeNote scope={report.rosterScope} t={t} />
-        <div className="grid gap-3 md:grid-cols-5">
+        <div className="grid gap-block md:grid-cols-5">
           <MetricCard label={t('reportsPage.metrics.created', { defaultValue: 'Created' })} value={report.summary.createdTickets} href={report.summaryLinks?.createdTickets} />
           <MetricCard label={t('reportsPage.metrics.closed', { defaultValue: 'Closed' })} value={report.summary.closedTickets} href={report.summaryLinks?.closedTickets} />
           <MetricCard label={t('reportsPage.metrics.openAssigned', { defaultValue: 'Open assigned' })} value={report.summary.openAssignedTickets} href={report.summaryLinks?.openAssignedTickets} />
           <MetricCard label={t('reportsPage.metrics.activeAssignees', { defaultValue: 'Active assignees' })} value={report.summary.activeAssignees} href={report.summaryLinks?.activeAssignees} />
           <MetricCard label={t('reportsPage.metrics.avgResolutionTime', { defaultValue: 'Avg. resolution time' })} value={formatHoursDuration(report.summary.avgResolutionHours, emptyDuration)} href={report.summaryLinks?.avgResolutionHours} />
         </div>
-        <div className="grid gap-4 lg:grid-cols-[2fr_1fr]">
+        <div className="grid gap-block lg:grid-cols-[2fr_1fr]">
           <div className="rounded-md border border-[rgb(var(--color-border-200))]">
-            <div className="border-b border-[rgb(var(--color-border-200))] p-4">
+            <div className="border-b border-[rgb(var(--color-border-200))] p-tile">
               <h3 className="text-sm font-semibold text-[rgb(var(--color-text-900))]">
                 {t('reportsPage.sections.performanceByAssignee', { defaultValue: 'Performance by assignee' })}
               </h3>
@@ -96,28 +96,28 @@ export default function TeamPerformanceView({ range, onWindowLoaded }: { range: 
               <table className="min-w-full divide-y divide-[rgb(var(--color-border-200))] text-sm">
                 <thead className="bg-[rgb(var(--color-border-100))]">
                   <tr>
-                    <th className="px-4 py-3 text-left font-medium text-[rgb(var(--color-text-600))]">{t('reportsPage.table.assignee', { defaultValue: 'Assignee' })}</th>
-                    <th className="px-4 py-3 text-right font-medium text-[rgb(var(--color-text-600))]">{t('reportsPage.table.created', { defaultValue: 'Created' })}</th>
-                    <th className="px-4 py-3 text-right font-medium text-[rgb(var(--color-text-600))]">{t('reportsPage.table.closed', { defaultValue: 'Closed' })}</th>
-                    <th className="px-4 py-3 text-right font-medium text-[rgb(var(--color-text-600))]">{t('reportsPage.table.open', { defaultValue: 'Open' })}</th>
-                    <th className="px-4 py-3 text-right font-medium text-[rgb(var(--color-text-600))]">{t('reportsPage.table.avgResolution', { defaultValue: 'Avg. resolution' })}</th>
+                    <th className="px-tile-x py-list-row text-left font-medium text-[rgb(var(--color-text-600))]">{t('reportsPage.table.assignee', { defaultValue: 'Assignee' })}</th>
+                    <th className="px-tile-x py-list-row text-right font-medium text-[rgb(var(--color-text-600))]">{t('reportsPage.table.created', { defaultValue: 'Created' })}</th>
+                    <th className="px-tile-x py-list-row text-right font-medium text-[rgb(var(--color-text-600))]">{t('reportsPage.table.closed', { defaultValue: 'Closed' })}</th>
+                    <th className="px-tile-x py-list-row text-right font-medium text-[rgb(var(--color-text-600))]">{t('reportsPage.table.open', { defaultValue: 'Open' })}</th>
+                    <th className="px-tile-x py-list-row text-right font-medium text-[rgb(var(--color-text-600))]">{t('reportsPage.table.avgResolution', { defaultValue: 'Avg. resolution' })}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[rgb(var(--color-border-200))]">
                   {report.byAssignee.length === 0 ? (
                     <tr>
-                      <td className="px-4 py-5 text-[rgb(var(--color-text-500))]" colSpan={5}>
+                      <td className="px-tile-x py-list-row text-[rgb(var(--color-text-500))]" colSpan={5}>
                         {emptyText}
                       </td>
                     </tr>
                   ) : (
                     report.byAssignee.map((assignee) => (
                       <tr key={assignee.userId}>
-                        <td className="px-4 py-3 font-medium text-[rgb(var(--color-text-900))]">{reportPersonName(assignee, t)}</td>
-                        <td className="px-4 py-3 text-right text-[rgb(var(--color-text-700))]"><ReportTicketLink href={assignee.links?.created}>{assignee.createdTickets}</ReportTicketLink></td>
-                        <td className="px-4 py-3 text-right text-[rgb(var(--color-text-700))]"><ReportTicketLink href={assignee.links?.closed}>{assignee.closedTickets}</ReportTicketLink></td>
-                        <td className="px-4 py-3 text-right text-[rgb(var(--color-text-700))]"><ReportTicketLink href={assignee.links?.open}>{assignee.openTickets}</ReportTicketLink></td>
-                        <td className="px-4 py-3 text-right text-[rgb(var(--color-text-700))]"><ReportTicketLink href={assignee.avgResolutionHours === null ? undefined : assignee.links?.resolutionTime}>{formatHoursDuration(assignee.avgResolutionHours, emptyDuration)}</ReportTicketLink></td>
+                        <td className="px-tile-x py-list-row font-medium text-[rgb(var(--color-text-900))]">{reportPersonName(assignee, t)}</td>
+                        <td className="px-tile-x py-list-row text-right text-[rgb(var(--color-text-700))]"><ReportTicketLink href={assignee.links?.created}>{assignee.createdTickets}</ReportTicketLink></td>
+                        <td className="px-tile-x py-list-row text-right text-[rgb(var(--color-text-700))]"><ReportTicketLink href={assignee.links?.closed}>{assignee.closedTickets}</ReportTicketLink></td>
+                        <td className="px-tile-x py-list-row text-right text-[rgb(var(--color-text-700))]"><ReportTicketLink href={assignee.links?.open}>{assignee.openTickets}</ReportTicketLink></td>
+                        <td className="px-tile-x py-list-row text-right text-[rgb(var(--color-text-700))]"><ReportTicketLink href={assignee.avgResolutionHours === null ? undefined : assignee.links?.resolutionTime}>{formatHoursDuration(assignee.avgResolutionHours, emptyDuration)}</ReportTicketLink></td>
                       </tr>
                     ))
                   )}
@@ -125,7 +125,7 @@ export default function TeamPerformanceView({ range, onWindowLoaded }: { range: 
               </table>
             </div>
           </div>
-          <div className="space-y-4">
+          <div className="space-y-block">
             <BucketList title={t('reportsPage.sections.openByAssignee', { defaultValue: 'Open by assignee' })} buckets={openByAssignee} emptyText={emptyText} />
             <BucketList title={t('reportsPage.sections.closedByAssignee', { defaultValue: 'Closed by assignee' })} buckets={closedByAssignee} emptyText={emptyText} />
           </div>

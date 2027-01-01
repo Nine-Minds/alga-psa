@@ -735,7 +735,7 @@ describe('QuickAddTicket duplicate mode', () => {
     renderDuplicate();
     await waitForDraftSettled();
 
-    expect(screen.getByPlaceholderText('Ticket title *')).toHaveValue('Onboard new employee');
+    expect(screen.getByPlaceholderText('Ticket title')).toHaveValue('Onboard new employee');
     expect(screen.getByDisplayValue('Laptop, accounts, badge')).toBeInTheDocument();
 
     expect(screen.getByTestId('client-picker-value')).toHaveTextContent('client-1');
@@ -892,7 +892,7 @@ describe('QuickAddTicket duplicate mode', () => {
       renderDuplicate();
       await waitForDraftSettled();
       fireEvent.change(groupSelect(), { target: { value: 'none' } });
-      expect((await submit()).has('contact_group_id')).toBe(false);
+      expect((await submit()).get('contact_group_id')).toBe('none');
     });
 
     it('is cleared by another client, whose own groups are offered instead', async () => {
@@ -922,6 +922,82 @@ describe('QuickAddTicket duplicate mode', () => {
     });
   });
 
+  describe('default contact group', () => {
+    const option = (group_id: string, name: string, is_client_default = false) =>
+      ({ group_id, name, member_count: 1, mailable_count: 1, portal_blocked_count: 0, is_client_default });
+    const GROUPS: Record<string, unknown[]> = {
+      'client-1': [option('group-1', 'Approvers', true), option('group-3', 'Managers')],
+      'client-2': [option('group-2', 'Night shift', true)],
+    };
+    const groupSelect = () => screen.getByTestId('select-ticket-quick-add-contact-group') as HTMLSelectElement;
+    const submit = async () => {
+      fireEvent.click(document.getElementById('ticket-quick-add-submit-btn') as HTMLElement);
+      await waitFor(() => expect(addTicketMock).toHaveBeenCalled());
+      return submittedFormData();
+    };
+    /** A new ticket: a prefilled client, and the fields the form needs to submit. */
+    const renderNew = async () => {
+      render(
+        <QuickAddTicket
+          open={true} onOpenChange={() => undefined} onTicketAdded={() => undefined}
+          prefilledClient={{ id: 'client-1', name: 'Acme' }} prefilledTitle="New ticket"
+        />
+      );
+      await waitFor(() => expect(getTicketFormDataMock).toHaveBeenCalled());
+      await waitFor(() => expect(listTicketContactGroupOptionsMock).toHaveBeenCalled());
+    };
+
+    beforeEach(() => {
+      listTicketContactGroupOptionsMock.mockImplementation(async (clientId: string) => GROUPS[clientId] ?? []);
+    });
+
+    it('is filled in for the client before anybody chooses, and can be changed or removed', async () => {
+      await renderNew();
+      await waitFor(() => expect(groupSelect().value).toBe('group-1'));
+      fireEvent.change(groupSelect(), { target: { value: 'group-3' } });
+      expect(groupSelect().value).toBe('group-3');
+      fireEvent.change(groupSelect(), { target: { value: 'none' } });
+      expect(groupSelect().value).toBe('none');
+    });
+
+    it('a copy of a ticket without a group stays without one, and says so to the server', async () => {
+      renderDuplicate();
+      await waitForDraftSettled();
+      await waitFor(() => expect(groupSelect().value).toBe('none'));
+      expect((await submit()).get('contact_group_id')).toBe('none');
+    });
+
+    it('another client brings its own default, which is sent as shown', async () => {
+      renderDuplicate();
+      await waitForDraftSettled();
+      fireEvent.click(screen.getByRole('button', { name: 'Change client' }));
+      await waitFor(() => expect(groupSelect().value).toBe('group-2'));
+      expect((await submit()).get('contact_group_id')).toBe('group-2');
+    });
+
+    it('a board that does not share takes the default back out, but not a chosen group', async () => {
+      const data = await getTicketFormDataMock();
+      getTicketFormDataMock.mockResolvedValue({ ...data, boards: [{ board_id: 'board-1', board_name: 'HR', use_client_default_contact_group: false }] });
+      renderDuplicate();
+      await waitForDraftSettled();
+      fireEvent.click(screen.getByRole('button', { name: 'Change client' }));
+      await waitFor(() => expect([...groupSelect().options].map((o) => o.value)).toContain('group-2'));
+      expect(groupSelect().value).toBe('none');
+      fireEvent.change(groupSelect(), { target: { value: 'group-2' } });
+      expect(groupSelect().value).toBe('group-2');
+    });
+
+    it('says nothing to the server when no groups are offered, so the server applies the default', async () => {
+      listTicketContactGroupOptionsMock.mockResolvedValue([]);
+      renderDuplicate();
+      await waitForDraftSettled();
+      // The other client's ticket is a new one: nobody has said anything about its group.
+      fireEvent.click(screen.getByRole('button', { name: 'Change client' }));
+      await waitFor(() => expect(listTicketContactGroupOptionsMock).toHaveBeenLastCalledWith('client-2', 'board-1'));
+      expect((await submit()).has('contact_group_id')).toBe(false);
+    });
+  });
+
   it('leaves the client editable and clears nothing else when the client is changed', async () => {
     renderDuplicate();
     await waitForDraftSettled();
@@ -939,7 +1015,7 @@ describe('QuickAddTicket duplicate mode', () => {
 
     expect(getTicketDuplicateSourceMock).not.toHaveBeenCalled();
     expect(screen.queryByTestId('quick-add-ticket-duplicate-pill')).not.toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Quick add ticket' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'New ticket' })).toBeInTheDocument();
   });
 
   it('shows a loader permission error in the Alert and keeps Create validating normally', async () => {
@@ -954,11 +1030,11 @@ describe('QuickAddTicket duplicate mode', () => {
 
     // Nothing was prefilled and no duplicate pill is shown.
     expect(screen.queryByTestId('quick-add-ticket-duplicate-pill')).not.toBeInTheDocument();
-    expect(screen.getByPlaceholderText('Ticket title *')).toHaveValue('');
+    expect(screen.getByPlaceholderText('Ticket title')).toHaveValue('');
 
     // Create still validates as usual (title/board/etc. missing) and does not call addTicket.
     fireEvent.click(document.getElementById('ticket-quick-add-submit-btn') as HTMLElement);
-    await waitFor(() => expect(screen.getAllByText(/title is required/i).length).toBeGreaterThan(0));
+    await waitFor(() => expect(screen.getAllByText(/enter a title/i).length).toBeGreaterThan(0));
     expect(addTicketMock).not.toHaveBeenCalled();
   });
 });

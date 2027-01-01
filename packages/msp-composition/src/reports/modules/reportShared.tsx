@@ -125,17 +125,17 @@ export function BucketList({ title, buckets, emptyText, description }: { title: 
   const max = Math.max(...buckets.map((bucket) => bucket.count), 1);
 
   return (
-    <div className="rounded-md border border-[rgb(var(--color-border-200))] p-4">
+    <div className="rounded-md border border-[rgb(var(--color-border-200))] p-tile">
       <h3 className="text-sm font-semibold text-[rgb(var(--color-text-900))]">{title}</h3>
-      {description && <p className="mt-1 text-sm text-[rgb(var(--color-text-500))]">{description}</p>}
-      <div className="mt-3 space-y-3">
+      {description && <p className="mt-title text-sm text-[rgb(var(--color-text-500))]">{description}</p>}
+      <div className="mt-head space-y-block">
         {buckets.length === 0 ? (
           <p className="text-sm text-[rgb(var(--color-text-500))]">{emptyText}</p>
         ) : (
           buckets.map((bucket, index) => (
             <div key={bucket.href ?? `${bucket.label}-${index}`}>
               <ReportTicketLink href={bucket.href} className="block">
-                <div className="mb-1 flex items-center justify-between gap-3 text-sm">
+                <div className="mb-fact flex items-center justify-between gap-block text-sm">
                   <span className="truncate">{bucket.label}</span>
                   <span className="font-medium">{bucket.count}</span>
                 </div>

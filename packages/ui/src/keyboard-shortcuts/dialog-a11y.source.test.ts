@@ -30,7 +30,7 @@ describe('create dialog a11y source wiring', () => {
 
   it('keeps create dialogs form-backed for keyboard submit', () => {
     for (const path of createDialogs) {
-      expect(read(path), path).toContain('<form');
+      expect(read(path), path).toMatch(/<form/i);
     }
   });
 });

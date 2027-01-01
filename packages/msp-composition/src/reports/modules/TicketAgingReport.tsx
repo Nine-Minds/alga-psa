@@ -87,8 +87,8 @@ export default function TicketAgingView({ range, onWindowLoaded }: { range: Repo
 
   return (
     <>
-      <div className="space-y-4">
-        <div className="grid gap-3 md:grid-cols-5">
+      <div className="space-y-block">
+        <div className="grid gap-block md:grid-cols-5">
           <MetricCard label={t('reportsPage.metrics.openNow', { defaultValue: 'Open now' })} value={report.summary.open} href={report.summaryLinks?.open} />
           <MetricCard label={t('reportsPage.metrics.under2Days', { defaultValue: 'Under 2 days' })} value={report.summary.under2Days} href={report.summaryLinks?.under2Days} />
           <MetricCard label={t('reportsPage.metrics.days2To7', { defaultValue: '2 to 7 days' })} value={report.summary.days2To7} href={report.summaryLinks?.days2To7} />
@@ -102,29 +102,29 @@ export default function TicketAgingView({ range, onWindowLoaded }: { range: Repo
             defaultValue: 'Counts and age groups show tickets open right now. The date range only filters the oldest open tickets list.',
           })}
         </p>
-        <div className="grid gap-4 lg:grid-cols-2">
+        <div className="grid gap-block lg:grid-cols-2">
           <BucketList title={t('reportsPage.sections.ageDistribution', { defaultValue: 'Age distribution' })} buckets={report.byAge} emptyText={emptyText} />
           <BucketList title={t('reportsPage.sections.responseOwnership', { defaultValue: 'Response ownership' })} buckets={report.byResponseState} emptyText={emptyText} />
         </div>
         <div className="rounded-md border border-[rgb(var(--color-border-200))]">
-          <div className="border-b border-[rgb(var(--color-border-200))] p-4">
+          <div className="border-b border-[rgb(var(--color-border-200))] p-tile">
             <h3 className="text-sm font-semibold text-[rgb(var(--color-text-900))]">
               {t('reportsPage.sections.oldestOpenTickets', { defaultValue: 'Oldest open tickets' })}
             </h3>
           </div>
           <div className="divide-y divide-[rgb(var(--color-border-200))]">
             {report.oldestOpenTickets.length === 0 ? (
-              <p className="p-4 text-sm text-[rgb(var(--color-text-500))]">
+              <p className="p-card text-sm text-[rgb(var(--color-text-500))]">
                 {t('reportsPage.empty.noOpenTicketsInRange', { defaultValue: 'No open tickets in this range.' })}
               </p>
             ) : (
               report.oldestOpenTickets.map((ticket) => (
-                <div key={ticket.ticketId} className="grid gap-2 p-4 text-sm md:grid-cols-[1fr_160px_90px]">
+                <div key={ticket.ticketId} className="grid gap-2 p-card text-sm md:grid-cols-[1fr_160px_90px]">
                   <div>
                     <Link className="font-medium text-[rgb(var(--color-primary-600))] hover:underline" href={`/msp/tickets/${ticket.ticketId}`}>
                       {ticket.ticketNumber}: {ticket.title}
                     </Link>
-                    <p className="mt-1 text-[rgb(var(--color-text-500))]">{ticket.clientName}</p>
+                    <p className="mt-fact text-[rgb(var(--color-text-500))]">{ticket.clientName}</p>
                   </div>
                   <span className="text-[rgb(var(--color-text-600))]">
                     {ticket.enteredAt ? new Date(ticket.enteredAt).toLocaleDateString() : t('reportsPage.empty.noDate', { defaultValue: 'No date' })}

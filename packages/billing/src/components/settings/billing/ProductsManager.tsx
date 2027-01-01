@@ -2,8 +2,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
-import { SearchInput } from '@alga-psa/ui/components/SearchInput';
-import CustomSelect from '@alga-psa/ui/components/CustomSelect';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { BulkActionBar } from '@alga-psa/ui/components/BulkActionBar';
@@ -48,10 +47,12 @@ import {
   ListCard,
   ListCardBody,
   ListPage,
-  ListToolbarRow,
   ListToolbarSurface,
 } from '@alga-psa/ui/components/ListToolbar';
 import { PageHeaderActions } from '@alga-psa/ui/components/PageHeaderActions';
+import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
+import { selectFilter } from '@alga-psa/ui/components/ListFilters';
+import { useListController } from '@alga-psa/ui/hooks/useListController';
 
 // Bulk archive/restore composes the single-item action, so the selection is
 // issued in small batches instead of one request per row all at once.
@@ -61,36 +62,14 @@ const ProductsManager: React.FC = () => {
   const { t } = useTranslation('msp/billing-settings');
   const [products, setProducts] = useState<IService[]>([]);
   const [totalCount, setTotalCount] = useState(0);
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(10);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const [search, setSearch] = useState('');
-  const [searchInput, setSearchInput] = useState('');
   const productsRequestId = useRef(0);
-  const [activeFilter, setActiveFilter] = useState<'all' | 'active' | 'inactive'>('active');
-  const [selectedServiceType, setSelectedServiceType] = useState<string>('all');
-  const [selectedCategoryId, setSelectedCategoryId] = useState<string>('all');
-  // Sorting is server-side: the list is paginated, so a client-side sort would
-  // only reorder the page in hand.
-  const [sortBy, setSortBy] = useState<'service_name' | 'sku'>('service_name');
-  const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc');
-
-  useEffect(() => {
-    if (searchInput.trim() === search) return;
-    const timer = setTimeout(() => {
-      setPage(1);
-      setSearch(searchInput.trim());
-    }, 300);
-    return () => clearTimeout(timer);
-  }, [searchInput, search]);
-
   const [taxRates, setTaxRates] = useState<ITaxRate[]>([]);
   const [isLoadingTaxRates, setIsLoadingTaxRates] = useState(true);
 
   const [categories, setCategories] = useState<IServiceCategory[]>([]);
-  const [isLoadingCategories, setIsLoadingCategories] = useState(true);
 
   const [allServiceTypes, setAllServiceTypes] = useState<
     { id: string; name: string; is_standard: boolean }[]
@@ -155,18 +134,13 @@ const ProductsManager: React.FC = () => {
   };
 
   const fetchCategories = async () => {
-    setIsLoadingCategories(true);
-    try {
-      const cats = await getServiceCategories();
-      if (isActionMessageError(cats) || isActionPermissionError(cats)) {
-        setError(getErrorMessage(cats));
-        setCategories([]);
-        return;
-      }
-      setCategories(cats);
-    } finally {
-      setIsLoadingCategories(false);
+    const cats = await getServiceCategories();
+    if (isActionMessageError(cats) || isActionPermissionError(cats)) {
+      setError(getErrorMessage(cats));
+      setCategories([]);
+      return;
     }
+    setCategories(cats);
   };
 
   // Stored amounts are the currency's own minor units, so a ¥50 product reads ¥50 here
@@ -176,22 +150,66 @@ const ProductsManager: React.FC = () => {
     return `${symbol}${minorUnitsToRateText(cents ?? 0, currencyCode)} (${currencyCode})`;
   };
 
+  const list = useListController({
+    id: 'products',
+    search: { placeholder: t('products.filters.searchPlaceholder', { defaultValue: 'Search by name, SKU, description...' }) },
+    filters: [
+      selectFilter({
+        key: 'status',
+        name: t('products.filters.status', { defaultValue: 'Status' }),
+        defaultValue: 'active',
+        options: [
+          { value: 'all', label: t('products.filters.allStatuses', { defaultValue: 'All statuses' }) },
+          { value: 'active', label: t('products.filters.active', { defaultValue: 'Active' }) },
+          { value: 'inactive', label: t('products.filters.inactive', { defaultValue: 'Inactive' }) },
+        ],
+      }),
+      selectFilter({
+        key: 'category',
+        name: t('products.table.category', { defaultValue: 'Category' }),
+        all: 'all',
+        optionsLoadLater: true,
+        options: [
+          { value: 'all', label: t('products.filters.allCategories', { defaultValue: 'All categories' }) },
+          ...categories
+            .filter((c) => Boolean(c.category_id))
+            .map((c) => ({ value: c.category_id as string, label: c.category_name })),
+        ],
+      }),
+      selectFilter({
+        key: 'type',
+        name: t('products.table.type', { defaultValue: 'Type' }),
+        all: 'all',
+        optionsLoadLater: true,
+        options: [
+          { value: 'all', label: t('products.filters.allTypes', { defaultValue: 'All types' }) },
+          ...productServiceTypes.map((type) => ({ value: type.id, label: type.name })),
+        ],
+      }),
+    ],
+    // Sorting is server-side: the list is paginated, so a client-side sort would
+    // only reorder the page in hand.
+    defaultSort: { by: 'service_name', direction: 'asc' },
+    address: { prefix: 'products.' },
+  });
+  const { search, values, sort, page, pageSize } = list.query;
+
   // LEVERAGE: pattern catalog-list-query — product catalog filters use the same server-paginated list shape.
   const fetchProducts = async () => {
     const requestId = ++productsRequestId.current;
     setIsLoading(true);
     try {
       const is_active =
-        activeFilter === 'all' ? undefined : activeFilter === 'active' ? true : false;
+        values.status === 'all' ? undefined : values.status === 'active';
 
       const response = await getServices(page, pageSize, {
         item_kind: 'product',
         is_active,
-        custom_service_type_id: selectedServiceType === 'all' ? undefined : selectedServiceType,
-        category_id: selectedCategoryId === 'all' ? undefined : selectedCategoryId,
+        custom_service_type_id: values.type === 'all' ? undefined : values.type,
+        category_id: values.category === 'all' ? undefined : values.category,
         search: search.trim() ? search.trim() : undefined,
-        sort: sortBy,
-        order: sortDirection
+        sort: sort?.by === 'sku' ? 'sku' : 'service_name',
+        order: sort?.direction
       });
       if (requestId !== productsRequestId.current) return;
       if (isActionMessageError(response) || isActionPermissionError(response)) {
@@ -225,14 +243,7 @@ const ProductsManager: React.FC = () => {
     setSelectedProductIds(new Set());
     fetchProducts();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page, pageSize, sortBy, sortDirection, search]);
-
-  useEffect(() => {
-    setPage(1);
-    setSelectedProductIds(new Set());
-    fetchProducts();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeFilter, selectedServiceType, selectedCategoryId]);
+  }, [list.query]);
 
   const memoizedProducts = useMemo(() => products, [JSON.stringify(products)]);
   const rangeSelect = useRangeSelection<IService>({
@@ -265,9 +276,8 @@ const ProductsManager: React.FC = () => {
   // unchanged, so page 2 of the new order is still a page of results.
   const handleSortChange = (field: string, direction: 'asc' | 'desc') => {
     if (field !== 'service_name' && field !== 'sku') return;
-    setSortBy(field);
-    setSortDirection(direction);
-    setSelectedProductIds(new Set());
+    list.table.onSortChange(field, direction);
+    list.setPage(page);
   };
 
   const openEdit = (product: IService) => {
@@ -316,7 +326,7 @@ const ProductsManager: React.FC = () => {
         </div>
       ),
       dataIndex: 'selection',
-      width: '4%',
+      kind: 'selection',
       sortable: false,
       render: (_value, record) => {
         const serviceId = record.service_id;
@@ -342,15 +352,19 @@ const ProductsManager: React.FC = () => {
         );
       },
     },
-    { title: t('products.table.product', { defaultValue: 'Product' }), dataIndex: 'service_name' },
+    { title: t('products.table.product', { defaultValue: 'Product' }), dataIndex: 'service_name', kind: 'name' },
     {
       title: t('products.table.sku', { defaultValue: 'SKU' }),
       dataIndex: 'sku',
+      kind: 'identifier',
+      keep: 3,
       render: (value) => value || '—'
     },
     {
       title: t('products.table.type', { defaultValue: 'Type' }),
       dataIndex: 'service_type_name',
+      kind: 'text',
+      keep: 5,
       // Only Product and SKU are sorted by the server; the rest would no-op.
       sortable: false,
       render: (value, record) => {
@@ -361,18 +375,24 @@ const ProductsManager: React.FC = () => {
     {
       title: t('products.table.category', { defaultValue: 'Category' }),
       dataIndex: 'category_id',
+      kind: 'text',
+      keep: 4,
       sortable: false,
       render: (value) => (value ? categoryNameById[value] || '—' : '—')
     },
     {
       title: t('products.table.label', { defaultValue: 'Label' }),
       dataIndex: 'product_category',
+      kind: 'text',
+      keep: 7,
       sortable: false,
       render: (value) => value || '—'
     },
     {
       title: t('products.table.pricing', { defaultValue: 'Pricing' }),
       dataIndex: 'prices',
+      kind: 'status',
+      keep: 1,
       sortable: false,
       render: (prices: IServicePrice[] | undefined, record) => {
         if (!prices || prices.length === 0) {
@@ -397,6 +417,8 @@ const ProductsManager: React.FC = () => {
     {
       title: t('products.table.taxRate', { defaultValue: 'Tax rate' }),
       dataIndex: 'tax_rate_id',
+      kind: 'text',
+      keep: 6,
       sortable: false,
       render: (taxRateId) => {
         if (!taxRateId) return t('products.table.nonTaxable', { defaultValue: 'Non-taxable' });
@@ -407,6 +429,8 @@ const ProductsManager: React.FC = () => {
     {
       title: t('products.table.active', { defaultValue: 'Active' }),
       dataIndex: 'is_active',
+      kind: 'status',
+      keep: 2,
       sortable: false,
       render: (value) =>
         value === false
@@ -416,7 +440,8 @@ const ProductsManager: React.FC = () => {
     {
       title: t('common.columns.actions', { defaultValue: 'Actions' }),
       dataIndex: 'service_id',
-      width: '5%',
+      kind: 'actions',
+      keep: 'always',
       sortable: false,
       render: (_, record) => (
         <DropdownMenu>
@@ -745,67 +770,12 @@ const ProductsManager: React.FC = () => {
   return (
     <ListPage edge="shell">
       <PageHeaderActions>
-        <Button id="products-add-button" onClick={() => setIsCreateOpen(true)}>
-          {t('products.actions.add', { defaultValue: 'Add product' })}
-        </Button>
+        <CreateButton id="products-add-button" onClick={() => setIsCreateOpen(true)} label={t('products.actions.add', { defaultValue: 'New product' })} />
       </PageHeaderActions>
       {error && <div className="text-red-500 mb-block">{error}</div>}
       <ListCard>
         <ListToolbarSurface>
-          <ListToolbarRow>
-            <SearchInput
-              id="products-search"
-              value={searchInput}
-              onChange={(e) => setSearchInput(e.target.value)}
-              onClear={() => {
-                setSearchInput('');
-                setSearch('');
-                setPage(1);
-              }}
-              loading={isLoading}
-              placeholder={t('products.filters.searchPlaceholder', {
-                defaultValue: 'Search by name, SKU, description...'
-              })}
-              className="w-[280px]"
-            />
-            <CustomSelect
-              options={[
-                { value: 'all', label: t('products.filters.allStatuses', { defaultValue: 'All statuses' }) },
-                { value: 'active', label: t('products.filters.active', { defaultValue: 'Active' }) },
-                { value: 'inactive', label: t('products.filters.inactive', { defaultValue: 'Inactive' }) }
-              ]}
-              value={activeFilter}
-              onValueChange={(v) => setActiveFilter(v as any)}
-              className="w-[160px]"
-            />
-            <CustomSelect
-              options={[
-                { value: 'all', label: t('products.filters.allCategories', { defaultValue: 'All categories' }) },
-                ...categories
-                  .filter((c) => Boolean(c.category_id))
-                  .map((c) => ({ value: c.category_id as string, label: c.category_name }))
-              ]}
-              value={selectedCategoryId}
-              onValueChange={(v) => setSelectedCategoryId(v)}
-              className="w-[220px]"
-              placeholder={
-                isLoadingCategories
-                  ? t('products.filters.loading', { defaultValue: 'Loading...' })
-                  : t('products.filters.allCategories', { defaultValue: 'All categories' })
-              }
-              disabled={isLoadingCategories}
-            />
-            <CustomSelect
-              options={[
-                { value: 'all', label: t('products.filters.allTypes', { defaultValue: 'All types' }) },
-                ...productServiceTypes.map((t) => ({ value: t.id, label: t.name }))
-              ]}
-              value={selectedServiceType}
-              onValueChange={(v) => setSelectedServiceType(v)}
-              className="w-[220px]"
-              placeholder={t('products.filters.allTypes', { defaultValue: 'All types' })}
-            />
-          </ListToolbarRow>
+          <ListFilterToolbar controller={list} />
         </ListToolbarSurface>
         <ListCardBody>
           {isLoading ? (
@@ -821,17 +791,8 @@ const ProductsManager: React.FC = () => {
               data={memoizedProducts}
               columns={columns}
               pagination={true}
-              currentPage={page}
-              pageSize={pageSize}
               totalItems={totalCount}
-              onPageChange={setPage}
-              onItemsPerPageChange={(n) => {
-                setPageSize(n);
-                setPage(1);
-              }}
-              manualSorting={true}
-              sortBy={sortBy}
-              sortDirection={sortDirection}
+              {...list.table}
               onSortChange={handleSortChange}
               rowClassName={(record) =>
                 record.service_id && selectedProductIds.has(record.service_id)

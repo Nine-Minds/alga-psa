@@ -10,6 +10,7 @@ import {
 } from "@testing-library/react";
 import LicenseManagementPage from "@/components/licenses/LicenseManagementPage";
 import {
+  connectAppliance,
   getLicenseStatus,
   refreshLicenseNow,
   startTrial,
@@ -36,6 +37,7 @@ vi.mock("@/lib/actions/licenseManagementActions", () => ({
 }));
 
 const mockGetLicenseStatus = vi.mocked(getLicenseStatus);
+const mockConnectAppliance = vi.mocked(connectAppliance);
 const mockStartTrial = vi.mocked(startTrial);
 const mockRefreshLicenseNow = vi.mocked(refreshLicenseNow);
 
@@ -407,5 +409,89 @@ describe("LicenseManagementPage", () => {
 
     await screen.findByText("Pro is active");
     expect(screen.queryByText(/Resubscribe/)).not.toBeInTheDocument();
+  });
+
+  it("warns during a trial that the stored license belongs to another registration", async () => {
+    mockGetLicenseStatus.mockResolvedValue({
+      ...baseStatus,
+      state: "trial",
+      tier: "pro",
+      daysRemaining: 10,
+      expiresAt: "2030-01-31T12:00:00.000Z",
+      trialUsed: true,
+      storedLicenseWrongTenant: true,
+    });
+
+    render(<LicenseManagementPage />);
+
+    expect(await screen.findByRole("heading", { name: /^Your Pro trial is active/ })).toBeInTheDocument();
+    const alert = document.getElementById("license-stored-wrong-tenant-alert")!;
+    expect(alert).toHaveTextContent("The stored license belongs to a different registration");
+    expect(alert).toHaveTextContent(/keeps running until .*2030, but the stored license will not take over/);
+    // The admin has to enter another code, so that section is already open.
+    expect(document.getElementById("license-code-toggle")).toHaveAttribute("aria-expanded", "true");
+  });
+
+  it.each([
+    ["trial", "pro", /belongs to a different registration, not to this appliance\. Your Pro trial is not affected and keeps running until .*2030\.$/],
+    ["license_wrong_tenant", "essentials", /belongs to a different registration, not to this appliance\. Activate the correct license to unlock paid features\.$/],
+  ] as const)("a refresh in state %s names the other registration's ended subscription", async (state, tier, message) => {
+    const status: LicenseStatus = {
+      ...baseStatus,
+      state,
+      tier,
+      expiresAt: state === "trial" ? "2030-01-31T12:00:00.000Z" : null,
+      trialUsed: true,
+      connected: true,
+      storedLicenseWrongTenant: true,
+    };
+    mockGetLicenseStatus.mockResolvedValue(status);
+    mockRefreshLicenseNow.mockResolvedValue({ success: false, code: "subscription_lapsed", error: "fallback", status });
+
+    const { container } = render(<LicenseManagementPage />);
+    fireEvent.click(await screen.findByRole("button", { name: "Refresh license now" }));
+
+    expect(await screen.findByText(message)).toBeInTheDocument();
+    expect(container.textContent).not.toMatch(/free edition|Resubscribe/);
+  });
+
+  it("shows no stored-license notice once the state itself says it", async () => {
+    mockGetLicenseStatus.mockResolvedValue({
+      ...baseStatus,
+      state: "license_wrong_tenant",
+      trialUsed: true,
+      storedLicenseWrongTenant: true,
+    });
+
+    render(<LicenseManagementPage />);
+
+    expect(await screen.findByRole("heading", { name: /^This license is not valid here/ })).toBeInTheDocument();
+    expect(document.getElementById("license-stored-wrong-tenant-alert")).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["tenant_mismatch", /^This activation code belongs to a different registration/],
+    ["install_code_not_activation", /^This is an install code, not an activation code/],
+    ["superseded_claim_code", /^This claim code was replaced by a newer one/],
+    ["invalid_claim_code", /^Invalid claim code/],
+    ["expired_claim_code", /^This claim code has expired/],
+    ["consumed_claim_code", /^This claim code has already been used/],
+    ["invalid_license_response", /^The license service returned a license that cannot be used/],
+    ["server_error", /^The license service is not available right now/],
+    ["license_service_unreachable", /^This appliance could not reach the license service/],
+    ["registration_rejected", /^Registration failed/],
+    [undefined, /^untranslated fallback$/],
+  ] as const)("words a refused claim code by its code: %s", async (code, message) => {
+    mockConnectAppliance.mockResolvedValue({ success: false, error: "untranslated fallback", code });
+
+    render(<LicenseManagementPage />);
+    await waitFor(() => expect(document.getElementById("license-code-toggle")).toBeInTheDocument());
+    fireEvent.click(document.getElementById("license-code-toggle")!);
+    fireEvent.change(document.getElementById("license-claim-code")!, { target: { value: "ABCD1234" } });
+    fireEvent.click(screen.getByRole("button", { name: "Apply claim code" }));
+
+    expect(await screen.findByText(message)).toBeInTheDocument();
+    expect(mockConnectAppliance).toHaveBeenCalledWith("ABCD1234");
+    expect(screen.queryByText(/^Claim code activated/)).not.toBeInTheDocument();
   });
 });

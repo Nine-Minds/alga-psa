@@ -14,6 +14,7 @@ import { getInvoiceEmailLinkContext } from '@alga-psa/billing/actions/invoiceEma
 import {
   getAlgaPayInvoiceEmailCollection,
   hasAlgaPayPendingPayment,
+  hasAlgaPayRepaymentHold,
 } from '@alga-psa/billing/services/algapay/hostedLinkResolver';
 import { fetchTenantParty } from '@alga-psa/billing/lib/adapters/tenantPartyAdapter';
 import {
@@ -160,6 +161,14 @@ export class InvoiceEmailHandler {
           if (!invoice || !invoice.invoice_number) {
             throw new Error(`Failed to get details for Invoice ID ${invoiceId}`);
           }
+          // Every client-facing send must wait for Xero's number (alga-2026-0002746).
+          // The send actions refuse earlier; this covers jobs enqueued by other
+          // producers (prepaid auto-issue) and invoices refinalized after scheduling.
+          if (invoice.invoice_number_source === 'pending_external') {
+            throw new Error(
+              `Invoice ${invoice.invoice_number} is waiting for its invoice number from Xero. Export it to Xero, or wait for the next sync, before sending it.`
+            );
+          }
 
           // A job can be queued without passing through the MSP send action, so
           // this is the last gate: a voided invoice is never emailed. Gates on
@@ -190,7 +199,12 @@ export class InvoiceEmailHandler {
           });
           const readCollection = async () => {
             if (!algaPayEnabled) {
-              return { balanceDue: null, isPaidReceipt: legacyPaidReceipt, reason: null, delegation: undefined, suppressPaymentLink: false };
+              const held = data.communicationKind !== 'receipt' && await hasAlgaPayRepaymentHold(knex, tenantId, invoiceId);
+              return {
+                balanceDue: null, isPaidReceipt: legacyPaidReceipt,
+                reason: held ? 'reconciliation_required' as const : null,
+                delegation: undefined, suppressPaymentLink: held,
+              };
             }
             return getAlgaPayInvoiceEmailCollection(knex, tenantId, invoiceId, data.communicationKind);
           };

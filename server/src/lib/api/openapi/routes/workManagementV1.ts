@@ -48,6 +48,8 @@ import {
   updateTimePeriodSettingsSchema,
 } from '../../schemas/timeSheet';
 
+const EXTERNAL_LINK_REALM_DESCRIPTION = 'Site the record lives on, e.g. the Jira host or owner/repo; part of the record identity. When blank, it is read from url if url is a recognised address of this external_id. A supplied value is kept as sent.';
+
 export function registerWorkManagementV1Routes(registry: ApiOpenApiRegistry) {
   const tag = 'Work Management v1';
 
@@ -216,7 +218,7 @@ export function registerWorkManagementV1Routes(registry: ApiOpenApiRegistry) {
       url: zOpenApi.string().url().optional().describe('Optional link-out for the ticket; any URL accepted by the ticket create schema. Omit or supply a valid URL; null is rejected.'),
       client_id: zOpenApi.string().guid().optional(),
       contact_group_id: zOpenApi.string().guid().nullable().optional().describe(
-        'A contact group of the ticket\u2019s client (GET /api/v1/clients/{id}/contact-groups), shared with in addition to the requester. A group of another client is refused with 400.',
+        'A contact group of the ticket\u2019s client (GET /api/v1/clients/{id}/contact-groups), shared with in addition to the requester. A group of another client is refused with 400. Left out, the ticket takes the client\u2019s default group (is_client_default) when the board shares with it (use_client_default_contact_group); null means no group. Tickets created with entered_at and tickets created by client portal users never take the default.',
       ),
       board_id: zOpenApi.string().guid().optional(),
       assigned_to: zOpenApi.string().guid().nullable().optional(),
@@ -230,7 +232,7 @@ export function registerWorkManagementV1Routes(registry: ApiOpenApiRegistry) {
         system: zOpenApi.string().min(1).describe('Built-in system key or custom:<slug>.'),
         external_id: zOpenApi.string().min(1).describe('Identifier of the record in the external system.'),
         external_parent_id: zOpenApi.string().nullable().optional(),
-        realm: zOpenApi.string().nullable().optional().describe('Repo, server, or workspace the record lives in.'),
+        realm: zOpenApi.string().nullable().optional().describe(EXTERNAL_LINK_REALM_DESCRIPTION),
         url: zOpenApi.string().url().nullable().optional().describe('Explicit link-out; must be http(s).'),
         title: zOpenApi.string().max(500).nullable().optional().describe('Human title shown instead of the raw external id, e.g. a knowledge-base article name.'),
         relationship: zOpenApi.enum(['origin', 'mirror', 'reference']).optional(),
@@ -529,12 +531,12 @@ export function registerWorkManagementV1Routes(registry: ApiOpenApiRegistry) {
 
     { method: 'get', path: '/api/v1/tickets', summary: 'List tickets', description: 'Lists tickets via ApiTicketController.list() with authorization-aware pagination. `sort` is validated against an allowlist (unknown values return 400) and supports latest_activity_at, which is also selectable through `fields`.', family: 'ticket' },
     { method: 'post', path: '/api/v1/tickets', summary: 'Create ticket', description: 'Creates ticket via ApiTicketController.create(). Supplying assigned_team_id assigns the lead when no user is supplied and adds active members as additional agents; an explicit user is preserved. Teams without a lead are now refused with 400. Optional `project_task` ({task_id, bill_under_project}) links the new ticket to a project task in the same transaction, asking for the time later logged on it to bill as project work unless bill_under_project is false — the billing resolver still requires the project to belong to the ticket\'s own client, so read bills_as_project_time from GET /api/v1/tickets/{id}/project-links for the effective answer. A task that does not exist, or that the caller cannot read or update, refuses the create and writes no ticket. Optional suppression flags make this operation silent for customer notifications or for all human notifications while preserving audit, workflow, and webhook records.', family: 'ticket' },
-    { method: 'post', path: '/api/v1/tickets/from-asset', summary: 'Create ticket from asset', description: 'Creates ticket from asset context via ApiTicketController.createFromAsset().', family: 'ticket' },
+    { method: 'post', path: '/api/v1/tickets/from-asset', summary: 'Create ticket from asset', description: 'Creates ticket from asset context via ApiTicketController.createFromAsset(). The ticket takes the client\u2019s default contact group when the board shares with it.', family: 'ticket' },
     { method: 'get', path: '/api/v1/tickets/search', summary: 'Search tickets', description: 'Searches tickets via ApiTicketController.search().', family: 'ticket' },
     { method: 'get', path: '/api/v1/tickets/stats', summary: 'Get ticket stats', description: 'Returns ticket aggregate stats for authorized tickets.', family: 'ticket' },
     { method: 'delete', path: '/api/v1/tickets/{id}', summary: 'Delete ticket', description: 'Deletes ticket UUID.', family: 'ticket' },
     { method: 'get', path: '/api/v1/tickets/{id}', summary: 'Get ticket', description: 'Gets ticket UUID with authorization check.', family: 'ticket' },
-    { method: 'put', path: '/api/v1/tickets/{id}', summary: 'Update ticket', description: 'Updates ticket fields. Supplying assigned_team_id preserves an explicit or existing assignee, otherwise assigns the lead, and adds active members as additional agents. Teams without a lead are now refused with 400. Null assigned_team_id clears the team while retaining the assignee and resources. Setting assigned_to to null without supplying a team also removes the team and all additional agents. Optional suppression flags make this operation silent for customer notifications or for all human notifications while preserving audit, workflow, and webhook records.', family: 'ticket' },
+    { method: 'put', path: '/api/v1/tickets/{id}', summary: 'Update ticket', description: 'Updates ticket fields. Changing client_id sets an omitted contact_name_id or location_id (and the billing profile) to null when it belongs to another client. A supplied contact_name_id or location_id that does not belong to the resulting client is refused with 400, as is a client change while client-owned assets of another client are linked to the ticket (unlink them first). A destination outside the caller\'s access is refused with 403. Supplying assigned_team_id preserves an explicit or existing assignee, otherwise assigns the lead, and adds active members as additional agents. Teams without a lead are now refused with 400. Null assigned_team_id clears the team while retaining the assignee and resources. Setting assigned_to to null without supplying a team also removes the team and all additional agents. Optional suppression flags make this operation silent for customer notifications or for all human notifications while preserving audit, workflow, and webhook records.', family: 'ticket' },
     { method: 'put', path: '/api/v1/tickets/{id}/assignment', summary: 'Update ticket assignment', description: 'Updates the primary ticket assignment, with optional per-operation notification suppression.', family: 'ticket' },
     { method: 'get', path: '/api/v1/tickets/{id}/comments', summary: 'List ticket comments', description: 'Lists comments for ticket UUID.', family: 'ticket' },
     { method: 'post', path: '/api/v1/tickets/{id}/comments', summary: 'Add ticket comment', description: 'Adds a comment to the ticket, with optional per-operation notification suppression.', family: 'ticket' },
@@ -1239,7 +1241,7 @@ export function registerWorkManagementV1Routes(registry: ApiOpenApiRegistry) {
       system: zOpenApi.string().min(1).describe('Built-in system key or custom:<slug>.'),
       external_id: zOpenApi.string().min(1),
       external_parent_id: zOpenApi.string().nullable().optional(),
-      realm: zOpenApi.string().nullable().optional(),
+      realm: zOpenApi.string().nullable().optional().describe(EXTERNAL_LINK_REALM_DESCRIPTION),
       url: zOpenApi.string().url().nullable().optional().describe('Optional explicit link-out; must be http(s).'),
       title: zOpenApi.string().max(500).nullable().optional().describe('Human title shown instead of the raw external id, e.g. a knowledge-base article name.'),
       relationship: zOpenApi.enum(['origin', 'mirror', 'reference']).optional(),
@@ -1268,6 +1270,7 @@ export function registerWorkManagementV1Routes(registry: ApiOpenApiRegistry) {
       system: zOpenApi.string().min(1).describe('Registry key of the external system.'),
       external_id: zOpenApi.string().min(1).describe('External record identifier.'),
       external_parent_id: zOpenApi.string().optional().describe('Ticket-level external id, for comment-level records.'),
+      realm: zOpenApi.string().optional().describe('Site the record lives on, e.g. the Jira host or owner/repo, compared exactly. Omit to search every site; send it empty to match links without a site. A link stored without a realm is on the site its url names.'),
     }),
   );
 
@@ -1317,6 +1320,10 @@ export function registerWorkManagementV1Routes(registry: ApiOpenApiRegistry) {
     500: { description: 'Unexpected controller/service failure.', schema: ApiError },
   });
   const ticketExt = (action: string) => ({ 'x-tenant-scoped': true, 'x-rbac-resource': 'ticket', 'x-rbac-action': action });
+  const externalLinkConflict = {
+    description: 'duplicate_external_link (that external record is already linked) or origin_exists (the entity already has an origin link).',
+    schema: ApiError,
+  };
 
   const conversationsPath = '/api/v1/tickets/{id}/conversations';
   const conversationPath = `${conversationsPath}/{conversationId}`;
@@ -1549,7 +1556,7 @@ export function registerWorkManagementV1Routes(registry: ApiOpenApiRegistry) {
   const TicketTemplateLink = zOpenApi.object({
     system: zOpenApi.string().min(1).describe("Registry key of the external system: a built-in key ('hudu', 'generic', 'github', ...) or custom:<slug>."),
     external_id: zOpenApi.string().min(1).describe('Identifier of the record in the external system, e.g. the Hudu article id.'),
-    realm: zOpenApi.string().nullable().optional().describe('Repository, server or workspace, for systems whose URL template needs one.'),
+    realm: zOpenApi.string().nullable().optional().describe(EXTERNAL_LINK_REALM_DESCRIPTION),
     url: zOpenApi.string().url().nullable().optional().describe('Absolute http(s) link-out. Required for systems with no URL template (hudu, generic). Stored as given and never re-resolved when tickets are created.'),
     title: zOpenApi.string().max(500).nullable().optional().describe('Human title shown on the ticket, e.g. the article name.'),
     metadata: zOpenApi.record(zOpenApi.string(), zOpenApi.unknown()).nullable().optional().describe('Free-form details, e.g. { hudu: { article_id, company_id } }.'),
@@ -1938,10 +1945,13 @@ export function registerWorkManagementV1Routes(registry: ApiOpenApiRegistry) {
   registry.registerRoute({
     method: 'post', path: '/api/v1/tickets/{id}/external-links',
     summary: 'Add a ticket external link',
-    description: 'Adds a ticket-level external-system reference. Only one origin link is allowed per ticket. A mirror or origin record can be linked to one ticket only, but a reference may cite the same external record on many tickets (once per ticket). Optional title is shown instead of the raw external id. URL must be http(s).',
+    description: 'Adds a ticket-level external-system reference. Only one origin link is allowed per ticket. A record is identified by system, realm (the site) and external_id together. A mirror or origin record can be linked to one ticket only, but a reference may cite the same external record on many tickets (once per ticket). Optional title is shown instead of the raw external id. URL must be http(s).',
     tags: [tag], security: [{ ApiKeyAuth: [] }],
     request: { params: IdParam, body: { schema: ExternalLinkCreateBody } },
-    responses: ticketStdResponses({ code: 201, description: 'External link created.' }),
+    responses: {
+      ...ticketStdResponses({ code: 201, description: 'External link created.' }),
+      409: externalLinkConflict,
+    },
     extensions: ticketExt('update'), edition: 'both',
   });
 
@@ -1951,7 +1961,10 @@ export function registerWorkManagementV1Routes(registry: ApiOpenApiRegistry) {
     description: 'Updates mutable fields (relationship, url, actor, external status/timestamps, metadata) on a link belonging to the ticket.',
     tags: [tag], security: [{ ApiKeyAuth: [] }],
     request: { params: ExternalLinkParams, body: { schema: ExternalLinkUpdateBody } },
-    responses: ticketStdResponses({ code: 200, description: 'External link updated.' }),
+    responses: {
+      ...ticketStdResponses({ code: 200, description: 'External link updated.' }),
+      409: externalLinkConflict,
+    },
     extensions: ticketExt('update'), edition: 'both',
   });
 
@@ -2008,10 +2021,13 @@ export function registerWorkManagementV1Routes(registry: ApiOpenApiRegistry) {
   registry.registerRoute({
     method: 'get', path: '/api/v1/tickets/by-external-link',
     summary: 'Find a ticket by external link',
-    description: 'Returns the ticket and matching external link for a given system/external_id (and optional external_parent_id); 404 when no ticket carries it.',
+    description: 'Returns the ticket and matching external link for a given system/external_id (and optional external_parent_id and realm); 404 when no ticket carries it. The same id can exist on several sites: pass realm to choose one. Without realm, a record linked to different tickets on different sites returns 409 ambiguous_external_link instead of a guess.',
     tags: [tag], security: [{ ApiKeyAuth: [] }],
     request: { query: ExternalLinkLookupQuery },
-    responses: ticketStdResponses({ code: 200, description: 'Matching ticket and link.' }),
+    responses: {
+      ...ticketStdResponses({ code: 200, description: 'Matching ticket and link.' }),
+      409: { description: 'ambiguous_external_link: the record exists on more than one site; pass realm.', schema: ApiError },
+    },
     extensions: ticketExt('read'), edition: 'both',
   });
 

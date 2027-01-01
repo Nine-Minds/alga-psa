@@ -1,4 +1,3 @@
-import { useRouter } from 'next/navigation';
 import { Button } from '@alga-psa/ui/components/Button';
 import { PhoneText } from '@alga-psa/ui/components/PhoneText';
 import { ReflectedDropdownMenu } from "@alga-psa/ui/components/ReflectedDropdownMenu";
@@ -25,11 +24,12 @@ interface ClientGridCardProps {
     onTagsChange?: (clientId: string, tags: ITag[]) => void;
     /** Out-of-band count; undefined while the batch is still in flight. */
     openTicketCount?: number;
+    openRecord: (href: string) => void;
 }
 
 /** One icon + value line. Rendered only when there is a value to show. */
 const MetaRow = ({ icon, children }: { icon: React.ReactNode; children: React.ReactNode }) => (
-    <div className="flex items-center gap-2 min-w-0 text-sm text-[rgb(var(--color-text-600))]">
+    <div className="flex items-center gap-toolbar min-w-0 text-sm text-[rgb(var(--color-text-600))]">
         <span className="flex-shrink-0 text-[rgb(var(--color-text-400))]">{icon}</span>
         <span className="truncate">{children}</span>
     </div>
@@ -46,14 +46,14 @@ const ClientGridCard = ({
     tagChoices,
     tagPermissions,
     onTagsChange,
-    openTicketCount
+    openTicketCount,
+    openRecord
 }: ClientGridCardProps) => {
-    const router = useRouter();
     const { t } = useTranslation('msp/clients');
     const isDefault = (client as any).is_default;
 
     const handleCardClick = () => {
-        router.push(`/msp/clients/${client.client_id}`);
+        openRecord(`/msp/clients/${client.client_id}`);
     };
 
     const stopPropagation = (e: MouseEvent) => {
@@ -89,7 +89,7 @@ const ClientGridCard = ({
             data-testid={`client-card-${client.client_id}`}
         >
             {/* Header: selection, identity, actions */}
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-toolbar">
                 <div onClick={stopPropagation} className="flex-shrink-0">
                     <Checkbox
                         id={`client-checkbox-${client.client_id}`}
@@ -146,7 +146,7 @@ const ClientGridCard = ({
                     </div>
                 </div>
 
-                <div className="flex items-center gap-2 flex-shrink-0">
+                <div className="flex items-center gap-toolbar flex-shrink-0">
                     {openTicketCount ? (
                         <span className="chip-primary inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] font-semibold">
                             <Ticket className="h-3 w-3" />

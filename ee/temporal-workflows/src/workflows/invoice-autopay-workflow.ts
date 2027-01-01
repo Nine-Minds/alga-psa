@@ -1,11 +1,11 @@
-import { condition, defineSignal, proxyActivities, setHandler, sleep } from '@temporalio/workflow';
+import { condition, defineSignal, log, proxyActivities, setHandler, sleep } from '@temporalio/workflow';
 
 export interface InvoiceAutopayInput { tenantId: string; invoiceId: string }
 export interface InvoiceAutopayAttempt { attemptId: string; scheduledFor: string; processingStartedAt?: string }
 export type AutopayOutcome =
   | { status: 'succeeded' | 'requires_action' }
   | { status: 'cancelled'; reason: 'invoice_settled' | 'no_balance' | 'no_chargeable_method' | 'not_direct_owner' }
-  | { status: 'processing'; processingStartedAt?: string }
+  | { status: 'processing'; processingStartedAt?: string; durablePending?: boolean }
   | { status: 'failed'; retryAt: string | null; hard: boolean };
 export type EnrollmentEvaluation = { status: 'enabled'; paymentMethodId: string } | { status: 'disabled' | 'none' | 'unchanged' | 'changed'; paymentMethodId?: string };
 
@@ -116,6 +116,9 @@ export async function invoiceAutopayWorkflow(input: InvoiceAutopayInput): Promis
       }
       if (outcome.status === 'processing') {
         const marked = await activities.reconcileAutopayAttempt({ ...input, attemptId: attempt.attemptId, noIntentFound: true });
+        // The hourly activity reconciles submitted ACH independently of this
+        // workflow's history and reuse policy, including successful completions.
+        if (marked.status === 'processing' && marked.durablePending) return;
         outcome = marked.status === 'unresolved' ? { status: 'failed', retryAt: null, hard: false } : marked;
       }
     }
@@ -132,5 +135,13 @@ export async function invoiceAutopayWorkflow(input: InvoiceAutopayInput): Promis
 
 export async function autopayReconcileWorkflow(): Promise<void> {
   const work = await activities.listAutopayReconcileWork();
-  await Promise.all(work.map((item: any) => activities.startInvoiceAutopayWorkflow({ tenantId: item.tenantId, invoiceId: item.invoiceId })));
+  // One start that exhausts its retries must not abandon the others.
+  const starts = await Promise.allSettled(work.map((item) => activities.startInvoiceAutopayWorkflow({ tenantId: item.tenantId, invoiceId: item.invoiceId })));
+  starts.forEach((start, index) => {
+    if (start.status !== 'rejected') return;
+    const { tenantId, invoiceId } = work[index];
+    // ActivityFailure's own message is generic; the reason is its cause.
+    const reason = (start.reason as { cause?: Error })?.cause ?? start.reason;
+    log.error('Could not start the invoice auto-pay workflow', { tenantId, invoiceId, error: String((reason as Error)?.message ?? reason) });
+  });
 }

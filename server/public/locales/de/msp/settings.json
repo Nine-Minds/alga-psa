@@ -214,8 +214,7 @@
     "filter": {
       "all": "Alle Benutzer",
       "active": "Aktive Benutzer",
-      "inactive": "Inaktive Benutzer",
-      "selectStatus": "Status auswählen"
+      "inactive": "Inaktive Benutzer"
     },
     "tabs": {
       "list": "Liste",
@@ -224,8 +223,8 @@
       "structureDescription": "Visualisieren und verwalten Sie die organisatorische Berichtshierarchie."
     },
     "actions": {
-      "createNewUser": "Neuen Benutzer erstellen",
-      "createNewClientUser": "Neuen Kundenbenutzer erstellen",
+      "createNewUser": "Neuer Benutzer",
+      "createNewClientUser": "Neuer Kundenbenutzer",
       "copyPortalLink": "Portal-Anmeldelink kopieren",
       "copying": "Wird kopiert...",
       "createUser": "Benutzer erstellen",
@@ -428,7 +427,6 @@
       },
       "weeklyCapacity": {
         "label": "Wochenkapazität (Stunden)",
-        "placeholder": "z. B. 40",
         "help": "Nur als Rückfallwert verwendet, wenn oben keine Arbeitszeiten festgelegt sind."
       },
       "lastLogin": "Letzte Anmeldung",
@@ -489,7 +487,7 @@
     "emptyState": "Bitte wählen Sie ein Team aus, um Mitglieder zu verwalten",
     "list": {
       "title": "Teams",
-      "addNewTeam": "Neues Team hinzufügen",
+      "addNewTeam": "Neues Team",
       "createTeam": "Team erstellen",
       "cancel": "Abbrechen",
       "delete": "Löschen",
@@ -581,7 +579,6 @@
         },
         "initialValue": {
           "label": "Startwert",
-          "placeholder": "Wert eingeben",
           "help": "Legen Sie die Startnummer für die Sequenz fest. Dies kann nur einmal festgelegt werden."
         },
         "lastUsedNumber": {
@@ -672,7 +669,7 @@
         "hiddenFromPortal": "Im Portal ausgeblendet"
       },
       "actions": {
-        "addBoard": "Board hinzufügen",
+        "addBoard": "Neues Board",
         "importStandard": "Aus Standardboards importieren",
         "edit": "Bearbeiten",
         "delete": "Löschen",
@@ -698,7 +695,6 @@
         },
         "displayOrder": {
           "label": "Anzeigereihenfolge",
-          "placeholder": "Anzeigereihenfolge eingeben",
           "help": "Steuert die Reihenfolge, in der Boards in der Liste erscheinen"
         },
         "inactive": "Als inaktiv markieren",
@@ -755,6 +751,8 @@
           "portalSelectable": "Kundenportal-Benutzer können diesen Status auswählen"
         },
         "inboundReplyReopen": {
+          "emailConversationsLabel": "Wiedereröffnungsrichtlinie auf E-Mail-Konversationen anwenden",
+          "emailConversationsHelp": "Gilt nur, wenn geschlossene Tickets bei eingehenden Antworten wiedereröffnet werden.",
           "enabledLabel": "Geschlossene Tickets bei eingehenden Antworten wieder öffnen",
           "enabledHelp": "Gilt für Thread-Antworten, die zu bereits geschlossenen Tickets auf diesem Board passen.",
           "cutoffHoursLabel": "Wiederöffnungs-Grenzwert (Stunden)",
@@ -772,6 +770,10 @@
         "clientPortalVisible": {
           "label": "Im Kundenportal sichtbar",
           "help": "Wenn deaktiviert, sind dieses Board und seine Tickets für alle Kundenportal-Benutzer ausgeblendet, unabhängig von Kontaktgruppen."
+        },
+        "clientDefaultContactGroup": {
+          "label": "Neue Tickets mit der Standardkontaktgruppe des Kunden teilen",
+          "help": "Wenn deaktiviert, werden neue Tickets auf diesem Board nicht mit der Standardkontaktgruppe des Kunden geteilt. Eine im Ticket gewählte Gruppe gilt immer."
         },
         "defaultBoard": {
           "label": "Standard-Board für Tickets aus dem Kundenportal",
@@ -1069,10 +1071,10 @@
         "pinLabel": "An den Ticket-Bildschirm anheften",
         "pinHelp": "Angeheftete Boards erhalten einen festen Tab auf dem Ticket-Bildschirm. Nicht angeheftete Boards bleiben über „Alle Tickets“ und den Board-Filter erreichbar.",
         "savedView": "Gespeicherte Ansicht",
-        "inheritsTenant": "Übernimmt die Mandantenstandards",
+        "inheritsTenant": "Standard für alle",
         "openBoard": "Dieses Board öffnen",
-        "resetToTenant": "Auf Mandantenstandard zurücksetzen",
-        "arrangeNote": "Richten Sie die Ansicht dieses Boards direkt auf dem Board ein und speichern Sie sie anschließend über das Menü „Ansicht“.",
+        "resetToTenant": "Dieses Board auf den Standard für alle zurücksetzen",
+        "arrangeNote": "Richten Sie die Ansicht dieses Boards direkt auf dem Board ein, öffnen Sie dort die Schaltfläche für die Ansicht und wählen Sie „Als Standard dieses Boards speichern“.",
         "preview": "Vorschau",
         "summary": {
           "openOnly": "Nur offene",
@@ -1164,7 +1166,7 @@
         "projectTask": "Projektaufgabe"
       },
       "actions": {
-        "addPriority": "Priorität hinzufügen",
+        "addPriority": "Neue Priorität",
         "importStandard": "Aus Standardprioritäten importieren",
         "openMenu": "Menü öffnen",
         "edit": "Bearbeiten",
@@ -1235,7 +1237,7 @@
         "inactive": "Inaktiv"
       },
       "actions": {
-        "addTemplate": "Vorlage hinzufügen",
+        "addTemplate": "Neue Vorlage",
         "edit": "Bearbeiten",
         "delete": "Löschen",
         "cancel": "Abbrechen",
@@ -1348,9 +1350,7 @@
         "unknownClient": "Unbekannter Kunde"
       },
       "filter": {
-        "client": "Kunde",
-        "allClients": "Alle Kunden",
-        "clear": "Filter zurücksetzen"
+        "client": "Kunde"
       },
       "predicate": {
         "fields": {
@@ -1460,7 +1460,7 @@
         "actions": "Aktionen"
       },
       "actions": {
-        "addType": "Interaktionstyp hinzufügen",
+        "addType": "Neuer Interaktionstyp",
         "importStandard": "Aus Standard-Interaktionstypen importieren",
         "edit": "Bearbeiten",
         "delete": "Löschen",
@@ -1518,7 +1518,7 @@
         "openHelp": "Interaktionen mit diesem Status bleiben offen"
       },
       "actions": {
-        "addStatus": "Status hinzufügen",
+        "addStatus": "Neuer Status",
         "importStandard": "Aus Standard importieren",
         "edit": "Bearbeiten",
         "delete": "Löschen"
@@ -1559,8 +1559,7 @@
           "placeholder": "z. B. 'Kunden-Onboarding-Anruf', 'Vertriebsdemo', 'Projektüberprüfung'"
         },
         "displayOrder": {
-          "label": "Anzeigereihenfolge:",
-          "placeholder": "z. B. 1, 2, 3..."
+          "label": "Anzeigereihenfolge:"
         },
         "icon": {
           "label": "Symbol auswählen:"
@@ -2128,8 +2127,7 @@
       },
       "description": "Jeder Ereignistyp verfügt über eine Standardvorlage, die angepasst werden kann. Sie können die Standardvorlage verwenden oder eine benutzerdefinierte Version erstellen.",
       "filter": {
-        "languages": "Sprachen",
-        "reset": "Zurücksetzen"
+        "languages": "Sprachen"
       },
       "test": {
         "sentTo": "Test-E-Mail gesendet an {{recipient}}",
@@ -2433,7 +2431,7 @@
       "title": "Abrechnungszeitraum-Einstellungen",
       "description": "Abrechnungszeiträume konfigurieren",
       "loading": "Abrechnungszeitraum-Einstellungen werden geladen...",
-      "addNew": "Neue Abrechnungszeitraum-Einstellung hinzufügen",
+      "addNew": "Neue Abrechnungszeitraum-Einstellung",
       "help": {
         "title": "Abrechnungszeitraum-Einstellungen verstehen",
         "intro": "Sie können mehrere aktive Einstellungen definieren, um komplexe Abrechnungszyklen abzubilden. Der Endtag ist der letzte Tag, der zum Zeitraum gehört.",
@@ -2522,7 +2520,7 @@
       "title": "Zeiträume",
       "description": "Zeiträume für die Zeiterfassung anzeigen und verwalten",
       "loading": "Zeiträume werden geladen ...",
-      "create": "Neuen Zeitraum erstellen",
+      "create": "Neuer Zeitraum",
       "openMenu": "Menü öffnen",
       "columns": {
         "startDate": "Startdatum",
@@ -2573,7 +2571,7 @@
       "title": "Geheimnisse",
       "description": "Verwalten Sie Geheimnisse zur Verwendung in Workflows. Geheimnisse werden verschlüsselt und können mit { $secret: \"SECRET_NAME\" } referenziert werden",
       "search": "Geheimnisse suchen...",
-      "createSecret": "Geheimnis erstellen",
+      "createSecret": "Neues Geheimnis",
       "table": {
         "name": "Name",
         "description": "Beschreibung",
@@ -2589,20 +2587,22 @@
       }
     },
     "dialog": {
-      "createTitle": "Geheimnis erstellen",
+      "createTitle": "Neues Geheimnis",
       "editTitle": "Geheimnis bearbeiten",
       "deleteTitle": "Geheimnis löschen",
       "fields": {
         "name": {
-          "label": "Name *",
+          "label": "Name",
           "placeholder": "MY_API_KEY",
           "help": "Verwenden Sie nur Großbuchstaben, Zahlen und Unterstriche"
         },
         "value": {
-          "label": "Wert *",
+          "label": "Wert",
           "placeholder": "Geheimniswert eingeben",
           "editPlaceholder": "Neuen Wert zum Aktualisieren eingeben",
-          "editHelp": "Leer lassen, um den aktuellen Wert beizubehalten"
+          "editHelp": "Leer lassen, um den aktuellen Wert beizubehalten",
+          "show": "Wert anzeigen",
+          "hide": "Wert ausblenden"
         },
         "description": {
           "label": "Beschreibung",
@@ -2619,8 +2619,6 @@
       },
       "actions": {
         "cancel": "Abbrechen",
-        "create": "Geheimnis erstellen",
-        "update": "Geheimnis aktualisieren",
         "delete": "Geheimnis löschen",
         "deleting": "Wird gelöscht..."
       }
@@ -2635,10 +2633,9 @@
         "loadFailed": "Geheimnisse konnten nicht geladen werden",
         "deleteFailed": "Geheimnis konnte nicht gelöscht werden",
         "saveFailed": "Geheimnis konnte nicht gespeichert werden",
-        "nameRequired": "Geheimnisname ist erforderlich",
-        "valueRequired": "Geheimniswert ist erforderlich",
-        "noChanges": "Keine Änderungen zum Speichern",
-        "fixValidation": "Bitte beheben Sie die Validierungsfehler"
+        "nameRequired": "Geben Sie einen Namen für das Geheimnis ein.",
+        "valueRequired": "Geben Sie einen Wert für das Geheimnis ein.",
+        "noChanges": "Es wurde nichts geändert. Geben Sie einen neuen Wert oder eine neue Beschreibung ein oder brechen Sie ab."
       },
       "permissionDenied": "Sie haben keine Berechtigung, Geheimnisse anzuzeigen."
     }
@@ -2775,6 +2772,8 @@
       },
       "detail": {
         "title": "Export vom {{started}}",
+        "about": "Über diesen Export",
+        "aboutDescription": "Wer ihn gestartet hat, was er enthält und wie lange seine Dateien heruntergeladen werden können.",
         "startedBy": "Gestartet von {{name}}",
         "formats": "Formate: {{formats}}",
         "withFiles": "mit Dateien",
@@ -2782,13 +2781,18 @@
         "expires": "Downloads laufen am {{expires}} ab",
         "expired": "Die Artefakte dieses Exports wurden gelöscht; der Nachweis darüber, was exportiert wurde, bleibt erhalten.",
         "artifacts": "Artefakte",
+        "artifactsDescription": "Die Dateien, die dieser Export erstellt hat. Am SHA-256-Wert erkennen Sie, ob eine heruntergeladene Datei vollständig und unverändert ist.",
         "counts": "Exportierte Datensätze",
+        "countsDescription": "Wie viele Datensätze jedes Typs der Export enthält.",
         "exclusions": "Aus diesem Export ausgenommen",
+        "exclusionsDescription": "Was der Export nicht enthält und warum.",
         "downloads": "Download-Verlauf",
+        "downloadsDescription": "Wer Dateien dieses Exports heruntergeladen hat und wann.",
         "noDownloads": "Dieser Export wurde noch nicht heruntergeladen."
       },
       "invoicePdfs": {
         "title": "PDFs finalisierter Rechnungen und Gutschriften",
+        "description": "Woher die PDF jeder abgeschlossenen Rechnung und Gutschrift in diesem Export stammt.",
         "stored": "Das mit der Rechnung gespeicherte PDF, unverändert",
         "rendered": "Am {{date}} für diesen Export erstellt, weil sich kein gespeichertes PDF als das ausgestellte bestätigen ließ. Es kann von dem abweichen, was der Kunde erhalten hat; der Dateiname weist darauf hin.",
         "missing": "Kein PDF: Kein gespeichertes PDF ließ sich als das ausgestellte bestätigen, und es konnte keines erstellt werden. Führen Sie den Export erneut aus, um es noch einmal zu versuchen.",
@@ -2814,6 +2818,7 @@
         "CONVERSATION_FILE_PRIVATE": "Ein Konversationsanhang, der dem betreuenden MSP privat gehört, wurde ausgelassen.",
         "CONVERSATION_FILE_UNLINKED": "Ein Konversationsanhang, dessen Nachricht nicht in diesem Export enthalten ist, wurde ausgelassen.",
         "CONVERSATION_FILE_UNREADABLE": "Ein Konversationsanhang war nicht lesbar oder überschritt eine Größengrenze.",
+        "PROTECTED_FILES_HELD_BACK": "{{count}} Datei(en) aus benannten Ticket-Konversationen: Das Paket enthält sie, ein Import hält sie jedoch zurück, weil die Konversationen nicht mit übertragen werden.",
         "DOMAIN_NOT_PROVISIONED": "{{entity}}: Diese Installation verfügt nicht über diesen Datensatztyp.",
         "FINANCIAL_HISTORY_UNSUPPORTED": "{{entity}}: Das Format überträgt diese Abrechnungsdatensätze nicht. Sie bleiben im exportierten Arbeitsbereich.",
         "FIELDS_NOT_PROVISIONED": "{{entity}}: Diese Installation speichert einige Angaben dieses Datensatztyps nicht; sie wurden ausgelassen.",
@@ -2888,6 +2893,7 @@
         "ticket_followers": "Ticketbeobachter, Verknüpfungen und Bündel",
         "comment_time": "Verknüpfungen zwischen Ticket-Kommentaren und Zeiteinträgen",
         "ticket_conversations": "Benannte Ticket-Unterhaltungen",
+        "ticket_conversation_files": "Dateien in benannten Ticket-Unterhaltungen",
         "board_rules": "Regeln für Ticketabschluss, Benachrichtigung und Eskalation",
         "canned_responses": "Textbausteine",
         "surveys": "Umfragen und Antworten",
@@ -2904,6 +2910,7 @@
         "saved_views": "Benutzerdefinierte Berichte und gespeicherte Ansichten",
         "report_schedules": "Geplante Berichte",
         "report_runs": "Protokoll vergangener Berichtsausführungen",
+        "tax_provider_records": "Datensätze des externen Steuerberechnungsdienstes",
         "email_setup": "E-Mail-Vorlagen und Regeln für eingehende E-Mails",
         "email_senders": "E-Mail-Absenderadressen und ihre Weiterleitung",
         "notification_settings": "Benachrichtigungseinstellungen",
@@ -2924,7 +2931,8 @@
         "extensions": "Eine Erweiterung wird in jedem Arbeitsbereich einzeln installiert, und ihre Daten gehören zu dieser Installation.",
         "monitoring_alerts": "Warnungen und ihre Regeln gehören zu einer Überwachungsverbindung, die in jedem Arbeitsbereich neu eingerichtet wird. Wartungsfenster schalten nur diese Warnungen stumm.",
         "email_senders": "Eine Adresse wird für einen Arbeitsbereich verifiziert, und die Weiterleitung hängt von den verifizierten Adressen ab.",
-        "report_runs": "Es zeichnet nur vergangene Ausführungen auf."
+        "report_runs": "Es zeichnet nur vergangene Ausführungen auf.",
+        "tax_provider_records": "Sie beschreiben Belege im Konto der Quelle bei diesem Dienst. Würden sie anderswo erneut ausgeführt, könnten diese Belege festgeschrieben oder storniert werden."
       },
       "uncarriedDetails": {
         "notes": "Notizen",
@@ -2950,10 +2958,12 @@
         "settings": "Anzeigeeinstellungen und Standardwerte",
         "conditions": "Bedingungen",
         "opportunity": "verknüpfte Verkaufschance",
+        "invoice_numbering": "wer die Rechnungsnummer vergeben hat (eine Nummer, die noch auf Xero wartet, kommt als normale Rechnungsnummer an, mit der vorläufigen Nummer, die sie hatte)",
         "additional_fields": "weitere Felder",
         "billing_layout": "gewähltes Layout",
         "contract_template": "ursprüngliche Vertragsvorlage",
         "refund_origin": "Verknüpfung mit der Online-Erstattung",
+        "tax_provider": "Angaben zum externen Steuerberechnungsdienst",
         "prepaid_origin": "Verknüpfung mit dem Kauf des Stundenkontingents",
         "pricing_snapshot": "gespeicherte Preisberechnung",
         "adjustment_source": "Verknüpfung mit der angepassten Position",
@@ -2963,12 +2973,15 @@
         "catalog_information": "Angaben zu Hersteller, Lieferant, Barcode und Lizenz",
         "record_links": "einige Verknüpfungen mit anderen Datensätzen",
         "unmatched_prices": "Beträge, die zu nichts in ihrer Vorlage passen",
+        "signed_content": "unversehrte unterzeichnete Angebotsinhalte",
         "work_link": "Verknüpfung mit der zugehörigen Interaktion, Terminanfrage oder dem Verkaufschancen-Schritt",
         "check_out": "Verknüpfung mit der Ausgabe oder Verwahrung des Assets",
         "asset_holder": "wer sie hat",
         "inbound_defaults": "Standardwerte für eingehende Tickets",
+        "contact_group_sharing": "die Einstellung, neue Tickets nicht mit der Standardkontaktgruppe des Kunden zu teilen (diese Boards kommen mit aktivierter Freigabe an)",
         "calendar": "Kalender, in dem sie stehen",
         "document_template": "Dokumentvorlage, aus der sie erstellt wurden",
+        "shared_audience": "Freigabe für die IT des Kunden (diese Dokumente kommen nur für Ihr Team sichtbar an)",
         "service_request": "Bedingung zur Serviceanfrage",
         "provider_offer_costs": "von Hand oder aus einer Datei erfasste Kosten für Angebote eines verbundenen Anbieters",
         "provider_cost_calculations": "Preise, die aus den Kosten eines verbundenen Anbieters berechnet wurden",
@@ -3014,6 +3027,7 @@
       },
       "restore": {
         "title": "Import in einen anderen Arbeitsbereich",
+        "description": "Ob dieser Export wieder importiert werden kann und was nicht zurückkommen würde.",
         "noneText": "Dieser Export enthält kein AMP-Paket und kann deshalb nicht wieder importiert werden. Starten Sie dafür einen Export mit AMP-Paket.",
         "fullText": "Ein Administrator kann das AMP-Paket in einen neuen Arbeitsbereich importieren und erhält alles zurück, außer Zugangsdaten und Verbindungen.",
         "partialText": "Ein Administrator kann das AMP-Paket in einen neuen Arbeitsbereich importieren, aber nicht alles kommt so zurück, wie es war. Behalten Sie diesen Arbeitsbereich, solange Sie ihn benötigen.",
@@ -3030,7 +3044,6 @@
       "customFields": {
         "required": "erforderlich",
         "title": "Felder für {{name}}",
-        "mapping": "Zuordnung benutzerdefinierter Felder",
         "description": "Ordnen Sie beibehaltene CSV-Spalten den Feldern dieses Asset-Typs zu.",
         "empty": "Für diesen Asset-Typ wurden keine benutzerdefinierten Spalten beibehalten.",
         "samples_one": "{{sample}} · {{count}} Datensatz",
@@ -3065,6 +3078,12 @@
         "sizeMismatch": "Der Upload wurde nicht abgeschlossen. Bitte versuchen Sie es erneut.",
         "noRecognizedHeaders": "Keine der Spalten in dieser Tabelle wurde erkannt. Prüfen Sie die Kopfzeile und versuchen Sie es erneut.",
         "storageRejected": "Der Server hat diesen Upload abgelehnt. Bitten Sie Ihren Administrator, die Speicherkonfiguration für Dateitypen zu prüfen.",
+        "spreadsheetRowWidth": "Zeile {{row}} hat {{actual}} Spalten, die Kopfzeile hat jedoch {{expected}}. Prüfen Sie, ob ein Trennzeichen fehlt oder zu viel ist.",
+        "spreadsheetMalformedQuotes": "Prüfen Sie die Anführungszeichen in Zeile {{row}}. Verwenden Sie innerhalb eines in Anführungszeichen gesetzten Felds zwei Anführungszeichen für ein einzelnes Anführungszeichen.",
+        "spreadsheetNoHeader": "Die Tabelle hat keine Kopfzeile. Tragen Sie die Spaltennamen in die erste Zeile ein.",
+        "spreadsheetUndetectableDelimiter": "Das Spaltentrennzeichen konnte nicht erkannt werden. Speichern Sie die Datei mit Kommas, Semikolons oder Tabulatoren zwischen den Spalten.",
+        "spreadsheetUnreadableWorkbook": "Die Arbeitsmappe konnte nicht geöffnet werden. Speichern Sie eine neue, ungeschützte XLSX-Kopie und laden Sie sie erneut hoch.",
+        "spreadsheetNoWorksheet": "Die Arbeitsmappe enthält kein Arbeitsblatt. Fügen Sie ein Arbeitsblatt mit den Spaltennamen in der ersten Zeile hinzu.",
         "spreadsheetFailed": "Die Tabelle konnte nicht importiert werden. Bitte versuchen Sie es erneut.",
         "uploadFailed": "Das Paket konnte nicht hochgeladen werden. Bitte versuchen Sie es erneut.",
         "unknown": "Der Upload ist fehlgeschlagen. Bitte versuchen Sie es erneut.",
@@ -3374,6 +3393,8 @@
           "sourceColumn": "Spalte in der Datei",
           "sampleValues": "Beispielwerte",
           "mapsTo": "Zuordnung zu",
+          "savedProposal": "Gespeicherte Zuordnung",
+          "resetAutomatic": "Auf automatische Zuordnung zurücksetzen",
           "extraField": "Als Zusatzfeld behalten",
           "links": "Eine Tabelle enthält nur eine Art von Datensätzen, daher können diese Verknüpfungen nicht gefunden werden: {{fields}}. Ein Import mit Werten in einer solchen Spalte wird abgelehnt.",
           "shared": "Mehrere Spalten sind demselben Feld zugeordnet: {{fields}}. Jeder Datensatz behält nur einen ihrer Werte.",
@@ -3517,9 +3538,6 @@
           "description": "Jeder Prioritätsname im Paket muss einer Priorität in diesem Mandanten zugeordnet werden.",
           "empty": "Die Tickets im Paket enthalten keine Prioritätsnamen."
         },
-        "assets": {
-          "title": "Assets"
-        },
         "assetTypeMapping": {
           "title": "Asset-Typ-Zuordnung",
           "description": "Jeder Asset-Typ-Name im Paket muss einem Asset-Typ in diesem Mandanten zugeordnet werden.",
@@ -3551,7 +3569,6 @@
         },
         "checkouts": {
           "title": "Ausgaben (MSP-Mitarbeiter)",
-          "userMappingTitle": "MSP-Benutzerzuordnung",
           "userMappingDescription": "Bestätigen Sie, welcher aktive MSP-Benutzer die jeweiligen Mitarbeiterausgaben hält (nach Möglichkeit automatisch per E-Mail zugeordnet).",
           "userMappingEmpty": "Keine MSP-Mitarbeiter in den bereitgestellten Ausgaben."
         }
@@ -3606,7 +3623,13 @@
         "findings": "Befunde der Prüfung",
         "failureDetails": "Fehlerdetails",
         "conversionNotes": "Was die Konvertierung übersprungen oder geändert hat",
-        "conversionNotesMore": "{{notes}} weitere werden nicht angezeigt."
+        "conversionNotesMore": "{{notes}} weitere werden nicht angezeigt.",
+        "steps": "Migrationsschritte",
+        "stepsDescription": "Jeder Schritt öffnet sich, wenn der vorherige abgeschlossen ist. Wählen Sie einen offenen Schritt aus, um dorthin zu wechseln.",
+        "failed": "Vorbereitung fehlgeschlagen",
+        "failedDescription": "Die Quelle konnte nicht für den Import vorbereitet werden. Es wurde nichts importiert.",
+        "rejected": "Paket abgelehnt",
+        "rejectedDescription": "Bei der Prüfung wurden Probleme in diesem Paket gefunden."
       },
       "connectWise": {
         "instructions": "Wählen Sie alle sechs ConnectWise-CSV-Exporte zusammen aus: companies.csv, sites.csv, contacts.csv, service_tickets.csv, ticket_notes.csv, configurations.csv. Verwenden Sie die dokumentierten Spaltenüberschriften. Ticketdaten, ursprüngliche Nummern, Kommentardaten, Kontaktverweise und Sichtbarkeit bleiben erhalten. Optional sind products.csv, agreements.csv, time_entries.csv, attachments.csv.",
@@ -3693,6 +3716,7 @@
         "tooLarge": "Ein Wert überschritt die zulässige Größe und wurde ausgelassen.",
         "excludedReference": "Die Verknüpfungen in {{column}} wurden entfernt, weil der Zieltyp ausgeschlossen wurde. Betroffene Zeilen: {{count}}.",
         "ambiguousValue": "Der Wert in {{column}} kann eine Dezimalzahl oder Tausender bedeuten. Er wurde ausgelassen.",
+        "encodingAssumed": "Die CSV-Datei wurde mit der angenommenen Kodierung {{encoding}} gelesen.",
         "fileFormat": "So wurde die CSV-Datei gelesen: Textkodierung {{encoding}}, Spaltentrennzeichen {{delimiter}}, Dezimaltrennzeichen {{decimalMark}}",
         "tab": "Tabulator"
       },
@@ -3840,6 +3864,7 @@
         "package_diagnostics": "Pakethinweise",
         "attachments": "Anhänge",
         "exclusions": "Ausschlüsse",
+        "protected_files": "Dateien aus benannten Konversationen",
         "billing_profiles": "Abrechnungsprofile",
         "invoice_payments": "Rechnungszahlungen",
         "financial_transactions": "Finanztransaktionen",
@@ -4026,6 +4051,7 @@
         "ASSET_CUSTOM_FIELD_REQUIRED_MISSING": "Asset-Datensätze mit fehlenden benutzerdefinierten Pflichtfeldern: {{count}}. Ergänzen Sie diese Felder beim Bearbeiten der Assets.",
         "CATALOG_PRICES_DEFERRED": "Laden Sie die Preise herunter und importieren Sie sie über die Preislisten, um das Gültigkeitsdatum zu prüfen. Dieser Import überspringt Preisänderungen.",
         "ATTACHMENT_FILES_EXCLUDED": "Ticketanhänge sind nicht verfügbar. Laden Sie die Ausschlussliste mit Dateinamen, Größen und Tickets herunter.",
+        "PROTECTED_FILES_HELD_BACK": "Dateien aus benannten Ticket-Konversationen werden zurückgehalten. Ihre Konversationen sind nicht Teil des Pakets, daher werden sie nicht importiert.",
         "AMP_23_REQUIRED": "Diese Tabelle erfordert AMP 2.3.0 oder höher.",
         "AMP_27_REQUIRED": "Diese Tabelle erfordert AMP 2.7.0 oder höher.",
         "AMP_28_REQUIRED": "Diese Tabelle erfordert AMP 2.8.0 oder höher.",
@@ -4034,6 +4060,7 @@
         "AMP_211_REQUIRED": "Diese Tabelle erfordert AMP 2.11.0 oder höher.",
         "AMP_212_REQUIRED": "Diese Tabelle erfordert AMP 2.12.0 oder höher.",
         "AMP_213_REQUIRED": "Diese Tabelle erfordert AMP 2.13.0 oder höher.",
+        "AMP_214_REQUIRED": "Diese Tabelle erfordert AMP 2.14.0 oder höher.",
         "CONTRACT_DATE_INVALID": "Verwenden Sie gültige Vertragsdaten im Format YYYY-MM-DD.",
         "CONTRACT_DATE_ORDER": "Der Vertrag endet vor seinem Beginn.",
         "TIME_ENTRY_DURATION_INVALID": "Die Dauer des Zeiteintrags muss eine ganze Zahl zwischen 0 und 2147483647 Minuten sein.",
@@ -4059,6 +4086,9 @@
         "packageTooLarge": "Das konvertierte Paket ist größer, als diese Installation akzeptiert. Teilen Sie den Export in kleinere Importe.",
         "sourceUnreadable": "Eine der hochgeladenen Dateien konnte nicht gelesen werden. Exportieren Sie sie erneut und versuchen Sie es noch einmal.",
         "sourceMissing": "Die hochgeladenen Dateien sind nicht mehr verfügbar. Laden Sie sie erneut hoch.",
+        "spreadsheetUnreadableWorkbook": "Die Arbeitsmappe konnte nicht geöffnet werden. Speichern Sie eine neue, ungeschützte XLSX-Kopie und laden Sie sie erneut hoch.",
+        "spreadsheetNoWorksheet": "Die Arbeitsmappe enthält kein Arbeitsblatt. Fügen Sie ein Arbeitsblatt mit den Spaltennamen in der ersten Zeile hinzu.",
+        "spreadsheetUndetectableDelimiter": "Das Spaltentrennzeichen konnte nicht erkannt werden. Speichern Sie die Datei mit Kommas, Semikolons oder Tabulatoren zwischen den Spalten.",
         "spreadsheetUnrecognized": "Keine der Spalten dieser Tabelle wurde erkannt. Prüfen Sie die Kopfzeile und laden Sie sie erneut hoch.",
         "unsupportedFormat": "Dieses Paket verwendet ein älteres AMP-Format (eine reine SQLite-Datei, AMP 1.x), das nicht mehr unterstützt wird. Exportieren Sie es erneut als AMP-2-Paket.",
         "noImportableRecords": "Dieser Import enthielt keine Datensätze, die bereitgestellt werden konnten.",
@@ -4182,7 +4212,8 @@
           "changed": "Die obigen Zahlen gelten für die vorige Auswahl. Aktualisieren Sie sie, um zu sehen, was diese Auswahl übernehmen würde.",
           "since": "Datensätze mit Änderung ab {{date}}",
           "sinceNone": "Alle Daten",
-          "excluded": "Ausgelassene Boards: {{count}}"
+          "excluded": "Ausgelassene Boards: {{count}}",
+          "title": "Was kopiert wird"
         },
         "limit": {
           "entity": "{{feed}}: {{selected}} Datensätze ausgewählt, ein Import kann {{limit}} konvertieren.",
@@ -4522,6 +4553,7 @@
         "TRANSFER_PERIOD_INVOICE": "Wiederkehrende Abrechnungszeiträume und die zugehörigen Rechnungen stimmen nicht überein. Korrigieren Sie sie im exportierten Arbeitsbereich und exportieren Sie erneut.",
         "TRANSFER_PERIOD_UNSUPPORTED": "Ein wiederkehrender Abrechnungszeitraum hat eine Form, die diese Version nicht lesen kann. Bringen Sie beide Installationen auf dieselbe Version und exportieren Sie erneut.",
         "TRANSFER_USAGE_QUANTITY": "Ein Verbrauchsdatensatz hat keine gültige Menge. Korrigieren Sie ihn im exportierten Arbeitsbereich und exportieren Sie erneut.",
+        "TRANSFER_SNAPSHOT_INVALID": "Ein unterzeichneter Angebotsdatensatz stimmt nicht mit dem Unterzeichneten überein. Laden Sie den Export genau so hoch, wie er erstellt wurde. Schlägt es weiterhin fehl, ist der Datensatz im exportierten Arbeitsbereich beschädigt.",
         "TRANSFER_CREDIT_HISTORY": "Guthaben und die Rechnungen, auf die sie angerechnet wurden, stimmen nicht überein. Korrigieren Sie den Guthabenverlauf im exportierten Arbeitsbereich und exportieren Sie erneut.",
         "TRANSFER_PRICING_MISSING": "Preise von Diensten in einem Vertrag fehlen im Paket oder sind beschädigt. Exportieren Sie den Arbeitsbereich erneut.",
         "TRANSFER_OWNER_MISSING": "{{entity}}: Einige Datensätze haben keinen Kunden, hier benötigt aber jeder einen. Weisen Sie sie im exportierten Arbeitsbereich einem Kunden zu und exportieren Sie erneut.",
@@ -4555,7 +4587,9 @@
         "confirm": "Wartet auf Ihre Bestätigung",
         "partial": "Teilweise importiert",
         "complete": "Importiert"
-      }
+      },
+      "title": "Import des Arbeitsbereichs",
+      "description": "Lesen Sie, was übernommen wird und was nicht, starten Sie den Import und bestätigen Sie dann das Ergebnis."
     }
   },
   "email": {
@@ -4619,7 +4653,7 @@
       "required": "Eine Rolle muss Zugriff auf mindestens ein Portal haben"
     },
     "actions": {
-      "addRole": "Rolle hinzufügen",
+      "addRole": "Neue Rolle",
       "createRole": "Rolle erstellen"
     },
     "createDialog": {
@@ -4786,7 +4820,6 @@
       "unlinkSelected": "Verknüpfung ausgewählter Benutzer aufheben",
       "actionPlaceholder": "SSO-Massenaktion auswählen",
       "actionDescription": "Beim Verknüpfen wird der Anbieter zu jedem ausgewählten Benutzer hinzugefügt. Beim Aufheben der Verknüpfung wird der Anbieter entfernt, sodass der Benutzer wieder zur Passwort-/TOTP-Anmeldung zurückkehrt, bis er erneut verknüpft.",
-      "searchLabel": "Interne Benutzer suchen",
       "searchPlaceholder": "Nach E-Mail oder Name suchen",
       "noneSelected": "Noch keine Benutzer ausgewählt.",
       "selected_one": "{{count}} Benutzer ausgewählt.",
@@ -5320,9 +5353,7 @@
     },
     "filters": {
       "allResources": "Alle Ressourcen",
-      "allRoles": "Alle Rollen",
-      "selectRole": "Rolle auswählen",
-      "filterByResource": "Nach Ressource filtern"
+      "allRoles": "Alle Rollen"
     },
     "columns": {
       "resource": "Ressource",
@@ -5491,10 +5522,6 @@
       "retry": "Erneut versuchen"
     },
     "policyForm": {
-      "actions": {
-        "cancel": "Abbrechen",
-        "create": "Richtlinie erstellen"
-      },
       "basics": {
         "assignBoards": "Boards zuweisen",
         "assignClients": "Kunden zuweisen",
@@ -5509,7 +5536,8 @@
         "searchBoards": "Boards durchsuchen...",
         "searchClients": "Kunden durchsuchen...",
         "setAsDefault": "Als Standardrichtlinie festlegen",
-        "title": "Grundlegende Informationen"
+        "title": "Grundlegende Informationen",
+        "groupDescription": "Benennen Sie die Richtlinie, wählen Sie die Zeiten, in denen ihre Fristen laufen, und legen Sie fest, welche Boards und Kunden sie verwenden."
       },
       "errors": {
         "loadFailed": "Daten konnten nicht geladen werden",
@@ -5538,7 +5566,6 @@
         "level1": "Stufe 1 (%)",
         "level2": "Stufe 2 (%)",
         "level3": "Stufe 3 (%)",
-        "minutesPlaceholder": "Minuten",
         "minutesUnit": "Minuten",
         "noTarget": "Kein Zielwert",
         "notConfigured": "Nicht konfiguriert",
@@ -5605,7 +5632,7 @@
         "openMenu": "Menü öffnen",
         "setDefault": "Als Standard festlegen"
       },
-      "addPolicy": "Richtlinie hinzufügen",
+      "addPolicy": "Neue Richtlinie",
       "columns": {
         "actions": "Aktionen",
         "description": "Beschreibung",
@@ -5633,7 +5660,7 @@
         "usageTickets_many": "{{count}} Tickets"
       },
       "description": "SLA-Richtlinien verwalten, die Zielwerte für Reaktions- und Lösungszeiten festlegen",
-      "empty": "Keine SLA-Richtlinien gefunden. Klicken Sie auf \"Richtlinie hinzufügen\", um Ihre erste Richtlinie zu erstellen.",
+      "empty": "Keine SLA-Richtlinien gefunden. Klicken Sie auf \"Neue Richtlinie\", um Ihre erste Richtlinie zu erstellen.",
       "errors": {
         "deleteFailed": "Richtlinie konnte nicht gelöscht werden. Versuchen Sie es erneut.",
         "loadFailed": "SLA-Richtlinien konnten nicht geladen werden. Versuchen Sie es erneut.",
@@ -5707,8 +5734,7 @@
         "update": "Aktualisieren",
         "adding": "Wird hinzugefügt...",
         "createDefault": "Standardzeitplan erstellen",
-        "createCustom": "Benutzerdefinierten Zeitplan erstellen",
-        "addSchedule": "Zeitplan hinzufügen",
+        "addSchedule": "Neuer Zeitplan",
         "addHoliday": "Feiertag hinzufügen"
       },
       "fields": {
@@ -5786,7 +5812,7 @@
         "searchPlaceholder": "Asset-Typen suchen…"
       },
       "actions": {
-        "addType": "Asset-Typ hinzufügen",
+        "addType": "Neuer Asset-Typ",
         "edit": "Bearbeiten",
         "delete": "Löschen",
         "cancel": "Abbrechen",
@@ -5946,7 +5972,7 @@
         "hide": "Manuelle Eingabe ausblenden"
       },
       "actions": {
-        "add": "Agenten hinzufügen",
+        "add": "Neuer Agent",
         "change": "Ändern",
         "connectWith": "Mit {{provider}} verbinden",
         "openMenu": "Agentenaktionen öffnen",
@@ -6012,13 +6038,19 @@
       "empty": "Keine verbundenen Clients.",
       "meta": "{{host}} · verbunden am {{date}}",
       "disconnect": "Trennen",
+      "serverUrl": {
+        "label": "MCP-Serveradresse",
+        "help": "Fügen Sie diese Adresse in Ihrer KI-App hinzu, um sie zu verbinden.",
+        "copied": "Adresse kopiert",
+        "copyFailed": "Die Adresse konnte nicht kopiert werden."
+      },
       "errors": {
         "load": "Verbindungen konnten nicht geladen werden.",
         "disconnect": "Verbindung konnte nicht getrennt werden."
       },
       "dialog": {
         "title": "Client trennen",
-        "message": "\"{{name}}\" trennen? Der Client verliert sofort den Zugriff und muss erneut autorisiert werden, um die Verbindung wiederherzustellen.",
+        "message": "„{{name}}“ trennen? Der Zugriff wird sofort widerrufen und die Ereignisabonnements des Clients werden gelöscht. Für eine erneute Verbindung müssen Sie den Client wieder autorisieren.",
         "confirm": "Trennen",
         "cancel": "Abbrechen"
       }

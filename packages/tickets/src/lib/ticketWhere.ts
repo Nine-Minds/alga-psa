@@ -4,8 +4,8 @@ import type { PredicateClause, PredicateGroup } from '@alga-psa/predicates';
 import { ticketQuerySchema } from './ticketQuerySchema';
 
 /** Wire/storage shape of `ITicketListFilters.where`: a flat `and` group of clauses on known paths. */
-import { TICKET_WHERE_MAX_CLAUSES } from './ticketWhereUrl';
-export { TICKET_WHERE_MAX_CLAUSES } from './ticketWhereUrl';
+import { TICKET_WHERE_MAX_CLAUSES, ticketIdClauseIssue } from './ticketWhereUrl';
+export { TICKET_WHERE_MAX_CLAUSES, TICKET_WHERE_MAX_TICKET_IDS, ticketIdClauseIssue } from './ticketWhereUrl';
 
 /**
  * Ticket `where` is one flat `and` group in storage, URLs and the toolbar. The predicate model
@@ -21,6 +21,8 @@ export const ticketWhereSchema: z.ZodType<PredicateGroup> = z
     group.clauses.forEach((clause, index) => {
       const issue = validateClause(ticketQuerySchema, clause);
       if (issue) ctx.addIssue({ code: 'custom', path: ['clauses', index], message: issue.message });
+      const valueIssue = !isPredicateGroup(clause) ? ticketIdClauseIssue(clause as PredicateClause) : null;
+      if (valueIssue) ctx.addIssue({ code: 'custom', path: ['clauses', index], message: valueIssue });
     });
   }) as z.ZodType<PredicateGroup>;
 
@@ -59,7 +61,7 @@ export function sanitizeTicketWhere(
   const kept: PredicateClause[] = [];
   for (const candidate of rawClauses.slice(0, TICKET_WHERE_MAX_CLAUSES)) {
     const parsed = predicateClauseSchema.safeParse(candidate);
-    if (!parsed.success || validateClause(ticketQuerySchema, parsed.data)) {
+    if (!parsed.success || validateClause(ticketQuerySchema, parsed.data) || ticketIdClauseIssue(parsed.data)) {
       note('where');
       continue;
     }

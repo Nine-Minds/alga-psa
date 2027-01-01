@@ -5,14 +5,19 @@ import { Eye, EyeOff, RefreshCw, Save, Unlink } from 'lucide-react';
 import type { ColumnDefinition, IClient } from '@alga-psa/types';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Button } from '@alga-psa/ui/components/Button';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
 import { Switch } from '@alga-psa/ui/components/Switch';
 import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
+import { selectFilter } from '@alga-psa/ui/components/ListFilters';
+import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
+import { useListController } from '@alga-psa/ui/hooks/useListController';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import {
   SettingsField,
+  SettingsList,
   SettingsRow,
   SettingsSection,
   SettingsSections,
@@ -77,9 +82,6 @@ export default function Action1IntegrationSettings({ onConnectionChange }: { onC
   const [showSecret, setShowSecret] = useState(false);
   const { renderQuickAddClient } = useQuickAddClient();
   const [createClientFor, setCreateClientFor] = useState<Mapping | null>(null);
-  const [query, setQuery] = useState('');
-  const [mappingFilter, setMappingFilter] = useState('all');
-  const [page, setPage] = useState(1);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -121,14 +123,30 @@ export default function Action1IntegrationSettings({ onConnectionChange }: { onC
   const regionLocked = Boolean(settings?.mappings.length);
   const canReadApi = Boolean(credentialsSaved && !busy && region === settings?.region && !clientIdValue && !clientSecret);
   const mappings = settings?.mappings ?? [];
-  const filteredMappings = mappings.filter(mapping => {
-    const matchesQuery = `${mapping.external_organization_name} ${mapping.external_organization_id}`.toLowerCase().includes(query.trim().toLowerCase());
-    return matchesQuery && (mappingFilter === 'all' || (mappingFilter === 'mapped' ? Boolean(mapping.client_id) : !mapping.client_id));
+  const list = useListController({
+    id: 'action1-organization',
+    search: { placeholder: t('integrations.rmm.action1.searchOrganizations', { defaultValue: 'Search organizations' }) },
+    filters: [
+      selectFilter({
+        key: 'mapping',
+        name: t('integrations.rmm.action1.mappingStatus', { defaultValue: 'Mapping status' }),
+        options: [
+          { value: 'all', label: t('integrations.rmm.action1.allOrganizations', { defaultValue: 'All organizations' }) },
+          { value: 'mapped', label: t('integrations.rmm.action1.mapped', { defaultValue: 'Mapped' }) },
+          { value: 'unmapped', label: t('integrations.rmm.action1.unmapped', { defaultValue: 'Unmapped' }) },
+        ],
+        all: 'all',
+      }),
+    ],
+    address: { prefix: 'action1.' },
+    rows: mappings,
+    match: (mapping, { search, values }) => (values.mapping === 'all' || Boolean(mapping.client_id) === (values.mapping === 'mapped'))
+      && `${mapping.external_organization_name} ${mapping.external_organization_id}`.toLowerCase().includes(search.trim().toLowerCase()),
   });
   const columns: ColumnDefinition<Mapping>[] = [
     {
       title: t('integrations.rmm.action1.organizationColumn', { defaultValue: 'Action1 organization' }),
-      dataIndex: 'external_organization_name', minWidth: '170px',
+      dataIndex: 'external_organization_name', kind: 'name',
       render: (_value, mapping) => <div className="min-w-0">
         <div className="text-sm font-medium">{mapping.external_organization_name || mapping.external_organization_id}</div>
         <div className="text-xs text-muted-foreground">{t('integrations.rmm.action1.organizationId', { defaultValue: 'Action1 ID: {{id}}', id: mapping.external_organization_id })}</div>
@@ -136,7 +154,7 @@ export default function Action1IntegrationSettings({ onConnectionChange }: { onC
     },
     {
       title: t('integrations.rmm.action1.clientColumn', { defaultValue: 'Alga client' }),
-      dataIndex: 'client_id', minWidth: '250px', sortable: false,
+      dataIndex: 'client_id', kind: 'control', keep: 1, sortable: false,
       render: (_value, mapping) => <ClientPicker id={`action1-client-${mapping.mapping_id}`} searchClients={searchClientsForPicker}
         selectedClientId={mapping.client_id} disabled={busy} fitContent triggerVariant="outline" triggerSize="sm" className="w-full"
         placeholder={t('integrations.rmm.action1.selectClient', { defaultValue: 'Select client' })}
@@ -148,7 +166,7 @@ export default function Action1IntegrationSettings({ onConnectionChange }: { onC
     },
     {
       title: t('integrations.rmm.action1.userColumn', { defaultValue: 'Match user to contact' }),
-      dataIndex: 'contact_assignment_mode', minWidth: '130px', sortable: false,
+      dataIndex: 'contact_assignment_mode', kind: 'status', keep: 2, sortable: false,
       render: (_value, mapping) => <Switch id={`action1-user-${mapping.mapping_id}`}
         checked={mapping.contact_assignment_mode === 'auto'} disabled={busy || !mapping.client_id}
         onCheckedChange={checked => void saveMapping(mapping, mapping.client_id, checked)}
@@ -156,7 +174,7 @@ export default function Action1IntegrationSettings({ onConnectionChange }: { onC
     },
     {
       title: t('integrations.rmm.action1.lastSync', { defaultValue: 'Last sync' }),
-      dataIndex: 'last_synced_at', minWidth: '150px',
+      dataIndex: 'last_synced_at', kind: 'date', keep: 3,
       render: value => value ? new Date(String(value)).toLocaleString() : t('integrations.rmm.action1.never', { defaultValue: 'Never' }),
     },
   ];
@@ -198,7 +216,7 @@ export default function Action1IntegrationSettings({ onConnectionChange }: { onC
           htmlFor="action1-client-id"
           help={settings?.hasClientId ? t('integrations.rmm.action1.keepClientId', { defaultValue: 'A client ID is saved. Leave blank to keep it.' }) : undefined}
         >
-          <Input id="action1-client-id" autoComplete="off" autoCapitalize="none" spellCheck={false} className="font-mono"
+          <Input id="action1-client-id" autoComplete="off" autoCapitalize="none" spellCheck={false} className="font-identifier"
             value={clientIdValue} onChange={event => setClientIdValue(event.target.value)} disabled={busy || !settings} />
         </SettingsField>
         <SettingsField
@@ -208,7 +226,7 @@ export default function Action1IntegrationSettings({ onConnectionChange }: { onC
         >
           <div className="flex items-center gap-2">
             <Input id="action1-client-secret" type={showSecret ? 'text' : 'password'} autoComplete="off" autoCapitalize="none" spellCheck={false}
-              value={clientSecret} onChange={event => setClientSecret(event.target.value)} disabled={busy || !settings} className="font-mono" />
+              value={clientSecret} onChange={event => setClientSecret(event.target.value)} disabled={busy || !settings} className="font-code" />
             <Button id="action1-toggle-secret-visibility" type="button" variant="outline" className="shrink-0"
               aria-label={showSecret ? t('integrations.rmm.action1.hideSecret', { defaultValue: 'Hide client secret' }) : t('integrations.rmm.action1.showSecret', { defaultValue: 'Show client secret' })}
               aria-controls="action1-client-secret" disabled={busy || !settings} onClick={() => setShowSecret(visible => !visible)}>
@@ -231,6 +249,8 @@ export default function Action1IntegrationSettings({ onConnectionChange }: { onC
         <p className="text-sm text-muted-foreground">{t('integrations.rmm.action1.capabilitiesHelp', { defaultValue: 'Endpoints of mapped organizations are synced with their installed software, a batch of endpoints per run. Remote Desktop opens an Action1 browser session for Windows endpoints.' })}</p>
       </SettingsSection>
       <SettingsSection
+        // Five columns with a client picker need the whole width.
+        wide
         title={t('integrations.rmm.action1.organizations', { defaultValue: 'Organization mapping' })}
         description={t('integrations.rmm.action1.mappingDescription', { defaultValue: 'Map each Action1 organization to an existing or new Alga client. Every endpoint of a mapped organization is synced.' })}
       >
@@ -254,25 +274,20 @@ export default function Action1IntegrationSettings({ onConnectionChange }: { onC
             {t('integrations.rmm.action1.syncDevices', { defaultValue: 'Sync endpoints now' })}
           </Button>
         </SettingsRow>
-        <SettingsRow>
-          <Input id="action1-organization-search" value={query} onChange={event => { setQuery(event.target.value); setPage(1); }} containerClassName="min-w-0 flex-[1_1_12rem] sm:max-w-sm"
-            aria-label={t('integrations.rmm.action1.searchOrganizations', { defaultValue: 'Search organizations' })}
-            placeholder={t('integrations.rmm.action1.searchOrganizations', { defaultValue: 'Search organizations' })} />
-          <CustomSelect id="action1-mapping-filter" value={mappingFilter}
-            placeholder={t('integrations.rmm.action1.mappingStatus', { defaultValue: 'Mapping status' })}
-            onValueChange={value => { setMappingFilter(value); setPage(1); }} options={[
-              { value: 'all', label: t('integrations.rmm.action1.allOrganizations', { defaultValue: 'All organizations' }) },
-              { value: 'mapped', label: t('integrations.rmm.action1.mapped', { defaultValue: 'Mapped' }) },
-              { value: 'unmapped', label: t('integrations.rmm.action1.unmapped', { defaultValue: 'Unmapped' }) },
-            ]} />
-          <div className="flex min-h-control items-center text-sm text-muted-foreground">{t('integrations.rmm.action1.mappingCount', {
-            defaultValue: '{{mapped}} of {{total}} organizations mapped', mapped: mappings.filter(mapping => mapping.client_id).length, total: mappings.length,
-          })}</div>
-        </SettingsRow>
-        {!settings ? <p className="text-sm text-muted-foreground">{t('integrations.rmm.action1.loading', { defaultValue: 'Loading organizations…' })}</p>
-          : mappings.length === 0 ? <p className="text-sm text-muted-foreground">{t('integrations.rmm.action1.emptyOrganizations', { defaultValue: 'No organizations found. Click Sync organizations to load them from Action1.' })}</p>
-          : filteredMappings.length === 0 ? <p className="text-sm text-muted-foreground">{t('integrations.rmm.action1.noMatches', { defaultValue: 'No organizations match your search or filter.' })}</p>
-          : <DataTable id="action1-organization-mappings" data={filteredMappings} columns={columns} pagination pageSize={10} currentPage={page} onPageChange={setPage} />}
+        <SettingsList>
+          <ListFilterToolbar
+            controller={list}
+            end={(
+              <span className="text-sm text-muted-foreground">{t('integrations.rmm.action1.mappingCount', {
+                defaultValue: '{{mapped}} of {{total}} organizations mapped', mapped: mappings.filter(mapping => mapping.client_id).length, total: mappings.length,
+              })}</span>
+            )}
+          />
+          {!settings ? <p className="text-sm text-muted-foreground">{t('integrations.rmm.action1.loading', { defaultValue: 'Loading organizations…' })}</p>
+            : mappings.length === 0 ? <p className="text-sm text-muted-foreground">{t('integrations.rmm.action1.emptyOrganizations', { defaultValue: 'No organizations found. Click Sync organizations to load them from Action1.' })}</p>
+            : list.rows.length === 0 ? <p className="text-sm text-muted-foreground">{t('integrations.rmm.action1.noMatches', { defaultValue: 'No organizations match your search or filter.' })}</p>
+            : <DataTable id="action1-organization-mappings" columns={columns} pagination {...list.table} />}
+        </SettingsList>
         <p className="text-sm text-muted-foreground">{t('integrations.rmm.action1.userHelp', { defaultValue: 'Match the endpoint’s logged-on user to an existing Alga contact. Manual assignments are preserved.' })}</p>
       </SettingsSection>
       <SettingsSection
@@ -294,12 +309,16 @@ export default function Action1IntegrationSettings({ onConnectionChange }: { onC
               <Label htmlFor={`action1-grace-${signal.id}`} className="whitespace-nowrap text-sm text-muted-foreground">
                 {t('integrations.rmm.action1.graceMinutes', { defaultValue: 'Grace (minutes)' })}
               </Label>
-              <Input id={`action1-grace-${signal.id}`} type="number" min={0} max={10080}
-                value={String(value.graceMinutes)} disabled={busy || !alertDraft || !value.enabled}
-                onChange={event => {
-                  const minutes = Math.max(0, Math.min(10080, Math.round(Number(event.target.value) || 0)));
-                  setAlertDraft(draft => draft && ({ ...draft, [signal.id]: { ...value, graceMinutes: minutes } }));
-                }} />
+              <NumericInput id={`action1-grace-${signal.id}`} disabled={busy || !alertDraft || !value.enabled}
+                maxDecimals={0}
+                min={0}
+                max={10080}
+                value={value.graceMinutes}
+                onChange={minutes => setAlertDraft(draft => draft && ({
+                  ...draft,
+                  [signal.id]: { ...value, graceMinutes: Math.max(0, Math.min(10080, minutes ?? 0)) },
+                }))}
+              />
             </div>
           </div>;
         })}

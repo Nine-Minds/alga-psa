@@ -146,7 +146,7 @@ import { resolveAuthorizationSubject } from '@alga-psa/authorization/subject';
 import { markAssignableAgents } from '../lib/assignableAgents';
 import { projectTicketWatchList, watchListOf, WATCHER_KINDS } from '../lib/watchListProjection';
 import { resolveOperationBoardIds } from '@alga-psa/authorization/operationScope';
-import { authorizeTicketRecordAccess, type TicketRecordRow } from '../lib/ticketRecordAuthorization';
+import { authorizeTicketRecordAccess, assertTicketDestinationAllowed, type TicketRecordRow } from '../lib/ticketRecordAuthorization';
 import { isRecordFieldHidden, projectReadableRecord } from '@alga-psa/authorization/recordProjection';
 import { assertAllowedTicketUpdateOptions, AUTO_CLOSE_TICKET_AUTHORIZATION } from '../lib/ticketUpdateAuthorization';
 import { createTicketRelationshipSqlAdapter } from '../lib/ticketAuthorizationSql';
@@ -1410,12 +1410,15 @@ export const getConsolidatedTicketData = withAuth(async (user, { tenant }, ticke
           );
           tenantDb(trx, tenant).tenantJoin(commentsQuery, 'comments as c', 't.ticket_id', 'c.ticket_id');
           tenantLeftJoin(trx, tenant, commentsQuery, 'clients as comp', 't.client_id', 'comp.client_id');
+          tenantLeftJoin(trx, tenant, commentsQuery, 'ticket_bundle_mirrors as tbm', 'c.comment_id', 'tbm.child_comment_id');
           if (!narrowed) {
             commentsQuery.whereIn('t.ticket_id', [...authorizedBundleChildIds]);
           }
           return commentsQuery
             .where('c.is_internal', false)
             .whereRaw('?', [mainStreamCommentSql(trx, 'c')])
+            .whereNull('c.deleted_at')
+            .whereNull('tbm.child_comment_id')
             .andWhere('t.master_ticket_id', ticketId)
             .orderBy('c.created_at', 'desc')
             .limit(200);
@@ -1425,6 +1428,93 @@ export const getConsolidatedTicketData = withAuth(async (user, { tenant }, ticke
       }, EMPTY_BUNDLE_CONTEXT),
     });
     const { bundleSettings, bundleChildren, bundleMaster, isBundleChild, isBundleMaster, filteredAggregatedChildClientComments } = await bundleContextRead;
+
+    // Hydrate userMap / contactMap for aggregated child comment authors who did
+    // not also comment directly on the master ticket so Grid & Entry render their
+    // real names and avatars instead of falling back to "Unknown User".
+    if (filteredAggregatedChildClientComments.length > 0) {
+      const missingChildAuthorIds = Array.from(
+        new Set(
+          (filteredAggregatedChildClientComments as Array<{ user_id?: string | null; actor_reference_id?: string | null; actor_display_name?: string | null; actor_organization_name?: string | null }>)
+            .filter((comment) => !hasCommentCollaborationAttribution(comment))
+            .map((comment) => comment.user_id)
+            .filter((userId): userId is string => Boolean(userId))
+        )
+      ).filter((userId) => !userMap[userId]);
+      const missingChildContactIds = Array.from(
+        new Set(
+          (filteredAggregatedChildClientComments as Array<{ contact_id?: string | null }>)
+            .map((comment) => comment.contact_id)
+            .filter((contactId): contactId is string => Boolean(contactId))
+        )
+      ).filter((contactId) => !contactMap[contactId]);
+
+      type HydratedChildAuthor = {
+        user_id: string;
+        first_name?: string | null;
+        last_name?: string | null;
+        email?: string;
+        user_type?: string | null;
+        contact_id?: string | null;
+      };
+      type HydratedChildContact = {
+        contact_name_id: string;
+        full_name?: string | null;
+        email?: string | null;
+      };
+
+      const [childCommentAuthors, childCommentContacts]: [HydratedChildAuthor[], HydratedChildContact[]] = await Promise.all([
+        missingChildAuthorIds.length > 0
+          ? projectResponseUsers(tenantScopedTable(trx, 'users', tenant))
+              .whereIn('user_id', missingChildAuthorIds)
+              .then((rows) => rows.map(releasedPerson) as HydratedChildAuthor[])
+          : Promise.resolve([] as HydratedChildAuthor[]),
+        missingChildContactIds.length > 0
+          ? tenantScopedTable(trx, 'contacts', tenant)
+              .select('contact_name_id', 'full_name', 'email')
+              .whereIn('contact_name_id', missingChildContactIds) as Promise<HydratedChildContact[]>
+          : Promise.resolve([] as HydratedChildContact[]),
+      ]);
+
+      if (childCommentAuthors.length > 0) {
+        const childAuthorContactIds = Array.from(
+          new Set(
+            childCommentAuthors
+              .filter((author): author is HydratedChildAuthor & { contact_id: string } =>
+                author.user_type === 'client' && Boolean(author.contact_id)
+              )
+              .map((author) => author.contact_id)
+          )
+        );
+        const [childUserAvatarUrls, childContactAvatarUrls] = await Promise.all([
+          getEntityImageUrlsBatch('user', missingChildAuthorIds, tenant).catch(() => new Map<string, string | null>()),
+          childAuthorContactIds.length > 0
+            ? getContactAvatarUrlsBatchAction(childAuthorContactIds, tenant).catch(() => new Map<string, string | null>())
+            : Promise.resolve(new Map<string, string | null>()),
+        ]);
+        for (const author of childCommentAuthors) {
+          userMap[author.user_id] = {
+            user_id: author.user_id,
+            first_name: author.first_name || '',
+            last_name: author.last_name || '',
+            email: author.email,
+            user_type: author.user_type || 'client',
+            avatarUrl: (author.user_type === 'client' && author.contact_id
+              ? childContactAvatarUrls.get(author.contact_id)
+              : childUserAvatarUrls.get(author.user_id)) ?? null,
+          };
+        }
+      }
+
+      for (const contact of childCommentContacts) {
+        contactMap[contact.contact_name_id] = {
+          contact_id: contact.contact_name_id,
+          full_name: contact.full_name || '',
+          email: contact.email || undefined,
+          avatarUrl: null,
+        };
+      }
+    }
 
     // Track ticket view analytics
     captureAnalytics('ticket_viewed', {
@@ -2723,9 +2813,9 @@ export const getTicketReadTargetsByIds = withAuth(async (
   });
 });
 
-/** Counts-only recovery for changes missed while the tenant live room was
- * unavailable. Ticket ids and rows remain server-side; authorization is the
- * same per-record kernel used by the list path. */
+/** Counts recovery for changes missed while the tenant live room was
+ * unavailable. Returns ids (capped) only for new tickets that passed the same
+ * per-record authorization and list-matching set as the list path. */
 export const getTicketChangeCounts = withAuth(async (
   user,
   { tenant },
@@ -2733,7 +2823,7 @@ export const getTicketChangeCounts = withAuth(async (
   loadedTicketIds: string[],
   since: number,
   boardSince: number = since,
-): Promise<{ asOf: number; newCount: number; updatedCount: number; boards: Record<string, number>; boardLatestAt: Record<string, string>; loadedChanged: boolean[] } | TicketActionError> => {
+): Promise<{ asOf: number; newCount: number; updatedCount: number; newTicketIds: string[]; boards: Record<string, number>; boardLatestAt: Record<string, string>; loadedChanged: boolean[] } | TicketActionError> => {
   const { knex: db } = await createTenantKnex();
   return withTransaction(db, async trx => {
     try {
@@ -2794,8 +2884,8 @@ export const getTicketChangeCounts = withAuth(async (
         });
         return { ...ticket, ...history };
       });
-      // Flags refer only to ids supplied in the loaded page. Recovery never
-      // returns new ticket rows or identifiers, but can restore their badges.
+      // Flags refer only to ids supplied in the loaded page. Recovery returns
+      // new ticket ids (capped) only after authorization and list matching.
       const changedLoaded = new Set(activityCandidates.filter(ticket =>
         ticket.latestActivityAt && Date.parse(ticket.latestActivityAt) > since &&
         ticket.listActivityActors?.some(actor => actor !== user.user_id)
@@ -3251,22 +3341,6 @@ export async function updateTicketInTransaction(
       const allowed = new Set(['title', 'url', 'status_id', 'priority_id', 'due_date', 'response_state', 'category_id', 'subcategory_id', 'attributes']);
       if (Object.keys(data).some((key) => !allowed.has(key))) throw new Error('Unsupported shared ticket edit fields');
       await collaboration.assertWriteAuthority(trx);
-    } else if (!isSystemActor) {
-      // Coarse ticket:update permission is checked by public wrappers, but it
-      // does not establish that this principal can mutate this particular row.
-      // Keep this gate in the shared action boundary so bulk and other public
-      // callers receive the same record-level policy before the update core
-      // loads or changes the ticket.
-      await authorizeTicketRecordAccess({
-        trx,
-        tenant,
-        user,
-        ticketId: id,
-        action: 'update',
-        // A subject scoped to a client and boards (a co-managed seat technician) is also judged by where this
-        // write would leave the ticket, so an edit cannot move it, or give it a contact, outside that scope.
-        proposed: validatedData,
-      });
     }
 
     // Serialize the assignment snapshot with its mutation, including team drops.
@@ -3278,6 +3352,26 @@ export async function updateTicketInTransaction(
 
     if (!currentTicket) {
       throw new Error('Ticket not found');
+    }
+
+    if (!collaboration && !isSystemActor) {
+      // Coarse ticket:update permission is checked by public wrappers, but it
+      // does not establish that this principal can mutate this particular row.
+      // Keep this gate in the shared action boundary so bulk and other public
+      // callers receive the same record-level policy before the update core
+      // changes the ticket. It judges the locked row, so the row judged is the
+      // row written.
+      await authorizeTicketRecordAccess({
+        trx,
+        tenant,
+        user,
+        ticketId: id,
+        action: 'update',
+        ticketRow: currentTicket,
+        // A subject scoped to a client and boards (a co-managed seat technician) is also judged by where this
+        // write would leave the ticket, so an edit cannot move it, or give it a contact, outside that scope.
+        proposed: validatedData,
+      });
     }
 
     if (collaboration) {
@@ -3343,6 +3437,13 @@ export async function updateTicketInTransaction(
     }
     if ('subcategory_id' in updateData && !updateData.subcategory_id) {
       updateData.subcategory_id = null;
+    }
+
+    // Shared edits cannot reach a placement field, and auto-close changes status only.
+    if (!collaboration && !isSystemActor) {
+      Object.assign(updateData, await assertTicketDestinationAllowed({
+        trx, tenant, user, current: currentTicket, proposed: updateData,
+      }));
     }
 
     // R2/R4/R5/R6 in one place, as in ticketActions: Impact × Urgency decides the priority on a
@@ -4342,6 +4443,17 @@ export async function addTicketCommentInTransaction(
 
     await reconcileCommentAttachments(trx, tenant, newComment.comment_id!, user.user_id);
 
+  // Bundle child→master reopen: a public reply on a bundled child can
+  // reopen the closed master when reopen_on_child_reply is set. Run before
+  // applyCommentResponseState so a freshly reopened sync_updates master
+  // transitions cleanly to awaiting_internal.
+  if (!isInternal && !isScheduled) {
+    await maybeReopenBundleMasterFromChildReply(trx, tenant, ticketId, user.user_id ?? null, {
+      suppressContactNotifications,
+      suppressInternalNotifications,
+    });
+  }
+
   // Update ticket response state based on comment visibility and author (F005-F008)
   if (!isScheduled) {
     await applyCommentResponseState(trx, {
@@ -4387,17 +4499,6 @@ export async function addTicketCommentInTransaction(
     );
   }
 
-  // Bundle child→master reopen: a public reply on a bundled child can
-  // reopen the closed master when reopen_on_child_reply is set. This
-  // mirrors the wiring in commentActions.createComment so the optimized
-  // MSP-side comment path doesn't silently skip the reopen.
-  if (!isInternal && !isScheduled) {
-    await maybeReopenBundleMasterFromChildReply(trx, tenant, ticketId, user.user_id ?? null, {
-      suppressContactNotifications,
-      suppressInternalNotifications,
-    });
-  }
-
   // If this is a bundle master in sync_updates mode, mirror public comments to children (idempotent).
   if (!isInternal && !isScheduled) {
     const bundleSettings = await tenantScopedTable(trx, 'ticket_bundle_settings', tenant)
@@ -4425,6 +4526,7 @@ export async function addTicketCommentInTransaction(
           },
           childTicketId: child.ticket_id,
           isResolution,
+          closesTicket: effectiveClosesTicket,
         });
       }
     }

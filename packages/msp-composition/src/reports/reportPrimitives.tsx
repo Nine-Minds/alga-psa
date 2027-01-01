@@ -31,10 +31,10 @@ export function MetricCard({ label, value, href }: { label: string; value: React
   const content = (
     <>
       <span className="block text-xs font-medium text-[rgb(var(--color-text-500))]">{label}</span>
-      <span className="mt-1 block text-2xl font-semibold">{value}</span>
+      <span className="mt-label block text-2xl font-semibold">{value}</span>
     </>
   );
-  const className = 'block rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-3';
+  const className = 'block rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-tile';
   return href ? (
     <Link
       id={`report-metric-link-${id}`}
@@ -95,8 +95,8 @@ export function PrintReportRoot({ children }: { children: ReactNode }) {
 
 export function LoadingReport() {
   return (
-    <div className="space-y-4">
-      <div className="grid gap-3 md:grid-cols-4">
+    <div className="space-y-block">
+      <div className="grid gap-block md:grid-cols-4">
         <Skeleton className="h-20" />
         <Skeleton className="h-20" />
         <Skeleton className="h-20" />

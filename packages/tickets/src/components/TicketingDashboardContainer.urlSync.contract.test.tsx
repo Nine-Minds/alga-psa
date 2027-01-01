@@ -36,7 +36,7 @@ type DashboardProps = {
   onFilterChange: (update: Partial<ITicketListFilters>, options?: TicketFilterChangeOptions) => void;
   onPageChange: (page: number) => Promise<void>;
   onNavigateAway?: () => void;
-  renderListViewPicker: (search: string) => React.ReactElement<{ controller: { applyView: (viewId: string | null) => void } }>;
+  listViews: { applyView: (viewId: string | null) => void };
   filterValues?: Partial<ITicketListFilters>;
   initialTickets: { ticket_id: string }[];
   totalCount: number;
@@ -265,7 +265,7 @@ describe('ticket list URL sync after navigating away', () => {
     expect(assertPopulation().has('where')).toBe(false);
     act(() => dashboardProps?.onFilterChange({ boardIds: [CLIENT_A] }, { activeBoardTab: CLIENT_A, pushHistory: true }));
     expect(assertPopulation().get('boardIds')).toBe(CLIENT_A);
-    act(() => dashboardProps?.renderListViewPicker('').props.controller.applyView(null));
+    act(() => dashboardProps?.listViews.applyView(null));
     expect(assertPopulation().get('boardIds')).toBe(CLIENT_A);
   });
 

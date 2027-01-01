@@ -2,6 +2,8 @@ import type Stripe from 'stripe';
 import type { ChargeSavedPaymentMethodRequest } from '@alga-psa/types';
 import type { SavedPaymentMethodChargeResult } from '@alga-psa/types';
 
+import { supportsStripeAchCurrency } from './stripeAchEligibility';
+
 /** Stripe client initialization or request construction failed before submission. */
 export class StripeAutopayPreparationError extends Error {
   constructor(cause: unknown) {
@@ -10,10 +12,11 @@ export class StripeAutopayPreparationError extends Error {
   }
 }
 
-export function buildAutopayPaymentIntentRequest(tenantId: string, request: ChargeSavedPaymentMethodRequest): {
+export function buildAutopayPaymentIntentRequest(tenantId: string, request: ChargeSavedPaymentMethodRequest & { achMandateId?: string }): {
   params: Stripe.PaymentIntentCreateParams;
   options: Stripe.RequestOptions;
 } {
+  if (request.achMandateId && !supportsStripeAchCurrency(request.currency)) throw new Error('US bank accounts require a USD invoice');
   return {
     params: {
       amount: request.amount,
@@ -21,6 +24,7 @@ export function buildAutopayPaymentIntentRequest(tenantId: string, request: Char
       customer: request.customerId,
       payment_method: request.paymentMethodId,
       off_session: true,
+      ...(request.achMandateId ? { mandate: request.achMandateId, payment_method_types: ['us_bank_account'] } : {}),
       confirm: true,
       metadata: {
         tenant_id: tenantId,

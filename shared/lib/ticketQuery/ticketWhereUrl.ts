@@ -3,6 +3,14 @@ import type { PredicateClause, PredicateGroup, PredicateLiteral, PredicateOperat
 import { ticketQuerySchema } from './ticketQuerySchema';
 
 export const TICKET_WHERE_MAX_CLAUSES = 50;
+/** Most values a `ticket_id in [...]` clause may carry (live-change focus; also caps `newTicketIds`). */
+export const TICKET_WHERE_MAX_TICKET_IDS = 200;
+
+/** Message for a `ticket_id` clause carrying more than TICKET_WHERE_MAX_TICKET_IDS values, else null. */
+export const ticketIdClauseIssue = (clause: PredicateClause): string | null =>
+  clause.path === 'ticket_id' && Array.isArray(clause.value) && clause.value.length > TICKET_WHERE_MAX_TICKET_IDS
+    ? `A ticket_id clause may list at most ${TICKET_WHERE_MAX_TICKET_IDS} values`
+    : null;
 
 /**
  * The URL form of a ticket `where`:
@@ -80,7 +88,8 @@ export function decodeTicketWhere(raw: string | null | undefined, { strict = fal
         const values = rawValues.split(',').map(decodeLiteral);
         clause.value = values.length === 1 && !LIST_OPERATORS.has(op) ? values[0] : values;
       }
-      if (validateClause(ticketQuerySchema, clause) || (strict && !hasValidReportClauseValue(clause))) {
+      if (validateClause(ticketQuerySchema, clause) || ticketIdClauseIssue(clause)
+        || (strict && !hasValidReportClauseValue(clause))) {
         throw new Error('invalid clause');
       }
       clauses.push(clause);

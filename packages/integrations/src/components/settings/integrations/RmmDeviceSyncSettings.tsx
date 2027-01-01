@@ -4,7 +4,8 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { RefreshCw, Save } from 'lucide-react';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Input } from '@alga-psa/ui/components/Input';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
 import {
   SettingsField,
   SettingsSection,
@@ -168,16 +169,14 @@ export function RmmDeviceSyncSettings({ provider, status, onSaved }: RmmDeviceSy
         })}
         htmlFor={`${provider}-device-sync-interval`}
       >
-        <Input
+        <NumericInput
           id={`${provider}-device-sync-interval`}
-          type="number"
-          inputMode="numeric"
+          disabled={isSaving}
+          maxDecimals={0}
           min={DEVICE_SYNC_MIN_MINUTES}
           max={DEVICE_SYNC_MAX_MINUTES}
-          step={1}
-          value={intervalInput}
-          onChange={(e) => setIntervalInput(e.target.value)}
-          disabled={isSaving}
+          value={textToNumber(intervalInput)}
+          onChange={(value) => setIntervalInput(numberToText(value))}
         />
         {intervalIsValid ? (
           <p className="mt-help text-sm text-muted-foreground">
