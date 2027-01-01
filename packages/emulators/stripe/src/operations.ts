@@ -22,6 +22,7 @@ export const OPERATIONS = [
   'accounts.capabilities.update',
   'accounts.login_links.create',
   'account_links.create',
+  'payment_intents.create',
   'setup_intents.create',
   'setup_intents.retrieve',
   'payment_methods.retrieve',

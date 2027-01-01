@@ -1,10 +1,11 @@
 'use server';
 
+import type { Knex } from 'knex';
 import { withAuth } from '@alga-psa/auth';
 import type { IUserWithRoles } from '@alga-psa/types';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { CapabilityUnavailableError, requireCapabilityEitherMode } from '@alga-psa/core/capability/server';
-import { CoManagedPolicyError, coManagedDisplayName, requireCoManagedPolicyReader, evaluateCoManagedAccess, getCoManagedCollaborationPolicy, hasCoManagedLocalPermission,
+import { CoManagedPolicyError, coManagedDisplayName, requireCoManagedPolicyReader, withCoManagedSponsorPolicy, evaluateCoManagedAccess, getCoManagedCollaborationPolicy, hasCoManagedLocalPermission,
   loadCoManagedLifecycleFacts, loadCoManagedStaffRoles, replaceCoManagedCustomerScope, replaceCoManagedStaffAssignments,
   type CoManagedCustomerScope, type CoManagedStaffAssignment } from '@alga-psa/co-managed';
 import { coManagedBrowserActor } from '../co-managed/browserActor';
@@ -46,7 +47,7 @@ async function setup(user: { user_id: string; user_type?: string }, tenant: stri
   if (held !== (target.side === 'sponsor' ? 'admits' : 'serves')) throw new CapabilityUnavailableError();
   if (target.side === 'sponsor') await admitCoManagedSponsor(tenant, knex);
   const actor = await coManagedBrowserActor(user, tenant);
-  return { knex, actor: { tenant: actor.tenant, userId: actor.userId }, target };
+  return { knex, actor, target };
 }
 
 /** The effective access view of one relationship: grants, assignments and display names for each. */
@@ -63,8 +64,11 @@ export const getCoManagedPolicyAction = withCoManagedHeld(async (user, { tenant,
     };
     const userIds = policy.assignments.filter(a => a.kind === 'user').map(a => a.principalId);
     const teamIds = policy.assignments.filter(a => a.kind === 'team').map(a => a.principalId);
-    // The caller's own current permission, for enabling the editors. The write actions re-check it; this only avoids offering a dead end.
-    const canManage = await hasCoManagedLocalPermission(knex, actor, 'co_management', 'manage');
+    // Whether to enable the editors; the write actions re-check it, this only avoids offering a dead end. A sponsor's
+    // answer is the sponsor-relationship primitive's manage decision on this relationship, not the coarse permission.
+    const canManage = target.side === 'sponsor'
+      ? await withCoManagedSponsorPolicy(knex, actor, target, false, async context => context.canManage)
+      : await hasCoManagedLocalPermission(knex, actor, 'co_management', 'manage');
     return { ok: true as const, side: target.side, policy, canManage,
       names: {
         boards: await names(customer, 'boards', 'board_id', r => r.board_name, policy.boards.map(b => b.id)),
@@ -95,9 +99,10 @@ export const replaceCoManagedStaffAssignmentsAction = withCoManagedHeld(async (u
 export const listCoManagedExplanationUsersAction = withCoManagedHeld(async (user, { tenant, held }, relationshipId: string) => {
   const { knex, actor, target } = await setup(user, tenant, held, relationshipId);
   if (target.side !== 'sponsor') return [];
-  await withTransaction(knex, trx => requireCoManagedPolicyReader(trx, actor));
-  const rows = await tenantDb(knex, tenant).table('users').where({ user_type: 'internal', is_inactive: false }).orderBy('first_name').orderBy('last_name').limit(500);
-  return rows.map((row: any) => ({ userId: row.user_id as string, name: coManagedDisplayName(row, row.username as string) }));
+  return withCoManagedSponsorPolicy(knex, actor, target, false, async ({ trx }) => {
+    const rows = await tenantDb(trx, tenant).table('users').where({ user_type: 'internal', is_inactive: false }).orderBy('first_name').orderBy('last_name').limit(500);
+    return rows.map((row: any) => ({ userId: row.user_id as string, name: coManagedDisplayName(row, row.username as string) }));
+  });
 });
 
 export type CoManagedPolicyOptionKind = 'board' | 'project' | 'user' | 'team';
@@ -114,15 +119,20 @@ export const listCoManagedPolicyOptionsAction = withCoManagedHeld(async (user, {
     const customerKind = kind === 'board' || kind === 'project';
     if (!['board', 'project', 'user', 'team'].includes(kind) || target.side !== (customerKind ? 'customer' : 'sponsor') ||
         typeof search !== 'string' || search.length > 100 || !Number.isSafeInteger(page) || page < 0 || page > 10000) throw new CoManagedPolicyError('INVALID_POLICY');
-    await withTransaction(knex, trx => requireCoManagedPolicyReader(trx, actor));
-    const db = tenantDb(knex, tenant);
-    const term = `%${search.trim().replace(/[\\%_]/g, c => `\\${c}`)}%`;
-    const query = kind === 'board' ? db.table('boards').select('board_id as id', 'board_name as name').where('board_name', 'ilike', term).orderBy('board_name')
-      : kind === 'project' ? db.table('projects').select('project_id as id', 'project_name as name').where('project_name', 'ilike', term).orderBy('project_name')
-      : kind === 'team' ? db.table('teams').select('team_id as id', 'team_name as name').where('team_name', 'ilike', term).orderBy('team_name')
-      : db.table('users').select('user_id as id', 'first_name', 'last_name', 'username').where({ user_type: 'internal', is_inactive: false })
-        .where(q => q.where('first_name', 'ilike', term).orWhere('last_name', 'ilike', term)).orderBy('first_name').orderBy('last_name');
-    const rows = await query.limit(OPTION_PAGE + 1).offset(page * OPTION_PAGE);
+    const list = async (db: Knex) => {
+      const home = tenantDb(db, tenant);
+      const term = `%${search.trim().replace(/[\\%_]/g, c => `\\${c}`)}%`;
+      const query = kind === 'board' ? home.table('boards').select('board_id as id', 'board_name as name').where('board_name', 'ilike', term).orderBy('board_name')
+        : kind === 'project' ? home.table('projects').select('project_id as id', 'project_name as name').where('project_name', 'ilike', term).orderBy('project_name')
+        : kind === 'team' ? home.table('teams').select('team_id as id', 'team_name as name').where('team_name', 'ilike', term).orderBy('team_name')
+        : home.table('users').select('user_id as id', 'first_name', 'last_name', 'username').where({ user_type: 'internal', is_inactive: false })
+          .where(q => q.where('first_name', 'ilike', term).orWhere('last_name', 'ilike', term)).orderBy('first_name').orderBy('last_name');
+      return query.limit(OPTION_PAGE + 1).offset(page * OPTION_PAGE);
+    };
+    // Sponsor-side principals are listed only for a relationship the sponsor-relationship primitive admits; the customer side keeps its own path.
+    const rows = target.side === 'sponsor'
+      ? await withCoManagedSponsorPolicy(knex, actor, target, false, ({ trx }) => list(trx))
+      : await withTransaction(knex, async trx => { await requireCoManagedPolicyReader(trx, actor); return list(trx); });
     const options = rows.slice(0, OPTION_PAGE).map((row: any) => ({ id: row.id as string,
       name: kind === 'user' ? coManagedDisplayName(row, row.username as string) : (row.name as string) }));
     return { ok: true as const, options, hasMore: rows.length > OPTION_PAGE };
@@ -138,8 +148,7 @@ export const explainCoManagedAccessAction = withCoManagedHeld(async (user, { ten
   try {
     const { knex, actor, target } = await setup(user, tenant, held, relationshipId);
     if (target.side !== 'sponsor') throw new CoManagedPolicyError('FORBIDDEN');
-    return await withTransaction(knex, async trx => {
-      await requireCoManagedPolicyReader(trx, actor);
+    return await withCoManagedSponsorPolicy(knex, actor, target, false, async ({ trx }) => {
       const home = tenantDb(trx, tenant);
       const subject = await home.table('users').where({ user_id: subjectUserId, user_type: 'internal' }).first('user_id');
       if (!subject) throw new CoManagedPolicyError('RESOURCE_NOT_FOUND');
