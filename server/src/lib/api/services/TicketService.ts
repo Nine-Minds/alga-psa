@@ -47,6 +47,7 @@ import { resolveAuthorizationSubject } from '@alga-psa/authorization/subject';
 import { getAuthorizationKernel } from 'server/src/lib/authorization/kernel';
 import { applyTicketVisibilityFilter, type ContactVisibilityContext } from '@alga-psa/tickets/lib';
 import { redactCommentMetadataForClient } from '@alga-psa/tickets/lib/commentVisibility';
+import { lockPortalCommentForMutation, PortalCommentRefusedError } from '@alga-psa/tickets/lib/portalCommentMutationGate';
 import { displayTagKey, loadDisplayTagsForEntities } from '@alga-psa/tags/lib/loadDisplayTags';
 import { displayAudienceForUser } from '@alga-psa/tags/lib/tagDisplayRules';
 import { getClientContactVisibilityContext } from '@alga-psa/tickets/lib/clientPortalVisibility.server';
@@ -1062,7 +1063,7 @@ export class TicketService extends BaseService<ITicket> {
    * Get ticket by ID with all related data
    */
   async getById(id: string, context: ServiceContext): Promise<ITicket | null> {
-    const { knex } = await this.getKnex();
+    const knex = context.db ?? (await this.getKnex()).knex;
     this.assertValidTicketId(id);
 
     const scopedDb = tenantDb(knex, context.tenant);
@@ -1827,7 +1828,7 @@ export class TicketService extends BaseService<ITicket> {
   }
 
   async getTicketMaterials(ticketId: string, context: ServiceContext): Promise<ITicketMaterial[]> {
-    const { knex } = await this.getKnex();
+    const knex = context.db ?? (await this.getKnex()).knex;
     this.assertValidTicketId(ticketId);
 
     // Same core read path as the MSP UI: joins the product, contract_name and the delivered
@@ -1844,6 +1845,7 @@ export class TicketService extends BaseService<ITicket> {
     ticketId: string,
     data: CreateTicketMaterialData,
     context: ServiceContext,
+    authorize?: (trx: Knex.Transaction) => Promise<void>,
   ): Promise<ITicketMaterial & { warnings?: string[] }> {
     const { knex } = await this.getKnex();
     this.assertValidTicketId(ticketId);
@@ -1852,12 +1854,11 @@ export class TicketService extends BaseService<ITicket> {
     // full parity with the MSP UI: stock consumption for tracked products, serialized
     // unit delivery + asset creation, and the negative-stock guard.
     let created: { ticket_material_id?: string };
-    // Asset-link refusals of a delivered serialized unit are recorded by an after-commit hook. addMaterial opens its
-    // own transaction on this bare knex and flushes the hooks before it resolves, so the array is complete below.
+    // Surface warnings after the owning transaction has committed and flushed delivery hooks.
     const assetWarnings: string[] = [];
     try {
-      created = (await addMaterial(
-        knex,
+      const add = (db: Knex) => addMaterial(
+        db,
         context.tenant,
         {
           parent_type: 'ticket',
@@ -1875,7 +1876,13 @@ export class TicketService extends BaseService<ITicket> {
         },
         context.userId ?? null,
         { assetWarnings },
-      )) as { ticket_material_id?: string };
+      );
+      created = (authorize
+        ? await withTransaction(knex, async (trx) => {
+            await authorize(trx);
+            return add(trx);
+          })
+        : await add(knex)) as { ticket_material_id?: string };
     } catch (error) {
       const name = (error as Error)?.name;
       if (error instanceof MaterialValidationError || name === 'MaterialValidationError') {
@@ -3663,6 +3670,16 @@ export class TicketService extends BaseService<ITicket> {
     const { knex } = await this.getKnex();
 
     return withTransaction(knex, async (trx) => {
+      // A client may edit only a comment they can still see; any refusal reads as a missing one.
+      if (isClientUserType(context.user?.user_type)) {
+        await lockPortalCommentForMutation(trx, {
+          tenant: context.tenant, userId: context.userId, contactId: context.user?.contact_id, commentId, operation: 'edit',
+        }).catch((error: unknown) => {
+          if (error instanceof PortalCommentRefusedError) throw new NotFoundError('Comment not found');
+          throw error;
+        });
+      }
+
       const comment = await tenantScopedTable(trx, 'comments', context.tenant)
         .where({ comment_id: commentId, ticket_id: ticketId })
         .whereRaw('?', [mainStreamCommentSql(trx, 'comments')])

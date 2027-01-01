@@ -1437,7 +1437,8 @@
       "jobNotFound": "Bakgrundsjobbet hittades inte",
       "quoteInvalidState": "Offertens status är inte giltig för den här åtgärden",
       "rejectionCommentRequired": "En kommentar krävs när du avböjer",
-      "emailSendFailed": "Det gick inte att starta e-postutskicket"
+      "emailSendFailed": "Det gick inte att starta e-postutskicket",
+      "creditRequestInvalid": "Begäran är ogiltig."
     },
     "tickets": {
       "notFoundOrDenied": "Ärendet hittades inte eller åtkomst nekades",

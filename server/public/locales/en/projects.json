@@ -82,7 +82,8 @@
     "material": {
       "referenceMissing": "The selected project, client, product, or stock unit is no longer valid. Please refresh and try again.",
       "missingField": "Missing required material field.",
-      "missingFieldNamed": "Missing required material field: {{field}}."
+      "missingFieldNamed": "Missing required material field: {{field}}.",
+      "serialUnitNeedsInventory": "This product is tracked by serial number. Adding it requires inventory read permission so you can choose a unit."
     },
     "statusUpdate": {
       "noRecipient": "No email address is configured for this project’s client contact.",

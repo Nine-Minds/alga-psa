@@ -1,5 +1,7 @@
 'use client';
 
+import type { MaterialStockUnitChoice } from '@alga-psa/inventory/lib';
+
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useSWRConfig } from 'swr';
 import { matchEntityAssetsCacheKeys } from '@alga-psa/core/assetCacheKeys';
@@ -23,7 +25,7 @@ import {
   isActionMessageError,
   isActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
-import type { IProjectMaterial, IServicePrice, IStockUnit, ProjectMaterialBillingDestination } from '@alga-psa/types';
+import type { IProjectMaterial, IServicePrice, ProjectMaterialBillingDestination } from '@alga-psa/types';
 import {
   listProjectMaterials,
   searchServiceCatalogForPicker,
@@ -109,7 +111,7 @@ export default function ProjectMaterialsDrawer({
   const [description, setDescription] = useState<string>('');
   const [isAdding, setIsAdding] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
-  const [availableUnits, setAvailableUnits] = useState<IStockUnit[]>([]);
+  const [availableUnits, setAvailableUnits] = useState<MaterialStockUnitChoice[]>([]);
   const [selectedUnitId, setSelectedUnitId] = useState<string>('');
   // Per-location on-hand for the selected tracked product (F016), advisory only.
   const [availability, setAvailability] = useState<ProductAvailability | null>(null);
@@ -337,7 +339,6 @@ export default function ProjectMaterialsDrawer({
     try {
       const result = await addProjectMaterial({
         project_id: projectId,
-        client_id: clientId,
         service_id: selectedProductId,
         quantity: serializedProduct ? 1 : quantity,
         rate: saleRate,

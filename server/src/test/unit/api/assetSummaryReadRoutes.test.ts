@@ -48,7 +48,11 @@ const h = vi.hoisted(() => {
   };
   const knex: any = (name: string) => table(name);
   knex.transaction = async (fn: any) => fn(knex);
-  return { state, decide, table, knex };
+  const hasPermission = vi.fn(async (_user: unknown, resource: string, action: string) => {
+    if (action !== 'read') return false;
+    return resource === 'ticket' ? state.ticketPermission : resource === 'asset' && state.assetPermission;
+  });
+  return { state, decide, table, knex, hasPermission };
 });
 
 // Route fixtures supply loaded subject facts while retaining authorization and response projection checks.
@@ -61,11 +65,12 @@ vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 vi.mock('@alga-psa/auth', () => ({
   withAuth: (fn: any) => (...args: any[]) => fn(h.state.user, { tenant: h.state.tenant }, ...args),
   withOptionalAuth: (fn: any) => (...args: any[]) => fn(h.state.user, { tenant: h.state.tenant }, ...args),
-  hasPermission: vi.fn(async (_user: any, resource: string) => resource === 'ticket' ? h.state.ticketPermission : h.state.assetPermission),
+  hasPermission: h.hasPermission,
   getCurrentUser: vi.fn(async () => h.state.user),
   runWithApiKeyUser: vi.fn(async (_user: any, fn: any) => fn()),
 }));
-vi.mock('@/lib/auth/rbac', () => ({ hasPermission: vi.fn(async (_user: any, resource: string) => resource === 'ticket' ? h.state.ticketPermission : h.state.assetPermission) }));
+vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: h.hasPermission }));
+vi.mock('@/lib/auth/rbac', () => ({ hasPermission: h.hasPermission }));
 vi.mock('@/lib/api/middleware/apiAuthMiddleware', () => ({
   authenticateApiKeyRequest: vi.fn(async (request: any) => {
     request.context = { tenant: h.state.tenant, user: h.state.user, userId: h.state.user.user_id, apiKeyId: 'summary-key' };
@@ -94,7 +99,13 @@ vi.mock('@alga-psa/authorization/kernel', () => ({
   BuiltinAuthorizationKernelProvider: class {}, BundleAuthorizationKernelProvider: class {}, RequestLocalAuthorizationCache: class {},
   createAuthorizationKernel: () => ({ authorizeResource: h.decide }),
 }));
-vi.mock('@alga-psa/authorization/bundles/service', () => ({ resolveBundleNarrowingRulesForEvaluation: vi.fn(async () => []) }));
+vi.mock('@alga-psa/authorization/bundles/service', () => ({
+  resolveBundleNarrowingRulesForEvaluation: vi.fn(async () => []),
+  loadAuthorizationEvaluationSnapshot: vi.fn(async () => ({
+    roleIds: h.state.user.roles.map(role => role.role_id),
+    teamIds: [], managedUserIds: [], portfolioClientIds: [], rules: [],
+  })),
+}));
 vi.mock('@alga-psa/event-bus/publishers', () => ({ publishWorkflowEvent: vi.fn(), publishNonCatalogWorkflowEvent: vi.fn() }));
 
 import { GET } from '../../../app/api/v1/assets/[id]/summary/route';
@@ -293,7 +304,7 @@ describe('open-ticket count observes both retained policies before its status pr
 describe('shared UI summary calculation', () => {
   it('preserves the existing authorized action result after extracting the calculation', async () => {
     const { getAssetSummaryMetrics } = await import('@alga-psa/assets/actions/assetActions');
-    h.state.tickets[0].is_closed = true;
+    h.state.tickets[0].is_closed = true; h.state.tickets[0].status_is_closed = true;
     const metrics = await getAssetSummaryMetrics(h.state.assetId);
     expect(metrics).toMatchObject({
       warranty_status: 'active', health_status: 'critical', security_status: 'critical', open_tickets_count: 3,

@@ -686,17 +686,17 @@ export class ProjectService extends BaseService<IProject> {
    */
   async addProjectMaterial(
     projectId: string,
-    data: CreateProjectMaterialData,
+    input: CreateProjectMaterialData | ((trx: Knex.Transaction) => Promise<CreateProjectMaterialData>),
     context: ServiceContext,
   ): Promise<IProjectMaterial & { warnings?: string[] }> {
     const knex = await this.getDbForContext(context);
 
     let created: { project_material_id?: string };
-    // Filled by addMaterial's after-commit asset hook, which has flushed before addMaterial resolves on a bare knex.
+    // Surface warnings after the owning transaction has committed and flushed delivery hooks.
     const assetWarnings: string[] = [];
     try {
-      created = (await addMaterial(
-        knex,
+      const add = (db: Knex, data: CreateProjectMaterialData) => addMaterial(
+        db,
         context.tenant,
         {
           parent_type: 'project',
@@ -712,7 +712,10 @@ export class ProjectService extends BaseService<IProject> {
         },
         context.userId ?? null,
         { assetWarnings },
-      )) as { project_material_id?: string };
+      );
+      created = (typeof input === 'function'
+        ? await withTransaction(knex, async (trx) => add(trx, await input(trx)))
+        : await add(knex, input)) as { project_material_id?: string };
     } catch (error) {
       const name = (error as Error)?.name;
       if (error instanceof MaterialValidationError || name === 'MaterialValidationError') {

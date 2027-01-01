@@ -1421,7 +1421,8 @@
       "jobNotFound": "Achtergrondtaak niet gevonden",
       "quoteInvalidState": "De offerte heeft niet de juiste status voor deze actie",
       "rejectionCommentRequired": "Een toelichting bij de afwijzing is verplicht",
-      "emailSendFailed": "Het verzenden van de e-mail kon niet worden gestart"
+      "emailSendFailed": "Het verzenden van de e-mail kon niet worden gestart",
+      "creditRequestInvalid": "Dat verzoek is niet geldig."
     },
     "tickets": {
       "notFoundOrDenied": "Ticket niet gevonden of toegang geweigerd",

@@ -361,7 +361,12 @@ export const getServicesAsync = withAuth(async (
 
   return withTransaction(knex, async (trx: Knex.Transaction) => {
     const result = await getServices(trx, tenant, page, pageSize, options);
-    return { ...result, services: result.services.map(costPolicy.project) };
+    // The shared policy nulls hidden cost for MSP users; this response omits the keys.
+    if (costPolicy.canViewCost) return result;
+    return {
+      ...result,
+      services: result.services.map(({ cost: _cost, cost_currency: _costCurrency, ...service }) => service),
+    };
   });
 });
 
