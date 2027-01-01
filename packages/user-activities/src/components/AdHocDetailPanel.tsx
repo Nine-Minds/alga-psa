@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Input } from '@alga-psa/ui/components/Input';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { Label } from '@alga-psa/ui/components/Label';
@@ -17,6 +18,7 @@ import {
   setAdHocActivityDone,
   deleteAdHocActivity,
 } from '@alga-psa/user-activities/actions';
+import { DrawerFooter, DrawerHeader } from '@alga-psa/ui/components/Drawer';
 
 interface AdHocDetailPanelProps {
   activityId: string;
@@ -133,21 +135,21 @@ export function AdHocDetailPanel({ activityId, onClose, onActionComplete }: AdHo
   return (
     <>
       <div className="h-full flex flex-col bg-white">
-        <div className="flex-shrink-0 border-b border-gray-200 px-6 py-4">
-          <div className="flex items-center justify-between">
-            <h2 className="text-xl font-semibold">{t('drawer.adHoc.title', { defaultValue: 'Ad hoc item' })}</h2>
+        <DrawerHeader
+          title={t('drawer.adHoc.title', { defaultValue: 'Ad hoc item' })}
+          badges={(
             <span className="px-2 py-0.5 text-xs font-medium bg-gray-500/15 text-gray-600 rounded">
               {isDone
                 ? t('drawer.adHoc.statusDone', { defaultValue: 'Done' })
                 : t('drawer.adHoc.statusOpen', { defaultValue: 'Open' })}
             </span>
-          </div>
-        </div>
+          )}
+        />
 
-        <div className="flex-1 overflow-y-auto px-6 py-4 space-y-4">
+        <div className="flex-1 space-y-field">
           {error && <p className="text-sm text-destructive">{error}</p>}
 
-          <div className="space-y-1">
+          <div className="space-y-label">
             <Label htmlFor={`adhoc-title-${activityId}`}>
               {t('drawer.adHoc.fields.title', { defaultValue: 'Title' })}
             </Label>
@@ -159,7 +161,7 @@ export function AdHocDetailPanel({ activityId, onClose, onActionComplete }: AdHo
             />
           </div>
 
-          <div className="space-y-1">
+          <div className="space-y-label">
             <Label htmlFor={`adhoc-notes-${activityId}`}>
               {t('drawer.adHoc.fields.notes', { defaultValue: 'Notes' })}
             </Label>
@@ -172,8 +174,8 @@ export function AdHocDetailPanel({ activityId, onClose, onActionComplete }: AdHo
             />
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="space-y-1">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-field">
+            <div className="space-y-label">
               <Label htmlFor={`adhoc-start-${activityId}`}>
                 {t('drawer.adHoc.fields.start', { defaultValue: 'Start (optional)' })}
               </Label>
@@ -185,7 +187,7 @@ export function AdHocDetailPanel({ activityId, onClose, onActionComplete }: AdHo
                 placeholder={t('drawer.adHoc.fields.noTime', { defaultValue: 'No time' })}
               />
             </div>
-            <div className="space-y-1">
+            <div className="space-y-label">
               <Label htmlFor={`adhoc-end-${activityId}`}>
                 {t('drawer.adHoc.fields.end', { defaultValue: 'End (optional)' })}
               </Label>
@@ -203,34 +205,13 @@ export function AdHocDetailPanel({ activityId, onClose, onActionComplete }: AdHo
               {t('drawer.adHoc.endBeforeStart', { defaultValue: 'End time must be after the start time.' })}
             </p>
           )}
-        </div>
-
-        <div className="flex-shrink-0 border-t border-gray-200 px-6 py-4 space-y-3">
-          <div className="flex items-center justify-end gap-2">
-            <Button
-              id={`adhoc-cancel-${activityId}`}
-              variant="outline"
-              onClick={onClose}
-            >
-              {t('drawer.actions.cancel', { defaultValue: 'Cancel' })}
-            </Button>
-            <Button
-              id={`adhoc-save-${activityId}`}
-              onClick={handleSave}
-              disabled={!canSave}
-            >
-              {isSaving
-                ? t('drawer.actions.saving', { defaultValue: 'Saving...' })
-                : t('drawer.actions.save', { defaultValue: 'Save' })}
-            </Button>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-toolbar">
             <Button
               id={`adhoc-toggle-done-${activityId}`}
               variant="soft"
               onClick={handleToggleDone}
             >
-              {isDone ? <Circle className="h-4 w-4 mr-2" /> : <CheckCircle2 className="h-4 w-4 mr-2" />}
+              {isDone ? <Circle className="h-4 w-4 mr-toolbar" /> : <CheckCircle2 className="h-4 w-4 mr-toolbar" />}
               {isDone
                 ? t('table.adHoc.markNotDone', { defaultValue: 'Mark as not done' })
                 : t('table.adHoc.markDone', { defaultValue: 'Mark as done' })}
@@ -242,7 +223,7 @@ export function AdHocDetailPanel({ activityId, onClose, onActionComplete }: AdHo
                 onClick={() => setConvertTarget('ticket')}
                 disabled={title.trim().length === 0}
               >
-                <Ticket className="h-4 w-4 mr-2" />
+                <Ticket className="h-4 w-4 mr-toolbar" />
                 {t('table.adHoc.convertToTicket', { defaultValue: 'Convert to ticket' })}
               </Button>
             )}
@@ -253,12 +234,25 @@ export function AdHocDetailPanel({ activityId, onClose, onActionComplete }: AdHo
                 onClick={() => setConvertTarget('task')}
                 disabled={title.trim().length === 0}
               >
-                <ListChecks className="h-4 w-4 mr-2" />
+                <ListChecks className="h-4 w-4 mr-toolbar" />
                 {t('table.adHoc.convertToTask', { defaultValue: 'Convert to project task' })}
               </Button>
             )}
           </div>
         </div>
+
+        <DrawerFooter className="flex-shrink-0">
+          <FormActions
+            id={`adhoc-${activityId}`}
+            cancelId={`adhoc-cancel-${activityId}`}
+            saveId={`adhoc-save-${activityId}`}
+            mode="edit"
+            isSaving={isSaving}
+            saveDisabled={!canSave}
+            onCancel={onClose}
+            onSave={handleSave}
+          />
+        </DrawerFooter>
       </div>
       {convertTarget === 'ticket' && ctx.renderConvertAdHocToTicket?.(convertProps)}
       {convertTarget === 'task' && ctx.renderConvertAdHocToProjectTask?.(convertProps)}

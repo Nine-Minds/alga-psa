@@ -11,9 +11,13 @@ import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAut
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import {
   AssetCheckoutError,
+  approveCheckout,
   checkOut,
   isAssetCheckoutError,
+  rejectCheckout,
+  type ApproveCheckoutResult,
   type CheckOutResult,
+  type RejectCheckoutResult,
   type CheckoutHolderRef,
 } from '@alga-psa/shared/models/assetCheckoutModel';
 import {
@@ -52,6 +56,16 @@ export interface ClientStockPoolsResult {
   canManageStock: boolean;
   locationCount: number;
   items: ClientStockPoolItem[];
+}
+
+export interface ClientStockPoolPendingRequest {
+  checkout_id: string;
+  service_id: string;
+  location_id: string;
+  quantity: number;
+  /** Display name of the requester / holder; never an id. */
+  requester_name: string;
+  requested_at: string | null;
 }
 
 export interface CheckOutClientStockProductInput {
@@ -142,6 +156,21 @@ function clientStockPoolActionErrorFrom(error: unknown): ClientStockPoolActionEr
         return actionError(
           'Selected location is inactive.',
           'features/inventory:errors.stockPools.inactiveLocation',
+        );
+      case 'checkout_not_found':
+        return actionError(
+          'Checkout request not found. Please refresh and try again.',
+          'features/inventory:errors.stockPools.checkoutNotFound',
+        );
+      case 'checkout_not_requested':
+        return actionError(
+          'This request is no longer awaiting approval. Please refresh and try again.',
+          'features/inventory:errors.stockPools.checkoutNotRequested',
+        );
+      case 'self_approval_forbidden':
+        return actionError(
+          'You cannot approve a request that you made.',
+          'features/inventory:errors.stockPools.selfApprovalForbidden',
         );
       default:
         return actionError(error.message);
@@ -506,6 +535,220 @@ export const checkOutClientStockProduct = withAuth(
             source: 'manual',
           },
         );
+      });
+    });
+  },
+);
+
+/**
+ * Pending (`requested`) product checkouts against a client's stock pools, for the approval
+ * list. Requires `inventory:read` plus `asset_checkout:approve`; without the latter the list
+ * is empty (the section shows nothing to act on).
+ */
+export const getClientStockPoolPendingRequests = withAuth(
+  async (
+    user,
+    { tenant },
+    clientId: string,
+  ): Promise<ClientStockPoolPendingRequest[] | ClientStockPoolActionError> => {
+    return withClientStockPoolErrors(async () => {
+      if (!(await hasPermission(user, 'inventory', 'read'))) {
+        return permissionError(
+          'Permission denied: inventory read required',
+          'features/inventory:errors.permissions.inventoryRead',
+        );
+      }
+      if (!(await hasPermission(user, 'asset_checkout', 'approve'))) {
+        return [];
+      }
+      const normalizedClientId = typeof clientId === 'string' ? clientId.trim() : '';
+      if (!normalizedClientId) {
+        throw new Error('Client not found');
+      }
+      const { knex } = await createTenantKnex();
+      return withTransaction(knex, async (trx: Knex.Transaction) => {
+        const db = tenantDb(trx, tenant);
+        const clientScope = await createClientScopeContext(trx, tenant, user as never);
+        if (!(await clientScope.permits('client', normalizedClientId))) {
+          throw new Error('Client not found');
+        }
+        const locations = await db
+          .table('stock_locations')
+          .where({ client_id: normalizedClientId, is_active: true })
+          .select<Array<{ location_id: string }>>('location_id');
+        if (locations.length === 0) return [];
+
+        const rows = (await db
+          .table('checkouts')
+          .where({ item_kind: 'product', state: 'requested' })
+          .whereNull('checked_in_at')
+          .whereIn(
+            'origin_stock_location_id',
+            locations.map((loc) => loc.location_id),
+          )
+          .orderBy('checked_out_at', 'asc')
+          .select(
+            'checkout_id',
+            'item_id',
+            'origin_stock_location_id',
+            'quantity',
+            'checked_out_at',
+            'requested_by',
+            'holder_kind',
+            'holder_id',
+          )) as Array<{
+          checkout_id: string;
+          item_id: string;
+          origin_stock_location_id: string;
+          quantity: number | string;
+          checked_out_at: Date | string | null;
+          requested_by: string | null;
+          holder_kind: string | null;
+          holder_id: string | null;
+        }>;
+        if (rows.length === 0) return [];
+
+        const userIds = [...new Set(rows.map((row) => row.requested_by).filter(Boolean))] as string[];
+        const users = userIds.length
+          ? await db
+              .table('users')
+              .whereIn('user_id', userIds)
+              .select<Array<{ user_id: string; first_name: string | null; last_name: string | null; email: string | null }>>(
+                'user_id',
+                'first_name',
+                'last_name',
+                'email',
+              )
+          : [];
+        const contactIds = [
+          ...new Set(rows.filter((r) => r.holder_kind === 'contact' && r.holder_id).map((r) => r.holder_id)),
+        ] as string[];
+        const contacts = contactIds.length
+          ? await db
+              .table('contacts')
+              .whereIn('contact_name_id', contactIds)
+              .select<Array<{ contact_name_id: string; full_name: string | null }>>('contact_name_id', 'full_name')
+          : [];
+        const userName = new Map(
+          users.map((u) => [
+            u.user_id,
+            [u.first_name, u.last_name].filter(Boolean).join(' ').trim() || u.email || '',
+          ]),
+        );
+        const contactName = new Map(contacts.map((c) => [c.contact_name_id, c.full_name ?? '']));
+
+        return rows.map((row) => {
+          const holderName =
+            row.holder_kind === 'contact' && row.holder_id ? contactName.get(row.holder_id) : '';
+          const requestedAt = row.checked_out_at;
+          return {
+            checkout_id: row.checkout_id,
+            service_id: row.item_id,
+            location_id: row.origin_stock_location_id,
+            quantity: Number(row.quantity ?? 1),
+            requester_name:
+              holderName || (row.requested_by ? userName.get(row.requested_by) : '') || '',
+            requested_at:
+              requestedAt instanceof Date ? requestedAt.toISOString() : requestedAt ?? null,
+          };
+        });
+      });
+    });
+  },
+);
+
+async function loadProductCheckoutId(
+  trx: Knex.Transaction,
+  tenant: string,
+  user: unknown,
+  checkoutId: string,
+): Promise<string> {
+  const normalizedId = typeof checkoutId === 'string' ? checkoutId.trim() : '';
+  if (!normalizedId) {
+    throw new AssetCheckoutError('checkout_not_found', 'Checkout ID is required');
+  }
+  const row = await tenantDb(trx, tenant)
+    .table('checkouts')
+    .where({ checkout_id: normalizedId })
+    .first<{ checkout_id: string; item_kind: string; client_id: string }>(
+      'checkout_id',
+      'item_kind',
+      'client_id',
+    );
+  // Wrong kind, missing, or a client outside the caller's read scope all fail closed alike.
+  const clientScope = await createClientScopeContext(trx, tenant, user as never);
+  if (
+    !row ||
+    row.item_kind !== 'product' ||
+    !(await clientScope.permits('client', row.client_id))
+  ) {
+    throw new AssetCheckoutError('checkout_not_found', `Checkout "${normalizedId}" not found`);
+  }
+  return row.checkout_id;
+}
+
+/**
+ * Approves a requested product checkout through the shared engine (`approveCheckout`), which
+ * locks the origin pool, re-checks stock, takes the units out and refuses self-approval (A10).
+ * Requires `asset_checkout:approve` and `inventory:update`.
+ */
+export const approveClientStockProductCheckout = withAuth(
+  async (
+    user,
+    { tenant },
+    checkoutId: string,
+    options?: { note?: string | null },
+  ): Promise<ApproveCheckoutResult | ClientStockPoolActionError> => {
+    return withClientStockPoolErrors(async () => {
+      if (!(await hasPermission(user, 'asset_checkout', 'approve'))) {
+        return permissionError('Permission denied: Cannot approve asset checkouts');
+      }
+      if (!(await hasPermission(user, 'inventory', 'update'))) {
+        return permissionError(
+          'Permission denied: inventory update required',
+          'features/inventory:errors.permissions.inventoryUpdate',
+        );
+      }
+      const { knex } = await createTenantKnex();
+      return withTransaction(knex, async (trx: Knex.Transaction) => {
+        const id = await loadProductCheckoutId(trx, tenant, user, checkoutId);
+        return approveCheckout(trx, tenant, id, {
+          note: options?.note ?? null,
+          actorUserId: user.user_id,
+        });
+      });
+    });
+  },
+);
+
+/**
+ * Rejects a requested product checkout through the shared engine (`rejectCheckout`); stock is
+ * untouched. Same permission pair as approval.
+ */
+export const rejectClientStockProductCheckout = withAuth(
+  async (
+    user,
+    { tenant },
+    checkoutId: string,
+    options?: { note?: string | null },
+  ): Promise<RejectCheckoutResult | ClientStockPoolActionError> => {
+    return withClientStockPoolErrors(async () => {
+      if (!(await hasPermission(user, 'asset_checkout', 'approve'))) {
+        return permissionError('Permission denied: Cannot approve asset checkouts');
+      }
+      if (!(await hasPermission(user, 'inventory', 'update'))) {
+        return permissionError(
+          'Permission denied: inventory update required',
+          'features/inventory:errors.permissions.inventoryUpdate',
+        );
+      }
+      const { knex } = await createTenantKnex();
+      return withTransaction(knex, async (trx: Knex.Transaction) => {
+        const id = await loadProductCheckoutId(trx, tenant, user, checkoutId);
+        return rejectCheckout(trx, tenant, id, {
+          note: options?.note ?? null,
+          actorUserId: user.user_id,
+        });
       });
     });
   },

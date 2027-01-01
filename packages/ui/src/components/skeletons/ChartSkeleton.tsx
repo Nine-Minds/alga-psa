@@ -102,7 +102,7 @@ const ChartSkeleton = ({
   return (
     <div className="animate-pulse border rounded-lg overflow-hidden bg-[rgb(var(--color-card))]">
       {/* Chart Header */}
-      <div className="p-4 border-b bg-[rgb(var(--color-border-50))]">
+      <div className="p-tile border-b bg-[rgb(var(--color-border-50))]">
         <div className="flex items-center justify-between">
           <div className="flex items-center space-x-3">
             {getChartIcon()}
@@ -119,7 +119,7 @@ const ChartSkeleton = ({
       </div>
       
       {/* Chart Content */}
-      <div className="p-4">
+      <div className="p-tile">
         <div className="relative" style={{ height }}>
           {renderChart()}
           
@@ -155,7 +155,7 @@ const ChartSkeleton = ({
         
         {/* Legend */}
         {showLegend && (
-          <div className="mt-4 flex items-center justify-center space-x-6">
+          <div className="mt-block flex items-center justify-center space-x-block">
             {Array.from({ length: 3 }, (_, i) => (
               <div key={i} className="flex items-center space-x-2">
                 <div className={`w-3 h-3 rounded ${i === 0 ? 'skeleton-fill-strong' : i === 1 ? 'skeleton-fill-strong' : 'skeleton-fill-strong'}`}></div>

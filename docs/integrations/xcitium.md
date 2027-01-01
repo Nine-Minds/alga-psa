@@ -20,7 +20,7 @@ hostnames, or device data belong in the repository or its fixtures.
   errors. Inventory reads and explicit remote-link generation are exposed.
 - Company discovery with explicit client mapping. Discovery does not create
   clients or enable device/alert automation. Rediscovery preserves the mapping.
-  The shared client picker offers Add new client for unmapped companies, opening
+  The shared client picker offers New client for unmapped companies, opening
   the standard client form with an editable company-name suggestion. The new
   client is then mapped back to that company with a stale-mapping check.
 - A searchable, paginated company device list with online/OS/owner information,
@@ -454,7 +454,7 @@ links are never written to asset metadata.
 ## Local next steps
 
 - Test the connection again to mark the saved integration connected.
-- In Company Mapping, choose an existing client or use Add new client in the picker.
+- In Company Mapping, choose an existing client or use New client in the picker.
   Click View devices to browse the company inventory, select devices and click
   Import selected. Existing linked devices are refreshed; no duplicates are created.
 - Use View asset to manage contact assignments or launch Remote Desktop from a

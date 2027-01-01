@@ -152,6 +152,9 @@ const PAUSED_SWEEP_INTERVAL_MS = 5 * 60_000;
 // Fallback rollover point when the server does not suggest continue-as-new.
 // Well under Temporal's 51,200-event hard limit and cheap to replay.
 const DEFAULT_CONTINUE_AS_NEW_AFTER_EVENTS = 10_000;
+// Lower default for runs that record the short-history patch, so a worker
+// reloading a run has far less to replay. The limit above stays for older runs.
+const SHORT_HISTORY_CONTINUE_AS_NEW_AFTER_EVENTS = 400;
 
 export async function slaTicketWorkflow(
   input: SlaTicketWorkflowInput
@@ -161,8 +164,6 @@ export async function slaTicketWorkflow(
   const recovery = input.recoveryTiming;
   const startedAt = input.carried ? new Date(input.carried.startedAt)
     : recovery ? new Date(recovery.startedAt) : new Date();
-  const continueAsNewAfterEvents =
-    input.continueAsNewAfterEvents ?? DEFAULT_CONTINUE_AS_NEW_AFTER_EVENTS;
 
   const target = policyTargets[0];
   if (!target) {
@@ -177,6 +178,14 @@ export async function slaTicketWorkflow(
   // Preserve the pre-change activity command sequence and rounded deadlines
   // when replaying histories created before exact escalation thresholds.
   const useExactEscalationThresholds = patched('sla-exact-escalation-thresholds-v1');
+  // Gates the lower rollover limit and finishing, rather than rolling over,
+  // once cancelled or resolution-completed. Must be evaluated before any await.
+  const useShortHistoryRollover = patched('sla-short-history-rollover-v1');
+  const continueAsNewAfterEvents =
+    input.continueAsNewAfterEvents ??
+    (useShortHistoryRollover
+      ? SHORT_HISTORY_CONTINUE_AS_NEW_AFTER_EVENTS
+      : DEFAULT_CONTINUE_AS_NEW_AFTER_EVENTS);
 
   let responseCompleted = input.carried?.responseCompleted ?? recovery?.responseCompleted ?? false;
   let resolutionCompleted = false;
@@ -397,13 +406,24 @@ export async function slaTicketWorkflow(
 
   // Hand the SLA clock to a fresh run so history never nears Temporal's limit.
   // Waits for async signal handlers so audit rows are not lost mid-flight.
-  const rollOver = async (): Promise<never> => {
+  // Returns only when the run is over instead: cancellation and resolution are
+  // not carried, so a new run would resume tracking. Callers exit via isDone().
+  const rollOver = async (): Promise<void> => {
     await condition(allHandlersFinished);
+    // Runs that predate the short-history patch need a marker of their own,
+    // evaluated only here: a history that already continued as new despite a
+    // cancel or completion has none, so it replays as recorded.
+    if (
+      (cancelled || resolutionCompleted) &&
+      (useShortHistoryRollover || patched('sla-finish-earlier-runs-v1'))
+    ) {
+      return;
+    }
     log.info('SLA workflow continuing as new', {
       ticketId,
       historyLength: workflowInfo().historyLength,
     });
-    return continueAsNew<typeof slaTicketWorkflow>({
+    await continueAsNew<typeof slaTicketWorkflow>({
       ...input,
       carried: { startedAt: startedAt.toISOString(), state, responseCompleted },
     });
@@ -553,6 +573,9 @@ export async function slaTicketWorkflow(
       // cannot repeatedly continue-as-new before making progress.
       if (!useConfiguredEscalationWakePoints && shouldRollOver()) {
         await rollOver();
+        if (isDone(phase.phase)) {
+          break;
+        }
       }
 
       const eventTargetMinutes = (actionPhase === 'response'
@@ -579,6 +602,13 @@ export async function slaTicketWorkflow(
 
       if (threshold === 100) {
         state[actionPhase === 'response' ? 'responseDeadline' : phase.deadlineKey] = wakeTimeIso;
+      }
+
+      if (recovery?.handledUntil && wakeTimeIso <= recovery.handledUntil) {
+        state.notifiedThresholds[actionPhase].push(threshold);
+        (state.evaluatedEscalationThresholds ??= { response: [], resolution: [] })[actionPhase].push(threshold);
+        thresholdIndex += 1;
+        continue;
       }
 
       const sleepMs = new Date(wakeTimeIso).getTime() - Date.now();

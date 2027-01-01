@@ -31,6 +31,23 @@ export function ThemeActionsProvider({
   );
 }
 
+const inFlightPreferenceLoads = new WeakMap<
+  ThemeActions['getPreference'],
+  Promise<ThemePreference | null>
+>();
+
+function loadPreferenceOnce(getPreference: ThemeActions['getPreference']): Promise<ThemePreference | null> {
+  const existing = inFlightPreferenceLoads.get(getPreference);
+  if (existing) return existing;
+  const request = getPreference().finally(() => {
+    if (inFlightPreferenceLoads.get(getPreference) === request) {
+      inFlightPreferenceLoads.delete(getPreference);
+    }
+  });
+  inFlightPreferenceLoads.set(getPreference, request);
+  return request;
+}
+
 /** The saved preference the server already read for this render; `null` means it could not be read. */
 export type ThemePreferenceSeed = { preference: ThemePreference | null } | null;
 
@@ -67,8 +84,8 @@ export function useAppTheme(seed?: PromiseLike<ThemePreferenceSeed>) {
         const first = pendingSeed.current;
         pendingSeed.current = undefined;
         const seeded = first ? await Promise.resolve(first).catch(() => null) : null;
-        const preference = seeded ? seeded.preference : await actions.getPreference();
-        if (seeded) confirmedServerTheme.current = isThemePreference(seeded.preference) ? seeded.preference : null;
+        const preference = seeded ? seeded.preference : await loadPreferenceOnce(actions.getPreference);
+        confirmedServerTheme.current = isThemePreference(preference) ? preference : null;
         if (isThemePreference(preference) && preference !== theme) {
           setTheme(preference);
         } else if (preference === null && theme !== 'system') {
@@ -97,8 +114,8 @@ export function useAppTheme(seed?: PromiseLike<ThemePreferenceSeed>) {
     if (!isThemePreference(currentTheme) || currentTheme === lastSyncedTheme.current) {
       return;
     }
-    if (seedUnresolved.current) {
-      return; // re-runs when the seeded load finishes
+    if (!hasLoadedFromDb || seedUnresolved.current) {
+      return; // re-runs when the initial load finishes
     }
     if (confirmedServerTheme.current === currentTheme) {
       lastSyncedTheme.current = currentTheme; // the server already holds this value

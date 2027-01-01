@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { ApiBaseController } from './ApiBaseController';
 import { MobileCapabilitiesService } from '../services/MobileCapabilitiesService';
-import { runWithTenant } from '../../db';
+import { runWithApiContext } from '../middleware/apiWriteOrigin';
 import {
   createSuccessResponse,
   handleApiError,
@@ -20,7 +20,7 @@ export class ApiMobileCapabilitiesController extends ApiBaseController {
     return async (req: NextRequest): Promise<NextResponse> => {
       try {
         const apiRequest = await this.authenticate(req);
-        return await runWithTenant(apiRequest.context.tenant, async () => {
+        return await runWithApiContext(apiRequest.context, async () => {
           const capabilities = await this.mobileCapabilitiesService.getMyCapabilities(apiRequest.context);
           return createSuccessResponse(capabilities);
         });

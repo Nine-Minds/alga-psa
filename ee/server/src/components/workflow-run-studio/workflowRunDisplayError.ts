@@ -45,6 +45,18 @@ export function localizeWorkflowCadenceError(
   return t(details.messageKey, { ...params, defaultValue: fallback });
 }
 
+export function localizeWorkflowActionError(
+  errorJson: Record<string, unknown> | null | undefined,
+  fallback: string,
+  t?: ErrorTranslator,
+): string {
+  const details = errorJson?.details as Record<string, unknown> | undefined;
+  if (t && details?.reason === 'INVALID_INTERACTION_TYPE') {
+    return t('runDetails.invalidInteractionType', { defaultValue: fallback });
+  }
+  return localizeWorkflowCadenceError(errorJson, fallback, t);
+}
+
 const getErrorJsonMessage = (errorJson?: Record<string, unknown> | null): string | null => {
   const message = errorJson?.message;
   return typeof message === 'string' && message.trim().length > 0 ? message : null;
@@ -72,7 +84,7 @@ export const buildStepDisplayError = (
 
   if (failedInvocation?.error_message) {
     return {
-      message: localizeWorkflowCadenceError(failedInvocation.error_json, failedInvocation.error_message, t),
+      message: localizeWorkflowActionError(failedInvocation.error_json, failedInvocation.error_message, t),
       category: failedInvocation.action_id,
       code: getWorkflowErrorCode(failedInvocation.error_json),
       technicalMessage: stepMessage && stepMessage !== failedInvocation.error_message ? stepMessage : null,
@@ -83,7 +95,7 @@ export const buildStepDisplayError = (
 
   if (stepMessage) {
     return {
-      message: localizeWorkflowCadenceError(step.error_json, stepMessage, t),
+      message: localizeWorkflowActionError(step.error_json, stepMessage, t),
       category: typeof step.error_json?.category === 'string' ? step.error_json.category : null,
       code: getWorkflowErrorCode(step.error_json),
       at: typeof step.error_json?.at === 'string' ? step.error_json.at : null,
@@ -100,7 +112,8 @@ export const buildRunDisplayError = (
   invocations: WorkflowActionInvocationLike[],
   t?: ErrorTranslator,
 ): WorkflowDisplayError | null => {
-  const runMessage = getErrorJsonMessage(run?.error_json);
+  const rawMessage = getErrorJsonMessage(run?.error_json);
+  const runMessage = rawMessage && localizeWorkflowActionError(run?.error_json, rawMessage, t);
   const preferredStepPath = run?.node_path ?? steps.find((step) => step.status === 'FAILED')?.step_path ?? null;
   const preferredStep = preferredStepPath
     ? steps.find((step) => step.step_path === preferredStepPath) ?? null
@@ -125,10 +138,10 @@ export const buildRunDisplayError = (
   );
   if (failedInvocation?.error_message) {
     return {
-      message: localizeWorkflowCadenceError(failedInvocation.error_json, failedInvocation.error_message, t),
+      message: localizeWorkflowActionError(failedInvocation.error_json, failedInvocation.error_message, t),
       category: failedInvocation.action_id,
       code: getWorkflowErrorCode(failedInvocation.error_json),
-      technicalMessage: runMessage && runMessage !== failedInvocation.error_message ? runMessage : null,
+      technicalMessage: runMessage && rawMessage !== failedInvocation.error_message ? runMessage : null,
       actionId: failedInvocation.action_id,
       stepPath: failedInvocation.step_path,
     };
@@ -136,7 +149,7 @@ export const buildRunDisplayError = (
 
   if (runMessage) {
     return {
-      message: localizeWorkflowCadenceError(run?.error_json, runMessage, t),
+      message: runMessage,
       category: typeof run?.error_json?.category === 'string' ? run.error_json.category : null,
       code: getWorkflowErrorCode(run?.error_json),
       at: typeof run?.error_json?.at === 'string' ? run.error_json.at : null,

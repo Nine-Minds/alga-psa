@@ -1,7 +1,12 @@
 import type { Knex } from 'knex';
-import { tenantDb } from '@alga-psa/db';
+import { tenantDb, withTransaction } from '@alga-psa/db';
 import { v4 as uuidv4 } from 'uuid';
-import type { IService, IServicePrice, IServiceCategory, ISO8601String } from '@alga-psa/types';
+import { RequestLocalAuthorizationCache, resolveNarrowedReadScope } from '@alga-psa/authorization';
+import { deleteEntityWithValidation } from '@alga-psa/core/server';
+import { applySystemTaskPatch } from '../lib/projects/projectTaskWriteCore';
+import { lockTenantBilling } from './billingMutationLock';
+import { detachProductDocuments } from '../lib/productDocuments';
+import type { DeletionValidationResult, IService, IServicePrice, IServiceCategory, ISO8601String, IUserWithRoles } from '@alga-psa/types';
 
 export type ServiceListOptions = {
   search?: string;
@@ -213,12 +218,74 @@ export async function updateService(
   return updated as IService;
 }
 
+/** Catalog deletion checks dependencies and clears references across the tenant. */
+export async function canAccessCatalogDeletionDependencies(
+  knex: Knex | Knex.Transaction,
+  tenant: string,
+  user: IUserWithRoles
+): Promise<boolean> {
+  const requestCache = new RequestLocalAuthorizationCache();
+  for (const resourceType of ['project', 'ticket', 'time_entry']) {
+    // Filtering dependencies would hide blockers and leave some references intact.
+    if (await resolveNarrowedReadScope(knex, { tenant, user, resourceType, requestCache })) {
+      return false;
+    }
+  }
+  return true;
+}
+
+export async function deleteServiceWithValidation(
+  knexOrTrx: Knex | Knex.Transaction,
+  tenant: string,
+  serviceId: string,
+  actorUserId?: string,
+  requiredKind?: 'product'
+): Promise<DeletionValidationResult & { deleted?: boolean; itemKind?: 'service' | 'product' }> {
+  return withTransaction(knexOrTrx, async (outer) => {
+    await lockTenantBilling(outer, tenant);
+    const existing = await tenantDb(outer, tenant)
+      .table<Pick<IService, 'item_kind' | 'service_id'>>('service_catalog')
+      .where({ service_id: serviceId })
+      .forUpdate()
+      .first('service_id', 'item_kind');
+
+    if (!existing || (requiredKind && existing.item_kind !== requiredKind)) {
+      return { canDelete: false, code: 'NOT_FOUND', dependencies: [], alternatives: [] };
+    }
+
+    const canonicalId = existing.service_id;
+    const result = await deleteEntityWithValidation('service', canonicalId, outer, tenant, async (trx) => {
+      const db = tenantDb(trx, tenant);
+      await applySystemTaskPatch(
+        trx, tenant, actorUserId ? { userId: actorUserId } : null,
+        { serviceId: canonicalId }, { service_id: null }
+      );
+      for (const table of ['invoice_charge_details', 'project_template_tasks', 'project_phases', 'projects']) {
+        await db.table(table).where({ service_id: canonicalId }).update({ service_id: null });
+      }
+      await db.table('service_request_definitions')
+        .where({ linked_service_id: canonicalId })
+        .update({ linked_service_id: null, linked_service_name_snapshot: null });
+
+      // Service prices and rate tiers cascade through their catalog foreign keys.
+      await db.table('service_catalog').where({ service_id: canonicalId }).del();
+      await detachProductDocuments(trx, tenant, canonicalId);
+    });
+
+    return { ...result, itemKind: existing.item_kind };
+  });
+}
+
 export async function deleteService(
   knexOrTrx: Knex | Knex.Transaction,
   tenant: string,
-  serviceId: string
+  serviceId: string,
+  actorUserId?: string
 ): Promise<void> {
-  await tenantDb(knexOrTrx, tenant).table('service_catalog').where({ service_id: serviceId }).del();
+  const result = await deleteServiceWithValidation(knexOrTrx, tenant, serviceId, actorUserId);
+  if (!result.deleted && result.code !== 'NOT_FOUND') {
+    throw new Error(result.message ?? 'Cannot delete service');
+  }
 }
 
 export async function getServiceTypesForSelection(

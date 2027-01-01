@@ -10,7 +10,7 @@ import ProjectTaskModel from '@alga-psa/projects/models/projectTask';
 import { isCoManagedLifecycleError } from '@alga-psa/licensing/lifecycle-error';
 import { createFakeKnex, CO_MANAGED_TENANT, clearWriteAdmissionCacheForTests, withReadOnlyWorkspace } from './fakeKnex';
 
-const fake = createFakeKnex((sql) => (/from "users"/.test(sql) ? [{ user_type: 'internal' }] : /from "project_phases"/.test(sql) ? [{ phase_id: 'phase', wbs_code: '1' }] : /gen_random_uuid\(\)/i.test(sql) ? [{ comment_id: 'comment-1', thread_id: 'thread-1' }] : /insert into "comments"/i.test(sql) || /from "comments"/i.test(sql) ? [{ comment_id: 'comment-1', ticket_id: 'tk', note: 'x' }] : undefined));
+const fake = createFakeKnex((sql) => (/from "users"/.test(sql) ? [{ user_type: 'internal' }] : /from "project_phases"/.test(sql) ? [{ phase_id: 'phase', project_id: 'project', wbs_code: '1' }] : /from "project_status_mappings"/.test(sql) ? [{ project_status_mapping_id: 'm', status_name: 'To Do' }] : /gen_random_uuid\(\)/i.test(sql) ? [{ comment_id: 'comment-1', thread_id: 'thread-1' }] : /insert into "comments"/i.test(sql) || /from "comments"/i.test(sql) ? [{ comment_id: 'comment-1', ticket_id: 'tk', note: 'x' }] : undefined));
 afterAll(() => fake.destroy());
 afterEach(() => {
   fake.statements.length = 0;

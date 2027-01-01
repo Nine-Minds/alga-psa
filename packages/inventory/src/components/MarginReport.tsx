@@ -1,5 +1,8 @@
 'use client';
 
+import { buildMarginCsv } from '../lib/MarginReportCsv';
+export { buildMarginCsv } from '../lib/MarginReportCsv';
+
 import React, { useEffect, useMemo, useState } from 'react';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Button } from '@alga-psa/ui/components/Button';
@@ -9,12 +12,18 @@ import { PrintButton } from '@alga-psa/ui/components/PrintButton';
 import { PrintableDetailHeader } from '@alga-psa/ui/components/PrintableDetailHeader';
 import { PrintableSummary } from '@alga-psa/ui/components/PrintableSummary';
 import { PrintableTable, type PrintableTableColumn } from '@alga-psa/ui/components/PrintableTable';
+import {
+  ListCard,
+  ListPage,
+  ListPageHeading,
+  ListToolbarRow,
+  ListToolbarSurface,
+} from '@alga-psa/ui/components/ListToolbar';
 import { toast } from 'react-hot-toast';
 import type { ColumnDefinition } from '@alga-psa/types';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { dateFromString, dateToString } from '@alga-psa/ui/lib/dateInput';
-import { csvFilename, type CsvDocument } from '@alga-psa/ui/lib/csv';
 import { useRegisterReportCsv } from '@alga-psa/ui/lib/reportCsv';
 import type { HostedReportProps } from '@alga-psa/ui/lib/reportHost';
 import { marginReport, type MarginReport as MarginReportData, type MarginReportRow } from '../actions';
@@ -54,18 +63,19 @@ function MarginReportBody({
     {
       title: t('margin.columns.product', 'Product'),
       dataIndex: 'service_name',
+      kind: 'name',
       render: (v: any, rec) => (
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-toolbar">
           <span>{v || t('common.emptyValue', '—')}</span>
-          {rec.sku ? <span className="font-mono text-xs text-gray-500">{rec.sku}</span> : null}
+          {rec.sku ? <span className="font-identifier text-xs text-gray-500">{rec.sku}</span> : null}
         </div>
       ),
     },
-    { title: t('margin.columns.qtySold', 'Qty sold'), dataIndex: 'qty_sold', render: (v: any) => <span className="tabular-nums">{Number(v ?? 0)}</span> },
-    { title: t('margin.columns.revenue', 'Revenue'), dataIndex: 'revenue_cents', render: (v: any) => <span className="tabular-nums">{money(v)}</span> },
-    { title: t('margin.columns.cogs', 'COGS'), dataIndex: 'cogs_cents', render: (v: any) => <span className="tabular-nums">{money(v)}</span> },
-    { title: t('margin.columns.margin', 'Margin'), dataIndex: 'margin_cents', render: (v: any) => <span className="tabular-nums">{money(v)}</span> },
-    { title: t('margin.columns.marginPct', 'Margin %'), dataIndex: 'margin_pct', render: (v: any) => <span className="tabular-nums">{pct(t, v)}</span> },
+    { title: t('margin.columns.qtySold', 'Qty sold'), dataIndex: 'qty_sold', kind: 'number', keep: 5, render: (v: any) => <span className="tabular-nums">{Number(v ?? 0)}</span> },
+    { title: t('margin.columns.revenue', 'Revenue'), dataIndex: 'revenue_cents', kind: 'number', keep: 2, render: (v: any) => <span className="tabular-nums">{money(v)}</span> },
+    { title: t('margin.columns.cogs', 'COGS'), dataIndex: 'cogs_cents', kind: 'number', keep: 4, render: (v: any) => <span className="tabular-nums">{money(v)}</span> },
+    { title: t('margin.columns.margin', 'Margin'), dataIndex: 'margin_cents', kind: 'number', keep: 1, render: (v: any) => <span className="tabular-nums">{money(v)}</span> },
+    { title: t('margin.columns.marginPct', 'Margin %'), dataIndex: 'margin_pct', kind: 'number', keep: 3, render: (v: any) => <span className="tabular-nums">{pct(t, v)}</span> },
   ];
 
   const printColumns: PrintableTableColumn<MarginReportRow>[] = [
@@ -83,20 +93,20 @@ function MarginReportBody({
 
   return (
     <>
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4" id="margin-report-totals">
-        <div className="rounded border p-3">
+      <div className="mb-block grid grid-cols-2 gap-block md:grid-cols-4" id="margin-report-totals">
+        <div className="rounded border p-tile">
           <div className="text-xs text-gray-500">{t('margin.metrics.revenue', 'Revenue')}</div>
           <div className="text-xl font-semibold tabular-nums">{money(report.total_revenue_cents)}</div>
         </div>
-        <div className="rounded border p-3">
+        <div className="rounded border p-tile">
           <div className="text-xs text-gray-500">{t('margin.metrics.cogs', 'COGS')}</div>
           <div className="text-xl font-semibold tabular-nums">{money(report.total_cogs_cents)}</div>
         </div>
-        <div className="rounded border p-3">
+        <div className="rounded border p-tile">
           <div className="text-xs text-gray-500">{t('margin.metrics.margin', 'Margin')}</div>
           <div className="text-xl font-semibold tabular-nums">{money(report.total_margin_cents)}</div>
         </div>
-        <div className="rounded border p-3">
+        <div className="rounded border p-tile">
           <div className="text-xs text-gray-500">{t('margin.metrics.marginPct', 'Margin %')}</div>
           <div className="text-xl font-semibold tabular-nums">{pct(t, report.total_margin_pct)}</div>
         </div>
@@ -110,7 +120,7 @@ function MarginReportBody({
 
       <div className="app-print-root app-print-only" id="margin-report-print">
         <PrintableDetailHeader
-          title={t('margin.title', 'Margin Report')}
+          title={t('margin.title', 'Margin report')}
           subtitle={t('margin.subtitle', 'Revenue, cost of goods sold, and margin per product from fulfilled sales orders.')}
           fields={[{ label: t('common.period', 'Period'), value: rangeSubtitle }]}
         />
@@ -133,53 +143,6 @@ function MarginReportBody({
   );
 }
 
-/** The window's margin as CSV: the four totals, then a row per product. Cents and percents, not money text. */
-export function buildMarginCsv(
-  report: MarginReportData,
-  window: { from: string; to: string },
-  t: InventoryTranslator,
-): CsvDocument {
-  return {
-    filename: csvFilename(['margin-report', window.from, window.to]),
-    sections: [
-      {
-        title: t('margin.title', 'Margin Report'),
-        headers: [
-          t('margin.metrics.revenue', 'Revenue'),
-          t('margin.metrics.cogs', 'COGS'),
-          t('margin.metrics.margin', 'Margin'),
-          t('margin.metrics.marginPct', 'Margin %'),
-        ],
-        rows: [[
-          report.total_revenue_cents,
-          report.total_cogs_cents,
-          report.total_margin_cents,
-          report.total_margin_pct ?? '',
-        ]],
-      },
-      {
-        // Same columns the print layout uses, so the file and the paper agree.
-        headers: [
-          t('margin.columns.product', 'Product'),
-          t('margin.columns.qtySold', 'Qty sold'),
-          t('margin.columns.revenue', 'Revenue'),
-          t('margin.columns.cogs', 'COGS'),
-          t('margin.columns.margin', 'Margin'),
-          t('margin.columns.marginPct', 'Margin %'),
-        ],
-        rows: (report.rows ?? []).map((row) => [
-          [row.service_name, row.sku].filter(Boolean).join(' · '),
-          Number(row.qty_sold ?? 0),
-          row.revenue_cents,
-          row.cogs_cents,
-          row.margin_cents,
-          row.margin_pct ?? '',
-        ]),
-      },
-    ],
-  };
-}
-
 export function MarginReport({ hostedRange }: HostedReportProps = {}) {
   const { t, i18n } = useTranslation('features/inventory');
   const [report, setReport] = useState<MarginReportData | null>(null);
@@ -195,7 +158,7 @@ export function MarginReport({ hostedRange }: HostedReportProps = {}) {
   const run = async () => {
     setLoading(true);
     try {
-      const result = await marginReport({ from: from || undefined, to: to || undefined });
+      const result = await marginReport({ from: from || undefined, to: to || undefined, timeZone: hostedRange?.timeZone });
       // A refusal from the report catalog stands in place of the report, with its own sentence, rather
       // than as a red toast over an empty screen. An ordinary failure — an unparseable window — stays a
       // toast, so the pickers that caused it are still on screen to correct.
@@ -223,7 +186,7 @@ export function MarginReport({ hostedRange }: HostedReportProps = {}) {
   useEffect(() => {
     void run();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hostedRange?.from, hostedRange?.to]);
+  }, [hostedRange?.from, hostedRange?.to, hostedRange?.timeZone]);
 
   useRegisterReportCsv(
     useMemo(
@@ -234,45 +197,47 @@ export function MarginReport({ hostedRange }: HostedReportProps = {}) {
 
   if (noAccess) {
     return (
-      <div className={hosted ? '' : 'p-6'} id="margin-report-page">
+      <div id="margin-report-page">
         <InventoryReportNoAccess id="margin-report-no-access" message={noAccess} />
       </div>
     );
   }
 
   return (
-    <div className={hosted ? 'space-y-5' : 'p-6 space-y-5'} id="margin-report-page">
+    <ListPage edge="shell" id="margin-report-page">
       {hosted ? null : (
-      <div className="flex items-start justify-between gap-4 flex-wrap">
-        <div>
-          <h1 className="text-2xl font-semibold">{t('margin.title', 'Margin Report')}</h1>
-          <p className="text-sm text-gray-500">
-            {t('margin.subtitle', 'Revenue, cost of goods sold, and margin per product from fulfilled sales orders.')}
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <PrintButton id="margin-report-print" variant="outline" disabled={!report || loading} />
-          <Button id="margin-report-refresh" variant="outline" onClick={run} disabled={loading}>
-            {loading ? t('common.refreshing', 'Refreshing…') : t('common.refresh', 'Refresh')}
-          </Button>
-        </div>
-      </div>
+      <ListPageHeading
+        title={t('margin.title', 'Margin report')}
+        subtitle={t('margin.subtitle', 'Revenue, cost of goods sold, and margin per product from fulfilled sales orders.')}
+        actions={
+          <>
+            <PrintButton id="margin-report-print" variant="outline" disabled={!report || loading} />
+            <Button id="margin-report-refresh" variant="outline" onClick={run} disabled={loading}>
+              {loading ? t('common.refreshing', 'Refreshing…') : t('common.refresh', 'Refresh')}
+            </Button>
+          </>
+        }
+      />
       )}
 
       {hosted ? null : (
-      <div className="flex items-end gap-3 flex-wrap">
-        <div>
-          <Label className="block mb-1" htmlFor="margin-report-from">{t('common.from', 'From')}</Label>
-          <DatePicker id="margin-report-from" label={t('common.from', 'From')} placeholder={t('common.from', 'From')} clearable className="w-40" value={dateFromString(ownFrom)} onChange={(date) => setOwnFrom(dateToString(date))} />
-        </div>
-        <div>
-          <Label className="block mb-1" htmlFor="margin-report-to">{t('common.to', 'To')}</Label>
-          <DatePicker id="margin-report-to" label={t('common.to', 'To')} placeholder={t('common.to', 'To')} clearable className="w-40" value={dateFromString(ownTo)} onChange={(date) => setOwnTo(dateToString(date))} />
-        </div>
-        <Button id="margin-report-run" onClick={run} disabled={loading}>
-          {loading ? t('common.running', 'Running…') : t('common.runReport', 'Run report')}
-        </Button>
-      </div>
+        <ListCard className="mb-block">
+          <ListToolbarSurface>
+            <ListToolbarRow className="items-end">
+              <div>
+                <Label className="block mb-label" htmlFor="margin-report-from">{t('common.from', 'From')}</Label>
+                <DatePicker id="margin-report-from" label={t('common.from', 'From')} clearable className="w-40" value={dateFromString(ownFrom)} onChange={(date) => setOwnFrom(dateToString(date))} />
+              </div>
+              <div>
+                <Label className="block mb-label" htmlFor="margin-report-to">{t('common.to', 'To')}</Label>
+                <DatePicker id="margin-report-to" label={t('common.to', 'To')} clearable className="w-40" value={dateFromString(ownTo)} onChange={(date) => setOwnTo(dateToString(date))} />
+              </div>
+              <Button id="margin-report-run" onClick={run} disabled={loading}>
+                {loading ? t('common.running', 'Running…') : t('common.runReport', 'Run report')}
+              </Button>
+            </ListToolbarRow>
+          </ListToolbarSurface>
+        </ListCard>
       )}
 
       {report ? (
@@ -287,6 +252,6 @@ export function MarginReport({ hostedRange }: HostedReportProps = {}) {
       ) : (
         <p className="text-sm text-gray-500">{t('margin.empty', 'No sales-driven margin in this window.')}</p>
       )}
-    </div>
+    </ListPage>
   );
 }

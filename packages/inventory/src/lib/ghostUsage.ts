@@ -1,3 +1,6 @@
+import { mainStreamCommentSql } from '@alga-psa/shared/lib/commentAudience';
+import { reportMidnight } from '@alga-psa/reporting/lib/reportExecutionClock';
+import { exclusiveEndBound } from '@alga-psa/reporting/actions/reportRange';
 import type { Knex } from 'knex';
 import { sameCategoryOrStandardCopy } from '@alga-psa/shared/lib/ticketQuery/ticketQuerySchema';
 import { dedupeStandardCategoriesForFilter } from '@alga-psa/shared/lib/tickets/standardCategoryFilterOptions';
@@ -34,16 +37,17 @@ function isBareDate(value: string): boolean {
 }
 
 function applyClosedDateFilters(
+  tenant: string,
   query: Knex.QueryBuilder,
   filters: GhostUsageFilters,
 ): Knex.QueryBuilder {
   if (filters.closedFrom) {
-    query.andWhere('t.closed_at', '>=', filters.closedFrom);
+    query.andWhere('t.closed_at', '>=', reportMidnight(tenant, filters.closedFrom, filters.timeZone));
   }
 
   if (filters.closedTo) {
     if (isBareDate(filters.closedTo)) {
-      query.andWhereRaw("t.closed_at < (?::date + interval '1 day')", [filters.closedTo]);
+      query.andWhere('t.closed_at', '<', reportMidnight(tenant, exclusiveEndBound(filters.closedTo), filters.timeZone));
     } else {
       query.andWhere('t.closed_at', '<=', filters.closedTo);
     }
@@ -111,7 +115,7 @@ function baseClosedTicketQuery(
     });
 
   narrow?.(query, 't');
-  return applyClosedDateFilters(query, filters);
+  return applyClosedDateFilters(tenant, query, filters);
 }
 
 function baseHardwareScopedQuery(
@@ -350,6 +354,7 @@ export async function selectClassifiableCandidates(
   tenant: string,
   filters: GhostUsageFilters,
   limit: number,
+  narrow?: NarrowGhostTickets,
 ): Promise<string[]> {
   const cap = normalizeCap(limit, 0);
   if (cap === 0) {
@@ -357,7 +362,7 @@ export async function selectClassifiableCandidates(
   }
 
   const query = applyReviewAbsentPredicate(
-    applyMaterialPredicate(baseHardwareScopedQuery(trx, tenant, filters), trx, false),
+    applyMaterialPredicate(baseHardwareScopedQuery(trx, tenant, filters, narrow), trx, false),
     trx,
   )
     .select<{ ticket_id: string }[]>('t.ticket_id')
@@ -372,13 +377,14 @@ export async function buildGhostTicketInputs(
   trx: Db,
   tenant: string,
   ticketIds: string[],
+  narrow?: NarrowGhostTickets,
 ): Promise<GhostTicketInput[]> {
   const ids = nonEmptyIds(ticketIds);
   if (ids.length === 0) {
     return [];
   }
 
-  const tickets = await trx('tickets as t')
+  const ticketQuery = trx('tickets as t')
     .leftJoin('boards as b', function () {
       this.on('t.board_id', 'b.board_id')
         .andOn('t.tenant', 'b.tenant');
@@ -400,6 +406,8 @@ export async function buildGhostTicketInputs(
     ])
     .where({ 't.tenant': tenant })
     .whereIn('t.ticket_id', ids);
+  narrow?.(ticketQuery, 't');
+  const tickets = await ticketQuery;
 
   const comments = await trx('comments as c')
     .select<Array<{
@@ -414,7 +422,8 @@ export async function buildGhostTicketInputs(
       'c.markdown_content',
     ])
     .where({ 'c.tenant': tenant })
-    .whereIn('c.ticket_id', ids)
+    .whereIn('c.ticket_id', tickets.map((ticket) => ticket.ticket_id))
+    .whereRaw('?', [mainStreamCommentSql(trx, 'c')])
     .whereNotNull('c.markdown_content')
     .andWhereRaw("BTRIM(c.markdown_content) <> ''")
     .orderBy('c.created_at', 'desc');
@@ -497,15 +506,20 @@ export async function setGhostUsageReviewDisposition(
   userId: string,
   reviewId: string,
   disposition: GhostDisposition,
+  narrow?: NarrowGhostTickets,
 ): Promise<boolean> {
-  const count = await trx('ghost_usage_reviews')
-    .where({ tenant, review_id: reviewId })
-    .update({
-      disposition,
-      reviewed_by: userId,
-      reviewed_at: trx.fn.now(),
-      updated_at: trx.fn.now(),
-    });
+  const review = trx('ghost_usage_reviews').where({ tenant, review_id: reviewId });
+  if (narrow) {
+    const tickets = trx('tickets as t').where('t.tenant', tenant).select('t.ticket_id');
+    narrow(tickets, 't');
+    review.whereIn('ticket_id', tickets);
+  }
+  const count = await review.update({
+    disposition,
+    reviewed_by: userId,
+    reviewed_at: trx.fn.now(),
+    updated_at: trx.fn.now(),
+  });
 
   return Number(count) > 0;
 }

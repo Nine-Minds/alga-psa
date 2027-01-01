@@ -7,18 +7,25 @@ import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { EmptyState } from '@alga-psa/ui/components/EmptyState';
-import { Input } from '@alga-psa/ui/components/Input';
+import { ListCard } from '@alga-psa/ui/components/ListToolbar';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
 import {
   getErrorMessage,
   isActionMessageError,
   isActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { useFeatureFlag } from '@alga-psa/ui/hooks/useFeatureFlag';
 import { CheckOutDialog, type CheckOutConfirmPayload } from '@alga-psa/assets/components/checkouts/CheckOutDialog';
 import {
+  approveClientStockProductCheckout,
   checkOutClientStockProduct,
+  getClientStockPoolPendingRequests,
   getClientStockPools,
+  rejectClientStockProductCheckout,
   type ClientStockPoolItem,
+  type ClientStockPoolPendingRequest,
   type ClientStockPoolsResult,
   type StockPoolProductRole,
 } from '../actions/clientStockPoolActions';
@@ -43,6 +50,12 @@ export function ClientStockPoolsSection({ clientId }: ClientStockPoolsSectionPro
   const [data, setData] = useState<ClientStockPoolsResult | null>(null);
   const [permissionDenied, setPermissionDenied] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
+
+  const assetCheckoutFlag = useFeatureFlag('asset-checkout', { defaultValue: false });
+  // Loading and disabled both read as off, so gated UI never flickers in.
+  const assetCheckoutEnabled = !assetCheckoutFlag.loading && assetCheckoutFlag.enabled;
+  const [pendingRequests, setPendingRequests] = useState<ClientStockPoolPendingRequest[]>([]);
+  const [busyCheckoutId, setBusyCheckoutId] = useState<string | null>(null);
 
   const [activeItem, setActiveItem] = useState<ClientStockPoolItem | null>(null);
   const [quantityInput, setQuantityInput] = useState('1');
@@ -71,9 +84,67 @@ export function ClientStockPoolsSection({ clientId }: ClientStockPoolsSectionPro
     }
   }, [clientId, t]);
 
+  const loadPending = useCallback(async () => {
+    if (!assetCheckoutEnabled) {
+      setPendingRequests([]);
+      return;
+    }
+    try {
+      const result = await getClientStockPoolPendingRequests(clientId);
+      if (isActionMessageError(result) || isActionPermissionError(result)) {
+        setPendingRequests([]);
+        return;
+      }
+      setPendingRequests(result);
+    } catch {
+      setPendingRequests([]);
+    }
+  }, [clientId, assetCheckoutEnabled]);
+
   useEffect(() => {
     void loadPools();
   }, [loadPools]);
+
+  useEffect(() => {
+    void loadPending();
+  }, [loadPending]);
+
+  const pendingCountByPool = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const request of pendingRequests) {
+      const key = `${request.location_id}:${request.service_id}`;
+      counts.set(key, (counts.get(key) ?? 0) + request.quantity);
+    }
+    return counts;
+  }, [pendingRequests]);
+
+  const decideRequest = async (request: ClientStockPoolPendingRequest, decision: 'approve' | 'reject') => {
+    setBusyCheckoutId(request.checkout_id);
+    try {
+      const result =
+        decision === 'approve'
+          ? await approveClientStockProductCheckout(request.checkout_id)
+          : await rejectClientStockProductCheckout(request.checkout_id);
+      if (isActionMessageError(result) || isActionPermissionError(result)) {
+        toast.error(getErrorMessage(result));
+      } else {
+        toast.success(
+          decision === 'approve'
+            ? t('stockPools.pending.approved', 'Request approved.')
+            : t('stockPools.pending.rejected', 'Request rejected.'),
+        );
+      }
+    } catch (error) {
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : t('stockPools.pending.failed', 'Unable to update this request right now.'),
+      );
+    } finally {
+      setBusyCheckoutId(null);
+      await Promise.all([loadPools(), loadPending()]);
+    }
+  };
 
   const groupedItems = useMemo(() => {
     const groups: Record<StockPoolProductRole, ClientStockPoolItem[]> = {
@@ -192,7 +263,7 @@ export function ClientStockPoolsSection({ clientId }: ClientStockPoolsSectionPro
     return (
       <div
         id="client-stock-pools-error"
-        className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-4 flex items-center justify-between gap-3"
+        className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-tile flex items-center justify-between gap-toolbar"
       >
         <p className="text-sm text-[rgb(var(--color-text-700))]">{loadError}</p>
         <Button id="client-stock-pools-retry" variant="outline" size="sm" onClick={() => void loadPools()}>
@@ -217,6 +288,7 @@ export function ClientStockPoolsSection({ clientId }: ClientStockPoolsSectionPro
       {
         title: t('stockPools.columns.product', 'Product'),
         dataIndex: 'service_name',
+        kind: 'name',
         render: (_: unknown, rec: ClientStockPoolItem) => (
           <div className="min-w-0">
             <div className="font-medium text-[rgb(var(--color-text-900))]">
@@ -225,12 +297,26 @@ export function ClientStockPoolsSection({ clientId }: ClientStockPoolsSectionPro
             {rec.sku ? (
               <div className="text-xs text-[rgb(var(--color-text-500))]">{rec.sku}</div>
             ) : null}
+            {assetCheckoutEnabled && pendingCountByPool.get(`${rec.location_id}:${rec.service_id}`) ? (
+              <div
+                id={`client-stock-pool-pending-${rec.location_id}-${rec.service_id}`}
+                className="mt-1"
+              >
+                <Badge variant="warning" size="sm">
+                  {t('stockPools.pending.count', '{{count}} pending', {
+                    count: pendingCountByPool.get(`${rec.location_id}:${rec.service_id}`),
+                  })}
+                </Badge>
+              </div>
+            ) : null}
           </div>
         ),
       },
       {
         title: t('stockPools.columns.location', 'Location'),
         dataIndex: 'location_name',
+        kind: 'text',
+        keep: 2,
         render: (value: string) => (
           <span className="text-sm text-[rgb(var(--color-text-700))]">{value}</span>
         ),
@@ -238,6 +324,8 @@ export function ClientStockPoolsSection({ clientId }: ClientStockPoolsSectionPro
       {
         title: t('stockPools.columns.onHand', 'On hand'),
         dataIndex: 'quantity_on_hand',
+        kind: 'number',
+        keep: 1,
         headerClassName: 'text-right',
         cellClassName: 'text-right tabular-nums',
         render: (_: unknown, rec: ClientStockPoolItem) => (
@@ -256,6 +344,8 @@ export function ClientStockPoolsSection({ clientId }: ClientStockPoolsSectionPro
       {
         title: t('stockPools.columns.checkedOut', 'Checked out'),
         dataIndex: 'checked_out',
+        kind: 'number',
+        keep: 3,
         headerClassName: 'text-right',
         cellClassName: 'text-right tabular-nums',
         render: (_: unknown, rec: ClientStockPoolItem) =>
@@ -271,6 +361,8 @@ export function ClientStockPoolsSection({ clientId }: ClientStockPoolsSectionPro
       cols.push({
         title: t('common.actions', 'Actions'),
         dataIndex: 'service_id',
+        kind: 'actions',
+        keep: 'always',
         headerClassName: 'text-right',
         render: (_: unknown, rec: ClientStockPoolItem) => (
           <div className="flex justify-end">
@@ -292,16 +384,16 @@ export function ClientStockPoolsSection({ clientId }: ClientStockPoolsSectionPro
   };
 
   return (
-    <div
+    <ListCard
       id="client-stock-pools-section"
-      className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] overflow-hidden"
+      className="overflow-hidden border border-[rgb(var(--color-border-200))] shadow-none"
     >
-      <div className="flex items-center justify-between gap-3 px-6 py-4 border-b border-[rgb(var(--color-border-200))]">
+      <div className="flex items-center justify-between gap-toolbar px-tile-x py-list-row border-b border-[rgb(var(--color-border-200))]">
         <div>
           <h2 className="text-lg font-semibold text-[rgb(var(--color-text-900))]">
             {t('stockPools.title', 'Spare-stock pools')}
           </h2>
-          <p className="text-xs text-[rgb(var(--color-text-500))] mt-0.5">
+          <p className="text-xs text-[rgb(var(--color-text-500))] mt-title">
             {t(
               'stockPools.subtitle',
               'Accessories, consumables, and components held at this client’s stock locations.',
@@ -311,7 +403,7 @@ export function ClientStockPoolsSection({ clientId }: ClientStockPoolsSectionPro
       </div>
 
       {visibleRoles.length === 0 ? (
-        <div className="p-6">
+        <div className="p-card">
           <EmptyState
             title={t('stockPools.emptyTitle', 'No spare stock yet')}
             description={t(
@@ -326,7 +418,7 @@ export function ClientStockPoolsSection({ clientId }: ClientStockPoolsSectionPro
             const rows = groupedItems[role];
             return (
               <div key={role} id={`client-stock-pool-group-${role}`}>
-                <div className="flex items-center gap-2 px-6 py-3 bg-[rgb(var(--color-background))]">
+                <div className="flex items-center gap-toolbar px-tile-x py-tile-y bg-[rgb(var(--color-background))]">
                   <h3 className="text-sm font-semibold text-[rgb(var(--color-text-900))]">
                     {roleGroupHeading(role)}
                   </h3>
@@ -345,6 +437,72 @@ export function ClientStockPoolsSection({ clientId }: ClientStockPoolsSectionPro
           })}
         </div>
       )}
+
+      {assetCheckoutEnabled && pendingRequests.length > 0 ? (
+        <div
+          id="client-stock-pool-pending-requests"
+          className="border-t border-[rgb(var(--color-border-200))]"
+        >
+          <div className="px-tile-x py-tile-y bg-[rgb(var(--color-background))]">
+            <h3 className="text-sm font-semibold text-[rgb(var(--color-text-900))]">
+              {t('stockPools.pending.title', 'Pending requests')}
+            </h3>
+          </div>
+          <ul className="divide-y divide-[rgb(var(--color-border-200))]">
+            {pendingRequests.map((request) => {
+              const pool = (data.items).find(
+                (item) =>
+                  item.service_id === request.service_id && item.location_id === request.location_id,
+              );
+              return (
+                <li
+                  key={request.checkout_id}
+                  id={`client-stock-pool-request-${request.checkout_id}`}
+                  className="flex items-center justify-between gap-toolbar px-card-x py-list-row"
+                >
+                  <div className="min-w-0 text-sm">
+                    <div className="font-medium text-[rgb(var(--color-text-900))]">
+                      {t('stockPools.pending.summary', '{{product}} × {{quantity}}', {
+                        product: pool?.service_name || t('stock.unnamedProduct', 'Unnamed product'),
+                        quantity: request.quantity,
+                      })}
+                    </div>
+                    <div className="text-xs text-[rgb(var(--color-text-500))]">
+                      {t('stockPools.pending.requestedBy', 'Requested by {{name}} on {{date}}', {
+                        name: request.requester_name || t('common.emptyValue', '—'),
+                        date: request.requested_at
+                          ? new Date(request.requested_at).toLocaleDateString()
+                          : t('common.emptyValue', '—'),
+                      })}
+                    </div>
+                  </div>
+                  {data.canManageStock ? (
+                    <div className="flex gap-toolbar">
+                      <Button
+                        id={`client-stock-pool-approve-${request.checkout_id}`}
+                        size="sm"
+                        disabled={busyCheckoutId !== null}
+                        onClick={() => void decideRequest(request, 'approve')}
+                      >
+                        {t('stockPools.pending.approve', 'Approve')}
+                      </Button>
+                      <Button
+                        id={`client-stock-pool-reject-${request.checkout_id}`}
+                        variant="outline"
+                        size="sm"
+                        disabled={busyCheckoutId !== null}
+                        onClick={() => void decideRequest(request, 'reject')}
+                      >
+                        {t('stockPools.pending.reject', 'Reject')}
+                      </Button>
+                    </div>
+                  ) : null}
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ) : null}
 
       {activeItem ? (
         <CheckOutDialog
@@ -374,17 +532,16 @@ export function ClientStockPoolsSection({ clientId }: ClientStockPoolsSectionPro
             },
           )}
           extraFields={
-            <div className="space-y-1">
-              <Input
+            <div className="space-y-fact">
+              <NumericInput
                 id="client-stock-pool-quantity"
                 label={t('common.quantity', 'Quantity')}
-                type="number"
+                required
+                maxDecimals={0}
                 min={1}
                 max={activeItem.available}
-                step={1}
-                required
-                value={quantityInput}
-                onChange={(event) => setQuantityInput(event.target.value)}
+                value={textToNumber(quantityInput)}
+                onChange={(value) => setQuantityInput(numberToText(value))}
               />
               {!isQuantityValid ? (
                 <p
@@ -403,6 +560,6 @@ export function ClientStockPoolsSection({ clientId }: ClientStockPoolsSectionPro
           onConfirm={handleConfirm}
         />
       ) : null}
-    </div>
+    </ListCard>
   );
 }

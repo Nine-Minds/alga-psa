@@ -1,4 +1,5 @@
 import { getSecret } from '@/lib/utils/getSecret';
+import { resolvePostHogConnection } from '@alga-psa/core/posthogConnection';
 import {
   PostHogFeatureFlag,
   PostHogFlagListResponse,
@@ -7,7 +8,14 @@ import {
   UpdateFeatureFlagInput,
 } from './types';
 
-const POSTHOG_API_HOST = process.env.POSTHOG_API_HOST || 'https://us.posthog.com';
+/** The management API lives on PostHog's web app host, in the same cloud as the project. */
+function getApiHost(): string {
+  const host = process.env.POSTHOG_API_HOST || resolvePostHogConnection()?.uiHost;
+  if (!host) {
+    throw new Error('PostHog is not configured: POSTHOG_HOST is set without POSTHOG_KEY');
+  }
+  return host;
+}
 
 export const ENTRA_PHASE1_FLAG_DEFINITIONS = [
   {
@@ -33,7 +41,7 @@ async function getPostHogConfig(): Promise<{ apiKey: string; projectId: string }
 
 async function posthogFetch<T>(path: string, options: RequestInit = {}): Promise<T> {
   const { apiKey, projectId } = await getPostHogConfig();
-  const url = `${POSTHOG_API_HOST}/api/projects/${projectId}${path}`;
+  const url = `${getApiHost()}/api/projects/${projectId}${path}`;
 
   const response = await fetch(url, {
     ...options,

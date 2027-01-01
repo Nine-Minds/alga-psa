@@ -8,7 +8,9 @@
 import React, { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Button, Alert, AlertDescription, Card, CardContent, CardDescription, CardHeader, CardTitle, CustomSelect } from '@alga-psa/ui/components';
+import { Button, Alert, AlertDescription, CustomSelect } from '@alga-psa/ui/components';
+import { DrawerFooter } from '@alga-psa/ui/components/Drawer';
+import { SettingsRow, SettingsSection, SettingsSections } from '@alga-psa/ui/components/SettingsSection';
 import { Shield } from 'lucide-react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import type { PublicEmailProvider } from '@alga-psa/integrations/components/email/types';
@@ -253,7 +255,7 @@ export function GmailProviderForm({
         providerId,
       });
       if (!oauthResult.success) {
-        throw new Error('error' in oauthResult ? oauthResult.error : 'Failed to initiate OAuth');
+        throw new Error('error' in oauthResult ? oauthResult.error : t('gmailForm.oauth.initiateFailed', { defaultValue: 'Failed to initiate OAuth' }));
       }
       const { authUrl } = oauthResult;
 
@@ -272,7 +274,7 @@ export function GmailProviderForm({
   };
 
   return (
-    <form noValidate onSubmit={handleFormSubmit} className="space-y-6">
+    <form noValidate onSubmit={handleFormSubmit} className="space-y-block">
       {/* Header */}
       <Alert>
         <Shield className="h-4 w-4" />
@@ -285,8 +287,8 @@ export function GmailProviderForm({
       {hasAttemptedSubmit && Object.keys(form.formState.errors).length > 0 && (
         <Alert variant="destructive">
           <AlertDescription>
-            <p className="font-medium mb-2">{t('gmailForm.validation.requiredFieldsTitle')}</p>
-            <ul className="list-disc list-inside space-y-1">
+            <p className="font-medium mb-head">{t('gmailForm.validation.requiredFieldsTitle')}</p>
+            <ul className="list-disc list-inside space-y-fact">
               {form.formState.errors.providerName && <li>{t('gmailForm.validation.providerName')}</li>}
               {form.formState.errors.mailbox && <li>{t('gmailForm.validation.mailbox')}</li>}
             </ul>
@@ -303,8 +305,8 @@ export function GmailProviderForm({
       {setupWarnings.length > 0 && (
         <Alert variant="warning">
           <AlertDescription>
-            <p className="font-medium mb-2">{t('gmailForm.warnings.setupWarningsTitle')}</p>
-            <ul className="list-disc list-inside space-y-1">
+            <p className="font-medium mb-head">{t('gmailForm.warnings.setupWarningsTitle')}</p>
+            <ul className="list-disc list-inside space-y-fact">
               {setupWarnings.map((warning, idx) => (
                 <li key={idx}>{warning}</li>
               ))}
@@ -338,22 +340,19 @@ export function GmailProviderForm({
         </Alert>
       )}
 
-      <BasicConfigCard
-        form={form}
-        hasAttemptedSubmit={hasAttemptedSubmit}
-        title={t('gmailForm.basicConfig.title')}
-        description={t('gmailForm.basicConfig.description')}
-      />
+      <SettingsSections>
+        <BasicConfigCard
+          form={form}
+          hasAttemptedSubmit={hasAttemptedSubmit}
+          title={t('gmailForm.basicConfig.title')}
+          description={t('gmailForm.basicConfig.description')}
+        />
 
-      {/* Gmail Authentication */}
-      <Card>
-        <CardHeader>
-          <CardTitle>{t('gmailForm.authentication.title')}</CardTitle>
-          <CardDescription>
-            {t('gmailForm.authentication.description')}
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
+        {/* Gmail Authentication */}
+        <SettingsSection
+          title={t('gmailForm.authentication.title')}
+          description={t('gmailForm.authentication.description')}
+        >
           <OAuthSection
             oauthStatus={oauthStatus}
             onAuthorize={handleOAuthAuthorization}
@@ -369,50 +368,38 @@ export function GmailProviderForm({
               buttonSuccessText: t('gmailForm.authentication.buttonSuccess'),
             }}
           />
-        </CardContent>
-      </Card>
+        </SettingsSection>
 
-      <ProcessingSettingsCard
-        form={form}
-        title={t('gmailForm.processing.title')}
-        description={t('gmailForm.processing.description')}
-      />
+        <ProcessingSettingsCard
+          form={form}
+          title={t('gmailForm.processing.title')}
+          description={t('gmailForm.processing.description')}
+        />
 
-      {/* Ticket Defaults selection */}
-      <Card>
-        <CardHeader>
-          <CardTitle>{t('gmailForm.ticketDefaults.title')}</CardTitle>
-          <CardDescription>
-            {t('gmailForm.ticketDefaults.description')}
-            <Button
-              id="manage-defaults-link"
-              type="button"
-              variant="link"
-              className="ml-2 p-0 h-auto"
-              onClick={() => window.dispatchEvent(new CustomEvent('open-defaults-tab'))}
-            >
-              {t('gmailForm.ticketDefaults.manageDefaults')}
-            </Button>
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <CustomSelect
-            id="ee-gmail-inbound-defaults-select"
-            label={t('gmailForm.ticketDefaults.inboundDefaultsLabel')}
-            value={(form.watch('inboundTicketDefaultsId') as any) || ''}
-            onValueChange={(v) => form.setValue('inboundTicketDefaultsId', v || undefined)}
-            options={defaultsOptions}
-            placeholder={t('gmailForm.ticketDefaults.inboundDefaultsPlaceholder')}
-            allowClear
-          />
-          <div className="text-right">
-            <Button id="refresh-defaults-list" type="button" variant="outline" size="sm" onClick={() => window.dispatchEvent(new CustomEvent('inbound-defaults-updated'))}>
+        {/* Ticket Defaults selection */}
+        <SettingsSection
+          title={t('gmailForm.ticketDefaults.title')}
+          description={t('gmailForm.ticketDefaults.description')}
+        >
+          <SettingsRow>
+            <CustomSelect
+              id="ee-gmail-inbound-defaults-select"
+              label={t('gmailForm.ticketDefaults.inboundDefaultsLabel')}
+              value={(form.watch('inboundTicketDefaultsId') as any) || ''}
+              onValueChange={(v) => form.setValue('inboundTicketDefaultsId', v || undefined)}
+              options={defaultsOptions}
+              placeholder={t('gmailForm.ticketDefaults.inboundDefaultsPlaceholder')}
+              allowClear
+            />
+            <Button id="refresh-defaults-list" type="button" variant="outline" onClick={() => window.dispatchEvent(new CustomEvent('inbound-defaults-updated'))}>
               {t('gmailForm.ticketDefaults.refreshList')}
             </Button>
-          </div>
-        </CardContent>
-      </Card>
-
+            <Button id="manage-defaults-link" type="button" variant="link" onClick={() => window.dispatchEvent(new CustomEvent('open-defaults-tab'))}>
+              {t('gmailForm.ticketDefaults.manageDefaults')}
+            </Button>
+          </SettingsRow>
+        </SettingsSection>
+      </SettingsSections>
 
       {/* OAuth Warning */}
       {oauthStatus !== 'success' && (
@@ -427,7 +414,7 @@ export function GmailProviderForm({
       )}
 
       {/* Form Actions */}
-      <div className="flex items-center justify-end space-x-2">
+      <DrawerFooter>
         <Button id="gmail-cancel-btn" type="button" variant="outline" onClick={onCancel}>
           {t('gmailForm.buttons.cancel')}
         </Button>
@@ -441,7 +428,7 @@ export function GmailProviderForm({
         >
           {loading ? (
             <>
-              <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
+              <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-toolbar"></div>
               {t('gmailForm.buttons.settingUp')}
             </>
           ) : (
@@ -451,7 +438,7 @@ export function GmailProviderForm({
             </>
           )}
         </Button>
-      </div>
+      </DrawerFooter>
     </form>
   );
 }

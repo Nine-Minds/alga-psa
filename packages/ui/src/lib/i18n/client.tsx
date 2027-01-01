@@ -82,6 +82,10 @@ const BOOTSTRAP_LOADING_TEXT: Record<
     translations: 'Laddar översättningar...',
     languagePreferences: 'Laddar språkinställningar...',
   },
+  af: {
+    translations: 'Vertalings word gelaai...',
+    languagePreferences: 'Taalvoorkeure word gelaai...',
+  },
   // Mirrors scripts/generate-pseudo-locales.cjs; these two never reach a pack.
   xx: {
     translations: '⟦Ŀȯȧḓīƞɠ ŧřȧƞşŀȧŧīȯƞş...⟧',

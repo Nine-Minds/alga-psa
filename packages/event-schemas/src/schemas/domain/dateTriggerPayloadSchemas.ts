@@ -20,6 +20,18 @@ export const dateTriggerPayloadSchemas = {
   'payload.ContractRenewalDate.v1': z.object({ ...common, contractId, clientId, renewalMode: z.string().optional(), renewalCycleKey: z.string().optional() }).passthrough(),
   'payload.ContractEndDate.v1': z.object({ ...common, contractId, clientId, endDate: dateOnlySchema('Contract end date (YYYY-MM-DD)') }).passthrough(),
   'payload.AssetWarrantyEnd.v1': z.object({ ...common, assetId, warrantyEndDate: dateOnlySchema('Warranty end date (YYYY-MM-DD)') }).passthrough(),
+  // Two occurrences per license: `trigger` is 'reminder' (reminder-lead days before expiration) or
+  // 'expiration'. A workflow can branch on it. licenseId has no picker: the Run dialog has no license record source.
+  'payload.LicenseExpiration.v1': z.object({
+    ...common,
+    licenseId: z.string(),
+    licenseName: z.string(),
+    expirationDate: dateOnlySchema('License expiration date (YYYY-MM-DD)'),
+    trigger: z.enum(['reminder', 'expiration']),
+    reminderLeadDays: z.number().int().min(1).nullable(),
+    daysUntilExpiration: z.number().int().min(0),
+    seats: z.number().int().optional(),
+  }).passthrough(),
   // The open occurrence drives it: its id is unique per maintenance cycle, so a workflow can dedup
   // and later link a ticket back to the occurrence it was created for.
   'payload.AssetMaintenanceDue.v1': z.object({
@@ -31,6 +43,23 @@ export const dateTriggerPayloadSchemas = {
     assetName: z.string().optional(),
     maintenanceType: z.string().optional(),
     dueDate: dateOnlySchema('Maintenance due date (YYYY-MM-DD)'),
+  }).passthrough(),
+  // One occurrence per (open checkout, phase): `reminder` fires reminder_lead_days before the expected check-in
+  // date, `due` on it, `overdue` once the checkout is actually overdue (the tenant-local day after a date-only due date,
+  // or after a timed deadline). `dueDate` is always the expected check-in date; `occursOn` is the day this phase fires.
+  'payload.AssetCheckinDue.v1': z.object({
+    ...common,
+    checkoutId: z.string(),
+    phase: z.enum(['reminder', 'due', 'overdue']),
+    assetId: assetId.optional(),
+    itemKind: z.string().optional(),
+    itemId: z.string().optional(),
+    assetName: z.string().optional(),
+    holderKind: z.string().optional(),
+    holderId: z.string().optional(),
+    holderName: z.string().optional(),
+    daysUntilDue: z.number().int().nonnegative().optional(),
+    dueDate: dateOnlySchema('Expected check-in date in the tenant timezone (YYYY-MM-DD)'),
   }).passthrough(),
   // `ticket.due_date` carries everything a reminder step needs, like `ticket.status_age`. A recurring
   // schedule's occurrence is reported from its schedule before the generator creates the ticket (so an

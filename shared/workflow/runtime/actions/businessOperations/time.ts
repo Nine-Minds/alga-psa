@@ -5,6 +5,7 @@ import {
   uuidSchema,
   isoDateTimeSchema,
   withTenantTransaction,
+  workflowProvenance,
   requirePermission,
   writeRunAudit,
   throwActionError,
@@ -138,6 +139,7 @@ export function registerTimeActions(): void {
           trx: tx.trx,
           tenantId: tx.tenantId,
           actorUserId: tx.actorUserId,
+          workflow: workflowProvenance(ctx, tx),
           input: createInput,
         });
 
@@ -1287,6 +1289,7 @@ export function registerTimeActions(): void {
           trx: tx.trx,
           tenantId: tx.tenantId,
           actorUserId: tx.actorUserId,
+          workflow: workflowProvenance(ctx, tx),
           input: updateInput,
         });
 

@@ -1,14 +1,18 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
-import { Archive, ArrowLeft, FlaskConical, Layers3, type LucideIcon, MoreVertical, Shield, Sparkles, Users } from 'lucide-react';
+import { Archive, FlaskConical, Layers3, type LucideIcon, MoreVertical, Sparkles, Users } from 'lucide-react';
 import { Badge } from '@alga-psa/ui/components/Badge';
+import BackNav from '@alga-psa/ui/components/BackNav';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
+import { SettingsRow, SettingsSection, SettingsSections } from '@alga-psa/ui/components/SettingsSection';
 import ViewSwitcher, { type ViewSwitcherOption } from '@alga-psa/ui/components/ViewSwitcher';
 import { Input } from '@alga-psa/ui/components/Input';
-import { SearchInput } from '@alga-psa/ui/components/SearchInput';
+import { toggleFilter } from '@alga-psa/ui/components/ListFilters';
+import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
+import { useListController } from '@alga-psa/ui/hooks/useListController';
 import CustomSelect, { type SelectOption } from '@alga-psa/ui/components/CustomSelect';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Switch } from '@alga-psa/ui/components/Switch';
@@ -87,6 +91,7 @@ const TEMPLATE_SUMMARY_KEYS: Record<string, string> = {
   selected_clients: 'policyManagement.templateSummaries.selectedClients',
   same_team: 'policyManagement.templateSummaries.sameTeam',
   selected_boards: 'policyManagement.templateSummaries.selectedBoards',
+  same_visibility_group: 'policyManagement.templateSummaries.sameVisibilityGroup',
 };
 
 const CONSTRAINT_SUMMARY_KEYS: Record<string, string> = {
@@ -214,24 +219,22 @@ function OverviewMetricCard({
   subtitle: string;
 }) {
   return (
-    <Card className="border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))]">
-      <CardContent className="px-5 pb-5 pt-7">
-        <div className="flex items-start justify-between gap-4">
-          <div className="space-y-1">
-            <div className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[rgb(var(--color-text-500))]">
-              {title}
-            </div>
-            <div className="text-2xl font-semibold tracking-[-0.02em] text-[rgb(var(--color-text-900))]">
-              {value}
-            </div>
-            <p className="text-xs text-[rgb(var(--color-text-500))]">{subtitle}</p>
+    <div className="rounded-lg border border-[rgb(var(--color-border-200))] p-tile">
+      <div className="flex items-start justify-between gap-4">
+        <div className="space-y-1">
+          <div className="text-sm text-[rgb(var(--color-text-500))]">
+            {title}
           </div>
-          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-[rgb(var(--color-primary-100))] dark:bg-[rgb(var(--color-primary-400)/0.22)]">
-            <Icon className="h-5 w-5 text-[rgb(var(--color-primary-700))] dark:text-[rgb(var(--color-primary-800))]" />
+          <div className="text-2xl font-semibold text-[rgb(var(--color-text-900))]">
+            {value}
           </div>
+          <p className="text-xs text-[rgb(var(--color-text-500))]">{subtitle}</p>
         </div>
-      </CardContent>
-    </Card>
+        <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-[rgb(var(--color-primary-100))] dark:bg-[rgb(var(--color-primary-400)/0.22)]">
+          <Icon className="h-5 w-5 text-[rgb(var(--color-primary-700))] dark:text-[rgb(var(--color-primary-800))]" />
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -241,8 +244,13 @@ export default function PolicyManagement() {
   const summarizeRule = useMemo(() => makeSummarizeRule(t), [t]);
   const hasBundleLibrary = useTierFeature(TIER_FEATURES.ADVANCED_AUTHORIZATION_BUNDLES);
   const [entries, setEntries] = useState<AuthorizationBundleLibraryEntry[]>([]);
-  const [search, setSearch] = useState('');
-  const [includeArchived, setIncludeArchived] = useState(false);
+  const list = useListController({
+    id: 'authorization-bundles',
+    search: { placeholder: t('policyManagement.library.searchPlaceholder') },
+    filters: [toggleFilter({ key: 'showArchived', name: t('policyManagement.library.showArchived') })],
+    address: { prefix: 'policies.' },
+  });
+  const { search, values: { showArchived: includeArchived } } = list.query;
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [busyBundleId, setBusyBundleId] = useState<string | null>(null);
@@ -283,20 +291,9 @@ export default function PolicyManagement() {
   const [newBundleName, setNewBundleName] = useState('');
   const [newBundleDescription, setNewBundleDescription] = useState('');
   const [creatingBundle, setCreatingBundle] = useState(false);
-  const [currentPage, setCurrentPage] = useState(1);
-  const [pageSize, setPageSize] = useState(10);
   const [allUsers, setAllUsers] = useState<IUserWithRoles[]>([]);
   const [allTeams, setAllTeams] = useState<ITeam[]>([]);
   const [pickerDataLoaded, setPickerDataLoaded] = useState(false);
-
-  const handlePageSizeChange = (newPageSize: number) => {
-    setPageSize(newPageSize);
-    setCurrentPage(1);
-  };
-
-  useEffect(() => {
-    setCurrentPage(1);
-  }, [search, includeArchived]);
 
   useEffect(() => {
     if (!hasBundleLibrary) return;
@@ -406,6 +403,7 @@ export default function PolicyManagement() {
         ? 'simulator'
         : null;
 
+  const latestLoad = useRef(0);
   const fetchEntries = useCallback(async () => {
     if (!hasBundleLibrary) {
       setEntries([]);
@@ -413,6 +411,7 @@ export default function PolicyManagement() {
       return;
     }
 
+    const load = ++latestLoad.current;
     setLoading(true);
     setError(null);
     try {
@@ -420,11 +419,14 @@ export default function PolicyManagement() {
         search: search.trim() || undefined,
         includeArchived,
       });
+      // The search or the switch changed meanwhile; the newer load fills the list.
+      if (load !== latestLoad.current) return;
       setEntries(nextEntries);
     } catch (fetchError) {
+      if (load !== latestLoad.current) return;
       setError(fetchError instanceof Error ? fetchError.message : t('policyManagement.errors.loadBundles'));
     } finally {
-      setLoading(false);
+      if (load === latestLoad.current) setLoading(false);
     }
   }, [hasBundleLibrary, search, includeArchived, t]);
 
@@ -479,11 +481,7 @@ export default function PolicyManagement() {
   }, []);
 
   useEffect(() => {
-    const timeout = window.setTimeout(() => {
-      void fetchEntries();
-    }, 250);
-
-    return () => window.clearTimeout(timeout);
+    void fetchEntries();
   }, [fetchEntries]);
 
   useEffect(() => {
@@ -843,7 +841,8 @@ export default function PolicyManagement() {
       return;
     }
 
-    if (!useSyntheticRecord && !simulatorRecordId) {
+    // Service requests have no record to pick and cannot be simulated; the action says so.
+    if (!useSyntheticRecord && !simulatorRecordId && simulatorResourceType !== 'service_request_submission') {
       setError(t('policyManagement.errors.selectRecord'));
       return;
     }
@@ -876,6 +875,8 @@ export default function PolicyManagement() {
           synthetic_record_required: 'policyManagement.errors.simulator.syntheticRecordRequired',
           unsupported_ticket_client_principal_simulation:
             'policyManagement.errors.simulator.clientTicketNotSupported',
+          unsupported_service_request_simulation:
+            'policyManagement.errors.simulator.serviceRequestNotSupported',
         };
         const translationKey = simulatorErrorKey[result.error.code];
         setError(translationKey ? t(translationKey) : result.error.message);
@@ -929,7 +930,7 @@ export default function PolicyManagement() {
     {
       title: t('policyManagement.library.columns.bundle'),
       dataIndex: 'name',
-      width: '36%',
+      kind: 'name',
       render: (_, entry) => {
         const statusLabel = entry.status === 'active'
           ? t('policyManagement.library.statusLabels.active')
@@ -965,7 +966,8 @@ export default function PolicyManagement() {
     {
       title: t('policyManagement.library.columns.status'),
       dataIndex: 'status',
-      width: '12%',
+      kind: 'status',
+      keep: 1,
       render: (_, entry) => {
         const statusLabel = entry.status === 'active'
           ? t('policyManagement.library.statusLabels.active')
@@ -980,7 +982,8 @@ export default function PolicyManagement() {
     {
       title: t('policyManagement.library.columns.type'),
       dataIndex: 'isSystem',
-      width: '12%',
+      kind: 'status',
+      keep: 4,
       render: (_, entry) => (
         entry.isSystem
           ? t('policyManagement.library.typeLabels.system')
@@ -990,18 +993,21 @@ export default function PolicyManagement() {
     {
       title: t('policyManagement.library.columns.assignments'),
       dataIndex: 'assignmentCount',
-      width: '12%',
+      kind: 'number',
+      keep: 2,
     },
     {
       title: t('policyManagement.library.columns.updated'),
       dataIndex: 'updatedAt',
-      width: '20%',
+      kind: 'date',
+      keep: 3,
       render: (value) => formatDate(value as string),
     },
     {
       title: t('policyManagement.library.columns.actions'),
       dataIndex: 'bundleId',
-      width: '8%',
+      kind: 'actions',
+      keep: 'always',
       headerClassName: 'text-right',
       cellClassName: 'text-right',
       sortable: false,
@@ -1082,92 +1088,14 @@ export default function PolicyManagement() {
 
   if (!hasBundleLibrary) {
     return (
-      <Card className="border-dashed border-[rgb(var(--color-border-300))] bg-[rgb(var(--color-card))]">
-        <CardHeader>
-          <CardTitle>{t('policyManagement.upsell.title')}</CardTitle>
-          <CardDescription>
-            {t('policyManagement.upsell.description')}
-          </CardDescription>
-        </CardHeader>
-      </Card>
+      <SettingsSection title={t('policyManagement.upsell.title')} description={t('policyManagement.hero.subtitle')}>
+        <p className="text-sm text-muted-foreground">{t('policyManagement.upsell.description')}</p>
+      </SettingsSection>
     );
   }
 
   return (
-    <div className="mx-auto max-w-7xl space-y-8 pb-8">
-      {!selectedBundleId ? (
-        <>
-          <div className="overflow-hidden rounded-2xl bg-[linear-gradient(90deg,rgb(var(--color-primary-600)),rgb(var(--color-secondary-500)))] text-white shadow-[0_24px_48px_rgb(var(--color-primary-500)/0.18)]">
-            <div className="flex flex-col gap-8 p-7 lg:flex-row lg:items-center lg:justify-between lg:p-8">
-              <div className="flex items-start gap-4">
-                <div className="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-xl border border-white/20 bg-white/15">
-                  <Shield className="h-6 w-6 text-white" />
-                </div>
-                <div className="space-y-2">
-                  <div className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-white/90">
-                    {t('policyManagement.hero.badge')}
-                  </div>
-                  <div className="space-y-1">
-                    <h2 className="text-2xl font-semibold tracking-[-0.02em] text-white">{t('policyManagement.hero.title')}</h2>
-                    <p className="max-w-2xl text-sm text-white/85">
-                      {t('policyManagement.hero.subtitle')}
-                    </p>
-                  </div>
-                </div>
-              </div>
-              <div className="flex flex-wrap gap-3">
-                <Button
-                  id="authorization-bundle-create-button"
-                  size="sm"
-                  variant="outline"
-                  className="border-white/25 bg-white text-[rgb(var(--color-primary-700))] hover:bg-white/90 hover:text-[rgb(var(--color-primary-700))]"
-                  onClick={() => setIsCreateDialogOpen(true)}
-                >
-                  {t('policyManagement.hero.newBundle')}
-                </Button>
-                <Button
-                  id="authorization-bundle-seed-starters-button"
-                  size="sm"
-                  variant="outline"
-                  className="border-white/25 bg-transparent text-white hover:bg-white/10"
-                  onClick={() => void handleSeedStarters()}
-                  disabled={seeding}
-                >
-                  {seeding ? t('policyManagement.hero.addingStarters') : t('policyManagement.hero.addStarters')}
-                </Button>
-              </div>
-            </div>
-          </div>
-
-          <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-4">
-            <OverviewMetricCard
-              icon={Layers3}
-              title={t('policyManagement.metrics.activeBundles.title')}
-              value={activeCount}
-              subtitle={t('policyManagement.metrics.activeBundles.subtitle')}
-            />
-            <OverviewMetricCard
-              icon={Users}
-              title={t('policyManagement.metrics.activeAssignments.title')}
-              value={totalAssignments}
-              subtitle={t('policyManagement.metrics.activeAssignments.subtitle')}
-            />
-            <OverviewMetricCard
-              icon={Sparkles}
-              title={t('policyManagement.metrics.starterBundles.title')}
-              value={starterCount}
-              subtitle={t('policyManagement.metrics.starterBundles.subtitle')}
-            />
-            <OverviewMetricCard
-              icon={Archive}
-              title={t('policyManagement.metrics.archivedBundles.title')}
-              value={archivedCount}
-              subtitle={t('policyManagement.metrics.archivedBundles.subtitle')}
-            />
-          </div>
-        </>
-      ) : null}
-
+    <SettingsSections>
       {error ? (
         <Alert variant="destructive">
           <AlertDescription>{error}</AlertDescription>
@@ -1175,882 +1103,865 @@ export default function PolicyManagement() {
       ) : null}
 
       {!selectedBundleId ? (
-        <Card className="overflow-hidden rounded-2xl border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] card-elevated">
-        <CardHeader className="gap-5 bg-[rgb(var(--color-card))] pb-6">
-          <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-            <div className="space-y-1">
-              <div className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[rgb(var(--color-text-500))]">
-                {t('policyManagement.library.eyebrow')}
-              </div>
-              <CardTitle>{t('policyManagement.library.title')}</CardTitle>
-              <CardDescription>
-                {t('policyManagement.library.description')}
-              </CardDescription>
+        <>
+          <SettingsSection
+            title={t('policyManagement.hero.title')}
+            description={t('policyManagement.hero.subtitle')}
+          >
+            <div className="grid grid-cols-1 gap-field sm:grid-cols-2">
+              <OverviewMetricCard
+                icon={Layers3}
+                title={t('policyManagement.metrics.activeBundles.title')}
+                value={activeCount}
+                subtitle={t('policyManagement.metrics.activeBundles.subtitle')}
+              />
+              <OverviewMetricCard
+                icon={Users}
+                title={t('policyManagement.metrics.activeAssignments.title')}
+                value={totalAssignments}
+                subtitle={t('policyManagement.metrics.activeAssignments.subtitle')}
+              />
+              <OverviewMetricCard
+                icon={Sparkles}
+                title={t('policyManagement.metrics.starterBundles.title')}
+                value={starterCount}
+                subtitle={t('policyManagement.metrics.starterBundles.subtitle')}
+              />
+              <OverviewMetricCard
+                icon={Archive}
+                title={t('policyManagement.metrics.archivedBundles.title')}
+                value={archivedCount}
+                subtitle={t('policyManagement.metrics.archivedBundles.subtitle')}
+              />
             </div>
-            <div className="flex flex-wrap items-center gap-3">
-              <div className="relative w-full min-w-[320px] max-w-md">
-                <SearchInput
-                  id="authorization-bundle-search-input"
-                  className="w-full h-9 text-sm"
-                  placeholder={t('policyManagement.library.searchPlaceholder')}
-                  value={search}
-                  onChange={(event) => setSearch(event.target.value)}
-                  onClear={() => setSearch('')}
-                />
-              </div>
-                <Switch
-                  id="authorization-bundle-toggle-archived-button"
-                  checked={includeArchived}
-                  onCheckedChange={setIncludeArchived}
-                  label={t('policyManagement.library.showArchived')}
-                />
-            </div>
-          </div>
-        </CardHeader>
-        <CardContent className="p-0">
-          {loading && entries.length === 0 ? (
-            <div className="px-6 py-10 text-center text-sm text-muted-foreground">
-              {t('policyManagement.library.loading')}
-            </div>
-          ) : entries.length === 0 ? (
-            <div className="px-6 py-10 text-center text-sm text-muted-foreground">
-              {t('policyManagement.library.empty')}
-            </div>
-          ) : (
-            <DataTable
-              id="authorization-bundles-table"
-              data={entries}
-              columns={policyColumns}
-              pagination={true}
-              currentPage={currentPage}
-              onPageChange={setCurrentPage}
-              pageSize={pageSize}
-              onItemsPerPageChange={handlePageSizeChange}
-              onRowClick={(entry) => openWorkspace(entry.bundleId, 'editor')}
-            />
-          )}
-        </CardContent>
-        </Card>
+          </SettingsSection>
+
+          <SettingsSection
+            wide
+            title={t('policyManagement.library.title')}
+            description={t('policyManagement.library.description')}
+          >
+            <ListFilterToolbar controller={list} />
+            {loading && entries.length === 0 ? (
+              <p className="text-sm text-muted-foreground">
+                {t('policyManagement.library.loading')}
+              </p>
+            ) : entries.length === 0 ? (
+              <p className="text-sm text-muted-foreground">
+                {t('policyManagement.library.empty')}
+              </p>
+            ) : (
+              <DataTable
+                id="authorization-bundles-table"
+                data={entries}
+                columns={policyColumns}
+                pagination={true}
+                {...list.paging}
+                onRowClick={(entry) => openWorkspace(entry.bundleId, 'editor')}
+              />
+            )}
+            <SettingsRow>
+              <CreateButton id="authorization-bundle-create-button" onClick={() => setIsCreateDialogOpen(true)} label={t('policyManagement.hero.newBundle')} />
+              <Button
+                id="authorization-bundle-seed-starters-button"
+                variant="outline"
+                onClick={() => void handleSeedStarters()}
+                disabled={seeding}
+              >
+                {seeding ? t('policyManagement.hero.addingStarters') : t('policyManagement.hero.addStarters')}
+              </Button>
+            </SettingsRow>
+          </SettingsSection>
+        </>
       ) : null}
 
       {selectedBundleId ? (
-        <Card className="overflow-hidden rounded-2xl border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] shadow-[0_12px_28px_rgb(var(--color-primary-500)/0.08)]">
-          <CardHeader className="gap-6 border-b border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] pb-6">
-            <div className="flex flex-col gap-4">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <Button
-                  id="authorization-bundle-close-workspace-button"
-                  size="sm"
-                  variant="outline"
-                  className="gap-2"
-                  onClick={() => closeWorkspace()}
-                >
-                  <ArrowLeft className="h-4 w-4" />
-                  {t('policyManagement.workspace.backToLibrary')}
-                </Button>
-                <div className="text-xs text-[rgb(var(--color-text-500))]">
-                  {selectedBundleEntry ? (
-                    <>{t('policyManagement.workspace.updatedWithAssignments', { date: formatDate(selectedBundleEntry.updatedAt), count: selectedBundleEntry.assignmentCount })}</>
+        <SettingsSection
+          wide
+          title={(
+            <span className="flex flex-wrap items-center gap-2">
+              <BackNav
+                id="authorization-bundle-close-workspace-button"
+                onBack={() => closeWorkspace()}
+                backTo="authorizationBundles"
+              />
+              {selectedBundleEntry?.name ?? editorData?.bundle.name ?? t('policyManagement.workspace.fallbackBundleName')}
+              {selectedBundleEntry ? (
+                <Badge variant={selectedBundleEntry.status === 'active' ? 'default' : 'secondary'}>
+                  {selectedBundleEntry.status === 'active'
+                    ? t('policyManagement.library.statusLabels.active')
+                    : t('policyManagement.library.statusLabels.archived')}
+                </Badge>
+              ) : null}
+              {selectedBundleEntry?.isSystem ? <Badge variant="outline">{t('policyManagement.library.badges.starter')}</Badge> : null}
+            </span>
+          )}
+          description={(
+            <>
+              {selectedBundleEntry?.description || t('policyManagement.workspace.fallbackDescription')}
+              {selectedBundleEntry ? (
+                <span className="block text-xs">
+                  {t('policyManagement.workspace.updatedWithAssignments', { date: formatDate(selectedBundleEntry.updatedAt), count: selectedBundleEntry.assignmentCount })}
+                </span>
+              ) : null}
+            </>
+          )}
+          actions={(
+            <ViewSwitcher
+              currentView={activeWorkspacePanel ?? 'editor'}
+              options={workspaceViewOptions}
+              onChange={(view) => openWorkspace(selectedBundleId, view)}
+              aria-label={t('policyManagement.workspace.eyebrow')}
+            />
+          )}
+        >
+          {activeWorkspacePanel === 'editor' ? (
+            <div className="space-y-field">
+              <div className="flex flex-wrap items-start justify-between gap-4 rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] p-tile dark:bg-[rgb(var(--color-border-50))]">
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2 text-sm font-medium text-[rgb(var(--color-text-900))]">
+                    <Sparkles className="h-4 w-4 text-[rgb(var(--color-primary-600))]" />
+                    {t('policyManagement.editor.header')}
+                  </div>
+                  {editorData ? (
+                    <p className="text-sm text-muted-foreground">
+                      {editorHasPublishableDraft ? (
+                        <>
+                          {t('policyManagement.editor.editingDraftPrefix')}<span className="font-medium text-foreground">{editorData.bundle.name}</span>{t('policyManagement.editor.editingDraftSuffix')}
+                        </>
+                      ) : (
+                        <>
+                          {t('policyManagement.editor.viewingPublishedPrefix')}<span className="font-medium text-foreground">{editorData.bundle.name}</span>{t('policyManagement.editor.viewingPublishedSuffix')}
+                        </>
+                      )}
+                    </p>
                   ) : null}
                 </div>
-              </div>
-
-              <div className="flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
-                <div className="space-y-2">
-                  <div className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[rgb(var(--color-text-500))]">
-                    {t('policyManagement.workspace.eyebrow')}
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <CardTitle>{selectedBundleEntry?.name ?? editorData?.bundle.name ?? t('policyManagement.workspace.fallbackBundleName')}</CardTitle>
-                    {selectedBundleEntry ? (
-                      <Badge variant={selectedBundleEntry.status === 'active' ? 'default' : 'secondary'}>
-                        {selectedBundleEntry.status === 'active'
-                          ? t('policyManagement.library.statusLabels.active')
-                          : t('policyManagement.library.statusLabels.archived')}
-                      </Badge>
-                    ) : null}
-                    {selectedBundleEntry?.isSystem ? <Badge variant="outline">{t('policyManagement.library.badges.starter')}</Badge> : null}
-                  </div>
-                  <CardDescription>
-                    {selectedBundleEntry?.description || t('policyManagement.workspace.fallbackDescription')}
-                  </CardDescription>
-                </div>
-                <ViewSwitcher
-                  currentView={activeWorkspacePanel ?? 'editor'}
-                  options={workspaceViewOptions}
-                  onChange={(view) => openWorkspace(selectedBundleId, view)}
-                  aria-label={t('policyManagement.workspace.eyebrow')}
-                />
-              </div>
-            </div>
-          </CardHeader>
-          <CardContent className="space-y-8 p-6 lg:p-8">
-            {activeWorkspacePanel === 'editor' ? (
-              <div className="space-y-4">
-                <div className="flex flex-wrap items-start justify-between gap-4 rounded-2xl border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] p-5 dark:bg-[rgb(var(--color-border-50))]">
-                  <div className="space-y-1">
-                    <div className="flex items-center gap-2 text-sm font-medium text-[rgb(var(--color-text-900))]">
-                      <Sparkles className="h-4 w-4 text-[rgb(var(--color-primary-600))]" />
-                      {t('policyManagement.editor.header')}
-                    </div>
-                    {editorData ? (
-                      <p className="text-sm text-muted-foreground">
-                        {editorHasPublishableDraft ? (
-                          <>
-                            {t('policyManagement.editor.editingDraftPrefix')}<span className="font-medium text-foreground">{editorData.bundle.name}</span>{t('policyManagement.editor.editingDraftSuffix')}
-                          </>
-                        ) : (
-                          <>
-                            {t('policyManagement.editor.viewingPublishedPrefix')}<span className="font-medium text-foreground">{editorData.bundle.name}</span>{t('policyManagement.editor.viewingPublishedSuffix')}
-                          </>
-                        )}
-                      </p>
-                    ) : null}
-                  </div>
-                  {editorHasPublishableDraft ? (
-                    <Button
-                      id="authorization-bundle-publish-draft-button"
-                      size="sm"
-                      onClick={() => void handlePublishDraft()}
-                      disabled={!editorData || editorLoading || publishingBundleId === editorData?.bundle.bundleId}
-                    >
-                      {publishingBundleId === editorData?.bundle.bundleId ? t('policyManagement.editor.publishing') : t('policyManagement.editor.publishDraft')}
-                    </Button>
-                  ) : (
-                    <Badge variant="outline">{t('policyManagement.editor.publishedBadge')}</Badge>
-                  )}
-                </div>
-
-                {editorLoading || !editorData ? (
-                  <div className="text-sm text-muted-foreground">{t('policyManagement.editor.loading')}</div>
+                {editorHasPublishableDraft ? (
+                  <Button
+                    id="authorization-bundle-publish-draft-button"
+                    onClick={() => void handlePublishDraft()}
+                    disabled={!editorData || editorLoading || publishingBundleId === editorData?.bundle.bundleId}
+                  >
+                    {publishingBundleId === editorData?.bundle.bundleId ? t('policyManagement.editor.publishing') : t('policyManagement.editor.publishDraft')}
+                  </Button>
                 ) : (
-                  <div className="space-y-4">
-                    <div className="rounded-2xl border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] p-5 text-sm leading-6 text-muted-foreground dark:bg-[rgb(var(--color-border-50))]">
-                      {t('policyManagement.editor.revisionSummary', { summary: editorData.revisionChangeSummary })}
-                    </div>
+                  <Badge variant="outline">{t('policyManagement.editor.publishedBadge')}</Badge>
+                )}
+              </div>
 
-                    <div
-                      id="authorization-bundle-baseline-panel"
-                      className="space-y-3 rounded-2xl border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] p-5 dark:bg-[rgb(var(--color-border-50))]"
-                    >
-                      <div className="flex flex-wrap items-center justify-between gap-3">
-                        <div className="space-y-1">
-                          <div className="text-sm font-medium text-[rgb(var(--color-text-900))]">
-                            {t('policyManagement.editor.baseline.title')}
-                          </div>
-                          <p className="text-sm text-muted-foreground">{t('policyManagement.editor.baseline.explanation')}</p>
+              {editorLoading || !editorData ? (
+                <div className="text-sm text-muted-foreground">{t('policyManagement.editor.loading')}</div>
+              ) : (
+                <div className="space-y-field">
+                  <div className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] p-tile text-sm leading-6 text-muted-foreground dark:bg-[rgb(var(--color-border-50))]">
+                    {t('policyManagement.editor.revisionSummary', { summary: editorData.revisionChangeSummary })}
+                  </div>
+
+                  <div
+                    id="authorization-bundle-baseline-panel"
+                    className="space-y-3 rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] p-tile dark:bg-[rgb(var(--color-border-50))]"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div className="space-y-1">
+                        <div className="text-sm font-medium text-[rgb(var(--color-text-900))]">
+                          {t('policyManagement.editor.baseline.title')}
                         </div>
-                        {editorHasPublishableDraft ? (
-                          <Switch
-                            id="authorization-bundle-baseline-closed"
-                            checked={editorData.draftBaseline === 'closed'}
-                            disabled={baselineSaving || editorLoading}
-                            onCheckedChange={(checked) => void handleSetBaseline(checked ? 'closed' : 'open')}
-                            label={t('policyManagement.editor.baseline.closedToggle')}
-                          />
+                        <p className="text-sm text-muted-foreground">{t('policyManagement.editor.baseline.explanation')}</p>
+                      </div>
+                      {editorHasPublishableDraft ? (
+                        <Switch
+                          id="authorization-bundle-baseline-closed"
+                          checked={editorData.draftBaseline === 'closed'}
+                          disabled={baselineSaving || editorLoading}
+                          onCheckedChange={(checked) => void handleSetBaseline(checked ? 'closed' : 'open')}
+                          label={t('policyManagement.editor.baseline.closedToggle')}
+                        />
+                      ) : (
+                        <Badge variant={editorData.draftBaseline === 'closed' ? 'warning' : 'outline'}>
+                          {editorData.draftBaseline === 'closed'
+                            ? t('policyManagement.library.badges.closed')
+                            : t('policyManagement.editor.baseline.openBadge')}
+                        </Badge>
+                      )}
+                    </div>
+                    {editorData.draftBaseline === 'closed' ? (
+                      <div id="authorization-bundle-closed-denial-preview" className="space-y-2 text-sm">
+                        <div className="font-medium text-[rgb(var(--color-text-900))]">
+                          {t('policyManagement.editor.baseline.previewTitle')}
+                        </div>
+                        {editorData.closedDenialPreview.entries.length === 0 ? (
+                          <p className="text-muted-foreground">{t('policyManagement.editor.baseline.previewNothing')}</p>
                         ) : (
-                          <Badge variant={editorData.draftBaseline === 'closed' ? 'warning' : 'outline'}>
-                            {editorData.draftBaseline === 'closed'
-                              ? t('policyManagement.library.badges.closed')
-                              : t('policyManagement.editor.baseline.openBadge')}
-                          </Badge>
+                          <>
+                            <p className="text-muted-foreground">{t('policyManagement.editor.baseline.previewIntro')}</p>
+                            <ul className="space-y-1">
+                              {editorData.closedDenialPreview.entries.map((entry) => (
+                                <li
+                                  key={entry.resourceType}
+                                  id={`authorization-bundle-closed-denial-${entry.resourceType}`}
+                                  className="flex flex-wrap items-center gap-2"
+                                >
+                                  <span className="font-medium">
+                                    {t(`policyManagement.resourceTypes.${entry.resourceType}`, {
+                                      defaultValue: buildResourceSections([entry.resourceType])[0].fallbackLabel,
+                                    })}
+                                  </span>
+                                  <span className="text-muted-foreground">
+                                    {entry.fullyDenied
+                                      ? t('policyManagement.editor.baseline.deniedAll')
+                                      : t('policyManagement.editor.baseline.deniedActions', {
+                                          actions: entry.deniedActions
+                                            .map((action) => t(`policyManagement.actions.${action}`, { defaultValue: action }))
+                                            .join(', '),
+                                        })}
+                                  </span>
+                                </li>
+                              ))}
+                            </ul>
+                          </>
                         )}
                       </div>
-                      {editorData.draftBaseline === 'closed' ? (
-                        <div id="authorization-bundle-closed-denial-preview" className="space-y-2 text-sm">
-                          <div className="font-medium text-[rgb(var(--color-text-900))]">
-                            {t('policyManagement.editor.baseline.previewTitle')}
+                    ) : null}
+                  </div>
+
+                  {resourceSections.map((section) => {
+                    const sectionLabel = t(section.labelKey, { defaultValue: section.fallbackLabel });
+                    const sectionRules = editorData.rules.filter(
+                      (rule) => rule.resourceType === section.resourceType
+                    );
+                    const draft = ruleDrafts[section.resourceType] ?? buildEmptyRuleDraft(editorData);
+                    const constraintOptions: SelectOption[] = [
+                      { value: '', label: t('policyManagement.editor.ruleForm.constraintNone') },
+                      ...editorData.availableConstraints.map((constraint) => ({
+                        value: constraint,
+                        label: constraint,
+                      })),
+                    ];
+                    const templateOptions: SelectOption[] = editorData.availableTemplates.map((template) => ({
+                      value: template,
+                      label: template,
+                    }));
+                    const boardOptions: SelectOption[] = editorData.availableBoards.map((board) => ({
+                      value: board.board_id,
+                      label: board.board_name,
+                      is_inactive: board.is_inactive,
+                    }));
+                    const editingExistingRule = Boolean(draft.ruleId);
+                    const revisionTypeLabel = editorHasPublishableDraft
+                      ? t('policyManagement.editor.revisionType.draft')
+                      : t('policyManagement.editor.revisionType.published');
+                    const ruleCountLabel = t('policyManagement.editor.ruleCount', { count: sectionRules.length, revisionType: revisionTypeLabel });
+                    const emptyRulesLabel = t('policyManagement.editor.emptyRules', { revisionType: revisionTypeLabel, resource: sectionLabel.toLowerCase() });
+                    const ruleFormTitle = editorHasPublishableDraft
+                      ? editingExistingRule
+                        ? t('policyManagement.editor.ruleForm.editDraftTitle')
+                        : t('policyManagement.editor.ruleForm.addDraftTitle')
+                      : editingExistingRule
+                        ? t('policyManagement.editor.ruleForm.editPublishedTitle')
+                        : t('policyManagement.editor.ruleForm.createDraftTitle');
+                    const ruleFormHelper = !editorHasPublishableDraft
+                      ? editingExistingRule
+                        ? t('policyManagement.editor.ruleForm.helperEditPublished')
+                        : t('policyManagement.editor.ruleForm.helperCreateDraft')
+                      : null;
+                    const saveRuleLabel = editorHasPublishableDraft
+                      ? editingExistingRule
+                        ? t('policyManagement.editor.ruleForm.saveDraftRule')
+                        : t('policyManagement.editor.ruleForm.addDraftRule')
+                      : editingExistingRule
+                        ? t('policyManagement.editor.ruleForm.saveAsDraftChange')
+                        : t('policyManagement.editor.ruleForm.createDraftRule');
+                    const removeRuleLabel = editorHasPublishableDraft
+                      ? t('policyManagement.editor.rule.remove')
+                      : t('policyManagement.editor.rule.removeAsDraft');
+                    const removeRuleTitle = editorHasPublishableDraft
+                      ? t('policyManagement.editor.rule.removeDraftTooltip')
+                      : t('policyManagement.editor.rule.removePublishedTooltip');
+
+                    return (
+                      <div key={section.resourceType} className="space-y-field rounded-lg border border-[rgb(var(--color-border-200))] p-tile">
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="space-y-title">
+                            <h4 className="font-semibold leading-5">{sectionLabel}</h4>
+                            <p className="text-sm text-muted-foreground">{emptyRulesLabel}</p>
                           </div>
-                          {editorData.closedDenialPreview.entries.length === 0 ? (
-                            <p className="text-muted-foreground">{t('policyManagement.editor.baseline.previewNothing')}</p>
+                          <Badge variant="outline">{ruleCountLabel}</Badge>
+                        </div>
+                        <div className="space-y-3">
+                          {sectionRules.length === 0 ? (
+                            <div className="rounded-lg border border-dashed border-[rgb(var(--color-border-300))] p-tile text-sm text-muted-foreground">
+                              {emptyRulesLabel}
+                            </div>
                           ) : (
-                            <>
-                              <p className="text-muted-foreground">{t('policyManagement.editor.baseline.previewIntro')}</p>
-                              <ul className="space-y-1">
-                                {editorData.closedDenialPreview.entries.map((entry) => (
-                                  <li
-                                    key={entry.resourceType}
-                                    id={`authorization-bundle-closed-denial-${entry.resourceType}`}
-                                    className="flex flex-wrap items-center gap-2"
-                                  >
-                                    <span className="font-medium">
-                                      {t(`policyManagement.resourceTypes.${entry.resourceType}`, {
-                                        defaultValue: buildResourceSections([entry.resourceType])[0].fallbackLabel,
-                                      })}
-                                    </span>
-                                    <span className="text-muted-foreground">
-                                      {entry.fullyDenied
-                                        ? t('policyManagement.editor.baseline.deniedAll')
-                                        : t('policyManagement.editor.baseline.deniedActions', {
-                                            actions: entry.deniedActions
-                                              .map((action) => t(`policyManagement.actions.${action}`, { defaultValue: action }))
-                                              .join(', '),
-                                          })}
-                                    </span>
-                                  </li>
-                                ))}
-                              </ul>
-                            </>
+                            sectionRules.map((rule) => (
+                              <div
+                                key={rule.ruleId}
+                                className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] p-tile dark:bg-[rgb(var(--color-border-50))]"
+                              >
+                                <div className="flex flex-wrap items-start justify-between gap-3">
+                                  <div className="min-w-0 flex-1 space-y-3">
+                                    <div className="flex flex-wrap items-center gap-2">
+                                      <Badge variant="outline">{rule.action}</Badge>
+                                      <Badge variant="secondary">{rule.templateKey}</Badge>
+                                      {rule.constraintKey ? (
+                                        <Badge variant="outline">{rule.constraintKey}</Badge>
+                                      ) : null}
+                                    </div>
+                                    <div className="text-sm text-[rgb(var(--color-text-700))]">
+                                      {summarizeRule(rule)}
+                                    </div>
+                                    {rule.selectedClientIds.length > 0 ? (
+                                      <div className="space-y-1">
+                                        <div className="text-xs font-medium text-[rgb(var(--color-text-500))]">{t('policyManagement.editor.rule.selectedClientScopes')}</div>
+                                        <div className="flex flex-wrap gap-2">
+                                          {renderNamedIds(rule.selectedClientIds, 'client').map((clientName) => (
+                                            <span key={clientName} className="rounded-full border border-[rgb(var(--color-primary-200))] bg-[rgb(var(--color-primary-50))] px-3 py-1 text-xs text-[rgb(var(--color-primary-700))] dark:bg-[rgb(var(--color-primary-400)/0.18)]">
+                                              {clientName}
+                                            </span>
+                                          ))}
+                                        </div>
+                                      </div>
+                                    ) : null}
+                                    {rule.selectedBoardIds.length > 0 ? (
+                                      <div className="space-y-1">
+                                        <div className="text-xs font-medium text-[rgb(var(--color-text-500))]">{t('policyManagement.editor.rule.selectedBoardScopes')}</div>
+                                        <div className="flex flex-wrap gap-2">
+                                          {renderNamedIds(rule.selectedBoardIds, 'board').map((boardName) => (
+                                            <span key={boardName} className="rounded-full border border-[rgb(var(--color-primary-200))] bg-[rgb(var(--color-primary-50))] px-3 py-1 text-xs text-[rgb(var(--color-primary-700))] dark:bg-[rgb(var(--color-primary-400)/0.18)]">
+                                              {boardName}
+                                            </span>
+                                          ))}
+                                        </div>
+                                      </div>
+                                    ) : null}
+                                    {rule.redactedFields.length > 0 ? (
+                                      <div className="space-y-1">
+                                        <div className="text-xs font-medium text-[rgb(var(--color-text-500))]">{t('policyManagement.editor.rule.redactedFields')}</div>
+                                        <div className="flex flex-wrap gap-2">
+                                          {rule.redactedFields.map((field) => (
+                                            <span key={field} className="rounded-full border border-[rgb(var(--color-accent-200))] bg-[rgb(var(--color-accent-50))] px-3 py-1 text-xs text-[rgb(var(--color-accent-900))] dark:text-[rgb(var(--color-accent-700))]">
+                                              {field}
+                                            </span>
+                                          ))}
+                                        </div>
+                                      </div>
+                                    ) : null}
+                                  </div>
+                                  <div className="flex gap-2">
+                                    <Button
+                                      id={`authorization-bundle-edit-rule-${rule.ruleId}`}
+                                      size="sm"
+                                      variant="outline"
+                                      onClick={() => handleEditRule(section.resourceType, rule)}
+                                    >
+                                      {t('policyManagement.editor.rule.edit')}
+                                    </Button>
+                                    <Button
+                                      id={`authorization-bundle-delete-rule-${rule.ruleId}`}
+                                      size="sm"
+                                      variant="outline"
+                                      title={removeRuleTitle}
+                                      onClick={() => void handleDeleteRule(section.resourceType, rule.ruleId)}
+                                    >
+                                      {removeRuleLabel}
+                                    </Button>
+                                  </div>
+                                </div>
+                              </div>
+                            ))
                           )}
                         </div>
-                      ) : null}
-                    </div>
 
-                    {resourceSections.map((section) => {
-                      const sectionLabel = t(section.labelKey, { defaultValue: section.fallbackLabel });
-                      const sectionRules = editorData.rules.filter(
-                        (rule) => rule.resourceType === section.resourceType
-                      );
-                      const draft = ruleDrafts[section.resourceType] ?? buildEmptyRuleDraft(editorData);
-                      const constraintOptions: SelectOption[] = [
-                        { value: '', label: t('policyManagement.editor.ruleForm.constraintNone') },
-                        ...editorData.availableConstraints.map((constraint) => ({
-                          value: constraint,
-                          label: constraint,
-                        })),
-                      ];
-                      const templateOptions: SelectOption[] = editorData.availableTemplates.map((template) => ({
-                        value: template,
-                        label: template,
-                      }));
-                      const boardOptions: SelectOption[] = editorData.availableBoards.map((board) => ({
-                        value: board.board_id,
-                        label: board.board_name,
-                        is_inactive: board.is_inactive,
-                      }));
-                      const editingExistingRule = Boolean(draft.ruleId);
-                      const revisionTypeLabel = editorHasPublishableDraft
-                        ? t('policyManagement.editor.revisionType.draft')
-                        : t('policyManagement.editor.revisionType.published');
-                      const ruleCountLabel = t('policyManagement.editor.ruleCount', { count: sectionRules.length, revisionType: revisionTypeLabel });
-                      const emptyRulesLabel = t('policyManagement.editor.emptyRules', { revisionType: revisionTypeLabel, resource: sectionLabel.toLowerCase() });
-                      const ruleFormTitle = editorHasPublishableDraft
-                        ? editingExistingRule
-                          ? t('policyManagement.editor.ruleForm.editDraftTitle')
-                          : t('policyManagement.editor.ruleForm.addDraftTitle')
-                        : editingExistingRule
-                          ? t('policyManagement.editor.ruleForm.editPublishedTitle')
-                          : t('policyManagement.editor.ruleForm.createDraftTitle');
-                      const ruleFormHelper = !editorHasPublishableDraft
-                        ? editingExistingRule
-                          ? t('policyManagement.editor.ruleForm.helperEditPublished')
-                          : t('policyManagement.editor.ruleForm.helperCreateDraft')
-                        : null;
-                      const saveRuleLabel = editorHasPublishableDraft
-                        ? editingExistingRule
-                          ? t('policyManagement.editor.ruleForm.saveDraftRule')
-                          : t('policyManagement.editor.ruleForm.addDraftRule')
-                        : editingExistingRule
-                          ? t('policyManagement.editor.ruleForm.saveAsDraftChange')
-                          : t('policyManagement.editor.ruleForm.createDraftRule');
-                      const removeRuleLabel = editorHasPublishableDraft
-                        ? t('policyManagement.editor.rule.remove')
-                        : t('policyManagement.editor.rule.removeAsDraft');
-                      const removeRuleTitle = editorHasPublishableDraft
-                        ? t('policyManagement.editor.rule.removeDraftTooltip')
-                        : t('policyManagement.editor.rule.removePublishedTooltip');
-
-                      return (
-                        <Card key={section.resourceType} className="border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] shadow-sm">
-                          <CardHeader className="gap-3 border-b border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] pb-5">
-                            <div className="flex items-center justify-between gap-2">
-                              <div>
-                                <CardTitle className="text-base">{sectionLabel}</CardTitle>
-                                <CardDescription className="mt-1">{emptyRulesLabel}</CardDescription>
-                              </div>
-                              <Badge variant="outline">{ruleCountLabel}</Badge>
+                        <div className="space-y-field rounded-lg border border-dashed border-[rgb(var(--color-border-300))] bg-[rgb(var(--color-card))] p-tile">
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="space-y-1">
+                              <div className="text-sm font-medium text-[rgb(var(--color-text-900))]">{ruleFormTitle}</div>
+                              {ruleFormHelper ? (
+                                <div className="text-xs text-muted-foreground">{ruleFormHelper}</div>
+                              ) : null}
                             </div>
-                          </CardHeader>
-                          <CardContent className="space-y-5 p-5 lg:p-6">
-                            <div className="space-y-3">
-                              {sectionRules.length === 0 ? (
-                                <div className="rounded-lg border border-dashed border-[rgb(var(--color-border-300))] px-4 py-6 text-sm text-muted-foreground">
-                                  {emptyRulesLabel}
-                                </div>
-                              ) : (
-                                sectionRules.map((rule) => (
-                                  <div
-                                    key={rule.ruleId}
-                                    className="rounded-2xl border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] p-5 dark:bg-[rgb(var(--color-border-50))]"
-                                  >
-                                    <div className="flex flex-wrap items-start justify-between gap-3">
-                                      <div className="min-w-0 flex-1 space-y-3">
-                                        <div className="flex flex-wrap items-center gap-2">
-                                          <Badge variant="outline">{rule.action}</Badge>
-                                          <Badge variant="secondary">{rule.templateKey}</Badge>
-                                          {rule.constraintKey ? (
-                                            <Badge variant="outline">{rule.constraintKey}</Badge>
-                                          ) : null}
-                                        </div>
-                                        <div className="text-sm text-[rgb(var(--color-text-700))]">
-                                          {summarizeRule(rule)}
-                                        </div>
-                                        {rule.selectedClientIds.length > 0 ? (
-                                          <div className="space-y-1">
-                                            <div className="text-xs font-medium text-[rgb(var(--color-text-500))]">{t('policyManagement.editor.rule.selectedClientScopes')}</div>
-                                            <div className="flex flex-wrap gap-2">
-                                              {renderNamedIds(rule.selectedClientIds, 'client').map((clientName) => (
-                                                <span key={clientName} className="rounded-full border border-[rgb(var(--color-primary-200))] bg-[rgb(var(--color-primary-50))] px-3 py-1 text-xs text-[rgb(var(--color-primary-700))] dark:bg-[rgb(var(--color-primary-400)/0.18)]">
-                                                  {clientName}
-                                                </span>
-                                              ))}
-                                            </div>
-                                          </div>
-                                        ) : null}
-                                        {rule.selectedBoardIds.length > 0 ? (
-                                          <div className="space-y-1">
-                                            <div className="text-xs font-medium text-[rgb(var(--color-text-500))]">{t('policyManagement.editor.rule.selectedBoardScopes')}</div>
-                                            <div className="flex flex-wrap gap-2">
-                                              {renderNamedIds(rule.selectedBoardIds, 'board').map((boardName) => (
-                                                <span key={boardName} className="rounded-full border border-[rgb(var(--color-primary-200))] bg-[rgb(var(--color-primary-50))] px-3 py-1 text-xs text-[rgb(var(--color-primary-700))] dark:bg-[rgb(var(--color-primary-400)/0.18)]">
-                                                  {boardName}
-                                                </span>
-                                              ))}
-                                            </div>
-                                          </div>
-                                        ) : null}
-                                        {rule.redactedFields.length > 0 ? (
-                                          <div className="space-y-1">
-                                            <div className="text-xs font-medium text-[rgb(var(--color-text-500))]">{t('policyManagement.editor.rule.redactedFields')}</div>
-                                            <div className="flex flex-wrap gap-2">
-                                              {rule.redactedFields.map((field) => (
-                                                <span key={field} className="rounded-full border border-[rgb(var(--color-accent-200))] bg-[rgb(var(--color-accent-50))] px-3 py-1 text-xs text-[rgb(var(--color-accent-900))] dark:text-[rgb(var(--color-accent-700))]">
-                                                  {field}
-                                                </span>
-                                              ))}
-                                            </div>
-                                          </div>
-                                        ) : null}
-                                      </div>
-                                      <div className="flex gap-2">
-                                        <Button
-                                          id={`authorization-bundle-edit-rule-${rule.ruleId}`}
-                                          size="sm"
-                                          variant="outline"
-                                          onClick={() => handleEditRule(section.resourceType, rule)}
-                                        >
-                                          {t('policyManagement.editor.rule.edit')}
-                                        </Button>
-                                        <Button
-                                          id={`authorization-bundle-delete-rule-${rule.ruleId}`}
-                                          size="sm"
-                                          variant="outline"
-                                          title={removeRuleTitle}
-                                          onClick={() => void handleDeleteRule(section.resourceType, rule.ruleId)}
-                                        >
-                                          {removeRuleLabel}
-                                        </Button>
-                                      </div>
-                                    </div>
-                                  </div>
-                                ))
-                              )}
-                            </div>
+                            <Button
+                              id={`authorization-bundle-reset-rule-form-${section.resourceType}`}
+                              variant="outline"
+                              onClick={() => resetRuleDraft(section.resourceType)}
+                            >
+                              {t('policyManagement.editor.ruleForm.reset')}
+                            </Button>
+                          </div>
 
-                            <div className="space-y-5 rounded-2xl border border-dashed border-[rgb(var(--color-border-300))] bg-[rgb(var(--color-card))] p-5">
-                              <div className="flex items-center justify-between gap-2">
-                                <div className="space-y-1">
-                                  <div className="text-sm font-medium text-[rgb(var(--color-text-900))]">{ruleFormTitle}</div>
-                                  {ruleFormHelper ? (
-                                    <div className="text-xs text-muted-foreground">{ruleFormHelper}</div>
-                                  ) : null}
-                                </div>
-                                <Button
-                                  id={`authorization-bundle-reset-rule-form-${section.resourceType}`}
-                                  size="sm"
+                          <div className="grid grid-cols-1 gap-field md:grid-cols-3">
+                            <label className="text-sm">
+                              <div className="mb-label text-muted-foreground">{t('policyManagement.editor.ruleForm.action')}</div>
+                              <CustomSelect
+                                id={`authorization-bundle-rule-action-${section.resourceType}`}
+                                options={actionOptions}
+                                value={draft.action}
+                                onValueChange={(value) => updateRuleDraft(section.resourceType, { action: value })}
+                              />
+                            </label>
+
+                            <label className="text-sm">
+                              <div className="mb-label text-muted-foreground">{t('policyManagement.editor.ruleForm.template')}</div>
+                              <CustomSelect
+                                id={`authorization-bundle-rule-template-${section.resourceType}`}
+                                options={templateOptions}
+                                value={draft.templateKey}
+                                onValueChange={(value) => updateRuleDraft(section.resourceType, { templateKey: value })}
+                              />
+                            </label>
+
+                            <label className="text-sm">
+                              <div className="mb-label text-muted-foreground">{t('policyManagement.editor.ruleForm.constraint')}</div>
+                              <CustomSelect
+                                id={`authorization-bundle-rule-constraint-${section.resourceType}`}
+                                options={constraintOptions}
+                                value={draft.constraintKey}
+                                onValueChange={(value) => updateRuleDraft(section.resourceType, { constraintKey: value })}
+                              />
+                            </label>
+                          </div>
+
+                          {draft.templateKey === 'selected_clients' ? (
+                            <div className="space-y-3 rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] p-tile dark:bg-[rgb(var(--color-border-50))]">
+                              <div className="text-sm font-medium">{t('policyManagement.editor.scopes.clientTitle')}</div>
+                              <SettingsRow>
+                                <ClientPicker
+                                  id={`authorization-bundle-rule-client-scope-${section.resourceType}`}
+                                  selectedClientId={draft.pendingClientId || null}
+                                  onSelect={(clientId) => updateRuleDraft(section.resourceType, { pendingClientId: clientId ?? '' })}
+                                  excludeIds={draft.selectedClientIds}
+                                  filterState={clientScopeFilterState}
+                                  onFilterStateChange={setClientScopeFilterState}
+                                  clientTypeFilter={clientScopeTypeFilter}
+                                  onClientTypeFilterChange={setClientScopeTypeFilter}
+                                  placeholder={t('policyManagement.editor.scopes.selectClient')}
+                                />
+                                <CreateButton
+                                  id={`authorization-bundle-add-client-scope-${section.resourceType}`}
                                   variant="outline"
-                                  onClick={() => resetRuleDraft(section.resourceType)}
-                                >
-                                  {t('policyManagement.editor.ruleForm.reset')}
-                                </Button>
-                              </div>
-
-                              <div className="grid gap-3 md:grid-cols-3">
-                                <label className="text-sm">
-                                  <div className="mb-1 text-muted-foreground">{t('policyManagement.editor.ruleForm.action')}</div>
-                                  <CustomSelect
-                                    id={`authorization-bundle-rule-action-${section.resourceType}`}
-                                    options={actionOptions}
-                                    value={draft.action}
-                                    onValueChange={(value) => updateRuleDraft(section.resourceType, { action: value })}
-                                  />
-                                </label>
-
-                                <label className="text-sm">
-                                  <div className="mb-1 text-muted-foreground">{t('policyManagement.editor.ruleForm.template')}</div>
-                                  <CustomSelect
-                                    id={`authorization-bundle-rule-template-${section.resourceType}`}
-                                    options={templateOptions}
-                                    value={draft.templateKey}
-                                    onValueChange={(value) => updateRuleDraft(section.resourceType, { templateKey: value })}
-                                  />
-                                </label>
-
-                                <label className="text-sm">
-                                  <div className="mb-1 text-muted-foreground">{t('policyManagement.editor.ruleForm.constraint')}</div>
-                                  <CustomSelect
-                                    id={`authorization-bundle-rule-constraint-${section.resourceType}`}
-                                    options={constraintOptions}
-                                    value={draft.constraintKey}
-                                    onValueChange={(value) => updateRuleDraft(section.resourceType, { constraintKey: value })}
-                                  />
-                                </label>
-                              </div>
-
-                              {draft.templateKey === 'selected_clients' ? (
-                                <div className="space-y-3 rounded-2xl border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] p-5 dark:bg-[rgb(var(--color-border-50))]">
-                                  <div className="text-sm font-medium">{t('policyManagement.editor.scopes.clientTitle')}</div>
-                                  <div className="grid gap-2 md:grid-cols-[minmax(0,1fr)_auto]">
-                                    <ClientPicker
-                                      id={`authorization-bundle-rule-client-scope-${section.resourceType}`}
-                                      selectedClientId={draft.pendingClientId || null}
-                                      onSelect={(clientId) => updateRuleDraft(section.resourceType, { pendingClientId: clientId ?? '' })}
-                                      excludeIds={draft.selectedClientIds}
-                                      filterState={clientScopeFilterState}
-                                      onFilterStateChange={setClientScopeFilterState}
-                                      clientTypeFilter={clientScopeTypeFilter}
-                                      onClientTypeFilterChange={setClientScopeTypeFilter}
-                                      placeholder={t('policyManagement.editor.scopes.selectClient')}
-                                      className="w-full"
-                                    />
-                                    <Button
-                                      id={`authorization-bundle-add-client-scope-${section.resourceType}`}
-                                      size="sm"
-                                      variant="outline"
-                                      onClick={() => {
-                                        if (!draft.pendingClientId) {
-                                          return;
-                                        }
-                                        updateRuleDraft(section.resourceType, {
-                                          selectedClientIds: [...new Set([...draft.selectedClientIds, draft.pendingClientId])],
-                                          pendingClientId: '',
-                                        });
-                                      }}
-                                    >
-                                      {t('policyManagement.editor.scopes.addClientScope')}
-                                    </Button>
-                                  </div>
-                                  <div className="flex flex-wrap gap-2">
-                                    {draft.selectedClientIds.length === 0 ? (
-                                      <span className="text-xs text-muted-foreground">{t('policyManagement.editor.scopes.noClientScopes')}</span>
-                                    ) : (
-                                      draft.selectedClientIds.map((clientId) => (
-                                        <div
-                                          key={clientId}
-                                          className="flex items-center gap-2 rounded-full border border-[rgb(var(--color-primary-200))] bg-[rgb(var(--color-primary-50))] px-3 py-1 text-xs text-[rgb(var(--color-primary-700))] dark:bg-[rgb(var(--color-primary-400)/0.18)]"
-                                        >
-                                          <span>{clientNameById.get(clientId) ?? clientId}</span>
-                                          <button
-                                            id={`authorization-bundle-remove-client-scope-${section.resourceType}-${clientId}`}
-                                            type="button"
-                                            className="text-[rgb(var(--color-primary-700))] hover:text-[rgb(var(--color-primary-900))]"
-                                            onClick={() =>
-                                              updateRuleDraft(section.resourceType, {
-                                                selectedClientIds: draft.selectedClientIds.filter((id) => id !== clientId),
-                                              })
-                                            }
-                                          >
-                                            {t('policyManagement.editor.scopes.remove')}
-                                          </button>
-                                        </div>
-                                      ))
-                                    )}
-                                  </div>
-                                </div>
-                              ) : null}
-
-                              {draft.templateKey === 'selected_boards' ? (
-                                <div className="space-y-3 rounded-2xl border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] p-5 dark:bg-[rgb(var(--color-border-50))]">
-                                  <div className="text-sm font-medium">{t('policyManagement.editor.scopes.boardTitle')}</div>
-                                  <div className="grid gap-2 md:grid-cols-[minmax(0,1fr)_auto]">
-                                    <CustomSelect
-                                      id={`authorization-bundle-rule-board-scope-${section.resourceType}`}
-                                      options={boardOptions}
-                                      value={draft.pendingBoardId}
-                                      onValueChange={(value) => updateRuleDraft(section.resourceType, { pendingBoardId: value })}
-                                      placeholder={t('policyManagement.editor.scopes.selectBoard')}
-                                    />
-                                    <Button
-                                      id={`authorization-bundle-add-board-scope-${section.resourceType}`}
-                                      size="sm"
-                                      variant="outline"
-                                      onClick={() => {
-                                        if (!draft.pendingBoardId) {
-                                          return;
-                                        }
-                                        updateRuleDraft(section.resourceType, {
-                                          selectedBoardIds: [...new Set([...draft.selectedBoardIds, draft.pendingBoardId])],
-                                          pendingBoardId: '',
-                                        });
-                                      }}
-                                    >
-                                      {t('policyManagement.editor.scopes.addBoardScope')}
-                                    </Button>
-                                  </div>
-                                  <div className="flex flex-wrap gap-2">
-                                    {draft.selectedBoardIds.length === 0 ? (
-                                      <span className="text-xs text-muted-foreground">{t('policyManagement.editor.scopes.noBoardScopes')}</span>
-                                    ) : (
-                                      draft.selectedBoardIds.map((boardId) => (
-                                        <div
-                                          key={boardId}
-                                          className="flex items-center gap-2 rounded-full border border-[rgb(var(--color-primary-200))] bg-[rgb(var(--color-primary-50))] px-3 py-1 text-xs text-[rgb(var(--color-primary-700))] dark:bg-[rgb(var(--color-primary-400)/0.18)]"
-                                        >
-                                          <span>{boardNameById.get(boardId) ?? boardId}</span>
-                                          <button
-                                            id={`authorization-bundle-remove-board-scope-${section.resourceType}-${boardId}`}
-                                            type="button"
-                                            className="text-[rgb(var(--color-primary-700))] hover:text-[rgb(var(--color-primary-900))]"
-                                            onClick={() =>
-                                              updateRuleDraft(section.resourceType, {
-                                                selectedBoardIds: draft.selectedBoardIds.filter((id) => id !== boardId),
-                                              })
-                                            }
-                                          >
-                                            {t('policyManagement.editor.scopes.remove')}
-                                          </button>
-                                        </div>
-                                      ))
-                                    )}
-                                  </div>
-                                </div>
-                              ) : null}
-
-                              {draft.constraintKey === 'hide_sensitive_fields' ? (
-                                <label className="block text-sm">
-                                  <div className="mb-1 text-muted-foreground">{t('policyManagement.editor.redaction.label')}</div>
-                                  <Input
-                                    id={`authorization-bundle-rule-redacted-fields-${section.resourceType}`}
-                                    placeholder={t('policyManagement.editor.redaction.placeholder')}
-                                    value={draft.redactedFieldsInput}
-                                    onChange={(event) =>
-                                      updateRuleDraft(section.resourceType, {
-                                        redactedFieldsInput: event.target.value,
-                                      })
+                                  onClick={() => {
+                                    if (!draft.pendingClientId) {
+                                      return;
                                     }
-                                  />
-                                  <div className="mt-1 text-xs text-muted-foreground">
-                                    {t('policyManagement.editor.redaction.helper')}
-                                  </div>
-                                </label>
-                              ) : null}
-
-                              <div className="flex justify-end">
-                                <Button
-                                  id={`authorization-bundle-save-rule-${section.resourceType}`}
-                                  size="sm"
-                                  onClick={() => void handleSaveRule(section.resourceType)}
-                                >
-                                  {saveRuleLabel}
-                                </Button>
+                                    updateRuleDraft(section.resourceType, {
+                                      selectedClientIds: [...new Set([...draft.selectedClientIds, draft.pendingClientId])],
+                                      pendingClientId: '',
+                                    });
+                                  }}
+                                  label={t('policyManagement.editor.scopes.addClientScope')}
+                                />
+                              </SettingsRow>
+                              <div className="flex flex-wrap gap-2">
+                                {draft.selectedClientIds.length === 0 ? (
+                                  <span className="text-xs text-muted-foreground">{t('policyManagement.editor.scopes.noClientScopes')}</span>
+                                ) : (
+                                  draft.selectedClientIds.map((clientId) => (
+                                    <div
+                                      key={clientId}
+                                      className="flex items-center gap-2 rounded-full border border-[rgb(var(--color-primary-200))] bg-[rgb(var(--color-primary-50))] px-3 py-1 text-xs text-[rgb(var(--color-primary-700))] dark:bg-[rgb(var(--color-primary-400)/0.18)]"
+                                    >
+                                      <span>{clientNameById.get(clientId) ?? clientId}</span>
+                                      <button
+                                        id={`authorization-bundle-remove-client-scope-${section.resourceType}-${clientId}`}
+                                        type="button"
+                                        className="text-[rgb(var(--color-primary-700))] hover:text-[rgb(var(--color-primary-900))]"
+                                        onClick={() =>
+                                          updateRuleDraft(section.resourceType, {
+                                            selectedClientIds: draft.selectedClientIds.filter((id) => id !== clientId),
+                                          })
+                                        }
+                                      >
+                                        {t('policyManagement.editor.scopes.remove')}
+                                      </button>
+                                    </div>
+                                  ))
+                                )}
                               </div>
                             </div>
-                          </CardContent>
-                        </Card>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-            ) : null}
+                          ) : null}
 
-            {activeWorkspacePanel === 'assignments' ? (
-              <div className="space-y-4">
-                <div className="flex items-center gap-2 text-sm font-medium text-[rgb(var(--color-text-900))]">
-                  <Users className="h-4 w-4 text-[rgb(var(--color-primary-600))]" />
-                  {t('policyManagement.assignments.header')}
-                </div>
-                <p className="text-sm text-muted-foreground">
-                  {t('policyManagement.assignments.description')}
-                </p>
-
-                {assignmentLoading || !assignmentData ? (
-                  <div className="text-sm text-muted-foreground">{t('policyManagement.assignments.loading')}</div>
-                ) : (
-                  <>
-                    <div className="rounded-2xl border border-dashed border-[rgb(var(--color-border-300))] bg-[rgb(var(--color-card))] p-5">
-                      <div className="mb-3 text-sm font-medium text-[rgb(var(--color-text-900))]">{t('policyManagement.assignments.addAssignment')}</div>
-                      <div className="grid gap-3 md:grid-cols-[180px_minmax(0,1fr)_auto]">
-                        <CustomSelect
-                          id="authorization-bundle-assignment-target-type"
-                          options={assignmentTargetTypeOptions}
-                          value={assignmentTargetType}
-                          onValueChange={(value) => setAssignmentTargetType(value as AssignmentTargetType)}
-                        />
-                        {assignmentTargetType === 'user' ? (
-                          <UserPicker
-                            id="authorization-bundle-assignment-target-id"
-                            value={assignmentTargetId}
-                            onValueChange={setAssignmentTargetId}
-                            users={allUsers}
-                            getUserAvatarUrlsBatch={getUserAvatarUrlsBatchAction}
-                            placeholder={t('policyManagement.assignments.selectTargetPlaceholder', { target: t(TARGET_TYPE_LABEL_KEYS[assignmentTargetType]).toLowerCase() })}
-                            buttonWidth="full"
-                            labelStyle="none"
-                            userTypeFilter={null}
-                          />
-                        ) : assignmentTargetType === 'team' ? (
-                          <UserAndTeamPicker
-                            id="authorization-bundle-assignment-target-id"
-                            value={assignmentTargetId}
-                            onValueChange={() => { /* user selections disabled in team mode */ }}
-                            onTeamSelect={(teamId) => setAssignmentTargetId(teamId)}
-                            users={[]}
-                            teams={allTeams}
-                            getTeamAvatarUrlsBatch={getTeamAvatarUrlsBatchAction}
-                            placeholder={t('policyManagement.assignments.selectTargetPlaceholder', { target: t(TARGET_TYPE_LABEL_KEYS[assignmentTargetType]).toLowerCase() })}
-                            buttonWidth="full"
-                            labelStyle="none"
-                          />
-                        ) : (
-                          <CustomSelect
-                            id="authorization-bundle-assignment-target-id"
-                            options={assignmentTargetOptions.map((option) => ({
-                              value: option.id,
-                              label: option.label,
-                              dropdownHint: option.subLabel,
-                            }))}
-                            value={assignmentTargetId}
-                            onValueChange={setAssignmentTargetId}
-                            placeholder={t('policyManagement.assignments.selectTargetPlaceholder', { target: t(TARGET_TYPE_LABEL_KEYS[assignmentTargetType]).toLowerCase() })}
-                            disabled={assignmentTargetOptions.length === 0}
-                          />
-                        )}
-                        <Button
-                          id="authorization-bundle-assignment-add-button"
-                          size="sm"
-                          onClick={() => void handleCreateAssignment()}
-                          disabled={assignmentSaving || !assignmentTargetId}
-                        >
-                          {assignmentSaving ? t('policyManagement.assignments.adding') : t('policyManagement.assignments.addButton')}
-                        </Button>
-                      </div>
-                    </div>
-
-                    {assignmentData.assignments.length === 0 ? (
-                      <div className="rounded-xl border border-dashed border-[rgb(var(--color-border-300))] px-4 py-6 text-sm text-muted-foreground">
-                        {t('policyManagement.assignments.empty')}
-                      </div>
-                    ) : (
-                      <div className="grid gap-4 lg:grid-cols-2">
-                        {ASSIGNMENT_TARGET_TYPES.map((targetType) => {
-                          const rows = groupedAssignments.get(targetType) ?? [];
-                          const targetLabel = t(TARGET_TYPE_LABEL_KEYS[targetType]);
-                          return (
-                            <Card key={targetType} className="border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))]">
-                              <CardHeader className="gap-2 border-b border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] pb-5">
-                                <div className="flex items-center justify-between gap-2">
-                                  <CardTitle className="text-base">{targetLabel}</CardTitle>
-                                  <Badge variant="outline">{rows.length}</Badge>
-                                </div>
-                              </CardHeader>
-                              <CardContent className="space-y-3 p-4">
-                                {rows.length === 0 ? (
-                                  <div className="text-sm text-muted-foreground">{t('policyManagement.assignments.groupEmpty', { target: targetLabel.toLowerCase() })}</div>
+                          {draft.templateKey === 'selected_boards' ? (
+                            <div className="space-y-3 rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] p-tile dark:bg-[rgb(var(--color-border-50))]">
+                              <div className="text-sm font-medium">{t('policyManagement.editor.scopes.boardTitle')}</div>
+                              <SettingsRow>
+                                <CustomSelect
+                                  id={`authorization-bundle-rule-board-scope-${section.resourceType}`}
+                                  options={boardOptions}
+                                  value={draft.pendingBoardId}
+                                  onValueChange={(value) => updateRuleDraft(section.resourceType, { pendingBoardId: value })}
+                                  placeholder={t('policyManagement.editor.scopes.selectBoard')}
+                                />
+                                <CreateButton
+                                  id={`authorization-bundle-add-board-scope-${section.resourceType}`}
+                                  variant="outline"
+                                  onClick={() => {
+                                    if (!draft.pendingBoardId) {
+                                      return;
+                                    }
+                                    updateRuleDraft(section.resourceType, {
+                                      selectedBoardIds: [...new Set([...draft.selectedBoardIds, draft.pendingBoardId])],
+                                      pendingBoardId: '',
+                                    });
+                                  }}
+                                  label={t('policyManagement.editor.scopes.addBoardScope')}
+                                />
+                              </SettingsRow>
+                              <div className="flex flex-wrap gap-2">
+                                {draft.selectedBoardIds.length === 0 ? (
+                                  <span className="text-xs text-muted-foreground">{t('policyManagement.editor.scopes.noBoardScopes')}</span>
                                 ) : (
-                                  rows.map((assignment) => {
-                                    const nextStatus = assignment.status === 'active' ? 'disabled' : 'active';
-                                    const statusLabel = assignment.status === 'active'
-                                      ? t('policyManagement.assignments.statusLabels.active')
-                                      : t('policyManagement.assignments.statusLabels.disabled');
-                                    return (
-                                      <div key={assignment.assignmentId} className="rounded-2xl border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] p-5 dark:bg-[rgb(var(--color-border-50))]">
-                                        <div className="flex items-start justify-between gap-3">
-                                          <div className="space-y-1">
-                                            <div className="font-medium text-[rgb(var(--color-text-900))]">{assignment.targetLabel}</div>
-                                            <div className="text-xs text-muted-foreground">{assignment.targetId}</div>
-                                          </div>
-                                          <Badge variant={assignment.status === 'active' ? 'default' : 'secondary'}>
-                                            {statusLabel}
-                                          </Badge>
-                                        </div>
-                                        <div className="mt-3 flex justify-end">
-                                          <Button
-                                            id={`authorization-bundle-assignment-status-${assignment.assignmentId}`}
-                                            size="sm"
-                                            variant="outline"
-                                            disabled={assignmentStatusBusyId === assignment.assignmentId}
-                                            onClick={() => void handleSetAssignmentStatus(assignment.assignmentId, nextStatus)}
-                                          >
-                                            {assignmentStatusBusyId === assignment.assignmentId
-                                              ? t('policyManagement.assignments.statusActions.saving')
-                                              : nextStatus === 'disabled'
-                                                ? t('policyManagement.assignments.statusActions.disable')
-                                                : t('policyManagement.assignments.statusActions.enable')}
-                                          </Button>
-                                        </div>
-                                      </div>
-                                    );
-                                  })
+                                  draft.selectedBoardIds.map((boardId) => (
+                                    <div
+                                      key={boardId}
+                                      className="flex items-center gap-2 rounded-full border border-[rgb(var(--color-primary-200))] bg-[rgb(var(--color-primary-50))] px-3 py-1 text-xs text-[rgb(var(--color-primary-700))] dark:bg-[rgb(var(--color-primary-400)/0.18)]"
+                                    >
+                                      <span>{boardNameById.get(boardId) ?? boardId}</span>
+                                      <button
+                                        id={`authorization-bundle-remove-board-scope-${section.resourceType}-${boardId}`}
+                                        type="button"
+                                        className="text-[rgb(var(--color-primary-700))] hover:text-[rgb(var(--color-primary-900))]"
+                                        onClick={() =>
+                                          updateRuleDraft(section.resourceType, {
+                                            selectedBoardIds: draft.selectedBoardIds.filter((id) => id !== boardId),
+                                          })
+                                        }
+                                      >
+                                        {t('policyManagement.editor.scopes.remove')}
+                                      </button>
+                                    </div>
+                                  ))
                                 )}
-                              </CardContent>
-                            </Card>
-                          );
-                        })}
+                              </div>
+                            </div>
+                          ) : null}
+
+                          {draft.constraintKey === 'hide_sensitive_fields' ? (
+                            <label className="block text-sm">
+                              <div className="mb-label text-muted-foreground">{t('policyManagement.editor.redaction.label')}</div>
+                              <Input
+                                id={`authorization-bundle-rule-redacted-fields-${section.resourceType}`}
+                                placeholder={t('policyManagement.editor.redaction.placeholder')}
+                                value={draft.redactedFieldsInput}
+                                onChange={(event) =>
+                                  updateRuleDraft(section.resourceType, {
+                                    redactedFieldsInput: event.target.value,
+                                  })
+                                }
+                              />
+                              <div className="mt-1 text-xs text-muted-foreground">
+                                {t('policyManagement.editor.redaction.helper')}
+                              </div>
+                            </label>
+                          ) : null}
+
+                          <SettingsRow>
+                            <Button
+                              id={`authorization-bundle-save-rule-${section.resourceType}`}
+                              onClick={() => void handleSaveRule(section.resourceType)}
+                            >
+                              {saveRuleLabel}
+                            </Button>
+                          </SettingsRow>
+                        </div>
                       </div>
-                    )}
-                  </>
-                )}
-              </div>
-            ) : null}
-
-            {activeWorkspacePanel === 'simulator' ? (
-              <div className="space-y-4">
-                <div className="flex items-center gap-2 text-sm font-medium text-[rgb(var(--color-text-900))]">
-                  <FlaskConical className="h-4 w-4 text-[rgb(var(--color-primary-600))]" />
-                  {t('policyManagement.simulator.header')}
+                    );
+                  })}
                 </div>
-                <p className="text-sm text-muted-foreground">
-                  {t('policyManagement.simulator.description')}
-                </p>
+              )}
+            </div>
+          ) : null}
 
-                <div className="grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-                  <div className="space-y-5 rounded-2xl border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-5 lg:p-6">
-                    <div className="text-sm font-medium text-[rgb(var(--color-text-900))]">{t('policyManagement.simulator.inputTitle')}</div>
-                    <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-                      <label className="text-sm">
-                        <div className="mb-1 text-muted-foreground">{t('policyManagement.simulator.resource')}</div>
-                        <CustomSelect
-                          id="authorization-bundle-simulator-resource"
-                          options={resourceSections.map((section) => ({ value: section.resourceType, label: t(section.labelKey, { defaultValue: section.fallbackLabel }) }))}
-                          value={simulatorResourceType}
-                          onValueChange={(value) => {
-                            setSimulatorResourceType(value);
-                            setSimulatorRecordId('');
-                            setSimulationResult(null);
-                          }}
-                        />
-                      </label>
+          {activeWorkspacePanel === 'assignments' ? (
+            <div className="space-y-field">
+              <div className="flex items-center gap-2 text-sm font-medium text-[rgb(var(--color-text-900))]">
+                <Users className="h-4 w-4 text-[rgb(var(--color-primary-600))]" />
+                {t('policyManagement.assignments.header')}
+              </div>
+              <p className="text-sm text-muted-foreground">
+                {t('policyManagement.assignments.description')}
+              </p>
 
-                      <label className="text-sm">
-                        <div className="mb-1 text-muted-foreground">{t('policyManagement.simulator.action')}</div>
-                        <CustomSelect
-                          id="authorization-bundle-simulator-action"
-                          options={actionOptions}
-                          value={simulatorAction}
-                          onValueChange={setSimulatorAction}
-                        />
-                      </label>
-
-                      <label className="text-sm">
-                        <div className="mb-1 text-muted-foreground">{t('policyManagement.simulator.principal')}</div>
+              {assignmentLoading || !assignmentData ? (
+                <div className="text-sm text-muted-foreground">{t('policyManagement.assignments.loading')}</div>
+              ) : (
+                <>
+                  <div className="rounded-lg border border-dashed border-[rgb(var(--color-border-300))] bg-[rgb(var(--color-card))] p-tile">
+                    <div className="mb-3 text-sm font-medium text-[rgb(var(--color-text-900))]">{t('policyManagement.assignments.addAssignment')}</div>
+                    <SettingsRow>
+                      <CustomSelect
+                        id="authorization-bundle-assignment-target-type"
+                        options={assignmentTargetTypeOptions}
+                        value={assignmentTargetType}
+                        onValueChange={(value) => setAssignmentTargetType(value as AssignmentTargetType)}
+                      />
+                      {assignmentTargetType === 'user' ? (
                         <UserPicker
-                          id="authorization-bundle-simulator-principal"
-                          value={simulatorPrincipalId}
-                          onValueChange={setSimulatorPrincipalId}
+                          id="authorization-bundle-assignment-target-id"
+                          value={assignmentTargetId}
+                          onValueChange={setAssignmentTargetId}
                           users={allUsers}
                           getUserAvatarUrlsBatch={getUserAvatarUrlsBatchAction}
+                          placeholder={t('policyManagement.assignments.selectTargetPlaceholder', { target: t(TARGET_TYPE_LABEL_KEYS[assignmentTargetType]).toLowerCase() })}
                           buttonWidth="full"
                           labelStyle="none"
                           userTypeFilter={null}
                         />
-                      </label>
-
-                      <label className="text-sm">
-                        <div className="mb-1 text-muted-foreground">{t('policyManagement.simulator.record')}</div>
-                        <CustomSelect
-                          id="authorization-bundle-simulator-record"
-                          options={recordOptions.map((option) => ({ value: option.id, label: option.label }))}
-                          value={simulatorRecordId}
-                          onValueChange={setSimulatorRecordId}
-                          disabled={useSyntheticRecord}
+                      ) : assignmentTargetType === 'team' ? (
+                        <UserAndTeamPicker
+                          id="authorization-bundle-assignment-target-id"
+                          value={assignmentTargetId}
+                          onValueChange={() => { /* user selections disabled in team mode */ }}
+                          onTeamSelect={(teamId) => setAssignmentTargetId(teamId)}
+                          users={[]}
+                          teams={allTeams}
+                          getTeamAvatarUrlsBatch={getTeamAvatarUrlsBatchAction}
+                          placeholder={t('policyManagement.assignments.selectTargetPlaceholder', { target: t(TARGET_TYPE_LABEL_KEYS[assignmentTargetType]).toLowerCase() })}
+                          buttonWidth="full"
+                          labelStyle="none"
                         />
-                      </label>
-                    </div>
-
-                    <div className="space-y-4 rounded-2xl border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] p-5 dark:bg-[rgb(var(--color-border-50))]">
-                      <Switch
-                        id="authorization-bundle-simulator-use-synthetic"
-                        checked={useSyntheticRecord}
-                        onCheckedChange={setUseSyntheticRecord}
-                        label={t('policyManagement.simulator.useSynthetic')}
-                      />
-                      {useSyntheticRecord ? (
-                        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-                          <Input
-                            id="authorization-bundle-simulator-synthetic-owner"
-                            placeholder={t('policyManagement.simulator.syntheticOwnerPlaceholder')}
-                            value={syntheticOwnerUserId}
-                            onChange={(event) => setSyntheticOwnerUserId(event.target.value)}
-                          />
-                          <ClientPicker
-                            id="authorization-bundle-simulator-synthetic-client"
-                            selectedClientId={syntheticClientId || null}
-                            onSelect={(clientId) => setSyntheticClientId(clientId ?? '')}
-                            placeholder={t('policyManagement.simulator.syntheticClientPlaceholder')}
-                          />
-                          <Input
-                            id="authorization-bundle-simulator-synthetic-board"
-                            placeholder={t('policyManagement.simulator.syntheticBoardPlaceholder')}
-                            value={syntheticBoardId}
-                            onChange={(event) => setSyntheticBoardId(event.target.value)}
-                          />
-                          <Switch
-                            id="authorization-bundle-simulator-synthetic-client-visible"
-                            checked={syntheticClientVisible}
-                            onCheckedChange={setSyntheticClientVisible}
-                            label={t('policyManagement.simulator.clientVisible')}
-                          />
-                        </div>
-                      ) : null}
-                    </div>
-
-                    <div className="flex justify-end">
+                      ) : (
+                        <CustomSelect
+                          id="authorization-bundle-assignment-target-id"
+                          options={assignmentTargetOptions.map((option) => ({
+                            value: option.id,
+                            label: option.label,
+                            dropdownHint: option.subLabel,
+                          }))}
+                          value={assignmentTargetId}
+                          onValueChange={setAssignmentTargetId}
+                          placeholder={t('policyManagement.assignments.selectTargetPlaceholder', { target: t(TARGET_TYPE_LABEL_KEYS[assignmentTargetType]).toLowerCase() })}
+                          disabled={assignmentTargetOptions.length === 0}
+                        />
+                      )}
                       <Button
-                        id="authorization-bundle-simulator-run-button"
-                        size="sm"
-                        onClick={() => void handleRunSimulation()}
-                        disabled={simulatorLoading}
+                        id="authorization-bundle-assignment-add-button"
+                        onClick={() => void handleCreateAssignment()}
+                        disabled={assignmentSaving || !assignmentTargetId}
                       >
-                        {simulatorLoading ? t('policyManagement.simulator.running') : t('policyManagement.simulator.run')}
+                        {assignmentSaving ? t('policyManagement.assignments.adding') : t('policyManagement.assignments.addButton')}
                       </Button>
-                    </div>
+                    </SettingsRow>
                   </div>
 
-                  <div className="space-y-4 rounded-2xl border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-4 lg:p-5">
-                    <div className="text-sm font-medium text-[rgb(var(--color-text-900))]">{t('policyManagement.simulator.resultTitle')}</div>
-                    {simulationResult ? (
-                      <div className="grid gap-3">
-                        <div className="space-y-3 rounded-xl border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] p-4 dark:bg-[rgb(var(--color-border-50))]">
-                          <div className="flex items-center justify-between gap-2">
-                            <h4 className="font-medium text-[rgb(var(--color-text-900))]">{t('policyManagement.simulator.draftRevision')}</h4>
-                            <Badge variant={simulationResult.draft.allowed ? 'default' : 'error'}>
-                              {simulationResult.draft.allowed ? t('policyManagement.simulator.allowed') : t('policyManagement.simulator.denied')}
-                            </Badge>
+                  {assignmentData.assignments.length === 0 ? (
+                    <div className="rounded-lg border border-dashed border-[rgb(var(--color-border-300))] p-tile text-sm text-muted-foreground">
+                      {t('policyManagement.assignments.empty')}
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-1 gap-field lg:grid-cols-2">
+                      {ASSIGNMENT_TARGET_TYPES.map((targetType) => {
+                        const rows = groupedAssignments.get(targetType) ?? [];
+                        const targetLabel = t(TARGET_TYPE_LABEL_KEYS[targetType]);
+                        return (
+                          <div key={targetType} className="space-y-field rounded-lg border border-[rgb(var(--color-border-200))] p-tile">
+                            <div className="flex items-center justify-between gap-2">
+                              <h4 className="font-semibold leading-5">{targetLabel}</h4>
+                              <Badge variant="outline">{rows.length}</Badge>
+                            </div>
+                            {rows.length === 0 ? (
+                              <div className="text-sm text-muted-foreground">{t('policyManagement.assignments.groupEmpty', { target: targetLabel.toLowerCase() })}</div>
+                            ) : (
+                              rows.map((assignment) => {
+                                const nextStatus = assignment.status === 'active' ? 'disabled' : 'active';
+                                const statusLabel = assignment.status === 'active'
+                                  ? t('policyManagement.assignments.statusLabels.active')
+                                  : t('policyManagement.assignments.statusLabels.disabled');
+                                return (
+                                  <div key={assignment.assignmentId} className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] p-tile dark:bg-[rgb(var(--color-border-50))]">
+                                    <div className="flex items-start justify-between gap-3">
+                                      <div className="space-y-1">
+                                        <div className="font-medium text-[rgb(var(--color-text-900))]">{assignment.targetLabel}</div>
+                                        <div className="text-xs text-muted-foreground">{assignment.targetId}</div>
+                                      </div>
+                                      <Badge variant={assignment.status === 'active' ? 'default' : 'secondary'}>
+                                        {statusLabel}
+                                      </Badge>
+                                    </div>
+                                    <div className="mt-3 flex justify-end">
+                                      <Button
+                                        id={`authorization-bundle-assignment-status-${assignment.assignmentId}`}
+                                        size="sm"
+                                        variant="outline"
+                                        disabled={assignmentStatusBusyId === assignment.assignmentId}
+                                        onClick={() => void handleSetAssignmentStatus(assignment.assignmentId, nextStatus)}
+                                      >
+                                        {assignmentStatusBusyId === assignment.assignmentId
+                                          ? t('common:actions.saving')
+                                          : nextStatus === 'disabled'
+                                            ? t('policyManagement.assignments.statusActions.disable')
+                                            : t('policyManagement.assignments.statusActions.enable')}
+                                      </Button>
+                                    </div>
+                                  </div>
+                                );
+                              })
+                            )}
                           </div>
-                          {renderExplanations(simulationResult.draft, 'draft')}
-                          <div className="space-y-1 text-xs text-muted-foreground">
-                            {simulationResult.draft.reasonCodes.map((code) => (
-                              <div key={code}>{code}</div>
-                            ))}
-                          </div>
-                        </div>
-                        <div className="space-y-3 rounded-xl border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] p-4 dark:bg-[rgb(var(--color-border-50))]">
-                          <div className="flex items-center justify-between gap-2">
-                            <h4 className="font-medium text-[rgb(var(--color-text-900))]">{t('policyManagement.simulator.publishedRevision')}</h4>
-                            <Badge variant={simulationResult.published.allowed ? 'default' : 'error'}>
-                              {simulationResult.published.allowed ? t('policyManagement.simulator.allowed') : t('policyManagement.simulator.denied')}
-                            </Badge>
-                          </div>
-                          {renderExplanations(simulationResult.published, 'published')}
-                          <div className="space-y-1 text-xs text-muted-foreground">
-                            {simulationResult.published.reasonCodes.map((code) => (
-                              <div key={code}>{code}</div>
-                            ))}
-                          </div>
-                        </div>
-                      </div>
-                    ) : (
-                      <div className="rounded-xl border border-dashed border-[rgb(var(--color-border-300))] px-4 py-8 text-sm text-muted-foreground">
-                        {t('policyManagement.simulator.empty')}
-                      </div>
-                    )}
+                        );
+                      })}
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
+          ) : null}
+
+          {activeWorkspacePanel === 'simulator' ? (
+            <div className="space-y-field">
+              <div className="flex items-center gap-2 text-sm font-medium text-[rgb(var(--color-text-900))]">
+                <FlaskConical className="h-4 w-4 text-[rgb(var(--color-primary-600))]" />
+                {t('policyManagement.simulator.header')}
+              </div>
+              <p className="text-sm text-muted-foreground">
+                {t('policyManagement.simulator.description')}
+              </p>
+
+              <div className="grid grid-cols-1 gap-field lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+                <div className="space-y-field rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-tile">
+                  <div className="text-sm font-medium text-[rgb(var(--color-text-900))]">{t('policyManagement.simulator.inputTitle')}</div>
+                  <div className="grid grid-cols-1 gap-field sm:grid-cols-2 xl:grid-cols-4">
+                    <label className="text-sm">
+                      <div className="mb-label text-muted-foreground">{t('policyManagement.simulator.resource')}</div>
+                      <CustomSelect
+                        id="authorization-bundle-simulator-resource"
+                        options={resourceSections.map((section) => ({ value: section.resourceType, label: t(section.labelKey, { defaultValue: section.fallbackLabel }) }))}
+                        value={simulatorResourceType}
+                        onValueChange={(value) => {
+                          setSimulatorResourceType(value);
+                          setSimulatorRecordId('');
+                          setSimulationResult(null);
+                        }}
+                      />
+                    </label>
+
+                    <label className="text-sm">
+                      <div className="mb-label text-muted-foreground">{t('policyManagement.simulator.action')}</div>
+                      <CustomSelect
+                        id="authorization-bundle-simulator-action"
+                        options={actionOptions}
+                        value={simulatorAction}
+                        onValueChange={setSimulatorAction}
+                      />
+                    </label>
+
+                    <label className="text-sm">
+                      <div className="mb-label text-muted-foreground">{t('policyManagement.simulator.principal')}</div>
+                      <UserPicker
+                        id="authorization-bundle-simulator-principal"
+                        value={simulatorPrincipalId}
+                        onValueChange={setSimulatorPrincipalId}
+                        users={allUsers}
+                        getUserAvatarUrlsBatch={getUserAvatarUrlsBatchAction}
+                        buttonWidth="full"
+                        labelStyle="none"
+                        userTypeFilter={null}
+                      />
+                    </label>
+
+                    <label className="text-sm">
+                      <div className="mb-label text-muted-foreground">{t('policyManagement.simulator.record')}</div>
+                      <CustomSelect
+                        id="authorization-bundle-simulator-record"
+                        options={recordOptions.map((option) => ({ value: option.id, label: option.label }))}
+                        value={simulatorRecordId}
+                        onValueChange={setSimulatorRecordId}
+                        disabled={useSyntheticRecord}
+                      />
+                    </label>
                   </div>
+
+                  <div className="space-y-field rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] p-tile dark:bg-[rgb(var(--color-border-50))]">
+                    <Switch
+                      id="authorization-bundle-simulator-use-synthetic"
+                      checked={useSyntheticRecord}
+                      onCheckedChange={setUseSyntheticRecord}
+                      label={t('policyManagement.simulator.useSynthetic')}
+                    />
+                    {useSyntheticRecord ? (
+                      <div className="grid grid-cols-1 gap-field sm:grid-cols-2 xl:grid-cols-4">
+                        <Input
+                          id="authorization-bundle-simulator-synthetic-owner"
+                          placeholder={t('policyManagement.simulator.syntheticOwnerPlaceholder')}
+                          value={syntheticOwnerUserId}
+                          onChange={(event) => setSyntheticOwnerUserId(event.target.value)}
+                        />
+                        <ClientPicker
+                          id="authorization-bundle-simulator-synthetic-client"
+                          selectedClientId={syntheticClientId || null}
+                          onSelect={(clientId) => setSyntheticClientId(clientId ?? '')}
+                          placeholder={t('policyManagement.simulator.syntheticClientPlaceholder')}
+                        />
+                        <Input
+                          id="authorization-bundle-simulator-synthetic-board"
+                          placeholder={t('policyManagement.simulator.syntheticBoardPlaceholder')}
+                          value={syntheticBoardId}
+                          onChange={(event) => setSyntheticBoardId(event.target.value)}
+                        />
+                        <Switch
+                          id="authorization-bundle-simulator-synthetic-client-visible"
+                          checked={syntheticClientVisible}
+                          onCheckedChange={setSyntheticClientVisible}
+                          label={t('policyManagement.simulator.clientVisible')}
+                        />
+                      </div>
+                    ) : null}
+                  </div>
+
+                  <SettingsRow>
+                    <Button
+                      id="authorization-bundle-simulator-run-button"
+                      onClick={() => void handleRunSimulation()}
+                      disabled={simulatorLoading}
+                    >
+                      {simulatorLoading ? t('policyManagement.simulator.running') : t('policyManagement.simulator.run')}
+                    </Button>
+                  </SettingsRow>
+                </div>
+
+                <div className="space-y-field rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-tile">
+                  <div className="text-sm font-medium text-[rgb(var(--color-text-900))]">{t('policyManagement.simulator.resultTitle')}</div>
+                  {simulationResult ? (
+                    <div className="grid gap-3">
+                      <div className="space-y-3 rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] p-tile dark:bg-[rgb(var(--color-border-50))]">
+                        <div className="flex items-center justify-between gap-2">
+                          <h4 className="font-medium text-[rgb(var(--color-text-900))]">{t('policyManagement.simulator.draftRevision')}</h4>
+                          <Badge variant={simulationResult.draft.allowed ? 'default' : 'error'}>
+                            {simulationResult.draft.allowed ? t('policyManagement.simulator.allowed') : t('policyManagement.simulator.denied')}
+                          </Badge>
+                        </div>
+                        {renderExplanations(simulationResult.draft, 'draft')}
+                        <div className="space-y-1 text-xs text-muted-foreground">
+                          {simulationResult.draft.reasonCodes.map((code) => (
+                            <div key={code}>{code}</div>
+                          ))}
+                        </div>
+                      </div>
+                      <div className="space-y-3 rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] p-tile dark:bg-[rgb(var(--color-border-50))]">
+                        <div className="flex items-center justify-between gap-2">
+                          <h4 className="font-medium text-[rgb(var(--color-text-900))]">{t('policyManagement.simulator.publishedRevision')}</h4>
+                          <Badge variant={simulationResult.published.allowed ? 'default' : 'error'}>
+                            {simulationResult.published.allowed ? t('policyManagement.simulator.allowed') : t('policyManagement.simulator.denied')}
+                          </Badge>
+                        </div>
+                        {renderExplanations(simulationResult.published, 'published')}
+                        <div className="space-y-1 text-xs text-muted-foreground">
+                          {simulationResult.published.reasonCodes.map((code) => (
+                            <div key={code}>{code}</div>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="rounded-lg border border-dashed border-[rgb(var(--color-border-300))] p-tile text-sm text-muted-foreground">
+                      {t('policyManagement.simulator.empty')}
+                    </div>
+                  )}
                 </div>
               </div>
-            ) : null}
-          </CardContent>
-        </Card>
+            </div>
+          ) : null}
+        </SettingsSection>
       ) : null}
 
       <Dialog
@@ -2060,7 +1971,7 @@ export default function PolicyManagement() {
         title={t('policyManagement.createDialog.title')}
         className="max-w-lg"
         footer={(
-          <div className="flex justify-end gap-2">
+          <div className="flex justify-end gap-toolbar">
             <Button
               id="authorization-bundle-create-cancel"
               variant="outline"
@@ -2080,9 +1991,9 @@ export default function PolicyManagement() {
         )}
       >
         <DialogContent>
-          <div className="space-y-4">
+          <div className="space-y-field">
             <label className="block text-sm">
-              <div className="mb-1 text-muted-foreground">{t('policyManagement.createDialog.nameLabel')}</div>
+              <div className="mb-label text-muted-foreground">{t('policyManagement.createDialog.nameLabel')}</div>
               <Input
                 id="authorization-bundle-create-name"
                 value={newBundleName}
@@ -2091,7 +2002,7 @@ export default function PolicyManagement() {
               />
             </label>
             <label className="block text-sm">
-              <div className="mb-1 text-muted-foreground">{t('policyManagement.createDialog.descriptionLabel')}</div>
+              <div className="mb-label text-muted-foreground">{t('policyManagement.createDialog.descriptionLabel')}</div>
               <TextArea
                 id="authorization-bundle-create-description"
                 value={newBundleDescription}
@@ -2103,6 +2014,6 @@ export default function PolicyManagement() {
           </div>
         </DialogContent>
       </Dialog>
-    </div>
+    </SettingsSections>
   );
 }

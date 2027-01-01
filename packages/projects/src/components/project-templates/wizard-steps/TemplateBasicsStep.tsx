@@ -20,17 +20,17 @@ export function TemplateBasicsStep({
 }: TemplateBasicsStepProps) {
   const { t } = useTranslation(['features/projects']);
   return (
-    <div className="space-y-6">
-      <div className="space-y-2">
-        <Label htmlFor="template_name" className="flex items-center gap-2">
+    <div className="space-y-field">
+      <div className="space-y-label">
+        <Label htmlFor="template_name" className="flex items-center gap-toolbar">
           <FileText className="w-4 h-4" />
-          {t('templates.wizard.basics.nameLabel', 'Template Name *')}
+          {t('templates.wizard.basics.nameLabel', 'Template name *')}
         </Label>
         <Input
           id="template_name"
           value={data.template_name}
           onChange={(e) => updateData({ template_name: e.target.value })}
-          placeholder={t('templates.wizard.basics.namePlaceholder', 'e.g., Website Development, Network Migration')}
+          placeholder={t('templates.wizard.basics.namePlaceholder', 'e.g., Website development, Network migration')}
           required
         />
         <p className="text-sm text-gray-500">
@@ -38,8 +38,8 @@ export function TemplateBasicsStep({
         </p>
       </div>
 
-      <div className="space-y-2">
-        <Label htmlFor="description" className="flex items-center gap-2">
+      <div className="space-y-label">
+        <Label htmlFor="description" className="flex items-center gap-toolbar">
           <FileText className="w-4 h-4" />
           {t('templates.wizard.basics.descriptionLabel', 'Description')}
         </Label>
@@ -55,8 +55,8 @@ export function TemplateBasicsStep({
         </p>
       </div>
 
-      <div className="space-y-2">
-        <Label htmlFor="category" className="flex items-center gap-2">
+      <div className="space-y-label">
+        <Label htmlFor="category" className="flex items-center gap-toolbar">
           <FolderTree className="w-4 h-4" />
           {t('templates.wizard.basics.categoryLabel', 'Category')}
         </Label>
@@ -72,7 +72,7 @@ export function TemplateBasicsStep({
       </div>
 
       <Alert variant="info">
-        <AlertTitle>{t('templates.wizard.basics.nextHintTitle', "What's Next?")}</AlertTitle>
+        <AlertTitle>{t('templates.wizard.basics.nextHintTitle', "What's next?")}</AlertTitle>
         <AlertDescription>
           {t('templates.wizard.basics.nextHintDescription', `After defining the basics, you'll set up status columns, add phases, create tasks, configure client portal visibility, and review your template before saving.`)}
         </AlertDescription>

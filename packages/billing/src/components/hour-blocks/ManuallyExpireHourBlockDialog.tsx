@@ -6,11 +6,12 @@ import { Dialog, DialogContent, DialogFooter } from '@alga-psa/ui/components/Dia
 import { Label } from '@alga-psa/ui/components/Label';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
-import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { toast } from 'react-hot-toast';
 import type { IHourBlock } from '@alga-psa/types';
 import { manuallyExpireHourBlock } from '@alga-psa/billing/actions/hourBlockActions';
+import { HOURS_FORMAT } from './hoursFormat';
 
 interface ManuallyExpireHourBlockDialogProps {
   block: IHourBlock | null;
@@ -20,6 +21,7 @@ interface ManuallyExpireHourBlockDialogProps {
 
 export default function ManuallyExpireHourBlockDialog({ block, onClose, onChanged }: ManuallyExpireHourBlockDialogProps) {
   const { t } = useTranslation('msp/hour-blocks');
+  const { formatNumber } = useFormatters();
 
   const [reason, setReason] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -61,13 +63,13 @@ export default function ManuallyExpireHourBlockDialog({ block, onClose, onChange
       data-automation-id="expire-hour-block-dialog"
     >
       <DialogContent>
-        <div className="space-y-4">
+        <div className="space-y-field">
           {block && (
             <p className="text-sm text-[rgb(var(--color-text-500))]">
-              {t('expire.remaining', { hours: (Number(block.remaining_minutes) / 60).toFixed(1), defaultValue: '{{hours}} hrs unused will be lost.' })}
+              {t('expire.remaining', { hours: formatNumber(Number(block.remaining_minutes) / 60, HOURS_FORMAT), defaultValue: '{{hours}} hrs unused will be lost.' })}
             </p>
           )}
-          <div className="space-y-1.5">
+          <div className="space-y-label">
             <Label htmlFor="hb-expire-reason">{t('expire.reasonLabel', { defaultValue: 'Reason' })}</Label>
             <TextArea id="hb-expire-reason" value={reason} onChange={(e) => setReason(e.target.value)} rows={2} placeholder={t('expire.reasonPlaceholder', { defaultValue: 'Required' })} />
           </div>

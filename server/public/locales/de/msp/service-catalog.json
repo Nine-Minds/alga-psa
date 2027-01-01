@@ -29,7 +29,6 @@
       "edit": "Bearbeiten",
       "delete": "Löschen",
       "advancedSettings": "Erweiterte Einstellungen",
-      "addNew": "Neuen Steuersatz hinzufügen",
       "add": "Steuersatz hinzufügen",
       "update": "Steuersatz aktualisieren",
       "cancel": "Abbrechen"
@@ -45,8 +44,7 @@
       },
       "placeholders": {
         "loadingRegions": "Regionen werden geladen...",
-        "selectRegion": "Wählen Sie Steuerregion aus",
-        "percentage": "Geben Sie den Prozentsatz ein"
+        "selectRegion": "Wählen Sie Steuerregion aus"
       },
       "addTitle": "Neuen Steuersatz hinzufügen",
       "editTitle": "Steuersatz bearbeiten",
@@ -109,9 +107,6 @@
       "inactive": "Inaktiv",
       "composite": "Zusammengesetzt"
     },
-    "actions": {
-      "back": "Zurück zu den Steuersätzen"
-    },
     "subtitle": "{{regionCode}} – {{percentage}} %",
     "tabs": {
       "details": "Einzelheiten",
@@ -131,7 +126,6 @@
       "enableCompositeMessage": "Um Steuerkomponenten zu verwenden, markieren Sie diesen Satz beim Bearbeiten als zusammengesetzt."
     },
     "brackets": {
-      "intro": "Progressive Steuerklassen wenden unterschiedliche Steuersätze auf unterschiedliche Teile eines Betrags an.",
       "precedence": "Bei Festlegung von Tarifen haben diese Vorrang vor dem Pauschalprozentsatz."
     }
   },
@@ -251,13 +245,11 @@
     "fields": {
       "quantity": {
         "label": "Menge",
-        "placeholder": "Geben Sie die Menge ein",
         "help": "Anzahl der Einheiten dieses Dienstes",
         "errorNegative": "Die Menge darf nicht negativ sein"
       },
       "customRate": {
         "label": "Individueller Satz",
-        "placeholder": "Geben Sie den Tarif ein",
         "placeholderDefault": "Standard: {{rate}}",
         "helpCustom": "Individueller Tarif für diesen Service",
         "helpUseDefault": "Lassen Sie das Feld leer, um den Standardtarif zu verwenden ({{rate}})",
@@ -267,7 +259,6 @@
     },
     "actions": {
       "cancel": "Abbrechen",
-      "saving": "Speichern...",
       "save": "Konfiguration speichern"
     },
     "title": "Dienstkonfiguration",
@@ -293,13 +284,11 @@
   "hourlyConfig": {
     "fields": {
       "minimumBillableTime": {
-        "placeholder": "15",
         "label": "Mindestabrechenbare Zeit (Minuten)",
         "help": "Mindestzeit für die Abrechnung (z. B. 15 Minuten)",
         "errorNegative": "Die minimale abrechenbare Zeit darf nicht negativ sein"
       },
       "roundUpToNearest": {
-        "placeholder": "15",
         "label": "Auf den nächsten Wert aufrunden (Minuten)",
         "help": "Runden Sie Zeiteinträge auf das nächste Inkrement auf",
         "errorNegative": "Der aufgerundete Wert darf nicht negativ sein"
@@ -310,7 +299,6 @@
       },
       "newUserTypeRate": {
         "label": "Tarif",
-        "placeholder": "Geben Sie den Tarif ein",
         "errorNegative": "Die Benutzertyprate darf nicht negativ sein"
       }
     },
@@ -345,7 +333,6 @@
         "help": "Die zur Messung der Nutzung verwendete Einheit (z. B. GB, Benutzer, Gerät)"
       },
       "minimumUsage": {
-        "placeholder": "0",
         "label": "Mindestnutzungsschwelle",
         "help": "Untergrenze für den erfassten Verbrauch (0 für kein Minimum). Sie gilt nur, wenn für den Zeitraum ein Verbrauchsdatensatz existiert — auch eine explizite Null — und erzeugt niemals von sich aus eine Abrechnung.",
         "errorNegative": "Die Mindestnutzung darf nicht negativ sein",
@@ -396,7 +383,6 @@
       "unlimited": "Unbegrenzt"
     },
     "actions": {
-      "saving": "Speichern...",
       "addTier": "Stufe hinzufügen",
       "save": "Tarifstufen speichern"
     },
@@ -431,7 +417,6 @@
       "save": "Steuereinstellungen konnten nicht gespeichert werden"
     },
     "actions": {
-      "saving": "Speichern...",
       "save": "Steuereinstellungen speichern"
     },
     "title": "Steuereinstellungen",
@@ -448,7 +433,6 @@
       },
       "unitRate": {
         "label": "Einzelpreis",
-        "placeholder": "0,00",
         "help": "Preis, der je Platz/Einheit in jedem Leistungszeitraum abgerechnet wird."
       }
     },
@@ -476,7 +460,6 @@
     "fields": {
       "totalMinutes": {
         "label": "Gesamtminuten",
-        "placeholder": "Geben Sie die Gesamtstundenzahl ein",
         "help": "Die Gesamtzahl der in dieser Stundenkontingent-Vertragslinie enthaltenen Minuten",
         "errorPositive": "Die Gesamtminuten müssen größer als Null sein"
       },
@@ -489,7 +472,6 @@
       },
       "overageRate": {
         "label": "Überschreitungsrate",
-        "placeholder": "Geben Sie den Überschreitungssatz ein",
         "help": "Der Stundensatz für Stunden, die über das Stundenkontingent hinaus genutzt werden",
         "errorNegative": "Die Überschreitungsrate darf nicht negativ sein"
       },

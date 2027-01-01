@@ -20,7 +20,6 @@ function usage() {
     '  --site-id <id>',
     '  --node-ip <ip>',
     '  --kubeconfig <path>',
-    '  --talosconfig <path>',
     '  --asset-root <path>  (standalone runtime path containing scripts/ and flux/)',
   ].join('\n');
 }
@@ -30,7 +29,6 @@ function buildEnv(flags, command) {
     siteId: flags['site-id'],
     nodeIp: flags['node-ip'],
     kubeconfig: flags.kubeconfig,
-    talosconfig: flags.talosconfig,
     assetRoot: flags['asset-root'],
     allowAmbiguousSiteSelection: command === 'tui',
   });
@@ -96,7 +94,6 @@ export async function runCli(argv) {
       const status = await collectStatus(env);
       const report = formatStatusReport(status);
       printSection('Summary', report.summary);
-      printSection('Talos', report.host);
       printSection('Kubernetes', report.cluster);
       printSection('Flux', report.flux);
       printSection('Workloads', report.workloads);

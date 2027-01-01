@@ -15,7 +15,10 @@ export async function POST(): Promise<Response> {
     const discovered = await discoverManagedTenantsForTenant(accessGate.tenantId);
     return ok(discovered);
   } catch (error: unknown) {
-    const message = entraRouteErrorMessage(error, 'Failed to discover managed Entra tenants.');
+    const message = entraRouteErrorMessage(error, 'Failed to discover managed Entra tenants.', {
+      tenantId: accessGate.tenantId,
+      route: '/api/integrations/entra/discovery',
+    });
     return badRequest(message);
   }
 }

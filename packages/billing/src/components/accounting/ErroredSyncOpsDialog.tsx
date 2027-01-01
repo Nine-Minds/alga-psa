@@ -69,30 +69,33 @@ export default function ErroredSyncOpsDialog({ isOpen, onClose, adapterType, rea
   };
 
   const columns = [
-    { title: t('integrations.qbo.sync.erroredOpsColItem', { defaultValue: 'Item' }), dataIndex: 'displayName', width: '20%', render: (_: unknown, row: ErroredSyncOperationRow) => itemName(row) },
+    { title: t('integrations.qbo.sync.erroredOpsColItem', { defaultValue: 'Item' }), dataIndex: 'displayName', kind: 'name', render: (_: unknown, row: ErroredSyncOperationRow) => itemName(row) },
     {
       title: t('integrations.qbo.sync.erroredOpsColOperation', { defaultValue: 'Operation' }),
       dataIndex: 'operation',
-      width: '13%',
+      kind: 'text',
+      keep: 2,
       render: (value: string) => t(`integrations.qbo.sync.erroredOpsOperation.${value}`, { defaultValue: value })
     },
     {
       title: t('integrations.qbo.sync.erroredOpsColError', { defaultValue: 'Error' }),
       dataIndex: 'lastError',
-      // The error is what the user opened this list for: give it the room.
-      width: '39%',
+      kind: 'longText',
+      keep: 1,
       render: (value: string | null) => value || t('integrations.qbo.sync.erroredOpsNoError', { defaultValue: 'No error details were recorded.' })
     },
     {
       title: t('integrations.qbo.sync.erroredOpsColWhen', { defaultValue: 'When' }),
       dataIndex: 'timestamp',
-      width: '15%',
+      kind: 'date',
+      keep: 3,
       render: (value: string) => formatDate(value, { dateStyle: 'medium', timeStyle: 'short' })
     },
     {
       title: t('integrations.qbo.sync.erroredOpsColBatch', { defaultValue: 'Export batch' }),
       dataIndex: 'batchId',
-      width: '13%',
+      kind: 'text',
+      keep: 4,
       render: (_: unknown, row: ErroredSyncOperationRow) =>
         row.batchId ? (
           <Link id={`errored-sync-op-batch-link-${row.opId}`} href={batchHref(row.batchId)} className="underline">
@@ -111,7 +114,7 @@ export default function ErroredSyncOpsDialog({ isOpen, onClose, adapterType, rea
       className="max-w-6xl"
     >
       <DialogContent>
-        <p className="text-sm text-muted-foreground mb-3">
+        <p className="text-sm text-muted-foreground mb-block">
           {t('integrations.qbo.sync.erroredOpsDialogDescription', { defaultValue: 'Operations that failed or were skipped after repeated attempts.' })}
         </p>
         {loading ? (

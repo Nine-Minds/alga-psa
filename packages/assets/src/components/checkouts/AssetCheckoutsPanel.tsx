@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import useSWR from 'swr';
 import { ArrowLeftRight } from 'lucide-react';
-import type { AssetCheckoutRecord } from '@alga-psa/types';
+import type { AssetCheckoutRecord, AssetCheckoutViewer } from '@alga-psa/types';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { BentoChip, BentoTile, BentoTileEmpty } from '@alga-psa/ui/components/bento';
 import {
@@ -17,7 +17,9 @@ import {
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { getAssetCheckouts } from '../../actions/assetCheckoutActions';
 import { unwrapAssetActionResult } from '../../actions/assetActionErrors';
+import { useAssetSurfaceControls } from '../../context/AssetSurfaceAccessContext';
 import { CheckoutHolderChip } from './CheckoutHolderChip';
+import { RequestedCheckoutControls } from './CheckoutRequestControls';
 import {
   acceptanceBadgeVariant,
   acceptanceStateLabel,
@@ -33,14 +35,17 @@ export interface AssetCheckoutsPanelProps {
   assetId: string;
   /** Optional override for controlled rendering/testing; when omitted, reads via SWR. */
   checkoutsOverride?: AssetCheckoutRecord[];
+  /** Optional override for controlled rendering/testing (S25). */
+  viewerOverride?: AssetCheckoutViewer | null;
 }
 
 /**
  * Asset detail Checkouts ledger panel (F021), mounted only when `asset-checkout` is enabled.
  * Shares the `['asset', assetId, 'checkouts']` SWR key with `AssetHolderRow`.
  */
-export function AssetCheckoutsPanel({ assetId, checkoutsOverride }: AssetCheckoutsPanelProps) {
+export function AssetCheckoutsPanel({ assetId, checkoutsOverride, viewerOverride }: AssetCheckoutsPanelProps) {
   const { t } = useTranslation('msp/assets');
+  const { canUpdate } = useAssetSurfaceControls();
   const [showAll, setShowAll] = useState(false);
 
   const shouldFetch = Boolean(assetId) && checkoutsOverride === undefined;
@@ -50,6 +55,7 @@ export function AssetCheckoutsPanel({ assetId, checkoutsOverride }: AssetCheckou
   );
 
   const checkouts = checkoutsOverride !== undefined ? checkoutsOverride : (data?.checkouts ?? []);
+  const viewer = viewerOverride !== undefined ? viewerOverride : (data?.viewer ?? null);
   const hasMore = checkouts.length > INITIAL_VISIBLE_ROWS;
   const visibleRows = showAll ? checkouts : checkouts.slice(0, INITIAL_VISIBLE_ROWS);
 
@@ -126,7 +132,7 @@ export function AssetCheckoutsPanel({ assetId, checkoutsOverride }: AssetCheckou
                     id={`asset-checkout-row-${row.checkout_id}`}
                     className="border-b border-[rgb(var(--color-border-100))] align-top"
                   >
-                    <TableCell className="px-2 py-2.5 align-top">
+                    <TableCell className="px-2 py-list-row align-top">
                       <CheckoutHolderChip
                         id={`asset-checkout-row-holder-${row.checkout_id}`}
                         holderKind={row.holder_kind}
@@ -137,7 +143,7 @@ export function AssetCheckoutsPanel({ assetId, checkoutsOverride }: AssetCheckou
                       />
                     </TableCell>
 
-                    <TableCell className="px-2 py-2.5 align-top whitespace-nowrap">
+                    <TableCell className="px-2 py-list-row align-top whitespace-nowrap">
                       <div className="text-[rgb(var(--color-text-800))]">{checkedOutDate ?? '—'}</div>
                       {row.checked_out_by_name ? (
                         <div className="text-[11px] text-[rgb(var(--color-text-500))]">
@@ -149,9 +155,9 @@ export function AssetCheckoutsPanel({ assetId, checkoutsOverride }: AssetCheckou
                       ) : null}
                     </TableCell>
 
-                    <TableCell className="px-2 py-2.5 align-top whitespace-nowrap">
+                    <TableCell className="px-2 py-list-row align-top whitespace-nowrap">
                       {expectedDate ? (
-                        <div className="flex flex-col items-start gap-1">
+                        <div className="flex flex-col items-start gap-fact">
                           <span
                             className={
                               row.is_overdue
@@ -172,8 +178,26 @@ export function AssetCheckoutsPanel({ assetId, checkoutsOverride }: AssetCheckou
                       )}
                     </TableCell>
 
-                    <TableCell className="px-2 py-2.5 align-top whitespace-nowrap">
-                      {isOpen ? (
+                    <TableCell className="px-2 py-list-row align-top whitespace-nowrap">
+                      {row.state === 'requested' ? (
+                        <Badge id={`asset-checkout-row-requested-badge-${row.checkout_id}`} variant="warning" size="sm">
+                          {t('assetCheckouts.badges.requested', { defaultValue: 'Requested' })}
+                        </Badge>
+                      ) : row.state === 'rejected' ? (
+                        <div className="flex flex-col items-start gap-fact">
+                          <Badge id={`asset-checkout-row-rejected-badge-${row.checkout_id}`} variant="error" size="sm">
+                            {t('assetCheckouts.badges.rejected', { defaultValue: 'Rejected' })}
+                          </Badge>
+                          {row.checked_in_by_name ? (
+                            <div className="text-[11px] text-[rgb(var(--color-text-500))]">
+                              {t('assetCheckouts.panel.byActor', {
+                                defaultValue: 'by {{name}}',
+                                name: row.checked_in_by_name,
+                              })}
+                            </div>
+                          ) : null}
+                        </div>
+                      ) : isOpen ? (
                         <BentoChip tone="info">
                           {t('assetCheckouts.states.open', { defaultValue: 'Open' })}
                         </BentoChip>
@@ -194,7 +218,7 @@ export function AssetCheckoutsPanel({ assetId, checkoutsOverride }: AssetCheckou
                       )}
                     </TableCell>
 
-                    <TableCell className="px-2 py-2.5 align-top min-w-[160px]">
+                    <TableCell className="px-2 py-list-row align-top min-w-[160px]">
                       <div className="flex flex-wrap items-center gap-1">
                         <BentoChip tone="neutral">{checkoutSourceLabel(t, row.source)}</BentoChip>
                         {acceptanceVariant ? (
@@ -203,8 +227,38 @@ export function AssetCheckoutsPanel({ assetId, checkoutsOverride }: AssetCheckou
                           </Badge>
                         ) : null}
                       </div>
+                      {row.state === 'rejected' && row.rejection_note ? (
+                        <div
+                          id={`asset-checkout-row-rejection-note-${row.checkout_id}`}
+                          className="mt-fact text-[11px] text-[rgb(var(--color-text-500))]"
+                        >
+                          {t('assetCheckouts.requests.rejectionReason', {
+                            defaultValue: 'Reason: {{note}}',
+                            note: row.rejection_note,
+                          })}
+                        </div>
+                      ) : null}
+                      {row.state === 'requested' ? (
+                        <div className="mt-fact flex flex-wrap items-center gap-1.5">
+                          {row.requested_by_name ? (
+                            <span className="text-[11px] text-[rgb(var(--color-text-500))]">
+                              {t('assetCheckouts.requests.requestedBy', {
+                                defaultValue: 'Requested by {{name}}',
+                                name: row.requested_by_name,
+                              })}
+                            </span>
+                          ) : null}
+                          <RequestedCheckoutControls
+                            idPrefix={`asset-checkout-row-${row.checkout_id}`}
+                            assetId={assetId}
+                            checkout={row}
+                            viewer={viewer}
+                            canUpdate={canUpdate}
+                          />
+                        </div>
+                      ) : null}
                       {row.checkout_note ? (
-                        <p className="mt-1 text-[11px] text-[rgb(var(--color-text-700))] break-words">
+                        <p className="mt-fact text-[11px] text-[rgb(var(--color-text-700))] break-words">
                           <span className="font-medium text-[rgb(var(--color-text-500))]">
                             {t('assetCheckouts.panel.outNotePrefix', { defaultValue: 'Out:' })}{' '}
                           </span>

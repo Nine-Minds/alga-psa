@@ -1,10 +1,13 @@
 'use server'
 
 import { PasswordResetService } from '@alga-psa/auth';
+import { createTenantKnex } from '@alga-psa/db';
 import { isInteractiveUserType } from '@alga-psa/types';
 
 import { recoverPassword } from '../useRegister';
 import { redeemResetToken } from '../../lib/passwordReset';
+import { assertSecuritySettingsPermission, SecuritySettingsPermissionError } from '../../lib/securitySettingsPermission';
+import { withAuth } from '../../lib/withAuth';
 
 export interface RequestResetResult {
   success: boolean;
@@ -29,6 +32,19 @@ export interface CompleteResetResult {
   success: boolean;
   message: string;
   error?: string;
+}
+
+export interface PasswordResetHistoryEntry {
+  token_id: string;
+  email: string;
+  created_at: Date;
+  expires_at: Date;
+  used_at?: Date;
+  status: 'used' | 'expired' | 'pending';
+}
+
+export interface PasswordResetHistoryPermissionError {
+  readonly permissionError: string;
 }
 
 /**
@@ -134,12 +150,28 @@ export async function completePasswordReset(
 }
 
 /**
- * Get password reset history for audit purposes
- * Requires authentication and admin permissions
+ * Get a user's password reset history for audit purposes.
+ * Requires a signed-in user with `security_settings:read`; there is no
+ * exception for reading one's own history. A caller without the permission
+ * receives a typed permission error before any history is read.
  */
-export async function getPasswordResetHistory(userId: string): Promise<any[]> {
+export const getPasswordResetHistory = withAuth(async (
+  currentUser,
+  { tenant },
+  userId: string
+): Promise<PasswordResetHistoryEntry[] | PasswordResetHistoryPermissionError> => {
+  const { knex } = await createTenantKnex(tenant);
   try {
-    const history = await PasswordResetService.getResetHistory(userId);
+    await assertSecuritySettingsPermission(currentUser, 'read', knex);
+  } catch (error) {
+    if (error instanceof SecuritySettingsPermissionError) {
+      return { permissionError: 'Permission denied: You do not have permission to view password reset history.' };
+    }
+    throw error;
+  }
+
+  try {
+    const history = await PasswordResetService.getResetHistory(userId, tenant);
     
     return history.map(token => ({
       token_id: token.token_id,
@@ -154,4 +186,4 @@ export async function getPasswordResetHistory(userId: string): Promise<any[]> {
     console.error('Error fetching password reset history:', error);
     return [];
   }
-}
+});

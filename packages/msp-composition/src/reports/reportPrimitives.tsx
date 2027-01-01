@@ -13,9 +13,9 @@ export function formatHours(value: number): string {
 
 export function MetricCard({ label, value }: { label: string; value: number | string }) {
   return (
-    <div className="rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-3">
+    <div className="rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-tile">
       <p className="text-xs font-medium text-[rgb(var(--color-text-500))]">{label}</p>
-      <p className="mt-1 text-2xl font-semibold text-[rgb(var(--color-text-900))]">{value}</p>
+      <p className="mt-label text-2xl font-semibold text-[rgb(var(--color-text-900))]">{value}</p>
     </div>
   );
 }
@@ -69,8 +69,8 @@ export function PrintReportRoot({ children }: { children: ReactNode }) {
 
 export function LoadingReport() {
   return (
-    <div className="space-y-4">
-      <div className="grid gap-3 md:grid-cols-4">
+    <div className="space-y-block">
+      <div className="grid gap-block md:grid-cols-4">
         <Skeleton className="h-20" />
         <Skeleton className="h-20" />
         <Skeleton className="h-20" />

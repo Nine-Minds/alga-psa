@@ -47,21 +47,31 @@ describe('filterPseudoLocales', () => {
     expect(filterPseudoLocales(LOCALE_CONFIG.supportedLocales)).toContain('sv');
   });
 
+  it('exposes af as a production locale (no longer withheld)', () => {
+    vi.stubEnv('NODE_ENV', 'development');
+    expect(filterPseudoLocales(LOCALE_CONFIG.supportedLocales)).toContain('af');
+    vi.stubEnv('NODE_ENV', 'production');
+    expect(filterPseudoLocales(LOCALE_CONFIG.supportedLocales)).toContain('af');
+  });
+
   it('labels pt as Brazilian Portuguese', () => {
     expect(LOCALE_CONFIG.localeNames.pt).toBe('Português (Brasil)');
   });
 
-  it('registers Swedish as Svenska before the pseudo-locales', () => {
+  it('registers Swedish and Afrikaans before the pseudo-locales', () => {
     expect(LOCALE_CONFIG.supportedLocales).toEqual([
-      'en', 'fr', 'es', 'de', 'nl', 'it', 'pl', 'pt', 'sv', 'xx', 'yy',
+      'en', 'fr', 'es', 'de', 'nl', 'it', 'pl', 'pt', 'sv', 'af', 'xx', 'yy',
     ]);
     expect(LOCALE_CONFIG.localeNames.sv).toBe('Svenska');
+    expect(LOCALE_CONFIG.localeNames.af).toBe('Afrikaans');
+    expect(INCOMPLETE_LOCALES).not.toContain('af');
+    expect(PREVIEW_LOCALES).not.toContain('af');
   });
 
   it('keeps production locales untouched', () => {
     vi.stubEnv('NODE_ENV', 'production');
     expect(filterPseudoLocales(LOCALE_CONFIG.supportedLocales)).toEqual([
-      'en', 'fr', 'es', 'de', 'nl', 'it', 'pl', 'pt', 'sv',
+      'en', 'fr', 'es', 'de', 'nl', 'it', 'pl', 'pt', 'sv', 'af',
     ]);
   });
 });
@@ -84,6 +94,8 @@ describe('normalizeLocale', () => {
     ['sv', 'sv'],
     ['sv-SE', 'sv'],
     ['SV_se', 'sv'],
+    ['af', 'af'],
+    ['af-ZA', 'af'],
   ])('normalizes %s to %s', (input, expected) => {
     expect(normalizeLocale(input)).toBe(expected);
   });
@@ -136,6 +148,11 @@ describe('normalizeLocale', () => {
   it('matches Swedish from Accept-Language in production', () => {
     vi.stubEnv('NODE_ENV', 'production');
     expect(getBestMatchingLocale(['sv-SE', 'en'])).toBe('sv');
+  });
+
+  it('matches Afrikaans from Accept-Language in production', () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    expect(getBestMatchingLocale(['af-ZA', 'en'])).toBe('af');
   });
 
   it('normalizes an explicitly stored Swedish preference', () => {

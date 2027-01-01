@@ -2,6 +2,7 @@
 
 'use server'
 
+import { deleteInteractionRow } from '@alga-psa/shared/lib/interactions/deleteInteractionRow';
 import { interactionSeam, resolveInteractionBrowserActor, publishInteractionEvent, isInteractionCommandError, isInteractionForbidden } from '../lib/coManagedInteractionReader';
 import { tenantDb, withTransaction } from '@alga-psa/db';
 import { Knex } from 'knex';
@@ -105,7 +106,7 @@ function interactionActionErrorFrom(error: unknown): InteractionActionError | nu
         )
       : actionError('Missing required interaction field.', 'msp/clients:errors.interaction.missingField');
   }
-  if (dbError?.code === '23503') {
+  if (dbError?.code === '23503' || dbError?.code === 'INVALID_INTERACTION_TYPE') {
     return actionError('The selected interaction, client, contact, user, status, or type no longer exists. Please refresh and try again.', 'msp/clients:errors.interaction.referenceMissing');
   }
   if (dbError?.code === '23505') {
@@ -299,11 +300,14 @@ export const getInteractionsPage = withAuth(async (
     await assertMspPermission(user, 'interaction', 'read', 'Permission denied: Cannot read interactions');
 
     const { knex } = await createTenantKnex();
-    const admitted = await interactionSeam.delegate(tenant, p => p.readInteractions(knex, tenant, () => resolveInteractionBrowserActor(user, tenant), { filters, paginated: true }));
-    if (admitted.handled) return { interactions: admitted.interactions, total: admitted.total, page: admitted.page, pageSize: admitted.pageSize };
+    // A cursor continuation is positional, so the offset is always page 1.
+    const nativeFilters = filters.cursor ? { ...filters, page: 1 } : filters;
+    const admitted = await interactionSeam.delegate(tenant, p => p.readInteractions(knex, tenant, () => resolveInteractionBrowserActor(user, tenant), { filters: nativeFilters, paginated: true }));
+    if (admitted.handled) return { interactions: admitted.interactions, total: admitted.total, totalExact: admitted.totalExact, page: admitted.page, pageSize: admitted.pageSize, nextCursor: admitted.nextCursor, hasMore: admitted.hasMore };
     return await withTransaction(knex, async (trx: Knex.Transaction) => {
       const readScope = await resolveInteractionReadScope(trx, tenant, user, 'i');
-      return InteractionModel.getInteractionsPage(filters, tenant, trx, readScope);
+      const result = await InteractionModel.getInteractionsPage(filters, tenant, trx, readScope);
+      return { ...result, totalExact: true, nextCursor: null, hasMore: result.page * result.pageSize < result.total };
     });
   } catch (error) {
     const expected = interactionActionErrorFrom(error);
@@ -484,12 +488,7 @@ export const deleteInteraction = withAuth(async (user, { tenant }, interactionId
       // ...and the calendar block the interaction put on the assignees' schedule.
       await deleteInteractionScheduleEntries(trx, tenant, interactionId);
 
-      // Delete the interaction
-      const deletedCount = await db.table('interactions')
-        .where({
-          interaction_id: interactionId,
-        })
-        .del();
+      const deletedCount = await deleteInteractionRow(trx, tenant, interactionId);
 
       if (deletedCount === 0) {
         throw new Error('Interaction not found or could not be deleted');

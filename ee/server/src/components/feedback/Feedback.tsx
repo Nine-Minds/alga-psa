@@ -96,11 +96,13 @@ const Feedback: React.FC<FeedbackProps> = ({ messageId, role }) => {
       if (response === 'success') {
         handleFeedbackInputClose();
 
-        setAlertMessage("Thank you for your feedback. Your message has been sent.");
+        setAlertMessage(t('feedback.sent', {
+          defaultValue: 'Thank you for your feedback. Your message has been sent.',
+        }));
         setIsAlertOpen(true);
       }
       else {
-        setAlertMessage("Error sending feedback. Please try again.");
+        setAlertMessage(t('feedback.sendFailed', { defaultValue: 'Error sending feedback. Please try again.' }));
         setIsAlertOpen(true);
       }
     }
@@ -140,14 +142,14 @@ const Feedback: React.FC<FeedbackProps> = ({ messageId, role }) => {
           <div className="thumbs-container">
             {/* Thumb up */}
             {thumbStatus === "up" ?
-              <Image src="/thumb-up-fill.svg" alt="thumb up" className="thumb thumb-clicked" width={16} height={16} onClick={handleThumbUpClick} /> :
-              <Image src="/thumb-up-outline.svg" alt="thumb up" className="thumb" width={16} height={16} onClick={handleThumbUpClick} />
+              <Image src="/thumb-up-fill.svg" alt={t('feedback.thumbUp', { defaultValue: 'Thumb up' })} className="thumb thumb-clicked" width={16} height={16} onClick={handleThumbUpClick} /> :
+              <Image src="/thumb-up-outline.svg" alt={t('feedback.thumbUp', { defaultValue: 'Thumb up' })} className="thumb" width={16} height={16} onClick={handleThumbUpClick} />
             }
 
             {/* Thumb down */}
             {thumbStatus === "down" ?
-              <Image src="/thumb-down-fill.svg" alt="thumb down" className="thumb thumb-clicked" width={16} height={16} onClick={handleThumbDownClick} /> :
-              <Image src="/thumb-down-outline.svg" alt="thumb down" className="thumb" width={16} height={16} onClick={handleThumbDownClick} />
+              <Image src="/thumb-down-fill.svg" alt={t('feedback.thumbDown', { defaultValue: 'Thumb down' })} className="thumb thumb-clicked" width={16} height={16} onClick={handleThumbDownClick} /> :
+              <Image src="/thumb-down-outline.svg" alt={t('feedback.thumbDown', { defaultValue: 'Thumb down' })} className="thumb" width={16} height={16} onClick={handleThumbDownClick} />
             }
 
             {/* If thumb down is clicked, open for feedback */}
@@ -163,8 +165,12 @@ const Feedback: React.FC<FeedbackProps> = ({ messageId, role }) => {
               />
 
               <div className="feedback-btn-container">
-                <button className="feedback-btn feedback-btn-cancel" onClick={handleFeedbackInputClose}>Cancel</button>         {/* Close the feedback input but keep the thumb down */}
-                <button className="feedback-btn feedback-btn-send" onClick={handleSendFeedback}>Send</button>
+                <button className="feedback-btn feedback-btn-cancel" onClick={handleFeedbackInputClose}>{t('actions.cancel', {
+                  defaultValue: 'Cancel',
+                })}</button>         {/* Close the feedback input but keep the thumb down */}
+                <button className="feedback-btn feedback-btn-send" onClick={handleSendFeedback}>{t('feedback.send', {
+                  defaultValue: 'Send',
+                })}</button>
               </div>
             </div>}
         </div>}

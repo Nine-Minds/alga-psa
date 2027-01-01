@@ -54,16 +54,16 @@ const InvoiceTemplateManager: React.FC<InvoiceTemplateManagerProps> = ({
   };
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-block">
       <h2 className="text-2xl font-bold">
-        {t('templateManager.title', { defaultValue: 'Invoice Template Manager' })}
+        {t('templateManager.title', { defaultValue: 'Invoice template manager' })}
       </h2>
-      <div className="space-y-8">
+      <div className="space-y-block">
         <div>
           <h3 className="text-xl font-semibold">
-            {t('templateManager.sampleInvoices', { defaultValue: 'Sample Invoices' })}
+            {t('templateManager.sampleInvoices', { defaultValue: 'Sample invoices' })}
           </h3>
-          <div className="grid grid-cols-1 gap-2 mt-4">
+          <div className="grid grid-cols-1 gap-2 mt-head">
             {sampleInvoices.map((invoice): React.JSX.Element => (
               <div
                 key={invoice.invoice_number}
@@ -86,9 +86,9 @@ const InvoiceTemplateManager: React.FC<InvoiceTemplateManagerProps> = ({
 
       {/* Render preview if a template and sample invoice are selected */}
       {selectedTemplate && selectedSampleInvoice && (
-        <div className="space-y-4">
+        <div className="space-y-head">
           <h3 className="text-xl font-semibold">
-            {t('templateManager.templatePreview', { defaultValue: 'Template Preview' })}
+            {t('templateManager.templatePreview', { defaultValue: 'Template preview' })}
           </h3>
           <PaperInvoice templateAst={selectedTemplate.templateAst ?? null}>
             <TemplateRenderer template={selectedTemplate} invoiceData={selectedSampleInvoice} />

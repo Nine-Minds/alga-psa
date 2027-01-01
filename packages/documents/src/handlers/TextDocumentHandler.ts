@@ -70,7 +70,7 @@ export class TextDocumentHandler extends BaseDocumentHandler {
       return {
         success: true,
         previewImage: base64Image,
-        content: "Text Document"
+        content: "Text document"
       };
     } catch (error) {
       console.error(`[TextDocumentHandler] Error generating preview for document ${document.document_id}:`, error);

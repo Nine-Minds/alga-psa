@@ -12,6 +12,17 @@ const mockGetLocations = vi.fn();
 const mockGetContacts = vi.fn();
 const mockPreviewAssetNumber = vi.fn();
 
+const mockUseFeatureFlag = vi.hoisted(() => vi.fn((..._args: unknown[]) => ({ enabled: false, loading: false, error: null, resolved: true })));
+vi.mock('@alga-psa/ui/hooks/useFeatureFlag', () => ({
+  useFeatureFlag: (...args: unknown[]) => mockUseFeatureFlag(...args),
+}));
+vi.mock('./custody/custodyClient', () => ({ useCustodyUsers: () => [] }));
+vi.mock('../actions/assetCheckoutActions', () => ({
+  getAssetCheckouts: vi.fn(async () => ({ open_checkout: null, checkouts: [] })),
+  checkOutAsset: vi.fn(),
+  checkInAsset: vi.fn(),
+}));
+
 vi.mock('../actions/assetActions', () => ({
   createAsset: (...args: unknown[]) => mockCreateAsset(...args),
 }));
@@ -56,7 +67,7 @@ vi.mock('@alga-psa/ui/lib/i18n/client', () => {
     }
     return result;
   };
-  return { useTranslation: () => ({ t }) };
+  return { useOptionalI18n: () => undefined, useTranslation: () => ({ t }) };
 });
 
 vi.mock('@alga-psa/ui/ui-reflection/withDataAutomationId', () => ({

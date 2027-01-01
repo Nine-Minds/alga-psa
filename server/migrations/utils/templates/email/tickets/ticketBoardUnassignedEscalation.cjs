@@ -96,6 +96,16 @@ const LOCALIZED = {
     reminder: 'Lembrete',
     reminderValue: '#{{escalation.reminderNumber}}',
   },
+  af: {
+    subject: 'Eskalering op {{ticket.board}} – ondersteuningskaartjie nog nie toegewys nie • {{ticket.title}}',
+    headerLabel: 'Eskalering – ondersteuningskaartjie nog nie toegewys nie',
+    intro: '’n Ondersteuningskaartjie vir <strong>{{ticket.clientName}}</strong> op die bord <strong>{{ticket.board}}</strong> wag al <strong>{{escalation.elapsedMinutes}} minute</strong> op toewysing. Deur die ondersteuningskaartjie toe te wys, bevestig u ontvangs daarvan en voorkom u verdere herinnerings oor die toewysing.',
+    textHeader: 'Eskalering op {{ticket.board}} – ondersteuningskaartjie vir {{ticket.clientName}} nog nie toegewys nie',
+    unassignedFor: 'Tyd sonder toewysing',
+    unassignedForValue: '{{escalation.elapsedMinutes}} min',
+    reminder: 'Herinnering',
+    reminderValue: '#{{escalation.reminderNumber}}',
+  },
   sv: {
     subject: 'Eskalering av otilldelat ärende på {{ticket.board}} • {{ticket.title}}',
     headerLabel: 'Eskalering av otilldelat ärende',

@@ -3,8 +3,9 @@
 
 import { useState, useCallback, useEffect } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@alga-psa/ui/components/Card";
 import { CustomTabs } from "@alga-psa/ui/components/CustomTabs";
+import { SettingsPageFrame } from "@alga-psa/ui/components/SettingsPageFrame";
+import { useTabCrumb } from "@alga-psa/ui/components/RecordCrumb";
 import ViewSwitcher, { ViewSwitcherOption } from "@alga-psa/ui/components/ViewSwitcher";
 import { NotificationSettings } from "@alga-psa/notifications/components/settings/NotificationSettings";
 import { EmailTemplates } from "@alga-psa/notifications/components/settings/EmailTemplates";
@@ -135,34 +136,13 @@ function NotificationsTabContent() {
     {
       id: 'settings',
       label: t('notifications.emailTabs.settings'),
-      content: (
-        <Card>
-          <CardHeader>
-            <CardTitle>{t('notifications.sections.globalSettings.title')}</CardTitle>
-            <CardDescription>{t('notifications.sections.globalSettings.description')}</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <NotificationSettings />
-          </CardContent>
-        </Card>
-      ),
+      content: <NotificationSettings />,
     },
     ...(isAlgaDesk ? [] : [{
       id: 'email-templates',
       label: t('notifications.emailTabs.emailTemplates'),
-      content: (
-        <Card>
-          <CardHeader>
-            <CardTitle>{t('notifications.sections.emailTemplates.title')}</CardTitle>
-            <CardDescription>{t('notifications.sections.emailTemplates.description')}</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <EmailTemplates />
-          </CardContent>
-        </Card>
-      ),
+      content: <EmailTemplates />,
     }]),
-    // The branding panel is its own card; no extra header wrapper needed.
     ...(isAlgaDesk ? [] : [{
       id: 'email-branding',
       label: t('notifications.emailTabs.emailBranding'),
@@ -171,32 +151,12 @@ function NotificationsTabContent() {
     {
       id: 'categories',
       label: t('notifications.emailTabs.categories'),
-      content: (
-        <Card>
-          <CardHeader>
-            <CardTitle>{t('notifications.sections.categories.title')}</CardTitle>
-            <CardDescription>{t('notifications.sections.categories.description')}</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <NotificationCategories />
-          </CardContent>
-        </Card>
-      ),
+      content: <NotificationCategories />,
     },
     {
       id: 'telemetry',
       label: t('notifications.emailTabs.telemetry'),
-      content: (
-        <Card>
-          <CardHeader>
-            <CardTitle>{t('notifications.sections.telemetry.title')}</CardTitle>
-            <CardDescription>{t('notifications.sections.telemetry.description')}</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <TelemetrySettings />
-          </CardContent>
-        </Card>
-      ),
+      content: <TelemetrySettings />,
     },
   ];
 
@@ -204,47 +164,33 @@ function NotificationsTabContent() {
     {
       id: 'categories',
       label: t('notifications.internalTabs.categories'),
-      content: (
-        <Card>
-          <CardHeader>
-            <CardTitle>{t('notifications.sections.internalCategories.title')}</CardTitle>
-            <CardDescription>{t('notifications.sections.internalCategories.description')}</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <InternalNotificationCategories />
-          </CardContent>
-        </Card>
-      ),
+      content: <InternalNotificationCategories />,
     },
   ];
 
+  const visibleTabs = currentView === 'email' ? emailTabContent : internalTabContent;
+  useTabCrumb(visibleTabs.find((tab) => tab.id === currentTab)?.label);
+
   return (
-    <Card>
-      <CardHeader>
-        <div className="flex items-center justify-between">
-          <div>
-            <CardTitle>{t('notifications.title')}</CardTitle>
-            <CardDescription>
-              {currentView === 'email'
-                ? t('notifications.description.email')
-                : t('notifications.description.internal')}
-            </CardDescription>
-          </div>
-          <ViewSwitcher
-            currentView={currentView}
-            onChange={handleViewChange}
-            options={viewOptions}
-          />
-        </div>
-      </CardHeader>
-      <CardContent>
-        <CustomTabs
-          key={currentView}
-          tabs={currentView === 'email' ? emailTabContent : internalTabContent}
-          value={currentTab}
-          onTabChange={handleTabChange}
+    <SettingsPageFrame
+      title={t('notifications.title')}
+      subtitle={currentView === 'email'
+        ? t('notifications.description.email')
+        : t('notifications.description.internal')}
+      actions={(
+        <ViewSwitcher
+          currentView={currentView}
+          onChange={handleViewChange}
+          options={viewOptions}
         />
-      </CardContent>
-    </Card>
+      )}
+    >
+      <CustomTabs
+        key={currentView}
+        tabs={visibleTabs}
+        value={currentTab}
+        onTabChange={handleTabChange}
+      />
+    </SettingsPageFrame>
   );
 }

@@ -396,7 +396,11 @@ describe('Manual Invoice Generation', () => {
         items: [{ service_id: serviceId, quantity: 1, description: 'Tenant default terms', rate: 1000 }]
       });
 
-      const row = await tenantTable(context, 'invoices').where({ invoice_id: result.invoice_id }).first('invoice_date', 'due_date');
+      const row = await tenantTable(context, 'invoices').where({ invoice_id: result.invoice_id }).first();
+      expect(row).toMatchObject({
+        payment_term_id: 'net_14', payment_term_name: 'Net 14', payment_term_source: 'tenant',
+        payment_term_rule: { kind: 'days', days: 14 }, due_date_overridden: false,
+      });
       const day = (v: unknown) => new Date(v as string).toISOString().slice(0, 10);
       const expected = new Date(row.invoice_date);
       expected.setUTCDate(expected.getUTCDate() + 14);

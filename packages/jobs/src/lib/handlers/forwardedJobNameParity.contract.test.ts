@@ -66,7 +66,9 @@ function serverRegisteredJobNames(source: string): string[] {
   if (identifiers.length === 0 && literalNames.length === 0) return [];
 
   const constantValues = new Map<string, string>();
-  const roots = ['packages/jobs/src', 'packages/documents/src', 'server/src'];
+  // shared/ holds job names used by both the server and its callers (e.g.
+  // shared/rmm/inventorySync.ts), re-exported by the handler modules.
+  const roots = ['packages/jobs/src', 'packages/documents/src', 'server/src', 'shared'];
   const stack = roots.map((r) => path.join(repoRoot, r));
 
   while (stack.length) {
@@ -121,5 +123,18 @@ describe('forwarded job name parity', () => {
     // The case that motivated this guard.
     expect(forwarded).toContain('rmm-device-sync');
     expect(registered).toContain('rmm-device-sync');
+  });
+
+  it('registers the invoice PDFs a tenant export in the worker asks for', () => {
+    // Requested from inside another job, so it is not among the forwarded registrations.
+    expect(read('ee/temporal-workflows/src/activities/tenant-export-invoice-pdfs.ts')).toContain('jobName: TENANT_EXPORT_INVOICE_PDFS_JOB');
+    expect(worker).toContain('registerForwardedInvoicePdfExport()');
+    expect(registered).toContain('tenant-export-invoice-pdfs');
+  });
+
+  it('includes rmm-inventory-sync on both sides', () => {
+    // Its name constant lives in shared/, outside the handler packages.
+    expect(forwarded).toContain('rmm-inventory-sync');
+    expect(registered).toContain('rmm-inventory-sync');
   });
 });

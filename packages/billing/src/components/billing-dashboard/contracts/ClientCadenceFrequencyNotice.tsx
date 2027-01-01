@@ -12,7 +12,7 @@ import {
 } from '@shared/billingClients/clientCadenceFrequencyRule';
 
 /**
- * A client billing cycle as a standalone label ("Monthly", "Bi-Weekly").
+ * A client billing cycle as a standalone label ("Monthly", "Bi-weekly").
  *
  * Reads `features/billing`, which every screen that shows a cadence already
  * loads (contracts, clients, client portal) and which carries one translated
@@ -26,10 +26,7 @@ export function useFormatClientBillingCycleLabel(): (cycle: string) => string {
   return (cycle: string) => {
     const canonical = canonicalCadenceName(cycle) ?? cycle;
     return t(`enums.billingFrequency.${canonical}`, {
-      defaultValue: canonical
-        .split('-')
-        .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-        .join('-'),
+      defaultValue: canonical.charAt(0).toUpperCase() + canonical.slice(1),
     });
   };
 }
@@ -100,14 +97,14 @@ export function useClientCadenceFrequencyIntentMessage(): (
     return intent.status === 'unsupported'
       ? t('clientCadenceFrequency.intent.unsupported', {
           defaultValue:
-            'The {{frequency}} frequency cannot be billed here: the client\'s billing schedule is {{cycle}}, and the contract\'s own schedule supports {{supported}} only. Price the line per {{cycle}} period, or change the client\'s billing schedule.',
+            'The {{frequency}} frequency cannot be billed here: this line\'s billing cycle is {{cycle}}, and the contract\'s own schedule supports {{supported}} only. Price the line per {{cycle}} period, or change that billing cycle.',
           frequency,
           cycle,
           supported,
         })
       : t('clientCadenceFrequency.intent.choiceRequired', {
           defaultValue:
-            'This line invoices on the client billing schedule ({{cycle}}), so its rate is charged once per {{cycle}} period and the {{frequency}} frequency would be ignored. Either price the line per {{cycle}} period, or switch it to the contract\'s own schedule to bill {{frequency}}.',
+            'This line\'s billing cycle is {{cycle}}, so its rate is charged once per {{cycle}} period and the {{frequency}} frequency would be ignored. Either price the line per {{cycle}} period, or switch it to the contract\'s own schedule to bill {{frequency}}.',
           frequency,
           cycle,
         });
@@ -130,8 +127,10 @@ export type ClientCadencePointerTarget =
   | 'contract-wizard';
 
 interface ClientCadenceFrequencyNoticeProps {
-  /** `clients.billing_cycle` of the owning client; null when it is not known yet. */
+  /** The billing cycle the lines bill on; null when it is not known yet. */
   clientBillingCycle?: string | null;
+  /** That cycle is the billing profile's own, not the client's. A null cycle then means the lines have several. */
+  fromBillingProfile?: boolean;
   /** Rendered with the field Label when this replaces a Billing Frequency select. */
   withLabel?: boolean;
   /** Which control the "bill on a different frequency" pointer names. */
@@ -151,6 +150,7 @@ interface ClientCadenceFrequencyNoticeProps {
  */
 export function ClientCadenceFrequencyNotice({
   clientBillingCycle,
+  fromBillingProfile = false,
   withLabel = true,
   pointerTarget = 'cadence-below',
   automationId = 'client-cadence-frequency-notice',
@@ -165,11 +165,11 @@ export function ClientCadenceFrequencyNotice({
       defaultValue: 'To bill on a different frequency, choose "Invoice on contract anniversary" below.',
     }),
     'cadence-above': t('clientCadenceFrequency.pointerCadenceAbove', {
-      defaultValue: 'To bill on a different frequency, set Cadence Owner above to "Contract anniversary".',
+      defaultValue: 'To bill on a different frequency, set Cadence owner above to "Contract anniversary".',
     }),
     'contract-lines-tab': t('clientCadenceFrequency.pointerContractLines', {
       defaultValue:
-        'To bill on a different frequency, open the Contract Lines tab, set the line to "Contract anniversary" and choose the frequency there.',
+        'To bill on a different frequency, open the Contract lines tab, set the line to "Contract anniversary" and choose the frequency there.',
     }),
     'contract-wizard': t('clientCadenceFrequency.pointerContractWizard', {
       defaultValue:
@@ -178,18 +178,27 @@ export function ClientCadenceFrequencyNotice({
   }[pointerTarget];
 
   return (
-    <div className="space-y-2" data-automation-id={automationId}>
+    <div className="space-y-label" data-automation-id={automationId}>
       {withLabel ? (
-        <Label className="flex items-center gap-2">
+        <Label className="flex items-center gap-toolbar">
           <Repeat className="h-4 w-4" />
-          {t('wizardBasics.billingFrequency.label', { defaultValue: 'Billing Frequency' })}
+          {t('wizardBasics.billingFrequency.label', { defaultValue: 'Billing frequency' })}
         </Label>
       ) : null}
       <p className="text-sm text-[rgb(var(--color-text-600))]">
         {/* Before a client is picked there is no cycle to name, and naming the
             schedule twice ("... the client's billing schedule (the client's
             billing schedule)") says nothing. */}
-        {clientBillingCycle
+        {fromBillingProfile
+          ? clientBillingCycle
+            ? t('clientCadenceFrequency.followsBillingProfile', {
+                defaultValue: "Lines follow their billing profile's billing cycle ({{cycle}}).",
+                cycle: cycleLabel,
+              })
+            : t('clientCadenceFrequency.followsSeveralBillingProfiles', {
+                defaultValue: 'Lines follow the billing cycles of their billing profiles, shown on each line.',
+              })
+          : clientBillingCycle
           ? t('clientCadenceFrequency.followsClientSchedule', {
               defaultValue: "Lines follow the client's billing schedule ({{cycle}}).",
               cycle: cycleLabel,
@@ -215,21 +224,24 @@ export function ClientCadenceFrequencyNotice({
  * leaves it unread. A greyed-out button with no sentence is a dead end, so the
  * reason is said on the screen.
  */
+export function useClientCadenceCycleUnavailableMessage(): string {
+  const { t } = useTranslation('msp/contracts');
+  return t('clientCadenceFrequency.cycleUnavailable', {
+    defaultValue:
+      "This client's billing schedule could not be read, so lines that follow it cannot be saved here."
+      + ' Billing read access for this client is needed; ask an administrator, then reopen this dialog.',
+  });
+}
+
 export function ClientCadenceCycleUnavailableNotice({
   automationId = 'client-cadence-cycle-unavailable',
 }: {
   automationId?: string;
 }) {
-  const { t } = useTranslation('msp/contracts');
+  const message = useClientCadenceCycleUnavailableMessage();
   return (
     <Alert variant="warning" data-automation-id={automationId}>
-      <AlertDescription>
-        {t('clientCadenceFrequency.cycleUnavailable', {
-          defaultValue:
-            "This client's billing schedule could not be read, so lines that follow it cannot be saved here."
-            + ' Billing read access for this client is needed; ask an administrator, then reopen this dialog.',
-        })}
-      </AlertDescription>
+      <AlertDescription>{message}</AlertDescription>
     </Alert>
   );
 }
@@ -256,7 +268,7 @@ export function ClientCadenceClientUnassignedNotice({
         {t('clientCadenceFrequency.clientUnassigned', {
           defaultValue:
             "This line follows the client's billing schedule, but no client is assigned to this contract yet,"
-            + ' so there is no schedule to bill on. Assign a client, or set Cadence Owner to "Contract anniversary"'
+            + ' so there is no schedule to bill on. Assign a client, or set Cadence owner to "Contract anniversary"'
             + ' to choose a billing frequency for this line.',
         })}
       </AlertDescription>
@@ -288,10 +300,10 @@ export function ContractCadenceFrequencyNotice({
   const { t } = useTranslation('msp/contracts');
   const formatClientBillingCycle = useFormatClientBillingCycle();
   return (
-    <div className="space-y-2" data-automation-id={automationId}>
-      <Label className="flex items-center gap-2">
+    <div className="space-y-label" data-automation-id={automationId}>
+      <Label className="flex items-center gap-toolbar">
         <Repeat className="h-4 w-4" />
-        {t('wizardBasics.billingFrequency.label', { defaultValue: 'Billing Frequency' })}
+        {t('wizardBasics.billingFrequency.label', { defaultValue: 'Billing frequency' })}
       </Label>
       <p className="text-sm text-[rgb(var(--color-text-600))]">
         {mixed || !billedFrequency
@@ -305,7 +317,7 @@ export function ContractCadenceFrequencyNotice({
       </p>
       <p className="text-xs text-[rgb(var(--color-text-400))]">
         {t('clientCadenceFrequency.pointerContractLineFrequency', {
-          defaultValue: "To change it, open the Contract Lines tab and set the frequency on the line.",
+          defaultValue: "To change it, open the Contract lines tab and set the frequency on the line.",
         })}
       </p>
     </div>
@@ -314,15 +326,15 @@ export function ContractCadenceFrequencyNotice({
 
 /**
  * The rate label for a client-cadence line: the amount is charged once per
- * CLIENT billing period, whatever a line frequency might say.
+ * period of the cycle the line bills on, whatever a line frequency might say.
  */
 export function useClientCadencePeriodRateLabel(clientBillingCycle?: string | null): string {
   const { t } = useTranslation('msp/contracts');
   const formatClientBillingCycle = useFormatClientBillingCycle();
   return clientBillingCycle
     ? t('clientCadenceFrequency.perClientPeriodWithCycle', {
-        defaultValue: 'per client billing period ({{cycle}})',
+        defaultValue: 'per billing period ({{cycle}})',
         cycle: formatClientBillingCycle(clientBillingCycle),
       })
-    : t('clientCadenceFrequency.perClientPeriod', { defaultValue: 'per client billing period' });
+    : t('clientCadenceFrequency.perClientPeriod', { defaultValue: 'per billing period' });
 }

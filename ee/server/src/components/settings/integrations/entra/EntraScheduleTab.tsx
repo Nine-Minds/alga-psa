@@ -6,6 +6,7 @@ import { EntraSection } from './EntraSection';
 import { Button } from '@alga-psa/ui/components/Button';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { Switch } from '@alga-psa/ui/components/Switch';
+import { SettingsRow } from '@alga-psa/ui/components/SettingsSection';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
   saveEntraSyncSchedule,
@@ -76,13 +77,7 @@ export function EntraScheduleTab({
   }, [enabled, intervalMinutes, onSaved, t]);
 
   return (
-    <div className="space-y-4" id="entra-console-schedule">
-      {!schedule?.syncEnabled && hasCompletedPilot ? (
-        <p className="rounded-md border border-border/60 bg-muted/30 p-3 text-sm" id="entra-schedule-prompt">
-          {t('integrations.entra.console.schedule.enablePrompt')}
-        </p>
-      ) : null}
-
+    <div id="entra-console-schedule">
       <EntraSection
         icon={Clock}
         title={t('integrations.entra.console.schedule.title')}
@@ -96,22 +91,25 @@ export function EntraScheduleTab({
           />
         }
       >
+        {!schedule?.syncEnabled && hasCompletedPilot ? (
+          <p className="text-sm" id="entra-schedule-prompt">
+            {t('integrations.entra.console.schedule.enablePrompt')}
+          </p>
+        ) : null}
 
-        <div className="mt-3 max-w-xs">
-          <CustomSelect
-            id="entra-schedule-interval"
-            label={t('integrations.entra.console.schedule.intervalLabel')}
-            value={String(intervalMinutes)}
-            onValueChange={(value) => setIntervalMinutes(Number(value))}
-            options={INTERVAL_CHOICES.map((minutes) => ({
-              value: String(minutes),
-              label: t(`integrations.entra.console.schedule.intervals.${minutes}`),
-            }))}
-            disabled={saving || !enabled}
-          />
-        </div>
+        <CustomSelect
+          id="entra-schedule-interval"
+          label={t('integrations.entra.console.schedule.intervalLabel')}
+          value={String(intervalMinutes)}
+          onValueChange={(value) => setIntervalMinutes(Number(value))}
+          options={INTERVAL_CHOICES.map((minutes) => ({
+            value: String(minutes),
+            label: t(`integrations.entra.console.schedule.intervals.${minutes}`),
+          }))}
+          disabled={saving || !enabled}
+        />
 
-        <div className="mt-3 flex flex-wrap items-center gap-2">
+        <SettingsRow>
           <Button
             id="entra-schedule-save"
             type="button"
@@ -120,7 +118,7 @@ export function EntraScheduleTab({
             disabled={saving}
           >
             {saving
-              ? t('integrations.entra.console.schedule.saving')
+              ? t('common:actions.saving')
               : t('integrations.entra.console.schedule.save')}
           </Button>
           {enabled ? (
@@ -138,13 +136,13 @@ export function EntraScheduleTab({
               {t('integrations.entra.console.schedule.pause')}
             </Button>
           ) : null}
-        </div>
+        </SettingsRow>
 
         {message ? (
-          <p className="mt-2 text-sm text-muted-foreground" id="entra-schedule-message">{message}</p>
+          <p className="text-sm text-muted-foreground" id="entra-schedule-message">{message}</p>
         ) : null}
         {error ? (
-          <p className="mt-2 text-sm text-destructive" id="entra-schedule-error">{error}</p>
+          <p className="text-sm text-destructive" id="entra-schedule-error">{error}</p>
         ) : null}
       </EntraSection>
     </div>

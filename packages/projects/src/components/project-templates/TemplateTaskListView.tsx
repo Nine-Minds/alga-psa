@@ -22,12 +22,12 @@ import {
   Link2,
   Clock,
   CheckSquare,
-  Plus,
   GripVertical,
   Zap,
 } from 'lucide-react';
 import { Tooltip } from '@alga-psa/ui/components/Tooltip';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import UserAvatar from '@alga-psa/ui/components/UserAvatar';
 import TeamAvatar from '@alga-psa/ui/components/TeamAvatar';
@@ -307,7 +307,7 @@ export default function TemplateTaskListView({
       <div className="text-xs space-y-2 min-w-[220px]">
         {deps.predecessors.length > 0 && (
           <div>
-            <div className="font-medium text-gray-300 mb-1">
+            <div className="font-medium text-gray-300 mb-label">
               {t('taskDependencies.dependsOn', 'Depends on:')}
             </div>
             {deps.predecessors.map((d, i) => {
@@ -326,7 +326,7 @@ export default function TemplateTaskListView({
         )}
         {deps.successors.length > 0 && (
           <div>
-            <div className="font-medium text-gray-300 mb-1">
+            <div className="font-medium text-gray-300 mb-label">
               {t('templates.editor.blocks', 'Blocks:')}
             </div>
             {deps.successors.map((d, i) => {
@@ -474,36 +474,36 @@ export default function TemplateTaskListView({
           <colgroup><col style={{ width: '40px' }} /><col />{isColumnVisible('deps') && <col style={{ width: '6%' }} />}{isColumnVisible('checklist') && <col style={{ width: '7%' }} />}{isColumnVisible('assignee') && <col style={{ width: '17%' }} />}{isColumnVisible('est_hours') && <col style={{ width: '8%' }} />}{isColumnVisible('duration') && <col style={{ width: '8%' }} />}<col style={{ width: '9%' }} /></colgroup>
           <thead>
             <tr>
-              <th className="w-10 px-3 py-3" />
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500">
+              <th className="w-10 px-3 py-list-row" />
+              <th className="px-tile-x py-list-row text-left text-xs font-medium text-gray-500">
                 {t('tasks.taskName', 'Name')}
               </th>
               {isColumnVisible('deps') && (
-                <th className="px-3 py-3 text-left text-xs font-medium text-gray-500">
+                <th className="px-3 py-list-row text-left text-xs font-medium text-gray-500">
                   {t('tasks.dependencies', 'Deps')}
                 </th>
               )}
               {isColumnVisible('checklist') && (
-                <th className="px-3 py-3 text-left text-xs font-medium text-gray-500">
+                <th className="px-3 py-list-row text-left text-xs font-medium text-gray-500">
                   {t('tasks.checklist', 'Checklist')}
                 </th>
               )}
               {isColumnVisible('assignee') && (
-                <th className="px-3 py-3 text-left text-xs font-medium text-gray-500">
+                <th className="px-3 py-list-row text-left text-xs font-medium text-gray-500">
                   {t('tasks.assignee', 'Assignee')}
                 </th>
               )}
               {isColumnVisible('est_hours') && (
-                <th className="px-3 py-3 text-left text-xs font-medium text-gray-500">
+                <th className="px-3 py-list-row text-left text-xs font-medium text-gray-500">
                   {t('tasks.estHours', 'Est. Hours')}
                 </th>
               )}
               {isColumnVisible('duration') && (
-                <th className="px-3 py-3 text-left text-xs font-medium text-gray-500">
+                <th className="px-3 py-list-row text-left text-xs font-medium text-gray-500">
                   {t('templates.editor.duration', 'Duration')}
                 </th>
               )}
-              <th className="px-3 py-3 text-right text-xs font-medium text-gray-500">
+              <th className="px-3 py-list-row text-right text-xs font-medium text-gray-500">
                 {t('templates.list.columns.actions', 'Actions')}
               </th>
             </tr>
@@ -520,19 +520,17 @@ export default function TemplateTaskListView({
               <p className="text-base font-medium">
                 {t('templates.editor.noPhasesFound', 'No phases found')}
               </p>
-              <p className="text-sm mt-1">
+              <p className="text-sm mt-fact">
                 {t('projectDetail.listViewEmptyMessage', 'Create phases and add tasks to see them here')}
               </p>
-              <Button
+              <CreateButton
                 id="add-phase-empty-state"
                 variant="default"
                 size="sm"
-                className="mt-4"
+                className="mt-field"
                 onClick={onAddPhase}
-              >
-                <Plus className="h-4 w-4 mr-2" />
-                {t('projectPhases.addPhase', 'Add Phase')}
-              </Button>
+                label={t('projectPhases.addPhase', 'Add phase')}
+              />
             </div>
           </div>
         )}
@@ -552,8 +550,8 @@ export default function TemplateTaskListView({
                     className="bg-white hover:bg-gray-50 cursor-pointer transition-colors"
                     onClick={() => togglePhase(phaseGroup.phase.template_phase_id)}
                   >
-                    <td className="py-3" colSpan={visibleColumnCount}>
-                      <div className="flex items-start gap-2 px-3">
+                    <td className="py-list-row" colSpan={visibleColumnCount}>
+                      <div className="flex items-start gap-toolbar px-3">
                         <div className="pt-1 text-gray-400">
                           {isPhaseExpanded ? (
                             <ChevronDown className="h-5 w-5" />
@@ -564,9 +562,9 @@ export default function TemplateTaskListView({
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center justify-between">
                             <div>
-                              <div className="flex items-center gap-3">
+                              <div className="flex items-center gap-block">
                                 <h4 className="font-semibold text-gray-900">
-                                  {phaseGroup.phase.phase_name || t('templates.editor.untitledPhase', 'Untitled Phase')}
+                                  {phaseGroup.phase.phase_name || t('templates.editor.untitledPhase', 'Untitled phase')}
                                 </h4>
                                 <span className="chip-primary inline-flex items-center px-2 py-0.5 rounded text-xs font-medium">
                                   {phaseGroup.totalTasks === 1
@@ -587,7 +585,7 @@ export default function TemplateTaskListView({
                               {/* Phase timing info */}
                               {(phaseGroup.phase.duration_days !== undefined ||
                                 phaseGroup.phase.start_offset_days !== undefined) && (
-                                <div className="flex items-center gap-4 mt-2 text-sm text-gray-500">
+                                <div className="flex items-center gap-block mt-fact text-sm text-gray-500">
                                   {phaseGroup.phase.duration_days !== undefined && (
                                     <span className="flex items-center gap-1">
                                       <Clock className="w-3.5 h-3.5" />
@@ -608,9 +606,9 @@ export default function TemplateTaskListView({
                               )}
                             </div>
 
-                            <div className="flex items-center gap-4 ml-4">
+                            <div className="flex items-center gap-toolbar ml-block">
                               {/* Add Task button */}
-                              <Button
+                              <CreateButton
                                 id={`add-task-${phaseGroup.phase.template_phase_id}`}
                                 variant="default"
                                 size="sm"
@@ -618,10 +616,8 @@ export default function TemplateTaskListView({
                                   e.stopPropagation();
                                   onAddTask(phaseGroup.phase.template_phase_id);
                                 }}
-                              >
-                                <Plus className="h-4 w-4 mr-1" />
-                                {t('projectPhases.addTask', 'Add Task')}
-                              </Button>
+                                label={t('projectPhases.addTask', 'Add task')}
+                              />
                             </div>
                           </div>
                         </div>
@@ -670,7 +666,7 @@ export default function TemplateTaskListView({
                             }}
                           >
                             <td className="py-1.5" colSpan={visibleColumnCount}>
-                              <div className="flex items-center gap-2 pl-8">
+                              <div className="flex items-center gap-toolbar pl-8">
                                 {isStatusExpanded ? (
                                   <ChevronDown className="h-3.5 w-3.5 text-gray-400" />
                                 ) : (
@@ -733,14 +729,14 @@ export default function TemplateTaskListView({
                                     onDrop={(e) => handleDrop(e, statusGroup.status.template_status_mapping_id, phaseGroup.phase.template_phase_id, statusGroup.tasks, taskIndex)}
                                   >
                                     {/* Drag handle and indent spacer */}
-                                    <td className="py-3 px-3 w-10">
+                                    <td className="py-list-row px-3 w-10">
                                       {onTaskMove && (
                                         <GripVertical className="h-4 w-4 text-gray-400 cursor-grab opacity-0 group-hover:opacity-100 transition-opacity" />
                                       )}
                                     </td>
 
                                   {/* Task Name */}
-                                  <td className="py-3 px-6">
+                                  <td className="py-list-row px-tile-x">
                                     <div className="min-w-0">
                                       <button
                                         type="button"
@@ -755,7 +751,7 @@ export default function TemplateTaskListView({
                                       </button>
                                       {task.description && (
                                         <p
-                                          className="text-xs text-gray-500 mt-0.5 line-clamp-1"
+                                          className="text-xs text-gray-500 mt-help line-clamp-1"
                                           title={extractTaskDescriptionText(task.description_rich_text ?? task.description)}
                                         >
                                           {extractTaskDescriptionText(task.description_rich_text ?? task.description)}
@@ -766,7 +762,7 @@ export default function TemplateTaskListView({
 
                                   {/* Dependencies */}
                                   {isColumnVisible('deps') && (
-                                    <td className="py-3 px-3">
+                                    <td className="py-list-row px-3">
                                       {hasDependencies && dependencyTooltipContent && (
                                         <Tooltip content={dependencyTooltipContent}>
                                           <div className="flex items-center gap-1 cursor-help">
@@ -782,15 +778,15 @@ export default function TemplateTaskListView({
 
                                   {/* Checklist */}
                                   {isColumnVisible('checklist') && (
-                                    <td className="py-3 px-3">
+                                    <td className="py-list-row px-3">
                                       {checklistCount > 0 && (() => {
                                         const taskChecklistItems = checklistItems.filter(c => c.template_task_id === task.template_task_id);
                                         return (
                                           <Tooltip
                                             content={
-                                              <div className="text-xs space-y-1 max-w-xs">
-                                                <div className="font-medium text-gray-300 mb-1">
-                                                  {t('projectDetail.checklistItems', 'Checklist Items:')}
+                                              <div className="text-xs space-y-fact max-w-xs">
+                                                <div className="font-medium text-gray-300 mb-label">
+                                                  {t('projectDetail.checklistItems', 'Checklist items:')}
                                                 </div>
                                                 {taskChecklistItems.map((item, i) => (
                                                   <div key={i} className="flex items-center gap-1.5">
@@ -813,7 +809,7 @@ export default function TemplateTaskListView({
 
                                   {/* Assignee */}
                                   {isColumnVisible('assignee') && (
-                                    <td className="py-3 px-3" onClick={(e) => e.stopPropagation()}>
+                                    <td className="py-list-row px-3" onClick={(e) => e.stopPropagation()}>
                                       <div className="flex items-center gap-1.5">
                                         {onAssigneeChange ? (
                                           <UserPicker
@@ -872,9 +868,9 @@ export default function TemplateTaskListView({
                                           return (
                                             <Tooltip
                                               content={
-                                                <div className="text-xs space-y-1.5">
-                                                  <div className="font-medium text-gray-300 mb-1">
-                                                    {t('templates.editor.additionalAgents', 'Additional Agents:')}
+                                                <div className="text-xs space-y-fact">
+                                                  <div className="font-medium text-gray-300 mb-label">
+                                                    {t('templates.editor.additionalAgents', 'Additional agents:')}
                                                   </div>
                                                   {additionalAssignments.map((assignment, i) => {
                                                     const assignmentUser = users.find(u => u.user_id === assignment.user_id);
@@ -882,7 +878,7 @@ export default function TemplateTaskListView({
                                                       ? `${assignmentUser.first_name} ${assignmentUser.last_name}`
                                                       : t('templates.editor.unknownUser', 'Unknown');
                                                     return (
-                                                      <div key={i} className="flex items-center gap-2">
+                                                      <div key={i} className="flex items-center gap-toolbar">
                                                         <UserAvatar
                                                           userId={assignment.user_id}
                                                           userName={userName}
@@ -914,7 +910,7 @@ export default function TemplateTaskListView({
 
                                   {/* Est. Hours */}
                                   {isColumnVisible('est_hours') && (
-                                    <td className="py-3 px-3">
+                                    <td className="py-list-row px-3">
                                       <span className="text-sm text-gray-700">
                                         {task.estimated_hours != null
                                           ? (Number(task.estimated_hours) / 60).toFixed(1)
@@ -925,7 +921,7 @@ export default function TemplateTaskListView({
 
                                   {/* Duration */}
                                   {isColumnVisible('duration') && (
-                                    <td className="py-3 px-3">
+                                    <td className="py-list-row px-3">
                                       <span className="text-sm text-gray-700">
                                         {task.duration_days != null ? `${task.duration_days}d` : '-'}
                                       </span>
@@ -933,7 +929,7 @@ export default function TemplateTaskListView({
                                   )}
 
                                   {/* Actions */}
-                                  <td className="py-2 px-3 text-right">
+                                  <td className="py-list-row px-3 text-right">
                                     <div
                                       className="flex items-center justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity"
                                       onClick={(e) => e.stopPropagation()}
@@ -943,7 +939,7 @@ export default function TemplateTaskListView({
                                         variant="ghost"
                                         size="sm"
                                         onClick={() => onTaskClick(task)}
-                                        title={t('templates.editor.editTask', 'Edit Task')}
+                                        title={t('templates.editor.editTask', 'Edit task')}
                                       >
                                         <Pencil className="h-3.5 w-3.5" />
                                       </Button>
@@ -952,7 +948,7 @@ export default function TemplateTaskListView({
                                         variant="ghost"
                                         size="sm"
                                         onClick={() => onTaskDelete(task)}
-                                        title={t('templates.editor.deleteTask', 'Delete Task')}
+                                        title={t('templates.editor.deleteTask', 'Delete task')}
                                       >
                                         <Trash2 className="h-3.5 w-3.5 text-destructive" />
                                       </Button>
@@ -973,16 +969,14 @@ export default function TemplateTaskListView({
         })}
 
         {/* Add Phase button */}
-        <div className="border-t border-gray-200 p-3">
-          <Button
+        <div className="border-t border-gray-200 p-tile">
+          <CreateButton
             id="add-phase-list-view"
             variant="default"
             size="sm"
             onClick={onAddPhase}
-          >
-            <Plus className="h-4 w-4 mr-2" />
-            {t('projectPhases.addPhase', 'Add Phase')}
-          </Button>
+            label={t('projectPhases.addPhase', 'Add phase')}
+          />
         </div>
       </div>
     </div>

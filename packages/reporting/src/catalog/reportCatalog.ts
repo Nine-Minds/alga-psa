@@ -1,4 +1,4 @@
-import type { ProductCode, TenantTier } from '@alga-psa/types';
+import { WARRANTY_AGING_MINIMUM_TIER, type ProductCode, type TenantTier } from '@alga-psa/types';
 import type { ClientScopeRefusalCode } from '../lib/reports/clientScope/refusal';
 
 /**
@@ -14,7 +14,7 @@ import type { ClientScopeRefusalCode } from '../lib/reports/clientScope/refusal'
  * merged with this: one answers "what may this person open?", the other "how is this metric computed?".
  */
 
-export type ReportCategory = 'helpdesk' | 'operations' | 'service' | 'billing' | 'sales' | 'inventory';
+export type ReportCategory = 'helpdesk' | 'operations' | 'service' | 'billing' | 'sales' | 'inventory' | 'assets';
 
 /**
  * Which range control the hub shows: rolling-days + custom span, a single month, or none at all.
@@ -128,17 +128,22 @@ export const REPORT_IDS = [
   'team-performance',
   'employee-utilization',
   'project-hours',
+  'client-service-summary',
   'sla',
+  'sla-breach',
   'csat-dashboard',
   'csat-analytics',
   'contract-reports',
   'profitability',
   'spend-by-billing-profile',
   'deferred-revenue',
+  'ar-aging',
   'opportunity-pipeline',
   'inventory-margin',
   'inventory-write-offs',
   'inventory-ghost-usage',
+  'inventory-value',
+  'warranty-aging',
 ] as const;
 
 export type ReportId = (typeof REPORT_IDS)[number];
@@ -147,12 +152,13 @@ const READ_REPORTS: ReportPermission = { resource: 'reports', action: 'read' };
 const READ_TICKETS: ReportPermission = { resource: 'ticket', action: 'read' };
 const READ_BILLING: ReportPermission = { resource: 'billing', action: 'read' };
 const READ_INVENTORY: ReportPermission = { resource: 'inventory', action: 'read' };
+const READ_ASSETS: ReportPermission = { resource: 'asset', action: 'read' };
 
 export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
   {
     id: 'ticket-workload',
     titleKey: 'reportsPage.reportCatalog.ticketWorkload.title',
-    titleDefault: 'Ticket Workload',
+    titleDefault: 'Ticket workload',
     descriptionKey: 'reportsPage.reportCatalog.ticketWorkload.description',
     descriptionDefault: 'Created, closed, and currently open tickets grouped by status, priority, and assignee.',
     category: 'helpdesk',
@@ -168,7 +174,7 @@ export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
   {
     id: 'ticket-aging',
     titleKey: 'reportsPage.reportCatalog.ticketAging.title',
-    titleDefault: 'Ticket Aging',
+    titleDefault: 'Ticket aging',
     descriptionKey: 'reportsPage.reportCatalog.ticketAging.description',
     descriptionDefault: 'Open-ticket age buckets, response ownership, and oldest active tickets.',
     category: 'helpdesk',
@@ -183,7 +189,7 @@ export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
   {
     id: 'email-channel-health',
     titleKey: 'reportsPage.reportCatalog.emailChannelHealth.title',
-    titleDefault: 'Email Channel Health',
+    titleDefault: 'Email channel health',
     descriptionKey: 'reportsPage.reportCatalog.emailChannelHealth.description',
     descriptionDefault: 'Email intake volume, ticket creation speed, and mailbox connection health.',
     category: 'helpdesk',
@@ -199,7 +205,7 @@ export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
   {
     id: 'time-utilization',
     titleKey: 'reportsPage.reportCatalog.timeUtilization.title',
-    titleDefault: 'Time Utilization',
+    titleDefault: 'Time utilization',
     descriptionKey: 'reportsPage.reportCatalog.timeUtilization.description',
     descriptionDefault: 'Tracked work by person and service area for PSA operations.',
     category: 'operations',
@@ -217,7 +223,7 @@ export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
   {
     id: 'team-performance',
     titleKey: 'reportsPage.reportCatalog.teamPerformance.title',
-    titleDefault: 'Team Performance',
+    titleDefault: 'Team performance',
     descriptionKey: 'reportsPage.reportCatalog.teamPerformance.description',
     descriptionDefault: 'Team-level throughput and response ownership for multi-user workspaces.',
     category: 'operations',
@@ -232,7 +238,7 @@ export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
   {
     id: 'employee-utilization',
     titleKey: 'reportsPage.reportCatalog.employeeUtilization.title',
-    titleDefault: 'Employee Utilization',
+    titleDefault: 'Employee utilization',
     descriptionKey: 'reportsPage.reportCatalog.employeeUtilization.description',
     descriptionDefault: 'Hours worked against each team member’s weekly capacity.',
     category: 'operations',
@@ -247,7 +253,7 @@ export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
   {
     id: 'project-hours',
     titleKey: 'reportsPage.reportCatalog.projectHours.title',
-    titleDefault: 'Project Hours vs Estimates',
+    titleDefault: 'Project hours vs estimates',
     descriptionKey: 'reportsPage.reportCatalog.projectHours.description',
     descriptionDefault: 'Tracked hours against task estimates and project budgets, with the phases running long.',
     category: 'operations',
@@ -263,9 +269,24 @@ export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
     employeeScope: 'none',
   },
   {
+    id: 'client-service-summary',
+    titleKey: 'reportsPage.reportCatalog.clientServiceSummary.title',
+    titleDefault: 'Client service summary',
+    descriptionKey: 'reportsPage.reportCatalog.clientServiceSummary.description',
+    descriptionDefault: 'One client, one period: tickets, service levels, hours, prepaid balance, projects and satisfaction — printable for a review meeting.',
+    category: 'operations',
+    icon: 'file-bar-chart',
+    products: ['psa'],
+    minimumTier: 'pro',
+    requiredPermissions: [READ_REPORTS, { resource: 'client', action: 'read' }],
+    rangeMode: 'days',
+    clientScope: 'narrowed',
+    employeeScope: 'none',
+  },
+  {
     id: 'sla',
     titleKey: 'reportsPage.reportCatalog.sla.title',
-    titleDefault: 'SLA Attainment',
+    titleDefault: 'SLA attainment',
     descriptionKey: 'reportsPage.reportCatalog.sla.description',
     descriptionDefault: 'Compliance rate, breaches by priority, technician and client, and the tickets at risk now.',
     category: 'service',
@@ -284,9 +305,32 @@ export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
     employeeScope: 'none',
   },
   {
+    id: 'sla-breach',
+    titleKey: 'reportsPage.reportCatalog.slaBreach.title',
+    titleDefault: 'SLA breach rate',
+    descriptionKey: 'reportsPage.reportCatalog.slaBreach.description',
+    descriptionDefault:
+      'Response and resolution breach rates per technician and per client, with the breached tickets behind each rate.',
+    category: 'service',
+    icon: 'shield-check',
+    // Same capability as SLA attainment: no policies to configure, no report to read.
+    products: ['psa'],
+    minimumTier: 'pro',
+    // Ticket-derived outcomes, so `ticket:read` — not `sla_policy:read`, which governs who may configure
+    // policies. The same pair the `sla` entry above carries, because it is the same data read two ways.
+    requiredPermissions: [READ_REPORTS, READ_TICKETS],
+    rangeMode: 'days',
+    clientScope: 'narrowed',
+    // Per-technician rows are breach outcomes on tickets, not timesheet data, so they follow the same
+    // rule as the technician breakdown the `sla` entry already shows rather than the roster rule that
+    // governs seeing someone else's hours. The action carries a `rowScope` so an "own rows only" mode
+    // is one predicate away if that is ever decided differently for both entries at once.
+    employeeScope: 'none',
+  },
+  {
     id: 'csat-dashboard',
     titleKey: 'reportsPage.reportCatalog.csatDashboard.title',
-    titleDefault: 'CSAT Dashboard',
+    titleDefault: 'CSAT dashboard',
     descriptionKey: 'reportsPage.reportCatalog.csatDashboard.description',
     descriptionDefault: 'Survey response rate, satisfaction distribution and the issues customers raise most.',
     category: 'service',
@@ -304,7 +348,7 @@ export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
   {
     id: 'csat-analytics',
     titleKey: 'reportsPage.reportCatalog.csatAnalytics.title',
-    titleDefault: 'CSAT Analytics',
+    titleDefault: 'CSAT analytics',
     descriptionKey: 'reportsPage.reportCatalog.csatAnalytics.description',
     descriptionDefault: 'Response trend, rating distribution and the full response log with filters.',
     category: 'service',
@@ -321,7 +365,7 @@ export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
   {
     id: 'contract-reports',
     titleKey: 'reportsPage.reportCatalog.contractReports.title',
-    titleDefault: 'Contract Reports',
+    titleDefault: 'Contract reports',
     descriptionKey: 'reportsPage.reportCatalog.contractReports.description',
     descriptionDefault: 'Contract revenue, renewals due, bucket utilization and hour-block consumption.',
     category: 'billing',
@@ -366,15 +410,18 @@ export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
   {
     id: 'spend-by-billing-profile',
     titleKey: 'reportsPage.reportCatalog.spendByBillingProfile.title',
-    titleDefault: 'Spend by Billing Profile',
+    titleDefault: 'Spend by billing profile',
     descriptionKey: 'reportsPage.reportCatalog.spendByBillingProfile.description',
     descriptionDefault: 'What each billing profile was charged, and the charges behind the total.',
     category: 'billing',
     icon: 'wallet',
     products: ['psa'],
     minimumTier: 'pro',
-    // Matches the permission the action already enforces.
-    requiredPermissions: [{ resource: 'billing_profile_report', action: 'read' }],
+    // The live pane must also load the client's billing profiles.
+    requiredPermissions: [
+      { resource: 'billing_profile_report', action: 'read' },
+      { resource: 'billing', action: 'read' },
+    ],
     // No `href`: the only other place this report exists is a client's billing view, which is a URL per
     // client rather than one screen, so the hub mounts it with a client picker of its own.
     rangeMode: 'days',
@@ -386,7 +433,7 @@ export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
   {
     id: 'deferred-revenue',
     titleKey: 'reportsPage.reportCatalog.deferredRevenue.title',
-    titleDefault: 'Deferred Revenue',
+    titleDefault: 'Deferred revenue',
     descriptionKey: 'reportsPage.reportCatalog.deferredRevenue.description',
     descriptionDefault: 'Prepaid liability across clients: credit balances and unburned bucket hours by month.',
     category: 'billing',
@@ -401,9 +448,31 @@ export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
     employeeScope: 'none',
   },
   {
+    id: 'ar-aging',
+    titleKey: 'reportsPage.reportCatalog.arAging.title',
+    titleDefault: 'AR aging',
+    descriptionKey: 'reportsPage.reportCatalog.arAging.description',
+    descriptionDefault:
+      'Outstanding invoice balances per client, aged into current, 1–30, 31–60, 61–90 and 90+ days.',
+    category: 'billing',
+    icon: 'hand-coins',
+    products: ['psa'],
+    minimumTier: 'pro',
+    requiredPermissions: [READ_REPORTS, READ_BILLING],
+    // A balance as of a day, not a span: a rolling "last 30 days" would filter nothing here, because
+    // what a client owes today includes every invoice still unpaid from before the window. So the
+    // header says what the figures are, and the as-of day is the report's own control in the pane.
+    rangeMode: 'none',
+    fixedWindowKey: 'reportsPage.dateRange.asOfDate',
+    fixedWindowDefault: 'Balances as of the date chosen below',
+    // Invoices hang off clients, so a narrowed viewer sees their clients' receivables.
+    clientScope: 'narrowed',
+    employeeScope: 'none',
+  },
+  {
     id: 'opportunity-pipeline',
     titleKey: 'reportsPage.reportCatalog.opportunityPipeline.title',
-    titleDefault: 'Opportunity Pipeline',
+    titleDefault: 'Opportunity pipeline',
     descriptionKey: 'reportsPage.reportCatalog.opportunityPipeline.description',
     descriptionDefault: 'Weighted pipeline and forecast by stage and currency, with the deals behind each total.',
     category: 'sales',
@@ -427,7 +496,7 @@ export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
   {
     id: 'inventory-margin',
     titleKey: 'reportsPage.reportCatalog.inventoryMargin.title',
-    titleDefault: 'Margin Report',
+    titleDefault: 'Margin report',
     descriptionKey: 'reportsPage.reportCatalog.inventoryMargin.description',
     descriptionDefault: 'Per-product revenue, cost of goods sold, and margin from fulfilled sales orders.',
     category: 'inventory',
@@ -463,7 +532,7 @@ export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
   {
     id: 'inventory-ghost-usage',
     titleKey: 'reportsPage.reportCatalog.inventoryGhostUsage.title',
-    titleDefault: 'Ghost Usage',
+    titleDefault: 'Ghost usage',
     descriptionKey: 'reportsPage.reportCatalog.inventoryGhostUsage.description',
     descriptionDefault: 'Closed hardware tickets with no recorded parts — cost the shop may have eaten.',
     category: 'inventory',
@@ -478,10 +547,58 @@ export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
     clientScope: 'narrowed',
     employeeScope: 'none',
   },
+  {
+    id: 'inventory-value',
+    titleKey: 'reportsPage.reportCatalog.inventoryValue.title',
+    titleDefault: 'Inventory value',
+    descriptionKey: 'reportsPage.reportCatalog.inventoryValue.description',
+    descriptionDefault: 'Stock on hand valued at cost, by product and location, totalled per currency.',
+    category: 'inventory',
+    icon: 'package',
+    products: ['psa'],
+    minimumTier: 'solo',
+    requiredPermissions: [READ_REPORTS, READ_INVENTORY],
+    href: '/msp/inventory/value',
+    // What is on the shelf right now. Valuing it "over the last 30 days" means nothing: a window would
+    // not change a single quantity on hand.
+    rangeMode: 'none',
+    fixedWindowKey: 'reportsPage.dateRange.stockOnHandNow',
+    fixedWindowDefault: 'Stock on hand now, valued at cost',
+    // The shop's own stock, bought with the MSP's money: there is no client to attribute a shelf to, so
+    // a narrowed viewer is refused rather than shown a valuation that is nobody's.
+    clientScope: { mode: 'unrestricted-only', reason: 'not_client_attributable', table: 'stock_levels' },
+    employeeScope: 'none',
+  },
+  {
+    id: 'warranty-aging',
+    titleKey: 'reportsPage.reportCatalog.warrantyAging.title',
+    titleDefault: 'Warranty aging',
+    descriptionKey: 'reportsPage.reportCatalog.warrantyAging.description',
+    descriptionDefault:
+      'Managed devices grouped by the warranty cover they have left, from already expired to 18 months out.',
+    category: 'assets',
+    icon: 'shield-check',
+    products: ['psa'],
+    // The one constant the portal copy of this report shares, so the card, the route and the action
+    // cannot drift apart on which plan the report belongs to.
+    minimumTier: WARRANTY_AGING_MINIMUM_TIER,
+    // A hub report built out of asset records: `reports:read` like every other card here, and
+    // `asset:read` because every row is a device, so a tenant that takes assets away from a role
+    // takes this report with them rather than leaving a side door into the same columns.
+    requiredPermissions: [READ_REPORTS, READ_ASSETS],
+    // Measured from today against each device's warranty end date: a rolling window would filter none
+    // of it, so the header says which window it is instead of offering a control that does nothing.
+    rangeMode: 'none',
+    fixedWindowKey: 'reportsPage.dateRange.warrantyAsOfToday',
+    fixedWindowDefault: 'Every managed device with a warranty date, measured from today',
+    // Assets are client-owned (`assets.client_id`), so every row narrows to the viewer's clients.
+    clientScope: 'narrowed',
+    employeeScope: 'none',
+  },
 ];
 
 /**
- * The three inventory reports carry no plan floor, and the catalog is where that is decided.
+ * The three pre-existing inventory reports carry no plan floor, and the catalog is where that is decided.
  *
  * Each of them has had a screen of its own, in the Inventory sidebar, since long before this hub, and
  * nothing in the app has ever gated inventory on the plan — there is no `TIER_FEATURES` entry for it, the
@@ -495,7 +612,11 @@ export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
  * not already read: the reports still require `inventory:read`, internal-only, and refuse a
  * client-restricted viewer where the figures are not a client's.
  */
-export const INVENTORY_HAS_NO_PLAN_FLOOR = ['inventory-margin', 'inventory-write-offs', 'inventory-ghost-usage'] as const;
+export const INVENTORY_HAS_NO_PLAN_FLOOR = [
+  'inventory-margin',
+  'inventory-write-offs',
+  'inventory-ghost-usage',
+] as const;
 
 const BY_ID = new Map<string, ReportCatalogEntry>(REPORT_CATALOG.map((entry) => [entry.id, entry]));
 
@@ -520,6 +641,7 @@ export const CATEGORY_LABELS: Readonly<Record<ReportCategory, { key: string; def
   billing: { key: 'reportsPage.categories.billing', defaultValue: 'Billing' },
   sales: { key: 'reportsPage.categories.sales', defaultValue: 'Sales' },
   inventory: { key: 'reportsPage.categories.inventory', defaultValue: 'Inventory' },
+  assets: { key: 'reportsPage.categories.assets', defaultValue: 'Assets' },
 };
 
 /** Catalog order within the side list; categories are listed in this order. */
@@ -530,4 +652,5 @@ export const CATEGORY_ORDER: readonly ReportCategory[] = [
   'billing',
   'sales',
   'inventory',
+  'assets',
 ];

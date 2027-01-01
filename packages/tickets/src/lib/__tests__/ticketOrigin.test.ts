@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { TICKET_ORIGINS } from '@alga-psa/types';
-import { getTicketOrigin, TICKET_ORIGIN_OTHER } from '../ticketOrigin';
+import { getTicketOrigin, TICKET_ORIGIN_IMPORT, TICKET_ORIGIN_OTHER } from '../ticketOrigin';
 
 describe('ticket origin resolver', () => {
   it('T020: returns stored ticket_origin when present and valid', () => {
@@ -85,5 +85,14 @@ describe('ticket origin resolver', () => {
     expect(
       getTicketOrigin({ ticket_origin: TICKET_ORIGINS.RECURRING, source: null, entered_by_user_type: null }),
     ).toBe(TICKET_ORIGINS.RECURRING);
+  });
+
+  it('reads a ticket with a previous-PSA origin link as imported, not other', () => {
+    expect(getTicketOrigin({ ticket_origin: TICKET_ORIGINS.INTERNAL, source: 'migration', origin_link_system: 'psa_import' }))
+      .toBe(TICKET_ORIGIN_IMPORT);
+    // Resolving an already-resolved origin keeps it.
+    expect(getTicketOrigin({ ticket_origin: TICKET_ORIGIN_IMPORT })).toBe(TICKET_ORIGIN_IMPORT);
+    // Other external systems still read as other.
+    expect(getTicketOrigin({ ticket_origin: TICKET_ORIGINS.INTERNAL, origin_link_system: 'jira' })).toBe(TICKET_ORIGIN_OTHER);
   });
 });

@@ -1,10 +1,9 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import useSWR from 'swr';
 import { useRouter } from 'next/navigation';
 import type {
-  AssetAuditListFilters,
   AssetAuditRecord,
   AssetAuditStatus,
   ColumnDefinition,
@@ -13,10 +12,18 @@ import type {
 import { useClientDrawer } from '@alga-psa/ui';
 import { BentoChip } from '@alga-psa/ui/components/bento';
 import { Button } from '@alga-psa/ui/components/Button';
-import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
-import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
-import { DateRangePicker, type DateRange } from '@alga-psa/ui/components/DateRangePicker';
+import {
+  ListCard,
+  ListCardBody,
+  ListPage,
+  ListPageHeading,
+  ListToolbarSurface,
+} from '@alga-psa/ui/components/ListToolbar';
+import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
+import { clientFilter, dateRangeFilter, selectFilter } from '@alga-psa/ui/components/ListFilters';
+import { useListController } from '@alga-psa/ui/hooks/useListController';
+import { dateFromString } from '@alga-psa/ui/lib/dateInput';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { getClientLocationsForAssets } from '../../actions/clientLookupActions';
 import { dayRangeBounds } from '../../lib/audits/dayRange';
@@ -37,22 +44,18 @@ const AUDIT_STATUSES: AssetAuditStatus[] = ['in_progress', 'completed', 'cancell
 /**
  * One of the four result counts. Missing and unexpected carry a tone when
  * non-zero: a run that found everything should read as quietly as it went.
- *
- * Counted columns are narrow and shrinkable: a percentage width is never taken
- * below the width its own title would need, so four of them at 7% claimed
- * 168px each and pushed "Started by", "Started" and "Completed" off the table
- * on a 1600px screen.
  */
 function countColumn(
   key: 'expected_count' | 'present_count' | 'missing_count' | 'unexpected_count',
   title: string,
+  keep: number,
   tone?: 'danger' | 'warning',
 ): ColumnDefinition<AssetAuditRecord> {
   return {
     title,
     dataIndex: key,
-    width: '92px',
-    minWidth: '64px',
+    kind: 'number',
+    keep,
     render: (value: unknown) => {
       const count = Number(value ?? 0);
       const emphasise = Boolean(tone) && count > 0;
@@ -96,53 +99,68 @@ export function AssetAuditsList({ clientId, embedded = false, id = 'asset-audits
   const clientDrawer = useClientDrawer();
   const { canUpdate } = useAssetAuditCapability();
 
-  const [clientFilter, setClientFilter] = useState<string | null>(clientId ?? null);
-  const [locationValue, setLocationValue] = useState('');
-  const [status, setStatus] = useState<AssetAuditStatus | ''>('');
-  const [range, setRange] = useState<DateRange>({ from: undefined, to: undefined });
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
   const [startOpen, setStartOpen] = useState(false);
-  const [clientFilterState, setClientFilterState] = useState<'all' | 'active' | 'inactive'>('active');
-  const [clientTypeFilter, setClientTypeFilter] = useState<'all' | 'company' | 'individual'>('all');
 
-  const effectiveClientId = clientId ?? clientFilter ?? undefined;
+  const [locations, setLocations] = useState<IClientLocation[]>([]);
+  const list = useListController({
+    id,
+    filters: [
+      ...(clientId ? [] : [clientFilter({ key: 'clientId', name: t('assetAudits.filters.client', { defaultValue: 'Client' }) })]),
+      selectFilter({
+        key: 'locationId',
+        name: t('assetAudits.columns.location', { defaultValue: 'Location' }),
+        options: [
+          { value: '', label: t('assetAudits.filters.allLocations', { defaultValue: 'All locations' }) },
+          { value: NO_LOCATION_VALUE, label: t('assetAudits.noLocation', { defaultValue: 'No location' }) },
+          ...locations.map((location) => ({
+            value: location.location_id,
+            label: location.location_name || location.address_line1 || location.location_id,
+          })),
+        ],
+        optionsLoadLater: true,
+        all: '',
+      }),
+      selectFilter({
+        key: 'status',
+        name: t('assetAudits.columns.status', { defaultValue: 'Status' }),
+        options: [
+          { value: '', label: t('assetAudits.filters.allStatuses', { defaultValue: 'All statuses' }) },
+          ...AUDIT_STATUSES.map((value) => ({ value, label: auditStatusLabel(t, value) })),
+        ],
+        all: '',
+      }),
+      dateRangeFilter({ key: 'started', name: t('assetAudits.filters.started', { defaultValue: 'Started' }) }),
+    ],
+    pageSize: DEFAULT_PAGE_SIZE,
+    // A location belongs to its client.
+    adjust: (next, previous) => (next.clientId === previous.clientId ? next : { ...next, locationId: '' }),
+    address: clientId ? { prefix: 'audits.' } : undefined,
+  });
+  const { locationId, status, started } = list.query.values;
+  const effectiveClientId = clientId ?? (list.query.values.clientId || undefined);
 
-  const filters = useMemo<AssetAuditListFilters>(
-    () => ({
-      page,
-      limit: pageSize,
-      ...(effectiveClientId ? { client_id: effectiveClientId } : {}),
-      ...(locationValue === NO_LOCATION_VALUE
-        ? { no_location: true }
-        : locationValue
-          ? { location_id: locationValue }
-          : {}),
-      ...(status ? { status } : {}),
-      ...dayRangeBounds(range),
-    }),
-    [page, pageSize, effectiveClientId, locationValue, status, range],
-  );
+  const { data, error, isLoading, mutate } = useAssetAuditList({
+    page: list.query.page,
+    limit: list.query.pageSize,
+    ...(effectiveClientId ? { client_id: effectiveClientId } : {}),
+    ...(locationId === NO_LOCATION_VALUE ? { no_location: true } : locationId ? { location_id: locationId } : {}),
+    ...(status ? { status } : {}),
+    ...dayRangeBounds({ from: dateFromString(started.from), to: dateFromString(started.to) }),
+  });
 
-  const { data, error, isLoading, mutate } = useAssetAuditList(filters);
-
-  // Locations are a per-client list, so the filter only has answers once a
-  // client is in play — it stays disabled rather than offering every location
-  // in the tenant, which would not narrow anything on its own.
-  const { data: locations } = useSWR<IClientLocation[]>(
+  // Locations are a per-client list: every location in the tenant would not narrow anything on its own.
+  const { data: clientLocations } = useSWR<IClientLocation[]>(
     effectiveClientId ? [id, 'locations', effectiveClientId] : null,
     async () => {
       const rows = await getClientLocationsForAssets(effectiveClientId!);
       return Array.isArray(rows) ? rows : [];
     },
   );
+  useEffect(() => setLocations(clientLocations ?? []), [clientLocations]);
 
-  const resetPage = <T,>(setter: (value: T) => void) => (value: T) => {
-    setter(value);
-    setPage(1);
-  };
-
-  const openAudit = (audit: AssetAuditRecord) => router.push(`/msp/assets/audits/${audit.audit_id}`);
+  // The way back from an audit leads to the page of all audits, which a client's tab is not.
+  const openRecord = clientId ? router.push : list.openRecord;
+  const openAudit = (audit: AssetAuditRecord) => openRecord(`/msp/assets/audits/${audit.audit_id}`);
 
   const columns: ColumnDefinition<AssetAuditRecord>[] = useMemo(
     () => [
@@ -152,17 +170,16 @@ export function AssetAuditsList({ clientId, embedded = false, id = 'asset-audits
       {
         title: t('assetAudits.columns.audit', { defaultValue: 'Audit' }),
         dataIndex: 'audit_id',
+        kind: 'identifier',
         sortable: false,
-        width: '110px',
-        minWidth: '96px',
         render: (_value: unknown, row: AssetAuditRecord) => (
           <button
             id={`${id}-audit-link-${row.audit_id}`}
             type="button"
-            className="text-left font-mono text-xs font-medium text-[rgb(var(--color-primary-600))] hover:underline"
+            className="text-left font-identifier text-xs font-medium text-[rgb(var(--color-primary-600))] hover:underline"
             onClick={(event) => {
               event.stopPropagation();
-              router.push(`/msp/assets/audits/${row.audit_id}`);
+              openRecord(`/msp/assets/audits/${row.audit_id}`);
             }}
           >
             {formatAuditRef(row.audit_id)}
@@ -175,7 +192,8 @@ export function AssetAuditsList({ clientId, embedded = false, id = 'asset-audits
             {
               title: t('assetAudits.columns.client', { defaultValue: 'Client' }),
               dataIndex: 'client_name',
-              minWidth: '140px',
+              kind: 'text',
+              keep: 1,
               // The client opens in the quick-view drawer over this table, the
               // way every other client link in the app does: a list being
               // compared row by row must not be navigated away from to answer
@@ -202,7 +220,8 @@ export function AssetAuditsList({ clientId, embedded = false, id = 'asset-audits
       {
         title: t('assetAudits.columns.location', { defaultValue: 'Location' }),
         dataIndex: 'location_name',
-        minWidth: '120px',
+        kind: 'text',
+        keep: 5,
         render: (_value: unknown, row: AssetAuditRecord) =>
           row.location_id
             ? row.location_name || '—'
@@ -211,8 +230,8 @@ export function AssetAuditsList({ clientId, embedded = false, id = 'asset-audits
       {
         title: t('assetAudits.columns.status', { defaultValue: 'Status' }),
         dataIndex: 'status',
-        width: '120px',
-        minWidth: '100px',
+        kind: 'status',
+        keep: 2,
         render: (value: unknown) => (
           <BentoChip tone={auditStatusTone(value as AssetAuditStatus)}>
             {auditStatusLabel(t, value as AssetAuditStatus)}
@@ -222,141 +241,111 @@ export function AssetAuditsList({ clientId, embedded = false, id = 'asset-audits
       {
         title: t('assetAudits.columns.startedBy', { defaultValue: 'Started by' }),
         dataIndex: 'started_by_name',
-        minWidth: '120px',
+        kind: 'person',
+        keep: 10,
         render: (value: unknown) => (value as string) || '—',
       },
       {
         title: t('assetAudits.columns.started', { defaultValue: 'Started' }),
         dataIndex: 'started_at',
-        minWidth: '100px',
+        kind: 'date',
+        keep: 6,
         render: (value: unknown) => formatAuditDate(value as string, i18n?.language),
       },
       {
         title: t('assetAudits.columns.completed', { defaultValue: 'Completed' }),
         dataIndex: 'completed_at',
-        minWidth: '100px',
+        kind: 'date',
+        keep: 7,
         render: (value: unknown) => formatAuditDate(value as string | null, i18n?.language),
       },
-      countColumn('expected_count', t('assetAudits.columns.expected', { defaultValue: 'Expected' })),
-      countColumn('present_count', t('assetAudits.columns.present', { defaultValue: 'Present' })),
-      countColumn('missing_count', t('assetAudits.columns.missing', { defaultValue: 'Missing' }), 'danger'),
+      countColumn('expected_count', t('assetAudits.columns.expected', { defaultValue: 'Expected' }), 9),
+      countColumn('present_count', t('assetAudits.columns.present', { defaultValue: 'Present' }), 8),
+      countColumn('missing_count', t('assetAudits.columns.missing', { defaultValue: 'Missing' }), 3, 'danger'),
       countColumn(
         'unexpected_count',
         t('assetAudits.columns.unexpected', { defaultValue: 'Unexpected' }),
+        4,
         'warning',
       ),
+      // Which runs the client can see in their portal. Blank rather than "No",
+      // so the column reads as a list of what was published.
+      {
+        title: t('assetAudits.columns.portalShared', { defaultValue: 'Shared' }),
+        dataIndex: 'portal_shared_at',
+        kind: 'status',
+        keep: 11,
+        render: (value: unknown) =>
+          value ? (
+            <BentoChip
+              tone="success"
+              title={t('assetAudits.portalShare.shared', { defaultValue: 'Shared to portal' })}
+            >
+              {t('assetAudits.portalShare.listShared', { defaultValue: 'Yes' })}
+            </BentoChip>
+          ) : (
+            <span className="text-[rgb(var(--color-text-400))]">—</span>
+          ),
+      },
     ],
-    [t, i18n?.language, clientId, id, router, clientDrawer],
+    [t, i18n?.language, clientId, id, router, clientDrawer, openRecord],
   );
 
+  const startAuditButton = canUpdate ? (
+    <Button id={`${id}-start-audit-button`} onClick={() => setStartOpen(true)}>
+      {t('assetAudits.startAudit', { defaultValue: 'Start audit' })}
+    </Button>
+  ) : null;
+
   return (
-    <div id={id} className={embedded ? 'space-y-4' : 'space-y-4 p-6'}>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        {embedded ? null : (
-          <h1 className="text-2xl font-semibold text-[rgb(var(--color-text-900))]">
-            {t('assetAudits.title', { defaultValue: 'Site audits' })}
-          </h1>
-        )}
-        {canUpdate ? (
-          <Button id={`${id}-start-audit-button`} onClick={() => setStartOpen(true)}>
-            {t('assetAudits.startAudit', { defaultValue: 'Start audit' })}
-          </Button>
-        ) : null}
-      </div>
+    <ListPage id={id} edge={embedded ? 'shell' : 'bottom'}>
+      {embedded ? startAuditButton && <div className="mb-page-head">{startAuditButton}</div> : (
+        <ListPageHeading
+          title={t('assetAudits.title', { defaultValue: 'Site audits' })}
+          actions={startAuditButton}
+        />
+      )}
 
-      <div className="flex flex-wrap items-end gap-2">
-        {clientId ? null : (
-          <ClientPicker
-            id={`${id}-client-filter`}
-            selectedClientId={clientFilter}
-            onSelect={(value) => {
-              setClientFilter(value);
-              setLocationValue('');
-              setPage(1);
-            }}
-            filterState={clientFilterState}
-            onFilterStateChange={setClientFilterState}
-            clientTypeFilter={clientTypeFilter}
-            onClientTypeFilterChange={setClientTypeFilter}
-            placeholder={t('assetAudits.filters.client', { defaultValue: 'Client' })}
-            fitContent
-            triggerVariant="ghost"
-            triggerSize="sm"
+      <ListCard>
+        <ListToolbarSurface>
+          <ListFilterToolbar controller={list} />
+        </ListToolbarSurface>
+        <ListCardBody>
+          {error ? (
+            <div
+              id={`${id}-error`}
+              role="alert"
+              className="flex items-center justify-between gap-block rounded-md border border-[rgb(var(--color-accent-300))] bg-[rgb(var(--color-accent-50))] p-tile text-sm text-[rgb(var(--color-accent-900))]"
+            >
+              <span>{auditErrorText(t, error)}</span>
+              <Button id={`${id}-retry-button`} variant="outline" size="sm" onClick={() => void mutate()}>
+                {t('common.actions.retry', { defaultValue: 'Retry' })}
+              </Button>
+            </div>
+          ) : null}
+
+          <DataTable
+            id={`${id}-table`}
+            data={data?.audits ?? []}
+            columns={columns}
+            pagination
+            {...list.paging}
+            totalItems={data?.total ?? 0}
+            onRowClick={openAudit}
+            manualSorting={false}
           />
-        )}
-        <CustomSelect
-          id={`${id}-location-filter`}
-          value={locationValue}
-          onValueChange={resetPage(setLocationValue)}
-          disabled={!effectiveClientId}
-          options={[
-            { value: '', label: t('assetAudits.filters.allLocations', { defaultValue: 'All locations' }) },
-            { value: NO_LOCATION_VALUE, label: t('assetAudits.noLocation', { defaultValue: 'No location' }) },
-            ...(locations ?? []).map((location) => ({
-              value: location.location_id,
-              label: location.location_name || location.address_line1 || location.location_id,
-            })),
-          ]}
-          className="min-w-[180px]"
-        />
-        <CustomSelect
-          id={`${id}-status-filter`}
-          value={status}
-          onValueChange={resetPage((value: string) => setStatus(value as AssetAuditStatus | ''))}
-          options={[
-            { value: '', label: t('assetAudits.filters.allStatuses', { defaultValue: 'All statuses' }) },
-            ...AUDIT_STATUSES.map((value) => ({ value, label: auditStatusLabel(t, value) })),
-          ]}
-          className="min-w-[160px]"
-        />
-        <DateRangePicker
-          id={`${id}-started-filter`}
-          label={t('assetAudits.filters.started', { defaultValue: 'Started' })}
-          value={range}
-          onChange={resetPage(setRange)}
-          containerClassName="space-y-1"
-        />
-      </div>
 
-      {error ? (
-        <div
-          id={`${id}-error`}
-          role="alert"
-          className="flex items-center justify-between gap-3 rounded-md border border-[rgb(var(--color-accent-300))] bg-[rgb(var(--color-accent-50))] p-3 text-sm text-[rgb(var(--color-accent-900))]"
-        >
-          <span>{auditErrorText(t, error)}</span>
-          <Button id={`${id}-retry-button`} variant="outline" size="sm" onClick={() => void mutate()}>
-            {t('common.actions.retry', { defaultValue: 'Retry' })}
-          </Button>
-        </div>
-      ) : null}
-
-      <DataTable
-        id={`${id}-table`}
-        data={data?.audits ?? []}
-        columns={columns}
-        pagination
-        currentPage={page}
-        pageSize={pageSize}
-        totalItems={data?.total ?? 0}
-        onPageChange={setPage}
-        onItemsPerPageChange={(size) => {
-          setPageSize(size);
-          setPage(1);
-        }}
-        onRowClick={openAudit}
-        manualSorting={false}
-      />
-
-      {isLoading ? (
-        <p id={`${id}-loading`} className="text-sm text-[rgb(var(--color-text-400))]">
-          {t('assetAudits.loading', { defaultValue: 'Loading audits…' })}
-        </p>
-      ) : !error && (data?.audits?.length ?? 0) === 0 ? (
-        <p id={`${id}-empty`} className="text-sm text-[rgb(var(--color-text-400))]">
-          {t('assetAudits.empty', { defaultValue: 'No site audits match this view yet.' })}
-        </p>
-      ) : null}
+          {isLoading ? (
+            <p id={`${id}-loading`} className="text-sm text-[rgb(var(--color-text-400))]">
+              {t('assetAudits.loading', { defaultValue: 'Loading audits…' })}
+            </p>
+          ) : !error && (data?.audits?.length ?? 0) === 0 ? (
+            <p id={`${id}-empty`} className="text-sm text-[rgb(var(--color-text-400))]">
+              {t('assetAudits.empty', { defaultValue: 'No site audits match this view yet.' })}
+            </p>
+          ) : null}
+        </ListCardBody>
+      </ListCard>
 
       {startOpen ? (
         <StartAuditDialog
@@ -369,7 +358,7 @@ export function AssetAuditsList({ clientId, embedded = false, id = 'asset-audits
           }}
         />
       ) : null}
-    </div>
+    </ListPage>
   );
 }
 

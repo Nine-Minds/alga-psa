@@ -7,6 +7,7 @@ export const ALGAPAY_SUPPORTED_FINANCIAL_SCHEMA_VERSIONS: readonly string[] = [
 
 export const ALGAPAY_DEFAULT_AUTHORITY_MS = 24 * 60 * 60 * 1000;
 export const ALGAPAY_DEFAULT_ONBOARDING_TTL_MS = 30 * 60 * 1000;
+export const ALGAPAY_DEFAULT_PAYER_SESSION_TTL_MS = 30 * 60 * 1000;
 export const ALGAPAY_DEFAULT_ACCESS_TOKEN_TTL_MS = 60 * 60 * 1000;
 export const ALGAPAY_DEFAULT_CONFIRMATION_DEADLINE_MS = 15 * 60 * 1000;
 
@@ -31,6 +32,9 @@ export const ALGAPAY_V1_PATHS = {
   connectionRevoke: '/connections/current/revoke',
   connectionReauthorize: '/connections/current/reauthorize',
   customers: '/customers',
+  payerSessions: '/payer-sessions',
+  authorizationRevoke: (authorizationReference: string) =>
+    `/authorizations/${encodeURIComponent(authorizationReference)}/revoke`,
   paymentRequests: '/payment-requests',
   paymentRequest: (requestId: string) => `/payment-requests/${encodeURIComponent(requestId)}`,
   paymentRequestRenew: (requestId: string) => `/payment-requests/${encodeURIComponent(requestId)}/renew`,

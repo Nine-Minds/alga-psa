@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
 
 import React from 'react';
-import { cleanup, fireEvent, render } from '@testing-library/react';
+import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useOptionalI18n: () => undefined,
   useFormatters: () => ({
     formatCurrency: (value: number) => `$${Number(value ?? 0).toFixed(2)}`,
     formatDate: (value: string) => String(value),
@@ -120,6 +121,19 @@ describe('QuoteLineItemsEditor phase/section field', () => {
     cleanup();
   });
 
+  it('uses the ungrouped heading only for blank phases and preserves named phases', () => {
+    const { getByText } = render(
+      <QuoteLineItemsEditor
+        items={[draftItem('item-1', 'Setup', '  '), draftItem('item-2', 'Support', 'North Office')]}
+        currencyCode="USD"
+        onChange={vi.fn()}
+      />,
+    );
+
+    expect(getByText('Ungrouped items')).toBeTruthy();
+    expect(getByText('North Office')).toBeTruthy();
+  });
+
   it('keeps focus and typed spaces while editing, without committing per keystroke', () => {
     const onChange = vi.fn();
     render(<Harness onChange={onChange} />);
@@ -231,7 +245,7 @@ describe('QuoteLineItemsEditor quote-currency price commit', () => {
 
   it.each([
     ['JPY', '0.4'],
-    ['CAD', '0x10'],
+    ['CAD', '0.005'],
   ])('keeps an unresolved item for invalid %s decimal input %j', (currency, value) => {
     const onChange = enterPrice(currency, value);
     expect(onChange).not.toHaveBeenCalled();
@@ -258,23 +272,21 @@ describe('QuoteLineItemsEditor fixed discount in the quote currency', () => {
     );
     fireEvent.click(document.getElementById('quote-line-toggle-discount') as HTMLButtonElement);
     fireEvent.change(document.getElementById('quote-discount-type') as HTMLSelectElement, { target: { value: 'fixed' } });
-    const amount = screen.container.querySelector('input[type="number"][min="0"]') as HTMLInputElement;
-    return { onChange, amount, commit: () => {
+    const amount = screen.container.querySelector('input[inputmode="decimal"]') as HTMLInputElement;
+    return { onChange, commit: () => {
       fireEvent.change(amount, { target: { value } });
       fireEvent.click(document.getElementById('quote-line-add-discount') as HTMLButtonElement);
     } };
   };
 
   it('commits a JPY 1700 fixed discount as 1700 yen with whole-yen input', () => {
-    const { onChange, amount, commit } = addFixedDiscount('JPY', '1700');
-    expect(amount.getAttribute('step')).toBe('1');
+    const { onChange, commit } = addFixedDiscount('JPY', '1700');
     commit();
     expect(onChange.mock.calls.at(-1)?.[0].at(-1)).toMatchObject({ is_discount: true, discount_type: 'fixed', unit_price: 1700 });
   });
 
   it.each(['CAD', 'USD'])('keeps cent precision for a %s fixed discount', (currency) => {
-    const { onChange, amount, commit } = addFixedDiscount(currency, '17.25');
-    expect(amount.getAttribute('step')).toBe('0.01');
+    const { onChange, commit } = addFixedDiscount(currency, '17.25');
     commit();
     expect(onChange.mock.calls.at(-1)?.[0].at(-1)).toMatchObject({ is_discount: true, discount_type: 'fixed', unit_price: 1725 });
   });
@@ -327,6 +339,63 @@ describe('QuoteLineItemsEditor missing quote price', () => {
     fireEvent.blur(input);
     expect(onChange).toHaveBeenCalledTimes(1);
     expect(onChange.mock.calls[0][0][0]).toMatchObject({ unit_price: 0, needs_price: false });
+  });
+});
+
+describe('QuoteLineItemsEditor quantity', () => {
+  afterEach(cleanup);
+
+  it('keeps room for the number while the quantity or the price is edited', () => {
+    render(<Harness onChange={vi.fn()} />);
+    const openField = (index: number) => {
+      fireEvent.click(rowFor('item-1').querySelectorAll('button:has(svg.lucide-pencil)')[index]);
+      const field = rowFor('item-1').querySelector('input[data-number-field]') as HTMLInputElement;
+      // The Input mock puts every prop on the element.
+      const box = field.getAttribute('containerclassname');
+      fireEvent.keyDown(field, { key: 'Escape' });
+      return box;
+    };
+    expect(openField(0)).toContain('min-w-20');
+    expect(openField(1)).toContain('min-w-32');
+  });
+
+  it('scrolls the line table to a field that is opened', async () => {
+    const scrolled: Element[] = [];
+    // jsdom has no scrollIntoView.
+    HTMLElement.prototype.scrollIntoView = function scrollIntoView() { scrolled.push(this); };
+    try {
+      render(<Harness onChange={vi.fn()} />);
+      fireEvent.click(rowFor('item-1').querySelectorAll('button:has(svg.lucide-pencil)')[1]);
+      const field = rowFor('item-1').querySelector('input[data-number-field]');
+      await waitFor(() => expect(scrolled).toEqual([field]));
+    } finally {
+      delete (HTMLElement.prototype as Partial<HTMLElement>).scrollIntoView;
+    }
+  });
+
+  const openQuantity = () => {
+    fireEvent.click(Array.from(rowFor('item-1').querySelectorAll('button')).find((button) => button.textContent === '1')!);
+    return rowFor('item-1').querySelector('input[inputmode="numeric"]') as HTMLInputElement;
+  };
+
+  it('stays empty while typing and is saved as 1 when left empty', () => {
+    const onChange = vi.fn();
+    render(<Harness onChange={onChange} />);
+    const input = openQuantity();
+    fireEvent.change(input, { target: { value: '' } });
+    expect(input.value).toBe('');
+    fireEvent.blur(input);
+    expect(onChange.mock.calls.at(-1)?.[0][0].quantity).toBe(1);
+  });
+
+  it('saves the whole number that was typed', () => {
+    const onChange = vi.fn();
+    render(<Harness onChange={onChange} />);
+    const input = openQuantity();
+    fireEvent.change(input, { target: { value: '' } });
+    fireEvent.change(input, { target: { value: '12' } });
+    fireEvent.blur(input);
+    expect(onChange.mock.calls.at(-1)?.[0][0].quantity).toBe(12);
   });
 });
 
@@ -546,5 +615,59 @@ describe('QuoteLineItemsEditor taxable toggle', () => {
     const next = onChange.mock.calls[0][0] as DraftQuoteItem[];
     expect(next.find((item) => item.local_id === 'item-1')?.is_taxable).toBe(false);
     expect(next.find((item) => item.local_id === 'item-2')?.is_taxable).toBeUndefined();
+  });
+});
+
+describe('QuoteLineItemsEditor with prices the user cannot read', () => {
+  afterEach(() => {
+    cleanup();
+  });
+
+  const hidden = (local_id: string, extra: Partial<DraftQuoteItem> = {}): DraftQuoteItem => {
+    const { unit_price: _price, ...line } = draftItem(local_id, local_id, 'Rollout');
+    return { ...line, price_hidden: true, ...extra };
+  };
+  const discount = hidden('discount', { is_discount: true, discount_type: 'fixed', applies_to_item_id: 'server' });
+  const product = { service_item_kind: 'product' as const, cost: 4000, cost_currency: 'USD' };
+  const row = (localId: string) => rowFor(localId);
+  const buttons = (localId: string) => Array.from(row(localId).querySelectorAll('button')).map((button) => button.textContent);
+
+  it('says hidden instead of 0, offers no price control and hides what depends on it', () => {
+    render(
+      <QuoteLineItemsEditor
+        items={[hidden('server', { ...product, location_id: 'loc-a' }), discount]}
+        currencyCode="USD"
+        onChange={vi.fn()}
+        showLocationGroups
+        locations={[]}
+      />
+    );
+
+    // Unit price and total of the line, then of its fixed discount.
+    for (const id of ['server', 'discount']) {
+      const cells = Array.from(row(id).querySelectorAll('td')).map((cell) => cell.textContent);
+      expect(cells.slice(5, 7)).toEqual(['Hidden', 'Hidden']);
+      expect(buttons(id)).toEqual(['1', 'Remove']);
+    }
+    expect(document.body.textContent).toContain('Location subtotalHidden');
+    expect(document.body.textContent).not.toContain('$0.00');
+    expect(document.body.textContent).not.toContain('markup');
+  });
+
+  it('shows no markup when only the cost is hidden', () => {
+    const { cost: _cost, cost_currency: _currency, ...costless } = { ...draftItem('server', 'Server', 'Rollout'), ...product };
+    render(<QuoteLineItemsEditor items={[{ ...costless, cost_hidden: true }]} currencyCode="USD" onChange={vi.fn()} />);
+
+    expect(document.body.textContent).not.toContain('markup');
+    expect(row('server').textContent).toContain('$100.00');
+  });
+
+  it('shows a real 0 as 0 and lets it be edited', () => {
+    render(<QuoteLineItemsEditor items={[{ ...draftItem('free', 'Free', 'Rollout'), unit_price: 0 }]} currencyCode="USD" onChange={vi.fn()} />);
+
+    const price = Array.from(row('free').querySelectorAll('button')).find((button) => button.textContent === '$0.00')!;
+    expect(price.disabled).toBe(false);
+    fireEvent.click(price);
+    expect(row('free').querySelectorAll('td')[5].querySelector('input')).not.toBeNull();
   });
 });

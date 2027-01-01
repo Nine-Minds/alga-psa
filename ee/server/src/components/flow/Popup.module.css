@@ -22,7 +22,6 @@
   }
   
   .title {
-    font-family: var(--font-mono);
     color: #e0e0e0;
     margin-bottom: 1rem;
   }

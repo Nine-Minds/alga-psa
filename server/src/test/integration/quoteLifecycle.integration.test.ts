@@ -64,6 +64,13 @@ vi.mock('@alga-psa/auth', async (original) => ({
         ...args
       ),
 }));
+// The catalog picker requires an internal user with service/billing read. This suite drives it
+// with the shared portal-style principal above and only asserts price resolution, so grant the
+// commercial read here rather than weakening the guard itself (covered by pickerAuthz tests).
+vi.mock('@alga-psa/auth/lib/commercialAccess', async (original) => ({
+  ...(await original<any>()),
+  hasCommercialReadPermission: async () => true,
+}));
 // The portal billing-read rule lives in billing (shared by the portal read paths and the
 // quote decision service); clientBillingPermissions only re-exports it.
 vi.mock(
@@ -225,7 +232,8 @@ describe('quote lifecycle operational paths', () => {
   });
 
   it('captures final totals, selected optional IDs and contact actor after commit; rollback publishes nothing', async () => {
-    const id = await seedQuote('sent');
+    // Decision totals are persisted before the transition, which publishes them unchanged.
+    const id = await seedQuote('sent', { subtotal: 2400, total_amount: 2400 });
     const itemId = randomUUID();
     await db('quote_items').insert({
       tenant,
@@ -488,13 +496,14 @@ describe('quote lifecycle operational paths', () => {
     expect(state.events).toHaveLength(0);
   });
 
-  it('serializes competing transitions and suppresses resend and ordinary edits on root connections', async () => {
+  it('serializes competing transitions and suppresses resend; a published quote refuses ordinary edits', async () => {
     const id = await seedQuote();
     await Promise.all([
       Quote.update(db, tenant, id, { status: 'sent', updated_by: userId }),
       Quote.update(db, tenant, id, { status: 'sent', updated_by: userId }),
     ]);
-    await Quote.update(db, tenant, id, { title: 'Edited quote' });
+    await expect(Quote.update(db, tenant, id, { title: 'Edited quote' }))
+      .rejects.toThrow('Quote content can only be edited in draft status');
     expect(state.events.map((e) => e.eventType)).toEqual(['QUOTE_SENT']);
   });
 

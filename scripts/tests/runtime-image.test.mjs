@@ -24,7 +24,13 @@ test('the browser lane tests the production Dockerfiles, compiled on the runner'
   assert.ok(build && build.if === 'matrix.prebuild', 'the application is compiled on the runner before packaging');
   assert.ok(steps.indexOf(build) < steps.findIndex(step => step.name?.startsWith('Build and export')));
   for (const entry of servers) {
-    const runtime = stages(read(entry.dockerfile)).at(-1).image;
+    // Follow local stage inheritance to the actual Node base.
+    const bases = new Map();
+    let runtime;
+    for (const { image, name } of stages(read(entry.dockerfile))) {
+      runtime = bases.get(image) ?? image;
+      if (name) bases.set(name, runtime);
+    }
     assert.match(runtime, /^node:(\d+\.\d+\.\d+)-alpine$/, `${entry.dockerfile} runs on a pinned Alpine Node image`);
     assert.equal(entry.node, runtime.match(/^node:([\d.]+)-alpine$/)[1], `${entry.service} compiles on the Node version its image runs on`);
   }

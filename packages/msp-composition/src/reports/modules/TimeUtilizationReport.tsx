@@ -1,5 +1,6 @@
 'use client';
 
+import { reportBucketLabel, reportPersonName } from '@alga-psa/reporting/lib/reportLabels';
 import { useEffect, useMemo, useState } from 'react';
 import { getErrorMessage } from '@alga-psa/ui/lib/errorHandling';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -60,14 +61,16 @@ export default function TimeUtilizationView({ range, onWindowLoaded }: { range: 
   const emptyText = t('reportsPage.empty.noData', { defaultValue: 'No data for this report.' });
   const serviceBuckets = report.byService.map((bucket) => ({
     ...bucket,
-    label: `${bucket.label} (${formatHours(bucket.count)})`,
+    label: `${reportBucketLabel(bucket, t)} (${formatHours(bucket.count)})`,
   }));
-  const printTitle = t('reportsPage.reportCatalog.timeUtilization.title', { defaultValue: 'Time Utilization' });
+  const byWorkType = report.byWorkType.map(bucket => ({ ...bucket, label: reportBucketLabel(bucket, t) }));
+  const byService = report.byService.map(bucket => ({ ...bucket, label: reportBucketLabel(bucket, t) }));
+  const printTitle = t('reportsPage.reportCatalog.timeUtilization.title', { defaultValue: 'Time utilization' });
   const printSubtitle = rangeSubtitle(report, t, formatDay);
 
   type ByUserRow = (typeof report.byUser)[number];
   const byUserColumns: PrintableTableColumn<ByUserRow>[] = [
-    { key: 'name', header: t('reportsPage.table.user', { defaultValue: 'User' }), render: (row) => row.name },
+    { key: 'name', header: t('reportsPage.table.user', { defaultValue: 'User' }), render: (row) => reportPersonName(row, t) },
     { key: 'total', header: t('reportsPage.table.totalHours', { defaultValue: 'Total hours' }), render: (row) => formatHours(row.totalHours) },
     { key: 'billable', header: t('reportsPage.table.billableHours', { defaultValue: 'Billable hours' }), render: (row) => formatHours(row.billableHours) },
     { key: 'entries', header: t('reportsPage.table.entries', { defaultValue: 'Entries' }), render: (row) => row.entries },
@@ -75,29 +78,29 @@ export default function TimeUtilizationView({ range, onWindowLoaded }: { range: 
 
   return (
     <>
-      <div className="space-y-4">
+      <div className="space-y-block">
       <RosterScopeNote scope={report.rosterScope} t={t} />
-        <div className="grid gap-3 md:grid-cols-5">
+        <div className="grid gap-block md:grid-cols-5">
           <MetricCard label={t('reportsPage.metrics.totalHours', { defaultValue: 'Total hours' })} value={formatHours(report.summary.totalHours)} />
           <MetricCard label={t('reportsPage.metrics.billableHours', { defaultValue: 'Billable hours' })} value={formatHours(report.summary.billableHours)} />
           <MetricCard label={t('reportsPage.metrics.nonBillableHours', { defaultValue: 'Non-billable hours' })} value={formatHours(report.summary.nonBillableHours)} />
           <MetricCard label={t('reportsPage.metrics.billablePercent', { defaultValue: 'Billable %' })} value={`${report.summary.billablePercent}%`} />
           <MetricCard label={t('reportsPage.metrics.timeEntries', { defaultValue: 'Time entries' })} value={report.summary.entries} />
         </div>
-        <div className="grid gap-4 lg:grid-cols-[2fr_1fr]">
+        <div className="grid gap-block lg:grid-cols-[2fr_1fr]">
           <div className="rounded-md border border-[rgb(var(--color-border-200))]">
-            <div className="border-b border-[rgb(var(--color-border-200))] p-4">
+            <div className="border-b border-[rgb(var(--color-border-200))] p-tile">
               <h3 className="text-sm font-semibold text-[rgb(var(--color-text-900))]">
                 {t('reportsPage.sections.timeByUser', { defaultValue: 'Time by user' })}
               </h3>
             </div>
             <div className="divide-y divide-[rgb(var(--color-border-200))]">
               {report.byUser.length === 0 ? (
-                <p className="p-4 text-sm text-[rgb(var(--color-text-500))]">{emptyText}</p>
+                <p className="p-card text-sm text-[rgb(var(--color-text-500))]">{emptyText}</p>
               ) : (
                 report.byUser.map((user) => (
-                  <div key={user.userId} className="grid gap-2 p-4 text-sm md:grid-cols-[1fr_110px_110px_80px]">
-                    <span className="font-medium text-[rgb(var(--color-text-900))]">{user.name}</span>
+                  <div key={user.userId} className="grid gap-2 p-card text-sm md:grid-cols-[1fr_110px_110px_80px]">
+                    <span className="font-medium text-[rgb(var(--color-text-900))]">{reportPersonName(user, t)}</span>
                     <span className="text-[rgb(var(--color-text-700))]">{formatHours(user.totalHours)}</span>
                     <span className="text-[rgb(var(--color-text-700))]">{formatHours(user.billableHours)}</span>
                     <span className="text-[rgb(var(--color-text-500))]">{user.entries}</span>
@@ -106,9 +109,9 @@ export default function TimeUtilizationView({ range, onWindowLoaded }: { range: 
               )}
             </div>
           </div>
-          <div className="space-y-4">
+          <div className="space-y-block">
             <BucketList title={t('reportsPage.sections.billableHoursByService', { defaultValue: 'Billable hours by service' })} buckets={serviceBuckets} emptyText={emptyText} />
-            <BucketList title={t('reportsPage.sections.entriesByWorkType', { defaultValue: 'Entries by work type' })} buckets={report.byWorkType} emptyText={emptyText} />
+            <BucketList title={t('reportsPage.sections.entriesByWorkType', { defaultValue: 'Entries by work type' })} buckets={byWorkType} emptyText={emptyText} />
           </div>
         </div>
       </div>
@@ -130,8 +133,8 @@ export default function TimeUtilizationView({ range, onWindowLoaded }: { range: 
           getRowKey={(row) => row.userId}
           emptyMessage={emptyText}
         />
-        <PrintBarChart title={t('reportsPage.sections.billableHoursByService', { defaultValue: 'Billable hours by service' })} buckets={report.byService} valueLabel="h" emptyText={emptyText} />
-        <PrintBarChart title={t('reportsPage.sections.entriesByWorkType', { defaultValue: 'Entries by work type' })} buckets={report.byWorkType} emptyText={emptyText} />
+        <PrintBarChart title={t('reportsPage.sections.billableHoursByService', { defaultValue: 'Billable hours by service' })} buckets={byService} valueLabel="h" emptyText={emptyText} />
+        <PrintBarChart title={t('reportsPage.sections.entriesByWorkType', { defaultValue: 'Entries by work type' })} buckets={byWorkType} emptyText={emptyText} />
       </PrintReportRoot>
     </>
   );
@@ -143,7 +146,7 @@ export function buildCsv(report: TimeUtilizationReport, t: TranslateFn): CsvDocu
     filename: csvFilename(['time-utilization', rangeFilenamePart(report)]),
     sections: [
       {
-        title: t('reportsPage.reportCatalog.timeUtilization.title', { defaultValue: 'Time Utilization' }),
+        title: t('reportsPage.reportCatalog.timeUtilization.title', { defaultValue: 'Time utilization' }),
         headers: [t('reportsPage.table.metric', { defaultValue: 'Metric' }), t('reportsPage.table.value', { defaultValue: 'Value' })],
         rows: [
           [t('reportsPage.metrics.totalHours', { defaultValue: 'Total hours' }), report.summary.totalHours],
@@ -161,17 +164,17 @@ export function buildCsv(report: TimeUtilizationReport, t: TranslateFn): CsvDocu
           t('reportsPage.table.billableHours', { defaultValue: 'Billable hours' }),
           t('reportsPage.table.entries', { defaultValue: 'Entries' }),
         ],
-        rows: report.byUser.map((row) => [row.name, row.totalHours, row.billableHours, row.entries]),
+        rows: report.byUser.map((row) => [reportPersonName(row, t), row.totalHours, row.billableHours, row.entries]),
       },
       {
         title: t('reportsPage.sections.billableHoursByService', { defaultValue: 'Billable hours by service' }),
         headers: [t('reportsPage.table.label', { defaultValue: 'Label' }), t('reportsPage.table.hours', { defaultValue: 'Hours' })],
-        rows: report.byService.map((bucket) => [bucket.label, bucket.count]),
+        rows: report.byService.map((bucket) => [reportBucketLabel(bucket, t), bucket.count]),
       },
       {
         title: t('reportsPage.sections.entriesByWorkType', { defaultValue: 'Entries by work type' }),
         headers: [t('reportsPage.table.label', { defaultValue: 'Label' }), t('reportsPage.table.count', { defaultValue: 'Count' })],
-        rows: report.byWorkType.map((bucket) => [bucket.label, bucket.count]),
+        rows: report.byWorkType.map((bucket) => [reportBucketLabel(bucket, t), bucket.count]),
       },
     ],
   };

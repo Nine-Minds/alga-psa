@@ -14,7 +14,7 @@
  */
 
 import React from 'react';
-import { render, waitFor } from '@testing-library/react';
+import { act, render, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ITicketListFilters, IUser, ListViewCollection, ListViewSummary } from '@alga-psa/types';
 import type { TicketListViewFilters } from '@alga-psa/list-views';
@@ -47,9 +47,6 @@ const listViewActions = vi.hoisted(() => ({
   setMyDefaultListView: vi.fn(),
 }));
 vi.mock('@alga-psa/list-views/actions/listViewActions', () => listViewActions);
-vi.mock('@alga-psa/list-views/components', () => ({
-  ListViewPicker: () => null,
-}));
 
 // The real preference hook runs; only its server actions are stubbed, so the
 // assertions below are about calls the browser would actually have made.
@@ -237,5 +234,35 @@ describe('ticket list startup server actions', () => {
 
     await waitFor(() => expect(listViewActions.listListViews).toHaveBeenCalledWith('tickets'));
     await waitFor(() => expect(preferenceActions.getUserPreference).toHaveBeenCalled());
+  });
+});
+
+describe('"Bundled" with no view applied', () => {
+  it('counts as a change from the default view, and discarding puts it back', async () => {
+    window.history.replaceState(null, '', '/msp/tickets');
+    render(
+      <TicketingDashboardContainer
+        consolidatedData={consolidatedData}
+        currentUser={currentUser}
+        initialPageSize={10}
+        initialListViewCollection={{ views: [], defaultViewId: null, canShare: false }}
+        initialAppliedListView={null}
+        initialPageSizePreference={10}
+      />,
+    );
+    type Props = {
+      filterValues: Partial<ITicketListFilters>;
+      onFilterChange: (change: Partial<ITicketListFilters>) => void;
+      listViews: { isChanged: boolean; discardChanges: () => void };
+    };
+    const props = () => dashboardProps as unknown as Props;
+    await waitFor(() => expect(props().listViews.isChanged).toBe(false));
+
+    await act(async () => props().onFilterChange({ bundleView: 'individual' }));
+    expect(props().listViews.isChanged).toBe(true);
+
+    await act(async () => props().listViews.discardChanges());
+    expect(props().filterValues.bundleView).toBe('bundled');
+    expect(props().listViews.isChanged).toBe(false);
   });
 });

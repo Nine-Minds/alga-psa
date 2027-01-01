@@ -228,7 +228,7 @@ test.describe('Workflow Designer UI - permissions and selection', () => {
       await workflowPage.goto();
       await workflowPage.waitForLoaded();
 
-      await expect(page.getByRole('tab', { name: 'Dead Letter' })).toHaveCount(0);
+      await expect(page.getByRole('tab', { name: 'Dead letter' })).toHaveCount(0);
     } finally {
       await rollbackTenant(db, tenantData.tenant.tenantId).catch(() => undefined);
       await db.destroy();
@@ -278,12 +278,12 @@ test.describe('Workflow Designer UI - permissions and selection', () => {
       await workflowPage.goto();
       await workflowPage.waitForLoaded();
 
-      const deadLetterTab = page.getByRole('tab', { name: 'Dead Letter' });
+      const deadLetterTab = page.getByRole('tab', { name: 'Dead letter' });
 
       await expect(deadLetterTab).toBeVisible();
 
       await deadLetterTab.click();
-      await expect(page.locator('#workflow-dead-letter-min-retries')).toBeVisible();
+      await expect(page.locator('#workflow-dead-letter-filter-min-retries')).toBeVisible();
     } finally {
       await rollbackTenant(db, tenantData.tenant.tenantId).catch(() => undefined);
       await db.destroy();

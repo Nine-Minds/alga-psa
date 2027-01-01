@@ -90,11 +90,11 @@ describe('project authorization subject scope', () => {
       const authorize = await createProjectReadAuthorizer(conn, 't1', user, action, apiKeyId);
       for (const [id, allowed] of [['allowed-project', true], ['other-project', apiKeyId !== 'restricted-key']] as const) {
         await expect(decide(project(id))).resolves.toMatchObject({ allowed });
-        await expect(authorize(project(id))).resolves.toBe(allowed);
+        await expect(authorize(project(id))).resolves.toMatchObject({ allowed });
       }
       // No API key can widen the user's own portfolio.
       await expect(decide(project('allowed-project', 'c2'))).resolves.toMatchObject({ allowed: false });
-      await expect(authorize(project('allowed-project', 'c2'))).resolves.toBe(false);
+      await expect(authorize(project('allowed-project', 'c2'))).resolves.toMatchObject({ allowed: false });
     });
   });
 

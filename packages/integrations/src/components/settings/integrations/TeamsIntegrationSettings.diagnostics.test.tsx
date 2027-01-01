@@ -14,6 +14,11 @@ const saveTeamsIntegrationSettingsMock = vi.hoisted(() => vi.fn());
 const runTeamsDiagnosticsMock = vi.hoisted(() => vi.fn());
 const sendTeamsTestMessageMock = vi.hoisted(() => vi.fn());
 
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(window.location.search),
+}));
+
 vi.mock('../../../actions', () => ({
   getMicrosoftIntegrationStatus: (...args: unknown[]) => getMicrosoftIntegrationStatusMock(...args),
   getTeamsIntegrationStatus: (...args: unknown[]) => getTeamsIntegrationStatusMock(...args),
@@ -119,7 +124,7 @@ function diagnosticsReport(overrides: Record<string, unknown> = {}) {
 
 async function renderSettings() {
   render(<TeamsIntegrationSettings />);
-  await waitFor(() => expect(screen.getByText('Diagnostics & Test Message')).toBeInTheDocument());
+  await waitFor(() => expect(screen.getByText('Diagnostics & test message')).toBeInTheDocument());
 }
 
 describe('TeamsIntegrationSettings diagnostics panel', () => {
@@ -260,6 +265,35 @@ describe('TeamsIntegrationSettings diagnostics panel', () => {
     expect(
       screen.getAllByText(/Regenerate the Teams app package so its bot id matches/).length
     ).toBeGreaterThan(0);
+  });
+
+  it('renders a transcript refusal from its reason, not from the server text', async () => {
+    const user = userEvent.setup();
+    const recommendation =
+      'In the Teams admin center, open Meetings > Meeting settings > Transcript API access and turn on "Microsoft Graph access".';
+    runTeamsDiagnosticsMock.mockResolvedValue(
+      diagnosticsReport({
+        recommendations: [recommendation],
+        steps: [
+          {
+            id: 'recording_permissions',
+            title: 'Teams recording and transcript permissions',
+            status: 'warn',
+            detail: 'server text',
+            durationMs: 1,
+            data: { reason: 'transcript_access_disabled', affectedMeetings: 51 },
+          },
+        ],
+      })
+    );
+    await renderSettings();
+
+    await user.click(screen.getByRole('button', { name: /Run diagnostics/i }));
+
+    expect(await screen.findByText(/"Microsoft Graph access" is turned off in the Teams admin center/)).toBeInTheDocument();
+    expect(screen.getByText(/Meetings affected in the last 7 days: 51/)).toBeInTheDocument();
+    expect(screen.queryByText('server text')).not.toBeInTheDocument();
+    expect(screen.getByText(recommendation)).toBeInTheDocument();
   });
 
   it('renders recent delivery summary from diagnostics data', async () => {

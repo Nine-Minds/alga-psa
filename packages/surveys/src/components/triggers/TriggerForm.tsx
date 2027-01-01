@@ -4,6 +4,7 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { useToast } from '@alga-psa/ui';
 import { Button } from '@alga-psa/ui/components/Button';
+import { DialogFooter } from '@alga-psa/ui/components/Dialog';
 import { Switch } from '@alga-psa/ui/components/Switch';
 import CustomSelect, { SelectOption } from '@alga-psa/ui/components/CustomSelect';
 import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
@@ -74,7 +75,7 @@ const SelectionChips = ({ items, getLabel, onRemove, removeLabel, emptyLabel }: 
   }
 
   return (
-    <div className="flex flex-wrap gap-2">
+    <div className="flex flex-wrap gap-toolbar">
       {items.map((id) => {
         const label = getLabel(id);
         return (
@@ -578,7 +579,7 @@ export function TriggerForm({ templates, trigger, onSuccess, onDeleteSuccess, on
 
   if (isReferenceLoading && !referenceData) {
     return (
-      <div className="flex justify-center py-12">
+      <div className="flex justify-center py-empty">
         <LoadingIndicator layout="stacked" text={loadingText} />
       </div>
     );
@@ -588,11 +589,11 @@ export function TriggerForm({ templates, trigger, onSuccess, onDeleteSuccess, on
     isSubmitting || templateMissing || !formState.templateId || (!referenceData && !referenceDataError);
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-6">
+    <form onSubmit={handleSubmit} className="space-y-field">
       {referenceErrorMessage && (
         <Alert variant="destructive">
           <AlertDescription>{referenceErrorMessage}</AlertDescription>
-          <div className="mt-3 flex justify-end">
+          <div className="mt-block flex justify-end">
             <Button
               id="reload-reference-data"
               type="button"
@@ -612,7 +613,7 @@ export function TriggerForm({ templates, trigger, onSuccess, onDeleteSuccess, on
         </Alert>
       )}
 
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-field md:grid-cols-2">
         <CustomSelect
           id={`${formInstanceId}-template`}
           options={templateOptions}
@@ -646,9 +647,9 @@ export function TriggerForm({ templates, trigger, onSuccess, onDeleteSuccess, on
         />
       </div>
 
-      <div className="space-y-6">
+      <div className="space-y-field">
         {formState.triggerType === 'ticket_closed' && (
-          <div className="space-y-2">
+          <div className="space-y-label">
             <label className="text-sm font-medium text-gray-700" htmlFor={`${formInstanceId}-board-picker`}>
               {t('settings.triggerForm.labels.boardIds', { defaultValue: 'Boards' })}
             </label>
@@ -674,7 +675,7 @@ export function TriggerForm({ templates, trigger, onSuccess, onDeleteSuccess, on
           </div>
         )}
 
-        <div className="space-y-2">
+        <div className="space-y-label">
           <label className="text-sm font-medium text-gray-700" htmlFor={`${formInstanceId}-status`}>
             {t('settings.triggerForm.labels.statusIds', { defaultValue: 'Statuses' })}
           </label>
@@ -704,7 +705,7 @@ export function TriggerForm({ templates, trigger, onSuccess, onDeleteSuccess, on
         </div>
 
         {formState.triggerType === 'ticket_closed' && (
-          <div className="space-y-2">
+          <div className="space-y-label">
             <label className="text-sm font-medium text-gray-700" htmlFor={`${formInstanceId}-priority`}>
               {t('settings.triggerForm.labels.priorities', { defaultValue: 'Priorities' })}
             </label>
@@ -733,52 +734,49 @@ export function TriggerForm({ templates, trigger, onSuccess, onDeleteSuccess, on
         )}
       </div>
 
-      <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-        <Switch
-          id={`${formInstanceId}-enabled`}
-          checked={formState.enabled}
-          onCheckedChange={(checked) => handleChange('enabled', Boolean(checked))}
-          label={t('settings.triggerForm.labels.enabled', {
-            defaultValue: 'Trigger enabled',
-          })}
-        />
+      <Switch
+        id={`${formInstanceId}-enabled`}
+        checked={formState.enabled}
+        onCheckedChange={(checked) => handleChange('enabled', Boolean(checked))}
+        label={t('settings.triggerForm.labels.enabled', {
+          defaultValue: 'Trigger enabled',
+        })}
+      />
 
-        <div className="flex flex-col gap-2 md:flex-row md:items-center">
-          {trigger && (
-            <Button
-              id={`${formInstanceId}-delete`}
-              type="button"
-              variant="accent"
-              onClick={handleDelete}
-              disabled={isDeleting || isSubmitting}
-            >
-              {t('settings.triggerForm.actions.delete', { defaultValue: 'Delete trigger' })}
-            </Button>
-          )}
-          <div className="flex items-center gap-2">
-            <Button
-              id={`${formInstanceId}-cancel`}
-              type="button"
-              variant="outline"
-              onClick={onCancel}
-              disabled={isSubmitting}
-            >
-              {tCommon('actions.cancel', { defaultValue: 'Cancel' })}
-            </Button>
-            <Button
-              id={`${formInstanceId}-submit`}
-              type="submit"
-              disabled={isSubmitDisabled}
-            >
-              {isSubmitting
-                ? tCommon('actions.saving', { defaultValue: 'Saving...' })
-                : trigger
-                ? t('settings.triggerForm.actions.save', { defaultValue: 'Save changes' })
-                : t('settings.triggerForm.actions.create', { defaultValue: 'Create trigger' })}
-            </Button>
-          </div>
-        </div>
-      </div>
+      <DialogFooter>
+        {trigger && (
+          <Button
+            id={`${formInstanceId}-delete`}
+            type="button"
+            variant="accent"
+            onClick={handleDelete}
+            className="mr-auto"
+            disabled={isDeleting || isSubmitting}
+          >
+            {t('settings.triggerForm.actions.delete', { defaultValue: 'Delete trigger' })}
+          </Button>
+        )}
+        <Button
+          id={`${formInstanceId}-cancel`}
+          type="button"
+          variant="outline"
+          onClick={onCancel}
+          disabled={isSubmitting}
+        >
+          {tCommon('actions.cancel', { defaultValue: 'Cancel' })}
+        </Button>
+        <Button
+          id={`${formInstanceId}-submit`}
+          type="submit"
+          disabled={isSubmitDisabled}
+        >
+          {isSubmitting
+            ? tCommon('actions.saving')
+            : trigger
+            ? t('common:actions.saveChanges')
+            : t('settings.triggerForm.actions.create', { defaultValue: 'Create trigger' })}
+        </Button>
+      </DialogFooter>
     </form>
   );
 }

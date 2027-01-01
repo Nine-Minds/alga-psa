@@ -15,6 +15,7 @@ const read = (relativePath: string) => readFileSync(resolve(repoRoot, relativePa
  * is the proof: every report names the module whose data action has to assert against its id. A new report added without wiring its action in fails the completeness check below.
  */
 const ENFORCED_IN: Record<ReportId, string> = {
+  'client-service-summary': 'packages/reporting/src/actions/clientServiceSummaryActions.ts',
   'ticket-workload': 'packages/reporting/src/actions/helpdeskReportActions.ts',
   'ticket-aging': 'packages/reporting/src/actions/helpdeskReportActions.ts',
   'email-channel-health': 'packages/reporting/src/actions/helpdeskReportActions.ts',
@@ -23,16 +24,20 @@ const ENFORCED_IN: Record<ReportId, string> = {
   'employee-utilization': 'packages/reporting/src/actions/helpdeskReportActions.ts',
   'project-hours': 'packages/reporting/src/actions/projectReportActions.ts',
   sla: 'packages/sla/src/actions/slaReportingActions.ts',
+  'sla-breach': 'packages/sla/src/actions/slaBreachReportActions.ts',
   'csat-dashboard': 'packages/surveys/src/actions/survey-actions/surveyDashboardActions.ts',
   'csat-analytics': 'packages/surveys/src/actions/survey-actions/surveyAnalyticsActions.ts',
   'contract-reports': 'packages/billing/src/actions/contractReportActions.ts',
   profitability: 'packages/billing/src/actions/profitabilityReportActions.ts',
   'spend-by-billing-profile': 'packages/billing/src/actions/billingProfileReportActions.ts',
   'deferred-revenue': 'packages/reporting/src/actions/report-actions/getDeferredRevenueReport.ts',
+  'ar-aging': 'packages/billing/src/actions/arAgingReportActions.ts',
   'opportunity-pipeline': 'packages/opportunities/src/actions/reportActions.ts',
   'inventory-margin': 'packages/inventory/src/actions/inventoryReportingActions.ts',
   'inventory-write-offs': 'packages/inventory/src/actions/inventoryReportingActions.ts',
   'inventory-ghost-usage': 'packages/inventory/src/actions/ghostUsageActions.ts',
+  'inventory-value': 'packages/inventory/src/actions/inventoryReportingActions.ts',
+  'warranty-aging': 'packages/reporting/src/actions/assetReportActions.ts',
 };
 
 describe('every catalog report is enforced in its data action', () => {
@@ -71,13 +76,13 @@ describe('the hosted reports cover the last day of the window they name', () => 
    * excluded the last day of the window the header named — on the default preset, today.
    */
   const END_BOUND = [
-    ['packages/sla/src/actions/slaReportingActions.ts', 'filters.dateTo', 2],
+    ['packages/sla/src/actions/slaReportingActions.ts', 'filters.dateTo', 1],
     ['packages/surveys/src/services/SurveyAnalyticsService.ts', 'filters.endDate', 2],
   ] as const;
 
   it.each(END_BOUND)('%s compares its end bound exclusively', (relativePath, bound, occurrences) => {
     const source = read(relativePath);
-    const pattern = new RegExp(`'<', exclusiveEndBound\\(${bound.replace('.', '\\.')}\\)`, 'g');
+    const pattern = new RegExp(`'<', reportMidnight\\(tenant(?:Id)?, exclusiveEndBound\\(${bound.replace('.', '\\.')}\\)`, 'g');
     expect(source.match(pattern) ?? [], relativePath).toHaveLength(occurrences);
     // The form that drops the day: a bare inclusive day on the closed side of the comparison.
     expect(source, relativePath).not.toContain(`'<=', ${bound}`);
@@ -102,6 +107,9 @@ describe('client-scope narrowing per the catalog declaration', () => {
     'packages/inventory/src/actions/inventoryDashboardActions.ts': 'ghostTicketNarrowing',
     // Spend takes one client id, so narrowing it is the per-client scope check.
     'packages/billing/src/actions/billingProfileReportActions.ts': 'clientOutOfScopeError',
+    // Warranty aging reads `assets`, which is client-keyed, so it narrows through the scoped handle
+    // and refuses an out-of-scope client id rather than answering with an empty fleet.
+    'packages/reporting/src/actions/assetReportActions.ts': 'clientScopedTenantDb',
   } as const;
 
   it.each(Object.entries(NARROWED_BY))('%s narrows reads to the viewer\'s clients', (relativePath, marker) => {
@@ -115,7 +123,7 @@ describe('client-scope narrowing per the catalog declaration', () => {
   });
 
   it('refuses the unnarrowable reports for a restricted viewer rather than narrowing them', () => {
-    // Deferred revenue and the two MSP-stock inventory reports are declared unrestricted-only, and the
+    // Deferred revenue and the three MSP-stock inventory reports are declared unrestricted-only, and the
     // single assertion is what turns that declaration into a refusal.
     expect(read('packages/reporting/src/actions/report-actions/getDeferredRevenueReport.ts')).toContain(
       "assertReportAccess(user, tenant, 'deferred-revenue', knex)",
@@ -123,6 +131,7 @@ describe('client-scope narrowing per the catalog declaration', () => {
     const inventory = read('packages/inventory/src/actions/inventoryReportingActions.ts');
     expect(inventory).toContain("'inventory-margin'");
     expect(inventory).toContain("'inventory-write-offs'");
+    expect(inventory).toContain("'inventory-value'");
     // And the catalogued refusal reaches the UI as a localised message, not a raw throw.
     expect(inventory).toContain('reportingActionErrorFrom(error)');
   });

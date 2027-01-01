@@ -3,6 +3,8 @@ import { tenantDb } from '@alga-psa/db';
 import { isSupportedCurrency } from '@alga-psa/core/formatters';
 import { formatCurrencyFromMinorUnits } from '@alga-psa/core/formatters';
 import {
+  AMP_COST_ERROR_EXTENSION_KEY,
+  AMP_COST_TEXT_EXTENSION_KEY,
   AMP_PRICE_ERROR_EXTENSION_KEY,
   AMP_PRICE_TEXT_EXTENSION_KEY,
   type AmpCatalogPriceRecord,
@@ -71,13 +73,23 @@ function parsePayload<T>(raw: unknown): T {
   return (typeof raw === 'string' ? JSON.parse(raw) : raw) as T;
 }
 
-function readPriceExtension(extensionJson: string | null | undefined): { text: string | null; error: string | null } {
+function readPriceExtension(extensionJson: string | null | undefined): {
+  text: string | null;
+  error: string | null;
+  refusedCost?: CatalogPricePlanRow['refusedCost'];
+} {
   if (!extensionJson) return { text: null, error: null };
   try {
     const parsed = JSON.parse(extensionJson) as Record<string, unknown>;
     const text = parsed?.[AMP_PRICE_TEXT_EXTENSION_KEY];
     const error = parsed?.[AMP_PRICE_ERROR_EXTENSION_KEY];
-    return { text: typeof text === 'string' ? text : null, error: typeof error === 'string' ? error : null };
+    const cost = parsed?.[AMP_COST_TEXT_EXTENSION_KEY];
+    const costError = parsed?.[AMP_COST_ERROR_EXTENSION_KEY];
+    return {
+      text: typeof text === 'string' ? text : null,
+      error: typeof error === 'string' ? error : null,
+      ...(typeof cost === 'string' && typeof costError === 'string' ? { refusedCost: { text: cost, reason: costError } } : {}),
+    };
   } catch {
     return { text: null, error: null };
   }
@@ -90,6 +102,7 @@ const PRICE_ERROR_MESSAGES: Record<string, string> = {
   precision: 'The price has more decimal places than its currency allows.',
   invalid: 'The price is not a plain decimal amount.',
   overflow: 'The price is too large.',
+  ambiguous: 'The price can mean a decimal number or thousands.',
   price_missing: 'Item-only row: the item will be created or matched without writing a price.',
   price_columns_conflict: 'Multiple populated CSV columns map to Price. Leave only one mapped value before importing this row.',
   identifier_columns_conflict: 'Multiple mapped columns for one identifying field disagree. Leave only one value for that field before importing this row.',
@@ -158,7 +171,11 @@ export async function planCatalogPrices(
   const products = await loadStaged<AmpProductRecord>(db, migrationJobId, 'products');
   const services = await loadStaged<AmpServiceRecord>(db, migrationJobId, 'services');
   const itemOutcomeRows = await db.table('migration_record_outcomes as outcome')
-    .join('migration_staged_records as staged', 'staged.migration_staged_record_id', 'outcome.migration_staged_record_id')
+    .join('migration_staged_records as staged', function joinStaged() {
+      // Tenant in the join keeps this on one shard instead of a repartition join.
+      this.on('staged.migration_staged_record_id', 'outcome.migration_staged_record_id')
+        .andOn('staged.tenant', 'outcome.tenant');
+    })
     .where({ 'outcome.migration_job_id': migrationJobId })
     .whereIn('staged.entity_type', ['products', 'services'])
     .orderBy('outcome.attempt', 'desc')
@@ -318,6 +335,7 @@ export async function planCatalogPrices(
   for (const row of prices) {
     const record = row.payload;
     const linked = linkedItem(record);
+    const priceError = readPriceExtension(record.extension_json);
     const base: CatalogPricePlanRow = {
       packageRecordId: row.packageRecordId,
       sourceRow: sourceRowOf(row.sourceRecordId),
@@ -333,6 +351,7 @@ export async function planCatalogPrices(
       warnings: [],
       matchedItemId: null,
       alreadyApplied: false,
+      ...(priceError.refusedCost ? { refusedCost: priceError.refusedCost } : {}),
     };
 
     if (row.alreadyMapped) {
@@ -340,7 +359,6 @@ export async function planCatalogPrices(
       continue;
     }
 
-    const priceError = readPriceExtension(record.extension_json);
     const resolution = resolutions.get(row.packageRecordId)!;
     if (!record.item_ref && !record.sku && !record.name) {
       const message = 'Add an item reference, SKU, or name so this price can be matched to a catalog item.';
@@ -479,7 +497,10 @@ export async function planCatalogPrices(
       const code = priceError.error === 'currency_unresolved' ? 'CONFIG_TENANT_CURRENCY_MISSING'
         : priceError.error === 'price_missing' ? 'CATALOG_PRICE_MISSING'
           : 'CATALOG_PRICE_INVALID';
-      rows.push({ ...base, outcome: 'invalid', code, message: `${message} (${priceError.text ?? ''})` });
+      rows.push({
+        ...base, outcome: 'invalid', code, message: `${message} (${priceError.text ?? ''})`,
+        ...(priceError.error === 'ambiguous' ? { ambiguousPrice: priceError.text ?? '' } : {}),
+      });
       addBlock(row, code, message);
       continue;
     }

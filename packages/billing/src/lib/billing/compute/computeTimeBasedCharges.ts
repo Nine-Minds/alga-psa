@@ -16,6 +16,7 @@ import { resolveChargeProfileFor } from "../billingProfileResolution";
 import { resolveHourlyMinutes } from "./hourlyTerms";
 import { blockNoteToPlainText } from "@alga-psa/formatting/blocknoteUtils";
 import { formatCurrencyWithSymbol } from "@alga-psa/core/formatters";
+import { explicitNonTaxableFields } from "./explicitTaxExemption";
 
 /**
  * Time-entry charge math extracted from BillingEngine.calculateTimeBasedCharges.
@@ -516,6 +517,7 @@ export function computeTimeBasedCharges(
         tax_region: effectiveTaxRegion,
         entryId: entry.entry_id,
         is_taxable: isTaxable,
+        ...explicitNonTaxableFields(taxPorts, resolvedProfile?.billingProfileId),
         servicePeriodStart: late?.servicePeriodStart ?? servicePeriodStart,
         servicePeriodEnd: late?.servicePeriodEnd ?? servicePeriodEnd,
         servicePeriodRecordId: timing.servicePeriodRecordId ?? null,

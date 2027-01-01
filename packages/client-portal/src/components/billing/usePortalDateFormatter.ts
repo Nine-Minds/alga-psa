@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo } from 'react';
-import { useFormatters } from '@alga-psa/ui/lib/i18n/client';
+import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { formatPortalCalendarDate } from './formatPortalCalendarDate';
 
 /** Day and month only — a chart axis label has no room for the year. */
@@ -22,11 +22,14 @@ type PortalDateInput = string | { toString(): string } | undefined | null;
  */
 export function usePortalDateFormatter() {
   const { locale, dateFormat } = useFormatters();
+  const { t } = useTranslation('features/billing');
+  const notAvailable = t('dates.notAvailable', { defaultValue: 'N/A' });
+  const invalidDate = t('dates.invalidDate', { defaultValue: 'Invalid date' });
 
   return useMemo(() => ({
     /** Full numeric date, as the date filter beside it writes one. */
     formatDate: (value: PortalDateInput) =>
-      formatPortalCalendarDate(value, 'display', { locale, dateFormat }),
+      formatPortalCalendarDate(value, 'display', { locale, dateFormat, labels: { notAvailable, invalidDate } }),
 
     /**
      * Short label: day and month in the country's order. Literals Intl writes
@@ -34,6 +37,6 @@ export function usePortalDateFormatter() {
      * is where names come from everywhere else here too.
      */
     formatDayMonth: (value: PortalDateInput) =>
-      formatPortalCalendarDate(value, 'display', { locale, dateFormat, intlOptions: DAY_MONTH_OPTIONS }),
-  }), [locale, dateFormat]);
+      formatPortalCalendarDate(value, 'display', { locale, dateFormat, intlOptions: DAY_MONTH_OPTIONS, labels: { notAvailable, invalidDate } }),
+  }), [locale, dateFormat, notAvailable, invalidDate]);
 }

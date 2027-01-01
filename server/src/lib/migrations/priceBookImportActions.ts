@@ -7,8 +7,16 @@ import { getCurrentUser } from '@alga-psa/user-composition/actions';
 import { featureFlags } from '@alga-psa/core/server';
 import { minorUnitsToDecimalText } from '@alga-psa/core/formatters';
 import { PRICE_BOOK_FEATURE_FLAG } from '@alga-psa/billing/lib/catalog/priceBookFlag';
+import { MARKETPLACE_SUBSCRIPTIONS_FEATURE_FLAG } from '@alga-psa/billing/lib/catalog/marketplaceFlag';
 import { previewCatalogPriceChanges } from '@alga-psa/billing/lib/catalog/previewCatalogPriceChanges';
 import { getPriceBook } from '@alga-psa/billing/lib/catalog/priceBooks';
+import {
+  previewMarketplaceSpreadsheetImport,
+  type MarketplaceSpreadsheetPreviewResult,
+  type MarketplaceSpreadsheetPreviewRow,
+} from '@enterprise/lib/integrations/marketplace/spreadsheetImportService';
+import '@enterprise/lib/integrations/marketplace/spreadsheetImportWorkerRegistration';
+import type { MarketplaceCostSourceKind } from '@enterprise/lib/integrations/marketplace/catalogMappingContracts';
 import { executeMigrationJob, preflightMigrationJob } from './migrationActions';
 import { MigrationReportService } from './MigrationReportService';
 import { configurationForPriceBookJob } from './priceBookJobIdentity';
@@ -31,16 +39,21 @@ import type {
 
 export type PriceBookImportError = { error: string };
 
-async function authorize(requirements: Array<[string, string]>): Promise<{ tenant: string; userId: string } | PriceBookImportError> {
+async function authorize(requirements: Array<[string, string]>): Promise<{ tenant: string; userId: string; marketplaceSubscriptionsEnabled: boolean } | PriceBookImportError> {
   const user = await getCurrentUser();
   if (!user?.tenant) return { error: 'No authenticated user found' };
-  if (!(await featureFlags.isEnabled(PRICE_BOOK_FEATURE_FLAG, { userId: user.user_id, tenantId: user.tenant }))) {
+  const flagContext = { userId: user.user_id, tenantId: user.tenant };
+  const [priceBooksEnabled, marketplaceSubscriptionsEnabled] = await Promise.all([
+    featureFlags.isEnabled(PRICE_BOOK_FEATURE_FLAG, flagContext),
+    featureFlags.isEnabled(MARKETPLACE_SUBSCRIPTIONS_FEATURE_FLAG, flagContext),
+  ]);
+  if (!priceBooksEnabled && !marketplaceSubscriptionsEnabled) {
     return { error: 'Price books are not enabled for this account.' };
   }
   for (const [resource, action] of requirements) {
     if (!(await hasPermission(user, resource, action))) return { error: `Permission denied: ${resource}:${action} is required.` };
   }
-  return { tenant: user.tenant, userId: user.user_id };
+  return { tenant: user.tenant, userId: user.user_id, marketplaceSubscriptionsEnabled };
 }
 
 async function loadAuthoritativePriceBookJob(tenant: string, migrationJobId: string) {
@@ -80,6 +93,16 @@ export interface PriceBookImpactLine {
   rateImpacts?: Array<{ serviceName: string; rateUnit: 'hour' | 'unit'; currentRateMinor: number | null; newRateMinor: number | null; rateSource?: string; userTypeRates?: Array<{ userType: string; rateMinor: number }>; tierRates?: Array<{ minQuantity: number; maxQuantity: number | null; rateMinor: number }> }>;
 }
 
+/** Browser-safe marketplace spreadsheet preview row (names and amounts, never raw entity IDs). */
+export type PriceBookMarketplacePreviewRow = Omit<
+  MarketplaceSpreadsheetPreviewRow,
+  'matchedServiceId' | 'existingOfferId' | 'offerKey'
+>;
+
+export type PriceBookMarketplacePreview = Omit<MarketplaceSpreadsheetPreviewResult, 'rows'> & {
+  rows: PriceBookMarketplacePreviewRow[];
+};
+
 export interface PriceBookImportPreview {
   state: 'ready' | 'blocked';
   issues: PreflightIssue[];
@@ -99,6 +122,8 @@ export interface PriceBookImportPreview {
   blockedRowCount: number;
   /** Binds publication to the exact rows and contract impact shown to the operator. */
   previewFingerprint: string;
+  /** Present when `marketplace-subscriptions` is enabled and the sheet contains marketplace columns. */
+  marketplacePreview?: PriceBookMarketplacePreview | null;
 }
 
 function rowCreatesCatalogItem(row: CatalogPricePlanRow): boolean {
@@ -151,13 +176,66 @@ const toImpactLine = (row: any, nameOfService: (id: string) => string): PriceBoo
   })) } : {}),
 });
 
+export async function updatePriceBookMarketplaceAuthorityPolicy(
+  migrationJobId: string,
+  patch: {
+    defaultCostAuthorityPolicy?: MarketplaceCostSourceKind | null;
+    rowAuthorityPolicies?: Record<string, MarketplaceCostSourceKind>;
+  },
+): Promise<{ success: true } | PriceBookImportError> {
+  const auth = await authorize([['import_export', 'manage'], ['billing', 'read']]);
+  if ('error' in auth) return auth;
+  if (!auth.marketplaceSubscriptionsEnabled) return { error: 'Marketplace core is not enabled for this account.' };
+  const source = await loadAuthoritativePriceBookJob(auth.tenant, migrationJobId);
+  if (!source.ok) return { error: source.error };
+  const { knex, configuration: current, job } = source;
+  if (!current.marketplaceSpreadsheet) {
+    return { error: 'This price book import has no marketplace wholesale rows.' };
+  }
+  if (!['needs_configuration', 'blocked', 'ready'].includes(String(job.state))) {
+    return { error: `Source-of-authority policy cannot change while the job is ${job.state}.` };
+  }
+  const next: MigrationJobConfiguration = {
+    ...current,
+    marketplaceSpreadsheet: {
+      ...current.marketplaceSpreadsheet,
+      ...(patch.defaultCostAuthorityPolicy !== undefined
+        ? { defaultCostAuthorityPolicy: patch.defaultCostAuthorityPolicy }
+        : {}),
+      ...(patch.rowAuthorityPolicies !== undefined
+        ? {
+            rowAuthorityPolicies: {
+              ...(current.marketplaceSpreadsheet.rowAuthorityPolicies ?? {}),
+              ...patch.rowAuthorityPolicies,
+            },
+          }
+        : {}),
+    },
+  };
+  const db = tenantDb(knex, auth.tenant);
+  const updated = await db
+    .table('migration_jobs')
+    .where({ migration_job_id: migrationJobId, state: job.state })
+    .update({
+      configuration: JSON.stringify(next),
+      reviewed_preview_fingerprint: null,
+      reviewed_catalog_snapshot: null,
+      reviewed_impact_snapshot: null,
+      updated_at: knex.fn.now(),
+    });
+  if (Number(updated) === 0) {
+    return { error: 'The import changed while saving the source-of-authority policy. Refresh and try again.' };
+  }
+  return { success: true };
+}
+
 /** Runs the dry run and returns the preview. It writes nothing outside staging. */
 export async function previewPriceBookImport(migrationJobId: string): Promise<PriceBookImportPreview | PriceBookImportError> {
   const auth = await authorize([['import_export', 'manage'], ['billing', 'read']]);
   if ('error' in auth) return auth;
   const source = await loadAuthoritativePriceBookJob(auth.tenant, migrationJobId);
   if (!source.ok) return { error: source.error };
-  const prepared = await preparePriceBookReview(auth.tenant, migrationJobId, source);
+  const prepared = await preparePriceBookReview(auth.tenant, migrationJobId, source, auth.marketplaceSubscriptionsEnabled);
   return 'error' in prepared ? { error: prepared.error! } : prepared.preview;
 }
 
@@ -165,6 +243,7 @@ async function preparePriceBookReview(
   tenant: string,
   migrationJobId: string,
   source: Extract<Awaited<ReturnType<typeof loadAuthoritativePriceBookJob>>, { ok: true }>,
+  marketplaceSubscriptionsEnabled: boolean,
 ) {
   const preflight = await preflightMigrationJob(migrationJobId);
   const { knex, configuration } = source;
@@ -184,6 +263,39 @@ async function preparePriceBookReview(
   const impact = await previewCatalogPriceChanges(knex, tenant, changes, effectiveDate);
 
   const createsItems = rows.some(rowCreatesCatalogItem);
+  let marketplacePreview: PriceBookMarketplacePreview | null = null;
+  if (marketplaceSubscriptionsEnabled && configuration.marketplaceSpreadsheet) {
+    try {
+      const rawMarketplace = await previewMarketplaceSpreadsheetImport(
+        knex,
+        tenant,
+        configuration.marketplaceSpreadsheet
+      );
+      marketplacePreview = {
+        ...rawMarketplace,
+        rows: rawMarketplace.rows.map(
+          ({ matchedServiceId: _sid, existingOfferId: _oid, offerKey: _ok, ...safeRow }) => safeRow
+        ),
+      };
+    } catch (error) {
+      const errorCode =
+        error && typeof error === 'object' && 'code' in error
+          ? (error as { code?: unknown }).code
+          : undefined;
+      if (errorCode === 'edition_unavailable') {
+        // CE builds throw edition_unavailable; keep marketplacePreview null so CE stays inert.
+        marketplacePreview = null;
+      } else {
+        return {
+          error:
+            error instanceof Error && error.message
+              ? error.message
+              : 'Failed to preview marketplace spreadsheet columns.',
+        };
+      }
+    }
+  }
+
   const preview = {
     state: preflight.state,
     issues: preflight.issues,
@@ -200,6 +312,7 @@ async function preparePriceBookReview(
     },
     createsItems,
     blockedRowCount: rows.filter((row) => row.code !== null).length,
+    ...(marketplacePreview ? { marketplacePreview } : {}),
   };
   const fingerprintInput = JSON.stringify({
     jobId: migrationJobId,
@@ -208,6 +321,7 @@ async function preparePriceBookReview(
     configuration,
     rows: [...rows].sort((a, b) => a.sourceRow - b.sourceRow || String(a.currency).localeCompare(String(b.currency))),
     impact,
+    marketplacePreviewToken: marketplacePreview?.previewToken ?? null,
   });
   return {
     rows, changes, configuration, impact, preflightedAt: preflight.preflightedAt,
@@ -230,9 +344,14 @@ export async function applyPriceBookImport(migrationJobId: string, reviewedFinge
     }
     return { error: 'Run a fresh preview and review its contract impact before applying this price book.' };
   }
-  const prepared = await preparePriceBookReview(first.tenant, migrationJobId, source);
+  const prepared = await preparePriceBookReview(first.tenant, migrationJobId, source, first.marketplaceSubscriptionsEnabled);
   if ('error' in prepared) return { error: prepared.error! };
   const { preview: currentPreview, rows, configuration, changes } = prepared;
+  if (currentPreview.marketplacePreview?.hasUnresolvedAuthorityConflicts) {
+    return {
+      error: 'Select an explicit source-of-authority policy for rows with competing supplier cost sources before applying.',
+    };
+  }
   if (currentPreview.createsItems) {
     const create = await authorize([['service', 'create']]);
     if ('error' in create) return create;

@@ -153,6 +153,8 @@ export const assetSchema = z.object({
   name: z.string(),
   status: z.string(),
   ownership: z.enum(['client', 'msp']).optional(),
+  // S41 / F064: offered on service-request Equipment fields when true.
+  requestable: z.boolean().optional(),
   owner: assetOwnerSummarySchema.nullable().optional(),
   location_id: z.string().guid().nullable().optional(),
   // Client contact the device is assigned to (portal contact-scoped visibility).
@@ -276,6 +278,7 @@ const createAssetBaseSchema = z.object({
   name: z.string(),
   status: z.string(),
   ownership: z.enum(['client', 'msp']).optional(),
+  requestable: z.boolean().optional(),
   location_id: z.string().guid().nullable().optional(),
   // Client contact the device is assigned to (portal contact-scoped visibility).
   contact_name_id: z.string().guid().nullable().optional(),
@@ -374,8 +377,12 @@ export const assetQuerySchema = z.object({
   asset_type: z.string().optional(),
   asset_types: z.array(z.string().min(1)).max(100).optional(),
   status: z.string().optional(),
+  statuses: z.array(z.string().min(1)).max(100).optional(),
   ownership: z.enum(['client', 'msp']).optional(),
   in_custody: z.boolean().optional(),
+  holder_kind: z.enum(['contact', 'user', 'location', 'asset', 'client']).optional(),
+  checkout_overdue: z.boolean().optional(),
+  checkout_acceptance_state: z.enum(['not_required', 'pending', 'accepted', 'declined']).optional(),
   vendor_id: z.string().guid().optional(),
   group_id: z.string().guid().optional(),
   /** Only assets that are not in any group (the group drawer's Add assets). */
@@ -386,6 +393,7 @@ export const assetQuerySchema = z.object({
   search: z.string().optional(),
   source_id: z.string().optional(),
   agent_status: z.string().optional(),
+  agent_statuses: z.array(z.string().min(1)).max(20).optional(),
   rmm_managed: z.boolean().optional(),
   last_audit_result: z.enum(['present', 'missing', 'never']).optional(),
   not_audited_days: z.number().int().positive().max(3650).optional(),

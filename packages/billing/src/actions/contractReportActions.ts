@@ -1,6 +1,6 @@
 'use server'
 
-import { createTenantKnex, type TenantDb } from '@alga-psa/db';
+import { createTenantKnex } from '@alga-psa/db';
 import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
 import type { RenewalWorkItemStatus } from '@alga-psa/types';
@@ -17,7 +17,9 @@ import { mapHourBlockUsageRow, type HourBlockUsageQueryRow } from '../lib/hourBl
 import type { Knex } from 'knex';
 import { isActionMessageError, isActionPermissionError, permissionError, type ActionMessageError, type ActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { reportAccessRefusal } from '@alga-psa/reporting/catalog/assertReportAccess';
-import { clientScopedTenantDb } from '@alga-psa/reporting/lib/reports/clientScope';
+import { clientScopedTenantDb, type ClientScopedTenantDb } from '@alga-psa/reporting/lib/reports/clientScope';
+import { reportingActionErrorFrom } from '@alga-psa/reporting/actions/report-actions/reportingActionErrors';
+import { readBucketPeriod } from '@alga-psa/reporting/lib/clientMetrics/readBucketPeriod';
 
 
 // Type definitions for reports
@@ -156,8 +158,18 @@ function isDateWithinRange(
   return normalized >= startInclusive && normalized < endExclusive;
 }
 
+// A shared legacy contract may have no owner. An owned contract must agree with the
+// client on the assignment or block before any of its details can be shown.
+function constrainOwnedContract(db: ClientScopedTenantDb, query: Knex.QueryBuilder, clientColumn: string): void {
+  if (db.clientScopeNarrowed) {
+    query.andWhere((builder) => {
+      builder.whereRaw('?? IS NULL OR ?? = ??', ['c.owner_client_id', 'c.owner_client_id', clientColumn]);
+    });
+  }
+}
+
 async function getContractRevenueYtdByAssignment(
-  db: TenantDb,
+  db: ClientScopedTenantDb,
   yearStartDateOnly: string,
   nextYearStartDateOnly: string
 ): Promise<Map<string, number>> {
@@ -177,6 +189,14 @@ async function getContractRevenueYtdByAssignment(
       'iifd.allocated_amount'
     );
   db.tenantJoin(revenueFactQuery, 'invoices as inv', 'ic.invoice_id', 'inv.invoice_id');
+  if (db.clientScopeNarrowed) {
+    // Charge ownership follows the invoice. The report also attributes those charges to
+    // contracts, so the assignment must independently be in scope before summing a charge.
+    const assignments = db.subquery('client_contracts as cc').select('cc.client_contract_id');
+    db.tenantJoin(assignments, 'contracts as c', 'cc.contract_id', 'c.contract_id');
+    constrainOwnedContract(db, assignments, 'cc.client_id');
+    revenueFactQuery.whereIn('ic.client_contract_id', assignments);
+  }
   db.tenantJoin(revenueFactQuery, 'invoice_charge_details as iid', 'ic.item_id', 'iid.item_id', { type: 'left' });
   db.tenantJoin(revenueFactQuery, 'invoice_charge_fixed_details as iifd', 'iid.item_detail_id', 'iifd.item_detail_id', { type: 'left' });
   const revenueFactRows = (await revenueFactQuery) as unknown as ContractRevenueFactRow[];
@@ -283,6 +303,7 @@ export const getContractRevenueReport = withAuth(async (user, { tenant }): Promi
         'cl.client_name'
       );
     db.tenantJoin(dataQuery, 'contracts as c', 'cc.contract_id', 'c.contract_id');
+    constrainOwnedContract(db, dataQuery, 'cc.client_id');
     db.tenantJoin(dataQuery, 'clients as cl', 'cc.client_id', 'cl.client_id', { type: 'left' });
     const data = (await dataQuery) as unknown as ContractRevenueAssignmentRow[];
     const tenantToday = await getTenantLocalToday(knex, tenant);
@@ -351,6 +372,8 @@ export const getContractRevenueReport = withAuth(async (user, { tenant }): Promi
 
     return rows;
   } catch (error) {
+    const refusal = reportingActionErrorFrom(error);
+    if (refusal) return refusal;
     console.error('Error fetching contract revenue report:', error);
     throw error;
   }
@@ -372,14 +395,6 @@ export const getContractExpirationReport = withAuth(async (user, { tenant }): Pr
 
     const today = new Date();
 
-    // Rooted at the contract, so the narrowing predicate lands on
-    // `contracts.owner_client_id` while a row is one `client_contracts`
-    // assignment. The two agree for every row this query returns — a
-    // non-template assignment's client must equal the contract's owner
-    // (`assertContractOwnedByClient`, and docs/billing/billing.md step 4 of the
-    // contract lifecycle), and templates and NULL owners are excluded — so no
-    // other client's assignment can ride along. Should that invariant relax,
-    // re-root this at `client_contracts as cc` as the bucket report below does.
     const dataQuery = db.table('contracts as c')
       .where({ 'cc.is_active': true })
       .andWhere((builder) => builder.whereNull('c.is_template').orWhere('c.is_template', false))
@@ -403,6 +418,7 @@ export const getContractExpirationReport = withAuth(async (user, { tenant }): Pr
       )
       .orderBy('cc.end_date', 'asc');
     db.tenantJoin(dataQuery, 'client_contracts as cc', 'c.contract_id', 'cc.contract_id');
+    constrainOwnedContract(db, dataQuery, 'cc.client_id');
     db.tenantJoin(dataQuery, 'clients as cl', 'cc.client_id', 'cl.client_id', { type: 'left' });
     db.tenantJoin(dataQuery, 'default_billing_settings as dbs', 'cc.tenant', 'dbs.tenant', {
       type: 'left',
@@ -483,6 +499,8 @@ export const getContractExpirationReport = withAuth(async (user, { tenant }): Pr
 
     return rows;
   } catch (error) {
+    const refusal = reportingActionErrorFrom(error);
+    if (refusal) return refusal;
     console.error('Error fetching contract expiration report:', error);
     throw error;
   }
@@ -522,14 +540,25 @@ export const getBucketUsageReport = withAuth(async (user, { tenant }): Promise<B
         'c.contract_name',
         'cl.client_id',
         'cl.client_name',
+        'clb.bucket_id',
+        'clb.contract_line_id',
+        'clb.allow_rollover',
         'clb.total_minutes as pool_total_minutes',
+        'cc.client_id as assignment_client_id',
+        'cc.client_contract_id',
         'bu.minutes_used as used_minutes',
         'bu.overage_minutes as overage_minutes',
         'bu.rolled_over_minutes as rolled_over_minutes'
       );
     db.tenantJoin(dataQuery, 'contracts as c', 'cc.contract_id', 'c.contract_id');
-    db.tenantJoin(dataQuery, 'contract_lines as cl_line', 'c.contract_id', 'cl_line.contract_id', { type: 'left' });
+    db.tenantJoin(dataQuery, 'contract_lines as cl_line', 'c.contract_id', 'cl_line.contract_id', {
+      type: 'left',
+      on: (join) => {
+        join.andOnVal('cl_line.is_active', '=', true);
+      },
+    });
     db.tenantJoin(dataQuery, 'contract_line_buckets as clb', 'cl_line.contract_line_id', 'clb.contract_line_id', { type: 'left' });
+    constrainOwnedContract(db, dataQuery, 'cc.client_id');
     db.tenantJoin(dataQuery, 'clients as cl', 'cc.client_id', 'cl.client_id', { type: 'left' });
     // Current-period ledger row for this pool and this client assignment.
     // period_start/period_end are stored as inclusive calendar dates by
@@ -548,34 +577,49 @@ export const getBucketUsageReport = withAuth(async (user, { tenant }): Promise<B
     // rounding can neither invent nor hide overage.
     const minutesToHours = (minutes: number): number => Math.round((minutes / 60) * 100) / 100;
 
-    const bucketUsages: BucketUsage[] = data
-      .filter((row: any) => row.contract_name && row.pool_total_minutes != null) // Only lines that actually have a pool
-      .map((row: any) => {
-        const poolMinutes = Number(row.pool_total_minutes);
-        const rolledOverMinutes = row.rolled_over_minutes != null ? Number(row.rolled_over_minutes) : 0;
-        // Effective capacity for the current period: pool size + rollover,
-        // exactly as updateBucketUsageMinutes computes overage against.
-        const capacityMinutes = poolMinutes + rolledOverMinutes;
-        const usedMinutes = row.used_minutes != null ? Number(row.used_minutes) : 0;
-        const overageMinutes = row.overage_minutes != null
-          ? Number(row.overage_minutes)
-          : Math.max(0, usedMinutes - capacityMinutes);
-        const remainingMinutes = Math.max(0, capacityMinutes - usedMinutes);
-        const utilizationPercentage = capacityMinutes > 0
-          ? Math.round((usedMinutes / capacityMinutes) * 100)
-          : 0;
+    const bucketUsages: BucketUsage[] = [];
+    for (const row of data.filter((candidate: any) => candidate.contract_name && candidate.pool_total_minutes != null)) {
+      const poolMinutes = Number(row.pool_total_minutes);
+      // Usage rows are created lazily, so a fresh period has no ledger row yet
+      // and its carried-forward allowance is not stored anywhere. Resolve that
+      // window with the same read-only helper the Client Service Summary uses,
+      // or the two reports disagree on how many hours are still available.
+      const inferred = row.used_minutes == null && row.bucket_id && row.assignment_client_id
+        ? await readBucketPeriod(knex, tenant, row.assignment_client_id, {
+          bucket_id: row.bucket_id,
+          contract_line_id: row.contract_line_id,
+          total_minutes: row.pool_total_minutes,
+          allow_rollover: Boolean(row.allow_rollover),
+        }, todayISO, row.client_contract_id ?? undefined)
+        : null;
+      const rolledOverMinutes = row.rolled_over_minutes != null
+        ? Number(row.rolled_over_minutes)
+        : Number(inferred?.rolled_over_minutes ?? 0);
+      // Effective capacity for the current period: pool size + rollover,
+      // exactly as updateBucketUsageMinutes computes overage against.
+      const capacityMinutes = poolMinutes + rolledOverMinutes;
+      const usedMinutes = row.used_minutes != null
+        ? Number(row.used_minutes)
+        : Number(inferred?.minutes_used ?? 0);
+      const overageMinutes = row.overage_minutes != null
+        ? Number(row.overage_minutes)
+        : Math.max(0, usedMinutes - capacityMinutes);
+      const remainingMinutes = Math.max(0, capacityMinutes - usedMinutes);
+      const utilizationPercentage = capacityMinutes > 0
+        ? Math.round((usedMinutes / capacityMinutes) * 100)
+        : 0;
 
-        return {
-          contract_name: row.contract_name,
-          client_id: row.client_id,
-          client_name: row.client_name || 'Unknown Client',
-          total_hours: minutesToHours(capacityMinutes),
-          used_hours: minutesToHours(usedMinutes),
-          remaining_hours: minutesToHours(remainingMinutes),
-          utilization_percentage: utilizationPercentage,
-          overage_hours: minutesToHours(overageMinutes)
-        };
+      bucketUsages.push({
+        contract_name: row.contract_name,
+        client_id: row.client_id,
+        client_name: row.client_name || 'Unknown Client',
+        total_hours: minutesToHours(capacityMinutes),
+        used_hours: minutesToHours(usedMinutes),
+        remaining_hours: minutesToHours(remainingMinutes),
+        utilization_percentage: utilizationPercentage,
+        overage_hours: minutesToHours(overageMinutes)
       });
+    }
 
     const clientIds = Array.from(
       new Set(bucketUsages.map((row) => row.client_id).filter((id): id is string => Boolean(id)))
@@ -589,6 +633,8 @@ export const getBucketUsageReport = withAuth(async (user, { tenant }): Promise<B
 
     return bucketUsages;
   } catch (error) {
+    const refusal = reportingActionErrorFrom(error);
+    if (refusal) return refusal;
     console.error('Error fetching bucket usage report:', error);
     throw error;
   }
@@ -662,6 +708,7 @@ export const getHourBlockUsageReport = withAuth(async (user, { tenant }): Promis
         .andOn('cl.contract_line_id', '=', blockOwnerAtDate(knex, tenant, businessDate, 'contract_line_id'));
     });
     db.tenantJoin(blockQuery, 'contracts as c', 'cl.contract_id', 'c.contract_id', { type: 'left' });
+    constrainOwnedContract(db, blockQuery, 'hb.client_id');
     db.tenantJoin(blockQuery, 'service_catalog as sc', 'hb.service_id', 'sc.service_id', { type: 'left' });
     blockQuery.whereNotNull('hb.purchased_at').andWhere('hb.status', '!=', 'pending');
     // Default window so the table does not grow without bound as blocks age
@@ -693,6 +740,8 @@ export const getHourBlockUsageReport = withAuth(async (user, { tenant }): Promis
 
     return usages;
   } catch (error) {
+    const refusal = reportingActionErrorFrom(error);
+    if (refusal) return refusal;
     console.error('Error fetching hour block usage report:', error);
     throw error;
   }
@@ -778,6 +827,7 @@ export const getContractReportSummary = withAuth(async (user, { tenant }): Promi
       .andWhere('cc.decision_due_date', '<=', summaryNinetyDaysDateOnly)
       .countDistinct('cc.client_contract_id as count');
     db.tenantJoin(atRiskDecisionQuery, 'contracts as c', 'cc.contract_id', 'c.contract_id');
+    constrainOwnedContract(db, atRiskDecisionQuery, 'cc.client_id');
     const atRiskDecisions = await atRiskDecisionQuery.first() as { count: string } | undefined;
     const atRiskDecisionCount = Number(atRiskDecisions?.count ?? 0);
 
@@ -789,6 +839,8 @@ export const getContractReportSummary = withAuth(async (user, { tenant }): Promi
       variableUsageContractCount
     };
   } catch (error) {
+    const refusal = reportingActionErrorFrom(error);
+    if (refusal) return refusal;
     console.error('Error fetching contract report summary:', error);
     throw error;
   }

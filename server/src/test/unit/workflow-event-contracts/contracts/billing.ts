@@ -29,7 +29,9 @@ import {
 } from '../../../../lib/api/services/paymentWorkflowEvents';
 import {
   buildExternalPaymentAppliedPayload,
+  buildExternalPaymentFailedPayload,
   buildExternalPaymentRecordedPayload,
+  buildExternalPaymentRefundedPayload,
   buildExternalPaymentReversedPayload,
 } from '../../../../../../packages/billing/src/lib/paymentRecordedEvent';
 import type { EmitterContracts } from '../registryTypes';
@@ -48,6 +50,7 @@ import { IDS, NOW, EARLIER } from '../fixtures';
 const INVOICE_SERVICE = 'server/src/lib/api/services/InvoiceService.ts';
 const PAYMENT_SERVICE = 'ee/server/src/lib/payments/PaymentService.ts';
 const RECORD_EXTERNAL_PAYMENT = 'packages/billing/src/services/accountingSync/recordExternalPayment.ts';
+const MONEY_POSTING_HANDLERS = 'packages/billing/src/services/algapay/moneyPostingHandlers.ts';
 const INVOICE_PAYMENT_ACTIONS = 'packages/billing/src/actions/invoicePaymentActions.ts';
 const AUTOPAY = 'ee/server/src/lib/payments/AutopayService.ts';
 const BILLING = 'packages/billing/src/actions';
@@ -333,6 +336,16 @@ export const billingContracts = {
             applications: [{ invoiceId, amountApplied: 500 }],
           }),
       },
+      {
+        site: `${MONEY_POSTING_HANDLERS}#applyPaymentSucceeded`,
+        ctx: { ...system, occurredAt: NOW },
+        build: () =>
+          buildExternalPaymentAppliedPayload({
+            paymentId: IDS.payment,
+            appliedAt: NOW,
+            applications: [{ invoiceId, amountApplied: 500 }],
+          }),
+      },
     ],
   },
   PAYMENT_FAILED: {
@@ -383,6 +396,22 @@ export const billingContracts = {
             retryable: true,
           }),
       },
+      {
+        site: `${MONEY_POSTING_HANDLERS}#applyPaymentFailed`,
+        ctx: { ...system, occurredAt: NOW },
+        build: () =>
+          buildExternalPaymentFailedPayload({
+            invoiceId,
+            clientId: IDS.client,
+            failedAt: NOW,
+            amount: 500,
+            currency: 'USD',
+            method: 'algapay',
+            failureCode: 'ach_return',
+            failureMessage: 'Insufficient funds',
+            retryable: true,
+          }),
+      },
     ],
   },
   PAYMENT_REFUNDED: {
@@ -413,6 +442,18 @@ export const billingContracts = {
             reason: 'Stripe refund via charge.refunded',
           }),
       },
+      {
+        site: `${MONEY_POSTING_HANDLERS}#applyReversalCorrection`,
+        ctx: { ...system, occurredAt: NOW },
+        build: () =>
+          buildExternalPaymentRefundedPayload({
+            paymentId: IDS.payment,
+            refundedAt: NOW,
+            amount: 100,
+            currency: 'USD',
+            reason: 'AlgaPay refund succeeded',
+          }),
+      },
     ],
   },
   PAYMENT_REVERSED: {
@@ -431,6 +472,19 @@ export const billingContracts = {
             currency: 'USD',
             reason: 'Linked to the wrong QuickBooks invoice',
             unlinkedFromProvider: true,
+          }),
+      },
+      {
+        site: `${MONEY_POSTING_HANDLERS}#applyReversalCorrection`,
+        ctx: { ...system, occurredAt: NOW },
+        build: () =>
+          buildExternalPaymentReversedPayload({
+            paymentId: IDS.payment,
+            invoiceId,
+            reversedAt: NOW,
+            amount: 500,
+            currency: 'USD',
+            reason: 'AlgaPay payment returned',
           }),
       },
     ],

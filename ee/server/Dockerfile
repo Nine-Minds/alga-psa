@@ -4,7 +4,7 @@
 
 # Pin to the production-known-good Node runtime. node:alpine floated to Node 26.2.0
 # and broke bundled Vault provider initialization in the blue deployment.
-FROM node:26.1.0-alpine
+FROM node:26.1.0-alpine AS runtime-dependencies
 # FreeFont ships as CFF-based OTF (and ghostscript's fonts are Type 1); Chromium embeds
 # those in PDFs as Type 3 glyph outlines that print poorly. DejaVu (sans-serif/monospace)
 # and Liberation (Arial/Helvetica/Courier) are TrueType and embed cleanly.
@@ -47,6 +47,9 @@ COPY services/workflow-worker/package.json ./services/workflow-worker/
 # npm@11 enforces peer dependency resolution more strictly; this image only
 # needs runtime deps and should not fail on dev-only peer conflicts.
 RUN npm install --omit=dev --legacy-peer-deps
+
+# CI can build the dependency layers while Next compiles on the host.
+FROM runtime-dependencies
 
 # Copy base files
 COPY tsconfig.base.json ./
@@ -94,6 +97,11 @@ COPY ./server/scripts/ ./server/scripts/
 # Copy EE-specific files
 COPY ./ee/server/src /app/ee/server/src
 COPY --chown=1000:1000 ./ee/server/migrations/ ./server/migrations/
+# Enterprise permission catalog entries, read by the merged migrations and seeds
+# from ./contributions. The loader skips a missing directory silently (that is
+# the Community layout), so fail the build when this image would ship without them.
+COPY --chown=1000:1000 ./ee/server/permission-catalog/ ./server/migrations/utils/permissions/contributions/
+RUN node -e "const { ACTIVE_PERMISSIONS, loadContributions } = require('/app/server/migrations/utils/permissions/catalog.cjs'); if (loadContributions().length === 0 || !ACTIVE_PERMISSIONS.some((p) => p.resource === 'mcp_event' && p.action === 'subscribe')) throw new Error('packaged Enterprise permission catalog is incomplete')"
 COPY --chown=1000:1000 ./ee/server/seeds/ ./server/seeds/
 COPY --chown=1000:1000 ./ee/server/seeds/ /app/ee/server/seeds/
 

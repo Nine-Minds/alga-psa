@@ -15,7 +15,7 @@ describe('registerAiActionsV2', () => {
 
     expect(action).toBeDefined();
     expect(action?.ui).toMatchObject({
-      label: 'Infer Structured Output',
+      label: 'Infer structured output',
       category: 'AI',
       icon: 'ai',
     });

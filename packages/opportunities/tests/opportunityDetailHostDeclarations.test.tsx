@@ -17,7 +17,7 @@ const actions = vi.hoisted(() => ({
 const router = vi.hoisted(() => ({ refresh: vi.fn(), push: vi.fn() }));
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
 
-vi.mock('next/navigation', () => ({ useRouter: () => router }));
+vi.mock('next/navigation', () => ({ useRouter: () => router, useSearchParams: () => new URLSearchParams() }));
 vi.mock('react-hot-toast', () => ({ toast }));
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
   useTranslation: () => ({
@@ -63,7 +63,7 @@ vi.mock('@alga-psa/ui/components/SearchableSelect', () => ({
   ),
 }));
 vi.mock('@alga-psa/ui/components/TextArea', () => ({ TextArea: ({ id, value, onChange, label }: any) => <textarea id={id} aria-label={label} value={value} onChange={onChange} /> }));
-vi.mock('@alga-psa/ui/components/Dialog', () => ({ Dialog: ({ isOpen, children, title }: any) => (isOpen ? <div role="dialog" aria-label={title}>{children}</div> : null) }));
+vi.mock('@alga-psa/ui/components/Dialog', () => ({ DialogFooter: ({ children }: any) => <div>{children}</div>, Dialog: ({ isOpen, children, title }: any) => (isOpen ? <div role="dialog" aria-label={title}>{children}</div> : null) }));
 vi.mock('@alga-psa/ui/components/Button', () => ({ Button: ({ children, onClick, disabled, id, 'aria-label': al }: any) => <button id={id} aria-label={al} onClick={onClick} disabled={disabled}>{children}</button> }));
 vi.mock('@alga-psa/ui/components/Badge', () => ({ Badge: ({ children }: any) => <span>{children}</span> }));
 vi.mock('@alga-psa/ui/components/Input', () => ({ Input: () => null }));
@@ -97,7 +97,7 @@ describe('OpportunityDetailHost declarations', () => {
     expect(screen.getByLabelText('Note')).toHaveValue('Verbal yes');
     await waitFor(() => expect(actions.listCitableSourcesForOpportunity).toHaveBeenCalled());
     fireEvent.change(screen.getByLabelText('Note'), { target: { value: 'Verbal yes, confirmed in writing' } });
-    fireEvent.click(screen.getByText('Save'));
+    fireEvent.click(screen.getByText('common:actions.saveChanges'));
 
     await waitFor(() => expect(actions.amendOpportunityDeclaration).toHaveBeenCalledWith('opp-1', 'verbal', {
       note: 'Verbal yes, confirmed in writing',
@@ -128,7 +128,7 @@ describe('OpportunityDetailHost declarations', () => {
     actions.amendOpportunityDeclaration.mockRejectedValueOnce(new Error('That source is not attached to this opportunity'));
     render(<OpportunityDetailHost detail={detail} />);
     fireEvent.click(screen.getByText('edit'));
-    fireEvent.click(screen.getByText('Save'));
+    fireEvent.click(screen.getByText('common:actions.saveChanges'));
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith('That source is not attached to this opportunity'));
     expect(screen.getByRole('dialog', { name: 'Evidence for Verbal' })).toBeInTheDocument();
   });

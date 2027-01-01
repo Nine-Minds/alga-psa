@@ -50,17 +50,17 @@ describe('workflow data-store action registration metadata', () => {
   it('T001: registers store and links actions with labels and side-effect/idempotency metadata', () => {
     const registry = getActionRegistryV2();
     const expectedLabels: Record<string, string> = {
-      'store.get': 'Get Stored Value',
-      'store.set': 'Set Stored Value',
-      'store.delete': 'Delete Stored Value',
-      'store.increment': 'Increment Stored Number',
-      'store.list': 'List Stored Values',
-      'store.list_namespaces': 'List Store Namespaces',
-      'links.upsert': 'Upsert Entity Link',
-      'links.lookup': 'Lookup Entity Links',
-      'links.delete': 'Delete Entity Links',
-      'links.list': 'List Entity Links',
-      'links.list_namespaces': 'List Link Namespaces',
+      'store.get': 'Get stored value',
+      'store.set': 'Set stored value',
+      'store.delete': 'Delete stored value',
+      'store.increment': 'Increment stored number',
+      'store.list': 'List stored values',
+      'store.list_namespaces': 'List store namespaces',
+      'links.upsert': 'Upsert entity link',
+      'links.lookup': 'Lookup entity links',
+      'links.delete': 'Delete entity links',
+      'links.list': 'List entity links',
+      'links.list_namespaces': 'List link namespaces',
     };
 
     for (const actionId of [...READ_ACTIONS, ...WRITE_ACTIONS]) {

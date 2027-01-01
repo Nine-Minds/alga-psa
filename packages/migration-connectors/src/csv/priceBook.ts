@@ -1,8 +1,20 @@
-import { AMP_PRICE_ERROR_EXTENSION_KEY, AMP_PRICE_TEXT_EXTENSION_KEY } from '@alga-psa/migration-spec';
+import { readCsvDecimal, readDayFirstDate, type CsvDecimalMark } from '@alga-psa/core/csvValues';
+import {
+  AMP_COST_ERROR_EXTENSION_KEY,
+  AMP_COST_TEXT_EXTENSION_KEY,
+  AMP_PRICE_ERROR_EXTENSION_KEY,
+  AMP_PRICE_TEXT_EXTENSION_KEY,
+} from '@alga-psa/migration-spec';
 import type { CsvConversionDiagnostic, EntityRowsInput, StreamingEntityRowsInput } from './engine';
-import { isPriceBookTarget, priceColumnCurrency } from './mapping';
+import {
+  describePriceBookMonetaryDestinations,
+  isPriceBookTarget,
+  priceColumnCurrency,
+  type PriceBookMonetaryDestination,
+} from './mapping';
+import { fileRowOf, withFileRow } from './fileRows';
 import type { StreamingSheet } from './parse';
-import { normalizeCurrencyCode, parseMoneyToMinorUnits } from './values';
+import { normalizeCurrencyCode, normalizeDateOnly, parseMoneyToMinorUnits, ungroupThousands } from './values';
 
 /**
  * Expands one price book spreadsheet into the AMP entity streams the existing
@@ -12,19 +24,62 @@ import { normalizeCurrencyCode, parseMoneyToMinorUnits } from './values';
  *
  * Streams are built from canonical-named synthetic rows with an identity
  * mapping, so the CSV engine does all value normalization. Every synthetic row
- * carries an explicit source id built from the ORIGINAL 1-based data row number
- * (`row-<n>`; prices `row-<n>-<CCY|DEFAULT>`), so identities and the report's row
- * order do not depend on which rows were skipped.
+ * carries an explicit source id built from its row in the file, whose header row
+ * is 1 (`row-<n>`; prices `row-<n>-<CCY|DEFAULT>`), so the preview and the report
+ * name the row the operator sees, whichever rows were skipped.
  */
 
 export interface PriceBookExpandOptions {
   label: string;
-  /** Original data-row offset when expanding a bounded slice. */
+  /** Offset for records without a row in a file when expanding a bounded slice. */
   sourceRowOffset?: number;
   /** Job currency (or the tenant default); used for a blank currency cell. Explicit, never an assumption marker. */
   defaultCurrency?: string;
+  /** How the file writes decimals. A decimal point by default. */
+  decimalMark?: CsvDecimalMark;
   /** Receives warnings carrying original row numbers. */
   diagnostics?: CsvConversionDiagnostic[];
+  /** Enable marketplace extended targets (wholesale cost, suggested retail reference, supplier offer metadata). */
+  includeMarketplace?: boolean;
+}
+
+export interface MarketplaceSpreadsheetSellPriceCell {
+  header: string;
+  currency: string | null;
+  amountText: string;
+  error: string | null;
+}
+
+export interface MarketplaceSpreadsheetRow {
+  sourceRow: number;
+  /** Counts the rows with data, from 1. An offer without a usable code or name is known by it, so it must not change. */
+  dataRow: number;
+  itemRef: string | null;
+  sku: string | null;
+  name: string | null;
+  vendorName: string | null;
+  offerCode: string | null;
+  offerName: string | null;
+  billingTerm: string | null;
+  commitmentTerm: string | null;
+  unitOfMeasure: string | null;
+  effectiveDate: string | null;
+  effectiveDateError: string | null;
+  wholesaleCost: string | null;
+  wholesaleCostRaw: string | null;
+  wholesaleCostError: string | null;
+  wholesaleCurrency: string | null;
+  wholesaleCurrencyError: string | null;
+  suggestedRetail: string | null;
+  suggestedRetailRaw: string | null;
+  suggestedRetailError: string | null;
+  suggestedRetailCurrency: string | null;
+  sellPrices: MarketplaceSpreadsheetSellPriceCell[];
+}
+
+export interface MarketplaceSpreadsheetExtraction {
+  monetaryDestinations: PriceBookMonetaryDestination[];
+  rows: MarketplaceSpreadsheetRow[];
 }
 
 const SOURCE_ID = '__source_id';
@@ -45,7 +100,7 @@ function newStream(): Stream {
   return { headers: new Set([SOURCE_ID]), rows: [] };
 }
 
-function pushRow(stream: Stream, row: Record<string, string | undefined>): void {
+function pushRow(stream: Stream, row: Record<string, string | undefined>, sourceRow: number): void {
   const clean: Record<string, string> = {};
   for (const [key, value] of Object.entries(row)) {
     if (value !== undefined && value !== '') {
@@ -53,7 +108,7 @@ function pushRow(stream: Stream, row: Record<string, string | undefined>): void 
       stream.headers.add(key);
     }
   }
-  stream.rows.push(clean);
+  stream.rows.push(withFileRow(clean, sourceRow));
 }
 
 function toInput(
@@ -80,7 +135,7 @@ export function expandPriceBookSheet(
   const { label, defaultCurrency, diagnostics } = options;
   const targetHeaders = new Map<string, string[]>();
   for (const [header, target] of Object.entries(mapping)) {
-    if (!isPriceBookTarget(target)) {
+    if (!isPriceBookTarget(target, { includeMarketplace: options.includeMarketplace })) {
       throw new Error(`${label}: mapping target "${target}" is not a price book column.`);
     }
     if (!sheet.headers.includes(header)) {
@@ -90,15 +145,18 @@ export function expandPriceBookSheet(
   }
   const priceColumns = [...targetHeaders.keys()].filter((target) => priceColumnCurrency(target) !== null);
 
-  const warn = (sourceRow: number, code: string, message: string) =>
-    diagnostics?.push({ severity: 'warning', code, message: `${label} row ${sourceRow}: ${message}` });
+  const warn = (sourceRow: number, code: string, message: string, column?: string) =>
+    diagnostics?.push({
+      severity: 'warning', code, message: `${label} row ${sourceRow}: ${message}`,
+      ...(column === undefined ? {} : { sourceRow, params: { column } }),
+    });
 
   const products = newStream();
   const services = newStream();
   const prices = newStream();
 
   sheet.rows.forEach((row, index) => {
-    const n = (options.sourceRowOffset ?? 0) + index + 1;
+    const n = fileRowOf(row) ?? (options.sourceRowOffset ?? 0) + index + 1;
     const cell = (target: string): string | undefined => {
       for (const header of targetHeaders.get(target) ?? []) {
         const value = row[header];
@@ -139,20 +197,28 @@ export function expandPriceBookSheet(
     const kind: ItemKind = explicitKind ?? (sku ? 'product' : 'service');
     const sourceId = `row-${n}`;
     const itemRecordCreated = !itemRef && Boolean(name);
+    let refusedCost: { text: string; reason: string } | undefined;
 
     if (itemRecordCreated) {
       if (kind === 'product') {
+        const cost = cell('cost');
+        const costCurrencyText = cell('cost_currency');
+        const costCurrency = costCurrencyText ? normalizeCurrencyCode(costCurrencyText) : defaultCurrency;
+        if (cost && costCurrency) {
+          const parsed = parseMoneyToMinorUnits(cost, costCurrency, options.decimalMark);
+          if ('reason' in parsed) refusedCost = { text: cost, reason: parsed.reason };
+        }
         pushRow(products, {
           [SOURCE_ID]: sourceId,
           name,
           sku,
           category_name: cell('category'),
           unit_of_measure: cell('unit_of_measure'),
-          cost_minor: cell('cost'),
-          cost_currency: cell('cost_currency'),
+          cost_minor: cost,
+          cost_currency: costCurrencyText,
           description: cell('description'),
           is_active: cell('is_active'),
-        });
+        }, n);
       } else {
         pushRow(services, {
           [SOURCE_ID]: sourceId,
@@ -163,7 +229,7 @@ export function expandPriceBookSheet(
           unit_of_measure: cell('unit_of_measure'),
           description: cell('description'),
           is_active: cell('is_active'),
-        });
+        }, n);
       }
     }
 
@@ -171,12 +237,12 @@ export function expandPriceBookSheet(
     const rowCurrency = rowCurrencyText ? normalizeCurrencyCode(rowCurrencyText) : undefined;
 
     // (price text, currency | error, suffix) per price cell.
-    const cells: Array<{ text: string; currency?: string; error?: string; suffix: string }> = [];
+    const cells: Array<{ text: string; header?: string; currency?: string; error?: string; suffix: string }> = [];
     const genericHeaders = targetHeaders.get('price') ?? [];
     const genericValues = genericHeaders.flatMap((header, index) => {
       const text = row[header];
       return typeof text === 'string' && text.trim().length > 0
-        ? [{ text: text.trim(), sourceIndex: index + 1 }]
+        ? [{ text: text.trim(), header, sourceIndex: index + 1 }]
         : [];
     });
     if (genericValues.length > 1) {
@@ -184,12 +250,12 @@ export function expandPriceBookSheet(
     }
     for (const [index, value] of genericValues.entries()) {
       if (rowCurrencyText && !rowCurrency) {
-        cells.push({ text: value.text, error: genericValues.length > 1 ? 'price_columns_conflict' : 'currency_unsupported', suffix: `DEFAULT-${index + 1}` });
+        cells.push({ text: value.text, header: value.header, error: genericValues.length > 1 ? 'price_columns_conflict' : 'currency_unsupported', suffix: `DEFAULT-${index + 1}` });
       } else {
         const currency = rowCurrency ?? defaultCurrency;
         cells.push(currency
-          ? { text: value.text, currency, error: genericValues.length > 1 ? 'price_columns_conflict' : undefined, suffix: genericValues.length === 1 ? rowCurrency ?? 'DEFAULT' : `DEFAULT-${index + 1}` }
-          : { text: value.text, error: genericValues.length > 1 ? 'price_columns_conflict' : 'currency_unresolved', suffix: `DEFAULT-${index + 1}` });
+          ? { text: value.text, header: value.header, currency, error: genericValues.length > 1 ? 'price_columns_conflict' : undefined, suffix: genericValues.length === 1 ? rowCurrency ?? 'DEFAULT' : `DEFAULT-${index + 1}` }
+          : { text: value.text, header: value.header, error: genericValues.length > 1 ? 'price_columns_conflict' : 'currency_unresolved', suffix: `DEFAULT-${index + 1}` });
       }
     }
     const generic = genericValues[0]?.text;
@@ -199,14 +265,15 @@ export function expandPriceBookSheet(
       const populated = headers.flatMap((header, index) => {
         const text = row[header];
         return typeof text === 'string' && text.trim().length > 0
-          ? [{ text: text.trim(), currency, sourceIndex: index + 1 }]
+          ? [{ text: text.trim(), header, currency, sourceIndex: index + 1 }]
           : [];
       });
       if (populated.length > 1) {
         warn(n, 'CSV_CONFLICTING_PRICE_COLUMNS', `${populated.map(({ text }) => text).join(' / ')} are both mapped to ${currency}; both values are preserved and the duplicate price rows will be blocked for resolution.`);
       }
-      cells.push(...populated.map(({ text, sourceIndex }) => ({
+      cells.push(...populated.map(({ text, header, sourceIndex }) => ({
         text,
+        header,
         currency,
         suffix: populated.length === 1
           ? generic !== undefined && rowCurrency === currency ? `${currency}-COLUMN-${sourceIndex}` : currency
@@ -250,15 +317,17 @@ export function expandPriceBookSheet(
       warn(n, 'CSV_MISSING_REQUIRED', 'the row has no price and creates no item; it was skipped.');
     }
 
-    for (const priceCell of cells) {
+    for (const [index, priceCell] of cells.entries()) {
       let error = priceCell.error;
       let amount: string | undefined;
       if (priceCell.currency) {
-        const parsed = parseMoneyToMinorUnits(priceCell.text, priceCell.currency);
+        const parsed = parseMoneyToMinorUnits(priceCell.text, priceCell.currency, options.decimalMark);
         if (parsed.ok) amount = priceCell.text;
         else if (!error && 'reason' in parsed) error = parsed.reason;
       }
-      if (error && error !== 'price_missing' && error !== 'price_columns_conflict') {
+      if (error === 'ambiguous') {
+        warn(n, 'CSV_AMBIGUOUS_VALUE', `price "${priceCell.text}" can mean a decimal number or thousands; the row will be reported as invalid.`, priceCell.header);
+      } else if (error && error !== 'price_missing' && error !== 'price_columns_conflict') {
         warn(n, 'CSV_INVALID_PRICE', `price "${priceCell.text}" could not be read (${error}); the row will be reported as invalid.`);
       }
       pushRow(prices, {
@@ -274,20 +343,25 @@ export function expandPriceBookSheet(
         rate_minor: amount,
         [AMP_PRICE_TEXT_EXTENSION_KEY]: error ? priceCell.text : undefined,
         [AMP_PRICE_ERROR_EXTENSION_KEY]: error,
-      });
+        // The preview shows price rows, so the first one of the item carries what is wrong with its cost.
+        [AMP_COST_TEXT_EXTENSION_KEY]: index === 0 ? refusedCost?.text : undefined,
+        [AMP_COST_ERROR_EXTENSION_KEY]: index === 0 ? refusedCost?.reason : undefined,
+      }, n);
     }
   });
 
   const priceExtensions = {
     [AMP_PRICE_TEXT_EXTENSION_KEY]: AMP_PRICE_TEXT_EXTENSION_KEY,
     [AMP_PRICE_ERROR_EXTENSION_KEY]: AMP_PRICE_ERROR_EXTENSION_KEY,
+    [AMP_COST_TEXT_EXTENSION_KEY]: AMP_COST_TEXT_EXTENSION_KEY,
+    [AMP_COST_ERROR_EXTENSION_KEY]: AMP_COST_ERROR_EXTENSION_KEY,
   };
   return [
     ...toInput('products', label, products, defaultCurrency),
     ...toInput('services', label, services, defaultCurrency),
     // Prices never assume a currency: it is explicit per cell, so no default is passed.
     ...toInput('catalog_prices', label, prices, undefined, priceExtensions),
-  ];
+  ].map((input) => ({ ...input, decimalMark: options.decimalMark }));
 }
 
 /**
@@ -336,4 +410,217 @@ export async function* streamPriceBookInputs(
       }
     } } };
   }
+}
+
+const MONEY_TARGETS = new Set(['price', 'cost', 'wholesale_cost', 'suggested_retail']);
+
+/**
+ * Whether a price book with decimal commas says something else than it did when every file was read with a decimal
+ * point. Prices such as 12.50 always came out right.
+ */
+export async function decimalCommaMatters(sheet: StreamingSheet, mapping: Record<string, string>): Promise<boolean> {
+  const targets = Object.entries(mapping);
+  const amounts = targets.filter(([, target]) => MONEY_TARGETS.has(target) || priceColumnCurrency(target) !== null).map(([header]) => header);
+  const dates = targets.filter(([, target]) => target === 'cost_effective_date').map(([header]) => header);
+  const readsOtherwise = (cell: string): boolean => {
+    const text = withoutCurrencySign(cell);
+    const number = readCsvDecimal(text, 'comma');
+    return number.ok ? number.canonical !== text : number.reason === 'ambiguous' || text.includes(',');
+  };
+  for await (const row of sheet.rows) {
+    if (amounts.some((header) => readsOtherwise(row[header] ?? '')) || dates.some((header) => readDayFirstDate(row[header] ?? ''))) return true;
+  }
+  return false;
+}
+
+const withoutCurrencySign = (text: string): string => text.trim().replace(/^(?:[$€£¥]|US\$|CA\$|A\$)\s*/i, '');
+
+const EXACT_DECIMAL_PATTERN = /^([+-]?)(\d+)(?:\.(\d+))?$/;
+
+/**
+ * Parses a decimal money cell for exact `numeric(20, 6)` wholesale/reference
+ * storage without float drift. Strips common leading currency glyphs and
+ * thousands separators only when unambiguous.
+ */
+function parseExactNonNegativeDecimal6(
+  raw: string,
+  decimalMark: CsvDecimalMark = 'point'
+): { ok: true; decimal: string } | { ok: false; reason: string } {
+  const trimmed = raw.trim();
+  if (!trimmed) return { ok: false, reason: 'empty' };
+  const number = readCsvDecimal(withoutCurrencySign(trimmed), decimalMark);
+  if (number.ok === false) return number;
+  const match = EXACT_DECIMAL_PATTERN.exec(decimalMark === 'point' ? ungroupThousands(number.canonical) : number.canonical);
+  if (!match) return { ok: false, reason: 'invalid' };
+  const sign = match[1];
+  const rawInt = match[2].replace(/^0+(?=\d)/, '');
+  const rawFrac = match[3] ?? '';
+  if (rawInt.length > 14) return { ok: false, reason: 'overflow' };
+  if (rawFrac.length > 6) return { ok: false, reason: 'precision' };
+  const isZero = rawInt === '0' && /^0*$/.test(rawFrac);
+  if (sign === '-' && !isZero) return { ok: false, reason: 'negative' };
+  return { ok: true, decimal: `${rawInt}.${rawFrac.padEnd(6, '0')}` };
+}
+
+/**
+ * Extracts marketplace wholesale cost, suggested retail (MSRP reference-only),
+ * and MSP sell price rows alongside supplier offer identity/terms from a sheet.
+ * Suggested retail values are strictly preserved as reference metadata and are
+ * NEVER emitted as MSP sell prices.
+ */
+export function extractMarketplacePriceBookRows(
+  sheet: { headers: string[]; rows: Array<Record<string, string>> },
+  mapping: Record<string, string>,
+  options: { defaultCurrency?: string; defaultEffectiveDate?: string; decimalMark?: CsvDecimalMark } = {}
+): MarketplaceSpreadsheetExtraction {
+  const targetHeaders = new Map<string, string[]>();
+  for (const [header, target] of Object.entries(mapping)) {
+    if (!isPriceBookTarget(target, { includeMarketplace: true })) {
+      throw new Error(`Mapping target "${target}" is not a valid marketplace price book column.`);
+    }
+    if (!sheet.headers.includes(header)) {
+      throw new Error(`Mapped source column "${header}" is not present in the file header.`);
+    }
+    targetHeaders.set(target, [...(targetHeaders.get(target) ?? []), header]);
+  }
+
+  const priceTargets = [...targetHeaders.keys()].filter((target) => priceColumnCurrency(target) !== null);
+  const rows: MarketplaceSpreadsheetRow[] = [];
+
+  sheet.rows.forEach((row, index) => {
+    const sourceRow = fileRowOf(row) ?? index + 1;
+    const cell = (target: string): string | null => {
+      for (const header of targetHeaders.get(target) ?? []) {
+        const value = row[header];
+        if (typeof value === 'string' && value.trim().length > 0) return value.trim();
+      }
+      return null;
+    };
+
+    /** Written with a decimal point for whoever reads the amount next. One that cannot be read stays as typed. */
+    const amountText = (text: string): string => {
+      const number = readCsvDecimal(text, options.decimalMark ?? 'point');
+      return number.ok ? number.canonical : text;
+    };
+
+    const rowCurrencyRaw = cell('currency');
+    const rowCurrency = rowCurrencyRaw ? normalizeCurrencyCode(rowCurrencyRaw) ?? null : null;
+
+    // Wholesale / buy cost (supports both explicit `wholesale_cost` and legacy `cost`)
+    const wholesaleCostRaw = cell('wholesale_cost') ?? cell('cost');
+    const wholesaleCurrencyRaw = cell('wholesale_currency') ?? cell('cost_currency') ?? rowCurrencyRaw;
+    let wholesaleCost: string | null = null;
+    let wholesaleCostError: string | null = null;
+    let wholesaleCurrency: string | null = null;
+    let wholesaleCurrencyError: string | null = null;
+
+    if (wholesaleCostRaw !== null) {
+      const parsed = parseExactNonNegativeDecimal6(wholesaleCostRaw, options.decimalMark);
+      if (parsed.ok) {
+        wholesaleCost = parsed.decimal;
+      } else {
+        wholesaleCostError = 'reason' in parsed ? parsed.reason : 'invalid_amount';
+      }
+      if (wholesaleCurrencyRaw) {
+        const normalized = normalizeCurrencyCode(wholesaleCurrencyRaw);
+        if (normalized) wholesaleCurrency = normalized;
+        else wholesaleCurrencyError = 'currency_unsupported';
+      } else if (options.defaultCurrency) {
+        wholesaleCurrency = normalizeCurrencyCode(options.defaultCurrency) ?? null;
+        if (!wholesaleCurrency) wholesaleCurrencyError = 'currency_unsupported';
+      } else {
+        wholesaleCurrencyError = 'currency_unresolved';
+      }
+    }
+
+    // Suggested retail (MSRP) — reference only, NEVER published as MSP sell price
+    const suggestedRetailRaw = cell('suggested_retail');
+    const suggestedRetailCurrencyRaw = cell('suggested_retail_currency') ?? rowCurrencyRaw;
+    let suggestedRetail: string | null = null;
+    let suggestedRetailError: string | null = null;
+    let suggestedRetailCurrency: string | null = null;
+    if (suggestedRetailRaw !== null) {
+      const parsed = parseExactNonNegativeDecimal6(suggestedRetailRaw, options.decimalMark);
+      if (parsed.ok) suggestedRetail = parsed.decimal;
+      else suggestedRetailError = 'reason' in parsed ? parsed.reason : 'invalid';
+      if (suggestedRetailCurrencyRaw) {
+        suggestedRetailCurrency = normalizeCurrencyCode(suggestedRetailCurrencyRaw) ?? null;
+      } else if (options.defaultCurrency) {
+        suggestedRetailCurrency = normalizeCurrencyCode(options.defaultCurrency) ?? null;
+      }
+    }
+
+    // Effective date
+    const rawDate = cell('cost_effective_date');
+    let effectiveDate: string | null = options.defaultEffectiveDate ?? null;
+    let effectiveDateError: string | null = null;
+    if (rawDate !== null) {
+      const normalized = normalizeDateOnly(rawDate);
+      if (normalized) effectiveDate = normalized;
+      else {
+        effectiveDate = null;
+        effectiveDateError = 'invalid_date';
+      }
+    }
+
+    // MSP sell prices (strictly from `price` / `price:<CCY>`, NEVER from `suggested_retail`)
+    const sellPrices: MarketplaceSpreadsheetSellPriceCell[] = [];
+    for (const header of targetHeaders.get('price') ?? []) {
+      const text = row[header]?.trim();
+      if (!text) continue;
+      const currency = rowCurrency ?? (options.defaultCurrency ? normalizeCurrencyCode(options.defaultCurrency) ?? null : null);
+      let error: string | null = null;
+      if (rowCurrencyRaw && !rowCurrency) error = 'currency_unsupported';
+      else if (!currency) error = 'currency_unresolved';
+      else {
+        const parsed = parseMoneyToMinorUnits(text, currency, options.decimalMark);
+        if (!parsed.ok && 'reason' in parsed) error = parsed.reason;
+      }
+      sellPrices.push({ header, currency, amountText: amountText(text), error });
+    }
+    for (const target of priceTargets) {
+      const currency = priceColumnCurrency(target);
+      for (const header of targetHeaders.get(target) ?? []) {
+        const text = row[header]?.trim();
+        if (!text) continue;
+        let error: string | null = null;
+        if (currency) {
+          const parsed = parseMoneyToMinorUnits(text, currency, options.decimalMark);
+          if (!parsed.ok && 'reason' in parsed) error = parsed.reason;
+        }
+        sellPrices.push({ header, currency, amountText: amountText(text), error });
+      }
+    }
+
+    rows.push({
+      sourceRow,
+      dataRow: index + 1,
+      itemRef: cell('item_ref'),
+      sku: cell('sku'),
+      name: cell('name'),
+      vendorName: cell('supplier_vendor'),
+      offerCode: cell('supplier_offer_code'),
+      offerName: cell('supplier_offer_name'),
+      billingTerm: cell('billing_term'),
+      commitmentTerm: cell('commitment_term'),
+      unitOfMeasure: cell('unit_of_measure'),
+      effectiveDate,
+      effectiveDateError,
+      wholesaleCost,
+      wholesaleCostRaw,
+      wholesaleCostError,
+      wholesaleCurrency,
+      wholesaleCurrencyError,
+      suggestedRetail,
+      suggestedRetailRaw,
+      suggestedRetailError,
+      suggestedRetailCurrency,
+      sellPrices,
+    });
+  });
+
+  return {
+    monetaryDestinations: describePriceBookMonetaryDestinations(mapping),
+    rows,
+  };
 }

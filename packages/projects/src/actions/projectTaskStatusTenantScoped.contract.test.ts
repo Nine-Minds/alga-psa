@@ -95,16 +95,20 @@ vi.mock('@alga-psa/db', () => ({
 }));
 
 vi.mock('@alga-psa/projects/models/project', () => ({
-  default: {},
+  default: { getById: async (_conn: unknown, _tenant: string, projectId: string) => ({ project_id: projectId }) },
   statusMappingSemanticKey: () => null,
 }));
 
 vi.mock('../lib/projectReadAuthorization', () => ({
-  assertProjectReadAllowed: async (_conn: unknown, tenant: string, _user: unknown, projectId: string) => {
-    state.authorizedProjects.push({ tenant, projectId });
-    return { project_id: projectId };
+  createProjectReadAuthorizer: async (_conn: unknown, tenant: string, _user: unknown, action = 'read') => {
+    if (action === 'read') {
+      return async (project: { project_id?: string }) => {
+        if (project.project_id) state.authorizedProjects.push({ tenant, projectId: project.project_id });
+        return { allowed: true, redactedFields: [] };
+      };
+    }
+    return async () => ({ allowed: true, redactedFields: [] });
   },
-  assertProjectMutationAllowed: async () => ({ project_id: 'P1' }),
 }));
 
 vi.mock('@alga-psa/ui/lib/errorHandling', () => ({

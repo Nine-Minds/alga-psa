@@ -58,7 +58,7 @@ describe('BoardPicker keyboard behavior', () => {
         selectedBoardId={null}
         filterState="active"
         onFilterStateChange={vi.fn()}
-        placeholder="Select Board"
+        placeholder="Select board"
         {...props}
       />,
     );

@@ -2,11 +2,14 @@
 
 import React, { useState, useEffect } from 'react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
+import { SettingsRow, SettingsSection, SettingsSections, SettingsFact, SettingsFacts } from '@alga-psa/ui/components/SettingsSection';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
+import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
 import { Badge } from '@alga-psa/ui/components/Badge';
-import { Plus, Settings, Trash2, Edit, CheckCircle, XCircle } from 'lucide-react';
+import { EmptyState } from '@alga-psa/ui/components/EmptyState';
+import { Settings, Trash2, Edit, CheckCircle, XCircle } from 'lucide-react';
 import { InboundTicketDefaultsForm } from '../forms/InboundTicketDefaultsForm';
 import { 
   getInboundTicketDefaults, 
@@ -150,111 +153,53 @@ export function InboundTicketDefaultsManager({ onDefaultsChange }: InboundTicket
 
   if (loading) {
     return (
-      <Card>
-        <CardContent className="p-6 !pt-6">
-          <div className="flex items-center justify-center">
-            <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-blue-600"></div>
-            <span className="ml-2">
-              {t('inboundDefaults.loading', { defaultValue: 'Loading ticket defaults...' })}
-            </span>
-          </div>
-        </CardContent>
-      </Card>
+      <LoadingIndicator className="py-empty" layout="stacked" text={t('inboundDefaults.loading', { defaultValue: 'Loading ticket defaults...' })} spinnerProps={{ size: 'md' }} />
     );
   }
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <div>
-          <h3 className="text-lg font-semibold">
-            {t('inboundDefaults.header.title', { defaultValue: 'Inbound Ticket Defaults' })}
-          </h3>
-          <p className="text-sm text-muted-foreground">
-            {t('inboundDefaults.header.description', {
-              defaultValue: 'Configure default values for tickets created from email processing'
+    <SettingsSections>
+      <SettingsSection
+        title={t('inboundDefaults.header.title', { defaultValue: 'Inbound ticket defaults' })}
+        description={t('inboundDefaults.header.description', {
+          defaultValue: 'Configure default values for tickets created from email processing'
+        })}
+      >
+        {error && (
+          <Alert variant="destructive">
+            <AlertDescription>{error}</AlertDescription>
+          </Alert>
+        )}
+
+        {defaults.length === 0 ? (
+          <EmptyState
+            className="rounded-md border border-border"
+            icon={<Settings className="h-6 w-6" />}
+            title={t('inboundDefaults.empty.title', { defaultValue: 'No ticket defaults configured' })}
+            description={t('inboundDefaults.empty.description', {
+              defaultValue: 'Create your first configuration to define default values for email-generated tickets'
             })}
-          </p>
-        </div>
-        <Button 
-          id="add-defaults-button"
-          onClick={() => setShowForm(true)}
-          disabled={showForm || !!editingDefaults}
-        >
-          <Plus className="h-4 w-4 mr-2" />
-          {t('inboundDefaults.actions.addDefaults', { defaultValue: 'Add Defaults' })}
-        </Button>
-      </div>
-
-      {/* Error Alert */}
-      {error && (
-        <Alert variant="destructive">
-          <AlertDescription>{error}</AlertDescription>
-        </Alert>
-      )}
-
-      {/* Add/Edit Form */}
-      {(showForm || editingDefaults) && (
-        <Card>
-          <CardHeader>
-            <CardTitle>
-              {editingDefaults
-                ? t('inboundDefaults.form.editTitle', { defaultValue: 'Edit Ticket Defaults' })
-                : t('inboundDefaults.form.createTitle', { defaultValue: 'Create Ticket Defaults' })}
-            </CardTitle>
-            <CardDescription>
-              {t('inboundDefaults.form.description', {
-                defaultValue: 'Configure the default values that will be applied to tickets created from email processing'
-              })}
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <InboundTicketDefaultsForm
-              defaults={editingDefaults}
-              onSuccess={editingDefaults ? handleDefaultsUpdated : handleDefaultsCreated}
-              onCancel={handleCancel}
-            />
-          </CardContent>
-        </Card>
-      )}
-
-      {/* Defaults List */}
-      {defaults.length === 0 ? (
-        <Card className="mt-4">
-          <CardContent className="px-6 text-center !pt-12 !pb-12">
-            <Settings className="h-8 w-8 mx-auto text-muted-foreground mb-2" />
-            <p className="text-muted-foreground">
-              {t('inboundDefaults.empty.title', { defaultValue: 'No ticket defaults configured' })}
-            </p>
-            <p className="text-sm text-muted-foreground mt-1">
-              {t('inboundDefaults.empty.description', {
-                defaultValue: 'Create your first configuration to define default values for email-generated tickets'
-              })}
-            </p>
-          </CardContent>
-        </Card>
-      ) : (
-        <div className="grid gap-4">
-          {defaults.map((defaultConfig) => (
-            <Card key={defaultConfig.id}>
-              <CardContent className="p-6 !pt-6">
-                <div className="flex items-start justify-between">
-                  <div className="flex-1">
-                    <div className="flex items-center gap-2 mb-2">
-                      <h4 className="font-medium">{defaultConfig.display_name}</h4>
+          />
+        ) : (
+          <div className="grid grid-cols-1 gap-field">
+            {defaults.map((defaultConfig) => (
+              <div key={defaultConfig.id} className="rounded-md border border-border p-tile">
+                <div className="flex items-start justify-between gap-toolbar">
+                  <div className="min-w-0 flex-1 space-y-head">
+                    <div className="flex flex-wrap items-center gap-toolbar">
+                      <div className="font-medium">{defaultConfig.display_name}</div>
                       <Badge variant="secondary" className="text-xs">
                         {defaultConfig.short_name}
                       </Badge>
                       <Badge variant={defaultConfig.is_active ? "default" : "secondary"}>
                         {defaultConfig.is_active ? (
                           <>
-                            <CheckCircle className="h-3 w-3 mr-1" />
+                            <CheckCircle className="h-3 w-3 mr-fact" />
                             {t('inboundDefaults.badges.active', { defaultValue: 'Active' })}
                           </>
                         ) : (
                           <>
-                            <XCircle className="h-3 w-3 mr-1" />
+                            <XCircle className="h-3 w-3 mr-fact" />
                             {t('inboundDefaults.badges.inactive', { defaultValue: 'Inactive' })}
                           </>
                         )}
@@ -270,92 +215,100 @@ export function InboundTicketDefaultsManager({ onDefaultsChange }: InboundTicket
                         </Badge>
                       )}
                     </div>
-                    
+
                     {defaultConfig.description && (
-                      <p className="text-sm text-muted-foreground mb-3">
+                      <p className="text-sm text-muted-foreground">
                         {defaultConfig.description}
                       </p>
                     )}
 
-                    {/* Defaults Preview */}
-                    <div className="grid grid-cols-2 gap-4 text-sm">
-                      <div>
-                        <span className="font-medium">
-                          {t('inboundDefaults.fields.board', { defaultValue: 'Board:' })}
-                        </span>{' '}
+                    <SettingsFacts>
+                      <SettingsFact label={t('inboundDefaults.fields.board', { defaultValue: 'Board:' })}>
                         {nameById(fieldOptions.boards, defaultConfig.board_id)}
-                      </div>
-                      <div>
-                        <span className="font-medium">
-                          {t('inboundDefaults.fields.status', { defaultValue: 'Status:' })}
-                        </span>{' '}
+                      </SettingsFact>
+                      <SettingsFact label={t('inboundDefaults.fields.status', { defaultValue: 'Status:' })}>
                         {nameById(fieldOptions.statuses, defaultConfig.status_id)}
-                      </div>
-                      <div>
-                        <span className="font-medium">
-                          {t('inboundDefaults.fields.priority', { defaultValue: 'Priority:' })}
-                        </span>{' '}
+                      </SettingsFact>
+                      <SettingsFact label={t('inboundDefaults.fields.priority', { defaultValue: 'Priority:' })}>
                         {nameById(fieldOptions.priorities, defaultConfig.priority_id)}
-                      </div>
-                      <div>
-                        <span className="font-medium">
-                          {t('inboundDefaults.fields.enteredBy', { defaultValue: 'Entered By:' })}
-                        </span>{' '}
+                      </SettingsFact>
+                      <SettingsFact label={t('inboundDefaults.fields.enteredBy', { defaultValue: 'Entered by:' })}>
                         {userNameById(defaultConfig.entered_by)}
-                      </div>
-                    </div>
+                      </SettingsFact>
+                    </SettingsFacts>
                   </div>
 
-                  <div className="ml-4">
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <Button id={`defaults-menu-${defaultConfig.id}`} variant="outline" size="sm">
-                          <MoreVertical className="h-4 w-4" />
-                        </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end">
-                        <DropdownMenuItem
-                          id={`defaults-menu-edit-${defaultConfig.id}`}
-                          onClick={() => handleEdit(defaultConfig)}
-                          disabled={showForm || !!editingDefaults || deleting === defaultConfig.id}
-                        >
-                          {t('inboundDefaults.menu.edit', { defaultValue: 'Edit' })}
-                        </DropdownMenuItem>
-                        <DropdownMenuSeparator />
-                        <DropdownMenuItem
-                          id={`defaults-menu-delete-${defaultConfig.id}`}
-                          onClick={() => handleDelete(defaultConfig.id)}
-                          disabled={showForm || !!editingDefaults || deleting === defaultConfig.id}
-                          className="text-red-600 focus:text-red-700"
-                        >
-                          {deleting === defaultConfig.id
-                            ? t('inboundDefaults.menu.deleting', { defaultValue: 'Deleting…' })
-                            : t('inboundDefaults.menu.delete', { defaultValue: 'Delete' })}
-                        </DropdownMenuItem>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  </div>
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button id={`defaults-menu-${defaultConfig.id}`} variant="outline" size="sm">
+                        <MoreVertical className="h-4 w-4" />
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                      <DropdownMenuItem
+                        id={`defaults-menu-edit-${defaultConfig.id}`}
+                        onClick={() => handleEdit(defaultConfig)}
+                        disabled={showForm || !!editingDefaults || deleting === defaultConfig.id}
+                      >
+                        {t('inboundDefaults.menu.edit', { defaultValue: 'Edit' })}
+                      </DropdownMenuItem>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem
+                        id={`defaults-menu-delete-${defaultConfig.id}`}
+                        onClick={() => handleDelete(defaultConfig.id)}
+                        disabled={showForm || !!editingDefaults || deleting === defaultConfig.id}
+                        className="text-red-600 focus:text-red-700"
+                      >
+                        {deleting === defaultConfig.id
+                          ? t('inboundDefaults.menu.deleting', { defaultValue: 'Deleting…' })
+                          : t('inboundDefaults.menu.delete', { defaultValue: 'Delete' })}
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
                 </div>
-              </CardContent>
-            </Card>
-          ))}
-        </div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        <SettingsRow>
+          <CreateButton
+            id="add-defaults-button"
+            onClick={() => setShowForm(true)}
+            disabled={showForm || !!editingDefaults}
+            label={t('inboundDefaults.actions.addDefaults', { defaultValue: 'New defaults' })}
+          />
+        </SettingsRow>
+      </SettingsSection>
+
+      {(showForm || editingDefaults) && (
+        <SettingsSection
+          title={editingDefaults
+            ? t('inboundDefaults.form.editTitle', { defaultValue: 'Edit ticket defaults' })
+            : t('inboundDefaults.form.createTitle', { defaultValue: 'Create ticket defaults' })}
+          description={t('inboundDefaults.form.description', {
+            defaultValue: 'Configure the default values that will be applied to tickets created from email processing'
+          })}
+        >
+          <InboundTicketDefaultsForm
+            defaults={editingDefaults}
+            onSuccess={editingDefaults ? handleDefaultsUpdated : handleDefaultsCreated}
+            onCancel={handleCancel}
+          />
+        </SettingsSection>
       )}
 
-      {/* Help Information */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">
-            {t('inboundDefaults.help.title', { defaultValue: 'How It Works' })}
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-2 text-sm text-muted-foreground">
+      <SettingsSection
+        title={t('inboundDefaults.help.title', { defaultValue: 'How it works' })}
+        description={t('inboundDefaults.help.description', { defaultValue: 'When these defaults apply to a ticket.' })}
+      >
+        <div className="space-y-label text-sm text-muted-foreground">
           <p>{t('inboundDefaults.help.items.providerReference', { defaultValue: '• Each email provider can reference one ticket defaults configuration' })}</p>
           <p>{t('inboundDefaults.help.items.requiredValues', { defaultValue: '• When an email creates a ticket, these defaults provide required field values' })}</p>
           <p>{t('inboundDefaults.help.items.systemCreator', { defaultValue: '• System-generated tickets will show "System" as the creator when entered_by is null' })}</p>
           <p>{t('inboundDefaults.help.items.scenarios', { defaultValue: '• You can create different defaults for different email scenarios (support, billing, etc.)' })}</p>
-        </CardContent>
-      </Card>
-    </div>
+        </div>
+      </SettingsSection>
+    </SettingsSections>
   );
 }

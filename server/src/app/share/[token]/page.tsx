@@ -9,6 +9,7 @@ import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Download, Lock, FileText, AlertCircle, CheckCircle } from 'lucide-react';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { I18nWrapper } from '@alga-psa/tenancy/components';
+import { PublicPage } from '@alga-psa/ui/components/PublicPage';
 
 interface ShareInfo {
   documentName: string;
@@ -41,6 +42,24 @@ function getFileIcon(mimeType: string): string {
   return 'file';
 }
 
+// The API's `error` text is English, for its log; the page words the reason itself.
+function shareErrorText(code: string | undefined, t: (key: string, fallback: string) => string): string {
+  switch (code) {
+    case 'invalid':
+      return t('share.errors.linkInvalid', 'Invalid share link');
+    case 'revoked':
+      return t('share.errors.linkRevoked', 'This share link has been revoked.');
+    case 'expired':
+      return t('share.errors.linkExpired', 'This share link has expired.');
+    case 'download_limit_reached':
+      return t('share.errors.downloadLimitReached', 'Download limit has been reached.');
+    case 'file_not_found':
+      return t('share.errors.fileNotFound', 'File not found');
+    default:
+      return t('share.errors.loadFailed', 'Failed to load share link');
+  }
+}
+
 function ShareLandingContent() {
   const { t } = useTranslation();
   // toLocaleString() with no locale follows the browser, not the app's.
@@ -68,7 +87,7 @@ function ShareLandingContent() {
         const data = await response.json();
 
         if (!response.ok) {
-          setError(data.error || t('share.errors.loadFailed', 'Failed to load share link'));
+          setError(shareErrorText(data.code, t));
           return;
         }
 
@@ -138,28 +157,28 @@ function ShareLandingContent() {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center p-4">
-        <Card className="w-full max-w-md">
-          <CardContent className="py-12 text-center">
+      <PublicPage className="bg-gray-50">
+        <Card>
+          <CardContent className="p-empty text-center">
             <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto"></div>
-            <p className="mt-4 text-muted-foreground">Loading...</p>
+            <p className="mt-block text-muted-foreground">{t('status.loading', 'Loading...')}</p>
           </CardContent>
         </Card>
-      </div>
+      </PublicPage>
     );
   }
 
   if (error) {
     return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center p-4">
-        <Card className="w-full max-w-md">
-          <CardContent className="py-12 text-center">
-            <AlertCircle className="w-12 h-12 text-destructive mx-auto mb-4" />
-            <h2 className="text-xl font-semibold mb-2">{t('share.errors.linkNotAvailable', 'Link Not Available')}</h2>
+      <PublicPage className="bg-gray-50">
+        <Card>
+          <CardContent className="p-empty text-center">
+            <AlertCircle className="w-12 h-12 text-destructive mx-auto mb-head" />
+            <h2 className="text-xl font-semibold mb-title">{t('share.errors.linkNotAvailable', 'Link not available')}</h2>
             <p className="text-muted-foreground">{error}</p>
           </CardContent>
         </Card>
-      </div>
+      </PublicPage>
     );
   }
 
@@ -172,10 +191,10 @@ function ShareLandingContent() {
                                   shareInfo.downloadCount >= shareInfo.maxDownloads;
 
   return (
-    <div className="min-h-screen bg-gray-50 flex items-center justify-center p-4">
-      <Card className="w-full max-w-md">
+    <PublicPage className="bg-gray-50">
+      <Card>
         <CardHeader className="text-center">
-          <div className="w-16 h-16 bg-primary/10 rounded-full flex items-center justify-center mx-auto mb-4">
+          <div className="w-16 h-16 bg-primary/10 rounded-full flex items-center justify-center mx-auto mb-head">
             <FileText className="w-8 h-8 text-primary" />
           </div>
           <CardTitle className="text-xl">{shareInfo.documentName}</CardTitle>
@@ -184,7 +203,7 @@ function ShareLandingContent() {
           </CardDescription>
         </CardHeader>
 
-        <CardContent className="space-y-4">
+        <CardContent className="space-y-field">
           {isExpired && (
             <Alert variant="destructive">
               <AlertCircle className="h-4 w-4" />
@@ -203,16 +222,16 @@ function ShareLandingContent() {
             <Alert>
               <Lock className="h-4 w-4" />
               <AlertDescription>
-                This file requires authentication. Please sign in to download.
+                {t('share.loginRequired', 'This file requires authentication. Please sign in to download.')}
               </AlertDescription>
             </Alert>
           )}
 
           {shareInfo.requiresPassword && !isExpired && !isDownloadLimitReached && (
-            <div className="space-y-2">
-              <label className="text-sm font-medium flex items-center gap-2">
+            <div className="space-y-label">
+              <label className="text-sm font-medium flex items-center gap-toolbar">
                 <Lock className="w-4 h-4" />
-                Password Required
+                {t('share.errors.passwordRequired', 'Password required')}
               </label>
               <Input
                 type="password"
@@ -257,12 +276,12 @@ function ShareLandingContent() {
             {isDownloading ? (
               <>
                 <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
-                Downloading...
+                {t('share.downloading', { defaultValue: 'Downloading...' })}
               </>
             ) : (
               <>
-                <Download className="w-4 h-4 mr-2" />
-                Download File
+                <Download className="w-4 h-4 mr-toolbar" />
+                {t('share.downloadFile', { defaultValue: 'Download file' })}
               </>
             )}
           </Button>
@@ -290,7 +309,7 @@ function ShareLandingContent() {
           )}
         </CardContent>
       </Card>
-    </div>
+    </PublicPage>
   );
 }
 
