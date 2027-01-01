@@ -503,7 +503,7 @@ describe('ticket list URL sync after navigating away', () => {
 });
 
 it('clears a report population while preserving refinements and saving them independently', async () => {
-  const { captureTicketListView } = await import('../lib/ticketListViewAdapter');
+  const { captureTicketListView, createTicketListViewAdapter } = await import('../lib/ticketListViewAdapter');
   const { resolveTicketViewSettings } = await import('../lib/ticketViewSettings');
   const refinements: ITicketListFilters['where'] = { join: 'and', clauses: [
     { path: 'client.id', operator: 'in', value: [CONTACT_A] },
@@ -526,6 +526,23 @@ it('clears a report population while preserving refinements and saving them inde
   expect(saved.filters).toMatchObject({ where: refinements });
   expect(saved.filters).not.toHaveProperty('reportWhere');
   expect(saved.filters).not.toHaveProperty('reportScope');
+
+  // The dirty-view check: neither a report link nor a selected count makes a saved view look edited.
+  const live = {
+    filters: dashboardProps!.filterValues!,
+    presentation: resolveTicketViewSettings({ board: null, tenant: null }),
+    pageSize: 10,
+  };
+  const adapter = createTicketListViewAdapter({
+    neutralFilters: () => ({}),
+    baseline: state => state,
+    resolveBaselineForBoard: () => live.presentation,
+    known: {},
+  });
+  expect(adapter.differs(
+    { ...live, filters: { ...live.filters, quickStat: { key: 'open', asOf: '2027-01-01T00:00:00.000Z' } } },
+    adapter.capture({ ...live, filters: { ...live.filters, reportScope: undefined, reportWhere: undefined } }),
+  )).toBe(false);
 
   act(() => dashboardProps?.onFilterChange({ reportScope: undefined, reportWhere: undefined }, { pushHistory: true }));
   const cleared = new URLSearchParams(window.location.search);
