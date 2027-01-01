@@ -2,11 +2,11 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { checkCurrentUserPermissions } from '@alga-psa/auth/actions';
 import { ExternalLinkChips, ExternalLinksSection, type ExternalLinksCopy } from '@alga-psa/ui/components/externalLinks';
 import { isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import type { IProjectExternalLinkView } from '../actions/externalLinks/externalLinkActions';
 import { projectLinksSource } from '../lib/externalLinkSource';
+import { useProjectUpdatePermission } from './useProjectUpdatePermission';
 
 /** The links on the project itself, for the line of facts under its title. */
 export function useProjectExternalLinks(projectId: string, enabled: boolean) {
@@ -47,17 +47,8 @@ interface ProjectExternalLinksPanelProps {
 /** The side panel: every link on the project, with add, edit and remove for those who may change the project. */
 export function ProjectExternalLinksPanel({ projectId, onLinksChanged, readOnly }: ProjectExternalLinksPanelProps) {
   const { t } = useTranslation('features/projects');
-  const [canUpdate, setCanUpdate] = useState(false);
+  const canUpdate = useProjectUpdatePermission(!readOnly);
   const dataSource = useMemo(() => projectLinksSource(projectId), [projectId]);
-
-  useEffect(() => {
-    if (readOnly) return;
-    let cancelled = false;
-    checkCurrentUserPermissions([{ resource: 'project', action: 'update' }])
-      .then(([check]) => { if (!cancelled) setCanUpdate(check?.granted === true); })
-      .catch((error) => { if (!cancelled) console.error('Error checking project permission:', error); });
-    return () => { cancelled = true; };
-  }, [readOnly]);
 
   const copy: ExternalLinksCopy = {
     relationshipDescription: {

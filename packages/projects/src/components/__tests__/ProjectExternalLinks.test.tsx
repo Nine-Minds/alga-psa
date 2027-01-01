@@ -91,12 +91,16 @@ describe('TaskExternalLinksSection', () => {
     await waitFor(() => expect(actions.removeProjectExternalLink).toHaveBeenCalledWith('l1'));
   });
 
-  it('is read-only when disabled', async () => {
+  it.each([
+    ['a read-only screen', true, true],
+    ['a user who may not change projects', false, false],
+  ])('only shows the links of %s', async (_case, disabled, granted) => {
+    checkPermissions.mockResolvedValue([{ resource: 'project', action: 'update', granted }]);
     actions.getTaskExternalLinks.mockResolvedValue([link()]);
-    render(<TaskExternalLinksSection taskId="task-1" disabled />);
+    render(<TaskExternalLinksSection taskId="task-1" disabled={disabled} />);
     await found('task-external-links-link-l1');
-    expect(element('task-external-links-add-button')).toBeNull();
-    expect(element('task-external-links-actions-l1')).toBeNull();
+    if (!disabled) await waitFor(() => expect(checkPermissions).toHaveBeenCalledWith([{ resource: 'project', action: 'update' }]));
+    for (const id of ['add-button', 'empty-add-button', 'actions-l1']) expect(element(`task-external-links-${id}`)).toBeNull();
   });
 });
 

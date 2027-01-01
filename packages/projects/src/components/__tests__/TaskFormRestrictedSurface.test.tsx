@@ -160,6 +160,10 @@ vi.mock('@alga-psa/ui/hooks', () => ({
 const getTaskExternalLinksMock = vi.hoisted(() => vi.fn().mockResolvedValue([]));
 vi.mock('../../actions/externalLinks/externalLinkActions', () => ({ getTaskExternalLinks: getTaskExternalLinksMock }));
 
+vi.mock('@alga-psa/auth/actions', () => ({
+  checkCurrentUserPermissions: vi.fn(async (checks: object[]) => checks.map((check) => ({ ...check, granted: true }))),
+}));
+
 vi.mock('../TaskTicketLinks', () => ({
   __esModule: true,
   default: () => <div data-testid="task-ticket-links" />,
@@ -257,7 +261,7 @@ describe('TaskForm on a restricted project surface', () => {
     await waitFor(() => expect(getServicesMock).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(getEffectiveTaskServiceMock).toHaveBeenCalled());
     await waitFor(() => expect(getTaskExternalLinksMock).toHaveBeenCalledWith('task-1'));
-    expect(document.getElementById('task-external-links-add-button')).not.toBeNull();
+    await waitFor(() => expect(document.getElementById('task-external-links-add-button')).not.toBeNull());
     const picker = await screen.findByTestId('assigned-user');
     expect(picker).toHaveAttribute('data-disabled', 'false');
     expect(picker).toHaveAttribute('data-team-select', 'true');

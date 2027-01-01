@@ -5,17 +5,20 @@ import { useTranslation } from 'react-i18next';
 import { ExternalLinksSection, type ExternalLinksCopy } from '@alga-psa/ui/components/externalLinks';
 import type { IProjectExternalLinkView } from '../actions/externalLinks/externalLinkActions';
 import { taskLinksSource } from '../lib/externalLinkSource';
+import { useProjectUpdatePermission } from './useProjectUpdatePermission';
 
 interface TaskExternalLinksSectionProps {
   taskId: string;
   /** Every link of the task, those on its comments included. */
   onLinksChanged?: (links: IProjectExternalLinkView[]) => void;
+  /** The screen is read-only. */
   disabled?: boolean;
 }
 
-/** The external links of a project task. */
-export function TaskExternalLinksSection({ taskId, onLinksChanged, disabled }: TaskExternalLinksSectionProps) {
+/** The external links of a project task, with add, edit and remove for those who may change the project. */
+export function TaskExternalLinksSection({ taskId, onLinksChanged, disabled = false }: TaskExternalLinksSectionProps) {
   const { t } = useTranslation('features/projects');
+  const canUpdate = useProjectUpdatePermission(!disabled);
   const dataSource = useMemo(() => taskLinksSource(taskId), [taskId]);
   const copy: ExternalLinksCopy = {
     relationshipDescription: {
@@ -34,7 +37,7 @@ export function TaskExternalLinksSection({ taskId, onLinksChanged, disabled }: T
       dataSource={dataSource}
       copy={copy}
       onLinksChanged={onLinksChanged}
-      disabled={disabled}
+      disabled={disabled || !canUpdate}
     />
   );
 }
