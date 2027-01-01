@@ -13,6 +13,7 @@ import { toISODate } from '@alga-psa/core';
 import { writeInvoiceAudit } from '@alga-psa/db';
 import { applyCreditToInvoiceInternal, resolveCreditExpirationDate, resolveCreditDrawdownPolicy } from './creditActions';
 import { numberCreditNote, postNegativeInvoiceCredit } from '../lib/negativeInvoiceCredit';
+import { findLinkedRefundNoteRefusal, findLinkedReopenRefusal } from '../lib/algapayLinkedRecords';
 import { getInvoiceAvailableCredit } from '../lib/creditBalance';
 import { computeBalanceDue, deriveInvoiceStatus } from '../lib/balanceDue';
 import { reverseCreditApplicationsForInvoice } from '../lib/creditReversal';
@@ -1032,7 +1033,7 @@ export const updateDraftInvoiceProperties = withAuth(async (
     try {
       await assertInvoiceNotExported(trx, tenant, invoiceId, 'edit');
     } catch (error) {
-      expectedError = actionError(getErrorMessage(error));
+      expectedError = toInvoiceActionError(error) ?? actionError(getErrorMessage(error));
       return;
     }
 
@@ -1337,6 +1338,11 @@ export async function finalizeInvoiceWithKnex(
       throw expectedInvoiceActionError('Invoice not found');
     }
 
+    // A void can commit after preflight while finalization waits on this row.
+    if (invoice.status === 'cancelled') {
+      throw expectedInvoiceActionError('Cancelled invoices cannot be finalized');
+    }
+
     if (await findInvoiceExportInProgress(trx, tenant, invoiceId)) {
       throw expectedInvoiceActionError('An accounting export is being prepared for this invoice. Wait for it to finish before changing the invoice.');
     }
@@ -1357,6 +1363,12 @@ export async function finalizeInvoiceWithKnex(
 
     if (invoice.finalized_at) {
       throw expectedInvoiceActionError('Invoice is already finalized');
+    }
+
+    // A refund note that reached draft must not post credit again.
+    const linkedRefusal = await findLinkedRefundNoteRefusal(trx, tenant, invoiceId);
+    if (linkedRefusal) {
+      throw expectedInvoiceActionError(linkedRefusal.message, linkedRefusal.messageKey);
     }
 
     // Finalization-time marketplace version recheck (bound items only).
@@ -1816,7 +1828,7 @@ export const unfinalizeInvoice = withAuth(async (
   try {
     await assertInvoiceNotExported(knex, tenant, invoiceId, 'unfinalize');
   } catch (error) {
-    return actionError(getErrorMessage(error));
+    return toInvoiceActionError(error) ?? actionError(getErrorMessage(error));
   }
 
   let expectedError: InvoiceActionError | null = null;
@@ -1852,6 +1864,13 @@ export const unfinalizeInvoice = withAuth(async (
 
     if (!isFinalized) {
       expectedError = actionError('Invoice is not finalized', 'msp/invoicing:errors.invoice.notFinalized');
+      return;
+    }
+
+    // Before the delegation guard, which can queue a withdrawal and commit.
+    const linkedRefusal = await findLinkedReopenRefusal(trx, tenant, invoiceId);
+    if (linkedRefusal) {
+      expectedError = actionError(linkedRefusal.message, linkedRefusal.messageKey);
       return;
     }
 
@@ -2886,19 +2905,6 @@ export async function deleteInvoiceWithKnex(
   userId: string,
   options: DeleteInvoiceOptions = {},
 ): Promise<{ deleted: boolean }> {
-  // Guard: block deletion if invoice is already exported to an accounting system
-  const existingMapping = await tenantScopedTable(knex, tenant, 'tenant_external_entity_mappings')
-    .where({
-      tenant: tenant,
-      integration_type: 'quickbooks_online',
-      alga_entity_type: 'invoice',
-      alga_entity_id: invoiceId
-    })
-    .first('id');
-  if (existingMapping) {
-    throw expectedInvoiceActionError('This invoice is synced to an accounting system — void it instead of deleting.', 'msp/invoicing:errors.invoice.syncedVoidInstead');
-  }
-
   let voidedCreditNotes: Array<{
     creditNoteId: string;
     voidedAt: string;
@@ -2933,6 +2939,13 @@ export async function deleteInvoiceWithKnex(
         console.warn(`Invoice ${invoiceId} not found for deletion.`);
         return; // Exit if invoice doesn't exist
     }
+    await assertInvoiceNotExported(trx, tenant, invoiceId, 'delete');
+
+    const linkedRefusal = await findLinkedReopenRefusal(trx, tenant, invoiceId);
+    if (linkedRefusal) {
+      throw expectedInvoiceActionError(linkedRefusal.message, linkedRefusal.messageKey);
+    }
+
     const algapayDeleteGuard = await guardAlgaPayDelegatedInvoiceMutationInTx({
       trx,
       tenant,

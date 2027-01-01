@@ -596,6 +596,7 @@
       "bulkFinalizeFailed": "Failed to finalize selected invoices. Please try again.",
       "pdfFailed": "Failed to generate PDF. Please try again.",
       "reverseFailed": "Failed to reverse draft invoice(s). Please try again.",
+      "reverseInvoiceFailed": "Could not reverse {{invoiceNumber}}. {{reason}}",
       "bulkFinalizePendingTax_one": "{{count}} invoice was skipped because it is awaiting external tax import. Import the tax from your accounting system, or switch it to internal tax, then finalize it individually.",
       "bulkFinalizePendingTax_other": "{{count}} invoices were skipped because they are awaiting external tax import. Import the tax from your accounting system, or switch them to internal tax, then finalize them individually.",
       "bulkFinalizeSkipped_one": "{{count}} invoice could not be finalized and was skipped.",
@@ -1108,6 +1109,20 @@
         "return": "Return fee",
         "dispute": "Dispute fee",
         "payout": "Payout fee"
+      },
+      "repaymentWait": {
+        "queued": "A {{amount}} refund is waiting. Alga has queued it and will send it shortly.",
+        "closing_request": "A {{amount}} refund is waiting. Alga is closing the old payment request and will send the refund once AlgaPay confirms it is closed.",
+        "active_payment": "A {{amount}} refund is waiting. A payment on the old request is still in progress. Alga will close the request and send the refund when that payment finishes.",
+        "request_mismatch": "A {{amount}} refund is waiting. The payment request in AlgaPay does not match this invoice, so the refund has not been sent. Check the request in AlgaPay.",
+        "close_not_permitted": "A {{amount}} refund is waiting. Alga is not permitted to close the old payment request. Reauthorize the AlgaPay connection with payment request permissions.",
+        "connection_unavailable": "A {{amount}} refund is waiting. AlgaPay cannot be reached through this connection. Check the AlgaPay connection if this continues.",
+        "refund_failed": "A {{amount}} refund failed. Retry the refund, or release collection of the unchanged balance.",
+        "needs_review": "A {{amount}} refund is on hold and will not continue by itself. Review the payment before taking further action.",
+        "actionRequired": "Staff action is required.",
+        "noAction": "No action is needed.",
+        "since": "Waiting since {{date}}.",
+        "nextCheck": "Next check {{date}}."
       }
     },
     "acceptTaxDialog": {
@@ -3178,6 +3193,10 @@
       "label_ticketDescriptionRichText": {
         "label": "Rich ticket description",
         "description": "Structured ticket description for rich-text nodes on full-page customer worksheets."
+      },
+      "label_ownershipNote": {
+        "label": "Ownership note",
+        "description": "Data path: {{path}}"
       }
     },
     "canvas": {
@@ -3834,6 +3853,9 @@
       "unfinalizeFailed": "Invoice could not be unfinalized because an unexpected data error occurred. Please refresh and try again.",
       "paidOrCancelled": "Cannot modify a paid or cancelled invoice",
       "syncedVoidInstead": "This invoice is synced to an accounting system — void it instead of deleting.",
+      "syncedCannotReopen": "This invoice is synced to an accounting system — it cannot be reopened. Void it and reissue, or issue a credit note for the difference.",
+      "syncedAdjustmentsLocked": "This invoice is synced to an accounting system — adjustments are locked. Void it and reissue, or issue a credit note for the difference.",
+      "syncedTaxSourceLocked": "This invoice is synced to an accounting system — its tax source cannot change. Void it and reissue.",
       "invalidValue": "One of the selected invoice values is invalid. Please refresh and try again.",
       "referenceMissing": "The selected invoice, client, contract, or billing record no longer exists. Please refresh and try again.",
       "duplicate": "A conflicting invoice already exists. Please refresh and try again.",
@@ -3841,7 +3863,8 @@
       "missingFieldNamed": "Missing required invoice field: {{field}}.",
       "billingProfileUnavailable": "The selected billing profile is not available for this client.",
       "deleteNotDraft": "Only draft invoices can be deleted; void the invoice instead.",
-      "deleteHasPayments": "Invoices with recorded payments cannot be deleted."
+      "deleteHasPayments": "Invoices with recorded payments cannot be deleted.",
+      "linkedAdjustmentSource": "This invoice has an AlgaPay refund or return on record. It cannot be unfinalized or deleted."
     },
     "billingCycle": {
       "notFoundRefresh": "Billing cycle not found. It may have been updated or deleted. Please refresh and try again.",
@@ -3889,7 +3912,10 @@
       "paymentsRecordedMixed": "Unwind the payments on this invoice ({{sources}}) before voiding it.",
       "creditNoteCreditApplied": "This credit note has applied credit. Unapply the credit before voiding.",
       "activeAttemptReservation": "This invoice has an active AlgaPay collection attempt in progress. Wait for the attempt to finish and reconcile before voiding.",
-      "remoteAlreadySettled": "This invoice has already been settled in AlgaPay. Reconcile the payment before voiding."
+      "remoteAlreadySettled": "This invoice has already been settled in AlgaPay. Reconcile the payment before voiding.",
+      "linkedRefundNote": "This credit note records an AlgaPay refund correction. It cannot be voided, deleted, unfinalized or changed.",
+      "linkedAdjustmentSource": "This invoice has an AlgaPay refund correction that is posted or still in progress. Voiding it would count the refund twice.",
+      "algaPayCreditInAccounting": "This invoice used AlgaPay credit that is, or may be, recorded in your accounting system, so it cannot be voided in AlgaPSA only. Void it in both systems instead: use the normal void, which returns the credit in accounting. If your accounting system is Xero, then void the invoice in Xero yourself after the credit is returned."
     },
     "reversePayment": {
       "permissionDenied": "Permission denied: reversing invoice payments requires the invoice payment permission.",

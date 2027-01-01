@@ -2961,7 +2961,7 @@ export const generateProjectInvoice = withAuth(async (
   }
 
   const cycleStart = toISOTimestamp(toPlainDate(project.start_date ?? project.created_at));
-  const cycleEnd = toISOTimestamp(Temporal.Now.plainDateISO().add({ days: 1 }));
+  const cycleEnd = toISOTimestamp((await resolveTenantToday(knex, tenant)).add({ days: 1 }));
   const createdInvoice = await createInvoiceFromBillingResult(
     billingResult,
     project.client_id,
@@ -3088,7 +3088,7 @@ export const createSeparateProjectProductInvoices = withAuth(async (
     }, new Map<string, SeparateProjectProductInvoiceReviewRow[]>());
 
     const cycleStart = toISOTimestamp(toPlainDate(selection.start_date ?? selection.created_at));
-    const cycleEnd = toISOTimestamp(Temporal.Now.plainDateISO().add({ days: 1 }));
+    const cycleEnd = toISOTimestamp((await resolveTenantToday(knex, tenant)).add({ days: 1 }));
     const invoices: Array<{ invoice_id: string; currency_code: string; product_count: number }> = [];
     for (const [currencyCode, rows] of rowsByCurrency) {
       const billingResult = await new BillingEngine().calculateSeparateProjectProductBilling(

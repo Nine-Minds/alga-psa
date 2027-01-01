@@ -7,7 +7,7 @@ import type {
 } from '@alga-psa/billing/services/accountingSync/accountingSync.types';
 import { AdjustmentQuoteError, minor, sumMinor } from '@alga-psa/billing/services/algapay/adjustmentQuoteCalculation';
 import type { ExternalEntityMappingRow } from '@alga-psa/billing/services/accountingSync/syncMappingLedger';
-import { adjustmentStepMappings, usableAdjustmentMapping } from './adjustmentDelivery';
+import { adjustmentStepMappings, drawReachedProvider, usableAdjustmentMapping, type DeliveryWork } from './adjustmentDelivery';
 import { hasPendingDeletion } from './adjustmentInboundEvidence';
 
 function exactMinor(value: unknown): number {
@@ -25,9 +25,28 @@ type PeerCreditStep = {
   uncertain: boolean;
 };
 
+/**
+ * A cancelled invoice stays open in the provider until its queued void is
+ * delivered, so that is the balance to verify against until then.
+ */
+async function awaitingProviderVoid(conn: Knex, operation: AccountingSyncOperation, invoiceId: string) {
+  const db = tenantDb(conn, operation.tenant);
+  const destination = { target_realm: operation.target_realm };
+  const queued = await db.table('accounting_sync_operations').where({
+    ...destination, adapter_type: operation.adapter_type, operation: 'void_invoice',
+    alga_entity_type: 'invoice', alga_entity_id: invoiceId,
+  }).whereIn('status', ['pending', 'in_progress']).first('op_id');
+  if (!queued) return false;
+  return !await db.table('tenant_external_entity_mappings').where({
+    integration_type: operation.adapter_type, external_realm_id: operation.target_realm,
+    alga_entity_type: 'invoice', alga_entity_id: invoiceId,
+  }).whereIn('sync_status', ['voided', 'external_voided']).first('id');
+}
+
 /** Other spendable credits can contribute to the same invoice's receivable. */
 async function peerCreditSteps(
   conn: Knex, operation: AccountingSyncOperation, invoiceId: string, remoteInvoiceId: string, currency: string,
+  cancelled: boolean,
 ): Promise<PeerCreditStep[] | undefined> {
   const db = tenantDb(conn, operation.tenant);
   const query = db.table('algapay_adjustment_effects as draw').where({ 'draw.effect_kind': 'credit_application' });
@@ -60,6 +79,8 @@ async function peerCreditSteps(
     const restored = restoration?.metadata?.restored_credits;
     const matching = Array.isArray(restored) ? restored.filter(credit => credit.creditId === draw.credit_tracking_id) : [];
     if (restoration && (matching.length !== 1 || matching[0].amount !== amount)) return;
+    // Returned before it was ever written: its owner will not write it either.
+    if (restoration && cancelled && !await drawReachedProvider(conn, operation.tenant, draw.op_id, draw.effect_id)) continue;
     const work: { step: 'credit_application' | 'credit_restoration'; reference: string; deltaMinor: number }[] = [
       { step: 'credit_application', reference: draw.effect_id, deltaMinor: amount },
     ];
@@ -186,8 +207,10 @@ async function readEconomics(
     if (invoiceId === source.invoiceId) sourceInvoiceMinor = totalAmount;
     // Keep completion evidence for final reconciliation even when the invoice
     // is noncollectible. Delivery only adjusts balances it can prove.
-    const collectible = !['draft', 'cancelled', 'void'].includes(invoice.status);
-    const peers = !pending || collectible ? await peerCreditSteps(conn, operation, invoiceId, remoteId, currency) : [];
+    const collectible = !['draft', 'cancelled', 'void'].includes(invoice.status) ||
+      (invoice.status === 'cancelled' && await awaitingProviderVoid(conn, operation, invoiceId));
+    const peers = !pending || collectible
+      ? await peerCreditSteps(conn, operation, invoiceId, remoteId, currency, invoice.status === 'cancelled') : [];
     if (!peers || (pending && peers.some(step => step.uncertain))) return;
     peerCreditActivity.push(...peers);
     if (!collectible) {
@@ -225,9 +248,12 @@ async function readEconomics(
     const restorations = await db.table('transactions').where({ type: 'credit_adjustment', status: 'completed' })
       .whereRaw("metadata ->> 'reversal_of' = ANY(?::text[])", [applications.map(row => row.transaction_id)])
       .select('transaction_id').orderBy('transaction_id');
+    const netted = (correction as DeliveryWork).netted ?? [];
     creditActivity = {
-      applicationIds: applications.map(row => row.effect_id),
-      restorationIds: restorations.map(row => row.transaction_id as string),
+      applicationIds: applications.map(row => row.effect_id)
+        .filter(id => !netted.some(draw => draw.effectId === id)),
+      restorationIds: restorations.map(row => row.transaction_id as string)
+        .filter(id => !netted.some(draw => draw.restorationId === id)),
     };
     if (!isDeepStrictEqual(creditActivity.applicationIds,
       work.filter(step => step.step === 'credit_application').map(step => step.effectId).sort()) ||

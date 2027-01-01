@@ -2,7 +2,7 @@ import { resolveQuoteItemTaxRegion } from '../../../../lib/quotes/quoteItemTaxRe
 import { resolveQuoteConversionLocationNames } from '../../../../lib/quotes/quoteConversionLocations';
 import { assertQuoteItemLocation, lockEditableQuote, prepareQuoteHeaderPatch } from '../../../../lib/quotes/quoteContentWrites';
 import { invoiceTermSnapshot } from '../../../../billingClients/invoiceTermSnapshot';
-import { resolveInvoiceBillingTerms } from '../../../../billingClients/invoiceBillingTerms';
+import { resolveInvoiceDates, resolveQuoteConversionInvoiceDate } from '../../../../billingClients/invoiceBillingTerms';
 import { assertQuoteLifecycleTransition, recordQuoteLifecycleTransition, transitionQuoteStatus, type QuoteLifecycleOptions } from '../../../../lib/quotes/quoteLifecycleEvents';
 import { assertQuoteDecisionCommand } from '../../../../lib/quotes/quoteLifecycleCommands';
 import { withQuoteLineImage, type QuoteLineImage, type QuoteLineImageSource } from '../../../../lib/quotes/quoteLineImages';
@@ -1292,9 +1292,11 @@ async function convertQuoteToDraftInvoiceRecords(
     quote.client_id,
   );
   const delegatesTax = clientTaxSource === 'external';
-  const issueDate: unknown = quote.accepted_at || quote.quote_date || nowIso;
-  const terms = await resolveInvoiceBillingTerms(knexOrTrx, tenant, quote.client_id,
-    issueDate instanceof Date ? issueDate.toISOString() : String(issueDate));
+  const { invoiceDate, billingTerms } = await resolveInvoiceDates(knexOrTrx, tenant, {
+    invoiceDate: await resolveQuoteConversionInvoiceDate(knexOrTrx, tenant, quote),
+    clientId: quote.client_id,
+  });
+  const terms = billingTerms!;
   // A provider invoice keeps none of the quote's tax: the provider calculates it.
   const taxProviderStamp = await resolveTaxProviderStamp(
     knexOrTrx,
@@ -1312,7 +1314,7 @@ async function convertQuoteToDraftInvoiceRecords(
     invoice_id: invoiceId,
     client_id: quote.client_id,
     po_number: quote.po_number ?? null,
-    invoice_date: issueDate,
+    invoice_date: invoiceDate,
     ...invoiceTermSnapshot(terms),
     billing_profile_id: terms.billingProfileId,
     payment_method: terms.paymentMethod,

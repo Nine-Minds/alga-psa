@@ -1,3 +1,5 @@
+import { compileServiceRequestRowAdmission, type ServiceRequestReadScope } from './serviceRequestReadAuthorization';
+import { isRecordFieldHidden } from './recordProjection';
 import type { RelationshipSqlAdapter } from './kernel/index';
 import { tenantClientOwnership } from '@alga-psa/db/tenantTableManifest';
 
@@ -51,8 +53,27 @@ export function createContactRelationshipSqlAdapter(alias: string = 'contacts'):
  *
  * Shared by the ticket list, the public API list and every count that must equal a ticket list.
  */
-export function createTicketRelationshipSqlAdapter(alias: string = 't'): RelationshipSqlAdapter {
+export function createTicketRelationshipSqlAdapter(alias: string = 't', submissionScope?: ServiceRequestReadScope): RelationshipSqlAdapter {
   return {
+    applyReadableViaServiceRequestSubmission(query, { subject }) {
+      const scope = submissionScope;
+      if (!scope?.contactVisibility || scope.subject !== subject || scope.tenant !== subject.tenant ||
+          scope.rules.some(rule => ['submission_id', 'created_ticket_id'].some(field =>
+            isRecordFieldHidden('service_request_submission', field, rule.redactedFields ?? [])))) {
+        query.whereRaw('1 = 0');
+        return;
+      }
+      query.whereExists(function () {
+        this.from('service_request_submissions as linked_submission')
+          .where('linked_submission.tenant', scope.tenant)
+          .whereRaw('?? = ??', ['linked_submission.tenant', `${alias}.tenant`])
+          .whereRaw('?? = ??', ['linked_submission.created_ticket_id', `${alias}.ticket_id`])
+          .whereRaw('?? = ??', ['linked_submission.client_id', `${alias}.client_id`]);
+        if (!compileServiceRequestRowAdmission(this, scope, 'linked_submission').supported) {
+          this.whereRaw('1 = 0');
+        }
+      });
+    },
     ownerColumn: `${alias}.entered_by`,
     clientColumn: `${alias}.client_id`,
     boardColumn: `${alias}.board_id`,

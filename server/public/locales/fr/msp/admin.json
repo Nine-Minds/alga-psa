@@ -670,6 +670,7 @@
       "create": "Créer",
       "update": "Modifier",
       "delete": "Supprimer",
+      "create_task": "Créer une tâche",
       "approve": "Approuver"
     },
     "portfolio": {

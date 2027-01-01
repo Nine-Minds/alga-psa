@@ -326,7 +326,7 @@ export function registerAuthRoutes(
     responses: {
       200: {
         description:
-          'HTML popup callback page. The embedded postMessage payload reports success, provider=microsoft, token expiry, and echoed code/state, or an OAuth/configuration/token-exchange error.',
+          'HTML popup callback page. The embedded postMessage payload reports the Microsoft mailbox connection result, with the token expiry on success or guidance on failure.',
         contentType: 'text/html',
         schema: OAuthHtmlResponse,
       },
