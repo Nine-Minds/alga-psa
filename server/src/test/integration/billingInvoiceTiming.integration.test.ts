@@ -47,7 +47,7 @@ let db: Knex;
 let tenantId: string;
 let generateInvoiceForSelectionInput: typeof import('@alga-psa/billing/actions/invoiceGeneration').generateInvoiceForSelectionInput;
 let generateInvoiceForSelectionInputs: typeof import('@alga-psa/billing/actions/invoiceGeneration').generateInvoiceForSelectionInputs;
-let calculateBillingForSelectionInputAction: typeof import('@alga-psa/billing/actions/invoiceGeneration').calculateBillingForSelectionInput;
+let calculateBillingForSelectionInputAction: typeof import('@alga-psa/billing/lib/billing/calculateBillingForSelectionInputs').calculateBillingForSelectionInput;
 let previewInvoiceForSelectionInputAction: typeof import('@alga-psa/billing/actions/invoiceGeneration').previewInvoiceForSelectionInput;
 let getPurchaseOrderOverageForSelectionInputAction: typeof import('@alga-psa/billing/actions/invoiceGeneration').getPurchaseOrderOverageForSelectionInput;
 let getAvailableRecurringDueWorkAction: typeof import('@alga-psa/billing/actions/billingAndTax').getAvailableRecurringDueWork;
@@ -205,7 +205,8 @@ describe('Billing Invoice Timing Integration', () => {
     db = await createTestDbConnection();
     tenantId = await ensureTenant(db);
     authRef.tenantId = tenantId;
-({ generateInvoiceForSelectionInput, generateInvoiceForSelectionInputs, calculateBillingForSelectionInput: calculateBillingForSelectionInputAction, previewInvoiceForSelectionInput: previewInvoiceForSelectionInputAction, getPurchaseOrderOverageForSelectionInput: getPurchaseOrderOverageForSelectionInputAction } = await import('@alga-psa/billing/actions/invoiceGeneration'));
+    ({ calculateBillingForSelectionInput: calculateBillingForSelectionInputAction } = await import('@alga-psa/billing/lib/billing/calculateBillingForSelectionInputs'));
+    ({ generateInvoiceForSelectionInput, generateInvoiceForSelectionInputs, previewInvoiceForSelectionInput: previewInvoiceForSelectionInputAction, getPurchaseOrderOverageForSelectionInput: getPurchaseOrderOverageForSelectionInputAction } = await import('@alga-psa/billing/actions/invoiceGeneration'));
     ({
       getAvailableRecurringDueWork: getAvailableRecurringDueWorkAction,
     } = await import('@alga-psa/billing/actions/billingAndTax'));

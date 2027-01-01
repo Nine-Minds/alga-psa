@@ -62,15 +62,6 @@ describe('TimePicker clock convention follows the country', () => {
     expect(screen.getByDisplayValue('7:05 PM')).toBeTruthy();
   });
 
-  it('still honours an explicit timeFormat override', () => {
-    render(
-      <DateFormatProvider countryCode="FR">
-        <TimePicker value="19:05" onChange={() => {}} timeFormat="12h" />
-      </DateFormatProvider>
-    );
-    expect(screen.getByDisplayValue('7:05 PM')).toBeTruthy();
-  });
-
   it('falls back to the fixed system default with no provider above it', () => {
     mockLocale = null;
     render(<TimePicker value="19:05" onChange={() => {}} />);

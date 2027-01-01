@@ -1,10 +1,8 @@
 {
   "management": {
     "title": "Zgłoszenia serwisowe",
-    "description": "Zarządzaj definicjami zgłoszeń serwisowych w stanie wersji roboczej, opublikowanej i zarchiwizowanej.",
-    "showArchived": "Pokaż zarchiwizowane",
     "showArchivedWithCount": "Pokaż zarchiwizowane ({{count}})",
-    "createBlank": "Utwórz pusty",
+    "createBlank": "Nowe zgłoszenie usługi",
     "startFromExample": "Zacznij od przykładu",
     "loading": "Ładowanie zgłoszeń serwisowych…",
     "columns": {
@@ -1024,6 +1022,10 @@
     "noAccess": {
       "title": "Nie możesz przesyłać zgłoszeń serwisowych",
       "description": "Przesłanie zgłoszenia w imieniu kontaktu klienta wymaga uprawnień do tworzenia zgłoszeń oraz przeglądania klientów i kontaktów. Poproś administratora o przyznanie dostępu."
-    }
+    },
+    "failedTitle": "Zgłoszenie zapisane, ale przetwarzanie nie powiodło się",
+    "failedBody": "Zgłoszenie zostało zapisane, ale jego przetwarzanie nie powiodło się. Powód znajdziesz w szczegółach przesłania zgłoszenia.",
+    "pendingTitle": "Zgłoszenie zapisane",
+    "pendingBody": "Zgłoszenie zostało zapisane i jest nadal przetwarzane."
   }
 }

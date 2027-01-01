@@ -30,7 +30,6 @@
       "description": "Ons vernieuwde factureringssysteem bevindt zich momenteel in de bètafase. Het kan zijn dat u problemen of onvolledige functies tegenkomt. We stellen uw geduld op prijs terwijl we de ervaring blijven verbeteren."
     },
     "errorPrefix": "Fout:",
-    "quoteTemplatesHeading": "Offertesjablonen",
     "tabs": {
       "quotes": "Offertes",
       "quoteLayouts": "Offerte-indelingen",
@@ -143,20 +142,17 @@
     "bucketHoursOverview": "Overzicht van bucketuren",
     "bucketLoadError": "De saldi van de urenbundels konden niet worden geladen. Probeer het opnieuw om de huidige saldi te bekijken.",
     "retryBucketBalances": "Saldi van urenbundels opnieuw laden",
-    "usageRecords": "Gebruiksrecords",
     "actions": {
       "addUsage": "Gebruik toevoegen",
+      "newUsage": "Nieuw gebruiksrecord",
       "updateUsage": "Gebruik bijwerken",
       "edit": "Bewerken",
-      "delete": "Verwijderen",
-      "resetFilters": "Opnieuw instellen"
+      "delete": "Verwijderen"
     },
     "filters": {
       "client": "Klant",
       "service": "Dienst",
       "clientPlaceholder": "Filter op klant",
-      "servicePlaceholder": "Filter op dienst",
-      "allClients": "Alle klanten",
       "allServices": "Alle diensten"
     },
     "table": {
@@ -217,8 +213,7 @@
     "periodReport": "Gebruiksrapport per periode",
     "periodAlreadyInvoiced": "Deze periode is al gefactureerd. Corrigeer dit via het correctieproces voor facturen.",
     "periodFilter": {
-      "notice": "Toont het gebruik voor de serviceperiode {{start}} tot {{end}}",
-      "clear": "Wissen"
+      "notice": "Toont het gebruik voor de serviceperiode {{start}} tot {{end}}"
     }
   },
   "lineItem": {
@@ -396,7 +391,6 @@
     }
   },
   "accountingExports": {
-    "title": "Boekhoudkundige exporten",
     "description": "Maak exportbatches, valideer toewijzingen en lever bestanden aan voor handmatige import in uw boekhoudsysteem.",
     "table": {
       "batch": "Partij",
@@ -831,22 +825,17 @@
   },
   "cadenceFrequencyAudit": {
     "amount": "{{amount}} per {{cycle}} periode; maandwaarde {{billedMonthly}} (vastgelegde frequentie: {{authoredMonthly}}/maand).",
-    "amountDormant": "Factureert vandaag niet: de contractregel, het contract of de klanttoewijzing is inactief, of de datums omvatten vandaag niet. Zodra deze actief is, wordt het tarief eenmaal per facturatieperiode van de klant in rekening gebracht.",
+    "amountDormant": "Factureert vandaag niet: de contractregel, het contract of de klanttoewijzing is inactief, of de datums omvatten vandaag niet. Zodra deze actief is, wordt het tarief eenmaal per facturatieperiode in rekening gebracht.",
     "amountUnavailable": "Bedrag per periode niet beschikbaar; open de contractregel voor tariefdetails.",
     "loadError": "Meer contractregels konden niet worden geladen. Probeer het opnieuw.",
     "initialLoadError": "De controle van de factuurfrequentie van contractregels kon niet worden geladen. Probeer het opnieuw.",
     "title": "Contractregels die op een andere frequentie factureren dan is ingevoerd",
-    "description": "{{count}} contractregel(s) worden op het facturatieschema van de klant gefactureerd maar vermelden een andere facturatiefrequentie. Elke regel brengt het volledige tarief eenmaal per facturatieperiode van de klant in rekening zolang de regel actief is. Open de contractregel en factureer deze op het eigen schema van het contract of bevestig het tarief per klantperiode.",
+    "description": "{{count}} contractregel(s) worden op het facturatieschema van de klant gefactureerd maar vermelden een andere facturatiefrequentie. Elke regel brengt het volledige tarief eenmaal per facturatieperiode in rekening zolang de regel actief is. De periode is die van de klant, of die van het facturatieprofiel als dat een eigen cyclus heeft. Open de contractregel en factureer deze op het eigen schema van het contract of bevestig het tarief per facturatieperiode.",
     "row": "{{client}} — {{contract}} / {{line}}: ingevoerd als {{frequency}}, factureert per {{cycle}} periode",
     "rowDormant": "{{client}} — {{contract}} / {{line}}: ingevoerd als {{frequency}}, zou per {{cycle}} periode factureren",
     "more": "en nog {{count}}"
   },
   "payments": {
-    "header": {
-      "title": "AlgaPay-betalingen",
-      "description": "Monitor incasso's, uitbetalingen, synchronisatiestatus en beoordelingsconflicten en beheer uw AlgaPay-handelaarsverbinding.",
-      "staffDescription": "Monitor AlgaPay-incasso's, uitbetalingen, synchronisatiestatus en afstemmingsconflicten."
-    },
     "tabs": {
       "collections": "Incasso's",
       "payouts": "Uitbetalingen",
@@ -1090,6 +1079,7 @@
       "paymentNotFound": "Er is op deze factuur geen afgewikkelde AlgaPay-betaling met die referentie gevonden.",
       "currencyMismatch": "De valuta van de betaling komt niet overeen met die van de factuur en vereist handmatige controle.",
       "openDisputeBlocksRefund": "Een betaling kan niet worden terugbetaald zolang er een geschil openstaat.",
+      "refundRefreshRequired": "Vernieuw de factuur en selecteer de verwerkte betaling opnieuw. Als terugbetaling nog steeds niet beschikbaar is, controleer dan eerst de AlgaPay-geschiedenis.",
       "refundExceedsRemaining": "Het terugbetalingsbedrag overschrijdt het resterende terugbetaalbare saldo van deze betaling."
     },
     "adjustments": {
@@ -1097,14 +1087,160 @@
       "sourceUnavailable": "Deze verwerkte AlgaPay-betaling is niet beschikbaar of moet worden beoordeeld.",
       "invalidInput": "Controleer de correctiegegevens en geef een geldige reden op wanneer u een voorbeeld aanvraagt.",
       "disabled": "AlgaPay-correcties zijn uitgeschakeld voor dit account.",
-      "noCapacity": "Voor deze keuze is er bij deze betaling geen bedrag beschikbaar.",
+      "noCapacity": "Er is geen bedrag meer beschikbaar voor aanpassing. Controleer de openstaande en voltooide aanpassingen voor deze betaling.",
+      "splitMinimum": "Een splitsing vereist twee positieve bedragen.",
+      "splitUseRefund": "Kies een terugbetaling naar de oorspronkelijke betaalmethode.",
+      "splitUseCredit": "Kies een tegoed op rekening.",
       "mappingRequired": "Controleer het correctieartikel en de omzet- en belastingtoewijzingen voordat u een voorbeeld aanvraagt.",
       "capacityExceeded": "Verlaag de correctie tot het resterende beschikbare bedrag.",
-      "cashUnavailable": "Deze AlgaPay-betaling kan nu niet worden terugbetaald.",
+      "pendingAch": "Wacht tot de ACH-betaling is verwerkt voordat u de correctiemogelijkheden bekijkt.",
+      "achServiceConfirmation": "AlgaPay moet bevestigen dat terugbetalingen van ACH-betalingen worden ondersteund.",
+      "unsupportedCashMethod": "Controleer de oorspronkelijke betaalmethode. Terugbetaling vereist een verwerkte kaartbetaling.",
+      "refundConnectionUnavailable": "Herstel de AlgaPay-handelaarsverbinding voordat u een terugbetaling aanvraagt.",
+      "refundsDisabled": "Schakel terugbetalingen in voor de AlgaPay-handelaarsverbinding voordat u er een aanvraagt.",
+      "missingRefundGrant": "Autoriseer de AlgaPay-verbinding opnieuw met rechten voor terugbetalingen voordat u er een aanvraagt.",
+      "refundWriterUnavailable": "Stem de AlgaPay-verbinding en de factuurdelegatie af op de actieve schrijfinstantie voordat u een terugbetaling aanvraagt.",
+      "invalidRefundPayload": "Controleer de oorspronkelijke betalingsreferentie en de terugbetalingsgegevens voordat u het opnieuw probeert.",
+      "openDispute": "Los het openstaande AlgaPay-geschil op voordat u een correctie uitvoert.",
       "invalidSubmission": "Controleer de gegevens van de correctie en geef een geldige reden op.",
-      "staleQuote": "Het voorbeeld van de correctie is gewijzigd. Vernieuw het en controleer de nieuwe bedragen.",
+      "staleQuote": "Het voorbeeld van de correctie is gewijzigd.",
       "submissionConflict": "Deze indieningssleutel is al gebruikt voor een andere correctie.",
-      "submissionFailed": "De correctie kon niet worden gereserveerd. Probeer het opnieuw met dezelfde indieningssleutel."
+      "submissionFailed": "De correctie kon niet worden gereserveerd. Probeer het opnieuw met dezelfde indieningssleutel.",
+      "title": "Terugbetalen of tegoed uitgeven",
+      "invoice": "Factuur",
+      "sourceDescription": "{{invoice}} · {{client}}",
+      "allocation": "Aan de factuur toegewezen betaling",
+      "allocationOption": "Betaling {{number}} · {{date}} · {{amount}} toegewezen",
+      "profile": "Factureringsprofiel",
+      "currency": "Valuta",
+      "paymentDate": "Betaaldatum",
+      "paymentMethod": "Betaalmethode",
+      "paymentStatus": "Betaalstatus",
+      "settled": "Verrekend",
+      "card": "Kaart",
+      "ach_debit": "Bankafschrijving (ACH)",
+      "maskedMethodUnavailable": "Afgeschermde betaalgegevens niet beschikbaar",
+      "methodUnavailable": "Betaalmethode niet beschikbaar",
+      "compensation": "Compensatie",
+      "mode": {
+        "refund": "Terugbetalen via de oorspronkelijke betaalmethode",
+        "credit": "Tegoed uitgeven",
+        "split": "Terugbetaling en tegoed combineren",
+        "repayment": "Terugbetalen en opnieuw om betaling vragen"
+      },
+      "repaymentSection": "Opnieuw betalen",
+      "repaymentWarning": "Door deze terugbetaling komt het bedrag weer open te staan. Het oorspronkelijke factuurbedrag blijft gelijk en er wordt geen tegoed uitgegeven.",
+      "repaymentDue": "Na de terugbetaling moet de klant nog {{due}} ({{currency}}) betalen.",
+      "resultingBalance": "Nadat deze correctie is voltooid, bedraagt het openstaande bedrag {{due}}.",
+      "requestPermission": "Vraag een factureringsbeheerder om de rechten die voor deze keuze nodig zijn.",
+      "eligibleAmount": "Voor deze keuze is maximaal {{amount}} beschikbaar.",
+      "amountInvalid": "Voer een positief bedrag binnen het beschikbare saldo in met het juiste aantal decimalen voor de valuta.",
+      "lineSelectionInvalid": "Controleer de resterende aantallen en brutobedragen per regel. Vraag de financiële administratie om de factuur te beoordelen als de oorspronkelijke belastinggegevens ontbreken.",
+      "splitAmountsInvalid": "Voer een positief terugbetalingsbedrag in dat lager is dan het totaal van de correctie.",
+      "splitEquality": "Voer twee positieve bedragen in die samen gelijk zijn aan het totaal van de correctie.",
+      "splitLineRemainder": "Het resterende bedrag van de geselecteerde regels wordt tegoed.",
+      "selection": "Grondslag van de correctie",
+      "originalLines": "Oorspronkelijke factuurregels",
+      "customGross": "Aangepast brutobedrag",
+      "lineNumber": "Factuurregel {{number}}",
+      "remainingLine": "{{amount}} resterend · Aantal {{quantity}}",
+      "lineSelection": "Correctie voor {{line}}",
+      "lineKind": {
+        "none": "Regel overslaan",
+        "whole": "Volledig restant van de regel",
+        "quantity": "Deel van het aantal",
+        "gross": "Deel van het brutobedrag"
+      },
+      "selectLines": "Selecteer minstens één oorspronkelijke factuurregel.",
+      "quantity": "Te corrigeren aantal",
+      "lineGross": "Brutobedrag van de regel",
+      "gross": "Brutobedrag van de correctie",
+      "cash": "Terugbetaling",
+      "credit": "Tegoed",
+      "noPaymentDetails": "Vul in deze velden geen kaartnummers of bankgegevens in.",
+      "reason": "Reden voor de correctie",
+      "staffNotes": "Interne notities",
+      "clientSafeText": "Tekst voor de klant",
+      "preview": "Voorbeeld van correctie bekijken",
+      "loadingPreview": "Voorbeeld wordt voorbereid…",
+      "previewUnavailable": "Het voorbeeld is niet beschikbaar. Controleer de betaalgegevens en probeer het opnieuw.",
+      "projected": "Verwacht resultaat na voltooiing",
+      "originalGross": "Oorspronkelijk brutobedrag van de factuur",
+      "sourcePayment": "Oorspronkelijke betaling",
+      "priorAdjustments": "Eerdere correcties op deze toewijzing",
+      "pendingReservations": "Openstaande reserveringen op deze toewijzing",
+      "remainingEligibility": "Beschikbaar bedrag vóór deze correctie",
+      "currentDue": "Huidig openstaand bedrag",
+      "cashReturned": "Terugbetaald via de oorspronkelijke betaalmethode",
+      "immediateOffset": "Directe prijscorrectie op deze factuur",
+      "futureCredit": "Nieuw tegoed zonder vervaldatum",
+      "availableCredit": "Beschikbaar tegoed uit deze factuur",
+      "netPaid": "Resulterende nettobetaling",
+      "amountDue": "Resulterend openstaand bedrag",
+      "quotedLines": "Specificatie van geselecteerde regels",
+      "quotedQuantity": "Aantal {{quantity}}",
+      "quotedRevenue": "Netto vóór belasting {{amount}}",
+      "quotedTax": "Belastingcomponent {{number}} · {{amount}}",
+      "autoCredit": "Tegoed wordt automatisch verrekend met geschikte toekomstige facturen voor dit factureringsprofiel.",
+      "manualCredit": "Bevoegde medewerkers verrekenen tegoed handmatig met geschikte facturen voor dit factureringsprofiel.",
+      "confirmation": "Bevestigen in {{currency}}: {{cash}} terugbetaald, {{offset}} verrekend met deze factuur en {{credit}} uitgegeven als tegoed.",
+      "confirm": "Correctie bevestigen",
+      "confirmRepayment": "Terugbetaling en nieuw betaalverzoek bevestigen",
+      "receipt": "Correctiebewijs",
+      "earlierSubmissionAccepted": "Een eerdere aanvraag is al geaccepteerd. Het ontvangstbewijs staat hieronder.",
+      "checkingSubmission": "Aanvraag wordt gecontroleerd…",
+      "awaitingReceipt": "De uitkomst is onbekend. Vernieuw het bewijs voordat u verdergaat.",
+      "uncertain": "Er is geen bevestiging ontvangen. Controleer het bewijs. Bij een nieuwe poging wordt dezelfde aanvraag gebruikt.",
+      "reserved": "Correctie gereserveerd. Uitvoering is nog niet voltooid.",
+      "refreshReceipt": "Bewijs vernieuwen",
+      "discoveryFailed": "Er kon niet worden gecontroleerd of de betaling in aanmerking komt.",
+      "checkingEligibility": "Controleren of de betaling in aanmerking komt…",
+      "retryDiscovery": "Controleer opnieuw of de betaling in aanmerking komt",
+      "retryRequest": "Oorspronkelijk aanpassingsverzoek",
+      "retryRepayment": "Bevestig het opnieuw verzenden van de terugbetaling met betaalverzoek",
+      "retrySubmission": "Dezelfde aanvraag opnieuw proberen",
+      "storageUnavailable": "Sta browseropslag toe en open het voorbeeld opnieuw om deze aanvraag later te kunnen herstellen.",
+      "recoverDraft": "Correctiegegevens opnieuw invoeren",
+      "recoveryUsesOriginalKey": "Controleer de correctiegegevens voordat u bevestigt. Bij herstel wordt de oorspronkelijke aanvraagsleutel gebruikt. Per sleutel kan één aanvraag worden aanvaard.",
+      "eligibilityRefreshFailed": "Het huidige beschikbare bedrag kon niet worden bevestigd. Het bewijs blijft beschikbaar. Probeer het opnieuw voordat u een andere correctie start.",
+      "newAdjustment": "Een andere correctie starten",
+      "outcome": {
+        "pending": "In afwachting van uitvoering",
+        "partially_complete": "Gedeeltelijk voltooid",
+        "complete": "Voltooid",
+        "failed_action_required": "Mislukt · Actie vereist"
+      },
+      "state": {
+        "reserved": "Gereserveerd",
+        "processing": "In verwerking",
+        "unknown": "In afwachting van bevestiging",
+        "succeeded": "Geslaagd",
+        "failed": "Mislukt",
+        "replaced": "Vervangen"
+      },
+      "failure": {
+        "refund_failed": "AlgaPay heeft bevestigd dat de terugbetaling is mislukt.",
+        "credit_issuance_failed": "Het tegoed kon niet worden uitgegeven."
+      },
+      "returned": "Terugbetaald bedrag",
+      "issued": "Uitgegeven tegoed",
+      "accounting": "Levering aan boekhouding",
+      "accountingUnavailable": "Leveringsstatus niet beschikbaar",
+      "viewInvoice": "Factuur bekijken",
+      "viewCreditApplication": "Factuur bekijken waarop het tegoed is toegepast",
+      "viewCreditNote": "Creditnota bekijken",
+      "viewPaymentActivity": "Betaalactiviteit bekijken",
+      "viewPayments": "AlgaPay-betalingen bekijken",
+      "paymentReferenceLabel": "Betalingsreferentie",
+      "paymentReference": "Betalingsreferentie {{reference}}",
+      "savedReceipt": "Correctiebewijs · {{reference}} · {{mode}} · {{amount}} · {{date}}",
+      "receiptRefreshFailed": "Het bewijs kon niet worden vernieuwd. Probeer het opnieuw.",
+      "paymentRefreshFailed": "De betaalactiviteit kon niet worden vernieuwd. De laatst beschikbare betaalactiviteit wordt getoond.",
+      "retryPaymentRefresh": "Betaalactiviteit opnieuw laden",
+      "lastKnownOutcome": "Laatst bekende resultaat: {{outcome}}.",
+      "savedReceiptsFailed": "Sommige opgeslagen ontvangstbewijzen konden niet worden geladen.",
+      "retrySavedReceipts": "Opgeslagen ontvangstbewijzen opnieuw ophalen",
+      "repaymentConfirmation": "Bevestigen in {{currency}}: betaal {{cash}} terug via de oorspronkelijke betaalmethode en vraag betaling van het nieuwe openstaande bedrag van {{due}}."
     },
     "alerts": {
       "openReviewQueue": "Beoordelingswachtrij openen",
@@ -1165,15 +1301,7 @@
       "withdrawing": "Intrekken...",
       "confirmWithdraw": "Intrekking bevestigen",
       "filters": {
-        "all": "Alle",
-        "upcoming": "Aankomend",
-        "processing": "In verwerking",
-        "settled": "Verrekend",
-        "failed": "Mislukt",
-        "returned": "Teruggestort",
-        "disputed": "Betwist",
-        "refunded": "Terugbetaald",
-        "ariaLabel": "Filters voor incassostatus"
+        "all": "Alle"
       },
       "status": {
         "upcoming": "Aankomend",
@@ -1261,7 +1389,7 @@
         "open": "Open",
         "resolved": "Opgelost",
         "all": "Alle",
-        "ariaLabel": "Statusfilters voor de beoordelingswachtrij"
+        "kind": "Type conflict"
       },
       "status": {
         "open": "Open",
@@ -1340,8 +1468,6 @@
     },
     "filters": {
       "searchPlaceholder": "Zoeken op klant, contract, product of object...",
-      "statusLabel": "Filter op probleemstatus",
-      "severityLabel": "Filter op ernst van probleem",
       "openAndAcknowledged": "Openstaand en bevestigd",
       "openOnly": "Alleen openstaand",
       "acknowledgedOnly": "Alleen bevestigd",
@@ -1349,7 +1475,9 @@
       "allStatuses": "Alle statussen",
       "allSeverities": "Alle ernstniveaus",
       "blockingHolds": "Blokkades",
-      "warnings": "Waarschuwingen"
+      "warnings": "Waarschuwingen",
+      "status": "Status",
+      "severity": "Ernst"
     },
     "history": {
       "title": "Probleemgeschiedenis",
@@ -1505,7 +1633,6 @@
       "unmappedSubjects": "Niet-gekoppelde / dubbelzinnige objecten",
       "expectedUnusedCapacity": "Verwachte ongebruikte capaciteit"
     },
-    "title": "Marketplace-factureringsprobleemwachtrij",
     "varianceCodes": {
       "expected_pool_residual": "Verwacht poolrestant",
       "expected_contracted_commitment": "Verwachte contractuele verplichting",

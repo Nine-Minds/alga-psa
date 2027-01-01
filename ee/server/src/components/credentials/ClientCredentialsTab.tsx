@@ -17,7 +17,7 @@ interface ClientCredentialsTabProps {
 
 export function ClientCredentialsTab({ clientId }: ClientCredentialsTabProps) {
   return (
-    <div id="client-credentials-tab" className="space-y-4">
+    <div id="client-credentials-tab" className="space-y-block">
       <CredentialsScreen clientId={clientId} />
     </div>
   );

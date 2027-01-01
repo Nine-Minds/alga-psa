@@ -142,7 +142,7 @@ export const TaskStatusSelect: React.FC<TaskStatusSelectProps> = ({
                 key={status.project_status_mapping_id}
                 value={status.project_status_mapping_id}
                 className="
-                  relative flex items-center gap-2 px-2 py-1.5 text-sm rounded
+                  relative flex items-center gap-toolbar px-2 py-1.5 text-sm rounded
                   cursor-pointer hover:bg-gray-100 focus:bg-gray-100
                   focus:outline-none select-none
                   data-[highlighted]:bg-gray-100

@@ -34,13 +34,9 @@
     "description": "Pagina principale di gestione dei contatti con ricerca, filtri, vista elenco e azioni di massa",
     "heading": "Contatti",
     "sharedMailbox": "Cassetta postale condivisa",
-    "addContact": "+ Aggiungi contatto",
+    "addContact": "Nuovo contatto",
     "actions": "Azioni",
     "searchPlaceholder": "Cerca contatti, note e interazioni",
-    "clientFilter": {
-      "placeholder": "Tutti i clienti"
-    },
-    "resetFilters": "Reimposta",
     "loadFailed": "Impossibile caricare i contatti.",
     "unknownClient": "Cliente sconosciuto",
     "noClient": "Nessun cliente",
@@ -554,6 +550,7 @@
       "invalidEmail": "Inserisci un indirizzo email valido"
     },
     "errors": {
+      "emailExistsPrefix": "Email già esistente:",
       "validationPrefix": "Correggi quanto segue:",
       "emailExists": "Email già esistente: esiste già nel sistema un contatto con questo indirizzo email",
       "invalidReferencePrefix": "Riferimento non valido:",
@@ -656,7 +653,6 @@
       "portalInvitation": "Invito al portale"
     },
     "filter": {
-      "show": "Mostra:",
       "active": "Contatti attivi",
       "inactive": "Contatti inattivi",
       "all": "Tutti i contatti",
@@ -671,7 +667,7 @@
     "actions": {
       "openMenu": "Apri menu",
       "quickView": "Anteprima rapida",
-      "addNewContact": "Aggiungi nuovo contatto",
+      "addNewContact": "Aggiungi contatto",
       "selectAll": "Seleziona tutti i contatti",
       "selectContact": "Seleziona {{name}}",
       "inviteSelected": "Invita al portale ({{selected}})",
@@ -790,12 +786,7 @@
       "addTicket": "Aggiungi ticket",
       "empty": "Nessun ticket trovato per questo contatto",
       "filters": {
-        "allAssignees": "Tutti gli assegnatari",
-        "allPriorities": "Tutte le priorità",
-        "categoryPlaceholder": "Filtra per categoria",
-        "reset": "Reimposta",
-        "searchPlaceholder": "Cerca ticket...",
-        "statusPlaceholder": "Seleziona stato"
+        "searchPlaceholder": "Cerca ticket..."
       },
       "loadMore": {
         "label": "Carica altri ticket",
@@ -860,9 +851,9 @@
       "phone": "Telefono",
       "primaryMeta": "principale",
       "noEmails": "Nessun indirizzo email",
-      "addEmail": "Aggiungi un indirizzo email",
+      "addEmail": "Aggiungi indirizzo email",
       "noPhones": "Nessun numero di telefono",
-      "addPhone": "Aggiungi un numero di telefono"
+      "addPhone": "Aggiungi numero di telefono"
     },
     "portalChip": {
       "deactivated": "Portale · disattivato",
@@ -890,8 +881,7 @@
     },
     "tickets": {
       "title": "Ticket",
-      "create": "Crea ticket",
-      "createFirst": "Crea un ticket",
+      "create": "Aggiungi ticket",
       "empty": "Ancora nessun ticket",
       "fallbackTitle": "Ticket {{number}}"
     },
@@ -906,7 +896,6 @@
     "documents": {
       "title": "Documenti",
       "add": "Aggiungi documento",
-      "addFirst": "Aggiungi un documento",
       "empty": "Ancora nessun documento",
       "fallbackTitle": "Documento",
       "dialogTitle": "Documenti del contatto"
@@ -936,6 +925,16 @@
   },
   "errors": {
     "contact": {
+      "emailConflict": {
+        "additional": "Questo indirizzo e-mail è già un indirizzo aggiuntivo di {{name}}.",
+        "additionalAtClient": "Questo indirizzo e-mail è già un indirizzo aggiuntivo di {{name}} presso {{client}}.",
+        "additionalInactive": "Questo indirizzo e-mail è già un indirizzo aggiuntivo di {{name}}, un contatto inattivo. Riattiva invece quel contatto.",
+        "additionalInactiveAtClient": "Questo indirizzo e-mail è già un indirizzo aggiuntivo di {{name}} presso {{client}}, un contatto inattivo. Riattiva invece quel contatto.",
+        "inactive": "Questo indirizzo e-mail appartiene già a {{name}}, un contatto inattivo. Riattiva invece quel contatto.",
+        "inactiveAtClient": "Questo indirizzo e-mail appartiene già a {{name}} presso {{client}}, un contatto inattivo. Riattiva invece quel contatto.",
+        "named": "Questo indirizzo e-mail appartiene già a {{name}} presso {{client}}.",
+        "namedNoClient": "Questo indirizzo e-mail appartiene già a {{name}}, un contatto senza cliente."
+      },
       "notFound": "Contatto non trovato",
       "otherClient": "Autorizzazione negata: impossibile gestire i contatti di un altro cliente",
       "notAssociatedWithClient": "Il contatto non è associato a un cliente",

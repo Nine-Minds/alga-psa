@@ -24,7 +24,7 @@ export function RecurringAssetTypePicker({ id, value, onChange, disabled }: Recu
   );
 
   return (
-    <div id={id} className="flex flex-wrap gap-3">
+    <div id={id} className="flex flex-wrap gap-toolbar">
       {options.map((option) => (
         <Checkbox
           key={option.value}

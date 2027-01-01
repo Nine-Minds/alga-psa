@@ -1,11 +1,9 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
-import CustomSelect, { type SelectOption } from '@alga-psa/ui/components/CustomSelect';
+import { ContactGroupSelect } from '@alga-psa/ui/components/ContactGroupSelect';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import type { TicketContactGroupOption } from '../../actions/clientLookupActions';
-
-const NO_GROUP_VALUE = 'none';
 
 export interface TicketContactGroupFieldProps {
   id: string;
@@ -16,6 +14,8 @@ export interface TicketContactGroupFieldProps {
   valueName?: string | null;
   onChange: (groupId: string | null) => void;
   loadOptions: (clientId: string, boardId?: string | null) => Promise<TicketContactGroupOption[]>;
+  /** Told the client's groups once they are read; an empty list also when reading them failed. */
+  onOptionsLoaded?: (clientId: string, groups: TicketContactGroupOption[]) => void;
   disabled?: boolean;
   className?: string;
 }
@@ -32,6 +32,7 @@ export function TicketContactGroupField({
   valueName,
   onChange,
   loadOptions,
+  onOptionsLoaded,
   disabled,
   className,
 }: TicketContactGroupFieldProps): React.JSX.Element | null {
@@ -46,16 +47,20 @@ export function TicketContactGroupField({
     let cancelled = false;
     loadOptions(clientId, boardId ?? null)
       .then((groups) => {
-        if (!cancelled) setLoaded({ clientId, groups });
+        if (cancelled) return;
+        setLoaded({ clientId, groups });
+        onOptionsLoaded?.(clientId, groups);
       })
       .catch((error) => {
         console.error('[TicketContactGroupField] Failed to load contact groups:', error);
-        if (!cancelled) setLoaded({ clientId, groups: [] });
+        if (cancelled) return;
+        setLoaded({ clientId, groups: [] });
+        onOptionsLoaded?.(clientId, []);
       });
     return () => {
       cancelled = true;
     };
-  }, [clientId, boardId, loadOptions]);
+  }, [clientId, boardId, loadOptions, onOptionsLoaded]);
 
   // A board change keeps the previous counts on screen; another client's groups never are.
   const groups = useMemo(
@@ -64,43 +69,35 @@ export function TicketContactGroupField({
   );
   const selected = value ? groups.find((group) => group.group_id === value) : undefined;
 
-  const options = useMemo<SelectOption[]>(() => {
-    const list: SelectOption[] = [
-      { value: NO_GROUP_VALUE, label: t('contactGroup.none', 'None') },
-      ...groups.map((group) => ({
-        value: group.group_id,
-        label: t('contactGroup.optionWithCount', {
-          name: group.name,
-          count: group.member_count,
-          defaultValue_one: '{{name}} ({{count}} member)',
-          defaultValue: '{{name}} ({{count}} members)',
-        }),
-      })),
-    ];
-    if (value && !selected) {
-      list.push({ value, label: valueName || t('filters.unknownContactGroup', 'Unknown group') });
-    }
-    return list;
-  }, [groups, selected, t, value, valueName]);
+  const options = useMemo(
+    () => groups.map((group) => ({
+      group_id: group.group_id,
+      mailable_count: group.mailable_count,
+      label: t('contactGroup.optionWithCount', {
+        name: group.name,
+        count: group.member_count,
+        defaultValue_one: '{{name}} ({{count}} member)',
+        defaultValue: '{{name}} ({{count}} members)',
+      }),
+    })),
+    [groups, t],
+  );
 
-  if (!clientId || (groups.length === 0 && !value)) return null;
+  if (!clientId) return null;
 
   return (
-    <div className={className}>
-      <CustomSelect
-        id={id}
-        label={t('fields.contactGroup', 'Contact group')}
-        options={options}
-        value={value ?? NO_GROUP_VALUE}
-        onValueChange={(next) => onChange(next === NO_GROUP_VALUE ? null : next)}
-        disabled={disabled}
-        className="w-full"
-      />
-      {selected && selected.mailable_count === 0 ? (
-        <p id={`${id}-nobody-notified`} className="mt-1 text-xs text-[rgb(var(--color-text-500))]">
-          {t('contactGroup.nobodyNotified', 'Nobody will be notified')}
-        </p>
-      ) : null}
+    <ContactGroupSelect
+      id={id}
+      label={t('fields.contactGroup', 'Contact group')}
+      options={options}
+      value={value}
+      unknownLabel={valueName || t('filters.unknownContactGroup', 'Unknown group')}
+      noneLabel={t('contactGroup.none', 'None')}
+      nobodyNotifiedText={t('contactGroup.nobodyNotified', 'Nobody will be notified')}
+      onChange={onChange}
+      disabled={disabled}
+      className={className}
+    >
       {selected && selected.portal_blocked_count > 0 ? (
         <p id={`${id}-portal-blocked`} className="mt-1 text-xs text-[rgb(var(--color-text-500))]">
           {t('contactGroup.portalBlocked', {
@@ -110,7 +107,7 @@ export function TicketContactGroupField({
           })}
         </p>
       ) : null}
-    </div>
+    </ContactGroupSelect>
   );
 }
 

@@ -43,12 +43,12 @@ export function WarrantyCard({ id, assetId }: { id: string; assetId: string }) {
       title={t('warranty.card.title', { defaultValue: 'Warranty' })}
       icon={<ShieldCheck className="h-4 w-4" />}
     >
-      <div className="space-y-1.5 text-sm">
+      <div className="space-y-fact text-sm">
         <BentoLabelValue
           label={t('warranty.card.warrantyEnd', { defaultValue: 'Warranty ends' })}
           value={
             endLabel ? (
-              <span className="inline-flex items-center gap-2">
+              <span className="inline-flex items-center gap-toolbar">
                 <span>{endLabel}</span>
                 {expiry === 'expired' && (
                   <Badge id={`${id}-expiry-badge`} variant="error" size="sm">
@@ -75,8 +75,8 @@ export function WarrantyCard({ id, assetId }: { id: string; assetId: string }) {
         />
       </div>
 
-      <div className="mt-3 border-t border-[rgb(var(--color-border-100))] pt-3">
-        <div className="mb-1 text-xs font-medium uppercase tracking-wide text-[rgb(var(--color-text-500))]">
+      <div className="mt-block border-t border-[rgb(var(--color-border-100))] pt-block">
+        <div className="mb-label text-xs font-medium uppercase tracking-wide text-[rgb(var(--color-text-500))]">
           {t('warranty.card.claims', { defaultValue: 'Warranty claims' })}
         </div>
         {data.claims.length === 0 ? (
@@ -84,9 +84,9 @@ export function WarrantyCard({ id, assetId }: { id: string; assetId: string }) {
             {t('warranty.card.noClaims', { defaultValue: 'No warranty claims yet.' })}
           </BentoTileEmpty>
         ) : (
-          <ul id={`${id}-claims`} className="space-y-1">
+          <ul id={`${id}-claims`} className="space-y-fact">
             {data.claims.map((claim) => (
-              <li key={claim.rma_id} id={`${id}-claim-${claim.rma_id}`} className="flex items-center gap-2 text-sm">
+              <li key={claim.rma_id} id={`${id}-claim-${claim.rma_id}`} className="flex items-center gap-toolbar text-sm">
                 <Link
                   id={`${id}-claim-link-${claim.rma_id}`}
                   href={recordPath('rma', claim.rma_id)}
@@ -107,7 +107,7 @@ export function WarrantyCard({ id, assetId }: { id: string; assetId: string }) {
       </div>
 
       {(open || canStart) && (
-        <div className="mt-3 flex flex-wrap gap-2">
+        <div className="mt-block flex flex-wrap gap-toolbar">
           {open && (
             <Button asChild id={`${id}-open-rma`} variant="outline" size="sm">
               <Link href={recordPath('rma', open.rma_id)}>{t('warranty.card.openRma', { defaultValue: 'Open RMA' })}</Link>

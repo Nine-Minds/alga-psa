@@ -6,6 +6,12 @@ import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import EmailLogsClient from 'server/src/app/msp/email-logs/EmailLogsClient';
+import { EMAIL_LOG_START } from 'server/src/app/msp/email-logs/emailLogList';
+
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(window.location.search),
+}));
 
 vi.mock('@alga-psa/email/actions', () => ({
   getEmailLogs: vi.fn(),
@@ -17,7 +23,7 @@ vi.mock('@alga-psa/ui/components/Card', () => ({
 }));
 
 vi.mock('@alga-psa/ui/components/Input', () => ({
-  Input: (props: any) => <input {...props} />,
+  Input: ({ containerClassName, ...props }: any) => <input {...props} />,
 }));
 
 vi.mock('@alga-psa/ui/components/Button', () => ({
@@ -46,6 +52,14 @@ vi.mock('@alga-psa/ui/components/DatePicker', () => ({
       />
     );
   },
+}));
+
+vi.mock('@alga-psa/ui/components/CustomSelect', () => ({
+  default: ({ id, value, options, onValueChange }: any) => (
+    <select id={id} value={value ?? ''} onChange={(event) => onValueChange(event.target.value)}>
+      {options.map((option: any) => <option key={option.value} value={option.value}>{option.label}</option>)}
+    </select>
+  ),
 }));
 
 vi.mock('@alga-psa/ui/components/Dialog', () => ({
@@ -86,21 +100,23 @@ describe('EmailLogsClient', () => {
   afterEach(() => cleanup());
 
   beforeEach(() => {
+    window.history.replaceState(null, '', '/msp/email-logs');
     getEmailLogsMock.mockReset();
     getEmailLogsMock.mockResolvedValue({
       data: [],
-      total: 0,
+      total: 150,
       page: 1,
       pageSize: 50,
-      totalPages: 0,
+      totalPages: 3,
     } as any);
   });
 
   it('renders metrics cards', () => {
     render(
       <EmailLogsClient
+        title="Email logs"
         initialMetrics={{ total: 10, failed: 2, today: 3, failedRate: 0.2 }}
-        initialLogs={{ data: [], total: 0, page: 1, pageSize: 50, totalPages: 0 }}
+        initialLogs={{ rows: [], total: 0, query: EMAIL_LOG_START }}
       />
     );
 
@@ -119,8 +135,9 @@ describe('EmailLogsClient', () => {
 
     render(
       <EmailLogsClient
+        title="Email logs"
         initialMetrics={{ total: 0, failed: 0, today: 0, failedRate: 0 }}
-        initialLogs={{ data: [], total: 0, page: 1, pageSize: 50, totalPages: 0 }}
+        initialLogs={{ rows: [], total: 0, query: EMAIL_LOG_START }}
       />
     );
 
@@ -137,8 +154,9 @@ describe('EmailLogsClient', () => {
 
     render(
       <EmailLogsClient
+        title="Email logs"
         initialMetrics={{ total: 0, failed: 0, today: 0, failedRate: 0 }}
-        initialLogs={{ data: [], total: 150, page: 1, pageSize: 50, totalPages: 3 }}
+        initialLogs={{ rows: [], total: 150, query: EMAIL_LOG_START }}
       />
     );
 
@@ -155,6 +173,25 @@ describe('EmailLogsClient', () => {
     expect(getEmailLogsMock).toHaveBeenCalledTimes(1);
   });
 
+  it('opens with the filters of its address', async () => {
+    window.history.replaceState(null, '', '/msp/email-logs?search=alice&status=failed&page=2');
+    render(
+      <EmailLogsClient
+        title="Email logs"
+        initialMetrics={{ total: 0, failed: 0, today: 0, failedRate: 0 }}
+        initialLogs={{ rows: [], total: 150, query: EMAIL_LOG_START }}
+      />
+    );
+
+    // The rows of the server were loaded for another query, so the list loads its own.
+    await waitFor(() => expect(getEmailLogsMock).toHaveBeenLastCalledWith(expect.objectContaining({
+      recipientEmail: 'alice',
+      status: 'failed',
+      page: 2,
+    })));
+    expect((screen.getByPlaceholderText('emailLogs.filters.recipientPlaceholder') as HTMLInputElement).value).toBe('alice');
+  });
+
   it('ignores a stale page response that resolves after the latest request', async () => {
     let resolvePage2: (value: any) => void = () => undefined;
     let resolvePage3: (value: any) => void = () => undefined;
@@ -169,8 +206,9 @@ describe('EmailLogsClient', () => {
 
     render(
       <EmailLogsClient
+        title="Email logs"
         initialMetrics={{ total: 0, failed: 0, today: 0, failedRate: 0 }}
-        initialLogs={{ data: [], total: 150, page: 1, pageSize: 50, totalPages: 3 }}
+        initialLogs={{ rows: [], total: 150, query: EMAIL_LOG_START }}
       />
     );
 
@@ -229,8 +267,9 @@ describe('EmailLogsClient', () => {
 
     render(
       <EmailLogsClient
+        title="Email logs"
         initialMetrics={{ total: 0, failed: 0, today: 0, failedRate: 0 }}
-        initialLogs={{ data: [], total: 0, page: 1, pageSize: 50, totalPages: 0 }}
+        initialLogs={{ rows: [], total: 0, query: EMAIL_LOG_START }}
       />
     );
 
@@ -270,8 +309,9 @@ describe('EmailLogsClient', () => {
 
     render(
       <EmailLogsClient
+        title="Email logs"
         initialMetrics={{ total: 0, failed: 0, today: 0, failedRate: 0 }}
-        initialLogs={{ data: [], total: 0, page: 1, pageSize: 50, totalPages: 0 }}
+        initialLogs={{ rows: [], total: 0, query: EMAIL_LOG_START }}
       />
     );
 
@@ -312,12 +352,13 @@ describe('EmailLogsClient', () => {
 
     render(
       <EmailLogsClient
+        title="Email logs"
         initialMetrics={{ total: 0, failed: 0, today: 0, failedRate: 0 }}
-        initialLogs={{ data: [], total: 0, page: 1, pageSize: 50, totalPages: 0 }}
+        initialLogs={{ rows: [], total: 0, query: EMAIL_LOG_START }}
       />
     );
 
-    fireEvent.change(screen.getByPlaceholderText('emailLogs.filters.ticketPlaceholder'), { target: { value: '123' } });
+    fireEvent.change(screen.getByPlaceholderText('emailLogs.filters.ticket'), { target: { value: '123' } });
 
     await waitFor(() => {
       const lastCall = getEmailLogsMock.mock.calls.at(-1)?.[0] as any;
@@ -357,13 +398,12 @@ describe('EmailLogsClient', () => {
 
     render(
       <EmailLogsClient
+        title="Email logs"
         initialMetrics={{ total: 1, failed: 0, today: 1, failedRate: 0 }}
         initialLogs={{
           total: 1,
-          page: 1,
-          pageSize: 50,
-          totalPages: 1,
-          data: [
+          query: EMAIL_LOG_START,
+          rows: [
             {
               id: 1,
               sent_at: '2026-01-01T00:00:00Z',

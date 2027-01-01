@@ -44,13 +44,10 @@
     "all": "All lifecycle stages"
   },
   "clientsPage": {
-    "filterByLifecycle": "Filter by lifecycle",
-    "lifecycleFilterLabel": "Lifecycle filter",
     "title": "Clients page",
     "description": "Main clients management page with search, filters, and client grid/list view",
     "searchPlaceholder": "Search clients, notes, documents, and interactions",
-    "createClient": "Create client",
-    "createClientShort": "+ Create client",
+    "newClient": "New client",
     "allClients": "All clients",
     "activeClients": "Active clients",
     "inactiveClients": "Inactive clients",
@@ -59,8 +56,6 @@
     "individuals": "Individuals",
     "filterByStatus": "Filter by status",
     "filterByType": "Filter by type",
-    "statusFilterLabel": "Status filter",
-    "clientTypeFilterLabel": "Client type filter",
     "cardsView": "Cards",
     "tableView": "Table",
     "loadingClients": "Loading clients...",
@@ -70,7 +65,6 @@
     "deleteSelectedClients": "Delete selected clients",
     "markAsInactive": "Mark as inactive",
     "markShort": "Mark",
-    "reset": "Reset",
     "deleteResults": "Delete results",
     "associatedRecords": "Associated records",
     "deleteBlockedSingle": "Unable to delete this client due to the following associated records:",
@@ -273,6 +267,10 @@
       "memberAdded": "Contact added to the group",
       "memberRemoved": "Contact removed from the group",
       "memberFailed": "Failed to change the group’s members",
+      "defaultLabel": "Default group for new tickets: {{name}}",
+      "defaultTooltip": "Default group for new tickets: new tickets of this client are shared with this group. Its members get the ticket emails and can open the tickets in the portal.",
+      "defaultSaved": "Default contact group updated",
+      "defaultFailed": "Failed to save the default contact group",
       "deleteTitle": "Delete “{{name}}”?",
       "deleteUnused": "Nothing uses this group.",
       "deleteMembers_one": "{{count}} contact is removed from the group:",
@@ -287,12 +285,14 @@
       "deleteTickets_few": "The group is removed from {{count}} tickets.",
       "deleteTickets_many": "The group is removed from {{count}} tickets.",
       "deleteTickets_other": "The group is removed from {{count}} tickets.",
+      "deleteDefault": "This is the client’s default group. New tickets are then no longer shared with a group automatically.",
       "deletePortalNote": "Members that no other group limits see all of this client’s tickets, devices and projects in the client portal.",
       "deleteSharedRequestsNote": "Members no longer see each other’s service requests, unless another group shares them.",
       "deleteAllRequestsNote": "Members then see only their own service requests and those of their reports, unless another group shares more.",
       "deleteForms": "The group is removed from these service request forms:",
       "deleteFormNobody": "{{name}} (no longer offered to anyone)",
       "create": "Create group",
+      "add": "Add group",
       "edit": "Edit",
       "delete": "Delete",
       "save": "Save group",
@@ -336,6 +336,18 @@
       "serviceRequestSummary": "Service requests: {{serviceRequests}}",
       "serviceRequestSummaryClient": "Entire company",
       "serviceRequestSummaryContact": "Own and reports"
+    },
+    "defaultContactGroup": {
+      "label": "Default contact group",
+      "help": "New tickets of this client are shared with this group. Its members get the ticket emails and can open the tickets in the portal.",
+      "none": "None",
+      "option_one": "{{name}} ({{count}} member)",
+      "option_few": "{{name}} ({{count}} members)",
+      "option_many": "{{name}} ({{count}} members)",
+      "option_other": "{{name}} ({{count}} members)",
+      "nobodyNotified": "Nobody will be notified",
+      "empty": "This client has no contact groups yet.",
+      "openGroups": "Open contact groups"
     },
     "assets": "Assets",
     "documents": "Documents",
@@ -604,7 +616,7 @@
       "unset": "not set"
     },
     "service": {
-      "newTicket": "New ticket",
+      "newTicket": "Add ticket",
       "none": "No open tickets.",
       "oldest": "oldest open",
       "open": "open tickets",
@@ -727,7 +739,6 @@
     "title": "Client locations manager",
     "listTitle": "Locations",
     "addLocation": "Add location",
-    "addNewLocation": "Add new location",
     "editLocation": "Edit location",
     "deleteLocation": "Delete location",
     "emptyTitle": "No locations yet",
@@ -904,6 +915,12 @@
     "reviewing": "Checking impact...",
     "confirmSave": "Confirm & save",
     "reviewChanges": "Review changes",
+    "profileCycles": {
+      "default": "The default billing profile bills on its own cycle ({{cycle}}). This schedule applies to billing profiles without their own cycle.",
+      "separate": "Charges on the invoice of billing profile \"{{name}}\" follow that profile's cycle ({{cycle}}).",
+      "others": "Other recurring charges invoice on this schedule.",
+      "contractAnniversary": "Contract-anniversary charges bill on their own dates."
+    },
     "impact": {
       "title": "Review before you apply",
       "periods": "{{count}} upcoming charge period(s) across {{lines}} contract line(s) will be rebuilt to match the new schedule.",
@@ -942,7 +959,7 @@
     "addError": "Failed to add contract to client",
     "deactivateError": "Failed to deactivate contract",
     "updateError": "Failed to update contract",
-    "createContract": "Create contract",
+    "createContract": "Add contract",
     "quickAdd": "Quick add",
     "billingProfile": "Billing profile",
     "billingProfileUnassigned": "Not assigned",
@@ -971,10 +988,8 @@
     "endDateAfterStart": "End date must be after start date",
     "endDateRequired": "End date is required when not ongoing",
     "noticePeriodInvalid": "Notice period days must be a non-negative whole number",
-    "noticePeriodPlaceholder": "e.g., 30",
     "renewalMode": "Renewal mode",
     "renewalTermInvalid": "Renewal term months must be a positive whole number for auto-renew contracts",
-    "renewalTermPlaceholder": "e.g., 12",
     "startDate": "Start date",
     "startDateRequired": "Start date is required",
     "updateAssignment": "Update assignment",
@@ -1244,7 +1259,7 @@
   "clientTaxRates": {
     "title": "Default client tax rate",
     "assignDefaultRate": "Assign default rate",
-    "createNewRate": "Create new tax rate",
+    "createNewRate": "New tax rate",
     "selectAssign": "Select tax rate to assign",
     "selectChange": "Select new default rate",
     "description": "Description:",
@@ -1432,7 +1447,6 @@
   },
   "contractLines": {
     "title": "Contract lines",
-    "addNewPlan": "Add new plan",
     "plan": "Plan",
     "category": "Category",
     "startDate": "Start date",
@@ -1450,7 +1464,7 @@
   },
   "serviceCatalog": {
     "title": "Service catalog",
-    "addNewService": "Add new service",
+    "addNewService": "New service",
     "serviceName": "Service name",
     "category": "Category",
     "defaultRate": "Default rate",
@@ -1481,7 +1495,6 @@
     "loadingRegions": "Loading regions...",
     "loadTaxRegionsError": "Failed to load tax regions.",
     "percentageLabel": "Percentage (%) *",
-    "percentagePlaceholder": "e.g., 8.25 *",
     "regionLabel": "Tax region *",
     "selectRegion": "Select tax region *",
     "startDateLabel": "Start date *",
@@ -1550,12 +1563,17 @@
     "loadErrorDescription": "Could not load notes. Please try again."
   },
   "clientAutopay": {
+    "readDenied": "You do not have permission to read auto-pay settings.",
+    "loadError": "Could not load auto-pay settings. Please try again.",
+    "updateError": "Could not update auto-pay settings. Please try again.",
     "setupLinkTitle": "Card setup link",
     "setupLinkFallback": "Copy this link to share it with your client.",
     "unknownUser": "Unknown user",
     "changeCard": "Use this card for auto-pay",
     "title": "Auto-pay · {{profile}}",
     "active": "Enabled",
+    "notCollecting": "Auto-pay is not collecting: {{method}} needs new authorization. The client must add it again in the client portal and choose it for auto-pay.",
+    "notCollectingCard": "Auto-pay is not collecting: {{method}} can't be charged. The client must add this card again or use another one in the client portal, then choose it for auto-pay.",
     "authorization": "Authorized by {{user}} on {{date}} ({{source}})",
     "attestation": "Client has authorized recurring charges",
     "enable": "Enable auto-pay",
@@ -1572,6 +1590,7 @@
       "msp": "MSP"
     },
     "attemptStatus": {
+      "returned": "Bank debit returned",
       "scheduled": "Scheduled",
       "processing": "Processing",
       "succeeded": "Succeeded",
@@ -1581,7 +1600,10 @@
     },
     "cardStatus": {
       "active": "Active"
-    }
+    },
+    "noticeReview": "Verify the email delivery in your provider log before resending",
+    "bankAccount": "US bank account",
+    "changeBankAccount": "Use this bank account for auto-pay"
   },
   "actions": {
     "cancel": "Cancel",
@@ -1726,10 +1748,12 @@
         "cancelled": "Cancelled",
         "failed": "Recording unavailable",
         "recordingPending": "Recording pending"
-      }
+      },
+      "transcriptAccessDisabled": "Transcripts are turned off in Microsoft Teams. Ask your Teams administrator to turn them on.",
+      "transcriptPermissionDenied": "Microsoft denied access to the transcript. Ask your Teams administrator to check the permissions."
     },
     "quickAdd": {
-      "clientRequired": "Select a client for this interaction",
+      "clientRequired": "Select a client.",
       "contactPlaceholder": "Select contact",
       "selectClientFirst": "Select client first",
       "teams": {
@@ -1759,7 +1783,7 @@
         "checkingCapability": "Checking Teams meeting availability...",
         "createFailed": "Failed to create Teams meeting",
         "createToggle": "Create Teams meeting",
-        "endRequired": "End time is required to create a Teams meeting",
+        "endRequired": "Enter an end time. A Teams meeting needs one.",
         "invitesDisabled": "Email invites are turned off in Teams integration settings — attendees will not be notified by Microsoft.",
         "invitesSummary": "Microsoft will email calendar invites to: {{recipients}}.",
         "invitesSummaryYou": "you (creator)",
@@ -1770,7 +1794,7 @@
           "not_configured": "The Teams integration has not been configured."
         },
         "scheduleSummary": "A schedule entry will be added to your AlgaPSA calendar.",
-        "startRequired": "Start time is required to create a Teams meeting",
+        "startRequired": "Enter a start time. A Teams meeting needs one.",
         "unavailable": "Teams meeting creation is not available for this tenant."
       },
       "loadFailed": "Interaction options could not be loaded. Please try again.",
@@ -1787,24 +1811,16 @@
         "placeholder": "Select user"
       },
       "endBeforeStart": "End time must be on or after the start time.",
-      "endBeforeStartShort": "End time must be on or after the start time",
       "rangeTooLong": "Interactions can't be longer than 24 hours.",
       "reflectionLabel": "Quick add interaction",
-      "validationIntro": "Please fix the following errors:",
-      "typeRequired": "Please select an interaction type",
-      "titleRequired": "Title is required",
+      "typeRequired": "Select an interaction type.",
+      "titleRequired": "Enter a title.",
       "loadingEditor": "Loading editor...",
       "dialog": {
-        "createTitle": "Add new interaction",
+        "createTitle": "New interaction",
         "editTitle": "Edit interaction"
       },
       "actions": {
-        "cancel": "Cancel",
-        "cancelHelper": "Cancel creating/editing this interaction",
-        "save": "Save interaction",
-        "saveHelper": "Create this new interaction",
-        "update": "Update interaction",
-        "updateHelper": "Save changes to this interaction",
         "close": "Close dialog",
         "closeHelper": "Close the interaction dialog"
       },
@@ -1816,9 +1832,9 @@
         },
         "title": {
           "label": "Interaction title",
-          "helper": "Enter a descriptive title for this interaction",
-          "placeholder": "Title"
+          "helper": "Enter a descriptive title for this interaction"
         },
+        "titleShort": "Title",
         "notes": {
           "label": "Interaction notes",
           "helper": "Add detailed notes about this interaction"
@@ -1871,12 +1887,9 @@
     },
     "feed": {
       "addInteraction": "Add interaction",
+      "newInteraction": "New interaction",
       "allTypes": "All types",
-      "applyFilters": "Apply filters",
       "endDate": "End date",
-      "filter": "Filters",
-      "filterDialogTitle": "Filter interactions",
-      "reset": "Reset",
       "searchPlaceholder": "Search interactions",
       "startDate": "Start date",
       "title": "Interactions",
@@ -1885,7 +1898,6 @@
       "typesLoadFailed": "Interaction types could not be loaded. Please try again."
     },
     "overall": {
-      "allContacts": "All contacts",
       "allStatuses": "All statuses",
       "allUsers": "All users",
       "columns": {
@@ -1906,15 +1918,9 @@
       "openUser": "Open user {{name}}",
       "byUser": "By {{name}}",
       "collapse": "Collapse recent interactions",
-      "contactsFromClient": "Contacts from selected client",
-      "endTime": "End time",
       "endTimeLabel": "Interaction end time",
-      "endTimePlaceholder": "Filter until this end time",
       "expand": "Expand recent interactions",
-      "startTime": "Start time",
       "startTimeLabel": "Interaction start time",
-      "startTimePlaceholder": "Filter from this start time",
-      "statusPlaceholder": "Status",
       "title": "Recent interactions",
       "statusesLoadFailed": "Interaction statuses could not be loaded. Please try again."
     },
@@ -2012,7 +2018,6 @@
       },
       "drawerLoadError": "Unable to load asset details right now. Please try again.",
       "expiredSuffix": "(Expired)",
-      "filterByType": "Filter by type",
       "inventory": {
         "subtitle": "Manage and track all client assets",
         "title": "Assets"
@@ -2039,7 +2044,6 @@
         "totalAssets": "Total assets",
         "upcomingMaintenance": "Upcoming maintenance"
       },
-      "typePlaceholder": "All asset types...",
       "types": {
         "all": "All asset types",
         "mobileDevice": "Mobile device",
@@ -2056,6 +2060,7 @@
       },
       "groups": {
         "newGroup": "New group",
+        "addGroup": "Add group",
         "drawerTitle": "Asset group",
         "name": "Name",
         "kind": "Kind",
@@ -2076,12 +2081,7 @@
     "tickets": {
       "addTicket": "Add ticket",
       "filters": {
-        "allAssignees": "All assignees",
-        "allPriorities": "All priorities",
-        "categoryPlaceholder": "All categories",
-        "reset": "Reset",
-        "searchPlaceholder": "Search tickets...",
-        "statusPlaceholder": "Select status"
+        "searchPlaceholder": "Search tickets..."
       },
       "loadMore": {
         "label": "Load more tickets",
@@ -2159,6 +2159,7 @@
     "emptyWarning": "Select at least one segment, or turn the restriction off to show all of them."
   },
   "clientBillingProfileSettings": {
+    "cardLoadError": "Could not load the saved card.",
     "saved": "Billing profile settings saved",
     "inherited": "Inherited: {{value}}",
     "notSet": "Not set",
@@ -2181,17 +2182,25 @@
     "cardOnFileLabel": "Saved card on file",
     "cardOnFileHint": "Saved cards are managed by the client in the client portal.",
     "noCardOnFile": "No card on file",
+    "cardOnFileStopped": "This card can't be charged. The client must add this card again or use another one in the client portal.",
     "cardType": {
       "card": "Card",
       "bankAccount": "Bank account"
     },
     "cardExpiry": ", exp {{month}}/{{year}}",
     "legacyPaymentTerms": "\"{{value}}\" is not a recognized payment term and was never applied. Saving clears it.",
+    "billingCycleHint": "Contract lines invoiced on this profile charge their rate once per cycle. Takes effect when the profile bills separately or is the default.",
+    "legacyBillingCycle": "\"{{value}}\" is not a recognized billing cycle and was never applied. Saving clears it.",
     "cardOnFile": "{{type}} ending in {{last4}}{{expiry}}",
     "tenantDefaultValue": "Tenant default: {{value}}",
     "usingClientCopyList": "Using the client's list. Add someone here to use a separate list for this profile.",
     "noInvoiceCopies": "Do not send copies for this profile",
-    "noInvoiceCopiesHint": "Invoices on this profile go only to their main recipient. Saving clears the list for this profile."
+    "noInvoiceCopiesHint": "Invoices on this profile go only to their main recipient. Saving clears the list for this profile.",
+    "cadenceImpact": {
+      "lines": "{{count}} contract line(s) will change their billing cycle from {{previousCycle}} to {{cycle}}.",
+      "perPeriodRates": "{{count}} of them charge a rate per period. Their rate does not scale: each will now bill its full amount every {{cycle}} period.",
+      "shortFirstPeriod": "{{count}} contract line(s) get a shorter first period at the full rate. The first one is {{start}} – {{end}}."
+    }
   },
   "invoiceCopyRecipients": {
     "label": "Also send invoices to",
@@ -2251,14 +2260,12 @@
     "creditSwitch": "Prepaid credit alerts",
     "creditSwitchHelp": "Alert when available prepaid credit drops below the configured threshold",
     "creditThreshold": "Credit threshold",
-    "creditThresholdPlaceholder": "e.g. 500.00",
     "creditThresholdHelp": "Remaining prepaid credit that triggers an alert",
     "creditCurrency": "Currency",
     "creditAmountError": "Enter a positive credit threshold",
     "bucketSwitch": "Bucket usage alerts",
     "bucketSwitchHelp": "Alert when a prepaid hour bucket reaches the configured consumption",
     "bucketPercent": "Consumption threshold (%)",
-    "bucketPercentPlaceholder": "e.g. 80",
     "bucketPercentHelp": "Percentage of bucket capacity that triggers an alert",
     "percentRangeError": "Enter a whole number from 1 to 100",
     "notifyClient": "Also email the client billing recipient",
@@ -2399,7 +2406,12 @@
       "selectionNotThisClient": "One of the selected billing profiles does not belong to this client.",
       "ignoredPaymentTerm": "Ignored unknown payment term “{{value}}”.",
       "invalidPaymentTerms": "Choose one of the listed payment terms.",
-      "invalidPaymentMethod": "Choose one of the listed payment methods."
+      "invalidPaymentMethod": "Choose one of the listed payment methods.",
+      "invalidBillToLocation": "The bill-to location does not belong to this client.",
+      "invalidBillingContact": "The billing contact does not belong to this client.",
+      "invalidInvoiceTemplate": "That invoice template does not exist.",
+      "defaultCannotBeUnset": "A client must always have a default billing profile. Make another profile the default instead.",
+      "invalidBillingCycle": "Choose one of the listed billing cycles."
     },
     "clientMerge": {
       "blocked": "This merge cannot be completed.",
@@ -2470,7 +2482,7 @@
     "seesTicketsColumn": "Sees profile tickets",
     "noContacts": "This client has no contacts.",
     "noProfile": "No profile",
-    "contractsDescription": "Moving a contract with its original dates changes no billing period. A cutover ends the contract on the old client and starts a copy on the destination from the date you choose.",
+    "contractsDescription": "A cutover ends the contract on the old client and starts a copy on the destination from the date you choose. Billing periods stay as they are unless a contract line changes its billing cycle, which is shown here.",
     "noContracts": "This client has no contracts.",
     "unnamedContract": "Contract",
     "openEnded": "open-ended",

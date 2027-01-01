@@ -110,3 +110,30 @@ it.each(['ce', 'ee'])('publishes the supported team hierarchy contract in %s', (
     expect(detail[method].responses).toHaveProperty('501');
   }
 });
+
+it.each(['ce', 'ee'])('publishes the time sheet write contract in %s', (edition) => {
+  const spec = JSON.parse(fs.readFileSync(
+    path.join(repoRoot, 'sdk/docs/openapi', `alga-openapi.${edition}.json`), 'utf8',
+  ));
+  const { schemas } = spec.components;
+  const { post } = spec.paths['/api/v1/time-sheets'];
+  const { put } = spec.paths['/api/v1/time-sheets/{id}'];
+
+  expect(post.requestBody.content['application/json'].schema.$ref)
+    .toBe('#/components/schemas/WorkV1CreateTimeSheetBody');
+  expect(schemas.WorkV1CreateTimeSheetBody).toMatchObject({ required: ['period_id'] });
+  expect(schemas.WorkV1CreateTimeSheetBody.properties).not.toHaveProperty('notes');
+  expect(schemas.WorkV1CreateTimeSheetBody.properties).not.toHaveProperty('status');
+  expect(post.responses).not.toHaveProperty('200');
+  expect(post.responses['201'].content['application/json'].schema.$ref)
+    .toBe('#/components/schemas/WorkV1TimeSheetWithDetailsResponse');
+  expect(schemas.WorkV1TimeSheetWithDetailsResponse.properties.data.properties.notes.type).toBe('array');
+
+  expect(put.requestBody.content['application/json'].schema.$ref)
+    .toBe('#/components/schemas/WorkV1UpdateTimeSheetBody');
+  expect(schemas.WorkV1UpdateTimeSheetBody.properties).toHaveProperty('approval_status');
+  expect(schemas.WorkV1UpdateTimeSheetBody.properties).not.toHaveProperty('notes');
+  expect(put.responses['200'].content['application/json'].schema.$ref)
+    .toBe('#/components/schemas/WorkV1TimeSheetResponse');
+  expect(schemas.WorkV1TimeSheetResponse.properties.data.properties).not.toHaveProperty('notes');
+});

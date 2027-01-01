@@ -122,6 +122,25 @@ describe('the screens of a full tenant import', () => {
     await waitFor(() => expect(actions.startTenantImport).toHaveBeenCalledWith('job', { fingerprint: 'print', acceptGaps: true, acceptReplacements: true }));
   });
 
+  it('says which products and supplier offers here lose their marketplace pricing, and asks for consent to it', async () => {
+    const offer = { entity: 'marketplace_supplier_offers' as const, id: 'o', name: 'Seat here', packageRecordId: 'q', incoming: 'Seat, monthly' };
+    const product = { entity: 'services' as const, id: 'a', name: 'Seat', packageRecordId: 'p', incoming: 'Business seat', code: 'sku' as const, value: 'SEAT-1' };
+    await show('review', { review: review({ gaps: [], replaces: { records: [{ ...product, pricing: true }, { ...product, id: 'b', name: 'Cable' }, offer], codes: [] } }) });
+    expect(said()).toContain('Products: 2.');
+    expect(said()).toMatch(/marketplace pricing of the package: 1\. Their own pricing rules are switched off and their own supplier offers unlinked\.Seat(?!”)/);
+    expect(said()).toContain('To keep a record as it is');
+    cleanup();
+
+    // An offer can be here without its product.
+    await show('review', { review: review({ gaps: [], replaces: { records: [offer], codes: [] } }) });
+    expect(said()).toContain('Marketplace supplier offers: 1. The package has the same ones, so these take over its values, product and costs. Other costs entered here no longer count.');
+    expect(said()).toContain('“Seat here” becomes “Seat, monthly”');
+    expect(said()).not.toMatch(/marketplace pricing of the package|To keep a record as it is/);
+    expect(button('tenant-import-start-button')!.disabled).toBe(true);
+    fireEvent.click(document.getElementById('tenant-import-replace-checkbox')!);
+    expect(button('tenant-import-start-button')!.disabled).toBe(false);
+  });
+
   it('asks again when the list changed after it was agreed to', async () => {
     const replaces = { records: [{ entity: 'suppliers' as const, id: 'v', name: 'acme', packageRecordId: 'p', incoming: 'Acme' }], codes: [] };
     const view = { started: null, held: false, stop: null, canManage: true, report: null, confirmed: null };
@@ -262,6 +281,33 @@ describe('the screens of a full tenant import', () => {
     cleanup();
     await show('confirm', { review: review(), report, held: true }, { state: 'completed' });
     expect(said()).not.toContain('Contract templates and presets');
+  });
+
+  it('counts marketplace pricing rules, and names what the switched-off ones wait for', async () => {
+    const marketplacePricing = { policies: { active: 2, archived: 1 }, assignments: { on: 3, held: 1 }, quantityLinks: { on: 0, held: 4 }, waitsFor: { count: 3, names: ['Backup, yearly (example_provider)', 'Seats (example_provider)'] },
+      calculations: 1200, publications: 7, invoices: 5, disagreements: 2 };
+    await show('confirm', { review: review(), report: { ...report, marketplacePricing }, held: true }, { state: 'completed' });
+    for (const text of ['Marketplace pricing', 'Pricing policies: 2 active, 1 archived.', 'Pricing rules of products and contracts: 3 active, 1 waiting for a provider.', 'Quantity links of contracts: 0 active, 4 waiting for a provider.',
+      'they need its offers or subscriptions: Backup, yearly (example_provider), Seats (example_provider), …. After you connect the provider here, set the offer or subscription again',
+      'Price calculations: 1,200. Published prices: 7. Invoices with their costs and margins: 5.', 'contradicted each other in the exported workspace: 2.']) expect(said()).toContain(text);
+    cleanup();
+    const none = { on: 0, held: 0 };
+    await show('confirm', { review: review(), report: { ...report, marketplacePricing: { ...marketplacePricing, assignments: none, quantityLinks: none, waitsFor: { count: 0, names: [] }, calculations: 0, publications: 0, invoices: 0, disagreements: 0 } }, held: true }, { state: 'completed' });
+    expect(said()).toContain('Pricing policies: 2 active, 1 archived.');
+    expect(said()).not.toMatch(/waiting for a provider|Rules that wait|Price calculations|contradicted each other/);
+    cleanup();
+    await show('confirm', { review: review(), report, held: true }, { state: 'completed' });
+    expect(said()).not.toContain('Marketplace pricing');
+  });
+
+  it('names a product and a supplier offer whose own pricing gave way, each once', async () => {
+    const adjustments = { PRODUCT_PRICING_REPLACED: ['Backup', 'Backup'], OFFER_COSTS_REPLACED: ['Mail archive'] };
+    await show('partial', { review: review(), report: { ...report, adjustments } });
+    expect(said()).toContain('own supplier offers unlinked: Backup.');
+    expect(said()).toContain('Other costs entered here no longer count: Mail archive.');
+    cleanup();
+    await show('partial', { review: review(), report });
+    expect(said()).not.toMatch(/offers unlinked|no longer count/);
   });
 
   it('shows hours, usage and discounts of contracts, and says when bucket periods were off at the source', async () => {

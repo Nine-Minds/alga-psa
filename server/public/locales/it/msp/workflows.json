@@ -37,25 +37,17 @@
     },
     "summary": {
       "total": "Totale",
-      "activeWorkflows": "Workflow attivi",
       "runCount": "{{count}} esecuzioni"
     },
     "filters": {
-      "all": "Tutti",
       "allWorkflows": "Tutti i workflow",
-      "searchLabel": "ID esecuzione o chiave di correlazione",
       "searchPlaceholder": "Cerca per ID esecuzione o chiave di correlazione",
       "statusLabel": "Stato",
       "workflowLabel": "Workflow",
       "versionLabel": "Versione del workflow",
-      "versionPlaceholder": "Qualsiasi versione",
-      "fromLabel": "Da",
-      "toLabel": "A",
       "sortLabel": "Ordina"
     },
     "actions": {
-      "applyFilters": "Applica filtri",
-      "reset": "Reimposta",
       "viewLatestRun": "Visualizza ultima esecuzione",
       "runNow": "Esegui ora",
       "exportCsv": "Esporta CSV",
@@ -159,8 +151,6 @@
       "replay": "Ripeti",
       "close": "Chiudi",
       "view": "Visualizza",
-      "apply": "Applica",
-      "reset": "Reimposta",
       "exportCsv": "Esporta CSV",
       "loadMore": "Carica altri",
       "exportAuditCsv": "Esporta audit CSV"
@@ -253,7 +243,6 @@
     "logs": {
       "title": "Log di esecuzione",
       "description": "Eventi di log operativi per questa esecuzione.",
-      "searchLabel": "Cerca",
       "searchPlaceholder": "Cerca messaggio di log",
       "levelLabel": "Livello",
       "empty": "Nessuna voce di log trovata.",
@@ -560,15 +549,10 @@
       "eventNameLabel": "Nome evento",
       "eventNamePlaceholder": "Nome evento…",
       "correlationKeyLabel": "Chiave di correlazione",
-      "correlationKeyPlaceholder": "Chiave di correlazione…",
-      "statusLabel": "Stato",
-      "fromLabel": "Da",
-      "toLabel": "A",
-      "datePlaceholder": "Qualsiasi data"
+      "statusLabel": "Stato"
     },
     "actions": {
       "applyFilters": "Applica filtri",
-      "reset": "Reimposta",
       "exportCsv": "Esporta CSV",
       "exportJson": "Esporta JSON",
       "close": "Chiudi",
@@ -694,11 +678,9 @@
   "designer": {
     "page": {
       "controlPanelTitle": "Pannello di controllo dei workflow",
-      "controlPanelDescription": "Gestisci pianificazioni, esecuzioni, eventi e il catalogo degli eventi.",
       "designerTitle": "Designer dei workflow",
       "designerDescription": "Crea e mantieni le automazioni dei workflow.",
-      "editorTitle": "Editor dei workflow",
-      "editorDescription": "Scegli un workflow da modificare o creane uno nuovo."
+      "editorTitle": "Editor dei workflow"
     },
     "controlPanel": {
       "tabs": {
@@ -709,17 +691,14 @@
         "deadLetter": "Dead letter"
       },
       "quota": {
-        "consumedLabel": "Consumate",
         "consumedUnit": "consumate",
         "loading": "Caricamento...",
         "planLimit": "Limite {{limit}}",
-        "remainingLabel": "Rimanenti",
         "remainingUnit": "rimanenti",
         "resetsOn": "Si azzera il {{date}}",
         "title": "Azioni del workflow",
         "unavailable": "Non disponibile",
         "unlimitedPlan": "Piano illimitato",
-        "unlimitedRemaining": "Illimitate",
         "unlimited": "Illimitato"
       }
     },
@@ -1484,7 +1463,6 @@
       "modeLabel": "Modalità:",
       "modePinned": "Bloccato",
       "modeInferred": "Dedotto",
-      "close": "Chiudi",
       "loadingSchema": "Caricamento dello schema…",
       "publishedContractSchema": "Schema del contratto pubblicato",
       "publishedSnapshot": "Snapshot dello schema pubblicato.",
@@ -1574,11 +1552,9 @@
       "selectValue": "Seleziona un valore",
       "booleanTrue": "vero",
       "booleanFalse": "falso",
-      "numberPlaceholder": "Numero",
       "textPlaceholder": "Valore",
       "removeValue": "Rimuovi valore",
       "addValue": "Aggiungi valore",
-      "builderUnavailable": "Il builder può mostrare solo condizioni formate da un elenco di controlli sui campi uniti tutti da “e” oppure tutti da “o”.",
       "modes": {
         "builder": "Visuale",
         "expression": "Espressione"
@@ -1680,7 +1656,8 @@
         "issueRoot": "(contenuto)",
         "openEvent": "Apri evento",
         "loadError": "Impossibile caricare gli eventi saltati.",
-        "empty": "Nessun evento saltato in questo periodo."
+        "empty": "Nessun evento saltato in questo periodo.",
+        "groupLabel": "Tipo"
       }
     },
     "waitFilterOperators": {
@@ -3298,9 +3275,7 @@
       "entityName": "pianificazione"
     },
     "heading": {
-      "reflectionLabel": "Pianificazioni di workflow",
-      "title": "Pianificazioni",
-      "description": "Gestisci le pianificazioni di workflow riutilizzabili e i relativi payload salvati."
+      "reflectionLabel": "Pianificazioni di workflow"
     },
     "actions": {
       "new": "Nuova pianificazione",
@@ -3664,7 +3639,6 @@
       "actions": {
         "eventCatalog": "Catalogo eventi",
         "newWorkflow": "Nuovo workflow",
-        "createFirst": "Crea il tuo primo workflow",
         "retry": "Riprova",
         "resetFilters": "Reimposta"
       },
@@ -3789,10 +3763,9 @@
           "categoryName": "Categoria · Nome",
           "mostActive": "Più attivi (7 g)"
         },
-        "apply": "Applica",
-        "clear": "Cancella",
         "viewGrid": "Vista a griglia",
-        "viewList": "Vista a elenco"
+        "viewList": "Vista a elenco",
+        "category": "Categoria"
       },
       "card": {
         "workflowsCount": "{{count}} workflow",
@@ -3978,7 +3951,6 @@
         }
       },
       "toasts": {
-        "loadEventsFailed": "Impossibile caricare gli eventi",
         "workflowCreated": "Workflow creato",
         "createWorkflowFailed": "Impossibile creare il workflow",
         "detachConfirm": "Scollegare questo workflow dall'evento? Questa operazione pubblica una nuova versione senza il trigger.",

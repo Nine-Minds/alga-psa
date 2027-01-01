@@ -77,6 +77,8 @@ export const ticketExternalLinkEventPayloadSchema = TicketDomainEventPayloadSche
   system: z.string().min(1),
   externalId: z.string().min(1),
   externalParentId: z.string().nullable().optional(),
+  realm: z.string().nullable().optional()
+    .describe('Site the external record belongs to (for example a repository); part of its identity'),
   relationship: z.enum(['origin', 'mirror', 'reference']),
   userId: userIdSchema.optional(),
 }).describe('Payload for ticket external link events (ADDED/UPDATED/REMOVED)');
@@ -402,6 +404,19 @@ export const ticketCommentAddedEventPayloadSchema = TicketDomainEventPayloadSche
 }).describe('Payload for TICKET_COMMENT_ADDED');
 
 export type TicketCommentAddedEventPayload = z.infer<typeof ticketCommentAddedEventPayloadSchema>;
+
+export const ticketConversationMessageAddedEventPayloadSchema = TicketDomainEventPayloadSchema.extend({
+  ticketId: ticketIdSchema,
+  conversationId: uuidSchema('Conversation ID'),
+  messageId: messageIdSchema,
+  threadId: uuidSchema('Thread ID'),
+  kind: z.enum(['internal', 'email']).describe('Conversation kind'),
+  audience: z.enum(['organization_private', 'shared_it']).describe('Conversation audience'),
+  direction: z.enum(['internal', 'inbound', 'outbound']).describe('Message direction'),
+  authorType: z.enum(['internal', 'client', 'contact', 'system', 'unknown', 'ai']).describe('Comment author type'),
+}).strict().describe('A message was published in a named ticket conversation');
+
+export type TicketConversationMessageAddedEventPayload = z.infer<typeof ticketConversationMessageAddedEventPayloadSchema>;
 
 export const ticketAdditionalAgentAssignedEventPayloadSchema = TicketDomainEventPayloadSchema.extend({
   ticketId: ticketIdSchema,

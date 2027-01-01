@@ -281,7 +281,7 @@ export function FeatureFlagsSettings() {
       )}
 
       <Card>
-        <CardContent className="p-0">
+        <CardContent>
           <Tabs value={selectedCategory} onValueChange={setSelectedCategory}>
             <TabsList className="w-full justify-start rounded-none border-b">
               {featureCategories.map(category => {

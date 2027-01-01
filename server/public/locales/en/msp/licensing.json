@@ -296,6 +296,10 @@
         "title": "You’re now on the free edition",
         "description": "Your Pro subscription has ended. Your data is kept, and Pro features turn back on when you resubscribe.",
         "badge": "Free edition"
+      },
+      "storedLicenseWrongTenant": {
+        "title": "The stored license belongs to a different registration",
+        "description": "Your Pro trial keeps running until {{date}}, but the stored license will not take over after that. Activate the correct license before the trial ends to keep Pro."
       }
     },
     "trialCta": {
@@ -371,7 +375,20 @@
       "subscriptionEndingPaymentFailedNoDate": "Your Pro subscription ended — payment failed.",
       "subscriptionEndedPaymentFailed": "Pro ended — payment failed. Your appliance runs Essentials.",
       "resubscribeAt": "Resubscribe at {{url}}.",
-      "resubscribeToRestore": "Resubscribe to restore Pro."
+      "resubscribeToRestore": "Resubscribe to restore Pro.",
+      "claimCodeTenantMismatch": "This activation code belongs to a different registration, so nothing was changed on this appliance. In the licensing portal, open the registration for this appliance and issue an activation code there. If Pro was bought under the other registration, contact Nine Minds support to move it.",
+      "installCodeNotActivation": "This is an install code, not an activation code, so nothing was activated. After buying Pro, get an activation code from the licensing portal and enter it here.",
+      "claimCodeSuperseded": "This claim code was replaced by a newer one. Use the newest code from the licensing portal.",
+      "claimCodeInvalid": "Invalid claim code. Check the code and try again.",
+      "claimCodeExpired": "This claim code has expired. Request a new one from the licensing portal.",
+      "claimCodeConsumed": "This claim code has already been used.",
+      "claimCodeLicenseUnusable": "The license service returned a license that cannot be used on this appliance, so nothing was changed. Contact Nine Minds support.",
+      "licenseServiceUnavailable": "The license service is not available right now. Try again shortly.",
+      "claimCodeRejected": "Registration failed. Check the claim code and try again.",
+      "otherRegistrationEnded": "The Pro subscription that ended belongs to a different registration, not to this appliance.",
+      "trialNotAffected": "Your Pro trial is not affected and keeps running until {{date}}.",
+      "activateCorrectLicense": "Activate the correct license to unlock paid features.",
+      "licenseServiceUnreachable": "This appliance could not reach the license service. Check the appliance’s internet connection and try again."
     },
     "lapse": {
       "lapsedTitle": "You’re now on the free edition. Resubscribe to restore Pro.",
@@ -657,7 +674,6 @@
       "client": "Client",
       "empty": "No co-managed clients match this search.",
       "loadError": "Could not load co-managed clients.",
-      "search": "Search clients",
       "seats": "Seats",
       "status": "Status",
       "unnamed": "Client",
@@ -1081,7 +1097,6 @@
       "direction": "Order",
       "asc": "Ascending",
       "desc": "Descending",
-      "search": "Search tickets",
       "loadError": "Unable to load tickets. Refresh to check your current access.",
       "counts_one": "{{count}} ticket · {{open}} open · {{closed}} closed",
       "counts_other": "{{count}} tickets · {{open}} open · {{closed}} closed",
@@ -1131,7 +1146,11 @@
       "searchPlaceholder": "Search by number or title",
       "mspAlsoAssigned": "MSP also assigned",
       "unavailableWorkspace": "Unavailable workspace",
-      "reset": "Reset"
+      "signals": {
+        "escalatedUnassigned": "Escalated, unassigned",
+        "awaitingReply": "Awaiting your reply"
+      },
+      "client": "Client"
     },
     "projects": {
       "assignment": {

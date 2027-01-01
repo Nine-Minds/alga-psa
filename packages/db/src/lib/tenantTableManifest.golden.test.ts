@@ -44,10 +44,24 @@ describe('tenant table manifest golden order', () => {
     expect(order.indexOf('stripe_customers')).toBeLessThan(order.indexOf('stripe_customer_bindings'));
   });
 
-  it('deletes email correspondents before channels, then removes their mailbox and conversation parents', () => {
+  it('deletes email send operations and correspondents before channels, then removes their mailbox and conversation parents', () => {
     const order = tenantDeletionOrder();
     const channels = order.indexOf('email_conversation_channels');
     const correspondents = order.indexOf('email_conversation_correspondents');
+    const operations = order.indexOf('email_conversation_send_operations');
+    const routes = order.indexOf('email_conversation_outbound_routes');
+    const followUps = order.indexOf('email_conversation_follow_ups');
+    expect(followUps).toBeGreaterThanOrEqual(0);
+    expect(followUps).toBeLessThan(order.indexOf('conversations'));
+    const receipts = order.indexOf('email_conversation_inbound_receipts');
+    expect(receipts).toBeGreaterThanOrEqual(0);
+    for (const parent of ['email_conversation_channels', 'email_providers', 'conversation_message_publications']) {
+      expect(receipts).toBeLessThan(order.indexOf(parent));
+    }
+    expect(routes).toBeGreaterThanOrEqual(0);
+    expect(routes).toBeLessThan(operations);
+    expect(operations).toBeGreaterThanOrEqual(0);
+    expect(operations).toBeLessThan(channels);
     expect(correspondents).toBeGreaterThanOrEqual(0);
     expect(correspondents).toBeLessThan(channels);
     for (const parent of ['email_sender_addresses', 'conversations']) {
@@ -65,12 +79,27 @@ describe('tenant table manifest golden order', () => {
     }));
   });
 
-  it('has 704 unique ordered names, including tenant exports, contact group memberships, report schedules, assignment-scoped recurring-unit revisions, multi-segment recurring-unit adjustments, catalog price books, call ticket claims, pending Zoom Phone media, comment attachment drafts, comment time entry links, board notification rule escalations, knowledge base article client restrictions, asset checkout settings, the AlgaPay persistence tables, the close-delivery ledger, saved source connections, conversation file tables, tenant payment terms, task description upload sessions, template task images, Entra contact link transitions, Entra legacy co-managed seat reviews, Entra transition pending effects, the Salesbuildr connection and its inbound records, invoice copy recipients and named ticket conversations', () => {
+  it('has 717 unique ordered names, including tenant exports, contact group memberships, report schedules, assignment-scoped recurring-unit revisions, multi-segment recurring-unit adjustments, catalog price books, call ticket claims, pending Zoom Phone media, comment attachment drafts, comment time entry links, board notification rule escalations, knowledge base article client restrictions, asset checkout settings, the AlgaPay persistence tables, the close-delivery ledger, saved source connections, conversation file tables, tenant payment terms, task description upload sessions, template task images, Entra contact link transitions, Entra legacy co-managed seat reviews, Entra transition pending effects, the Salesbuildr connection and its inbound records, invoice copy recipients, named ticket conversations and the tax provider tables', () => {
     const order = tenantDeletionOrder();
-    expect(order).toHaveLength(704);
-    expect(new Set(order).size).toBe(704);
+    expect(order).toHaveLength(717);
+    expect(new Set(order).size).toBe(717);
+    expect(order).toContain('conversation_lineage');
+    expect(order.indexOf('conversation_lineage')).toBeLessThan(order.indexOf('tickets'));
+    expect(order.indexOf('tax_provider_line_results')).toBeLessThan(order.indexOf('tax_provider_documents'));
+    expect(order.indexOf('tax_provider_documents')).toBeLessThan(order.indexOf('invoice_charges'));
+    expect(order.indexOf('tax_provider_documents')).toBeLessThan(order.indexOf('invoices'));
+    expect(order).toContain('tax_provider_operations');
+    expect(order).toContain('conversation_drafts');
+    expect(order.indexOf('conversation_drafts')).toBeLessThan(order.indexOf('conversations'));
+    expect(order).toContain('conversation_ai_runs');
     expect(order).toContain('conversation_message_publications');
     expect(order.indexOf('conversation_message_publications')).toBeLessThan(order.indexOf('conversations'));
+    expect(order).toContain('conversation_notification_deliveries');
+    expect(order.indexOf('conversation_notification_deliveries')).toBeLessThan(order.indexOf('conversation_message_events'));
+    for (const table of ['conversation_message_events', 'conversation_participants']) {
+      expect(order).toContain(table);
+      expect(order.indexOf(table)).toBeLessThan(order.indexOf('conversations'));
+    }
     for (const parent of ['contacts', 'client_portal_visibility_groups']) {
       expect(order.indexOf('client_portal_visibility_group_contacts')).toBeLessThan(order.indexOf(parent));
     }

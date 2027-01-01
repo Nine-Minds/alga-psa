@@ -81,19 +81,19 @@ export default function SharedTicketScreen({ resource, initialDetails, backHref 
   }, [initialDetails, session, state, conversation]);
 
   if (!initialDetails || !dataSource || !ticketData) {
-    return <div id="co-managed-shared-ticket-unavailable" role="alert" className="flex items-center gap-3 p-6 text-sm">
+    return <div id="co-managed-shared-ticket-unavailable" role="alert" className="flex items-center gap-block text-sm">
       <BackNav id="co-managed-shared-ticket-back" href={backHref} backTo="customerTickets" />
       <p>{t('conversation.shared.unavailable', 'This ticket is not available.')}</p>
     </div>;
   }
   if (state === 'loading') {
-    return <p id="co-managed-shared-ticket-loading" role="status" className="p-6 text-sm text-[rgb(var(--color-text-600))]">
+    return <p id="co-managed-shared-ticket-loading" role="status" className="text-sm text-[rgb(var(--color-text-600))]">
       {t('conversation.shared.loading', 'Loading the shared conversation...')}
     </p>;
   }
   return <div id="co-managed-shared-ticket" className="bg-[rgb(var(--color-app-ground))]">
     {state === 'failed' && (
-      <div id="co-managed-shared-ticket-conversation-error" role="alert" className="flex items-center gap-3 p-4 text-sm">
+      <div id="co-managed-shared-ticket-conversation-error" role="alert" className="flex items-center gap-toolbar p-card text-sm">
         <span>{t('conversation.shared.loadError', 'The shared conversation could not be loaded.')}</span>
         <Button id="co-managed-shared-ticket-reload" variant="outline" size="sm" onClick={load}>{t('conversation.shared.reload', 'Reload')}</Button>
       </div>

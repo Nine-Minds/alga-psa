@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from 'react-hot-toast';
 import { MoreVertical, Trash2 } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
@@ -91,10 +92,10 @@ export default function RemoteAccessLinksManager() {
 
   const allSelected = rows.length > 0 && rows.every((row) => selectedSet.has(row.link_id));
   const columns: ColumnDefinition<AssetRemoteAccessLink>[] = [
-    { title: <Checkbox id="remote-access-links-select-all" aria-label={t('remoteAccess.links.selectAll', { defaultValue: 'Select all links' })} checked={allSelected} indeterminate={selectedIds.length > 0 && !allSelected} onChange={(event) => setSelectedIds(event.target.checked ? rows.map((row) => row.link_id) : [])} />, dataIndex: 'selection', sortable: false, width: '5%', render: (_value, row) => <Checkbox id={`remote-access-link-select-${row.link_id}`} checked={selection.isSelected(row.link_id)} aria-label={row.label} onClick={(event) => event.stopPropagation()} onChange={(event) => selection.handleSelect(row.link_id, { selected: event.target.checked })} /> },
-    { title: t('remoteAccess.links.label'), dataIndex: 'label', minWidth: '180px' },
-    { title: t('remoteAccess.links.template'), dataIndex: 'url_template', minWidth: '240px', render: (value: string) => <span className="block max-w-xl truncate" title={value}>{value}</span> },
-    { title: t('remoteAccess.links.actions', { defaultValue: 'Actions' }), dataIndex: 'actions', sortable: false, width: '8%', render: (_value, row) => <DropdownMenu><DropdownMenuTrigger asChild><Button id="remote-access-link-actions-menu" variant="ghost" className="h-8 w-8 p-0" onClick={(event) => event.stopPropagation()}><span className="sr-only">{t('remoteAccess.links.openMenu', { defaultValue: 'Open menu' })}</span><MoreVertical className="h-4 w-4" /></Button></DropdownMenuTrigger><DropdownMenuContent align="end"><DropdownMenuItem id="edit-remote-access-link-menu-item" onClick={(event) => { event.stopPropagation(); openEditor(row); }}>{t('remoteAccess.links.edit')}</DropdownMenuItem><DropdownMenuItem id="delete-remote-access-link-menu-item" onClick={(event) => { event.stopPropagation(); setDeleting(row); }}>{t('remoteAccess.links.delete')}</DropdownMenuItem></DropdownMenuContent></DropdownMenu> },
+    { title: <Checkbox id="remote-access-links-select-all" aria-label={t('remoteAccess.links.selectAll', { defaultValue: 'Select all links' })} checked={allSelected} indeterminate={selectedIds.length > 0 && !allSelected} onChange={(event) => setSelectedIds(event.target.checked ? rows.map((row) => row.link_id) : [])} />, dataIndex: 'selection', kind: 'selection', sortable: false, render: (_value, row) => <Checkbox id={`remote-access-link-select-${row.link_id}`} checked={selection.isSelected(row.link_id)} aria-label={row.label} onClick={(event) => event.stopPropagation()} onChange={(event) => selection.handleSelect(row.link_id, { selected: event.target.checked })} /> },
+    { title: t('remoteAccess.links.label'), dataIndex: 'label', kind: 'name' },
+    { title: t('remoteAccess.links.template'), dataIndex: 'url_template', kind: 'longText', render: (value: string) => <span className="block truncate" title={value}>{value}</span> },
+    { title: t('remoteAccess.links.actions', { defaultValue: 'Actions' }), dataIndex: 'actions', kind: 'actions', sortable: false, render: (_value, row) => <DropdownMenu><DropdownMenuTrigger asChild><Button id="remote-access-link-actions-menu" variant="ghost" className="h-8 w-8 p-0" onClick={(event) => event.stopPropagation()}><span className="sr-only">{t('remoteAccess.links.openMenu', { defaultValue: 'Open menu' })}</span><MoreVertical className="h-4 w-4" /></Button></DropdownMenuTrigger><DropdownMenuContent align="end"><DropdownMenuItem id="edit-remote-access-link-menu-item" onClick={(event) => { event.stopPropagation(); openEditor(row); }}>{t('remoteAccess.links.edit')}</DropdownMenuItem><DropdownMenuItem id="delete-remote-access-link-menu-item" onClick={(event) => { event.stopPropagation(); setDeleting(row); }}>{t('remoteAccess.links.delete')}</DropdownMenuItem></DropdownMenuContent></DropdownMenu> },
   ];
 
   const confirmRemove = async () => {
@@ -123,9 +124,7 @@ export default function RemoteAccessLinksManager() {
         <DataTable id="remote-access-links-table" data={rows} columns={columns} pagination={false} />
       )}
       <SettingsRow>
-        <Button id="remote-access-link-add" onClick={() => openEditor()}>
-          {t('remoteAccess.links.add')}
-        </Button>
+        <CreateButton id="remote-access-link-add" onClick={() => openEditor()} label={t('remoteAccess.links.add')} />
       </SettingsRow>
 
       <Dialog
@@ -143,7 +142,7 @@ export default function RemoteAccessLinksManager() {
         )}
       >
         <DialogContent>
-          <div className="space-y-3">
+          <div className="space-y-field">
             <label className="block text-sm font-medium" htmlFor="remote-access-link-label">
               {t('remoteAccess.links.label')}
               <Input id="remote-access-link-label" value={label} onChange={(event) => setLabel(event.target.value)} />

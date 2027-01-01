@@ -1,6 +1,7 @@
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import { deleteEntityTags } from '@alga-psa/tags/lib/tagCleanup';
+import { deleteConversationFileRows, removeDeletedConversationFiles } from '@alga-psa/conversations/files';
 
 function tenantScopedTable<Row extends object = Record<string, unknown>>(
   conn: Knex | Knex.Transaction,
@@ -21,19 +22,27 @@ function tenantScopedTable<Row extends object = Record<string, unknown>>(
  * how `ticket_audit_logs` ended up blocking deletes.
  *
  * Callers are responsible for the final `tickets` delete (and any event/analytics
- * side effects) after this resolves.
+ * side effects) after this resolves, and for calling the returned function once the transaction has
+ * committed: it removes stored objects whose rows were deleted here. The objects are recorded in this
+ * transaction, so a removal that fails or never runs is retried by maintenance.
  */
 export async function deleteTicketChildRecords(
   trx: Knex.Transaction,
   ticketId: string,
   tenant: string,
   ticket: { ticket_number?: string | null }
-): Promise<void> {
+): Promise<(knex: Knex) => Promise<void>> {
   await deleteEntityTags(trx, ticketId, 'ticket');
 
-  await tenantScopedTable(trx, 'conversation_message_publications', tenant)
-    .where({ owner_type: 'ticket', owner_id: ticketId })
-    .delete();
+  await tenantScopedTable(trx, 'conversation_lineage', tenant).where({ ticket_id: ticketId }).delete();
+
+  for (const table of [
+    'conversation_message_events', 'conversation_message_publications', 'conversation_participants', 'conversation_drafts',
+  ]) {
+    await tenantScopedTable(trx, table, tenant)
+      .where({ owner_type: 'ticket', owner_id: ticketId })
+      .delete();
+  }
 
   // Delete comment reactions before comments (CitusDB doesn't support ON DELETE CASCADE)
   const commentIds = await tenantScopedTable(trx, 'comments', tenant)
@@ -71,6 +80,12 @@ export async function deleteTicketChildRecords(
     .where({ ticket_id: ticketId })
     .whereNotNull('conversation_id')
     .delete();
+  const conversationIds: string[] = await tenantScopedTable(trx, 'conversations', tenant)
+    .where({ owner_type: 'ticket', owner_id: ticketId })
+    // Held so that an upload in flight cannot reserve a file row behind this delete.
+    .forUpdate()
+    .pluck('conversation_id');
+  const storedFileRemovals = await deleteConversationFileRows(trx, tenant, conversationIds, ticketId);
   await tenantScopedTable(trx, 'conversations', tenant)
     .where({ owner_type: 'ticket', owner_id: ticketId })
     .delete();
@@ -128,4 +143,6 @@ export async function deleteTicketChildRecords(
   await tenantScopedTable(trx, 'ticket_audit_logs', tenant)
     .where({ ticket_id: ticketId })
     .delete();
+
+  return (knex) => removeDeletedConversationFiles(knex, tenant, storedFileRemovals);
 }

@@ -7,7 +7,7 @@ const scheduleUpdateMock = vi.fn();
 const scheduleDeleteMock = vi.fn();
 const scheduleTriggerMock = vi.fn();
 const scheduleListMock = vi.fn();
-const connectMock = vi.fn(async () => ({}));
+const connectMock = vi.fn(async () => ({ close: vi.fn() }));
 const knownScheduleIds = new Set<string>();
 
 vi.mock('@temporalio/client', () => ({
@@ -15,6 +15,7 @@ vi.mock('@temporalio/client', () => ({
     connect: connectMock,
   },
   Client: vi.fn(function () { return ({
+    withAbortSignal: (_signal: AbortSignal, fn: () => unknown) => fn(),
     schedule: {
       create: scheduleCreateMock,
       getHandle: vi.fn((scheduleId: string) => ({

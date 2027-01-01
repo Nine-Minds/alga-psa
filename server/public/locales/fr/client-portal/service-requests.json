@@ -92,7 +92,13 @@
     "title": "Vos demandes"
   },
   "submittedBanner": {
-    "summary": "{{requestName}}, soumise le {{date}}"
+    "summary": "{{requestName}}, soumise le {{date}}",
+    "failedTitle": "Demande reçue, mais non traitée",
+    "failedBody": "Votre demande a été reçue et enregistrée, mais elle n'a pas pu être traitée automatiquement. Ne la soumettez pas à nouveau. Contactez votre prestataire de services.",
+    "pendingTitle": "Demande reçue",
+    "pendingBody": "Votre demande a été reçue et est encore en cours de traitement.",
+    "cancelledTitle": "Demande annulée",
+    "cancelledBody": "Cette demande a été annulée et n'est pas en cours de traitement. Contactez votre prestataire de services si vous avez des questions."
   },
   "ticketReference": {
     "label": "Ticket",

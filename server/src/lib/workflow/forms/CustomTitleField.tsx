@@ -24,7 +24,7 @@ export const CustomTitleField = (props: FieldProps) => {
         {title}
       </h3>
       {description && (
-        <p className="text-sm text-[rgb(var(--color-text-500))] mt-1">
+        <p className="text-sm text-[rgb(var(--color-text-500))] mt-title">
           {description}
         </p>
       )}

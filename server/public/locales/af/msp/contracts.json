@@ -127,11 +127,9 @@
       "loadingStatuses": "Laai statusse...",
       "notRequired": "Nie vereis nie",
       "noticePeriodDays": "Kennisgewingstydperk (dae)",
-      "noticePeriodPlaceholder": "bv. 30",
       "noticePrefix": "Kennisgewing:",
       "renewalHandling": "Hantering van hernuwing",
       "renewalTermMonths": "Hernuwingstermyn (maande)",
-      "renewalTermPlaceholder": "bv. 12",
       "renewalTicketBoard": "Bord vir ondersteuningskaartjies oor hernuwing",
       "renewalTicketStatus": "Status van ondersteuningskaartjie oor hernuwing",
       "required": "Vereis",
@@ -367,7 +365,7 @@
         "title": "Stel herhalende gebruikersplekke op",
         "explanation": "Herhalende gebruikersplekke word elke tydperk volgens die hoeveelheid × eenheidstarief gefaktureer sonder dat verbruik aangeteken word. Hulle hoort dus op ’n vaste kontrakreël met pryse per herhalende gebruikersplek of eenheid en nie op hierdie verbruiksreël nie.",
         "nextStep": "Gaan na “Kontrakreëls”, voeg ’n vaste reël by of maak een oop, voeg hierdie diens by en kies “Herhalende gebruikersplekke/eenhede”. Bevestig dan die hoeveelheid en eenheidstarief. Die wysiging geld vanaf die volgende dienstydperk wat nog nie gefaktureer is nie. Hierdie verbruiksreël en sy geskiedenis bly onveranderd totdat u die reël verwyder.",
-        "manualHandoff": "Gaan na “Kontrakreëls” → “Skep pasgemaakte reël”, kies “Vas”, voeg hierdie diens by en kies “Herhalende gebruikersplekke/eenhede”. Gaan die hoeveelheid, eenheidstarief en faktureringskedule na voordat u stoor. Dit skep ’n aparte herhalende verpligting. Die verbruiksdiens word nie omgeskakel of gesluit nie. Laat die aanvang daarvan saamval met die einde van verbruiksfakturering en gaan uitstaande verbruik na voordat u albei vir dieselfde tydperk aktiveer."
+        "manualHandoff": "Gaan na “Kontrakreëls” → “Voeg pasgemaakte reël by”, kies “Vas”, voeg hierdie diens by en kies “Herhalende gebruikersplekke/eenhede”. Gaan die hoeveelheid, eenheidstarief en faktureringskedule na voordat u stoor. Dit skep ’n aparte herhalende verpligting. Die verbruiksdiens word nie omgeskakel of gesluit nie. Laat die aanvang daarvan saamval met die einde van verbruiksfakturering en gaan uitstaande verbruik na voordat u albei vir dieselfde tydperk aktiveer."
       },
       "periodCount": {
         "title": "Gee aantal eenhede per tydperk op",
@@ -447,8 +445,7 @@
         "po_number": "Aankoopbestelnommer",
         "currency": "Geldeenheid",
         "cadence": "Faktureringskedule",
-        "profile_billing_cycle": "Profiel se faktureringsiklus",
-        "profile_billing_cycle_unapplied": "Profiel se faktureringsiklus (nog nie toegepas nie)"
+        "profile_billing_cycle": "Profiel se faktureringsiklus"
       },
       "warnings": {
         "inactiveProfile": "{{name}} is onaktief. Koste word steeds aan dié profiel toegereken, maar word volgens die verstekprofiel en sy betalingsvoorwaardes gefaktureer.",
@@ -470,9 +467,7 @@
   },
   "contractDialog": {
     "actions": {
-      "createContract": "Skep kontrak",
-      "saveAsDraft": "Stoor as konsep",
-      "updateContract": "Werk kontrak by"
+      "saveAsDraft": "Stoor as konsep"
     },
     "documents": {
       "loading": "Laai dokumente..."
@@ -480,24 +475,22 @@
     "form": {
       "billingFrequencyLabel": "Faktureringsfrekwensie *",
       "billingFrequencyPlaceholder": "Kies faktureringsfrekwensie",
-      "clientLabel": "Kliënt *",
+      "clientLabel": "Kliënt",
       "clientPlaceholder": "Kies kliënt",
-      "contractNameLabel": "Kontraknaam *",
+      "contractNameLabel": "Kontraknaam",
       "contractNamePlaceholder": "bv. Standaard-MSP-dienste",
       "currencyHint": "Die geldeenheid word deur die kliënt se verstekgeldeenheid bepaal.",
-      "descriptionLabel": "Beskrywing (opsioneel)",
+      "descriptionLabel": "Beskrywing",
       "descriptionPlaceholder": "Voeg bykomende notas oor hierdie kontrak by...",
       "endDateHint": "Laat leeg vir deurlopende kontrakte sonder ’n vaste einddatum.",
-      "endDateLabel": "Einddatum (opsioneel)",
+      "endDateLabel": "Einddatum",
       "noticePeriodLabel": "Kennisgewingstydperk (dae)",
-      "noticePeriodPlaceholder": "bv. 30",
       "renewalModePlaceholder": "Kies hernuwingsmetode",
       "renewalSettingsDescription": "Stel hernuwing vir hierdie kliëntkontraktoewysing op.",
       "renewalSettingsTitle": "Hernuwingsinstellings",
       "renewalTermLabel": "Hernuwingstermyn (maande)",
-      "renewalTermPlaceholder": "bv. 12",
       "selectClientFirst": "Kies eers ’n kliënt",
-      "startDateLabel": "Begindatum *",
+      "startDateLabel": "Begindatum",
       "useTenantDefaultsDescription": "Pas die organisasie se instellings vir die hernuwingsmetode en kennisgewingstydperk toe.",
       "useTenantDefaultsLabel": "Gebruik die huurder se verstekinstellings vir hernuwing",
       "billingProfileLabel": "Faktureringsprofiel",
@@ -506,9 +499,8 @@
       "contractCadencePresetsKeepFrequency": "Die gekose reëls op die kontrak se eie skedule ({{lineCount}}) behou hul eie frekwensie."
     },
     "po": {
-      "amountLabel": "Aankoopbestelbedrag (opsioneel)",
-      "amountPlaceholder": "0,00",
-      "numberLabel": "Aankoopbestelnommer *",
+      "amountLabel": "Aankoopbestelbedrag",
+      "numberLabel": "Aankoopbestelnommer",
       "numberPlaceholder": "bv. PO-2024-12345",
       "requirePurchaseOrder": "Vereis aankoopbestelling",
       "requirePurchaseOrderTooltip": "As dit geaktiveer is, kan fakture vir hierdie kontrak slegs gegenereer word as ’n aankoopbestelnommer verskaf is."
@@ -540,7 +532,7 @@
     "presets": {
       "allTypes": "Alle tipes",
       "empty": "Geen voorafinstellings vir kontrakreëls is beskikbaar nie. U kan dit later byvoeg.",
-      "heading": "Voorafinstellings vir kontrakreëls (opsioneel)",
+      "heading": "Voorafinstellings vir kontrakreëls",
       "headingTooltip": "Kies die voorafinstellings vir kontrakreëls wat u na hierdie kontrak wil kopieer. U kan later meer byvoeg.",
       "loading": "Laai voorafinstellings vir kontrakreëls...",
       "noMatches": "Geen voorafinstellings vir kontrakreëls stem met u soektog ooreen nie.",
@@ -553,19 +545,26 @@
       "typePlaceholder": "Kies tipe"
     },
     "title": {
-      "create": "Skep kontrak",
+      "create": "Nuwe kontrak",
       "edit": "Wysig kontrak"
     },
     "validation": {
-      "billingFrequency": "Faktureringsfrekwensie",
-      "client": "Kliënt",
-      "contractName": "Kontraknaam",
+      "client": "Kies ’n kliënt.",
+      "contractName": "Voer ’n kontraknaam in.",
       "failedToSave": "Die kontrak kon nie gestoor word nie.",
-      "noticePeriodInvalid": "Die aantal dae in die kennisgewingstydperk moet ’n heelgetal van nul of meer wees.",
-      "poNumberRequired": "Aankoopbestelnommer (vereis as aankoopbestellings geaktiveer is)",
-      "renewalTermInvalid": "Vir kontrakte wat outomaties hernu word, moet die aantal maande in die hernuwingstermyn ’n positiewe heelgetal wees.",
-      "requiredFields": "Vul die verpligte velde in:",
-      "startDate": "Begindatum"
+      "noticePeriodInvalid": "Voer die kennisgewingstydperk in heel dae in, 0 of meer.",
+      "poNumberRequired": "Voer ’n aankoopbestelnommer in of skakel \"Vereis aankoopbestelling\" af.",
+      "renewalTermInvalid": "Voer die hernuwingstermyn in heel maande in, 1 of meer.",
+      "startDate": "Voer ’n begindatum in.",
+      "endBeforeStart": "Die einddatum is voor die begindatum. Verander een van die twee."
+    },
+    "sections": {
+      "contract": "Kontrak",
+      "contractDescription": "Vir wie die kontrak is en hoe lank dit loop.",
+      "purchaseOrder": "Aankoopbestelling",
+      "purchaseOrderDescription": "Vir ’n kliënt wat slegs teen ’n aankoopbestelnommer betaal.",
+      "lines": "Kontrakreëls",
+      "linesDescription": "Waarvoor hierdie kontrak faktureer."
     }
   },
   "contractForm": {
@@ -601,7 +600,7 @@
     "actions": {
       "addFromPresets": "Voeg uit voorafinstellings by",
       "collapseLine": "Vou kontrakreël in",
-      "createCustom": "Skep pasgemaakte reël",
+      "createCustom": "Voeg pasgemaakte reël by",
       "expandLine": "Vou kontrakreël uit",
       "resetToStandard": "Stel terug na standaard"
     },
@@ -677,7 +676,7 @@
       "failedToResetRate": "Die reëltarief kon nie teruggestel word nie.",
       "protectedStartDate": "Die begindatum moet op of voor {{boundary}} wees om die beskermde diensgeskiedenis in te sluit.",
       "protectedEndDate": "Die einddatum moet op of ná {{boundary}} wees om die beskermde diensgeskiedenis in te sluit.",
-      "protectedCadenceOwner": "Hierdie kontrakreël is reeds gefaktureer of opgeëis. Die faktureringskedule kan dus nie verander nie. U kan steeds die kliënt se faktureringstydperk as die reël se faktureringsfrekwensie bevestig.",
+      "protectedCadenceOwner": "Hierdie kontrakreël is reeds gefaktureer of opgeëis. Die faktureringskedule kan dus nie verander nie. U kan steeds die reël se faktureringsiklus as die faktureringsfrekwensie bevestig.",
       "cannotEditWithInvoices": "Die kontrakreël kan nie gewysig word nie. Daar is reeds fakture vir hierdie kontrak. Sodra fakture gegenereer is, kan kontrakreëls nie meer gewysig word nie.",
       "reloadLatest": "Herlaai jongste weergawe"
     },
@@ -686,7 +685,7 @@
       "inline": "Laai tans..."
     },
     "location": {
-      "addLocation": "+ Voeg ligging by",
+      "addLocation": "Voeg ligging by",
       "fallback": "Ligging",
       "label": "Ligging",
       "lineCountPlural": "{{count}} reëls",
@@ -717,7 +716,8 @@
       "prospectiveSeatHelp": "Gebruikersplekke word teen die hoeveelheid × eenheidstarief gefaktureer. Wysigings geld vanaf die begin van hierdie dienstydperk. Vorige hoeveelhede en pryse bly behoue.",
       "recurringUnits": "Herhalende gebruikersplekke/eenhede",
       "semanticsEffectiveFrom": "Wysigings aan dienspryse en meetmetodes geld vanaf",
-      "prospectiveSemanticsHelp": "Wysigings geld vanaf die begin van hierdie dienstydperk. Vorige hoeveelhede, meetmetodes en pryse bly behoue. As u die datum verander, word die toepaslike instellings vir hersiening herlaai."
+      "prospectiveSemanticsHelp": "Wysigings geld vanaf die begin van hierdie dienstydperk. Vorige hoeveelhede, meetmetodes en pryse bly behoue. As u die datum verander, word die toepaslike instellings vir hersiening herlaai.",
+      "upcomingRate": "{{rate}} geld vanaf {{date}}"
     },
     "title": "Kontrakreëls",
     "rateProvenance": {
@@ -792,6 +792,7 @@
     },
     "pricing": {
       "catalog": "katalogus",
+      "noCatalogPrice": "Geen {{currency}}-katalogusprys op {{date}} nie",
       "override": "oorskrywing",
       "cost": "Koste: {{cost}}",
       "costInCurrency": "Koste in {{currency}}: {{cost}}",
@@ -832,9 +833,6 @@
       "arrears": "Agterna (aan die einde van die faktureringstydperk)"
     },
     "title": "Wysig kontrakreël: {{name}}",
-    "validation": {
-      "validRateRequired": "Voer ’n geldige tarief van nul of meer in."
-    },
     "values": {
       "unnamedLine": "Reël sonder naam"
     }
@@ -974,7 +972,6 @@
     "hourlyServicesLabel": "Dienste per uur",
     "hourlyServicesTitle": "Dienste per uur",
     "itemLabel": "Item {{index}}",
-    "moneyPlaceholder": "0,00",
     "minimumBillableTimeLabel": "Minimum faktureerbare tyd (minute)",
     "noFixedItems": "Nog geen items teen ’n vaste fooi bygevoeg nie. Klik hierbo op “Voeg item by” om te begin.",
     "noHourlyServices": "Nog geen dienste per uur bygevoeg nie. Klik hierbo op “Voeg diens per uur by” om te begin.",
@@ -1088,7 +1085,6 @@
       "fields": {
         "customRatePlaceholder": "0,00",
         "duration": "Tydsduur",
-        "durationPlaceholder": "bv. 6",
         "effectiveDate": "Ingangsdatum",
         "endDate": "Einddatum",
         "hasEndDate": "Het ’n einddatum",
@@ -1136,8 +1132,8 @@
   "contractsList": {
     "actions": {
       "deleting": "Skrap tans…",
-      "createContract": "Skep kontrak",
-      "createTemplate": "Skep sjabloon",
+      "createContract": "Nuwe kontrak",
+      "createTemplate": "Nuwe sjabloon",
       "openMenu": "Maak kieslys oop",
       "quickAdd": "Voeg vinnig by",
       "resume": "Hervat",
@@ -1269,7 +1265,6 @@
       "required": "Vereis"
     },
     "search": {
-      "ariaLabel": "Soek kliëntkontrakte",
       "placeholder": "Soek volgens kliënt of kontrak..."
     },
     "tabs": {
@@ -1308,7 +1303,6 @@
       },
       "description": "Kontrakte waaroor ’n hernuwingsbesluit binne die gekose tydperk geneem moet word.",
       "empty": "Geen komende hernuwings vir die gekose tydperk nie.",
-      "filterAriaLabel": "Filtreer komende hernuwings",
       "filterPlaceholder": "Filtreer komende hernuwings...",
       "openEnded": "sonder einddatum",
       "overdueDays": "Dae ná die sperdatum: {{count}}",
@@ -1326,7 +1320,6 @@
         "renewing": "Word hernu",
         "snoozed": "Uitgestel"
       },
-      "title": "Komende hernuwings",
       "type": {
         "evergreen": "Deurlopend sonder einddatum",
         "fixedTerm": "Vaste termyn"
@@ -1337,7 +1330,7 @@
         "next60": "Volgende 60 dae",
         "next90": "Volgende 90 dae"
       },
-      "windowPlaceholder": "Kies hernuwingsvenster"
+      "windowName": "Hernuwingstydperk"
     },
     "values": {
       "mixedFrequency": "Gemeng"
@@ -1345,7 +1338,7 @@
   },
   "templatesTab": {
     "actions": {
-      "createTemplate": "Skep sjabloon",
+      "createTemplate": "Nuwe sjabloon",
       "delete": "Skrap",
       "edit": "Wysig"
     },
@@ -1367,7 +1360,6 @@
     },
     "loading": "Laai sjablone...",
     "search": {
-      "ariaLabel": "Soek kontraksjablone",
       "placeholder": "Soek sjablone..."
     },
     "status": {
@@ -1519,7 +1511,8 @@
       "baseCurrency": "(basis)",
       "changeBaseCurrency": "Verander basisgeldeenheid",
       "changeBaseConfirm": "Verander die basisgeldeenheid na {{currency}}? Bestaande bedrae word NIE omgereken nie. Hulle behou hul getalswaarde en word as {{currency}} gelees.",
-      "noSlots": "Daar is nog geen bedrae om vir hierdie sjabloon in te vul nie."
+      "noSlots": "Daar is nog geen bedrae om vir hierdie sjabloon in te vul nie.",
+      "unitRateZero": "Voer 'n prys hoër as nul vir \"{{service}}\" in, of laat dit leeg en stel die prys wanneer u die kontrak skep."
     },
     "discounts": {
       "title": "Verstekafslag vir kontrakte",
@@ -1547,7 +1540,6 @@
   },
   "quickStart": {
     "actions": {
-      "createFirstContract": "Skep u eerste kontrak",
       "dismiss": "Maak toe",
       "minimize": "Minimeer",
       "showGuide": "Wys gids"
@@ -1622,8 +1614,6 @@
   },
   "bucketOverlay": {
     "includedLabel": "Ingeslote {{units}}",
-    "includedPlaceholderHours": "bv. 40",
-    "includedPlaceholderUnits": "bv. 1 000",
     "includedTooltip": "Aantal {{units}} wat elke faktureringstydperk ingesluit is voordat oorskrydingskoste geld.",
     "overageRateLabel": "Oorskrydingstarief",
     "overageRateTooltip": "Bedrag wat gehef word vir elke {{unit}} bo die ingeslote hoeveelheid.",
@@ -1829,10 +1819,8 @@
       },
       "modePlaceholder": "Kies hernuwingsmetode",
       "noticePeriodLabel": "Kennisgewingstydperk (dae)",
-      "noticePeriodPlaceholder": "bv. 30",
       "termLabel": "Hernuwingstermyn (maande)",
-      "termPlaceholder": "bv. 12",
-      "useTenantDefaultsDescription": "Gebruik die organisasie se hernuwingsinstellings tensy dit uitdruklik oorskryf word.",
+      "useTenantDefaultsDescription": "Die huurder se verstekinstellings geld solank dit aan is. Deur die hernuwingsmetode of kennisgewingstydperk te verander, word dit vir hierdie kontrak afgeskakel.",
       "useTenantDefaultsLabel": "Gebruik die huurder se verstekinstellings vir hernuwing"
     },
     "summary": {
@@ -1889,7 +1877,6 @@
     "baseRate": {
       "hint": "Totale herhalende bedrag vir alle dienste teen ’n vaste fooi.",
       "label": "Herhalende basistarief",
-      "placeholder": "0,00",
       "hintWithUnits": "Totale herhalende fooi vir die bondeldienste. Herhalende gebruikersplekke/eenhede word afsonderlik teen die hoeveelheid × eenheidstarief gefaktureer en is nie by hierdie tarief ingesluit nie."
     },
     "description": "Stel dienste op wat elke faktureringsiklus teen ’n vaste tarief gefaktureer word. U kan steeds tyd aanteken, maar die vaste bedrag bepaal die faktuurbedrag.",
@@ -1974,7 +1961,6 @@
       "enterHourlyRate": "Voer die uurtarief in",
       "hourlyRate": "Uurtarief",
       "hourlyRatePerHour": "{{rate}}/uur",
-      "hourlyRatePlaceholder": "0,00",
       "hourlyServices": "Dienste per uur",
       "selectServicePlaceholder": "Kies ’n diens",
       "serviceItem": "Diens {{index}}",
@@ -1985,13 +1971,11 @@
     },
     "minimumBillableTime": {
       "hint": "bv. 15 minute – korter tydinskrywings word tot hierdie minimum opgerond",
-      "label": "Minimum faktureerbare tyd (minute)",
-      "placeholder": "15"
+      "label": "Minimum faktureerbare tyd (minute)"
     },
     "roundUpToNearest": {
       "hint": "bv. 15 minute – tydinskrywings word tot die volgende veelvoud van die interval opgerond",
-      "label": "Interval vir afronding na bo (minute)",
-      "placeholder": "15"
+      "label": "Interval vir afronding na bo (minute)"
     },
     "summary": {
       "labels": {
@@ -2034,7 +2018,6 @@
     "labels": {
       "enterUnitRate": "Voer die eenheidstarief in",
       "ratePerUnit": "Tarief per eenheid",
-      "ratePerUnitPlaceholder": "0,00",
       "ratePerUnitValue": "{{rate}}/{{unit}}",
       "selectServicePlaceholder": "Kies ’n diens",
       "serviceItem": "Diens {{index}}",
@@ -2321,7 +2304,7 @@
       "internalNotes": "Hierdie notas bly by die sjabloon om spanlede konteks te gee wanneer hulle dit gebruik.",
       "billingFrequency": "Stel die verstekskedule in wat geld wanneer die sjabloon toegepas word. U kan dit steeds per kliënt aanpas.",
       "currency": "Tariewe wat u in hierdie opstelassistent invoer, is in hierdie geldeenheid. U kan later pryse in ander geldeenhede by die sjabloon voeg. Bedrae word nooit omgereken nie.",
-      "billingFrequencyFollowsClient": "Reëls wat volgens die kliënt se faktureringskedule gefaktureer word, volg die kliënt se faktureringsiklus. Die tarief word een keer per faktureringstydperk van die kliënt gehef.",
+      "billingFrequencyFollowsClient": "Reëls wat volgens die kliënt se faktureringskedule gefaktureer word, volg die kliënt se faktureringsiklus, of dié van hul faktureringsprofiel as dit een stel. Die tarief word een keer per faktureringstydperk gehef.",
       "billingFrequencyContractCadence": "Geld wanneer reëls volgens die kontrak se eie skedule gefaktureer word."
     }
   },
@@ -2414,8 +2397,7 @@
       "minimumBillableTime": "Minimum faktureerbare tyd (minute)",
       "minimumBillableTimeHelp": "Voorbeeld: 15 minute. Korter tydinskrywings word tot hierdie minimum opgerond.",
       "roundUpToNearest": "Interval vir afronding na bo (minute)",
-      "roundUpToNearestHelp": "Voorbeeld: 15 minute. Tydinskrywings word tot die volgende veelvoud van die interval opgerond.",
-      "defaultIntervalPlaceholder": "15"
+      "roundUpToNearestHelp": "Voorbeeld: 15 minute. Tydinskrywings word tot die volgende veelvoud van die interval opgerond."
     },
     "fields": {
       "services": "Dienste",
@@ -2566,7 +2548,7 @@
       "client": {
         "label": "Kliënt se faktureringskedule",
         "summary": "Dienstydperke en faktureringsvensters volg die kliënt se faktureringskalender.",
-        "summaryWithCycle": "Dienstydperke en faktureringsvensters volg die kliënt se faktureringskedule ({{cycle}}). Die tarief word een keer per tydperk ({{cycle}}) gehef."
+        "summaryWithCycle": "Dienstydperke en faktureringsvensters volg die reël se faktureringsiklus ({{cycle}}). Die tarief word een keer per tydperk ({{cycle}}) gehef."
       }
     },
     "billingTiming": {
@@ -2666,6 +2648,11 @@
       "title": "Simulasienotas",
       "scheduleWithoutFixedFee": "{{period}}: Die geskeduleerde tarief van {{rate}} het niks aan {{line}} verander nie. ’n Prysskedule vervang ’n vaste fooi en hierdie reël het geen vaste fooi nie. Die dienste word per eenheid gefaktureer of is produkte met individuele pryse.",
       "scheduleWithoutService": "{{period}}: Die geskeduleerde tarief van {{rate}} het niks aan {{line}} verander nie. Die reël het geen diens waarteen die fooi gefaktureer kan word nie. Niks word dus teen dié tarief gefaktureer nie.",
+      "missingPrice": "{{serviceName}} het geen prys in {{currencyCode}} vir die tydperk {{period}} nie en word dus daar weggelaat, sodat die totaal onvolledig is. Voeg ’n katalogus- of dienstarief by om dit in te sluit.",
+      "missingHourlyRate": "{{serviceName}} het geen uurtarief in {{currencyCode}} nie, dus word die ure daarvan weggelaat. Voeg ’n katalogus- of dienstarief by om dit in te sluit.",
+      "missingUsageRate": "{{serviceName}} het geen verbruikstarief in {{currencyCode}} nie, dus word die aktiwiteit daarvan weggelaat. Voeg ’n katalogus- of dienstarief by om dit in te sluit.",
+      "missingProductPrice": "{{serviceName}} het geen produkprys in {{currencyCode}} nie. Voeg ’n katalogus- of dienstarief by om dit in te sluit.",
+      "missingLicensePrice": "{{serviceName}} het geen lisensieprys in {{currencyCode}} nie. Voeg ’n katalogus- of dienstarief by om dit in te sluit.",
       "unnamedLine": "Kontrakreël"
     },
     "explanation": {
@@ -2736,8 +2723,8 @@
     "runBar": {
       "blocked": "Simulasie kan nie uitgevoer word nie",
       "compareToggle": "Wys verskille met die huidige kontrak",
-      "horizonOption": "Kliënt se faktureringstydperke: {{count}}",
-      "lastRun": "Simulasie is op datum · Kliënt se faktureringstydperke: {{count}}",
+      "horizonOption": "Faktureringstydperke: {{count}}",
+      "lastRun": "Simulasie is op datum · Faktureringstydperke: {{count}}",
       "neverRun": "Nog nie gesimuleer nie",
       "simulate": "Simuleer",
       "simulating": "Simuleer tans…",
@@ -2747,18 +2734,18 @@
       "updateSimulation": "Werk simulasie by"
     },
     "scenario": {
-      "addAdjustment": "+ Voeg aanpassing by",
+      "addAdjustment": "Voeg aanpassing by",
       "advancedChanges": "Gevorderde kontrakwysigings",
       "advancedSummary": "Skedules: {{schedules}} · Afslagbedrae: {{discounts}} · Aanpassings: {{adjustments}}",
       "addBucket": "Voeg ingeslote ure by",
       "addCatalogService": "Voeg katalogusdiens by",
-      "addCatalogServiceOption": "+ Voeg katalogusdiens by…",
-      "addDiscount": "+ Voeg afslag by",
+      "addCatalogServiceOption": "Voeg katalogusdiens by…",
+      "addDiscount": "Voeg afslag by",
       "addIncludedHours": "Voeg ingeslote ure by",
       "addIncludedUnits": "Voeg ingeslote eenhede by",
       "addLine": "Voeg reël by",
-      "addSchedule": "+ Voeg skedule by",
-      "addTier": "+ Voeg vlak by",
+      "addSchedule": "Voeg skedule by",
+      "addTier": "Voeg vlak by",
       "adjustments": "Aanpassings",
       "allocationRate": "Toedelingstarief",
       "catalogRate": "Katalogustarief",
@@ -2831,12 +2818,7 @@
       "oneTime": "eenmalig",
       "overtime": "oortyd",
       "placeholders": {
-        "fromServiceTerms": "uit dienste",
-        "minimum": "minimum",
-        "minimumMinutes": "minimumtyd in minute",
-        "overtimeRate": "oortydtarief per uur",
-        "roundMinutes": "afrondingsinterval in minute",
-        "thresholdHours": "drempel in ure"
+        "fromServiceTerms": "uit dienste"
       },
       "pricingSchedules": "Prysskedules",
       "productUnitPrice": "Eenheidsprys",
@@ -3048,9 +3030,9 @@
       "advance": "By vooruitfakturering volgens die kontrakskedule is die eerste faktuur vanaf {{date}}, die kontrak se begindatum, beskikbaar."
     },
     "client": {
-      "arrears": "By fakturering agterna volgens die kliënt se faktureringskedule word die eerste faktuur op {{date}} beskikbaar wanneer die kliënt se faktureringstydperk waarin die begindatum val, eindig.",
-      "arrearsPartial": "By fakturering agterna volgens die kliënt se faktureringskedule word die eerste faktuur op {{date}} beskikbaar wanneer die kliënt se faktureringstydperk waarin die begindatum val ({{cycleStart}} – {{cycleEnd}}), eindig. Omdat die kontrak eers in die loop van die tydperk begin, dek die eerste faktuur slegs {{periodStart}} – {{periodEnd}}.",
-      "advance": "By vooruitfakturering volgens die kliënt se faktureringskedule is die eerste faktuur vanaf {{date}} beskikbaar. Dit is die begin van die kliënt se faktureringstydperk waarin die kontrak se begindatum val."
+      "arrears": "By fakturering agterna volgens die kliënt se faktureringskedule word die eerste faktuur op {{date}} beskikbaar wanneer die faktureringstydperk waarin die begindatum val, eindig.",
+      "arrearsPartial": "By fakturering agterna volgens die kliënt se faktureringskedule word die eerste faktuur op {{date}} beskikbaar wanneer die faktureringstydperk waarin die begindatum val ({{cycleStart}} – {{cycleEnd}}), eindig. Omdat die kontrak eers in die loop van die tydperk begin, dek die eerste faktuur slegs {{periodStart}} – {{periodEnd}}.",
+      "advance": "By vooruitfakturering volgens die kliënt se faktureringskedule is die eerste faktuur vanaf {{date}} beskikbaar. Dit is die begin van die faktureringstydperk waarin die kontrak se begindatum val."
     }
   },
   "wizardCreated": {
@@ -3271,7 +3253,7 @@
     "serviceItem": "Diens {{index}}",
     "overageRate": "Uurtarief",
     "removeService": "Verwyder diens",
-    "addService": "Voeg diens by hierdie reël",
+    "addService": "Voeg diens by",
     "addLine": "Voeg reël vir vooruitbetaalde blok by",
     "validation": {
       "invalidBlock": "Vul die blokgrootte, prys en snellerinstellings vir elke vooruitbetaalde blokreël in voordat u klaarmaak.",
@@ -3294,21 +3276,21 @@
     "unknownCycle": "die kliënt se faktureringskedule",
     "cycleUnavailable": "Die kliënt se faktureringskedule kon nie gelees word nie. Reëls wat dit volg, kan dus nie hier gestoor word nie. Vra ’n administrateur vir leestoegang tot hierdie kliënt se rekeningadministrasie en probeer dan weer.",
     "clientUnassigned": "Hierdie reël volg die kliënt se faktureringskedule, maar die kontrak is nog nie aan ’n kliënt toegewys nie. Daar is dus geen skedule om volgens te faktureer nie. Wys ’n kliënt toe of kies “Volgens die kontrak se begindatum” onder “Grondslag vir die faktureringskedule” om ’n faktureringsfrekwensie vir hierdie reël te kies.",
-    "perClientPeriodWithCycle": "per faktureringstydperk van die kliënt ({{cycle}})",
-    "perClientPeriod": "per faktureringstydperk van die kliënt",
-    "billedPerClientPeriod": "Die reël word een keer per faktureringstydperk van die kliënt ({{cycle}}) gefaktureer.",
-    "confirmOnlyOption": "Bevestig die tarief per faktureringstydperk van die kliënt om hierdie merk te verwyder.",
+    "perClientPeriodWithCycle": "per faktureringstydperk ({{cycle}})",
+    "perClientPeriod": "per faktureringstydperk",
+    "billedPerClientPeriod": "Die reël word een keer per faktureringstydperk ({{cycle}}) gefaktureer.",
+    "confirmOnlyOption": "Bevestig die tarief per faktureringstydperk om hierdie merk te verwyder.",
     "contractCadenceLockedByHistory": "Hierdie reël is reeds gefaktureer en kan dus nie na die kontrak se eie skedule oorgeskuif word nie. Dit sou die fakturering van toekomstige tydperke verander.",
-    "confirmPerClientPeriod": "Bevestig dat die tarief per faktureringstydperk van die kliënt ({{cycle}}) geld",
+    "confirmPerClientPeriod": "Bevestig dat die tarief per faktureringstydperk ({{cycle}}) geld",
     "intent": {
-      "choiceRequired": "Hierdie reël volg die kliënt se faktureringskedule ({{cycle}}). Die tarief word dus een keer per tydperk ({{cycle}}) gehef en die frekwensie “{{frequency}}” sou geïgnoreer word. Stel die reël se prys per tydperk ({{cycle}}) in of skakel oor na die kontrak se eie skedule om {{frequency}} te faktureer.",
-      "unsupported": "Die frekwensie “{{frequency}}” kan nie hier gebruik word nie. Die kliënt se faktureringskedule is {{cycle}} en die kontrak se eie skedule ondersteun slegs {{supported}}. Stel die reël se prys per tydperk ({{cycle}}) in of verander die kliënt se faktureringskedule."
+      "choiceRequired": "Hierdie reël se faktureringsiklus is {{cycle}}. Die tarief word dus een keer per tydperk ({{cycle}}) gehef en die frekwensie “{{frequency}}” sou geïgnoreer word. Stel die reël se prys per tydperk ({{cycle}}) in of skakel oor na die kontrak se eie skedule om {{frequency}} te faktureer.",
+      "unsupported": "Die frekwensie “{{frequency}}” kan nie hier gebruik word nie. Hierdie reël se faktureringsiklus is {{cycle}} en die kontrak se eie skedule ondersteun slegs {{supported}}. Stel die reël se prys per tydperk ({{cycle}}) in of verander daardie faktureringsiklus."
     },
     "contractCadenceFrequencyHint": "Die reël word teen hierdie frekwensie volgens die kontrak se eie skedule gefaktureer.",
-    "draftFrequencyPrompt": "Volgens die gestoorde konsep word die reëls {{frequency}} gefaktureer, maar {{client}} se faktureringsiklus is {{cycle}}. Kies hoe gereeld hierdie reëls gefaktureer moet word voordat u klaarmaak.",
+    "draftFrequencyPrompt": "Volgens die gestoorde konsep word die reëls {{frequency}} gefaktureer, maar vir {{client}} word hierdie reëls nou {{cycle}} gefaktureer. Kies hoe gereeld hierdie reëls gefaktureer moet word voordat u klaarmaak.",
     "draftFollowClientSchedule": "Faktureer {{cycle}} volgens die kliënt se faktureringskedule",
     "draftKeepOwnFrequency": "Hou die faktureringsfrekwensie “{{frequency}}” op die kontrak se eie skedule",
-    "draftFrequencyUnanswered": "Kies hoe gereeld die reëls met die frekwensie “{{frequency}}” gefaktureer moet word. Die kliënt se faktureringsiklus is {{cycle}}.",
+    "draftFrequencyUnanswered": "Kies hoe gereeld die reëls met die frekwensie “{{frequency}}” gefaktureer moet word. Die faktureringsiklus is {{cycle}}.",
     "draftClientFallback": "hierdie kliënt",
     "followsClientScheduleUnknownCycle": "Reëls volg die kliënt se faktureringskedule.",
     "selectFrequencyPlaceholder": "Kies faktureringsfrekwensie",
@@ -3317,7 +3299,9 @@
     "contractCadenceNotSchedulable": "Die kontrak se eie skedule ondersteun nie die frekwensie “{{frequency}}” nie. Slegs {{supported}} word ondersteun. Kies ’n ondersteunde frekwensie vir hierdie reël.",
     "contractCadenceLinesBill": "Reëls word {{frequency}} volgens die kontrak se eie skedule gefaktureer.",
     "contractCadenceLinesMixed": "Reëls word volgens hul eie skedules gefaktureer, soos op elke reël ingestel.",
-    "pointerContractLineFrequency": "Om dit te verander, maak die oortjie “Kontrakreëls” oop en stel die frekwensie op die reël in."
+    "pointerContractLineFrequency": "Om dit te verander, maak die oortjie “Kontrakreëls” oop en stel die frekwensie op die reël in.",
+    "followsBillingProfile": "Reëls volg die faktureringsiklus van hul faktureringsprofiel ({{cycle}}).",
+    "followsSeveralBillingProfiles": "Reëls volg die faktureringsiklusse van hul faktureringsprofiele, wat by elke reël gewys word."
   },
   "divergentPresetFrequency": {
     "contractCadenceWithRate": "Faktureer die bondel {{frequency}} teen {{rate}} volgens die kontrak se eie skedule",

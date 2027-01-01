@@ -14,8 +14,8 @@
  * explicit `undefined` key that a consumer could mistake for a value.
  */
 
-import type { IEventPublisher, WorkflowActor } from '@alga-psa/types';
-import { builtWorkflowPayload, resolveTicketEventActor, ticketEventActorFields } from '@alga-psa/event-schemas';
+import type { CommentAuthorType, IEventPublisher, WorkflowActor } from '@alga-psa/types';
+import { builtWorkflowPayload, resolveTicketEventActor, ticketEventActorFields, type TicketConversationMessageAddedEventPayload } from '@alga-psa/event-schemas';
 
 export type TicketNotificationSuppression = {
   suppressContactNotifications?: boolean;
@@ -623,5 +623,23 @@ export function buildTicketAdditionalAgentAssignedPayload(
     ...(input.assignedByUserId ? { assignedByUserId: input.assignedByUserId } : {}),
     ...suppressionFields(input),
     ...input.extras,
+  });
+}
+
+type ConversationMessageEventFields = Pick<TicketConversationMessageAddedEventPayload,
+  'ticketId' | 'conversationId' | 'messageId' | 'threadId' | 'kind' | 'audience' | 'direction'
+> & { authorType: CommentAuthorType };
+
+/** Only give workflow operators identifiers and classifications for named messages. */
+export function buildTicketConversationMessageAddedPayload(input: ConversationMessageEventFields) {
+  return builtWorkflowPayload('TICKET_CONVERSATION_MESSAGE_ADDED', {
+    ticketId: input.ticketId,
+    conversationId: input.conversationId,
+    messageId: input.messageId,
+    threadId: input.threadId,
+    kind: input.kind,
+    audience: input.audience,
+    direction: input.direction,
+    authorType: input.authorType,
   });
 }

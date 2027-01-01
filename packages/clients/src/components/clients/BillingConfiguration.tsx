@@ -45,6 +45,7 @@ import {
   handleError,
   isActionMessageError,
   isActionPermissionError,
+  userFacingErrorMessage,
 } from '@alga-psa/ui/lib/errorHandling';
 import { ClientBillingSchedule } from './ClientBillingSchedule';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -191,6 +192,9 @@ const BillingConfiguration: React.FC<BillingConfigurationProps> = ({ client, onS
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [client.client_id, bundleState, bundle]);
 
+    /** Counts saved changes to the billing profiles: they decide what the billing schedule applies to. */
+    const [profilesVersion, setProfilesVersion] = useState(0);
+
     // The default billing profile can hold the main recipient, and it is edited further down this screen.
     // Only that answer is taken over: the list itself may have unsaved changes.
     const refreshMainRecipient = async () => {
@@ -258,9 +262,9 @@ const BillingConfiguration: React.FC<BillingConfigurationProps> = ({ client, onS
 
             toast.success(t('billingConfiguration.saveSuccess', { defaultValue: 'Billing configuration saved successfully' }));
         } catch (error) {
-            const message = t('billingConfiguration.saveError', { defaultValue: 'Failed to save billing configuration' });
-            setErrorMessage(message);
-            handleError(error, message);
+            const fallbackMessage = t('billingConfiguration.saveError', { defaultValue: 'Failed to save billing configuration' });
+            setErrorMessage(userFacingErrorMessage(error, fallbackMessage));
+            handleError(error, isReturnedActionError(error) ? undefined : fallbackMessage);
         } finally {
             setIsSavingBillingConfig(false);
         }
@@ -344,7 +348,7 @@ const BillingConfiguration: React.FC<BillingConfigurationProps> = ({ client, onS
                     onClose={() => setErrorMessage(null)}
                     draggable={false}
                     footer={
-                        <div className="flex justify-end space-x-2">
+                        <div className="flex justify-end space-x-toolbar">
                             <Button
                                 id="close-error-dialog-btn"
                                 onClick={() => setErrorMessage(null)}
@@ -355,14 +359,14 @@ const BillingConfiguration: React.FC<BillingConfigurationProps> = ({ client, onS
                         </div>
                     }
                 >
-                    <div className="space-y-4">
+                    <div className="space-y-block">
                         <p className="text-sm text-red-600">{errorMessage}</p>
                     </div>
                 </Dialog>
             )}
 
             <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-                <TabsList className="mb-4">
+                <TabsList className="mb-head">
                     <TabsTrigger value="general">{t('billingConfiguration.general', { defaultValue: 'General' })}</TabsTrigger>
                     <TabsTrigger value="contracts">{t('billingConfiguration.contracts', { defaultValue: 'Contracts' })}</TabsTrigger>
                     <TabsTrigger value="taxRates">{t('billingConfiguration.taxRates', { defaultValue: 'Tax rates' })}</TabsTrigger>
@@ -373,7 +377,7 @@ const BillingConfiguration: React.FC<BillingConfigurationProps> = ({ client, onS
                         never sit inside this one (nested forms are invalid HTML and React submit
                         events bubble to the outer onSubmit). */}
                     {bundleState === 'loading' ? (
-                        <div className="py-8 text-center text-sm text-[rgb(var(--color-text-500))]" id="billing-setup-loading">
+                        <div className="py-empty text-center text-sm text-[rgb(var(--color-text-500))]" id="billing-setup-loading">
                             {t('common.states.loading', { defaultValue: 'Loading...' })}
                         </div>
                     ) : (
@@ -398,13 +402,18 @@ const BillingConfiguration: React.FC<BillingConfigurationProps> = ({ client, onS
                         <ClientBillingSchedule
                             clientId={client.client_id}
                             initialConfig={part(bundle?.billingCycleAnchor)}
+                            initialProfileCycles={part(bundle?.billingProfileCycles)}
+                            profilesVersion={profilesVersion}
                         />
 
                         <ClientBillingProfiles
                             clientId={client.client_id}
                             initialProfiles={part(bundle?.billingProfiles)}
                             initialAutopayByProfileId={part(bundle?.billingProfiles) ? bundle?.autopayByProfileId : undefined}
-                            onChanged={() => void refreshMainRecipient()}
+                            onChanged={() => {
+                                setProfilesVersion((version) => version + 1);
+                                void refreshMainRecipient();
+                            }}
                         />
 
                         <ClientZeroDollarInvoiceSettings
@@ -458,7 +467,7 @@ const BillingConfiguration: React.FC<BillingConfigurationProps> = ({ client, onS
                     )}
                 </TabsContent>
 
-                <TabsContent value="contracts" className="space-y-6">
+                <TabsContent value="contracts" className="space-y-block">
                     <ClientContractAssignment clientId={client.client_id} />
                 </TabsContent>
 

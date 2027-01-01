@@ -151,15 +151,15 @@ export default function ProfileSection() {
   };
 
   if (isLoading) {
-    return <div className="text-center py-8">{tProfile('profile.messages.loading', 'Loading profile...')}</div>;
+    return <div className="text-center py-empty">{tProfile('profile.messages.loading', 'Loading profile...')}</div>;
   }
 
   return (
     <form onSubmit={handleSubmit}>
-      <Card className="p-6">
-        <div className="space-y-6">
+      <Card className="p-card">
+        <div className="space-y-field">
           <div>
-            <label htmlFor="name" className="block text-sm font-medium mb-1">
+            <label htmlFor="name" className="block text-sm font-medium mb-label">
               {tProfile('clientSettings.fields.clientName', 'Client name')} *
             </label>
             <Input
@@ -174,12 +174,12 @@ export default function ProfileSection() {
               className={validationErrors.name ? 'border-red-500' : ''}
             />
             {validationErrors.name && (
-              <p className="mt-1 text-sm text-red-500">{validationErrors.name}</p>
+              <p className="mt-help text-sm text-red-500">{validationErrors.name}</p>
             )}
           </div>
 
           <div>
-            <label htmlFor="email" className="block text-sm font-medium mb-1">
+            <label htmlFor="email" className="block text-sm font-medium mb-label">
               {tProfile('profile.fields.email', 'Email address')} *
             </label>
             <Input
@@ -195,12 +195,12 @@ export default function ProfileSection() {
               className={validationErrors.email ? 'border-red-500' : ''}
             />
             {validationErrors.email && (
-              <p className="mt-1 text-sm text-red-500">{validationErrors.email}</p>
+              <p className="mt-help text-sm text-red-500">{validationErrors.email}</p>
             )}
           </div>
 
           <div>
-            <label htmlFor="phone" className="block text-sm font-medium mb-1">
+            <label htmlFor="phone" className="block text-sm font-medium mb-label">
               {tProfile('profile.fields.phone', 'Phone number')}
             </label>
             <Input
@@ -215,12 +215,12 @@ export default function ProfileSection() {
               className={validationErrors.phone ? 'border-red-500' : ''}
             />
             {validationErrors.phone && (
-              <p className="mt-1 text-sm text-red-500">{validationErrors.phone}</p>
+              <p className="mt-help text-sm text-red-500">{validationErrors.phone}</p>
             )}
           </div>
 
           <div>
-            <label htmlFor="address" className="block text-sm font-medium mb-1">
+            <label htmlFor="address" className="block text-sm font-medium mb-label">
               {tProfile('profile.fields.address', 'Address')}
             </label>
             <Input
@@ -235,12 +235,12 @@ export default function ProfileSection() {
               className={validationErrors.address ? 'border-red-500' : ''}
             />
             {validationErrors.address && (
-              <p className="mt-1 text-sm text-red-500">{validationErrors.address}</p>
+              <p className="mt-help text-sm text-red-500">{validationErrors.address}</p>
             )}
           </div>
 
           <div>
-            <label htmlFor="notes" className="block text-sm font-medium mb-1">
+            <label htmlFor="notes" className="block text-sm font-medium mb-label">
               {tProfile('profile.fields.notes', 'Notes')}
             </label>
             <TextArea

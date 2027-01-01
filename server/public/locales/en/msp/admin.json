@@ -127,8 +127,7 @@
         "placeholder": "smtp.example.com"
       },
       "port": {
-        "label": "Port",
-        "placeholder": "587"
+        "label": "Port"
       },
       "username": {
         "label": "Username",
@@ -321,7 +320,7 @@
       "description": "Configure default values for tickets created from email processing"
     },
     "actions": {
-      "addDefaults": "Add defaults"
+      "addDefaults": "New defaults"
     },
     "form": {
       "editTitle": "Edit ticket defaults",
@@ -354,6 +353,7 @@
     },
     "help": {
       "title": "How it works",
+      "description": "When these defaults apply to a ticket.",
       "items": {
         "providerReference": "• Each email provider can reference one ticket defaults configuration",
         "requiredValues": "• When an email creates a ticket, these defaults provide required field values",
@@ -702,10 +702,8 @@
       "startDate": "Start date",
       "endDate": "End date",
       "status": "Status",
-      "recipient": "Recipient",
-      "recipientPlaceholder": "Search email…",
-      "ticket": "Ticket",
-      "ticketPlaceholder": "Ticket #…",
+      "recipientPlaceholder": "Search by recipient…",
+      "ticket": "Ticket number",
       "statusOptions": {
         "all": "All",
         "sent": "Sent",

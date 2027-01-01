@@ -193,7 +193,16 @@ vi.mock('@alga-psa/ui/components/Table', () => ({
 }));
 
 vi.mock('../src/components/billing-dashboard/contracts/AddContractLinesDialog', () => ({
-  AddContractLinesDialog: () => null,
+  // Reports a refusal, then refreshes the list, as the real dialog does.
+  AddContractLinesDialog: ({ isOpen, onAdd }: { isOpen: boolean; onAdd: () => Promise<void> }) => {
+    const [error, setError] = React.useState('');
+    return isOpen ? (
+      <div>
+        <button onClick={() => { setError('Preset refused'); void onAdd(); }}>Submit refused preset</button>
+        {error}
+      </div>
+    ) : null;
+  },
 }));
 
 vi.mock('../src/components/billing-dashboard/contracts/CreateCustomContractLineDialog', () => ({
@@ -310,5 +319,28 @@ describe('ContractLines save actionError handling', () => {
     // No auto-reload occurred on failure.
     expect(actionMocks.getDetailedContractLines).not.toHaveBeenCalled();
     expect(actionMocks.getContractLineServicesWithConfigurations).not.toHaveBeenCalled();
+  });
+
+  it('keeps the preset dialog and its refusal on screen while the lines refresh', async () => {
+    render(
+      <ContractLines
+        clientId="client-1"
+        contract={{
+          contract_id: 'contract-1',
+          contract_name: 'Managed Services',
+          currency_code: 'USD',
+          is_template: false,
+        } as any}
+      />,
+    );
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Add from presets' }));
+    actionMocks.getDetailedContractLines.mockClear();
+    fireEvent.click(screen.getByRole('button', { name: 'Submit refused preset' }));
+
+    await waitFor(() => expect(actionMocks.getDetailedContractLines).toHaveBeenCalledTimes(1));
+    // Let the refresh settle: a remounted dialog would have lost the message.
+    await screen.findByRole('button', { name: 'Edit' });
+    expect(screen.getByText(/Preset refused/)).toBeTruthy();
   });
 });

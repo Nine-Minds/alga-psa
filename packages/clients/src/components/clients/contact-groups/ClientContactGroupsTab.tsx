@@ -2,14 +2,19 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
+import { Star } from 'lucide-react';
+import toast from 'react-hot-toast';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { EmptyState } from '@alga-psa/ui/components/EmptyState';
+import { Tooltip } from '@alga-psa/ui/components/Tooltip';
 import { getErrorMessage } from '@alga-psa/ui/lib/errorHandling';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
   getClientContactGroupOptions,
   listClientContactGroups,
+  setClientDefaultContactGroup,
   type ClientContactGroup,
   type ContactGroupOptions,
 } from '../../../actions/contactGroupActions';
@@ -21,8 +26,15 @@ import { contactGroupTicketsHref } from '../../../lib/contactGroupTicketsHref';
 
 const NO_OPTIONS: ContactGroupOptions = { boards: [], contacts: [] };
 
+interface ClientContactGroupsTabProps {
+  clientId: string;
+  /** Changes when the client's default group changed elsewhere on the screen. */
+  revision?: number;
+  onChanged?: () => void;
+}
+
 /** A client's contact groups: named sets of its contacts, optionally limiting what they see in the portal. */
-export default function ClientContactGroupsTab({ clientId }: { clientId: string }) {
+export default function ClientContactGroupsTab({ clientId, revision = 0, onChanged }: ClientContactGroupsTabProps) {
   const { t } = useTranslation('msp/clients');
   const [groups, setGroups] = useState<ClientContactGroup[] | null>(null);
   const [options, setOptions] = useState<ContactGroupOptions>(NO_OPTIONS);
@@ -31,6 +43,7 @@ export default function ClientContactGroupsTab({ clientId }: { clientId: string 
   const [expandedIds, setExpandedIds] = useState<string[]>([]);
   const [form, setForm] = useState<{ group?: ClientContactGroup } | null>(null);
   const [deleting, setDeleting] = useState<ClientContactGroup | null>(null);
+  const [isSavingDefault, setIsSavingDefault] = useState(false);
 
   const load = useCallback(async (isCurrent: () => boolean = () => true) => {
     try {
@@ -58,12 +71,36 @@ export default function ClientContactGroupsTab({ clientId }: { clientId: string 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [clientId]);
 
+  useEffect(() => { setGroups(null); }, [clientId]);
+
   useEffect(() => {
     let current = true;
-    setGroups(null);
     void load(() => current);
     return () => { current = false; };
-  }, [load]);
+  }, [load, revision]);
+
+  const refresh = async () => {
+    await load();
+    onChanged?.();
+  };
+
+  const toggleDefault = async (group: ClientContactGroup) => {
+    if (isSavingDefault) return;
+    setIsSavingDefault(true);
+    try {
+      const result = await setClientDefaultContactGroup(clientId, group.is_client_default ? null : group.group_id);
+      if (isContactGroupError(result)) {
+        toast.error(getErrorMessage(result));
+        return;
+      }
+      await refresh();
+    } catch (saveError) {
+      console.error('Failed to save the default contact group:', saveError);
+      toast.error(t('clientDetails.contactGroups.defaultFailed'));
+    } finally {
+      setIsSavingDefault(false);
+    }
+  };
 
   const toggleMembers = (groupId: string) =>
     setExpandedIds((ids) => ids.includes(groupId) ? ids.filter((id) => id !== groupId) : [...ids, groupId]);
@@ -78,15 +115,44 @@ export default function ClientContactGroupsTab({ clientId }: { clientId: string 
     return t('clientDetails.contactGroups.serviceRequestSummaryContact');
   };
 
+  const defaultStar = (group: ClientContactGroup) => {
+    if (!canManage && !group.is_client_default) return null;
+    const label = t('clientDetails.contactGroups.defaultLabel', { name: group.name });
+    const icon = (
+      <Star
+        aria-hidden="true"
+        className={`h-4 w-4 ${group.is_client_default ? 'fill-current text-warning' : 'text-muted-foreground'}`}
+      />
+    );
+    return (
+      <Tooltip content={t('clientDetails.contactGroups.defaultTooltip')} className="max-w-xs">
+        {canManage ? (
+          <Button
+            id={`client-contact-groups-default-${group.group_id}`}
+            variant="ghost"
+            size="sm"
+            aria-pressed={group.is_client_default}
+            aria-label={label}
+            onClick={() => void toggleDefault(group)}
+          >
+            {icon}
+          </Button>
+        ) : (
+          <span id={`client-contact-groups-default-${group.group_id}`} role="img" aria-label={label} className="inline-flex p-1">
+            {icon}
+          </span>
+        )}
+      </Tooltip>
+    );
+  };
+
   const createButton = canManage ? (
-    <Button id="client-contact-groups-create-button" onClick={() => setForm({})}>
-      {t('clientDetails.contactGroups.create')}
-    </Button>
+    <CreateButton id="client-contact-groups-create-button" onClick={() => setForm({})} label={t('clientDetails.contactGroups.add')} />
   ) : null;
 
   return (
-    <div id="client-contact-groups" className="space-y-4">
-      <div className="flex items-start justify-between gap-4">
+    <div id="client-contact-groups" className="space-y-block">
+      <div className="flex items-start justify-between gap-block">
         <div>
           <h3 className="text-lg font-semibold">{t('clientDetails.contactGroups.title')}</h3>
           <p className="text-sm text-muted-foreground">{t('clientDetails.contactGroups.description')}</p>
@@ -113,10 +179,13 @@ export default function ClientContactGroupsTab({ clientId }: { clientId: string 
       {groups?.map((group) => {
         const isExpanded = expandedIds.includes(group.group_id);
         return (
-          <div key={group.group_id} className="space-y-3 rounded-lg border border-[rgb(var(--color-border-200))] p-4">
-            <div className="flex items-start justify-between gap-4">
-              <div className="min-w-0 space-y-1">
-                <p className="font-medium">{group.name}</p>
+          <div key={group.group_id} className="space-y-field rounded-lg border border-[rgb(var(--color-border-200))] p-tile">
+            <div className="flex items-start justify-between gap-block">
+              <div className="min-w-0 space-y-fact">
+                <div className="flex items-center gap-1">
+                  <p className="font-medium">{group.name}</p>
+                  {defaultStar(group)}
+                </div>
                 {group.description && <p className="text-sm text-muted-foreground">{group.description}</p>}
                 <p className="text-sm text-muted-foreground">
                   {t('clientDetails.contactGroups.memberCount', { count: group.members.length })}
@@ -141,7 +210,7 @@ export default function ClientContactGroupsTab({ clientId }: { clientId: string 
                   })}
                 </p>
               </div>
-              <div className="flex shrink-0 gap-2">
+              <div className="flex shrink-0 gap-toolbar">
                 <Button id={`client-contact-groups-tickets-${group.group_id}`} variant="ghost" size="sm" asChild>
                   <Link href={contactGroupTicketsHref(group.group_id)}>
                     {t('clientDetails.contactGroups.viewTickets')}
@@ -183,7 +252,7 @@ export default function ClientContactGroupsTab({ clientId }: { clientId: string 
                 group={group}
                 contacts={options.contacts}
                 canManage={canManage}
-                onChanged={() => load()}
+                onChanged={refresh}
               />
             )}
           </div>
@@ -198,7 +267,7 @@ export default function ClientContactGroupsTab({ clientId }: { clientId: string 
           onClose={() => setForm(null)}
           onSaved={() => {
             setForm(null);
-            void load();
+            void refresh();
           }}
         />
       )}
@@ -208,7 +277,7 @@ export default function ClientContactGroupsTab({ clientId }: { clientId: string 
           onClose={() => setDeleting(null)}
           onDeleted={() => {
             setDeleting(null);
-            void load();
+            void refresh();
           }}
         />
       )}

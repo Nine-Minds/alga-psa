@@ -296,6 +296,10 @@
         "title": "Ora stai usando l'edizione gratuita",
         "description": "Il tuo abbonamento Pro è terminato. I dati vengono conservati e le funzioni Pro si riattivano quando ti riabboni.",
         "badge": "Edizione gratuita"
+      },
+      "storedLicenseWrongTenant": {
+        "title": "La licenza memorizzata appartiene a un’altra registrazione",
+        "description": "Il tuo periodo di prova Pro continua fino al {{date}}, ma dopo tale data la licenza memorizzata non subentrerà. Attiva la licenza corretta prima della fine del periodo di prova per mantenere Pro."
       }
     },
     "trialCta": {
@@ -371,7 +375,20 @@
       "subscriptionEndingPaymentFailedNoDate": "Il tuo abbonamento Pro è terminato — pagamento non riuscito.",
       "subscriptionEndedPaymentFailed": "Pro è terminato — pagamento non riuscito. La tua appliance usa Essentials.",
       "resubscribeAt": "Riabbonati su {{url}}.",
-      "resubscribeToRestore": "Riabbonati per ripristinare Pro."
+      "resubscribeToRestore": "Riabbonati per ripristinare Pro.",
+      "claimCodeTenantMismatch": "Questo codice di attivazione appartiene a un’altra registrazione, quindi non è stato modificato nulla su questa appliance. Nel portale delle licenze, apri la registrazione di questa appliance ed emetti lì un codice di attivazione. Se Pro è stato acquistato con l’altra registrazione, contatta il supporto Nine Minds per trasferirlo.",
+      "installCodeNotActivation": "Questo è un codice di installazione, non un codice di attivazione, quindi non è stato attivato nulla. Dopo aver acquistato Pro, ottieni un codice di attivazione dal portale delle licenze e inseriscilo qui.",
+      "claimCodeSuperseded": "Questo codice di attivazione è stato sostituito da uno più recente. Usa il codice più recente del portale delle licenze.",
+      "claimCodeInvalid": "Codice di attivazione non valido. Controlla il codice e riprova.",
+      "claimCodeExpired": "Questo codice di attivazione è scaduto. Richiedine uno nuovo dal portale delle licenze.",
+      "claimCodeConsumed": "Questo codice di attivazione è già stato utilizzato.",
+      "claimCodeLicenseUnusable": "Il servizio licenze ha restituito una licenza che non può essere usata su questa appliance, quindi non è stato modificato nulla. Contatta il supporto Nine Minds.",
+      "licenseServiceUnavailable": "Il servizio licenze non è al momento disponibile. Riprova tra poco.",
+      "claimCodeRejected": "Registrazione non riuscita. Controlla il codice di attivazione e riprova.",
+      "otherRegistrationEnded": "L’abbonamento Pro terminato appartiene a un’altra registrazione, non a questa appliance.",
+      "trialNotAffected": "Il tuo periodo di prova Pro non è interessato e continua fino al {{date}}.",
+      "activateCorrectLicense": "Attiva la licenza corretta per sbloccare le funzionalità a pagamento.",
+      "licenseServiceUnreachable": "Questa appliance non è riuscita a raggiungere il servizio licenze. Controlla la connessione internet dell’appliance e riprova."
     },
     "lapse": {
       "lapsedTitle": "Ora stai usando l'edizione gratuita. Riabbonati per ripristinare Pro.",
@@ -657,7 +674,6 @@
       "client": "Cliente",
       "empty": "Nessun cliente cogestito corrisponde a questa ricerca.",
       "loadError": "Impossibile caricare i clienti cogestiti.",
-      "search": "Cerca clienti",
       "seats": "Posti",
       "status": "Stato",
       "unnamed": "Cliente",
@@ -1096,7 +1112,6 @@
       "direction": "Ordine",
       "asc": "Crescente",
       "desc": "Decrescente",
-      "search": "Cerca ticket",
       "loadError": "Impossibile caricare i ticket. Aggiorna per verificare il tuo accesso.",
       "counts_one": "{{count}} ticket · {{open}} aperto · {{closed}} chiuso",
       "counts_other": "{{count}} ticket · {{open}} aperti · {{closed}} chiusi",
@@ -1146,7 +1161,11 @@
       "searchPlaceholder": "Cerca per numero o titolo",
       "mspAlsoAssigned": "MSP assegnato anche",
       "unavailableWorkspace": "Area di lavoro non disponibile",
-      "reset": "Reimposta"
+      "signals": {
+        "escalatedUnassigned": "In escalation, non assegnati",
+        "awaitingReply": "In attesa della tua risposta"
+      },
+      "client": "Cliente"
     },
     "projects": {
       "assignment": {

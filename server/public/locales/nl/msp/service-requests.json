@@ -1,10 +1,8 @@
 {
   "management": {
     "title": "Serviceaanvragen",
-    "description": "Beheer concept-, gepubliceerde en gearchiveerde serviceaanvraagdefinities.",
-    "showArchived": "Gearchiveerde tonen",
     "showArchivedWithCount": "Gearchiveerde tonen ({{count}})",
-    "createBlank": "Leeg aanmaken",
+    "createBlank": "Nieuwe serviceaanvraag",
     "startFromExample": "Starten vanuit voorbeeld",
     "loading": "Serviceaanvragen laden…",
     "columns": {
@@ -757,7 +755,7 @@
       "choiceLabel": "Keuze {{index}}",
       "newChoice": "Keuze {{index}}",
       "removeChoice": "Deze keuze verwijderen",
-      "addChoice": "Een keuze toevoegen",
+      "addChoice": "Keuze toevoegen",
       "checkTheAnswer": "Het antwoord controleren",
       "checkHelp": {
         "default": "Laat een veld leeg om die controle over te slaan.",
@@ -797,7 +795,7 @@
         "at-most": "maximaal",
         "at-least": "minimaal"
       },
-      "addVisibilityRule": "Een voorwaarde toevoegen",
+      "addVisibilityRule": "Voorwaarde toevoegen",
       "formSettings": {
         "title": "Het hele formulier",
         "description": "Hoe het formulier eruitziet en wat er na verzending gebeurt.",
@@ -1022,6 +1020,10 @@
     "noAccess": {
       "title": "U kunt geen serviceaanvragen indienen",
       "description": "Voor het indienen van een aanvraag voor een klantcontact is toestemming nodig om tickets aan te maken en klanten en contacten te bekijken. Vraag een beheerder om toegang te verlenen."
-    }
+    },
+    "failedTitle": "Aanvraag opgeslagen, maar verwerking mislukt",
+    "failedBody": "De aanvraag is opgeslagen, maar de verwerking is mislukt. Zie de indieningsdetails van de aanvraag voor de reden.",
+    "pendingTitle": "Aanvraag opgeslagen",
+    "pendingBody": "De aanvraag is opgeslagen en wordt nog verwerkt."
   }
 }

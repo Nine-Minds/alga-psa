@@ -194,6 +194,37 @@ describe('S16 routes & proposedMappings preflight contracts', () => {
     });
   });
 
+  it.each([
+    { action: 'remap', post: remapPost, command: hoisted.remapEntraMappingMock },
+    { action: 'unmap', post: unmapPost, command: hoisted.unmapEntraMappingMock },
+  ])('returns a safe fallback and logs a redacted unexpected $action error', async ({ action, post, command }) => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      command.mockRejectedValueOnce(new Error('Mapping command failed with Bearer fixture-token'));
+      const response = await post(jsonRequest({
+        mappingId: 'map-1',
+        targetClientId: 'client-2',
+      }));
+
+      const fallback = `Failed to ${action} Entra tenant mapping.`;
+      expect(response.status).toBe(400);
+      expect(await response.json()).toEqual({ success: false, error: fallback });
+      expect(log).toHaveBeenCalledExactlyOnceWith(
+        '[integrations/entra] Route failed',
+        expect.objectContaining({
+          tenantId: 'tenant-1',
+          route: `/api/integrations/entra/mappings/${action}`,
+          fallback,
+          message: 'Mapping command failed with Bearer <redacted>',
+          stack: expect.stringContaining('Mapping command failed with Bearer <redacted>'),
+        })
+      );
+      expect(JSON.stringify(log.mock.calls)).not.toContain('fixture-token');
+    } finally {
+      log.mockRestore();
+    }
+  });
+
   describe('/api/integrations/entra/mappings/unmap', () => {
     it('supports inspectOnly mode via S14 inspectEntraMappingAffectedLinks', async () => {
       hoisted.inspectAffectedLinksMock.mockResolvedValueOnce({

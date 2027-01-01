@@ -54,7 +54,7 @@ export const StatusImportDialog: React.FC<StatusImportDialogProps> = ({
     >
       <DialogContent>
         <div className="flex flex-col h-full">
-          <p className="text-sm text-gray-500 mb-4">
+          <p className="text-sm text-gray-500 mb-block">
             {t('dialogs.statusImport.description')}
           </p>
           
@@ -71,7 +71,7 @@ export const StatusImportDialog: React.FC<StatusImportDialogProps> = ({
             </div>
           </div>
           
-          <div className="flex-1 overflow-y-auto py-4">
+          <div className="flex-1 overflow-y-auto py-head">
             <div className="space-y-3">
               {availableStatuses.map((status) => (
                 <div
@@ -108,7 +108,7 @@ export const StatusImportDialog: React.FC<StatusImportDialogProps> = ({
                 </div>
               ))}
               {availableStatuses.length === 0 && (
-                <p className="text-center text-gray-500 py-8">
+                <p className="text-center text-gray-500 py-empty">
                   {t('dialogs.statusImport.empty')}
                 </p>
               )}

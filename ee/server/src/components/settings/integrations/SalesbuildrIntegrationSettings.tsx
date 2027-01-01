@@ -7,11 +7,15 @@ import { SALESBUILDR_EVERY_RUN_PHASES, SALESBUILDR_PHASES, type SalesbuildrPhase
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Input } from '@alga-psa/ui/components/Input';
-import { Label } from '@alga-psa/ui/components/Label';
+import {
+  SettingsField,
+  SettingsPart,
+  SettingsRow,
+  SettingsSection,
+} from '@alga-psa/ui/components/SettingsSection';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
   disconnectSalesbuildr,
@@ -135,117 +139,101 @@ export default function SalesbuildrIntegrationSettings(): React.JSX.Element {
   const undecided = status.settings?.opportunities.enabled ? status.counts?.opportunity.review ?? 0 : 0;
   const phaseColumns: ColumnDefinition<PhaseRow>[] = [
     {
-      title: t('integrations.salesbuildr.status.columns.type'), dataIndex: 'phase', sortable: false,
+      title: t('integrations.salesbuildr.status.columns.type'), dataIndex: 'phase', kind: 'text', sortable: false,
       render: (_value, row) => t(`integrations.salesbuildr.phases.${row.phase}`),
     },
     {
-      title: t('integrations.salesbuildr.status.columns.result'), dataIndex: 'outcome', sortable: false,
+      title: t('integrations.salesbuildr.status.columns.result'), dataIndex: 'outcome', kind: 'status', keep: 1, sortable: false,
       render: (_value, row) => (
         <Badge variant={row.outcome === 'failed' ? 'error' : row.outcome === 'ok' ? 'success' : 'secondary'}>
           {t(`integrations.salesbuildr.status.outcomes.${row.outcome}`)}
         </Badge>
       ),
     },
-    { title: t('integrations.salesbuildr.status.columns.checked'), dataIndex: 'checked', sortable: false },
-    { title: t('integrations.salesbuildr.status.columns.sent'), dataIndex: 'pushed', sortable: false },
+    { title: t('integrations.salesbuildr.status.columns.checked'), dataIndex: 'checked', kind: 'number', keep: 5, sortable: false },
+    { title: t('integrations.salesbuildr.status.columns.sent'), dataIndex: 'pushed', kind: 'number', keep: 3, sortable: false },
     {
-      title: t('integrations.salesbuildr.status.columns.attention'), dataIndex: 'failed', sortable: false,
+      title: t('integrations.salesbuildr.status.columns.attention'), dataIndex: 'failed', kind: 'number', keep: 2, sortable: false,
       render: (_value, row) => row.failed + row.issues,
     },
-    { title: t('integrations.salesbuildr.status.columns.conflicts'), dataIndex: 'conflicts', sortable: false, render: (_value, row) => row.conflicts ?? 0 },
-    { title: t('integrations.salesbuildr.status.columns.finished'), dataIndex: 'at', sortable: false, render: (_value, row) => when(row.at) },
+    { title: t('integrations.salesbuildr.status.columns.conflicts'), dataIndex: 'conflicts', kind: 'number', keep: 4, sortable: false, render: (_value, row) => row.conflicts ?? 0 },
+    { title: t('integrations.salesbuildr.status.columns.finished'), dataIndex: 'at', kind: 'date', keep: 6, sortable: false, render: (_value, row) => when(row.at) },
   ];
 
   return (
-    <div className="space-y-6" id="salesbuildr-integration">
-      <Card id="salesbuildr-connection-card">
-        <CardHeader>
-          <div className="flex items-center justify-between gap-4">
-            <div>
-              <CardTitle>{t('integrations.salesbuildr.title')}</CardTitle>
-              <CardDescription>{t('integrations.salesbuildr.description')}</CardDescription>
-            </div>
-            <Badge id="salesbuildr-connection-state" variant={status.isActive ? 'success' : 'secondary'}>
-              {t(`integrations.salesbuildr.connection.${status.isActive ? 'active' : 'inactive'}`)}
-            </Badge>
-          </div>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          {error && <Alert variant="destructive" id="salesbuildr-error"><AlertDescription>{error}</AlertDescription></Alert>}
-          {message && <Alert variant="success" id="salesbuildr-message"><AlertDescription>{message}</AlertDescription></Alert>}
-          <div className="grid gap-4 md:grid-cols-2">
-            <div className="space-y-1">
-              <Label htmlFor="salesbuildr-host">{t('integrations.salesbuildr.connection.host')}</Label>
-              <Input
-                id="salesbuildr-host"
-                value={host}
-                placeholder="https://yourcompany.salesbuildr.com"
-                onChange={(event) => { hostTouched.current = true; setHost(event.target.value); }}
-              />
-              <p className="text-xs text-muted-foreground">{t('integrations.salesbuildr.connection.hostHelp')}</p>
-            </div>
-            <div className="space-y-1">
-              <Label htmlFor="salesbuildr-api-key">{t('integrations.salesbuildr.connection.apiKey')}</Label>
-              <Input
-                id="salesbuildr-api-key"
-                type="password"
-                autoComplete="off"
-                value={apiKey}
-                placeholder={status.hasApiKey ? t('integrations.salesbuildr.connection.apiKeyStored') : ''}
-                onChange={(event) => setApiKey(event.target.value)}
-              />
-              <p className="text-xs text-muted-foreground">{t('integrations.salesbuildr.connection.apiKeyHelp')}</p>
-            </div>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <Button id="salesbuildr-save-connection" onClick={() => void saveConnection()} disabled={busy || !host.trim()}>
-              <Save className="mr-2 h-4 w-4" />{t('common:actions.save', { defaultValue: 'Save' })}
+    <div className="space-y-block" id="salesbuildr-integration">
+      <SettingsSection
+        title={t('integrations.salesbuildr.title')}
+        badges={(
+          <Badge id="salesbuildr-connection-state" variant={status.isActive ? 'success' : 'secondary'}>
+            {t(`integrations.salesbuildr.connection.${status.isActive ? 'active' : 'inactive'}`)}
+          </Badge>
+        )}
+        description={t('integrations.salesbuildr.description')}
+      >
+        {error && <Alert variant="destructive" id="salesbuildr-error"><AlertDescription>{error}</AlertDescription></Alert>}
+        {message && <Alert variant="success" id="salesbuildr-message"><AlertDescription>{message}</AlertDescription></Alert>}
+        <SettingsField
+          label={t('integrations.salesbuildr.connection.host')}
+          htmlFor="salesbuildr-host"
+          help={t('integrations.salesbuildr.connection.hostHelp')}
+        >
+          <Input
+            id="salesbuildr-host"
+            value={host}
+            placeholder="https://yourcompany.salesbuildr.com"
+            onChange={(event) => { hostTouched.current = true; setHost(event.target.value); }}
+          />
+        </SettingsField>
+        <SettingsField
+          label={t('integrations.salesbuildr.connection.apiKey')}
+          htmlFor="salesbuildr-api-key"
+          help={t('integrations.salesbuildr.connection.apiKeyHelp')}
+        >
+          <Input
+            id="salesbuildr-api-key"
+            type="password"
+            autoComplete="off"
+            value={apiKey}
+            placeholder={status.hasApiKey ? t('integrations.salesbuildr.connection.apiKeyStored') : ''}
+            onChange={(event) => setApiKey(event.target.value)}
+          />
+        </SettingsField>
+        <SettingsRow>
+          <Button id="salesbuildr-save-connection" onClick={() => void saveConnection()} disabled={busy || !host.trim()}>
+            <Save className="mr-2 h-4 w-4" />{t('common:actions.save', { defaultValue: 'Save' })}
+          </Button>
+          <Button
+            id="salesbuildr-test-connection"
+            variant="outline"
+            disabled={busy || !status.configured || !status.hasApiKey}
+            onClick={() => void perform(() => testSalesbuildrConnection(), t('integrations.salesbuildr.connection.tested'), true)}
+          >
+            {t('integrations.salesbuildr.connection.test')}
+          </Button>
+          {status.configured && (status.isActive || status.hasApiKey) && (
+            <Button id="salesbuildr-disconnect" variant="outline" disabled={busy} onClick={() => setConfirm('disconnect')}>
+              <Unlink className="mr-2 h-4 w-4" />{t('integrations.salesbuildr.connection.disconnect')}
             </Button>
-            <Button
-              id="salesbuildr-test-connection"
-              variant="outline"
-              disabled={busy || !status.configured || !status.hasApiKey}
-              onClick={() => void perform(() => testSalesbuildrConnection(), t('integrations.salesbuildr.connection.tested'), true)}
-            >
-              {t('integrations.salesbuildr.connection.test')}
-            </Button>
-            {status.configured && (status.isActive || status.hasApiKey) && (
-              <Button id="salesbuildr-disconnect" variant="outline" disabled={busy} onClick={() => setConfirm('disconnect')}>
-                <Unlink className="mr-2 h-4 w-4" />{t('integrations.salesbuildr.connection.disconnect')}
-              </Button>
-            )}
-          </div>
-        </CardContent>
-      </Card>
+          )}
+        </SettingsRow>
 
-      {status.isActive && (
-        <Card id="salesbuildr-status-card">
-          <CardHeader>
-            <div className="flex items-center justify-between gap-4">
-              <div>
-                <CardTitle>{t('integrations.salesbuildr.status.title')}</CardTitle>
-                <CardDescription id="salesbuildr-last-run">
-                  {polling
-                    ? t('integrations.salesbuildr.status.running')
-                    : status.lastSyncAt
-                      ? t('integrations.salesbuildr.status.lastRun', {
-                        time: when(status.lastSyncAt),
-                        result: t(`integrations.salesbuildr.status.states.${status.syncStatus}`),
-                      })
-                      : t('integrations.salesbuildr.status.never')}
-                </CardDescription>
-              </div>
-              <Button
-                id="salesbuildr-sync-now"
-                variant="outline"
-                disabled={busy || polling}
-                onClick={() => void perform(() => syncSalesbuildrNow(), t('integrations.salesbuildr.status.queued'), true)}
-              >
-                <RefreshCw className={`mr-2 h-4 w-4 ${polling ? 'animate-spin' : ''}`} />{t('integrations.salesbuildr.status.syncNow')}
-              </Button>
-            </div>
-          </CardHeader>
-          <CardContent className="space-y-4">
+        {status.isActive && (
+          <SettingsPart
+            title={t('integrations.salesbuildr.status.title')}
+            help={(
+              <span id="salesbuildr-last-run">
+                {polling
+                  ? t('integrations.salesbuildr.status.running')
+                  : status.lastSyncAt
+                    ? t('integrations.salesbuildr.status.lastRun', {
+                      time: when(status.lastSyncAt),
+                      result: t(`integrations.salesbuildr.status.states.${status.syncStatus}`),
+                    })
+                    : t('integrations.salesbuildr.status.never')}
+              </span>
+            )}
+          >
             {status.syncError && status.syncStatus === 'failed' && (
               <Alert variant="destructive" id="salesbuildr-sync-error">
                 <AlertDescription>{t(`integrations.salesbuildr.errors.${status.syncError}`)}</AlertDescription>
@@ -295,9 +283,19 @@ export default function SalesbuildrIntegrationSettings(): React.JSX.Element {
               </Alert>
             )}
             {phaseRows.length > 0 && <DataTable id="salesbuildr-phase-results" data={phaseRows} columns={phaseColumns} pagination={false} />}
-          </CardContent>
-        </Card>
-      )}
+            <SettingsRow>
+              <Button
+                id="salesbuildr-sync-now"
+                variant="outline"
+                disabled={busy || polling}
+                onClick={() => void perform(() => syncSalesbuildrNow(), t('integrations.salesbuildr.status.queued'), true)}
+              >
+                <RefreshCw className={`mr-2 h-4 w-4 ${polling ? 'animate-spin' : ''}`} />{t('integrations.salesbuildr.status.syncNow')}
+              </Button>
+            </SettingsRow>
+          </SettingsPart>
+        )}
+      </SettingsSection>
 
       {status.isActive && status.settings && (
         <SalesbuildrSyncSettings status={status} describeError={describe} onSaved={load} />

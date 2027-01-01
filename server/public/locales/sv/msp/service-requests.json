@@ -1,10 +1,8 @@
 {
   "management": {
     "title": "Tjänsteförfrågningar",
-    "description": "Hantera utkast samt publicerade och arkiverade definitioner av tjänsteförfrågningar.",
-    "showArchived": "Visa arkiverade",
     "showArchivedWithCount": "Visa arkiverade ({{count}})",
-    "createBlank": "Skapa tom definition",
+    "createBlank": "Ny servicebegäran",
     "startFromExample": "Utgå från exempel",
     "loading": "Läser in tjänsteförfrågningar…",
     "columns": {
@@ -757,7 +755,7 @@
       "choiceLabel": "Val {{index}}",
       "newChoice": "Val {{index}}",
       "removeChoice": "Ta bort det här valet",
-      "addChoice": "Lägg till ett val",
+      "addChoice": "Lägg till val",
       "checkTheAnswer": "Kontrollera svaret",
       "checkHelp": {
         "default": "Lämna ett fält tomt för att hoppa över den kontrollen.",
@@ -797,7 +795,7 @@
         "at-most": "högst",
         "at-least": "minst"
       },
-      "addVisibilityRule": "Lägg till ett villkor",
+      "addVisibilityRule": "Lägg till villkor",
       "formSettings": {
         "title": "Hela formuläret",
         "description": "Hur formuläret ser ut och vad som händer efter att det skickats.",
@@ -1022,6 +1020,10 @@
     "noAccess": {
       "title": "Du kan inte skicka in serviceförfrågningar",
       "description": "Att skicka in en förfrågan åt en kundkontakt kräver behörighet att skapa ärenden och att visa kunder och kontakter. Be en administratör ge dig åtkomst."
-    }
+    },
+    "failedTitle": "Begäran sparad men behandlingen misslyckades",
+    "failedBody": "Begäran sparades men behandlingen misslyckades. Se begärans inskickningsdetaljer för orsaken.",
+    "pendingTitle": "Begäran sparad",
+    "pendingBody": "Begäran har sparats och behandlas fortfarande."
   }
 }

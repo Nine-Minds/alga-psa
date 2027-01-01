@@ -356,8 +356,8 @@ export default function ExtensionDebugPage({
   };
 
   return (
-    <div className="flex flex-col gap-4 h-full p-4">
-      <div className="flex flex-col gap-1">
+    <div className="flex flex-1 flex-col gap-field">
+      <div className="flex flex-col gap-fact">
         <h1 className="text-xl font-semibold text-slate-900">
           {t('debug.title', { defaultValue: 'Extension debug console' })}
         </h1>
@@ -366,7 +366,7 @@ export default function ExtensionDebugPage({
         </p>
       </div>
 
-      <div className="flex flex-wrap items-end gap-3">
+      <div className="flex flex-wrap items-end gap-field">
         <div className="flex flex-col">
           <label className="text-xs font-medium text-slate-600">
             {t('debug.extensionId', { defaultValue: 'Extension ID' })}
@@ -414,7 +414,7 @@ export default function ExtensionDebugPage({
           />
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-toolbar">
           <select
             value={streamMode}
             onChange={(e) => setStreamMode(e.target.value as StreamMode)}
@@ -467,7 +467,7 @@ export default function ExtensionDebugPage({
           </button>
         </div>
 
-        <div className="flex items-center gap-3 ml-auto text-xs text-slate-600">
+        <div className="flex items-center gap-field ml-auto text-xs text-slate-600">
           <Checkbox
             id="show-stdout"
             checked={showStdout}
@@ -529,10 +529,10 @@ export default function ExtensionDebugPage({
 
       <div
         ref={scrollRef}
-        className="mt-1 flex-1 min-h-[260px] max-h-[520px] overflow-y-auto rounded border border-slate-100 bg-white shadow-sm text-xs font-mono"
+        className="mt-1 flex-1 min-h-[260px] max-h-[520px] overflow-y-auto rounded border border-slate-100 bg-white shadow-sm text-xs"
       >
         {filteredEvents.length === 0 ? (
-          <div className="h-full flex flex-col items-center justify-center gap-1 text-slate-400">
+          <div className="h-full flex flex-col items-center justify-center gap-fact text-slate-400">
             <div className="text-[11px]">
               {t('debug.empty', { defaultValue: 'No debug events yet. Start the stream and invoke your extension.' })}
             </div>
@@ -562,7 +562,7 @@ export default function ExtensionDebugPage({
                   key={e.__id}
                   className={`px-2 py-1.5 flex flex-col gap-0.5 border-l-2 ${className}`}
                 >
-                  <div className="flex items-center gap-2 text-[10px] text-slate-500">
+                  <div className="flex items-center gap-toolbar text-[10px] text-slate-500">
                     {ts && <span className="tabular-nums">{ts}</span>}
                     <span className="px-1 py-0.5 rounded bg-slate-900/5 text-slate-700 text-[9px] uppercase tracking-wide">
                       {label}
@@ -570,7 +570,7 @@ export default function ExtensionDebugPage({
                     {reqId && (
                       <span className="truncate text-[9px] text-slate-500">
                         {t('debug.event.request', { defaultValue: 'req:' })}{' '}
-                        <span className="font-semibold text-slate-700">
+                        <span className="font-identifier font-semibold text-slate-700">
                           {reqId}
                         </span>
                       </span>
@@ -578,7 +578,7 @@ export default function ExtensionDebugPage({
                     {e.tenantId && (
                       <span className="hidden sm:inline text-[9px] text-slate-500">
                         {t('debug.event.tenant', { defaultValue: 'tenant:' })}{' '}
-                        <span className="font-medium text-slate-700">
+                        <span className="font-identifier font-medium text-slate-700">
                           {e.tenantId}
                         </span>
                       </span>
@@ -586,7 +586,7 @@ export default function ExtensionDebugPage({
                     {e.installId && (
                       <span className="hidden sm:inline text-[9px] text-slate-500">
                         {t('debug.event.install', { defaultValue: 'install:' })}{' '}
-                        <span className="font-medium text-slate-700">
+                        <span className="font-identifier font-medium text-slate-700">
                           {e.installId}
                         </span>
                       </span>
@@ -597,7 +597,7 @@ export default function ExtensionDebugPage({
                       </span>
                     )}
                   </div>
-                  <div className="whitespace-pre-wrap break-words text-[10px] text-slate-800">
+                  <div className="whitespace-pre-wrap break-words font-code text-[10px] text-slate-800">
                     {msg}
                   </div>
                 </li>

@@ -84,6 +84,9 @@ describe('T001: one contact create command behind addContact, createClientContac
       const value = await fn();
       if (Array.isArray(value)) return { ok: value.every((r) => r.success), message: value.map((r) => r.message).join('; ') };
       if (value && value.success === false) return { ok: false, message: String(value.error) };
+      // createClientContact returns an expected refusal (an email owned by a contact this caller may
+      // read) as { actionError } instead of throwing it.
+      if (value && typeof value.actionError === 'string') return { ok: false, message: value.actionError };
       return { ok: true, message: '' };
     } catch (error) {
       return { ok: false, message: error instanceof Error ? error.message : String(error) };
@@ -182,7 +185,12 @@ describe('T001: one contact create command behind addContact, createClientContac
 
         const duplicate = await create(existingEmail, ids.clientC);
         expect(duplicate.ok).toBe(false);
-        expect(duplicate.message).toMatch(/already exists/i);
+        // An unrestricted caller may read the holder, so the duplicate names it (CSV rows keep main's wording).
+        expect(duplicate.message).toMatch(/already (exists|belongs to)/i);
+        if (name !== 'csvImport') {
+          expect(duplicate.message).toContain(`Existing ${mark}`);
+          expect(duplicate.message).toContain(`Client C ${mark}`);
+        }
       });
     });
   }

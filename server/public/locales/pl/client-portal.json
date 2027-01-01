@@ -3,7 +3,8 @@
     "paymentMethods": "Metody płatności i płatność automatyczna"
   },
   "invoice": {
-    "autopayWillCharge": "Zostanie obciążona {{date}} karta {{brand}} •••• {{last4}}",
+    "bankPaymentPending": "Płatność bankowa jest przetwarzana",
+    "autopayWillCharge": "Obciążenie {{date}}: {{brand}} •••• {{last4}}",
     "algapayApproved": "Zatwierdzono płatność automatyczną dla tej faktury.",
     "algapayApproveFailed": "Nie udało się zatwierdzić płatności automatycznej. Spróbuj ponownie.",
     "algapayCapApprovalNeeded": "Przekracza limit płatności automatycznej ({{cap}}) — wymagane zatwierdzenie płatnika",
@@ -91,7 +92,6 @@
       "allTypes": "Wszystkie typy",
       "allStatuses": "Wszystkie statusy"
     },
-    "clearFilters": "Wyczyść filtry",
     "columns": {
       "name": "Nazwa",
       "type": "Typ",
@@ -102,7 +102,7 @@
     },
     "notAvailable": "Brak",
     "detailsTitle": "Szczegóły zasobu",
-    "createTicket": "Utwórz zgłoszenie",
+    "createTicket": "Dodaj zgłoszenie",
     "createTicketForDevice": "Utwórz zgłoszenie dla tego urządzenia",
     "rowActionsLabel": "Akcje wiersza",
     "loadFailed": "Nie udało się załadować urządzeń"
@@ -310,7 +310,7 @@
     },
     "quickActions": {
       "title": "Szybkie akcje",
-      "createTicket": "Utwórz zgłoszenie",
+      "createTicket": "Nowe zgłoszenie",
       "requestAppointment": "Zarezerwuj wizytę",
       "viewLatestInvoice": "Zobacz ostatnią fakturę",
       "newServiceRequest": "Nowe zgłoszenie serwisowe",
@@ -615,6 +615,14 @@
       }
     },
     "billing": {
+      "bankAccount": "Konto bankowe w USA",
+      "bankVerification": {
+        "pending": "Weryfikacja w toku",
+        "expired": "Weryfikacja wygasła",
+        "update": "Zaktualizuj lub odnów autoryzację",
+        "usdOnly": "Płatność automatyczna wymaga rozliczeń w USD"
+      },
+      "cardStopped": "Nie można obciążyć tej karty. Dodaj tę kartę ponownie lub użyj innej.",
       "loadError": "Nie udało się wczytać danych rozliczeniowych",
       "addPaymentError": "Nie udało się dodać metody płatności",
       "removePaymentError": "Nie udało się usunąć metody płatności",
@@ -633,6 +641,7 @@
         "paysFor": "Płaci za {{profile}}"
       },
       "actions": {
+        "addBankAccount": "Dodaj konto bankowe w USA",
         "setDefault": "Ustaw jako domyślną",
         "remove": "Usuń",
         "addPaymentMethod": "Dodaj metodę płatności",
@@ -644,11 +653,16 @@
         "error": "Nie udało się zapisać karty. Spróbuj ponownie."
       },
       "autopay": {
+        "bankConsent": "Upoważniam do cyklicznego obciążania konta bankowego za zatwierdzone faktury.",
+        "changeBankAccount": "Użyj tego konta bankowego do płatności automatycznej",
+        "noPaymentMethods": "Dodaj kwalifikującą się metodę płatności, aby włączyć płatność automatyczną.",
         "title": "Metody płatności i płatność automatyczna",
         "loading": "Ładowanie metod płatności…",
         "profileUnavailable": "Metody płatności i ustawienia płatności automatycznej są niedostępne dla tego profilu rozliczeniowego.",
         "cardFallback": "Karta",
         "enrolled": "Płatność automatyczna jest włączona.",
+        "notCollecting": "Płatność automatyczna nie pobiera należności: {{method}} wymaga nowej autoryzacji. Dodaj tę metodę płatności ponownie, a następnie wybierz ją do płatności automatycznej.",
+        "notCollectingCard": "Płatność automatyczna nie pobiera należności: nie można obciążyć karty {{method}}. Dodaj tę kartę ponownie lub użyj innej, a następnie wybierz ją do płatności automatycznej.",
         "disable": "Wyłącz płatność automatyczną",
         "consent": "Upoważniam do cyklicznego obciążania tej karty za zatwierdzone faktury.",
         "enable": "Włącz płatność automatyczną",
@@ -669,7 +683,8 @@
         "notPayable": "Tej faktury nie można już opłacić za pomocą tego linku. Być może została już opłacona lub nie jest już dostępna do płatności online.",
         "unavailable": "Nie udało się teraz otworzyć strony płatności. Spróbuj ponownie za kilka minut.",
         "viewInPortal": "Zobacz fakturę w portalu klienta",
-        "contactProvider": "Skontaktuj się ze swoim dostawcą rozliczeń, aby otrzymać nowy link."
+        "contactProvider": "Skontaktuj się ze swoim dostawcą rozliczeń, aby otrzymać nowy link.",
+        "paymentPending": "Płatność bankowa za tę fakturę jest już przetwarzana."
       },
       "fields": {
         "cardNumber": "Numer karty",
@@ -749,6 +764,11 @@
           "finalizationSummary": "Po zatwierdzeniu (powiadomienie {{days}} dni wcześniej)"
         },
         "loadError": "Nie udało się załadować ustawień płatności AlgaPay."
+      },
+      "bankSetup": {
+        "pending": "Sprawdź wiadomość e-mail od Stripe, aby dokończyć weryfikację konta bankowego.",
+        "verified": "Konto bankowe zostało zweryfikowane i zapisane.",
+        "unavailable": "Konto bankowe jest niedostępne dla płatności automatycznych. Zweryfikuj je lub dodaj konto bankowe ponownie."
       }
     }
   },
@@ -956,6 +976,7 @@
       "title": "Zarządzanie użytkownikami",
       "searchUsers": "Szukaj użytkowników",
       "addNewUser": "Dodaj nowego użytkownika",
+      "newUser": "Nowy użytkownik",
       "addUser": "Dodaj użytkownika",
       "editUser": "Edytuj użytkownika",
       "removeUser": "Usuń użytkownika",
@@ -1112,6 +1133,7 @@
       "deleteSharedRequestsNote": "Członkowie przestaną widzieć nawzajem swoje wnioski o usługi, chyba że udostępnia je inna grupa.",
       "deleteAllRequestsNote": "Członkowie będą widzieć tylko własne wnioski o usługi i wnioski swoich podwładnych, chyba że inna grupa udostępnia więcej.",
       "deleteForms": "Formularze zgłoszeń serwisowych oferowane tej grupie: {{count}}. Grupa zostanie z nich usunięta.",
+      "deleteDefault": "To domyślna grupa dla nowych zgłoszeń. Potem nowe zgłoszenia nie będą już automatycznie udostępniane żadnej grupie.",
       "deleteTickets": "Zgłoszenia udostępnione tej grupie: {{count}}. Grupa zostanie z nich usunięta.",
       "showMembers": "Pokaż członków",
       "hideMembers": "Ukryj członków",
@@ -1192,21 +1214,11 @@
     "needsAttention": "Wymaga uwagi ({{count}})",
     "lowPriority": "Niski priorytet ({{count}})",
     "filters": {
-      "title": "Filtruj powiadomienia",
-      "description": "Wybierz kryteria filtrowania aktywności powiadomień.",
-      "statusLabel": "Status",
-      "unreadOnly": "Tylko nieprzeczytane",
-      "showRead": "Pokaż przeczytane",
       "categoryLabel": "Kategoria",
       "allCategories": "Wszystkie kategorie",
-      "categoryPlaceholder": "Wybierz kategorię...",
       "dateRangeLabel": "Zakres dat",
       "priorityLabel": "Priorytet",
-      "allPriorities": "Wszystkie priorytety",
-      "priorityPlaceholder": "Wybierz priorytet...",
-      "reset": "Resetuj",
-      "cancel": "Anuluj",
-      "apply": "Zastosuj filtry"
+      "allPriorities": "Wszystkie priorytety"
     },
     "card": {
       "unread": "Nieprzeczytane",
@@ -1410,6 +1422,9 @@
     "account": {
       "userNotLinkedToContact": "Twój użytkownik portalu nie jest powiązany z żadnym kontaktem. Skontaktuj się z pomocą techniczną, jeśli problem się powtarza.",
       "userNotLinkedToClient": "Twój użytkownik portalu nie jest powiązany z żadnym kontem klienta. Skontaktuj się z pomocą techniczną, jeśli problem się powtarza.",
+      "billingProfileAccessDenied": "Nie masz dostępu do tego profilu rozliczeniowego.",
+      "autopayProfileLoadFailed": "Nie udało się wczytać ustawień płatności automatycznych dla profilu rozliczeniowego. Spróbuj ponownie.",
+      "savedPaymentMethodsLoadFailed": "Nie udało się wczytać zapisanych metod płatności. Spróbuj ponownie.",
       "contactNotLinkedToClient": "Twój kontakt nie jest powiązany z żadnym kontem klienta. Skontaktuj się z pomocą techniczną, jeśli problem się powtarza.",
       "clientNotFound": "Nie znaleziono konta klienta. Mogło zostać usunięte lub nie masz już do niego dostępu.",
       "serviceNotFound": "Nie znaleziono usługi lub nie jest już aktywna. Odśwież stronę i spróbuj ponownie.",
@@ -1426,6 +1441,8 @@
       "invoiceData": "Brak uprawnień dostępu do danych faktury",
       "billingData": "Brak uprawnień dostępu do danych rozliczeniowych",
       "settingsUpdate": "Nie masz uprawnień do zmiany tych ustawień.",
+      "settingsRead": "Nie masz uprawnień do wyświetlania tych ustawień.",
+      "mspOnly": "Komunikatami w portalu klienta mogą zarządzać wyłącznie użytkownicy MSP.",
       "billingSegment": "Brak uprawnień dostępu do tego segmentu rozliczeniowego",
       "warrantyReport": "Brak uprawnień: raport wygaśnięcia gwarancji nie jest włączony dla tego konta",
       "auditReport": "Brak uprawnień: raport audytów lokalizacji nie jest włączony dla tego konta",
@@ -1541,7 +1558,6 @@
       "description": "Co wykazał przegląd lokalizacji, czego nie znaleziono i czego tam nie oczekiwano.",
       "detailTitle": "Audyt lokalizacji",
       "detailSubtitle": "{{location}} — {{date}}",
-      "intro": "Każdy audyt wymienia urządzenia znalezione w lokalizacji oraz te, których nie znaleziono.",
       "empty": "Dostawca nie udostępnił jeszcze żadnego audytu lokalizacji.",
       "emptyRestricted": "Audyt lokalizacji obejmuje wszystkie urządzenia w danej lokalizacji, dlatego jest widoczny tylko dla osób, które mają dostęp do wszystkich urządzeń. Twój dostęp jest ograniczony do części z nich.",
       "truncated": "Wyświetlono {{count}} urządzeń, najpierw brakujące i nieoczekiwane; liczby powyżej obejmują cały audyt.",

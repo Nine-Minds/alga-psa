@@ -64,8 +64,8 @@ export default function ContactGroupDeleteDialog({ group, onClose, onDeleted }: 
 
   const memberCount = usage ? usage.members.length + usage.hiddenMemberCount : 0;
   const message = !usage ? t('clientDetails.contactGroups.loading') : (
-    <div className="space-y-3 text-sm">
-      {memberCount === 0 && usage.serviceRequests.length === 0 && usage.ticketCount === 0 && (
+    <div className="space-y-block text-sm">
+      {memberCount === 0 && usage.serviceRequests.length === 0 && usage.ticketCount === 0 && !usage.isClientDefault && (
         <p>{t('clientDetails.contactGroups.deleteUnused')}</p>
       )}
       {usage.members.length > 0 && (
@@ -92,6 +92,9 @@ export default function ContactGroupDeleteDialog({ group, onClose, onDeleted }: 
             ? t('clientDetails.contactGroups.deleteSharedRequestsNote')
             : t('clientDetails.contactGroups.deleteAllRequestsNote')}
         </p>
+      )}
+      {usage.isClientDefault && (
+        <p id="client-contact-groups-delete-default">{t('clientDetails.contactGroups.deleteDefault')}</p>
       )}
       {usage.ticketCount > 0 && (
         <p id="client-contact-groups-delete-tickets">

@@ -1,10 +1,8 @@
 {
   "management": {
     "title": "Richieste di servizio",
-    "description": "Gestisci le definizioni delle richieste di servizio in stato di bozza, pubblicate e archiviate.",
-    "showArchived": "Mostra archiviate",
     "showArchivedWithCount": "Mostra archiviate ({{count}})",
-    "createBlank": "Crea vuota",
+    "createBlank": "Nuova richiesta di servizio",
     "startFromExample": "Parti da un esempio",
     "loading": "Caricamento delle richieste di servizio…",
     "columns": {
@@ -757,7 +755,7 @@
       "choiceLabel": "Scelta {{index}}",
       "newChoice": "Scelta {{index}}",
       "removeChoice": "Rimuovi questa scelta",
-      "addChoice": "Aggiungi una scelta",
+      "addChoice": "Aggiungi scelta",
       "checkTheAnswer": "Verifica la risposta",
       "checkHelp": {
         "default": "Lascia un campo vuoto per saltare quel controllo.",
@@ -797,7 +795,7 @@
         "at-most": "al massimo",
         "at-least": "almeno"
       },
-      "addVisibilityRule": "Aggiungi una condizione",
+      "addVisibilityRule": "Aggiungi condizione",
       "formSettings": {
         "title": "L'intero modulo",
         "description": "Come appare il modulo e cosa succede dopo l'invio.",
@@ -1022,6 +1020,10 @@
     "noAccess": {
       "title": "Non puoi inviare richieste di servizio",
       "description": "Inviare una richiesta per un contatto cliente richiede l'autorizzazione a creare ticket e a visualizzare clienti e contatti. Chiedi a un amministratore di concederti l'accesso."
-    }
+    },
+    "failedTitle": "Richiesta salvata, ma elaborazione non riuscita",
+    "failedBody": "La richiesta è stata salvata, ma la sua elaborazione non è riuscita. Consulta i dettagli di invio della richiesta per il motivo.",
+    "pendingTitle": "Richiesta salvata",
+    "pendingBody": "La richiesta è stata salvata ed è ancora in elaborazione."
   }
 }
