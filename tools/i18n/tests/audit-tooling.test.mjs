@@ -211,7 +211,7 @@ for (const locale of ['pt', 'it']) {
   });
 }
 
-for (const locale of ['pt', 'de', 'es', 'fr', 'it', 'nl', 'pl', 'sv']) {
+for (const locale of ['pt', 'de', 'es', 'fr', 'it', 'nl', 'pl', 'sv', 'af']) {
   test(`${locale} RMM alert predicate editor copy passes the locale quality audit`, () => {
     const { report } = runAudit({
       locale,
