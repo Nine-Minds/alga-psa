@@ -22,11 +22,11 @@ export default function CoManagedSeatBoardPicker({ idPrefix, boards, value, onCh
     return <p className="text-sm text-muted-foreground">{t('coManaged.seat.boards.none', { defaultValue: 'There are no boards to choose from.' })}</p>;
   }
   return (
-    <ul id={`${idPrefix}-boards`} className="space-y-2">
+    <ul id={`${idPrefix}-boards`} className="space-y-toolbar">
       {boards.map((board) => {
         const entry = value[board.boardId];
         return (
-          <li key={board.boardId} className="flex flex-wrap items-center justify-between gap-3">
+          <li key={board.boardId} className="flex flex-wrap items-center justify-between gap-toolbar">
             <Checkbox id={`${idPrefix}-board-${board.boardId}`} label={board.name} checked={Boolean(entry)} disabled={disabled}
               onChange={(event) => {
                 const next = { ...value };

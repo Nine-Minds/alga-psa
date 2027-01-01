@@ -85,7 +85,8 @@ vi.mock('@alga-psa/ui/lib/i18n/client', () => {
     });
   };
   const translation = { t };
-  return { useTranslation: () => translation };
+  const formatters = { formatDate: (value: unknown) => String(value) };
+  return { useTranslation: () => translation, useFormatters: () => formatters };
 });
 
 vi.mock('@alga-psa/auth', () => {

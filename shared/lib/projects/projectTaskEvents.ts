@@ -1,10 +1,11 @@
 import type { Knex } from 'knex';
 import { registerAfterCommit } from '@alga-psa/db';
 import { publishEvent, publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
-import type { ProjectTaskDeletedSnapshot } from '@alga-psa/event-schemas';
+import type { ProjectTaskChecklistChanges, ProjectTaskDeletedSnapshot } from '@alga-psa/event-schemas';
 import type { IProjectTask } from '@alga-psa/types';
 import {
   buildProjectTaskAssignedPayload,
+  buildProjectTaskChecklistUpdatedPayload,
   buildProjectTaskCompletedPayload,
   buildProjectTaskCreatedPayload,
   buildProjectTaskDeletedPayload,
@@ -15,7 +16,7 @@ import {
 import { buildProjectTaskWebhookChanges, TRACKED_PROJECT_TASK_FIELDS } from './projectTaskChanges';
 
 /**
- * Domain events for `project_tasks` writes. Only projectTaskWriteCore calls these: it reads the row before and after
+ * Domain events for `project_tasks` and `task_checklist_items` writes. Only projectTaskWriteCore calls these: it reads the row before and after
  * the write, so what is announced is what was stored. Every publish waits for the owning transaction to commit.
  */
 
@@ -237,6 +238,39 @@ export function queueTaskChanged(
       `PROJECT_TASK_COMPLETED task=${taskId}`,
     );
   }
+}
+
+/**
+ * One event per write, naming the items it added, changed, completed and removed; silent when all four are empty.
+ * Separate from PROJECT_TASK_UPDATED, so ticking a box does not start everything that listens to task edits.
+ */
+export function queueTaskChecklistChanged(
+  trx: Knex.Transaction,
+  tenant: string,
+  task: Pick<IProjectTask, 'task_id' | 'phase_id'>,
+  projectId: string,
+  actor: ProjectTaskActor,
+  checklist: ProjectTaskChecklistChanges,
+): void {
+  if (Object.values(checklist).every((ids) => ids.length === 0)) return;
+  const occurredAt = new Date().toISOString();
+  registerAfterCommit(
+    trx,
+    () =>
+      publishWorkflowEvent({
+        eventType: 'PROJECT_TASK_CHECKLIST_UPDATED',
+        payload: withProvenance(actor, buildProjectTaskChecklistUpdatedPayload({
+          projectId,
+          taskId: task.task_id,
+          phaseId: task.phase_id,
+          updatedByUserId: actor?.userId,
+          updatedAt: occurredAt,
+          checklist,
+        })),
+        ctx: ctxFor(tenant, occurredAt, actor),
+      }),
+    `PROJECT_TASK_CHECKLIST_UPDATED task=${task.task_id}`,
+  );
 }
 
 /** `snapshot` must be read before the row is deleted: subscribers cannot look the task up any more. */

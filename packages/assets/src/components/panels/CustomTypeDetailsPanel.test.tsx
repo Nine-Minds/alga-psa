@@ -155,7 +155,7 @@ describe('CustomTypeDetailsPanel (T315)', () => {
     });
     const shell = container.querySelector('section#custom-type-details-card');
     expect(shell).toBeTruthy();
-    expect(shell).toHaveClass('p-4');
+    expect(shell).toHaveClass('p-tile');
     expect(container.querySelector('.bg-white')).toBeNull();
   });
 

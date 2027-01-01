@@ -243,6 +243,7 @@
     "subtitle": "Gérez le niveau fonctionnel de cette appliance auto-hébergée.",
     "notSelfHost": {
       "title": "Licence",
+      "sectionDescription": "La licence détermine les fonctionnalités d'une installation auto-hébergée.",
       "description": "La gestion des licences est disponible uniquement pour les installations auto-hébergées."
     },
     "tiers": {
@@ -253,7 +254,6 @@
     },
     "status": {
       "trial": {
-        "eyebrow": "Essai Pro",
         "title": "Votre essai Pro est actif",
         "description_one": "Il vous reste {{count}} jour pour utiliser toutes les fonctionnalités Pro.",
         "description_many": "Il vous reste {{count}} jours pour utiliser toutes les fonctionnalités Pro.",
@@ -263,7 +263,6 @@
         "description_few": "Il vous reste {{count}} jours pour utiliser toutes les fonctionnalités Pro."
       },
       "licensed": {
-        "eyebrow": "Licence payante",
         "title": "{{tier}} est actif",
         "description": "Votre licence payante est active sur cette appliance.",
         "descriptionWithExpiry": "Votre licence est active jusqu’au {{date}}.",
@@ -274,34 +273,33 @@
         "descriptionPaymentFailedEnded": "Votre abonnement Pro a pris fin — échec du paiement. Pro reste actif jusqu'au {{date}}."
       },
       "licenseExpired": {
-        "eyebrow": "La licence nécessite votre attention",
         "title": "Votre licence a expiré",
         "description": "L’appliance utilise les fonctionnalités Essentials jusqu’à ce que vous activiez une nouvelle clé de licence ou un nouveau code d’activation.",
         "badge": "Expirée"
       },
       "licenseWrongTenant": {
-        "eyebrow": "La licence nécessite votre attention",
         "title": "Cette licence n’est pas valide ici",
         "description": "La licence enregistrée a été émise pour un autre locataire de l’appliance. Activez la licence appropriée pour déverrouiller les fonctionnalités payantes.",
         "badge": "Installation incorrecte"
       },
       "trialExpired": {
-        "eyebrow": "Offre Essentials",
         "title": "Vous utilisez Essentials",
         "description": "Votre essai Pro est terminé. Essentials reste actif pour l’ensemble des fonctionnalités PSA principales.",
         "badge": "Essentials actif"
       },
       "essentials": {
-        "eyebrow": "Offre Essentials",
         "title": "Vous utilisez Essentials",
         "description": "Essentials est actif sur cette appliance. Continuez à utiliser les fonctionnalités principales ou démarrez un essai Pro unique de 15 jours.",
         "badge": "Essentials actif"
       },
       "subscriptionLapsed": {
-        "eyebrow": "Abonnement terminé",
         "title": "Vous utilisez maintenant l'édition gratuite",
         "description": "Votre abonnement Pro est terminé. Vos données sont conservées et les fonctionnalités Pro se réactivent à votre réabonnement.",
         "badge": "Édition gratuite"
+      },
+      "storedLicenseWrongTenant": {
+        "title": "La licence enregistrée appartient à une autre inscription",
+        "description": "Votre essai Pro se poursuit jusqu’au {{date}}, mais la licence enregistrée ne prendra pas le relais ensuite. Activez la licence appropriée avant la fin de l’essai pour conserver Pro."
       }
     },
     "trialCta": {
@@ -329,6 +327,7 @@
     },
     "advanced": {
       "summary": "Vous avez un code ou une clé de licence ?",
+      "description": "Activez cette installation avec un code d'activation, ou avec une clé de licence si elle n'est pas connectée à internet.",
       "introPrefix": "Saisissez le code d’activation ou la clé hors ligne que vous avez reçus du",
       "introLink": "portail de gestion des licences",
       "introSuffix": "ou de l’assistance Nine Minds.",
@@ -376,7 +375,20 @@
       "subscriptionEndingPaymentFailedNoDate": "Votre abonnement Pro a pris fin — échec du paiement.",
       "subscriptionEndedPaymentFailed": "Pro a pris fin — échec du paiement. Votre appareil utilise Essentials.",
       "resubscribeAt": "Réabonnez-vous sur {{url}}.",
-      "resubscribeToRestore": "Réabonnez-vous pour rétablir Pro."
+      "resubscribeToRestore": "Réabonnez-vous pour rétablir Pro.",
+      "claimCodeTenantMismatch": "Ce code d’activation appartient à une autre inscription ; rien n’a donc été modifié sur cette appliance. Dans le portail de licences, ouvrez l’inscription de cette appliance et générez-y un code d’activation. Si Pro a été acheté avec l’autre inscription, contactez le support Nine Minds pour le transférer.",
+      "installCodeNotActivation": "Il s’agit d’un code d’installation, et non d’un code d’activation ; rien n’a donc été activé. Après l’achat de Pro, obtenez un code d’activation dans le portail de licences et saisissez-le ici.",
+      "claimCodeSuperseded": "Ce code d’activation a été remplacé par un code plus récent. Utilisez le code le plus récent du portail de licences.",
+      "claimCodeInvalid": "Code d’activation non valide. Vérifiez le code et réessayez.",
+      "claimCodeExpired": "Ce code d’activation a expiré. Demandez-en un nouveau dans le portail de licences.",
+      "claimCodeConsumed": "Ce code d’activation a déjà été utilisé.",
+      "claimCodeLicenseUnusable": "Le service de licences a renvoyé une licence qui ne peut pas être utilisée sur cette appliance ; rien n’a donc été modifié. Contactez le support Nine Minds.",
+      "licenseServiceUnavailable": "Le service de licences n’est pas disponible pour le moment. Réessayez dans quelques instants.",
+      "claimCodeRejected": "L’inscription a échoué. Vérifiez le code d’activation et réessayez.",
+      "otherRegistrationEnded": "L’abonnement Pro qui a pris fin appartient à une autre inscription, et non à cette appliance.",
+      "trialNotAffected": "Votre essai Pro n’est pas concerné et se poursuit jusqu’au {{date}}.",
+      "activateCorrectLicense": "Activez la licence appropriée pour déverrouiller les fonctionnalités payantes.",
+      "licenseServiceUnreachable": "Cette appliance n’a pas pu joindre le service de licences. Vérifiez la connexion internet de l’appliance, puis réessayez."
     },
     "lapse": {
       "lapsedTitle": "Vous utilisez maintenant l'édition gratuite. Réabonnez-vous pour rétablir Pro.",
@@ -662,7 +674,6 @@
       "client": "Client",
       "empty": "Aucun client cogéré ne correspond à cette recherche.",
       "loadError": "Impossible de charger les clients cogérés.",
-      "search": "Rechercher des clients",
       "seats": "Sièges",
       "status": "Statut",
       "unnamed": "Client",
@@ -1100,7 +1111,6 @@
       "direction": "Ordre",
       "asc": "Croissant",
       "desc": "Décroissant",
-      "search": "Rechercher des tickets",
       "loadError": "Impossible de charger les tickets. Actualisez pour vérifier votre accès.",
       "counts_one": "{{count}} ticket · {{open}} ouvert · {{closed}} fermé",
       "counts_other": "{{count}} tickets · {{open}} ouverts · {{closed}} fermés",
@@ -1150,7 +1160,11 @@
       "searchPlaceholder": "Rechercher par numéro ou titre",
       "mspAlsoAssigned": "MSP également assigné",
       "unavailableWorkspace": "Espace de travail indisponible",
-      "reset": "Réinitialiser"
+      "signals": {
+        "escalatedUnassigned": "Escaladés, non assignés",
+        "awaitingReply": "En attente de votre réponse"
+      },
+      "client": "Client"
     },
     "projects": {
       "assignment": {

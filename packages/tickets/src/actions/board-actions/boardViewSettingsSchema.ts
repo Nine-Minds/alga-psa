@@ -27,7 +27,7 @@ import {
  * export non-async values.
  */
 
-const columnKeys = TICKET_COLUMNS.map((column) => column.key) as [string, ...string[]];
+const columnKeys = TICKET_COLUMNS.map((column) => column.id) as [string, ...string[]];
 const ticketColumnKeySchema = z.enum(columnKeys);
 
 /**

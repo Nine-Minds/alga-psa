@@ -30,7 +30,7 @@ vi.mock('../actions/remoteAccessLinkActions', () => ({ hasRemoteAccessLinks: vi.
 vi.mock('../actions/assetActionErrors', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../actions/assetActionErrors')>()),
 }));
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }), useSearchParams: () => new URLSearchParams() }));
 vi.mock('next/link', () => ({
   default: ({ href, children, ...props }: any) => <a href={href} {...props}>{children}</a>,
 }));
@@ -48,6 +48,10 @@ vi.mock('@alga-psa/ui/ui-reflection/useRegisterUIComponent', () => ({ useRegiste
 vi.mock('@alga-psa/ui/ui-reflection/withDataAutomationId', () => ({ withDataAutomationId: () => ({}) }));
 vi.mock('@alga-psa/ui/components/Drawer', () => ({
   default: ({ children, isOpen }: any) => (isOpen ? <div>{children}</div> : null),
+  DrawerHeader: ({ title, back, media, badges, actions }: any) => (
+    <div>{back}{media}<h2>{title}</h2>{badges}{actions}</div>
+  ),
+  DrawerFooter: ({ children }: any) => <div>{children}</div>,
 }));
 vi.mock('./shared/useAssetStatusOptions', () => ({ useAssetStatusRegistry: () => ({ statuses: [] }) }));
 vi.mock('./AssetDocuments', () => ({ default: () => null }));

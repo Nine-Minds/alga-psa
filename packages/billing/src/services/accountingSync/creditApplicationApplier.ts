@@ -9,6 +9,7 @@ import type { SyncOperationsRepository } from './syncOperationsRepository';
 import type { SyncMappingLedger } from './syncMappingLedger';
 import type { SyncExceptionService } from './syncExceptions.types';
 import { adapterSupportsOutbound } from './normalizedChange';
+import { omitRepresentedOperations } from './adjustmentOperationExportGuard';
 import { failUnsupportedOperations } from './unsupportedOperations';
 
 interface DrainDeps {
@@ -82,10 +83,13 @@ async function resolveNonCreditMemoSource(
  * will drain naturally on the next cycle after the export drains complete.
  */
 export async function drainApplyCreditOps(deps: DrainDeps): Promise<void> {
-  const pending = await deps.ops.listPending(deps.tenantId, deps.adapterType, {
+  const queued = await deps.ops.listPending(deps.tenantId, deps.adapterType, {
     operation: 'apply_credit',
     targetRealm: deps.targetRealm
   });
+
+  const pending = await omitRepresentedOperations(deps.knex, deps.tenantId, deps.ops,
+    queued);
 
   if (pending.length === 0) {
     return;
@@ -481,7 +485,7 @@ export async function drainApplyCreditOps(deps: DrainDeps): Promise<void> {
     };
 
     try {
-      await deps.ops.markInProgress(deps.tenantId, op.op_id);
+      if (await deps.ops.markInProgress(deps.tenantId, op.op_id) === false) continue;
       let externalPaymentId: string;
       if (providerOps) {
         const created = await providerOps.applyCredit({

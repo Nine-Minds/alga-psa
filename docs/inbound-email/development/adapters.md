@@ -7,7 +7,7 @@ This document explains how provider-specific adapters (e.g. `GmailAdapter`, `Mic
 | Layer | Responsibilities | Must **not** |
 |-------|------------------|--------------|
 | Adapter (`GmailAdapter.ts`) | • Refresh & cache OAuth tokens  <br>• Fetch / send messages  <br>• Register or renew **Gmail watch** only | Create / modify Pub/Sub topics or subscriptions |
-| Orchestrator (`configureGmailProvider.ts`) | • One-time call to `setupPubSub`  <br>• Calculate standard topic / subscription names  <br>• Call `GmailAdapter.registerWebhookSubscription()` | Talk directly to Gmail API for message operations |
+| Orchestrator (`services/email/gmailProviderConfiguration.ts`, not a Server Action) | • One-time call to `provisionGmailPubSub`, which derives the standard topic / subscription names  <br>• Call `GmailAdapter.registerWebhookSubscription()` | Talk directly to Gmail API for message operations |
 
 ## Adding / Modifying an Adapter
 
@@ -36,5 +36,5 @@ async registerWebhookSubscription() {
 
 ## Testing
 
-See `development/testing.md` for unit and E2E recipes. The most important unit test is that **no adapter** invokes `setupPubSub`.
+See `development/testing.md` for unit and E2E recipes. The most important unit test is that **no adapter** invokes `provisionGmailPubSub`.
 

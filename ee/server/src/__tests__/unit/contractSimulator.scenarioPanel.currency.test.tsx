@@ -109,22 +109,10 @@ function renderPanel(currencyCode: string) {
 describe("ScenarioPanel currency", () => {
   it("puts the euro sign on overtime, tier, schedule and adjustment inputs for a EUR scenario", () => {
     const { container } = renderPanel("EUR");
-    const adornments = [
-      ...container.querySelectorAll('[data-testid="currency-adornment"]'),
-    ];
-    expect(adornments.map((el) => el.textContent)).toEqual([
-      "€",
-      "€",
-      "€",
-      "€",
-    ]);
-    const overtime = container.querySelector(
-      'input[aria-label="Overtime rate per hour"]',
-    )!;
-    expect(
-      overtime.parentElement!.querySelector('[data-testid="currency-adornment"]')!
-        .textContent,
-    ).toBe("€");
+    for (const name of ["Overtime rate per hour", "Tier rate", "Schedule rate", "Adjustment amount"]) {
+      const input = container.querySelector(`input[aria-label="${name}"]`)!;
+      expect(input.parentElement!.textContent).toBe("€");
+    }
   });
 
   it("has no currency glyph in labels, placeholders, aria text or column headers", () => {

@@ -125,7 +125,7 @@ export async function lockPortalCommentForMutation(
     .where({ 't.ticket_id': comment.ticket_id, 't.client_id': visibility.clientId })
     .modify((query: Knex.QueryBuilder) => {
       // Without `sharedWorkspaceTickets`: a shared-workspace colleague may read, not change.
-      applyTicketVisibilityFilter(query, visibility, { boardColumn: 't.board_id', contactColumn: 't.contact_name_id', billingProfileColumn: 't.billing_profile_id', watchListColumn: 't.attributes' });
+      applyTicketVisibilityFilter(query, visibility, { boardColumn: 't.board_id', contactColumn: 't.contact_name_id', billingProfileColumn: 't.billing_profile_id', watchListColumn: 't.attributes', contactGroupColumn: 't.contact_group_id' });
     })
     .first('t.ticket_id');
   if (!ticket) throw new PortalCommentRefusedError('ticket');

@@ -6,7 +6,7 @@ import {
   interactionListQuerySchema,
   updateInteractionApiSchema,
 } from '../schemas/interactionSchemas';
-import { runWithTenant } from '../../db';
+import { runWithApiContext } from '../middleware/apiWriteOrigin';
 import {
   createPaginatedResponse,
   createSuccessResponse,
@@ -38,7 +38,7 @@ export class ApiInteractionController extends ApiBaseController {
     return async (req: NextRequest): Promise<NextResponse> => {
       try {
         const apiRequest = await this.authenticate(req);
-        return await runWithTenant(apiRequest.context.tenant, async () => {
+        return await runWithApiContext(apiRequest.context, async () => {
           await this.checkPermission(apiRequest, 'read');
           const query = this.validateQuery(apiRequest, interactionListQuerySchema);
           const result = await this.interactionService.list(query, apiRequest.context);
@@ -63,7 +63,7 @@ export class ApiInteractionController extends ApiBaseController {
     return async (req: NextRequest): Promise<NextResponse> => {
       try {
         const apiRequest = await this.authenticate(req);
-        return await runWithTenant(apiRequest.context.tenant, async () => {
+        return await runWithApiContext(apiRequest.context, async () => {
           await this.checkPermission(apiRequest, 'read');
           const statuses = await this.interactionService.listStatuses(apiRequest.context);
           return createSuccessResponse(statuses, 200, undefined, apiRequest);
@@ -79,7 +79,7 @@ export class ApiInteractionController extends ApiBaseController {
     return async (req: NextRequest): Promise<NextResponse> => {
       try {
         const apiRequest = await this.authenticate(req);
-        return await runWithTenant(apiRequest.context.tenant, async () => {
+        return await runWithApiContext(apiRequest.context, async () => {
           await this.checkPermission(apiRequest, 'update');
           const id = await this.extractIdFromPath(apiRequest);
           let data;
@@ -104,7 +104,7 @@ export class ApiInteractionController extends ApiBaseController {
     return async (req: NextRequest): Promise<NextResponse> => {
       try {
         const apiRequest = await this.authenticate(req);
-        return await runWithTenant(apiRequest.context.tenant, async () => {
+        return await runWithApiContext(apiRequest.context, async () => {
           await this.checkPermission(apiRequest, 'read');
           const types = await this.interactionService.listTypes(apiRequest.context);
           return createSuccessResponse(types, 200, undefined, apiRequest);

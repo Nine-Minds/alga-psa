@@ -9,7 +9,7 @@ const actions = vi.hoisted(() => ({
   getInvoiceCopyRecipients: vi.fn(),
   saveInvoiceCopyRecipients: vi.fn(),
   getClientBillingProfileSettings: vi.fn(),
-  getClientBillingProfileCardOnFile: vi.fn(async () => null),
+  getClientBillingProfileCardOnFile: vi.fn(),
   updateClientBillingProfileSettings: vi.fn(),
 }));
 
@@ -24,6 +24,7 @@ vi.mock('../../actions/invoiceCopyRecipientActions', () => actions);
 vi.mock('../../lib/billingHelpers', () => ({ getTaxRatesAsync: vi.fn(async () => []), setClientTemplateAsync: vi.fn() }));
 vi.mock('react-hot-toast', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useFormatters: () => ({}),
   useTranslation: () => ({
     t: (key: string, options?: string | { defaultValue?: string }) =>
       (typeof options === 'string' ? options : options?.defaultValue) ?? key,
@@ -76,6 +77,7 @@ beforeEach(() => {
     clientValues: { terms: [], paymentTerms: null, preferredPaymentMethod: null, tenantDefaultPaymentTerms: 'net_30' },
   });
   actions.updateClientBillingProfileSettings.mockResolvedValue({ ok: true });
+  actions.getClientBillingProfileCardOnFile.mockResolvedValue(null);
 });
 afterEach(cleanup);
 
@@ -111,6 +113,22 @@ describe('saving the client\'s list with the billing settings', () => {
 
 describe('a billing profile\'s own list', () => {
   const open = () => render(<ClientBillingProfileSettings clientId="client-1" billingProfileId="p1" />);
+
+  it.each(['returned', 'rejected'])('keeps settings usable when a card error is %s', async (failure) => {
+    const { toast } = await import('react-hot-toast');
+    const message = 'Could not load the saved card.';
+    if (failure === 'returned') {
+      actions.getClientBillingProfileCardOnFile.mockResolvedValue({ actionError: message });
+    } else {
+      actions.getClientBillingProfileCardOnFile.mockRejectedValue(new Error('Private database error'));
+    }
+
+    open();
+    expect(await screen.findByLabelText('PO number')).toBeEnabled();
+    expect(screen.getByText('Also send invoices to')).toBeInTheDocument();
+    expect(screen.queryByText('No card on file')).not.toBeInTheDocument();
+    expect(toast.error).toHaveBeenCalledExactlyOnceWith(message);
+  });
 
   it('says when the client\'s list applies', async () => {
     actions.getInvoiceCopyRecipients.mockResolvedValue({ recipients: [], candidates: [] });

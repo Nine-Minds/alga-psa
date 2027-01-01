@@ -85,8 +85,8 @@ describe('Action1 settings', () => {
   });
   it('names the saved region with its label, not its code', async () => {
     render(<Action1IntegrationSettings />);
-    expect(await screen.findByText('Region: Europe')).toBeInTheDocument();
-    expect(screen.queryByText('Region: eu')).not.toBeInTheDocument();
+    await screen.findByText('A client secret is saved. Leave blank to keep it.');
+    expect(screen.getByLabelText('Region')).toHaveDisplayValue('Europe');
   });
   it('saves the region and both credentials, then clears them from the form', async () => {
     render(<Action1IntegrationSettings />);
@@ -171,7 +171,7 @@ describe('Action1 settings', () => {
     }
     // A disabled signal's grace period is not editable, so nothing is saved by accident.
     expect(screen.getAllByLabelText('Grace (minutes)')[0]).toBeDisabled();
-    expect(screen.getAllByLabelText('Grace (minutes)')[0]).toHaveValue(1440);
+    await waitFor(() => expect(screen.getAllByLabelText('Grace (minutes)')[0]).toHaveValue('1440'));
   });
   it('saves the signals a user turned on, with the grace period they typed', async () => {
     render(<Action1IntegrationSettings />);

@@ -40,6 +40,7 @@ import {
   getPreviewSampleScenarioById,
   INVOICE_PREVIEW_SAMPLE_SCENARIOS,
 } from './preview/sampleScenarios';
+import { translateSampleScenario } from './preview/sampleScenarioText';
 import { overlayInvoiceSampleTenant } from './preview/tenantBrandingOverlay';
 import type { TenantParty } from '../../lib/adapters/tenantPartyAdapter';
 
@@ -361,15 +362,15 @@ export const DesignerVisualWorkspace: React.FC<DesignerVisualWorkspaceProps> = (
         </TabsTrigger>
       </TabsList>
 
-      <TabsContent value="design" className={`pt-3 ${fill}`.trim()}>
+      <TabsContent value="design" className={`pt-block ${fill}`.trim()}>
         <CanvasDocumentPreviewContext.Provider value={{ data: previewData, presentationLabels: authoritativePreview?.presentationLabels, locale: authoritativePreview?.effectiveLocale ?? previewState.selectedLocale }}>
-          <DesignerShell />
+          <DesignerShell fillParent={fillHeight} />
         </CanvasDocumentPreviewContext.Provider>
       </TabsContent>
 
       <TabsContent
         value="transforms"
-        className={`pt-3 ${fillHeight ? 'flex min-h-0 flex-1 flex-col overflow-y-auto' : ''}`.trim()}
+        className={`pt-block ${fillHeight ? 'flex min-h-0 flex-1 flex-col overflow-y-auto' : ''}`.trim()}
       >
         <TransformsWorkspace
           previewState={previewState}
@@ -385,10 +386,10 @@ export const DesignerVisualWorkspace: React.FC<DesignerVisualWorkspaceProps> = (
 
       <TabsContent
         value="preview"
-        className={`pt-3 space-y-3 ${fillHeight ? 'min-h-0 flex-1 overflow-y-auto' : ''}`.trim()}
+        className={`pt-block space-y-field ${fillHeight ? 'min-h-0 flex-1 overflow-y-auto' : ''}`.trim()}
       >
-        <div className="rounded-md border border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-slate-50 dark:bg-[rgb(var(--color-card))] px-4 py-3 space-y-3">
-          <div className="flex flex-wrap items-center gap-3">
+        <div className="rounded-md border border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-slate-50 dark:bg-[rgb(var(--color-card))] px-tile-x py-tile-y space-y-field">
+          <div className="flex flex-wrap items-center gap-toolbar">
             <ViewSwitcher
               currentView={previewState.sourceKind}
               onChange={(source: PreviewSourceKind) => dispatch({ type: 'set-source', source })}
@@ -397,7 +398,7 @@ export const DesignerVisualWorkspace: React.FC<DesignerVisualWorkspaceProps> = (
           </div>
 
           {previewState.sourceKind === 'sample' ? (
-            <div className="space-y-1">
+            <div className="space-y-label">
               <label htmlFor="preview-sample-select" className="text-xs font-semibold text-slate-700 dark:text-slate-300">
                 {t('designer.workspace.preview.sampleScenario', { defaultValue: 'Sample scenario' })}
               </label>
@@ -407,7 +408,7 @@ export const DesignerVisualWorkspace: React.FC<DesignerVisualWorkspaceProps> = (
                   id="invoice-designer-preview-sample-select"
                   options={INVOICE_PREVIEW_SAMPLE_SCENARIOS.map((scenario) => ({
                     value: scenario.id,
-                    label: scenario.label,
+                    label: translateSampleScenario(t, scenario).label,
                   }))}
                   value={activeSample?.id ?? ''}
                   onValueChange={(value: string) => dispatch({ type: 'set-sample', sampleId: value })}
@@ -416,7 +417,7 @@ export const DesignerVisualWorkspace: React.FC<DesignerVisualWorkspaceProps> = (
               </div>
               {activeSample && (
                 <p className="text-xs text-slate-500" data-automation-id="invoice-designer-preview-sample-description">
-                  {activeSample.description}
+                  {translateSampleScenario(t, activeSample).description}
                 </p>
               )}
             </div>
@@ -474,8 +475,8 @@ export const DesignerVisualWorkspace: React.FC<DesignerVisualWorkspaceProps> = (
           className="rounded-md border border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-white dark:bg-[rgb(var(--color-card))] px-3 py-2 space-y-2"
           data-automation-id="invoice-designer-preview-pipeline-status"
         >
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600 dark:text-slate-400">
+          <div className="flex flex-wrap items-center justify-between gap-toolbar">
+            <div className="flex flex-wrap items-center gap-toolbar text-xs text-slate-600 dark:text-slate-400">
               <span className="font-semibold">{t('designer.workspace.preview.shape', { defaultValue: 'Shape' })}</span>
               <span
                 className="rounded border border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-slate-50 dark:bg-[rgb(var(--color-background))] px-2 py-0.5 uppercase"
@@ -491,7 +492,7 @@ export const DesignerVisualWorkspace: React.FC<DesignerVisualWorkspaceProps> = (
                 {statusLabels[displayStatuses.renderStatus]}
               </span>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-toolbar">
               <ViewSwitcher
                 aria-label={t('designer.workspace.preview.zoom.label', { defaultValue: 'Preview zoom' })}
                 currentView={previewZoomMode}
@@ -535,7 +536,7 @@ export const DesignerVisualWorkspace: React.FC<DesignerVisualWorkspaceProps> = (
 
           {authoritativePreview?.compile.status === 'error' && (
             <div
-              className="rounded border border-destructive/30 bg-destructive/10 px-2 py-1 text-xs text-destructive space-y-1"
+              className="rounded border border-destructive/30 bg-destructive/10 px-2 py-1 text-xs text-destructive space-y-fact"
               data-automation-id="invoice-designer-preview-shape-error"
             >
               <p>{authoritativePreview.compile.error ?? t('designer.workspace.preview.errors.shaping', {
@@ -549,7 +550,7 @@ export const DesignerVisualWorkspace: React.FC<DesignerVisualWorkspaceProps> = (
 
           {shapeDiagnostics.length > 0 && (
             <ul
-              className="space-y-1 text-xs"
+              className="space-y-fact text-xs"
               data-automation-id="invoice-designer-preview-shape-diagnostics-list"
             >
               {shapeDiagnostics.map((diagnostic, index) => (
@@ -575,13 +576,13 @@ export const DesignerVisualWorkspace: React.FC<DesignerVisualWorkspaceProps> = (
           data-automation-id="invoice-designer-preview-render-output"
         >
           {!previewData && (
-            <div className="p-4 text-sm text-slate-500" data-automation-id="invoice-designer-preview-empty-state">
+            <div className="p-card text-sm text-slate-500" data-automation-id="invoice-designer-preview-empty-state">
               {t('designer.workspace.preview.emptyState', { defaultValue: 'Select sample or existing invoice data to generate an authoritative preview.' })}
             </div>
           )}
 
           {previewData && isPreviewRunning && (
-            <div className="p-4 text-sm text-slate-500" data-automation-id="invoice-designer-preview-loading-state">
+            <div className="p-card text-sm text-slate-500" data-automation-id="invoice-designer-preview-loading-state">
               {t('designer.workspace.preview.loadingPreview', { defaultValue: 'Shaping and rendering preview...' })}
             </div>
           )}

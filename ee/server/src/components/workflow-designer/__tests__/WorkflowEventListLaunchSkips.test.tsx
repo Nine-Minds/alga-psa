@@ -44,6 +44,7 @@ const { t } = vi.hoisted(() => ({
     String(options?.defaultValue ?? key).replace(/\{\{(\w+)\}\}/g, (_m, name: string) => String(options?.[name] ?? '')),
 }));
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useOptionalI18n: () => null,
   useTranslation: () => ({ t }),
   useFormatters: () => ({ formatDate: (value: unknown) => String(value) }),
 }));

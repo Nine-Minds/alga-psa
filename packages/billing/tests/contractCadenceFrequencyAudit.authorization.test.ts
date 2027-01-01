@@ -106,7 +106,7 @@ describe('contract frequency audit authorization', () => {
 describe('contract frequency audit amounts', () => {
   const row = {
     contract_line_id: 'line-1', contract_id: 'contract-1', contract_line_type: 'Fixed',
-    billing_frequency: 'quarterly', client_billing_cycle: 'monthly', custom_rate: 60000,
+    billing_frequency: 'quarterly', billing_cycle: 'monthly', custom_rate: 60000,
     line_is_active: true, contract_is_active: true, contract_status: 'active', currency_code: 'USD',
   };
 
@@ -153,7 +153,7 @@ describe('contract frequency audit amounts', () => {
     });
     expect(result.totalCount).toBe(1);
     expect(result.mismatches[0]).toMatchObject({
-      authoredFrequency: 'quarterly', clientBillingCycle: 'monthly', isCurrentlyBilling: false,
+      authoredFrequency: 'quarterly', billingCycle: 'monthly', isCurrentlyBilling: false,
       periodCents: null, billedMonthlyCents: null, authoredMonthlyCents: null,
     });
   });

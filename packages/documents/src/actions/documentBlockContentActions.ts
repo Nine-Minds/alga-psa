@@ -101,22 +101,16 @@ export const createBlockDocument = withAuth(async (
     return permissionError('Permission denied: Cannot associate documents', 'documents:errors.permissions.associate');
   }
   try {
-    if (input.entityId && input.entityType) {
-      await assertEntityAssociationAllowed(knex, tenant, user, input.entityType, input.entityId);
-    }
-  } catch (error) {
-    const expectedError = documentActionErrorFrom(error);
-    if (expectedError) return expectedError;
-    throw error;
-  }
-
-  try {
     let createdAssociation:
       | { documentId: string; entityId: string; entityType: string; associationId: string }
       | undefined;
 
     // Start transaction to ensure both document and block content are created atomically
     const result = await withTransaction(knex, async (trx: Knex.Transaction) => {
+      // Throws on refusal, before anything is written.
+      if (input.entityId && input.entityType) {
+        await assertEntityAssociationAllowed(trx, tenant, user, input.entityType, input.entityId);
+      }
       if (input.entityId && input.entityType === 'asset') {
         const assetAuthorization = await authorizeAssetAssociationWrite(trx, tenant, user, input.entityId);
         if (assetAuthorization) return assetAuthorization;

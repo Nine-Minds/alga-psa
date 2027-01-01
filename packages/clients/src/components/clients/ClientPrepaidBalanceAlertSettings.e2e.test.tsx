@@ -18,6 +18,7 @@ vi.mock('react-hot-toast', () => ({
 }));
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useOptionalI18n: () => undefined,
   useTranslation: () => ({
     t: (key: string, opts?: { defaultValue?: string }) => opts?.defaultValue ?? key,
   }),
@@ -150,9 +151,9 @@ describe('ClientPrepaidBalanceAlertSettings e2e journey (Billing > General)', ()
       // unit suite globally mocks useAutomationIdAndRegister to return empty
       // automation props, which strips the `id` off @alga-psa/ui Input, so the
       // Label htmlFor association that getByLabelText relies on is absent there.
-      await userEvent.type(screen.getByPlaceholderText('e.g. 500.00'), '250');
+      await userEvent.type(screen.getByLabelText('Credit threshold'), '250');
       await userEvent.click(screen.getByRole('switch', { name: /bucket usage alerts/i }));
-      await userEvent.type(screen.getByPlaceholderText('e.g. 80'), '85');
+      await userEvent.type(screen.getByLabelText('Consumption threshold (%)'), '85');
       await userEvent.click(screen.getByRole('switch', { name: /client billing recipient/i }));
       await userEvent.click(screen.getByRole('button', { name: 'actions.saveChanges' }));
 

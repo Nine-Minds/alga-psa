@@ -16,7 +16,7 @@ import { stampSenderAuth } from '@alga-psa/shared/lib/email/__tests__/senderAuth
 import { TicketModel } from '@alga-psa/shared/models/ticketModel';
 import Comment from '@alga-psa/tickets/models/comment';
 import { createComment } from '@alga-psa/tickets/actions/comment-actions/commentActions';
-import { addClientTicketComment } from '@alga-psa/client-portal/actions/client-portal-actions/client-tickets';
+import { addClientTicketComment, deleteClientTicketComment, updateClientTicketComment } from '@alga-psa/client-portal/actions/client-portal-actions/client-tickets';
 import { createCommentFromEmail } from '@alga-psa/shared/workflow/actions/emailWorkflowActions';
 import { processInboundEmailInApp } from '@alga-psa/shared/services/email/processInboundEmailInApp';
 import { TicketService } from '@/lib/api/services/TicketService';
@@ -280,18 +280,46 @@ describe('T005', { shuffle: false }, () => {
     });
   });
 
+  it('keeps direct-ID edits on the legacy REST and portal paths in the main stream', async () => {
+    const ticket = await seedTicket();
+    const named = await seedThread(ticket, { named: true, internal: true });
+    const main = await seedThread(ticket);
+    const editViaRest = (id: string) => runWithTenant(tenant, () => new TicketService().updateComment(
+      ticket.ticketId, id, { comment_text: 'Edited through REST' }, { tenant, userId: agentId } as any,
+    ));
+    await expect(editViaRest(named.commentId)).rejects.toMatchObject({ statusCode: 404, message: 'Comment not found' });
+    expect(await editViaRest(main.commentId)).toMatchObject({ note: 'Edited through REST' });
+    expect(await db('comments').where({ tenant, comment_id: named.commentId }).first('note')).toEqual({ note: BLOCKS });
+
+    // Even a public-flagged legacy row cannot bypass the named-thread exclusion.
+    await db('comments').where({ tenant, comment_id: named.commentId })
+      .update({ user_id: clientUserId, author_type: 'client', is_internal: false });
+    session.user = await userRow(clientUserId);
+    await runWithTenant(tenant, async () => {
+      expect(JSON.stringify(await updateClientTicketComment(named.commentId, { note: 'Edited through portal' })))
+        .toContain('Comment not found or not authorized to edit');
+      expect(JSON.stringify(await deleteClientTicketComment(named.commentId)))
+        .toContain('Comment not found or not authorized to delete');
+    });
+    expect(await db('comments').where({ tenant, comment_id: named.commentId }).first('note')).toEqual({ note: BLOCKS });
+  });
+
   describe('main-stream replies are unchanged', () => {
-    /** Statement counts measured on the base commit (6d471ce40d) with this same suite. */
+    /**
+     * Statement counts measured on the base commit (6d471ce40d) with this same suite. The two
+     * client-user paths cost two more since contact groups: resolving portal visibility now reads the
+     * contact's group memberships and, for service requests, its reporting tree.
+     */
     const paths: Array<[string, number, (ticket: Ticket, parent: Thread) => Promise<unknown>]> = [
       ['comment action (staff)', 29, (t, p) => viaAction(agentId, t, p, false)],
-      ['comment action (client user)', 30, (t, p) => viaAction(clientUserId, t, p, false)],
+      ['comment action (client user)', 32, (t, p) => viaAction(clientUserId, t, p, false)],
       ['comment model', 9, (t, p) => viaModel(agentId, 'internal', t, p)],
       ['ticket model', 8, (t, p) => viaTicketModel('internal', t, p)],
       ['workflow', 19, (t, p) => viaWorkflow('contact', t, p)],
       ['REST', 21, viaRest],
-      // +6 over that base for the reply's lock order (alga-2026-0003789): the thread lookup, ticket key, thread and
+      // +6 over main's 26 for the reply's lock order (alga-2026-0003789): the thread lookup, ticket key, thread and
       // parent locks, and the savepoint around the last two. The visibility decision replaced the old parent read.
-      ['portal', 30, viaPortal],
+      ['portal', 32, viaPortal],
       ['inbound reply token', 70, async (t, p) => { expect(await inbound('contact', await replyToken(t, p))).toMatchObject({ outcome: 'replied' }); }],
       ['inbound headers', 67, async (t, p) => { expect(await inbound('contact', await outboundLog(p, t))).toMatchObject({ outcome: 'replied' }); }],
     ];
@@ -442,6 +470,24 @@ describe('T005', { shuffle: false }, () => {
       const main = await sharedThread(false);
       const written = await reply(main);
       expect(await db('comments').where({ tenant: msp, comment_id: written.commentId }).first()).toMatchObject({ parent_comment_id: main.commentId });
+    });
+
+    it('refuses named-thread targets in legacy co-managed mutation and disclosure', async () => {
+      const named = await sharedThread(true);
+      const reference = { storeTenant: msp, threadId: named.threadId };
+      const actor = { kind: 'session' as const, tenant: msp, userId: techId, sessionId: randomUUID() };
+      const resource = { kind: 'ticket' as const, tenant: msp, id: ticketId, relationshipId };
+      const { mutateCoManagedTicketComment, previewCoManagedThreadDisclosure } = await import('@alga-psa/co-managed');
+      const apply = vi.fn();
+      const before = await sharedState();
+      await expect(mutateCoManagedTicketComment(db, actor, resource, {
+        operationId: randomUUID(), kind: 'delete', comment: { ...reference, commentId: named.commentId }, expectedUpdatedAt: null,
+      }, apply)).rejects.toMatchObject({ code: 'CO_MANAGED_SHARED_WORK_FORBIDDEN' });
+      expect(apply).not.toHaveBeenCalled();
+      await expect(previewCoManagedThreadDisclosure(db, actor, resource, reference)).rejects.toMatchObject({
+        code: 'CO_MANAGED_SHARED_WORK_FORBIDDEN',
+      });
+      expect(await sharedState()).toEqual(before);
     });
 
     it('an admitted reply token pointing at a named thread is quarantined; a main-stream one is written', async () => {

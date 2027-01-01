@@ -4,9 +4,12 @@ import { AMP_FORMAT_SERIES, type AmpEntityType } from '@alga-psa/migration-spec'
 import type { AmpConnector, AmpConnectorDescriptor } from '../framework';
 import { AmpConnectorValidationError } from '../validationError';
 import {
+  fileFormatNotes,
+  fileRowOf,
   normalizeTimestamp,
   runConversion,
   streamSpreadsheet,
+  withFileRow,
   type CsvConversionDiagnostic,
   type StreamingEntityRowsInput,
   type StreamingSheet,
@@ -488,7 +491,8 @@ async function readSheet(inputDir: string, feed: HaloPsaFeedName): Promise<Strea
   const { fileName } = haloPsaFile(feed);
   const path = join(inputDir, fileName);
   if (!existsSync(path)) return null;
-  const sheet = await streamSpreadsheet(path);
+  // Our own pull writes decimal points, whatever a later copy has between its columns.
+  const sheet = await streamSpreadsheet(path, { decimalMark: 'point' });
   if (!sheet.headers.includes('id')) throw new Error(`${fileName} has no "id" column. Use the file as the HaloPSA pull wrote it.`);
   return sheet;
 }
@@ -527,16 +531,14 @@ async function prepare(
   flattened: Set<string>,
 ): Promise<StreamingEntityRowsInput> {
   const { fileName } = haloPsaFile(projection.feed);
-  const rowNumbers = new WeakMap<Row, number>();
   const standard = new Set([...Object.keys(projection.mapping), ...(projection.keep ?? []), ...(projection.extensions ?? [])]);
   const known = new Set<string>([...haloPsaFile(projection.feed).columns, 'phone', 'number', 'category', 'serial', 'model', 'cost', 'rate_minor']);
   const hasCustom = sheet.headers.includes('custom_fields') || projection.feed === 'Assets';
 
   const rows = (report: CsvConversionDiagnostic[] | null) => ({ async *[Symbol.asyncIterator]() {
-    let number = 0;
     let inactiveRows = 0;
     for await (const source of sheet.rows) {
-      number += 1;
+      const number = fileRowOf(source)!;
       const row: Row = { ...source, id: idOf(source.id) };
       const read = new RowReader(row, number, fileName, projection.entityType, report, flattened);
       if (!row.id) {
@@ -554,8 +556,7 @@ async function prepare(
       for (const [header, value] of Object.entries({ ...projected, ...custom })) {
         if (value && (standard.has(header) || !known.has(header) || header in custom)) output[header] = value;
       }
-      rowNumbers.set(output, number);
-      yield output;
+      yield withFileRow(output, number);
     }
     // One report per file: an old account can hold thousands of them.
     if (inactiveRows > 0 && WITHOUT_STATUS.has(projection.entityType)) {
@@ -579,7 +580,6 @@ async function prepare(
   return {
     entityType: projection.entityType, label: fileName, mapping: projection.mapping, headers,
     rows: rows(diagnostics), extensionColumns: projection.extensions, defaultCurrency: currency,
-    sourceRowOf: (row) => rowNumbers.get(row),
   };
 }
 
@@ -606,7 +606,10 @@ export const haloPsaConnector: AmpConnector = {
     }
 
     const index = await buildIndex(sheets);
-    const diagnostics: CsvConversionDiagnostic[] = [];
+    const diagnostics: CsvConversionDiagnostic[] = [...sheets].flatMap(([feed, sheet]) => {
+      const { fileName } = haloPsaFile(feed);
+      return fileFormatNotes(sheet, fileName, fileName);
+    });
     const flattened = new Set<string>();
     const inputs: StreamingEntityRowsInput[] = [];
     for (const projection of PROJECTIONS) {
@@ -646,11 +649,10 @@ export const haloPsaConnector: AmpConnector = {
 /** A file shown on two related tickets is listed under each. */
 async function* attachmentRows(sheet: StreamingSheet, diagnostics: CsvConversionDiagnostic[]) {
   const seen = new Set<string>();
-  let number = 0;
   for await (const row of sheet.rows) {
-    number += 1;
     const ticket = linkedId(row.ticket_id), id = idOf(row.id);
     if (!ticket || !id) {
+      const number = fileRowOf(row);
       diagnostics.push({
         severity: 'warning', code: 'CSV_MISSING_REQUIRED', sourceRow: number, params: { feed: 'Attachments.csv', columns: 'ticket_id, id' },
         message: `Attachments.csv row ${number}: the ticket or file id is missing; the row was skipped.`,

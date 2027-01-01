@@ -11,14 +11,14 @@ vi.mock('@alga-psa/storage/StorageService', () => ({
 vi.mock('@alga-psa/core/features', () => ({ isEnterprise: true }));
 
 vi.mock('@alga-psa/ee-microsoft-teams/lib', () => ({
-  fetchMeetingArtifacts: vi.fn(async () => []),
+  fetchMeetingArtifactsDetailed: vi.fn(async () => ({ artifacts: [], failures: [] })),
   resolveTeamsMeetingGraphConfig: vi.fn(async () => ({
     clientId: 'client',
     clientSecret: 'secret',
     microsoftTenantId: 'authority',
   })),
   fetchMicrosoftGraphAppToken: vi.fn(async () => 'graph-token'),
-  fetchTeamsCallArtifacts: vi.fn(async () => []),
+  fetchTeamsCallArtifacts: vi.fn(async () => ({ artifacts: [], failures: [] })),
   downloadTeamsCallArtifactContent: vi.fn(async () => ({
     buffer: Buffer.from([1, 2, 3]),
     contentType: 'application/x-hostile-call; charset=utf-8',

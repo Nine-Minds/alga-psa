@@ -5,13 +5,15 @@
       "security": "Bezpieczeństwo",
       "sso": "Pojedyncze logowanie",
       "apiKeys": "Klucze API",
+      "apiAndMcp": "API i MCP",
       "notifications": "Powiadomienia",
       "calendar": "Kalendarz",
       "keyboardShortcuts": "Skróty klawiaturowe",
       "equipment": "Sprzęt"
     },
     "basicInfo": {
-      "title": "Podstawowe informacje"
+      "title": "Podstawowe informacje",
+      "description": "Imię i nazwisko oraz dane kontaktowe widoczne dla innych, adres e-mail używany do logowania oraz strefa czasowa, która decyduje, do którego dnia należą wpisy czasu."
     },
     "fields": {
       "firstName": {
@@ -35,6 +37,7 @@
     },
     "notifications": {
       "title": "Preferencje powiadomień",
+      "description": "Wybierz, które powiadomienia mają przychodzić e-mailem, a które w aplikacji. Zmiana dotyczy tylko Twoich powiadomień.",
       "viewSwitcher": {
         "email": "E-mail",
         "internal": "Wewnętrzne"
@@ -61,6 +64,7 @@
     "pageTitle": "Twój profil",
     "changePassword": {
       "title": "Zmień hasło",
+      "description": "Wybierz nowe hasło do logowania. Do zmiany potrzebne jest obecne hasło.",
       "current": "Obecne hasło",
       "new": "Nowe hasło",
       "confirm": "Potwierdź nowe hasło",
@@ -81,10 +85,14 @@
         "title": "Kalendarz",
         "description": "Ładowanie ustawień kalendarza..."
       }
+    },
+    "equipment": {
+      "description": "Przypisane do Ciebie zasoby, stanowiska licencji i akcesoria oraz zainstalowane w nich komponenty."
     }
   },
   "security": {
     "title": "Ustawienia bezpieczeństwa",
+    "description": "Zarządzaj rolami, uprawnieniami, logowaniem i dostępem do API w swoim zespole.",
     "tabs": {
       "roles": "Role",
       "sessions": "Sesje",
@@ -93,6 +101,7 @@
       "userRoles": "Role użytkowników",
       "policies": "Zasady",
       "apiKeys": "Klucze API",
+      "apiAndMcp": "API i MCP",
       "webhooks": "Webhooki",
       "userProvisioning": "Inicjowanie obsługi użytkowników",
       "servicePrincipals": "Podmioty usług"
@@ -162,8 +171,8 @@
     },
     "sessions": {
       "title": "Wszystkie sesje użytkowników",
+      "description": "Wszystkie osoby zalogowane w tej chwili: użytkownicy wewnętrzni i użytkownicy portalu klienta. Unieważnienie sesji wylogowuje daną osobę na tym urządzeniu.",
       "filters": {
-        "search": "Szukaj",
         "searchPlaceholder": "Szukaj po nazwie, e-mailu, urządzeniu lub adresie IP...",
         "user": "Użytkownik",
         "allUsers": "Wszyscy użytkownicy",
@@ -172,9 +181,7 @@
         "userType": "Typ użytkownika",
         "allTypes": "Wszystkie typy",
         "from": "Od",
-        "to": "Do",
-        "selectDate": "Wybierz datę",
-        "reset": "Resetuj"
+        "to": "Do"
       },
       "loginMethods": {
         "password": "Hasło",
@@ -768,6 +775,7 @@
       },
       "generate": {
         "title": "Wygeneruj klucz API",
+        "sectionDescription": "Klucz pozwala skryptowi lub innemu programowi korzystać z API w Twoim imieniu i z Twoimi uprawnieniami. Klucz jest wyświetlany tylko raz, zaraz po wygenerowaniu.",
         "description": "Opis",
         "descriptionPlaceholder": "np. Klucz API do rozwoju",
         "expiration": "Data wygaśnięcia (opcjonalnie)",
@@ -776,14 +784,14 @@
       },
       "list": {
         "title": "Twoje klucze API",
+        "description": "Wygenerowane przez Ciebie klucze. Dezaktywowany klucz nie daje już dostępu do API.",
         "searchPlaceholder": "Szukaj po opisie",
         "filters": {
           "allStatuses": "Wszystkie statusy",
           "active": "Aktywny",
           "inactive": "Nieaktywny",
           "lastUsedAfter": "Ostatnio użyty po",
-          "expiresBefore": "Wygasa przed",
-          "reset": "Resetuj"
+          "expiresBefore": "Wygasa przed"
         },
         "columns": {
           "description": "Opis",
@@ -812,6 +820,7 @@
       },
       "admin": {
         "title": "Administracja kluczami API",
+        "description": "Klucze API wszystkich użytkowników. Możesz dezaktywować klucz lub nadać mu własny limit żądań.",
         "searchPlaceholder": "Szukaj według użytkownika lub opisu",
         "columns": {
           "user": "Użytkownik"
@@ -857,6 +866,7 @@
       },
       "health": {
         "title": "Kondycja połączenia",
+        "description": "Kiedy usługa Microsoft Entra wysłała ostatnie żądanie, kiedy ostatnio żądanie się powiodło i kiedy utworzono bieżący token.",
         "lastRequest": "Ostatnie uwierzytelnione żądanie",
         "lastSuccess": "Ostatnie powodzenie",
         "tokenAge": "Utworzenie bieżącego tokenu",
@@ -874,6 +884,7 @@
       },
       "links": {
         "title": "Zarządzani użytkownicy",
+        "description": "Użytkownicy, których dostęp zależy od ich konta Microsoft Entra. Odłączenie użytkownika kończy tę zależność i nie zmienia jego obecnego dostępu.",
         "user": "Użytkownik Alga",
         "directory": "Tożsamość katalogowa",
         "state": "Stan",
@@ -893,6 +904,33 @@
       "state": {
         "active": "Aktywny w źródle nadrzędnym",
         "inactive": "Nieaktywny w źródle nadrzędnym"
+      }
+    },
+    "mcpConnections": {
+      "title": "Połączone klienty MCP",
+      "description": "Aplikacje AI, które użytkownicy połączyli z AlgaPSA przez MCP. Każda aplikacja działa z uprawnieniami swojego właściciela. Data ostatniej aktywności jest przybliżona: pokazuje, kiedy aplikacja ostatnio odnowiła dostęp.",
+      "searchPlaceholder": "Szukaj według właściciela lub aplikacji",
+      "columns": {
+        "owner": "Właściciel",
+        "app": "Aplikacja",
+        "host": "Host",
+        "connected": "Połączono",
+        "lastActive": "Ostatnia aktywność (ok.)",
+        "actions": "Akcje"
+      },
+      "inactiveOwner": "Nieaktywny",
+      "unknownOwner": "Nieznany właściciel",
+      "neverActive": "Nigdy",
+      "empty": "Brak połączonych klientów.",
+      "disconnect": "Odłącz",
+      "subscriptionsLink": "Wyświetl subskrypcje MCP",
+      "dialog": {
+        "title": "Odłącz klienta",
+        "message": "Odłączyć klienta „{{app}}”? Właściciel tego połączenia: {{owner}}. Dostęp zakończy się natychmiast, a subskrypcje zdarzeń klienta również zostaną usunięte. Aby połączyć się ponownie, właściciel musi jeszcze raz autoryzować aplikację."
+      },
+      "errors": {
+        "loadFailed": "Nie udało się załadować połączeń.",
+        "disconnectFailed": "Nie udało się rozłączyć."
       }
     }
   },
@@ -974,6 +1012,10 @@
       "invalidExpiration": "Wybierz prawidłową datę wygaśnięcia tego klucza API.",
       "notFound": "Nie znaleziono klucza API.",
       "rateLimitsPositive": "Limity szybkości API muszą być dodatnimi liczbami całkowitymi."
+    },
+    "mcpConnections": {
+      "internalOnly": "Odmowa uprawnień: zarządzanie połączeniami MCP jest zastrzeżone dla użytkowników wewnętrznych",
+      "notFound": "Nie znaleziono połączenia."
     },
     "webhooks": {
       "invalidInput": "Sprawdź ustawienia webhooka i spróbuj ponownie.",

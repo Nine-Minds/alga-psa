@@ -34,7 +34,7 @@ import { handleTenantExportJob } from '@alga-psa/jobs/handlers/tenantExportHandl
 import { TenantExportJobRepository } from '@alga-psa/jobs/lib/migrations/tenantExportJob';
 import { GET } from '@/app/api/migrations/exports/[exportJobId]/download/route';
 import { AmpExportService } from '@alga-psa/jobs/lib/migrations/AmpExportService';
-import { AMP_BILLING_TABLES, AMP_ENTITY_REFERENCES, workspaceFields, type AmpWorkspaceEntity } from '@alga-psa/migration-spec';
+import { AMP_BILLING_TABLES, AMP_ENTITY_REFERENCES, AMP_OPTIONAL_DOMAIN_TABLES, workspaceFields, type AmpWorkspaceEntity } from '@alga-psa/migration-spec';
 import { WORKSPACE_MAPPING } from './workspaceMapping';
 import { nativeJson } from '@alga-psa/jobs/lib/migrations/apply/workspaceAppliers';
 import type { WorkspaceExclusionNote } from '@alga-psa/jobs/lib/migrations/workspaceExport';
@@ -294,7 +294,7 @@ describe('AMP workspace replacement', () => {
       await db('external_files').where({ tenant: receivingTenant, file_id: file!.file_id }).update({ metadata: null });
       expect(await productArtifactFileIds(db, receivingTenant)).toContain(file!.file_id);
       const validation = validateAmpPackage(path);
-      expect(validation).toMatchObject({ valid: true, manifest: { format_version: '2.9.0' } });
+      expect(validation).toMatchObject({ valid: true, manifest: { format_version: '2.13.0' } });
       if (process.env.AMP_TRANSFER_REVIEW_PACKAGE) await copyFile(path, process.env.AMP_TRANSFER_REVIEW_PACKAGE);
       const proposedTarget = randomUUID();
       const preflight = await preflightWorkspaceTransfer(db, path, proposedTarget);
@@ -365,6 +365,7 @@ describe('AMP workspace replacement', () => {
         expect(job.state, job.error).toBe('completed');
         expect(publishWorkflowEvent).not.toHaveBeenCalled();
         for (const entity of AMP_BILLING_TABLES) {
+          if (AMP_OPTIONAL_DOMAIN_TABLES.includes(entity)) continue; // not in Community's schema
           const rowsOf = (tenant: string) => ownRows(tenantDb(db, tenant), WORKSPACE_MAPPING[entity].table);
           expect(await rowsOf(proposedTarget), entity).toHaveLength((await rowsOf(source)).length);
         }
@@ -514,8 +515,9 @@ describe('AMP workspace replacement', () => {
         if (!columns[column]) missing.push(`${entity}: ${mapping.table}.${column}`);
       }
     }
-    // Handoff history is an Enterprise table; this schema is Community's.
-    expect(missing.filter(item => !item.startsWith('handoff_activity:'))).toEqual([]);
+    // Handoff history and marketplace pricing are Enterprise tables; this schema is Community's.
+    const enterprise = ['handoff_activity', ...AMP_OPTIONAL_DOMAIN_TABLES].map(entity => `${entity}: ${WORKSPACE_MAPPING[entity as AmpWorkspaceEntity].table}`);
+    expect(missing.filter(item => !enterprise.includes(item))).toEqual([]);
   });
   it('writes every mapped array column as an array', async () => {
     const arrays: string[] = [];
@@ -526,18 +528,20 @@ describe('AMP workspace replacement', () => {
         arrays.push(`${mapping.table}.${column}`);
         expect(workspaceFields(entity as AmpWorkspaceEntity)[field].kind, `${entity}.${field}`).toBe('json');
         const { rows: [{ type }] } = await db.raw(`SELECT format_type(atttypid, atttypmod) AS type FROM pg_attribute WHERE attrelid = ?::regclass AND attname = ?`, [mapping.table, column]);
-        const values = /^(integer|bigint|smallint|numeric)/.test(type) ? [30, 7] : ['in_app', 'email'];
+        const values = /^(integer|bigint|smallint|numeric)/.test(type) ? [30, 7] : type.startsWith('uuid') ? [randomUUID(), randomUUID()] : ['in_app', 'email'];
         // What the applier binds, against the column's own type.
         const { rows: [stored] } = await db.raw(`SELECT ?::${type} AS value`, [nativeJson(JSON.stringify(values), columns[column].type)]);
         expect(stored.value, `${mapping.table}.${column}`).toEqual(values);
       }
     }
-    expect(arrays.sort()).toEqual(['client_billing_settings.credit_expiration_notification_days', 'sla_notification_thresholds.channels']);
+    expect(arrays.sort()).toEqual(['checklist_template_apply_rules.client_ids', 'checklist_template_apply_rules.keywords', 'checklist_template_apply_rules.ticket_origins',
+      'client_billing_settings.credit_expiration_notification_days', 'interactions.tags', 'sla_notification_thresholds.channels']);
     expect(nativeJson('["a"]', 'jsonb')).toBe('["a"]');
     expect(() => nativeJson('{"a":1}', 'ARRAY')).toThrow();
   });
   it('maps tenant-owner billing projections to real migrated columns', async () => {
     for (const entity of AMP_BILLING_TABLES) {
+      if (AMP_OPTIONAL_DOMAIN_TABLES.includes(entity)) continue; // checked above, and on their own schema by the marketplace suite
       const mapping = WORKSPACE_MAPPING[entity];
       const columns = await db(mapping.table).columnInfo();
       for (const nativeColumn of [mapping.key, ...Object.values(mapping.columns)]) {

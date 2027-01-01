@@ -271,6 +271,12 @@ describe('Client portal billing reads post-drop integration', () => {
     expect((contractLine as any)?.contract_line_name).toBe('Portal Active Line Plan');
     // The dialog's status badge reads this exact field, so it has to be a real boolean.
     expect((contractLine as any)?.is_active).toBe(true);
+
+    // A removed line is not the client's current one.
+    await db('contract_lines')
+      .where({ tenant: tenantId, contract_line_id: (contractLine as any).contract_line_id })
+      .update({ is_active: false });
+    expect(await asPortalContact(scopedContactId, () => getClientContractLineAction())).toBeNull();
   }, 90_000);
 
   it('T112: getClientContractLine does not surface an inactive contract assignment', async () => {

@@ -2,11 +2,19 @@ import useSWR from 'swr';
 import { useState, useCallback } from 'react';
 import { getAsset, getAssetSummaryMetrics, getAvailableAssetFacts } from '@alga-psa/assets/actions/assetActions';
 import { toast } from 'react-hot-toast';
-import { unwrapAssetActionResult } from '@alga-psa/assets/actions/assetActionErrors';
+import { AssetActionResultError, unwrapAssetActionResult } from '@alga-psa/assets/actions/assetActionErrors';
 import { useAssetCrossFeature } from '../context/AssetCrossFeatureContext';
 
 async function unwrapAssetFetcher<T>(resultPromise: Promise<T>): Promise<T> {
   return unwrapAssetActionResult(await resultPromise);
+}
+
+/**
+ * Only a returned action error carries text for the user. Next.js masks what a server action throws in production
+ * ("Minified React error #441"), so a refused RMM command shows the caller's own wording instead.
+ */
+function rmmFailureText(error: unknown, fallback: string): string {
+  return error instanceof AssetActionResultError ? error.message : fallback;
 }
 
 export function useAssetDetail(assetId: string) {
@@ -55,7 +63,7 @@ export function useAssetDetail(assetId: string) {
         toast.success('RMM data refreshed');
       } catch (error) {
         console.error('Error refreshing RMM data:', error);
-        toast.error(error instanceof Error ? error.message : 'Failed to refresh RMM data');
+        toast.error(rmmFailureText(error, 'Failed to refresh RMM data'));
       } finally {
         setIsRefreshing(false);
       }
@@ -79,7 +87,7 @@ export function useAssetDetail(assetId: string) {
         }
       } catch (error) {
         console.error('Error sending reboot command:', error);
-        toast.error(error instanceof Error ? error.message : 'Failed to send reboot command');
+        toast.error(rmmFailureText(error, 'Failed to send reboot command'));
       } finally {
         setIsRebooting(false);
       }
