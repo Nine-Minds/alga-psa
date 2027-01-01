@@ -5,6 +5,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { createTestDbConnection } from '../../../test-utils/dbConfig';
 import { setupCommonMocks } from '../../../test-utils/testMocks';
 import {
+  createContractLineApiUser,
   createSeatCatalog,
   createSeatClient,
   ensureFixtureTenant,
@@ -19,6 +20,7 @@ import {
 
 let db: Knex;
 let tenantId: string;
+let billingUserId: string;
 let createClientContractFromWizard: typeof import('@alga-psa/billing/actions/contractWizardActions').createClientContractFromWizard;
 let updateContractLine: typeof import('@alga-psa/billing/actions/contractLineAction').updateContractLine;
 let updateConfiguration: typeof import('@alga-psa/billing/actions/contractLineServiceConfigurationActions').updateConfiguration;
@@ -34,7 +36,6 @@ vi.mock('server/src/lib/db', async () => {
     ...actual,
     createTenantKnex: vi.fn(async () => ({ knex: db, tenant: tenantId })),
     getCurrentTenantId: vi.fn(async () => tenantId ?? null),
-    runWithTenant: vi.fn(async (_tenant: string, fn: () => Promise<any>) => fn()),
   };
 });
 
@@ -48,7 +49,6 @@ vi.mock('@alga-psa/db', async () => {
       (knexOrTrx as Knex).transaction((trx) => callback(trx)),
     ),
     requireTenantId: vi.fn(async () => tenantId),
-    runWithTenant: vi.fn(async (_tenant: string, fn: () => Promise<any>) => fn()),
   };
 });
 
@@ -61,7 +61,7 @@ vi.mock('@alga-psa/auth/withAuth', () => ({
   withAuth: (action: (...args: any[]) => Promise<unknown>) =>
     (...args: any[]) =>
       action(
-        { user_id: 'per-seat-test-user', tenant: tenantId, user_type: 'internal', roles: [{ role_name: 'Admin' }] } as any,
+        { user_id: billingUserId, tenant: tenantId, user_type: 'internal', roles: [{ role_name: 'Admin' }] } as any,
         { tenant: tenantId },
         ...args,
       ),
@@ -118,7 +118,8 @@ describe('Products contract line save never splits base_rate / base_rate_basis',
     db = await createTestDbConnection();
     await db.migrate.latest();
     tenantId = await ensureFixtureTenant(db);
-    setupCommonMocks({ tenantId, userId: 'per-seat-test-user', permissionCheck: () => true });
+    billingUserId = await createContractLineApiUser(db, tenantId);
+    setupCommonMocks({ tenantId, userId: billingUserId, permissionCheck: () => true });
     ({ createClientContractFromWizard } = await import('@alga-psa/billing/actions/contractWizardActions'));
     ({ updateContractLine } = await import('@alga-psa/billing/actions/contractLineAction'));
     ({ updateConfiguration } = await import('@alga-psa/billing/actions/contractLineServiceConfigurationActions'));
@@ -275,7 +276,7 @@ describe('Products contract line save never splits base_rate / base_rate_basis',
     vi.spyOn(service as any, 'getKnex').mockResolvedValue({ knex: db, tenant: tenantId });
     const error: any = await service
       .updatePlanService(lineId, serviceId, { type_config: { base_rate_basis: 'per_unit' } } as any,
-        { tenant: tenantId, userId: 'per-seat-test-user' } as any)
+        { tenant: tenantId, userId: billingUserId } as any)
       .catch((e: unknown) => e);
     expect(error?.statusCode).toBe(400);
     expect(error?.message).toBe(NAMED_ERROR);

@@ -957,6 +957,22 @@ export async function executeClientMerge(
     sourceClientId: source.clientId, targetClientId: target.clientId,
   });
 
+  // References to a profile include its current client. Keep the explicit assignments
+  // in this transaction while the profiles move, then restore them with the new client.
+  const workItemIdColumns = { tickets: 'ticket_id', projects: 'project_id' } as const;
+  const workItemAssignments = new Map<string, { idColumn: string; idsByProfile: Map<string, string[]> }>();
+  for (const [table, idColumn] of Object.entries(workItemIdColumns)) {
+    const idsByProfile = new Map<string, string[]>();
+    for (const profileId of movedProfileIds) {
+      const detached = await scoped(trx, tenant, table)
+        .where({ client_id: source.clientId, billing_profile_id: profileId })
+        .update({ billing_profile_id: null })
+        .returning(idColumn);
+      if (detached.length) idsByProfile.set(profileId, detached.map((row) => row[idColumn] as string));
+    }
+    workItemAssignments.set(table, { idColumn, idsByProfile });
+  }
+
   // --- 1. The profiles themselves ---------------------------------------
   for (const move of plan.moves) {
     await scoped(trx, tenant, 'client_billing_profiles')
@@ -1138,6 +1154,23 @@ export async function executeClientMerge(
   }
 
   for (const entry of CLIENT_OWNED_MOVE_TABLES) {
+    const workItems = workItemAssignments.get(entry.table);
+    if (workItems) {
+      const sourceRows = () => scoped(trx, tenant, entry.table).where({ client_id: source.clientId });
+      let moved = 0;
+      for (const [profileId, ids] of workItems.idsByProfile) {
+        moved += await sourceRows()
+          .whereRaw('?? = ANY(?::uuid[])', [workItems.idColumn, ids])
+          .update({ client_id: target.clientId, billing_profile_id: profileId });
+      }
+      counts[entry.label] = moved + await sourceRows().update({
+        client_id: target.clientId,
+        ...(billingStrategy === 'source_profile' && movedDefaultProfileId
+          ? { billing_profile_id: movedDefaultProfileId }
+          : {}),
+      });
+      continue;
+    }
     counts[entry.label] = await moveClientOwnedRows(
       trx,
       tenant,
