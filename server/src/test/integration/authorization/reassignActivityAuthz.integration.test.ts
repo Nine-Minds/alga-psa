@@ -503,15 +503,6 @@ describe('Activities writers authorize the record they change (real kernel, real
       });
       return { table: 'time_entries', key: 'entry_id', id: entryId };
     }
-    async function seedWorkflowTask() {
-      const taskId = uuidv4();
-      const definition = await db('system_workflow_task_definitions').first('task_type');
-      await db('workflow_tasks').insert({
-        tenant, task_id: taskId, execution_id: uuidv4(), task_definition_type: 'system',
-        system_task_definition_task_type: definition.task_type, title: 'Approve', status: 'pending', priority: 'low',
-      });
-      return { table: 'workflow_tasks', key: 'task_id', id: taskId };
-    }
 
     type Seeded = Awaited<ReturnType<typeof seedSchedule>>;
     const stored = (row: Seeded) => db(row.table).where({ tenant, [row.key]: row.id }).first();
@@ -528,17 +519,11 @@ describe('Activities writers authorize the record they change (real kernel, real
       [ActivityType.SCHEDULE, 'updateActivityStatus', (id) => updateActivityStatus(id, ActivityType.SCHEDULE, 'completed')],
       [ActivityType.SCHEDULE, 'updateActivityStatusById', (id) => updateActivityStatusById(id, ActivityType.SCHEDULE, 'completed')],
       [ActivityType.SCHEDULE, 'reassignActivity', (id) => reassignActivity(id, ActivityType.SCHEDULE, users.agentTwo)],
-      [ActivityType.WORKFLOW_TASK, 'updateActivityStatus', (id) => updateActivityStatus(id, ActivityType.WORKFLOW_TASK, 'completed')],
-      [ActivityType.WORKFLOW_TASK, 'updateActivityStatusById', (id) => updateActivityStatusById(id, ActivityType.WORKFLOW_TASK, 'completed')],
-      [ActivityType.WORKFLOW_TASK, 'updateActivityPriority', (id) => updateActivityPriority(id, ActivityType.WORKFLOW_TASK, 'high')],
-      [ActivityType.WORKFLOW_TASK, 'reassignActivity', (id) => reassignActivity(id, ActivityType.WORKFLOW_TASK, users.agentTwo)],
       [ActivityType.TIME_ENTRY, 'updateActivityStatus', (id) => updateActivityStatus(id, ActivityType.TIME_ENTRY, 'SUBMITTED')],
     ];
 
     it.each(cases)('S4: %s through %s is refused for an administrator', async (type, _name, run) => {
-      const row = type === ActivityType.SCHEDULE ? await seedSchedule()
-        : type === ActivityType.TIME_ENTRY ? await seedTimeEntry(users.agent)
-          : await seedWorkflowTask();
+      const row = type === ActivityType.SCHEDULE ? await seedSchedule() : await seedTimeEntry(users.agent);
       as('admin');
       await expectUnsupported(row, type, () => run(row.id));
     });

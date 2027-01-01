@@ -63,6 +63,7 @@ vi.mock('@alga-psa/workflows/lib/workflowRuntimeV2Temporal', async (importOrigin
 
 const stripe = vi.hoisted(() => ({
   calls: [] as Array<{ params: any; options: any }>,
+  retrieved: [] as string[],
 }));
 vi.mock('stripe', () => ({
   default: class {
@@ -71,6 +72,10 @@ vi.mock('stripe', () => ({
         create: async (params: any, options: any) => {
           stripe.calls.push({ params, options });
           return { id: 'cs_test_recovery', url: 'https://checkout.stripe.com/c/pay/cs_test_recovery' };
+        },
+        retrieve: async (id: string) => {
+          stripe.retrieved.push(id);
+          return { id, status: 'open', payment_status: 'unpaid', expires_at: Math.floor(Date.now() / 1000) + 3600 };
         },
       },
     };
@@ -310,6 +315,7 @@ describe('service request execution recovery', () => {
     engine.failWith = null;
     engine.onStart = null;
     stripe.calls.length = 0;
+    stripe.retrieved.length = 0;
     published.submitted.length = 0;
     published.searchUpdates.length = 0;
     auditFault.failSucceededTimes = 0;
@@ -551,7 +557,6 @@ describe('service request execution recovery', () => {
 
     it.each([
       ['with no stamp', null, 'failed'],
-      ['with a checkout stamp', 'stripe_session_cs_earlier', 'failed'],
       ['with an issued license', 'license-issued-ABC', 'succeeded'],
     ] as const)('an interrupted order %s settles without calling Stripe', async (_name, stamp, status) => {
       const { scenario, id } = await interruptedOrder(stamp);
@@ -574,25 +579,41 @@ describe('service request execution recovery', () => {
       expect(published.submitted).toEqual([{ submissionId: id, executionStatus: status }]);
     });
 
-    it.each([null, 'stripe_session_cs_earlier'])(
-      'an unissued order over 7 days old (stamp %s) gives both reasons',
-      async (stamp) => {
-        const { scenario, id } = await interruptedOrder(stamp);
-        await makeDue(scenario, id, { ageMs: SEVEN_DAYS_MS + 60_000 });
+    it.each([
+      ['recent', 0],
+      ['over 7 days old', SEVEN_DAYS_MS + 60_000],
+    ])('an interrupted %s order with a checkout stamp waits for payment and asks Stripe', async (_name, ageMs) => {
+      const { scenario, id } = await interruptedOrder('stripe_session_cs_earlier');
+      await makeDue(scenario, id, { ageMs });
 
-        await sweep(scenario);
+      await expect(sweep(scenario)).resolves.toEqual({ retried: 0, completed: 0, abandoned: 0, errors: 0 });
 
-        const row = await submissionRow(scenario, id);
-        expect(row).toMatchObject({ execution_status: 'failed', workflow_execution_id: stamp });
-        expect(row.execution_error_summary).toBe(
-          'This request was left unfinished for more than 7 days, so it was not run automatically. '
-            + `Check whether the work is still needed before submitting it again. ${INTERRUPTED}`
-        );
-        expect(stripe.calls).toHaveLength(0);
-        expect(published.searchUpdates).toEqual([{ submissionId: id, executionStatus: 'failed' }]);
-        expect(published.submitted).toEqual([]);
-      }
-    );
+      expect(await submissionRow(scenario, id)).toMatchObject({
+        execution_status: 'awaiting_payment',
+        execution_error_summary: null,
+        workflow_execution_id: 'stripe_session_cs_earlier',
+      });
+      expect(stripe.retrieved).toEqual(['cs_earlier']);
+      expect(stripe.calls).toHaveLength(0);
+      expect(published.submitted).toEqual([]);
+    });
+
+    it('an unissued order over 7 days old with no stamp gives both reasons', async () => {
+      const { scenario, id } = await interruptedOrder(null);
+      await makeDue(scenario, id, { ageMs: SEVEN_DAYS_MS + 60_000 });
+
+      await sweep(scenario);
+
+      const row = await submissionRow(scenario, id);
+      expect(row).toMatchObject({ execution_status: 'failed', workflow_execution_id: null });
+      expect(row.execution_error_summary).toBe(
+        'This request was left unfinished for more than 7 days, so it was not run automatically. '
+          + `Check whether the work is still needed before submitting it again. ${INTERRUPTED}`
+      );
+      expect(stripe.calls).toHaveLength(0);
+      expect(published.searchUpdates).toEqual([{ submissionId: id, executionStatus: 'failed' }]);
+      expect(published.submitted).toEqual([]);
+    });
 
     it('an issued order over 7 days old succeeds without announcing a submission', async () => {
       const { scenario, id } = await interruptedOrder('license-issued-ABC');
@@ -626,7 +647,7 @@ describe('service request execution recovery', () => {
 
       // The live submit's call; the fixture's form has no order questions to submit through.
       await expect(provider.execute(await providerContext(scenario, id))).resolves.toMatchObject({
-        status: 'succeeded',
+        status: 'awaiting_payment',
         workflowExecutionId: 'stripe_session_cs_test_recovery',
         redirectUrl: 'https://checkout.stripe.com/c/pay/cs_test_recovery',
       });

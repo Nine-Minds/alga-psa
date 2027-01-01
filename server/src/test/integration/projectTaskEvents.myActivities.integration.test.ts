@@ -6,6 +6,7 @@ import { createTestDbConnection } from '../../../test-utils/dbConfig';
 import {
   createProjectTaskEventWorld,
   seedProjectTask,
+  seedTaskTag,
   type ProjectTaskEventWorld,
   type RecordedTaskEvent,
 } from '../../../../shared/lib/projects/__tests__/projectTaskEventWorld';
@@ -43,6 +44,10 @@ import {
   updateActivityStatus,
   updateActivityStatusById,
 } from '../../../../packages/user-activities/src/actions/activityStatusActions';
+import {
+  fetchProjectActivities,
+  fetchTicketActivities,
+} from '../../../../packages/user-activities/src/actions/activityAggregationActions';
 
 const TASK = ActivityType.PROJECT_TASK;
 
@@ -153,5 +158,26 @@ describe('project task events from My Activities', () => {
     expect((await stored(taskId)).priority_id).toBe(lowId);
     await reassignActivity(taskId, TASK, world.bob);
     expect((await stored(taskId)).assigned_to).toBe(world.bob);
+  });
+
+  it('filters tasks and tickets by tag definition id', async () => {
+    const taggedTask = await seedProjectTask(db, world, { assigned_to: world.alice });
+    await seedProjectTask(db, world, { assigned_to: world.alice });
+    await seedTaskTag(db, world, taggedTask, 'roses');
+    const { tag_id: taskTagId } = await db('tag_definitions').where({ tenant: world.tenant, tagged_type: 'project_task' }).first();
+
+    const [taggedTicket, plainTicket, ticketTagId, ticketStatusId] = [uuidv4(), uuidv4(), uuidv4(), uuidv4()];
+    await db('statuses').insert({ tenant: world.tenant, status_id: ticketStatusId, name: 'Open', status_type: 'ticket', item_type: 'ticket', is_closed: false, order_number: 1 });
+    await db('tickets').insert([taggedTicket, plainTicket].map((ticketId, index) => ({
+      tenant: world.tenant, ticket_id: ticketId, ticket_number: `TAG-${index}`, title: `Ticket ${index}`,
+      client_id: world.clientId, status_id: ticketStatusId, assigned_to: world.alice,
+    })));
+    await db('tag_definitions').insert({ tenant: world.tenant, tag_id: ticketTagId, tag_text: 'croquet', tagged_type: 'ticket' });
+    await db('tag_mappings').insert({ tenant: world.tenant, mapping_id: uuidv4(), tag_id: ticketTagId, tagged_id: taggedTicket, tagged_type: 'ticket' });
+
+    const tasks = await fetchProjectActivities(world.alice, world.tenant, { projectTaskTagIds: [taskTagId] });
+    const tickets = await fetchTicketActivities(world.alice, world.tenant, { ticketTagIds: [ticketTagId] });
+    expect(tasks.map(({ id }) => id)).toEqual([taggedTask]);
+    expect(tickets.map(({ id }) => id)).toEqual([taggedTicket]);
   });
 });

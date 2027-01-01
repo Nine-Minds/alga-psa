@@ -7,6 +7,7 @@ export interface InstallConfigResult {
   installId: string;
   versionId: string;
   contentHash: string | null;
+  bundleRefused?: boolean;
   config: Record<string, string>;
   providers: string[];
   configVersion?: string | null;

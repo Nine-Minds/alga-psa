@@ -23,13 +23,20 @@ import { publishTicketUpdate } from '@alga-psa/event-bus/ticket-live-updates';
 import { assignTicketToUser, authorizeTicketUpdate } from '@alga-psa/shared/services/tickets/ticketAssigneeCore';
 import { hasPermission } from '@alga-psa/authorization/rbac';
 import { authorizeTicketRecordAccessConcealed } from '@alga-psa/authorization/ticketRecordAuthorization';
+import {
+  assertWorkflowTaskOpen,
+  loadAuthorizedWorkflowTask,
+  resolveWorkflowTaskSubject,
+  updateAuthorizedWorkflowTask,
+} from '@shared/workflow/persistence/workflowTaskAccess';
+import { reassignWorkflowTaskInTransaction } from '../lib/workflowTaskReassignment';
 
 function formatLiveUpdateDisplayName(user: any): string {
   return `${user?.first_name || ''} ${user?.last_name || ''}`.trim() || user?.username || 'Workflow';
 }
 
-// Schedule entries, time entries and workflow tasks each have their own access or approval rules,
-// which these actions do not apply. They change none of them and refuse those types as unsupported.
+// Schedule entries and time entries have their own access or approval rules, which these actions do not
+// apply. They change neither and refuse both types as unsupported. Workflow tasks go through workflowTaskAccess.
 
 /**
  * Project task writes here are for MSP staff, as ticket writes are. Each action asks before it looks anything up.
@@ -49,6 +56,36 @@ async function editProjectTask(
 ): Promise<void> {
   await assertTaskEditAllowed(trx, tenant, user, taskId, patch);
   await updateProjectTask(trx, tenant, { userId: user.user_id }, { taskId, patch });
+}
+
+/** Load a workflow task for a change, or refuse as if it did not exist. */
+async function lockWorkflowTask(
+  trx: Knex.Transaction,
+  tenant: string,
+  user: IUserWithRoles,
+  taskId: string
+) {
+  const subject = await resolveWorkflowTaskSubject(trx, tenant, user);
+  return loadAuthorizedWorkflowTask<any>(trx, tenant, subject, taskId, { forUpdate: true });
+}
+
+/** Closing is the only status change these pickers may make to a workflow task. */
+async function closeWorkflowTask(
+  trx: Knex.Transaction,
+  tenant: string,
+  user: IUserWithRoles,
+  taskId: string,
+  status: string
+): Promise<void> {
+  const task = await lockWorkflowTask(trx, tenant, user, taskId);
+  if (status !== 'completed' && status !== 'cancelled') {
+    throw new Error(`Invalid workflow task status '${status}'`);
+  }
+  assertWorkflowTaskOpen(task, status);
+  await updateAuthorizedWorkflowTask(trx, tenant, task, {
+    status,
+    ...(status === 'completed' ? { completed_at: new Date(), completed_by: user.user_id } : {}),
+  });
 }
 
 /**
@@ -115,6 +152,10 @@ export const updateActivityStatus = withAuth(async (
           });
           break;
           
+        case ActivityType.WORKFLOW_TASK:
+          await closeWorkflowTask(trx, tenant, user as IUserWithRoles, activityId, newStatus);
+          break;
+          
         default:
           throw new Error(`Status update not supported for activity type: ${activityType}`);
       }
@@ -149,6 +190,7 @@ export const updateActivityStatus = withAuth(async (
  *
  * For tickets: statusId is tickets.status_id (from statuses table)
  * For project tasks: statusId is project_status_mappings.project_status_mapping_id
+ * For workflow tasks: statusId is 'completed' or 'cancelled'
  *
  * @param activityId The ID of the activity to update
  * @param activityType The type of the activity
@@ -196,6 +238,9 @@ export const updateActivityStatusById = withAuth(async (
             statusMappingId: statusId,
             keepPlace: true,
           });
+
+        case ActivityType.WORKFLOW_TASK:
+          return await closeWorkflowTask(trx, tenant, user as IUserWithRoles, activityId, statusId);
 
         default:
           throw new Error(`Status update by ID not supported for activity type: ${activityType}`);
@@ -503,6 +548,15 @@ export const updateActivityPriority = withAuth(async (
           await editProjectTask(trx, tenant, user as IUserWithRoles, activityId, { priority_id: projectTaskPriority.priority_id });
           break;
 
+        case ActivityType.WORKFLOW_TASK:
+          await updateAuthorizedWorkflowTask(
+            trx,
+            tenant,
+            await lockWorkflowTask(trx, tenant, user as IUserWithRoles, activityId),
+            { priority: newPriority }
+          );
+          break;
+
         default:
           throw new Error(`Priority update not supported for activity type: ${activityType}`);
       }
@@ -628,6 +682,10 @@ export const reassignActivity = withAuth(async (
           });
           break;
 
+        case ActivityType.WORKFLOW_TASK:
+          await reassignWorkflowTaskInTransaction(trx, tenant, user as IUserWithRoles, activityId, newAssigneeId);
+          break;
+          
         default:
           throw new Error(`Reassignment not supported for activity type: ${activityType}`);
       }

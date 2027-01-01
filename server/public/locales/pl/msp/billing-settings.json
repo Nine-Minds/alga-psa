@@ -1908,6 +1908,11 @@
       "exact": "Dokładne dopasowanie",
       "differs": "Różni się od katalogu",
       "needsDecision": "Wymaga decyzji"
+    },
+    "ignoredRates": {
+      "intro": "{{contract}}: gdy ta pozycja zacznie korzystać z katalogu, rozliczanie będzie ignorować te niestandardowe ceny usług w pakiecie. Ich wyczyszczenie nie zmienia faktury.",
+      "alsoClear": "Wyczyść również te ceny",
+      "changed": "Odrzucono wiersze ({{refused}}), ponieważ ich ignorowane ceny usług zmieniły się od podglądu. Nic w nich nie zmieniono."
     }
   },
   "priceBooks": {

@@ -126,7 +126,7 @@ Main already has an inbound quarantine table, admin queue and notifications. Thi
 
 ### Closed tickets
 
-A new board option, **Apply the reopen policy to email conversations**, is off by default. When it and the board's existing reopen option are both on, the existing cutoff, status, acknowledgment and rate rules apply. Past the cutoff, a linked follow-up ticket is created with an equivalent conversation. When it is off, the reply lands in its conversation and the ticket stays closed.
+A new board option, **Apply the reopen policy to email conversations**, is off by default. When it and the board's existing reopen option are both on, the existing cutoff, status, acknowledgment and rate rules apply. Past the cutoff, a linked follow-up ticket is created with an equivalent conversation. Bounces and automatic replies never create one; they are recorded in the conversation they answer. When it is off, the reply lands in its conversation and the ticket stays closed.
 
 ### Workflow event
 

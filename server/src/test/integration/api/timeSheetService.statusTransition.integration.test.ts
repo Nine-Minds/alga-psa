@@ -106,9 +106,10 @@ async function seed() {
     start_date: '2026-01-05',
     end_date: '2026-01-12',
   });
-  grants.byUser.set(owner, new Set(['time_sheet:update', 'time_sheet:submit']));
-  grants.byUser.set(other, new Set(['time_sheet:update', 'time_sheet:submit']));
-  grants.byUser.set(approver, new Set(['time_sheet:update', 'time_sheet:submit', 'time_sheet:approve', 'time_sheet:manage']));
+  grants.byUser.set(owner, new Set(['time_sheet:read', 'time_sheet:update', 'time_sheet:submit']));
+  // read_all lets the scoped read admit the sheet, so the denial under test is the missing manage grant.
+  grants.byUser.set(other, new Set(['time_sheet:read', 'time_sheet:read_all', 'time_sheet:update', 'time_sheet:submit']));
+  grants.byUser.set(approver, new Set(['time_sheet:read', 'time_sheet:read_all', 'time_sheet:update', 'time_sheet:submit', 'time_sheet:approve', 'time_sheet:manage']));
   return { tenantId, owner, approver, other, periodId };
 }
 
@@ -361,6 +362,29 @@ describe('TimeSheetService.update approval_status is a requested transition (rea
     ).rejects.toBeInstanceOf(ConflictError);
     await expect(
       svc.update(sheet.id, { approval_status: 'DRAFT' }, contextFor(f.tenantId, f.approver))
+    ).rejects.toBeInstanceOf(ConflictError);
+    expect((await sheetRow(f.tenantId, sheet.id)).approval_status).toBe('CHANGES_REQUESTED');
+  });
+
+  it('7. an approver approves a SUBMITTED sheet and every commercial entry on it', async () => {
+    const f = await seed();
+    const sheet = await seedSheet(f, f.owner, 'SUBMITTED', { entries: 2 });
+
+    await serviceFor(f.tenantId).approveTimeSheet(sheet.id, {} as any, contextFor(f.tenantId, f.approver));
+
+    const row = await sheetRow(f.tenantId, sheet.id);
+    expect(row.approval_status).toBe('APPROVED');
+    expect(row.approved_by).toBe(f.approver);
+    expect(row.approved_at).toBeInstanceOf(Date);
+    expect((await entryRows(f.tenantId, sheet.id)).every((e) => e.approval_status === 'APPROVED')).toBe(true);
+  });
+
+  it('8. approve is a 409 from CHANGES_REQUESTED and nothing moves', async () => {
+    const f = await seed();
+    const sheet = await seedSheet(f, f.owner, 'CHANGES_REQUESTED');
+
+    await expect(
+      serviceFor(f.tenantId).approveTimeSheet(sheet.id, {} as any, contextFor(f.tenantId, f.approver))
     ).rejects.toBeInstanceOf(ConflictError);
     expect((await sheetRow(f.tenantId, sheet.id)).approval_status).toBe('CHANGES_REQUESTED');
   });
