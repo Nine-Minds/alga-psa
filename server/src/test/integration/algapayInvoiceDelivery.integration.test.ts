@@ -1299,7 +1299,7 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
       vi.spyOn(service, 'updateJobDetailRecord').mockImplementation(async (...args) => {
         const [, status, metadata] = args;
         if (status === 'processing' && metadata?.invoiceId === invoice.invoiceId &&
-            typeof metadata.details === 'string' && metadata.details.startsWith('Generating PDF for Invoice #') &&
+            typeof metadata.details === 'string' && metadata.details.startsWith('Recording PDF progress for Invoice #') &&
             injectFault.mock.calls.length === 0) injectFault();
         return updateDetail(...args);
       });
@@ -1347,6 +1347,92 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
       expect.objectContaining({ stepName: job.steps[1].stepName, status: 'completed', metadata: expect.objectContaining({ deliveryOutcome: 'sent' }) }),
     ]));
     expect(testRuntime.pdfGeneratedFor.filter((id) => id === invoice.invoiceId)).toHaveLength(1);
+  }, 60_000);
+
+  it('reuses completed details and repairs gaps in a persisted delegated delivery despite changed send inputs', async () => {
+    const tenant = await createTenant(db, 'Persisted delegated replay');
+    const userId = await seedTenantUser(tenant);
+    testRuntime.tenant = tenant;
+    testRuntime.userId = userId;
+    const { connectionId, remoteConnectionId } = await connectTenant(tenant, {
+      ach_debit: true, card: true, delegated_delivery: true, pdf_transfer: true,
+    });
+    const invoice = await seedDraftInvoice(tenant, {
+      billingEmail: 'persisted@example.test',
+      algapayPreferences: { share_contact: true, share_pdf: true },
+    });
+    const delegation = await finalizeAndPublish(tenant, connectionId, invoice.invoiceId);
+    const job = buildJobData(tenant, userId, [invoice.invoiceId], { isResend: true });
+    const executionId = 'persisted-delegated-replay';
+    const { JobService } = await vi.importActual<typeof import('server/src/services/job.service')>('server/src/services/job.service');
+    const service = new JobService({} as ConstructorParameters<typeof JobService>[0]);
+    const create = vi.mocked((await import('server/src/services/job.service')).JobService.create);
+    const jobRow = () => db('jobs').where({ tenant, job_id: job.jobServiceId }).first();
+    await db('jobs').insert({ tenant, job_id: job.jobServiceId, type: 'invoice_email', status: 'pending', user_id: userId });
+    const replay = async (progressRecordingFailed = false) => {
+      create.mockResolvedValueOnce(service);
+      const sent = {
+        invoiceId: invoice.invoiceId, invoiceNumber: invoice.invoiceNumber, status: 'sent',
+        ...(progressRecordingFailed ? { progressRecordingFailed: true } : {}),
+      };
+      const summary = await InvoiceEmailHandler.handle(executionId, job);
+      expect(summary).toMatchObject({ successCount: 1, failureCount: 0 });
+      expect(summary.results).toEqual([sent]);
+      expect((await jobRow()).metadata.deliverySummary).toEqual(summary);
+    };
+    await replay();
+    expect(await db('algapay_delivery_records').where({ tenant, delegation_id: delegation.delegation_id }).first())
+      .toMatchObject({ owner: 'algapay', status: 'sent', acknowledged_at: expect.any(Date) });
+    const details = () => db('job_details').where({ tenant, job_id: job.jobServiceId }).orderBy('step_name');
+    const original = await details();
+    expect(original.map(({ status }) => status)).toEqual(['completed', 'completed']);
+
+    const updateDetail = service.updateJobDetailRecord.bind(service);
+    const processingFault = vi.fn(() => { throw new Error('Injected replay processing outage'); });
+    vi.spyOn(service, 'updateJobDetailRecord').mockImplementation(async (...args) => {
+      if (args[1] === 'processing' && !processingFault.mock.calls.length) processingFault();
+      return updateDetail(...args);
+    });
+
+    // Completed steps should never reenter processing, even after recipient
+    // removal, opt-out of PDF sharing, and the onset of payment suppression.
+    await replay();
+    const client = () => db('clients').where({ tenant, client_id: invoice.clientId });
+    await client().update({ billing_email: null });
+    await replay();
+    await client().update({ billing_email: 'persisted@example.test' });
+    await db('invoices').where({ tenant, invoice_id: invoice.invoiceId })
+      .update({ algapay_preferences: JSON.stringify({ share_contact: false, share_pdf: false }) });
+    await replay();
+    await db('invoices').where({ tenant, invoice_id: invoice.invoiceId })
+      .update({ algapay_preferences: JSON.stringify({ share_contact: true, share_pdf: true }) });
+    await db('algapay_invoice_delegations').where({ tenant, delegation_id: delegation.delegation_id })
+      .update({ state: 'collection_pending' });
+    await replay();
+    expect(processingFault).not.toHaveBeenCalled();
+    expect(await details()).toEqual(original);
+
+    const pdf = original.find(({ step_name }) => step_name === job.steps[0].stepName)!;
+    const email = original.find(({ step_name }) => step_name === job.steps[1].stepName)!;
+    await db('job_details').where({ tenant, detail_id: pdf.detail_id }).update({ status: 'pending' });
+    await db('job_details').where({ tenant, detail_id: email.detail_id }).delete();
+    await replay(true);
+    expect(processingFault).toHaveBeenCalledOnce();
+    expect(await details()).toMatchObject([{ detail_id: pdf.detail_id, status: 'pending' }]);
+    await replay();
+    const repaired = await details();
+    expect(repaired).toHaveLength(2);
+    expect(repaired.find(({ detail_id }) => detail_id === pdf.detail_id)?.status).toBe('completed');
+    expect(repaired.find(({ step_name }) => step_name === email.step_name)).toMatchObject({
+      status: 'completed', metadata: { deliveryOutcome: 'sent' },
+    });
+    await replay();
+    expect(await details()).toEqual(repaired);
+    expect(testRuntime.pdfGeneratedFor.filter((id) => id === invoice.invoiceId)).toHaveLength(1);
+    const remote = (await stateView<Array<DeliveryRecord & { connection_id: string }>>('deliveries'))
+      .filter((row) => row.connection_id === remoteConnectionId && row.request_id === delegation.remote_request_id);
+    expect(remote).toHaveLength(1);
+    expect(testRuntime.sentEmails).toHaveLength(0);
   }, 60_000);
 
   it('T003 lost remote acknowledgement recovery (zero duplicates), retry vs explicit resend, owner pinning, and inbound bounce/delay events', async () => {

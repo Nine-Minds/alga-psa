@@ -460,6 +460,7 @@ describe.skipIf(!url)('generated document DB provenance', () => {
         activity_type text, description text, performed_by uuid, metadata jsonb, created_at timestamptz DEFAULT now());
       CREATE TABLE clients (tenant uuid, client_id uuid, client_name text, properties jsonb, locale text, invoice_template_id uuid);
       CREATE TABLE tenant_companies (tenant uuid, client_id uuid, is_default boolean, deleted_at timestamptz);
+      CREATE TABLE algapay_invoice_delegations (tenant uuid, invoice_id uuid, delegation_id uuid, connection_id uuid, state text, coordination_state jsonb);
       CREATE TABLE algapay_delivery_records (tenant uuid);
       CREATE TABLE email_sending_logs (
         tenant uuid NOT NULL, provider_id text, provider_type text, message_id text, provider_message_id text,
@@ -523,6 +524,7 @@ describe.skipIf(!url)('generated document DB provenance', () => {
       await db.raw("SELECT create_distributed_table('tenants', 'tenant')");
       await db.raw("SELECT create_distributed_table('documents', 'tenant', shard_count => 4)");
       await db.raw("SELECT create_distributed_table('document_associations', 'tenant', colocate_with => 'documents')");
+      await db.raw("SELECT create_distributed_table('algapay_invoice_delegations', 'tenant', colocate_with => 'documents')");
       await db.raw("SELECT create_distributed_table('algapay_delivery_records', 'tenant', colocate_with => 'documents')");
       await db.raw("SELECT create_distributed_table('email_sending_logs', 'tenant', colocate_with => 'documents')");
       const { rows } = await db.raw(`

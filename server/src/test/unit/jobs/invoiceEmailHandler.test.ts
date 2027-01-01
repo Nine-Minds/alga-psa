@@ -120,6 +120,16 @@ vi.mock('@alga-psa/db', async (importOriginal) => {
     getUserWithRoles: mocks.getUserWithRoles,
     tenantDb: () => ({
       table: (name: string) => {
+        if (name === 'job_details') {
+          const details = {
+            where: () => details,
+            whereRaw: () => details,
+            whereIn: () => details,
+            orderBy: () => details,
+            select: async () => [],
+          };
+          return details;
+        }
         const chain: any = {};
         for (const method of ['where', 'whereNull', 'select', 'orderBy']) {
           chain[method] = () => chain;
@@ -141,6 +151,7 @@ vi.mock('@alga-psa/db', async (importOriginal) => {
 
 vi.mock('@alga-psa/billing/services/algapay', async (original) => ({
   ...await original<typeof import('@alga-psa/billing/services/algapay')>(),
+  createKnexAlgaPaySyncStore: () => ({ findDelegationByInvoiceId: async () => null }),
   resolveInvoiceDeliveryPlan: mocks.resolveInvoiceDeliveryPlan,
   executeDelegatedInvoiceDelivery: mocks.executeDelegatedInvoiceDelivery,
   prepareAlgaPayDeliveryRecord: mocks.prepareAlgaPayDeliveryRecord,
