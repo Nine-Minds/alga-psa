@@ -262,6 +262,9 @@
     "id": "T026",
     "description": "Every row of the closed-ticket policy: both switches, inside and past cutoff, automated, acknowledgment and rate limited; repeated late replies reuse one follow-up; existing customer reopen tests are unchanged",
     "implemented": false,
+    "coverage": {
+      "S31": "Unit tests cover every row of the shared decision and its order. PostgreSQL tests cover conversation replies on legacy and durable delivery: both switches, inside and past the cutoff, automated, acknowledgment, rate limited, internal sender, own mailbox, no usable open status, redelivery after reclosing, concurrent replies and rollback. Existing customer reopen tests pass unchanged. The follow-up ticket past the cutoff is assigned to S32 and the settings control to S33."
+    },
     "featureIds": [
       "F069",
       "F070",

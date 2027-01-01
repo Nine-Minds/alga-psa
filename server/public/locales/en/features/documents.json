@@ -331,7 +331,8 @@
     "print": "Print",
     "edit": "Edit",
     "upload": "Upload",
-    "closePreview": "Close preview"
+    "closePreview": "Close preview",
+    "close": "Close"
   },
   "card": {
     "noDate": "No date",

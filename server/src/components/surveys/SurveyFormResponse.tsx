@@ -258,7 +258,6 @@ export function SurveyFormResponse({
         renderElement={renderElement}
         labels={{
           selectPlaceholder: t('response.selectPlaceholder', { defaultValue: 'Select an option' }),
-          datePlaceholder: t('response.datePlaceholder', { defaultValue: 'Pick a date' }),
         }}
       >
         <div className="space-y-block">
