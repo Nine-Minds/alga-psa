@@ -164,36 +164,41 @@ describe('co-managed ticket queue export', () => {
   });
 
   it.runIf(MEASURE_ROWS > 0)('writes a large queue, and holds its locks only while it reads', async () => {
-    await addTickets(acme, MEASURE_ROWS, 'L-');
-    await db.raw('ANALYZE tickets');
-    globalThis.gc?.();
-    const base = process.memoryUsage();
-    const peak = { heapUsed: 0, rss: 0 };
-    const sampler = setInterval(() => {
-      const now = process.memoryUsage();
-      peak.heapUsed = Math.max(peak.heapUsed, now.heapUsed);
-      peak.rss = Math.max(peak.rss, now.rss);
-    }, 20);
-    const exportJobId = await startExport(db, input());
-    let done = false;
-    let lockMs = 0;
-    const began = Date.now();
-    const run = deliverExport(exportJobId).finally(() => { done = true; });
-    // How long a request of the same technician, which touches the session row, would have to wait.
-    while (!done) {
-      const asked = Date.now();
-      await db('sessions').where({ tenant: msp, session_id: sessionId }).update({ last_activity_at: new Date() });
-      lockMs = Math.max(lockMs, Date.now() - asked);
-      await new Promise((resolve) => setTimeout(resolve, 5));
+    try {
+      await addTickets(acme, MEASURE_ROWS, 'L-');
+      await db.raw('ANALYZE tickets');
+      globalThis.gc?.();
+      const base = process.memoryUsage();
+      const peak = { heapUsed: 0, rss: 0 };
+      const sampler = setInterval(() => {
+        const now = process.memoryUsage();
+        peak.heapUsed = Math.max(peak.heapUsed, now.heapUsed);
+        peak.rss = Math.max(peak.rss, now.rss);
+      }, 20);
+      const exportJobId = await startExport(db, input());
+      let done = false;
+      let lockMs = 0;
+      const began = Date.now();
+      const run = deliverExport(exportJobId).finally(() => { done = true; });
+      // How long a request of the same technician, which touches the session row, would have to wait.
+      while (!done) {
+        const asked = Date.now();
+        await db('sessions').where({ tenant: msp, session_id: sessionId }).update({ last_activity_at: new Date() });
+        lockMs = Math.max(lockMs, Date.now() - asked);
+        await new Promise((resolve) => setTimeout(resolve, 5));
+      }
+      await run;
+      clearInterval(sampler);
+      const mb = (bytes: number) => Math.round(bytes / 1024 / 1024);
+      const { record } = await readExport(db, msp, storage.basePath, exportJobId);
+      writeSync(1, `RECORDS_EXPORT_MEASURE ${JSON.stringify({
+        rows: record.rowCounts.co_managed_tickets, state: record.state, seconds: (Date.now() - began) / 1000, longestWaitMs: lockMs,
+        fileMb: mb(record.artifacts[0]?.size ?? 0), heapGrowthMb: mb(peak.heapUsed - base.heapUsed), rssGrowthMb: mb(peak.rss - base.rss),
+      })}\n`);
+      expect(record).toMatchObject({ state: 'completed', rowCounts: { co_managed_tickets: MEASURE_ROWS + 3 } });
+    } finally {
+      // The cases run in random order, and the others count the tickets of these workspaces.
+      await db('tickets').where({ tenant: acme.tenant }).where('ticket_number', 'like', 'L-%').delete();
     }
-    await run;
-    clearInterval(sampler);
-    const mb = (bytes: number) => Math.round(bytes / 1024 / 1024);
-    const { record } = await readExport(db, msp, storage.basePath, exportJobId);
-    writeSync(1, `RECORDS_EXPORT_MEASURE ${JSON.stringify({
-      rows: record.rowCounts.co_managed_tickets, state: record.state, seconds: (Date.now() - began) / 1000, longestWaitMs: lockMs,
-      fileMb: mb(record.artifacts[0]?.size ?? 0), heapGrowthMb: mb(peak.heapUsed - base.heapUsed), rssGrowthMb: mb(peak.rss - base.rss),
-    })}\n`);
-    expect(record).toMatchObject({ state: 'completed', rowCounts: { co_managed_tickets: MEASURE_ROWS + 3 } });
   }, 1_800_000);
 });
