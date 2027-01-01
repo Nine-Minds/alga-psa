@@ -393,7 +393,7 @@ export function TemplateCreationWizard({
     <Dialog
       isOpen={open}
       onClose={guard.requestClose}
-      title={t('templates.wizard.title', 'Create new project template')}
+      title={t('templates.wizard.title', 'New project template')}
       className="max-w-4xl max-h-[90vh]"
       footer={footer}
     >

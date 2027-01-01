@@ -314,7 +314,7 @@
     "primaryAssigneeFilter": "Nur Hauptverantwortliche"
   },
   "taskForm": {
-    "addTitle": "Aufgabe hinzufügen",
+    "addTitle": "Neue Aufgabe",
     "editTitle": "Aufgabe bearbeiten",
     "taskNameLabel": "Aufgabenname",
     "taskNameRequired": "Aufgabenname",
@@ -835,7 +835,7 @@
       "confirm": "Duplizierung bestätigen"
     },
     "createTaskFromTicket": {
-      "title": "Aufgabe aus Ticket erstellen",
+      "title": "Neue Aufgabe aus Ticket",
       "button": "Aufgabe hinzufügen",
       "projectLabel": "Projekt",
       "projectPlaceholder": "Projekt auswählen",
@@ -986,7 +986,7 @@
       "task_status_library_empty": "Keine Projektaufgabenstatus gefunden",
       "task_status_library_empty_hint": "Erstellen Sie Ihren ersten Status, um zu beginnen",
       "edit_status_title": "Status bearbeiten",
-      "create_status_title": "Status erstellen",
+      "create_status_title": "Neuer Status",
       "import_from_standard": "Aus Standard importieren",
       "loading": "Wird geladen…",
       "status_name": "Statusname",
@@ -1116,6 +1116,7 @@
     },
     "create": {
       "title": "Vorlage aus Projekt erstellen",
+      "dialogTitle": "Neue Vorlage aus Projekt",
       "sourceProjectLabel": "Quellprojekt",
       "sourceProjectPlaceholder": "Projekt auswählen",
       "templateNameLabel": "Vorlagenname",
@@ -1139,7 +1140,7 @@
       "projectRequired": "Projekt und Vorlagenname sind erforderlich"
     },
     "apply": {
-      "title": "Projekt aus Vorlage erstellen",
+      "title": "Neues Projekt aus Vorlage",
       "templateLabel": "Vorlage",
       "templatePlaceholder": "Vorlage auswählen",
       "projectNameLabel": "Projektname",
@@ -1268,7 +1269,7 @@
       "taskCount_many": "{{count}} Aufgaben"
     },
     "taskForm": {
-      "addTitle": "Aufgabe hinzufügen",
+      "addTitle": "Neue Aufgabe",
       "editTitle": "Aufgabe bearbeiten",
       "addAction": "Aufgabe hinzufügen",
       "updateAction": "Aufgabe aktualisieren",
@@ -1319,7 +1320,7 @@
       "next": "Weiter",
       "back": "Zurück",
       "create": "Vorlage erstellen",
-      "title": "Neue Projektvorlage erstellen",
+      "title": "Neue Projektvorlage",
       "basics": {
         "nameLabel": "Vorlagenname *",
         "namePlaceholder": "z. B. Website-Entwicklung, Netzwerkmigration",
@@ -1518,6 +1519,7 @@
     "staging": "Bereitstellung"
   },
   "projectPhases": {
+    "newDialogTitle": "Neue Phase",
     "addTask": "Aufgabe hinzufügen",
     "addPhase": "Phase hinzufügen",
     "phaseNamePlaceholder": "Phasenname",

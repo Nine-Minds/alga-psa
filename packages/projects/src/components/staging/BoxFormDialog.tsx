@@ -8,7 +8,6 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Input } from '@alga-psa/ui/components/Input';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
-import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { useTranslation } from 'react-i18next';
 import { Loader2 } from 'lucide-react';
@@ -98,7 +97,7 @@ export default function BoxFormDialog({ isOpen, onClose, onSaved, projectId, box
         />
       }
     >
-      <Form id="box-form-dialog-form" onSubmit={() => void (handleSave)()}>
+      <Form error={error} id="box-form-dialog-form" onSubmit={() => void (handleSave)()}>
       <DialogContent className="space-y-field">
         {!box && (
           <p className="text-sm text-muted-foreground">
@@ -135,11 +134,6 @@ export default function BoxFormDialog({ isOpen, onClose, onSaved, projectId, box
         <FormField label={st('notes', 'Notes (printed on the manifest)')}>
           <Input id="staging-box-notes" value={notes} maxLength={500} onChange={(e) => setNotes(e.target.value)} />
         </FormField>
-        {error && (
-          <Alert variant="destructive" id="staging-box-form-error">
-            <AlertDescription>{error}</AlertDescription>
-          </Alert>
-        )}
       </DialogContent>
       </Form>
     </Dialog>

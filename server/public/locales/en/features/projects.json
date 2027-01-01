@@ -314,7 +314,7 @@
     "primaryAssigneeFilter": "Primary assignee only"
   },
   "taskForm": {
-    "addTitle": "Add new task",
+    "addTitle": "New task",
     "editTitle": "Edit task",
     "taskNameLabel": "Task name",
     "taskNameRequired": "Task name",
@@ -835,7 +835,7 @@
       "confirm": "Confirm duplicate"
     },
     "createTaskFromTicket": {
-      "title": "Create task from ticket",
+      "title": "New task from ticket",
       "button": "Add task",
       "projectLabel": "Project",
       "projectPlaceholder": "Select a project",
@@ -986,7 +986,7 @@
       "task_status_library_empty": "No project task statuses found",
       "task_status_library_empty_hint": "Create your first status to get started",
       "edit_status_title": "Edit status",
-      "create_status_title": "Create status",
+      "create_status_title": "New status",
       "import_from_standard": "Import from standard",
       "loading": "Loading...",
       "status_name": "Status name",
@@ -1116,6 +1116,7 @@
     },
     "create": {
       "title": "Create template from project",
+      "dialogTitle": "New template from project",
       "sourceProjectLabel": "Source project",
       "sourceProjectPlaceholder": "Select a project",
       "templateNameLabel": "Template name",
@@ -1139,7 +1140,7 @@
       "projectRequired": "Project and template name are required"
     },
     "apply": {
-      "title": "Create project from template",
+      "title": "New project from template",
       "templateLabel": "Template",
       "templatePlaceholder": "Select a template",
       "projectNameLabel": "Project name",
@@ -1268,7 +1269,7 @@
       "taskCount_many": "{{count}} tasks"
     },
     "taskForm": {
-      "addTitle": "Add task",
+      "addTitle": "New task",
       "editTitle": "Edit task",
       "addAction": "Add task",
       "updateAction": "Update task",
@@ -1321,7 +1322,7 @@
       "skip": "Skip",
       "create": "Create template",
       "creating": "Creating...",
-      "title": "Create new project template",
+      "title": "New project template",
       "basics": {
         "nameLabel": "Template name *",
         "namePlaceholder": "e.g., Website development, Network migration",
@@ -1550,6 +1551,7 @@
     "placeholder": "Select task type"
   },
   "projectPhases": {
+    "newDialogTitle": "New phase",
     "title": "Project phases",
     "addTask": "Add task",
     "addPhase": "Add phase",

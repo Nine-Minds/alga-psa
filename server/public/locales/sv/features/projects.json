@@ -314,7 +314,7 @@
     "primaryAssigneeFilter": "Endast huvudansvarig"
   },
   "taskForm": {
-    "addTitle": "Lägg till ny uppgift",
+    "addTitle": "Ny uppgift",
     "editTitle": "Redigera uppgift",
     "taskNameLabel": "Uppgiftsnamn",
     "taskNameRequired": "Uppgiftsnamn",
@@ -835,7 +835,7 @@
       "confirm": "Bekräfta duplicering"
     },
     "createTaskFromTicket": {
-      "title": "Skapa uppgift från ärende",
+      "title": "Ny uppgift från ärende",
       "button": "Lägg till uppgift",
       "projectLabel": "Projekt",
       "projectPlaceholder": "Välj ett projekt",
@@ -986,7 +986,7 @@
       "task_status_library_empty": "Inga statusar för projektuppgifter hittades",
       "task_status_library_empty_hint": "Skapa din första status för att komma igång",
       "edit_status_title": "Redigera status",
-      "create_status_title": "Skapa status",
+      "create_status_title": "Ny status",
       "import_from_standard": "Importera från standard",
       "loading": "Läser in…",
       "status_name": "Statusnamn",
@@ -1116,6 +1116,7 @@
     },
     "create": {
       "title": "Skapa mall från projekt",
+      "dialogTitle": "Ny mall från projekt",
       "sourceProjectLabel": "Källprojekt",
       "sourceProjectPlaceholder": "Välj ett projekt",
       "templateNameLabel": "Mallnamn",
@@ -1139,7 +1140,7 @@
       "projectRequired": "Projekt och mallnamn krävs"
     },
     "apply": {
-      "title": "Skapa projekt från mall",
+      "title": "Nytt projekt från mall",
       "templateLabel": "Mall",
       "templatePlaceholder": "Välj en mall",
       "projectNameLabel": "Projektnamn",
@@ -1268,7 +1269,7 @@
       "taskCount_many": "{{count}} uppgifter"
     },
     "taskForm": {
-      "addTitle": "Lägg till uppgift",
+      "addTitle": "Ny uppgift",
       "editTitle": "Redigera uppgift",
       "addAction": "Lägg till uppgift",
       "updateAction": "Uppdatera uppgift",
@@ -1321,7 +1322,7 @@
       "skip": "Hoppa över",
       "create": "Skapa mall",
       "creating": "Skapar…",
-      "title": "Skapa ny projektmall",
+      "title": "Ny projektmall",
       "basics": {
         "nameLabel": "Mallnamn *",
         "namePlaceholder": "T.ex. webbutveckling, nätverksmigrering",
@@ -1550,6 +1551,7 @@
     "placeholder": "Välj uppgiftstyp"
   },
   "projectPhases": {
+    "newDialogTitle": "Ny fas",
     "title": "Projektfaser",
     "addTask": "Lägg till uppgift",
     "addPhase": "Lägg till fas",

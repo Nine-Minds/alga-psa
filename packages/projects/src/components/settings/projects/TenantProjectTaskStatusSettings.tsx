@@ -500,7 +500,7 @@ export function TenantProjectTaskStatusSettings() {
           onClose={() => setShowDialog(false)}
           title={editingStatus
             ? t('settings.statuses.edit_status_title', 'Edit status')
-            : t('settings.statuses.create_status_title', 'Create status')}
+            : t('settings.statuses.create_status_title', 'New status')}
           id="status-form-dialog"
           footer={
             <FormActions

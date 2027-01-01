@@ -113,7 +113,7 @@ const PhaseQuickAdd: React.FC<PhaseQuickAddProps> = ({
         setHasAttemptedSubmit(false);
         onClose();
       }}
-      title={t('projectPhases.addPhase', 'Add phase')}
+      title={t('projectPhases.newDialogTitle', 'New phase')}
       footer={footer}
     >
       <DialogContent>

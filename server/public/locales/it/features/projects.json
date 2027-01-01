@@ -314,7 +314,7 @@
     "primaryAssigneeFilter": "Solo assegnatario principale"
   },
   "taskForm": {
-    "addTitle": "Aggiungi attività",
+    "addTitle": "Nuova attività",
     "editTitle": "Modifica attività",
     "taskNameLabel": "Nome attività",
     "taskNameRequired": "Nome attività",
@@ -835,7 +835,7 @@
       "confirm": "Conferma duplicazione"
     },
     "createTaskFromTicket": {
-      "title": "Crea attività da ticket",
+      "title": "Nuova attività da ticket",
       "button": "Aggiungi attività",
       "projectLabel": "Progetto",
       "projectPlaceholder": "Seleziona un progetto",
@@ -986,7 +986,7 @@
       "task_status_library_empty": "Nessuno stato attività progetto trovato",
       "task_status_library_empty_hint": "Crea il tuo primo stato per iniziare",
       "edit_status_title": "Modifica stato",
-      "create_status_title": "Crea stato",
+      "create_status_title": "Nuovo stato",
       "import_from_standard": "Importa da standard",
       "loading": "Caricamento…",
       "status_name": "Nome stato",
@@ -1116,6 +1116,7 @@
     },
     "create": {
       "title": "Crea modello dal progetto",
+      "dialogTitle": "Nuovo modello da progetto",
       "sourceProjectLabel": "Progetto sorgente",
       "sourceProjectPlaceholder": "Seleziona un progetto",
       "templateNameLabel": "Nome modello",
@@ -1139,7 +1140,7 @@
       "projectRequired": "Progetto e nome modello sono obbligatori"
     },
     "apply": {
-      "title": "Crea progetto da modello",
+      "title": "Nuovo progetto da modello",
       "templateLabel": "Modello",
       "templatePlaceholder": "Seleziona un modello",
       "projectNameLabel": "Nome progetto",
@@ -1268,7 +1269,7 @@
       "taskCount_many": "{{count}} attività"
     },
     "taskForm": {
-      "addTitle": "Aggiungi attività",
+      "addTitle": "Nuova attività",
       "editTitle": "Modifica attività",
       "addAction": "Aggiungi attività",
       "updateAction": "Aggiorna attività",
@@ -1319,7 +1320,7 @@
       "next": "Avanti",
       "back": "Indietro",
       "create": "Crea modello",
-      "title": "Crea nuovo modello di progetto",
+      "title": "Nuovo modello di progetto",
       "basics": {
         "nameLabel": "Nome modello *",
         "namePlaceholder": "es. Sviluppo sito web, Migrazione rete",
@@ -1518,6 +1519,7 @@
     "staging": "Allestimento"
   },
   "projectPhases": {
+    "newDialogTitle": "Nuova fase",
     "addTask": "Aggiungi attività",
     "addPhase": "Aggiungi fase",
     "phaseNamePlaceholder": "Nome fase",

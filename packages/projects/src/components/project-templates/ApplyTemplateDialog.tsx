@@ -214,7 +214,7 @@ export function ApplyTemplateDialog({ open, onClose, onSuccess, initialTemplateI
     <Dialog
       isOpen={open}
       onClose={onClose}
-      title={t('templates.apply.title', 'Create project from template')}
+      title={t('templates.apply.title', 'New project from template')}
       disableFocusTrap
       footer={footer}
     >

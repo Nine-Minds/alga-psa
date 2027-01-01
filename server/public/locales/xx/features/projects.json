@@ -314,7 +314,7 @@
     "primaryAssigneeFilter": "⟦Ƥřīḿȧřẏ ȧşşīɠƞḗḗ ȯƞŀẏ⟧"
   },
   "taskForm": {
-    "addTitle": "⟦Ȧḓḓ ƞḗẇ ŧȧşķ⟧",
+    "addTitle": "⟦Ƞḗẇ ŧȧşķ⟧",
     "editTitle": "⟦Ḗḓīŧ ŧȧşķ⟧",
     "taskNameLabel": "⟦Ŧȧşķ ƞȧḿḗ⟧",
     "taskNameRequired": "⟦Ŧȧşķ ƞȧḿḗ⟧",
@@ -835,7 +835,7 @@
       "confirm": "⟦Ƈȯƞƒīřḿ ḓŭƥŀīƈȧŧḗ⟧"
     },
     "createTaskFromTicket": {
-      "title": "⟦Ƈřḗȧŧḗ ŧȧşķ ƒřȯḿ ŧīƈķḗŧ⟧",
+      "title": "⟦Ƞḗẇ ŧȧşķ ƒřȯḿ ŧīƈķḗŧ⟧",
       "button": "⟦Ȧḓḓ ŧȧşķ⟧",
       "projectLabel": "⟦Ƥřȯĵḗƈŧ⟧",
       "projectPlaceholder": "⟦Şḗŀḗƈŧ ȧ ƥřȯĵḗƈŧ⟧",
@@ -986,7 +986,7 @@
       "task_status_library_empty": "⟦Ƞȯ ƥřȯĵḗƈŧ ŧȧşķ şŧȧŧŭşḗş ƒȯŭƞḓ⟧",
       "task_status_library_empty_hint": "⟦Ƈřḗȧŧḗ ẏȯŭř ƒīřşŧ şŧȧŧŭş ŧȯ ɠḗŧ şŧȧřŧḗḓ⟧",
       "edit_status_title": "⟦Ḗḓīŧ şŧȧŧŭş⟧",
-      "create_status_title": "⟦Ƈřḗȧŧḗ şŧȧŧŭş⟧",
+      "create_status_title": "⟦Ƞḗẇ şŧȧŧŭş⟧",
       "import_from_standard": "⟦Īḿƥȯřŧ ƒřȯḿ şŧȧƞḓȧřḓ⟧",
       "loading": "⟦Ŀȯȧḓīƞɠ...⟧",
       "status_name": "⟦Şŧȧŧŭş ƞȧḿḗ⟧",
@@ -1116,6 +1116,7 @@
     },
     "create": {
       "title": "⟦Ƈřḗȧŧḗ ŧḗḿƥŀȧŧḗ ƒřȯḿ ƥřȯĵḗƈŧ⟧",
+      "dialogTitle": "⟦Ƞḗẇ ŧḗḿƥŀȧŧḗ ƒřȯḿ ƥřȯĵḗƈŧ⟧",
       "sourceProjectLabel": "⟦Şȯŭřƈḗ ƥřȯĵḗƈŧ⟧",
       "sourceProjectPlaceholder": "⟦Şḗŀḗƈŧ ȧ ƥřȯĵḗƈŧ⟧",
       "templateNameLabel": "⟦Ŧḗḿƥŀȧŧḗ ƞȧḿḗ⟧",
@@ -1139,7 +1140,7 @@
       "projectRequired": "⟦Ƥřȯĵḗƈŧ ȧƞḓ ŧḗḿƥŀȧŧḗ ƞȧḿḗ ȧřḗ řḗʠŭīřḗḓ⟧"
     },
     "apply": {
-      "title": "⟦Ƈřḗȧŧḗ ƥřȯĵḗƈŧ ƒřȯḿ ŧḗḿƥŀȧŧḗ⟧",
+      "title": "⟦Ƞḗẇ ƥřȯĵḗƈŧ ƒřȯḿ ŧḗḿƥŀȧŧḗ⟧",
       "templateLabel": "⟦Ŧḗḿƥŀȧŧḗ⟧",
       "templatePlaceholder": "⟦Şḗŀḗƈŧ ȧ ŧḗḿƥŀȧŧḗ⟧",
       "projectNameLabel": "⟦Ƥřȯĵḗƈŧ ƞȧḿḗ⟧",
@@ -1268,7 +1269,7 @@
       "taskCount_many": "⟦{{count}} ŧȧşķş⟧"
     },
     "taskForm": {
-      "addTitle": "⟦Ȧḓḓ ŧȧşķ⟧",
+      "addTitle": "⟦Ƞḗẇ ŧȧşķ⟧",
       "editTitle": "⟦Ḗḓīŧ ŧȧşķ⟧",
       "addAction": "⟦Ȧḓḓ ŧȧşķ⟧",
       "updateAction": "⟦Ŭƥḓȧŧḗ ŧȧşķ⟧",
@@ -1321,7 +1322,7 @@
       "skip": "⟦Şķīƥ⟧",
       "create": "⟦Ƈřḗȧŧḗ ŧḗḿƥŀȧŧḗ⟧",
       "creating": "⟦Ƈřḗȧŧīƞɠ...⟧",
-      "title": "⟦Ƈřḗȧŧḗ ƞḗẇ ƥřȯĵḗƈŧ ŧḗḿƥŀȧŧḗ⟧",
+      "title": "⟦Ƞḗẇ ƥřȯĵḗƈŧ ŧḗḿƥŀȧŧḗ⟧",
       "basics": {
         "nameLabel": "⟦Ŧḗḿƥŀȧŧḗ ƞȧḿḗ *⟧",
         "namePlaceholder": "⟦ḗ.ɠ., Ẇḗƀşīŧḗ ḓḗṽḗŀȯƥḿḗƞŧ, Ƞḗŧẇȯřķ ḿīɠřȧŧīȯƞ⟧",
@@ -1550,6 +1551,7 @@
     "placeholder": "⟦Şḗŀḗƈŧ ŧȧşķ ŧẏƥḗ⟧"
   },
   "projectPhases": {
+    "newDialogTitle": "⟦Ƞḗẇ ƥħȧşḗ⟧",
     "title": "⟦Ƥřȯĵḗƈŧ ƥħȧşḗş⟧",
     "addTask": "⟦Ȧḓḓ ŧȧşķ⟧",
     "addPhase": "⟦Ȧḓḓ ƥħȧşḗ⟧",

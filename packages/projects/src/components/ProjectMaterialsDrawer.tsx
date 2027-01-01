@@ -552,9 +552,9 @@ export default function ProjectMaterialsDrawer({
         />
 
         {showAddForm && clientId && (
-          <div className="border rounded-md p-tile space-y-field bg-gray-50">
-            <div className="space-y-label">
-              <Label htmlFor="project-materials-product-select">{materialsT('product', 'Product')}</Label>
+          <div className="border rounded-md p-tile bg-gray-50">
+            <Form error={addError} onSubmit={() => { if (!isAdding) void handleAddMaterial(); }}>
+            <FormField label={materialsT('product', 'Product')} required error={!selectedProductId ? materialsT('selectProductError', 'Please select a product') : null}>
               <AsyncSearchableSelect
                 id="project-materials-product-select"
                 value={selectedProductId}
@@ -576,11 +576,10 @@ export default function ProjectMaterialsDrawer({
                 maxListHeight="200px"
                 showMoreIndicator
               />
-            </div>
+            </FormField>
 
             {selectedProductId && (
-              <div className="space-y-2">
-                <Label htmlFor="project-materials-currency-select">{materialsT('priceCurrency', 'Price currency')}</Label>
+              <FormField label={materialsT('priceCurrency', 'Price currency')} required error={!selectedPrice ? materialsT('selectCurrencyError', 'Please select a currency') : null}>
                 {isLoadingPrices ? (
                   <div className="flex items-center text-sm text-gray-500">
                     <Loader2 className="w-4 h-4 mr-toolbar animate-spin" />
@@ -606,13 +605,12 @@ export default function ProjectMaterialsDrawer({
                     placeholder={materialsT('selectCurrencyPlaceholder', 'Select currency...')}
                   />
                 )}
-              </div>
+              </FormField>
             )}
 
             {selectedPrice && (
               <div className="grid grid-cols-2 gap-field">
-                <div className="space-y-label">
-                  <Label htmlFor="project-materials-sale-price">{materialsT('salePrice', 'Sale price')}</Label>
+                <FormField label={materialsT('salePrice', 'Sale price')}>
                   <CurrencyInput
                     id="project-materials-sale-price"
                     currencyCode={selectedPrice.currency_code}
@@ -620,7 +618,7 @@ export default function ProjectMaterialsDrawer({
                     value={fromMinorUnits(saleRate, undefined, selectedPrice.currency_code)}
                     onChange={(amount) => setSaleRate(toMinorUnits(amount ?? 0, undefined, selectedPrice.currency_code))}
                   />
-                </div>
+                </FormField>
                 <div className="space-y-label">
                   <Label>{materialsT('catalogUnitCost', 'Catalog unit cost')}</Label>
                   <div className="h-control px-3 bg-gray-100 border rounded-md text-gray-700 flex items-center">
@@ -633,8 +631,7 @@ export default function ProjectMaterialsDrawer({
             )}
 
             <div className="grid grid-cols-2 gap-field">
-              <div className="space-y-label">
-                <Label htmlFor="project-materials-quantity">{materialsT('quantity', 'Quantity')}</Label>
+              <FormField label={materialsT('quantity', 'Quantity')} required error={quantity < 1 ? materialsT('quantityMinError', 'Quantity must be at least 1') : null}>
                 <NumericInput
                   {...withDataAutomationId({ id: `${id}-quantity` })}
                   id="project-materials-quantity"
@@ -645,7 +642,7 @@ export default function ProjectMaterialsDrawer({
                   value={serializedProduct ? 1 : quantity}
                   onChange={(value) => setQuantity(value ?? 1)}
                 />
-              </div>
+              </FormField>
               <div className="space-y-label">
                 <Label>{materialsT('total', 'Total')}</Label>
                 <div className="h-control px-3 bg-white border rounded-md text-gray-700 flex items-center">
@@ -657,8 +654,7 @@ export default function ProjectMaterialsDrawer({
             </div>
 
             {selectedPrice && (
-              <div className="space-y-label">
-                <Label htmlFor="project-materials-invoice-destination">{materialsT('invoiceDestination', 'Invoice')}</Label>
+              <FormField label={materialsT('invoiceDestination', 'Invoice')}>
                 <CustomSelect
                   id="project-materials-invoice-destination"
                   options={billingDestinationOptions}
@@ -671,12 +667,11 @@ export default function ProjectMaterialsDrawer({
                     {materialsT('currencySeparateHelp', 'Products in a different currency use a separate product invoice.')}
                   </div>
                 )}
-              </div>
+              </FormField>
             )}
 
             {serializedProduct && (
-              <div className="space-y-label">
-                <Label>{materialsT('serialUnit', 'Serial / MAC (serialized product)')}</Label>
+              <FormField label={materialsT('serialUnit', 'Serial / MAC (serialized product)')} required error={!selectedUnitId ? materialsT('unitRequiredError', 'Please select a serial/unit to deliver') : null}>
                 <CustomSelect
                   id={`${id}-unit-select`}
                   options={availableUnits.map((u) => ({
@@ -687,11 +682,10 @@ export default function ProjectMaterialsDrawer({
                   onValueChange={setSelectedUnitId}
                   placeholder={materialsT('selectUnit', 'Select a unit to deliver...')}
                 />
-              </div>
+              </FormField>
             )}
 
-            <div className="space-y-label">
-              <Label htmlFor="project-materials-description">{materialsT('descriptionOptional', 'Description (optional)')}</Label>
+            <FormField label={materialsT('descriptionOptional', 'Description (optional)')}>
               <Input
                 {...withDataAutomationId({ id: `${id}-description` })}
                 id="project-materials-description"
@@ -699,7 +693,7 @@ export default function ProjectMaterialsDrawer({
                 onChange={(event) => setDescription(event.target.value)}
                 placeholder={materialsT('notesPlaceholder', 'Additional notes...')}
               />
-            </div>
+            </FormField>
 
             {availability?.track_stock && availability.locations.length > 0 && (
               <div id={`${id}-availability`} className="text-xs text-gray-500 space-y-0.5">
@@ -715,25 +709,19 @@ export default function ProjectMaterialsDrawer({
               </div>
             )}
 
-            {addError && (
-              <div id={`${id}-add-error`} className="text-sm text-red-600">
-                {addError}
-              </div>
-            )}
-
             <div className="flex justify-end space-x-toolbar">
               <Button
                 {...withDataAutomationId({ id: `${id}-cancel-add-btn` })}
                 variant="outline"
                 size="sm"
-                onClick={resetAddForm}
+                type="button" onClick={resetAddForm}
               >
                 {t('common:actions.cancel', 'Cancel')}
               </Button>
               <Button
                 {...withDataAutomationId({ id: `${id}-save-add-btn` })}
                 size="sm"
-                onClick={() => handleAddMaterial()}
+                type="submit"
                 disabled={isAdding}
               >
                 {isAdding ? (
@@ -746,6 +734,7 @@ export default function ProjectMaterialsDrawer({
                 )}
               </Button>
             </div>
+            </Form>
           </div>
         )}
 

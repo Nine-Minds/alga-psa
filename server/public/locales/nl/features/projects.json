@@ -314,7 +314,7 @@
     "primaryAssigneeFilter": "Alleen primaire toegewezen persoon"
   },
   "taskForm": {
-    "addTitle": "Nieuwe taak toevoegen",
+    "addTitle": "Nieuwe taak",
     "editTitle": "Taak bewerken",
     "taskNameLabel": "Taaknaam",
     "taskNameRequired": "Taaknaam",
@@ -835,7 +835,7 @@
       "confirm": "Duplicatie bevestigen"
     },
     "createTaskFromTicket": {
-      "title": "Taak maken op basis van ticket",
+      "title": "Nieuwe taak uit ticket",
       "button": "Taak toevoegen",
       "projectLabel": "Project",
       "projectPlaceholder": "Selecteer een project",
@@ -986,7 +986,7 @@
       "task_status_library_empty": "Geen projecttaakstatussen gevonden",
       "task_status_library_empty_hint": "Maak uw eerste status aan om aan de slag te gaan",
       "edit_status_title": "Status bewerken",
-      "create_status_title": "Status creëren",
+      "create_status_title": "Nieuwe status",
       "import_from_standard": "Importeren uit standaard",
       "loading": "Laden…",
       "status_name": "Statusnaam",
@@ -1116,6 +1116,7 @@
     },
     "create": {
       "title": "Sjabloon maken vanuit project",
+      "dialogTitle": "Nieuwe sjabloon uit project",
       "sourceProjectLabel": "Bronproject",
       "sourceProjectPlaceholder": "Selecteer een project",
       "templateNameLabel": "Sjabloonnaam",
@@ -1139,7 +1140,7 @@
       "projectRequired": "Project- en sjabloonnaam zijn vereist"
     },
     "apply": {
-      "title": "Project maken op basis van sjabloon",
+      "title": "Nieuw project uit sjabloon",
       "templateLabel": "Sjabloon",
       "templatePlaceholder": "Selecteer een sjabloon",
       "projectNameLabel": "Projectnaam",
@@ -1268,7 +1269,7 @@
       "taskCount_many": "{{count}} taken"
     },
     "taskForm": {
-      "addTitle": "Taak toevoegen",
+      "addTitle": "Nieuwe taak",
       "editTitle": "Taak bewerken",
       "addAction": "Taak toevoegen",
       "updateAction": "Taak bijwerken",
@@ -1319,7 +1320,7 @@
       "next": "Volgende",
       "back": "Terug",
       "create": "Sjabloon maken",
-      "title": "Nieuw projectsjabloon maken",
+      "title": "Nieuwe projectsjabloon",
       "basics": {
         "nameLabel": "Sjabloonnaam *",
         "namePlaceholder": "bijvoorbeeld websiteontwikkeling, netwerkmigratie",
@@ -1518,6 +1519,7 @@
     "staging": "Klaarzetten"
   },
   "projectPhases": {
+    "newDialogTitle": "Nieuwe fase",
     "addTask": "Taak toevoegen",
     "addPhase": "Fase toevoegen",
     "phaseNamePlaceholder": "Fasenaam",

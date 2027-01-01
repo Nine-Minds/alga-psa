@@ -314,7 +314,7 @@
     "primaryAssigneeFilter": "Solo asignado principal"
   },
   "taskForm": {
-    "addTitle": "Agregar tarea",
+    "addTitle": "Nueva tarea",
     "editTitle": "Editar tarea",
     "taskNameLabel": "Nombre de la tarea",
     "taskNameRequired": "Nombre de la tarea",
@@ -835,7 +835,7 @@
       "confirm": "Confirmar duplicación"
     },
     "createTaskFromTicket": {
-      "title": "Crear tarea desde ticket",
+      "title": "Nueva tarea desde ticket",
       "button": "Agregar tarea",
       "projectLabel": "Proyecto",
       "projectPlaceholder": "Seleccionar un proyecto",
@@ -986,7 +986,7 @@
       "task_status_library_empty": "No se encontraron estados de tareas del proyecto",
       "task_status_library_empty_hint": "Cree su primer estado para comenzar",
       "edit_status_title": "Editar estado",
-      "create_status_title": "Crear estado",
+      "create_status_title": "Nuevo estado",
       "import_from_standard": "Importar desde estándar",
       "loading": "Cargando…",
       "status_name": "Nombre del estado",
@@ -1116,6 +1116,7 @@
     },
     "create": {
       "title": "Crear plantilla desde proyecto",
+      "dialogTitle": "Nueva plantilla desde proyecto",
       "sourceProjectLabel": "Proyecto origen",
       "sourceProjectPlaceholder": "Seleccionar un proyecto",
       "templateNameLabel": "Nombre de la plantilla",
@@ -1139,7 +1140,7 @@
       "projectRequired": "El proyecto y el nombre de la plantilla son obligatorios"
     },
     "apply": {
-      "title": "Crear proyecto desde plantilla",
+      "title": "Nuevo proyecto desde plantilla",
       "templateLabel": "Plantilla",
       "templatePlaceholder": "Seleccionar una plantilla",
       "projectNameLabel": "Nombre del proyecto",
@@ -1268,7 +1269,7 @@
       "taskCount_many": "{{count}} tareas"
     },
     "taskForm": {
-      "addTitle": "Agregar tarea",
+      "addTitle": "Nueva tarea",
       "editTitle": "Editar tarea",
       "addAction": "Añadir tarea",
       "updateAction": "Actualizar tarea",
@@ -1319,7 +1320,7 @@
       "next": "Siguiente",
       "back": "Atrás",
       "create": "Crear plantilla",
-      "title": "Crear nueva plantilla de proyecto",
+      "title": "Nueva plantilla de proyecto",
       "basics": {
         "nameLabel": "Nombre de la plantilla *",
         "namePlaceholder": "p. ej., Desarrollo web, Migración de red",
@@ -1518,6 +1519,7 @@
     "staging": "Preparación"
   },
   "projectPhases": {
+    "newDialogTitle": "Nueva fase",
     "addTask": "Agregar tarea",
     "addPhase": "Agregar fase",
     "phaseNamePlaceholder": "Nombre de la fase",

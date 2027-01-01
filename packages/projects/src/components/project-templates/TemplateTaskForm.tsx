@@ -718,12 +718,12 @@ export function TemplateTaskForm({
       onClose={handleClose}
       title={task
         ? t('templates.taskForm.editTitle', 'Edit task')
-        : t('templates.taskForm.addTitle', 'Add task')}
+        : t('templates.taskForm.addTitle', 'New task')}
       id="template-task-form-dialog"
       footer={footer}
     >
       <DialogContent>
-        <Form id="template-task-form" onSubmit={handleSubmit}>
+        <Form id="template-task-form" error={error} onSubmit={handleSubmit}>
           <FormSection title={t('common:form.sections.details')} description={t('common:form.sections.detailsHelp')}>
             {/* Task Name */}
             <div>
@@ -738,10 +738,8 @@ export function TemplateTaskForm({
                 placeholder={t('templates.taskForm.taskNamePlaceholder', 'Enter task name')}
                 autoFocus
                 disabled={isSubmitting}
-                className={error ? 'border-destructive' : ''}
               />
               </FormField>
-              {error && <p className="text-sm text-destructive mt-help">{error}</p>}
             </div>
 
             {/* Description */}
@@ -1052,18 +1050,19 @@ export function TemplateTaskForm({
                         />
                         {isItemEditing ? (
                           <div className="flex-1">
-                            <TextArea
-                              id={`checklist-item-${index}-name`}
-                              value={item.item_name}
-                              onChange={(e) => updateChecklistItem(item.id, 'item_name', e.target.value)}
-                              placeholder={t('templates.taskForm.checklistItemPlaceholder', 'Checklist item')}
-                              className="w-full"
-                              wrapperClassName="!mb-0 !px-0"
-                              rows={1}
-                              onBlur={() => setEditingChecklistItemId(null)}
-                              autoFocus={editingChecklistItemId === item.id || (item.isNew && !item.item_name)}
-                              onKeyDown={(e) => handleTemplateChecklistKeyDown(e, index)}
-                            />
+                            <FormField label={t('templates.taskForm.checklistItemPlaceholder', 'Checklist item')}>
+                              <TextArea
+                                id={`checklist-item-${index}-name`}
+                                value={item.item_name}
+                                onChange={(e) => updateChecklistItem(item.id, 'item_name', e.target.value)}
+                                placeholder={t('templates.taskForm.checklistItemPlaceholder', 'Checklist item')}
+                                className="w-full"
+                                rows={1}
+                                onBlur={() => setEditingChecklistItemId(null)}
+                                autoFocus={editingChecklistItemId === item.id || (item.isNew && !item.item_name)}
+                                onKeyDown={(e) => handleTemplateChecklistKeyDown(e, index)}
+                              />
+                            </FormField>
                           </div>
                         ) : (
                           <span
@@ -1174,29 +1173,33 @@ export function TemplateTaskForm({
                 {/* Add new dependency */}
                 {availableTasksForDependency.length > 0 && (
                   <div className="flex items-center gap-toolbar">
-                    <CustomSelect
-                      value={newDependencyType}
-                      onValueChange={(v) => setNewDependencyType(v as DependencyType)}
-                      options={[
-                        { value: 'blocked_by', label: t('taskDependencies.blockedBy', 'Blocked by') },
-                        { value: 'blocks', label: t('taskDependencies.blocks', 'Blocks') },
-                        { value: 'related_to', label: t('taskDependencies.relatedTo', 'Related to') },
-                      ]}
-                      className="w-32"
-                    />
-                    <CustomSelect
-                      value={newDependencyTask}
-                      onValueChange={setNewDependencyTask}
-                      options={[
-                        { value: '', label: t('templates.taskForm.selectTaskPlaceholder', 'Select task...') },
-                        ...availableTasksForDependency.map(t => ({
-                          value: t.template_task_id,
-                          label: t.task_name,
-                        })),
-                      ]}
-                      className="flex-1"
-                      placeholder={t('templates.taskForm.selectTaskPlaceholder', 'Select task...')}
-                    />
+                    <FormField label={t('common:form.label.type', 'Type')}>
+                      <CustomSelect
+                        value={newDependencyType}
+                        onValueChange={(v) => setNewDependencyType(v as DependencyType)}
+                        options={[
+                          { value: 'blocked_by', label: t('taskDependencies.blockedBy', 'Blocked by') },
+                          { value: 'blocks', label: t('taskDependencies.blocks', 'Blocks') },
+                          { value: 'related_to', label: t('taskDependencies.relatedTo', 'Related to') },
+                        ]}
+                        className="w-32"
+                      />
+                    </FormField>
+                    <FormField label={t('common:form.label.task', 'Task')}>
+                      <CustomSelect
+                        value={newDependencyTask}
+                        onValueChange={setNewDependencyTask}
+                        options={[
+                          { value: '', label: t('templates.taskForm.selectTaskPlaceholder', 'Select task...') },
+                          ...availableTasksForDependency.map(t => ({
+                            value: t.template_task_id,
+                            label: t.task_name,
+                          })),
+                        ]}
+                        className="flex-1"
+                        placeholder={t('templates.taskForm.selectTaskPlaceholder', 'Select task...')}
+                      />
+                    </FormField>
                     <CreateButton
                       id="add-dependency"
                       variant="soft"

@@ -69,5 +69,9 @@ describe('template task description clearing', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     await waitFor(() => expect(onSave).toHaveBeenCalledTimes(2));
     expect(onSave.mock.calls[1][0]).toMatchObject({ description: null, description_rich_text: null });
+    onSave.mockRejectedValueOnce(new Error('Save rejected'));
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    const failure = await screen.findByText('Failed to save task');
+    expect(failure.closest('[data-form-error-summary]')).toBeTruthy();
   });
 });

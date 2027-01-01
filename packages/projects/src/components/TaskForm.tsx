@@ -1995,7 +1995,7 @@ export default function TaskForm({
   );
 
   const formTitle = mode === 'create'
-    ? taskFormT('addTitle', 'Add new task')
+    ? taskFormT('addTitle', 'New task')
     : taskFormT('editTitle', 'Edit task');
 
   const renderContent = () => (
@@ -2011,7 +2011,9 @@ export default function TaskForm({
       <Form
         id="task-form"
         onSubmit={handleSubmit}
-        error={hasAttemptedSubmit && !primaryVisible && !additionalVisible ? assignmentError : null}
+        error={editError
+          ? <span id="task-form-edit-error">{editError}</span>
+          : hasAttemptedSubmit && !primaryVisible && !additionalVisible ? assignmentError : null}
       >
         {inDrawer && <DrawerHeader title={formTitle} />}
         {(screen.readOnly || screen.frozenFields.length > 0) && (
@@ -2055,11 +2057,6 @@ export default function TaskForm({
                 {taskFormT('reloadLatest', 'Reload latest')}
               </Button>
             </AlertDescription>
-          </Alert>
-        )}
-        {editError && (
-          <Alert id="task-form-edit-error" variant="destructive" className="mb-block">
-            <AlertDescription>{editError}</AlertDescription>
           </Alert>
         )}
         {task && screen.slots.taskAside?.(task)}
@@ -2556,16 +2553,17 @@ export default function TaskForm({
                         />
                         {isItemEditing ? (
                           <div className="flex-1">
-                            <TextArea
-                              value={item.item_name}
-                              onChange={(e) => updateChecklistItem(index, 'item_name', e.target.value)}
-                              placeholder={taskFormT('checklistItemPlaceholder', 'Checklist item')}
-                              className="w-full"
-                              wrapperClassName="!mb-0 !px-0"
-                              onBlur={() => setEditingChecklistItemId(null)} // Stop editing when focus is lost
-                              autoFocus={editingChecklistItemId === item.checklist_item_id}
-                              onKeyDown={(e) => handleChecklistItemKeyDown(e, index)}
-                            />
+                            <FormField label={taskFormT('checklistItemPlaceholder', 'Checklist item')}>
+                              <TextArea
+                                value={item.item_name}
+                                onChange={(e) => updateChecklistItem(index, 'item_name', e.target.value)}
+                                placeholder={taskFormT('checklistItemPlaceholder', 'Checklist item')}
+                                className="w-full"
+                                onBlur={() => setEditingChecklistItemId(null)} // Stop editing when focus is lost
+                                autoFocus={editingChecklistItemId === item.checklist_item_id}
+                                onKeyDown={(e) => handleChecklistItemKeyDown(e, index)}
+                              />
+                            </FormField>
                           </div>
                         ) : (
                           <span

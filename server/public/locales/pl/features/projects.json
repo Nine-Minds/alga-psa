@@ -314,7 +314,7 @@
     "primaryAssigneeFilter": "Tylko główny przypisany"
   },
   "taskForm": {
-    "addTitle": "Dodaj nowe zadanie",
+    "addTitle": "Nowe zadanie",
     "editTitle": "Edytuj zadanie",
     "taskNameLabel": "Nazwa zadania",
     "taskNameRequired": "Nazwa zadania",
@@ -835,7 +835,7 @@
       "confirm": "Potwierdź duplikację"
     },
     "createTaskFromTicket": {
-      "title": "Utwórz zadanie ze zgłoszenia",
+      "title": "Nowe zadanie ze zgłoszenia",
       "button": "Dodaj zadanie",
       "projectLabel": "Projekt",
       "projectPlaceholder": "Wybierz projekt",
@@ -986,7 +986,7 @@
       "task_status_library_empty": "Nie znaleziono statusów zadań projektu",
       "task_status_library_empty_hint": "Aby rozpocząć, utwórz swój pierwszy status",
       "edit_status_title": "Edytuj stan",
-      "create_status_title": "Utwórz status",
+      "create_status_title": "Nowy status",
       "import_from_standard": "Importuj ze standardu",
       "loading": "Ładowanie…",
       "status_name": "Nazwa stanu",
@@ -1116,6 +1116,7 @@
     },
     "create": {
       "title": "Utwórz szablon z projektu",
+      "dialogTitle": "Nowy szablon z projektu",
       "sourceProjectLabel": "Projekt źródłowy",
       "sourceProjectPlaceholder": "Wybierz projekt",
       "templateNameLabel": "Nazwa szablonu",
@@ -1139,7 +1140,7 @@
       "projectRequired": "Wymagana jest nazwa projektu i szablonu"
     },
     "apply": {
-      "title": "Utwórz projekt z szablonu",
+      "title": "Nowy projekt z szablonu",
       "templateLabel": "Szablon",
       "templatePlaceholder": "Wybierz szablon",
       "projectNameLabel": "Nazwa projektu",
@@ -1268,7 +1269,7 @@
       "taskCount_many": "{{count}} zadań"
     },
     "taskForm": {
-      "addTitle": "Dodaj zadanie",
+      "addTitle": "Nowe zadanie",
       "editTitle": "Edytuj zadanie",
       "addAction": "Dodaj zadanie",
       "updateAction": "Zaktualizuj zadanie",
@@ -1319,7 +1320,7 @@
       "next": "Dalej",
       "back": "Wstecz",
       "create": "Utwórz szablon",
-      "title": "Utwórz nowy szablon projektu",
+      "title": "Nowy szablon projektu",
       "basics": {
         "nameLabel": "Nazwa szablonu *",
         "namePlaceholder": "np. tworzenie stron internetowych, migracja sieci",
@@ -1520,6 +1521,7 @@
     "staging": "Przygotowanie"
   },
   "projectPhases": {
+    "newDialogTitle": "Nowa faza",
     "addTask": "Dodaj zadanie",
     "addPhase": "Dodaj fazę",
     "phaseNamePlaceholder": "Nazwa fazy",

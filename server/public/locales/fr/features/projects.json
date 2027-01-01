@@ -314,7 +314,7 @@
     "primaryAssigneeFilter": "Assigné principal uniquement"
   },
   "taskForm": {
-    "addTitle": "Ajouter une tâche",
+    "addTitle": "Nouvelle tâche",
     "editTitle": "Modifier la tâche",
     "taskNameLabel": "Nom de la tâche",
     "taskNameRequired": "Nom de la tâche",
@@ -835,7 +835,7 @@
       "confirm": "Confirmer la duplication"
     },
     "createTaskFromTicket": {
-      "title": "Créer une tâche à partir du ticket",
+      "title": "Nouvelle tâche à partir du ticket",
       "button": "Ajouter une tâche",
       "projectLabel": "Projet",
       "projectPlaceholder": "Sélectionner un projet",
@@ -986,7 +986,7 @@
       "task_status_library_empty": "Aucun statut de tâche de projet trouvé",
       "task_status_library_empty_hint": "Créez votre premier statut pour commencer",
       "edit_status_title": "Modifier le statut",
-      "create_status_title": "Créer un statut",
+      "create_status_title": "Nouveau statut",
       "import_from_standard": "Importer depuis le standard",
       "loading": "Chargement…",
       "status_name": "Nom du statut",
@@ -1116,6 +1116,7 @@
     },
     "create": {
       "title": "Créer un modèle à partir du projet",
+      "dialogTitle": "Nouveau modèle à partir du projet",
       "sourceProjectLabel": "Projet source",
       "sourceProjectPlaceholder": "Sélectionner un projet",
       "templateNameLabel": "Nom du modèle",
@@ -1139,7 +1140,7 @@
       "projectRequired": "Le projet et le nom du modèle sont requis"
     },
     "apply": {
-      "title": "Créer un projet à partir du modèle",
+      "title": "Nouveau projet à partir du modèle",
       "templateLabel": "Modèle",
       "templatePlaceholder": "Sélectionner un modèle",
       "projectNameLabel": "Nom du projet",
@@ -1268,7 +1269,7 @@
       "taskCount_many": "{{count}} tâches"
     },
     "taskForm": {
-      "addTitle": "Ajouter une tâche",
+      "addTitle": "Nouvelle tâche",
       "editTitle": "Modifier la tâche",
       "addAction": "Ajouter une tâche",
       "updateAction": "Mettre à jour la tâche",
@@ -1319,7 +1320,7 @@
       "next": "Suivant",
       "back": "Retour",
       "create": "Créer le modèle",
-      "title": "Créer un nouveau modèle de projet",
+      "title": "Nouveau modèle de projet",
       "basics": {
         "nameLabel": "Nom du modèle *",
         "namePlaceholder": "ex. Développement de site web, Migration réseau",
@@ -1518,6 +1519,7 @@
     "staging": "Préparation"
   },
   "projectPhases": {
+    "newDialogTitle": "Nouvelle phase",
     "addTask": "Ajouter une tâche",
     "addPhase": "Ajouter une phase",
     "phaseNamePlaceholder": "Nom de la phase",

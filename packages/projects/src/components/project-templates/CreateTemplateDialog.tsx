@@ -161,7 +161,7 @@ const CreateTemplateDialog: React.FC<CreateTemplateDialogProps> = ({ onClose, on
     <Dialog
       isOpen={true}
       onClose={guard.requestClose}
-      title={t('templates.create.title', 'Create template from project')}
+      title={t('templates.create.dialogTitle', 'New template from project')}
       footer={footer}
     >
       <DialogContent>

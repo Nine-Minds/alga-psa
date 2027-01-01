@@ -314,7 +314,7 @@
     "primaryAssigneeFilter": "Apenas responsável principal"
   },
   "taskForm": {
-    "addTitle": "Adicionar nova tarefa",
+    "addTitle": "Nova tarefa",
     "editTitle": "Editar tarefa",
     "taskNameLabel": "Nome da tarefa",
     "taskNameRequired": "Nome da tarefa",
@@ -835,7 +835,7 @@
       "confirm": "Confirmar duplicado"
     },
     "createTaskFromTicket": {
-      "title": "Criar tarefa a partir do ticket",
+      "title": "Nova tarefa a partir do ticket",
       "button": "Adicionar tarefa",
       "projectLabel": "Projeto",
       "projectPlaceholder": "Selecione um projeto",
@@ -986,7 +986,7 @@
       "task_status_library_empty": "Nenhum status de tarefa do projeto encontrado",
       "task_status_library_empty_hint": "Crie seu primeiro status para começar",
       "edit_status_title": "Editar status",
-      "create_status_title": "Criar status",
+      "create_status_title": "Novo status",
       "import_from_standard": "Importar do padrão",
       "loading": "Carregando...",
       "status_name": "Nome do status",
@@ -1116,6 +1116,7 @@
     },
     "create": {
       "title": "Criar modelo do projeto",
+      "dialogTitle": "Novo modelo a partir do projeto",
       "sourceProjectLabel": "Projeto fonte",
       "sourceProjectPlaceholder": "Selecione um projeto",
       "templateNameLabel": "Nome do modelo",
@@ -1139,7 +1140,7 @@
       "projectRequired": "O nome do projeto e do modelo são obrigatórios"
     },
     "apply": {
-      "title": "Criar projeto a partir de modelo",
+      "title": "Novo projeto a partir do modelo",
       "templateLabel": "Modelo",
       "templatePlaceholder": "Selecione um modelo",
       "projectNameLabel": "Nome do projeto",
@@ -1268,7 +1269,7 @@
       "taskCount_many": "Tarefas {{count}}"
     },
     "taskForm": {
-      "addTitle": "Adicionar tarefa",
+      "addTitle": "Nova tarefa",
       "editTitle": "Editar tarefa",
       "addAction": "Adicionar tarefa",
       "updateAction": "Atualizar tarefa",
@@ -1321,7 +1322,7 @@
       "skip": "Pular",
       "create": "Criar modelo",
       "creating": "Criando...",
-      "title": "Criar novo modelo de projeto",
+      "title": "Novo modelo de projeto",
       "basics": {
         "nameLabel": "Nome do modelo *",
         "namePlaceholder": "por exemplo, desenvolvimento de sites, migração de rede",
@@ -1550,6 +1551,7 @@
     "placeholder": "Selecione o tipo de tarefa"
   },
   "projectPhases": {
+    "newDialogTitle": "Nova fase",
     "title": "Fases do projeto",
     "addTask": "Adicionar tarefa",
     "addPhase": "Adicionar fase",

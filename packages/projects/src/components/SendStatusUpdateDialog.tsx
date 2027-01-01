@@ -161,15 +161,7 @@ export default function SendStatusUpdateDialog({ isOpen, onClose, projectId }: S
           </span>
         </div>
       ) : (
-        <Form id="send-status-update-form" onSubmit={handleSend}>
-          {error && (
-            <div className="border border-destructive/30 bg-destructive/10 rounded-lg p-tile">
-              <div className="flex items-center gap-toolbar text-sm text-destructive">
-                <AlertCircle className="h-4 w-4" />
-                <span>{error}</span>
-              </div>
-            </div>
-          )}
+        <Form error={error} id="send-status-update-form" onSubmit={handleSend}>
 
           {recipient && (
             <>

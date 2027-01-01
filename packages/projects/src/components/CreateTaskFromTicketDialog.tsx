@@ -223,7 +223,7 @@ export default function CreateTaskFromTicketDialog({
       <Dialog
         isOpen={open}
         onClose={() => setOpen(false)}
-        title={t('dialogs.createTaskFromTicket.title', 'Create task from ticket')}
+        title={t('dialogs.createTaskFromTicket.title', 'New task from ticket')}
         footer={
           <FormActions
             id="create-task-from-ticket-dialog"

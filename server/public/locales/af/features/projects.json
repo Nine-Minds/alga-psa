@@ -314,7 +314,7 @@
     "primaryAssigneeFilter": "Slegs primêre toegewysde persoon"
   },
   "taskForm": {
-    "addTitle": "Voeg nuwe taak by",
+    "addTitle": "Nuwe taak",
     "editTitle": "Wysig taak",
     "taskNameLabel": "Taaknaam",
     "taskNameRequired": "Taaknaam",
@@ -835,7 +835,7 @@
       "confirm": "Bevestig duplisering"
     },
     "createTaskFromTicket": {
-      "title": "Skep taak uit ondersteuningskaartjie",
+      "title": "Nuwe taak uit kaartjie",
       "button": "Voeg taak by",
       "projectLabel": "Projek",
       "projectPlaceholder": "Kies ’n projek",
@@ -986,7 +986,7 @@
       "task_status_library_empty": "Geen statusse vir projektake gevind nie",
       "task_status_library_empty_hint": "Skep u eerste status om te begin.",
       "edit_status_title": "Wysig status",
-      "create_status_title": "Skep status",
+      "create_status_title": "Nuwe status",
       "import_from_standard": "Voer standaardstatusse in",
       "loading": "Laai tans...",
       "status_name": "Statusnaam",
@@ -1116,6 +1116,7 @@
     },
     "create": {
       "title": "Skep sjabloon uit projek",
+      "dialogTitle": "Nuwe sjabloon uit projek",
       "sourceProjectLabel": "Bronprojek",
       "sourceProjectPlaceholder": "Kies ’n projek",
       "templateNameLabel": "Sjabloonnaam",
@@ -1139,7 +1140,7 @@
       "projectRequired": "’n Projek en ’n sjabloonnaam word vereis."
     },
     "apply": {
-      "title": "Skep projek uit sjabloon",
+      "title": "Nuwe projek uit sjabloon",
       "templateLabel": "Sjabloon",
       "templatePlaceholder": "Kies ’n sjabloon",
       "projectNameLabel": "Projeknaam",
@@ -1268,7 +1269,7 @@
       "taskCount_many": "{{count}} take"
     },
     "taskForm": {
-      "addTitle": "Voeg taak by",
+      "addTitle": "Nuwe taak",
       "editTitle": "Wysig taak",
       "addAction": "Voeg taak by",
       "updateAction": "Werk taak by",
@@ -1321,7 +1322,7 @@
       "skip": "Slaan oor",
       "create": "Skep sjabloon",
       "creating": "Skep tans...",
-      "title": "Skep nuwe projeksjabloon",
+      "title": "Nuwe projeksjabloon",
       "basics": {
         "nameLabel": "Sjabloonnaam *",
         "namePlaceholder": "Bv. webwerfontwikkeling, netwerkmigrasie",
@@ -1550,6 +1551,7 @@
     "placeholder": "Kies taaktipe"
   },
   "projectPhases": {
+    "newDialogTitle": "Nuwe fase",
     "title": "Projekfases",
     "addTask": "Voeg taak by",
     "addPhase": "Voeg fase by",
