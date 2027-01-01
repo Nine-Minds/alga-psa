@@ -382,20 +382,52 @@ describe('recurring generation, which owns the outer transaction', () => {
   }, 120_000);
 });
 
-describe('a save that owns a raw transaction', () => {
-  it('returns the manual invoice with the provider tax, and recalculates an update', async () => {
+describe('a manual invoice save', () => {
+  const edit = (clientId: string, invoiceId: string) => updateManualInvoice(invoiceId, {
+    clientId, items: [{ service_id: ratedService, rate: 20000, quantity: 1, description: 'Edited' }],
+  } as any);
+
+  it('returns the manual invoice with the provider tax, and asks again after an edit commits', async () => {
     const { clientId } = await insertClient();
 
     const invoice = await manualInvoice(clientId, oneLine());
     expect([Number(invoice.tax), Number(invoice.total_amount)]).toEqual([1000, 11000]);
+    calls = [];
+    let release!: () => void;
+    hold = new Promise<void>((resolve) => { release = resolve; });
 
-    const updated = await updateManualInvoice(invoice.invoice_id, {
-      clientId, items: [{ service_id: ratedService, rate: 20000, quantity: 1, description: 'Line' }],
-    } as any);
+    const updating = edit(clientId, invoice.invoice_id);
+    try {
+      await vi.waitFor(() => expect(calls).toHaveLength(1), 3_000);
+      // Another connection already sees the new charges: the edit has committed.
+      expect((await saved(invoice.invoice_id)).charges.map((charge) => charge.description)).toEqual(['Edited']);
+    } finally {
+      release();
+    }
+
+    const updated = await updating;
     expect(updated).toMatchObject({ success: true });
     expect(Number((updated as any).invoice.tax)).toBe(2000);
     expect((await saved(invoice.invoice_id)).ledger).toBe(22000);
-    expect(calls).toHaveLength(2);
+    expect(calls).toHaveLength(1);
+  });
+
+  it('saves an edit as a pending, unfinalizable draft while the provider is down', async () => {
+    const { clientId } = await insertClient();
+    const invoice = await manualInvoice(clientId, oneLine());
+    calls = [];
+    fake.setFault('down');
+
+    const updated = await edit(clientId, invoice.invoice_id);
+
+    expect(updated).toMatchObject({ success: true });
+    expect(calls).toHaveLength(1);
+    const after = await saved(invoice.invoice_id);
+    expect(after.charges.map((charge) => [charge.description, Number(charge.net_amount)]))
+      .toEqual([['Edited', 20000]]);
+    expect(after.document.status).toBe('pending');
+    expect(after.queued).toContainEqual(['calculate', 'pending']);
+    expect(await gate(invoice.invoice_id)).toMatchObject(NOT_CURRENT);
   });
 
   it('saves when the provider is slow, and takes the late answer', async () => {
