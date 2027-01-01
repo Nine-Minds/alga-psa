@@ -6,7 +6,7 @@ const deleteEntityWithValidation = vi.fn();
 vi.mock('@alga-psa/db', () => ({
   createTenantKnex: (...args: any[]) => createTenantKnex(...args),
   tenantDb: vi.fn(),
-  withTransaction: vi.fn(),
+  withTransaction: async (trx: unknown, run: (trx: unknown) => unknown) => run(trx),
 }));
 
 vi.mock('@alga-psa/core/server', () => ({
@@ -23,6 +23,8 @@ vi.mock('@alga-psa/auth', () => ({
 vi.mock('@alga-psa/auth/rbac', () => ({
   hasPermission: vi.fn(() => true),
 }));
+
+vi.mock('@alga-psa/authorization/rbac', () => ({ assertMspResourcePermission: vi.fn() }));
 
 vi.mock('@shared/services/productAccessGuard', () => ({
   assertPsaOnlyTenantAccess: vi.fn(async () => undefined),

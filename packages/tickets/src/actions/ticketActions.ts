@@ -1,5 +1,7 @@
 'use server';
 
+import { prepareBillingProfilePatch } from '@alga-psa/shared/billingClients/billingProfileOwnership';
+
 import { resolveMeetingDocumentBrowserActor } from '@alga-psa/auth/lib/meetingDocumentActor';
 import { canSearchTicketOrigins } from '@alga-psa/authorization/ticketSearchAuthorization';
 import { dropTicketTeamOnUnassignment, applyTicketTeamColumnChange } from '@alga-psa/shared/services/tickets/teamAssignmentCore';
@@ -1646,6 +1648,7 @@ export const updateTicket = withAuth(async (user, { tenant }, id: string, data: 
       }));
       // After the destination gate, so a group refusal never comes ahead of the scope decision.
       await prepareTicketContactGroupPatch(trx, tenant, currentTicket, updateData);
+      await prepareBillingProfilePatch(trx, tenant, currentTicket, updateData);
 
       // Check if we're updating the assigned_to field. An explicit `undefined`
       // is knex's "leave this column alone", so it must not count as a change —

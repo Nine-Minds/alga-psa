@@ -1,14 +1,16 @@
 'use server';
 
+import { scopedBillingClientQuery } from '@alga-psa/shared/billingClients/billingClientAuthorization';
 import type { Knex } from 'knex';
+import { createAuthorizedNextBillingCycle, updateAuthorizedClientBillingSchedule } from '@alga-psa/shared/billingClients/clientBillingMutations';
 import { createTenantKnex, withTransaction, tenantDb } from '@alga-psa/db';
-import { resolveProductCode } from '@alga-psa/types';
+import { isMspPrincipalUserType, resolveProductCode } from '@alga-psa/types';
 import type { ResolvedTemplateAmounts } from '@alga-psa/shared/billingClients/templateAmounts';
 import { withAuth, withAuthCheck } from '@alga-psa/auth';
-import { hasPermission } from '@alga-psa/auth/rbac';
+import { hasPermission, checkMultiplePermissions } from '@alga-psa/auth/rbac';
+import { MspPermissionError } from '@alga-psa/authorization/rbac';
+import { ProductAccessError } from '@shared/services/productAccessGuard';
 import { assertCommercialReadPermission } from '@alga-psa/auth/lib/commercialAccess';
-import { CLIENT_BILLING_WRITE_PERMISSION } from '@alga-psa/auth/lib/clientBillingProjection';
-import { assertMspPermission } from './authHelpers';
 import { catalogCostPolicyForUser } from '@alga-psa/auth/lib/catalogCostPolicy';
 import {
   getPrepaidBalanceAlertSettingsDb,
@@ -45,7 +47,6 @@ import {
   canClientOverrideTaxSource,
   cloneTemplateContractLine,
   createDefaultTaxSettings,
-  createNextBillingCycle,
   getActiveTaxRegions,
   getClientBillingCycleAnchor,
   getClientBillingSettings,
@@ -85,26 +86,91 @@ import {
   type PaginatedServicesResponse,
   type UpdateClientBillingScheduleInput,
   type ClientTaxSourceInfo,
-  applyClientCadenceChange,
   InvalidDefaultTimeEntryServiceError,
 } from '@alga-psa/shared/billingClients';
 
+type BillingWriteError = ActionMessageError | ActionPermissionError;
+
+async function withBillingWriteErrors<T>(
+  work: () => Promise<T>,
+  permissionKey: string,
+): Promise<T | BillingWriteError> {
+  try {
+    return await work();
+  } catch (error) {
+    if (error instanceof MspPermissionError) {
+      return permissionError(error.message, error.message.includes('this client’s billing')
+        ? 'msp/billing:errors.permissions.clientBillingAccess'
+        : permissionKey);
+    }
+    if (error instanceof ProductAccessError) {
+      return permissionError('Permission denied: Billing tax rates are not available for this tenant.', 'msp/billing-settings:errors.taxRate.notAvailableForTenant');
+    }
+    if (error instanceof Error && error.message === 'Cannot create next billing cycle at this time') {
+      return actionError(error.message, 'msp/billing:errors.cycle.cannotCreateNext');
+    }
+    if (error instanceof Error && error.message.startsWith('Tax rate date range overlaps')) {
+      return actionError(error.message, 'msp/billing-settings:errors.taxRate.overlap');
+    }
+    if (error instanceof Error && error.message === 'TEMPLATE_NOT_FOUND') {
+      return actionError('Invoice template not found. It may have been updated or deleted. Please refresh and try again.', 'msp/invoicing:errors.template.notFoundRefresh');
+    }
+    if (error instanceof Error && [
+      'Region is required', 'Tax rate dates must define a valid date range.',
+      'Tax rate percentage must be between 0 and 100.', 'Tax rate currency is unsupported.',
+      'Tax rate cap amount must be a non-negative whole number.',
+      'Tax rate cap requires an explicit currency.',
+      'One or more tax settings components could not be found.',
+    ].includes(error.message)) return actionError(error.message);
+    throw error;
+  }
+}
+
+export const getClientBillingWritePermissions = withAuth(async (user, { tenant }, clientId: string) => {
+  if (user.tenant !== tenant || !isMspPrincipalUserType(user.user_type)) {
+    return { canUpdateBilling: false, canCreateCycle: false, canUpdateClient: false, canCreateTaxRate: false };
+  }
+  const [billingUpdate, billingCreate, clientUpdate, taxCreate] = await checkMultiplePermissions(user, [
+    { resource: 'billing', action: 'update' },
+    { resource: 'billing', action: 'create' },
+    { resource: 'client', action: 'update' },
+    { resource: 'tax_configuration', action: 'create' },
+  ]);
+  const { knex } = await createTenantKnex();
+  const canUseClient = async (action: 'create' | 'update') => {
+    const { row } = await scopedBillingClientQuery(knex, tenant, user, clientId, action);
+    return Boolean(await row.first('client_id'));
+  };
+  const [canUpdateTarget, canCreateForTarget] = await Promise.all([
+    (billingUpdate.granted || clientUpdate.granted) && canUseClient('update'),
+    billingCreate.granted && canUseClient('create'),
+  ]);
+  return {
+    canUpdateBilling: billingUpdate.granted && canUpdateTarget,
+    canCreateCycle: billingCreate.granted && canCreateForTarget,
+    canUpdateClient: clientUpdate.granted && canUpdateTarget,
+    canCreateTaxRate: taxCreate.granted,
+  };
+});
+
 export const createDefaultTaxSettingsAsync = withAuth(async (
-  _user,
+  user,
   { tenant },
   clientId: string
-): Promise<IClientTaxSettings | null> => {
-  const { knex } = await createTenantKnex();
+): Promise<IClientTaxSettings | null | BillingWriteError> => {
+  return withBillingWriteErrors(async () => {
+    const { knex } = await createTenantKnex();
 
-  return withTransaction(knex, async (trx: Knex.Transaction) => {
-    // Tax settings are a billing concept; AlgaDesk tenants have no tax rates to
-    // assign, and requiring one would block client creation outright.
-    const tenantRow = await tenantDb(trx, tenant).table('tenants').first('product_code');
-    if (resolveProductCode(tenantRow?.product_code).productCode === 'algadesk') {
-      return null;
-    }
-    return createDefaultTaxSettings(trx, tenant, clientId);
-  });
+    return withTransaction(knex, async (trx: Knex.Transaction) => {
+      // Tax settings are a billing concept; AlgaDesk tenants have no tax rates to
+      // assign, and requiring one would block client creation outright.
+      const tenantRow = await tenantDb(trx, tenant).table('tenants').first('product_code');
+      if (resolveProductCode(tenantRow?.product_code).productCode === 'algadesk') {
+        return null;
+      }
+      return createDefaultTaxSettings(trx, tenant, user, clientId);
+    });
+  }, 'msp/billing:errors.permissions.billingUpdate');
 });
 
 export async function cloneTemplateContractLineAsync(
@@ -179,39 +245,34 @@ export const getResolvedCreditDrawdownPolicyAsync = withAuth(async (
 });
 
 export const createNextBillingCycleAsync = withAuth(async (
-  _user,
+  user,
   { tenant },
   clientId: string,
   effectiveDate?: string
-): Promise<BillingCycleCreationResult> => {
-  const { knex } = await createTenantKnex();
+): Promise<BillingCycleCreationResult | BillingWriteError> => {
+  return withBillingWriteErrors(async () => {
+    const { knex } = await createTenantKnex();
 
-  return withTransaction(knex, async (trx: Knex.Transaction) => {
-    return createNextBillingCycle(trx, tenant, clientId, effectiveDate);
-  });
+    return withTransaction(knex, async (trx: Knex.Transaction) => {
+      return createAuthorizedNextBillingCycle(trx, tenant, user, clientId, effectiveDate);
+    });
+  }, 'msp/billing:errors.permissions.billingCreate');
 });
 
 export const updateClientBillingScheduleAsync = withAuth(async (
   user,
   { tenant },
   input: UpdateClientBillingScheduleInput
-): Promise<{ success: true }> => {
-  // MSP only: a client portal grant of billing:update does not reach these columns, and both actions take any client id.
-  await assertMspPermission(
-    user as IUserWithRoles, CLIENT_BILLING_WRITE_PERMISSION.resource, CLIENT_BILLING_WRITE_PERMISSION.action,
-    'Permission denied: Cannot update client billing settings',
-  );
-  const { knex } = await createTenantKnex();
+): Promise<{ success: true } | BillingWriteError> => {
+  return withBillingWriteErrors(async () => {
+    const { knex } = await createTenantKnex();
 
-  // Route through the shared cadence-change layer so the scalar, anchor, cycle
-  // windows, and recurring_service_periods ledger are updated together. Calling
-  // the bare schedule mutation used to leave the ledger stale, which stranded the
-  // client in a "repair required" state on the invoicing screen.
-  await withTransaction(knex, async (trx: Knex.Transaction) => {
-    await applyClientCadenceChange(trx, tenant, input);
-  });
+    await withTransaction(knex, async (trx: Knex.Transaction) => {
+      await updateAuthorizedClientBillingSchedule(trx, tenant, user, input);
+    });
 
-  return { success: true };
+    return { success: true };
+  }, 'msp/billing:errors.permissions.billingUpdate');
 });
 
 export const getClientBillingCycleAnchorAsync = withAuth(async (
@@ -259,15 +320,17 @@ export const previewBillingHistoryBootstrapAsync = withAuth(async (
 });
 
 export const addTaxRateAsync = withAuth(async (
-  _user,
+  user,
   { tenant },
   taxRate: Omit<ITaxRate, 'tax_rate_id'>
-): Promise<ITaxRate> => {
-  const { knex } = await createTenantKnex();
+): Promise<ITaxRate | BillingWriteError> => {
+  return withBillingWriteErrors(async () => {
+    const { knex } = await createTenantKnex();
 
-  return withTransaction(knex, async (trx: Knex.Transaction) => {
-    return addTaxRate(trx, tenant, taxRate);
-  });
+    return withTransaction(knex, async (trx: Knex.Transaction) => {
+      return addTaxRate(trx, tenant, user, taxRate);
+    });
+  }, 'msp/billing-settings:errors.permissions.createTaxRates');
 });
 
 export const getActiveTaxRegionsAsync = withAuth(async (
@@ -421,17 +484,14 @@ export const setClientTemplateAsync = withAuth(async (
   { tenant },
   clientId: string,
   templateId: string | null
-): Promise<void> => {
-  // MSP only: a client portal grant of billing:update does not reach these columns, and both actions take any client id.
-  await assertMspPermission(
-    user as IUserWithRoles, CLIENT_BILLING_WRITE_PERMISSION.resource, CLIENT_BILLING_WRITE_PERMISSION.action,
-    'Permission denied: Cannot update client billing settings',
-  );
-  const { knex } = await createTenantKnex();
+): Promise<void | BillingWriteError> => {
+  return withBillingWriteErrors(async () => {
+    const { knex } = await createTenantKnex();
 
-  await withTransaction(knex, async (trx: Knex.Transaction) => {
-    await setClientTemplate(trx, tenant, clientId, templateId);
-  });
+    await withTransaction(knex, async (trx: Knex.Transaction) => {
+      await setClientTemplate(trx, tenant, user, clientId, templateId);
+    });
+  }, 'msp/billing:errors.permissions.billingUpdate');
 });
 
 export const getServiceTypesForSelectionAsync = withAuth(async (
@@ -470,16 +530,18 @@ export const getClientTaxSettingsAsync = withAuth(async (
 });
 
 export const updateClientTaxSettingsAsync = withAuth(async (
-  _user,
+  user,
   { tenant },
   clientId: string,
   taxSettings: Omit<IClientTaxSettings, 'tenant'>
-): Promise<IClientTaxSettings | null> => {
-  const { knex } = await createTenantKnex();
+): Promise<IClientTaxSettings | null | BillingWriteError> => {
+  return withBillingWriteErrors(async () => {
+    const { knex } = await createTenantKnex();
 
-  return withTransaction(knex, async (trx: Knex.Transaction) => {
-    return updateClientTaxSettings(trx, tenant, clientId, taxSettings);
-  });
+    return withTransaction(knex, async (trx: Knex.Transaction) => {
+      return updateClientTaxSettings(trx, tenant, user, clientId, taxSettings);
+    });
+  }, 'msp/billing:errors.permissions.billingUpdate');
 });
 
 export const getClientTaxExemptStatusAsync = withAuth(async (
@@ -495,17 +557,19 @@ export const getClientTaxExemptStatusAsync = withAuth(async (
 });
 
 export const updateClientTaxExemptStatusAsync = withAuth(async (
-  _user,
+  user,
   { tenant },
   clientId: string,
   isTaxExempt: boolean,
   taxExemptionCertificate?: string
-): Promise<{ is_tax_exempt: boolean; tax_exemption_certificate?: string }> => {
-  const { knex } = await createTenantKnex();
+): Promise<{ is_tax_exempt: boolean; tax_exemption_certificate?: string } | BillingWriteError> => {
+  return withBillingWriteErrors(async () => {
+    const { knex } = await createTenantKnex();
 
-  return withTransaction(knex, async (trx: Knex.Transaction) => {
-    return updateClientTaxExemptStatus(trx, tenant, clientId, isTaxExempt, taxExemptionCertificate);
-  });
+    return withTransaction(knex, async (trx: Knex.Transaction) => {
+      return updateClientTaxExemptStatus(trx, tenant, user, clientId, isTaxExempt, taxExemptionCertificate);
+    });
+  }, 'msp/billing:errors.permissions.clientBillingAccess');
 });
 
 export const canClientOverrideTaxSourceAsync = withAuth(async (

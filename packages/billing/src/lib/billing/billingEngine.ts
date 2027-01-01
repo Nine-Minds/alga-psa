@@ -1,3 +1,4 @@
+import { assertOwnedActiveBillingProfile } from '@alga-psa/shared/billingClients/billingProfileOwnership';
 import { blockOwnerAtDate } from "@alga-psa/shared/billingClients/hourBlockService";
 import { resolveInvoiceDiscounts } from './resolveInvoiceDiscounts';
 import { applyProjectCapAdjustments } from './domain/projectCapAdjustments';
@@ -1093,6 +1094,7 @@ export class BillingEngine {
     services: Array<{ tax_rate_id?: string | null }>;
     /** Profiles whose charges this context will price; defaults to all of the client's. */
     billingProfileIds?: Array<string | null | undefined>;
+    workItemBillingProfileIds?: Array<string | null | undefined>;
   }): Promise<ChargeComputeTaxContext> {
     await this.initKnex();
     if (!this.tenant) throw new Error("tenant context not found");
@@ -1134,19 +1136,26 @@ export class BillingEngine {
       input.client.client_id,
     );
     const profileIds = new Set<string>([defaultProfileId]);
-    for (const id of input.billingProfileIds ?? []) {
+    for (const id of [...(input.billingProfileIds ?? []), ...(input.workItemBillingProfileIds ?? [])]) {
       if (id) profileIds.add(id);
     }
 
     const profileRows = await db
       .table("client_billing_profiles")
+      .where({ client_id: input.client.client_id })
       .whereIn("billing_profile_id", [...profileIds])
       .select("billing_profile_id", "is_tax_exempt");
+    const validatedProfileIds = new Set<string>(profileRows.map((profile) => profile.billing_profile_id));
+    for (const id of input.workItemBillingProfileIds ?? []) {
+      if (id && !validatedProfileIds.has(id)) {
+        throw new Error(`Invalid work item billing profile ${id}: profile does not belong to this client`);
+      }
+    }
 
     let settingsRows = await db
       .table("client_tax_settings")
       .where({ client_id: input.client.client_id })
-      .whereIn("billing_profile_id", [...profileIds])
+      .whereIn("billing_profile_id", [...validatedProfileIds])
       .select("billing_profile_id", "is_reverse_charge_applicable");
 
     // Preserve TaxService.calculateTax's production-only provisioning side
@@ -1154,7 +1163,7 @@ export class BillingEngine {
     // Provisioning is per profile now (F132): a row for the client alone would
     // leave the resolved profile without one, and the next read would provision
     // it again.
-    const missingProfileIds = [...profileIds].filter(
+    const missingProfileIds = [...validatedProfileIds].filter(
       (id) => !settingsRows.some((row: any) => row.billing_profile_id === id),
     );
     if (
@@ -1171,7 +1180,7 @@ export class BillingEngine {
       settingsRows = await db
         .table("client_tax_settings")
         .where({ client_id: input.client.client_id })
-        .whereIn("billing_profile_id", [...profileIds])
+        .whereIn("billing_profile_id", [...validatedProfileIds])
         .select("billing_profile_id", "is_reverse_charge_applicable");
     }
 
@@ -2710,9 +2719,12 @@ export class BillingEngine {
           taxRate = taxResult.taxRate;
         }
 
+        const projectProfile = projectProfileIds.get(config.project_id);
+        if (projectProfile) {
+          await assertOwnedActiveBillingProfile(this.knex, this.tenant!, client.client_id, projectProfile);
+        }
         const scheduleChargeProfile = resolveChargeProfile({
-          workItemBillingProfileId:
-            projectProfileIds.get(config.project_id) ?? null,
+          workItemBillingProfileId: projectProfile ?? null,
           clientDefaultBillingProfileId,
         });
 
@@ -3097,6 +3109,9 @@ export class BillingEngine {
       }
       if (!entry.service_id) {
         continue;
+      }
+      if (entry.work_item_billing_profile_id) {
+        await assertOwnedActiveBillingProfile(this.knex, this.tenant!, clientId, entry.work_item_billing_profile_id);
       }
       if (!projectTarget) {
         const workDate = toISODate(toPlainDate(entry.start_time));
@@ -6751,11 +6766,10 @@ export class BillingEngine {
         billingProfileIds: [
           clientContractLine.billing_profile_id,
           clientContractLine.contract_billing_profile_id,
-          ...timeEntries.map(
-            (entry: { work_item_billing_profile_id?: string | null }) =>
-              entry.work_item_billing_profile_id,
-          ),
         ],
+        workItemBillingProfileIds: timeEntries.map(
+          (entry: { work_item_billing_profile_id?: string | null }) => entry.work_item_billing_profile_id,
+        ),
       }),
     } as const;
     this.addContractObligation(obligationSink, {

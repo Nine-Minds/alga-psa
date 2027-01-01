@@ -2212,7 +2212,7 @@ const TemplateServicesManager: React.FC<TemplateServicesManagerProps> = ({
         if (enableProration !== undefined) {
           templatePatch.enable_proration = enableProration;
         }
-        const templateLineResult = await updateContractLine(contractLineId, templatePatch);
+        const templateLineResult = await updateContractLine(contractLineId, templatePatch, isTemplate ? 'template' : 'live');
         if (isReturnedActionError(templateLineResult)) {
           throw new Error(getErrorMessage(templateLineResult));
         }

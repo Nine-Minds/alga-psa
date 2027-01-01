@@ -2,7 +2,10 @@
 
 import type { Knex } from 'knex';
 import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
+import { assertMspResourcePermission, MspPermissionError } from '@alga-psa/authorization/rbac';
+import { scopedBillingClientQuery } from '@alga-psa/shared/billingClients/billingClientAuthorization';
 import { listPaymentTerms } from '@alga-psa/shared/billingClients/tenantPaymentTerms';
+import { assertOwnedActiveBillingProfile } from '@alga-psa/shared/billingClients/billingProfileOwnership';
 import { resolveInvoiceBillingTerms } from '../lib/billing/invoiceDueDate';
 import { createTenantKnex, resolveTenantToday, tenantDb, withTransaction } from '@alga-psa/db';
 import { withAuth, hasPermission } from '@alga-psa/auth';
@@ -142,22 +145,23 @@ export const assignProjectBillingProfile = withAuth(async (
   { tenant },
   input: { projectId: string; billingProfileId: string | null },
 ): Promise<{ success: true }> => {
-  await assertBillingUpdate(user);
   const { knex } = await createTenantKnex();
   await withTransaction(knex, async (trx: Knex.Transaction) => {
+    await assertMspResourcePermission(user, tenant, 'billing', 'update', 'Permission denied: billing update required', trx, false);
     const db = tenantDb(trx, tenant);
-    if (input.billingProfileId) {
-      const project = await db
-        .table('projects')
-        .where({ project_id: input.projectId })
-        .first('client_id');
-      const profile = await db
-        .table('client_billing_profiles')
-        .where({ billing_profile_id: input.billingProfileId })
-        .first('client_id');
-      if (!project || !profile || project.client_id !== profile.client_id) {
-        throw new Error('That billing profile belongs to a different client.');
-      }
+    const project = await db
+      .table('projects')
+      .where({ project_id: input.projectId })
+      .forUpdate()
+      .first('client_id');
+    if (!project) throw new Error('Project not found');
+    if (!project.client_id) throw new MspPermissionError('Permission denied: this project has no client.');
+    const client = await scopedBillingClientQuery(trx, tenant, user, project.client_id, 'update');
+    if (!await client.row.first('client_id')) {
+      throw new MspPermissionError('Permission denied: you do not have access to this client’s billing.');
+    }
+    if (input.billingProfileId !== null) {
+      await assertOwnedActiveBillingProfile(trx, tenant, project.client_id, input.billingProfileId);
     }
     await db
       .table('projects')

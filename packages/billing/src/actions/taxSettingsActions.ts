@@ -3,7 +3,13 @@
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { IClientTaxSettings, ITaxRate, ITaxComponent, ITaxRateThreshold, ITaxHoliday } from '@alga-psa/types';
 import { v4 as uuid4 } from 'uuid';
-import { TaxService } from '../services/taxService';
+import { assertMspResourcePermission } from '@alga-psa/authorization/rbac';
+import type { IUser } from '@alga-psa/types';
+import {
+  createDefaultTaxSettings as createAuthorizedDefaultTaxSettings,
+  updateClientTaxExemptStatus as updateAuthorizedTaxExemption,
+  updateClientTaxSettings as updateAuthorizedClientTaxSettings,
+} from '@alga-psa/shared/billingClients/taxSettings';
 import { deleteUnmappedTaxComponents, TaxComponentInUseError } from '../lib/taxComponentDeletion';
 import { ITaxRegion } from '@alga-psa/types';
 import { Knex } from 'knex';
@@ -57,6 +63,8 @@ function taxSettingsActionErrorFrom(error: unknown): TaxSettingsActionError | nu
       case 'No active tax rates found in the system to assign as default.':
       case 'Failed to create default tax settings':
         return actionError('Configure at least one active tax rate before creating default tax settings.', 'msp/billing-settings:errors.tax.defaultRequiresActiveRate');
+      case 'Tax rate not found':
+        return actionError('One of the selected tax records no longer exists. Please refresh and try again.', 'msp/billing-settings:errors.tax.referenceMissing');
       case 'Tax component not found':
         return actionError('Tax component not found. It may have been updated or deleted. Please refresh and try again.', 'msp/billing-settings:errors.tax.componentNotFound');
       case 'Tax threshold not found':
@@ -102,6 +110,21 @@ async function withTaxSettingsActionErrors<T>(work: () => Promise<T>): Promise<T
   }
 }
 
+async function withTaxConfiguration<T>(
+  user: IUser,
+  tenant: string,
+  action: 'create' | 'update' | 'delete',
+  work: (trx: Knex.Transaction) => Promise<T>,
+): Promise<T | TaxSettingsActionError> {
+  return withTaxSettingsActionErrors(async () => {
+    const { knex } = await createTenantKnex();
+    return withTransaction(knex, async (trx) => {
+      await assertMspResourcePermission(user, tenant, 'tax_configuration', action, `Permission denied: tax configuration ${action} required`, trx);
+      return work(trx);
+    });
+  });
+}
+
 function tenantScopedTable<Row extends object = Record<string, any>>(
   conn: Knex | Knex.Transaction,
   tenant: string,
@@ -139,29 +162,8 @@ export const updateClientTaxSettings = withAuth(async (
   taxSettings: Omit<IClientTaxSettings, 'tenant'>
 ): Promise<IClientTaxSettings | null | TaxSettingsActionError> => {
   return withTaxSettingsActionErrors(async () => {
-    if (!(await hasPermission(user, 'billing', 'update'))) {
-      throw new Error('Permission denied: billing update required');
-    }
-    const { knex: db } = await createTenantKnex();
-    return withTransaction(db, async (trx: Knex.Transaction) => {
-      // Update only the fields remaining on client_tax_settings.
-      await tenantScopedTable<IClientTaxSettings>(trx, tenant, 'client_tax_settings')
-        .where('client_id', clientId)
-        .update({
-          is_reverse_charge_applicable: taxSettings.is_reverse_charge_applicable,
-          tax_source_override: taxSettings.tax_source_override ?? null,
-        });
-
-      const updatedSettings = await tenantScopedTable<IClientTaxSettings>(trx, tenant, 'client_tax_settings')
-        .where('client_id', clientId)
-        .first();
-
-      if (!updatedSettings) {
-        throw new Error('One or more tax settings components could not be found.');
-      }
-
-      return updatedSettings;
-    });
+    const { knex } = await createTenantKnex();
+    return withTransaction(knex, (trx) => updateAuthorizedClientTaxSettings(trx, tenant, user, clientId, taxSettings));
   });
 });
 
@@ -241,15 +243,10 @@ export const createTaxRegion = withAuth(async (
     is_active?: boolean;
   }
 ): Promise<ITaxRegion | TaxRegionActionError> => {
-  if (!(await hasPermission(user, 'billing', 'create'))) {
-    return permissionError('Permission denied: billing create required', 'msp/billing:errors.permissions.billingCreate');
-  }
-  const { knex } = await createTenantKnex();
-  const { region_code, region_name, is_active = true } = data; // Default is_active to true
-
-  try {
+  return withTaxConfiguration(user, tenant, 'create', async (trx) => {
+    const { region_code, region_name, is_active = true } = data;
     // Check for existing region_code within the tenant
-    const existingRegion = await tenantScopedTable<ITaxRegion>(knex, tenant, 'tax_regions')
+    const existingRegion = await tenantScopedTable<ITaxRegion>(trx, tenant, 'tax_regions')
       .where('region_code', region_code)
       .first();
 
@@ -257,7 +254,7 @@ export const createTaxRegion = withAuth(async (
       return actionError(`Tax region with code "${region_code}" already exists.`, 'msp/billing-settings:errors.taxRegion.duplicateCode', { code: region_code });
     }
 
-    const [createdRegion] = await tenantScopedTable<ITaxRegion>(knex, tenant, 'tax_regions')
+    const [createdRegion] = await tenantScopedTable<ITaxRegion>(trx, tenant, 'tax_regions')
       .insert({
         region_code,
         region_name,
@@ -267,12 +264,7 @@ export const createTaxRegion = withAuth(async (
       .returning('*');
 
     return createdRegion;
-  } catch (error) {
-    const expected = taxSettingsActionErrorFrom(error);
-    if (expected) return expected;
-    console.error('Error creating tax region:', error);
-    throw error;
-  }
+  });
 });
 
 /**
@@ -288,79 +280,57 @@ export const updateTaxRegion = withAuth(async (
   region_code: string,
   data: { region_name?: string; is_active?: boolean }
 ): Promise<ITaxRegion | TaxRegionActionError> => {
-  try {
-    if (!(await hasPermission(user, 'billing', 'update'))) {
-      return permissionError('Permission denied: Cannot update tax regions', 'msp/billing-settings:errors.permissions.updateTaxRegions');
-    }
+  return withTaxConfiguration(user, tenant, 'update', async (trx) => {
 
-    const { knex } = await createTenantKnex();
     // region_code is immutable: tax_rates, clients and client_locations reference
     // it by value, so a rename would either violate the tax_rates FK or orphan rows.
     const updateData: Partial<Pick<ITaxRegion, 'region_name' | 'is_active'>> = {};
 
-  if (data.region_name !== undefined) {
-    updateData.region_name = data.region_name;
-  }
-  if (data.is_active !== undefined) {
-    updateData.is_active = data.is_active;
-  }
+    if (data.region_name !== undefined) updateData.region_name = data.region_name;
+    if (data.is_active !== undefined) updateData.is_active = data.is_active;
 
-  // Ensure there's something to update
-  if (Object.keys(updateData).length === 0) {
-     const existingRegion = await tenantScopedTable<ITaxRegion>(knex, tenant, 'tax_regions')
-      .where('region_code', region_code)
-      .first();
-    if (!existingRegion) {
-       return actionError(`Tax region with code "${region_code}" not found.`, 'msp/billing-settings:errors.taxRegion.notFoundCode', { code: region_code });
+    if (Object.keys(updateData).length === 0) {
+      const existing = await tenantScopedTable<ITaxRegion>(trx, tenant, 'tax_regions').where({ region_code }).first();
+      return existing ?? actionError(`Tax region with code "${region_code}" not found.`, 'msp/billing-settings:errors.taxRegion.notFoundCode', { code: region_code });
     }
-    return existingRegion;
-    // Or: throw new Error('No update data provided.');
-  }
 
     // Lock + guard + update in one transaction. Holding the region lock means a
     // concurrent default save (which locks the rate and then this region) blocks
     // until this mutation commits, then re-validates the region as inactive and
     // refuses to save an invalid default.
-    return await withTransaction(knex, async (trx) => {
-      const regionLocked = await lockTaxRegionRow(trx, tenant, region_code);
-      if (!regionLocked) {
-        return actionError(`Tax region with code "${region_code}" not found.`, 'msp/billing-settings:errors.taxRegion.notFoundCode', { code: region_code });
-      }
+    const regionLocked = await lockTaxRegionRow(trx, tenant, region_code);
+    if (!regionLocked) {
+      return actionError(`Tax region with code "${region_code}" not found.`, 'msp/billing-settings:errors.taxRegion.notFoundCode', { code: region_code });
+    }
 
-      // Lifecycle guard: deactivating the region that owns a configured default
-      // would invalidate that default for future assignments.
-      if (data.is_active === false) {
-        const defaultRateId = await readConfiguredDefaultTaxRateId(trx, tenant);
-        if (defaultRateId) {
-          const defaultRate = await tenantScopedTable<ITaxRate>(trx, tenant, 'tax_rates')
-            .where({ tax_rate_id: defaultRateId })
-            .first('region_code');
-          if (defaultRate?.region_code === region_code) {
-            return actionError(
-              'This region contains the tenant default tax rate. Choose a different default before deactivating the region.',
-              'msp/billing-settings:errors.taxRegion.defaultRegionBlocked',
-            );
-          }
+    // Lifecycle guard: deactivating the region that owns a configured default
+    // would invalidate that default for future assignments.
+    if (data.is_active === false) {
+      const defaultRateId = await readConfiguredDefaultTaxRateId(trx, tenant);
+      if (defaultRateId) {
+        const defaultRate = await tenantScopedTable<ITaxRate>(trx, tenant, 'tax_rates')
+          .where({ tax_rate_id: defaultRateId })
+          .first('region_code');
+        if (defaultRate?.region_code === region_code) {
+          return actionError(
+            'This region contains the tenant default tax rate. Choose a different default before deactivating the region.',
+            'msp/billing-settings:errors.taxRegion.defaultRegionBlocked',
+          );
         }
       }
+    }
 
-      const [updatedRegion] = await tenantScopedTable<ITaxRegion>(trx, tenant, 'tax_regions')
-        .where('region_code', region_code)
-        .update(updateData)
-        .returning('*');
+    const [updatedRegion] = await tenantScopedTable<ITaxRegion>(trx, tenant, 'tax_regions')
+      .where('region_code', region_code)
+      .update(updateData)
+      .returning('*');
 
-      if (!updatedRegion) {
-        return actionError(`Tax region with code "${region_code}" not found.`, 'msp/billing-settings:errors.taxRegion.notFoundCode', { code: region_code });
-      }
+    if (!updatedRegion) {
+      return actionError(`Tax region with code "${region_code}" not found.`, 'msp/billing-settings:errors.taxRegion.notFoundCode', { code: region_code });
+    }
 
-      return updatedRegion;
-    });
-  } catch (error) {
-    const expected = taxSettingsActionErrorFrom(error);
-    if (expected) return expected;
-    console.error('Error updating tax region:', error);
-    throw error;
-  }
+    return updatedRegion;
+  });
 });
 
 /**
@@ -439,12 +409,9 @@ export const createTaxComponent = withAuth(async (
   { tenant },
   component: Omit<ITaxComponent, 'tax_component_id' | 'tenant'>
 ): Promise<ITaxComponent | TaxSettingsActionError> => {
-  return withTaxSettingsActionErrors(async () => {
-    if (!(await hasPermission(user, 'billing', 'create'))) {
-      throw new Error('Permission denied: billing create required');
-    }
-    const { knex } = await createTenantKnex();
-    const [createdComponent] = await tenantScopedTable<ITaxComponent>(knex, tenant, 'tax_components')
+  return withTaxConfiguration(user, tenant, 'create', async (trx) => {
+    await requireTaxComponentRate(trx, tenant, component.tax_rate_id);
+    const [createdComponent] = await tenantScopedTable<ITaxComponent>(trx, tenant, 'tax_components')
       .insert({ ...component, tax_component_id: uuid4(), tenant: tenant! })
       .returning('*');
 
@@ -452,6 +419,11 @@ export const createTaxComponent = withAuth(async (
   });
 });
 
+async function requireTaxComponentRate(trx: Knex.Transaction, tenant: string, taxRateId: string) {
+  const rate = await tenantScopedTable(trx, tenant, 'tax_rates')
+    .where({ tax_rate_id: taxRateId }).forShare().first('tax_rate_id');
+  if (!rate) throw new Error('Tax rate not found');
+}
 
 export const updateTaxComponent = withAuth(async (
   user,
@@ -459,13 +431,12 @@ export const updateTaxComponent = withAuth(async (
   componentId: string,
   component: Partial<ITaxComponent>
 ): Promise<ITaxComponent | TaxSettingsActionError> => {
-  return withTaxSettingsActionErrors(async () => {
-    if (!(await hasPermission(user, 'billing', 'update'))) {
-      throw new Error('Permission denied: billing update required');
-    }
-    const { knex } = await createTenantKnex();
+  return withTaxConfiguration(user, tenant, 'update', async (trx) => {
     const { tenant: _tenant, tax_component_id: _id, ...changes } = component;
-    const [updatedComponent] = await tenantScopedTable<ITaxComponent>(knex, tenant, 'tax_components')
+    if (changes.tax_rate_id !== undefined) {
+      await requireTaxComponentRate(trx, tenant, changes.tax_rate_id);
+    }
+    const [updatedComponent] = await tenantScopedTable<ITaxComponent>(trx, tenant, 'tax_components')
       .where({ tax_component_id: componentId })
       .update(changes)
       .returning('*');
@@ -477,13 +448,8 @@ export const updateTaxComponent = withAuth(async (
 });
 
 export const deleteTaxComponent = withAuth(async (user, { tenant }, componentId: string): Promise<void | TaxSettingsActionError> => {
-  return withTaxSettingsActionErrors(async () => {
-    if (!(await hasPermission(user, 'billing', 'delete'))) {
-      throw new Error('Permission denied: billing delete required');
-    }
-    const { knex } = await createTenantKnex();
-    const deleted = await withTransaction(knex, trx =>
-      deleteUnmappedTaxComponents(trx, tenant, { tax_component_id: componentId }));
+  return withTaxConfiguration(user, tenant, 'delete', async (trx) => {
+    const deleted = await deleteUnmappedTaxComponents(trx, tenant, { tax_component_id: componentId });
     if (deleted === 0) throw new Error('Tax component not found');
   });
 });
@@ -493,12 +459,8 @@ export const createTaxRateThreshold = withAuth(async (
   { tenant },
   threshold: Omit<ITaxRateThreshold, 'tax_rate_threshold_id'>
 ): Promise<ITaxRateThreshold | TaxSettingsActionError> => {
-  return withTaxSettingsActionErrors(async () => {
-    if (!(await hasPermission(user, 'billing', 'create'))) {
-      throw new Error('Permission denied: billing create required');
-    }
-    const { knex } = await createTenantKnex();
-    const [createdThreshold] = await tenantDb(knex, tenant).insertParentScoped<ITaxRateThreshold>(
+  return withTaxConfiguration(user, tenant, 'create', async (trx) => {
+    const [createdThreshold] = await tenantDb(trx, tenant).insertParentScoped<ITaxRateThreshold>(
       'tax_rate_thresholds',
       { ...threshold, tax_rate_threshold_id: uuid4() }
     );
@@ -509,7 +471,7 @@ export const createTaxRateThreshold = withAuth(async (
 
 // Citus cannot read distributed tax_rates in a statement that modifies the
 // reference table. Resolve ownership first and bind both IDs on the write.
-async function ownedThresholdKey(knex: Knex, tenant: string, thresholdId: string) {
+async function ownedThresholdKey(knex: Knex.Transaction, tenant: string, thresholdId: string) {
   const row = await tenantDb(knex, tenant).parentScopedTable<ITaxRateThreshold>('tax_rate_thresholds')
     .where({ tax_rate_threshold_id: thresholdId }).first('tax_rate_id');
   if (!row) throw new Error('Tax threshold not found');
@@ -522,15 +484,11 @@ export const updateTaxRateThreshold = withAuth(async (
   thresholdId: string,
   threshold: Partial<ITaxRateThreshold>
 ): Promise<ITaxRateThreshold | TaxSettingsActionError> => {
-  return withTaxSettingsActionErrors(async () => {
-    if (!(await hasPermission(user, 'billing', 'update'))) {
-      throw new Error('Permission denied: billing update required');
-    }
-    const { knex } = await createTenantKnex();
+  return withTaxConfiguration(user, tenant, 'update', async (trx) => {
     const thresholdPatch = { ...threshold };
     delete thresholdPatch.tax_rate_id;
-    const key = await ownedThresholdKey(knex, tenant, thresholdId);
-    const [updatedThreshold] = await tenantDb(knex, tenant)
+    const key = await ownedThresholdKey(trx, tenant, thresholdId);
+    const [updatedThreshold] = await tenantDb(trx, tenant)
       .unscoped<ITaxRateThreshold>('tax_rate_thresholds', 'Both IDs scoped by ownedThresholdKey')
       .where(key)
       .update(thresholdPatch)
@@ -543,13 +501,9 @@ export const updateTaxRateThreshold = withAuth(async (
 });
 
 export const deleteTaxRateThreshold = withAuth(async (user, { tenant }, thresholdId: string): Promise<void | TaxSettingsActionError> => {
-  return withTaxSettingsActionErrors(async () => {
-    if (!(await hasPermission(user, 'billing', 'delete'))) {
-      throw new Error('Permission denied: billing delete required');
-    }
-    const { knex } = await createTenantKnex();
-    const key = await ownedThresholdKey(knex, tenant, thresholdId);
-    const deleted = await tenantDb(knex, tenant)
+  return withTaxConfiguration(user, tenant, 'delete', async (trx) => {
+    const key = await ownedThresholdKey(trx, tenant, thresholdId);
+    const deleted = await tenantDb(trx, tenant)
       .unscoped('tax_rate_thresholds', 'Both IDs scoped by ownedThresholdKey')
       .where(key)
       .del();
@@ -562,12 +516,8 @@ export const createTaxHoliday = withAuth(async (
   { tenant },
   holiday: Omit<ITaxHoliday, 'tax_holiday_id'>
 ): Promise<ITaxHoliday | TaxSettingsActionError> => {
-  return withTaxSettingsActionErrors(async () => {
-    if (!(await hasPermission(user, 'billing', 'create'))) {
-      throw new Error('Permission denied: billing create required');
-    }
-    const { knex } = await createTenantKnex();
-    const [createdHoliday] = await tenantDb(knex, tenant).insertParentScoped<ITaxHoliday>(
+  return withTaxConfiguration(user, tenant, 'create', async (trx) => {
+    const [createdHoliday] = await tenantDb(trx, tenant).insertParentScoped<ITaxHoliday>(
       'tax_holidays',
       { ...holiday, tax_holiday_id: uuid4() }
     );
@@ -582,14 +532,10 @@ export const updateTaxHoliday = withAuth(async (
   holidayId: string,
   holiday: Partial<ITaxHoliday>
 ): Promise<ITaxHoliday | TaxSettingsActionError> => {
-  return withTaxSettingsActionErrors(async () => {
-    if (!(await hasPermission(user, 'billing', 'update'))) {
-      throw new Error('Permission denied: billing update required');
-    }
-    const { knex } = await createTenantKnex();
+  return withTaxConfiguration(user, tenant, 'update', async (trx) => {
     const holidayPatch = { ...holiday };
     delete holidayPatch.tax_rate_id;
-    const [updatedHoliday] = await tenantDb(knex, tenant).parentScopedTable<ITaxHoliday>('tax_holidays')
+    const [updatedHoliday] = await tenantDb(trx, tenant).parentScopedTable<ITaxHoliday>('tax_holidays')
       .where({ tax_holiday_id: holidayId })
       .update(holidayPatch)
       .returning('*');
@@ -601,24 +547,13 @@ export const updateTaxHoliday = withAuth(async (
 });
 
 export const deleteTaxHoliday = withAuth(async (user, { tenant }, holidayId: string): Promise<void | TaxSettingsActionError> => {
-  return withTaxSettingsActionErrors(async () => {
-    if (!(await hasPermission(user, 'billing', 'delete'))) {
-      throw new Error('Permission denied: billing delete required');
-    }
-    const { knex } = await createTenantKnex();
-    const deleted = await tenantDb(knex, tenant).parentScopedTable('tax_holidays')
+  return withTaxConfiguration(user, tenant, 'delete', async (trx) => {
+    const deleted = await tenantDb(trx, tenant).parentScopedTable('tax_holidays')
       .where({ tax_holiday_id: holidayId })
       .del();
     if (deleted === 0) throw new Error('Tax holiday not found');
   });
 });
-
-// Internal helper for server-side client creation paths. Keep exception semantics here
-// so callers can decide whether default-tax setup is best-effort.
-export async function createDefaultTaxSettingsInternal(clientId: string): Promise<IClientTaxSettings> {
-  const taxService = new TaxService();
-  return taxService.createDefaultTaxSettings(clientId);
-}
 
 export const createDefaultTaxSettings = withAuth(async (
   user,
@@ -626,17 +561,8 @@ export const createDefaultTaxSettings = withAuth(async (
   clientId: string
 ): Promise<IClientTaxSettings | TaxSettingsActionError> => {
   return withTaxSettingsActionErrors(async () => {
-    if (!(await hasPermission(user, 'billing', 'update'))) {
-      throw new Error('Permission denied: billing update required');
-    }
     const { knex } = await createTenantKnex();
-    const defaultTaxRate = await tenantScopedTable<ITaxRate>(knex, tenant, 'tax_rates')
-      .where('is_active', true)
-      .first();
-    if (!defaultTaxRate) {
-      throw new Error('No active tax rates found in the system to assign as default.');
-    }
-    return createDefaultTaxSettingsInternal(clientId);
+    return withTransaction(knex, (trx) => createAuthorizedDefaultTaxSettings(trx, tenant, user, clientId));
   });
 });
 
@@ -655,73 +581,9 @@ export const updateClientTaxExemptStatus = withAuth(async (
   taxExemptionCertificate?: string
 ): Promise<{ is_tax_exempt: boolean; tax_exemption_certificate?: string } | TaxSettingsActionError> => {
   return withTaxSettingsActionErrors(async () => {
-    if (!(await hasPermission(user, 'client', 'update'))) {
-      throw new Error('Permission denied: Cannot update client tax settings');
-    }
-
     const { knex } = await createTenantKnex();
-    if (!tenant) {
-      throw new Error('Tenant context is required');
-    }
-
-    return await withTransaction(knex, async (trx: Knex.Transaction) => {
-      // Get current status for audit log
-      const currentClient = await tenantScopedTable(trx, tenant, 'clients')
-        .where({ client_id: clientId })
-        .select('is_tax_exempt', 'tax_exemption_certificate')
-        .first();
-
-      if (!currentClient) {
-        throw new Error('Client not found');
-      }
-
-      const updateData: { is_tax_exempt: boolean; tax_exemption_certificate?: string } = {
-        is_tax_exempt: isTaxExempt
-      };
-
-      // Only update certificate if provided, or clear it if exempt is turned off
-      if (taxExemptionCertificate !== undefined) {
-        updateData.tax_exemption_certificate = taxExemptionCertificate;
-      } else if (!isTaxExempt) {
-        // Clear certificate when turning off tax exempt
-        updateData.tax_exemption_certificate = '';
-      }
-
-      // Update the client
-      await tenantScopedTable(trx, tenant, 'clients')
-        .where({ client_id: clientId })
-        .update(updateData);
-
-      // Create audit log entry for tax exempt status change
-      const { auditLog } = await import('@alga-psa/db');
-      await auditLog(trx, {
-        tenant: tenant,
-        userId: user.user_id,
-        operation: 'UPDATE',
-        tableName: 'clients',
-        recordId: clientId,
-        changedData: {
-          is_tax_exempt: {
-            from: currentClient.is_tax_exempt,
-            to: isTaxExempt
-          },
-          ...(taxExemptionCertificate !== undefined && {
-            tax_exemption_certificate: {
-              from: currentClient.tax_exemption_certificate,
-              to: taxExemptionCertificate
-            }
-          })
-        },
-        details: {
-          action: 'TAX_EXEMPT_STATUS_CHANGE',
-          client_id: clientId,
-          previous_status: currentClient.is_tax_exempt,
-          new_status: isTaxExempt
-        }
-      });
-
-      return updateData;
-    });
+    return withTransaction(knex, (trx) =>
+      updateAuthorizedTaxExemption(trx, tenant, user, clientId, isTaxExempt, taxExemptionCertificate));
   });
 });
 
@@ -853,10 +715,7 @@ export const updateDefaultTaxRateSetting = withAuth(async (
   { tenant },
   defaultTaxRateId: string | null
 ): Promise<TenantDefaultTaxRateSummary | null | TaxSettingsActionError> => {
-  return withTaxSettingsActionErrors(async () => {
-    if (!(await hasPermission(user, 'billing', 'update'))) {
-      throw new Error('Permission denied: Cannot update tenant tax settings');
-    }
+  return withTaxConfiguration(user, tenant, 'update', async (trx) => {
     if (!tenant) {
       throw new Error('SYSTEM_ERROR: Tenant context not found');
     }
@@ -864,41 +723,38 @@ export const updateDefaultTaxRateSetting = withAuth(async (
       throw new Error('Invalid default tax rate selection.');
     }
 
-    const { knex } = await createTenantKnex();
 
-    return withTransaction(knex, async (trx) => {
-      let summary: TenantDefaultTaxRateSummary | null = null;
-      if (defaultTaxRateId !== null) {
-        // Lock the candidate rate row while validating so a concurrent
-        // deactivation/region change cannot invalidate the default between the
-        // check and the settings write (see the documented lock order in the
-        // shared resolver).
-        const rate = await assertValidDefaultTaxRateCandidate(trx, tenant, defaultTaxRateId.trim(), {
-          forUpdate: true,
-        });
-        const region = await tenantScopedTable(trx, tenant, 'tax_regions')
-          .where({ region_code: rate.region_code })
-          .select('region_name')
-          .first();
-        summary = {
-          tax_rate_id: rate.tax_rate_id,
-          region_code: rate.region_code,
-          region_name: (region?.region_name as string | undefined) ?? null,
-          description: rate.description ?? null,
-          tax_percentage: Number(rate.tax_percentage),
-        };
-      }
+    let summary: TenantDefaultTaxRateSummary | null = null;
+    if (defaultTaxRateId !== null) {
+      // Lock the candidate rate row while validating so a concurrent
+      // deactivation/region change cannot invalidate the default between the
+      // check and the settings write (see the documented lock order in the
+      // shared resolver).
+      const rate = await assertValidDefaultTaxRateCandidate(trx, tenant, defaultTaxRateId.trim(), {
+        forUpdate: true,
+      });
+      const region = await tenantScopedTable(trx, tenant, 'tax_regions')
+        .where({ region_code: rate.region_code })
+        .select('region_name')
+        .first();
+      summary = {
+        tax_rate_id: rate.tax_rate_id,
+        region_code: rate.region_code,
+        region_name: (region?.region_name as string | undefined) ?? null,
+        description: rate.description ?? null,
+        tax_percentage: Number(rate.tax_percentage),
+      };
+    }
 
-      // Upsert only the default-rate column so concurrent tax-source saves or
-      // unrelated settings writes are never clobbered, and a missing settings
-      // row is created safely without a select-then-insert race.
-      await tenantScopedTable(trx, tenant, 'tenant_settings')
-        .insert({ tenant, default_tax_rate_id: defaultTaxRateId })
-        .onConflict('tenant')
-        .merge({ default_tax_rate_id: defaultTaxRateId });
+    // Upsert only the default-rate column so concurrent tax-source saves or
+    // unrelated settings writes are never clobbered, and a missing settings
+    // row is created safely without a select-then-insert race.
+    await tenantScopedTable(trx, tenant, 'tenant_settings')
+      .insert({ tenant, default_tax_rate_id: defaultTaxRateId })
+      .onConflict('tenant')
+      .merge({ default_tax_rate_id: defaultTaxRateId });
 
-      return summary;
-    });
+    return summary;
   });
 });
 
@@ -981,11 +837,8 @@ export const applyCatalogTaxRateBackfill = withAuth(async (
   serviceIds: string[],
   expectedDefaultTaxRateId: string
 ): Promise<{ changed: number; skipped: number } | TaxSettingsActionError> => {
-  return withTaxSettingsActionErrors(async () => {
-    if (!(await hasPermission(user, 'billing', 'update'))) {
-      throw new Error('Permission denied: Cannot update billing settings');
-    }
-    if (!(await hasPermission(user, 'service', 'update'))) {
+  return withTaxConfiguration(user, tenant, 'update', async (trx) => {
+    if (!(await hasPermission(user, 'service', 'update', trx))) {
       throw new Error('Permission denied: Cannot update services/products');
     }
     if (!tenant) {
@@ -1000,46 +853,43 @@ export const applyCatalogTaxRateBackfill = withAuth(async (
       throw new Error('The previewed default tax rate is required. Reload the preview and try again.');
     }
 
-    const { knex } = await createTenantKnex();
 
-    return withTransaction(knex, async (trx) => {
-      // Lock the rate/region while comparing and applying so a concurrent
-      // lifecycle mutation serializes behind this transaction.
-      const configured = await resolveConfiguredDefaultTaxRate(trx, tenant, undefined, { lock: true });
-      if (!configured) {
-        throw new Error('Configure a valid default tax rate before applying it to existing catalog items.');
-      }
+    // Lock the rate/region while comparing and applying so a concurrent
+    // lifecycle mutation serializes behind this transaction.
+    const configured = await resolveConfiguredDefaultTaxRate(trx, tenant, undefined, { lock: true });
+    if (!configured) {
+      throw new Error('Configure a valid default tax rate before applying it to existing catalog items.');
+    }
 
-      // Lock the settings row last (lock order: tax_rates -> tax_regions ->
-      // tenant_settings) and re-read the saved target under that lock. This
-      // serializes against updateDefaultTaxRateSetting's conflicting upsert, so
-      // a default changed after the preview cannot be silently applied.
-      await lockTenantSettingsRow(trx, tenant);
-      const currentDefaultId = await readConfiguredDefaultTaxRateId(trx, tenant);
-      if (
-        configured.tax_rate_id !== expectedDefaultTaxRateId.trim() ||
-        configured.tax_rate_id !== currentDefaultId
-      ) {
-        throw new InvalidDefaultTaxRateError(
-          'The saved default tax rate changed since this preview was loaded. Refresh the preview and choose again.',
-        );
-      }
+    // Lock the settings row last (lock order: tax_rates -> tax_regions ->
+    // tenant_settings) and re-read the saved target under that lock. This
+    // serializes against updateDefaultTaxRateSetting's conflicting upsert, so
+    // a default changed after the preview cannot be silently applied.
+    await lockTenantSettingsRow(trx, tenant);
+    const currentDefaultId = await readConfiguredDefaultTaxRateId(trx, tenant);
+    if (
+      configured.tax_rate_id !== expectedDefaultTaxRateId.trim() ||
+      configured.tax_rate_id !== currentDefaultId
+    ) {
+      throw new InvalidDefaultTaxRateError(
+        'The saved default tax rate changed since this preview was loaded. Refresh the preview and choose again.',
+      );
+    }
 
-      const eligible = await tenantScopedTable(trx, tenant, 'service_catalog')
-        .whereIn('service_id', serviceIds)
-        .select('service_id');
-      const eligibleIds = eligible.map((row) => row.service_id as string);
+    const eligible = await tenantScopedTable(trx, tenant, 'service_catalog')
+      .whereIn('service_id', serviceIds)
+      .select('service_id');
+    const eligibleIds = eligible.map((row) => row.service_id as string);
 
-      // service_catalog has no updated_at column; only the assignment changes.
-      const changed = eligibleIds.length
-        ? await tenantScopedTable(trx, tenant, 'service_catalog')
-            .whereIn('service_id', eligibleIds)
-            .whereNull('tax_rate_id')
-            .update({ tax_rate_id: configured.tax_rate_id })
-        : 0;
+    // service_catalog has no updated_at column; only the assignment changes.
+    const changed = eligibleIds.length
+      ? await tenantScopedTable(trx, tenant, 'service_catalog')
+          .whereIn('service_id', eligibleIds)
+          .whereNull('tax_rate_id')
+          .update({ tax_rate_id: configured.tax_rate_id })
+      : 0;
 
-      return { changed: Number(changed), skipped: serviceIds.length - Number(changed) };
-    });
+    return { changed: Number(changed), skipped: serviceIds.length - Number(changed) };
   });
 });
 
@@ -1058,36 +908,20 @@ export const updateTenantTaxSettings = withAuth(async (
     allow_external_tax_override: boolean;
   }
 ): Promise<void | TaxSettingsActionError> => {
-  return withTaxSettingsActionErrors(async () => {
-    if (!(await hasPermission(user, 'billing', 'update'))) {
-      throw new Error('Permission denied: Cannot update tenant tax settings');
-    }
+  return withTaxConfiguration(user, tenant, 'update', async (trx) => {
 
     if (!tenant) {
       throw new Error('SYSTEM_ERROR: Tenant context not found');
     }
 
-    const { knex } = await createTenantKnex();
 
     const updateData = {
       default_tax_source: settings.default_tax_source,
       allow_external_tax_override: settings.allow_external_tax_override,
     };
 
-    // Try to update existing row, or insert if not exists
-    const existingSettings = await tenantScopedTable(knex, tenant, 'tenant_settings')
-      .first();
-
-    if (existingSettings) {
-      await tenantScopedTable(knex, tenant, 'tenant_settings')
-        .update(updateData);
-    } else {
-      await tenantScopedTable(knex, tenant, 'tenant_settings')
-        .insert({
-          tenant,
-          ...updateData,
-        });
-    }
+    await tenantScopedTable(trx, tenant, 'tenant_settings')
+      .insert({ tenant, ...updateData }).onConflict('tenant').merge(updateData);
   });
 });
 
@@ -1150,26 +984,15 @@ export const dismissTaxDelegationNudge = withAuth(async (
   user,
   { tenant }
 ): Promise<void | TaxSettingsActionError> => {
-  return withTaxSettingsActionErrors(async () => {
-    if (!(await hasPermission(user, 'billing', 'update'))) {
-      throw new Error('Permission denied: Cannot dismiss tax delegation banner');
-    }
+  return withTaxConfiguration(user, tenant, 'update', async (trx) => {
     if (!tenant) {
       throw new Error('SYSTEM_ERROR: Tenant context not found');
     }
 
-    const { knex } = await createTenantKnex();
     const now = new Date().toISOString();
 
-    const existing = await tenantScopedTable(knex, tenant, 'tenant_settings').first();
-    if (existing) {
-      await tenantScopedTable(knex, tenant, 'tenant_settings')
-        .update({ tax_delegation_nudge_dismissed_at: now });
-    } else {
-      await tenantScopedTable(knex, tenant, 'tenant_settings').insert({
-        tenant,
-        tax_delegation_nudge_dismissed_at: now,
-      });
-    }
+    const patch = { tax_delegation_nudge_dismissed_at: now };
+    await tenantScopedTable(trx, tenant, 'tenant_settings')
+      .insert({ tenant, ...patch }).onConflict('tenant').merge(patch);
   });
 });

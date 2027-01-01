@@ -5,6 +5,7 @@ const read = (relPath: string) =>
   readFileSync(new URL(relPath, import.meta.url), 'utf8');
 
 const applyHelper = read('../../../shared/billingClients/applyClientCadenceChange.ts');
+const authorizedCadence = read('../../../shared/billingClients/clientBillingMutations.ts');
 const cycleActions = read('../src/actions/billingCycleActions.ts');
 const scheduleActions = read('../src/actions/billingScheduleActions.ts');
 const anchorActions = read('../src/actions/billingCycleAnchorActions.ts');
@@ -27,17 +28,17 @@ describe('Cadence-change resync wiring', () => {
 
   it('T011: every cadence-mutating action routes through applyClientCadenceChange', () => {
     // The scalar-only path that silently stranded clients now re-materializes.
-    expect(cycleActions).toContain('applyClientCadenceChange(trx, tenant, {');
-    expect(scheduleActions).toContain('await applyClientCadenceChange(trx, tenant, input)');
-    expect(anchorActions).toContain('applyClientCadenceChange(trx, tenant, {');
+    expect(cycleActions).toContain('updateAuthorizedClientBillingSchedule(trx, tenant, user, {');
+    expect(scheduleActions).toContain('await updateAuthorizedClientBillingSchedule(trx, tenant, user, input)');
+    expect(authorizedCadence).toContain('await applyClientCadenceChange(trx, tenant, input)');
+    expect(anchorActions).toContain('updateAuthorizedClientBillingSchedule(trx, tenant, user, {');
   });
 
   it('T011: the client billing-schedule editor path re-materializes too', () => {
     // packages/clients ClientBillingSchedule.tsx saves via this helper, which
     // wires through the shared cadence entry point.
     expect(billingHelpers).toContain("from '@alga-psa/shared/billingClients'");
-    expect(billingHelpers).toContain('applyClientCadenceChange');
-    expect(billingHelpers).toContain('await applyClientCadenceChange(trx, tenant, input)');
+    expect(billingHelpers).toContain('await updateAuthorizedClientBillingSchedule(trx, tenant, user, input)');
   });
 
   it('T004/T005: regeneration preserves billed periods', () => {

@@ -1,5 +1,7 @@
 'use server'
 
+import { updateAuthorizedClientBillingSchedule } from '@alga-psa/shared/billingClients/clientBillingMutations';
+import { MspPermissionError } from '@alga-psa/authorization/rbac';
 import { Knex } from 'knex';
 import { tenantDb, withTransaction } from '@alga-psa/db';
 import { createTenantKnex } from '@alga-psa/db';
@@ -29,7 +31,6 @@ import {
   type ClientCadenceScheduleContext
 } from '@shared/billingClients/clientCadenceScheduleContext';
 import { ensureClientBillingSettingsRow } from '@shared/billingClients/billingSettings';
-import { applyClientCadenceChange } from '@alga-psa/shared/billingClients';
 import { getClientLineBillingCycle, getContractLineBillingCycle } from '@alga-psa/shared/billingClients/clientCadenceLineFrequency';
 
 function isDateObject(val: unknown): val is Date {
@@ -132,9 +133,6 @@ export const updateClientBillingCycleAnchor = withAuth(async (
   { tenant },
   input: UpdateClientBillingCycleAnchorInput
 ): Promise<{ success: true } | BillingCycleAnchorActionError> => {
-  if (!await hasPermission(user as any, 'billing', 'update')) {
-    return permissionError('Permission denied: billing update required', 'msp/billing:errors.permissions.billingUpdate');
-  }
   const { knex } = await createTenantKnex();
   if (!tenant) {
     return actionError('No tenant context. Please refresh and try again.', 'msp/billing:errors.context.noTenantContext');
@@ -144,13 +142,14 @@ export const updateClientBillingCycleAnchor = withAuth(async (
     await withTransaction(knex, async (trx: Knex.Transaction) => {
       // Anchor edits go through the same shared layer as cycle changes so the
       // scalar, anchor, cycle windows, and service-period ledger never drift.
-      await applyClientCadenceChange(trx, tenant, {
+      await updateAuthorizedClientBillingSchedule(trx, tenant, user, {
         clientId: input.clientId,
         billingCycle: input.billingCycle,
         anchor: input.anchor,
       });
     });
   } catch (error) {
+    if (error instanceof MspPermissionError) return permissionError(error.message);
     if (error instanceof Error && /client.*not found/i.test(error.message)) {
       return actionError('Client not found. It may have been updated or deleted. Please refresh and try again.', 'msp/billing:errors.client.notFoundRefresh');
     }

@@ -74,7 +74,7 @@ const TemplateLineServiceForm: React.FC<TemplateLineServiceFormProps> = ({
   const save = async (updates: ServiceUpdates) => {
     setIsSubmitting(true);
     try {
-      const result = await updateContractLineService(planService.contract_line_id, planService.service_id, updates);
+      const result = await updateContractLineService(planService.contract_line_id, planService.service_id, updates, undefined, 'template');
       if (isActionMessageError(result) || isActionPermissionError(result)) {
         setError(getErrorMessage(result));
         setIsSubmitting(false);

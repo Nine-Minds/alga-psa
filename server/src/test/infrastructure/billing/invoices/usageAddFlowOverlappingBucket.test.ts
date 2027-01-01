@@ -10,6 +10,7 @@ import {
 } from "vitest";
 import "../../../../../test-utils/nextApiMock";
 import { setupCommonMocks } from "../../../../../test-utils/testMocks";
+import { grantUserPermissions } from "../../../../../test-utils/rbacTestHelpers";
 import { previewInvoice } from "@alga-psa/billing/actions/invoiceGeneration";
 import {
   createUsageRecord,
@@ -287,6 +288,9 @@ describe("Usage contracts – add-usage flow with overlapping usage + bucket lin
 
   beforeEach(async () => {
     context = await resetContext();
+    await grantUserPermissions(context.db, context.tenantId, context.userId,
+      ["create", "read", "update"].map((action) => ({ resource: "billing", action })),
+    );
     const mockContext = setupCommonMocks({
       tenantId: context.tenantId,
       userId: context.userId,

@@ -148,6 +148,10 @@ class FakeQuery {
     return Array.isArray(result) ? result : [];
   }
 
+  forUpdate(): this {
+    return this;
+  }
+
   update(...args: unknown[]): any {
     this.calls.push({ table: this.table, method: 'update', args, where: this.whereClauses, andWhere: this.andWhereClauses });
     return Promise.resolve(1);
@@ -184,6 +188,17 @@ function makeFakeTransaction(
 
 let currentTrx: any | null = null;
 
+vi.mock('@alga-psa/db/models/user', () => ({
+  default: {
+    getUserRolesWithPermissions: async () => [{
+      msp: true, client: false,
+      permissions: (['billing:update']).map((grant) => {
+        const [resource, action] = grant.split(':');
+        return { resource, action, msp: true, client: false };
+      }),
+    }],
+  },
+}));
 vi.mock('@alga-psa/db', () => ({
   withTransaction: async (_knex: any, fn: any) => {
     if (!currentTrx) throw new Error('No test transaction configured');
@@ -212,6 +227,7 @@ vi.mock('@alga-psa/auth', () => ({
         {
           user_id: 'user-1',
           tenant: 'tenant-1',
+          user_type: 'internal',
         },
         { tenant: 'tenant-1' },
         ...args,

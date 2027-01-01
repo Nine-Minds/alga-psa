@@ -21,7 +21,10 @@ export function contractLineServiceConfigActionErrorFrom(error: unknown): Contra
   }
 
   if (error instanceof Error && error.message.startsWith('Permission denied:')) {
-    return permissionError(error.message, getActionErrorMessageKey(error));
+    const messageKey = error.message === 'Permission denied: billing create required'
+      ? 'msp/billing:errors.permissions.billingCreate'
+      : getActionErrorMessageKey(error);
+    return permissionError(error.message, messageKey);
   }
 
   // A repriced draft could not be taxed; the message says what to configure.

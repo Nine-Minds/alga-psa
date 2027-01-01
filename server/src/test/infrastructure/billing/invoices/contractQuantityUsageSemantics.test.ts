@@ -1,4 +1,5 @@
 import { BillingEngine } from '@alga-psa/billing/lib/billing/billingEngine';
+import { grantUserPermissions } from '../../../../../test-utils/rbacTestHelpers';
 import {
   reconcileContractChangeAdjustmentsForInvoice,
   resolveContractChangeAdjustmentTargets,
@@ -204,6 +205,9 @@ describe('Contract quantity & usage semantics — period totals and recurring se
 
   beforeEach(async () => {
     context = await resetContext();
+    await grantUserPermissions(context.db, context.tenantId, context.userId,
+      ['create', 'read', 'update', 'delete'].map((action) => ({ resource: 'billing', action })),
+    );
     const mockContext = setupCommonMocks({
       tenantId: context.tenantId,
       userId: context.userId,

@@ -8,7 +8,7 @@
 import type { IRole } from '@alga-psa/types';
 import type { IUserWithRoles } from '@alga-psa/types';
 import type { Knex } from 'knex';
-import { createTenantKnex, tenantDb } from '@alga-psa/db';
+import { createTenantKnex, getTenantContext, tenantDb } from '@alga-psa/db';
 
 type DbConnection = Knex | Knex.Transaction;
 type PermissionResource = 'client' | 'contact' | 'interaction' | 'document' | 'user' | 'system_settings' | string;
@@ -64,9 +64,10 @@ export async function assertMspPermission(
   message: string,
   trx?: DbConnection
 ): Promise<void> {
-  if (!await hasMspPermission(user, resource, action, trx)) {
-    throw new Error(message);
-  }
+  const { assertMspResourcePermission } = await import('@alga-psa/authorization/rbac');
+  await assertMspResourcePermission(
+    user, getTenantContext() ?? user.tenant ?? '', resource, action, message, trx, false, hasMspPermission,
+  );
 }
 
 export async function getContactClientId(

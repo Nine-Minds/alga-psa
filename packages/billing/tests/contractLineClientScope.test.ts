@@ -4,7 +4,19 @@ import { describe, expect, it, vi } from 'vitest';
 import { assertContractLineClientScope, assertContractConfigurationClientScope } from '../src/lib/billing/contractLineClientScope';
 
 const scope = vi.hoisted(() => ({ permits: vi.fn(), db: null as any, boundary: vi.fn(), transition: vi.fn() }));
+vi.mock('@alga-psa/db/models/user', () => ({
+  default: {
+    getUserRolesWithPermissions: async () => [{
+      msp: true, client: false,
+      permissions: (['billing:update']).map((grant) => {
+        const [resource, action] = grant.split(':');
+        return { resource, action, msp: true, client: false };
+      }),
+    }],
+  },
+}));
 vi.mock('@alga-psa/db', () => ({
+  runWithTenant: async (_tenant: string, callback: () => unknown) => callback(),
   createTenantKnex: async () => ({ knex: scope.db }),
   withTransaction: async (db: any, callback: any) => callback(db),
   tenantDb: (db: unknown, tenant: string) => {
@@ -24,6 +36,7 @@ function fixture(owner = 'owner', assigned = 'assigned') {
   };
   const table = vi.fn((name: string) => ({
     where: vi.fn().mockReturnThis(),
+    forUpdate: vi.fn().mockReturnThis(),
     first: vi.fn(async () => rows[name]),
     select: vi.fn(async () => rows[name]),
   }));

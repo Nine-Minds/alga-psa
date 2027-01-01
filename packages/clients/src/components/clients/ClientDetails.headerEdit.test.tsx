@@ -3,6 +3,9 @@
 
 import React from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { updateClient } from '@alga-psa/clients/actions';
+import { toast } from 'react-hot-toast';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { IClient } from '@alga-psa/types';
 import type { TabContent } from '@alga-psa/ui/components/CustomTabs';
@@ -18,6 +21,9 @@ const getSlaPoliciesMock = vi.fn();
 const listClientInboundEmailDomainsMock = vi.fn();
 const listInboundTicketDestinationOptionsMock = vi.fn();
 const listClientNameAliasesMock = vi.fn();
+const getClientBillingSetupBundleMock = vi.fn();
+const getClientBillingWritePermissionsMock = vi.fn();
+const setClientTemplateAsyncMock = vi.fn();
 let currentSearchParams = new URLSearchParams();
 
 vi.mock('next/navigation', () => ({
@@ -69,6 +75,12 @@ vi.mock('../../context/ClientCrossFeatureContext', () => ({
 
 vi.mock('@alga-psa/clients/actions', () => ({
   getClientById: vi.fn().mockResolvedValue(null),
+  getClientBillingSetupBundle: (...args: unknown[]) => getClientBillingSetupBundleMock(...args),
+  getInvoiceCopyRecipients: vi.fn(),
+  saveInvoiceCopyRecipients: vi.fn(),
+  getClientTaxRates: vi.fn(),
+  addClientTaxRate: vi.fn(),
+  updateDefaultClientTaxRate: vi.fn(),
   updateClient: vi.fn().mockResolvedValue({}),
   uploadClientLogo: vi.fn(),
   deleteClientLogo: vi.fn(),
@@ -130,7 +142,11 @@ vi.mock('./command-center/ClientCommandCenter', () => {
         data-testid="client-command-center"
         data-active-tab={activeTabId ?? ''}
         data-can-update-client={String(Boolean(props.canUpdateClient))}
-      />
+      >
+        <button type="button" onClick={() => setActiveTabId('billing')}>Open Billing</button>
+        <button type="button" onClick={() => setActiveTabId(null)}>Return to overview</button>
+        {props.tabs.find((tab) => tab.id === activeTabId)?.content}
+      </div>
     );
   }
   return {
@@ -185,7 +201,31 @@ vi.mock('./useClientAuditsTab', () => ({
 }));
 
 vi.mock('./ClientChecklistsTab', () => ({ __esModule: true, default: () => null }));
-vi.mock('./BillingConfiguration', () => ({ __esModule: true, default: () => null }));
+vi.mock('../../lib/billingHelpers', () => ({
+  getTaxRatesAsync: vi.fn(),
+  getInvoiceTemplatesAsync: vi.fn(),
+  getDefaultTemplateAsync: vi.fn(),
+  getActiveTaxRegionsAsync: vi.fn(),
+  getClientBillingWritePermissions: (...args: unknown[]) => getClientBillingWritePermissionsMock(...args),
+  setClientTemplateAsync: (...args: unknown[]) => setClientTemplateAsyncMock(...args),
+}));
+vi.mock('../../actions/clientBillingProfileActions', () => ({
+  getClientPaymentTerms: vi.fn().mockResolvedValue([]),
+  getTenantDefaultPaymentTerms: vi.fn(),
+}));
+vi.mock('react-hot-toast', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock('@alga-psa/ui/components/CurrencyPicker', () => ({ default: () => null }));
+vi.mock('@alga-psa/ui/components/ContactPicker', () => ({ ContactPicker: () => null }));
+vi.mock('./ClientTaxRates', () => ({ default: () => null }));
+vi.mock('./ClientZeroDollarInvoiceSettings', () => ({ default: () => null }));
+vi.mock('./ClientDefaultTimeEntryServiceSettings', () => ({ default: () => null }));
+vi.mock('./ClientCreditExpirationSettings', () => ({ default: () => null }));
+vi.mock('./ClientCreditDrawdownSettings', () => ({ default: () => null }));
+vi.mock('./ClientExternalCreditSettings', () => ({ default: () => null }));
+vi.mock('./ClientPrepaidBalanceAlertSettings', () => ({ default: () => null }));
+vi.mock('./ClientContractAssignment', () => ({ default: () => null }));
+vi.mock('./ClientBillingProfiles', () => ({ default: () => null }));
+vi.mock('./ClientBillingSchedule', () => ({ ClientBillingSchedule: () => null }));
 vi.mock('./ClientLocations', () => ({ __esModule: true, default: () => null }));
 vi.mock('./TaxSettingsForm', () => ({ __esModule: true, default: () => null }));
 vi.mock('./ClientContractLineDashboard', () => ({ __esModule: true, default: () => null }));
@@ -257,7 +297,25 @@ vi.mock('@alga-psa/ui/components/Drawer', () => ({
 
 vi.mock('@alga-psa/ui/components/TimezonePicker', () => ({ __esModule: true, default: () => null }));
 vi.mock('@alga-psa/ui/components/ClientPicker', () => ({ ClientPicker: () => null }));
-vi.mock('@alga-psa/ui/components/CustomSelect', () => ({ __esModule: true, default: () => null }));
+vi.mock('@alga-psa/ui/components/CustomSelect', () => ({
+  default: ({ label, value, placeholder, disabled, options, onValueChange }: {
+    label?: string;
+    value?: string;
+    placeholder?: string;
+    disabled?: boolean;
+    options: { value: string; label: React.ReactNode }[];
+    onValueChange: (value: string) => void;
+  }) => (
+    <select aria-label={label} value={value ?? ''} disabled={disabled} onChange={(event) => onValueChange(event.target.value)}>
+      {!options.some((option) => option.value === '') && <option value="">{placeholder}</option>}
+      {options.map((option) => (
+        <option key={option.value} value={option.value}>
+          {typeof option.label === 'string' ? option.label : option.value}
+        </option>
+      ))}
+    </select>
+  ),
+}));
 vi.mock('@alga-psa/ui/components/Card', () => ({ Card: ({ children }: { children: React.ReactNode }) => <div>{children}</div> }));
 vi.mock('@alga-psa/ui/components/Input', () => ({ Input: () => null }));
 
@@ -277,11 +335,11 @@ vi.mock('@alga-psa/ui/hooks', () => ({
   useFeatureFlag: () => ({ enabled: false }),
 }));
 
-vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
-  useTranslation: () => ({
-    t: (key: string, options?: Record<string, unknown>) => String(options?.defaultValue ?? key),
-  }),
-}));
+vi.mock('@alga-psa/ui/lib/i18n/client', () => {
+  const t = (key: string, options?: Record<string, unknown>) =>
+    String(options?.defaultValue ?? key).replace('{{name}}', String(options?.name ?? ''));
+  return { useTranslation: () => ({ t }) };
+});
 
 vi.mock('@alga-psa/ui/keyboard-shortcuts', () => ({
   usePageSaveShortcut: () => {},
@@ -511,5 +569,122 @@ describe('ClientDetails header edit button and client:update gating', () => {
     expect(listClientInboundEmailDomainsMock).not.toHaveBeenCalled();
     expect(listInboundTicketDestinationOptionsMock).not.toHaveBeenCalled();
     expect(listClientNameAliasesMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('ClientDetails invoice template across Billing remounts', () => {
+  const detailed = { template_id: 'detailed', name: 'Detailed' };
+  const grouped = { template_id: 'grouped', name: 'Grouped' };
+  const standard = { template_id: 'standard', name: 'Standard' };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    currentSearchParams = new URLSearchParams();
+    checkCurrentUserPermissionMock.mockResolvedValue(false);
+    getClientBillingWritePermissionsMock.mockResolvedValue({
+      canUpdateBilling: true, canCreateCycle: false, canUpdateClient: false, canCreateTaxRate: false,
+    });
+    getClientBillingSetupBundleMock.mockResolvedValue({
+      taxRates: { ok: true, data: [] },
+      clientTaxRates: { ok: true, data: [] },
+      invoiceTemplates: { ok: true, data: [detailed, grouped, standard] },
+      defaultInvoiceTemplate: { ok: true, data: standard },
+      tenantDefaultPaymentTerms: { ok: true, data: 'net_30' },
+      taxRegions: { ok: true, data: [] },
+      invoiceCopyRecipients: { ok: true, data: { recipients: [], candidates: [] } },
+    });
+  });
+
+  function templateFixture() {
+    let persistedTemplate: string | null = detailed.template_id;
+    setClientTemplateAsyncMock.mockImplementation(async (clientId: string, templateId: string | null) => {
+      expect(clientId).toBe(baseClient.client_id);
+      persistedTemplate = templateId;
+    });
+    return {
+      savedTemplate: () => persistedTemplate,
+      renderClient: () => render(
+        <ClientDetails id="client-details" client={{ ...baseClient, invoice_template_id: persistedTemplate ?? undefined }} contacts={[]} />,
+      ),
+    };
+  }
+
+  const templateSelect = () => screen.getByRole('combobox', { name: 'Invoice template' });
+  const openBilling = async () => {
+    await userEvent.click(screen.getByRole('button', { name: 'Open Billing' }));
+    await waitFor(() => expect(templateSelect()).toBeEnabled());
+  };
+  const remountBilling = async () => {
+    await userEvent.click(screen.getByRole('button', { name: 'Return to overview' }));
+    expect(screen.queryByRole('combobox', { name: 'Invoice template' })).toBeNull();
+    await openBilling();
+  };
+  const saveTemplate = async (templateId: string, successCount: number) => {
+    await userEvent.selectOptions(templateSelect(), templateId);
+    await userEvent.click(screen.getByRole('button', { name: 'Save billing configuration' }));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledTimes(successCount));
+  };
+  const expectInheritedDefault = () => {
+    expect(templateSelect()).toHaveValue('');
+    expect(screen.getByRole('option', { name: 'Using default template: Standard' })).toHaveProperty('selected', true);
+  };
+
+  it('persists Detailed → Grouped → Detailed while the client view stays mounted', async () => {
+    const fixture = templateFixture();
+    const view = fixture.renderClient();
+    await openBilling();
+    expect(templateSelect()).toHaveValue(detailed.template_id);
+    expect(screen.getByTestId('client-command-center')).toHaveAttribute('data-can-update-client', 'false');
+
+    await saveTemplate(grouped.template_id, 1);
+    expect(setClientTemplateAsyncMock).toHaveBeenCalledExactlyOnceWith(baseClient.client_id, grouped.template_id);
+    expect(fixture.savedTemplate()).toBe(grouped.template_id);
+    await remountBilling();
+    expect(templateSelect()).toHaveValue(grouped.template_id);
+
+    await saveTemplate(detailed.template_id, 2);
+    expect(setClientTemplateAsyncMock).toHaveBeenCalledTimes(2);
+    expect(setClientTemplateAsyncMock).toHaveBeenLastCalledWith(baseClient.client_id, detailed.template_id);
+    expect(fixture.savedTemplate()).toBe(detailed.template_id);
+
+    view.unmount();
+    fixture.renderClient();
+    await openBilling();
+    expect(templateSelect()).toHaveValue(detailed.template_id);
+    expect(updateClient).not.toHaveBeenCalled();
+  });
+
+  it('keeps the Standard default after clearing and permits reassignment after switching views', async () => {
+    const fixture = templateFixture();
+    let view = fixture.renderClient();
+    await openBilling();
+    expect(templateSelect()).toHaveValue(detailed.template_id);
+
+    await saveTemplate('', 1);
+    expect(setClientTemplateAsyncMock).toHaveBeenCalledExactlyOnceWith(baseClient.client_id, null);
+    expect(fixture.savedTemplate()).toBeNull();
+    await remountBilling();
+    expectInheritedDefault();
+
+    await saveTemplate(detailed.template_id, 2);
+    expect(setClientTemplateAsyncMock).toHaveBeenCalledTimes(2);
+    expect(setClientTemplateAsyncMock).toHaveBeenLastCalledWith(baseClient.client_id, detailed.template_id);
+    expect(fixture.savedTemplate()).toBe(detailed.template_id);
+
+    view.unmount();
+    view = fixture.renderClient();
+    await openBilling();
+    expect(templateSelect()).toHaveValue(detailed.template_id);
+
+    await saveTemplate('', 3);
+    expect(setClientTemplateAsyncMock).toHaveBeenCalledTimes(3);
+    expect(setClientTemplateAsyncMock).toHaveBeenLastCalledWith(baseClient.client_id, null);
+    expect(fixture.savedTemplate()).toBeNull();
+
+    view.unmount();
+    fixture.renderClient();
+    await openBilling();
+    expectInheritedDefault();
+    expect(updateClient).not.toHaveBeenCalled();
   });
 });

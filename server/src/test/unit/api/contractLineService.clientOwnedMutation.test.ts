@@ -60,6 +60,7 @@ vi.mock('@alga-psa/billing/services', async () => {
   );
   return {
     ContractLineServiceConfigurationService: class ContractLineServiceConfigurationService {},
+    MidPeriodTrueUpError: class MidPeriodTrueUpError extends Error {},
     ContractTemplateLineNotFoundError,
     ContractTemplateLineValidationError,
   };
@@ -139,6 +140,7 @@ describe('ContractLineService client-owned mutation paths', () => {
 
     await expect(service.addServiceToPlan('line-1', { service_id: 'svc-1' } as any, {
       tenant: 'tenant-1', userId: 'user-1',
+      user: { user_id: 'user-1', tenant: 'tenant-1', user_type: 'internal' } as any,
     })).rejects.toThrow('billing lock timeout');
     expect(trx.raw).toHaveBeenCalledWith(expect.stringContaining('pg_advisory_xact_lock'), ['tenant-1']);
     expect(trx).not.toHaveBeenCalled();

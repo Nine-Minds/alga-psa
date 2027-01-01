@@ -220,6 +220,10 @@ vi.mock('@alga-psa/ui/lib/i18n/client', async (importOriginal) => {
   };
 });
 
+vi.mock('../../../../../packages/clients/src/components/clients/useClientBillingWritePermissions', () => ({
+  useClientBillingWritePermissions: () => ({ canUpdateBilling: true, canCreateCycle: true }),
+}));
+
 vi.mock('../../../../../packages/clients/src/lib/billingHelpers', () => ({
   getClientBillingCycleAnchorAsync: (...args: any[]) => mockGetClientBillingCycleAnchor(...args),
   previewBillingPeriodsForScheduleAsync: (...args: any[]) => mockPreviewBillingPeriodsForSchedule(...args),

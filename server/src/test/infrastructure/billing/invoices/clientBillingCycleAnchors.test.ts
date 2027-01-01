@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeAll, beforeEach, afterEach, afterAll, vi } from 'vitest';
+import { grantUserPermissions } from '../../../../../test-utils/rbacTestHelpers';
 import '../../../../../test-utils/nextApiMock';
 import { createClientContractLineCycles } from '../../../../../../packages/billing/src/lib/billing/createBillingCycles';
 import { createNextBillingCycle } from '../../../../../../packages/billing/src/actions/billingCycleActions';
@@ -207,6 +208,9 @@ describe('Client Billing Cycle Anchors', () => {
 
   beforeEach(async () => {
     context = await resetContext();
+    await grantUserPermissions(context.db, context.tenantId, context.userId,
+      ['create', 'update'].map((action) => ({ resource: 'billing', action })),
+    );
 
     setupCommonMocks({
       tenantId: context.tenantId,

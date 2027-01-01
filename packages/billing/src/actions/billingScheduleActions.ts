@@ -13,6 +13,8 @@ import {
 } from '../lib/billing/billingCycleAnchors';
 import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
+import { MspPermissionError } from '@alga-psa/authorization/rbac';
+import { updateAuthorizedClientBillingSchedule } from '@alga-psa/shared/billingClients/clientBillingMutations';
 import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
 import {
   actionError,
@@ -21,7 +23,6 @@ import {
   type ActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
 import {
-  applyClientCadenceChange,
   previewClientCadenceScheduleChange,
   type ClientCadenceChangePreview,
 } from '@alga-psa/shared/billingClients';
@@ -121,16 +122,14 @@ export const updateClientBillingSchedule = withAuth(async (
   { tenant },
   input: UpdateClientBillingScheduleInput
 ): Promise<{ success: true } | BillingScheduleActionError> => {
-  if (!await hasPermission(user as any, 'billing', 'update')) {
-    return permissionError('Permission denied: billing update required', 'msp/billing:errors.permissions.billingUpdate');
-  }
   const { knex } = await createTenantKnex();
 
   try {
     await withTransaction(knex, async (trx: Knex.Transaction) => {
-      await applyClientCadenceChange(trx, tenant, input);
+      await updateAuthorizedClientBillingSchedule(trx, tenant, user, input);
     });
   } catch (error) {
+    if (error instanceof MspPermissionError) return permissionError(error.message);
     if (error instanceof Error && /client.*not found/i.test(error.message)) {
       return actionError('Client not found. It may have been updated or deleted. Please refresh and try again.', 'msp/billing:errors.client.notFoundRefresh');
     }

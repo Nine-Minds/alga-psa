@@ -79,6 +79,7 @@ interface EnhancedPlanService extends IContractLineService {
 }
 
 const GenericPlanServicesList: React.FC<GenericPlanServicesListProps> = ({ contractLineId, onServicesChanged, disableEditing = false, currencyCode, isTemplate = false }) => {
+  const mode = isTemplate ? 'template' : 'auto';
   const { t } = useTranslation('msp/contract-lines');
   const { t: tCatalog } = useTranslation('msp/service-catalog');
   const { t: tContracts } = useTranslation('msp/contracts');
@@ -128,9 +129,9 @@ const GenericPlanServicesList: React.FC<GenericPlanServicesListProps> = ({ contr
     try {
       // Fetch plan details, services, and configurations
       const [planDetails, servicesResponse, servicesWithConfigurations] = await Promise.all([
-        getContractLineById(contractLineId), // Fetch the plan details
+        getContractLineById(contractLineId, mode), // Fetch the plan details
         getServices(1, 999, { item_kind: 'any' }),
-        getContractLineServicesWithConfigurations(contractLineId),
+        getContractLineServicesWithConfigurations(contractLineId, mode),
       ]);
       
       // Extract the services array from the paginated response
@@ -203,7 +204,7 @@ const GenericPlanServicesList: React.FC<GenericPlanServicesListProps> = ({ contr
     } finally {
       setIsLoading(false);
     }
-  }, [contractLineId, currencyCode, t]);
+  }, [contractLineId, currencyCode, mode, t]);
 
   useEffect(() => {
     fetchData();
@@ -253,16 +254,11 @@ const GenericPlanServicesList: React.FC<GenericPlanServicesListProps> = ({ contr
             rate = Math.round(parseFloat(customRates[serviceId]) * 100); // Convert to cents
           }
 
-          const result = isTemplate && planType === 'Fixed'
+          const result = isTemplate
             ? await addServiceToContractLine(contractLineId, serviceId, 1, rate, undefined, {
                 pricing_basis: serviceToAdd.item_kind === 'product' ? 'bundle' : pricingBases[serviceId] ?? 'bundle',
-              })
-            : await addServiceToContractLine(
-                contractLineId,
-                serviceId,
-                1, // Default quantity
-                rate
-              );
+              }, undefined, 'template')
+            : await addServiceToContractLine(contractLineId, serviceId, 1, rate);
           if (isReturnedActionError(result)) {
             setError(getErrorMessage(result));
             return;
@@ -286,7 +282,9 @@ const GenericPlanServicesList: React.FC<GenericPlanServicesListProps> = ({ contr
     if (!contractLineId) return;
 
     try {
-      const result = await removeServiceFromContractLine(contractLineId, serviceId);
+      const result = await removeServiceFromContractLine(
+        contractLineId, serviceId, ...(isTemplate ? ['template'] as const : []),
+      );
       if (isReturnedActionError(result)) {
         setError(getErrorMessage(result));
         return;

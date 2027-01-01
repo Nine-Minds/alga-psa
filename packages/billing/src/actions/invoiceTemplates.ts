@@ -2,6 +2,8 @@
 // TODO: Argument count issues with model methods
 'use server'
 
+import { setClientTemplate as setAuthorizedClientTemplate } from '@alga-psa/shared/billingClients/invoiceTemplates';
+
 import { tenantDb, withTransaction } from '@alga-psa/db';
 import { Knex } from 'knex';
 import { createTenantKnex } from '@alga-psa/db';
@@ -278,22 +280,9 @@ export const setClientTemplate = withAuth(async (
     clientId: string,
     templateId: string | null
 ): Promise<void | InvoiceTemplateActionError> => {
-    if (!await hasPermission(user, 'billing', 'update')) {
-        return permissionError('Permission denied: billing update required', 'msp/billing:errors.permissions.billingUpdate');
-    }
-
     const { knex } = await createTenantKnex();
     try {
-    const updated = await withTransaction(knex, async (trx: Knex.Transaction) => {
-      return tenantDb(trx, tenant).table('clients')
-          .where({
-              client_id: clientId
-          })
-          .update({ invoice_template_id: templateId });
-    });
-    if (updated === 0) {
-        return actionError('Client not found. It may have been updated or deleted. Please refresh and try again.', 'msp/billing:errors.client.notFoundRefresh');
-    }
+        await withTransaction(knex, (trx) => setAuthorizedClientTemplate(trx, tenant, user, clientId, templateId));
     } catch (error) {
         const expected = invoiceTemplateActionErrorFrom(error);
         if (expected) return expected;

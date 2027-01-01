@@ -152,7 +152,7 @@ describeDb('co-managed seat shared projects on real Postgres', { shuffle: false 
     await db('projects').insert({
       tenant, project_id: projectId, project_name: name, client_id: clientId, status: projectStatus,
       wbs_code: `W-${projectId.slice(0, 4)}`, project_number: `P-${projectId.slice(0, 6)}`, is_inactive: false,
-      budgeted_hours: BUDGET_MINUTES, billing_profile_id: profileId, service_id: serviceId,
+      budgeted_hours: BUDGET_MINUTES, billing_profile_id: clientId === ownClient ? profileId : null, service_id: serviceId,
     });
     await db('project_status_mappings').insert([
       { tenant, project_status_mapping_id: todo, project_id: projectId, status_id: taskStatus, display_order: 1, is_visible: true, is_standard: false },

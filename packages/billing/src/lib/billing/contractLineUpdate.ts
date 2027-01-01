@@ -17,6 +17,7 @@ import {
 } from '@alga-psa/shared/billingClients/bundledServiceRateError';
 import { ContractLineTimingNotAllowedError } from '@shared/billingClients/contractLineTimingRule';
 import { isClientCadenceFrequencyNotAllowedError } from '@shared/billingClients/clientCadenceFrequencyRule';
+import { lockMembershipTarget, type MembershipTargetMode } from './contractLineMembershipTarget';
 import { getContractLineBillingCycle } from '@shared/billingClients/clientCadenceLineFrequency';
 import {
     describeContractLineDeactivationRefusal,
@@ -26,7 +27,6 @@ import {
     retireContractLineServicePeriods,
     retirePeriodsOfInactiveLine,
 } from '@shared/billingClients/contractLineBillingRetirement';
-import { lockTenantBilling } from './billingMutationLock';
 import { FixedMemberRatePairError } from '@shared/billingClients/fixedMemberRate';
 import ContractLine from '../../models/contractLine';
 import { updateContractTemplateLineInTransaction } from '../../repositories/contractTemplateLineRepository';
@@ -208,19 +208,14 @@ export async function updateContractLineInTransaction(
     tenant: string,
     planId: string,
     updateData: Partial<IContractLine>,
-    mode: 'auto' | 'live' = 'auto',
+    mode: MembershipTargetMode = 'auto',
 ): Promise<ContractLineUpdateOutcome> {
-    // Template lines live in contract_template_lines, not contract_lines. Without this
-    // branch the live lookup below reports the template line as not found and any
-    // line-level edit (timing, cadence, rounding) is lost.
-    const existingTemplateLine = mode === 'auto' && await tenantDb(trx, tenant).table('contract_template_lines')
-        .where({ template_line_id: planId })
-        .first('template_id', 'template_line_id');
-    if (existingTemplateLine) {
+    const target = await lockMembershipTarget(trx, tenant, planId, mode);
+    if (target.kind === 'template') {
         const result = await updateContractTemplateLineInTransaction(
             trx,
             tenant,
-            String(existingTemplateLine.template_id),
+            target.line.template_id,
             planId,
             {
                 contract_line_name: updateData.contract_line_name,
@@ -263,10 +258,6 @@ export async function updateContractLineInTransaction(
         return { line: templateLine, updatedFields: result.updatedFields, isTemplate: true, presentationOnly: false };
     }
 
-    // Match membership writes before taking a tuple lock or firing the PostgreSQL trigger.
-    await lockTenantBilling(trx, tenant);
-    await tenantDb(trx, tenant).table('contract_lines')
-        .where('contract_line_id', planId).forUpdate().first('contract_line_id');
     const existingPlan = await ContractLine.findById(trx, planId);
     if (!existingPlan) {
         // Handle case where plan is not found before update attempt

@@ -13,8 +13,10 @@ import {
   replaceInvoiceCopyRecipients,
   type InvoiceCopyRecipientInput,
 } from '@alga-psa/shared/billingClients/invoiceCopyRecipients';
+import { requireBillingClient } from '@alga-psa/shared/billingClients/billingClientAuthorization';
+import { setClientTemplate } from '@alga-psa/shared/billingClients/invoiceTemplates';
 import { copyRecipientErrorFrom } from '../lib/invoiceCopyRecipientErrors';
-import { CLIENT_BILLING_PERMISSION, canReadClientBilling, canWriteClientBilling, partitionClientBillingWrite, omitClientBillingColumns, projectClientForSubject, projectClientsForSubject } from '@alga-psa/auth/lib/clientBillingProjection';
+import { CLIENT_BILLING_PERMISSION, canReadClientBilling, partitionClientBillingWrite, omitClientBillingColumns, projectClientForSubject, projectClientsForSubject } from '@alga-psa/auth/lib/clientBillingProjection';
 import { trackContactUpdates } from '@alga-psa/shared/lib/contacts/contactEvents';
 import { deactivateClientScopedChecklistTemplates } from '@alga-psa/shared/lib/ticketChecklists';
 import { deactivateClientScopedTicketTemplates } from '@alga-psa/shared/lib/ticketTemplates';
@@ -111,6 +113,9 @@ function updateClientExpectedErrorFrom(error: unknown, clientName?: string | nul
     return actionError(error.message);
   }
   if (error instanceof Error) {
+    if (error.message === 'TEMPLATE_NOT_FOUND') {
+      return actionError('Invoice template not found. It may have been updated or deleted. Please refresh and try again.', 'msp/invoicing:errors.template.notFoundRefresh');
+    }
     if (error.message.includes('Permission denied')) {
       return permissionError(error.message);
     }
@@ -368,15 +373,13 @@ export const updateClient = withAuth(async (
 
       // Values equal to the stored ones are not changes, so a full-record round-trip still saves.
       // Refuse the whole save rather than dropping fields.
-      const { changedBillingFields } = partitionClientBillingWrite(
+      const { changedBillingFields, nonBillingUpdate } = partitionClientBillingWrite(
         permittedUpdateData as Record<string, unknown>,
         currentClient
       );
-      if (
-        (changedBillingFields.length > 0 || invoiceCopyRecipients !== undefined) &&
-        !(await canWriteClientBilling(user, trx))
-      ) {
-        throw new Error('Permission denied: Cannot update client billing settings. Please contact your administrator if you need additional access.');
+      if (changedBillingFields.length > 0 || invoiceCopyRecipients !== undefined) {
+        await lockTenantBilling(trx, tenant);
+        await requireBillingClient(trx, tenant, user, clientId, 'billing', 'update', false);
       }
 
       // Preserve partial property updates and only synchronize website copies
@@ -393,7 +396,10 @@ export const updateClient = withAuth(async (
       // keys that exist on the stored row are real columns; anything else would
       // fail the UPDATE (alga-2026-0002617).
       const clientColumns = new Set(Object.keys(currentClient));
+      // Never replay unchanged billing values from a full-record save. The template has its own writer.
+      const writableFields = new Set<string>([...Object.keys(nonBillingUpdate), ...changedBillingFields]);
       Object.entries(permittedUpdateData).forEach(([key, value]) => {
+        if (!writableFields.has(key) || key === 'invoice_template_id') return;
         // Exclude properties, url, tax_region, account_manager_id, logoUrl (computed field), location fields, and partition keys (tenant, client_id)
         const excludedFields = ['properties', 'url', 'tax_region', 'account_manager_id', 'logoUrl', 'logoWideUrl', 'tenant', 'client_id', 'phone', 'email', 'address', 'location_email', 'location_phone', 'location_phone_extension', 'location_country_code', 'location_address', 'address_line1', 'address_line2', 'city', 'state_province', 'postal_code', 'country_name'];
         if (!excludedFields.includes(key) && clientColumns.has(key)) {
@@ -444,6 +450,10 @@ export const updateClient = withAuth(async (
         });
       }
 
+      if (changedBillingFields.includes('invoice_template_id')) {
+        await setClientTemplate(trx, tenant, user, clientId, permittedUpdateData.invoice_template_id ?? null);
+      }
+
       const [updatedClient] = await tenantScopedTable(trx, 'clients', tenant)
         .where({ client_id: clientId })
         .update(updateObject)
@@ -454,10 +464,6 @@ export const updateClient = withAuth(async (
       }
 
       if (invoiceCopyRecipients !== undefined) {
-        const scope = await createClientScopeContext(trx, tenant, user as IUserWithRoles);
-        if (!(await scope.permits('client', clientId))) {
-          throw new InvoiceCopyRecipientError('client_not_found', 'Client not found.');
-        }
         await replaceInvoiceCopyRecipients(trx, tenant, {
           clientId,
           rows: invoiceCopyRecipients,

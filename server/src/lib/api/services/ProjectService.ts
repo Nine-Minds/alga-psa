@@ -1,3 +1,4 @@
+import { BillingProfileOwnershipError } from '@alga-psa/shared/billingClients/billingProfileOwnership';
 import { associateCopiedTaskDescriptionImages, TaskDescriptionImageError } from '@shared/lib/taskDescriptionUploadSession';
 import { resolveMeetingDocumentBrowserActor } from '@alga-psa/auth/lib/meetingDocumentActor';
 import { hasApiContextPermission } from '../middleware/apiContextPermission';
@@ -139,6 +140,13 @@ async function withRestTaskErrors<T>(write: () => Promise<T>): Promise<T> {
     }
     throw error;
   }
+}
+
+function throwProjectBillingProfileError(error: unknown): never {
+  if (error instanceof BillingProfileOwnershipError) {
+    throw new ValidationError('Validation failed', [{ path: ['billing_profile_id'], message: error.message }]);
+  }
+  throw error;
 }
 
 export class ProjectService extends BaseService<IProject> {
@@ -375,7 +383,7 @@ export class ProjectService extends BaseService<IProject> {
       };
 
       const [project] = await db.table(this.tableName)
-        .insert(await projectInsertWithCompletion(trx, context.tenant, projectData))
+        .insert(await projectInsertWithCompletion(trx, context.tenant, projectData).catch(throwProjectBillingProfileError))
         .returning('*');
       // Runs in this transaction so a project is never persisted without the
       // task-status mappings its board depends on.
@@ -457,7 +465,7 @@ export class ProjectService extends BaseService<IProject> {
   
         const [project] = await db.table(this.tableName)
           .where({ [this.primaryKey]: id })
-          .update(await projectUpdateWithCompletion(trx, context.tenant, id, updateData))
+          .update(await projectUpdateWithCompletion(trx, context.tenant, id, updateData).catch(throwProjectBillingProfileError))
           .returning('*');
   
         if (!project) {

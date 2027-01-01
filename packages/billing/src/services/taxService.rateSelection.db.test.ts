@@ -3,12 +3,23 @@ import knex, { type Knex } from 'knex';
 import { randomUUID } from 'node:crypto';
 
 const context = vi.hoisted(() => ({ tenant: '', db: undefined as Knex.Transaction | undefined }));
+vi.mock('@alga-psa/db/models/user', () => ({
+  default: {
+    getUserRolesWithPermissions: async () => [{
+      msp: true, client: false,
+      permissions: (['tax_configuration:create', 'tax_configuration:update']).map((grant) => {
+        const [resource, action] = grant.split(':');
+        return { resource, action, msp: true, client: false };
+      }),
+    }],
+  },
+}));
 vi.mock('@alga-psa/db', async importOriginal => ({
   ...await importOriginal<typeof import('@alga-psa/db')>(),
   createTenantKnex: async () => ({ knex: context.db, tenant: context.tenant }),
 }));
 vi.mock('@alga-psa/auth', () => ({
-  withAuth: (fn: (...args: any[]) => unknown) => (...args: unknown[]) => fn({ user_id: 'tax-fixture' }, { tenant: context.tenant }, ...args),
+  withAuth: (fn: (...args: any[]) => unknown) => (...args: unknown[]) => fn({ user_id: 'tax-fixture', tenant: context.tenant, user_type: 'internal' }, { tenant: context.tenant }, ...args),
 }));
 vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: async () => true }));
 vi.mock('@shared/services/productAccessGuard', () => ({

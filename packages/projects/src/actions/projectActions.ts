@@ -141,6 +141,7 @@ const PROJECT_LIST_SEARCH_TSQUERY_UNSAFE_RE = /[^\p{L}\p{N}\s]+/gu;
 const PROJECT_LIST_SEARCH_TYPES = PROJECT_SEARCH_INDEX_TYPES;
 
 const EXPECTED_PROJECT_ACTION_ERROR_PREFIXES = [
+    'Invalid billing profile:',
     'No projects available with valid phases',
     'No projects found',
     'Phase not found',
@@ -1799,6 +1800,11 @@ export const createProject = withAuth(async (
                 client_id: validatedData.client_id,
                 assigned_to: validatedData.assigned_to,
             });
+
+            if (validatedData.billing_profile_id) {
+                const surface = await resolveResourceSurface(trx, { tenant, user, resourceType: 'project' });
+                assertProjectFieldsWritable(surface.closedFields, ['billing_profile_id']);
+            }
 
             const newProject = await ProjectModel.create(trx, tenant, {
                 ...projectDataWithStatus,

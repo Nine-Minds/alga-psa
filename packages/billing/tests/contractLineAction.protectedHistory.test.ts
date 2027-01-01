@@ -9,6 +9,14 @@ const state = vi.hoisted(() => ({
 
 vi.mock('@alga-psa/auth', () => ({ withAuth: (fn: any) => fn }));
 vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: vi.fn(async () => true) }));
+vi.mock('@alga-psa/db/models/user', () => ({
+  default: {
+    getUserRolesWithPermissions: async () => [{
+      msp: true, client: false,
+      permissions: [{ resource: 'billing', action: 'update', msp: true, client: false }],
+    }],
+  },
+}));
 vi.mock('@alga-psa/db', () => {
   const builder = (table: string): any => {
     const q: any = {
@@ -32,6 +40,7 @@ vi.mock('@alga-psa/db', () => {
   const db: any = { table: (name: string) => builder(name), tenantJoin: vi.fn() };
   const knex: any = { fn: { now: () => new Date('2026-06-01T00:00:00.000Z') } };
   return {
+    runWithTenant: async (_tenant: string, callback: () => unknown) => callback(),
     createTenantKnex: vi.fn(async () => ({ knex, tenant: 'tenant-1' })),
     tenantDb: vi.fn(() => db),
     withTransaction: vi.fn(async (_knex: unknown, callback: (trx: any) => unknown) => callback(knex)),
@@ -55,7 +64,7 @@ vi.mock('@alga-psa/core/server', () => ({ deleteEntityWithValidation: vi.fn() })
 import { updateContractLine } from '../src/actions/contractLineAction';
 
 const invoke = updateContractLine as any;
-const user = { user_id: 'user-1' };
+const user = { user_id: 'user-1', tenant: 'tenant-1', user_type: 'internal' };
 const ctx = { tenant: 'tenant-1' };
 const claimedPeriod = {
   lifecycle_state: 'locked', start: new Date('2026-06-01T00:00:00.000Z'), end: new Date('2026-07-01T00:00:00.000Z'),

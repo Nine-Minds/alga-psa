@@ -24,35 +24,47 @@ vi.mock('@alga-psa/db', async (importOriginal) => {
   };
 });
 
+const mockUser = () => ({
+  user_id: '00000000-0000-0000-0000-0000000000aa',
+  tenant: mockState.tenantId,
+  user_type: 'internal',
+});
+
 function authModuleMock() {
   return {
     withAuth: (action: (...a: any[]) => any) => async (...args: any[]) =>
       action(
-        { user_id: '00000000-0000-0000-0000-0000000000aa', tenant: mockState.tenantId },
+        mockUser(),
         { tenant: mockState.tenantId },
         ...args,
       ),
     withOptionalAuth: (action: (...a: any[]) => any) => async (...args: any[]) =>
       action(
-        { user_id: '00000000-0000-0000-0000-0000000000aa', tenant: mockState.tenantId },
+        mockUser(),
         { tenant: mockState.tenantId },
         ...args,
       ),
     withAuthCheck: (action: (...a: any[]) => any) => async (...args: any[]) =>
-      action({ user_id: '00000000-0000-0000-0000-0000000000aa', tenant: mockState.tenantId }, ...args),
-    getCurrentUser: async () => ({
-      user_id: '00000000-0000-0000-0000-0000000000aa',
-      tenant: mockState.tenantId,
-    }),
+      action(mockUser(), ...args),
+    getCurrentUser: async () => mockUser(),
   };
 }
 
-const permissionState = vi.hoisted(() => ({ allowed: true }));
+const permissionState = vi.hoisted(() => ({ allowed: true, canUpdateServices: true }));
 
 vi.mock('@alga-psa/auth', () => authModuleMock());
 vi.mock('@alga-psa/auth/withAuth', () => authModuleMock());
 vi.mock('@alga-psa/auth/rbac', () => ({
-  hasPermission: async () => permissionState.allowed,
+  hasPermission: async (_user: unknown, resource: string, action: string) =>
+    permissionState.allowed && (resource !== 'service' || action !== 'update' || permissionState.canUpdateServices),
+}));
+vi.mock('@alga-psa/db/models/user', () => ({
+  default: {
+    getUserRolesWithPermissions: async () => permissionState.allowed ? [{
+      msp: true,
+      permissions: ['create', 'update', 'delete'].map((action) => ({ resource: 'tax_configuration', action, msp: true })),
+    }] : [],
+  },
 }));
 vi.mock('@shared/services/productAccessGuard', () => ({
   assertPsaOnlyTenantAccess: async () => undefined,
@@ -496,6 +508,16 @@ describe('tenant default tax rate assignment', () => {
       expect(previewIds).toEqual(expect.arrayContaining([nullService, nullProduct]));
       expect(previewIds).not.toContain(assigned);
       expect(previewIds).not.toContain(foreign);
+
+      permissionState.canUpdateServices = false;
+      try {
+        expect(await applyCatalogTaxRateBackfill([nullService], configured))
+          .toMatchObject({ permissionError: 'Permission denied: Cannot update services/products' });
+        expect(await table(tenantA, 'service_catalog').where({ service_id: nullService }).first('tax_rate_id'))
+          .toEqual({ tax_rate_id: null });
+      } finally {
+        permissionState.canUpdateServices = true;
+      }
 
       const first = await applyCatalogTaxRateBackfill([nullService, foreign, assigned], configured);
       expect(first).toMatchObject({ changed: 1, skipped: 2 });

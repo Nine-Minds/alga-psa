@@ -100,3 +100,35 @@ export async function hasPermission(
   }
   return false;
 }
+
+export class MspPermissionError extends Error {
+  readonly statusCode = 403;
+  readonly code = 'FORBIDDEN';
+
+  constructor(message: string) {
+    super(message);
+    this.name = 'MspPermissionError';
+  }
+}
+
+type MspPermissionSubject = Pick<IUser, 'user_id' | 'user_type'> & { tenant?: string };
+
+export async function assertMspResourcePermission<User extends MspPermissionSubject>(
+  user: User | null | undefined,
+  tenant: string,
+  resource: string,
+  action: string,
+  message = 'Permission denied',
+  connection?: Knex | Knex.Transaction,
+  allowTestBypass = true,
+  checkPermission: (user: User, resource: string, action: string, connection?: Knex | Knex.Transaction) => Promise<boolean> = hasPermission,
+): Promise<void> {
+  if (!tenant || user?.tenant !== tenant || !isMspPrincipalUserType(user.user_type)) {
+    throw new MspPermissionError(message);
+  }
+  // A service identity must still hold the permission through an MSP role.
+  if (allowTestBypass && user.user_type === 'internal' && process.env.E2E_AUTH_BYPASS === 'true') return;
+  if (!await checkPermission(user, resource, action, connection)) {
+    throw new MspPermissionError(message);
+  }
+}

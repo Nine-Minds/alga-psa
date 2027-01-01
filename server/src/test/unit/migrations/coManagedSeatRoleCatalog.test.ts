@@ -41,6 +41,7 @@ const RESOURCE_CATEGORIES: Record<string, 'operational' | 'sales' | 'billing' | 
 
   algapay: 'billing', billing: 'billing', 'billing.recurring_service_periods': 'billing', billing_profile_report: 'billing',
   billing_settings: 'billing', credit: 'billing', invoice: 'billing', service: 'billing', tax: 'billing',
+  tax_configuration: 'billing',
 
   accounting_integrations: 'accounting', financial: 'accounting', purchase_order: 'accounting',
   vendor: 'accounting', vendor_bill: 'accounting',

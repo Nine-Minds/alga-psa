@@ -5,6 +5,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { createTestDbConnection } from '../../../test-utils/dbConfig';
 import { setupCommonMocks } from '../../../test-utils/testMocks';
 import {
+  createBillingPermissionTestUser,
   createSeatCatalog,
   createSeatClient,
   ensureFixtureTenant,
@@ -20,6 +21,7 @@ import { isActionMessageError } from '@alga-psa/ui/lib/errorHandling';
 
 let db: Knex;
 let tenantId: string;
+let userId: string;
 let createClientContractFromWizard: typeof import('@alga-psa/billing/actions/contractWizardActions').createClientContractFromWizard;
 let getContractLineEditVersion: typeof import('@alga-psa/billing/actions/contractLineSaveAction').getContractLineEditVersion;
 let saveContractLineEdit: typeof import('@alga-psa/billing/actions/contractLineSaveAction').saveContractLineEdit;
@@ -47,7 +49,6 @@ vi.mock('@alga-psa/db', async () => {
       (knexOrTrx as Knex).transaction((trx) => callback(trx)),
     ),
     requireTenantId: vi.fn(async () => tenantId),
-    runWithTenant: vi.fn(async (_tenant: string, fn: () => Promise<any>) => fn()),
   };
 });
 
@@ -60,7 +61,7 @@ vi.mock('@alga-psa/auth/withAuth', () => ({
   withAuth: (action: (...args: any[]) => Promise<unknown>) =>
     (...args: any[]) =>
       action(
-        { user_id: 'per-seat-test-user', tenant: tenantId, user_type: 'internal', roles: [{ role_name: 'Admin' }] } as any,
+        { user_id: userId, tenant: tenantId, user_type: 'internal', roles: [{ role_name: 'Admin' }] } as any,
         { tenant: tenantId },
         ...args,
       ),
@@ -148,7 +149,8 @@ describe('Repeat contract-line saves: unchanged recurring-unit no-op & readable 
     db = await createTestDbConnection();
     await db.migrate.latest();
     tenantId = await ensureFixtureTenant(db);
-    setupCommonMocks({ tenantId, userId: 'per-seat-test-user', permissionCheck: () => true });
+    userId = await createBillingPermissionTestUser(db, tenantId);
+    setupCommonMocks({ tenantId, userId, permissionCheck: () => true });
     ({ createClientContractFromWizard } = await import('@alga-psa/billing/actions/contractWizardActions'));
     ({ getContractLineEditVersion, saveContractLineEdit } = await import('@alga-psa/billing/actions/contractLineSaveAction'));
     ({ updateConfiguration } = await import('@alga-psa/billing/actions/contractLineServiceConfigurationActions'));

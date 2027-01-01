@@ -5,9 +5,11 @@ const hoisted = vi.hoisted(() => ({
   hasPermissionMock: vi.fn(async () => true),
 }));
 
+vi.mock('@alga-psa/db', async (original) => ({ ...await original<object>(), getTenantContext: () => 'tenant-1' }));
+
 vi.mock('@alga-psa/auth', () => ({
   withAuth: (fn: any) => (...args: any[]) =>
-    fn({ user_id: 'user-1', user_type: 'internal' }, { tenant: 'tenant-1' }, ...args),
+    fn({ user_id: 'user-1', user_type: 'internal', tenant: 'tenant-1' }, { tenant: 'tenant-1' }, ...args),
   hasPermission: hoisted.hasPermissionMock,
 }));
 

@@ -8,10 +8,19 @@ import { runWithTenant } from '@alga-psa/db';
 const authState = vi.hoisted(() => ({ tenant: '' }));
 vi.mock('@alga-psa/auth', () => ({
   withAuth: (action: (...args: any[]) => any) => (...args: any[]) => action(
-    { user_id: 'protected-history-test-user' }, { tenant: authState.tenant }, ...args,
+    { user_id: 'protected-history-test-user', tenant: authState.tenant, user_type: 'internal' },
+    { tenant: authState.tenant }, ...args,
   ),
 }));
 vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: vi.fn(async () => true) }));
+vi.mock('@alga-psa/db/models/user', () => ({
+  default: {
+    getUserRolesWithPermissions: async () => [{
+      msp: true, client: false,
+      permissions: [{ resource: 'billing', action: 'update', msp: true, client: false }],
+    }],
+  },
+}));
 
 import { hasContractLineProtectedHistory, updateContractLine } from '@alga-psa/billing/actions/contractLineAction';
 import { hardDeleteInvoice } from '@alga-psa/billing/actions/invoiceModification';

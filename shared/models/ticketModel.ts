@@ -1,3 +1,4 @@
+import { assertOwnedActiveBillingProfile, prepareBillingProfilePatch } from '../billingClients/billingProfileOwnership';
 import { historicalTimestamp } from '../lib/tickets/historicalTimestamp';
 import { validateHistoricalDates, validateHistoricalStatus } from '../lib/tickets/historicalTicket';
 import { prepareTicketResourceReassignment } from '@alga-psa/db/reassignTicketResources';
@@ -1097,30 +1098,18 @@ export class TicketModel {
     tenant: string,
     trx: Knex.Transaction,
   ): Promise<string | null> {
-    if (!input.client_id) return null;
-    const db = tenantDb(trx, tenant);
-
     if (input.billing_profile_id) {
-      const profile = await db
-        .table('client_billing_profiles')
-        .where({ billing_profile_id: input.billing_profile_id })
-        .first('client_id', 'is_active');
-      if (!profile || profile.client_id !== input.client_id) {
-        throw new Error('Validation failed: billing profile does not belong to this client');
-      }
-      if (!profile.is_active) {
-        throw new Error('Validation failed: billing profile is archived');
-      }
+      await assertOwnedActiveBillingProfile(trx, tenant, input.client_id, input.billing_profile_id);
       return input.billing_profile_id;
     }
 
-    if (input.location_id) {
-      const location = await db
-        .table('client_locations')
-        .where({ location_id: input.location_id })
+    if (input.client_id && input.location_id) {
+      const location = await tenantDb(trx, tenant).table('client_locations')
+        .where({ location_id: input.location_id, client_id: input.client_id })
         .first('default_billing_profile_id');
       if (location?.default_billing_profile_id) {
-        return location.default_billing_profile_id as string;
+        await assertOwnedActiveBillingProfile(trx, tenant, input.client_id, location.default_billing_profile_id);
+        return location.default_billing_profile_id;
       }
     }
 
@@ -1592,6 +1581,7 @@ export class TicketModel {
     await assertImplicitTeamAssignmentUnlocked(trx, tenant, currentTicket, nextTeamId);
     const updateData = cleanNullableFields({ ...validatedData });
     delete updateData.assigned_team_id;
+    await prepareBillingProfilePatch(trx, tenant, currentTicket, updateData);
     const effectiveBoardId = updateData.board_id || currentTicket.board_id;
     const isBoardChange =
       'board_id' in updateData &&

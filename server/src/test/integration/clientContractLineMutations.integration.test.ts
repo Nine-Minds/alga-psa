@@ -21,7 +21,7 @@ vi.mock('@alga-psa/db', async (importOriginal) => ({
 vi.mock('@alga-psa/auth', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@alga-psa/auth')>()),
   withAuth: (action: (...args: any[]) => unknown) => (...args: unknown[]) =>
-    action({ user_id: 'user-1', user_type: 'internal' }, { tenant: fx.tenant }, ...args),
+    action({ user_id: 'user-1', tenant: fx.tenant, user_type: 'internal' }, { tenant: fx.tenant }, ...args),
   hasPermission: async (_user: unknown, resource: string, action: string) => !access.denied.has(`${resource}:${action}`),
 }));
 vi.mock('@alga-psa/authorization/clientScopeAuthorization', () => ({

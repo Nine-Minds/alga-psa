@@ -1,9 +1,10 @@
 'use server';
 
 import { Knex } from 'knex';
-import { createTenantKnex, tenantDb } from '@alga-psa/db';
-import type { IClientContractLine, IUser } from '@alga-psa/types';
+import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
+import type { IClientContractLine, IUserWithRoles } from '@alga-psa/types';
 import { assertCommercialReadPermission } from '@alga-psa/auth/lib/commercialAccess';
+import { scopedBillingClientQuery } from '@alga-psa/shared/billingClients/billingClientAuthorization';
 import { formatISO } from 'date-fns';
 import {
   resolveDeterministicContractLineSelection,
@@ -362,15 +363,20 @@ export interface EligibleContractLineForUI {
  */
 // LEVERAGE: pattern eligible-contract-lines-for-ui — three near-identical copies of this lookup (packages/billing/src/lib, packages/scheduling/src/lib, server/src/lib/utils); the guard is shared (@alga-psa/auth/lib/commercialAccess), the body is not. A package-direction-safe shared implementation would remove two.
 export async function getEligibleContractLinesForUI(
-  user: IUser,
+  user: IUserWithRoles,
   knex: Knex,
   tenant: string,
   clientId: string,
   serviceId: string,
   effectiveDate?: string | Date
 ): Promise<EligibleContractLineForUI[]> {
-  await assertCommercialReadPermission(user, knex);
-  const contractLines = await getEligibleContractLines(knex, tenant, clientId, serviceId, effectiveDate);
+  const contractLines = await withTransaction(knex, async (trx) => {
+    if (user.tenant !== tenant) throw new Error('Permission denied: client billing is outside your tenant');
+    await assertCommercialReadPermission(user, trx);
+    const { row } = await scopedBillingClientQuery(trx, tenant, user, clientId, 'read');
+    if (!await row.first('client_id')) throw new Error('Permission denied: you do not have access to this client’s billing.');
+    return getEligibleContractLines(trx, tenant, clientId, serviceId, effectiveDate);
+  });
 
   // Transform to the structure expected by the UI, including dates
   return contractLines.map(contractLine => {

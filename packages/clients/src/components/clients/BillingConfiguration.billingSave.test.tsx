@@ -19,10 +19,6 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock('react-hot-toast', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
-vi.mock('@alga-psa/auth/actions', () => ({
-  checkCurrentUserPermission: vi.fn(async (resource: string, action: string) =>
-    resource === 'billing' && action === 'update' && mocks.canUpdateBilling),
-}));
 
 vi.mock('@alga-psa/clients/actions', () => ({
   getClientBillingSetupBundle: vi.fn().mockResolvedValue({
@@ -36,6 +32,7 @@ vi.mock('@alga-psa/clients/actions', () => ({
 }));
 vi.mock('./loadInvoiceCopyGroups', () => ({ loadInvoiceCopyGroups: vi.fn().mockResolvedValue([]) }));
 vi.mock('../../lib/billingHelpers', () => ({
+  getClientBillingWritePermissions: vi.fn(async () => ({ canUpdateBilling: mocks.canUpdateBilling, canUpdateClient: true })),
   getTaxRatesAsync: vi.fn().mockResolvedValue([]),
   getInvoiceTemplatesAsync: vi.fn().mockResolvedValue([]),
   getDefaultTemplateAsync: vi.fn().mockResolvedValue(null),

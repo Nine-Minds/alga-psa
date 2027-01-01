@@ -1253,23 +1253,38 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
     }
   };
 
+  const handleInvoiceTemplateSaved = useCallback((clientId: string, templateId: string | null) => {
+    const savedClient = savedClientRef.current;
+    if (savedClient.client_id !== clientId) return;
+
+    const invoice_template_id = templateId ?? undefined;
+    savedClientRef.current = { ...savedClient, invoice_template_id };
+    setEditedClient((current) => current.client_id === clientId
+      ? { ...current, invoice_template_id }
+      : current);
+  }, []);
+
   const handleBillingConfigSave = useCallback(async (
     updatedBillingConfig: Partial<IClient>,
     options?: Parameters<typeof updateClient>[2],
   ) => {
     try {
-      const updatedClient = await updateClient(client.client_id, updatedBillingConfig, options);
+      const updatedClient = await (options
+        ? updateClient(client.client_id, updatedBillingConfig, options)
+        : updateClient(client.client_id, updatedBillingConfig));
       if (isClientActionError(updatedClient)) {
         throw updatedClient;
       }
 
-      setEditedClient(prevClient => {
-        const newClient = { ...prevClient };
-        Object.keys(updatedBillingConfig).forEach(key => {
-          (newClient as any)[key] = (updatedClient as any)[key];
-        });
-        return newClient;
-      });
+      const savedFields = Object.fromEntries(
+        Object.keys(updatedBillingConfig).map((key) => [key, updatedClient[key as keyof IClient]])
+      );
+      if (savedClientRef.current.client_id === client.client_id) {
+        savedClientRef.current = { ...savedClientRef.current, ...savedFields };
+      }
+      setEditedClient((current) => current.client_id === client.client_id
+        ? { ...current, ...savedFields }
+        : current);
     } catch (error) {
       console.error('Error updating client:', error);
       throw error;
@@ -1793,6 +1808,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
             <BillingConfiguration
               client={editedClient}
               onSave={handleBillingConfigSave}
+              onInvoiceTemplateSaved={handleInvoiceTemplateSaved}
               contacts={contacts}
             />
           ) : (
@@ -1883,7 +1899,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
       content: (
         <div>
           <Suspense fallback={<div>{t('clientDetails.loadingTaxSettings', { defaultValue: 'Loading tax settings...' })}</div>}>
-            <TaxSettingsForm clientId={client.client_id} />
+            <TaxSettingsForm clientId={client.client_id} canUpdateClient={clientUpdatePermission.canUpdate} />
           </Suspense>
         </div>
       )
@@ -2106,6 +2122,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
     client.client_id,
     client.client_name,
     handleBillingConfigSave,
+    handleInvoiceTemplateSaved,
     contacts,
     contactsLoaded,
     requestDetailsData,

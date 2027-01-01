@@ -8,7 +8,7 @@ import {
   createBillingProfile,
   ensureDefaultBillingProfile,
 } from '../../../../test-utils/billingProfileTestHelpers';
-import { createDefaultTaxSettings } from '@alga-psa/shared/billingClients';
+import { initializeClientDefaultTax } from '@alga-psa/shared/billingClients';
 
 /**
  * Mitigation round — the shared `createDefaultTaxSettings` must key its
@@ -125,7 +125,7 @@ describe('mitigation — shared createDefaultTaxSettings keys the default billin
   it('writes client_tax_settings keyed to the default profile instead of throwing 23502', async () => {
     await resetTaxRows();
 
-    await expect(createDefaultTaxSettings(db, tenantId, clientId)).resolves.toMatchObject({
+    await expect(db.transaction((trx) => initializeClientDefaultTax(trx, tenantId, clientId))).resolves.toMatchObject({
       client_id: clientId,
       billing_profile_id: defaultProfileId,
     });
@@ -143,7 +143,7 @@ describe('mitigation — shared createDefaultTaxSettings keys the default billin
   }, HOOK_TIMEOUT);
 
   it('provisions the default profile for a client that has none yet', async () => {
-    await expect(createDefaultTaxSettings(db, tenantId, bareClientId)).resolves.toMatchObject({
+    await expect(db.transaction((trx) => initializeClientDefaultTax(trx, tenantId, bareClientId))).resolves.toMatchObject({
       client_id: bareClientId,
     });
 

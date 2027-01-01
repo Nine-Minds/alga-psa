@@ -414,6 +414,6 @@ describe('ContractTemplateDetail per-seat unit rate (template currency)', () => 
     expect(updateContractLineMock).toHaveBeenCalledWith('line-1', {
       invoice_line_subtitle: null,
       enable_proration: true,
-    });
+    }, 'template');
   });
 });

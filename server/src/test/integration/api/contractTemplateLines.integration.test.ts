@@ -2,7 +2,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { NextRequest } from 'next/server';
 import { v4 as uuidv4 } from 'uuid';
 
-import { BaseService } from '@alga-psa/db';
+import { BaseService, runWithTenant } from '@alga-psa/db';
 import { TestContext } from '../../../../test-utils/testContext';
 
 vi.mock('@/lib/api/middleware/withApiKeyRouteAuth', async () => {
@@ -269,11 +269,11 @@ describe('Contract template lines REST API, editor parity, and live contract-lin
     expect(Number(shadowRow.custom_rate)).toBe(10000);
 
     // Editor write path (updateContractLineInTransaction) writes to the same canonical tables
-    const editorOutcome = await context.db.transaction(async (trx) =>
-      updateContractLineInTransaction(trx, context.tenantId, templateLineId, {
+    const editorOutcome = await runWithTenant(context.tenantId, () =>
+      context.db.transaction((trx) => updateContractLineInTransaction(trx, context.tenantId, templateLineId, {
         enable_proration: false,
         custom_rate: 14000,
-      }),
+      }, 'template')),
     );
     expect(editorOutcome.isTemplate).toBe(true);
     expect(editorOutcome.line.enable_proration).toBe(false);

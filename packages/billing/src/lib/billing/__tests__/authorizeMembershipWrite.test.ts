@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 type Call = { tenant: string; table: string; where?: Record<string, unknown>; forUpdate: boolean };
 const calls: Call[] = [];
 let rows: Record<string, unknown> = {};
-const hasPermission = vi.fn();
+const check = vi.fn();
 
 vi.mock('../billingMutationLock', () => ({ lockTenantBilling: vi.fn() }));
 vi.mock('@alga-psa/db', () => ({
@@ -24,7 +24,15 @@ vi.mock('@alga-psa/db', () => ({
     },
   }),
 }));
-vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: (...args: unknown[]) => hasPermission(...args) }));
+vi.mock('@alga-psa/authorization/rbac', () => {
+  class MspPermissionError extends Error {}
+  return {
+    MspPermissionError,
+    assertMspResourcePermission: async (user: unknown, _tenant: string, resource: string, action: string, _message: string, trx: unknown) => {
+      if (!await check(user, resource, action, trx)) throw new MspPermissionError();
+    },
+  };
+});
 vi.mock('@alga-psa/shared/billingClients/templateAmounts', () => ({ deleteTemplateServicePrices: vi.fn() }));
 vi.mock('../../../services/contractLineServiceConfigurationService', () => ({ ContractLineServiceConfigurationService: class {} }));
 vi.mock('../../contractLineServiceConfigPolicy', () => ({ resolveContractLineServiceConfig: vi.fn() }));
@@ -39,12 +47,12 @@ const SERVICE = 'svc-1';
 const live = { contract_lines: { contract_line_id: LINE }, service_catalog: { service_name: 'Managed Backup' } };
 
 const allow = (...actions: string[]) =>
-  hasPermission.mockImplementation(async (_u: unknown, _r: string, action: string) => actions.includes(action));
+  check.mockImplementation(async (_u: unknown, _r: string, action: string) => actions.includes(action));
 
 beforeEach(() => {
   calls.length = 0;
   rows = {};
-  hasPermission.mockReset();
+  check.mockReset();
 });
 
 describe('authorizeMembershipWrite', () => {
@@ -53,14 +61,14 @@ describe('authorizeMembershipWrite', () => {
     allow('update');
     await expect(authorizeMembershipWrite(trx, 't1', user, LINE, SERVICE))
       .resolves.toEqual({ membershipExists: true, configurationExists: true });
-    expect(hasPermission).toHaveBeenCalledWith(user, 'billing', 'update', trx);
+    expect(check).toHaveBeenCalledWith(user, 'billing', 'update', trx);
   });
 
   it('requires billing:create when the membership row is missing', async () => {
     rows = { ...live };
     allow('update');
     await expect(authorizeMembershipWrite(trx, 't1', user, LINE, SERVICE)).rejects.toThrow(/billing:create/);
-    expect(hasPermission).toHaveBeenCalledWith(user, 'billing', 'create', trx);
+    expect(check).toHaveBeenCalledWith(user, 'billing', 'create', trx);
   });
 
   it('requires billing:create when only the configuration row is missing', async () => {
@@ -116,6 +124,6 @@ describe('authorizeMembershipWrite', () => {
 
   it('fails without a permission check when the line does not exist', async () => {
     await expect(authorizeMembershipWrite(trx, 't1', user, LINE, SERVICE)).rejects.toThrow(/not found/);
-    expect(hasPermission).not.toHaveBeenCalled();
+    expect(check).not.toHaveBeenCalled();
   });
 });

@@ -45,7 +45,7 @@ const makeBuilder = (table: string) => {
       };
     }
     if (table === 'contracts') {
-      return { is_system_managed_default: systemManagedContract };
+      return { is_system_managed_default: systemManagedContract, owner_client_id: null };
     }
     if (table === 'contract_line_services') return undefined;
     if (table === 'contract_line_service_configuration') return undefined;
@@ -62,7 +62,19 @@ trx.fn = { now: vi.fn(() => new Date('2026-07-15T00:00:00Z')) };
 
 vi.mock('../src/lib/billing/billingMutationLock', () => ({ lockTenantBilling: mocks.lockTenantBilling }));
 
+vi.mock('@alga-psa/db/models/user', () => ({
+  default: {
+    getUserRolesWithPermissions: async () => [{
+      msp: true, client: false,
+      permissions: (['billing:create', 'billing:delete']).map((grant) => {
+        const [resource, action] = grant.split(':');
+        return { resource, action, msp: true, client: false };
+      }),
+    }],
+  },
+}));
 vi.mock('@alga-psa/db', () => ({
+  runWithTenant: async (_tenant: string, callback: () => unknown) => callback(),
   createTenantKnex: (...args: unknown[]) => mocks.createTenantKnex(...args),
   tenantDb: (connection: any) => ({
     table: (table: string) => connection(table),
@@ -74,7 +86,7 @@ vi.mock('@alga-psa/auth', () => ({
   withAuth:
     (fn: any) =>
     (...args: unknown[]) =>
-      fn({ user_id: 'user-1' }, { tenant: 'tenant-1' }, ...args),
+      fn({ user_id: 'user-1', tenant: 'tenant-1', user_type: 'internal' }, { tenant: 'tenant-1' }, ...args),
 }));
 
 vi.mock('@alga-psa/auth/rbac', () => ({

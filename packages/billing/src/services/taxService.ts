@@ -1,3 +1,4 @@
+import { validateTaxRateDateRange as validateRateDates } from '@alga-psa/shared/billingClients/taxRates';
 import type {
   IClientTaxSettings,
   ITaxCalculationResult,
@@ -81,27 +82,7 @@ export class TaxService {
       throw new Error('Tenant context is required for tax rate validation');
     }
 
-    // Half-open intervals overlap when each starts before the other's end.
-    // A missing end is unbounded, so it must not become the proposed start.
-    const query = tenantDb(knex, tenant).table('tax_rates')
-      .where({
-        region_code: regionCode
-      })
-      .andWhere(function() {
-        this.whereNull('end_date').orWhere('end_date', '>', startDate);
-      });
-    if (endDate) query.andWhere('start_date', '<', endDate);
-
-    // Only add the excludeTaxRateId condition if it's provided
-    if (excludeTaxRateId) {
-      query.andWhereNot('tax_rate_id', excludeTaxRateId);
-    }
-
-    const overlappingRates = await query;
-
-    if (overlappingRates.length > 0) {
-      throw new Error(`Tax rate date range overlaps with existing rate(s) in region ${regionCode}`);
-    }
+    return validateRateDates(knex, tenant, regionCode, startDate, endDate, excludeTaxRateId);
   }
 
   /**

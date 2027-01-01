@@ -1,0 +1,370 @@
+[
+  {
+    "id": "F001",
+    "description": "updateUsageRecord rejects client-portal principals and any caller outside the target client's scope, so a client Admin can no longer rewrite another client's usage records or consume its bucket entitlement",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > Usage dashboard actions"
+    ],
+    "fingerprint": "packages/billing/src/actions/usageActions.ts#updateUsageRecord",
+    "sourceCardId": "af48a1b5-af08-5b19-8531-9fd575de2ef7",
+    "category": "tenant-scoping",
+    "severity": "high",
+    "location": "packages/billing/src/actions/usageActions.ts:346-443 (updateUsageRecord); related getUsageRecords :587-620, billing engine usage consumption packages/billing/src/lib/billing/billingEngine.ts:6506-6558; UI packages/billing/src/components/billing-dashboard/UsageTracking.tsx",
+    "suggestedFix": "Require an MSP principal for the MSP usage dashboard actions. If client-originated usage editing is intentional, enforce user.clientId against both the existing and resulting record, validate the selected contract line and service belong to that client, and apply the same scope to listing, creation, update, and deletion.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F002",
+    "description": "updateClientTaxSettingsAsync enforces billing:update plus MSP-principal and target-client authorization (per-client rule: the dedicated tax-configuration permission is not required) before writing is_reverse_charge_applicable / tax_source_override; the clients-package duplicate mutation is removed or routed through one authorized mutation, and the canonical taxSettingsActions updateClientTaxSettings enforces the same rule",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > Client billing helper wrappers"
+    ],
+    "fingerprint": "packages/clients/src/lib/billingHelpers.ts#updateClientTaxSettingsAsync",
+    "sourceCardId": "723866ba-93b3-5636-b94e-330b50ab3fd4",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/clients/src/lib/billingHelpers.ts:472 (updateClientTaxSettingsAsync); caller packages/clients/src/components/clients/TaxSettingsForm.tsx:171; shared writer shared/billingClients/taxSettings.ts:17; canonical packages/billing/src/actions/taxSettingsActions.ts:131-138",
+    "suggestedFix": "Remove the duplicate clients-package mutation and route the form through the canonical authorized tax-settings action. Centralize client tax-setting mutation behind one function that enforces billing:update plus action-aware access to the target client before writing.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F003",
+    "description": "updateClientTaxExemptStatusAsync enforces client:update, MSP-principal and target-client authorization (per-client rule: the dedicated tax-configuration permission is not required) and audit logging (single shared mutation) before changing clients.is_tax_exempt and the certificate; the audit record is written by the single shared mutation, so every entry point (including the UI helper and canonical updateClientTaxExemptStatus) produces it",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > Client billing helper wrappers"
+    ],
+    "fingerprint": "packages/clients/src/lib/billingHelpers.ts#updateClientTaxExemptStatusAsync",
+    "sourceCardId": "723866ba-93b3-5636-b94e-330b50ab3fd4",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/clients/src/lib/billingHelpers.ts:497 (updateClientTaxExemptStatusAsync); caller packages/clients/src/components/clients/TaxSettingsForm.tsx:157-158; shared writer shared/billingClients/taxSettings.ts:68; canonical packages/billing/src/actions/taxSettingsActions.ts:633-676",
+    "suggestedFix": "Use the canonical updateClientTaxExemptStatus action from the clients UI, or move its client:update check, target-client authorization, and audit logging into a single shared mutation used by every caller.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F004",
+    "description": "addTaxRateAsync delegates to, or enforces exactly the same MSP-principal check and dedicated MSP-only tax-configuration permission as, the canonical addTaxRate action (the billing:create check is replaced by the tax-configuration permission for both), with the same tax-rate validation; the raw shared writer is no longer exposed through a UI helper; the validation at taxRateActions.ts:182-220 (including overlap/invalid-rate rejection) lives in the one server-side mutation the UI path reaches",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > Client billing helper wrappers",
+      "Per-area fix approach > Tax configuration actions"
+    ],
+    "fingerprint": "packages/clients/src/lib/billingHelpers.ts#addTaxRateAsync",
+    "sourceCardId": "723866ba-93b3-5636-b94e-330b50ab3fd4",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/clients/src/lib/billingHelpers.ts:272 (addTaxRateAsync); callers packages/clients/src/components/clients/TaxRateCreateForm.tsx:152, ClientTaxRates.tsx:208; shared writer shared/billingClients/taxRates.ts:59-79; canonical packages/billing/src/actions/taxRateActions.ts:182-220",
+    "suggestedFix": "Replace addTaxRateAsync with the canonical authorized addTaxRate action. Keep permission enforcement and tax-rate validation in one server-side mutation rather than exposing the raw shared database writer through UI helpers.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F005",
+    "description": "updateClientBillingScheduleAsync enforces billing:update plus MSP-principal and target-client authorization before rewriting cadence, anchor, billing-cycle windows and the recurring_service_periods ledger",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > Client billing helper wrappers"
+    ],
+    "fingerprint": "packages/clients/src/lib/billingHelpers.ts#updateClientBillingScheduleAsync",
+    "sourceCardId": "723866ba-93b3-5636-b94e-330b50ab3fd4",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/clients/src/lib/billingHelpers.ts:190 (updateClientBillingScheduleAsync); caller packages/clients/src/components/clients/ClientBillingSchedule.tsx:344-347, mounted by BillingConfiguration.tsx:265; shared op shared/billingClients/applyClientCadenceChange.ts:18-59; canonical packages/billing/src/actions/billingScheduleActions.ts:105-118",
+    "suggestedFix": "Route the component through the canonical updateClientBillingSchedule action, and centralize billing:update plus action-aware target-client authorization in the cadence mutation entry point.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F006",
+    "description": "createNextBillingCycleAsync enforces MSP principal plus billing:create plus target-client authorization plus the canCreateNextBillingCycle eligibility decision (a client-portal Admin holding billing:create is denied), so repeated calls cannot manufacture future cycles",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > Client billing helper wrappers"
+    ],
+    "fingerprint": "packages/clients/src/lib/billingHelpers.ts#createNextBillingCycleAsync",
+    "sourceCardId": "723866ba-93b3-5636-b94e-330b50ab3fd4",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/clients/src/lib/billingHelpers.ts:177 (createNextBillingCycleAsync); caller packages/clients/src/components/clients/ClientBillingSchedule.tsx:364-367; low-level writer shared/billingClients/createBillingCycles.ts:289-301; canonical packages/billing/src/actions/billingCycleActions.ts:255-287",
+    "suggestedFix": "Delete this direct wrapper and use the canonical createNextBillingCycle action so billing:create, target-client authorization, and the can-create eligibility decision cannot be bypassed.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F007",
+    "description": "setClientTemplateAsync enforces billing:update plus MSP-principal and target-client authorization before changing a client's invoice_template_id",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > Client billing helper wrappers"
+    ],
+    "fingerprint": "packages/clients/src/lib/billingHelpers.ts#setClientTemplateAsync",
+    "sourceCardId": "723866ba-93b3-5636-b94e-330b50ab3fd4",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/clients/src/lib/billingHelpers.ts:424 (setClientTemplateAsync); caller packages/clients/src/components/clients/BillingConfiguration.tsx:137-138; shared writer shared/billingClients/invoiceTemplates.ts:65-77; consumer packages/billing/src/services/pdfGenerationService.ts:936-944; canonical packages/billing/src/actions/invoiceTemplates.ts:238-255",
+    "suggestedFix": "Use the canonical setClientTemplate action from the component and consolidate template assignment behind a mutation that enforces billing:update and action-aware access to the target client.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F008",
+    "description": "updateTaxRate requires a dedicated MSP-only tax-configuration permission and an explicit MSP-principal check, so client-portal administrators cannot change tenant-wide tax rates",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > Tax configuration actions",
+      "Shared mechanism"
+    ],
+    "fingerprint": "packages/billing/src/actions/taxRateActions.ts#updateTaxRate",
+    "sourceCardId": "843b6377-c382-5f85-9804-046cc4023cf0",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/billing/src/actions/taxRateActions.ts:234-319 (updateTaxRate); permission catalog server/migrations/utils/permissions/catalog.cjs:95-97; consumer packages/billing/src/services/invoiceService.ts:2452-2474",
+    "suggestedFix": "Protect tax-rate mutations with a dedicated MSP-only tax-configuration permission and an explicit MSP-principal check. Apply the same authorization boundary to create, update, and delete tax-rate actions.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F009",
+    "description": "updateTenantTaxSettings requires a dedicated MSP-only tax-settings permission and explicit MSP-principal validation; client-facing billing permissions can no longer write tenant_settings tax-source defaults",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > Tax configuration actions",
+      "Shared mechanism"
+    ],
+    "fingerprint": "packages/billing/src/actions/taxSettingsActions.ts#updateTenantTaxSettings",
+    "sourceCardId": "26a05fc9-a694-5bd5-9c0a-bc529aa7d8a3",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/billing/src/actions/taxSettingsActions.ts:1035-1072 (updateTenantTaxSettings); consumers packages/billing/src/actions/taxSourceActions.ts:75-108,158-165; packages/billing/src/services/invoiceService.ts:2261-2279",
+    "suggestedFix": "Require a dedicated MSP-only tax-settings permission and explicit MSP-principal validation for tenant tax-source changes. Client-facing billing permissions must not authorize writes to tenant_settings.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F010",
+    "description": "loadChargeComputeTaxContext constrains client_billing_profiles by the effective client, excludes unowned profile ids from tax-setting provisioning, and explicitly rejects (fails the charge computation, does not silently ignore) a resolved work-item billing profile that is absent from the client's validated profile set; profile ownership is enforced as an invariant at persistence and consumption boundaries",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > Billing-profile ownership",
+      "Shared mechanism"
+    ],
+    "fingerprint": "packages/billing/src/lib/billing/billingEngine.ts#loadChargeComputeTaxContext",
+    "sourceCardId": "832e119d-d833-599d-8eb7-63887dcc7931",
+    "category": "tenant-scoping",
+    "severity": "high",
+    "location": "packages/billing/src/lib/billing/billingEngine.ts:1006-1115 (profileRows query :1059-1062, profileTax mapping :1103-1109); work-item profile consumption :6107-6114 (and :2759-2760); compute packages/billing/src/lib/billing/compute/computeTimeBasedCharges.ts:409-420,534-535; unsafe write packages/tickets/src/actions/optimizedTicketActions.ts:2652,2882-2885; schema packages/tickets/src/schemas/ticket.schema.ts:48,83; FK server/migrations/20260816010000_add_billing_profile_assignment_columns.cjs:173-178",
+    "suggestedFix": "Enforce profile ownership as a shared invariant at both persistence and consumption boundaries. Add a composite database relationship from work items to client_billing_profiles using tenant, client_id, and billing_profile_id; have every ticket/project mutation use one shared validator that requires an active profile owned by the effective client and revalidates or clears the profile when client_id changes. In loadChargeComputeTaxContext, constrain profileRows by input.client.client_id, exclude unowned IDs from tax-setting provisioning, and reject any resolved work-item profile absent from the client's validated profile set rather than applying its tax identity.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F011",
+    "description": "authorizeMembershipWrite and removal share one transaction primitive that takes the same parent-line lock before inspecting or changing child rows (template and live lines), so an unlocked removal cannot race authorization and let an update-only user recreate a template membership",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > Contract-line membership concurrency",
+      "Shared mechanism"
+    ],
+    "fingerprint": "packages/billing/src/lib/billing/contractLineMembership.ts#authorizeMembershipWrite",
+    "sourceCardId": "edba2ebe-3150-575f-9aec-ae67904a9b84",
+    "category": "authz",
+    "severity": "medium",
+    "location": "packages/billing/src/lib/billing/contractLineMembership.ts:411-450 (authorizeMembershipWrite), removal path :329-360 and :501-512 (removeServiceFromContractLineInTransaction, applyContractLineServiceMembershipChangesInTransaction :526-540), add path addServiceToTemplateLine :130-180; caller packages/billing/src/actions/contractLineServiceActions.ts:275-307, removal :425-450",
+    "suggestedFix": "Route every membership mutation, including removals and REST mutations, through one transaction primitive that acquires the same parent-line lock before inspecting or changing child rows. Add a behavioral concurrency test covering add-versus-remove for both template and live lines.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F012",
+    "description": "Add one shared principal-plus-permission assertion (MSP principal, tenant match, resource:action permission) used by every action in this plan; generalize or reuse assertMspContractBillingPermission / assertMspPermission rather than adding a near-duplicate",
+    "implemented": true,
+    "prdRefs": [
+      "Shared mechanism"
+    ],
+    "fingerprint": "",
+    "sourceCardId": "",
+    "category": "infra",
+    "severity": "high",
+    "location": "packages/billing/src/lib/billing/contractAuthorization.ts:13-27 (assertMspContractBillingPermission); packages/clients/src/lib/authHelpers.ts:43-52 (assertMspPermission); packages/types/src/constants/userTypes.ts:35 (isMspPrincipalUserType)",
+    "suggestedFix": "Provide a single helper that denies client-portal users, cross-tenant users and missing permissions with a uniform permission error, reachable from both packages/billing and packages/clients (which does not depend on @alga-psa/billing), and have the existing contract helper delegate to it.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F013",
+    "description": "Usage dashboard actions createUsageRecord, deleteUsageRecord, getUsageRecords, getEligibleContractLinesForUI and getClients (which has no permission check today and needs an explicit MSP-principal assertion) require an MSP principal and updateUsageRecord/createUsageRecord validate that the selected client, service and contract line are mutually consistent (listing, creation, update, deletion share one scope)",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > Usage dashboard actions"
+    ],
+    "fingerprint": "",
+    "sourceCardId": "af48a1b5-af08-5b19-8531-9fd575de2ef7",
+    "category": "tenant-scoping",
+    "severity": "high",
+    "location": "packages/billing/src/actions/usageActions.ts:214 (createUsageRecord), :346 (update), :515 (delete), :587 (getUsageRecords, returns usage_tracking.* tenant-wide), :642 (getEligibleContractLinesForUI), :669 (getClients, no permission check)",
+    "suggestedFix": "Apply the same scope to listing, creation, update, and deletion as to update: MSP principal required; if client-originated editing is intentionally supported, enforce user.clientId against existing and resulting record and validate the contract line and service belong to the client.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F014",
+    "description": "Tax-rate create and delete actions (addTaxRate, deleteTaxRate) use the same MSP-principal + dedicated tax-configuration permission boundary as updateTaxRate; addTaxRateAsync (the clients UI helper) is held to the same boundary through delegation",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > Tax configuration actions"
+    ],
+    "fingerprint": "",
+    "sourceCardId": "843b6377-c382-5f85-9804-046cc4023cf0",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/billing/src/actions/taxRateActions.ts:182 (addTaxRate), :335 (deleteTaxRate)",
+    "suggestedFix": "Apply the same authorization boundary to create, update, and delete tax-rate actions.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F015",
+    "description": "Remaining tenant-wide tax-configuration mutations in taxSettingsActions (create/update tax region, tax component/threshold/holiday create/update/delete, updateDefaultTaxRateSetting, applyCatalogTaxRateBackfill, dismissTaxDelegationNudge) are bound by the same MSP-principal + dedicated tax-configuration permission rule. The per-client mutations in the same module (updateClientTaxSettings, createDefaultTaxSettings, updateClientTaxExemptStatus) are not tenant-wide configuration and follow the per-client rule: MSP-principal + billing:update (client:update for exemption) + target-client check, with no dedicated-permission requirement. Both groups are asserted denied for a client-portal Admin in the canonical taxSettingsActions, not only the clients-package *Async helpers; an MSP user lacking billing:update/client:update is denied the per-client ones, and an MSP user lacking the tax-configuration permission is denied the tenant-wide ones",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > Tax configuration actions"
+    ],
+    "fingerprint": "",
+    "sourceCardId": "26a05fc9-a694-5bd5-9c0a-bc529aa7d8a3",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/billing/src/actions/taxSettingsActions.ts:131,231,281,433-600,606,633,833,960,1131",
+    "suggestedFix": "Client-facing billing permissions must not authorize writes to tenant-wide tax configuration; apply the MSP-only boundary uniformly across the tax-settings action module.",
+    "verifyFirst": true
+  },
+  {
+    "id": "F016",
+    "description": "Add dedicated MSP-only tax-configuration permission(s) (client:false) to the permission catalog with default grants preserving current MSP Admin/Finance capability, synchronized to existing tenants; client-portal roles never receive them; the permissions cover tenant-wide tax configuration only, not the per-client tax mutations (updateClientTaxSettings, updateClientTaxExemptStatus), which use billing:update / client:update",
+    "implemented": true,
+    "prdRefs": [
+      "Shared mechanism",
+      "Rollout / migration"
+    ],
+    "fingerprint": "",
+    "sourceCardId": "",
+    "category": "infra",
+    "severity": "high",
+    "location": "server/migrations/utils/permissions/catalog.cjs:95-97 (billing:update/create/read client grants), :311 (existing tax:read msp-only); sync per server/migrations/utils/permissions/README.md",
+    "suggestedFix": "Protect tax-rate mutations with a dedicated MSP-only tax-configuration permission; require a dedicated MSP-only tax-settings permission for tenant tax-source changes.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F017",
+    "description": "Clients UI hides or disables tax-rate creation, tax settings, billing schedule, cycle creation and invoice template controls for users lacking the relevant permission and shows the permission error from the action instead of failing silently",
+    "implemented": true,
+    "prdRefs": [
+      "UX / UI notes"
+    ],
+    "fingerprint": "",
+    "sourceCardId": "",
+    "category": "ux",
+    "severity": "medium",
+    "location": "packages/clients/src/components/clients/ClientDetails.tsx:1538-1544; TaxSettingsForm.tsx; ClientTaxRates.tsx:208; TaxRateCreateForm.tsx; ClientBillingSchedule.tsx; BillingConfiguration.tsx:137,265",
+    "suggestedFix": "Gate the forms on the same permissions the server enforces; the server check, not the UI gate, is the security boundary.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F018",
+    "description": "Every client billing/tax mutation is reachable through exactly one guarded entry point that enforces the shared assertion (MSP principal, tenant match, entity permission) plus target-client authorization: the clients-package duplicate wrappers (addTaxRateAsync, updateClientTaxSettingsAsync, updateClientTaxExemptStatusAsync, updateClientBillingScheduleAsync, createNextBillingCycleAsync, setClientTemplateAsync) delegate to or are replaced by one guarded implementation, and the cycle eligibility decision (canCreateNextBillingCycle) is callable from both packages",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > Client billing helper wrappers",
+      "Shared mechanism"
+    ],
+    "fingerprint": "",
+    "sourceCardId": "723866ba-93b3-5636-b94e-330b50ab3fd4",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/clients/src/lib/billingHelpers.ts:177-515; packages/billing/src/actions/billingCycleActions.ts:133-287; clients package.json has no @alga-psa/billing dependency",
+    "suggestedFix": "Centralize the mutation behind one function that enforces permission plus action-aware target-client access; shared/billingClients is the neutral place for logic both packages need.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F019",
+    "description": "removeServiceFromContractLineInTransaction and applyContractLineServiceMembershipChangesInTransaction (removals run before any add authorization) take the parent-line lock before reading or deleting child rows",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > Contract-line membership concurrency"
+    ],
+    "fingerprint": "",
+    "sourceCardId": "edba2ebe-3150-575f-9aec-ae67904a9b84",
+    "category": "authz",
+    "severity": "medium",
+    "location": "packages/billing/src/lib/billing/contractLineMembership.ts:329-360, 501-512, 526-540",
+    "suggestedFix": "Route every membership mutation, including removals, through one transaction primitive that acquires the same parent-line lock first.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F020",
+    "description": "REST ContractLineService membership mutations (addServiceToPlan, removeServiceFromPlan, updatePlanService) use the same locked membership primitive and authorization as the server actions",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > Contract-line membership concurrency"
+    ],
+    "fingerprint": "",
+    "sourceCardId": "edba2ebe-3150-575f-9aec-ae67904a9b84",
+    "category": "authz",
+    "severity": "medium",
+    "location": "server/src/lib/api/services/ContractLineService.ts:800-945",
+    "suggestedFix": "Route every membership mutation, including removals and REST mutations, through one transaction primitive that acquires the same parent-line lock before inspecting or changing child rows.",
+    "verifyFirst": true
+  },
+  {
+    "id": "F021",
+    "description": "One shared billing-profile ownership validator (active profile owned by the effective client) is used by every ticket write path (server action updateTicket, optimized updateTicketInTransaction/updateTicketWithCache, shared TicketModel.updateTicket, REST TicketService update/create)",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > Billing-profile ownership"
+    ],
+    "fingerprint": "",
+    "sourceCardId": "832e119d-d833-599d-8eb7-63887dcc7931",
+    "category": "tenant-scoping",
+    "severity": "high",
+    "location": "packages/tickets/src/actions/ticketActions.ts:1628-1640 (has check); packages/tickets/src/actions/optimizedTicketActions.ts:2525,2870-2885 (no check); shared/models/ticketModel.ts:975-1000 (create-path validator), :1355 (updateTicket); server/src/lib/api/services/TicketService.ts:2145,2703",
+    "suggestedFix": "Have every ticket/project mutation use one shared validator that requires an active profile owned by the effective client and revalidates or clears the profile when client_id changes.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F022",
+    "description": "Changing a ticket's client_id (server action, optimized path, TicketModel, REST) or a project's client_id revalidates or clears its billing_profile_id so a stale profile of the former client cannot persist",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > Billing-profile ownership"
+    ],
+    "fingerprint": "",
+    "sourceCardId": "832e119d-d833-599d-8eb7-63887dcc7931",
+    "category": "tenant-scoping",
+    "severity": "high",
+    "location": "packages/tickets/src/actions/ticketActions.ts:1628-1636; packages/tickets/src/actions/optimizedTicketActions.ts; packages/projects/src/models/project.ts:26",
+    "suggestedFix": "Enforce profile ownership as a shared invariant on every work-item write path: have every ticket/project mutation use one shared validator that requires an active profile owned by the effective client, and revalidate or clear the work item's billing_profile_id whenever its client_id changes, so a stale profile of the former client cannot persist. Back it with the composite (tenant, client_id, billing_profile_id) database relationship.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F023",
+    "description": "Composite database relationship from tickets and projects (work items carrying billing_profile_id) to client_billing_profiles on (tenant, client_id, billing_profile_id), with a pre-flight that finds and remediates existing cross-client rows before the constraint is added; Citus-aware like the existing profile FK migration",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > Billing-profile ownership",
+      "Rollout / migration"
+    ],
+    "fingerprint": "",
+    "sourceCardId": "832e119d-d833-599d-8eb7-63887dcc7931",
+    "category": "tenant-scoping",
+    "severity": "high",
+    "location": "server/migrations/20260816010000_add_billing_profile_assignment_columns.cjs:162-180 (current FK is (tenant, billing_profile_id) only); server/migrations/20260816000000_create_client_billing_profiles.cjs (PK (tenant, billing_profile_id))",
+    "suggestedFix": "Add a composite database relationship from work items to client_billing_profiles using tenant, client_id, and billing_profile_id. Requires a unique key on (tenant, client_id, billing_profile_id) as the FK target; see docs citus-migration-gotchas for stale local heap rows and distributed FK limits.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F024",
+    "description": "Project billing_profile_id writes are validated by the same shared ownership validator against the project's client",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > Billing-profile ownership"
+    ],
+    "fingerprint": "",
+    "sourceCardId": "832e119d-d833-599d-8eb7-63887dcc7931",
+    "category": "tenant-scoping",
+    "severity": "high",
+    "location": "packages/projects/src/models/project.ts:26 and project create/update actions; billing engine consumption packages/billing/src/lib/billing/billingEngine.ts:2759-2760",
+    "suggestedFix": "Have every ticket/project mutation, including project create and update, use one shared validator that requires an active billing profile owned by the effective (project) client, and revalidate or clear the profile when client_id changes.",
+    "verifyFirst": true
+  }
+]

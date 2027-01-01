@@ -81,6 +81,7 @@ export const projectSchema = tenantSchema.extend({
   contact_name_id: z.string().nullable().optional(),
   budgeted_hours: budgetedHoursSchema,
   client_portal_config: clientPortalConfigSchema.optional(),
+  billing_profile_id: z.string().guid().nullable().optional(),
   // Declared here because updateProjectSchema.parse() strips unknown keys, so an
   // undeclared service_id would never reach the model.
   service_id: z.string().guid().nullable().optional()

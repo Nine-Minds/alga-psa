@@ -5,6 +5,7 @@ import { TextEncoder as NodeTextEncoder } from 'util';
 import { TestContext } from '../../../../test-utils/testContext';
 import { createTestService, createFixedPlanAssignment } from '../../../../test-utils/billingTestHelpers';
 import { createTenant } from '../../../../test-utils/testDataFactory';
+import { createBillingPermissionTestUser } from '../../../../test-utils/perSeatFixtures';
 
 vi.mock('@alga-psa/auth', async () => {
   const { createAuthModuleMock } = await import('../../../../test-utils/authModuleMock');
@@ -82,7 +83,7 @@ describe('Contract service catalog-rate prefill persistence', () => {
 
     setupCommonMocks({
       tenantId: context.tenantId,
-      userId: context.userId,
+      userId: await createBillingPermissionTestUser(context.db, context.tenantId, ['create']),
       permissionCheck: () => true
     });
   }, 120000);
@@ -91,7 +92,7 @@ describe('Contract service catalog-rate prefill persistence', () => {
     context = await resetContext();
     setupCommonMocks({
       tenantId: context.tenantId,
-      userId: context.userId,
+      userId: await createBillingPermissionTestUser(context.db, context.tenantId, ['create']),
       permissionCheck: () => true
     });
   }, 60000);

@@ -2,7 +2,8 @@ import type { Knex } from 'knex';
 import { lockTenantBilling } from './billingMutationLock';
 import { tenantDb } from '@alga-psa/db';
 import { hasPermission } from '@alga-psa/auth/rbac';
-import { isClientUserType, isMspPrincipalUserType, type IUser } from '@alga-psa/types';
+import { assertMspResourcePermission, MspPermissionError } from '@alga-psa/authorization/rbac';
+import { isClientUserType, type IUser } from '@alga-psa/types';
 
 export class ContractScopeError extends Error {
   constructor(message: string) {
@@ -18,13 +19,13 @@ export async function assertMspContractBillingPermission(
   context: string,
   trx?: Knex.Transaction,
 ): Promise<void> {
-  if (!user || user.tenant !== tenant || !isMspPrincipalUserType(user.user_type)) {
-    throw new ContractScopeError(`Permission denied: Cannot ${context}`);
-  }
-  // Test bypass never bypasses principal or tenant isolation.
-  if (process.env.E2E_AUTH_BYPASS === 'true') return;
-  if (!await hasPermission(user, 'billing', action, trx)) {
-    throw new ContractScopeError(`Permission denied: Cannot ${context}`);
+  try {
+    await assertMspResourcePermission(
+      user, tenant, 'billing', action, `Permission denied: Cannot ${context}`, trx, true, hasPermission,
+    );
+  } catch (error) {
+    if (error instanceof MspPermissionError) throw new ContractScopeError(error.message);
+    throw error;
   }
 }
 

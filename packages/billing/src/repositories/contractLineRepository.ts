@@ -2308,7 +2308,7 @@ export async function updateContractLineRate(
   rate: number | null,
   billingTiming?: 'arrears' | 'advance',
   invoiceLineDescription?: string | null
-): Promise<void> {
+): Promise<'live' | 'template'> {
   if (rate !== null && rate !== undefined && (!Number.isFinite(Number(rate)) || Number(rate) < 0)) {
     throw new Error('Rate must be zero or greater.');
   }
@@ -2330,7 +2330,7 @@ export async function updateContractLineRate(
       }
       throw error;
     }
-    return;
+    return 'template';
   }
 
   const existingLine = await tenantScopedTable(knex, tenant, 'contract_lines')
@@ -2357,4 +2357,5 @@ export async function updateContractLineRate(
           : {}),
         updated_at: now,
       });
+    return 'live';
 }

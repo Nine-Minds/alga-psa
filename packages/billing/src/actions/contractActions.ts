@@ -535,7 +535,8 @@ export const updateContractLineRate = withAuth(async (
 
     await knex.transaction(async (trx) => {
       await assertContractLineMutationAuthorized(trx, user, tenant, contractId, contractLineId);
-      await repoUpdateContractLineRate(trx, tenant, contractId, contractLineId, rate, billingTiming, invoiceLineDescription);
+      const kind = await repoUpdateContractLineRate(trx, tenant, contractId, contractLineId, rate, billingTiming, invoiceLineDescription);
+      if (kind === 'template') return;
       // LEVERAGE: pattern line-obligation-sync — prepaid block issuances follow the same line-obligation changes as recurring service periods
       await syncRecurringServicePeriodsForContractLine(trx, {
         tenant,

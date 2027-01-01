@@ -11,6 +11,17 @@ const mocks = vi.hoisted(() => ({
   transactionOutcome: vi.fn(),
 }));
 
+vi.mock('@alga-psa/db/models/user', () => ({
+  default: {
+    getUserRolesWithPermissions: async () => [{
+      msp: true, client: false,
+      permissions: (['billing:create']).map((grant) => {
+        const [resource, action] = grant.split(':');
+        return { resource, action, msp: true, client: false };
+      }),
+    }],
+  },
+}));
 vi.mock('@alga-psa/db', () => ({
   createTenantKnex: async () => ({
     knex: {
@@ -27,15 +38,20 @@ vi.mock('@alga-psa/db', () => ({
       },
     },
   }),
+  runWithTenant: async (_tenant: string, callback: () => unknown) => callback(),
   withTransaction: vi.fn(),
-  tenantDb: () => {
+  tenantDb: () => ({
+    table: (table: string) => {
     const query = {
       where: () => query,
       select: () => query,
-      first: async () => undefined,
+      forUpdate: () => query,
+      first: async () => table === 'contract_lines' ? { contract_line_id: 'line-1' } : undefined,
     };
-    return { table: () => query, tenantJoin: vi.fn() };
-  },
+    return query;
+    },
+    tenantJoin: vi.fn(),
+  }),
 }));
 vi.mock('@alga-psa/auth', () => ({ withAuth: (fn: unknown) => fn }));
 vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: async () => true }));
@@ -62,7 +78,7 @@ vi.mock('../src/services/contractLineServiceConfigurationService', () => ({
 import { upsertPlanServiceConfiguration } from '../src/actions/contractLineServiceConfigurationActions';
 
 const save = () => (upsertPlanServiceConfiguration as any)(
-  { user_id: 'user-1' },
+  { user_id: 'user-1', tenant: 'tenant-1', user_type: 'internal' },
   { tenant: 'tenant-1' },
   { contractLineId: 'line-1', serviceId: 'service-1', measurement_mode: 'period_total' },
 );

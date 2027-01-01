@@ -6,6 +6,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { createTestDbConnection } from '../../../test-utils/dbConfig';
 import { setupCommonMocks } from '../../../test-utils/testMocks';
 import {
+  createBillingPermissionTestUser,
   createSeatCatalog,
   createSeatClient,
   dateOnly,
@@ -21,6 +22,7 @@ import {
 
 let db: Knex;
 let tenantId: string;
+let billingUserId: string;
 let createClientContractFromWizard: typeof import('@alga-psa/billing/actions/contractWizardActions').createClientContractFromWizard;
 let syncRecurringServicePeriodsForContractLine: typeof import('@alga-psa/billing/actions/recurringServicePeriodSync').syncRecurringServicePeriodsForContractLine;
 let createContractTemplateFromWizard: typeof import('@alga-psa/billing/actions/contractWizardActions').createContractTemplateFromWizard;
@@ -44,7 +46,6 @@ vi.mock('server/src/lib/db', async () => {
     ...actual,
     createTenantKnex: vi.fn(async () => ({ knex: db, tenant: tenantId })),
     getCurrentTenantId: vi.fn(async () => tenantId ?? null),
-    runWithTenant: vi.fn(async (_tenant: string, fn: () => Promise<any>) => fn()),
   };
 });
 
@@ -58,7 +59,6 @@ vi.mock('@alga-psa/db', async () => {
       (knexOrTrx as Knex).transaction((trx) => callback(trx)),
     ),
     requireTenantId: vi.fn(async () => tenantId),
-    runWithTenant: vi.fn(async (_tenant: string, fn: () => Promise<any>) => fn()),
   };
 });
 
@@ -71,7 +71,7 @@ vi.mock('@alga-psa/auth/withAuth', () => ({
   withAuth: (action: (...args: any[]) => Promise<unknown>) =>
     (...args: any[]) =>
       action(
-        { user_id: '00000000-0000-4000-8000-000000000001', tenant: tenantId, user_type: 'internal', roles: [{ role_name: 'Admin' }] } as any,
+        { user_id: billingUserId, tenant: tenantId, user_type: 'internal', roles: [{ role_name: 'Admin' }] } as any,
         { tenant: tenantId },
         ...args,
       ),
@@ -225,7 +225,8 @@ describe('contract templates: per-seat recurring services', () => {
     db = await createTestDbConnection();
     await db.migrate.latest();
     tenantId = await ensureFixtureTenant(db);
-    setupCommonMocks({ tenantId, userId: '00000000-0000-4000-8000-000000000001', permissionCheck: () => true });
+    billingUserId = await createBillingPermissionTestUser(db, tenantId);
+    setupCommonMocks({ tenantId, userId: billingUserId, permissionCheck: () => true });
     ({ createClientContractFromWizard, createContractTemplateFromWizard, getContractTemplateLinesForClientWizard } =
       await import('@alga-psa/billing/actions/contractWizardActions'));
     ({ syncRecurringServicePeriodsForContractLine } = await import('@alga-psa/billing/actions/recurringServicePeriodSync'));
@@ -234,8 +235,12 @@ describe('contract templates: per-seat recurring services', () => {
     ({ cloneTemplateContractLine: billingCloneTemplateContractLine } = await import('@alga-psa/billing/lib/billing/utils/templateClone'));
     ({ addContractLine } = await import('@alga-psa/billing/repositories/contractLineRepository'));
     ({ getContractOverview } = await import('@alga-psa/billing/actions/contractActions'));
-    ({ addServiceToContractLine, updateContractLineService, getTemplateServicePriceCurrencies } =
-      await import('@alga-psa/billing/actions/contractLineServiceActions'));
+    const lineActions = await import('@alga-psa/billing/actions/contractLineServiceActions');
+    getTemplateServicePriceCurrencies = lineActions.getTemplateServicePriceCurrencies;
+    addServiceToContractLine = (lineId, serviceId, quantity, rate, type, config, tiers) =>
+      lineActions.addServiceToContractLine(lineId, serviceId, quantity, rate, type, config, tiers, 'template');
+    updateContractLineService = (lineId, serviceId, updates, tiers) =>
+      lineActions.updateContractLineService(lineId, serviceId, updates, tiers, 'template');
     ({ getContractTemplatePricing, saveContractTemplatePriceSet } = await import('@alga-psa/billing/actions/contractTemplatePriceSetActions'));
   }, HOOK_TIMEOUT);
 

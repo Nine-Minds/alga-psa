@@ -84,6 +84,8 @@ function defaultAnchorDraftForCycle(billingCycle: BillingCycleType): AnchorDraft
   }
 }
 
+import { useClientBillingWritePermissions } from './useClientBillingWritePermissions';
+
 export function ClientBillingSchedule(props: {
   clientId: string;
   /** Preloaded by the billing-setup bundle; absent = fetch. */
@@ -96,6 +98,7 @@ export function ClientBillingSchedule(props: {
 }): React.JSX.Element {
   const { clientId, profilesVersion = 0, readOnly = false } = props;
   const initialConfigRef = React.useRef(props.initialConfig);
+  const { canUpdateBilling, canCreateCycle } = useClientBillingWritePermissions(clientId);
   const initialProfileCyclesRef = React.useRef(props.initialProfileCycles);
   const { t } = useTranslation('msp/clients');
 
@@ -430,13 +433,14 @@ export function ClientBillingSchedule(props: {
     if (!cadenceImpact || needsAcknowledgement || saving) return;
     setSaving(true);
     try {
-      await updateClientBillingScheduleAsync({
+      const result = await updateClientBillingScheduleAsync({
         clientId,
         billingCycle,
         anchor: buildAnchorInput(),
         billingHistoryStartDate: billingHistoryStartDate ? `${billingHistoryStartDate}T00:00:00Z` : null,
       });
 
+      if (isActionPermissionError(result) || isActionMessageError(result)) throw result;
       await loadFromServer();
       setCadenceImpact(null);
       toast.success(t('clientBillingSchedule.saveSuccess', { defaultValue: 'Billing schedule saved' }));
@@ -451,6 +455,7 @@ export function ClientBillingSchedule(props: {
     setCreatingCycle(true);
     try {
       const result = await createNextBillingCycleAsync(clientId);
+      if (isActionPermissionError(result) || isActionMessageError(result)) throw result;
       if (!result.success) {
         toast.error(result.message || t('clientBillingSchedule.createNextCycleError', { defaultValue: 'Failed to create next billing cycle' }));
         return;
@@ -478,7 +483,7 @@ export function ClientBillingSchedule(props: {
 	            type="button"
 	            variant="outline"
 	            onClick={createNextCycle}
-	            disabled={creatingCycle}
+	            disabled={creatingCycle || !canCreateCycle}
 	            data-automation-id="client-billing-create-next-cycle"
           >
             {creatingCycle
@@ -490,7 +495,7 @@ export function ClientBillingSchedule(props: {
 	            type="button"
 	            variant="default"
 	            onClick={openDialog}
-	            disabled={loading || readOnly}
+	            disabled={loading || readOnly || !canUpdateBilling}
 	            data-automation-id="client-billing-edit-schedule"
           >
             {loading
@@ -528,7 +533,7 @@ export function ClientBillingSchedule(props: {
               id="client-billing-save-schedule"
               type="button"
               onClick={cadenceImpact ? saveSchedule : reviewChange}
-              disabled={!previewChange || saving || loadingImpact || needsAcknowledgement || bootstrapPreview?.status === 'blocked_invoiced_history'}
+              disabled={readOnly || !canUpdateBilling || !previewChange || saving || loadingImpact || needsAcknowledgement || bootstrapPreview?.status === 'blocked_invoiced_history'}
               data-automation-id="client-billing-save-schedule"
             >
               {saving

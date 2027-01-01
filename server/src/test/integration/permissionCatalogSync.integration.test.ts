@@ -6,6 +6,7 @@
  * permissions, custom roles and extra grants on default roles survive untouched.
  */
 import { createRequire } from 'node:module';
+import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { tenantDb } from '@alga-psa/db';
@@ -121,6 +122,26 @@ describe('permission catalog synchronization integration', () => {
     expect(audit.missingPermissions).toEqual([]);
     expect(audit.missingGrants).toEqual([]);
     expect(audit.errors).toEqual([]);
+  }, HOOK_TIMEOUT);
+
+  it('T009 synchronizes only MSP tax configuration grants on an existing tenant', async () => {
+    const tenantId = await provisionTenant('psa');
+    await table(tenantId, 'roles').insert({
+      tenant: tenantId, role_id: randomUUID(), role_name: 'Custom billing', msp: true, client: false,
+    });
+    const options = { resource: 'tax_configuration' };
+    const first = await syncPermissionCatalog(ctx.db, tenantId, 'psa', options);
+    const rates = await table(tenantId, 'permissions').select('*');
+    expect(first.insertedPermissions).toHaveLength(3);
+    expect(rates.map((row) => row.action).sort()).toEqual(['create', 'delete', 'update']);
+    expect(rates.every((row) => row.resource === options.resource && row.msp && !row.client)).toBe(true);
+    const grants = await table(tenantId, 'role_permissions').select('role_id');
+    const admin = await roleId(tenantId, 'Admin', true);
+    const finance = await roleId(tenantId, 'Finance', true);
+    expect(grants.map((row) => row.role_id).sort()).toEqual([admin, admin, admin, finance, finance, finance].sort());
+    const second = await syncPermissionCatalog(ctx.db, tenantId, 'psa', options);
+    expect(second.insertedPermissions).toEqual([]);
+    expect(second.insertedGrants).toEqual([]);
   }, HOOK_TIMEOUT);
 
   it('adds only what is missing and never reduces any count', async () => {

@@ -1,3 +1,5 @@
+import type { IUserWithRoles } from '@alga-psa/types';
+import { requireBillingClient } from './billingClientAuthorization';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import type { IInvoiceTemplate } from '@alga-psa/types';
@@ -63,16 +65,26 @@ export async function getDefaultInvoiceTemplate(
 }
 
 export async function setClientTemplate(
-  knexOrTrx: Knex | Knex.Transaction,
+  knexOrTrx: Knex.Transaction,
   tenant: string,
+  user: IUserWithRoles,
   clientId: string,
   templateId: string | null
 ): Promise<void> {
+  await requireBillingClient(knexOrTrx, tenant, user, clientId, 'billing', 'update');
   const normalizedTemplateId =
     typeof templateId === 'string' && templateId.trim().length === 0 ? null : templateId;
+  const db = tenantDb(knexOrTrx, tenant);
 
-  await tenantDb(knexOrTrx, tenant)
-    .table('clients')
+  if (normalizedTemplateId) {
+    const customTemplate = await db.table('invoice_templates')
+      .where({ template_id: normalizedTemplateId }).forShare().first('template_id');
+    const template = customTemplate ?? await db.table('standard_invoice_templates')
+      .where({ template_id: normalizedTemplateId }).first('template_id');
+    if (!template) throw new Error('TEMPLATE_NOT_FOUND');
+  }
+
+  await db.table('clients')
     .where({ client_id: clientId })
     .update({ invoice_template_id: normalizedTemplateId });
 }

@@ -16,6 +16,7 @@ import { v4 as uuidv4 } from 'uuid';
 
 import { tenantDb } from '@alga-psa/db';
 import { createTestDbConnection } from '../../../../test-utils/dbConfig';
+import { createBillingPermissionTestUser } from '../../../../test-utils/perSeatFixtures';
 import { setupCommonMocks } from '../../../../test-utils/testMocks';
 
 let db: Knex;
@@ -184,8 +185,7 @@ describe('contract template lines: hourly, usage and bucket service management',
 
     db = await createTestDbConnection();
     tenantId = await ensureTenant(db);
-    const { createUser } = await import('../../../../test-utils/testDataFactory');
-    const userId = await createUser(db, tenantId, { username: 'template-service-types-user' });
+    const userId = await createBillingPermissionTestUser(db, tenantId);
     authRef.user = { user_id: userId, tenant: tenantId, user_type: 'internal', roles: [] };
     authRef.tenant = tenantId;
     setupCommonMocks({ tenantId, userId, permissionCheck: () => true });

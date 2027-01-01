@@ -1,0 +1,184 @@
+[
+  {
+    "id": "T001",
+    "description": "DB-backed: a client-portal Admin holding billing:read/update (and a service principal without MSP role) is denied by updateUsageRecord, createUsageRecord, deleteUsageRecord, getUsageRecords, getEligibleContractLinesForUI and getClients (which has no permission check today), and the victim client's usage_tracking row and bucket consumption are byte-identical afterwards; an MSP user with billing:update still succeeds",
+    "implemented": true,
+    "featureIds": [
+      "F001",
+      "F013"
+    ]
+  },
+  {
+    "id": "T002",
+    "description": "DB-backed: updateUsageRecord by an MSP user rejects a client/service/contract-line combination that does not belong together and leaves quantity and bucket totals unchanged",
+    "implemented": true,
+    "featureIds": [
+      "F001",
+      "F013"
+    ]
+  },
+  {
+    "id": "T003",
+    "description": "Unit: shared MSP assertion denies client user_type, cross-tenant user and missing permission, allows internal user with permission, with uniform error",
+    "implemented": true,
+    "featureIds": [
+      "F012"
+    ]
+  },
+  {
+    "id": "T004",
+    "description": "DB-backed, parameterized over the six clients-package helpers (tax settings, exemption, add rate, billing schedule, next cycle, invoice template): a client-reader (client:read only) and a client-portal Admin are denied and the target row is unchanged; an MSP billing user with the matching permission succeeds (billing:update for tax settings, schedule and template; client:update for exemption; billing:create for next cycle; the dedicated tax-configuration permission for add rate, where an MSP user holding only billing:create is denied). Per-client helpers (tax settings, exemption) do not require the dedicated tax-configuration permission",
+    "implemented": true,
+    "featureIds": [
+      "F002",
+      "F003",
+      "F004",
+      "F005",
+      "F006",
+      "F007",
+      "F018"
+    ]
+  },
+  {
+    "id": "T005",
+    "description": "DB-backed: repeated createNextBillingCycleAsync calls by an authorized user stop at the canCreateNextBillingCycle eligibility decision and do not manufacture future cycles; an unauthorized call creates none",
+    "implemented": true,
+    "featureIds": [
+      "F006",
+      "F018"
+    ]
+  },
+  {
+    "id": "T006",
+    "description": "DB-backed: client-portal Admin calling updateTaxRate, addTaxRate and deleteTaxRate is denied and tax_rates rows are unchanged; an MSP user holding the tax-configuration permission succeeds; an MSP user without it is denied",
+    "implemented": true,
+    "featureIds": [
+      "F004",
+      "F008",
+      "F014",
+      "F016"
+    ]
+  },
+  {
+    "id": "T007",
+    "description": "DB-backed: client-portal Admin calling updateTenantTaxSettings is denied and tenant_settings default_tax_source / allow_external_tax_override are unchanged; authorized MSP update succeeds",
+    "implemented": true,
+    "featureIds": [
+      "F009",
+      "F016"
+    ]
+  },
+  {
+    "id": "T008",
+    "description": "Parameterized: (a) every tenant-wide tax-configuration mutation in taxSettingsActions (region, component, threshold, holiday, default rate, backfill, nudge dismissal) is denied for a client-portal Admin holding billing:update/client:update and for an MSP user lacking the tax-configuration permission, with target rows unchanged; (b) the canonical per-client mutations (updateClientTaxSettings, createDefaultTaxSettings, updateClientTaxExemptStatus) are denied for a client-portal Admin holding billing:update/client:update and for an MSP user lacking billing:update (client:update for exemption), and succeed for an MSP user holding that entity permission without the tax-configuration permission; target rows unchanged on denial",
+    "implemented": true,
+    "featureIds": [
+      "F002",
+      "F003",
+      "F015"
+    ]
+  },
+  {
+    "id": "T009",
+    "description": "Catalog: tax-configuration permissions are defined msp-only (client:false), default grants preserve MSP Admin/Finance access, no client role is granted, and synchronization is idempotent against an already-provisioned tenant",
+    "implemented": true,
+    "featureIds": [
+      "F016"
+    ]
+  },
+  {
+    "id": "T010",
+    "description": "Component test: TaxSettingsForm, ClientTaxRates create control, ClientBillingSchedule and BillingConfiguration call the guarded actions and surface the permission error / hide controls when the action denies",
+    "implemented": true,
+    "featureIds": [
+      "F017",
+      "F002",
+      "F003",
+      "F004",
+      "F005",
+      "F006",
+      "F007"
+    ]
+  },
+  {
+    "id": "T011",
+    "description": "DB-backed concurrency, template and live lines: concurrent addServiceToContractLine (update-only user) and removeServiceFromContractLine on an existing configured member never ends with a re-created membership/configuration row; both orders serialize on the parent-line lock",
+    "implemented": true,
+    "featureIds": [
+      "F011",
+      "F019"
+    ]
+  },
+  {
+    "id": "T012",
+    "description": "DB-backed: applyContractLineServiceMembershipChangesInTransaction with removals plus additions holds the parent-line lock before the first removal (second transaction blocks until commit)",
+    "implemented": true,
+    "featureIds": [
+      "F011",
+      "F019"
+    ]
+  },
+  {
+    "id": "T013",
+    "description": "DB-backed: REST ContractLineService add/remove/update plan-service routes serialize with the server-action path on the same lock and enforce the same create-vs-update permission",
+    "implemented": true,
+    "featureIds": [
+      "F020"
+    ]
+  },
+  {
+    "id": "T014",
+    "description": "DB-backed: billing engine computing time charges for a ticket or project carrying another client's billing profile explicitly rejects that profile (the computation errors rather than silently ignoring it): no foreign is_tax_exempt / reverse-charge inheritance, foreign profile not recorded on the charge, and the client's own exemption is not negated; the foreign profile id is also excluded from tax-setting provisioning (no tax settings row created or read for the unowned id)",
+    "implemented": true,
+    "featureIds": [
+      "F010"
+    ]
+  },
+  {
+    "id": "T015",
+    "description": "DB-backed: ticket update through server action, optimized updateTicketWithCache, shared TicketModel.updateTicket and REST TicketService rejects a billing_profile_id owned by a different client or archived; changing the ticket's client_id clears or revalidates the profile on each path",
+    "implemented": true,
+    "featureIds": [
+      "F021",
+      "F022",
+      "F010"
+    ]
+  },
+  {
+    "id": "T016",
+    "description": "Migration test on migrated schema: composite (tenant, client_id, billing_profile_id) relationship rejects a ticket/project row pointing at another client's profile; migration pre-flight reports/remediates pre-existing violating rows and is idempotent",
+    "implemented": true,
+    "featureIds": [
+      "F023",
+      "F010"
+    ]
+  },
+  {
+    "id": "T017",
+    "description": "DB-backed: project create/update with a billing profile of another client is rejected by the shared validator; changing a project's client_id clears or revalidates its billing_profile_id so no stale former-client profile remains. Direct assignment rejects archived and foreign profiles without changing the stored project, persists an active owned profile, and persists explicit clearing.",
+    "implemented": true,
+    "featureIds": [
+      "F024",
+      "F022",
+      "F010"
+    ]
+  },
+  {
+    "id": "T018",
+    "description": "DB-backed: updateClientTaxExemptStatusAsync (UI helper path) by an MSP user holding client:update (the dedicated tax-configuration permission is not required) writes the audit record via the single shared mutation, identical to the canonical updateClientTaxExemptStatus path; denied calls write no audit record and leave is_tax_exempt unchanged",
+    "implemented": true,
+    "featureIds": [
+      "F003",
+      "F018"
+    ]
+  },
+  {
+    "id": "T019",
+    "description": "DB-backed: the UI path for adding a tax rate (addTaxRateAsync / TaxRateCreateForm) enforces the same MSP-principal + dedicated tax-configuration permission as the canonical addTaxRate (a client-portal Admin and an MSP user holding billing:create but not the tax-configuration permission are denied) and rejects an invalid rate and an overlapping rate exactly as the canonical addTaxRate validation (taxRateActions.ts:182-220) does, leaving tax_rates unchanged; a valid rate by an MSP user holding the tax-configuration permission is created",
+    "implemented": true,
+    "featureIds": [
+      "F004",
+      "F018"
+    ]
+  }
+]

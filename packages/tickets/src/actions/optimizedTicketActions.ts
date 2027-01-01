@@ -1,5 +1,7 @@
 'use server';
 
+import { prepareBillingProfilePatch } from '@alga-psa/shared/billingClients/billingProfileOwnership';
+
 import { mainStreamCommentCondition, mainStreamCommentSql } from '@alga-psa/shared/lib/commentAudience';
 import { canSearchTicketOrigins } from '@alga-psa/authorization/ticketSearchAuthorization';
 import { restrictTicketOriginSearch } from '@alga-psa/shared/lib/tickets/restrictTicketOriginSearch';
@@ -3333,6 +3335,8 @@ export async function updateTicketInTransaction(
         trx, tenant, user, current: currentTicket, proposed: updateData,
       }));
     }
+
+    await prepareBillingProfilePatch(trx, tenant, currentTicket, updateData);
 
     // R2/R4/R5/R6 in one place, as in ticketActions: Impact × Urgency decides the priority on a
     // board that uses ITIL priorities (by level, D8), a direct priority change clears a stored

@@ -106,6 +106,7 @@ vi.mock('../../actions/clientPickerActions', () => ({
 }));
 
 vi.mock('../../lib/billingHelpers', () => ({
+  getClientBillingWritePermissions: vi.fn().mockResolvedValue({ canUpdateBilling: true, canUpdateClient: true }),
   getTaxRatesAsync: vi.fn().mockResolvedValue([]),
   setClientTemplateAsync: vi.fn(),
 }));
@@ -157,11 +158,10 @@ vi.mock('../interactions/InteractionsFeed', () => ({ __esModule: true, default: 
 vi.mock('./command-center/ClientSoftwareView', () => ({ __esModule: true, default: () => null }));
 
 // Unrelated BillingConfiguration sub-sections (keep real BillingConfiguration itself)
-// Save sends only what changed, so the stand-in form can make a change.
 vi.mock('./BillingConfigForm', () => ({
-  default: ({ handleSelectChange }: { handleSelectChange: (name: string) => (value: string) => void }) => (
-    <button type="button" id="edit-billing-email" onClick={() => handleSelectChange('billing_email')('new@acme.example')}>
-      edit
+  default: ({ handleSelectChange }: { handleSelectChange: (field: string) => (value: string) => void }) => (
+    <button type="button" id="change-test-currency" onClick={() => handleSelectChange('default_currency_code')('AUD')}>
+      Set currency to AUD
     </button>
   ),
 }));
@@ -262,7 +262,7 @@ describe('ClientDetails -> BillingConfiguration save error seam', () => {
       return btn as HTMLButtonElement;
     });
 
-    await userEvent.click(document.getElementById('edit-billing-email') as HTMLButtonElement);
+    await userEvent.click(document.getElementById('change-test-currency')!);
     await userEvent.click(saveButton);
 
     await waitFor(() => {
@@ -290,7 +290,7 @@ describe('ClientDetails -> BillingConfiguration save error seam', () => {
       return btn as HTMLButtonElement;
     });
 
-    await userEvent.click(document.getElementById('edit-billing-email') as HTMLButtonElement);
+    await userEvent.click(document.getElementById('change-test-currency')!);
     await userEvent.click(saveButton);
 
     await waitFor(() => {
@@ -319,7 +319,7 @@ describe('ClientDetails -> BillingConfiguration save error seam', () => {
       return btn as HTMLButtonElement;
     });
 
-    await userEvent.click(document.getElementById('edit-billing-email') as HTMLButtonElement);
+    await userEvent.click(document.getElementById('change-test-currency')!);
     await userEvent.click(saveButton);
 
     await waitFor(() => {

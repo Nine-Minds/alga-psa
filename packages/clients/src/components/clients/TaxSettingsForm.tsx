@@ -23,15 +23,27 @@ import {
 } from '../../lib/billingHelpers';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
-interface TaxSettingsFormProps {
-  clientId: string;
+import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
+import { useClientBillingWritePermissions } from './useClientBillingWritePermissions';
+
+function isTaxWriteError(result: unknown) {
+  return isActionMessageError(result) || isActionPermissionError(result);
 }
 
-const TaxSettingsForm: React.FC<TaxSettingsFormProps> = ({ clientId }) => {
+interface TaxSettingsFormProps {
+  clientId: string;
+  canUpdateClient?: boolean;
+}
+
+const TaxSettingsForm: React.FC<TaxSettingsFormProps> = ({ clientId, canUpdateClient }) => {
   const { t } = useTranslation('msp/clients');
+  const permissions = useClientBillingWritePermissions(clientId);
+  const canUpdateBilling = permissions.canUpdateBilling;
+  const canUpdateExemption = permissions.canUpdateClient && canUpdateClient !== false;
   const [taxSettings, setTaxSettings] = useState<Omit<IClientTaxSettings, 'tenant'> | null>(null);
   const [originalSettings, setOriginalSettings] = useState<Omit<IClientTaxSettings, 'tenant'> | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -45,6 +57,11 @@ const TaxSettingsForm: React.FC<TaxSettingsFormProps> = ({ clientId }) => {
   const [effectiveTaxSource, setEffectiveTaxSource] = useState<TaxSource>('internal');
 
   useEffect(() => {
+    let active = true;
+    setLoading(true);
+    setLoadError(null);
+    setError(null);
+    setSuccessMessage(null);
     const fetchData = async () => {
       try {
         const [settings, taxExemptStatus, overrideAllowed, effectiveSource] = await Promise.all([
@@ -54,47 +71,41 @@ const TaxSettingsForm: React.FC<TaxSettingsFormProps> = ({ clientId }) => {
           getEffectiveTaxSourceForClientAsync(clientId)
         ]);
 
-        if (!settings) {
-          try {
-            const defaultSettings = await createDefaultTaxSettingsAsync(clientId);
-            setTaxSettings(defaultSettings);
-            setOriginalSettings(JSON.parse(JSON.stringify(defaultSettings)));
-            setSuccessMessage(t('taxSettingsForm.defaultCreatedSuccess', { defaultValue: 'Default tax settings created successfully' }));
-          } catch {
-            setError(t('taxSettingsForm.defaultCreateError', { defaultValue: 'Error creating default tax settings' }));
-            setLoading(false);
-            return;
-          }
-        } else {
-          setTaxSettings(settings);
-          setOriginalSettings(JSON.parse(JSON.stringify(settings)));
-        }
+        if (!active) return;
+        setTaxSettings(settings);
+        setOriginalSettings(settings);
 
-        if (taxExemptStatus) {
-          setIsTaxExempt(taxExemptStatus.is_tax_exempt);
-          setTaxExemptionCertificate(taxExemptStatus.tax_exemption_certificate || '');
-          setOriginalTaxExempt(taxExemptStatus.is_tax_exempt);
-          setOriginalCertificate(taxExemptStatus.tax_exemption_certificate || '');
-        }
+        const exempt = taxExemptStatus?.is_tax_exempt ?? false;
+        const certificate = taxExemptStatus?.tax_exemption_certificate ?? '';
+        setIsTaxExempt(exempt);
+        setTaxExemptionCertificate(certificate);
+        setOriginalTaxExempt(exempt);
+        setOriginalCertificate(certificate);
 
         setCanOverrideTaxSource(overrideAllowed);
         setEffectiveTaxSource(effectiveSource.taxSource);
-
-        setLoading(false);
       } catch {
-        setError(t('taxSettingsForm.fetchError', { defaultValue: 'Error fetching tax settings' }));
-        setLoading(false);
+        if (active) setLoadError(t('taxSettingsForm.fetchError', { defaultValue: 'Error fetching tax settings' }));
+      } finally {
+        if (active) setLoading(false);
       }
     };
 
     fetchData();
+    return () => { active = false; };
   }, [clientId, t]);
 
   const handleCreateDefaultSettings = async () => {
     try {
       setLoading(true);
       const defaultSettings = await createDefaultTaxSettingsAsync(clientId);
+      if (isActionMessageError(defaultSettings) || isActionPermissionError(defaultSettings)) {
+        setError(getErrorMessage(defaultSettings));
+        setLoading(false);
+        return;
+      }
       setTaxSettings(defaultSettings);
+      setOriginalSettings(defaultSettings);
       setError(null);
       setSuccessMessage(t('taxSettingsForm.defaultCreatedSuccess', { defaultValue: 'Default tax settings created successfully' }));
       setLoading(false);
@@ -145,22 +156,23 @@ const TaxSettingsForm: React.FC<TaxSettingsFormProps> = ({ clientId }) => {
 
   const exemptDirty = isTaxExempt !== originalTaxExempt || taxExemptionCertificate !== originalCertificate;
   const settingsDirty = !!taxSettings && !!originalSettings && JSON.stringify(taxSettings) !== JSON.stringify(originalSettings);
-  const hasChanges = exemptDirty || settingsDirty;
+  const hasChanges = (canUpdateExemption && exemptDirty) || (canUpdateBilling && settingsDirty);
 
   const handleSubmit = async () => {
-    if (!taxSettings) return;
+    if (!hasChanges) return;
 
     setIsSubmitting(true);
     setError(null);
     setSuccessMessage(null);
 
     try {
-      if (exemptDirty) {
+      if (canUpdateExemption && exemptDirty) {
         const exemptResult = await updateClientTaxExemptStatusAsync(
           clientId,
           isTaxExempt,
           isTaxExempt ? taxExemptionCertificate : ''
         );
+        if (isTaxWriteError(exemptResult)) throw exemptResult;
         setIsTaxExempt(exemptResult.is_tax_exempt);
         setOriginalTaxExempt(exemptResult.is_tax_exempt);
         const savedCertificate = exemptResult.tax_exemption_certificate ?? '';
@@ -168,8 +180,9 @@ const TaxSettingsForm: React.FC<TaxSettingsFormProps> = ({ clientId }) => {
         setOriginalCertificate(savedCertificate);
       }
 
-      if (settingsDirty) {
+      if (canUpdateBilling && settingsDirty && taxSettings) {
         const result = await updateClientTaxSettingsAsync(clientId, taxSettings);
+        if (isTaxWriteError(result)) throw result;
         if (result) {
           setTaxSettings(result);
           setOriginalSettings(JSON.parse(JSON.stringify(result)));
@@ -179,12 +192,7 @@ const TaxSettingsForm: React.FC<TaxSettingsFormProps> = ({ clientId }) => {
       setSuccessMessage(t('taxSettingsForm.saveSuccess', { defaultValue: 'Tax settings updated successfully' }));
     } catch (err) {
       console.error('Failed to update tax settings:', err);
-      setError(t('taxSettingsForm.saveError', { defaultValue: 'Failed to update tax settings' }));
-      setIsTaxExempt(originalTaxExempt);
-      setTaxExemptionCertificate(originalCertificate);
-      if (originalSettings) {
-        setTaxSettings(JSON.parse(JSON.stringify(originalSettings)));
-      }
+      setError(isTaxWriteError(err) ? getErrorMessage(err) : t('taxSettingsForm.saveError', { defaultValue: 'Failed to update tax settings' }));
     } finally {
       setIsSubmitting(false);
     }
@@ -198,27 +206,11 @@ const TaxSettingsForm: React.FC<TaxSettingsFormProps> = ({ clientId }) => {
     );
   }
 
-  if (error && !taxSettings) {
+  if (loadError) {
     return (
       <Alert variant="destructive">
         <AlertDescription>
-          {error}
-          <Button id="client-tax-create-default-settings-error" variant="outline" onClick={handleCreateDefaultSettings} className="mt-block">
-            {t('taxSettingsForm.createDefaultSettings', { defaultValue: 'Create default tax settings' })}
-          </Button>
-        </AlertDescription>
-      </Alert>
-    );
-  }
-
-  if (!taxSettings) {
-    return (
-      <Alert>
-        <AlertDescription>
-          {t('taxSettingsForm.noSettings', { defaultValue: 'No tax settings found for this client.' })}
-          <Button id="client-tax-create-default-settings-empty" variant="outline" onClick={handleCreateDefaultSettings} className="mt-block">
-            {t('taxSettingsForm.createDefaultSettings', { defaultValue: 'Create default tax settings' })}
-          </Button>
+          {loadError}
         </AlertDescription>
       </Alert>
     );
@@ -266,72 +258,86 @@ const TaxSettingsForm: React.FC<TaxSettingsFormProps> = ({ clientId }) => {
                 <Info className="h-4 w-4 text-gray-500" />
               </Tooltip>
             </div>
-            <Switch checked={isTaxExempt} onCheckedChange={handleTaxExemptToggle} disabled={isSubmitting} />
+            <Switch id="client-tax-exempt" checked={isTaxExempt} onCheckedChange={handleTaxExemptToggle} disabled={isSubmitting || !canUpdateExemption} />
           </div>
 
           {isTaxExempt && (
             <div className="space-y-label">
               <label className="text-sm font-medium">{t('taxSettingsForm.certificateLabel', { defaultValue: 'Exemption certificate' })}</label>
               <Input
+                id="client-tax-exemption-certificate"
                 value={taxExemptionCertificate}
                 onChange={handleCertificateChange}
                 placeholder={t('taxSettingsForm.certificatePlaceholder', { defaultValue: 'Certificate number (optional)' })}
-                disabled={isSubmitting}
+                disabled={isSubmitting || !canUpdateExemption}
               />
             </div>
           )}
         </CardContent>
       </Card>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>{t('taxSettingsForm.taxCalculationSettings', { defaultValue: 'Tax calculation' })}</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-field">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-toolbar">
-              <span className="font-medium">{t('taxSettingsForm.reverseCharge', { defaultValue: 'Apply reverse charge' })}</span>
-              <Tooltip content={t('taxSettingsForm.reverseChargeTooltip', { defaultValue: 'Reverse charge shifts tax liability to the buyer (common in B2B cross-border transactions).' })}>
-                <Info className="h-4 w-4 text-gray-500" />
-              </Tooltip>
-            </div>
-            <Switch checked={taxSettings.is_reverse_charge_applicable} onCheckedChange={handleReverseChargeChange} disabled={isSubmitting} />
-          </div>
-
-          <div className="text-sm text-gray-500">
-            {t('taxSettingsForm.taxSourceHelp', { defaultValue: "Set this client's rates in Billing → Tax rates. Set global rates in Billing settings → Tax." })}
-          </div>
-
-          {canOverrideTaxSource && (
-            <div className="space-y-label">
-              <label className="text-sm font-medium">{t('taxSettingsForm.taxSource', { defaultValue: 'Tax source' })}</label>
-              <CustomSelect
-                value={taxSettings.tax_source_override ?? effectiveTaxSource}
-                onValueChange={handleTaxSourceOverrideChange}
-                options={[
-                  { value: 'internal', label: t('taxSettingsForm.taxSourceInternal', { defaultValue: 'Internal' }) },
-                  { value: 'external', label: t('taxSettingsForm.taxSourceExternal', { defaultValue: 'External' }) }
-                ]}
-              />
-              <div className="text-sm text-gray-500">
-                {t('taxSettingsForm.effectiveTaxSource', { defaultValue: 'Effective tax source:' })}{' '}
-                {effectiveTaxSource === 'internal'
-                  ? t('taxSettingsForm.taxSourceInternal', { defaultValue: 'Internal' })
-                  : t('taxSettingsForm.taxSourceExternal', { defaultValue: 'External' })}
+      {!taxSettings ? (
+        <Alert>
+          <AlertDescription>
+            {t('taxSettingsForm.noSettings', { defaultValue: 'No tax settings found for this client.' })}
+            <Button id="client-tax-create-default-settings-empty" variant="outline" onClick={handleCreateDefaultSettings} disabled={!canUpdateBilling} className="mt-block">
+              {t('taxSettingsForm.createDefaultSettings', { defaultValue: 'Create default tax settings' })}
+            </Button>
+          </AlertDescription>
+        </Alert>
+      ) : (
+        <Card>
+          <CardHeader>
+            <CardTitle>{t('taxSettingsForm.taxCalculationSettings', { defaultValue: 'Tax calculation' })}</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-field">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-toolbar">
+                <span className="font-medium">{t('taxSettingsForm.reverseCharge', { defaultValue: 'Apply reverse charge' })}</span>
+                <Tooltip content={t('taxSettingsForm.reverseChargeTooltip', { defaultValue: 'Reverse charge shifts tax liability to the buyer (common in B2B cross-border transactions).' })}>
+                  <Info className="h-4 w-4 text-gray-500" />
+                </Tooltip>
               </div>
+              <Switch id="client-tax-reverse-charge" checked={taxSettings.is_reverse_charge_applicable} onCheckedChange={handleReverseChargeChange} disabled={isSubmitting || !canUpdateBilling} />
             </div>
-          )}
 
-          <FormActions
-            id="client-tax-save-settings"
-            saveId="client-tax-save-settings"
-            mode="edit"
-            isSaving={isSubmitting}
-            saveDisabled={!hasChanges}
-            onSave={handleSubmit}
-          />
-        </CardContent>
-      </Card>
+            <div className="text-sm text-gray-500">
+              {t('taxSettingsForm.taxSourceHelp', { defaultValue: "Set this client's rates in Billing → Tax rates. Set global rates in Billing settings → Tax." })}
+            </div>
+
+            {canOverrideTaxSource && (
+              <div className="space-y-label">
+                <label className="text-sm font-medium">{t('taxSettingsForm.taxSource', { defaultValue: 'Tax source' })}</label>
+                <CustomSelect
+                  id="client-tax-source-override"
+                  value={taxSettings.tax_source_override ?? effectiveTaxSource}
+                  onValueChange={handleTaxSourceOverrideChange}
+                  disabled={isSubmitting || !canUpdateBilling}
+                  options={[
+                    { value: 'internal', label: t('taxSettingsForm.taxSourceInternal', { defaultValue: 'Internal' }) },
+                    { value: 'external', label: t('taxSettingsForm.taxSourceExternal', { defaultValue: 'External' }) }
+                  ]}
+                />
+                <div className="text-sm text-gray-500">
+                  {t('taxSettingsForm.effectiveTaxSource', { defaultValue: 'Effective tax source:' })}{' '}
+                  {effectiveTaxSource === 'internal'
+                    ? t('taxSettingsForm.taxSourceInternal', { defaultValue: 'Internal' })
+                    : t('taxSettingsForm.taxSourceExternal', { defaultValue: 'External' })}
+                </div>
+              </div>
+            )}
+
+          </CardContent>
+        </Card>
+      )}
+      <FormActions
+        id="client-tax-save-settings"
+        saveId="client-tax-save-settings"
+        mode="edit"
+        isSaving={isSubmitting}
+        saveDisabled={!hasChanges}
+        onSave={handleSubmit}
+      />
     </div>
   );
 };

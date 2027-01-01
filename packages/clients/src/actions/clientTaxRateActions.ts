@@ -6,6 +6,7 @@ import { createTenantKnex } from '@alga-psa/db';
 import type { IClientTaxRateAssociation } from '@alga-psa/types';
 import { getClientDefaultTaxRegionCode as getClientDefaultTaxRegionCodeShared } from '@alga-psa/shared/billingClients';
 import { withAuth } from '@alga-psa/auth';
+import { requireBillingClient } from '@alga-psa/shared/billingClients/billingClientAuthorization';
 import { assertMspPermission } from '../lib/authHelpers';
 import {
   actionError,
@@ -58,14 +59,6 @@ const assertCanReadClientTaxRates = (user: any) =>
     'client',
     'read',
     'Permission denied: Cannot read client tax rates'
-  );
-
-const assertCanUpdateClientTaxRates = (user: any) =>
-  assertMspPermission(
-    user,
-    'client',
-    'update',
-    'Permission denied: Cannot update client tax rates'
   );
 
 // Combine association data with rate details
@@ -122,19 +115,12 @@ export const addClientTaxRate = withAuth(async (
   { tenant },
   clientTaxRateData: Pick<IClientTaxRateAssociation, 'client_id' | 'tax_rate_id'>
 ): Promise<IClientTaxRateAssociation | ClientTaxRateActionError> => {
-  try {
-    await assertCanUpdateClientTaxRates(user);
-  } catch (error) {
-    const expected = clientTaxRateActionErrorFrom(error);
-    if (expected) return expected;
-    throw error;
-  }
-
   const { knex } = await createTenantKnex();
   const { client_id, tax_rate_id } = clientTaxRateData; // Destructure for clarity
 
   try {
     return await withTransaction(knex, async (trx: Knex.Transaction) => {
+      await requireBillingClient(trx, tenant, user, client_id, 'client', 'update', false);
       const db = tenantDb(trx, tenant);
 
     // 1. Phase 1 Constraint: Check if a default rate already exists
@@ -211,16 +197,9 @@ export const removeClientTaxRate = withAuth(async (
   taxRateId: string
 ): Promise<{ success: true } | ClientTaxRateActionError> => {
   try {
-    await assertCanUpdateClientTaxRates(user);
-  } catch (error) {
-    const expected = clientTaxRateActionErrorFrom(error);
-    if (expected) return expected;
-    throw error;
-  }
-
-  try {
     const { knex } = await createTenantKnex();
     const deletedCount = await withTransaction(knex, async (trx: Knex.Transaction) => {
+      await requireBillingClient(trx, tenant, user, clientId, 'client', 'update', false);
       return await tenantDb(trx, tenant).table<IClientTaxRateAssociation>('client_tax_rates')
         .where({
           client_id: clientId,
@@ -248,33 +227,22 @@ export const updateDefaultClientTaxRate = withAuth(async (
   clientId: string,
   newTaxRateId: string
 ): Promise<IClientTaxRateAssociation | ClientTaxRateActionError> => {
-  try {
-    await assertCanUpdateClientTaxRates(user);
-  } catch (error) {
-    const expected = clientTaxRateActionErrorFrom(error);
-    if (expected) return expected;
-    throw error;
-  }
-
   const { knex } = await createTenantKnex();
 
   try {
-    // Validate that the newTaxRateId exists for this tenant (optional but good practice)
-    const newRateExists = await withTransaction(knex, async (trx: Knex.Transaction) => {
-      return await tenantDb(trx, tenant).table('tax_rates')
+    return await withTransaction(knex, async (trx: Knex.Transaction) => {
+      await requireBillingClient(trx, tenant, user, clientId, 'client', 'update', false);
+      const db = tenantDb(trx, tenant);
+      const newRateExists = await db.table('tax_rates')
         .where({ tax_rate_id: newTaxRateId })
         .first();
-    });
-    if (!newRateExists) {
-      return actionError(
-        `Tax rate with ID ${newTaxRateId} not found.`,
-        'msp/clients:errors.taxRate.rateNotFound',
-        { id: newTaxRateId },
-      );
-    }
-
-    return await withTransaction(knex, async (trx: Knex.Transaction) => {
-      const db = tenantDb(trx, tenant);
+      if (!newRateExists) {
+        return actionError(
+          `Tax rate with ID ${newTaxRateId} not found.`,
+          'msp/clients:errors.taxRate.rateNotFound',
+          { id: newTaxRateId },
+        );
+      }
 
     // 1. Find the current default rate ID (if one exists)
     const currentDefaultResult = await db.table<IClientTaxRateAssociation>('client_tax_rates')

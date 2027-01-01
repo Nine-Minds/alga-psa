@@ -1,3 +1,5 @@
+import { assertMspResourcePermission, MspPermissionError } from '@alga-psa/authorization/rbac';
+import { authorizeMembershipWrite, lockMembershipTarget } from '@alga-psa/billing/lib/billing/contractLineMembership';
 import { lockTenantBilling } from '@alga-psa/shared/billingClients/billingMutationLock';
 /**
  * Contract Line Service
@@ -243,6 +245,18 @@ async function runPrepaidBlockWrite<R>(fn: () => Promise<R>): Promise<R> {
   }
 }
 
+async function membershipActor(trx: Knex.Transaction, context: ServiceContext) {
+  const actor = subjectFromServiceContext(context);
+  if (actor.tenant && actor.tenant !== context.tenant) {
+    throw new ForbiddenError('Permission denied: billing tenant mismatch');
+  }
+  if (actor.tenant && actor.user_type) return actor;
+  const stored = await tenantDb(trx, context.tenant).table('users')
+    .where({ user_id: context.userId, is_inactive: false }).first('tenant', 'user_type');
+  if (!stored) throw new ForbiddenError('Permission denied: MSP principal required');
+  return { ...actor, tenant: stored.tenant, user_type: stored.user_type };
+}
+
 /** The `modify_rates` rule for one stored rate, or null when it changes nothing. */
 function rateAdjuster(modifyRates: CopyContractLineData['modify_rates']): ((rate: number) => number) | null {
   const percentageChange = modifyRates?.percentage_change ?? 0;
@@ -267,6 +281,8 @@ function throwPlanServiceConfigurationApiError(error: unknown): never {
   if (!(error instanceof Error)) {
     throw error;
   }
+
+  if (error instanceof MspPermissionError) throw new ForbiddenError(error.message);
 
   if (/^Configuration with ID .+ not found\.?$/.test(error.message)) {
     throw new NotFoundError('Service configuration not found');
@@ -986,11 +1002,10 @@ export class ContractLineService extends BaseService<IContractLine> {
       context: ServiceContext,
       outerTrx?: Knex.Transaction
     ): Promise<any> {
-      return withTransaction(outerTrx ?? (await this.getKnex()).knex, async (trx) => {
-        await lockTenantBilling(trx, context.tenant);
-        await assertContractLineClientScope(trx, context.tenant, subjectFromServiceContext(context), planId);
-        // Validate plan exists
-        const plan = await this.getExistingPlan(planId, context, trx);
+      return withTransaction(outerTrx ?? context.db ?? (await this.getKnex()).knex, async (trx) => {
+        const actor = await membershipActor(trx, context);
+        const membership = await authorizeMembershipWrite(trx, context.tenant, actor, planId, data.service_id, 'live');
+        const plan = await this.getExistingPlan(planId, context, trx, { allowTemplateLine: true });
         
         // Validate service exists
         const service = await this.getServiceById(data.service_id, context, trx);
@@ -998,16 +1013,10 @@ export class ContractLineService extends BaseService<IContractLine> {
           throw new NotFoundError('Service not found');
         }
         
-        // Check if service already exists in plan
-        const existingConfig = await tenantDb(trx, context.tenant).table('contract_line_service_configuration')
-          .where('contract_line_id', planId)
-          .where('service_id', data.service_id)
-          .first();
-        
-        if (existingConfig) {
+        if (membership.configurationExists) {
           throw new ConflictError('Service already exists in this plan');
         }
-        
+
         // Create service configuration
         const configurationService = new ContractLineServiceConfigurationService(trx, context.tenant);
 
@@ -1057,10 +1066,7 @@ export class ContractLineService extends BaseService<IContractLine> {
         // The billing engine reads a line's members from contract_line_services;
         // a configuration without a membership row never bills. This mirrors
         // the UI action (addServiceToContractLineInTransaction).
-        const existingMembership = await tenantDb(trx, context.tenant).table('contract_line_services')
-          .where({ contract_line_id: planId, service_id: data.service_id })
-          .first();
-        if (!existingMembership) {
+        if (!membership.membershipExists) {
           await tenantDb(trx, context.tenant).table('contract_line_services').insert({
             tenant: context.tenant,
             contract_line_id: planId,
@@ -1085,7 +1091,7 @@ export class ContractLineService extends BaseService<IContractLine> {
         
         // Return the created configuration
         return await configurationService.getConfigurationWithDetails(configId);
-      });
+      }).catch(throwPlanServiceConfigurationApiError);
     }
 
 
@@ -1097,9 +1103,13 @@ export class ContractLineService extends BaseService<IContractLine> {
     serviceId: string,
     context: ServiceContext
   ): Promise<void> {
-    const { knex } = await this.getKnex();
+    const knex = context.db ?? (await this.getKnex()).knex;
     
     return withTransaction(knex, async (trx) => {
+      await lockMembershipTarget(trx, context.tenant, planId, 'live');
+      const actor = await membershipActor(trx, context);
+      await assertMspResourcePermission(actor, context.tenant, 'billing', 'delete', 'Permission denied: billing delete required', trx, false);
+      await assertContractLineClientScope(trx, context.tenant, actor, planId);
       // Get configuration to delete
       const config = await tenantDb(trx, context.tenant).table('contract_line_service_configuration')
         .where('contract_line_id', planId)
@@ -1111,12 +1121,12 @@ export class ContractLineService extends BaseService<IContractLine> {
       }
       
       // Use service to delete configuration and related data
-      this.planServiceConfigService = new ContractLineServiceConfigurationService(trx, context.tenant);
-      await this.planServiceConfigService.deleteConfiguration(config.config_id);
+      const configurationService = new ContractLineServiceConfigurationService(trx, context.tenant);
+      await configurationService.deleteConfiguration(config.config_id);
       await tenantDb(trx, context.tenant).table('contract_line_services')
         .where({ contract_line_id: planId, service_id: serviceId })
         .delete();
-    });
+    }).catch(throwPlanServiceConfigurationApiError);
   }
 
   /**
@@ -1128,11 +1138,13 @@ export class ContractLineService extends BaseService<IContractLine> {
       data: UpdatePlanServiceData,
       context: ServiceContext
     ): Promise<any> {
-      const { knex } = await this.getKnex();
+      const knex = context.db ?? (await this.getKnex()).knex;
       
       return withTransaction(knex, async (trx) => {
-        await lockTenantBilling(trx, context.tenant);
-        await assertContractLineClientScope(trx, context.tenant, subjectFromServiceContext(context), planId);
+        await lockMembershipTarget(trx, context.tenant, planId, 'live');
+        const actor = await membershipActor(trx, context);
+        await assertMspResourcePermission(actor, context.tenant, 'billing', 'update', 'Permission denied: billing update required', trx, false);
+        await assertContractLineClientScope(trx, context.tenant, actor, planId);
         // Get existing configuration
         const config = await tenantDb(trx, context.tenant).table('contract_line_service_configuration')
           .where('contract_line_id', planId)
@@ -1144,7 +1156,7 @@ export class ContractLineService extends BaseService<IContractLine> {
         }
         
         // Update service configuration
-        this.planServiceConfigService = new ContractLineServiceConfigurationService(trx, context.tenant);
+        const configurationService = new ContractLineServiceConfigurationService(trx, context.tenant);
 
         let typeConfig: Record<string, any> = data.type_config || {};
         if (config.configuration_type === 'Fixed') {
@@ -1194,7 +1206,7 @@ export class ContractLineService extends BaseService<IContractLine> {
           idempotency_key: idempotencyKey,
           ...baseConfigUpdate
         } = data;
-        const result = await this.planServiceConfigService.updateConfigurationWithResult(
+        const result = await configurationService.updateConfigurationWithResult(
           config.config_id,
           baseConfigUpdate,
           typeConfig,
@@ -1224,11 +1236,11 @@ export class ContractLineService extends BaseService<IContractLine> {
         }
 
         // Return updated configuration
-        const updatedConfig = await this.planServiceConfigService.getConfigurationWithDetails(config.config_id);
+        const updatedConfig = await configurationService.getConfigurationWithDetails(config.config_id);
         return allowMidPeriod
           ? { ...updatedConfig, replayed: result.replayed, unchanged: result.unchanged, revision: result.revision ?? null }
           : updatedConfig;
-      });
+      }).catch(throwPlanServiceConfigurationApiError);
     }
 
 

@@ -33,8 +33,9 @@ import {
   isBucketUsageError,
 } from '@alga-psa/shared/billingClients/bucketUsageErrors';
 import { withAuth } from '@alga-psa/auth';
-import { hasPermission } from '@alga-psa/auth/rbac';
-import { hasCommercialReadPermission } from '@alga-psa/auth/lib/commercialAccess';
+import { assertMspResourcePermission } from '@alga-psa/authorization/rbac';
+import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
+import { requireBillingClient } from '@alga-psa/shared/billingClients/billingClientAuthorization';
 import { getAnalyticsAsync } from '../lib/authHelpers';
 import {
   actionError,
@@ -72,6 +73,31 @@ function tenantScopedTable(
   table: string
 ): Knex.QueryBuilder {
   return tenantDb(conn, tenant).table(table);
+}
+
+const INVALID_USAGE_ASSIGNMENT = 'The selected service and contract line must belong to the usage client.';
+
+async function validateUsageAssignment(
+  trx: Knex.Transaction,
+  tenant: string,
+  clientId: string,
+  serviceId: string,
+  lineId?: string | null,
+): Promise<void> {
+  const db = tenantDb(trx, tenant);
+  const service = await db.table('service_catalog').where({ service_id: serviceId }).first('service_id');
+  if (!service) throw new Error(INVALID_USAGE_ASSIGNMENT);
+  if (!lineId) return;
+
+  // Historical draws may belong to an inactive contract assignment. Verify its
+  // ownership and service membership without applying today's eligibility dates.
+  const query = db.table('client_contracts')
+    .where('client_contracts.client_id', clientId)
+    .where('contract_lines.contract_line_id', lineId)
+    .where('contract_line_services.service_id', serviceId);
+  db.tenantJoin(query, 'contract_lines', 'contract_lines.contract_id', 'client_contracts.contract_id');
+  db.tenantJoin(query, 'contract_line_services', 'contract_line_services.contract_line_id', 'contract_lines.contract_line_id');
+  if (!await query.first('contract_lines.contract_line_id')) throw new Error(INVALID_USAGE_ASSIGNMENT);
 }
 
 async function resolveUsageAttribution(params: {
@@ -179,6 +205,7 @@ function usageActionErrorFrom(error: unknown): UsageActionError | null {  // Typ
 
   if (error instanceof Error) {
     const message = error.message;
+    if (message === INVALID_USAGE_ASSIGNMENT) return actionError(message, 'msp/billing:errors.usage.invalidValue');
     if (message.startsWith('Permission denied:')) {
       return permissionError(message);
     }
@@ -214,15 +241,13 @@ function usageActionErrorFrom(error: unknown): UsageActionError | null {  // Typ
 }
 
 export const createUsageRecord = withAuth(async (user, { tenant }, data: ICreateUsageRecord): Promise<IUsageRecord | UsageActionError> => {
-  if (!await hasPermission(user, 'billing', 'create')) {
-    return permissionError('Permission denied: billing create required', 'msp/billing:errors.permissions.billingCreate');
-  }
   try {
     const { knex } = await createTenantKnex();
     const usageDateISO = toCanonicalUsageDateISO(data.usage_date);
 
     return await knex.transaction(async (trx) => {
     await lockTenantBilling(trx, tenant);
+    await requireBillingClient(trx, tenant, user, data.client_id, 'billing', 'create');
     // If no contract line ID is provided, try to determine the default one
     let contractLineId = data.contract_line_id;
     let contractLineSource: ContractLineSource | null = data.contract_line_id
@@ -252,6 +277,7 @@ export const createUsageRecord = withAuth(async (user, { tenant }, data: ICreate
       }
     }
 
+    await validateUsageAssignment(trx, tenant, data.client_id, data.service_id, contractLineId);
     // Additive entries may not be written into a period-total configuration.
     const modeGuard = await rejectAdditiveWriteToPeriodTotalConfig({
       trx,
@@ -346,13 +372,11 @@ export const createUsageRecord = withAuth(async (user, { tenant }, data: ICreate
 });
 
 export const updateUsageRecord = withAuth(async (user, { tenant }, data: IUpdateUsageRecord): Promise<IUsageRecord | UsageActionError> => {
-  if (!await hasPermission(user, 'billing', 'update')) {
-    return permissionError('Permission denied: billing update required', 'msp/billing:errors.permissions.billingUpdate');
-  }
   try {
     const { knex } = await createTenantKnex();
 
     return await knex.transaction(async (trx) => {
+    await assertMspResourcePermission(user, tenant, 'billing', 'update', 'Permission denied: billing update required', trx);
     await lockTenantBilling(trx, tenant);
     // 1. Fetch the original record BEFORE update
     const originalRecord = await tenantScopedTable(trx, tenant, 'usage_tracking')
@@ -362,6 +386,13 @@ export const updateUsageRecord = withAuth(async (user, { tenant }, data: IUpdate
     if (!originalRecord) {
       throw new Error(`Usage record with ID ${data.usage_id} not found.`);
     }
+    const targetClientId = data.client_id ?? originalRecord.client_id;
+    const targetServiceId = data.service_id ?? originalRecord.service_id;
+    await requireBillingClient(trx, tenant, user, originalRecord.client_id, 'billing', 'update');
+    if (targetClientId !== originalRecord.client_id) {
+      await requireBillingClient(trx, tenant, user, targetClientId, 'billing', 'update');
+    }
+    await validateUsageAssignment(trx, tenant, originalRecord.client_id, originalRecord.service_id, originalRecord.contract_line_id);
     const oldQuantity = originalRecord.quantity || 0;
     const originalUsageDateISO = toCanonicalUsageDateISO(originalRecord.usage_date);
 
@@ -374,8 +405,8 @@ export const updateUsageRecord = withAuth(async (user, { tenant }, data: IUpdate
       originalRecord.contract_line_unresolved_reason ?? null;
     // If plan ID is explicitly set to null/undefined OR not provided in update payload, try determining default
     if (finalContractLineId === null || finalContractLineId === undefined) {
-      const clientIdForPlan = data.client_id || originalRecord.client_id;
-      const serviceIdForPlan = data.service_id || originalRecord.service_id;
+      const clientIdForPlan = targetClientId;
+      const serviceIdForPlan = targetServiceId;
       if (clientIdForPlan && serviceIdForPlan) {
         try {
           const { selection, decision } = await resolveUsageAttribution({
@@ -408,9 +439,10 @@ export const updateUsageRecord = withAuth(async (user, { tenant }, data: IUpdate
       }
     }
 
+    await validateUsageAssignment(trx, tenant, targetClientId, targetServiceId, finalContractLineId);
     // Additive entries may not be written into a period-total configuration.
-    const targetServiceForGuard = data.service_id || originalRecord.service_id;
-    const targetClientForGuard = data.client_id || originalRecord.client_id;
+    const targetServiceForGuard = targetServiceId;
+    const targetClientForGuard = targetClientId;
     if (targetServiceForGuard && targetClientForGuard) {
       const modeGuard = await rejectAdditiveWriteToPeriodTotalConfig({
         trx,
@@ -515,13 +547,11 @@ export const updateUsageRecord = withAuth(async (user, { tenant }, data: IUpdate
 });
 
 export const deleteUsageRecord = withAuth(async (user, { tenant }, usageId: string): Promise<void | UsageActionError> => {
-  if (!await hasPermission(user, 'billing', 'delete')) {
-    return permissionError('Permission denied: billing delete required', 'msp/billing:errors.permissions.billingDelete');
-  }
   try {
     const { knex } = await createTenantKnex();
 
     const result = await knex.transaction(async (trx) => {
+    await assertMspResourcePermission(user, tenant, 'billing', 'delete', 'Permission denied: billing delete required', trx);
     await lockTenantBilling(trx, tenant);
     // 1. Fetch the record BEFORE deleting
     const recordToDelete = await tenantScopedTable(trx, tenant, 'usage_tracking')
@@ -532,6 +562,9 @@ export const deleteUsageRecord = withAuth(async (user, { tenant }, usageId: stri
       console.warn(`Usage record ${usageId} not found for deletion.`);
       return actionError('Usage record not found. It may have already been deleted.', 'msp/billing:errors.usage.alreadyDeleted');
     }
+
+    await requireBillingClient(trx, tenant, user, recordToDelete.client_id, 'billing', 'delete');
+    await validateUsageAssignment(trx, tenant, recordToDelete.client_id, recordToDelete.service_id, recordToDelete.contract_line_id);
 
     // --- Bucket Usage Update Logic (Before Delete) ---
     if (recordToDelete.service_id && recordToDelete.client_id) {
@@ -588,11 +621,11 @@ export const deleteUsageRecord = withAuth(async (user, { tenant }, usageId: stri
 });
 
 export const getUsageRecords = withAuth(async (user, { tenant }, filter?: IUsageFilter): Promise<IUsageRecord[] | UsageActionError> => {
-  if (!await hasPermission(user, 'billing', 'read')) {
-    return permissionError('Permission denied: billing read required', 'msp/billing:errors.permissions.billingRead');
-  }
   try {
     const { knex } = await createTenantKnex();
+
+    await assertMspResourcePermission(user, tenant, 'billing', 'read', 'Permission denied: billing read required', knex);
+    const scope = await createClientScopeContext(knex, tenant, user);
 
     const facade = tenantDb(knex, tenant);
     let query = facade.table('usage_tracking')
@@ -603,6 +636,7 @@ export const getUsageRecords = withAuth(async (user, { tenant }, filter?: IUsage
       );
     facade.tenantJoin(query, 'clients', 'clients.client_id', 'usage_tracking.client_id');
     facade.tenantJoin(query, 'service_catalog', 'service_catalog.service_id', 'usage_tracking.service_id');
+    (await scope.narrowing('client', 'clients')).apply(query);
 
     if (filter?.client_id) {
       query = query.where('usage_tracking.client_id', filter.client_id);
@@ -650,9 +684,6 @@ export const getEligibleContractLinesForUI = withAuth(
     serviceId: string,
     effectiveDate?: string | Date,
   ): Promise<EligibleContractLinesForUIResult> => {
-    if (!await hasCommercialReadPermission(user)) {
-      return permissionError('Permission denied: billing read required', 'msp/billing:errors.permissions.billingRead');
-    }
     try {
       const { knex } = await createTenantKnex();
       return await loadEligibleContractLinesForUI(user, knex, tenant, clientId, serviceId, effectiveDate);

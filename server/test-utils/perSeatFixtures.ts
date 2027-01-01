@@ -50,6 +50,19 @@ export async function ensureFixtureTenant(connection: Knex): Promise<string> {
   return newTenantId;
 }
 
+/** A persisted MSP identity with billing grants for integration tests. */
+export async function createBillingPermissionTestUser(
+  db: Knex,
+  tenant: string,
+  actions: readonly string[] = ['create', 'update', 'delete'],
+): Promise<string> {
+  const { createUser } = await import('./testDataFactory');
+  const userId = await createUser(db, tenant);
+  const { grantUserPermissions } = await import('./rbacTestHelpers');
+  await grantUserPermissions(db, tenant, userId, actions.map((action) => ({ resource: 'billing', action })));
+  return userId;
+}
+
 export interface SeatClient {
   clientId: string;
   /** Adds a monthly billing cycle that invoices the service month before `periodStart`. */

@@ -57,7 +57,7 @@ export interface ClientScopeNarrowing {
 }
 
 export interface ClientScopeContext {
-  narrowing(resource: ClientScopeResource, alias?: string): Promise<ClientScopeNarrowing>;
+  narrowing(resource: ClientScopeResource, alias?: string, action?: string): Promise<ClientScopeNarrowing>;
   /**
    * Whether the one row `id` is in scope: an existence query carrying the same
    * compiled predicate as the lists, so a detail read and a list never disagree.
@@ -96,14 +96,15 @@ export async function createClientScopeContext(
   };
 
   // Seat and bundle scope are evaluated together by the shared read-scope evaluator, once per resource per request.
-  const scopeByResource = new Map<ClientScopeResource, Promise<NarrowedReadScope | null>>();
-  const scopeOf = (resource: ClientScopeResource) => {
-    let pending = scopeByResource.get(resource);
+  const scopeByResource = new Map<string, Promise<NarrowedReadScope | null>>();
+  const scopeOf = (resource: ClientScopeResource, action: string) => {
+    const key = `${resource}:${action}`;
+    let pending = scopeByResource.get(key);
     if (!pending) {
       pending = subjectOnce().then((subject) =>
-        resolveNarrowedReadScope(conn, { tenant, user, resourceType: resource, action: 'read', requestCache, subject })
+        resolveNarrowedReadScope(conn, { tenant, user, resourceType: resource, action, requestCache, subject })
       );
-      scopeByResource.set(resource, pending);
+      scopeByResource.set(key, pending);
     }
     return pending;
   };
@@ -117,9 +118,9 @@ export async function createClientScopeContext(
       const row = await narrowing.apply(tenantDb(conn, tenant).table(`${table} as r`).where(idColumn, id)).first(idColumn);
       return Boolean(row);
     },
-    async narrowing(resource, alias) {
+    async narrowing(resource, alias, action = 'read') {
       const def = RESOURCES[resource];
-      const scope = await scopeOf(resource);
+      const scope = await scopeOf(resource, action);
       if (!scope) return UNNARROWED;
 
       const adapter = def.adapter(alias ?? def.defaultAlias);
@@ -128,7 +129,7 @@ export async function createClientScopeContext(
         apply(query) {
           query.andWhere(function narrowToScope(this: Knex.QueryBuilder) {
             // An unsupported policy denies every row inside applyReadScope; it never widens the answer.
-            applyReadScope(this, scope, { resourceType: resource, action: 'read', adapter });
+            applyReadScope(this, scope, { resourceType: resource, action, adapter });
             if (def.clientRequired && adapter.clientColumn) this.whereNotNull(adapter.clientColumn);
           });
           return query;

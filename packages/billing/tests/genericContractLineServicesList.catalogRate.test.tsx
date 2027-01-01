@@ -199,6 +199,22 @@ describe('GenericContractLineServicesList catalog rate resolution', () => {
     );
   });
 
+  it('keeps the template selection when adding from the template membership view', async () => {
+    render(<GenericPlanServicesList contractLineId="line-1" isTemplate />);
+
+    expect(await screen.findByText('Default only')).not.toBeNull();
+    expect(actions.getContractLineById).toHaveBeenCalledWith('line-1', 'template');
+    expect(actions.getContractLineServicesWithConfigurations).toHaveBeenCalledWith('line-1', 'template');
+
+    fireEvent.click(document.getElementById('add-generic-service-default-only')!);
+    fireEvent.click(screen.getByRole('button', { name: /Add selected \(1\) services/ }));
+    await waitFor(() =>
+      expect(actions.addServiceToContractLine).toHaveBeenCalledWith(
+        'line-1', 'default-only', 1, 18000, undefined, { pricing_basis: 'bundle' }, undefined, 'template',
+      ),
+    );
+  });
+
   it('T003: prefers an exact contract-currency price over default_rate', async () => {
     renderList();
 

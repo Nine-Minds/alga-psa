@@ -71,10 +71,10 @@ function assertProduct(product) {
  * @param {object[]} input.roles tenant `roles` rows
  * @param {object[]} input.rolePermissions tenant `role_permissions` rows
  */
-function buildCatalogPlan({ tenantId, product, permissions, roles, rolePermissions }) {
+function buildCatalogPlan({ tenantId, product, permissions, roles, rolePermissions, resource }) {
   assertProduct(product);
 
-  const entries = getProductPermissions(product);
+  const entries = getProductPermissions(product).filter((entry) => !resource || entry.resource === resource);
   const entryByIdentity = new Map(entries.map((entry) => [permissionIdentity(entry), entry]));
   const rowByIdentity = new Map();
   const duplicateIdentities = [];
@@ -158,6 +158,7 @@ function buildCatalogPlan({ tenantId, product, permissions, roles, rolePermissio
     const missing = [];
 
     for (const identity of desired) {
+      if (!entryByIdentity.has(identity)) continue;
       const row = rowByIdentity.get(identity);
       if (row) {
         desiredPermissionIds.add(row.permission_id);
@@ -257,10 +258,10 @@ function resolveProduct(tenant, tenantId, requestedProduct) {
  * @param {string} tenantId
  * @param {string} [product] expected product; the tenant's own product_code when omitted
  */
-async function compareTenantCatalog(conn, tenantId, product) {
+async function compareTenantCatalog(conn, tenantId, product, resource) {
   const { tenant, permissions, roles, rolePermissions } = await readTenantState(conn, tenantId);
   const resolved = resolveProduct(tenant, tenantId, product);
-  return buildCatalogPlan({ tenantId, product: resolved, permissions, roles, rolePermissions });
+  return buildCatalogPlan({ tenantId, product: resolved, permissions, roles, rolePermissions, resource });
 }
 
 async function applyPermissions(conn, tenantId, plan) {
@@ -346,7 +347,7 @@ function runForTenant(knex, tenantId, product, options, apply) {
     const startedAt = Date.now();
     let plan;
     try {
-      plan = await compareTenantCatalog(conn, tenantId, product);
+      plan = await compareTenantCatalog(conn, tenantId, product, options.resource);
     } catch (error) {
       if (skipOnDrift && error instanceof TenantCatalogDriftError) {
         options.log?.warn?.('Permission catalog skipped a drifted tenant', { tenantId, reasons: error.reasons });
@@ -364,7 +365,7 @@ function runForTenant(knex, tenantId, product, options, apply) {
     }
 
     const written = await apply(conn, plan);
-    const verification = await compareTenantCatalog(conn, tenantId, plan.product);
+    const verification = await compareTenantCatalog(conn, tenantId, plan.product, options.resource);
 
     if (verification.missingGrants.length > 0
       || (written.insertedPermissions && verification.missingPermissions.length > 0)) {

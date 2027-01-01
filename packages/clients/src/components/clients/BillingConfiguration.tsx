@@ -21,9 +21,8 @@ import {
   updateDefaultClientTaxRate,
   type ClientTaxRateDetails,
 } from '@alga-psa/clients/actions';
-import { getTaxRatesAsync } from '../../lib/billingHelpers';
+import { getTaxRatesAsync, setClientTemplateAsync } from '../../lib/billingHelpers';
 import type { InvoiceCopyRecipientInput } from '@alga-psa/shared/billingClients/invoiceCopyRecipients';
-import { useClientBillingUpdatePermission } from './useClientBillingUpdatePermission';
 import BillingConfigForm from './BillingConfigForm';
 import { toCopyRecipientInputs } from './InvoiceCopyRecipientsField';
 import { loadInvoiceCopyGroups, type InvoiceCopyGroup } from './loadInvoiceCopyGroups';
@@ -45,17 +44,19 @@ import {
   isActionPermissionError,
   userFacingErrorMessage,
 } from '@alga-psa/ui/lib/errorHandling';
+import { useClientBillingWritePermissions } from './useClientBillingWritePermissions';
 import { ClientBillingSchedule } from './ClientBillingSchedule';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { paymentTermIdSchema } from '@alga-psa/shared/billingClients/paymentTermRules';
 
 interface BillingConfigurationProps {
     client: IClient;
-    /** Saves the client fields, and the copy recipients when given, in one transaction. */
+    /** Saves the client fields and copy recipients in one transaction. */
     onSave: (
         updatedClient: Partial<IClient>,
         options?: { invoiceCopyRecipients?: InvoiceCopyRecipientInput[] },
     ) => void | Promise<void>;
+    onInvoiceTemplateSaved?: (clientId: string, templateId: string | null) => void;
     contacts?: IContact[];
 }
 
@@ -65,7 +66,6 @@ const SAVED_FIELDS = [
     'preferred_payment_method',
     'auto_invoice',
     'invoice_delivery_method',
-    'invoice_template_id',
     'billing_contact_id',
     'billing_email',
     'region_code',
@@ -75,28 +75,38 @@ const SAVED_FIELDS = [
 const isReturnedActionError = (value: unknown) =>
     isActionMessageError(value) || isActionPermissionError(value);
 
-const BillingConfiguration: React.FC<BillingConfigurationProps> = ({ client, onSave, contacts = [] }) => {
+const normalizeGeneralBillingFields = (fields: Partial<IClient>) => ({
+    // Legacy free text follows the tenant default, matching due-date calculation.
+    payment_terms: paymentTermIdSchema.safeParse(fields.payment_terms).data ?? '',
+    preferred_payment_method: fields.preferred_payment_method || '',
+    auto_invoice: fields.auto_invoice || false,
+    invoice_delivery_method: fields.invoice_delivery_method || '',
+    billing_contact_id: fields.billing_contact_id || '',
+    billing_email: fields.billing_email || '',
+    region_code: fields.region_code || null,
+    default_currency_code: fields.default_currency_code || 'USD',
+});
+
+const normalizeTemplateId = (templateId?: string | null) => templateId?.trim() || null;
+
+// A different target gets a fresh draft and saved baselines.
+const BillingConfiguration: React.FC<BillingConfigurationProps> = (props) => (
+    <ClientBillingConfiguration key={props.client.client_id} {...props} />
+);
+
+const ClientBillingConfiguration: React.FC<BillingConfigurationProps> = ({ client, onSave, onInvoiceTemplateSaved, contacts = [] }) => {
     const { t } = useTranslation('msp/clients');
     const [activeTab, setActiveTab] = useState('general');
-    const [billingConfig, setBillingConfig] = useState({
-        // '' = unset: follows the tenant default. Legacy free text is treated as unset,
-        // matching due-date calculation. The stored text stays until another term is chosen.
-        payment_terms: paymentTermIdSchema.safeParse(client.payment_terms).data ?? '',
-        credit_limit: client.credit_limit || 0,
-        preferred_payment_method: client.preferred_payment_method || '',
-        auto_invoice: client.auto_invoice || false,
-        invoice_delivery_method: client.invoice_delivery_method || '',
-        invoice_template_id: client.invoice_template_id || '',
-        billing_contact_id: client.billing_contact_id || '',
-        billing_email: client.billing_email || '',
-        region_code: client.region_code || null,
-        default_currency_code: client.default_currency_code || 'USD',
-    });
-    // What the form loaded with, then what it last saved. Only fields that differ from it are sent, so a
-    // value the form merely shows differently (a legacy payment term, an unset auto_invoice) is not a change.
-    const savedConfigRef = React.useRef(billingConfig);
-    const readOnly = !useClientBillingUpdatePermission().canUpdate;
+    const [savedGeneralFields, setSavedGeneralFields] = useState(() => normalizeGeneralBillingFields(client));
+    const [localSavedTemplateId, setLocalSavedTemplateId] = useState(() => normalizeTemplateId(client.invoice_template_id));
+    // ClientDetails owns the saved assignment across views. A standalone form tracks its own baseline.
+    const savedTemplateId = onInvoiceTemplateSaved ? normalizeTemplateId(client.invoice_template_id) : localSavedTemplateId;
+    const [templateDraftId, setTemplateDraftId] = useState<string | null>();
+    const selectedTemplateId = templateDraftId === undefined ? savedTemplateId : templateDraftId;
+    const [billingConfig, setBillingConfig] = useState(savedGeneralFields);
 
+    const { canUpdateBilling } = useClientBillingWritePermissions(client.client_id);
+    const readOnly = !canUpdateBilling;
     const [errorMessage, setErrorMessage] = useState<string | null>(null);
     const [isSavingBillingConfig, setIsSavingBillingConfig] = useState(false);
     const [taxRates, setTaxRates] = useState<ITaxRate[]>([]);
@@ -228,6 +238,10 @@ const BillingConfiguration: React.FC<BillingConfigurationProps> = ({ client, onS
     };
 
     const handleSelectChange = (name: string) => async (value: string) => {
+        if (name === 'invoice_template_id') {
+            setTemplateDraftId(normalizeTemplateId(value));
+            return;
+        }
         setBillingConfig(prev => ({ ...prev, [name]: value }));
     };
 
@@ -237,40 +251,48 @@ const BillingConfiguration: React.FC<BillingConfigurationProps> = ({ client, onS
             return;
         }
         setIsSavingBillingConfig(true);
+        setErrorMessage(null);
         try {
-            const submitted = billingConfig;
-            const saved = savedConfigRef.current;
+            const generalFields = normalizeGeneralBillingFields(billingConfig);
             const updates: Partial<IClient> = {};
             for (const field of SAVED_FIELDS) {
-                if ((submitted[field] ?? '') !== (saved[field] ?? '')) {
-                    Object.assign(updates, { [field]: submitted[field] });
+                if (generalFields[field] !== savedGeneralFields[field]) {
+                    Object.assign(updates, { [field]: generalFields[field] });
                 }
             }
-            if ('invoice_template_id' in updates) {
-                // '' clears the stored template.
-                updates.invoice_template_id = submitted.invoice_template_id?.trim() || '';
-            }
-
             const invoiceCopyRecipients = copyRecipients && copyRecipientsChanged
                 ? toCopyRecipientInputs(copyRecipients.recipients)
                 : undefined;
-
             if (invoiceCopyRecipients) {
                 await onSave(updates, { invoiceCopyRecipients });
-            } else if (Object.keys(updates).length > 0) {
-                await onSave(updates);
-            }
-            savedConfigRef.current = submitted;
-
-            if (invoiceCopyRecipients) {
+                setSavedGeneralFields(generalFields);
                 setCopyRecipientsChanged(false);
-                // Take over the stored rows, with their status.
                 try {
                     const latest = await getInvoiceCopyRecipients({ clientId: client.client_id });
                     if (!isReturnedActionError(latest)) setCopyRecipients(latest);
                 } catch (error) {
                     console.error('Failed to reload invoice copy recipients:', error);
                 }
+            }
+
+            const templateId = selectedTemplateId;
+            if (templateId !== savedTemplateId) {
+                const result = await setClientTemplateAsync(client.client_id, templateId);
+                if (isReturnedActionError(result)) {
+                    setErrorMessage(getErrorMessage(result));
+                    return;
+                }
+                if (onInvoiceTemplateSaved) {
+                    onInvoiceTemplateSaved(client.client_id, templateId);
+                } else {
+                    setLocalSavedTemplateId(templateId);
+                }
+                setTemplateDraftId((current) => current === templateId ? undefined : current);
+            }
+
+            if (invoiceCopyRecipients === undefined && Object.keys(updates).length > 0) {
+                await onSave(updates);
+                setSavedGeneralFields(generalFields);
             }
 
             toast.success(t('billingConfiguration.saveSuccess', { defaultValue: 'Billing configuration saved successfully' }));
@@ -397,7 +419,8 @@ const BillingConfiguration: React.FC<BillingConfigurationProps> = ({ client, onS
                     <form onSubmit={handleSubmit}>
                         <BillingConfigForm
                             readOnly={readOnly}
-                            billingConfig={billingConfig}
+                            canUpdateInvoiceTemplate={canUpdateBilling}
+                            billingConfig={{ ...billingConfig, invoice_template_id: selectedTemplateId ?? '' }}
                             handleSelectChange={handleSelectChange}
                             contacts={contacts}
                             clientId={client.client_id}

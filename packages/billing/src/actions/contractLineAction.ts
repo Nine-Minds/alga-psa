@@ -2,6 +2,7 @@
 'use server'
 import { lockTenantBilling } from '../lib/billing/billingMutationLock';
 import ContractLine from '../models/contractLine';
+import { lockMembershipTarget, resolveMembershipTarget, type MembershipTargetMode } from '../lib/billing/contractLineMembershipTarget';
 import { DeletionValidationResult, IContractLine, IContractLineFixedConfig } from '@alga-psa/types'; // Added IContractLineFixedConfig
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
 import { Knex } from 'knex'; // Import Knex type
@@ -11,6 +12,7 @@ import ContractLineFixedConfig from '../models/contractLineFixedConfig'; // Adde
 import { withTransaction } from '@alga-psa/db';
 import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
+import { assertMspResourcePermission } from '@alga-psa/authorization/rbac';
 import { getAnalyticsAsync } from '../lib/authHelpers';
 import { deleteEntityWithValidation } from '@alga-psa/core/server';
 import { resolveBillingCycleAlignmentForCompatibility } from '@shared/billingClients/billingCycleAlignmentCompatibility';
@@ -92,7 +94,8 @@ export const getContractLines = withAuth(async (
 export const getContractLineById = withAuth(async (
     user,
     { tenant },
-    planId: string
+    planId: string,
+    mode: MembershipTargetMode = 'auto',
 ): Promise<IContractLine | ContractLineActionError | null> => {
     try {
         const isBypass = process.env.E2E_AUTH_BYPASS === 'true';
@@ -107,11 +110,10 @@ export const getContractLineById = withAuth(async (
                 throw new Error('Permission denied: Cannot read contract lines');
             }
 
-            const templateLine = await tenantDb(trx, tenant).table('contract_template_lines')
-                .where({ template_line_id: planId })
-                .first();
-
-            if (templateLine) {
+            const target = await resolveMembershipTarget(trx, tenant, planId, mode);
+            if (!target) return null;
+            if (target.kind === 'template') {
+                const templateLine = target.line;
                 return {
                     contract_line_id: templateLine.template_line_id,
                     contract_line_name: templateLine.template_line_name,
@@ -234,7 +236,8 @@ export const updateContractLine = withAuth(async (
     user,
     { tenant },
     planId: string,
-    updateData: Partial<IContractLine>
+    updateData: Partial<IContractLine>,
+    mode: MembershipTargetMode = 'auto',
 ): Promise<IContractLine | ContractLineActionError> => {
     try {
         const { knex } = await createTenantKnex();
@@ -243,17 +246,18 @@ export const updateContractLine = withAuth(async (
         }
 
         return await withTransaction(knex, async (trx: Knex.Transaction) => {
-            if (!await hasPermission(user, 'billing', 'update', trx)) {
-                throw new Error('Permission denied: Cannot update contract lines');
-            }
+            await assertMspResourcePermission(
+                user, tenant, 'billing', 'update', 'Permission denied: Cannot update contract lines', trx, false,
+            );
 
-            await lockTenantBilling(trx, tenant);
-            await assertContractLineClientScope(trx, tenant, user, planId);
+            const target = await lockMembershipTarget(trx, tenant, planId, mode);
+            if (target.kind === 'live') await assertContractLineClientScope(trx, tenant, user, planId);
             const { line: enrichedPlan, updatedFields, isTemplate, presentationOnly } = await updateContractLineInTransaction(
                 trx,
                 tenant,
                 planId,
                 updateData,
+                target.kind,
             );
             // Template lines have no service periods; invoice text is presentation only.
             if (isTemplate || presentationOnly) {

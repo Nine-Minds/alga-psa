@@ -164,11 +164,16 @@ describeDb('client billing columns need billing:update to change', { shuffle: fa
     expect(Number((await stored()).credit_limit)).toBe(12345);
   });
 
+  const billingUpdateDenied = {
+    permissionError: 'Permission denied: billing update required',
+    messageKey: 'msp/billing:errors.permissions.billingUpdate',
+  };
+
   it('setClientTemplateAsync refuses an invoice template change without billing:update and allows it with', async () => {
     const { setClientTemplateAsync } = await import('../../../../packages/clients/src/lib/billingHelpers');
     const before = await stored();
     actor.user = editor;
-    await expect(setClientTemplateAsync(clientId, randomUUID())).rejects.toThrow(/billing/i);
+    await expect(setClientTemplateAsync(clientId, randomUUID())).resolves.toEqual(billingUpdateDenied);
     expect((await stored()).invoice_template_id).toEqual(before.invoice_template_id);
     actor.user = billingEditor;
     await expect(setClientTemplateAsync(clientId, null)).resolves.toBeUndefined();
@@ -181,7 +186,7 @@ describeDb('client billing columns need billing:update to change', { shuffle: fa
     expect(before.billing_cycle).toBe('monthly');
     const change = { clientId, billingCycle: 'quarterly' as const, anchor: { dayOfMonth: 1, monthOfYear: 1 } };
     actor.user = editor;
-    await expect(updateClientBillingScheduleAsync(change)).rejects.toThrow(/billing/i);
+    await expect(updateClientBillingScheduleAsync(change)).resolves.toEqual(billingUpdateDenied);
     expect((await stored()).billing_cycle).toBe('monthly');
     actor.user = billingEditor;
     await expect(updateClientBillingScheduleAsync(change)).resolves.toEqual({ success: true });
@@ -298,9 +303,9 @@ describeDb('client billing columns need billing:update to change', { shuffle: fa
     const c = await billedClient('portal');
     const before = await row(c.id);
     actor.user = await portalAdmin(c);
-    await expect(setClientTemplateAsync(c.id, await seedTemplate())).rejects.toThrow(/billing/i);
+    await expect(setClientTemplateAsync(c.id, await seedTemplate())).resolves.toEqual(billingUpdateDenied);
     await expect(updateClientBillingScheduleAsync({ clientId: c.id, billingCycle: 'quarterly', anchor: { dayOfMonth: 1, monthOfYear: 1 } }))
-      .rejects.toThrow(/billing/i);
+      .resolves.toEqual(billingUpdateDenied);
     expect(await row(c.id)).toEqual(before);
   });
 

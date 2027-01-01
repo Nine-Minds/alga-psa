@@ -67,6 +67,7 @@ export const TICKET_NOT_FOUND_MESSAGE_KEY = TICKET_CODE_MESSAGE_KEYS.TICKET_NOT_
  * can shrink rather than grow.
  */
 const EXPECTED_TICKET_MESSAGE_PREFIXES = [
+  'Invalid billing profile:',
   'Client users can only create their own comments',
   'Contact does not belong to',
   'Client users cannot create internal comments',

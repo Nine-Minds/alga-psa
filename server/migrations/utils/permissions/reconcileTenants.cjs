@@ -60,6 +60,7 @@ async function enumerateTenants(knex, product, tenantId) {
  *   apply?: 'catalog'|'grants',
  *   product?: string,
  *   tenantId?: string,
+ *   resource?: string,
  *   onDrift?: 'skip'|'throw',
  *   logger?: { log: Function, warn: Function, error: Function },
  * }} options
@@ -70,6 +71,7 @@ async function reconcileAllTenants(knex, {
   apply = 'catalog',
   product,
   tenantId,
+  resource,
   onDrift = 'skip',
   logger = console,
 } = {}) {
@@ -91,7 +93,7 @@ async function reconcileAllTenants(knex, {
     try {
       // syncPermissionCatalog opens the per-tenant transaction itself, and
       // joins the caller's when there already is one.
-      const result = await reconcileTenant(knex, tenant, product ?? productCode, { onDrift });
+      const result = await reconcileTenant(knex, tenant, product ?? productCode, { onDrift, resource });
 
       if (result.skipped) {
         summary.skipped.push({ tenant, reasons: result.reasons });

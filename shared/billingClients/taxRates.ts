@@ -1,21 +1,12 @@
+import { normalizeTaxCapAmount } from './taxCapAmount';
+import { assertMspResourcePermission } from '@alga-psa/authorization/rbac';
+import { isSupportedCurrency } from '@alga-psa/core';
+import { assertPsaOnlyTenantAccess } from '../services/productAccessGuard';
+import { lockTaxRegionRow } from './defaultTaxRate';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import { v4 as uuid4 } from 'uuid';
-import type { ITaxRate, ITaxRegion, ISO8601String } from '@alga-psa/types';
-
-function isDateObject(val: unknown): val is Date {
-  return Object.prototype.toString.call(val) === '[object Date]';
-}
-
-function normalizeDbIsoUtcMidnight(value: unknown): ISO8601String {
-  if (typeof value === 'string') {
-    return value as ISO8601String;
-  }
-  if (isDateObject(value)) {
-    return value.toISOString() as ISO8601String;
-  }
-  return String(value) as ISO8601String;
-}
+import type { ITaxRate, ITaxRegion, ISO8601String, IUser } from '@alga-psa/types';
 
 export async function validateTaxRateDateRange(
   knexOrTrx: Knex | Knex.Transaction,
@@ -30,14 +21,9 @@ export async function validateTaxRateDateRange(
       region_code: regionCode,
     })
     .andWhere(function () {
-      this.where(function () {
-        this.whereNull('end_date').andWhere('start_date', '<', endDate || startDate);
-      }).orWhere(function () {
-        this.whereNotNull('end_date')
-          .andWhere('start_date', '<', endDate || startDate)
-          .andWhere('end_date', '>', startDate);
-      });
+      this.whereNull('end_date').orWhere('end_date', '>', startDate);
     });
+  if (endDate) query.andWhere('start_date', '<', endDate);
 
   if (excludeTaxRateId) {
     query.andWhereNot('tax_rate_id', excludeTaxRateId);
@@ -57,27 +43,41 @@ export async function getTaxRates(
 }
 
 export async function addTaxRate(
-  knexOrTrx: Knex | Knex.Transaction,
+  trx: Knex.Transaction,
   tenant: string,
+  user: IUser,
   taxRateData: Omit<ITaxRate, 'tax_rate_id'>
 ): Promise<ITaxRate> {
+  await assertMspResourcePermission(user, tenant, 'tax_configuration', 'create', 'Permission denied: Cannot create tax rates', trx);
+  await assertPsaOnlyTenantAccess({ tenantId: tenant, userId: user.user_id }, 'billing_actions');
   if (!taxRateData.region_code) {
     throw new Error('Region is required');
   }
 
-  await validateTaxRateDateRange(
-    knexOrTrx,
-    tenant,
-    taxRateData.region_code,
-    normalizeDbIsoUtcMidnight(taxRateData.start_date),
-    taxRateData.end_date ? normalizeDbIsoUtcMidnight(taxRateData.end_date) : null
-  );
+  const start = new Date(taxRateData.start_date).getTime();
+  const end = taxRateData.end_date ? new Date(taxRateData.end_date).getTime() : null;
+  if (!Number.isFinite(start) || (end !== null && (!Number.isFinite(end) || end <= start))) {
+    throw new Error('Tax rate dates must define a valid date range.');
+  }
+  const percentage = Number(taxRateData.tax_percentage);
+  if (taxRateData.tax_percentage == null || !Number.isFinite(percentage) || percentage < 0 || percentage > 100) {
+    throw new Error('Tax rate percentage must be between 0 and 100.');
+  }
+  const cap_amount = normalizeTaxCapAmount(taxRateData.cap_amount);
+  const currency_code = taxRateData.currency_code ?? null;
+  if (currency_code !== null && !isSupportedCurrency(currency_code)) {
+    throw new Error('Tax rate currency is unsupported.');
+  }
+  if (cap_amount !== null && currency_code === null) {
+    throw new Error('Tax rate cap requires an explicit currency.');
+  }
 
-  const tax_rate_id = uuid4();
-  const [newTaxRate] = await tenantDb(knexOrTrx, tenant).table('tax_rates')
-    .insert({ ...taxRateData, tax_rate_id, tenant })
+  await lockTaxRegionRow(trx, tenant, taxRateData.region_code);
+  await validateTaxRateDateRange(trx, tenant, taxRateData.region_code, taxRateData.start_date, taxRateData.end_date ?? null);
+  const [rate] = await tenantDb(trx, tenant).table<ITaxRate>('tax_rates')
+    .insert({ ...taxRateData, cap_amount, currency_code, tax_rate_id: uuid4(), tenant })
     .returning('*');
-  return newTaxRate as ITaxRate;
+  return { ...rate, cap_amount: normalizeTaxCapAmount(rate.cap_amount), currency_code: rate.currency_code ?? null };
 }
 
 export async function getActiveTaxRegions(

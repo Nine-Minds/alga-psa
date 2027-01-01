@@ -9,7 +9,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
  * undefined after the weighted-burn rewrite, breaking backward compatibility.
  */
 
-const mockHasPermission = vi.fn(async () => true);
+const assertMspResourcePermission = vi.hoisted(() => vi.fn(async () => undefined));
 const mockUpsertBucketOverlayInTransaction = vi.fn(async () => 'pool-id-123');
 
 const mockCreateTenantKnex = vi.fn(async () => ({ knex: {} }));
@@ -27,7 +27,8 @@ vi.mock('@alga-psa/db', () => ({
   tenantDb: (conn: any, tenant: string) => ({
     table: (table: string) => ({
       where: () => ({
-        first: vi.fn(async () => null),
+        forUpdate: vi.fn(),
+        first: vi.fn(async () => table === 'contract_lines' ? { contract_line_id: 'line-1' } : null),
         select: () => ({
           first: vi.fn(async () => null),
         }),
@@ -42,9 +43,7 @@ vi.mock('@alga-psa/auth', () => ({
   withAuth: (fn: unknown) => fn,
 }));
 
-vi.mock('@alga-psa/auth/rbac', () => ({
-  hasPermission: (...args: unknown[]) => mockHasPermission(...args),
-}));
+vi.mock('@alga-psa/authorization/rbac', () => ({ assertMspResourcePermission }));
 
 vi.mock('../src/actions/bucketOverlayActions', () => ({
   upsertBucketOverlayInTransaction: (...args: unknown[]) => mockUpsertBucketOverlayInTransaction(...args),
@@ -57,7 +56,7 @@ vi.mock('@alga-psa/ui/lib/errorHandling', () => ({
 
 import { upsertPlanServiceBucketConfigurationAction } from '../src/actions/contractLineServiceConfigurationActions';
 
-const user = { user_id: 'user-1' };
+const user = { user_id: 'user-1', tenant: 'tenant-1', user_type: 'internal' };
 
 describe('upsertPlanServiceBucketConfigurationAction success contract', () => {
   beforeEach(() => {
@@ -75,6 +74,10 @@ describe('upsertPlanServiceBucketConfigurationAction success contract', () => {
     );
 
     expect(result).toEqual({ configId: 'pool-id-123' });
+    expect(assertMspResourcePermission).toHaveBeenCalledWith(
+      user, 'tenant-1', 'billing', 'create', 'Permission denied: billing create required',
+      expect.objectContaining({ fn: expect.any(Object) }), false,
+    );
     expect(mockUpsertBucketOverlayInTransaction).toHaveBeenCalledWith(
       expect.anything(),
       'tenant-1',

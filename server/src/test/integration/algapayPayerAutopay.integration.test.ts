@@ -10,7 +10,7 @@ import {
   type PaymentRequest,
 } from '@alga-psa/shared/lib/algapay';
 import { featureFlags } from '@alga-psa/core/server';
-import { destroyTenantConnection, type AlgapayPreferencesJson } from '@alga-psa/db';
+import { destroyTenantConnection, runWithTenant, type AlgapayPreferencesJson } from '@alga-psa/db';
 
 const authContext = vi.hoisted(() => ({
   tenant: '',
@@ -41,30 +41,22 @@ vi.mock('@alga-psa/core/secrets', async (importOriginal) => {
 
 vi.mock('@alga-psa/auth', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@alga-psa/auth')>();
+  const withAuth = (action: (...args: any[]) => unknown) => (...args: any[]) =>
+    runWithTenant(authContext.tenant, async () =>
+      action(
+        {
+          user_id: authContext.userId,
+          user_type: authContext.userType,
+          tenant: authContext.tenant,
+          contact_id: authContext.contactId,
+        },
+        { tenant: authContext.tenant },
+        ...args,
+      ));
   return {
     ...actual,
-    withAuth: (action: (...args: any[]) => unknown) => (...args: any[]) =>
-      action(
-        {
-          user_id: authContext.userId,
-          user_type: authContext.userType,
-          tenant: authContext.tenant,
-          contact_id: authContext.contactId,
-        },
-        { tenant: authContext.tenant },
-        ...args,
-      ),
-    withOptionalAuth: (action: (...args: any[]) => unknown) => (...args: any[]) =>
-      action(
-        {
-          user_id: authContext.userId,
-          user_type: authContext.userType,
-          tenant: authContext.tenant,
-          contact_id: authContext.contactId,
-        },
-        { tenant: authContext.tenant },
-        ...args,
-      ),
+    withAuth,
+    withOptionalAuth: withAuth,
     getSession: vi.fn(async () => ({
       user: {
         user_id: authContext.userId,
@@ -147,6 +139,7 @@ import { createTestDbConnection, wireLocalTestDbEnv } from '../../../test-utils/
 import { describeWithDb } from '../../../test-utils/requireDb';
 import { readAlgaPayPollHandle } from '../../../test-utils/algapay';
 import { createClient, createTenant } from '../../../test-utils/testDataFactory';
+import { createBillingPermissionTestUser } from '../../../test-utils/perSeatFixtures';
 
 /**
  * Migrated PostgreSQL + S1 AlgaPay sandbox simulator integration tests for Slice S13
@@ -722,6 +715,8 @@ describeDb(
       // Cross-tenant MSP read denial (tenantB cannot read tenantA's profile)
       authContext.tenant = tenantB;
       authContext.userType = 'internal';
+      authContext.userId = await createBillingPermissionTestUser(db, tenantB, ['read']);
+      authContext.contactId = null;
       const crossTenantRead = await getMspBillingProfileAlgaPaySettingsAction({
         clientId: clientA,
         billingProfileId: profileA,
@@ -1105,7 +1100,7 @@ describeDb(
         // MSP user context
         authContext.tenant = tenant;
         authContext.userType = 'internal';
-        authContext.userId = randomUUID();
+        authContext.userId = await createBillingPermissionTestUser(db, tenant, ['read', 'update']);
         authContext.hasMspPermission = true;
 
         // 1. MSP view reports `hasDirectMandate: true` on Direct profile and refuses AlgaPay session start

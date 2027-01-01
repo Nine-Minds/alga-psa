@@ -2,7 +2,9 @@
 
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
 import type { BillingCycleType, IClient, IClientContractLineCycle, ISO8601String } from '@alga-psa/types';
-import { createClientContractLineCycles, type BillingCycleCreationResult } from '../lib/billing/createBillingCycles';
+import { canCreateNextBillingCycle as readCycleEligibility, createAuthorizedNextBillingCycle, nextBillingCycleStatus, updateAuthorizedClientBillingSchedule } from '@alga-psa/shared/billingClients/clientBillingMutations';
+import { requireBillingClient } from '@alga-psa/shared/billingClients/billingClientAuthorization';
+import type { BillingCycleCreationResult } from '../lib/billing/createBillingCycles';
 import { v4 as uuidv4 } from 'uuid';
 import { getNextBillingDate } from './billingAndTax';
 import { hardDeleteInvoice } from './invoiceModification';
@@ -11,7 +13,6 @@ import { Knex } from 'knex';
 import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
 import { toPlainDate } from '@alga-psa/core';
-import { applyClientCadenceChange } from '@alga-psa/shared/billingClients';
 import { getClientLogoUrlsBatch } from '@alga-psa/formatting/avatarUtils';
 import {
   actionError,
@@ -93,41 +94,44 @@ export const updateBillingCycle = withAuth(async (
   clientId: string,
   billingCycle: BillingCycleType
 ): Promise<void | BillingCycleActionError> => {
-  if (!await hasPermission(user, 'billing', 'update')) {
-    return permissionError('Permission denied: billing update required', 'msp/billing:errors.permissions.billingUpdate');
-  }
   const { knex: conn } = await createTenantKnex();
 
   // Route every cadence change through the shared layer so the scalar, anchor,
   // cycle windows, and recurring_service_periods ledger stay consistent. A bare
   // scalar update here used to leave the ledger stale, stranding the client in a
   // "repair required" state on the invoicing screen.
-  await withTransaction(conn, async (trx: Knex.Transaction) => {
-    const settings = await tenantDb(trx, tenant).table('client_billing_settings')
-      .where({ client_id: clientId })
-      .first()
-      .select(
-        'billing_cycle_anchor_day_of_month',
-        'billing_cycle_anchor_month_of_year',
-        'billing_cycle_anchor_day_of_week',
-        'billing_cycle_anchor_reference_date'
-      );
+  try {
+    await withTransaction(conn, async (trx: Knex.Transaction) => {
+      const settings = await tenantDb(trx, tenant).table('client_billing_settings')
+        .where({ client_id: clientId })
+        .first()
+        .select(
+          'billing_cycle_anchor_day_of_month',
+          'billing_cycle_anchor_month_of_year',
+          'billing_cycle_anchor_day_of_week',
+          'billing_cycle_anchor_reference_date'
+        );
 
-    await applyClientCadenceChange(trx, tenant, {
-      clientId,
-      billingCycle,
-      // Preserve any existing anchor; normalizeAnchorSettingsForCycle adapts it
-      // to the new cycle (and fills defaults) inside applyClientCadenceChange.
-      anchor: {
-        dayOfMonth: settings?.billing_cycle_anchor_day_of_month ?? null,
-        monthOfYear: settings?.billing_cycle_anchor_month_of_year ?? null,
-        dayOfWeek: settings?.billing_cycle_anchor_day_of_week ?? null,
-        referenceDate: settings?.billing_cycle_anchor_reference_date
-          ? new Date(settings.billing_cycle_anchor_reference_date).toISOString()
-          : null,
-      },
+      await updateAuthorizedClientBillingSchedule(trx, tenant, user, {
+        clientId,
+        billingCycle,
+        // Preserve any existing anchor; normalizeAnchorSettingsForCycle adapts it
+        // to the new cycle (and fills defaults) inside applyClientCadenceChange.
+        anchor: {
+          dayOfMonth: settings?.billing_cycle_anchor_day_of_month ?? null,
+          monthOfYear: settings?.billing_cycle_anchor_month_of_year ?? null,
+          dayOfWeek: settings?.billing_cycle_anchor_day_of_week ?? null,
+          referenceDate: settings?.billing_cycle_anchor_reference_date
+            ? new Date(settings.billing_cycle_anchor_reference_date).toISOString()
+            : null,
+        },
+      });
     });
-  });
+  } catch (error) {
+    const expected = billingCycleActionErrorFrom(error);
+    if (expected) return expected;
+    throw error;
+  }
 });
 
 export const canCreateNextBillingCycle = withAuth(async (
@@ -135,54 +139,17 @@ export const canCreateNextBillingCycle = withAuth(async (
   { tenant },
   clientId: string
 ): Promise<NextBillingCycleStatus | BillingCycleActionError> => {
-  if (!await hasPermission(user, 'billing', 'read')) {
-    return permissionError('Permission denied: billing read required', 'msp/billing:errors.permissions.billingRead');
+  const { knex } = await createTenantKnex();
+  try {
+    return await withTransaction(knex, async (trx) => {
+      await requireBillingClient(trx, tenant, user, clientId, 'billing', 'read');
+      return readCycleEligibility(trx, tenant, clientId);
+    });
+  } catch (error) {
+    const expected = billingCycleActionErrorFrom(error);
+    if (expected) return expected;
+    throw error;
   }
-  const { knex: conn } = await createTenantKnex();
-
-  // Get the client's current billing cycle type
-  const client = await withTransaction(conn, async (trx: Knex.Transaction) => {
-    return await tenantDb(trx, tenant).table('clients')
-      .where({
-        client_id: clientId,
-        tenant
-      })
-      .first();
-  });
-
-  if (!client) {
-    return actionError('Client not found', 'msp/billing:errors.client.notFound');
-  }
-
-  // Get the latest billing cycle
-  const lastCycle = await withTransaction(conn, async (trx: Knex.Transaction) => {
-    return await tenantDb(trx, tenant).table('client_billing_cycles')
-      .where({
-        client_id: clientId,
-        is_active: true,
-        tenant
-      })
-      .orderBy('effective_date', 'desc')
-      .first();
-  });
-
-  const now = new Date().toISOString().split('T')[0] + 'T00:00:00Z';
-
-  // If no cycles exist, we can create one
-  if (!lastCycle) {
-    return {
-      canCreate: true,
-      isEarly: false
-    };
-  }
-
-  // Allow creation of next cycle but flag if it's early
-  const isEarly = new Date(lastCycle.period_end_date) > new Date(now);
-  return {
-    canCreate: true,
-    isEarly,
-    periodEndDate: isEarly ? lastCycle.period_end_date : undefined
-  };
 });
 
 export const getNextBillingCycleStatusForClients = withAuth(async (
@@ -200,7 +167,6 @@ export const getNextBillingCycleStatusForClients = withAuth(async (
   }
 
   const { knex: conn } = await createTenantKnex();
-  const now = new Date().toISOString().split('T')[0] + 'T00:00:00Z';
 
   const lastCycles = await withTransaction(conn, async (trx: Knex.Transaction) => {
     return await tenantDb(trx, tenant).table('client_billing_cycles')
@@ -241,12 +207,7 @@ export const getNextBillingCycleStatusForClients = withAuth(async (
       continue;
     }
 
-    const isEarly = new Date(cycle.period_end_date) > new Date(now);
-    statusMap[cycle.client_id] = {
-      canCreate: true,
-      isEarly,
-      periodEndDate: isEarly ? cycle.period_end_date : undefined
-    };
+    statusMap[cycle.client_id] = nextBillingCycleStatus(cycle.period_end_date);
   }
 
   return statusMap;
@@ -258,36 +219,17 @@ export const createNextBillingCycle = withAuth(async (
   clientId: string,
   effectiveDate?: string
 ): Promise<BillingCycleCreationResult | BillingCycleActionError> => {
-  if (!await hasPermission(user, 'billing', 'create')) {
-    return permissionError('Permission denied: billing create required', 'msp/billing:errors.permissions.billingCreate');
+  const { knex } = await createTenantKnex();
+  try {
+    return await withTransaction(knex, (trx) => createAuthorizedNextBillingCycle(trx, tenant, user, clientId, effectiveDate));
+  } catch (error) {
+    if (error instanceof Error && error.message === 'Cannot create next billing cycle at this time') {
+      return actionError(error.message, 'msp/billing:errors.cycle.cannotCreateNext');
+    }
+    const expected = billingCycleActionErrorFrom(error);
+    if (expected) return expected;
+    throw error;
   }
-  const { knex: conn } = await createTenantKnex();
-
-  const client = await withTransaction(conn, async (trx: Knex.Transaction) => {
-    return await tenantDb(trx, tenant).table<IClient>('clients')
-      .where({
-        client_id: clientId,
-        tenant
-      })
-      .first();
-  });
-
-  if (!client) {
-    return actionError('Client not found', 'msp/billing:errors.client.notFound');
-  }
-
-  const canCreate = await canCreateNextBillingCycle(clientId);
-  if (isBillingCycleActionError(canCreate)) {
-    return canCreate;
-  }
-  if (!canCreate.canCreate) {
-    return actionError('Cannot create next billing cycle at this time', 'msp/billing:errors.cycle.cannotCreateNext');
-  }
-
-  return await createClientContractLineCycles(conn, client, {
-    manual: true,
-    effectiveDate
-  });
 });
 
 async function getBillingCycleRecord(

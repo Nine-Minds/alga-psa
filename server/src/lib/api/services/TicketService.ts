@@ -1,3 +1,4 @@
+import { BillingProfileOwnershipError, prepareBillingProfilePatch } from '@alga-psa/shared/billingClients/billingProfileOwnership';
 import { mainStreamCommentSql } from '@alga-psa/shared/lib/commentAudience';
 import { resolveVoicemailComments, restrictTicketCallDocuments } from '@alga-psa/shared/lib/ticketCallArtifacts';
 import { convertBlockNoteToMarkdown } from '@alga-psa/formatting/blocknoteUtils';
@@ -342,6 +343,9 @@ export function throwTicketModelCreateApiError(error: unknown): never {
 
   // R6: the create funnel refuses a priority or category that does not fit the board, naming the
   // field it refused, so the API answers 400 against that field.
+  if (error instanceof BillingProfileOwnershipError) {
+    throw new ValidationError('Validation failed', [{ path: ['billing_profile_id'], message: error.message }]);
+  }
   if (isBoardFieldRuleError(error) || isTicketContactGroupError(error)) {
     throw new ValidationError('Validation failed', [{ path: [error.field], message: error.message }]);
   }
@@ -554,6 +558,8 @@ function audienceReader(context: ServiceContext): string | TicketServiceUser {
   const user = context.user as TicketServiceUser | undefined;
   return user && user.user_id === context.userId ? user : context.userId;
 }
+
+type CreateTicketServiceData = CreateTicketData & Pick<CreateTicketInput, 'billing_profile_id'>;
 
 export class TicketService extends BaseService<ITicket> {
   constructor() {
@@ -2087,16 +2093,16 @@ export class TicketService extends BaseService<ITicket> {
    */
     // Override for BaseService compatibility  
     async create(data: Partial<ITicket>, context: ServiceContext): Promise<ITicket>;
-    async create(data: CreateTicketData, context: ServiceContext): Promise<ITicket>;
-    async create(data: CreateTicketData | Partial<ITicket>, context: ServiceContext): Promise<ITicket> {
+    async create(data: CreateTicketServiceData, context: ServiceContext): Promise<ITicket>;
+    async create(data: CreateTicketServiceData | Partial<ITicket>, context: ServiceContext): Promise<ITicket> {
       // Ensure we have required fields for CreateTicketData
       if (!data.client_id || !data.title || !data.board_id || !data.status_id || !data.priority_id) {
         throw new ValidationError('Required ticket fields missing: client_id, title, board_id, status_id, priority_id');
       }
-      return this.createTicket(data as CreateTicketData, context);
+      return this.createTicket(data as CreateTicketServiceData, context);
     }
   
-    private async createTicket(data: CreateTicketData, context: ServiceContext): Promise<ITicket> {
+    private async createTicket(data: CreateTicketServiceData, context: ServiceContext): Promise<ITicket> {
       // Supplying entered_at marks the ticket as a historical import: it is created
       // silently (no TICKET_CREATED, no SLA, no notifications/webhooks/workflows).
       const isHistorical = data.entered_at !== undefined;
@@ -2162,7 +2168,7 @@ export class TicketService extends BaseService<ITicket> {
           board_id: data.board_id,
           client_id: data.client_id,
           location_id: data.location_id,
-          billing_profile_id: inheritedBillingProfileId ?? undefined,
+          billing_profile_id: data.billing_profile_id ?? inheritedBillingProfileId ?? undefined,
           contact_id: data.contact_name_id, // Maps to contact_name_id in database
           // Omitted takes the client's default group. A client's own user is not told about it, so
           // for them omitted means none.
@@ -2430,6 +2436,14 @@ export class TicketService extends BaseService<ITicket> {
           delete (cleanedData as any)[key];
         }
       });
+
+      await prepareBillingProfilePatch(trx, context.tenant, currentTicket, cleanedData as Partial<ITicket>)
+        .catch((error: unknown) => {
+          if (error instanceof BillingProfileOwnershipError) {
+            throw new ValidationError('Validation failed', [{ path: ['billing_profile_id'], message: error.message }]);
+          }
+          throw error;
+        });
 
       // Close-rule override flags are request options, not ticket columns.
       const overrideCloseRules = (cleanedData as any).override_close_rules === true;

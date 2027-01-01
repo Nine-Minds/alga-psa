@@ -97,6 +97,10 @@
       "types": "./src/lib/billing/reconcileContractChangeAdjustments.ts",
       "import": "./dist/lib/billing/reconcileContractChangeAdjustments.mjs"
     },
+    "./lib/billing/contractLineMembership": {
+      "types": "./src/lib/billing/contractLineMembershipAuthorization.ts",
+      "import": "./dist/lib/billing/contractLineMembership.mjs"
+    },
     "./lib/billing/billingMutationLock": {
       "types": "./src/lib/billing/billingMutationLock.ts",
       "import": "./dist/lib/billing/billingMutationLock.mjs"
@@ -131,7 +135,7 @@
     }
   },
   "scripts": {
-    "build": "tsup && tsup --config tsup.catalogPlannerRuntime.config.ts",
+    "build": "tsup && tsc-alias -p tsconfig.runtime.json --resolve-full-paths --resolve-full-extension .mjs && tsup --config tsup.catalogPlannerRuntime.config.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit && npm run typecheck:tooling-tests",
     "typecheck:tooling-tests": "tsc --noEmit -p tsconfig.tooling-tests.json",
@@ -176,6 +180,7 @@
     "@zxing/library": "^0.21.3",
     "jsqr": "^1.4.0",
     "fast-check": "4.9.0",
+    "tsc-alias": "^1.8.16",
     "typescript": "^5.3.0",
     "tsup": "^8.0.0"
   }

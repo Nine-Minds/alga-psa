@@ -1,10 +1,11 @@
 'use server'
 
 import { tenantDb, withTransaction } from '@alga-psa/db';
-import { ITaxRate, DeletionValidationResult } from '@alga-psa/types';
-import { TaxService, normalizeTaxCapAmount } from '../services/taxService';
+import { ITaxRate, DeletionValidationResult, isMspPrincipalUserType } from '@alga-psa/types';
+import { addTaxRate as addAuthorizedTaxRate, validateTaxRateDateRange } from '@alga-psa/shared/billingClients/taxRates';
+import { normalizeTaxCapAmount } from '@alga-psa/shared/billingClients/taxCapAmount';
+import { assertMspResourcePermission } from '@alga-psa/authorization/rbac';
 import { deleteUnmappedTaxComponents, TaxComponentInUseError } from '../lib/taxComponentDeletion';
-import { v4 as uuid4 } from 'uuid';
 import { createTenantKnex } from '@alga-psa/db';
 import { Knex } from 'knex';
 import { withAuth } from '@alga-psa/auth';
@@ -73,6 +74,9 @@ function taxRateActionErrorFrom(error: unknown): TaxRateActionError | null {
       return actionError('Tax rate date range overlaps with an existing rate for this region.', 'msp/billing-settings:errors.taxRate.overlap');
     }
     switch (error.message) {
+      case 'Tax rate dates must define a valid date range.':
+      case 'Tax rate percentage must be between 0 and 100.':
+        return actionError(error.message);
       case 'Region is required':
         return actionError('Region is required.', 'msp/billing-settings:errors.taxRate.regionRequired');
       case 'Tax rate ID is required for updates':
@@ -147,10 +151,13 @@ export const getTaxRatePermissions = withAuth(async (user, { tenant }): Promise<
     if (!await hasPermission(user, 'billing', 'read')) {
       return permissionError('Permission denied: Cannot read tax rates', 'msp/billing-settings:errors.permissions.readTaxRates');
     }
+    if (user.tenant !== tenant || !isMspPrincipalUserType(user.user_type)) {
+      return { canCreate: false, canUpdate: false, canDelete: false };
+    }
     const [canCreate, canUpdate, canDelete] = await Promise.all([
-      hasPermission(user, 'billing', 'create'),
-      hasPermission(user, 'billing', 'update'),
-      hasPermission(user, 'billing', 'delete'),
+      hasPermission(user, 'tax_configuration', 'create'),
+      hasPermission(user, 'tax_configuration', 'update'),
+      hasPermission(user, 'tax_configuration', 'delete'),
     ]);
     return { canCreate, canUpdate, canDelete };
   } catch (error) {
@@ -189,48 +196,11 @@ export const addTaxRate = withAuth(async (
   taxRateData: Omit<ITaxRate, 'tax_rate_id'>
 ): Promise<ITaxRate | TaxRateActionError> => {
   try {
-    await assertPsaOnlyTenantAccess({ tenantId: tenant, userId: user.user_id }, 'billing_actions');
-    if (!await hasPermission(user, 'billing', 'create')) {
-      return permissionError('Permission denied: Cannot create tax rates', 'msp/billing-settings:errors.permissions.createTaxRates');
-    }
-
-    const { knex: db } = await createTenantKnex();
-    return await withTransaction(db, async (trx: Knex.Transaction) => {
-      const taxService = new TaxService();
-
-      if (!taxRateData.region_code) {
-        throw new Error('Region is required');
-      }
-
-      // Validate date range before insertion
-      await taxService.validateTaxRateDateRange(
-        taxRateData.region_code,
-        taxRateData.start_date,
-        taxRateData.end_date || null
-      );
-
-      // Generate a UUID for the tax_rate_id
-      const tax_rate_id = uuid4();
-      // Validate the cap before it reaches the database; throws the mapped
-      // "cap amount" action error for negative/fractional/non-numeric values.
-      const cap_amount = normalizeTaxCapAmount(taxRateData.cap_amount);
-      const currency_code = taxRateData.currency_code ?? null;
-      validateCurrency(currency_code);
-      if (cap_amount !== null && currency_code === null) {
-        throw new Error('Tax rate cap requires an explicit currency.');
-      }
-
-      const [newTaxRate] = await tenantDb(trx, tenant).table<ITaxRate>('tax_rates')
-        .insert({ ...taxRateData, cap_amount, currency_code, tax_rate_id, tenant: tenant! })
-        .returning('*');
-      return normalizeRate(newTaxRate);
-    });
-  } catch (error: any) {
-    console.error('Error adding tax rate:', error);
+    const { knex } = await createTenantKnex();
+    return await withTransaction(knex, (trx) => addAuthorizedTaxRate(trx, tenant, user, taxRateData));
+  } catch (error) {
     const expected = taxRateActionErrorFrom(error);
-    if (expected) {
-      return expected;
-    }
+    if (expected) return expected;
     throw error;
   }
 });
@@ -242,13 +212,10 @@ export const updateTaxRate = withAuth(async (
 ): Promise<ITaxRate | TaxRateActionError> => {
   try {
     await assertPsaOnlyTenantAccess({ tenantId: tenant, userId: user.user_id }, 'billing_actions');
-    if (!await hasPermission(user, 'billing', 'update')) {
-      return permissionError('Permission denied: Cannot update tax rates', 'msp/billing-settings:errors.permissions.updateTaxRates');
-    }
 
     const { knex: db } = await createTenantKnex();
     return await withTransaction(db, async (trx: Knex.Transaction) => {
-      const taxService = new TaxService();
+      await assertMspResourcePermission(user, tenant, 'tax_configuration', 'update', 'Permission denied: Cannot update tax rates', trx);
 
       if (!taxRateData.tax_rate_id) {
         throw new Error('Tax rate ID is required for updates');
@@ -259,15 +226,6 @@ export const updateTaxRate = withAuth(async (
       const existingRate = await tenantDb(trx, tenant).table<ITaxRate>('tax_rates')
         .where({ tax_rate_id: taxRateData.tax_rate_id }).forUpdate().first();
       if (!existingRate) throw new Error('Tax rate not found');
-
-      if (taxRateData.start_date !== undefined || taxRateData.end_date !== undefined || taxRateData.region_code !== undefined) {
-        await taxService.validateTaxRateDateRange(
-          taxRateData.region_code ?? existingRate.region_code,
-          taxRateData.start_date ?? existingRate.start_date,
-          taxRateData.end_date === undefined ? existingRate.end_date ?? null : taxRateData.end_date || null,
-          taxRateData.tax_rate_id
-        );
-      }
 
       // Clean up the data before update and exclude partition key (tenant)
       const { tenant: _, ...updateData } = { ...taxRateData };
@@ -297,6 +255,15 @@ export const updateTaxRate = withAuth(async (
       const effectiveRegionCode =
         (updateData as Partial<ITaxRate>).region_code ?? existingRate.region_code;
       await lockTaxRegionRow(trx, tenant, effectiveRegionCode);
+
+      if (taxRateData.start_date !== undefined || taxRateData.end_date !== undefined || taxRateData.region_code !== undefined) {
+        await validateTaxRateDateRange(trx, tenant,
+          taxRateData.region_code ?? existingRate.region_code,
+          taxRateData.start_date ?? existingRate.start_date,
+          taxRateData.end_date === undefined ? existingRate.end_date ?? null : taxRateData.end_date || null,
+          taxRateData.tax_rate_id
+        );
+      }
 
       // Lifecycle guard: a configured tenant default must remain usable. Changing
       // its region, deactivating it, or shifting its date range so it no longer
@@ -339,56 +306,49 @@ export const updateTaxRate = withAuth(async (
 export const deleteTaxRate = withAuth(async (user, { tenant }, taxRateId: string): Promise<DeleteTaxRateResult> => {
   try {
     await assertPsaOnlyTenantAccess({ tenantId: tenant, userId: user.user_id }, 'billing_actions');
-    if (!await hasPermission(user, 'billing', 'delete')) {
-      return {
-        success: false,
-        canDelete: false,
-        code: 'PERMISSION_DENIED',
-        message: 'Permission denied: billing delete required',
-        dependencies: [],
-        alternatives: [],
-      };
-    }
     const { knex } = await createTenantKnex();
 
-    const result = await deleteEntityWithValidation('tax_rate', taxRateId, knex, tenant, async (trx, tenantId) => {
-      // Fail-fast tenant guard: confirm the tax rate belongs to this tenant before touching
-      // child tables scoped through tax_rates.
-      const db = tenantDb(trx, tenantId);
-      const exists = await db.table('tax_rates')
-        .where({ tax_rate_id: taxRateId })
-        .forUpdate()
-        .first('tax_rate_id');
-      if (!exists) {
-        throw new Error('Tax rate not found or already deleted.');
-      }
+    const result = await withTransaction(knex, async (transaction) => {
+      await assertMspResourcePermission(user, tenant, 'tax_configuration', 'delete', 'Permission denied: Cannot delete tax rates', transaction);
+      return deleteEntityWithValidation('tax_rate', taxRateId, transaction, tenant, async (trx, tenantId) => {
+        // Fail-fast tenant guard: confirm the tax rate belongs to this tenant before touching
+        // child tables scoped through tax_rates.
+        const db = tenantDb(trx, tenantId);
+        const exists = await db.table('tax_rates')
+          .where({ tax_rate_id: taxRateId })
+          .forUpdate()
+          .first('tax_rate_id');
+        if (!exists) {
+          throw new Error('Tax rate not found or already deleted.');
+        }
 
-      // Check the tenant default inside the deletion transaction. Besides
-      // keeping this check atomic with the delete, this ensures established
-      // deleteEntityWithValidation errors still reach the normal mapper.
-      const configuredDefaultId = await readConfiguredDefaultTaxRateId(trx, tenantId);
-      if (configuredDefaultId === taxRateId) {
-        throw new TenantDefaultTaxRateDeleteError();
-      }
+        // Check the tenant default inside the deletion transaction. Besides
+        // keeping this check atomic with the delete, this ensures established
+        // deleteEntityWithValidation errors still reach the normal mapper.
+        const configuredDefaultId = await readConfiguredDefaultTaxRateId(trx, tenantId);
+        if (configuredDefaultId === taxRateId) {
+          throw new TenantDefaultTaxRateDeleteError();
+        }
 
-      await db.parentScopedTable('composite_tax_mappings')
-        .where({ composite_tax_id: taxRateId })
-        .del();
-      await deleteUnmappedTaxComponents(trx, tenantId, { tax_rate_id: taxRateId });
-      await db.parentScopedTable('tax_holidays')
-        .where({ tax_rate_id: taxRateId })
-        .del();
-      await db.unscoped('tax_rate_thresholds', 'Parent rate locked for this tenant above, Citus requires a separate write')
-        .where({ tax_rate_id: taxRateId })
-        .del();
+        await db.parentScopedTable('composite_tax_mappings')
+          .where({ composite_tax_id: taxRateId })
+          .del();
+        await deleteUnmappedTaxComponents(trx, tenantId, { tax_rate_id: taxRateId });
+        await db.parentScopedTable('tax_holidays')
+          .where({ tax_rate_id: taxRateId })
+          .del();
+        await db.unscoped('tax_rate_thresholds', 'Parent rate locked for this tenant above, Citus requires a separate write')
+          .where({ tax_rate_id: taxRateId })
+          .del();
 
-      const deletedCount = await db.table('tax_rates')
-        .where({ tax_rate_id: taxRateId })
-        .del();
+        const deletedCount = await db.table('tax_rates')
+          .where({ tax_rate_id: taxRateId })
+          .del();
 
-      if (deletedCount === 0) {
-        throw new Error('Tax rate not found or already deleted.');
-      }
+        if (deletedCount === 0) {
+          throw new Error('Tax rate not found or already deleted.');
+        }
+      });
     });
 
     return {
@@ -441,16 +401,6 @@ export const deleteTaxRate = withAuth(async (user, { tenant }, taxRateId: string
   }
 });
 
-export const confirmDeleteTaxRate = withAuth(async (user, _ctx, taxRateId: string): Promise<DeleteTaxRateResult> => {
-  if (!await hasPermission(user, 'billing', 'delete')) {
-    return {
-      success: false,
-      canDelete: false,
-      code: 'PERMISSION_DENIED',
-      message: 'Permission denied: billing delete required',
-      dependencies: [],
-      alternatives: [],
-    };
-  }
+export const confirmDeleteTaxRate = withAuth(async (_user, _ctx, taxRateId: string): Promise<DeleteTaxRateResult> => {
   return deleteTaxRate(taxRateId);
 });

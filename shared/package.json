@@ -15,6 +15,18 @@
     "./billingClients/contractInvoiceAdjustments": "./dist/billingClients/contractInvoiceAdjustments.js",
     "./billingClients/contractMonthlyValue": "./dist/billingClients/contractMonthlyValue.js",
     "./billingClients/contractCadenceServicePeriods": "./dist/billingClients/contractCadenceServicePeriods.js",
+    "./billingClients/billingProfileOwnership": "./dist/billingClients/billingProfileOwnership.js",
+    "./billingClients/contractClientScope": {
+      "types": "./billingClients/contractClientScope.ts",
+      "import": "./dist/billingClients/contractClientScope.js"
+    },
+    "./billingClients/billingClientAuthorization": "./dist/billingClients/billingClientAuthorization.js",
+    "./billingClients/clientBillingMutations": "./dist/billingClients/clientBillingMutations.js",
+    "./billingClients/invoiceTemplates": "./dist/billingClients/invoiceTemplates.js",
+    "./billingClients/taxSettings": "./dist/billingClients/taxSettings.js",
+    "./billingClients/taxCapAmount": "./dist/billingClients/taxCapAmount.js",
+    "./billingClients/taxCapMath": "./dist/billingClients/taxCapMath.js",
+    "./billingClients/taxRates": "./dist/billingClients/taxRates.js",
     "./billingClients/billingMutationLock": "./dist/billingClients/billingMutationLock.js",
     "./billingClients/quoteDiscountAllocation": "./dist/billingClients/quoteDiscountAllocation.js",
     "./billingClients/quoteConversionDiscounts": "./dist/billingClients/quoteConversionDiscounts.js",

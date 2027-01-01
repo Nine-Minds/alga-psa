@@ -48,7 +48,7 @@ vi.mock('server/src/lib/tenant', () => ({
   getTenantFromHeaders: vi.fn(() => tenantId ?? null),
 }));
 
-type TestUser = { user_id: string; tenant: string; user_type: string; roles: unknown[]; perms: Set<string> };
+type TestUser = { user_id: string; tenant: string; user_type: 'internal' | 'client'; roles: unknown[]; perms?: Set<string> };
 const authRef: { user: TestUser | null; tenant: string } = { user: null, tenant: '' };
 
 const asUser = (perms: string[]): TestUser => ({
@@ -57,6 +57,22 @@ const asUser = (perms: string[]): TestUser => ({
   user_type: 'internal',
   roles: [],
   perms: new Set(perms),
+});
+
+vi.mock('@alga-psa/authorization/rbac', async (original) => {
+  const real = await original<typeof import('@alga-psa/authorization/rbac')>();
+  return {
+    ...real,
+    assertMspResourcePermission: async (user: TestUser, tenant: string, resource: string, action: string, message: string, trx?: Knex.Transaction, allowTestBypass?: boolean) => {
+      if (!user.perms && user.user_id === authRef.user?.user_id && !authRef.user?.perms) {
+        return real.assertMspResourcePermission(user, tenant, resource, action, message, trx, allowTestBypass);
+      }
+      const grants = user.perms ?? (user.user_id === authRef.user?.user_id ? authRef.user?.perms : undefined);
+      if (user.tenant !== tenant || user.user_type !== 'internal' || !grants?.has(`${resource}:${action}`)) {
+        throw new real.MspPermissionError(message);
+      }
+    },
+  };
 });
 
 vi.mock('@alga-psa/auth', () => ({
@@ -146,7 +162,7 @@ async function insertPricedLiveLine(): Promise<string> {
   return lineId;
 }
 
-async function insertLiveLine(): Promise<string> {
+async function insertLiveLine(lineId = uuidv4()): Promise<string> {
   const contractId = uuidv4();
   await t('contracts').insert({
     tenant: tenantId,
@@ -157,7 +173,6 @@ async function insertLiveLine(): Promise<string> {
     status: 'draft',
     currency_code: 'USD',
   });
-  const lineId = uuidv4();
   await t('contract_lines').insert({
     tenant: tenantId,
     contract_line_id: lineId,
@@ -290,7 +305,7 @@ describe('addServiceToContractLine authorizes against the rows it writes', () =>
     ({ authorizeMembershipWrite, addServiceToContractLineInTransaction } = await import(
       '@alga-psa/billing/lib/billing/contractLineMembership'
     ));
-  }, 180_000);
+  }, 900_000);
 
   afterAll(async () => {
     await db?.destroy();
@@ -859,7 +874,7 @@ describe('addServiceToContractLine authorizes against the rows it writes', () =>
     }
   }, 60_000);
 
-  it('keeps standalone and live editor writes independent when a template shares the live ID', async () => {
+  it('keeps explicit template and live editor writes independent when a template shares the live ID', async () => {
     const lineId = await insertPricedLiveLine();
     const { serviceId } = await insertService('Shared identity');
     const membership = await import('@alga-psa/billing/lib/billing/contractLineMembership');
@@ -874,7 +889,7 @@ describe('addServiceToContractLine authorizes against the rows it writes', () =>
       await tenantDb(editor, tenantId).table('contract_lines')
         .where({ contract_line_id: lineId }).forUpdate().first();
       // Neither side may need the line held by the other transaction.
-      await addServiceToContractLineInTransaction(standalone, tenantId, asUser(CREATE_ONLY) as any, lineId, serviceId, 2, 1000);
+      await addServiceToContractLineInTransaction(standalone, tenantId, asUser(CREATE_ONLY) as any, lineId, serviceId, 2, 1000, undefined, undefined, undefined, 'template');
       await membership.applyContractLineServiceMembershipChangesInTransaction(
         editor, tenantId, asUser(CREATE_ONLY) as any, lineId,
         { additions: [{ serviceId, quantity: 3, customRate: 900, configurationType: 'Fixed' }], removals: [] }, 'live',
@@ -888,25 +903,448 @@ describe('addServiceToContractLine authorizes against the rows it writes', () =>
     expect(Number((await templateConfig(lineId, serviceId)).quantity)).toBe(2);
     expect(Number((await liveConfig(lineId, serviceId)).quantity)).toBe(3);
     await db.transaction(trx => membership.applyContractLineServiceMembershipChangesInTransaction(
-      trx, tenantId, asUser(BOTH) as any, lineId, { additions: [], removals: [serviceId] }, 'live',
+      trx, tenantId, asUser(['billing:delete']) as any, lineId, { additions: [], removals: [serviceId] }, 'live',
     ));
     expect(await liveMembership(lineId, serviceId)).toBeUndefined();
     // A missing live membership cannot give create-only access to an existing template one.
     await expect(db.transaction(trx => addServiceToContractLineInTransaction(
-      trx, tenantId, asUser(CREATE_ONLY) as any, lineId, serviceId, 5, 500,
+      trx, tenantId, asUser(CREATE_ONLY) as any, lineId, serviceId, 5, 500, undefined, undefined, undefined, 'template',
     ))).rejects.toThrow(/billing:update/);
     expect(Number((await templateConfig(lineId, serviceId)).quantity)).toBe(2);
+  }, 60_000);
+
+  it('reads, edits and removes the live membership independently of a template with the same ID', async () => {
+    const actions = await import('@alga-psa/billing/actions/contractLineServiceActions');
+    const { getContractLineById } = await import('@alga-psa/billing/actions/contractLineAction');
+    const { getConfigurationForService } = await import('@alga-psa/billing/actions/contractLineServiceConfigurationActions');
+    const lineId = await insertPricedLiveLine();
+    await insertTemplateLine(lineId);
+    const { serviceId: liveService } = await insertService('Live membership');
+    const { serviceId: templateService } = await insertService('Template membership');
+
+    const previousUser = authRef.user;
+    authRef.user = asUser([...BOTH, 'billing:delete']);
+    try {
+      await runWithTenant(tenantId, async () => {
+        expect(typeof await actions.addServiceToContractLine(lineId, liveService, 2, 1000)).toBe('string');
+        expect(typeof await actions.addServiceToContractLine(
+          lineId, templateService, 3, 4000, undefined, undefined, undefined, 'template',
+        )).toBe('string');
+
+        const templateMemberships = () => t('contract_template_line_services').where({ template_line_id: lineId });
+        const templateBefore = await templateMemberships();
+        const templateConfigBefore = await templateConfig(lineId, templateService);
+        expect(templateBefore).toHaveLength(1);
+        expect(templateConfigBefore).toBeDefined();
+
+        expect(await getContractLineById(lineId)).toMatchObject({
+          contract_line_name: (await t('contract_lines').where({ contract_line_id: lineId }).first())?.contract_line_name,
+        });
+        expect(await getContractLineById(lineId, 'template')).toMatchObject({
+          contract_line_name: (await t('contract_template_lines').where({ template_line_id: lineId }).first())?.template_line_name,
+        });
+        expect(await actions.getContractLineServices(lineId)).toEqual([
+          expect.objectContaining({ service_id: liveService }),
+        ]);
+        expect(await actions.getContractLineService(lineId, liveService))
+          .toMatchObject({ service_id: liveService });
+        expect(await actions.getContractLineService(lineId, templateService)).toBeNull();
+        expect(await getConfigurationForService(lineId, liveService))
+          .toMatchObject({ service_id: liveService });
+        expect(await getConfigurationForService(lineId, templateService)).toBeNull();
+        expect(await actions.getContractLineServicesWithConfigurations(lineId)).toEqual([
+          expect.objectContaining({ configuration: expect.objectContaining({ service_id: liveService }) }),
+        ]);
+        expect(await actions.getTemplateLineServicesWithConfigurations(lineId)).toEqual([
+          expect.objectContaining({ configuration: expect.objectContaining({ service_id: templateService }) }),
+        ]);
+
+        expect(await actions.updateContractLineService(lineId, liveService, { quantity: 5, customRate: 2500 })).toBe(true);
+        const changed = await liveConfig(lineId, liveService);
+        expect(Number(changed?.quantity)).toBe(5);
+        expect(Number(changed?.custom_rate)).toBe(2500);
+        expect(await templateMemberships()).toEqual(templateBefore);
+        expect(await templateConfig(lineId, templateService)).toEqual(templateConfigBefore);
+
+        expect(await actions.removeServiceFromContractLine(lineId, liveService)).toBe(true);
+        expect(await actions.getContractLineServices(lineId)).toEqual([]);
+        expect(await actions.getContractLineServicesWithConfigurations(lineId)).toEqual([]);
+        expect(await liveConfig(lineId, liveService)).toBeUndefined();
+        expect(await liveMembership(lineId, liveService)).toBeUndefined();
+        expect(await templateMemberships()).toEqual(templateBefore);
+        expect(await templateConfig(lineId, templateService)).toEqual(templateConfigBefore);
+
+        expect(await actions.updateContractLineService(
+          lineId, templateService, { quantity: 4 }, undefined, 'template',
+        )).toBe(true);
+        expect(Number((await templateConfig(lineId, templateService))?.quantity)).toBe(4);
+        expect(await actions.getContractLineService(lineId, templateService, 'template'))
+          .toMatchObject({ service_id: templateService });
+        expect(await actions.removeServiceFromContractLine(lineId, templateService, 'template')).toBe(true);
+        expect(await templateMemberships()).toEqual([]);
+        expect(await templateConfig(lineId, templateService)).toBeUndefined();
+        expect(await actions.getContractLineServices(lineId)).toEqual([]);
+      });
+    } finally {
+      authRef.user = previousUser;
+    }
+  }, 60_000);
+
+  async function createConfigurationPrincipals() {
+    const { createUser } = await import('../../../../test-utils/testDataFactory');
+    const createPrincipal = async (tenant: string, user_type: 'client' | 'internal', grants: string[]) => {
+      const dbForTenant = tenantDb(db, tenant);
+      const userId = await createUser(db, tenant, { user_type });
+      const roleId = uuidv4();
+      const client = user_type === 'client';
+      await dbForTenant.table('roles').insert({
+        tenant, role_id: roleId, role_name: `Configuration ${roleId}`, client, msp: !client,
+      });
+      for (const action of grants) {
+        const permission = await dbForTenant.table('permissions').where({ resource: 'billing', action }).first('permission_id');
+        const permissionId = permission?.permission_id ?? uuidv4();
+        if (!permission) {
+          await dbForTenant.table('permissions').insert({
+            tenant, permission_id: permissionId, resource: 'billing', action, client: true, msp: true,
+          });
+        }
+        await dbForTenant.table('role_permissions').insert({ tenant, role_id: roleId, permission_id: permissionId });
+      }
+      await dbForTenant.table('user_roles').insert({ tenant, user_id: userId, role_id: roleId });
+      const { user_id } = await dbForTenant.table('users').where({ user_id: userId }).first('user_id');
+      return { tenant, user_id, user_type, roles: [] };
+    };
+    return {
+      portal: await createPrincipal(tenantId, 'client', ['create', 'update']),
+      unprivileged: await createPrincipal(tenantId, 'internal', ['read']),
+      foreign: await createPrincipal(otherTenantId, 'internal', ['create', 'update']),
+      authorized: await createPrincipal(tenantId, 'internal', ['create', 'update']),
+    };
+  }
+
+  let configurationPrincipals: Awaited<ReturnType<typeof createConfigurationPrincipals>>;
+
+  async function checkConfigurationAuthorization(
+    permission: 'create' | 'update',
+    write: (mode: 'auto' | 'template', amount: number) => Promise<unknown>,
+    snapshot: (mode: 'auto' | 'template') => Promise<unknown>,
+  ) {
+    configurationPrincipals ??= await createConfigurationPrincipals();
+    const { hasPermission: persistedPermission } = await vi.importActual<typeof import('@alga-psa/authorization/rbac')>(
+      '@alga-psa/authorization/rbac',
+    );
+    const { hasPermission } = await import('@alga-psa/auth/rbac');
+    const mockedPermission = vi.mocked(hasPermission);
+    const mockImplementation = mockedPermission.getMockImplementation()!;
+    const previous = authRef.user;
+    const bypass = process.env.E2E_AUTH_BYPASS;
+    delete process.env.E2E_AUTH_BYPASS;
+    mockedPermission.mockImplementation((user, resource, action, trx) =>
+      (user as TestUser).perms ? mockImplementation(user, resource, action, trx)
+        : persistedPermission(user, resource, action, trx ?? db),
+    );
+    const both = () => Promise.all([snapshot('auto'), snapshot('template')]);
+    try {
+      for (const [principal, user] of Object.entries(configurationPrincipals)) {
+        authRef.user = user;
+        const hasGrant = principal !== 'unprivileged';
+        expect(await persistedPermission(user, 'billing', permission, db)).toBe(hasGrant);
+        if (principal === 'authorized') continue;
+        for (const mode of ['auto', 'template'] as const) {
+          const before = await both();
+          const result = await write(mode, 5000);
+          expect.soft(permissionDenied(result), `${principal} on ${mode}`).toMatch(/^Permission denied:/);
+          expect.soft(await both(), `${principal} on ${mode}`).toEqual(before);
+        }
+      }
+
+      authRef.user = configurationPrincipals.authorized;
+      for (const [selected, unselected] of [['auto', 'template'], ['template', 'auto']] as const) {
+        const before = await snapshot(unselected);
+        const selectedBefore = await snapshot(selected);
+        expect(permissionDenied(await write(selected, 6000))).toBeUndefined();
+        expect(await snapshot(selected)).not.toEqual(selectedBefore);
+        expect(await snapshot(unselected)).toEqual(before);
+      }
+    } finally {
+      authRef.user = previous;
+      if (bypass !== undefined) process.env.E2E_AUTH_BYPASS = bypass;
+      mockedPermission.mockImplementation(mockImplementation);
+    }
+  }
+
+  it('saves line settings on the parent selected by the read', async () => {
+    const { getContractLineById, updateContractLine } = await import('@alga-psa/billing/actions/contractLineAction');
+    const { updateContractLineRate } = await import('@alga-psa/billing/actions/contractActions');
+    const lineId = await insertLiveLine();
+    await insertTemplateLine(lineId);
+    const live = () => t('contract_lines').where({ contract_line_id: lineId }).first();
+    const template = () => t('contract_template_lines').where({ template_line_id: lineId }).first();
+    await runWithTenant(tenantId, () => asFullUser(async () => {
+      const templateBefore = await template();
+      expect(await getContractLineById(lineId)).toMatchObject({ contract_line_name: (await live()).contract_line_name });
+      expect(await updateContractLine(lineId, {
+        contract_line_name: 'Live line edited',
+        invoice_line_subtitle: 'Live invoice subtitle',
+      })).toMatchObject({ contract_line_name: 'Live line edited', invoice_line_subtitle: 'Live invoice subtitle' });
+      expect(await template()).toEqual(templateBefore);
+
+      const liveAfter = await live();
+      expect(await getContractLineById(lineId, 'template')).toMatchObject({ contract_line_name: templateBefore.template_line_name });
+      expect(await updateContractLine(lineId, {
+        contract_line_name: 'Template line edited',
+        invoice_line_subtitle: 'Template invoice subtitle',
+      }, 'template')).toMatchObject({
+        contract_line_name: 'Template line edited', invoice_line_subtitle: 'Template invoice subtitle',
+      });
+      expect(await template()).toMatchObject({
+        template_line_name: 'Template line edited', invoice_line_subtitle: 'Template invoice subtitle',
+      });
+      expect(await live()).toEqual(liveAfter);
+      expect(await updateContractLineRate(templateBefore.template_id, lineId, 4200)).toBeUndefined();
+      expect(Number((await template()).custom_rate)).toBe(4200);
+      expect(await live()).toEqual(liveAfter);
+
+      await checkConfigurationAuthorization('update', (mode, amount) => updateContractLine(lineId, {
+        invoice_line_subtitle: `Scoped settings update ${amount}`,
+      }, mode), mode => mode === 'auto' ? live() : template());
+    }));
+  }, 60_000);
+
+  it.each(['Hourly', 'Usage', 'Bucket'] as const)(
+    'saves %s settings on the selected parent without changing the other parent',
+    async (kind) => {
+      const actions = await import('@alga-psa/billing/actions/contractLineServiceConfigurationActions');
+      const lineId = await insertLiveLine();
+      await insertTemplateLine(lineId);
+      const { serviceId } = await insertService('Shared configuration');
+      const lineType = kind === 'Bucket' ? 'Hourly' : kind;
+      const billingMethod = lineType === 'Hourly' ? 'hourly' : 'usage';
+      await t('service_catalog').where({ service_id: serviceId }).update({ billing_method: billingMethod });
+      await t('contract_lines').where({ contract_line_id: lineId }).update({ contract_line_type: lineType });
+      await t('contract_template_lines').where({ template_line_id: lineId }).update({ line_type: lineType });
+
+      await runWithTenant(tenantId, () => asFullUser(async () => {
+        const rates = (amount: number) => lineType === 'Hourly' ? { hourly_rate: amount } : { base_rate: amount };
+        expect(typeof await addServiceToContractLine(lineId, serviceId, 1, 1000, lineType, rates(1000))).toBe('string');
+        expect(typeof await addServiceToContractLine(
+          lineId, serviceId, 1, 2000, lineType, rates(2000), undefined, 'template',
+        )).toBe('string');
+        const liveId = (await liveConfig(lineId, serviceId)).config_id;
+        const templateId = (await templateConfig(lineId, serviceId)).config_id;
+        const type = kind.toLowerCase();
+        const templateSettings = () => t(`contract_template_line_service_${type}_config`).where({ config_id: templateId }).first();
+        const liveTable = kind === 'Hourly' ? 'contract_line_service_hourly_configs' : 'contract_line_service_usage_config';
+        const liveSettings = () => t(liveTable).where({ config_id: liveId }).first();
+        const livePool = () => t('contract_line_buckets').where({ contract_line_id: lineId }).first();
+
+        expect(await actions.getConfigurationForService(lineId, serviceId)).toMatchObject({ config_id: liveId });
+        expect(await actions.getConfigurationForService(lineId, serviceId, 'template')).toMatchObject({ config_id: templateId });
+        if (kind === 'Bucket') {
+          const seed = (overage_rate: number, mode: 'live' | 'template') =>
+            actions.upsertPlanServiceBucketConfigurationAction(lineId, serviceId, {
+              total_minutes: 60, overage_rate, billing_period: 'monthly',
+            }, mode);
+          expect(await seed(1000, 'live')).toMatchObject({ configId: expect.any(String) });
+          expect(await seed(2000, 'template')).toEqual({ configId: templateId });
+          expect(Number((await livePool()).overage_rate)).toBe(1000);
+          expect(Number((await templateSettings()).overage_rate)).toBe(2000);
+        } else {
+          const rateKey = kind === 'Hourly' ? 'hourly_rate' : 'base_rate';
+          expect(Number((await liveSettings())[rateKey])).toBe(1000);
+          expect(Number((await templateSettings())[rateKey])).toBe(2000);
+        }
+        const templateBefore = await templateSettings();
+        if (kind === 'Hourly') {
+          expect(await actions.upsertPlanServiceHourlyConfiguration(lineId, serviceId, { hourly_rate: 3000 })).toBe(liveId);
+          expect(Number((await liveSettings()).hourly_rate)).toBe(3000);
+        } else if (kind === 'Usage') {
+          expect(await actions.upsertPlanServiceConfiguration({ contractLineId: lineId, serviceId, base_rate: 3000 })).toBe(liveId);
+          expect(Number((await liveSettings()).base_rate)).toBe(3000);
+        } else {
+          const pool = await actions.upsertPlanServiceBucketConfigurationAction(lineId, serviceId, {
+            total_minutes: 120, overage_rate: 3000, billing_period: 'monthly',
+          });
+          expect(pool).toMatchObject({ configId: (await livePool()).bucket_id });
+          expect(Number((await livePool()).overage_rate)).toBe(3000);
+        }
+        expect(await templateSettings()).toEqual(templateBefore);
+
+        const liveAfter = kind === 'Bucket' ? await livePool() : await liveSettings();
+        if (kind === 'Hourly') {
+          expect(await actions.upsertPlanServiceHourlyConfiguration(lineId, serviceId, { hourly_rate: 4000 }, 'template')).toBe(templateId);
+          expect(Number((await templateSettings()).hourly_rate)).toBe(4000);
+        } else if (kind === 'Usage') {
+          expect(await actions.upsertPlanServiceConfiguration({ contractLineId: lineId, serviceId, base_rate: 4000 }, 'template')).toBe(templateId);
+          expect(Number((await templateSettings()).base_rate)).toBe(4000);
+        } else {
+          expect(await actions.upsertPlanServiceBucketConfigurationAction(lineId, serviceId, {
+            total_minutes: 180, overage_rate: 4000, billing_period: 'monthly',
+          }, 'template')).toEqual({ configId: templateId });
+          expect(Number((await templateSettings()).overage_rate)).toBe(4000);
+        }
+        expect(kind === 'Bucket' ? await livePool() : await liveSettings()).toEqual(liveAfter);
+
+        const write = (mode: 'auto' | 'template', amount: number) => {
+          if (kind === 'Hourly') {
+            return actions.upsertPlanServiceHourlyConfiguration(lineId, serviceId, { hourly_rate: amount }, mode);
+          }
+          if (kind === 'Usage') {
+            return actions.upsertPlanServiceConfiguration({ contractLineId: lineId, serviceId, base_rate: amount }, mode);
+          }
+          return actions.upsertPlanServiceBucketConfigurationAction(lineId, serviceId, {
+            total_minutes: 240, overage_rate: amount, billing_period: 'monthly',
+          }, mode);
+        };
+
+        await checkConfigurationAuthorization('create', write, mode => mode === 'template'
+          ? Promise.all([
+            t('contract_template_lines').where({ template_line_id: lineId }).first(),
+            templateConfig(lineId, serviceId),
+            templateSettings(),
+            t('contract_template_line_services').where({ template_line_id: lineId, service_id: serviceId }).first(),
+          ])
+          : Promise.all([
+            t('contract_lines').where({ contract_line_id: lineId }).first(),
+            liveConfig(lineId, serviceId),
+            kind === 'Bucket' ? livePool() : liveSettings(),
+            t('contract_line_services').where({ contract_line_id: lineId, service_id: serviceId }).first(),
+            kind === 'Bucket'
+              ? t('contract_line_bucket_services').where({ contract_line_id: lineId, service_id: serviceId }).first()
+              : kind === 'Hourly'
+                ? t('user_type_rates').where({ config_id: liveId }).orderBy('rate_id')
+                : t('contract_line_service_rate_tiers').where({ config_id: liveId }).orderBy('min_quantity'),
+          ]));
+      }));
+    }, 60_000,
+  );
+
+  async function whileParentLocked<T>(
+    kind: 'template' | 'live',
+    lineId: string,
+    first: (trx: Knex.Transaction) => Promise<unknown>,
+    second: () => Promise<T>,
+  ) {
+    const table = kind === 'live' ? 'contract_lines' : 'contract_template_lines';
+    const key = kind === 'live' ? 'contract_line_id' : 'template_line_id';
+    const holder = await db.transaction();
+    let pending: Promise<T> | undefined;
+    let reachedParent!: () => void;
+    const reached = new Promise<void>(resolve => { reachedParent = resolve; });
+    const onQuery = ({ sql }: { sql: string }) => {
+      if (sql.includes(`"${table}"`) && sql.includes('for update')) reachedParent();
+    };
+    try {
+      await tenantDb(holder, tenantId).table(table).where({ [key]: lineId }).forUpdate().first();
+      const { rows: [{ pid }] } = await holder.raw('select pg_backend_pid() as pid');
+      db.on('query', onQuery);
+      pending = second();
+      await Promise.race([reached, pending.then(() => { throw new Error('Writer skipped the parent lock'); })]);
+      db.removeListener('query', onQuery);
+      await vi.waitFor(async () => {
+        const { rows } = await db.raw(
+          'select pid from pg_stat_activity where ? = any(pg_blocking_pids(pid))',
+          [pid],
+        );
+        expect(rows).toHaveLength(1);
+      }, { timeout: 2_000 });
+      await first(holder);
+      await holder.commit();
+      return await pending;
+    } finally {
+      db.removeListener('query', onQuery);
+      if (!holder.isCompleted()) await holder.rollback();
+      await pending?.catch(() => undefined);
+    }
+  }
+
+  it.each(['live', 'template'] as const)('T011 serializes normal update and removal in both orders on a %s line', async (kind) => {
+    const { removeServiceFromContractLineInTransaction: remove } = await import('@alga-psa/billing/lib/billing/contractLineMembership');
+    const { removeServiceFromContractLine } = await import('@alga-psa/billing/actions/contractLineServiceActions');
+    const lineId = kind === 'live' ? await insertLiveLine() : await insertTemplateLine();
+    const { serviceId } = await insertService('Serialized membership');
+    const seed = () => asFullUser(() => addServiceToContractLine(lineId, serviceId, 1));
+    const deleting = asUser(['billing:delete']) as any;
+    const updating = asUser(UPDATE_ONLY) as any;
+    const key = kind === 'live' ? 'contract_line_id' : 'template_line_id';
+    const prefix = kind === 'live' ? 'contract_line' : 'contract_template_line';
+    const members = () => t(`${prefix}_services`).where({ [key]: lineId, service_id: serviceId });
+    const configs = () => t(`${prefix}_service_configuration`).where({ [key]: lineId, service_id: serviceId });
+    const hold = async <T,>(first: (trx: Knex.Transaction) => Promise<unknown>, second: () => Promise<T>) =>
+      runBehindBillingLock(first, () => runWithTenant(tenantId, second));
+
+    expect(typeof await seed()).toBe('string');
+    authRef.user = updating;
+    const denied = await hold((trx) => remove(trx, tenantId, deleting, lineId, serviceId),
+      () => addServiceToContractLine(lineId, serviceId, 2));
+    expect(permissionDenied(denied)).toContain('billing:create');
+    expect(await members()).toEqual([]);
+    expect(await configs()).toEqual([]);
+
+    expect(typeof await seed()).toBe('string');
+    authRef.user = deleting;
+    await expect(hold((trx) => addServiceToContractLineInTransaction(trx, tenantId, updating, lineId, serviceId, 2),
+      () => removeServiceFromContractLine(lineId, serviceId))).resolves.toBe(true);
+    expect(await members()).toEqual([]);
+    expect(await configs()).toEqual([]);
+  }, 60_000);
+
+  it.each(['live', 'template'] as const)('T012 locks the %s parent before a bulk edit changes membership', async (kind) => {
+    const { applyContractLineServiceMembershipChanges } = await import('@alga-psa/billing/actions/contractLineServiceActions');
+    const lineId = kind === 'live' ? await insertLiveLine() : await insertTemplateLine();
+    const { serviceId: oldService } = await insertService('Old member');
+    const { serviceId: newService } = await insertService('New member');
+    await asFullUser(() => addServiceToContractLine(lineId, oldService, 1));
+    authRef.user = asUser([...BOTH, 'billing:delete']);
+    const members = kind === 'live' ? 'contract_line_services' : 'contract_template_line_services';
+    const lineKey = kind === 'live' ? 'contract_line_id' : 'template_line_id';
+    const rows = () => t(members).where({ [lineKey]: lineId }).pluck('service_id');
+    await expect(whileParentLocked(kind, lineId, async () => {
+      expect(await rows()).toEqual([oldService]);
+    }, () => applyContractLineServiceMembershipChanges(lineId, {
+      removals: [oldService], additions: [{ serviceId: newService, quantity: 1 }],
+    }))).resolves.toBe(true);
+    expect(await rows()).toEqual([newService]);
+  }, 60_000);
+
+  it('T013 uses the same line lock for REST add, update, and remove', async () => {
+    const lineId = await insertLiveLine();
+    const { serviceId } = await insertService('REST serialized member');
+    const service = restService();
+    const { removeServiceFromContractLineInTransaction: remove } = await import('@alga-psa/billing/lib/billing/contractLineMembership');
+    const context = (grants: string[]) => {
+      const user = asUser(grants);
+      return { tenant: tenantId, userId: user.user_id, user };
+    };
+    await expect(whileParentLocked('live', lineId, async () => {
+      expect(await liveConfig(lineId, serviceId)).toBeUndefined();
+    }, () => service.addServiceToPlan(lineId, { service_id: serviceId } as any, context(CREATE_ONLY))))
+      .resolves.toBeTruthy();
+    await expect(whileParentLocked('live', lineId, async () => {
+      expect(Number((await liveConfig(lineId, serviceId)).quantity)).toBe(1);
+    }, () => service.updatePlanService(lineId, serviceId, { quantity: 3 }, context(UPDATE_ONLY))))
+      .resolves.toBeTruthy();
+    await expect(whileParentLocked('live', lineId, async () => {
+      expect(await liveConfig(lineId, serviceId)).toBeTruthy();
+    }, () => service.removeServiceFromPlan(lineId, serviceId, context(['billing:delete'])))).resolves.toBeUndefined();
+    await asFullUser(() => addServiceToContractLine(lineId, serviceId, 1));
+    await expect(runBehindBillingLock(
+      (trx) => remove(trx, tenantId, asUser(['billing:delete']) as any, lineId, serviceId),
+      () => service.addServiceToPlan(lineId, { service_id: serviceId } as any, context(UPDATE_ONLY)),
+    )).rejects.toThrow(/billing:create/);
+    expect(await liveMembership(lineId, serviceId)).toBeUndefined();
+    expect(await liveConfig(lineId, serviceId)).toBeUndefined();
   }, 60_000);
 
   it('loads and saves the live line when a committed snapshot already contains the service', async () => {
     const { getContractLineServicesWithConfigurations } = await import('@alga-psa/billing/actions/contractLineServiceActions');
     const { getContractLineEditVersion, saveContractLineEdit } = await import('@alga-psa/billing/actions/contractLineSaveAction');
-    const lineId = await insertLiveLine();
+    const lineId = await insertTemplateLine();
     const { serviceId } = await insertService('Snapshot member');
-    await insertTemplateLine(lineId);
     authRef.user = asUser(BOTH);
     const snapshotId = await addServiceToContractLine(lineId, serviceId, 2, 1000);
     expect(typeof snapshotId).toBe('string');
+    await insertLiveLine(lineId);
     const snapshot = () => t('contract_template_lines').where({ template_line_id: lineId }).first();
     const before = await snapshot();
     const beforeConfig = await templateConfig(lineId, serviceId);

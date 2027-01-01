@@ -215,7 +215,7 @@ describe('GenericContractLineServicesList template mode', () => {
     expect(actions.updateContractLineService).toHaveBeenCalledWith('line-1', 'existing', {
       quantity: 7,
       typeConfig: { pricing_basis: 'unit', base_rate: 4250 },
-    });
+    }, undefined, 'template');
     expect(actions.getContractLineServicesWithConfigurations).toHaveBeenCalled();
     for (const call of Object.values(liveOnly)) expect(call).not.toHaveBeenCalled();
   });
@@ -227,7 +227,7 @@ describe('GenericContractLineServicesList template mode', () => {
     expect(screen.queryByTestId('fixed-pricing-basis')).toBeNull();
     fireEvent.click(document.getElementById('save-template-service-button')!);
 
-    await waitFor(() => expect(actions.updateContractLineService).toHaveBeenCalledWith('line-1', 'laptop', { quantity: 3 }));
+    await waitFor(() => expect(actions.updateContractLineService).toHaveBeenCalledWith('line-1', 'laptop', { quantity: 3 }, undefined, 'template'));
   });
 
   it('offers no editor for a bucket configuration on a template line', async () => {
@@ -270,7 +270,7 @@ describe('GenericContractLineServicesList template mode', () => {
 
     await waitFor(() => expect(actions.updateContractLineService).toHaveBeenCalledWith('line-1', 'existing', {
       quantity: 3, typeConfig: { pricing_basis: 'unit', base_rate: cents },
-    }));
+    }, undefined, 'template'));
   });
 
   it.each([
@@ -381,7 +381,7 @@ describe('GenericContractLineServicesList template mode', () => {
 
     await waitFor(() => expect(actions.addServiceToContractLine).toHaveBeenCalledTimes(2));
     expect(actions.addServiceToContractLine.mock.calls[1]).toEqual(
-      ['line-1', 'free', 1, cents, undefined, { pricing_basis: 'unit' }],
+      ['line-1', 'free', 1, cents, undefined, { pricing_basis: 'unit' }, undefined, 'template'],
     );
   });
 
