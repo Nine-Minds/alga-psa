@@ -8,6 +8,7 @@ import {
   handleError,
   isActionMessageError,
   isActionPermissionError,
+  toastReturnedActionError,
 } from '@alga-psa/ui/lib/errorHandling';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { formatStopwatchDuration } from '@alga-psa/ui/context';
@@ -371,8 +372,9 @@ const TimeEntryDialogContent = memo(function TimeEntryDialogContent(props: TimeE
       const entry = entries[index];
       if (entry?.entry_id) {
         const result = await deleteTimeEntry(entry.entry_id);
-        if (isReturnedActionError(result)) {
-          throw new Error(getErrorMessage(result));
+        // A refusal the server wrote for the user is shown as-is; the dialog stays open.
+        if (toastReturnedActionError(result)) {
+          return;
         }
       }
 

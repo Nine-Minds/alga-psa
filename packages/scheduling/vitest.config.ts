@@ -19,6 +19,7 @@ export default defineConfig({
       'tests/calendarSharePicker.component.test.tsx',
       'tests/timeEntryDialog.saveFailure.test.tsx',
       'src/components/time-management/time-entry/time-sheet/TimeEntryDialog.stopwatch.test.tsx',
+      'src/components/time-management/time-entry/time-sheet/TimeEntryDialog.deleteRefusal.test.tsx',
       'src/components/time-management/approvals/ManagerApprovalDashboard.selfApproval.test.tsx',
       'tests/agentScheduleView.test.tsx',
       'tests/TechnicianDispatchDashboard.scheduleBounds.test.tsx',
