@@ -646,11 +646,6 @@
   "packages/auth/src/components/PortalSessionHandoff.tsx": {
     "ui-page-heading": 1
   },
-  "packages/auth/src/components/RegisterForm.tsx": {
-    "ui-error-text": 1,
-    "ui-raw-button": 1,
-    "ui-required-mark": 2
-  },
   "packages/auth/src/components/SignOutDialog.tsx": {
     "ui-dialog-footer": 1
   },

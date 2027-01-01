@@ -36,7 +36,6 @@ vi.mock('@ee/lib/auth/oauthAccountLinks', () => ({
   upsertOAuthAccountLink: async () => undefined,
   OAuthAccountLinkConflictError: class extends Error {},
 }));
-vi.mock('../../../../packages/users/src/lib/rateLimiting', () => ({ checkRegistrationLimit: async () => ({ success: true }), formatRateLimitError: () => '' }));
 vi.mock('@alga-psa/user-composition/lib/permissions', () => ({ hasPermission: async () => true, throwPermissionError: () => { throw new Error('Permission denied'); } }));
 vi.mock('@alga-psa/db/models/userPreferences', () => ({ default: { upsert: async () => undefined } }));
 vi.mock('next/cache', () => ({ revalidatePath: () => undefined }));
@@ -467,14 +466,6 @@ describeDb('API portal contact ownership', () => {
       firstName: 'Portal', lastName: 'User', email: 'manual@ownership.test', password: 'password',
       userType: 'client', contactId: 'contact-a', roleId: 'user-role',
     });
-    expect(result).toMatchObject({ success: true });
-    expect(await flag('contact-a')).toBe(false);
-    expect(await db('user_roles').where({ tenant })).toMatchObject([{ role_id: 'user-role' }]);
-  });
-
-  it('registration assigns User and clears a contact admin pre-seed', async () => {
-    const { initiateRegistration } = await import('../../../../packages/users/src/actions/user-actions/registrationActions');
-    const result = await initiateRegistration(`contact-a-${tenant}@ownership.test`, 'password');
     expect(result).toMatchObject({ success: true });
     expect(await flag('contact-a')).toBe(false);
     expect(await db('user_roles').where({ tenant })).toMatchObject([{ role_id: 'user-role' }]);
