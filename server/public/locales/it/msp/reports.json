@@ -671,7 +671,9 @@
         "agreement": "Contratto",
         "allAgreements": "Tutti i contratti",
         "currency": "Valuta"
-      }
+      },
+      "hidden": "Nascosto",
+      "hiddenNotice": "Costo e margine sono nascosti dalle tue regole di accesso."
     },
     "columnsMenu": {
       "label": "Colonne",

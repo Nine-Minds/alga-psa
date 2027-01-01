@@ -671,7 +671,9 @@
         "adHocAgreement": "Ad hoc / handmatig",
         "unattributedAgreement": "Nie toegereken nie",
         "unknownAgreement": "Onbekende ooreenkoms"
-      }
+      },
+      "hidden": "Versteek",
+      "hiddenNotice": "Koste en marge word deur u toegangsreëls versteek."
     },
     "columnsMenu": {
       "label": "Kolomme",

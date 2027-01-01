@@ -671,7 +671,9 @@
         "adHocAgreement": "Ad hoc / manuell",
         "unattributedAgreement": "Ej attribuerad",
         "unknownAgreement": "Okänt avtal"
-      }
+      },
+      "hidden": "Dold",
+      "hiddenNotice": "Kostnad och marginal döljs av dina åtkomstregler."
     },
     "columnsMenu": {
       "label": "Kolumner",

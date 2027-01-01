@@ -671,7 +671,9 @@
         "adHocAgreement": "Ad-hoc / manual",
         "unattributedAgreement": "Unattributed",
         "unknownAgreement": "Unknown agreement"
-      }
+      },
+      "hidden": "Hidden",
+      "hiddenNotice": "Cost and margin are hidden by your access rules."
     },
     "columnsMenu": {
       "label": "Columns",

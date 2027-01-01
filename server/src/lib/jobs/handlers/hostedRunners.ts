@@ -74,7 +74,13 @@ async function documentFor(id: HostedReportId, c: ReportRunContext): Promise<Hos
       const data = { summary: payload(summary), clients: payload(clients),
         agreements: payload(agreements), tickets: payload(tickets) };
       const notes = profitabilityWarningItems(data.summary, c.t, c.locale);
-      if (!data.summary.costRatesConfigured) {
+      const costHidden = data.summary.costHidden === true;
+      if (costHidden) {
+        notes.push(c.t('contractReports.profitability.hiddenNotice', {
+          defaultValue: 'Cost and margin are hidden by your access rules.',
+        }));
+      }
+      if (data.summary.costRatesConfigured === false) {
         notes.push(c.t('contractReports.profitability.empty.costRates', {
           defaultValue: 'Cost rates are not configured. Labor hours are shown as uncosted until a tenant default or user rate exists.',
         }));
@@ -83,7 +89,10 @@ async function documentFor(id: HostedReportId, c: ReportRunContext): Promise<Hos
         currencyCode: data.summary.currencyCode ?? 'USD',
         // Summary, per-client, per-agreement, per-ticket — the metric block
         // starts one column later once a row names both a client and a scope.
-        monetaryColumns: [[1, 2, 3, 4], [1, 2, 3, 4], [2, 3, 4, 5], [2, 3, 4, 5]],
+        // Hidden cost cells hold a word, so only revenue stays an amount.
+        monetaryColumns: costHidden
+          ? [[1], [1], [2], [2]]
+          : [[1, 2, 3, 4], [1, 2, 3, 4], [2, 3, 4, 5], [2, 3, 4, 5]],
       };
     }
     case 'spend-by-billing-profile': {

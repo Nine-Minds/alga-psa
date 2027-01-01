@@ -671,7 +671,9 @@
         "agreement": "Contrat",
         "allAgreements": "Tous les contrats",
         "currency": "Devise"
-      }
+      },
+      "hidden": "Masqué",
+      "hiddenNotice": "Le coût et la marge sont masqués par vos règles d'accès."
     },
     "columnsMenu": {
       "label": "Colonnes",
