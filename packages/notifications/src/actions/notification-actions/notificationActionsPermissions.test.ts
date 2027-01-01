@@ -60,6 +60,7 @@ vi.mock('@alga-psa/email', async () => ({
     getInstance: () => ({ sendEmail: sendEmailMock }),
   },
   StaticTemplateProcessor: (await import('../../../../email/src/templateProcessors')).StaticTemplateProcessor,
+  EmailTemplateRenderError: (await import('../../../../email/src/renderEmailTemplate')).EmailTemplateRenderError,
 }));
 
 const tenantsTouched = () => tenantDbMock.mock.calls.map((call) => call[1]);
@@ -192,7 +193,8 @@ describe('notification settings and template actions require settings permission
     expect(result).toEqual({ success: true, sentTo: 'agent@example.com' });
     expect(sendEmailMock).toHaveBeenCalledTimes(1);
     const sent = sendEmailMock.mock.calls[0][0];
-    expect(sent).toMatchObject({ tenantId: SESSION_TENANT, to: 'agent@example.com' });
+    expect(sent).toMatchObject({ tenantId: SESSION_TENANT, to: 'agent@example.com', rateLimitBehavior: 'fail' });
+    expect(sent).not.toHaveProperty('templateData');
     const rendered = await sent.templateProcessor.process(sent);
     expect(rendered.subject).toBe(`[TEST] Ticket ${sample['ticket.title']}`);
     expect(rendered.html).toBe(

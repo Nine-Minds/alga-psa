@@ -542,7 +542,11 @@ export const sendTestEmailAction = withAuth(async (
     }
 
     // 2. Validate that email settings are configured
-    const { TenantEmailService: TenantEmailSvc, StaticTemplateProcessor } = await import('@alga-psa/email');
+    const {
+      TenantEmailService: TenantEmailSvc,
+      StaticTemplateProcessor,
+      EmailTemplateRenderError,
+    } = await import('@alga-psa/email');
     const validation = await TenantEmailSvc.validateEmailSettings(tenant);
     if (!validation.valid) {
       return { success: false, error: validation.error || 'Email settings are not configured.' };
@@ -563,20 +567,34 @@ export const sendTestEmailAction = withAuth(async (
 
     const { getNestedTemplateExampleData } = await import('../../lib/templateVariables/exampleData');
     const templateData = getNestedTemplateExampleData(template.name);
-    const templateProcessor = new StaticTemplateProcessor(`[TEST] ${subject}`, htmlContent, textContent ?? undefined, template.name);
+    // Render before the service checks rate limits. The renderer logs safe field context.
+    const sourceProcessor = new StaticTemplateProcessor(subject, htmlContent, textContent ?? undefined, template.name);
+    let rendered;
+    try {
+      rendered = await sourceProcessor.process({ templateData });
+    } catch (error) {
+      if (error instanceof EmailTemplateRenderError) return { success: false, error: error.message };
+      throw error;
+    }
 
-    // 6. Send the test email
+    // Send rendered fields without template data so they pass through unchanged.
+    const templateProcessor = new StaticTemplateProcessor(
+      `[TEST] ${rendered.subject}`, rendered.html, rendered.text, template.name, { preserveEmptyText: true },
+    );
     const service = TenantEmailSvc.getInstance(tenant);
     const result = await service.sendEmail({
       mailClass: 'general',
       to: userRecord.email,
       templateProcessor,
-      templateData,
       tenantId: tenant,
+      rateLimitBehavior: 'fail',
     });
 
     if (!result.success) {
       return { success: false, error: result.error || 'Failed to send test email.' };
+    }
+    if (result.queued) {
+      return { success: false, error: 'Test email was queued. Delivery has not been confirmed.' };
     }
 
     return { success: true, sentTo: userRecord.email };

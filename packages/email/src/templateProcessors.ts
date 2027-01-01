@@ -215,16 +215,18 @@ export class StaticTemplateProcessor extends BaseTemplateProcessor {
     private subject: string,
     private html: string,
     private text?: string,
-    private templateName = 'static'
+    private templateName = 'static',
+    private options: { preserveEmptyText?: boolean } = {},
   ) {
     super();
   }
 
   async process({ templateData }: TemplateProcessorOptions): Promise<EmailTemplateContent> {
+    const text = this.options.preserveEmptyText ? this.text : this.text || undefined;
     const template = {
       subject: this.subject,
       html: this.html,
-      text: this.text || this.htmlToText(this.html),
+      text: text ?? this.htmlToText(this.html),
     };
     return templateData ? renderEmailTemplateFields(template, templateData, this.templateName) : template;
   }
