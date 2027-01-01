@@ -869,8 +869,9 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
       const kept = await tenantBooks(db, survivor.tenant);
       actionContext.db = db;
 
-      const { deleteTenantData } = await import(
-        '../../../../ee/temporal-workflows/src/activities/tenant-deletion-activities');
+      // A literal specifier here would make Nx build the EE worker as a server dependency.
+      const { deleteTenantData } = await import(fileURLToPath(new URL(
+        '../../../../ee/temporal-workflows/src/activities/tenant-deletion-activities.ts', import.meta.url)));
       expect(await deleteTenantData(f.tenant, randomUUID())).toMatchObject({ success: true });
 
       for (const table of ['invoices', 'transactions', 'algapay_adjustment_effects', 'algapay_adjustments']) {
