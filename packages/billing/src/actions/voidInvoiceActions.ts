@@ -14,10 +14,10 @@ import { enqueueInvoiceVoid } from '../services/accountingSync/syncProducers';
 import { notifyInvoiceTerminalStatus } from '../services/accountingSync/invoiceTerminalStatusHandlers';
 import { hasConnectedQboRealm } from '../services/accountingSync/accountingSyncSettings';
 import { findInvoiceExportInProgress } from '../services/accountingSync/invoiceExportGuards';
-import { hasAdjustmentCreditInAccounting } from '../services/accountingSync/algapayAccounting';
 import { SyncMappingLedger } from '../services/accountingSync/syncMappingLedger';
 import { SyncOperationsRepository } from '../services/accountingSync/syncOperationsRepository';
 import { signalAutopayInvoiceSettled } from '../services/autopayBridge';
+import { hasAdjustmentCreditInAccounting } from '../services/accountingSync/algapayAccounting';
 
 export type VoidInvoiceResult =
   | { success: true }
