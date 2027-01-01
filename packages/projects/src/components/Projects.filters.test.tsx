@@ -244,7 +244,9 @@ describe.each(['personal default', 'direct link'])('Projects saved view via %s',
       { project_id: 'p3', project_name: 'Active project', client_id: 'directory-204', is_inactive: false },
     ] as IProject[];
 
-    render(<Projects initialListViews={{ collection, view: entry === 'direct link' ? view : null, invalidView: false } as never} initialProjects={initialProjects} canCreateProjects={false} />);
+    h.listViews.mockResolvedValue(collection);
+    const initialListViews = entry === 'direct link' ? { collection, view, invalidView: false } : undefined;
+    render(<Projects initialListViews={initialListViews as never} initialProjects={initialProjects} canCreateProjects={false} />);
 
     await waitFor(() => expect(h.isObsolete).toHaveBeenCalledExactlyOnceWith(clientId));
     expect(h.tableMount).toHaveBeenCalledTimes(1);
@@ -252,7 +254,8 @@ describe.each(['personal default', 'direct link'])('Projects saved view via %s',
 
     await waitFor(() => {
       const params = new URLSearchParams(window.location.search);
-      expect(h.tableMount).toHaveBeenCalledTimes(2);
+      // A seeded view only reapplies when live validation removes a filter.
+      if (entry === 'personal default' || obsolete === true) expect(h.tableMount).toHaveBeenCalledTimes(2);
       expect(params.get('view') ?? collection.defaultViewId).toBe(view.view_id);
       expect(params.get('status')).toBeNull();
       expect(params.get('clientId')).toBeNull();

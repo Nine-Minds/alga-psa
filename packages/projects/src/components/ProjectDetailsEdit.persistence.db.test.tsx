@@ -427,14 +427,16 @@ it.each([false, true])('saves a compatible replacement and reordered columns wit
 it('can clear an inactive assignment and move the project from its detail editor', async () => {
   const inactiveContact = await assignSourceContact(true);
   const initial = await loadDetailProject();
-  expect(JSON.stringify(initial)).not.toContain(inactiveContact);
+  expect(initial).toMatchObject({ contact_name_id: inactiveContact, contact_name: 'Source-only contact' });
   const onSave = vi.fn();
   const editor = render(<ProjectDetailsEdit initialProject={initial} onSave={onSave} onCancel={vi.fn()} />);
 
   const picker = await screen.findByRole('combobox', { name: /select contact/i });
   await waitFor(() => expect(picker).toHaveProperty('disabled', false));
   fireEvent.keyDown(picker, { key: 'Enter' });
-  fireEvent.click(await screen.findByRole('option', { name: 'No contact' }));
+  const noContact = await screen.findByRole('option', { name: 'No contact' });
+  expect(screen.queryByRole('option', { name: 'Source-only contact' })).toBeNull();
+  fireEvent.click(noContact);
   await selectDestinationClient();
   await saveEditor();
 
