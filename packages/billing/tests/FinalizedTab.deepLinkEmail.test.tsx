@@ -28,6 +28,7 @@ vi.mock('@alga-psa/billing/actions/invoiceModification', () => ({ unfinalizeInvo
 vi.mock('@alga-psa/billing/actions/invoiceGeneration', () => ({ downloadInvoicePDF: vi.fn() }));
 vi.mock('@alga-psa/billing/actions/invoiceJobActions', () => ({ scheduleInvoiceZipAction: vi.fn() }));
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useOptionalI18n: () => null,
   useTranslation: () => ({ t: mocks.translate }),
   useFormatters: () => ({ formatCurrency: (value: number) => `$${value}`, formatDate: () => 'today' }),
 }));
@@ -79,6 +80,9 @@ vi.mock('../src/components/billing-dashboard/invoicing/SendInvoiceEmailDialog', 
 }));
 
 import FinalizedTab from '../src/components/billing-dashboard/invoicing/FinalizedTab';
+
+// A list keeps its filters in the page address, so no test may see those of the one before.
+beforeEach(() => window.history.replaceState(null, '', '/'));
 
 describe('FinalizedTab deep-linked invoice email', () => {
   beforeEach(() => {

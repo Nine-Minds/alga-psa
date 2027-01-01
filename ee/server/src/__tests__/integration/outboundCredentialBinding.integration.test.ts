@@ -59,6 +59,8 @@ import { setHuduAssetLayoutMap } from '../../lib/actions/integrations/huduLayout
 import { setHuduContactSync } from '../../lib/actions/integrations/huduContactSyncActions';
 import { createHuduClient } from '../../lib/integrations/hudu/huduClient';
 import { connectHuduIntegration, getHuduIntegration, mergeHuduSettings, setHuduSyncRunState, touchHuduIntegrationLastSynced } from '../../lib/integrations/hudu/huduIntegrationRepository';
+import * as huduIntegrationRepository from '../../lib/integrations/hudu/huduIntegrationRepository';
+import * as huduAssetSync from '../../lib/integrations/hudu/assetSyncCore';
 import { fetchHuduCompanyAssets } from '../../lib/integrations/hudu/huduDataCore';
 import { runHuduTenantSync } from '../../lib/integrations/hudu/tenantSync';
 import { resolveHuduCompanyIdForClient, setHuduCompanyMappingRow } from '../../lib/integrations/hudu/companyMapping';
@@ -463,10 +465,6 @@ describe('outbound credential lifecycle on migrated Postgres', () => {
       if (request.url?.startsWith('/instance-a/api/v1/assets')) {
         enteredAssets.resolve();
         await resumeAssets.promise;
-        if (outcome === 'failure') {
-          response.writeHead(401).end();
-          return;
-        }
       }
       response.end(JSON.stringify({ companies: [], assets: [], asset_passwords: [] }));
     });
@@ -480,6 +478,15 @@ describe('outbound credential lifecycle on migrated Postgres', () => {
     const clientId = randomUUID();
     const runSync = () => runHuduTenantSync(tenant, { importNew: false, actorUserId: randomUUID() });
     let oldRun: ReturnType<typeof runSync> | undefined;
+    const failure = new Error('Fixture asset sync phase failed');
+    const phase = outcome === 'failure'
+      ? vi.spyOn(huduAssetSync, 'syncHuduClientAssetsCore').mockImplementationOnce(async () => {
+          enteredAssets.resolve();
+          await resumeAssets.promise;
+          throw failure;
+        })
+      : undefined;
+    const persistState = vi.spyOn(huduIntegrationRepository, 'setHuduSyncRunState');
     try {
       await db('tenants').insert({ tenant, client_name: 'Fixture MSP', email: `${tenant}@example.test` });
       expect(await connectHudu({ baseUrl: origin + '/instance-a', apiKey: originalKey }))
@@ -491,7 +498,7 @@ describe('outbound credential lifecycle on migrated Postgres', () => {
       const oldResult = oldRun.then((summary) => ({ summary }), (error: Error) => ({ error }));
       await Promise.race([
         enteredAssets.promise,
-        oldResult.then(() => { throw new Error('Original sync ended before reaching the asset request'); }),
+        oldResult.then(() => { throw new Error('Original sync ended before reaching the asset phase'); }),
       ]);
       expect(await getHuduIntegration(db, tenant)).toMatchObject({ sync_status: 'syncing' });
 
@@ -505,9 +512,15 @@ describe('outbound credential lifecycle on migrated Postgres', () => {
         await expect(runSync()).resolves.toMatchObject({ clients: 0, errors: [] });
       }
       const replacementState = await getHuduIntegration(db, tenant);
+      persistState.mockClear();
 
       resumeAssets.resolve();
       const result = await oldResult;
+      expect(persistState).toHaveBeenCalledTimes(1);
+      expect(persistState.mock.calls[0][2]).toMatchObject(outcome === 'failure'
+        ? { status: 'error', error: failure.message, summary: { errors: [failure.message] } }
+        : { status: 'completed', error: null });
+      expect(await persistState.mock.results[0].value).toBe(false);
       expect(await getHuduIntegration(db, tenant)).toEqual(replacementState);
       expect(result).toEqual({ error: expect.objectContaining({ message: expect.stringMatching(/connection changed/i) }) });
 
@@ -519,6 +532,8 @@ describe('outbound credential lifecycle on migrated Postgres', () => {
     } finally {
       resumeAssets.resolve();
       await oldRun?.catch(() => undefined);
+      persistState.mockRestore();
+      phase?.mockRestore();
       clearHuduReferenceCacheForTenant(tenant);
       await db('tenants').where({ tenant }).delete();
       await new Promise<void>((resolve) => {

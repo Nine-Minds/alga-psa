@@ -453,7 +453,7 @@ export class AssetService extends BaseService<any> {
         .forUpdate()
         .first(
           'ticket_id', 'assigned_to', 'entered_by', 'client_id', 'board_id',
-          'assigned_team_id', 'contact_name_id', 'billing_profile_id', 'attributes',
+          'assigned_team_id', 'contact_name_id', 'contact_group_id', 'billing_profile_id', 'attributes',
         )
       : undefined;
     if (!ticketRow || !context.user) throw new NotFoundError('Ticket not found');

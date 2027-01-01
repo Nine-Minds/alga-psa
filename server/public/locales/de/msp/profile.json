@@ -5,13 +5,15 @@
       "security": "Sicherheit",
       "sso": "Single Sign-On",
       "apiKeys": "API-Schlüssel",
+      "apiAndMcp": "API & MCP",
       "notifications": "Benachrichtigungen",
       "calendar": "Kalender",
       "keyboardShortcuts": "Tastenkürzel",
       "equipment": "Ausstattung"
     },
     "basicInfo": {
-      "title": "Grundlegende Informationen"
+      "title": "Grundlegende Informationen",
+      "description": "Ihr Name und Ihre Kontaktdaten, wie andere sie sehen, die E-Mail-Adresse, mit der Sie sich anmelden, und die Zeitzone, die bestimmt, zu welchem Tag Ihre Zeiteinträge zählen."
     },
     "fields": {
       "firstName": {
@@ -35,6 +37,7 @@
     },
     "notifications": {
       "title": "Benachrichtigungspräferenzen",
+      "description": "Wählen Sie, welche Benachrichtigungen Sie per E-Mail und welche Sie in der App erhalten. Dies ändert nur Ihre eigenen Benachrichtigungen.",
       "viewSwitcher": {
         "email": "E-Mail",
         "internal": "Intern"
@@ -61,6 +64,7 @@
     "pageTitle": "Ihr Profil",
     "changePassword": {
       "title": "Passwort ändern",
+      "description": "Wählen Sie ein neues Passwort für die Anmeldung. Zum Ändern benötigen Sie Ihr aktuelles Passwort.",
       "current": "Aktuelles Passwort",
       "new": "Neues Passwort",
       "confirm": "Neues Passwort bestätigen",
@@ -81,10 +85,14 @@
         "title": "Kalender",
         "description": "Kalendereinstellungen werden geladen..."
       }
+    },
+    "equipment": {
+      "description": "Die Anlagen, Lizenzplätze und Zubehörteile, die Ihnen zugeordnet sind, und die darin verbauten Komponenten."
     }
   },
   "security": {
     "title": "Sicherheitseinstellungen",
+    "description": "Verwalten Sie Rollen, Berechtigungen, Anmeldung und API-Zugriff für Ihr Team.",
     "tabs": {
       "roles": "Rollen",
       "sessions": "Sitzungen",
@@ -93,6 +101,7 @@
       "userRoles": "Benutzerrollen",
       "policies": "Richtlinien",
       "apiKeys": "API-Schlüssel",
+      "apiAndMcp": "API & MCP",
       "webhooks": "Webhooks",
       "userProvisioning": "Benutzerbereitstellung",
       "servicePrincipals": "Dienstprinzipale"
@@ -162,8 +171,8 @@
     },
     "sessions": {
       "title": "Alle Benutzersitzungen",
+      "description": "Alle, die gerade angemeldet sind: Ihre eigenen Benutzer und die Benutzer des Kundenportals. Wenn Sie eine Sitzung widerrufen, wird die Person auf diesem Gerät abgemeldet.",
       "filters": {
-        "search": "Suche",
         "searchPlaceholder": "Nach Name, E-Mail, Gerät oder IP suchen...",
         "user": "Benutzer",
         "allUsers": "Alle Benutzer",
@@ -172,9 +181,7 @@
         "userType": "Benutzertyp",
         "allTypes": "Alle Typen",
         "from": "Von",
-        "to": "Bis",
-        "selectDate": "Datum auswählen",
-        "reset": "Zurücksetzen"
+        "to": "Bis"
       },
       "loginMethods": {
         "password": "Passwort",
@@ -766,6 +773,7 @@
       },
       "generate": {
         "title": "API-Schlüssel generieren",
+        "sectionDescription": "Mit einem Schlüssel kann ein Skript oder ein anderes Programm die API in Ihrem Namen und mit Ihren Berechtigungen nutzen. Der Schlüssel wird nur einmal angezeigt, direkt nach dem Generieren.",
         "description": "Beschreibung",
         "descriptionPlaceholder": "z. B. Entwicklungs-API-Schlüssel",
         "expiration": "Ablaufdatum (optional)",
@@ -774,14 +782,14 @@
       },
       "list": {
         "title": "Ihre API-Schlüssel",
+        "description": "Die Schlüssel, die Sie generiert haben. Ein deaktivierter Schlüssel gewährt keinen Zugriff mehr auf die API.",
         "searchPlaceholder": "Nach Beschreibung suchen",
         "filters": {
           "allStatuses": "Alle Status",
           "active": "Aktiv",
           "inactive": "Inaktiv",
           "lastUsedAfter": "Zuletzt verwendet nach",
-          "expiresBefore": "Läuft ab vor",
-          "reset": "Zurücksetzen"
+          "expiresBefore": "Läuft ab vor"
         },
         "columns": {
           "description": "Beschreibung",
@@ -810,6 +818,7 @@
       },
       "admin": {
         "title": "API-Schlüsselverwaltung",
+        "description": "Die API-Schlüssel aller Benutzer. Sie können einen Schlüssel deaktivieren oder ihm ein eigenes Ratenlimit geben.",
         "searchPlaceholder": "Nach Benutzer oder Beschreibung suchen",
         "columns": {
           "user": "Benutzer"
@@ -855,6 +864,7 @@
       },
       "health": {
         "title": "Verbindungsstatus",
+        "description": "Wann Microsoft Entra zuletzt eine Anfrage gesendet hat, wann zuletzt eine Anfrage erfolgreich war und wann das aktuelle Token erstellt wurde.",
         "lastRequest": "Letzte authentifizierte Anfrage",
         "lastSuccess": "Letzter Erfolg",
         "tokenAge": "Aktuelles Token erstellt",
@@ -872,6 +882,7 @@
       },
       "links": {
         "title": "Verwaltete Benutzer",
+        "description": "Benutzer, deren Zugriff ihrem Microsoft Entra-Konto folgt. Wenn Sie die Verknüpfung aufheben, endet dies, und der aktuelle Zugriff bleibt unverändert.",
         "user": "Alga-Benutzer",
         "directory": "Verzeichnisidentität",
         "state": "Zustand",
@@ -891,6 +902,33 @@
       "state": {
         "active": "Im Quellsystem aktiv",
         "inactive": "Im Quellsystem inaktiv"
+      }
+    },
+    "mcpConnections": {
+      "title": "Verbundene MCP-Clients",
+      "description": "Die KI-Apps, die Benutzer über MCP mit AlgaPSA verbunden haben. Jede App arbeitet mit den Berechtigungen ihres Inhabers. Das Datum der letzten Aktivität ist ein Näherungswert: Es zeigt, wann die App ihren Zugriff zuletzt erneuert hat.",
+      "searchPlaceholder": "Nach Inhaber oder App suchen",
+      "columns": {
+        "owner": "Inhaber",
+        "app": "App",
+        "host": "Host",
+        "connected": "Verbunden",
+        "lastActive": "Zuletzt aktiv (ca.)",
+        "actions": "Aktionen"
+      },
+      "inactiveOwner": "Inaktiv",
+      "unknownOwner": "Unbekannter Inhaber",
+      "neverActive": "Nie",
+      "empty": "Keine verbundenen Clients.",
+      "disconnect": "Trennen",
+      "subscriptionsLink": "MCP-Abonnements anzeigen",
+      "dialog": {
+        "title": "Client trennen",
+        "message": "„{{app}}“ trennen? Diese Verbindung gehört {{owner}}. Der Zugriff endet sofort und die Ereignisabonnements des Clients werden ebenfalls gelöscht. Für eine erneute Verbindung muss der Inhaber die App wieder autorisieren."
+      },
+      "errors": {
+        "loadFailed": "Verbindungen konnten nicht geladen werden.",
+        "disconnectFailed": "Verbindung konnte nicht getrennt werden."
       }
     }
   },
@@ -972,6 +1010,10 @@
       "invalidExpiration": "Wählen Sie ein gültiges Ablaufdatum für diesen API-Schlüssel.",
       "notFound": "API-Schlüssel nicht gefunden.",
       "rateLimitsPositive": "API-Ratenbegrenzungen müssen positive ganze Zahlen sein."
+    },
+    "mcpConnections": {
+      "internalOnly": "Berechtigung verweigert: Die Verwaltung von MCP-Verbindungen ist internen Benutzern vorbehalten",
+      "notFound": "Verbindung nicht gefunden."
     },
     "webhooks": {
       "invalidInput": "Überprüfen Sie die Webhook-Einstellungen und versuchen Sie es erneut.",

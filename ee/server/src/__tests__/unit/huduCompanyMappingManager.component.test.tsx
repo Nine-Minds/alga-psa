@@ -198,9 +198,13 @@ describe('HuduCompanyMappingManager', () => {
     mockMappings(buildCompanies());
   });
 
-  it('discards pending mappings when a replacement instance reuses a company ID', async () => {
-    const instanceA = { connected: true, isActive: true, baseUrl: 'https://a.example.test' };
-    const instanceB = { ...instanceA, baseUrl: 'https://b.example.test', instanceChanged: true };
+  it.each([true, false])('discards pending mappings on a replacement with overlapping IDs (server instanceChanged=%s)', async (instanceChanged) => {
+    const instanceA = {
+      connected: true, isActive: true, baseUrl: 'https://a.example.test', connectedAt: '2026-06-09T00:00:00Z',
+    };
+    const instanceB = {
+      ...instanceA, baseUrl: 'https://b.example.test', connectedAt: '2026-06-10T00:00:00Z', instanceChanged,
+    };
     getConnectionStatusMock.mockResolvedValue({ success: true, data: { connected: false } });
     connectHuduMock.mockResolvedValueOnce({ success: true, data: instanceA });
     const { container } = render(<HuduIntegrationSettings />);
@@ -227,7 +231,9 @@ describe('HuduCompanyMappingManager', () => {
     mockMappings([{ ...buildCompanies()[0], hudu_company_name: 'Replacement company', mapping: null }]);
     fireEvent.click(connect);
     await screen.findByText('Replacement company');
-    expect(await screen.findByText(/saved mappings.*were cleared/i)).toBeTruthy();
+    if (instanceChanged) {
+      expect(await screen.findByText(/saved mappings.*were cleared/i)).toBeTruthy();
+    }
     expect(screen.getByTestId<HTMLSelectElement>('hudu-client-picker-101').value).toBe('');
     expect(screen.queryByRole('button', { name: 'Save mappings' })).toBeNull();
 

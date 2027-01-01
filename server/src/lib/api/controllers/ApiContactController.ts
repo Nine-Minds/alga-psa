@@ -18,9 +18,7 @@ import {
 } from '../../services/apiKeyServiceForApi';
 import { hasApiContextPermission } from '../middleware/apiContextPermission';
 import { findUserByIdForApi } from '@alga-psa/users/actions';
-import { 
-  runWithTenant 
-} from '../../db';
+import { runWithApiContext } from '../middleware/apiWriteOrigin';
 import { 
   hasPermission 
 } from '../../auth/rbac';
@@ -57,7 +55,7 @@ export class ApiContactController extends ApiBaseController {
     return async (req: NextRequest): Promise<NextResponse> => {
       try {
         const apiRequest = await this.authenticate(req);
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           await this.checkPermission(apiRequest, 'update');
           const contactId = await this.extractIdFromPath(apiRequest);
           const formData = await req.formData();
@@ -81,7 +79,7 @@ export class ApiContactController extends ApiBaseController {
     return async (req: NextRequest): Promise<NextResponse> => {
       try {
         const apiRequest = await this.authenticate(req);
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           await this.checkPermission(apiRequest, 'update');
           const contactId = await this.extractIdFromPath(apiRequest);
           const result = await this.contactService.deleteAvatar(contactId, apiRequest.context!);
@@ -137,7 +135,7 @@ export class ApiContactController extends ApiBaseController {
         };
 
         // Run within tenant context
-        return await runWithTenant(tenantId!, async () => {
+        return await runWithApiContext(apiAuthContext, async () => {
           // Check permissions
           const hasAccess = await hasApiContextPermission(
           apiAuthContext, 'contact', 'read');
@@ -218,7 +216,7 @@ export class ApiContactController extends ApiBaseController {
         };
 
         // Run within tenant context
-        return await runWithTenant(tenantId!, async () => {
+        return await runWithApiContext(apiAuthContext, async () => {
           // Check permissions
           const hasAccess = await hasApiContextPermission(
           apiAuthContext, 'contact', 'read');
@@ -316,7 +314,7 @@ export class ApiContactController extends ApiBaseController {
         };
 
         // Run within tenant context
-        return await runWithTenant(tenantId!, async () => {
+        return await runWithApiContext(apiAuthContext, async () => {
           // Check permissions
           const hasAccess = await hasApiContextPermission(
           apiAuthContext, 'contact', 'read');

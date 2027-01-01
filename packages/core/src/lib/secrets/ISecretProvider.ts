@@ -25,9 +25,9 @@ export interface ISecretProvider {
    * @param tenantId - The ID of the tenant for whom to retrieve the secret.
    * @param name - The name of the secret to retrieve.
    * @returns A promise that resolves with the secret value as a string,
-   *          or undefined if the secret is not found or cannot be accessed.
+   *          or undefined if the secret is not found. Strict reads propagate access errors.
    */
-  getTenantSecret(tenantId: string, name: string): Promise<string | undefined>;
+  getTenantSecret(tenantId: string, name: string, options?: { strict?: boolean }): Promise<string | undefined>;
 
   /** Read split legacy values without composing values from different providers. */
   getTenantSecretGroup?(tenantId: string, names: readonly string[]): Promise<Array<string | undefined>>;

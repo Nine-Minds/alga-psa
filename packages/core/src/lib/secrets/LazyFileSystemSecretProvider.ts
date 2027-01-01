@@ -84,7 +84,7 @@ export class FileSystemSecretProvider implements ISecretProvider {
     return readFileContentSafe(filePath);
   }
 
-  async getTenantSecret(tenantId: string, name: string): Promise<string | undefined> {
+  async getTenantSecret(tenantId: string, name: string, options?: { strict?: boolean }): Promise<string | undefined> {
     try {
       validateSecretComponent(tenantId, 'tenantId');
       validateSecretComponent(name, 'secret name');
@@ -98,12 +98,16 @@ export class FileSystemSecretProvider implements ISecretProvider {
     const basePath = await this.getBasePath();
     const filePath = await tenantSecretPath(basePath, tenantId, name);
     console.debug(`Attempting to read tenant secret: ${filePath}`);
-    return readFileContentSafe(filePath);
+    return readFileContentSafe(filePath, options);
   }
 
   async getCommittedTenantSecret(tenantId: string, name: string): Promise<string | undefined> {
     const filePath = await tenantSecretPath(await this.getBasePath(), tenantId, name);
-    return readFileContentSafe(filePath, true);
+    try {
+      return await readFileContentSafe(filePath, { strict: true });
+    } catch {
+      throw new Error('Unable to read tenant secret.');
+    }
   }
 
   async getTenantSecretGroup(tenantId: string, names: readonly string[]): Promise<Array<string | undefined>> {

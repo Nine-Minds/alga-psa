@@ -37,6 +37,11 @@ describe('what a package says it left out', () => {
     for (const area of RECORD_AREAS) expect(readStatement(row(`not-carried:records:${area}`))).toEqual({ code: 'RECORDS_NOT_CARRIED', entity: area });
   });
 
+  it('reads a record area by its id, whatever label the export was written with', () => {
+    expect(readStatement(row('not-carried:records:portal_content', 'Client portal visibility groups and notices: these records are not part of this export.')))
+      .toEqual({ code: 'RECORDS_NOT_CARRIED', entity: 'portal_content' });
+  });
+
   it('names the billing details a record type travels without, and only names it knows', () => {
     const note = { code: 'FINANCIAL_HISTORY_UNSUPPORTED', entity: 'invoices', fields: 'billing_layout,refund_origin' };
     expect(readStatement(row(statedId(note, 7)))).toEqual(note);
@@ -48,7 +53,7 @@ describe('what a package says it left out', () => {
 
   // Exports and packages of 2.7 are still read, listed and imported.
   it('reads what an older export left out as money, although this build carries it', () => {
-    for (const area of ['materials', 'sales_orders', 'purchasing', 'stock', 'billing_layouts']) {
+    for (const area of ['materials', 'sales_orders', 'purchasing', 'stock', 'billing_layouts', 'contract_templates', 'marketplace_pricing']) {
       expect(BLOCKING_AREAS).not.toHaveProperty(area);
       expect(gapsOf(row(statedId({ code: 'FINANCIAL_HISTORY_UNSUPPORTED', entity: area }, 1)))).toMatchObject([{ category: 'money', entity: area }]);
     }
@@ -57,6 +62,8 @@ describe('what a package says it left out', () => {
     expect(ACCEPTABLE_EXCLUSIONS.has('not-carried:records:suppliers')).toBe(true);
     const catalog = { code: 'FINANCIAL_HISTORY_UNSUPPORTED', entity: 'services', fields: 'catalog_information' };
     expect(readStatement(row(statedId(catalog, 2)))).toEqual(catalog);
+    const template = { code: 'FINANCIAL_HISTORY_UNSUPPORTED', entity: 'client_contracts', fields: 'contract_template' };
+    expect(readStatement(row(statedId(template, 3)))).toEqual(template);
   });
 
   it('gives a hand-made statement no meaning of its own', () => {
@@ -88,6 +95,13 @@ describe('what a package says it left out', () => {
       .toMatchObject({ verdict: 'partial', reasons: [{ category: 'changed', code: 'ARRIVES_UNSCHEDULED', entity: 'calendar_entries', count: 2 }] });
   });
 
+  it('takes neither a PDF made for the export nor a missing one for lost data', () => {
+    const rows = [row('invoice-pdfs-rendered', '3 invoices'), row('invoice-pdf-missing:a', 'No PDF', 'attachment_unreadable')];
+    expect(rows.map(readStatement)).toEqual([{ code: 'INVOICE_PDFS_RENDERED' }, { code: 'INVOICE_PDF_MISSING' }]);
+    expect(gapsOf(...rows)).toEqual([]);
+    expect(exportRestoreVerdict({ formats: ['amp'], rowCounts: { invoices: 4, 'invoices.pdf_missing': 1 }, exclusions: rows.map(item => ({ reason: item.reason, detail: item.detail, ...readStatement(item) })) }).verdict).toBe('full');
+  });
+
   it('does not let a package say what an import changes', () => {
     expect(gapsOf(row('stated:ARRIVES_OFF:time_rules:4:#1', 'My own words'))).toEqual([{ category: 'unknown', reason: 'deferred', detail: 'My own words' }]);
   });
@@ -102,7 +116,7 @@ describe('what a package says it left out', () => {
   });
 
   it('still reads what an older export left out of the records and areas this build carries', () => {
-    for (const area of ['tags', 'custom_fields']) expect(readStatement(row(`not-carried:records:${area}`))).toEqual({ code: 'RECORDS_NOT_CARRIED', entity: area });
+    for (const area of ['tags', 'custom_fields', 'marketplace_renewals']) expect(readStatement(row(`not-carried:records:${area}`))).toEqual({ code: 'RECORDS_NOT_CARRIED', entity: area });
     for (const entity of ['people', 'work_boards', 'projects', 'locations']) expect(ACCEPTABLE_EXCLUSIONS.has(`not-carried:details:${entity}`), entity).toBe(true);
     expect(readStatement(row('not-carried:details:tickets', `tickets: the records travel without ${UNCARRIED_DETAIL_LABELS.due_date}.`))).toEqual({ code: 'DETAILS_NOT_CARRIED', entity: 'tickets', fields: 'due_date' });
   });

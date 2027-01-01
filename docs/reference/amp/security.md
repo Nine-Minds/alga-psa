@@ -89,6 +89,12 @@ customer-admin route, with `no-store, private` and `nosniff`. The package itself
 use encrypted storage and encrypted transport when moving it between operators or consumers.
 The credential vault is excluded, not serialized in cleartext or as a legacy vault envelope.
 
+The audit log can hold request bodies, email and IP addresses, and hints of secrets. Only operations and fields that were
+reviewed leave (`auditEntryPolicy.ts`). Everything else is held back and counted, and a field named like a secret is
+dropped wherever it is. Operations that are held back are counted in the database and their entries are never
+loaded. The spool file of the export has mode 0600 in a private directory and is deleted with
+the other staged files.
+
 The exporter stages bytes in process-owned mode-0700 directories and mode-0600 files. It deletes its
 captured staging files once the package is sealed, and deletes the package itself when the download
 ends, is cancelled or aborts, including on failure; an interrupted download leaves no reusable

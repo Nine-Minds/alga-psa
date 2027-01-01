@@ -193,10 +193,10 @@ export default function ProjectPhaseTasksView({ projectId, config }: ProjectPhas
 
   if (loading) {
     return (
-      <div className="bg-gray-50 rounded-lg p-6">
-        <div className="animate-pulse space-y-4">
+      <div className="bg-gray-50 rounded-lg p-tile">
+        <div className="animate-pulse space-y-block">
           <div className="h-5 bg-gray-200 rounded w-1/3"></div>
-          <div className="space-y-3">
+          <div className="space-y-block">
             <div className="h-16 bg-gray-200 rounded"></div>
             <div className="h-16 bg-gray-200 rounded"></div>
           </div>
@@ -207,7 +207,7 @@ export default function ProjectPhaseTasksView({ projectId, config }: ProjectPhas
 
   if (error) {
     return (
-      <div className="bg-destructive/10 border border-destructive/30 rounded-lg p-4">
+      <div className="bg-destructive/10 border border-destructive/30 rounded-lg p-tile">
         <p className="text-destructive text-sm">{error}</p>
       </div>
     );
@@ -215,7 +215,7 @@ export default function ProjectPhaseTasksView({ projectId, config }: ProjectPhas
 
   if (phases.length === 0 && tasks.length === 0) {
     return (
-      <div className="bg-gray-50 rounded-lg p-6 text-center">
+      <div className="bg-gray-50 rounded-lg p-empty text-center">
         <p className="text-gray-500">
           {showPhases && showTasks
             ? t('messages.noPhasesOrTasks', 'No phases or tasks to display')
@@ -228,7 +228,7 @@ export default function ProjectPhaseTasksView({ projectId, config }: ProjectPhas
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-head">
       <h3 className="text-lg font-semibold">
         {showPhases && showTasks
           ? t('phasesAndTasks', 'Phases & tasks')
@@ -237,7 +237,7 @@ export default function ProjectPhaseTasksView({ projectId, config }: ProjectPhas
             : t('tasks.title', 'Tasks')}
       </h3>
 
-      <div className="space-y-3">
+      <div className="space-y-block">
         {phases.map((phase) => {
           const phaseTasks = tasksByPhase[phase.phase_id] || [];
           const isExpanded = expandedPhases.has(phase.phase_id);
@@ -256,9 +256,9 @@ export default function ProjectPhaseTasksView({ projectId, config }: ProjectPhas
                 className={`${showTasks && phaseTasks.length > 0 ? 'cursor-pointer hover:bg-gray-50' : ''} transition-colors`}
                 onClick={() => showTasks && phaseTasks.length > 0 && togglePhase(phase.phase_id)}
               >
-                <div className="p-4">
+                <div className="p-card">
                   <div className="flex items-start justify-between">
-                    <div className="flex items-start gap-3 flex-1">
+                    <div className="flex items-start gap-toolbar flex-1">
                       {/* Expand/Collapse Icon - only show if there are tasks to show */}
                       {showTasks && phaseTasks.length > 0 && (
                         <div className="mt-0.5 text-gray-400">
@@ -271,7 +271,7 @@ export default function ProjectPhaseTasksView({ projectId, config }: ProjectPhas
                       )}
 
                       <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-3">
+                        <div className="flex items-center gap-block">
                           <h4 className="font-semibold text-gray-900">{phase.phase_name}</h4>
                           {showTasks && (
                             <span className="text-sm text-gray-500">
@@ -287,7 +287,7 @@ export default function ProjectPhaseTasksView({ projectId, config }: ProjectPhas
 
                         {/* Phase Dates - only if phases are shown */}
                         {showPhases && (phase.start_date || phase.end_date) && (
-                          <div className="flex items-center gap-4 mt-2 text-sm text-gray-500">
+                          <div className="flex items-center gap-block mt-fact text-sm text-gray-500">
                             {phase.start_date && (
                               <span className="flex items-center gap-1">
                                 <Calendar className="w-3.5 h-3.5" />
@@ -307,7 +307,7 @@ export default function ProjectPhaseTasksView({ projectId, config }: ProjectPhas
 
                     {/* Phase Completion - only if showPhaseCompletion is enabled */}
                     {showPhases && showPhaseCompletion && phase.completion_percentage !== undefined && (
-                      <div className="text-right ml-4 min-w-[80px]">
+                      <div className="text-right ml-block min-w-[80px]">
                         <div className="text-lg font-bold text-[rgb(var(--color-primary-600))]">
                           {phase.completion_percentage}%
                         </div>
@@ -320,7 +320,7 @@ export default function ProjectPhaseTasksView({ projectId, config }: ProjectPhas
 
                   {/* Phase Progress Bar - only if showPhaseCompletion is enabled */}
                   {showPhases && showPhaseCompletion && phase.completion_percentage !== undefined && (
-                    <div className="mt-3">
+                    <div className="mt-block">
                       <ProgressBar percentage={phase.completion_percentage} />
                     </div>
                   )}
@@ -331,10 +331,10 @@ export default function ProjectPhaseTasksView({ projectId, config }: ProjectPhas
               {showTasks && isExpanded && phaseTasks.length > 0 && (
                 <div className="border-t border-gray-200 divide-y divide-gray-100">
                   {phaseTasks.map((task) => (
-                    <div key={task.task_id} className="p-4 bg-gray-50/50">
+                    <div key={task.task_id} className="p-tile bg-gray-50/50">
                       <div className="space-y-2">
                         {/* Task Header: Name + Status */}
-                        <div className="flex items-start justify-between gap-3">
+                        <div className="flex items-start justify-between gap-toolbar">
                           <div className="flex-1 min-w-0">
                             {visibleFields.includes('task_name') && task.task_name && (
                               <h5 className="font-medium text-gray-900">{task.task_name}</h5>
@@ -351,7 +351,7 @@ export default function ProjectPhaseTasksView({ projectId, config }: ProjectPhas
                         </div>
 
                         {/* Task Details */}
-                        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-gray-600">
+                        <div className="flex flex-wrap items-center gap-x-block gap-y-1 text-sm text-gray-600">
                           {/* Start / Due Date */}
                           {(() => {
                             const dateText = taskDateText(
@@ -423,7 +423,7 @@ export default function ProjectPhaseTasksView({ projectId, config }: ProjectPhas
 
                         {/* Document Upload Section - only if allowUploads is enabled */}
                         {allowUploads && (
-                          <div className="mt-3 pt-3 border-t border-gray-200">
+                          <div className="mt-block pt-block border-t border-gray-200">
                             <TaskDocumentUpload taskId={task.task_id} />
                           </div>
                         )}

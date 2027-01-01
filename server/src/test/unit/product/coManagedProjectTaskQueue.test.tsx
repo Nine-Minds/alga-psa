@@ -3,13 +3,15 @@ import React from 'react';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import CoManagedProjectTaskQueue from '../../../components/co-managed/CoManagedProjectTaskQueue';
-import CoManagedProjectTaskQueueLink from '../../../components/co-managed/CoManagedProjectTaskQueueLink';
 import CoManagedProjectTaskAssignment from '../../../components/co-managed/CoManagedProjectTaskAssignment';
 
-const mocks = vi.hoisted(() => ({ tasks: vi.fn(), projects: vi.fn(), projectTasks: vi.fn(), search: vi.fn(), capability: vi.fn() }));
+const mocks = vi.hoisted(() => ({ tasks: vi.fn(), projects: vi.fn(), projectTasks: vi.fn(), search: vi.fn() }));
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(window.location.search),
+}));
 vi.mock('../../../lib/actions/coManagedProjectTaskActions', () => ({ listCoManagedAssignedTasksAction: mocks.tasks, listCoManagedSharedProjectsAction: mocks.projects,
   listCoManagedSharedProjectTasksAction: mocks.projectTasks, searchCoManagedSharedProjectsAction: mocks.search }));
-vi.mock('@alga-psa/ui/hooks', () => ({ useCapability: mocks.capability }));
 vi.mock('next/link', () => ({ default: ({ href, children, ...rest }: any) => <a href={href} {...rest}>{children}</a> }));
 vi.mock('@alga-psa/ui/components/CustomSelect', () => ({ default: ({ id, label, value, options, onValueChange }: any) =>
   <label>{label}<select id={id} aria-label={label} value={value} onChange={event => onValueChange(event.target.value)}>
@@ -17,6 +19,7 @@ vi.mock('@alga-psa/ui/components/CustomSelect', () => ({ default: ({ id, label, 
 vi.mock('@alga-psa/ui/components/DataTable', () => ({ DataTable: ({ data, columns }: any) => <table><tbody>{data.map((row: any, i: number) =>
   <tr key={i}>{columns.map((c: any, j: number) => <td key={j}>{c.render ? c.render(row[c.dataIndex], row, i) : row[c.dataIndex]}</td>)}</tr>)}</tbody></table> }));
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useOptionalI18n: () => null,
   useTranslation: () => ({ t: (key: string, o?: any) => (o?.defaultValue ?? key).replace(/{{(\w+)}}/g, (_m: string, k: string) => String(o?.[k] ?? '')) }),
   useFormatters: () => ({ formatDate: (d: Date) => d.toISOString().slice(0, 10) }) }));
 
@@ -31,6 +34,9 @@ beforeEach(() => {
   mocks.projectTasks.mockResolvedValue({ rows: [], nextAfterTaskId: null });
   mocks.search.mockResolvedValue({ results: [], typeahead: [], totalCount: 0 });
 });
+
+// A list keeps its filters in the page address, so no test may see those of the one before.
+beforeEach(() => window.history.replaceState(null, '', '/'));
 
 describe('co-managed shared project task list', () => {
   it('distinguishes hidden assigned names from genuinely unassigned tasks', async () => {
@@ -60,9 +66,9 @@ describe('co-managed shared tasks queue', () => {
     render(<CoManagedProjectTaskQueue />);
     await screen.findByText('Patch servers');
     expect(mocks.tasks).toHaveBeenLastCalledWith({ assigned: 'me', limit: 25 });
-    fireEvent.change(document.getElementById('co-managed-shared-tasks-filter')!, { target: { value: 'my_teams' } });
+    fireEvent.change(document.getElementById('co-managed-shared-tasks-filter-assigned')!, { target: { value: 'my_teams' } });
     await waitFor(() => expect(mocks.tasks).toHaveBeenLastCalledWith({ assigned: 'my_teams', limit: 25 }));
-    fireEvent.change(document.getElementById('co-managed-shared-tasks-filter')!, { target: { value: 'any' } });
+    fireEvent.change(document.getElementById('co-managed-shared-tasks-filter-assigned')!, { target: { value: 'any' } });
     await waitFor(() => expect(mocks.tasks).toHaveBeenLastCalledWith({ assigned: 'any', limit: 25 }));
   });
 
@@ -80,17 +86,5 @@ describe('co-managed shared tasks queue', () => {
     render(<CoManagedProjectTaskQueue />);
     await screen.findByText('Assigned (name hidden)');
     expect(document.body.textContent).not.toContain('Quinn Tech');
-  });
-});
-
-describe('co-managed shared tasks link', () => {
-  it('renders only when the capability is served', () => {
-    mocks.capability.mockReturnValue({ enabled: true, admitted: false, resolved: true });
-    const { unmount } = render(<CoManagedProjectTaskQueueLink />);
-    expect(document.getElementById('co-managed-shared-tasks-link')!.querySelector('a')?.getAttribute('href') ?? document.getElementById('co-managed-shared-tasks-link')!.getAttribute('href')).toBe('/msp/co-management/tasks');
-    unmount();
-    mocks.capability.mockReturnValue({ enabled: false, admitted: false, resolved: true });
-    render(<CoManagedProjectTaskQueueLink />);
-    expect(document.getElementById('co-managed-shared-tasks-link')).toBeNull();
   });
 });

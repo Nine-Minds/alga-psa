@@ -73,7 +73,8 @@ describe('neutral workspace conformance', () => {
       rows.document_folders = [{ ...folder, ...target }] as typeof rows.document_folders;
       packageWith(rows, path => expect(validateAmpPackage(path).valid, JSON.stringify(target)).toBe(valid));
     }
-  });
+    // Six whole packages built and validated: past the 5 s default on a loaded runner.
+  }, 30_000);
   it('carries a deeply nested workflow graph and a large editor document, and names what is over the limit', () => {
     const deep = (depth: number): unknown => (depth === 0 ? 'step' : { next: [deep(depth - 1)] });
     const rows = workspace();

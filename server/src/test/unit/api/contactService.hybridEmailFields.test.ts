@@ -44,6 +44,10 @@ vi.mock('@alga-psa/shared/workflow/streams/domainEventBuilders/contactEventBuild
 
 // A new collaborator of the service: this suite is about email-field forwarding, and the fake
 // transaction here is not a knex connection.
+vi.mock('@alga-psa/shared/models/contactGroupMembership', () => ({
+  listGroupsForContacts: vi.fn(async () => new Map()),
+}));
+
 vi.mock('@alga-psa/shared/models/contactLocation', () => ({
   getContactLocationsForContacts: vi.fn(async () => new Map()),
 }));
@@ -215,7 +219,8 @@ describe('ContactService hybrid email field forwarding', () => {
         ],
       }),
       'tenant-1',
-      expect.anything()
+      expect.anything(),
+      expect.objectContaining({ source: 'rest_api' })
     );
     expect(updated.primary_email_type).toBe('Escalations');
     expect(updated.additional_email_addresses).toHaveLength(2);

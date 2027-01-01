@@ -9,7 +9,8 @@ import { getEffectiveTenantDefaultCurrency } from '../../lib/catalog/tenantDefau
 import { OrderedQuoteImportError, type ImportedProduct, type OrderedQuoteLine, type ParsedOrderedQuote } from './types';
 
 export interface ResolvedLine {
-  serviceId: string;
+  /** Null on a free-text line. */
+  serviceId: string | null;
   isProduct: boolean;
 }
 
@@ -42,7 +43,7 @@ function matchBySku(
 }
 
 /**
- * Give every line a catalog item: the named service_id, else a product by SKU or MPN, else a service
+ * Give every line but a free-text one a catalog item: the named service_id, else a product by SKU or MPN, else a service
  * by SKU, else a new product when the options allow it. A new product carries no price and no cost,
  * because one client's deal must not become the price for every client; existing items are only read.
  */
@@ -59,6 +60,11 @@ export async function resolveCatalogLines(
   for (const [index, line] of order.lines.entries()) {
     const label = lineLabel(line, index);
     const path = ['lines', index];
+
+    if (line.custom) {
+      result.lines.push({ serviceId: null, isProduct: false });
+      continue;
+    }
 
     if (line.service_id) {
       const row = await tenantDb(trx, tenant).table('service_catalog')

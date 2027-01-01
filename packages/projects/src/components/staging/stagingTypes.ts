@@ -4,9 +4,14 @@ export type { StagingContainerView, StagingLineView };
 
 export interface StagingTaskOption {
   task_id: string;
-  task_name: string;
-  phase_name: string;
+  /** Absent when the reader's project policy hides it. */
+  task_name?: string;
+  phase_name?: string;
 }
+
+/** A task picker label that says so when policy hides the task name. */
+export const stagingTaskLabel = (task: StagingTaskOption, hiddenName: string): string =>
+  [task.phase_name, task.task_name ?? hiddenName].filter(Boolean).join(': ');
 
 export interface StagingLocationOption {
   location_id: string;

@@ -10,7 +10,8 @@ describe('ticket location address for map links', () => {
       'utf8'
     );
     expect(source).toContain("'cl.location_name as location_name'");
-    expect(source).toContain("knex.raw(`${locationAddressSql('cl')} as location_address`)");
+    expect(source).toContain('selectLocationAddressParts(knex)');
+    expect(source).toContain('location_address: formatRestLocationAddress(location_address_parts)');
   });
 
   it('accepts location_address as a nullable string on the ticket response', () => {

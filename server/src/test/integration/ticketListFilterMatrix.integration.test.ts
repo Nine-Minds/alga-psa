@@ -1,10 +1,15 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
+import { Temporal } from '@js-temporal/polyfill';
 
 import { createTestDbConnection, wireLocalTestDbEnv } from '../../../test-utils/dbConfig';
 import { describeWithDb } from '../../../test-utils/requireDb';
+import type { PredicateGroup } from '@alga-psa/predicates';
 import { TICKET_STATUS_FILTER_ALL, createTicketStatusNameFilterValue } from '@alga-psa/tickets/lib';
+import { parseReturnFilters } from '@alga-psa/tickets/lib/ticketFilterUtils';
+import { encodeTicketWhere } from '@alga-psa/tickets/lib/ticketWhereUrl';
+import { contactGroupTicketsHref } from '../../../../packages/clients/src/lib/contactGroupTicketsHref';
 import { TICKET_ASSIGNEE_ME, type ITicketListFilters } from '@alga-psa/types';
 
 /**
@@ -21,6 +26,7 @@ import { TICKET_ASSIGNEE_ME, type ITicketListFilters } from '@alga-psa/types';
  *   CH1 child of M b1  Open    p1  -             unassigned            c1/k1(VIP)  tag urgent
  *   CH2 child of M b1  Open    p1  -             unassigned            c2/k2       SLA paused
  *   T5  noClient   b1  Open    p1  -             unassigned            -/-         (no client, contact, category, due date or SLA)
+ *   (contact group g1 of c1 is on T1, T3 and CH1; g2 of c2 is on T2)
  *   (b2 is an inactive board; c1 carries the client VIP tag; k1 the contact VIP tag)
  */
 
@@ -84,6 +90,9 @@ interface Fixture {
   c1: string;
   c2: string;
   k1: string;
+  /** Contact groups of c1 and of c2. */
+  g1: string;
+  g2: string;
   /** Locations of c1: the warehouse K1 works at, and the head office K3 works at. */
   locWarehouse: string;
   locHeadOffice: string;
@@ -98,6 +107,7 @@ let idToName: Map<string, TicketName>;
 let foreign: { tenantId: string; vipContactTag: string; locationId: string; clientId: string };
 
 const DAY = 24 * 3600 * 1000;
+const DUE_FILTER_NOW = Temporal.Instant.from('2026-12-30T23:57:00Z');
 
 async function insertTagDef(tenant: string, text: string, type: string): Promise<string> {
   const tagId = uuidv4();
@@ -192,6 +202,13 @@ async function seedFixture(): Promise<void> {
   });
   await db('contacts').insert([contact(k1, c1, 'K1'), contact(k2, c2, 'K2'), contact(k3, c1, 'K3')]);
 
+  const g1 = uuidv4();
+  const g2 = uuidv4();
+  await db('client_portal_visibility_groups').insert([
+    { tenant: tenantId, group_id: g1, client_id: c1, name: 'Approvers', limits_portal_visibility: false },
+    { tenant: tenantId, group_id: g2, client_id: c2, name: 'Billing contacts', limits_portal_visibility: false },
+  ]);
+
   // Where people work: K1 at the warehouse, K3 at the head office, K2 nowhere in particular.
   const locWarehouse = uuidv4();
   const locHeadOffice = uuidv4();
@@ -219,7 +236,8 @@ async function seedFixture(): Promise<void> {
   await mapTag(tenantId, vipClientTag, c1, 'client');
 
   const now = Date.now();
-  const startOfTodayUtc = new Date(new Date(now).setUTCHours(0, 0, 0, 0)).getTime();
+  const dueNow = DUE_FILTER_NOW.epochMilliseconds;
+  const startOfTodayUtc = new Date(new Date(dueNow).setUTCHours(0, 0, 0, 0)).getTime();
   const ids = Object.fromEntries(TICKET_NAMES.map((name) => [name, uuidv4()])) as Record<TicketName, string>;
   let seq = 0;
   const ticket = (name: TicketName, fields: Record<string, unknown>) => {
@@ -243,16 +261,16 @@ async function seedFixture(): Promise<void> {
     }),
   ]);
   await db('tickets').insert([
-    ticket('T1', { board_id: b1, status_id: sOpen1, category_id: catA, assigned_to: agentX, client_id: c1, contact_name_id: k1, location_id: locWarehouse }),
+    ticket('T1', { board_id: b1, status_id: sOpen1, category_id: catA, assigned_to: agentX, client_id: c1, contact_name_id: k1, contact_group_id: g1, location_id: locWarehouse }),
     ticket('T2', {
       board_id: b1, status_id: sClosed1, priority_id: p2, category_id: catA, subcategory_id: catA1,
-      assigned_team_id: team, client_id: c2, contact_name_id: k2,
-      due_date: new Date(now - 2 * DAY), response_state: 'awaiting_client',
+      assigned_team_id: team, client_id: c2, contact_name_id: k2, contact_group_id: g2,
+      due_date: new Date(dueNow - 2 * DAY), response_state: 'awaiting_client',
     }),
     ticket('T3', {
-      board_id: b2, status_id: sOpen2, category_id: catB, client_id: c1, contact_name_id: k3,
+      board_id: b2, status_id: sOpen2, category_id: catB, client_id: c1, contact_name_id: k3, contact_group_id: g1,
       location_id: locHeadOffice,
-      due_date: new Date(now + 3 * DAY),
+      due_date: new Date(dueNow + 3 * DAY),
     }),
     ticket('T4', {
       board_id: null, status_id: sOpen1, priority_id: p2, assigned_to: agentY, client_id: c2, contact_name_id: null,
@@ -260,7 +278,7 @@ async function seedFixture(): Promise<void> {
       sla_policy_id: slaPolicy, sla_response_due_at: new Date(now - DAY),
     }),
     ticket('T5', { board_id: b1, status_id: sOpen1, client_id: null, contact_name_id: null }),
-    ticket('CH1', { board_id: b1, status_id: sOpen1, client_id: c1, contact_name_id: k1, master_ticket_id: ids.M }),
+    ticket('CH1', { board_id: b1, status_id: sOpen1, client_id: c1, contact_name_id: k1, contact_group_id: g1, master_ticket_id: ids.M }),
     ticket('CH2', {
       board_id: b1, status_id: sOpen1, client_id: c2, contact_name_id: k2, master_ticket_id: ids.M,
       sla_policy_id: slaPolicy, sla_paused_at: new Date(now - 3600 * 1000),
@@ -275,7 +293,7 @@ async function seedFixture(): Promise<void> {
 
   fx = {
     tenantId, actorId, agentX, agentY, team, b1, b2, sOpen1, sClosed1, p2, catA, catA1, catB,
-    c1, c2, k1, locWarehouse, locHeadOffice, vipContactTag, vipClientTag, urgentTag, ticketIds: ids,
+    c1, c2, k1, g1, g2, locWarehouse, locHeadOffice, vipContactTag, vipClientTag, urgentTag, ticketIds: ids,
   };
   idToName = new Map(TICKET_NAMES.map((name) => [ids[name], name]));
 
@@ -400,9 +418,9 @@ const CASES: MatrixCase[] = [
   { id: 'due-upcoming-7d', filters: () => ({ dueDateFilter: 'upcoming' }), individual: ['T3', 'T4'], bundled: ['T3', 'T4'] },
   { id: 'due-today', filters: () => ({ dueDateFilter: 'today' }), individual: ['T4'], bundled: ['T4'] },
   { id: 'due-none', filters: () => ({ dueDateFilter: 'no_due_date' }), individual: ['CH1', 'CH2', 'M', 'T1', 'T5'], bundled: ['M', 'T1', 'T5'] },
-  { id: 'due-before', filters: () => ({ dueDateFilter: 'before', dueDateTo: new Date(Date.now()).toISOString() }), individual: ['T2'], bundled: ['T2'] },
-  { id: 'due-after', filters: () => ({ dueDateFilter: 'after', dueDateFrom: new Date(Date.now()).toISOString() }), individual: ['T3', 'T4'], bundled: ['T3', 'T4'] },
-  { id: 'due-custom-range', filters: () => ({ dueDateFilter: 'custom', dueDateFrom: new Date(Date.now() - 3 * DAY).toISOString(), dueDateTo: new Date(Date.now()).toISOString() }), individual: ['T2'], bundled: ['T2'] },
+  { id: 'due-before', filters: () => ({ dueDateFilter: 'before', dueDateTo: DUE_FILTER_NOW.toString() }), individual: ['T2'], bundled: ['T2'] },
+  { id: 'due-after', filters: () => ({ dueDateFilter: 'after', dueDateFrom: DUE_FILTER_NOW.toString() }), individual: ['T3', 'T4'], bundled: ['T3', 'T4'] },
+  { id: 'due-custom-range', filters: () => ({ dueDateFilter: 'custom', dueDateFrom: DUE_FILTER_NOW.subtract({ hours: 72 }).toString(), dueDateTo: DUE_FILTER_NOW.toString() }), individual: ['T2'], bundled: ['T2'] },
 
   // Response state
   { id: 'response-awaiting-client', filters: () => ({ responseState: 'awaiting_client' }), individual: ['T2'], bundled: ['T2'] },
@@ -454,10 +472,21 @@ const CASES: MatrixCase[] = [
   // not_in is exactly NOT in, so a ticket with no location is included.
   { id: 'location-not-in-warehouse-keeps-no-location', filters: (f) => ({ where: { join: 'and', clauses: [{ path: 'location_id', operator: 'not_in', value: [f.locWarehouse] }] } }), individual: ['CH1', 'CH2', 'M', 'T2', 'T3', 'T4', 'T5'], bundled: ['M', 'T2', 'T3', 'T4', 'T5'] },
 
+  // Contact group of the ticket: the ticket's own column too, so no roll-up from a child either.
+  { id: 'contact-group-in-g1', filters: (f) => ({ where: { join: 'and', clauses: [{ path: 'contact_group_id', operator: 'in', value: [f.g1] }] } }), individual: ['CH1', 'T1', 'T3'], bundled: ['T1', 'T3'] },
+  { id: 'contact-group-in-both', filters: (f) => ({ where: { join: 'and', clauses: [{ path: 'contact_group_id', operator: 'in', value: [f.g1, f.g2] }] } }), individual: ['CH1', 'T1', 'T2', 'T3'], bundled: ['T1', 'T2', 'T3'] },
+  { id: 'contact-group-is-empty', filters: () => ({ where: { join: 'and', clauses: [{ path: 'contact_group_id', operator: 'is_empty' }] } }), individual: ['CH2', 'M', 'T4', 'T5'], bundled: ['M', 'T4', 'T5'] },
+  { id: 'contact-group-not-in-g1-keeps-no-group', filters: (f) => ({ where: { join: 'and', clauses: [{ path: 'contact_group_id', operator: 'not_in', value: [f.g1] }] } }), individual: ['CH2', 'M', 'T2', 'T4', 'T5'], bundled: ['M', 'T2', 'T4', 'T5'] },
+
   // Where the requester works: a set two hops out, which does roll up to a bundle master
   { id: 'contact-locations-any-of-warehouse', filters: (f) => ({ where: { join: 'and', clauses: [{ path: 'contact.locations', operator: 'in', value: [f.locWarehouse] }] } }), individual: ['CH1', 'T1'], bundled: ['M', 'T1'] },
   { id: 'contact-locations-none-of-warehouse-keeps-no-contact', filters: (f) => ({ where: { join: 'and', clauses: [{ path: 'contact.locations', operator: 'not_in', value: [f.locWarehouse] }] } }), individual: ['CH2', 'M', 'T2', 'T3', 'T4', 'T5'], bundled: ['T2', 'T3', 'T4', 'T5'] },
   { id: 'contact-locations-none', filters: () => ({ where: { join: 'and', clauses: [{ path: 'contact.locations', operator: 'is_empty' }] } }), individual: ['CH2', 'M', 'T2', 'T4', 'T5'], bundled: ['T2', 'T4', 'T5'] },
+  // Live-change focus: `ticket_id in [...]` is a plain column clause of the list query.
+  { id: 'ticket-id-in-two', filters: (f) => ({ where: { join: 'and', clauses: [{ path: 'ticket_id', operator: 'in', value: [f.ticketIds.T1, f.ticketIds.T4] }] } }), individual: ['T1', 'T4'], bundled: ['T1', 'T4'] },
+  { id: 'ticket-id-in-closed-and-inactive-board-tickets', filters: (f) => ({ where: { join: 'and', clauses: [{ path: 'ticket_id', operator: 'in', value: [f.ticketIds.T2, f.ticketIds.T3] }] } }), individual: ['T2', 'T3'], bundled: ['T2', 'T3'] },
+  { id: 'ticket-id-in-unknown-id-matches-nothing', filters: () => ({ where: { join: 'and', clauses: [{ path: 'ticket_id', operator: 'in', value: [uuidv4()] }] } }), individual: [], bundled: [] },
+  { id: 'ticket-id-in-narrowed-by-another-clause', filters: (f) => ({ where: { join: 'and', clauses: [{ path: 'ticket_id', operator: 'in', value: [f.ticketIds.T1, f.ticketIds.T2] }, { path: 'status_closed', operator: 'equals', value: true }] } }), individual: ['T2'], bundled: ['T2'] },
   { id: 'contact-locations-other-tenant-location-matches-nothing', filters: () => ({ where: { join: 'and', clauses: [{ path: 'contact.locations', operator: 'in', value: [foreign.locationId] }] } }), individual: [], bundled: [] },
 ];
 
@@ -499,9 +528,24 @@ describeDb('ticket list filter matrix (DB-backed, compiled predicates)', () => {
   describe.each(['individual', 'bundled'] as const)('%s view', (view) => {
     it.each(CASES.map((c) => [c.id, c] as const))('%s', async (_id, testCase) => {
       const expected = [...(view === 'bundled' ? testCase.bundled : testCase.individual)].sort();
-      const result = await names({ ...base, ...testCase.filters(fx), bundleView: view } as ITicketListFilters);
+      const filters = { ...base, ...testCase.filters(fx), bundleView: view } as ITicketListFilters;
+      // Align due-date queries with their fixtures while leaving the SLA clock live.
+      const clock = filters.dueDateFilter && vi.spyOn(Temporal.Now, 'instant').mockReturnValue(DUE_FILTER_NOW);
+      const result = await names(filters).finally(() => { if (clock) clock.mockRestore(); });
       expect(result.names).toEqual(expected);
       expect(result.total).toBe(expected.length);
+    });
+
+    it('moves a ticket due just before UTC midnight from today to overdue', async () => {
+      const clock = vi.spyOn(Temporal.Now, 'instant').mockReturnValue(DUE_FILTER_NOW);
+      try {
+        expect(await names({ ...base, bundleView: view, dueDateFilter: 'today' })).toEqual({ names: ['T4'], total: 1 });
+        clock.mockReturnValue(Temporal.Instant.from('2026-12-31T00:01:00Z'));
+        expect(await names({ ...base, bundleView: view, dueDateFilter: 'today' })).toEqual({ names: [], total: 0 });
+        expect(await names({ ...base, bundleView: view, dueDateFilter: 'overdue' })).toEqual({ names: ['T2', 'T4'], total: 2 });
+      } finally {
+        clock.mockRestore();
+      }
     });
   });
 
@@ -528,6 +572,33 @@ describeDb('ticket list filter matrix (DB-backed, compiled predicates)', () => {
     });
   });
 
+  it('the link on a client’s Contact groups tab lists exactly the tickets carrying the group', async () => {
+    const url = new URL(contactGroupTicketsHref(fx.g1), 'https://alga.example');
+    const where: PredicateGroup = { join: 'and', clauses: [{ path: 'contact_group_id', operator: 'in', value: [fx.g1] }] };
+    expect(url.searchParams.get('where')).toBe(encodeTicketWhere(where));
+
+    // Closed tickets, an inactive board and a bundled child are all outside the default list.
+    const filters = parseReturnFilters(url.search.slice(1));
+    expect((await names(filters)).names).toEqual(['CH1', 'T1', 'T3']);
+    await db('tickets').where({ tenant: fx.tenantId, ticket_id: fx.ticketIds.T2 }).update({ contact_group_id: fx.g1 });
+    try {
+      expect((await names(filters)).names).toEqual(['CH1', 'T1', 'T2', 'T3']);
+    } finally {
+      await db('tickets').where({ tenant: fx.tenantId, ticket_id: fx.ticketIds.T2 }).update({ contact_group_id: fx.g2 });
+    }
+  });
+
+  it('sorts by the Contact group column in both directions', async () => {
+    const where: PredicateGroup = { join: 'and', clauses: [{ path: 'contact_group_id', operator: 'is_not_empty' }] };
+    const positionOfT2 = async (sortDirection: 'asc' | 'desc') => {
+      const { tickets } = await list({ ...base, bundleView: 'individual', where, sortBy: 'contact_group_name', sortDirection });
+      return tickets.map((row) => idToName.get(row.ticket_id)).indexOf('T2');
+    };
+    // T2 is the only ticket of "Billing contacts"; the other three carry "Approvers".
+    expect(await positionOfT2('asc')).toBe(3);
+    expect(await positionOfT2('desc')).toBe(0);
+  });
+
   it('paginates a filtered result without losing or repeating rows (totals hold on every page)', async () => {
     const filters = { ...base, bundleView: 'individual', boardIds: [fx.b1] } as ITicketListFilters;
     const seen: TicketName[] = [];
@@ -537,6 +608,41 @@ describeDb('ticket list filter matrix (DB-backed, compiled predicates)', () => {
       seen.push(...result.tickets.map((row) => idToName.get(row.ticket_id) as TicketName));
     }
     expect([...seen].sort()).toEqual(['CH1', 'CH2', 'M', 'T1', 'T2', 'T5']);
+  });
+
+  // T001: the focus request is `ticket_id in [...]` alone (see buildFocusedListFilters), so it ignores
+  // the open-only default, the active-board default and the bundled view, but never widens read access.
+  it('T001: a focus-shaped request returns the listed tickets regardless of status, board state or bundling', async () => {
+    const focusRequest = (ids: string[]): ITicketListFilters => ({
+      statusId: TICKET_STATUS_FILTER_ALL, priorityId: 'all', searchQuery: '', boardFilterState: 'all', showOpenOnly: false,
+      bundleView: 'individual', sortBy: 'entered_at', sortDirection: 'desc',
+      where: { join: 'and', clauses: [{ path: 'ticket_id', operator: 'in', value: ids }] },
+    });
+    const result = await names(focusRequest([fx.ticketIds.T2, fx.ticketIds.T3, fx.ticketIds.CH1]));
+    expect(result.names).toEqual(['CH1', 'T2', 'T3']);
+    expect(result.total).toBe(3);
+  });
+
+  it('T001: a ticket the caller cannot read is omitted from a ticket_id request', async () => {
+    const clientUserId = uuidv4();
+    await db('users').insert({
+      tenant: fx.tenantId, user_id: clientUserId, username: `focus-${clientUserId.slice(0, 8)}`,
+      hashed_password: 'not-used', email: `focus-${clientUserId.slice(0, 8)}@example.com`,
+      first_name: 'Focus', last_name: 'Portal', user_type: 'client', is_inactive: false,
+    });
+    // A client-portal user of client one never sees client two's T2, even when asked for it by id.
+    authMocks.user = { user_id: clientUserId, user_type: 'client', clientId: fx.c1, tenant: fx.tenantId };
+    try {
+      const result = await names({
+        ...base, bundleView: 'individual',
+        where: { join: 'and', clauses: [{ path: 'ticket_id', operator: 'in', value: [fx.ticketIds.T1, fx.ticketIds.T2] }] },
+      });
+      expect(result.names).not.toContain('T2');
+      expect(result.names.every((name) => name === 'T1')).toBe(true);
+      expect(result.total).toBe(result.names.length);
+    } finally {
+      authMocks.user = { user_id: fx.actorId, user_type: 'internal', tenant: fx.tenantId };
+    }
   });
 
   it('assignedToMe matches assignee, additional agent and team member, and is bypassed with project:read', async () => {

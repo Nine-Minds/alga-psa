@@ -1,0 +1,38 @@
+[
+  {
+    "id": "T001",
+    "description": "DB integration: Inbound email and client portal public replies on a sync_updates bundled child transition an open master from awaiting_client to awaiting_internal, emit exactly one TICKET_RESPONSE_STATE_CHANGED event for the master (via outbox/announcer), and resume an awaiting_client SLA pause; a second child reply while master is already awaiting_internal emits no duplicate master event.",
+    "implemented": true,
+    "featureIds": ["F004", "F005"]
+  },
+  {
+    "id": "T002",
+    "description": "DB integration: Guard cases — client reply on a link_only child (or bundle with no settings row), internal note on a sync_updates child, or tenant with responseStateTrackingEnabled=false leaves the master response_state unchanged and emits no master TICKET_RESPONSE_STATE_CHANGED event.",
+    "implemented": true,
+    "featureIds": ["F004", "F005"]
+  },
+  {
+    "id": "T003",
+    "description": "DB integration: Closed master edge cases — inbound email and portal client replies on a sync_updates child leave a closed master closed with response_state=null when reopen_on_child_reply=false, and reopen only the master (leaving closed siblings closed) with response_state=awaiting_internal when reopen_on_child_reply=true.",
+    "implemented": true,
+    "featureIds": ["F001", "F002", "F003", "F004", "F005"]
+  },
+  {
+    "id": "T004",
+    "description": "DB integration: Return-trip symmetry — posting a public staff reply on a sync_updates master mirrors the comment to children and moves open children from awaiting_internal back to awaiting_client while leaving closed children with response_state=null.",
+    "implemented": true,
+    "featureIds": ["F006"]
+  },
+  {
+    "id": "T005",
+    "description": "UI/component test: Grid layout (TicketBentoLayout -> BentoTimelineTile) renders aggregatedChildClientComments chronologically in All and Public/Client lanes with child ticket attribution/link and disabled edit/delete/reply controls, and excludes them from the Internal lane.",
+    "implemented": true,
+    "featureIds": ["F007", "F008"]
+  },
+  {
+    "id": "T006",
+    "description": "UI/component test: Legacy Entry layout (TicketConversation) renders externalComments in both All Comments and Client tabs for MSP views (!hideInternalTab) and does not expose them on client portal views (hideInternalTab=true).",
+    "implemented": true,
+    "featureIds": ["F009"]
+  }
+]

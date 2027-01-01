@@ -38,6 +38,7 @@
     "edit": "Bewerken",
     "expire": "Laten verlopen",
     "addCredit": "Krediet toevoegen",
+    "newCredit": "Nieuw krediet",
     "cancel": "Annuleren",
     "viewAllCredits": "Alle kredieten bekijken",
     "running": "Bezig...",
@@ -68,7 +69,6 @@
     "loadFailed": "Kredieten konden niet worden geladen. Probeer opnieuw."
   },
   "application": {
-    "title": "Krediet toepassen",
     "applyToInvoice": "Beschikbare kredieten toepassen op deze factuur",
     "applyToBalance": "Kredieten toepassen om het klantensaldo te verlagen",
     "totalAvailableCredit": "Totaal beschikbaar krediet:",
@@ -178,7 +178,6 @@
       "expirationDate": "Vervaldatum (optioneel)"
     },
     "placeholders": {
-      "amount": "Voer bedrag in",
       "description": "Reden voor het krediet",
       "expirationDate": "Selecteer vervaldatum"
     },

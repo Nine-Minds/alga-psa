@@ -4,8 +4,13 @@ import React, { useCallback, useEffect, useMemo, useState, useTransition } from 
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { Input } from '@alga-psa/ui/components/Input';
+import {
+  SettingsField,
+  SettingsRow,
+  SettingsSection,
+  SettingsSections,
+} from '@alga-psa/ui/components/SettingsSection';
 import { useToast } from '@alga-psa/ui/hooks/use-toast';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
@@ -285,23 +290,16 @@ export default function HuduIntegrationSettings() {
   };
 
   return (
-    <>
-    <Card id="hudu-integration-settings">
-      <CardHeader>
-        <div className="flex items-start justify-between gap-4">
-          <div>
-            <CardTitle>{t('integrations.hudu.settings.title', { defaultValue: 'Hudu' })}</CardTitle>
-            <CardDescription>
-              {t('integrations.hudu.settings.description', {
-                defaultValue:
-                  'Connect your Hudu instance to surface client documentation and credentials inside AlgaPSA.',
-              })}
-            </CardDescription>
-          </div>
-          {statusBadge}
-        </div>
-      </CardHeader>
-      <CardContent className="space-y-4">
+    <SettingsSections>
+      <SettingsSection
+        id="hudu-integration-settings"
+        title={t('integrations.hudu.settings.title', { defaultValue: 'Hudu' })}
+        badges={statusBadge}
+        description={t('integrations.hudu.settings.description', {
+          defaultValue:
+            'Connect your Hudu instance to surface client documentation and credentials inside AlgaPSA.',
+        })}
+      >
         {statusLoading ? (
           <p className="text-sm text-muted-foreground">
             {t('integrations.hudu.settings.loading', { defaultValue: 'Loading Hudu connection status...' })}
@@ -342,25 +340,35 @@ export default function HuduIntegrationSettings() {
               </Alert>
             )}
 
-            <Input
-              id="hudu-base-url"
-              type="text"
+            <SettingsField
               label={t('integrations.hudu.settings.fields.baseUrl.label', { defaultValue: 'Base URL' })}
-              placeholder={t('integrations.hudu.settings.fields.baseUrl.placeholder', {
-                defaultValue: 'https://your-instance.huducloud.com',
-              })}
-              value={baseUrl}
-              onChange={(event) => setBaseUrl(event.target.value)}
-              error={baseUrlError ?? undefined}
-              disabled={busy}
-            />
+              htmlFor="hudu-base-url"
+            >
+              <Input
+                id="hudu-base-url"
+                type="text"
+                placeholder={t('integrations.hudu.settings.fields.baseUrl.placeholder', {
+                  defaultValue: 'https://your-instance.huducloud.com',
+                })}
+                value={baseUrl}
+                onChange={(event) => setBaseUrl(event.target.value)}
+                error={baseUrlError ?? undefined}
+                disabled={busy}
+              />
+            </SettingsField>
 
-            <div className="space-y-1">
+            <SettingsField
+              label={t('integrations.hudu.settings.fields.apiKey.label', { defaultValue: 'API key' })}
+              htmlFor="hudu-api-key"
+              help={t('integrations.hudu.settings.fields.apiKey.writeOnlyHint', {
+                defaultValue: 'The stored API key is never displayed. Leave this blank to keep using it.',
+              })}
+              helpId="hudu-api-key-hint"
+            >
               <Input
                 id="hudu-api-key"
                 type="password"
                 autoComplete="new-password"
-                label={t('integrations.hudu.settings.fields.apiKey.label', { defaultValue: 'API key' })}
                 placeholder={
                   isConnected
                     ? t('integrations.hudu.settings.fields.apiKey.keepExisting', {
@@ -374,14 +382,9 @@ export default function HuduIntegrationSettings() {
                 onChange={(event) => setApiKey(event.target.value)}
                 disabled={busy}
               />
-              <p id="hudu-api-key-hint" className="text-xs text-muted-foreground">
-                {t('integrations.hudu.settings.fields.apiKey.writeOnlyHint', {
-                  defaultValue: 'The stored API key is never displayed. Leave this blank to keep using it.',
-                })}
-              </p>
-            </div>
+            </SettingsField>
 
-            <div className="flex flex-wrap gap-2">
+            <SettingsRow>
               <Button id="hudu-test-connection-button" variant="outline" onClick={handleTestConnection} disabled={busy}>
                 {isTesting
                   ? t('integrations.hudu.settings.buttons.testing', { defaultValue: 'Testing...' })
@@ -402,31 +405,24 @@ export default function HuduIntegrationSettings() {
                   ? t('integrations.hudu.settings.buttons.disconnecting', { defaultValue: 'Disconnecting...' })
                   : t('integrations.hudu.settings.buttons.disconnect', { defaultValue: 'Disconnect' })}
               </Button>
-            </div>
+            </SettingsRow>
           </>
         )}
-      </CardContent>
-    </Card>
+      </SettingsSection>
 
-    {isConnected && (
-      <div key={instanceVersion} inert={isConnecting || isDisconnecting}>
-        <div className="mt-6">
+      {isConnected && (
+        <div
+          key={JSON.stringify([status?.baseUrl, instanceVersion])}
+          className="space-y-block"
+          inert={isConnecting || isDisconnecting}
+        >
           <HuduCompanyMappingManager connectedAt={status?.connectedAt} />
-        </div>
-        <div className="mt-6">
           <HuduAssetLayoutMapManager connectedAt={status?.connectedAt} />
-        </div>
-        <div className="mt-6">
           <HuduContactSyncManager connectedAt={status?.connectedAt} />
-        </div>
-        <div className="mt-6">
           <HuduKbSyncManager />
-        </div>
-        <div className="mt-6">
           <HuduSyncAutomationManager />
         </div>
-      </div>
-    )}
-    </>
+      )}
+    </SettingsSections>
   );
 }

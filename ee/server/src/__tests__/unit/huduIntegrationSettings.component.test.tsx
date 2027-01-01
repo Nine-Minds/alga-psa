@@ -446,6 +446,22 @@ describe('HuduIntegrationSettings', () => {
     testIds.forEach((id, i) => expect(screen.getByTestId(id)).not.toBe(panels[i]));
   });
 
+  it('remounts panels when a status reload discovers that another administrator connected a different instance', async () => {
+    getHuduConnectionStatusMock.mockResolvedValueOnce({ success: true, data: connectedStatus });
+    getHuduConnectionStatusMock.mockResolvedValueOnce({
+      success: true,
+      data: { ...connectedStatus, baseUrl: 'https://replacement.example.test', connectedAt: '2026-06-10T00:00:00.000Z' },
+    });
+    disconnectHuduMock.mockResolvedValue({ success: true, data: { disconnected: true } });
+
+    render(<HuduIntegrationSettings />);
+    const panel = await screen.findByTestId('hudu-company-mapping-manager-stub');
+    fireEvent.click(screen.getByRole('button', { name: 'Disconnect' }));
+
+    await screen.findByText('https://replacement.example.test');
+    expect(screen.getByTestId('hudu-company-mapping-manager-stub')).not.toBe(panel);
+  });
+
   it('disconnect calls the action and reloads status', async () => {
     getHuduConnectionStatusMock.mockResolvedValue({ success: true, data: connectedStatus });
     disconnectHuduMock.mockResolvedValue({ success: true, data: { disconnected: true } });

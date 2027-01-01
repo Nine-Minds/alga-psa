@@ -35,9 +35,9 @@ const SelectorNode = memo(({ data, id }: NodeProps<SelectorNodeData>) => {
   }, [id, data.inputs, setNodes]);
 
   return (
-    <div className="px-4 py-2 shadow-md rounded-md bg-[#2a2a3c] border-2 border-[#4a4a5e] text-white">
+    <div className="px-tile-x py-2 shadow-md rounded-md bg-[#2a2a3c] border-2 border-[#4a4a5e] text-white">
       {isSelected && <DeleteButton nodeId={id} />}
-      <div className="flex justify-between items-center mb-2">
+      <div className="flex justify-between items-center mb-head">
         <div className="rounded-full w-3 h-3 bg-[#00ffff]" />
         <div className="ml-2">
           {/* i18n-literal: unused screen */}
@@ -46,7 +46,7 @@ const SelectorNode = memo(({ data, id }: NodeProps<SelectorNodeData>) => {
       </div>
       
       {data.inputs.map((input, index) => (
-        <div key={input.id} className="mt-2 relative">
+        <div key={input.id} className="mt-head relative">
           <Handle
             type="target"
             position={Position.Left}
@@ -77,7 +77,7 @@ const SelectorNode = memo(({ data, id }: NodeProps<SelectorNodeData>) => {
               nds.map(node => node.id === id ? { ...node, data: { ...node.data, defaultInput: newDefaultInput } } : node)
             );
           }}
-          className="mt-1 block w-full shadow-sm sm:text-sm border-[#4a4a5e] rounded-md bg-[#3a3a4c] text-white"
+          className="mt-label block w-full shadow-sm sm:text-sm border-[#4a4a5e] rounded-md bg-[#3a3a4c] text-white"
         />
       </div>
 
