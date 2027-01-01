@@ -53,6 +53,8 @@ export interface EncryptedCredentialValues {
 
 const TRANSIT_MOUNT_DEFAULT = 'transit';
 const TRANSIT_KEY_DEFAULT = 'alga-credentials';
+// Match the core HTTP client default. Both Transit calls share one validation budget.
+const VALIDATION_TIMEOUT_MS = 5_000;
 
 export interface TransitConfig {
   addr: string;
@@ -103,12 +105,14 @@ async function transitHeaders(cfg: TransitConfig): Promise<Record<string, string
   return headers;
 }
 
-async function encryptWithVault(plaintext: string, cfg: TransitConfig): Promise<string> {
+async function encryptWithVault(plaintext: string, cfg: TransitConfig, signal?: AbortSignal): Promise<string> {
   const url = transitUrl(cfg, 'encrypt');
+  signal?.throwIfAborted();
   const resp = await fetch(url, {
     method: 'POST',
     headers: await transitHeaders(cfg),
     body: JSON.stringify({ plaintext: Buffer.from(plaintext, 'utf8').toString('base64') }),
+    signal,
   });
   if (!resp.ok) {
     throw new Error(`Vault Transit encrypt failed (HTTP ${resp.status}); check VAULT_ADDR, the Vault token and that the transit key "${cfg.key}" exists.`);
@@ -121,12 +125,14 @@ async function encryptWithVault(plaintext: string, cfg: TransitConfig): Promise<
   return ciphertext;
 }
 
-async function decryptWithVault(ciphertext: string, cfg: TransitConfig): Promise<string> {
+async function decryptWithVault(ciphertext: string, cfg: TransitConfig, signal?: AbortSignal): Promise<string> {
   const url = transitUrl(cfg, 'decrypt');
+  signal?.throwIfAborted();
   const resp = await fetch(url, {
     method: 'POST',
     headers: await transitHeaders(cfg),
     body: JSON.stringify({ ciphertext }),
+    signal,
   });
   if (!resp.ok) {
     throw new Error(`Vault Transit decrypt failed (HTTP ${resp.status}).`);
@@ -191,34 +197,48 @@ async function loadCredentialSample(scheme: CredentialEncryptionScheme): Promise
   return sample?.password_ciphertext ?? sample?.otp_secret_ciphertext ?? null;
 }
 
-async function validateCredentialEncryption(): Promise<void> {
+async function validateCredentialEncryption(signal: AbortSignal): Promise<Buffer | null> {
   const transit = resolveTransitConfig();
   if (transit) {
     const sample = await loadCredentialSample(CREDENTIAL_SCHEME_VAULT_TRANSIT);
     if (sample) {
-      await decryptWithVault(sample, transit);
+      await decryptWithVault(sample, transit, signal);
     } else {
       const probe = 'credential vault startup validation';
-      const encrypted = await encryptWithVault(probe, transit);
-      if (await decryptWithVault(encrypted, transit) !== probe) {
+      const encrypted = await encryptWithVault(probe, transit, signal);
+      if (await decryptWithVault(encrypted, transit, signal) !== probe) {
         throw new Error('Credential vault Transit validation failed');
       }
     }
-  } else {
-    const key = await loadAesKey();
-    const sample = await loadCredentialSample(CREDENTIAL_SCHEME_AES_GCM);
-    if (sample) decryptAesGcm(sample, key);
-    encryptionState.aesKeyPromise = Promise.resolve(key);
+    return null;
   }
+  const key = await loadAesKey();
+  signal.throwIfAborted();
+  const sample = await loadCredentialSample(CREDENTIAL_SCHEME_AES_GCM);
+  if (sample) decryptAesGcm(sample, key);
+  return key;
 }
 
 /** Validate at startup or retry a failed validation before a protected save. */
 export function assertCredentialEncryptionConfigured(): Promise<void> {
   if (!encryptionState.validation) {
     encryptionState.writesBlocked = true;
-    encryptionState.validation = validateCredentialEncryption()
-      .then(() => { encryptionState.writesBlocked = false; })
-      .finally(() => { encryptionState.validation = null; });
+    const controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const deadline = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new Error('Credential vault validation timed out')), VALIDATION_TIMEOUT_MS);
+    });
+    encryptionState.validation = Promise.race([validateCredentialEncryption(controller.signal), deadline])
+      // Only the winning validation can publish a key or unblock saves.
+      .then((key) => {
+        if (key) encryptionState.aesKeyPromise = Promise.resolve(key);
+        encryptionState.writesBlocked = false;
+      })
+      .finally(() => {
+        clearTimeout(timer);
+        controller.abort();
+        encryptionState.validation = null;
+      });
   }
   return encryptionState.validation;
 }

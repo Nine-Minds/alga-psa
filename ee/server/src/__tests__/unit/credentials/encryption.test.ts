@@ -54,6 +54,7 @@ beforeEach(() => {
 
 afterEach(() => {
   process.env = { ...REAL_ENV };
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
@@ -216,6 +217,32 @@ describe('credential encryption — startup configuration guard', () => {
     const recovered = await save();
     await expect(decryptCredentialValue(recovered.passwordCiphertext, recovered.scheme)).resolves.toBe('new value');
     expect(readSample).toHaveBeenCalledTimes(3);
+  });
+
+  it('ignores a timed-out validation that finishes after a different key has recovered saves', async () => {
+    delete process.env.ALGA_VAULT_ADDR;
+    delete process.env.VAULT_ADDR;
+    vi.useFakeTimers();
+    let finishSample!: (sample: undefined) => void;
+    const stalled = new Promise<undefined>(resolve => { finishSample = resolve; });
+    readSample.mockReturnValueOnce(stalled);
+    getSecretMock.mockResolvedValue('synthetic-stale-key');
+
+    const startup = assertCredentialEncryptionConfigured();
+    const timedOut = expect(startup).rejects.toThrow(/timed out/);
+    await vi.advanceTimersByTimeAsync(5_000);
+    await timedOut;
+
+    getSecretMock.mockResolvedValue('synthetic-recovery-key');
+    const recovered = await encryptCredentialValues({ password: 'existing', otpSecret: null });
+    finishSample(undefined);
+    await vi.advanceTimersByTimeAsync(0);
+
+    await expect(decryptCredentialValue(recovered.passwordCiphertext, recovered.scheme)).resolves.toBe('existing');
+    await expect(encryptCredentialValues({ password: 'new', otpSecret: null })).resolves.toMatchObject({
+      scheme: recovered.scheme,
+    });
+    expect(readSample).toHaveBeenCalledTimes(2);
   });
 
   it('passes when Vault Transit is configured even without an AES key', async () => {

@@ -1,3 +1,5 @@
+import { createServer } from 'node:http';
+import { once } from 'node:events';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { validateVault, developmentSetup, logError } = vi.hoisted(() => ({
@@ -18,7 +20,15 @@ vi.mock('server/src/config/criticalEnvValidation', () => ({
   validateRequiredConfiguration: vi.fn(), validateDatabaseConnectivity: vi.fn(), validateSecretUniqueness: vi.fn(),
 }));
 vi.mock('dotenv', () => ({ config: vi.fn() }));
-vi.mock('@alga-psa/db', () => ({}));
+vi.mock('@alga-psa/db', () => ({
+  getAdminConnection: async () => ({}),
+  tenantDb: () => ({
+    unscoped: () => ({
+      where: vi.fn().mockReturnThis(),
+      first: async () => undefined,
+    }),
+  }),
+}));
 vi.mock('server/src/lib/jobs/handlers/invoiceZipHandler', () => ({}));
 vi.mock('server/src/lib/jobs/initializeJobRunner', () => ({ initializeJobRunner: async () => ({ getRunnerType: () => 'test' }) }));
 vi.mock('server/src/lib/jobs/scheduleContractCadenceReplenishment', () => ({ registerContractCadenceReplenishmentSchedule: vi.fn() }));
@@ -66,7 +76,11 @@ describe('initializeApp credential vault validation', () => {
       event === 'SIGINT' || event === 'SIGTERM' ? process : registerListener(event, callback));
   });
 
-  afterEach(() => vi.restoreAllMocks());
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+    globalThis.__algaCredentialEncryptionState = undefined;
+  });
 
   it.each(['valid', 'missing', 'incorrect', 'unavailable'])('runs later initialization when credential validation is %s', async (configuration) => {
     const diagnostic = new Error('test diagnostic containing a sensitive value');
@@ -86,4 +100,79 @@ describe('initializeApp credential vault validation', () => {
       expect(JSON.stringify(vaultLogs)).not.toContain(diagnostic.message);
     }
   });
+
+  it.each(['encrypt', 'decrypt'])('continues startup and cancels a stalled Transit %s response body', async (stallAt) => {
+    const operations: string[] = [];
+    let mode: 'stall' | 'unavailable' | 'ready' = 'stall';
+    let cancelled = false;
+    const endpoint = createServer((request, response) => {
+      request.resume();
+      const operation = request.url?.split('/')[3] ?? '';
+      operations.push(operation);
+      if (mode === 'stall' && operation === stallAt) {
+        response.on('close', () => { cancelled = !response.writableEnded; });
+        response.writeHead(200, { 'content-type': 'application/json' });
+        response.write('{"data":');
+        return;
+      }
+      if (mode === 'unavailable') {
+        response.writeHead(503).end();
+        return;
+      }
+      response.writeHead(200, { 'content-type': 'application/json' });
+      response.end(JSON.stringify({
+        data: operation === 'encrypt'
+          ? { ciphertext: 'vault:v1:synthetic' }
+          : { plaintext: Buffer.from('credential vault startup validation').toString('base64') },
+      }));
+    });
+    endpoint.listen(0, '127.0.0.1');
+    try {
+      await once(endpoint, 'listening');
+      const address = endpoint.address();
+      if (!address || typeof address === 'string') throw new Error('Missing fixture HTTP port');
+      vi.stubEnv('ALGA_VAULT_ADDR', `http://127.0.0.1:${address.port}`);
+      vi.stubEnv('ALGA_VAULT_TOKEN', 'synthetic-test-token');
+      vi.stubEnv('VAULT_TOKEN_FILE', undefined);
+      vi.stubEnv('ALGA_VAULT_TRANSIT_MOUNT', 'transit');
+      const startup = await import('@ee/lib/credentials/encryption');
+      validateVault.mockImplementation(startup.assertCredentialEncryptionConfigured);
+      const { initializeApp } = await import('../../../../../../server/src/lib/initializeApp');
+      const init = initializeApp();
+      const started = performance.now();
+      let watchdog: ReturnType<typeof setTimeout> | undefined;
+      try {
+        const result = await Promise.race([
+          init,
+          new Promise<'deadline'>(resolve => { watchdog = setTimeout(() => resolve('deadline'), 7_000); }),
+        ]);
+        expect(operations).toEqual(stallAt === 'encrypt' ? ['encrypt'] : ['encrypt', 'decrypt']);
+        expect(result).toBeNull();
+        expect(performance.now() - started).toBeLessThan(7_000);
+      } finally {
+        clearTimeout(watchdog);
+        // Release the fixture even on the pre-fix implementation.
+        if (!developmentSetup.mock.calls.length) endpoint.closeAllConnections();
+        await init;
+      }
+      await vi.waitFor(() => expect(cancelled).toBe(true));
+      expect(developmentSetup).toHaveBeenCalledOnce();
+      expect(logError).toHaveBeenCalledWith(expect.stringContaining('Credential vault encryption validation failed'));
+
+      vi.resetModules();
+      const action = await import('@ee/lib/credentials/encryption');
+      expect(action.ensureCredentialEncryptionAvailable).not.toBe(startup.ensureCredentialEncryptionAvailable);
+      const save = () => action.encryptCredentialValues({ password: 'synthetic value', otpSecret: null });
+      mode = 'unavailable';
+      await expect(save()).rejects.toThrow(/vault encryption is unavailable/);
+      mode = 'ready';
+      await expect(save()).resolves.toMatchObject({ passwordCiphertext: 'vault:v1:synthetic' });
+      expect(operations.slice(-4)).toEqual(['encrypt', 'encrypt', 'decrypt', 'encrypt']);
+    } finally {
+      const closed = once(endpoint, 'close');
+      endpoint.close();
+      endpoint.closeAllConnections();
+      await closed;
+    }
+  }, 12_000);
 });
