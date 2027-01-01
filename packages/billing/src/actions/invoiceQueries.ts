@@ -715,7 +715,7 @@ export const fetchInvoicesByClient = withAuth(async (
     });
 
     // Map to view models without line items
-    return Promise.all(uniqueInvoices.map(invoice => {
+    return await Promise.all(uniqueInvoices.map(invoice => {
       const clientProperties = invoice.properties as { logo?: string } || {};
       
       // Format location address
@@ -811,7 +811,7 @@ export const fetchInvoicesByContract = withAuth(async (
         .orderBy('invoices.invoice_date', 'desc');
     });
 
-    return Promise.all(invoices.map((invoice) => {
+    return await Promise.all(invoices.map((invoice) => {
       const clientProperties = invoice.properties as { logo?: string } || {};
 
       return getBasicInvoiceViewModel(invoice, {
@@ -886,7 +886,7 @@ export const getInvoiceForRendering = withAuth(async (
     if (bundleRowsLayout !== undefined) {
       invoice.bundle_rows_layout = bundleRowsLayout;
     }
-    return enrichInvoiceWithProjectRenderingData(
+    return await enrichInvoiceWithProjectRenderingData(
       knex,
       tenant,
       invoiceId,
@@ -957,7 +957,7 @@ export const getEnrichedInvoiceViewModel = withSerializableAuth(withAuth(async (
   }
 
   await enrichInvoiceViewModelWithLocations(knex, tenant, viewModel, invoiceId);
-  const canVoidExportedDraft = user.user_type !== 'client'
+  const canVoidExportedDraft = !isClientUserType(user.user_type)
     && dbInvoiceData.status === 'draft'
     && !dbInvoiceData.finalized_at
     && await hasPermission(user, 'invoice', INVOICE_ACTION_CAPABILITY.voidInvoice)

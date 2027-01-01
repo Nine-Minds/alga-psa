@@ -670,6 +670,7 @@
       "create": "Skep",
       "update": "Werk by",
       "delete": "Skrap",
+      "create_task": "Skep taak",
       "approve": "Keur goed"
     },
     "portfolio": {

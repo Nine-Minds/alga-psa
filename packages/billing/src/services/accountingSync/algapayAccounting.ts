@@ -68,3 +68,19 @@ export async function reconcileAdjustmentSync(scope: AdjustmentSyncScope, adapte
   const { reconcileAdjustmentDelivery } = await loadAdjustmentModule();
   await reconcileAdjustmentDelivery(scope, adapter);
 }
+
+/** Why a provider invoice void has to wait for drawn credit to be returned there first. */
+export async function findAdjustmentVoidHold(scope: AdjustmentSyncScope, invoiceId: string): Promise<string | undefined> {
+  if (!isEnterpriseBuild()) return;
+  const { findAdjustmentInvoiceVoidHold } = await loadAdjustmentModule();
+  return findAdjustmentInvoiceVoidHold(scope, invoiceId);
+}
+
+/** Whether AlgaPay credit drawn on the invoice is, or may be, recorded in accounting and not returned there. */
+export async function hasAdjustmentCreditInAccounting(
+  trx: Knex.Transaction, tenant: string, invoiceId: string,
+): Promise<boolean> {
+  if (!isEnterpriseBuild()) return false;
+  const adjustments = await loadAdjustmentModule();
+  return adjustments.hasAdjustmentCreditInAccounting(trx, tenant, invoiceId);
+}

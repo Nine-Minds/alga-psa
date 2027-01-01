@@ -1101,6 +1101,20 @@
         "return": "Frais de retour",
         "dispute": "Frais de litige",
         "payout": "Frais de versement"
+      },
+      "repaymentWait": {
+        "queued": "Un remboursement de {{amount}} est en attente. Alga l'a mis en file d'attente et l'enverra sous peu.",
+        "closing_request": "Un remboursement de {{amount}} est en attente. Alga ferme l'ancienne demande de paiement et enverra le remboursement dès qu'AlgaPay aura confirmé sa fermeture.",
+        "active_payment": "Un remboursement de {{amount}} est en attente. Un paiement sur l'ancienne demande est encore en cours. Alga fermera la demande et enverra le remboursement à la fin de ce paiement.",
+        "request_mismatch": "Un remboursement de {{amount}} est en attente. La demande de paiement dans AlgaPay ne correspond pas à cette facture ; le remboursement n'a donc pas été envoyé. Vérifiez la demande dans AlgaPay.",
+        "close_not_permitted": "Un remboursement de {{amount}} est en attente. Alga n'est pas autorisé à fermer l'ancienne demande de paiement. Autorisez à nouveau la connexion AlgaPay avec les droits sur les demandes de paiement.",
+        "connection_unavailable": "Un remboursement de {{amount}} est en attente. AlgaPay est inaccessible via cette connexion. Vérifiez la connexion AlgaPay si le problème persiste.",
+        "refund_failed": "Un remboursement de {{amount}} a échoué. Relancez le remboursement ou débloquez l'encaissement du solde inchangé.",
+        "needs_review": "Un remboursement de {{amount}} est suspendu et ne reprendra pas de lui-même. Examinez le paiement avant toute autre action.",
+        "actionRequired": "Une intervention de l'équipe est requise.",
+        "noAction": "Aucune action n'est nécessaire.",
+        "since": "En attente depuis le {{date}}.",
+        "nextCheck": "Prochaine vérification : {{date}}."
       }
     },
     "acceptTaxDialog": {
@@ -3892,7 +3906,8 @@
       "activeAttemptReservation": "Une tentative d’encaissement AlgaPay est en cours pour cette facture. Attendez qu’elle soit terminée et rapprochée avant d’annuler la facture.",
       "remoteAlreadySettled": "Cette facture a déjà été réglée dans AlgaPay. Rapprochez le paiement avant d’annuler la facture.",
       "linkedRefundNote": "Cet avoir enregistre une correction de remboursement AlgaPay. Il ne peut pas être annulé, supprimé, définalisé ni modifié.",
-      "linkedAdjustmentSource": "Cette facture comporte une correction de remboursement AlgaPay comptabilisée ou en cours. L’annuler compterait le remboursement deux fois."
+      "linkedAdjustmentSource": "Cette facture comporte une correction de remboursement AlgaPay comptabilisée ou en cours. L’annuler compterait le remboursement deux fois.",
+      "algaPayCreditInAccounting": "Cette facture a utilisé un crédit AlgaPay qui est, ou peut être, enregistré dans votre système comptable. Elle ne peut donc pas être annulée uniquement dans AlgaPSA. Annulez-la dans les deux systèmes : utilisez l’annulation normale, qui restitue le crédit en comptabilité. Si votre système comptable est Xero, annulez ensuite vous-même la facture dans Xero, une fois le crédit restitué."
     },
     "reversePayment": {
       "permissionDenied": "Accès refusé : l’annulation des paiements de factures nécessite l’autorisation de paiement de facture.",

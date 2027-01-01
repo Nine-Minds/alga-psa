@@ -333,7 +333,6 @@ describe('Single-client technician starter bundle', () => {
     const preview = computeClosedBundleDenialPreview(bundle.rules);
     expect(preview.deniedResourceTypes).toEqual(BUNDLE_RULE_RESOURCE_TYPES.filter(type => !(SINGLE_CLIENT_TECHNICIAN_RESOURCE_TYPES as readonly string[]).includes(type)));
     expect(preview.deniedResourceTypes).toContain('billing');
-    // delete is covered by the update rule, so no operational type is partially denied.
     expect(preview.partiallyDeniedResourceTypes).toEqual([]);
   });
 

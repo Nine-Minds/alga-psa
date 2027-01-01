@@ -52,7 +52,14 @@ export function registerSavedMethodControls(reg: ControlRegistry, core: StripeEm
   reg.seeder({
     name: 'payment-method',
     description: 'Create a card or US bank account payment method with a chosen setup outcome',
-    params: z.object({ ...methodFields, customer: z.string().optional() }),
+    params: z.object({
+      ...methodFields,
+      customer: z.string().optional(),
+      metadata: z.record(z.string(), z.string()).optional(),
+      allowRedisplay: z.enum(['always', 'limited', 'unspecified']).optional(),
+      offSession: z.boolean().optional(),
+      isDefault: z.boolean().optional(),
+    }),
     run: (params) => asControl(() => store.seedPaymentMethod(params)),
   });
 

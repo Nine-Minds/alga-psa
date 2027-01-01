@@ -84,8 +84,6 @@ export function withValidation<T extends z.ZodSchema>(
             (request as any).validatedParams = result.data;
             break;
         }
-
-        return next(request);
       } catch (error) {
         console.error('Validation middleware error:', error);
         return createErrorResponse(
@@ -94,6 +92,7 @@ export function withValidation<T extends z.ZodSchema>(
           'INTERNAL_ERROR'
         );
       }
+      return next(request);
     };
   };
 }

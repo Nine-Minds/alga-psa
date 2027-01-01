@@ -37,7 +37,7 @@ vi.mock('@alga-psa/ui/components/ClientPicker', () => ({
 }));
 
 const ALGA: AlgaState = {
-  tenantId: 'tenant-1', now: new Date('2026-10-20T00:00:00Z'), supportedCurrencies: ['USD'], newClientCurrency: 'usd',
+  tenantId: 'tenant-1', accountId: 'acct_tenant', now: new Date('2026-10-20T00:00:00Z'), supportedCurrencies: ['USD'], newClientCurrency: 'usd',
   clients: [
     { clientId: 'client-acme', clientName: 'Acme', isInactive: false, currency: 'usd' },
     { clientId: 'client-globex', clientName: 'Globex', isInactive: false, currency: 'usd' },
