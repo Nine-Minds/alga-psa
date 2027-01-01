@@ -11,6 +11,7 @@ import {
   AMP_215_COLUMNS,
   AMP_216_COLUMNS,
   AMP_217_COLUMNS,
+  AMP_218_COLUMNS,
   AMP_28_COLUMNS,
   AMP_29_COLUMNS,
   AMP_ADDITIVE_COLUMNS,
@@ -216,7 +217,7 @@ describe('format version after the marketplace pricing addition', () => {
     expect(AMP_BILLING_TABLES.filter(table => (AMP_TENANT_OWNER_TABLES as readonly string[]).includes(table))).toEqual([]);
     expect(AMP_TENANT_OWNER_TABLES).toEqual([...tablesRequiringAmp210('2.9.0'), ...tablesRequiringAmp213('2.12.0')]);
     expect(AMP_BILLING_TABLES).toEqual([...tablesRequiringAmp27('2.6.0'), ...tablesRequiringAmp28('2.7.0'), ...tablesRequiringAmp29('2.8.0'), ...tablesRequiringAmp211('2.10.0'), ...tablesRequiringAmp212('2.11.0')]);
-    for (const [table, columns] of [...Object.entries(AMP_28_COLUMNS), ...Object.entries(AMP_29_COLUMNS), ...Object.entries(AMP_210_COLUMNS), ...Object.entries(AMP_211_COLUMNS), ...Object.entries(AMP_212_COLUMNS), ...Object.entries(AMP_213_COLUMNS), ...Object.entries(AMP_215_COLUMNS), ...Object.entries(AMP_216_COLUMNS), ...Object.entries(AMP_217_COLUMNS)]) {
+    for (const [table, columns] of [...Object.entries(AMP_28_COLUMNS), ...Object.entries(AMP_29_COLUMNS), ...Object.entries(AMP_210_COLUMNS), ...Object.entries(AMP_211_COLUMNS), ...Object.entries(AMP_212_COLUMNS), ...Object.entries(AMP_213_COLUMNS), ...Object.entries(AMP_215_COLUMNS), ...Object.entries(AMP_216_COLUMNS), ...Object.entries(AMP_217_COLUMNS), ...Object.entries(AMP_218_COLUMNS)]) {
       expect(AMP_ADDITIVE_COLUMNS[table], table).toEqual(expect.arrayContaining([...columns]));
     }
   });
@@ -240,7 +241,8 @@ describe('format version after the marketplace pricing addition', () => {
     expect(isSupportedFormatVersion('2.15.0')).toBe(true);
     expect(isSupportedFormatVersion('2.16.0')).toBe(true);
     expect(isSupportedFormatVersion('2.17.0')).toBe(true);
-    expect(isSupportedFormatVersion('2.18.0')).toBe(false);
+    expect(isSupportedFormatVersion('2.18.0')).toBe(true);
+    expect(isSupportedFormatVersion('2.19.0')).toBe(false);
     expect(isSupportedFormatVersion('3.0.0')).toBe(false);
   });
 });

@@ -1,4 +1,4 @@
-# AMP format v2.17.0
+# AMP format v2.18.0
 
 ## Container
 
@@ -33,7 +33,8 @@ trigger, view, or unexpected column is invalid. A producer does not select nativ
 ## Manifest
 
 `amp_manifest` has exactly one row. Required values include format version
-(`2.17.0` for a package in which a quote line's description was edited for its quote, else
+(`2.18.0` for a package in which a contract line anchors its cadence on its own start, else
+`2.17.0` for one in which a quote line's description was edited for its quote, else
 `2.16.0` for one in which a record holds a tax provider setting, else `2.15.0` for one in which a
 document or folder names its `audience`, else `2.14.0` for one with `protected_files` rows, otherwise `2.13.0`), package id, UTC creation time, producer name/version, source system,
 `content_sha256`, and `attachments_sha256`. Content hashes entity rows, identifiers, custom fields, attachment ownership metadata and exclusions using
@@ -101,7 +102,7 @@ storage. The Alga web app's framework may deliver the stream with chunked transf
 
 ## Compatibility and validation
 
-This implementation accepts AMP `2.0.x` through `2.17.x`. AMP 1 SQLite-only files
+This implementation accepts AMP `2.0.x` through `2.18.x`. AMP 1 SQLite-only files
 are not AMP 2 ZIP packages and are rejected; there is no compatibility
 conversion path.
 
@@ -162,6 +163,12 @@ for its quote and differs from the product's text. Only a package in which a quo
 `2.17.0`; every other package is written without the column. An older destination refuses such a package,
 because it would show the line with the product's text again. A package without the column restores every
 line as not edited.
+
+AMP 2.18 adds the optional column `contract_lines.cadence_anchor`: what a contract-owned cadence counts from,
+`assignment` (the client's contract assignment start) or `line` (the line's own start). Only a package in which a
+line holds `line` declares `2.18.0`; every other package is written without the column. An older destination
+refuses such a package, because it would bill the line on the assignment's dates. A package without the column
+restores every line with `assignment`.
 
 A minor version can add optional tables or columns while preserving the
 meaning of existing fields. A column a later minor added (`AMP_ADDITIVE_COLUMNS`) is

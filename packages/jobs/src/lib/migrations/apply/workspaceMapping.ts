@@ -1009,6 +1009,7 @@ export const WORKSPACE_MAPPING = {
     category_package_record_id: 'service_category',
     billing_timing: 'billing_timing',
     cadence_owner: 'cadence_owner',
+    cadence_anchor: 'cadence_anchor',
     billing_cycle_alignment: 'billing_cycle_alignment',
     enable_proration: 'enable_proration',
     custom_rate: 'custom_rate',
