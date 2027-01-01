@@ -149,7 +149,8 @@ vi.mock('@alga-psa/core/server', () => ({
 vi.mock('@alga-psa/email', () => ({
   TenantEmailService: class TenantEmailService {},
   StaticTemplateProcessor: class StaticTemplateProcessor {},
-  EmailProviderManager: class EmailProviderManager {}
+  EmailProviderManager: class EmailProviderManager {},
+  warnOnceIfSystemEmailIntendedButMissing: vi.fn()
 }));
 
 // Worker boot safety (capability gate, A6): the gate must be unable to stop the

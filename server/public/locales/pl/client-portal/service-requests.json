@@ -58,7 +58,9 @@
       "pending": "Oczekuje",
       "succeeded": "Zakończone",
       "failed": "Nieudane",
-      "cancelled": "Anulowane"
+      "cancelled": "Anulowane",
+      "awaiting_payment": "Oczekuje na płatność",
+      "unpaid": "Nieopłacone"
     },
     "noTicket": "Brak zgłoszenia",
     "unknownTicketStatus": "Stan niedostępny"
@@ -78,7 +80,9 @@
       "service_request_submission_created": "Zgłoszenie wysłane",
       "service_request_submission_execution_succeeded": "Przetwarzanie zakończone",
       "service_request_submission_execution_failed": "Przetwarzanie nie powiodło się",
-      "service_request_submission_cancelled": "Zgłoszenie anulowane"
+      "service_request_submission_cancelled": "Zgłoszenie anulowane",
+      "service_request_submission_awaiting_payment": "Oczekuje na płatność",
+      "service_request_submission_payment_not_completed": "Płatność nie została ukończona"
     },
     "unnamedAttachment": "Załącznik",
     "lookupUnavailable": "(już niedostępne)",
@@ -109,7 +113,11 @@
     "pendingTitle": "Zgłoszenie otrzymane",
     "pendingBody": "Twoje zgłoszenie zostało odebrane i jest nadal przetwarzane.",
     "cancelledTitle": "Zgłoszenie anulowane",
-    "cancelledBody": "To zgłoszenie zostało anulowane i nie jest przetwarzane. W razie pytań skontaktuj się ze swoim dostawcą usług."
+    "cancelledBody": "To zgłoszenie zostało anulowane i nie jest przetwarzane. W razie pytań skontaktuj się ze swoim dostawcą usług.",
+    "awaitingPaymentTitle": "Oczekuje na płatność",
+    "awaitingPaymentBody": "Otrzymaliśmy Twoje zamówienie. Zostanie ukończone dopiero po potwierdzeniu płatności i wydaniu licencji.",
+    "unpaidTitle": "Nieopłacone",
+    "unpaidBody": "Proces płatności za to zamówienie zakończył się bez zapłaty. Możesz złożyć zamówienie ponownie."
   },
   "ticketReference": {
     "label": "Zgłoszenie",

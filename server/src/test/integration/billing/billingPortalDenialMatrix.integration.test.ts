@@ -5,6 +5,7 @@ import * as rbac from '@alga-psa/auth/rbac';
 import * as billingDb from '@alga-psa/db';
 import * as authorization from '@alga-psa/billing/lib/billing/contractAuthorization';
 import { runWithTenant, tenantDb } from '@alga-psa/db';
+import { listIgnoredBundledServiceRates } from '@alga-psa/shared/billingClients/bundledServiceRateRule';
 import { templateAmountSlotKey } from '@alga-psa/shared/billingClients/templateAmounts';
 import type { IUserWithRoles } from '@alga-psa/types';
 import { createTestDbConnection } from '../../../../test-utils/dbConfig';
@@ -443,6 +444,7 @@ const writers = {
   updateContractTemplateCurrency: () => priceSets.updateContractTemplateCurrency(ids.template, 'CAD'),
   applyRateReclassification: () => rateReview.applyRateReclassification([{ contractLineId: ids.fixed, target: 'inherited' }]),
   resetContractLineRateToStandard: () => rateReview.resetContractLineRateToStandard(ids.fixed),
+  clearContractLineIgnoredRates: () => rateReview.clearContractLineIgnoredRates(ids.fixed, []),
   createServiceRateTier: () => tiers.createServiceRateTier({ ...tierChange(), service_id: spareServiceId }),
   updateServiceRateTier: () => tiers.updateServiceRateTier(ids.tier, { rate: 23000 }),
   deleteServiceRateTier: () => tiers.deleteServiceRateTier(ids.tier),
@@ -889,6 +891,35 @@ describe('billing portal denial matrix', () => {
     expect(await savedRate(lineId)).toEqual({ custom_rate: null, rate_provenance: 'inherited' });
     expect(await fixedMember(configId)).toMatchObject({ base_rate: null, base_rate_basis: null, rate_provenance: 'inherited' });
     expect(await fixedMember(unitConfigId)).toEqual(unitBefore);
+  });
+
+  it('refuses to clear ignored service prices for portal users and checks billing:update in the write transaction', async () => {
+    const lineId = randomUUID();
+    const configId = randomUUID();
+    await insert('contract_lines', {
+      contract_line_id: lineId, contract_id: ids.contract, contract_line_name: 'Ignored price control',
+      contract_line_type: 'Fixed', billing_frequency: 'monthly', billing_timing: 'advance',
+    });
+    const member = { contract_line_id: lineId, service_id: serviceId, quantity: 1, custom_rate: storedRate };
+    await insert('contract_line_services', member);
+    await insert('contract_line_service_configuration', { ...member, config_id: configId, configuration_type: 'Fixed' });
+    await insert('contract_line_service_fixed_config', { config_id: configId, pricing_basis: 'bundle' });
+    const shown = (await listIgnoredBundledServiceRates(db, tenant, [lineId])).get(lineId) ?? [];
+    expect(shown).toHaveLength(1);
+    const clear = () => rateReview.clearContractLineIgnoredRates(lineId, shown);
+
+    const before = await snapshot();
+    for (const portalUser of [admin, finance]) {
+      caller = portalUser;
+      await expectPortalRefusal('clearContractLineIgnoredRates', clear);
+    }
+    expect(await snapshot()).toEqual(before);
+    await expectWriteTransactionRefusal({
+      name: 'clearContractLineIgnoredRates', action: 'update', lineIds: [lineId], invoke: clear,
+    });
+
+    expect(await clear()).toEqual({ cleared: 1 });
+    expect((await table('contract_line_services').where({ contract_line_id: lineId }).first()).custom_rate).toBeNull();
   });
 
   it('lets an update-only MSP save fixed configuration and a labor cost rate', async () => {

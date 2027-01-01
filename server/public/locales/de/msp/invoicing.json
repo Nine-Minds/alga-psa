@@ -3906,7 +3906,8 @@
       "activeAttemptReservation": "Für diese Rechnung läuft ein AlgaPay-Einzugsversuch. Warten Sie, bis der Versuch abgeschlossen und abgestimmt ist, bevor Sie die Rechnung stornieren.",
       "remoteAlreadySettled": "Diese Rechnung wurde in AlgaPay bereits beglichen. Stimmen Sie die Zahlung ab, bevor Sie die Rechnung stornieren.",
       "linkedRefundNote": "Diese Gutschrift dokumentiert eine AlgaPay-Erstattungskorrektur. Sie kann weder storniert noch gelöscht, zurückgesetzt oder geändert werden.",
-      "linkedAdjustmentSource": "Für diese Rechnung ist eine AlgaPay-Erstattungskorrektur gebucht oder noch in Bearbeitung. Eine Stornierung würde die Erstattung doppelt zählen."
+      "linkedAdjustmentSource": "Für diese Rechnung ist eine AlgaPay-Erstattungskorrektur gebucht oder noch in Bearbeitung. Eine Stornierung würde die Erstattung doppelt zählen.",
+      "algaPayCreditInAccounting": "Für diese Rechnung wurde AlgaPay-Guthaben verwendet, das in Ihrem Buchhaltungssystem erfasst ist oder sein kann. Sie kann daher nicht nur in AlgaPSA storniert werden. Stornieren Sie sie stattdessen in beiden Systemen: Verwenden Sie die normale Stornierung, die das Guthaben in der Buchhaltung zurückgibt. Wenn Sie Xero verwenden, stornieren Sie die Rechnung anschließend selbst in Xero, nachdem das Guthaben zurückgegeben wurde."
     },
     "reversePayment": {
       "permissionDenied": "Zugriff verweigert: Zum Stornieren von Rechnungszahlungen ist die Berechtigung für Rechnungszahlungen erforderlich.",
@@ -4031,6 +4032,7 @@
       "clientScopeDenied": "Berechtigung verweigert: Sie haben keinen Zugriff auf diesen Kunden.",
       "withdrawPermissionDenied": "Berechtigung verweigert: Zum Zurückziehen des Einzugs aus AlgaPay ist algapay:withdraw erforderlich.",
       "notFound": "Rechnung nicht gefunden.",
+      "externalRefundReviewRequired": "Klären Sie die außerhalb von Alga vorgenommene Erstattung in der AlgaPay-Prüfliste, bevor Sie diese Rechnung abgleichen.",
       "notDelegated": "Diese Rechnung ist nicht an AlgaPay delegiert.",
       "loadFailed": "Die AlgaPay-Delegierung konnte nicht geladen werden.",
       "alreadyWithdrawn": "Diese Rechnung wurde bereits aus AlgaPay zurückgezogen.",

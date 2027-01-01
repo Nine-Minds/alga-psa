@@ -3906,7 +3906,8 @@
       "activeAttemptReservation": "Esta fatura tem uma tentativa de cobrança do AlgaPay em andamento. Aguarde a conclusão e a conciliação da tentativa antes de anulá-la.",
       "remoteAlreadySettled": "Esta fatura já foi liquidada no AlgaPay. Concilie o pagamento antes de anulá-la.",
       "linkedRefundNote": "Esta nota de crédito regista uma correção de reembolso AlgaPay. Não pode ser anulada, eliminada, reaberta nem alterada.",
-      "linkedAdjustmentSource": "Esta fatura tem uma correção de reembolso AlgaPay lançada ou ainda em curso. Anulá-la contaria o reembolso duas vezes."
+      "linkedAdjustmentSource": "Esta fatura tem uma correção de reembolso AlgaPay lançada ou ainda em curso. Anulá-la contaria o reembolso duas vezes.",
+      "algaPayCreditInAccounting": "Esta fatura usou crédito AlgaPay que está, ou pode estar, registrado no seu sistema contábil, portanto não pode ser anulada somente no AlgaPSA. Anule-a nos dois sistemas: use a anulação normal, que devolve o crédito na contabilidade. Se o seu sistema contábil for o Xero, depois anule você mesmo a fatura no Xero, após a devolução do crédito."
     },
     "reversePayment": {
       "permissionDenied": "Permissão negada: reverter pagamentos de faturas exige a permissão de pagamento de faturas.",
@@ -4031,6 +4032,7 @@
       "clientScopeDenied": "Permissão negada: você não tem acesso a este cliente.",
       "withdrawPermissionDenied": "Permissão negada: algapay:withdraw é necessário para retirar a cobrança do AlgaPay.",
       "notFound": "Fatura não encontrada.",
+      "externalRefundReviewRequired": "Resolva o reembolso feito fora do Alga na fila de revisão do AlgaPay antes de conciliar esta fatura.",
       "notDelegated": "Esta fatura não está delegada ao AlgaPay.",
       "loadFailed": "Não foi possível carregar a delegação do AlgaPay.",
       "alreadyWithdrawn": "Esta fatura já foi retirada do AlgaPay.",

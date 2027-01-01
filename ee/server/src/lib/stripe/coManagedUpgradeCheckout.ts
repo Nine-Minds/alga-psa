@@ -3,6 +3,7 @@ import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import { countCoManagedCommittedSeats, retainHostedPsaUpgradeCandidate } from '@alga-psa/licensing';
 import { getSecretProviderInstance } from '@alga-psa/core/secrets';
+import { getOperatorStripeSecretKey } from '../payments/operatorStripeConfig';
 import { prepareCoManagedUpgradePurchase, withCoManagedUpgradePurchaseAdmin, isCoManagedUuid, snapshotCoManagedSessionActor,
   type CoManagedSessionActor, type CoManagedUpgradePurchase, type CoManagedUpgradePurchaseRequest } from '@alga-psa/co-managed';
 import { createIndependentPsaStripeClient, isDeletedStripeCustomer, paidPsaUpgradeFromStripe } from './coManagedIndependentEntitlement';
@@ -19,7 +20,7 @@ export type IndependentCheckoutResult = { kind: 'checkout'; clientSecret: string
 
 export async function independentCheckoutStripeContext() {
   const secrets = await getSecretProviderInstance();
-  const secret = await secrets.getAppSecret('stripe_secret_key') || process.env.STRIPE_SECRET_KEY;
+  const secret = await getOperatorStripeSecretKey();
   const publishableKey = await secrets.getAppSecret('stripe_publishable_key') || process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY;
   if (!secret || !publishableKey) throw new Error('Stripe checkout is not configured');
   return { stripe: createIndependentPsaStripeClient(secret), publishableKey };

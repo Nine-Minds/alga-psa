@@ -790,7 +790,11 @@ export class QboClientService {
     return companyInfo ? ([companyInfo] as T[]) : [];
   }
 
-  public async create<T>(entityType: string, data: any): Promise<T> {
+  /**
+   * `requestId` is Intuit's idempotency key (at most 50 characters): a repeated
+   * request with the same key returns the original response instead of writing.
+   */
+  public async create<T>(entityType: string, data: any, requestId?: string): Promise<T> {
     const normalizedEntityType = this.normalizeEntityType(entityType);
     const url = this.buildCompanyUrl(`/${normalizedEntityType}`);
 
@@ -801,7 +805,7 @@ export class QboClientService {
         method: 'POST',
         url,
         data,
-        params: this.getDefaultParams(),
+        params: this.getDefaultParams(requestId ? { requestid: requestId } : undefined),
         headers: {
           'Content-Type': 'application/json'
         }
@@ -958,6 +962,27 @@ export class QboClientService {
       'Invoice'
     );
     return this.extractEntityPayload<any>(payload, 'Invoice');
+  }
+
+  /**
+   * Void a QBO Payment: amounts are zeroed, linked balances reopen and
+   * "Voided" is prepended to PrivateNote. Conditional on the SyncToken.
+   */
+  public async voidPayment(id: string, syncToken: string): Promise<any> {
+    const url = this.buildCompanyUrl('/payment');
+    logger.debug({ tenantId: this.tenantId, realmId: this.realmId, id }, 'Voiding QBO Payment');
+    const payload = await this.requestQbo<any>(
+      {
+        method: 'POST',
+        url,
+        data: { Id: id, SyncToken: syncToken, sparse: true },
+        params: this.getDefaultParams({ operation: 'update', include: 'void' }),
+        headers: { 'Content-Type': 'application/json' }
+      },
+      'voidPayment',
+      'Payment'
+    );
+    return this.extractEntityPayload<any>(payload, 'Payment');
   }
 
   /**

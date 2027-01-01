@@ -84,7 +84,7 @@ describe.sequential('L6a2 deploy-fix round', () => {
     f.as(f.principal);
     await f.as(f.principal);
     const saved: any = await (saveTimeEntry as any)({
-      entry_id: '', work_item_id: f.referenceId, work_item_type: 'co_managed', user_id: '', time_sheet_id: '', approval_status: '',
+      entry_id: '', work_item_id: f.referenceId, work_item_type: 'co_managed', user_id: '', time_sheet_id: '',
       service_id: f.serviceId, contract_line_id: '', tax_region: '', tax_rate_id: '', notes: 'drawer payload',
       start_time: '2026-08-08T10:00:00Z', end_time: '2026-08-08T10:30:00Z', billable_duration: 30,
     });
@@ -114,7 +114,6 @@ describe.sequential('L6a2 deploy-fix round', () => {
     const saved = await f.save({ time_sheet_id: sheetId });
     const { fetchTimeEntriesForTimeSheet } = await import('../../../../packages/scheduling/src/actions/timeSheetActions');
     const { submitTimeSheet } = await import('../../../../packages/scheduling/src/actions/timeSheetOperations');
-    const { approveTimeSheet } = await import('../../../../packages/scheduling/src/actions/timeSheetActions');
     const { getTimeEntryById } = await import('../../../../packages/scheduling/src/actions/timeEntryCrudActions');
     const { fetchWorkItemsForTimeSheet } = await import('../../../../packages/scheduling/src/actions/timeEntryWorkItemActions');
     await f.as(f.principal);
@@ -130,8 +129,17 @@ describe.sequential('L6a2 deploy-fix round', () => {
 
     const submitted: any = await (submitTimeSheet as any)(sheetId);
     expect(submitted?.approval_status, JSON.stringify(submitted)).toBe('SUBMITTED');
-    const approved: any = await runWithTenant(f.base.sponsorTenant, () => (approveTimeSheet as any)(sheetId, f.userId));
-    expect(approved?.error ?? approved?.permissionError, JSON.stringify(approved)).toBeUndefined();
+    // Self-approval is denied by default, so a second internal user approves through the lifecycle engine.
+    const approverId = randomUUID();
+    await f.sponsor.table('users').insert({
+      tenant: f.base.sponsorTenant, user_id: approverId, username: `approver-${approverId}`, email: `${approverId}@example.test`,
+      first_name: 'Sheet', last_name: 'Approver', hashed_password: 'not-used', user_type: 'internal', is_inactive: false,
+    });
+    const { runTimeSheetTransition } = await import('../../../../packages/scheduling/src/lib/timeSheetApprovalTransition');
+    await runTimeSheetTransition({
+      knex: db, tenant: f.base.sponsorTenant, timeSheetId: sheetId, operation: 'approve',
+      actor: { userId: approverId, hasPermission: async () => true, assertSubject: async () => {} },
+    });
     expect((await sponsorRows(f, saved.entry_id)).approval_status).toBe('APPROVED');
     const invoice = await f.generateInvoice();
     expect(invoice).toBeTruthy();
@@ -159,7 +167,7 @@ describe.sequential('L6a2 deploy-fix round', () => {
     expect(await (isServiceOptionalForWorkItem as any)('ticket', f.ticketId)).toBe(false);
     await expect((async () => {
       const result: any = await (saveTimeEntry as any)({ work_item_type: 'ticket', work_item_id: f.ticketId, notes: 'x', service_id: '', user_id: f.customerPrincipal.userId,
-        approval_status: 'DRAFT', billable_duration: 30, created_at: new Date().toISOString(), updated_at: new Date().toISOString(),
+        billable_duration: 30, created_at: new Date().toISOString(), updated_at: new Date().toISOString(),
         start_time: '2026-08-08T12:00:00Z', end_time: '2026-08-08T12:30:00Z' });
       if (!result?.entry_id) throw new Error(JSON.stringify(result));
     })()).rejects.toThrow(/service/i);

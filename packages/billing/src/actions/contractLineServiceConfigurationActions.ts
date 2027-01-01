@@ -11,6 +11,7 @@ import type { Knex } from 'knex';
 import { authorizeConfigurationUpsert } from '../lib/billing/contractLineMembership';
 import { withTransaction } from '@alga-psa/db';
 import { writeBucketOverlayInTransaction } from '../lib/billing/bucketOverlayWrites';
+import { inCommitHookTransaction } from '../lib/tax-provider/calculateAfterCommit';
 import { ContractLineServiceConfigurationService, type ConfigurationRebindInput } from '../services/contractLineServiceConfigurationService';
 import {
   IContractLineServiceConfiguration,
@@ -399,7 +400,7 @@ export const upsertPlanServiceConfiguration = withAuth(async (
   try {
     assertMspBillingPrincipal(user, tenant);
     const { knex } = await createTenantKnex();
-    return await withTransaction(knex, async (trx) => {
+    return await inCommitHookTransaction(knex, async (trx) => {
       const target = await authorizeConfigurationUpsert(trx, tenant, user, payload.contractLineId, {
         serviceId: payload.serviceId,
       });

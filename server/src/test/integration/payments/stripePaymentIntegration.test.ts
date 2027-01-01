@@ -18,15 +18,20 @@ import type { Knex } from 'knex';
 import path from 'node:path';
 import { v4 as uuidv4 } from 'uuid';
 import { tenantDb } from '@alga-psa/db';
+import { NextRequest } from 'next/server';
 
 // Repo root resolved from this file (vitest runs with cwd=server/, not the repo root).
 const repoRoot = path.resolve(__dirname, '../../../../..');
 
 // Mock Stripe before any imports that use it
-vi.mock('stripe', () => {
+vi.mock('stripe', async (importOriginal: () => Promise<typeof import('stripe')>) => {
+  const actual = await importOriginal();
   // vitest 4 calls mock implementations with `new`; arrow functions cannot be constructed.
   const mockStripe = vi.fn().mockImplementation(function () {
     return {
+    accounts: {
+      retrieve: vi.fn().mockResolvedValue({ id: 'acct_test_mock' }),
+    },
     customers: {
       create: vi.fn().mockResolvedValue({ id: 'cus_mock123' }),
       retrieve: vi.fn().mockResolvedValue({ id: 'cus_mock123', deleted: false }),
@@ -77,6 +82,7 @@ vi.mock('stripe', () => {
     };
   });
 
+  Object.assign(mockStripe, { webhooks: actual.default.webhooks });
   return { default: mockStripe, Stripe: mockStripe };
 });
 
@@ -87,7 +93,10 @@ vi.mock('@alga-psa/core', async (importOriginal) => {
   return {
     ...actual,
     getSecretProviderInstance: vi.fn().mockResolvedValue({
-      getTenantSecret: vi.fn().mockResolvedValue('sk_test_mock'),
+      getTenantSecret: vi.fn(async (_tenant: string, name: string) => ({
+        stripe_payment_webhook_secret_a4089: 'whsec_published',
+        stripe_payment_webhook_secret: 'whsec_losing',
+      }[name] ?? 'sk_test_mock')),
       getAppSecret: vi.fn().mockResolvedValue('sk_test_mock'),
     }),
   };
@@ -100,7 +109,10 @@ vi.mock('@alga-psa/core/secrets', async (importOriginal) => {
   return {
     ...actual,
     getSecretProviderInstance: vi.fn().mockResolvedValue({
-      getTenantSecret: vi.fn().mockResolvedValue('sk_test_mock'),
+      getTenantSecret: vi.fn(async (_tenant: string, name: string) => ({
+        stripe_payment_webhook_secret_a4089: 'whsec_published',
+        stripe_payment_webhook_secret: 'whsec_losing',
+      }[name] ?? 'sk_test_mock')),
       getAppSecret: vi.fn().mockResolvedValue('sk_test_mock'),
     }),
   };
@@ -129,6 +141,12 @@ vi.mock('@alga-psa/db', async () => {
     getConnection: vi.fn(() => Promise.resolve(mockDb)),
   };
 });
+// The webhook route discovers tenants through the admin connection, which would
+// otherwise follow DB_NAME_SERVER to a database other than this suite's.
+vi.mock('@alga-psa/db/admin', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@alga-psa/db/admin')>()),
+  getAdminConnection: vi.fn(() => Promise.resolve(mockDb)),
+}));
 
 // Mock tenant utilities
 let testTenantId: string;
@@ -146,6 +164,9 @@ vi.mock('server/src/lib/tenant', () => ({
   getTenantForCurrentRequest: vi.fn(async () => testTenantId ?? null),
   getTenantFromHeaders: vi.fn(() => testTenantId ?? null),
 }));
+
+// Exercise the EE implementation behind the shared webhook route.
+vi.mock('@enterprise/lib/payments', () => import('@ee/lib/payments'));
 
 // Mock recordTransaction
 vi.mock('server/src/lib/utils/transactionUtils', () => ({
@@ -181,6 +202,7 @@ describe('Stripe Payment Integration - Vulnerability Tests', () => {
     process.env.DB_PASSWORD_SERVER = process.env.DB_PASSWORD_SERVER || 'postpass123';
     process.env.NEXT_PUBLIC_EDITION = 'enterprise';
     process.env.STRIPE_SECRET_KEY = 'sk_test_mock';
+    vi.stubEnv('STRIPE_PLATFORM_ACCOUNT_ID', 'acct_platform_fixture');
     process.env.STRIPE_PAYMENT_WEBHOOK_SECRET = 'whsec_mock';
     process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY = 'pk_test_mock';
 
@@ -190,6 +212,7 @@ describe('Stripe Payment Integration - Vulnerability Tests', () => {
   }, HOOK_TIMEOUT);
 
   afterAll(async () => {
+    vi.unstubAllEnvs();
     await mockDb?.destroy();
   }, HOOK_TIMEOUT);
 
@@ -254,40 +277,40 @@ describe('Stripe Payment Integration - Vulnerability Tests', () => {
       expect(invoice.status).toBe('paid');
     }, HOOK_TIMEOUT);
 
-    it('should handle duplicate webhook events idempotently', async () => {
-      const { PaymentService } = await import('@ee/lib/payments');
-
-      const { invoiceId } = await createTestInvoiceWithClient(mockDb, testTenantId, {
-        totalAmount: 10000,
-        status: 'sent',
-      });
-
+    it('settles the published webhook signature exactly once and rejects the obsolete secret', async () => {
+      const { POST } = await import('@alga-psa/integrations/webhooks/stripe/payments');
+      const { default: Stripe } = await vi.importActual<typeof import('stripe')>('stripe');
+      const { invoiceId } = await createTestInvoiceWithClient(mockDb, testTenantId, { totalAmount: 10000, status: 'sent' });
       await setupPaymentProviderConfig(mockDb, testTenantId);
-      const paymentService = await PaymentService.create(testTenantId);
+      await tenantTable(mockDb, testTenantId, 'payment_provider_configs').where({ provider_type: 'stripe' })
+        .update({ webhook_secret_vault_path: `tenant/${testTenantId}/stripe_payment_webhook_secret_a4089` });
 
       const eventId = `evt_duplicate_${uuidv4().slice(0, 8)}`;
-      const webhookEvent = createMockWebhookEvent({
-        eventId,
-        invoiceId,
-        amount: 10000,
-        status: 'succeeded',
+      const body = JSON.stringify({
+        id: eventId, type: 'checkout.session.completed',
+        data: { object: {
+          id: 'cs_signed', payment_intent: 'pi_signed', amount_total: 10000, currency: 'usd', payment_status: 'paid',
+          metadata: { tenant_id: testTenantId, invoice_id: invoiceId },
+        } },
       });
+      const send = (secret: string) => POST(new NextRequest('http://localhost/api/webhooks/stripe/payments', {
+        method: 'POST', headers: { 'stripe-signature': Stripe.webhooks.generateTestHeaderString({ payload: body, secret }) }, body,
+      }));
 
-      // Process the same event twice
-      const result1 = await paymentService.processWebhookEvent(webhookEvent);
-      const result2 = await paymentService.processWebhookEvent(webhookEvent);
+      expect((await send('whsec_losing')).status).toBe(401);
+      const payments = () => tenantTable(mockDb, testTenantId, 'invoice_payments').where({ invoice_id: invoiceId });
+      expect(await payments()).toHaveLength(0);
 
-      expect(result1.success).toBe(true);
-      expect(result1.paymentRecorded).toBe(true);
-
-      // Second processing should be idempotent
-      expect(result2.success).toBe(true);
-      expect(result2.paymentRecorded).toBe(false); // Should not record again
-
-      // Verify only one payment was recorded
-      const payments = await tenantTable(mockDb, testTenantId, 'invoice_payments')
-        .where({ invoice_id: invoiceId, tenant: testTenantId });
-      expect(payments.length).toBe(1);
+      const first = await send('whsec_published');
+      expect(first.status).toBe(200);
+      expect(await first.json()).toMatchObject({ processed: true, paymentRecorded: true });
+      const replay = await send('whsec_published');
+      expect(replay.status).toBe(200);
+      expect(await replay.json()).toMatchObject({ processed: true, paymentRecorded: false });
+      expect(await payments()).toHaveLength(1);
+      const events = await tenantTable(mockDb, testTenantId, 'payment_webhook_events').where({ external_event_id: eventId });
+      expect(events).toHaveLength(1);
+      expect(events[0]).toMatchObject({ processed: true });
     }, HOOK_TIMEOUT);
   });
 
