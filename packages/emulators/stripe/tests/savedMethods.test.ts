@@ -120,6 +120,17 @@ describe('setup intents', () => {
     expect(bank.body.mandate).toMatch(/^mandate_/);
   });
 
+  it('reads a bank mandate back only from the account that owns it', async () => {
+    const customer = await createCustomer();
+    const bank = await setup(setupForm(customer, 'us_bank_account', { payment_method: 'pm_usBankAccount_success', ...ONLINE_MANDATE }));
+    const path = `/v1/mandates/${bank.body.mandate}`;
+
+    const owned = await h.raw('GET', path, { account: ACCOUNT });
+    expect(owned.status).toBe(200);
+    expect(owned.body).toMatchObject({ id: bank.body.mandate, object: 'mandate', status: 'active', payment_method: bank.body.payment_method.id });
+    expect((await h.raw('GET', path)).status).toBe(404);
+  });
+
   it.each([
     ['pm_card_visa', 'card', '4242'],
     ['pm_card_mastercard', 'card', '4444'],
