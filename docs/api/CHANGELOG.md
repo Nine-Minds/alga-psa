@@ -2,6 +2,16 @@
 
 Notable, externally visible changes to the Alga PSA REST API, newest first.
 
+## 2027-01-01 — Moving a ticket to another client is checked
+
+**Affected endpoints:** `PUT /api/v1/tickets/{id}`
+
+The check runs when `client_id`, `contact_name_id`, `location_id` or `billing_profile_id` changes. A refused request saves nothing.
+
+- **Scope.** A destination client or contact outside the caller's authorization bundle returns `403`. A caller limited to certain clients cannot clear `client_id` either.
+- **Ownership.** A contact, location or billing profile in the request must belong to the resulting client; otherwise the request returns `400` on that field. When the client changes and one of them is left out, a value that belongs to the old client is set to `null`. The old client's contact group is dropped unless a new one is sent.
+- **Linked assets.** While client-owned assets of another client are linked to the ticket, a client change returns `400` on `client_id` with the number of assets. Unlink them first. MSP-owned assets do not block the change.
+
 ## 2027-01-01 — CORS headers are sent to configured origins only
 
 **Affected endpoints:** all
