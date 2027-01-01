@@ -564,7 +564,7 @@ const NinjaOneIntegrationSettings: React.FC<{ onConnectionChange?: () => void }>
                     variant={reconnectEmphasized ? 'default' : 'secondary'}
                     onClick={handleReconnect}
                   >
-                    <Link className="mr-2 h-4 w-4" />
+                    <Link className="mr-toolbar h-4 w-4" />
                     {t('integrations.rmm.ninjaOne.actions.reconnect', { defaultValue: 'Reconnect' })}
                   </Button>
                   <Button
