@@ -25,14 +25,14 @@ export function ClientCadenceFinancialPreview({ lines, cycleLabel }: {
   ];
 
   return (
-    <div className="mt-3 space-y-3">
+    <div className="mt-block space-y-block">
       <p>
         {t('clientBillingSchedule.financialImpact.basis', { defaultValue: 'Each recurring charge applies once per service period. Estimates are before tax and invoice adjustments.' })}
       </p>
       {groups.filter(group => group.lines.length > 0).map(group => (
         <div className="overflow-x-auto" key={group.key}>
           <Table>
-            <caption className="caption-top mb-1 text-left font-medium">{group.title}</caption>
+            <caption className="caption-top mb-group-label text-left font-medium">{group.title}</caption>
             <TableHeader>
               <TableRow>
                 <TableHead scope="col">{t('clientBillingSchedule.financialImpact.line', { defaultValue: 'Contract line' })}</TableHead>

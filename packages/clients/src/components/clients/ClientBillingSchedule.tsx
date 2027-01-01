@@ -584,7 +584,7 @@ export function ClientBillingSchedule(props: {
               {cadenceImpact.requiresAcknowledgement && (
                 <Checkbox
                   id="client-billing-acknowledge-financial-impact"
-                  containerClassName="mt-3"
+                  containerClassName="mt-block"
                   checked={acknowledgedImpact === cadenceImpact}
                   disabled={saving}
                   onChange={(event) => setAcknowledgedImpact(event.target.checked ? cadenceImpact : null)}
