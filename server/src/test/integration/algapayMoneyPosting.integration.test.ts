@@ -8069,6 +8069,34 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
         .toEqual(['cash_note_refund', 'correction', 'correction', 'credit_application', 'credit_restoration']);
     }, 120_000);
 
+    it('settles a restored draw once its voided invoice is also voided in Xero', async () => {
+      const f = await fixture();
+      const next = await f.draw();
+      await f.settle();
+      expect(await due(next.remoteId)).toBe(450);
+      await db.transaction(async trx => {
+        await reverseCreditApplicationsForInvoice(trx, f.tenant, next.invoiceId, f.user.user_id, 'fixture');
+        await trx('invoices').where({ tenant: f.tenant, invoice_id: next.invoiceId }).update({ status: 'cancelled' });
+      });
+      await f.settle();
+      // Alga cannot void in Xero, so the invoice is still collectible there.
+      expect(await f.state('algapay_spendable_credit')).toMatchObject({
+        state: 'review', reason: 'accounting_economics_mismatch',
+        evidence: { differences: [{ field: `openReceivablesMinor.${next.remoteId}`, expected: 0, observed: 50000 }] },
+      });
+      const written = await accountingWrites();
+      expect(written.filter(write => write.startsWith('DELETE'))).toHaveLength(1);
+
+      await act('edit-invoice', { invoiceId: next.remoteId, status: 'VOIDED' });
+      expect(await f.poll()).toMatchObject({ status: 'succeeded' });
+      await f.settle();
+      expect(await db('tenant_external_entity_mappings').where({
+        tenant: f.tenant, alga_entity_type: 'invoice', alga_entity_id: next.invoiceId,
+      }).first('sync_status')).toMatchObject({ sync_status: 'voided' });
+      expect(await f.state('algapay_spendable_credit')).toMatchObject({ state: 'synced', evidence: { differences: [] } });
+      expect(await accountingWrites()).toEqual(written);
+    }, 120_000);
+
     it('converges when Xero accepts each kind of write and the response is lost', async () => {
       const f = await fixture();
       const lose = (method: 'PUT' | 'DELETE', pathPrefix: string) => act('arm-lost-response', { method, pathPrefix });
