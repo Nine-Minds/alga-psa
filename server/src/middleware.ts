@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { isClientUserType, isInteractiveUserType } from '@alga-psa/types';
 import { auth } from './app/api/auth/[...nextauth]/edge-auth';
 import { bodySizeGuardResponse } from './middleware/bodySizeGuard';
-import { allowedCorsOrigin, appendVaryOrigin, buildCorsAllowlist } from './middleware/cors';
+import { allowedCorsOrigin, appendVaryOrigin, buildCorsAllowlist, extensionCorsAllowlist } from './middleware/cors';
 import { principalApiSurfaceResponse } from './middleware/principalApiSurface';
 import { getSessionCookieName } from './lib/auth/sessionCookies';
 import { i18nMiddleware, shouldSkipI18n } from './middleware/i18n';
@@ -532,11 +532,15 @@ const _middleware = auth(async (request) => {
     ? await resolveHostSurface(requestHostname)
     : null;
   const origin = request.headers.get('origin');
-  const corsAllowed = buildCorsAllowlist({
-    canonicalOrigin: getCanonicalUrl()?.origin ?? null,
-    requestOrigin,
-    nodeEnv: process.env.NODE_ENV,
-  });
+  const corsAllowed = extensionCorsAllowlist(
+    pathname,
+    buildCorsAllowlist({
+      canonicalOrigin: getCanonicalUrl()?.origin ?? null,
+      requestOrigin,
+      nodeEnv: process.env.NODE_ENV,
+    }),
+    process.env,
+  );
   const nextAction = request.headers.get('next-action');
 
   // Handle CORS preflight requests early

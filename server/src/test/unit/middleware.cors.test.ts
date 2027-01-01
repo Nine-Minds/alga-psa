@@ -88,4 +88,84 @@ describe('credentialed CORS allowlist', () => {
     expect(pre.status).toBe(204);
     expectNoCors(pre);
   });
+
+  describe('extension paths', () => {
+    const RUNNER = 'https://runner.example.net';
+    const GATEWAY_EXTRA = 'https://gateway-partner.example.org';
+    const PROXY_EXTRA = 'https://proxy-partner.example.org';
+    const stubExt = () => {
+      vi.stubEnv('RUNNER_PUBLIC_BASE', `${RUNNER}/`);
+      vi.stubEnv('EXT_GATEWAY_ALLOWED_ORIGINS', ` ${GATEWAY_EXTRA}/ , not-a-url`);
+      vi.stubEnv('EXT_PROXY_ALLOWED_ORIGINS', PROXY_EXTRA);
+    };
+
+    it.each(['/api/ext/publisher.x/tickets', '/api/ext-proxy/publisher.x/tickets'])(
+      'honours the runner origin on preflight and GET for %s',
+      async (path) => {
+        stubExt();
+        const pre = await run(`${CANONICAL}${path}`, {
+          method: 'OPTIONS',
+          headers: { origin: RUNNER, 'access-control-request-method': 'POST' },
+        });
+        expect(pre.headers.get('access-control-allow-origin')).toBe(RUNNER);
+        expect(pre.headers.get('access-control-allow-credentials')).toBe('true');
+        const allowHeaders = (pre.headers.get('access-control-allow-headers') ?? '').toLowerCase();
+        for (const h of ['content-type', 'x-request-id', 'x-idempotency-key']) expect(allowHeaders).toContain(h);
+        const res = await run(`${CANONICAL}${path}`, { headers: { origin: RUNNER } });
+        expect(res.headers.get('access-control-allow-origin')).toBe(RUNNER);
+        expect(res.headers.get('access-control-allow-credentials')).toBe('true');
+      },
+    );
+
+    it('honours each configured extra origin only on its own path', async () => {
+      stubExt();
+      const get = (path: string, origin: string) => run(`${CANONICAL}${path}`, { headers: { origin } });
+      expect((await get('/api/ext/p.x/a', GATEWAY_EXTRA)).headers.get('access-control-allow-origin')).toBe(GATEWAY_EXTRA);
+      expectNoCors(await get('/api/ext-proxy/p.x/a', GATEWAY_EXTRA));
+      expect((await get('/api/ext-proxy/p.x/a', PROXY_EXTRA)).headers.get('access-control-allow-origin')).toBe(PROXY_EXTRA);
+      expectNoCors(await get('/api/ext/p.x/a', PROXY_EXTRA));
+      expectNoCors(await get('/api/workflow-definitions', GATEWAY_EXTRA));
+      expectNoCors(await get('/api/workflow-definitions', PROXY_EXTRA));
+    });
+
+    it('refuses the runner origin on non-extension paths, for preflight and GET', async () => {
+      stubExt();
+      expectNoCors(await run(`${CANONICAL}/api/workflow-definitions`, { headers: { origin: RUNNER } }));
+      const pre = await run(`${CANONICAL}/api/workflow-definitions`, {
+        method: 'OPTIONS',
+        headers: { origin: RUNNER, 'access-control-request-method': 'DELETE' },
+      });
+      expectNoCors(pre);
+      expect(pre.headers.get('access-control-allow-methods')).toBeNull();
+    });
+
+    it('refuses a foreign origin on /api/ext preflight and GET even with extension origins configured', async () => {
+      stubExt();
+      expectNoCors(await run(`${CANONICAL}/api/ext/p.x/a`, { headers: { origin: EVIL } }));
+      expectNoCors(await run(`${CANONICAL}/api/ext/p.x/a`, { method: 'OPTIONS', headers: { origin: EVIL } }));
+    });
+
+    it('does not throw on the default relative RUNNER_PUBLIC_BASE and adds no origin for it', async () => {
+      vi.stubEnv('RUNNER_PUBLIC_BASE', '/runner');
+      const res = await run(`${CANONICAL}/api/ext/p.x/a`, { headers: { origin: EVIL } });
+      expectNoCors(res);
+      const own = await run(`${CANONICAL}/api/ext/p.x/a`, { headers: { origin: CANONICAL } });
+      expect(own.headers.get('access-control-allow-origin')).toBe(CANONICAL);
+    });
+  });
+
+  it('sends no CORS headers at all on the public acceptance decision path', async () => {
+    for (const origin of [CANONICAL, EVIL]) {
+      const res = await run(`${CANONICAL}/api/accept/${"a".repeat(43)}/decision`, {
+        method: 'POST',
+        headers: { origin },
+      });
+      expectNoCors(res);
+      const pre = await run(`${CANONICAL}/api/accept/${"a".repeat(43)}/decision`, {
+        method: 'OPTIONS',
+        headers: { origin },
+      });
+      expectNoCors(pre);
+    }
+  });
 });

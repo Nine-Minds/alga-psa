@@ -56,3 +56,35 @@ export function appendVaryOrigin(headers: Headers): void {
     headers.set('Vary', `${existing}, Origin`);
   }
 }
+
+function parseOriginList(raw: string | undefined): string[] {
+  if (!raw) return [];
+  return raw
+    .split(',')
+    .map((entry) => normalizeOrigin(entry.trim()))
+    .filter((entry): entry is string => entry !== null);
+}
+
+/**
+ * Widens the allowlist for the extension gateway (`/api/ext/`) and extension proxy
+ * (`/api/ext-proxy/`) paths only: the runner origin (`RUNNER_PUBLIC_BASE`, when absolute) plus the
+ * path's own configured list (`EXT_GATEWAY_ALLOWED_ORIGINS` / `EXT_PROXY_ALLOWED_ORIGINS`).
+ * Entries are exact origins; no wildcard matching. Every other path gets `base` unchanged.
+ */
+export function extensionCorsAllowlist(
+  pathname: string,
+  base: ReadonlySet<string>,
+  env: { RUNNER_PUBLIC_BASE?: string; EXT_GATEWAY_ALLOWED_ORIGINS?: string; EXT_PROXY_ALLOWED_ORIGINS?: string },
+): ReadonlySet<string> {
+  let extras: string | undefined;
+  if (pathname.startsWith('/api/ext/')) extras = env.EXT_GATEWAY_ALLOWED_ORIGINS;
+  else if (pathname.startsWith('/api/ext-proxy/')) extras = env.EXT_PROXY_ALLOWED_ORIGINS;
+  else return base;
+
+  const allowed = new Set(base);
+  // A relative base (e.g. "/runner") has no origin; normalizeOrigin returns null for it.
+  const runner = normalizeOrigin(env.RUNNER_PUBLIC_BASE?.trim());
+  if (runner) allowed.add(runner);
+  for (const origin of parseOriginList(extras)) allowed.add(origin);
+  return allowed;
+}
