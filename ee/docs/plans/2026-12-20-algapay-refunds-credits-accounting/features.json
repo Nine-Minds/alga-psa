@@ -60,7 +60,7 @@
     "prdRefs": [
       "PRD.md §4"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F008",
