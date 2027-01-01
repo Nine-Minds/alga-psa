@@ -1,13 +1,10 @@
 import type { Knex } from 'knex';
-import { v5 as uuidv5 } from 'uuid';
 import { tenantDb } from '@alga-psa/db';
-import { publishWorkflowEvent, type WorkflowActor } from '@alga-psa/event-bus/publishers';
 import {
   removeSubmissionFileFromStorage,
   removeUnreferencedSubmissionFiles,
   type ServiceRequestSubmissionFileRemover,
 } from './submissionFileReclamation';
-import { buildServiceRequestSubmittedPayload } from '@alga-psa/workflow-streams';
 import {
   getVisiblePublishedServiceRequestDefinitionDetail,
   type ServiceRequestPortalDefinitionDetail,
@@ -39,6 +36,14 @@ import type {
 import { publishServiceRequestSubmissionSearchEvent } from './searchEvents';
 import { recordServiceRequestSubmissionAudit } from './submissionAudit';
 import { isUniqueViolationOnIndex } from './pgUniqueConstraint';
+import {
+  EXECUTION_LEASE_MS,
+  executeAndSettleSubmission,
+  fromDbNow,
+  readSettledSubmission,
+  recordSubmissionExecutionOutcome,
+  type ExecutableSubmission,
+} from './submissionExecution';
 import { findInvalidLookupAnswers } from './lookupFields';
 import type { ServiceRequestRequester } from './requester';
 
@@ -130,93 +135,6 @@ const CLIENT_SUBMISSION_KEY_UNIQUE_INDEXES = [
   'service_request_submissions_submitter_client_key_unique',
 ];
 
-const SERVICE_REQUEST_SUBMITTED_EVENT_NAMESPACE = '9e3f5b2a-7c4d-5e1a-8b9f-4a2c6d8e0f1b';
-
-function resolveServiceRequestSubmissionWorkflowActor(input: {
-  submittedByUserId: string | null;
-  requesterUserId: string | null;
-  contactId: string | null;
-}): WorkflowActor {
-  if (input.submittedByUserId) {
-    return { actorType: 'USER', actorUserId: input.submittedByUserId };
-  }
-  if (input.requesterUserId) {
-    return { actorType: 'USER', actorUserId: input.requesterUserId };
-  }
-  if (input.contactId) {
-    return { actorType: 'CONTACT', actorContactId: input.contactId };
-  }
-  return { actorType: 'SYSTEM' };
-}
-
-async function publishServiceRequestSubmittedWorkflowEvent(params: {
-  tenant: string;
-  submissionId: string;
-  definitionDetail: Pick<
-    ServiceRequestPortalDefinitionDetail,
-    'definitionId' | 'title' | 'versionId' | 'versionNumber'
-  >;
-  clientId: string;
-  contactId: string | null;
-  requesterUserId: string | null;
-  submittedByUserId: string | null;
-  createdTicketId: string | null;
-  executionStatus: 'succeeded' | 'failed';
-  visiblePayload: Record<string, unknown>;
-}): Promise<void> {
-  const idempotencyKey = `service_request_submitted:${params.submissionId}`;
-  const eventId = uuidv5(
-    JSON.stringify([params.tenant, idempotencyKey]),
-    SERVICE_REQUEST_SUBMITTED_EVENT_NAMESPACE,
-  );
-  const actor = resolveServiceRequestSubmissionWorkflowActor({
-    submittedByUserId: params.submittedByUserId,
-    requesterUserId: params.requesterUserId,
-    contactId: params.contactId,
-  });
-  const payload = buildServiceRequestSubmittedPayload({
-    submissionId: params.submissionId,
-    definitionId: params.definitionDetail.definitionId,
-    definitionName: params.definitionDetail.title,
-    definitionVersionId: params.definitionDetail.versionId,
-    definitionVersionNumber: params.definitionDetail.versionNumber,
-    clientId: params.clientId,
-    requester: {
-      contactId: params.contactId,
-      userId: params.requesterUserId,
-    },
-    submittedBy: {
-      userId: params.submittedByUserId,
-    },
-    createdTicketId: params.createdTicketId,
-    executionStatus: params.executionStatus,
-    answers: params.visiblePayload,
-  });
-
-  try {
-    await publishWorkflowEvent(
-      {
-        eventType: 'SERVICE_REQUEST_SUBMITTED',
-        payload,
-        ctx: {
-          tenantId: params.tenant,
-          occurredAt: new Date().toISOString(),
-          actor,
-        },
-        idempotencyKey,
-      },
-      { eventId },
-    );
-  } catch (eventError) {
-    // Best-effort post-settlement publish: the submission outcome and its audit row are
-    // already committed, so a transient event-bus failure must not misreport the submission.
-    console.error(
-      `[service-request-submission] Failed to publish SERVICE_REQUEST_SUBMITTED for submission ${params.submissionId}:`,
-      eventError,
-    );
-  }
-}
-
 interface ExistingSubmissionByClientKeyRow {
   submission_id: string;
   execution_status: ServiceRequestSubmissionExecutionStatus;
@@ -272,85 +190,6 @@ async function findSubmissionByClientKey(
     );
 
   return row ?? null;
-}
-
-/**
- * Persists an execution-state transition and its audit event atomically: the
- * status update and the outcome audit row commit together or not at all, so a
- * submission's stored execution state can never diverge from its durable
- * history. An audit failure here propagates to the caller instead of being
- * swallowed.
- */
-async function recordSubmissionExecutionOutcome(
-  knex: Knex,
-  tenant: string,
-  args: {
-    submissionId: string;
-    /** The acting user: the submitter when filed on someone's behalf, else the requester. */
-    actorUserId: string | null;
-    executionProvider: string;
-  } & (
-    | {
-        executionStatus: 'succeeded';
-        createdTicketId?: string | null;
-        workflowExecutionId?: string | null;
-      }
-    | {
-        executionStatus: 'failed';
-        errorSummary: string;
-        /** Left behind by a partial failure (e.g. ticket created, workflow launch failed). */
-        createdTicketId?: string | null;
-        /** The FAILED run a launch error left behind, so it can be found. */
-        workflowExecutionId?: string | null;
-      }
-  )
-): Promise<void> {
-  await knex.transaction(async (trx) => {
-    const db = tenantDb(trx, tenant);
-
-    if (args.executionStatus === 'succeeded') {
-      await db.table('service_request_submissions')
-        .where({ submission_id: args.submissionId })
-        .update({
-          execution_status: 'succeeded',
-          created_ticket_id: args.createdTicketId ?? null,
-          workflow_execution_id: args.workflowExecutionId ?? null,
-          execution_error_summary: null,
-          updated_at: trx.fn.now(),
-        });
-      await recordServiceRequestSubmissionAudit(trx, tenant, 'service_request_submission_execution_succeeded', {
-        submissionId: args.submissionId,
-        userId: args.actorUserId,
-        changedData: {
-          execution_status: 'succeeded',
-          created_ticket_id: args.createdTicketId ?? null,
-          workflow_execution_id: args.workflowExecutionId ?? null,
-        },
-        details: { execution_provider: args.executionProvider },
-      });
-      return;
-    }
-
-    await db.table('service_request_submissions')
-      .where({ submission_id: args.submissionId })
-      .update({
-        execution_status: 'failed',
-        execution_error_summary: args.errorSummary,
-        ...(args.createdTicketId ? { created_ticket_id: args.createdTicketId } : {}),
-        ...(args.workflowExecutionId ? { workflow_execution_id: args.workflowExecutionId } : {}),
-        updated_at: trx.fn.now(),
-      });
-    await recordServiceRequestSubmissionAudit(trx, tenant, 'service_request_submission_execution_failed', {
-      submissionId: args.submissionId,
-      userId: args.actorUserId,
-      changedData: {
-        execution_status: 'failed',
-        ...(args.createdTicketId ? { created_ticket_id: args.createdTicketId } : {}),
-        ...(args.workflowExecutionId ? { workflow_execution_id: args.workflowExecutionId } : {}),
-      },
-      details: { error_summary: args.errorSummary },
-    });
-  });
 }
 
 export function isClientSubmissionKeyConflict(error: unknown): boolean {
@@ -646,6 +485,11 @@ export async function submitPortalServiceRequest(
           submitted_payload: visiblePayload,
           execution_status: 'pending',
           client_submission_key: clientSubmissionKey,
+          // The insert is the first execution attempt; the lease keeps the sweep off it.
+          execution_attempts: 1,
+          execution_lease_until: fromDbNow(trx, EXECUTION_LEASE_MS),
+          execution_last_attempt_at: trx.fn.now(),
+          execution_next_retry_at: fromDbNow(trx, EXECUTION_LEASE_MS),
         })
         .returning('submission_id');
 
@@ -724,176 +568,24 @@ export async function submitPortalServiceRequest(
   // caller's connection; deferred it is the plain connection the caller passes after its own
   // transaction has committed, so providers that hand work to another connection (a Temporal
   // worker) can see the submission row and anything the provider commits itself.
+  const submission: ExecutableSubmission = {
+    tenant,
+    submissionId,
+    attempt: 1,
+    definition: definitionDetail,
+    requesterUserId,
+    submittedByUserId,
+    clientId,
+    contactId,
+    payload: visiblePayload,
+  };
   // The provider's own result, kept where the deferred catch block can reach it: a provider may
   // have created a ticket / workflow run before persisting the outcome failed.
   let providerResult: ServiceRequestExecutionResult | undefined;
-  const executeSubmission = async (
-    knex: Knex
-  ): Promise<SubmitPortalServiceRequestResult> => {
-    const executionProvider = getServiceRequestExecutionProvider(definitionDetail.executionProvider);
-    if (!executionProvider) {
-      const errorSummary = `Execution provider "${definitionDetail.executionProvider}" is not registered.`;
-      await recordSubmissionExecutionOutcome(knex, tenant, {
-        submissionId,
-        actorUserId,
-        executionProvider: definitionDetail.executionProvider,
-        executionStatus: 'failed',
-        errorSummary,
-      });
-      await publishServiceRequestSubmissionSearchEvent(
-        'SERVICE_REQUEST_SUBMISSION_UPDATED',
-        tenant,
-        submissionId,
-        {
-          definitionId: definitionDetail.definitionId,
-          clientId,
-          requesterUserId: actorUserId ?? undefined,
-          executionStatus: 'failed',
-          changedFields: ['execution_status', 'execution_error_summary'],
-        },
-      );
-      await publishServiceRequestSubmittedWorkflowEvent({
-        tenant,
-        submissionId,
-        definitionDetail,
-        clientId,
-        contactId,
-        requesterUserId,
-        submittedByUserId,
-        createdTicketId: null,
-        executionStatus: 'failed',
-        visiblePayload,
-      });
-      return {
-        submissionId,
-        executionStatus: 'failed',
-      };
-    }
-
-    // Only the provider call itself is guarded: a provider error becomes a
-    // failed outcome, but a failure while persisting the outcome (status update
-    // + its mandatory audit event) must propagate to the caller rather than be
-    // relabeled as a provider failure.
-    let executionResult: ServiceRequestExecutionResult;
-    try {
-      executionResult = await executionProvider.execute({
-        knex,
-        tenant,
-        definitionId: definitionDetail.definitionId,
-        definitionVersionId: definitionDetail.versionId,
-        submissionId,
-        requesterUserId,
-        submittedByUserId,
-        clientId,
-        contactId,
-        payload: visiblePayload,
-        formSchema: definitionDetail.formSchema,
-        config: definitionDetail.executionConfig,
-      });
-    } catch (error) {
-      executionResult = {
-        status: 'failed',
-        errorSummary: error instanceof Error ? error.message : 'Execution failed.',
-      };
-    }
-
-    providerResult = executionResult;
-
-    if (executionResult.status === 'succeeded') {
-      await recordSubmissionExecutionOutcome(knex, tenant, {
-        submissionId,
-        actorUserId,
-        executionProvider: definitionDetail.executionProvider,
-        executionStatus: 'succeeded',
-        createdTicketId: executionResult.createdTicketId ?? null,
-        workflowExecutionId: executionResult.workflowExecutionId ?? null,
-      });
-
-      await publishServiceRequestSubmissionSearchEvent(
-        'SERVICE_REQUEST_SUBMISSION_UPDATED',
-        tenant,
-        submissionId,
-        {
-          definitionId: definitionDetail.definitionId,
-          clientId,
-          requesterUserId: actorUserId ?? undefined,
-          executionStatus: 'succeeded',
-          changedFields: [
-            'execution_status',
-            'created_ticket_id',
-            'workflow_execution_id',
-            'execution_error_summary',
-          ],
-        },
-      );
-
-      await publishServiceRequestSubmittedWorkflowEvent({
-        tenant,
-        submissionId,
-        definitionDetail,
-        clientId,
-        contactId,
-        requesterUserId,
-        submittedByUserId,
-        createdTicketId: executionResult.createdTicketId ?? null,
-        executionStatus: 'succeeded',
-        visiblePayload,
-      });
-
-      return {
-        submissionId,
-        executionStatus: 'succeeded',
-        createdTicketId: executionResult.createdTicketId,
-        workflowExecutionId: executionResult.workflowExecutionId,
-        redirectUrl: executionResult.redirectUrl,
-      };
-    }
-
-    await recordSubmissionExecutionOutcome(knex, tenant, {
-      submissionId,
-      actorUserId,
-      executionProvider: definitionDetail.executionProvider,
-      executionStatus: 'failed',
-      errorSummary: executionResult.errorSummary ?? 'Execution failed.',
-      createdTicketId: executionResult.createdTicketId ?? null,
-      workflowExecutionId: executionResult.workflowExecutionId ?? null,
+  const executeSubmission = (executionKnex: Knex) =>
+    executeAndSettleSubmission(executionKnex, submission, (result) => {
+      providerResult = result;
     });
-    await publishServiceRequestSubmissionSearchEvent(
-      'SERVICE_REQUEST_SUBMISSION_UPDATED',
-      tenant,
-      submissionId,
-      {
-        definitionId: definitionDetail.definitionId,
-        clientId,
-        requesterUserId: actorUserId ?? undefined,
-        executionStatus: 'failed',
-        changedFields: [
-          'execution_status',
-          'execution_error_summary',
-          ...(executionResult.createdTicketId ? ['created_ticket_id'] : []),
-          ...(executionResult.workflowExecutionId ? ['workflow_execution_id'] : []),
-        ],
-      },
-    );
-    await publishServiceRequestSubmittedWorkflowEvent({
-      tenant,
-      submissionId,
-      definitionDetail,
-      clientId,
-      contactId,
-      requesterUserId,
-      submittedByUserId,
-      createdTicketId: executionResult.createdTicketId ?? null,
-      executionStatus: 'failed',
-      visiblePayload,
-    });
-    return {
-      submissionId,
-      executionStatus: 'failed',
-      createdTicketId: executionResult.createdTicketId,
-      workflowExecutionId: executionResult.workflowExecutionId,
-    };
-  };
 
   if (input.deferExecution) {
     return {
@@ -909,8 +601,9 @@ export async function submitPortalServiceRequest(
           const createdTicketId = providerResult?.createdTicketId;
           const workflowExecutionId = providerResult?.workflowExecutionId;
           try {
-            await recordSubmissionExecutionOutcome(executionKnex, tenant, {
+            const settled = await recordSubmissionExecutionOutcome(executionKnex, tenant, {
               submissionId,
+              attempt: submission.attempt,
               actorUserId,
               executionProvider: definitionDetail.executionProvider,
               executionStatus: 'failed',
@@ -918,6 +611,7 @@ export async function submitPortalServiceRequest(
               createdTicketId: createdTicketId ?? null,
               workflowExecutionId: workflowExecutionId ?? null,
             });
+            if (!settled) return await readSettledSubmission(executionKnex, tenant, submissionId);
           } catch {
             // Could not even record the failure: the caller must hear about the original error.
             throw error;
@@ -1051,8 +745,17 @@ export async function cancelServiceRequestSubmission(input: {
     return true;
   }
 
-  await knex.transaction(async (trx) => {
+  // Execution may settle the row at any moment, so the status is read again under its lock.
+  const previousStatus = await knex.transaction(async (trx) => {
     const db = tenantDb(trx, tenant);
+    const current = await db.table('service_request_submissions')
+      .where({ submission_id: submissionId })
+      .forUpdate()
+      .first<{ execution_status: string } | undefined>('execution_status');
+    if (!current || current.execution_status === 'cancelled') {
+      return current?.execution_status ?? null;
+    }
+
     await db.table('service_request_submissions')
       .where({ submission_id: submissionId })
       .update({
@@ -1064,9 +767,13 @@ export async function cancelServiceRequestSubmission(input: {
       submissionId,
       userId: cancelledBy,
       changedData: { execution_status: 'cancelled' },
-      details: { previous_execution_status: existing.execution_status },
+      details: { previous_execution_status: current.execution_status },
     });
+    return current.execution_status;
   });
+
+  if (previousStatus === null) return false;
+  if (previousStatus === 'cancelled') return true;
 
   await publishServiceRequestSubmissionSearchEvent(
     'SERVICE_REQUEST_SUBMISSION_UPDATED',

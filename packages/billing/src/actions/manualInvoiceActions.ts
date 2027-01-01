@@ -25,6 +25,7 @@ import { resolveInvoiceDates } from '../lib/billing/invoiceDueDate';
 import { resolveManualInvoiceCurrency } from '../lib/billing/resolveManualInvoiceCurrency';
 import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import logger from '@alga-psa/core/logger';
+import { findLinkedReopenRefusal } from '../lib/algapayLinkedRecords';
 import {
   ManualInvoiceError,
   type ManualInvoiceErrorCode,
@@ -386,8 +387,14 @@ export const updateManualInvoice = withAuth(async (
   // The commit hooks run before this resolves, so the tax provider has been asked
   // by the time the invoice is read back.
   try {
-    await inCommitHookTransaction(knex, async (trx) => {
+    const refusal = await inCommitHookTransaction(knex, async (trx) => {
       await lockTenantBilling(trx, tenant);
+
+      await tenantDb(trx, tenant).table('invoices').where({ invoice_id: invoiceId }).forUpdate().first('invoice_id');
+      // Refund notes are fixed records; a source invoice's charges are referenced
+      // by its adjustment, so replacing them would fail on the foreign key.
+      const linkedRefusal = await findLinkedReopenRefusal(trx, tenant, invoiceId);
+      if (linkedRefusal) return linkedRefusal.message;
 
       // Delete existing items
       await tenantDb(trx, tenant).table('invoice_charges')
@@ -418,6 +425,9 @@ export const updateManualInvoice = withAuth(async (
       // Recalculate the entire invoice
       await billingEngine.recalculateInvoice(invoiceId, trx, tenant);
     });
+    if (refusal) {
+      return { success: false, error: refusal };
+    }
   } catch (error) {
     const context = { tenant, clientId, userId: session.user.id };
     return error instanceof ManualInvoiceError

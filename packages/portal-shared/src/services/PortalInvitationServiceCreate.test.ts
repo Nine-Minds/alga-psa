@@ -126,7 +126,8 @@ describe('PortalInvitationService.createInvitationWithTransaction', () => {
     const result = await PortalInvitationService.createInvitationWithTransaction(
       'contact-1',
       trxStub as never,
-      14
+      14,
+      CONTACT_EMAIL
     );
 
     expect(result).toMatchObject({ success: true, invitationId: 'new-invitation' });
@@ -138,13 +139,24 @@ describe('PortalInvitationService.createInvitationWithTransaction', () => {
     expect(state.updates).toHaveLength(0);
   });
 
+  it('refuses to issue a token when the intended recipient differs from the locked primary email', async () => {
+    const result = await PortalInvitationService.createInvitationWithTransaction(
+      'contact-1', trxStub as never, 7, 'previous@example.test'
+    );
+
+    expect(result).toMatchObject({ success: false });
+    expect(state.inserts).toHaveLength(0);
+    expect(state.updates).toHaveLength(0);
+  });
+
   it('renews the active invitation on a resend, keeping the token it already mailed', async () => {
     state.existingInvitation = { invitation_id: 'invitation-1', token: 'token-1', email: CONTACT_EMAIL };
 
     const result = await PortalInvitationService.createInvitationWithTransaction(
       'contact-1',
       trxStub as never,
-      7
+      7,
+      CONTACT_EMAIL
     );
 
     // Same link, full period again: the email and the stored expiry agree even
@@ -162,7 +174,7 @@ describe('PortalInvitationService.createInvitationWithTransaction', () => {
   it('records the resend on the invitation it renews', async () => {
     state.existingInvitation = { invitation_id: 'invitation-1', token: 'token-1', email: CONTACT_EMAIL };
 
-    await PortalInvitationService.createInvitationWithTransaction('contact-1', trxStub as never, 7);
+    await PortalInvitationService.createInvitationWithTransaction('contact-1', trxStub as never, 7, CONTACT_EMAIL);
 
     // Without this the Portal tab's history would still show only the day the
     // invitation was first created, however often it was mailed again.
@@ -181,7 +193,7 @@ describe('PortalInvitationService.createInvitationWithTransaction', () => {
       metadata: { resend_count: 2 },
     };
 
-    await PortalInvitationService.createInvitationWithTransaction('contact-1', trxStub as never, 7);
+    await PortalInvitationService.createInvitationWithTransaction('contact-1', trxStub as never, 7, CONTACT_EMAIL);
 
     const metadata = state.updates[0]?.values.metadata as { bindings: string[] };
     expect(JSON.parse(metadata.bindings[0]).resend_count).toBe(3);
@@ -190,7 +202,7 @@ describe('PortalInvitationService.createInvitationWithTransaction', () => {
   it('rotates when delivery changes even if the previous mailbox remains additional', async () => {
     state.existingInvitation = { invitation_id: 'invitation-1', token: 'token-1', email: 'casey@old.test' };
     state.additionalEmails = ['casey@old.test'];
-    const result = await PortalInvitationService.createInvitationWithTransaction('contact-1', trxStub as never, 7);
+    const result = await PortalInvitationService.createInvitationWithTransaction('contact-1', trxStub as never, 7, CONTACT_EMAIL);
     expect(result.token).not.toBe('token-1');
     expect(state.updates[0]?.values.used_at).toEqual({ sql: 'now()' });
     expect(state.updates[0]?.values.email).toBeUndefined();
@@ -199,7 +211,7 @@ describe('PortalInvitationService.createInvitationWithTransaction', () => {
 
   it('keeps the token when delivery differs only in case or whitespace', async () => {
     state.existingInvitation = { invitation_id: 'invitation-1', token: 'token-1', email: ' Casey@Acme.test ' };
-    const result = await PortalInvitationService.createInvitationWithTransaction('contact-1', trxStub as never, 7);
+    const result = await PortalInvitationService.createInvitationWithTransaction('contact-1', trxStub as never, 7, CONTACT_EMAIL);
     expect(result.token).toBe('token-1');
   });
 
@@ -211,7 +223,7 @@ describe('PortalInvitationService.createInvitationWithTransaction', () => {
       invitation_id: 'latest', token: 'old-token', email: CONTACT_EMAIL,
       used_at: closed ? new Date() : undefined, is_active: false,
     };
-    const result = await PortalInvitationService.createInvitationWithTransaction('contact-1', trxStub as never, 7);
+    const result = await PortalInvitationService.createInvitationWithTransaction('contact-1', trxStub as never, 7, CONTACT_EMAIL);
     expect(result.token).not.toBe('old-token');
     expect(result.token).not.toBe('older-token');
     expect(state.inserts).toHaveLength(1);
@@ -227,7 +239,8 @@ describe('PortalInvitationService.createInvitationWithTransaction', () => {
     const result = await PortalInvitationService.createInvitationWithTransaction(
       'contact-1',
       trxStub as never,
-      7
+      7,
+      CONTACT_EMAIL
     );
 
     expect(state.updates).toHaveLength(1);
@@ -254,7 +267,8 @@ describe('PortalInvitationService.createInvitationWithTransaction', () => {
     const result = await PortalInvitationService.createInvitationWithTransaction(
       'contact-1',
       trxStub as never,
-      7
+      7,
+      CONTACT_EMAIL
     );
 
     // No address is not the contact's address: the three surfaces all refuse

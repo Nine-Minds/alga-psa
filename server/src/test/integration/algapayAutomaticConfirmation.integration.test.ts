@@ -1328,7 +1328,7 @@ describeDb('AlgaPay Slice S10 / F010 (T004 & T005) — automatic debit confirmat
         knex: db,
       });
       expect(ownerRes).toEqual({ owner: 'algapay', reason: 'delegated' });
-      expect(ownerPermitsDirectAutopay(ownerRes.owner)).toBe(false);
+      expect(ownerPermitsDirectAutopay(ownerRes)).toBe(false);
 
       const { attempt: okAtt } = await control('algapay/actions/request-confirmation', {
         connectionId: remoteConnectionId,

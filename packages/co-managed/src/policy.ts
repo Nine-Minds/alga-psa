@@ -176,6 +176,12 @@ export async function lockCoManagedCustomerPolicy(trx: Knex.Transaction, actor: 
   return lockPolicy(trx, actor, target);
 }
 
+/** Sponsor-side configuration writes retain the relationship and the current management grant. */
+export function lockCoManagedSponsorPolicy(trx: Knex.Transaction, actor: CoManagedHomeActor, target: CoManagedPolicyTarget) {
+  if (!trx.isTransaction || actor.tenant === target.customerTenant) throw new CoManagedPolicyError('FORBIDDEN');
+  return lockPolicy(trx, actor, target);
+}
+
 async function readCustomerScope(trx: Knex.Transaction, target: CoManagedPolicyTarget, visibilityMode: CoManagedVisibilityMode): Promise<CoManagedCustomerScope> {
   const customer = tenantDb(trx, target.customerTenant);
   const boards = await customer.table('co_management_board_scopes').where('relationship_id', target.relationshipId).orderBy('board_id');

@@ -248,6 +248,43 @@ async function internalDraft(items: Array<Record<string, unknown>> = oneLine(), 
   }
 }
 
+/** The records that make an invoice the source of an AlgaPay refund correction. */
+async function recordAlgaPayAdjustment(invoiceId: string) {
+  const invoice = await db('invoices').where({ tenant, invoice_id: invoiceId }).first();
+  const amount = Number(invoice.total_amount);
+  const currency = invoice.currency_code;
+  const connection_id = uuidv4();
+  const provider = { merchant_ref: 'merchant', provider: 'stripe' };
+  await db('algapay_connections').insert({ tenant, connection_id, installation_ref: tenant, tenant_ref: tenant });
+  const [mapping] = await db('algapay_merchant_mappings')
+    .insert({ tenant, connection_id, ...provider }).returning('mapping_id');
+  await db('algapay_invoice_delegations').insert({
+    tenant, connection_id, ...mapping, ...provider, invoice_id: invoiceId,
+  });
+  const [payment] = await db('invoice_payments').insert({
+    tenant, invoice_id: invoiceId, amount, payment_method: 'algapay', status: 'completed',
+  }).returning('payment_id');
+  const applied = { amount_minor: amount, currency_code: currency, applied_at: db.fn.now() };
+  await db('algapay_transaction_identities').insert({
+    tenant, connection_id, transaction_id: 'refunded-transaction', transaction_kind: 'payment', ...applied,
+  });
+  await db('algapay_allocation_identities').insert({
+    tenant, connection_id, allocation_id: 'refunded-allocation', transaction_id: 'refunded-transaction',
+    invoice_id: invoiceId, alga_payment_id: payment.payment_id, ...applied,
+  });
+  const profile = await db('client_billing_profiles')
+    .where({ tenant, client_id: invoice.client_id, is_default: true }).first('billing_profile_id');
+  await db('algapay_adjustments').insert({
+    tenant, connection_id, source_invoice_id: invoiceId, source_payment_id: payment.payment_id,
+    source_transaction_id: 'refunded-transaction', source_allocation_id: 'refunded-allocation',
+    client_id: invoice.client_id, billing_profile_id: profile.billing_profile_id, currency_code: currency,
+    mode: 'refund', reason: 'Service correction', actor_user_id: userId,
+    gross_minor: amount, cash_minor: amount, credit_minor: 0,
+    discounted_base_minor: amount, discount_minor: 0, tax_minor: 0,
+    quote_version: 'v1', submission_key: invoiceId, payload_fingerprint: 'fixture',
+  });
+}
+
 const gate = (invoiceId: string) => validateInvoiceFinalizationInternal(db, tenant, invoiceId);
 const NOT_CURRENT = { canFinalize: false, code: 'tax_provider_not_current' };
 
@@ -431,6 +468,21 @@ describe('a manual invoice save', () => {
     expect(Number((updated as any).invoice.tax)).toBe(2000);
     expect((await saved(invoice.invoice_id)).ledger).toBe(22000);
     expect(calls).toHaveLength(1);
+  });
+
+  it('refuses to edit an invoice with an AlgaPay refund on record, and never asks the provider', async () => {
+    const { clientId } = await insertClient();
+    const invoiceId = (await manualInvoice(clientId, oneLine())).invoice_id;
+    await recordAlgaPayAdjustment(invoiceId);
+    const before = await saved(invoiceId);
+    calls = [];
+
+    expect(await edit(clientId, invoiceId))
+      .toMatchObject({ success: false, error: expect.stringContaining('AlgaPay refund') });
+
+    // Charges, totals, ledger and the operation queue are all as they were.
+    expect(await saved(invoiceId)).toEqual(before);
+    expect(calls).toHaveLength(0);
   });
 
   it('saves an edit as a pending, unfinalizable draft while the provider is down', async () => {

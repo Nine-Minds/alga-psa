@@ -13,6 +13,7 @@ import { withAuth } from '../lib/withAuth';
 import { isManagedRole } from '../lib/managedRoles';
 import { filterPermissionsByServedCapabilities, filterRolesByServedCapabilities, omitManagedRoles } from '../lib/permissionCapabilities';
 import { hasPermission } from '../lib/rbac';
+import { checkClientPortalRoleScope, CLIENT_ONLY_ROLE_FILTER } from '../lib/clientPortalRoleScope';
 import { assertSecuritySettingsPermission } from '../lib/securitySettingsPermission';
 import { isBuiltInRoleName } from '../lib/policy/builtInRoles';
 import { deleteEntityWithValidation } from '@alga-psa/core/server';
@@ -118,67 +119,6 @@ function tenantScopedTable(
   tenant: string,
 ): Knex.QueryBuilder {
   return tenantDb(conn, tenant).table(table);
-}
-
-/**
- * Client-portal callers may only assign/remove client-flagged roles on client
- * users of their own company. The role.msp/user_type compatibility checks
- * alone are not sufficient: the client portal 'Admin' role holds
- * client-flagged 'user:update'/'client:update' permissions, and without a
- * caller-type + same-company check a portal admin could re-role MSP staff or
- * users of other companies. Internal callers are unaffected (RBAC-gated by
- * the callers). Returns an error to propagate, or null when in scope.
- */
-async function checkClientPortalRoleScope(
-  currentUser: IUserWithRoles,
-  tenant: string,
-  trx: Knex.Transaction,
-  targetUser: { user_type?: string; contact_id?: string | null } | undefined,
-  role: IRole | undefined
-): Promise<AuthActionError | null> {
-  if (isMspPrincipalUserType(currentUser.user_type)) {
-    return null;
-  }
-
-  if (!targetUser || !role) {
-    return null; // existence errors are reported by the caller
-  }
-
-  if (!role.client) {
-    return permissionError('Permission denied: Client portal admins may only manage client portal roles.', 'msp/settings:errors.security.permissions.portalRolesOnly');
-  }
-
-  if (!isClientUserType(targetUser.user_type)) {
-    return permissionError('Permission denied: Client portal admins may only manage client portal users.', 'msp/settings:errors.security.permissions.portalUsersOnly');
-  }
-
-  if (!currentUser.contact_id) {
-    return permissionError('Permission denied: Client portal admin access is required.', 'msp/settings:errors.security.permissions.portalAdminRequired');
-  }
-
-  const scopedDb = tenantDb(trx, tenant);
-  const [actorContact, targetContact] = await Promise.all([
-    scopedDb.table('contacts')
-      .where({ contact_name_id: currentUser.contact_id })
-      .select('client_id', 'is_client_admin')
-      .first(),
-    targetUser.contact_id
-      ? scopedDb.table('contacts')
-          .where({ contact_name_id: targetUser.contact_id })
-          .select('client_id')
-          .first()
-      : Promise.resolve(undefined),
-  ]);
-
-  if (!actorContact?.is_client_admin || !actorContact.client_id) {
-    return permissionError('Permission denied: Client portal admin access is required.', 'msp/settings:errors.security.permissions.portalAdminRequired');
-  }
-
-  if (!targetContact?.client_id || targetContact.client_id !== actorContact.client_id) {
-    return permissionError('Permission denied: Cannot manage users for another client.', 'msp/settings:errors.security.permissions.otherClientUsers');
-  }
-
-  return null;
 }
 
 /**
@@ -398,10 +338,19 @@ const ROLE_LIST_COLUMNS = ['role_id', 'role_name', 'description', 'tenant', 'msp
  * The roles an administrator may edit or assign by hand: every ordinary role. A capability-owned
  * role (`managed_by`) is never offered here, served or not; see `getInspectableRoles`.
  */
-export const getRoles = withAuth(async (_user, { tenant }): Promise<IRole[]> => {
+export const getRoles = withAuth(async (user, { tenant }): Promise<IRole[]> => {
     const { knex: db } = await createTenantKnex();
     const roles = await withTransaction(db, async (trx: Knex.Transaction) => {
-        return await tenantScopedTable(trx, 'roles', tenant).select(...ROLE_LIST_COLUMNS);
+        // Client-portal callers never see MSP roles, whatever they hold (portal Admin/Finance carry a
+        // client-flagged `user:read`): they get client-only roles with `user:read` or `client:update`, else [].
+        // MSP callers: `user:read` sees every role, otherwise [].
+        const clientCaller = isClientUserType(user.user_type);
+        const canSeeRoles = (await hasPermission(user, 'user', 'read', trx))
+            || (clientCaller && await hasPermission(user, 'client', 'update', trx));
+        if (!canSeeRoles) return [];
+        const query = tenantScopedTable(trx, 'roles', tenant);
+        if (clientCaller) query.where(CLIENT_ONLY_ROLE_FILTER);
+        return await query.select(...ROLE_LIST_COLUMNS);
     });
     return omitManagedRoles(roles);
 });
@@ -411,7 +360,9 @@ export const getRoles = withAuth(async (_user, { tenant }): Promise<IRole[]> => 
  * (marked by `managed_by`, to be shown read-only) in tenants served for its capability. Never
  * feed this to a picker or an editable list.
  */
-export const getInspectableRoles = withAuth(async (_user, { tenant }): Promise<IRole[]> => {
+export const getInspectableRoles = withAuth(async (user, { tenant }): Promise<IRole[]> => {
+    // The full role list is for MSP screens; portal screens use their own reader.
+    if (!isMspPrincipalUserType(user.user_type)) return [];
     const { knex: db } = await createTenantKnex();
     const roles = await withTransaction(db, async (trx: Knex.Transaction) => {
         return await tenantScopedTable(trx, 'roles', tenant).select(...ROLE_LIST_COLUMNS);
@@ -516,7 +467,7 @@ export const assignRoleToUser = withAuth(async (currentUser, { tenant }, userId:
 
         // Client-portal callers: only client-flagged roles on client users of
         // their own company. Internal callers are unaffected.
-        const clientScopeError = await checkClientPortalRoleScope(currentUser, tenant, trx, user, role);
+        const clientScopeError = await checkClientPortalRoleScope(currentUser, tenant, trx, user, role, { checkElevation: true });
         if (clientScopeError) {
             return clientScopeError;
         }
@@ -602,7 +553,9 @@ export const removeRoleFromUser = withAuth(async (currentUser, { tenant }, userI
     }
 });
 
-export const getUserRoles = withAuth(async (_user, { tenant }, userId: string): Promise<IRole[]> => {
+export const getUserRoles = withAuth(async (user, { tenant }, userId: string): Promise<IRole[]> => {
+    // Client-portal callers may read only their own roles here.
+    if (!isMspPrincipalUserType(user.user_type) && userId !== user.user_id) return [];
     const { knex: db } = await createTenantKnex();
     return withTransaction(db, async (trx: Knex.Transaction) => {
         const scopedDb = tenantDb(trx, tenant);
@@ -618,12 +571,16 @@ export const getUserRoles = withAuth(async (_user, { tenant }, userId: string): 
 });
 
 export const getUserRolesBatch = withAuth(
-    async (_user, { tenant }, userIds: string[]): Promise<Record<string, IRole[]>> => {
+    async (user, { tenant }, userIds: string[]): Promise<Record<string, IRole[]>> => {
         if (userIds.length === 0) {
             return {};
         }
 
         const uniqueUserIds = Array.from(new Set(userIds));
+        // Client-portal callers may read only their own roles; other ids come back empty.
+        const readableUserIds = isMspPrincipalUserType(user.user_type)
+            ? uniqueUserIds
+            : uniqueUserIds.filter((userId) => userId === user.user_id);
         const { knex: db } = await createTenantKnex();
 
         return withTransaction(db, async (trx: Knex.Transaction) => {
@@ -632,7 +589,7 @@ export const getUserRolesBatch = withAuth(
             scopedDb.tenantJoin(query, 'roles', 'user_roles.role_id', 'roles.role_id');
 
             const rows = await query
-                .whereIn('user_roles.user_id', uniqueUserIds)
+                .whereIn('user_roles.user_id', readableUserIds)
                 .select<Array<IRole & { user_id: string }>>('roles.*', 'user_roles.user_id');
 
             const grouped: Record<string, IRole[]> = {};

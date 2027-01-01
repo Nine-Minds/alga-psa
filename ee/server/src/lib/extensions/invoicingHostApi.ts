@@ -7,8 +7,7 @@
  */
 
 import { resolveTaxProviderStamp } from '@alga-psa/shared/billingClients/taxProvider/resolveEffectiveTaxProvider';
-import { Temporal } from '@js-temporal/polyfill'
-import { tenantDb } from '@alga-psa/db'
+import { resolveTenantToday, tenantDb } from '@alga-psa/db'
 import type { Knex } from 'knex'
 import { v4 as uuidv4 } from 'uuid'
 
@@ -72,10 +71,6 @@ async function resolveAttributionUserId(trx: Knex.Transaction, tenantId: string)
   return user.user_id
 }
 
-function todayIsoDate(): string {
-  return Temporal.Now.plainDateISO().toString()
-}
-
 export async function createManualInvoice(
   ctx: InstallContext,
   input: CreateManualInvoiceInput
@@ -87,9 +82,6 @@ export async function createManualInvoice(
   try {
     const invoiceId = uuidv4()
 
-    const invoiceDate = input.invoiceDate ?? todayIsoDate()
-    const dueDate = input.dueDate ?? invoiceDate
-
     const invoiceNumber = await numberingService.getNextNumber('INVOICE')
     const taxProviderStamp = await resolveTaxProviderStamp(knex, ctx.tenantId, input.clientId)
 
@@ -99,6 +91,9 @@ export async function createManualInvoice(
       const sessionLike = { user: { id: createdByUserId } } as any
 
       const client = await getClientDetails(trx, ctx.tenantId, input.clientId)
+
+      const invoiceDate = input.invoiceDate ?? (await resolveTenantToday(trx, ctx.tenantId)).toString()
+      const dueDate = input.dueDate ?? invoiceDate
 
       await db.table('invoices').insert({
         ...taxProviderStamp,
