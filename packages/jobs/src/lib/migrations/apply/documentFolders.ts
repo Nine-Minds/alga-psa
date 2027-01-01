@@ -80,6 +80,7 @@ export async function restoreFolderOwner(trx: Knex.Transaction, context: Applier
   if (payload.target_type == null || !comesLater(payload.target_type)) return;
   const folders = () => tenantDb(trx, context.tenant).table('document_folders');
   const id = await context.resolveReference(trx, 'document_folders', packageRecordId);
+  if (!id) return; // no restored folder to give an owner (a query on folder_id = NULL matched nothing)
   const waiting = await folders().where({ folder_id: id, entity_id: standIn(context, payload) }).first('folder_path', 'entity_type');
   if (!waiting) return;
   const owner = await context.resolveReference(trx, payload.target_type, String(payload.target_id));

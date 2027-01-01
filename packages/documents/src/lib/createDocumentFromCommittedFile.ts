@@ -18,12 +18,13 @@ import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
 import { isDocumentAssociationCreateAllowed } from '@alga-psa/authorization/recordCreateAuthorization';
 import { tenantDb, withTransaction } from '@alga-psa/db';
+import type { TenantTable } from '@alga-psa/db';
 import DocumentAssociation from '@alga-psa/documents/models/documentAssociation';
 import { publishEvent, publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
 import { buildDocumentAssociatedPayload } from '@alga-psa/workflow-streams';
 import { permissionError } from '@alga-psa/ui/lib/errorHandling';
 import type { ActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
-import type { DocumentFolderInsert, DocumentInsert, IDocument, IDocumentAssociation, IDocumentAssociationInput, IUser } from '@alga-psa/types';
+import type { DocumentFolderInsert, InsertedDocument, DocumentInsert, IDocument, IDocumentAssociation, IDocumentAssociationInput, IUser } from '@alga-psa/types';
 import { INLINE_IMAGE_FOLDER_PATH } from './editorImageUpload';
 import { ensureInlineImageFolder } from './inlineImageFiling';
 import { authorizeAssetAssociationWrite } from './assetAssociationAuthorization';
@@ -37,11 +38,11 @@ export function isActionPermissionErrorResult(value: unknown): value is ActionPe
 }
 
 // LEVERAGE: pattern tenant-scoped-table — document actions and shared authorization repeat this typed facade.
-function tenantScopedTable(
+function tenantScopedTable<T extends string>(
   conn: Knex | Knex.Transaction,
-  table: string,
+  table: T,
   tenant: string,
-): Knex.QueryBuilder {
+): TenantTable<T> {
   return tenantDb(conn, tenant).table(table);
 }
 
@@ -334,7 +335,7 @@ export async function createDocumentFromCommittedFile(
     if (resolved.ok === false) {
       return permissionError(`Permission denied: Cannot store this document's audience (${resolved.refusal})`);
     }
-    const document: DocumentInsert = {
+    const document: InsertedDocument = {
       document_id: uuidv4(),
       document_name: name,
       type_id: isShared ? null : typeId,
@@ -480,12 +481,12 @@ export async function createDocumentFromCommittedFile(
     }
 
     if (input.withinTransaction) {
-      await input.withinTransaction(trx, documentWithId);
+      await input.withinTransaction(trx, documentWithId as IDocument);
     }
 
     return {
       success: true as const,
-      document: documentWithId
+      document: documentWithId as IDocument
     };
   });
 

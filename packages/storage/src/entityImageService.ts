@@ -1,4 +1,5 @@
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
+import type { TenantTable } from '@alga-psa/db';
 import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
 import { getEntityImageUrl, type EntityLogoVariant, type EntityType } from '@alga-psa/formatting/avatarUtils';
@@ -52,12 +53,12 @@ function getImageFolderName(entityType: EntityType): string {
   }
 }
 
-function tenantScopedTable<Row extends object = Record<string, any>>(
+function tenantScopedTable<T extends string>(
   conn: Knex | Knex.Transaction,
-  table: string,
+  table: T,
   tenant: string,
-): Knex.QueryBuilder<Row, Row[]> {
-  return tenantDb(conn, tenant).table<Row>(table);
+): TenantTable<T> {
+  return tenantDb(conn, tenant).table(table);
 }
 
 async function ensureImageFolder(
@@ -284,6 +285,8 @@ async function storeEntityImageVariant({
     storage_path: externalFileRecord.storage_path,
     mime_type: bytes.mimeType,
     file_size: bytes.size,
+    // Entity images are internal files (stored not-client-visible, as before the audience columns).
+    ...visibilityAudienceColumns(false),
   };
 
   const createdDocument = await withTransaction(knex, async (trx: Knex.Transaction) => {

@@ -17,6 +17,7 @@ import { getUserLocale } from '@alga-psa/notifications/actions/internal-notifica
 import logger from '@alga-psa/core/logger';
 import { getConnection } from '../../db/db';
 import { resolveEffectiveTimeZone, normalizeIanaTimeZone, registerAfterCommit, tenantDb, withTransaction } from '@alga-psa/db';
+import type { TenantTable } from '@alga-psa/db';
 import { formatInTimeZone } from 'date-fns-tz';
 import { formatDate as formatAppointmentDate, formatTime as formatAppointmentTime } from '@alga-psa/scheduling/actions';
 import type { Knex } from 'knex';
@@ -92,7 +93,7 @@ async function notifyMention(
   if (inApp.status === 'rejected') throw inApp.reason;
 }
 
-function tenantScopedTable(db: Knex, table: string, tenant: string): Knex.QueryBuilder {
+function tenantScopedTable<T extends string>(db: Knex, table: T, tenant: string): TenantTable<T> {
   return tenantDb(db, tenant).table(table);
 }
 

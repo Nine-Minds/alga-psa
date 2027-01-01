@@ -12,6 +12,7 @@ import { getAdminConnection } from '@alga-psa/db/admin.js';
 import { emailService } from '../services/email-service';
 import { v4 as uuidv4 } from 'uuid';
 import type { Knex } from 'knex';
+import { visibilityAudienceColumns } from '@alga-psa/types';
 import { c4Post } from './c4-client';
 import { renderInstallCodeEmail } from './appliance-emails';
 
@@ -254,6 +255,8 @@ export async function storeLicenseDocument(
     user_id: systemUserId,
     created_by: systemUserId,
     content: input.jwt,
+    // Stored as it was before audiences: the column defaults (not client-visible), now written explicitly.
+    ...visibilityAudienceColumns(false),
     entered_at: knex.fn.now(),
     updated_at: knex.fn.now(),
   });

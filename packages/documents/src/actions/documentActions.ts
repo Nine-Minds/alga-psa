@@ -18,6 +18,7 @@ import { createDocumentFromCommittedFile, ensureEntityFoldersInitializedInternal
 import { StorageService } from '@alga-psa/storage/StorageService';
 import { assertFilesCanBackDocument } from '@alga-psa/storage/productArtifacts';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
+import type { TenantTable } from '@alga-psa/db';
 import { withAuth, hasPermission, checkMultiplePermissions } from '@alga-psa/auth';
 import { createAssetReadContext, isAssetMutationAllowed } from '@alga-psa/authorization/assetReadAuthorization';
 import { Knex } from 'knex';
@@ -157,11 +158,11 @@ const DOCUMENT_ASSOCIATION_ENTITY_TYPES = new Set<DocumentAssociationEntityType>
 ]);
 
 // LEVERAGE: pattern tenant-scoped-table — document actions and shared authorization repeat this typed facade.
-function tenantScopedTable(
+function tenantScopedTable<T extends string>(
   conn: Knex | Knex.Transaction,
-  table: string,
+  table: T,
   tenant: string,
-): Knex.QueryBuilder {
+): TenantTable<T> {
   return tenantDb(conn, tenant).table(table);
 }
 
@@ -474,7 +475,7 @@ export const addDocument = withAuth(async (user, { tenant }, data: DocumentInput
       console.log('Adding document:', new_document);
       await tenantScopedTable(trx, 'documents', tenant).insert(new_document);
 
-      return { _id: new_document.document_id };
+      return { _id: documentId };
     });
   } catch (error) {
     console.error(error);
@@ -577,12 +578,9 @@ export const updateDocument = withAuth(async (user, { tenant }, documentId: stri
 
       await tenantScopedTable(trx, 'documents', tenant)
         .where('document_id', documentId)
-        .update({
-          ...pickedFields, // already allowlisted by pickUpdateDocumentCommand
-          ...toggledColumns,
-          edited_by: user.user_id, // server-derived; never caller-supplied
-          updated_at: new Date()
-        });
+        .update(toggledColumns
+          ? { ...pickedFields, ...toggledColumns, edited_by: user.user_id, updated_at: new Date() }
+          : { ...pickedFields, edited_by: user.user_id, updated_at: new Date() }); // pickedFields: allowlisted by pickUpdateDocumentCommand; edited_by is server-derived, never caller-supplied
 
       return null;
     });
@@ -1283,10 +1281,8 @@ export const getDocumentsByContractId = withAuth(async (user, { tenant }, contra
       db.tenantJoin(documentsQuery, 'document_associations', 'documents.document_id', 'document_associations.document_id');
 
       const documents = await documentsQuery
-        .where({
-          'document_associations.entity_id': contractId,
-          'document_associations.entity_type': 'contract'
-        })
+        .where('document_associations.entity_id', contractId)
+        .where('document_associations.entity_type', 'contract')
         .select('documents.*', 'document_associations.association_id');
       return authorizeAndRedactDocuments(trx, tenant, user, documents as IDocument[]);
     });
@@ -3725,7 +3721,7 @@ export const getFolderStats = withAuth(async (
     readScope?.apply(statsQuery, 'documents');
     const rows = await statsQuery;
 
-    const authorizationInput = rows.map((row: { document_id: string; created_by: string | null; is_client_visible: boolean | null; file_size: number | string | null }) => ({
+    const authorizationInput = rows.map((row) => ({
       document_id: row.document_id,
       created_by: row.created_by ?? undefined,
       is_client_visible: row.is_client_visible ?? false,
@@ -3733,7 +3729,7 @@ export const getFolderStats = withAuth(async (
     })) as IDocument[];
     const authorizedDocuments = await authorizeAndRedactDocuments(trx, tenant, user, authorizationInput);
     const authorizedDocumentIds = new Set(authorizedDocuments.map((document) => document.document_id));
-    const totalSize = rows.reduce((sum: number, row: { document_id: string; file_size: number | string | null }) => {
+    const totalSize = rows.reduce((sum: number, row) => {
       if (!authorizedDocumentIds.has(row.document_id)) {
         return sum;
       }
@@ -3803,7 +3799,7 @@ export const createFolder = withAuth(async (
     : null;
 
   // Get parent folder ID if exists
-  let parentFolderId = null;
+  let parentFolderId: string | null = null;
   if (parentPath) {
     const parentFolderQuery = tenantScopedTable(knex, 'document_folders', tenant)
       .where('folder_path', parentPath);
@@ -3905,7 +3901,7 @@ export const deleteFolder = withAuth(async (user, { tenant }, folderPath: string
   // Check if folder has documents
   const docCount = await tenantScopedTable(knex, 'documents', tenant)
     .where('folder_path', folderPath)
-    .count('* as count')
+    .count<{ count?: string | number }[]>('* as count')
     .first();
 
   if (parseInt(docCount?.count as string) > 0) {
@@ -3915,7 +3911,7 @@ export const deleteFolder = withAuth(async (user, { tenant }, folderPath: string
   // Check if folder has subfolders
   const subfolderCount = await tenantScopedTable(knex, 'document_folders', tenant)
     .where('folder_path', 'like', `${folderPath}/%`)
-    .count('* as count')
+    .count<{ count?: string | number }[]>('* as count')
     .first();
 
   if (parseInt(subfolderCount?.count as string) > 0) {

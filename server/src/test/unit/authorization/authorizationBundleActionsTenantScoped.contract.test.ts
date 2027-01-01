@@ -58,7 +58,7 @@ describe('authorization bundle action tenant-scoped query contract', () => {
   it('uses structural tenant scoping for starter seeding and draft-editor roots', () => {
     expect(source).toContain("import { tenantDb } from '@alga-psa/db';");
     expect(source).toContain(
-      'function tenantScopedTable(knexOrTrx: Knex | Knex.Transaction, tenant: string, table: string): Knex.QueryBuilder'
+      'function tenantScopedTable<T extends string>(knexOrTrx: Knex | Knex.Transaction, tenant: string, table: T): TenantTable<T>'
     );
     expect(source).toContain('tenantDb(knexOrTrx, tenant).table(table)');
     expect(source).not.toContain('createTenantScopedQuery');

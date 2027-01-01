@@ -1601,7 +1601,7 @@ ${PDF_FONT_FACE_CSS}
     });
   }
 
-  private async getDocumentRecord(documentId: string): Promise<{ document_id: string; document_name: string; mime_type?: string; tenant: string } | null> {
+  private async getDocumentRecord(documentId: string): Promise<{ document_id: string; document_name: string; mime_type?: string; tenant?: string } | null> {
     const { knex } = await createTenantKnex();
     return (await tenantDb(knex, this.tenant).table('documents')
       .where({ document_id: documentId })

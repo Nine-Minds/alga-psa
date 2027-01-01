@@ -10,6 +10,7 @@ import { visibilityAudienceColumns } from '../lib/documentCreationAudience';
 import { randomUUID } from 'crypto';
 import { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
+import type { TenantTable } from '@alga-psa/db';
 import { publishEvent } from '@alga-psa/event-bus/publishers';
 import {
   KB_ARTICLE_CLIENTS_TABLE,
@@ -73,11 +74,11 @@ export const KB_ARTICLE_SELECT_COLUMNS = [
 export const KB_ARTICLE_TITLE_REQUIRED = 'Title is required';
 export const KB_ARTICLE_SLUG_TAKEN = 'An article with this slug already exists';
 
-function tenantScopedTable(
+function tenantScopedTable<T extends string>(
   conn: Knex | Knex.Transaction,
-  table: string,
+  table: T,
   tenant: string,
-): Knex.QueryBuilder {
+): TenantTable<T> {
   return tenantDb(conn, tenant).table(table);
 }
 

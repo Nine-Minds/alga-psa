@@ -133,8 +133,9 @@ export async function GET(
         const document = await tenantDb(knex, tenant).table('documents')
           .where({ document_id: fileId })
           .first('file_id');
-        if (document?.file_id) {
-          fileRecord = await runWithTenant(tenant, () => FileStoreModel.findById(knex, document.file_id));
+        const documentFileId = document?.file_id;
+        if (documentFileId) {
+          fileRecord = await runWithTenant(tenant, () => FileStoreModel.findById(knex, documentFileId));
         }
       }
     }

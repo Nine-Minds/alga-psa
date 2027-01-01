@@ -19,7 +19,7 @@ const Document = {
             const tenant = await requireTenantId(knexOrTrx);
 
             const db = tenantDb(knexOrTrx, tenant);
-            const query = db.table<IDocument>('documents')
+            const query = db.table('documents')
                 .select(
                     'documents.*',
                     'users.first_name',
@@ -40,7 +40,7 @@ const Document = {
             const tenant = await requireTenantId(knexOrTrx);
 
             const db = tenantDb(knexOrTrx, tenant);
-            const query = db.table<IDocument>('documents')
+            const query = db.table('documents')
                     .select(
                         'documents.*',
                         'users.first_name as created_by_first_name',
@@ -65,7 +65,7 @@ const Document = {
     insert: async (knexOrTrx: Knex | Knex.Transaction, document: DocumentInsert): Promise<Pick<IDocument, "document_id">> => {
         try {
             const tenant = document.tenant || await requireTenantId(knexOrTrx);
-            const [document_id] = await tenantDb(knexOrTrx, tenant).table<IDocument>('documents')
+            const [document_id] = await tenantDb(knexOrTrx, tenant).table('documents')
                 .insert({ ...document, tenant })
                 .returning('document_id');
             return document_id;
@@ -79,7 +79,7 @@ const Document = {
         try {
             const tenant = await requireTenantId(knexOrTrx);
             const { tenant: _, ...updateData } = document;
-            await tenantDb(knexOrTrx, tenant).table<IDocument>('documents')
+            await tenantDb(knexOrTrx, tenant).table('documents')
                 .where('document_id', document_id)
                 .update(updateData);
         } catch (error) {
@@ -91,7 +91,7 @@ const Document = {
     delete: async (knexOrTrx: Knex | Knex.Transaction, document_id: string): Promise<void> => {
         try {
             const tenant = await requireTenantId(knexOrTrx);
-            await tenantDb(knexOrTrx, tenant).table<IDocument>('documents')
+            await tenantDb(knexOrTrx, tenant).table('documents')
                 .where('document_id', document_id)
                 .del();
         } catch (error) {
@@ -118,7 +118,7 @@ const Document = {
             const documentIds = associations.map(a => a.document_id);
 
             // Get documents
-            const documents = await tenantDb(knexOrTrx, tenant).table<IDocument>('documents')
+            const documents = await tenantDb(knexOrTrx, tenant).table('documents')
                 .select('*')
                 .whereIn('document_id', documentIds);
 
@@ -171,7 +171,7 @@ const Document = {
             const documentIds = associations.map(a => a.document_id);
 
             // Get documents
-            const documents = await tenantDb(knexOrTrx, tenant).table<IDocument>('documents')
+            const documents = await tenantDb(knexOrTrx, tenant).table('documents')
                 .select('*')
                 .whereIn('document_id', documentIds);
 
@@ -224,7 +224,7 @@ const Document = {
             const documentIds = associations.map(a => a.document_id);
 
             // Get documents
-            const documents = await tenantDb(knexOrTrx, tenant).table<IDocument>('documents')
+            const documents = await tenantDb(knexOrTrx, tenant).table('documents')
                 .select('*')
                 .whereIn('document_id', documentIds);
 

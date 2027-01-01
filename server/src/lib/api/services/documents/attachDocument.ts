@@ -16,7 +16,7 @@ import { scheduleDocumentPreviews } from '@alga-psa/documents/lib/documentPrevie
 import { publishEvent, publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
 import { buildDocumentAssociatedPayload } from '@alga-psa/workflow-streams';
 import type { IDocument } from 'server/src/interfaces/document.interface';
-import type { DocumentInsert } from '@alga-psa/types';
+import type { InsertedDocument } from '@alga-psa/types';
 import { resolveToggleAudience } from '@alga-psa/shared/lib/documentAudienceWriter';
 import { isUploadContentTypeError, isUploadSizeLimitError } from '@alga-psa/storage/ingest/errors';
 import { ConflictError, ForbiddenError, PayloadTooLargeError, ValidationError } from '../../middleware/apiMiddleware';
@@ -226,7 +226,7 @@ async function attachDocumentOwningStream(input: AttachDocumentInput): Promise<I
 
   const documentId = uuidv4();
   const associationId = uuidv4();
-  let document: DocumentInsert;
+  let document: InsertedDocument;
 
   try {
     const folderPath = await adapter.resolveFolder(knex, tenant, target.entityId);
@@ -274,7 +274,7 @@ async function attachDocumentOwningStream(input: AttachDocumentInput): Promise<I
         actorUserId,
         viaPrincipalUserId: input.viaPrincipalUserId,
         entityId: target.entityId,
-        document,
+        document: document as IDocument,
         options,
       });
     });
@@ -290,7 +290,7 @@ async function attachDocumentOwningStream(input: AttachDocumentInput): Promise<I
 
   // Committed from here on: never delete the stored file.
   await scheduleDocumentPreviews(tenant, documentId, actorUserId);
-  await publishAfterCommit(tenant, actorUserId, associationId, document, target);
+  await publishAfterCommit(tenant, actorUserId, associationId, document as IDocument, target);
 
   const created = await (input.loadDocument
     ? input.loadDocument(documentId)

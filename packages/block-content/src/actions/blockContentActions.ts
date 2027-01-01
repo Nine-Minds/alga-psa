@@ -5,7 +5,7 @@ import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { hasPermission, withAuth } from '@alga-psa/auth';
 import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
-import type { DocumentUpdate, IDocument, IDocumentAssociationInput } from '@alga-psa/types';
+import type { DocumentInsert, IDocument, IDocumentAssociationInput } from '@alga-psa/types';
 import { assertEntityAssociationAllowed, type AssociationEntityType } from '@alga-psa/documents/lib/entityAssociationPolicy';
 import { resolveToggleAudience } from '@shared/lib/documentAudienceWriter';
 import { getAuthorizedDocumentById } from '@shared/lib/documentAccess';
@@ -83,8 +83,8 @@ export const createBlockDocument = withAuth(async (
     if (audience.ok === false) {
       return permissionError(`Permission denied: Cannot store this document's audience (${audience.refusal})`, 'documents:errors.permissions.create');
     }
-    // Partial row with the all-or-nothing audience pair (same shape DocumentUpdate guarantees).
-    const documentData: DocumentUpdate = {
+    // Full row with the audience pair.
+    const documentData: DocumentInsert = {
       document_id: documentId,
       document_name: input.document_name,
       user_id: user.user_id,

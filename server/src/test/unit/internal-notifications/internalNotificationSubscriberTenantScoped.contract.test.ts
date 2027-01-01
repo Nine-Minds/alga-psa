@@ -54,7 +54,7 @@ describe('internal notification subscriber tenant-scoped query contract', () => 
     const appointmentCancelledSection = sectionBetween('async function handleAppointmentRequestCancelled', 'async function handleInternalNotificationEvent');
 
     expect(source).toContain("import { resolveEffectiveTimeZone, normalizeIanaTimeZone, registerAfterCommit, tenantDb, withTransaction } from '@alga-psa/db';");
-    expect(source).toContain('function tenantScopedTable(');
+    expect(source).toContain('function tenantScopedTable<T extends string>(');
 
     expect(ticketCreatedSection).toContain("tenantScopedTable(db, 'tickets as t', tenantId)");
     expect(ticketCreatedSection).toContain("tenantScopedTable(db, 'team_members', tenantId)");

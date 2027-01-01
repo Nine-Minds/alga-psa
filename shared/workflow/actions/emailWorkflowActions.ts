@@ -932,7 +932,10 @@ export async function processEmailAttachment(
       const now = new Date();
 
       // Create document record for the attachment
-      await db.table('documents').insert({
+      // LEVERAGE: friction document-table-typing — this legacy path (`processEmailAttachment`, slated for removal by
+      // another card) writes columns `documents` does not have (`name`, `content_type`, `source`, `metadata`), so it
+      // cannot satisfy the typed `documents` table; it is untyped on purpose and still pinned by the contract scan.
+      await db.table<Record<string, unknown>>('documents').insert({
         document_id: documentId,
         tenant,
         name: input.attachmentData.name,

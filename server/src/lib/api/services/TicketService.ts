@@ -36,6 +36,7 @@ import { reconcileCommentAttachments, canReadCommentAttachment, filterReadableCo
 import { Knex } from 'knex';
 import {
   BaseService, ServiceContext, ListResult, withTransaction, tenantDb, registerAfterCommit, withViaPrincipal, stampViaPrincipalRow, recordTicketAssigneeChange, releaseSeatTicketOnMove } from '@alga-psa/db';
+import type { TenantTable } from '@alga-psa/db';
 import { scheduleJobAt as scheduleBackgroundJobAt, cancelScheduledJob } from '@alga-psa/core';
 import {
   runAuthorizedTicketWatcherWrite,
@@ -421,11 +422,11 @@ function applyDefaultContactPhoneJoin(
   return query;
 }
 
-function tenantScopedTable(
+function tenantScopedTable<T extends string>(
   conn: Knex | Knex.Transaction,
-  table: string,
+  table: T,
   tenant: string
-): Knex.QueryBuilder {
+): TenantTable<T> {
   return tenantDb(conn, tenant).table(table);
 }
 
@@ -4582,7 +4583,7 @@ export class TicketService extends BaseService<ITicket> {
 
       const [{ count }] = await tenantScopedTable(trx, 'tickets', context.tenant)
         .where({ master_ticket_id: masterTicketId })
-        .count('ticket_id as count');
+        .count<{ count: string | number }[]>('ticket_id as count');
       const remaining = Number.parseInt(String(count), 10) || 0;
       if (remaining === 0) {
         await tenantScopedTable(trx, 'ticket_bundle_settings', context.tenant)

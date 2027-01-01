@@ -149,7 +149,7 @@ export async function commitTaskDescriptionImages(
     ? await db.table('documents').whereIn('document_id', session.document_ids).orderBy('document_id').forUpdate().select('*')
     : [];
   if (documents.length !== session.document_ids.length) throw new Error('A pending description image is no longer available');
-  const referenced = documents.filter(doc => ids.has(doc.file_id?.toLowerCase()) || ids.has(doc.document_id.toLowerCase()));
+  const referenced = documents.filter(doc => (doc.file_id != null && ids.has(doc.file_id.toLowerCase())) || ids.has(doc.document_id.toLowerCase()));
   if (referenced.length && session.state === 'discarded') throw new Error('Description images were discarded');
   if (referenced.length && !await hasPermission(user, 'document', 'update', trx)) {
     throw new Error('Permission denied: Cannot associate description images');
@@ -395,7 +395,7 @@ async function transferDescriptionImages(
   // An unrelated text edit must preserve unchanged, missing legacy images.
   // Newly introduced missing images still fail, including a discard/save race.
   const previousIds = descriptionImageIds(previousContent);
-  const hasMissingImage = (documents: { document_id: string; file_id: string }[]) =>
+  const hasMissingImage = (documents: { document_id: string; file_id?: string | null }[]) =>
     ids.some(id => !previousIds.has(id) && !documents.some(doc => doc.document_id === id || doc.file_id === id));
   const findDocuments = () => db.table('documents')
     .where(builder => builder.whereIn('document_id', ids).orWhereIn('file_id', ids));

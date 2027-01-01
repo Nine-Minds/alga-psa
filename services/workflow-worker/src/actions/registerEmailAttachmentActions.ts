@@ -1,5 +1,6 @@
 import { v4 as uuidv4 } from 'uuid';
 import { tenantDb } from '@alga-psa/db';
+import { visibilityAudienceColumns } from '@alga-psa/shared/lib/documentCreationAudience';
 import type { EmailProviderConfig } from '@alga-psa/shared/interfaces/inbound-email.interfaces';
 import {
   MAX_ATTACHMENT_BYTES,
@@ -349,7 +350,7 @@ async function resolveTicketAttachmentFolder(
           parent_folder_id: parentPath ? pathToFolderId.get(parentPath) ?? null : null,
           entity_id: args.ticketId,
           entity_type: 'ticket',
-          is_client_visible: folder.is_client_visible,
+          ...visibilityAudienceColumns(folder.is_client_visible === true),
           created_by: args.createdByUserId,
         };
       });
@@ -480,7 +481,7 @@ async function persistDocumentForBuffer(args: {
         mime_type: args.mimeType,
         file_size: args.buffer.length,
         folder_path: ticketFolder.folderPath,
-        is_client_visible: isClientVisible,
+        ...visibilityAudienceColumns(isClientVisible === true),
       });
 
       await db.table('document_associations').insert({

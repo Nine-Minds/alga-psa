@@ -6,13 +6,13 @@ import { StorageService } from '@alga-psa/storage/StorageService';
 import { withFileUploadTransaction } from '@alga-psa/storage/fileUploadTransaction';
 import { publishEvent, publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
 import { buildDocumentAssociatedPayload } from '@alga-psa/workflow-streams';
-import type { IDocument, IDocumentAssociationInput, IUser } from '@alga-psa/types';
+import type { InsertedDocument, DocumentInsert, IDocument, IDocumentAssociationInput, IUser } from '@alga-psa/types';
 import { resolveToggleAudience } from '@shared/lib/documentAudienceWriter';
 import { getDocumentTypeId } from '../actions/documentActions';
 import { scheduleDocumentPreviews } from './documentPreviewJob';
 
 type Target = Pick<IDocumentAssociationInput, 'entity_id' | 'entity_type'>;
-type UploadedDocument = IDocument & Required<Pick<IDocument, 'file_id' | 'mime_type' | 'file_size' | 'storage_path'>>;
+type UploadedDocument = InsertedDocument & Required<Pick<IDocument, 'file_id' | 'mime_type' | 'file_size' | 'storage_path'>>;
 
 /**
  * Server-owned uploads composed with a domain write. Documents and associations become visible only
@@ -85,7 +85,7 @@ export async function withPrivateDocumentUploads<T>(
       }
       documents.push(document);
     }
-    const value = await run(trx, documents);
+    const value = await run(trx, documents as IDocument[]);
     return {
       value,
       // Previews are generated after commit by the background job, which stores its own derivatives.

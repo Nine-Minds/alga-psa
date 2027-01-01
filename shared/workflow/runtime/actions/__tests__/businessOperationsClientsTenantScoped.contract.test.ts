@@ -37,8 +37,8 @@ const ticketInteractionSection = sectionBetween(
 describe('client workflow business operations tenant-scoped query contract', () => {
   it('uses the structural tenant-scoped query helper for client workflow roots', () => {
     expect(source).toContain("import { tenantDb } from '@alga-psa/db'");
-    expect(source).toContain('function tenantScopedTable(tx: TenantTxContext, table: string)');
-    expect(source).toContain('function tenantScopedTableForTenant(trx: Knex.Transaction, tenant: string, table: string)');
+    expect(source).toContain('function tenantScopedTable<T extends string>(tx: TenantTxContext, table: T)');
+    expect(source).toContain('function tenantScopedTableForTenant<T extends string>(trx: Knex.Transaction, tenant: string, table: T)');
     expect(source).toContain('tenantDb(tx.trx, tx.tenantId).table(table)');
     expect(source).toContain('tenantDb(trx, tenant).table(table)');
     expect(source).not.toContain('createTenantScopedQuery');

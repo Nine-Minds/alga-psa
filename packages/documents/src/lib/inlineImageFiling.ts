@@ -1,4 +1,5 @@
 import type { Knex } from 'knex';
+import type { DocumentFolderInsert } from '@alga-psa/types';
 import { v4 as uuidv4 } from 'uuid';
 import { tenantDb } from '@alga-psa/db';
 import { visibilityAudienceColumns } from '@shared/lib/documentCreationAudience';
@@ -37,7 +38,7 @@ export async function ensureInlineImageFolder(
   if (byPath.has(INLINE_IMAGE_FOLDER_PATH)) return INLINE_IMAGE_FOLDER_PATH;
 
   const parentId = byPath.get(INLINE_IMAGE_PARENT_PATH) ?? uuidv4();
-  const inserts: Array<Record<string, unknown>> = [];
+  const inserts: DocumentFolderInsert[] = [];
 
   if (!byPath.has(INLINE_IMAGE_PARENT_PATH)) {
     inserts.push({

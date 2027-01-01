@@ -26,7 +26,7 @@ describe('clientActions tenant-scoped query contract', () => {
     const createSection = sectionBetween('export const createClient', '// Pagination interface');
 
     expect(source).toContain("import { createTenantKnex, registerAfterCommit, tenantDb, withTransaction } from '@alga-psa/db';");
-    expect(source).toContain('function tenantScopedTable(');
+    expect(source).toContain('function tenantScopedTable<T extends string>(');
     expect(source).not.toContain('createTenantScopedQuery');
 
     expect(entraCleanupSection).toContain("tenantScopedTable(trx, 'entra_sync_run_tenants', tenantId)");
