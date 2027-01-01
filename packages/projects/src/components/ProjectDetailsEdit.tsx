@@ -261,7 +261,7 @@ const ProjectDetailsEdit: React.FC<ProjectDetailsEditProps> = ({
 
   return (
     <div className="mx-auto w-full max-w-[480px]">
-      <form onSubmit={handleSubmit} className="space-y-field" noValidate>
+      <div className="space-y-field">
         {hasAttemptedSubmit && validationErrors.length > 0 && (
           <Alert variant="destructive">
             <AlertDescription>
@@ -274,7 +274,7 @@ const ProjectDetailsEdit: React.FC<ProjectDetailsEditProps> = ({
             </AlertDescription>
           </Alert>
         )}
-        <div className="space-y-field">
+        <form onSubmit={handleSubmit} className="space-y-field" noValidate>
           {isVisible('project_name') && (<div>
             <label htmlFor="project_name" className="block text-sm font-medium text-gray-700 mb-label">
               {t('projectEdit.projectNameLabel', 'Project name *')}
@@ -493,16 +493,17 @@ const ProjectDetailsEdit: React.FC<ProjectDetailsEditProps> = ({
               }}
             />
           </div>)}
+        </form>
 
-          <div>
-            <ProjectTaskStatusSettings
-              ref={statusSettingsRef}
-              projectId={project.project_id}
-              onPendingChangesChange={(pending) => {
-                if (pending) setHasChanges(true);
-              }}
-            />
-          </div>
+        {/* Drawer dialogs render inline. Keep the New status form outside the project form. */}
+        <div className="space-y-field">
+          <ProjectTaskStatusSettings
+            ref={statusSettingsRef}
+            projectId={project.project_id}
+            onPendingChangesChange={(pending) => {
+              if (pending) setHasChanges(true);
+            }}
+          />
 
           {/* Client Portal Visibility - Expandable Section */}
           {isVisible('client_portal_config') && (<div className="border-t pt-field mt-block">
@@ -615,7 +616,7 @@ const ProjectDetailsEdit: React.FC<ProjectDetailsEditProps> = ({
             onSave={() => setShowSaveConfirm(true)}
           />
         </DrawerFooter>
-      </form>
+      </div>
     </div>
   );
 };
