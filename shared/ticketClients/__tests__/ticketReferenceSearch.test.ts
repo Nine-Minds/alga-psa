@@ -51,4 +51,14 @@ describe('ticketReferenceSearch', () => {
     expect([...resolveTicketNumberMatches(['ALGA-2026-0002826'], query)]).toEqual(['alga20260002826']);
     expect([...resolveTicketNumberMatches(['2826', 'ALGA-2026-0002826'], query)]).toEqual(['2826']);
   });
+
+  it.each(['Ticket 2826', 'Ticket 28-26', 'Ticket 28 26'])('resolves bare numeric %s against loaded numbers', (query) => {
+    const parsed = parseTicketSearchQuery(query);
+    expect([...resolveTicketNumberMatches(['ALGA-2826'], parsed)]).toEqual(['alga2826']);
+    expect([...resolveTicketNumberMatches(['ALGA-2826', '2826'], parsed)]).toEqual(['2826']);
+  });
+
+  it.each(['TICKET-NO-2826', 'Ticket No 2826', 'Ticket #Ticket No 2826'])('preserves the literal identifier in %s', (query) => {
+    expect(parseTicketSearchQuery(query).reference).toBe('ticketno2826');
+  });
 });

@@ -47,4 +47,14 @@ describe('buildTicketSearchPredicate', () => {
     expect(idsFor([literal, alga], 'Ticket ALGA-2026-0002826')).toEqual(['literal']);
     expect(idsFor([literal, alga], 'Ticket #ALGA-2026-0002826')).toEqual(['alga']);
   });
+
+  it.each(['Ticket 2826', 'Ticket 28-26', 'Ticket 28 26'])('resolves bare numeric %s against loaded numbers', (query) => {
+    const longer = row('longer', 'ALGA-2826');
+    expect(idsFor([longer], query)).toEqual(['longer']);
+    expect(idsFor([longer, row('exact', '2826')], query)).toEqual(['exact']);
+  });
+
+  it.each(['TICKET-NO-2826', 'Ticket No 2826', 'Ticket #Ticket No 2826'])('preserves the literal identifier in %s', (query) => {
+    expect(idsFor([row('literal', 'TICKET-NO-2826'), row('numeric', '2826')], query)).toEqual(['literal']);
+  });
 });

@@ -259,6 +259,8 @@ export function TicketList() {
     [rawStatusOptions]
   );
 
+  const searchPredicateCache = useMemo(() => ({ search: '', predicate: null as ReturnType<typeof buildTicketSearchPredicate> | null }), [tickets]);
+
   // The server answers for the status, everything else narrows what it sent.
   const list = useListController({
     id: 'client-portal-tickets',
@@ -312,7 +314,12 @@ export function TicketList() {
       if (included.length > 0 && !included.some(inCategory)) return false;
       if (excluded.some(inCategory)) return false;
 
-      return !search.trim() || buildTicketSearchPredicate(search, tickets)(ticket);
+      if (!search.trim()) return true;
+      if (searchPredicateCache.search !== search || !searchPredicateCache.predicate) {
+        searchPredicateCache.search = search;
+        searchPredicateCache.predicate = buildTicketSearchPredicate(search, tickets);
+      }
+      return searchPredicateCache.predicate(ticket);
     },
   });
   const selectedStatus = list.query.values.status;
