@@ -362,7 +362,7 @@ export class UserInvitationService {
         return deletedRows || 0;
       };
 
-      return trx ? cleanup(trx) : withTransaction(knex, cleanup);
+      return await (trx ? cleanup(trx) : withTransaction(knex, cleanup));
     } catch (error) {
       console.error('Error cleaning up expired team invitation tokens:', error);
       return 0;

@@ -4,7 +4,7 @@ import { resolveMeetingDocumentBrowserActor } from '@alga-psa/auth/lib/meetingDo
 import { canSearchTicketOrigins } from '@alga-psa/authorization/ticketSearchAuthorization';
 import { dropTicketTeamOnUnassignment, applyTicketTeamColumnChange } from '@alga-psa/shared/services/tickets/teamAssignmentCore';
 import { assertImplicitTeamAssignmentUnlocked } from '@alga-psa/shared/lib/tickets/assertImplicitTeamAssignmentUnlocked';
-import { assertTicketCreateAllowed, assertTicketUpdateAllowed } from '../lib/ticketCreateAuthorization';
+import { assertTicketCreateAllowed } from '../lib/ticketCreateAuthorization';
 import { projectTicketWatchListForCaller } from '../lib/watchListProjection';
 import { assertAssigneesInActorProjection } from '@alga-psa/authorization/recordCreateAuthorization';
 import { assertHumanWorkAssignee } from '@alga-psa/shared/lib/humanWork/assertHumanWorkAssignee';
@@ -96,8 +96,10 @@ import {
   TICKET_ACTIVITY_ENTITY,
   TICKET_ACTIVITY_EVENT,
   TICKET_ACTIVITY_SOURCE,
+  recordTicketUpdateActivity,
   buildCuratedTicketDiffWithLabels,
   writeTicketActivity,
+  buildClientChangeDiff,
 } from '@alga-psa/shared/lib/ticketActivity';
 import { diffTicketFields } from '../lib/liveUpdates';
 import { isContactGroupOnlyChange, prepareTicketContactGroupPatch } from '@alga-psa/shared/lib/tickets/ticketContactGroup';
@@ -165,7 +167,7 @@ import {
   shouldApplyOpenOnlyStatusFilter,
 } from '../lib/ticketStatusFilter';
 import { ticketActionErrorFrom, type TicketActionError } from './ticketActionErrors';
-import { authorizeTicketRecordAccess, authorizeTicketRecordAccessConcealed } from '../lib/ticketRecordAuthorization';
+import { assertTicketDestinationAllowed, authorizeTicketRecordAccess, authorizeTicketRecordAccessConcealed } from '../lib/ticketRecordAuthorization';
 import { addTicketResourceCore, publishTicketResourceEvent } from '@alga-psa/shared/services/tickets/ticketResourceCore';
 import { assertBoardAcceptsTickets } from './ticketBoardGuards';
 import { getSlaCancellationHook, registerSlaCancellationHook } from '../lib/slaIntegrationHooks';
@@ -1586,16 +1588,23 @@ export const updateTicket = withAuth(async (user, { tenant }, id: string, data: 
         throw new Error('Ticket not found');
       }
 
-      // A subject scoped to a client and boards (a co-managed seat technician) may only edit a ticket they can work,
-      // and only so that it stays where they can work it.
+      // Record-level check on the locked row, before any other validation or write: coarse ticket:update does not
+      // apply the bundle narrowing that can exclude this ticket. A contact group the write sets must also be in the
+      // subject's client scope. For a subject a built-in resolver governs (a co-managed seat technician) the ticket
+      // as the write leaves it must also be one they can work.
       // The billing profile is judged as it will be stored: a falsey value clears it (null), exactly as the
       // normalisation below writes it, so an empty or undefined key cannot slip past the billing gate.
-      await assertTicketUpdateAllowed(
-        trx, tenant, user, currentTicket,
-        'billing_profile_id' in validatedData
+      await authorizeTicketRecordAccess({
+        trx,
+        tenant,
+        user: user as IUserWithRoles,
+        ticketId: id,
+        action: 'update',
+        ticketRow: currentTicket,
+        proposed: 'billing_profile_id' in validatedData
           ? { ...validatedData, billing_profile_id: validatedData.billing_profile_id || null }
           : validatedData,
-      );
+      });
 
       // Clean up the data before update
       const teamWasSupplied = validatedData.assigned_team_id !== undefined;
@@ -1629,39 +1638,14 @@ export const updateTicket = withAuth(async (user, { tenant }, id: string, data: 
       // board, so an unrelated edit still saves on a legacy ticket whose stored values already
       // mismatch (D3).
       await prepareTicketFieldPatchOrThrow(trx, tenant, currentTicket, updateData, 'refuse');
+
+      // Destination scope and client ownership of the linked records; values the patch omits that belong to
+      // another client are cleared with the change.
+      Object.assign(updateData, await assertTicketDestinationAllowed({
+        trx, tenant, user, current: currentTicket, proposed: updateData,
+      }));
+      // After the destination gate, so a group refusal never comes ahead of the scope decision.
       await prepareTicketContactGroupPatch(trx, tenant, currentTicket, updateData);
-
-      // Validate location belongs to the client if provided
-      if ('location_id' in updateData && updateData.location_id) {
-        const clientId = 'client_id' in updateData ? updateData.client_id : currentTicket.client_id;
-        const location = await tenantScopedTable(trx, 'client_locations', tenant)
-          .where({
-            location_id: updateData.location_id,
-            client_id: clientId
-          })
-          .first();
-
-        if (!location) {
-          throw new Error('Invalid location: Location does not belong to the selected client');
-        }
-      }
-
-      // A billing profile decides which invoice this ticket's charges land on,
-      // so one belonging to another client is a billing error, not a UI slip
-      // (F051).
-      if ('billing_profile_id' in updateData && updateData.billing_profile_id) {
-        const clientId = 'client_id' in updateData ? updateData.client_id : currentTicket.client_id;
-        const profile = await tenantScopedTable(trx, 'client_billing_profiles', tenant)
-          .where({
-            billing_profile_id: updateData.billing_profile_id,
-            client_id: clientId
-          })
-          .first();
-
-        if (!profile) {
-          throw new Error('Invalid billing profile: Profile does not belong to the selected client');
-        }
-      }
 
       // Check if we're updating the assigned_to field. An explicit `undefined`
       // is knex's "leave this column alone", so it must not count as a change —
@@ -1786,8 +1770,14 @@ export const updateTicket = withAuth(async (user, { tenant }, id: string, data: 
 
       if (finalizeResourceReassignment) {
         await finalizeResourceReassignment(updatedTicket.assigned_to);
-        // Settle placement after explicit team resolution and resource finalization.
-        await releaseSeatTicketOnMove(trx, tenant, id, currentTicket, updatedTicket);
+        // Settle placement after explicit team resolution and resource finalization. If this release
+        // clears the assignee, the one entry must say so: refresh the final assignment.
+        const lateRelease = await releaseSeatTicketOnMove(trx, tenant, id, currentTicket, updatedTicket);
+        if (lateRelease.assigneeCleared) {
+          Object.assign(updatedTicket, await tenantScopedTable(trx, 'tickets', tenant).where({ ticket_id: id }).first());
+          updateData.assigned_team_id = updatedTicket.assigned_team_id;
+          updateData.assigned_to = updatedTicket.assigned_to;
+        }
       }
 
       // Evaluate close rules against the final assignment after team resolution and
@@ -1931,27 +1921,28 @@ export const updateTicket = withAuth(async (user, { tenant }, id: string, data: 
         };
       }
 
+      // The published event's `changes` carry the group change (main); the timeline entry below is the only audit row.
       if (updateData.contact_group_id !== undefined) {
         Object.assign(structuredChanges, await buildCuratedTicketDiffWithLabels(
           trx, tenant, currentTicket, { contact_group_id: updateData.contact_group_id }
         ));
       }
 
-      const hasChangedTicketFields = Object.entries(updateData).some(([field, value]) =>
-        value !== undefined && JSON.stringify(value) !== JSON.stringify(currentTicket[field])
-      );
-      if (hasChangedTicketFields) {
-        await writeTicketActivity(trx, {
-          tenant,
-          ticketId: id,
-          eventType: TICKET_ACTIVITY_EVENT.UPDATED,
-          entityType: TICKET_ACTIVITY_ENTITY.TICKET,
-          actor: { actorType: TICKET_ACTIVITY_ACTOR.USER, userId: user.user_id },
-          source: TICKET_ACTIVITY_SOURCE.UI,
-          occurredAt: occurredAt,
-          changes: structuredChanges,
-        });
-      }
+      // contact_group_id is a curated field and `updateData` carries it, so this one entry covers a
+      // group change too (no separate contact-group entry here).
+      // A client change also records what it did to the linked placement, folded into the same entry.
+      const placementChanges = await buildClientChangeDiff(trx, tenant, currentTicket, updateData);
+      await recordTicketUpdateActivity(trx, {
+        tenant,
+        ticketId: id,
+        before: currentTicket,
+        patch: updateData as Record<string, unknown>,
+        actor: { actorType: TICKET_ACTIVITY_ACTOR.USER, userId: user.user_id },
+        source: TICKET_ACTIVITY_SOURCE.UI,
+        // The entry's time is the stamp this update wrote, so it matches "Last Updated".
+        occurredAt: updatedTicket.updated_at ?? occurredAt,
+        extraChanges: placementChanges,
+      });
 
       // Keep the ticket row's denormalized close flag aligned with the selected status.
       if (updateData.status_id !== undefined && updateData.status_id !== currentTicket.status_id) {

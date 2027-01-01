@@ -519,7 +519,7 @@ const User = {
       if (!user?.hashed_password) {
         return false;
       }
-      return verifyPassword(password, user.hashed_password);
+      return await verifyPassword(password, user.hashed_password);
     } catch (error) {
       logger.error(`Error verifying password for user ${user_id}:`, error);
       throw error;

@@ -361,7 +361,9 @@ export const getRoles = withAuth(async (user, { tenant }): Promise<IRole[]> => {
  * (marked by `managed_by`, to be shown read-only) in tenants served for its capability. Never
  * feed this to a picker or an editable list.
  */
-export const getInspectableRoles = withAuth(async (_user, { tenant }): Promise<IRole[]> => {
+export const getInspectableRoles = withAuth(async (user, { tenant }): Promise<IRole[]> => {
+    // The full role list is for MSP screens; portal screens use their own reader.
+    if (!isMspPrincipalUserType(user.user_type)) return [];
     const { knex: db } = await createTenantKnex();
     const roles = await withTransaction(db, async (trx: Knex.Transaction) => {
         return await tenantScopedTable(trx, 'roles', tenant).select(...ROLE_LIST_COLUMNS);
@@ -553,7 +555,9 @@ export const removeRoleFromUser = withAuth(async (currentUser, { tenant }, userI
     }
 });
 
-export const getUserRoles = withAuth(async (_user, { tenant }, userId: string): Promise<IRole[]> => {
+export const getUserRoles = withAuth(async (user, { tenant }, userId: string): Promise<IRole[]> => {
+    // Client-portal callers may read only their own roles here.
+    if (!isMspPrincipalUserType(user.user_type) && userId !== user.user_id) return [];
     const { knex: db } = await createTenantKnex();
     return withTransaction(db, async (trx: Knex.Transaction) => {
         const scopedDb = tenantDb(trx, tenant);
@@ -569,12 +573,16 @@ export const getUserRoles = withAuth(async (_user, { tenant }, userId: string): 
 });
 
 export const getUserRolesBatch = withAuth(
-    async (_user, { tenant }, userIds: string[]): Promise<Record<string, IRole[]>> => {
+    async (user, { tenant }, userIds: string[]): Promise<Record<string, IRole[]>> => {
         if (userIds.length === 0) {
             return {};
         }
 
         const uniqueUserIds = Array.from(new Set(userIds));
+        // Client-portal callers may read only their own roles; other ids come back empty.
+        const readableUserIds = isMspPrincipalUserType(user.user_type)
+            ? uniqueUserIds
+            : uniqueUserIds.filter((userId) => userId === user.user_id);
         const { knex: db } = await createTenantKnex();
 
         return withTransaction(db, async (trx: Knex.Transaction) => {
@@ -583,7 +591,7 @@ export const getUserRolesBatch = withAuth(
             scopedDb.tenantJoin(query, 'roles', 'user_roles.role_id', 'roles.role_id');
 
             const rows = await query
-                .whereIn('user_roles.user_id', uniqueUserIds)
+                .whereIn('user_roles.user_id', readableUserIds)
                 .select<Array<IRole & { user_id: string }>>('roles.*', 'user_roles.user_id');
 
             const grouped: Record<string, IRole[]> = {};
@@ -738,7 +746,7 @@ export const getRolePermissions = withAuth(async (_user, { tenant }, roleId: str
                 })
                 .select('permissions.permission_id', 'permissions.resource', 'permissions.action', 'permissions.tenant', 'permissions.msp', 'permissions.client', 'permissions.description');
         });
-        return filterPermissionsByServedCapabilities(tenant, granted);
+        return await filterPermissionsByServedCapabilities(tenant, granted);
     } catch (error) {
         console.error('Error fetching role permissions:', error);
         throw error;
@@ -753,7 +761,7 @@ export const getPermissions = withAuth(async (_user, { tenant }): Promise<IPermi
                 .select('permission_id', 'resource', 'action', 'tenant', 'msp', 'client', 'description');
         });
         // The role editor never lists a capability the tenant is not served for.
-        return filterPermissionsByServedCapabilities(tenant, permissions);
+        return await filterPermissionsByServedCapabilities(tenant, permissions);
     } catch (error) {
         console.error('Error fetching permissions:', error);
         throw error;

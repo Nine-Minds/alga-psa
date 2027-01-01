@@ -996,6 +996,7 @@
       "noTasks": "Este proyecto no tiene tareas que pueda ver.",
       "assignment": "Asignación",
       "assignedTo": "Asignada a {{name}}",
+      "assignmentUnavailable": "Asignación no disponible",
       "assignedHidden": "Asignada (nombre oculto)",
       "assignConflict": "Esta tarea fue asignada o modificada por otra persona. Se ha recargado; inténtelo de nuevo si aún lo necesita.",
       "assignFailed": "No se pudo asignar esta tarea.",
@@ -1084,7 +1085,9 @@
         "capabilityUnavailable": "Esto no está disponible para su espacio de trabajo en este momento.",
         "notAvailable": "Este ticket ya no se comparte o ya no está disponible para usted.",
         "readOnly": "Este ticket es de solo lectura en este momento, por lo que no se puede realizar este cambio."
-      }
+      },
+      "sharingLocked": "Algunos campos no se pueden cambiar debido a la configuración de uso compartido de este espacio de trabajo.",
+      "sharingRefused": "Los cambios no se guardaron debido a la configuración de uso compartido de este espacio de trabajo."
     },
     "callout": {
       "title": "Hay tickets de clientes que le necesitan",
