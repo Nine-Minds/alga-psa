@@ -58,7 +58,7 @@
       "actionsMenuAria": "Otwórz akcje dla {{name}}"
     },
     "templateForm": {
-      "titleCreate": "Utwórz szablon ankiety",
+      "titleCreate": "Nowy szablon ankiety",
       "titleEdit": "Edytuj szablon ankiety",
       "ratingTypes": {
         "stars": "Gwiazdki",
@@ -144,7 +144,7 @@
       "actionsMenuAria": "Otwórz akcje dla wyzwalacza kierowanego na {{target}}"
     },
     "triggerForm": {
-      "titleCreate": "Utwórz wyzwalacz ankiety",
+      "titleCreate": "Nowy wyzwalacz ankiety",
       "titleEdit": "Edytuj wyzwalacz ankiety",
       "triggerTypes": {
         "ticket_closed": "Zgłoszenie zamknięte",

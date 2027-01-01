@@ -58,7 +58,7 @@
       "actionsMenuAria": "Ouvrir les actions pour {{name}}"
     },
     "templateForm": {
-      "titleCreate": "Créer un modèle d'enquête",
+      "titleCreate": "Nouveau modèle d’enquête",
       "titleEdit": "Modifier le modèle d'enquête",
       "ratingTypes": {
         "stars": "Étoiles",
@@ -144,7 +144,7 @@
       "actionsMenuAria": "Ouvrir les actions pour le déclencheur ciblant {{target}}"
     },
     "triggerForm": {
-      "titleCreate": "Créer un déclencheur d'enquête",
+      "titleCreate": "Nouveau déclencheur d’enquête",
       "titleEdit": "Modifier le déclencheur d'enquête",
       "triggerTypes": {
         "ticket_closed": "Ticket clôturé",

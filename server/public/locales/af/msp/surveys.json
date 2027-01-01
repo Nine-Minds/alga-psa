@@ -58,7 +58,7 @@
       "actionsMenuAria": "Maak die aksiekieslys vir {{name}} oop"
     },
     "templateForm": {
-      "titleCreate": "Skep opnamesjabloon",
+      "titleCreate": "Nuwe opnamesjabloon",
       "titleEdit": "Wysig opnamesjabloon",
       "ratingTypes": {
         "stars": "Sterre",
@@ -144,7 +144,7 @@
       "actionsMenuAria": "Maak die aksiekieslys oop vir die sneller wat aan “{{target}}” gekoppel is"
     },
     "triggerForm": {
-      "titleCreate": "Skep opnamesneller",
+      "titleCreate": "Nuwe opname-sneller",
       "titleEdit": "Wysig opnamesneller",
       "triggerTypes": {
         "ticket_closed": "Ondersteuningskaartjie gesluit",

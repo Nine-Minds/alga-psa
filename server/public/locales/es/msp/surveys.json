@@ -58,7 +58,7 @@
       "actionsMenuAria": "Abrir acciones para {{name}}"
     },
     "templateForm": {
-      "titleCreate": "Crear plantilla de encuesta",
+      "titleCreate": "Nueva plantilla de encuesta",
       "titleEdit": "Editar plantilla de encuesta",
       "ratingTypes": {
         "stars": "Estrellas",
@@ -144,7 +144,7 @@
       "actionsMenuAria": "Abrir acciones para el activador dirigido a {{target}}"
     },
     "triggerForm": {
-      "titleCreate": "Crear activador de encuesta",
+      "titleCreate": "Nuevo activador de encuesta",
       "titleEdit": "Editar activador de encuesta",
       "triggerTypes": {
         "ticket_closed": "Ticket cerrado",

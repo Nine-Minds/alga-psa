@@ -58,7 +58,7 @@
       "actionsMenuAria": "Open actions for {{name}}"
     },
     "templateForm": {
-      "titleCreate": "Create survey template",
+      "titleCreate": "New survey template",
       "titleEdit": "Edit survey template",
       "ratingTypes": {
         "stars": "Stars",
@@ -144,7 +144,7 @@
       "actionsMenuAria": "Open actions for trigger targeting {{target}}"
     },
     "triggerForm": {
-      "titleCreate": "Create survey trigger",
+      "titleCreate": "New survey trigger",
       "titleEdit": "Edit survey trigger",
       "triggerTypes": {
         "ticket_closed": "Ticket closed",

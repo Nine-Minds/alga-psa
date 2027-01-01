@@ -446,7 +446,7 @@ export function TemplateList({ templates, isLoading, onTemplatesChange, onRefres
                 defaultValue: 'Edit survey template',
               })
             : t('settings.templateForm.titleCreate', {
-                defaultValue: 'Create survey template',
+                defaultValue: 'New survey template',
               })
         }
         className="max-w-6xl"

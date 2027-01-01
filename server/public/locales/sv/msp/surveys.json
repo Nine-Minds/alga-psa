@@ -58,7 +58,7 @@
       "actionsMenuAria": "Öppna åtgärder för {{name}}"
     },
     "templateForm": {
-      "titleCreate": "Skapa enkätmall",
+      "titleCreate": "Ny enkätmall",
       "titleEdit": "Redigera enkätmall",
       "ratingTypes": {
         "stars": "Stjärnor",
@@ -144,7 +144,7 @@
       "actionsMenuAria": "Öppna åtgärder för utlösaren som gäller {{target}}"
     },
     "triggerForm": {
-      "titleCreate": "Skapa enkätutlösare",
+      "titleCreate": "Ny enkätutlösare",
       "titleEdit": "Redigera enkätutlösare",
       "triggerTypes": {
         "ticket_closed": "Ärende stängt",

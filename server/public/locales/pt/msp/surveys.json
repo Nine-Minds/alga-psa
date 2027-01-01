@@ -58,7 +58,7 @@
       "actionsMenuAria": "Ações abertas para {{name}}"
     },
     "templateForm": {
-      "titleCreate": "Criar modelo de pesquisa",
+      "titleCreate": "Novo modelo de pesquisa",
       "titleEdit": "Editar modelo de pesquisa",
       "ratingTypes": {
         "stars": "Estrelas",
@@ -144,7 +144,7 @@
       "actionsMenuAria": "Ações abertas para gatilho direcionado a {{target}}"
     },
     "triggerForm": {
-      "titleCreate": "Criar gatilho de pesquisa",
+      "titleCreate": "Novo gatilho de pesquisa",
       "titleEdit": "Editar gatilho de pesquisa",
       "triggerTypes": {
         "ticket_closed": "Ticket fechado",

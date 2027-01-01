@@ -58,7 +58,7 @@
       "actionsMenuAria": "Aktionen für {{name}} öffnen"
     },
     "templateForm": {
-      "titleCreate": "Umfragevorlage erstellen",
+      "titleCreate": "Neue Umfragevorlage",
       "titleEdit": "Umfragevorlage bearbeiten",
       "ratingTypes": {
         "stars": "Sterne",
@@ -144,7 +144,7 @@
       "actionsMenuAria": "Aktionen für den auf {{target}} gerichteten Auslöser öffnen"
     },
     "triggerForm": {
-      "titleCreate": "Umfrageauslöser erstellen",
+      "titleCreate": "Neuer Umfrageauslöser",
       "titleEdit": "Umfrageauslöser bearbeiten",
       "triggerTypes": {
         "ticket_closed": "Ticket geschlossen",

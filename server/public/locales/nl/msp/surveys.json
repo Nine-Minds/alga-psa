@@ -58,7 +58,7 @@
       "actionsMenuAria": "Acties openen voor {{name}}"
     },
     "templateForm": {
-      "titleCreate": "Enquêtesjabloon maken",
+      "titleCreate": "Nieuwe enquêtesjabloon",
       "titleEdit": "Enquêtesjabloon bewerken",
       "ratingTypes": {
         "stars": "Sterren",
@@ -144,7 +144,7 @@
       "actionsMenuAria": "Acties openen voor de trigger gericht op {{target}}"
     },
     "triggerForm": {
-      "titleCreate": "Enquêtetrigger maken",
+      "titleCreate": "Nieuwe enquêtetrigger",
       "titleEdit": "Enquêtetrigger bewerken",
       "triggerTypes": {
         "ticket_closed": "Ticket gesloten",

@@ -446,7 +446,7 @@ export function TriggerList({ templates, triggers, isLoading, onTriggersChange, 
                 defaultValue: 'Edit survey trigger',
               })
             : t('settings.triggerForm.titleCreate', {
-                defaultValue: 'Create survey trigger',
+                defaultValue: 'New survey trigger',
               })
         }
       >

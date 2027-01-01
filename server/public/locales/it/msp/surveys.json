@@ -58,7 +58,7 @@
       "actionsMenuAria": "Apri azioni per {{name}}"
     },
     "templateForm": {
-      "titleCreate": "Crea modello di sondaggio",
+      "titleCreate": "Nuovo modello di sondaggio",
       "titleEdit": "Modifica modello di sondaggio",
       "ratingTypes": {
         "stars": "Stelle",
@@ -144,7 +144,7 @@
       "actionsMenuAria": "Apri azioni per il trigger destinato a {{target}}"
     },
     "triggerForm": {
-      "titleCreate": "Crea trigger di sondaggio",
+      "titleCreate": "Nuovo trigger del sondaggio",
       "titleEdit": "Modifica trigger di sondaggio",
       "triggerTypes": {
         "ticket_closed": "Ticket chiuso",

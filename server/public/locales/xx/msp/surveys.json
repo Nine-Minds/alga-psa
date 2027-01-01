@@ -58,7 +58,7 @@
       "actionsMenuAria": "⟦Ȯƥḗƞ ȧƈŧīȯƞş ƒȯř {{name}}⟧"
     },
     "templateForm": {
-      "titleCreate": "⟦Ƈřḗȧŧḗ şŭřṽḗẏ ŧḗḿƥŀȧŧḗ⟧",
+      "titleCreate": "⟦Ƞḗẇ şŭřṽḗẏ ŧḗḿƥŀȧŧḗ⟧",
       "titleEdit": "⟦Ḗḓīŧ şŭřṽḗẏ ŧḗḿƥŀȧŧḗ⟧",
       "ratingTypes": {
         "stars": "⟦Şŧȧřş⟧",
@@ -144,7 +144,7 @@
       "actionsMenuAria": "⟦Ȯƥḗƞ ȧƈŧīȯƞş ƒȯř ŧřīɠɠḗř ŧȧřɠḗŧīƞɠ {{target}}⟧"
     },
     "triggerForm": {
-      "titleCreate": "⟦Ƈřḗȧŧḗ şŭřṽḗẏ ŧřīɠɠḗř⟧",
+      "titleCreate": "⟦Ƞḗẇ şŭřṽḗẏ ŧřīɠɠḗř⟧",
       "titleEdit": "⟦Ḗḓīŧ şŭřṽḗẏ ŧřīɠɠḗř⟧",
       "triggerTypes": {
         "ticket_closed": "⟦Ŧīƈķḗŧ ƈŀȯşḗḓ⟧",
