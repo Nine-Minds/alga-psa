@@ -48,8 +48,8 @@ vi.mock('@alga-psa/billing/actions/serviceActions', () => ({
   getServiceCatalogCostInfo: vi.fn(async () => ({
     canViewCost: false,
     items: {
-      first: { default_rate: 100, cost: null, cost_currency: null },
-      second: { default_rate: 125, cost: null, cost_currency: null },
+      first: { cost: null, cost_currency: null },
+      second: { cost: null, cost_currency: null },
     },
   })),
 }));
@@ -126,7 +126,7 @@ describe('catalog rate refresh after price book removal', () => {
   function PricingSubscriber() {
     const { rates } = useProductCatalogRates('USD', ['first', 'second']);
     return <output>
-      {rates.first?.currency_rate ?? rates.first?.default_rate ?? '—'} / {rates.second?.currency_rate ?? rates.second?.default_rate ?? '—'}
+      {rates.first?.currency_rate ?? '—'} / {rates.second?.currency_rate ?? '—'}
     </output>;
   }
 
@@ -140,9 +140,9 @@ describe('catalog rate refresh after price book removal', () => {
     expect(actions.postMessage).not.toHaveBeenCalled();
     expect(screen.getByText('150 / 200')).toBeDefined();
 
-    actions.rates.mockResolvedValue({ first: null, second: null });
+    actions.rates.mockResolvedValue({ first: 100, second: null });
     await act(async () => finishDiscard({ success: true, removedPrices: 2 }));
-    expect(screen.getByText('100 / 125')).toBeDefined();
+    expect(screen.getByText('100 / —')).toBeDefined();
     expect(actions.rates).toHaveBeenCalledTimes(2);
     expect(actions.postMessage).toHaveBeenCalledExactlyOnceWith({ tenant: 'tenant-a', serviceId: undefined });
     expect(toast.success).toHaveBeenCalledExactlyOnceWith('Draft discarded.');

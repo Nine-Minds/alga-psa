@@ -2181,6 +2181,8 @@
       "mixedFrequencyTitle": "Estimated total by billing frequency",
       "perFrequency": "{{amount}} {{period}}",
       "perMonthEquivalent": "about {{amount}} a month",
+      "loadingProductPrices": "Loading product prices…",
+      "productPricesUnavailable": "Product prices unavailable",
       "savedDraftValueMonthly": "Saved draft value: {{amount}} per month"
     },
     "finalChecklist": {
