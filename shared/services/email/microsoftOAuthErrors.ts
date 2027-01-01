@@ -5,6 +5,23 @@
  * body including `client_secret` — so it must never be logged directly.
  */
 
+import { MICROSOFT_EMAIL_CALLBACK_PATH } from './microsoftRedirectUris';
+
+/** Computes the stored expiry only when it is representable and still in the future. */
+export function getMicrosoftTokenExpiry(
+  expiresInSeconds: unknown,
+  nowMs: number,
+  bufferSeconds = 0,
+): Date | null {
+  if (typeof expiresInSeconds !== 'number' || !Number.isFinite(expiresInSeconds) ||
+      expiresInSeconds <= bufferSeconds) {
+    return null;
+  }
+
+  const expiresAt = new Date(nowMs + (expiresInSeconds - bufferSeconds) * 1000);
+  return expiresAt.getTime() > nowMs ? expiresAt : null;
+}
+
 export type MicrosoftOAuthFailureKind =
   | 'single_tenant_app' // AADSTS50194
   | 'app_not_in_directory' // AADSTS700016
@@ -49,12 +66,17 @@ export function classifyMicrosoftOAuthFailure(
 ): MicrosoftOAuthFailureKind | null {
   const code = extractAadstsCode(input);
   if (code) return CODE_TO_KIND[code];
-  // The authorize redirect reports a missing grant as a bare OAuth error.
-  const error = (input.error || '').toLowerCase();
-  if (error === 'consent_required') return 'admin_consent_required';
-  // `interaction_required` alone just means "the user must sign in again"; it is
-  // a consent failure only when the description says the grant needs approval.
-  if (error === 'interaction_required' && /admin|consent/i.test(input.errorDescription || '')) {
+  return classifyMicrosoftOAuthError(input.error, input.errorDescription);
+}
+
+function classifyMicrosoftOAuthError(
+  error: string | null | undefined,
+  description: string | null | undefined
+): MicrosoftOAuthFailureKind | null {
+  const code = error?.toLowerCase();
+  if (code === 'consent_required') return 'admin_consent_required';
+  // interaction_required can also mean the user just needs to sign in again.
+  if (code === 'interaction_required' && /admin|consent/i.test(description || '')) {
     return 'admin_consent_required';
   }
   return null;
@@ -150,10 +172,7 @@ export interface SafeMicrosoftOAuthFailure {
   message?: string;
 }
 
-/**
- * Reduce an axios (or any) token-endpoint failure to fields that are safe to
- * log and to classify. Never includes request config, headers or body.
- */
+/** Legacy extraction for existing consumers. Free-text fields can still contain provider data. */
 export function toSafeMicrosoftOAuthFailure(err: unknown): SafeMicrosoftOAuthFailure {
   const e = err as any;
   const data = e?.response?.data;
@@ -178,4 +197,176 @@ export function classifySafeMicrosoftOAuthFailure(f: SafeMicrosoftOAuthFailure):
     errorDescription: f.errorDescription,
     errorCodes: f.errorCodes,
   });
+}
+
+type MicrosoftOAuthOperation = 'authorize' | 'exchange' | 'refresh';
+type NormalizedFailureKind = MicrosoftOAuthFailureKind | 'refresh_grant_invalid' | 'transient';
+
+export interface MicrosoftOAuthSupportReference {
+  aadstsCode?: number;
+  traceId?: string;
+  correlationId?: string;
+}
+
+export interface NormalizedMicrosoftOAuthFailure {
+  code: string;
+  message: string;
+  kind?: NormalizedFailureKind;
+  status?: number;
+  support: MicrosoftOAuthSupportReference;
+}
+
+const CALENDAR_REFRESH_CODES = {
+  invalidGrant: 'microsoft_refresh_grant_invalid',
+  transient: 'microsoft_oauth_temporarily_unavailable',
+  fallback: 'microsoft_token_refresh_failed',
+};
+
+const REFRESH_GRANT_CODES = new Set([70008, 70043, 700082, 700084, 50173]);
+const GUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
+function asRecord(value: unknown): Record<string, unknown> | undefined {
+  return value && typeof value === 'object' && !Array.isArray(value)
+    ? value as Record<string, unknown>
+    : undefined;
+}
+
+function asAadstsCode(value: unknown): number | undefined {
+  if (typeof value === 'string' && /^[1-9][0-9]{2,6}$/.test(value)) value = Number(value);
+  return typeof value === 'number' && Number.isInteger(value) && value >= 100 && value <= 9_999_999
+    ? value
+    : undefined;
+}
+
+function asGuid(value: unknown): string | undefined {
+  return typeof value === 'string' && value.length === 36 && GUID.test(value)
+    ? value.toLowerCase()
+    : undefined;
+}
+
+/** Consumes the identity-platform payload at the boundary. Output is entirely allowlisted. */
+export function normalizeMicrosoftOAuthFailure(
+  operation: MicrosoftOAuthOperation,
+  payload: unknown,
+  options: { status?: unknown; network?: boolean } = {}
+): NormalizedMicrosoftOAuthFailure {
+  const body = asRecord(payload);
+  const description = typeof body?.error_description === 'string' && body.error_description.length <= 8192
+    ? body.error_description : '';
+  const structured = Array.isArray(body?.error_codes) ? body.error_codes.slice(0, 32) : [];
+  const described = Array.from(description.matchAll(/\bAADSTS([1-9][0-9]{2,6})\b/gi), match => match[1]);
+  const codes = [...structured, ...described].map(asAadstsCode);
+  const recognized = codes.find(code => code !== undefined && (
+    CODE_TO_KIND[code] || (operation === 'refresh' && REFRESH_GRANT_CODES.has(code))
+  ));
+  const aadstsCode = recognized ?? codes.find(code => code !== undefined);
+  const traceId = asGuid(body?.trace_id) ?? asGuid(/\bTrace ID:[ \t]*([^\s,;]+)/i.exec(description)?.[1]);
+  const correlationId = asGuid(body?.correlation_id) ?? asGuid(/\bCorrelation ID:[ \t]*([^\s,;]+)/i.exec(description)?.[1]);
+  const support: MicrosoftOAuthSupportReference = {
+    ...(aadstsCode !== undefined && { aadstsCode }),
+    ...(traceId && { traceId }),
+    ...(correlationId && { correlationId }),
+  };
+  const status = typeof options.status === 'number' && Number.isInteger(options.status) &&
+    options.status >= 100 && options.status <= 599 ? options.status : undefined;
+  const metadata = { support, ...(status !== undefined && { status }) };
+  const oauthCode = typeof body?.error === 'string' ? body.error.toLowerCase() : undefined;
+  const mappedKind = recognized !== undefined
+    ? CODE_TO_KIND[recognized]
+    : classifyMicrosoftOAuthError(oauthCode, description);
+
+  if (mappedKind) {
+    return {
+      ...metadata,
+      kind: mappedKind,
+      code: MICROSOFT_OAUTH_FAILURE_ERROR_CODES[mappedKind],
+      message: mappedKind === 'redirect_uri_mismatch' && operation !== 'refresh'
+        ? `Microsoft rejected the redirect URI. In your Microsoft app registration under Authentication > Web redirect URIs, register your Alga PSA base URL followed by ${MICROSOFT_EMAIL_CALLBACK_PATH}.`
+        : describeMicrosoftOAuthFailureForMailboxFlow(mappedKind),
+    };
+  }
+  const knownInvalidGrant = recognized !== undefined && REFRESH_GRANT_CODES.has(recognized);
+  if (!knownInvalidGrant && (options.network || status === 408 || status === 429 || (status !== undefined && status >= 500) ||
+      oauthCode === 'temporarily_unavailable' || oauthCode === 'server_error')) {
+    return {
+      ...metadata,
+      kind: 'transient',
+      code: CALENDAR_REFRESH_CODES.transient,
+      message: 'Microsoft could not complete the request. Try again in a few minutes.',
+    };
+  }
+  if (operation === 'refresh' && (knownInvalidGrant || oauthCode === 'invalid_grant')) {
+    return {
+      ...metadata,
+      kind: 'refresh_grant_invalid',
+      code: CALENDAR_REFRESH_CODES.invalidGrant,
+      message: 'Microsoft calendar authorization has expired or been revoked. Reconnect the Microsoft calendar in settings.',
+    };
+  }
+  if (operation === 'refresh') {
+    return {
+      ...metadata,
+      code: CALENDAR_REFRESH_CODES.fallback,
+      message: 'Microsoft could not refresh calendar authorization. Check the Microsoft app credentials and reconnect the calendar in settings.',
+    };
+  }
+  const authorizationCode = oauthCode === 'access_denied' ? 'access_denied' : 'microsoft_authorization_failed';
+  return {
+    ...metadata,
+    code: operation === 'exchange' ? 'token_exchange_failed' : authorizationCode,
+    message: 'Microsoft authorization failed. Start authorization again from the mailbox form.',
+  };
+}
+
+export function normalizeMicrosoftTokenRequestFailure(
+  operation: 'exchange' | 'refresh',
+  error: unknown
+): NormalizedMicrosoftOAuthFailure {
+  const response = asRecord(asRecord(error)?.response);
+  return normalizeMicrosoftOAuthFailure(operation, response?.data, {
+    status: response?.status,
+    network: !response,
+  });
+}
+
+export function withMicrosoftOAuthSupportReference(failure: NormalizedMicrosoftOAuthFailure): string {
+  const { aadstsCode, traceId, correlationId } = failure.support;
+  const reference = [
+    aadstsCode && `AADSTS${aadstsCode}`,
+    traceId && `Trace ID: ${traceId}`,
+    correlationId && `Correlation ID: ${correlationId}`,
+  ].filter(Boolean).join(', ');
+  return reference ? `${failure.message} (Microsoft reference: ${reference})` : failure.message;
+}
+
+export function isMicrosoftCalendarRefreshMessage(message: string): boolean {
+  return isMappedMicrosoftOAuthMessage(message) ||
+    Object.values(CALENDAR_REFRESH_CODES).some(code => message.startsWith(`${code}: `));
+}
+
+export const MICROSOFT_CALENDAR_CATEGORY_CONSENT_WARNING =
+  'Outlook calendar categories are unavailable. Reconnect this Microsoft calendar and grant MailboxSettings.ReadWrite permission to show the owning Alga calendar as a category. Event notes will still show the calendar name.';
+
+export function getMicrosoftCalendarCategoryConsentWarning(message?: string | null): string | undefined {
+  if (message?.endsWith(MICROSOFT_CALENDAR_CATEGORY_CONSENT_WARNING)) {
+    return MICROSOFT_CALENDAR_CATEGORY_CONSENT_WARNING;
+  }
+}
+
+/** Safe to pass through calendar wrappers and persist or log at their call sites. */
+export class MicrosoftCalendarRefreshError extends Error {
+  readonly code: string;
+  readonly status?: number;
+  readonly microsoftOAuthFailureKind?: NormalizedFailureKind;
+
+  constructor(readonly microsoftOAuthFailure: NormalizedMicrosoftOAuthFailure, hasCategoryConsentWarning = false) {
+    const message = `${microsoftOAuthFailure.code}: ${withMicrosoftOAuthSupportReference(microsoftOAuthFailure)}`;
+    // Provider status has one text field. Keep the independent warning as a
+    // fixed suffix so a fresh adapter can restore it on successful recovery.
+    super(hasCategoryConsentWarning ? `${message}\n${MICROSOFT_CALENDAR_CATEGORY_CONSENT_WARNING}` : message);
+    this.name = 'MicrosoftCalendarRefreshError';
+    this.code = microsoftOAuthFailure.code;
+    this.status = microsoftOAuthFailure.status;
+    this.microsoftOAuthFailureKind = microsoftOAuthFailure.kind;
+  }
 }

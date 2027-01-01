@@ -49,7 +49,8 @@
       "submitted": "Soumise",
       "status": "Statut",
       "details": "Détails",
-      "ticket": "Ticket"
+      "ticket": "Ticket",
+      "lastUpdated": "Dernière mise à jour"
     },
     "view": "Voir",
     "unknownDate": "Inconnue",
@@ -59,7 +60,8 @@
       "failed": "Échouée",
       "cancelled": "Annulée"
     },
-    "noTicket": "Pas de ticket"
+    "noTicket": "Pas de ticket",
+    "unknownTicketStatus": "Statut indisponible"
   },
   "submissionDetail": {
     "statusSection": "Statut",
@@ -79,7 +81,16 @@
       "service_request_submission_cancelled": "Demande annulée"
     },
     "unnamedAttachment": "Pièce jointe",
-    "lookupUnavailable": "(n'est plus disponible)"
+    "lookupUnavailable": "(n'est plus disponible)",
+    "requester": "Demande de {{name}}",
+    "lastUpdated": "Dernière mise à jour le {{date}}",
+    "conversationTitle": "Conversation",
+    "conversationEmpty": "Aucune mise à jour pour le moment.",
+    "conversationUnavailable": "La conversation de cette demande est indisponible.",
+    "replyEmpty": "Saisissez une réponse.",
+    "replyFailed": "Impossible de publier votre réponse.",
+    "refreshFailed": "Impossible d’actualiser la conversation.",
+    "conversationAttachments": "Pièces jointes de la conversation"
   },
   "recent": {
     "title": "Vos demandes récentes",

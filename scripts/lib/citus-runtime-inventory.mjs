@@ -13,6 +13,7 @@ export const citusRuntimeFiles = Object.freeze([
   'server/src/test/integration/quoteLineImages.integration.test.ts',
   'server/src/test/integration/emailOAuthGrants.citus.integration.test.ts',
   'server/src/test/integration/serviceRequestSearchProjection.citus.integration.test.ts',
+  'server/src/test/integration/serviceRequestLatestReply.citus.integration.test.ts',
   'server/src/test/integration/ampMigrationLedger.integration.test.ts',
   'server/src/test/integration/migrationPreflightResolution.integration.test.ts',
   'server/src/test/integration/migrationPlannerReconciliation.integration.test.ts',
@@ -42,4 +43,5 @@ export const citusRuntimeFiles = Object.freeze([
   'server/migrations/__tests__/salesbuildrIntegrationsMigration.integration.test.ts',
   'server/migrations/__tests__/stripeCatalogAccountBackfill.integration.test.ts',
   'server/migrations/__tests__/timeSheetUniquenessMigrationDistribution.integration.test.ts',
+  'server/migrations/__tests__/paymentCustomerLinkUnique.integration.test.ts',
 ]);
