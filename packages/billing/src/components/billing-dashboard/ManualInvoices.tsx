@@ -51,6 +51,7 @@ import type { JSX } from 'react';
 import { v4 as uuidv4, v5 as uuidv5 } from 'uuid';
 import { PlusIcon } from 'lucide-react';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import { formatCurrencyFromMinorUnits } from '@alga-psa/core';
 import { useQuickAddClient } from '@alga-psa/ui/context';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -1967,9 +1968,6 @@ const ManualInvoicesContent: React.FC<ManualInvoicesProps> = ({
                           label={t('manualInvoices.creditExpiration.label', {
                             defaultValue: 'Credit expiration date',
                           })}
-                          placeholder={t('manualInvoices.creditExpiration.label', {
-                            defaultValue: 'Credit expiration date',
-                          })}
                           clearable
                           className="w-full max-w-xs"
                           value={dateFromString(expirationDate)}
@@ -2098,7 +2096,9 @@ const ManualInvoicesContent: React.FC<ManualInvoicesProps> = ({
                         value={textToNumber(partialUnits)}
                         onChange={(value) => setPartialUnits(numberToText(value))}
                       />
-                      <Input id="partial-period-effective-date" label={t('manualInvoices.partialPeriod.effectiveDate', { defaultValue: 'Effective date' })} type="date" value={partialEffectiveDate} onChange={(event) => setPartialEffectiveDate(event.target.value)} required />
+                      <FormField label={t('manualInvoices.partialPeriod.effectiveDate', { defaultValue: 'Effective date' })} required>
+                        <DatePicker id="partial-period-effective-date" clearable value={dateFromString(partialEffectiveDate)} onChange={(date) => setPartialEffectiveDate(dateToString(date))} />
+                      </FormField>
                     </div>
                     {partialPeriodSource && <div className="space-y-fact"><p className="text-xs text-muted-foreground">{partialPeriodSource.description}: {partialPeriodSource.service_period_start} – {partialPeriodSource.service_period_end} · {t('manualInvoices.partialPeriod.sourceRate', { defaultValue: 'Rate {{rate}}', rate: formatCurrencyFromMinorUnits(Number(partialPeriodSource.unit_price), locale, currencyCode) })} · {partialEffectiveDate && partialPeriodPreview !== null ? t('manualInvoices.partialPeriod.calculationPreview', { units: partialUnits, unitPrice: formatCurrencyFromMinorUnits(Math.abs(partialPeriodCalculation?.unitPrice ?? 0), locale, currencyCode), total: formatCurrencyFromMinorUnits(partialPeriodPreview ?? 0, locale, currencyCode), rate: formatCurrencyFromMinorUnits(Math.abs(Number(partialPeriodSource.unit_price)), locale, currencyCode), coveredDays: partialPeriodCalculation?.coveredDays ?? 0, fullPeriodDays: partialPeriodCalculation?.fullPeriodDays ?? 0, defaultValue: '{{units}} × {{unitPrice}} = {{total}} ({{rate}} × {{coveredDays}}/{{fullPeriodDays}}, rounded per unit)' }) : ''}</p>{partialPeriodSource.contract_line_id && partialPeriodSource.client_contract_id && <a className="text-xs text-primary-600 underline" href={`/msp/billing?tab=client-contracts&clientContractId=${encodeURIComponent(partialPeriodSource.client_contract_id)}&contractView=lines&contractLineId=${encodeURIComponent(partialPeriodSource.contract_line_id)}`}>{t('manualInvoices.partialPeriod.permanentChangeNudge', { defaultValue: 'Is this a permanent change? Record it on the contract instead.' })}</a>}</div>}
                     <Input
