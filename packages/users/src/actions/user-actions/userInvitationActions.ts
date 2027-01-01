@@ -191,15 +191,14 @@ export const sendUserInvitation = withAuth(async (
     // ONE transaction under the per-tenant seat lock, so concurrent sends cannot
     // each see a free seat. It commits BEFORE the outbound email: the lock must
     // never be held across a network call. If the send then fails, the
-    // reservation is released by deleting the invitation we created.
+    // reservation is released for the exact token this send issued.
     type SendRejection = { success: false; error?: string; errorCode: UserInvitationErrorCode };
-    type Reservation = { rejected: SendRejection } | { invitationId?: string; token: string; created: boolean };
+    type Reservation = { rejected: SendRejection } | { invitationId: string; token: string };
     const reservation: Reservation = await knex.transaction(async (trx): Promise<Reservation> => {
       // Lock before counting reserved seats: the count is part of the decision.
       await lockInternalUserSeats(trx, tenant);
       // A seat technician's invitation holds a seat of its arrangement, not one of the MSP's. This
       // flow would count it against the MSP limit and give it a role, so the seat flow keeps it.
-      // The same read tells whether this send creates the invitation or refreshes a pending one.
       await assertMspRoleGrantsWithinActorPermissions(user.user_id, tenant, trx, [role.role_id]);
       const pending = await findPendingInvitation(trx, tenant, normalizedEmail);
       if (pending?.seatInvitation) {
@@ -224,7 +223,7 @@ export const sendUserInvitation = withAuth(async (
         validityDays,
         user
       );
-      if (!invitationResult.success) {
+      if (!invitationResult.success || !invitationResult.invitationId || !invitationResult.token) {
         throw new UserInvitationError(
           invitationResult.error || 'Team invitation could not be created. Please try again.',
           'INVITATION_FAILED'
@@ -232,8 +231,7 @@ export const sendUserInvitation = withAuth(async (
       }
       return {
         invitationId: invitationResult.invitationId,
-        token: invitationResult.token || '',
-        created: !pending,
+        token: invitationResult.token,
       };
     }).catch((error) => {
       console.error('Team invitation transaction failed:', error);
@@ -271,12 +269,14 @@ export const sendUserInvitation = withAuth(async (
       });
     } catch (error) {
       console.error('Team invitation delivery failed:', error);
-      if (reservation.created && reservation.invitationId) {
-        // Release the seat reservation made for an invitation nobody received.
+      try {
+        // A resend already invalidated the old token. Release this reservation
+        // only if its token is still current and has not been used.
         await tenantDb(knex, tenant).table('user_invitations')
           .where({ invitation_id: reservation.invitationId, token: reservation.token, used_at: null })
-          .delete()
-          .catch((cleanupError: unknown) => console.error('Failed to release team invitation reservation:', cleanupError));
+          .delete();
+      } catch (cleanupError) {
+        console.error('Failed to release team invitation reservation:', cleanupError);
       }
       const normalized = normalizeSendUserInvitationError(error);
       return { success: false, error: normalized.message, errorCode: normalized.errorCode };

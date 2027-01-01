@@ -342,22 +342,44 @@ export function registerCoManagedProvisioningTests({ getDb, prepare, delivery, a
       expect(await customer.table('user_invitations')).toEqual(pendingBefore);
       expect(delivery.send).not.toHaveBeenCalled();
       delete process.env.FORCE_CAPABILITIES;
+      const failure = { success: false, errorCode: 'INVITATION_FAILED' };
+      const failedAddress = `failed-${randomUUID()}@example.test`;
+      delivery.send.mockRejectedValueOnce(new Error('test transport unavailable'));
+      expect(await invite(failedAddress)).toMatchObject(failure);
+      expect(await customer.table('user_invitations').where('email_normalized', failedAddress)).toHaveLength(0);
+      expect(await countCoManagedCommittedSeats(db, actor.tenant)).toBe(1);
+
       const attempts = await Promise.all([invite(`next-${randomUUID()}@example.test`), invite(`excess-${randomUUID()}@example.test`)]);
       const next = attempts.find(result => result.success)!;
       expect(attempts.filter(result => result.success)).toHaveLength(1);
       expect(attempts.find(result => !result.success)).toMatchObject({ errorCode: 'CO_MANAGED_SEAT_LIMIT' });
+      expect(await countCoManagedCommittedSeats(db, actor.tenant)).toBe(2);
       const pending = await customer.table('user_invitations').where('invitation_id', next.invitationId).first();
-      const refresh = () => invite(` ${pending.email.toUpperCase()} `);
+      delivery.send.mockClear();
       delivery.send.mockRejectedValueOnce(new Error('test transport unavailable'));
-      expect(await refresh()).toMatchObject({ success: false });
-      const afterFailure = await customer.table('user_invitations').where('invitation_id', next.invitationId).first();
-      expect(afterFailure.token).not.toBe(pending.token);
-      expect(afterFailure.used_at).toBeNull();
-      expect(await refresh()).toMatchObject({ success: true, invitationId: next.invitationId });
-      const refreshed = await customer.table('user_invitations').where('invitation_id', next.invitationId).first();
-      expect(refreshed.token).not.toBe(afterFailure.token);
-      expect((await completeUserInvitationSetup(pending.token, 'ValidPassword!2026')).success).toBe(false);
-      expect((await completeUserInvitationSetup(refreshed.token, 'ValidPassword!2026')).success).toBe(true);
+      expect(await invite(` \t${pending.email.toUpperCase()}\u00a0 `)).toMatchObject(failure);
+      expect(delivery.send).toHaveBeenCalledOnce();
+      expect(delivery.send.mock.calls[0][0].email).toBe(pending.email);
+      const failedToken = new URL(delivery.send.mock.calls[0][0].inviteLink).searchParams.get('token')!;
+      expect(Boolean(failedToken && failedToken !== pending.token)).toBe(true);
+
+      expect(await countCoManagedCommittedSeats(db, actor.tenant)).toBe(1);
+      expect(await customer.table('user_invitations').where('invitation_id', next.invitationId)).toHaveLength(0);
+      for (const token of [pending.token, failedToken]) {
+        expect(await completeUserInvitationSetup(token, 'ValidPassword!2026')).toMatchObject({
+          success: false, errorCode: 'INVALID_OR_EXPIRED_TOKEN',
+        });
+      }
+
+      const replacementAddress = `replacement-${randomUUID()}@example.test`;
+      const replacement = await invite(replacementAddress);
+      expect(replacement).toMatchObject({ success: true, invitationId: expect.any(String) });
+      expect(await countCoManagedCommittedSeats(db, actor.tenant)).toBe(2);
+      const issued = await customer.table('user_invitations').where('invitation_id', replacement.invitationId).first();
+      const accepted = await completeUserInvitationSetup(issued.token, 'ValidPassword!2026');
+      expect(accepted).toMatchObject({ success: true, username: replacementAddress });
+      expect(await customer.table('user_roles').where('user_id', accepted.userId).pluck('role_id'))
+        .toEqual([invitation.role_id]);
       expect(await customer.table('users').where({ user_type: 'internal', is_inactive: false })).toHaveLength(2);
       expect(appliance.check).not.toHaveBeenCalled();
       expect(rolloutFlag).not.toHaveBeenCalled();

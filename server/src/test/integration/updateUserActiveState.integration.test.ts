@@ -40,6 +40,7 @@ vi.mock('@alga-psa/storage', () => ({ uploadEntityImage: vi.fn(), deleteEntityIm
 vi.mock('@alga-psa/event-bus/publishers', () => ({ publishWorkflowEvent: vi.fn(), publishEvent: vi.fn(async () => undefined), publishNonCatalogWorkflowEvent: vi.fn(async () => undefined), publishStoredWorkflowEvent: vi.fn(async () => undefined), publishBuiltWorkflowPayload: vi.fn(async () => undefined), publishNonCatalogEventByName: vi.fn(async () => undefined), publishUnregisteredEventType: vi.fn(async () => undefined) }));
 
 import { createSystemContext, runAsSystem, runWithTenant } from '@alga-psa/db';
+import { sendTeamInvitationEmail } from '@alga-psa/email';
 import { updateUser as updateUserAction } from '@alga-psa/users/actions/user-actions/userActions';
 import { completeUserInvitationSetup, sendUserInvitation } from '@alga-psa/users/actions/user-actions/userInvitationActions';
 import { UserInvitationService } from '../../../../packages/users/src/services/UserInvitationService';
@@ -159,6 +160,45 @@ it.each(['resend', 'direct acceptance'])('canonicalizes a historical padded invi
     used_at: expect.any(Date),
     invited_user_id: accepted.userId,
   });
+});
+
+it.each(['refreshed', 'completed'])('preserves a %s invitation when earlier delivery failure arrives', async (outcome) => {
+  await seedUser(false);
+  await setSeatLimit(2);
+  const roleId = randomUUID();
+  await db('roles').insert({ tenant: context.tenant, role_id: roleId, role_name: 'Technician', msp: true });
+  const params = { email: 'member@example.test', firstName: 'Team', lastName: 'Member', roleId };
+  const send = () => runWithTenant(context.tenant, () => sendUserInvitation(params));
+  const rows = () => db('user_invitations').where({ tenant: context.tenant, email_normalized: params.email });
+  const initial = await send();
+  expect(initial).toMatchObject({ success: true, invitationId: expect.any(String) });
+
+  // Let a newer operation commit while delivery of the refreshed token is in flight.
+  let settleDelivery!: () => void;
+  const deliveryPending = new Promise<void>(resolve => { settleDelivery = resolve; });
+  vi.mocked(sendTeamInvitationEmail).mockImplementationOnce(async () => {
+    await deliveryPending;
+    throw new Error('test transport unavailable');
+  });
+  const failure = send();
+  try {
+    await vi.waitFor(() => expect(sendTeamInvitationEmail).toHaveBeenCalledTimes(2));
+    const inFlight = await rows().first();
+    if (outcome === 'refreshed') {
+      await expect(send()).resolves.toMatchObject({ success: true, invitationId: initial.invitationId });
+      expect(Boolean((await rows().first()).token !== inFlight.token)).toBe(true);
+    } else {
+      await expect(completeUserInvitationSetup(inFlight.token, 'Zq7!quartzFern')).resolves.toMatchObject({ success: true });
+      expect((await rows().first()).used_at).toBeInstanceOf(Date);
+    }
+    const committed = await rows().first('invitation_id', 'token', 'used_at', 'invited_user_id');
+    settleDelivery();
+    await expect(failure).resolves.toMatchObject({ success: false, errorCode: 'INVITATION_FAILED' });
+    expect(await rows().first('invitation_id', 'token', 'used_at', 'invited_user_id')).toEqual(committed);
+  } finally {
+    settleDelivery();
+    await failure;
+  }
 });
 
 async function seedOtherActiveInternalUser(): Promise<void> {
