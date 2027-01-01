@@ -14,8 +14,8 @@ import {
 import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
 import { v4 as uuidv4 } from 'uuid';
-import { permissionError } from '@alga-psa/ui/lib/errorHandling';
-import type { ActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
+import { actionError, permissionError } from '@alga-psa/ui/lib/errorHandling';
+import type { ActionMessageError, ActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import type {
   BillingCycleType,
   IRecurringServicePeriodGovernanceRequirement,
@@ -26,7 +26,13 @@ import type {
 } from '@alga-psa/types';
 import { ensureUtcMidnightIsoDate } from '../lib/billing/billingCycleAnchors';
 import { lockTenantBilling } from '../lib/billing/billingMutationLock';
+import { probeRecurringBillableActivity } from '../lib/billing/recurringBillableActivityProbe';
 import { normalizeCadenceBillingCycle } from '../lib/cadenceVocabulary';
+import { evaluateRecurringServicePeriodMutationPermission } from '@alga-psa/shared/billingClients/recurringServicePeriodMutations';
+import {
+  restoreSkippedRecurringServicePeriod,
+  skipOrDeferRecurringServicePeriod,
+} from '@alga-psa/shared/billingClients/skipOrDeferRecurringServicePeriod';
 import {
   getRecurringServicePeriodDisplayState,
 } from '@alga-psa/shared/billingClients/recurringServicePeriodDisplayState';
@@ -47,6 +53,7 @@ import { backfillRecurringServicePeriods } from '@shared/billingClients/backfill
 import { materializeClientCadenceServicePeriods } from '@shared/billingClients/materializeClientCadenceServicePeriods';
 import { materializeContractCadenceServicePeriods } from '@shared/billingClients/materializeContractCadenceServicePeriods';
 import {
+  getTenantLocalToday,
   repairAllClientCadenceServicePeriodsForTenant,
   type RepairAllClientCadenceServicePeriodsSummary,
 } from '@alga-psa/shared/billingClients';
@@ -167,8 +174,22 @@ export interface RecurringServicePeriodManagementView {
   contractLineId: string | null;
   contractLineName: string | null;
   status: 'ready' | 'repair_required';
+  /** Whether the caller has `billing.recurring_service_periods:manage_future` (present on ready views). */
+  canManageFuture?: boolean;
+  /** Tenant's current local calendar date (`YYYY-MM-DD`, present on ready views) for ended-period checks. */
+  tenantToday?: ISO8601String;
   summary: RecurringServicePeriodManagementSummary;
   rows: RecurringServicePeriodManagementRow[];
+}
+
+export interface SkipRecurringServicePeriodResult {
+  supersededRecord: IRecurringServicePeriodRecord;
+  skippedRecord: IRecurringServicePeriodRecord;
+}
+
+export interface RestoreRecurringServicePeriodResult {
+  supersededRecord: IRecurringServicePeriodRecord;
+  restoredRecord: IRecurringServicePeriodRecord;
 }
 
 export interface RepairRecurringServicePeriodMaterializationResult {
@@ -867,7 +888,7 @@ function previewRecurringServicePeriodInvoiceLinkageRepairResult(
 
 async function requireRecurringServicePeriodPermission(
   user: unknown,
-  action: 'view' | 'regenerate' | 'correct_history',
+  action: 'view' | 'manage_future' | 'regenerate' | 'correct_history',
   message: string,
 ): Promise<ActionPermissionError | null> {
   if (!await hasPermission(user as any, RECURRING_SERVICE_PERIOD_PERMISSION_RESOURCE, action)) {
@@ -973,6 +994,14 @@ export const getRecurringServicePeriodManagementView = withAuth(async (
       } satisfies RecurringServicePeriodManagementRow;
     });
 
+    const canManageFuture = await hasPermission(
+      user as any,
+      RECURRING_SERVICE_PERIOD_PERMISSION_RESOURCE,
+      'manage_future',
+      trx,
+    );
+    const tenantToday = await getTenantLocalToday(trx, tenant);
+
     return {
       scheduleKey: normalizedScheduleKey,
       obligationId: firstRow.obligation_id,
@@ -986,6 +1015,8 @@ export const getRecurringServicePeriodManagementView = withAuth(async (
       contractLineId: context.contract_line_id,
       contractLineName: context.contract_line_name,
       status: 'ready',
+      canManageFuture,
+      tenantToday,
       summary: buildManagementSummary(rows),
       rows,
     } satisfies RecurringServicePeriodManagementView;
@@ -1147,6 +1178,283 @@ export const previewRecurringServicePeriodInvoiceLinkageRepair = withAuth(async 
   }
 
   return previewRecurringServicePeriodInvoiceLinkageRepairResult(input);
+});
+
+export const skipRecurringServicePeriod = withAuth(async (
+  user,
+  { tenant },
+  recordId: string,
+  note?: string,
+): Promise<SkipRecurringServicePeriodResult | ActionMessageError | ActionPermissionError> => {
+  const denied = await requireRecurringServicePeriodPermission(
+    user,
+    'manage_future',
+    'Permission denied: Cannot manage recurring service periods',
+  );
+  if (denied) {
+    return denied;
+  }
+
+  const normalizedRecordId = typeof recordId === 'string' ? recordId.trim() : '';
+  if (!normalizedRecordId) {
+    return actionError('A service period record ID is required to skip a period.');
+  }
+
+  const { knex } = await createTenantKnex();
+  return withTransaction(knex, async (trx: any) => {
+    await lockTenantBilling(trx, tenant);
+
+    const row = await tenantDb(trx, tenant)
+      .table('recurring_service_periods')
+      .where({ record_id: normalizedRecordId })
+      .first([
+        'record_id',
+        'tenant',
+        'schedule_key',
+        'period_key',
+        'revision',
+        'obligation_id',
+        'charge_family',
+        'cadence_owner',
+        'due_position',
+        'lifecycle_state',
+        'service_period_start',
+        'service_period_end',
+        'invoice_window_start',
+        'invoice_window_end',
+        'activity_window_start',
+        'activity_window_end',
+        'timing_metadata',
+        'provenance_kind',
+        'source_rule_version',
+        'reason_code',
+        'source_run_key',
+        'supersedes_record_id',
+        'invoice_id',
+        'invoice_charge_id',
+        'invoice_charge_detail_id',
+        'invoice_linked_at',
+        'created_at',
+        'updated_at',
+      ]) as DbRecordRow | undefined;
+
+    if (!row) {
+      return actionError('Recurring service period not found.');
+    }
+
+    const record = mapRecurringServicePeriodRowToRecord(row);
+    const permission = evaluateRecurringServicePeriodMutationPermission(record, 'skip');
+    if (!permission.allowed) {
+      return actionError(permission.reason);
+    }
+    if (record.lifecycleState === 'skipped') {
+      return actionError('This service period is already skipped.');
+    }
+
+    const chargeFamily = record.sourceObligation.chargeFamily;
+    if (chargeFamily !== 'hourly' && chargeFamily !== 'usage') {
+      return actionError(
+        'Only hourly and usage-based service periods can be skipped as empty.',
+        'msp/invoicing:automaticInvoices.skip.errors.unsupportedChargeFamily',
+      );
+    }
+
+    const activityStart = (record.activityWindow?.start ?? record.servicePeriod.start) as ISO8601String;
+    const activityEndExclusive = (record.activityWindow?.end ?? record.servicePeriod.end) as ISO8601String;
+    const tenantToday = await getTenantLocalToday(trx, tenant);
+    if (compareIsoDateOnly(activityEndExclusive, tenantToday) > 0) {
+      return actionError(
+        'This service period has not ended yet and cannot be skipped until after the period ends.',
+        'msp/invoicing:automaticInvoices.skip.errors.periodNotEnded',
+      );
+    }
+
+    const context = await loadObligationContext({
+      trx,
+      tenant,
+      obligationId: record.sourceObligation.obligationId,
+    });
+    if (!context.client_id) {
+      return actionError(
+        'The client for this service period could not be resolved, so billable activity cannot be verified.',
+        'msp/invoicing:automaticInvoices.skip.errors.clientUnresolved',
+      );
+    }
+
+    const probeResult = await probeRecurringBillableActivity(
+      trx,
+      tenant,
+      [
+        {
+          targetKey: record.recordId,
+          clientId: context.client_id,
+          contractLineId: record.sourceObligation.obligationId,
+          probeHourly: true,
+          probeUsage: true,
+          servicePeriodStart: activityStart,
+          servicePeriodEndExclusive: activityEndExclusive,
+        },
+      ],
+      { checkUnapprovedHourlyTime: true },
+    );
+    const outcome = probeResult.get(record.recordId);
+    if (outcome === 'billable_activity') {
+      return actionError(
+        'This service period now has approved billable activity and cannot be skipped. Refresh and review the period before invoicing.',
+        'msp/invoicing:automaticInvoices.skip.errors.hasBillableActivity',
+      );
+    }
+    if (outcome === 'unapproved_billable_time') {
+      return actionError(
+        'This service period has unapproved billable time and cannot be skipped. Approve or review the pending time entries first.',
+        'msp/invoicing:automaticInvoices.skip.errors.hasUnapprovedBillableTime',
+      );
+    }
+    if (outcome === 'usage_records_missing') {
+      return actionError(
+        'This usage service period has unreported services and cannot be skipped as empty. Record usage (or an explicit zero-usage entry) for this period instead.',
+        'msp/invoicing:automaticInvoices.skip.errors.usageRecordsMissing',
+      );
+    }
+    if (outcome === 'attribution_excluded') {
+      return actionError(
+        'This usage service period has unassigned usage shared across multiple contract lines and cannot be skipped. Resolve contract-line attribution for those usage records instead.',
+        'msp/invoicing:automaticInvoices.skip.errors.usageAttributionExcluded',
+      );
+    }
+    if (outcome === 'already_invoiced') {
+      return actionError(
+        'This usage service period already has invoiced usage records and cannot be skipped. Refresh and review the period.',
+        'msp/invoicing:automaticInvoices.skip.errors.usageAlreadyInvoiced',
+      );
+    }
+    if (outcome !== 'no_billable_activity') {
+      return actionError(
+        'Billable activity for this service period could not be verified, so it cannot be skipped. Refresh and try again.',
+        'msp/invoicing:automaticInvoices.skip.errors.failed',
+      );
+    }
+
+    const editedAt = new Date().toISOString();
+    const { supersededRecord, editedRecord } = skipOrDeferRecurringServicePeriod({
+      record,
+      operation: 'skip',
+      editedAt,
+      sourceRuleVersion: record.provenance.sourceRuleVersion,
+      sourceRunKey: `operator-skip:${record.recordId}:${editedAt}`,
+      recordIdFactory: recurringServicePeriodRecordIdFactory,
+    });
+
+    const trimmedNote = typeof note === 'string' ? note.trim() : '';
+    const skippedRecord: IRecurringServicePeriodRecord = trimmedNote
+      ? {
+          ...editedRecord,
+          timingMetadata: {
+            ...(editedRecord.timingMetadata ?? {}),
+            skipNote: trimmedNote,
+          },
+        }
+      : editedRecord;
+
+    await persistRecurringServicePeriodRepair(trx, {
+      tenant,
+      recordsToSupersede: [supersededRecord],
+      recordsToInsert: [skippedRecord],
+    });
+
+    return {
+      supersededRecord,
+      skippedRecord,
+    };
+  });
+});
+
+export const restoreRecurringServicePeriod = withAuth(async (
+  user,
+  { tenant },
+  recordId: string,
+): Promise<RestoreRecurringServicePeriodResult | ActionMessageError | ActionPermissionError> => {
+  const denied = await requireRecurringServicePeriodPermission(
+    user,
+    'manage_future',
+    'Permission denied: Cannot manage recurring service periods',
+  );
+  if (denied) {
+    return denied;
+  }
+
+  const normalizedRecordId = typeof recordId === 'string' ? recordId.trim() : '';
+  if (!normalizedRecordId) {
+    return actionError('A service period record ID is required to restore a period.');
+  }
+
+  const { knex } = await createTenantKnex();
+  return withTransaction(knex, async (trx: any) => {
+    await lockTenantBilling(trx, tenant);
+
+    const row = await tenantDb(trx, tenant)
+      .table('recurring_service_periods')
+      .where({ record_id: normalizedRecordId })
+      .first([
+        'record_id',
+        'tenant',
+        'schedule_key',
+        'period_key',
+        'revision',
+        'obligation_id',
+        'charge_family',
+        'cadence_owner',
+        'due_position',
+        'lifecycle_state',
+        'service_period_start',
+        'service_period_end',
+        'invoice_window_start',
+        'invoice_window_end',
+        'activity_window_start',
+        'activity_window_end',
+        'timing_metadata',
+        'provenance_kind',
+        'source_rule_version',
+        'reason_code',
+        'source_run_key',
+        'supersedes_record_id',
+        'invoice_id',
+        'invoice_charge_id',
+        'invoice_charge_detail_id',
+        'invoice_linked_at',
+        'created_at',
+        'updated_at',
+      ]) as DbRecordRow | undefined;
+
+    if (!row) {
+      return actionError('Recurring service period not found.');
+    }
+
+    const record = mapRecurringServicePeriodRowToRecord(row);
+    if (record.lifecycleState !== 'skipped') {
+      return actionError('Only skipped service periods can be restored.');
+    }
+
+    const restoredAt = new Date().toISOString();
+    const { supersededRecord, restoredRecord } = restoreSkippedRecurringServicePeriod({
+      record,
+      restoredAt,
+      sourceRuleVersion: record.provenance.sourceRuleVersion,
+      sourceRunKey: `operator-restore:${record.recordId}:${restoredAt}`,
+      recordIdFactory: recurringServicePeriodRecordIdFactory,
+    });
+
+    await persistRecurringServicePeriodRepair(trx, {
+      tenant,
+      recordsToSupersede: [supersededRecord],
+      recordsToInsert: [restoredRecord],
+    });
+
+    return {
+      supersededRecord,
+      restoredRecord,
+    };
+  });
 });
 
 /**

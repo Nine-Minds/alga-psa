@@ -45,6 +45,7 @@ import {
 import { getAvailableRecurringDueWork } from '@alga-psa/billing/actions/billingAndTax';
 import {
   NO_ACTIVE_CONTRACT_LINES_MESSAGE_KEY,
+  NO_BILLABLE_ACTIVITY_MESSAGE_KEY,
   NOTHING_TO_BILL_MESSAGE_KEY,
   RECURRING_PERIODS_NOT_MATERIALIZED_MESSAGE_KEY,
 } from '@alga-psa/billing/actions/invoiceGeneration.constants';
@@ -226,6 +227,7 @@ function throwRecurringInvoiceApiError(error: unknown): never {
 const RECURRING_CONFLICT_MESSAGE_KEYS: ReadonlySet<string> = new Set([
   RECURRING_PERIODS_NOT_MATERIALIZED_MESSAGE_KEY,
   NO_ACTIVE_CONTRACT_LINES_MESSAGE_KEY,
+  NO_BILLABLE_ACTIVITY_MESSAGE_KEY,
   NOTHING_TO_BILL_MESSAGE_KEY,
   'msp/invoicing:manualInvoices.errors.BILLING_PROFILE_NOT_FOUND',
 ]);

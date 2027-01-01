@@ -4,6 +4,7 @@ import { InvoiceService } from '../../../lib/api/services/InvoiceService';
 import { ConflictError } from '../../../lib/api/middleware/apiMiddleware';
 import {
   NO_ACTIVE_CONTRACT_LINES_MESSAGE_KEY,
+  NO_BILLABLE_ACTIVITY_MESSAGE_KEY,
   NOTHING_TO_BILL_MESSAGE_KEY,
   RECURRING_PERIODS_NOT_MATERIALIZED_MESSAGE_KEY,
 } from '@alga-psa/billing/actions/invoiceGeneration.constants';
@@ -104,6 +105,7 @@ describe('InvoiceService recurring selector-input routing', () => {
   it.each([
     ['RECURRING_PERIODS_NOT_MATERIALIZED', RECURRING_PERIODS_NOT_MATERIALIZED_MESSAGE_KEY],
     ['NO_ACTIVE_CONTRACT_LINES', NO_ACTIVE_CONTRACT_LINES_MESSAGE_KEY],
+    ['NO_BILLABLE_ACTIVITY', NO_BILLABLE_ACTIVITY_MESSAGE_KEY],
     ['NOTHING_TO_BILL', NOTHING_TO_BILL_MESSAGE_KEY],
   ])('API generation answers 409 for the keyed %s refusal whatever its wording', async (_code, messageKey) => {
     const service = new InvoiceService();
