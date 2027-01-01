@@ -17,7 +17,17 @@ const mocks = vi.hoisted(() => {
     hasPermission: vi.fn(),
     tenantDb: vi.fn(() => ({ table: () => query })),
     secrets: { getTenantSecret: vi.fn(async () => 'sk_test_tenant'), setTenantSecret: vi.fn(), deleteTenantSecret: vi.fn(async () => {}), getAppSecret: vi.fn() },
-    createStripeClient: vi.fn(() => ({ accounts: { retrieve: async () => ({ id: 'acct_tenant' }) } })),
+    // Connect probes the key's read permissions; a standard key skips the write probes.
+    createStripeClient: vi.fn(() => ({
+      accounts: { retrieve: async () => ({ id: 'acct_tenant' }) },
+      checkout: { sessions: { list: async () => ({ data: [] }) } },
+      customers: { list: async () => ({ data: [] }) },
+      paymentIntents: { list: async () => ({ data: [] }) },
+      paymentMethods: { list: async () => ({ data: [] }) },
+      setupIntents: { list: async () => ({ data: [] }) },
+      charges: { list: async () => ({ data: [] }) },
+      webhookEndpoints: { list: async () => ({ data: [] }) },
+    })),
     webhooks: {
       STRIPE_WEBHOOK_EVENTS: [], reconcileStripeWebhookEvents: vi.fn(), bindLegacyStripeWebhookConfig: vi.fn(async () => {}),
       stageStripeWebhook: vi.fn(async () => ({ path: 'tenant/t1/whsec', configuration: {}, discard: vi.fn() })),
@@ -45,7 +55,7 @@ import {
 
 const row = { config_id: 'cfg', is_enabled: true, settings: {}, configuration: { publishable_key: 'pk_test' } };
 const actions: Array<[string, () => Promise<any>, () => void]> = [
-  ['connect', () => connectStripeAction({ secretKey: 'sk_test_tenant', publishableKey: 'pk_test' }),
+  ['connect', () => connectStripeAction({ secretKey: 'sk_test_tenant', publishableKey: 'pk_test_tenant' }),
     () => { expect(mocks.secrets.setTenantSecret).toHaveBeenCalled(); expect(mocks.writes).toHaveBeenCalled(); }],
   ['disconnect', () => disconnectStripeAction(),
     () => expect(mocks.writes).toHaveBeenCalledWith('update', expect.objectContaining({ is_enabled: false }))],

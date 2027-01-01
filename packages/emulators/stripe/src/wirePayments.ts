@@ -303,6 +303,12 @@ export function wirePayments(router: Router, v1: Router, core: StripeEmulatorCor
       : response);
   }));
 
+  // Listing is how a restricted key's charge_read permission is checked; no fault hook, as for the other reads.
+  v1.get('/charges', route((req, res) => {
+    const account = scope(req);
+    res.json({ object: 'list', url: '/v1/charges', has_more: false, data: core.corrections.listCharges(account) });
+  }));
+
   v1.get('/charges/:id', route((req, res) => {
     checkFault(core, 'charges.retrieve');
     const charge = core.corrections.getCharge(id(req), scope(req));
