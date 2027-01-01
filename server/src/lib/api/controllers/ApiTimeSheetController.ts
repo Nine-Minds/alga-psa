@@ -34,7 +34,6 @@ import {
 } from '../../services/apiKeyServiceForApi';
 import { hasApiContextPermission } from '../middleware/apiContextPermission';
 import { runWithApiContext } from '../middleware/apiWriteOrigin';
-import { runWithTenant } from '../../db';
 import { getConnection } from '../../db/db';
 import { AuthenticatedApiRequest, ForbiddenError, NotFoundError, UnauthorizedError, ValidationError, buildAuthenticatedApiContext, createPaginatedResponse, createSuccessResponse, handleApiError } from '../middleware/apiMiddleware';
 import {
@@ -634,7 +633,7 @@ export class ApiTimeSheetController extends ApiBaseController {
           if (error instanceof SyntaxError) throw new ValidationError('Invalid rejection data: expected a JSON body');
           throw error;
         }
-        const sheet = await runWithTenant(tenantId, () => this.timeSheetService.rejectTimeSheet(id, data.notes, apiRequest.context));
+        const sheet = await runWithApiContext(apiAuthContext, async () => this.timeSheetService.rejectTimeSheet(id, data.notes, apiRequest.context));
         return createSuccessResponse(sheet);
       } catch (error) { return handleApiError(error); }
     };

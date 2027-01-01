@@ -25,12 +25,12 @@
     },
     {
       "name": "ticket.update",
-      "statements": 16,
+      "statements": 15,
       "locks": 1
     },
     {
       "name": "ticket.boardMove",
-      "statements": 31,
+      "statements": 30,
       "locks": 1
     },
     {
@@ -95,7 +95,7 @@
     }
   ],
   "totals": {
-    "statements": 509,
+    "statements": 507,
     "locks": 22
   },
   "denylist": [
