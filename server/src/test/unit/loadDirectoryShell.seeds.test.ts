@@ -10,7 +10,7 @@ vi.mock('server-only', () => ({}));
 vi.mock('@alga-psa/auth/actions/permission-actions', () => ({ checkAccountManagementPermission: vi.fn(async () => true) }));
 vi.mock('@alga-psa/tenancy/actions/tenant-settings-actions/tenantSettingsActions', () => ({ isExperimentalFeatureEnabled: vi.fn(async () => false) }));
 vi.mock('@alga-psa/user-composition/actions', () => ({
-  getCurrentUser: vi.fn(async () => ({ user_id: 'u1', user_type: 'internal', tenant: 't1', email: 'a@b.c' })),
+  getCurrentUser: vi.fn(async () => ({ user_id: 'u1', user_type: 'internal', tenant: 't1', email: 'a@b.c', roles: [{ role_name: 'Admin' }] })),
   getThemePreferenceAction: mocks.theme,
   getUserAvatarUrlAction: mocks.avatar,
   getUserPreferencesBatch: vi.fn(async () => ({})),
@@ -32,6 +32,7 @@ vi.mock('@alga-psa/integrations/actions', () => ({ getIntegrationHealthAlerts: v
 vi.mock('@alga-psa/notifications/actions/internal-notification-actions/internalNotificationActions', () => ({ getNotificationsAction: mocks.notifications }));
 
 import { loadDirectoryShell } from '@/lib/loadDirectoryShell';
+import { MSP_SUBMIT_PERMISSION_KEYS } from '@/lib/service-requests/mspSubmitPermissions';
 
 beforeEach(() => {
   mocks.enterprise.value = true;
@@ -60,6 +61,13 @@ it('sends the bell only what it renders, and the banner only what it renders', a
   );
   expect(inbox).toMatchObject({ unread_count: 1, unread_high: 1 });
   expect(await shell.platformNotices).toEqual([{ notification_id: 'p1', banner_content: '<b>x</b>', variant: 'info' }]);
+});
+
+it('includes the settings admin flag without sending the role list', async () => {
+  const shell = loadDirectoryShell('u1', 't1', Promise.resolve(false));
+  const identity = await shell.identity;
+  expect(identity?.isAdmin).toBe(true);
+  expect(identity).not.toHaveProperty('roles');
 });
 
 it('reads the license status once for both the sidebar flag and the banner seed', async () => {
@@ -92,4 +100,23 @@ it('makes no call-link read on Community', async () => {
   const shell = loadDirectoryShell('u1', 't1', Promise.resolve(false));
   expect(shell.callLinkState).toBeNull();
   expect(mocks.callLink).not.toHaveBeenCalled();
+});
+
+it('includes MSP_SUBMIT_PERMISSION_KEYS in shell permissions so QuickCreateMenu reuses the seed', async () => {
+  const shell = loadDirectoryShell('u1', 't1', Promise.resolve(false));
+  for (const key of MSP_SUBMIT_PERMISSION_KEYS) {
+    expect(shell.permissions.keys).toContain(key);
+  }
+  expect(mocks.grants).toHaveBeenCalledWith(expect.arrayContaining([...MSP_SUBMIT_PERMISSION_KEYS]));
+  await expect(shell.permissions.granted).resolves.toEqual(['ticket:create', 'workflow:admin']);
+  await expect(shell.coManagedPurchase).resolves.toBe(false);
+});
+
+it('streams the shell seed across non-onboarding MSP routes', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { join } = await import('node:path');
+  const layoutSource = readFileSync(join(process.cwd(), 'src/app/msp/layout.tsx'), 'utf8');
+
+  expect(layoutSource).toContain("pathname !== '/msp/onboarding' && (pathname === '/msp' || pathname.startsWith('/msp/'))");
+  expect(layoutSource).toContain("productCode !== 'algadesk' && productCode !== 'co_managed'");
 });

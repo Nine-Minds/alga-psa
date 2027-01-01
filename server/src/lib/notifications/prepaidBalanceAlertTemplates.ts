@@ -101,6 +101,7 @@ const REPLENISHMENT_STATUS_LABELS: Record<string, Record<PrepaidReplenishmentOut
   pl: { drafted: 'wersja robocza', issued: 'wystawiona', failed: 'wymaga uwagi' },
   pt: { drafted: 'em rascunho', issued: 'emitida', failed: 'requer atenção' },
   sv: { drafted: 'skapad som utkast', issued: 'utfärdad', failed: 'kräver åtgärd' },
+  af: { drafted: 'as konsep geskep', issued: 'uitgereik', failed: 'vereis aandag' },
 };
 
 const REPLENISHMENT_ACTION_PHRASES: Record<string, Record<PrepaidReplenishmentOutcome, string>> = {
@@ -149,6 +150,11 @@ const REPLENISHMENT_ACTION_PHRASES: Record<string, Record<PrepaidReplenishmentOu
     issued: 'har utfärdats automatiskt',
     failed: 'har skapats som utkast, men det automatiska utfärdandet misslyckades',
   },
+  af: {
+    drafted: 'is as konsep geskep',
+    issued: 'is outomaties uitgereik',
+    failed: 'is as konsep geskep, maar kon nie outomaties uitgereik word nie',
+  },
 };
 
 /**
@@ -167,6 +173,7 @@ const BLOCK_STATUS_LABELS: Record<string, Record<PrepaidReplenishmentOutcome, st
   pl: { drafted: 'następny blok jako wersja robocza', issued: 'następny blok wystawiony', failed: 'następny blok wymaga uwagi' },
   pt: { drafted: 'próximo bloco em rascunho', issued: 'próximo bloco emitido', failed: 'próximo bloco requer atenção' },
   sv: { drafted: 'nästa block som utkast', issued: 'nästa block utfärdat', failed: 'nästa block kräver åtgärd' },
+  af: { drafted: '– volgende blok as konsep geskep', issued: '– volgende blok uitgereik', failed: '– volgende blok vereis aandag' },
 };
 
 const BLOCK_ACTION_PHRASES: Record<string, Record<PrepaidReplenishmentOutcome, string>> = {
@@ -214,6 +221,11 @@ const BLOCK_ACTION_PHRASES: Record<string, Record<PrepaidReplenishmentOutcome, s
     drafted: 'har skapats som utkast för nästa förbetalda block',
     issued: 'har utfärdats automatiskt för nästa förbetalda block',
     failed: 'har skapats som utkast för nästa förbetalda block, men det automatiska utfärdandet misslyckades',
+  },
+  af: {
+    drafted: 'is as konsep vir die volgende vooruitbetaalde blok geskep',
+    issued: 'is outomaties vir die volgende vooruitbetaalde blok uitgereik',
+    failed: 'is as konsep vir die volgende vooruitbetaalde blok geskep, maar kon nie outomaties uitgereik word nie',
   },
 };
 

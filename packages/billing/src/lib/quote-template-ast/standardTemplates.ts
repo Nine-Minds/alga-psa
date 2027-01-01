@@ -1,4 +1,4 @@
-import type { TemplateAst } from '@alga-psa/types';
+import type { TemplateAst, TemplateDocumentNode, TemplateNode } from '@alga-psa/types';
 import { DEFAULT_INVOICE_PRINT_SETTINGS, TEMPLATE_AST_VERSION } from '@alga-psa/types';
 
 import { buildQuoteTemplateBindings } from './bindings';
@@ -998,11 +998,81 @@ const buildStandardQuoteByLocationAst = (): TemplateAst => ({
   },
 });
 
+const productPageFigure = (id: string, i18nKey: string, defaultValue: string, path: string): TemplateNode => ({
+  id: `product-page-${id}`,
+  type: 'stack',
+  direction: 'column',
+  style: { inline: { gap: '2px' } },
+  children: [
+    { id: `product-page-${id}-label`, type: 'text', content: { type: 'i18n', i18nKey, defaultValue }, style: { inline: { color: '#6b7280', fontSize: '12px', fontWeight: 700 } } },
+    { id: `product-page-${id}-value`, type: 'text', content: { type: 'path', path }, style: { inline: { fontSize: '15px', fontWeight: 600 } } },
+  ],
+});
+
+/**
+ * Quote with product pages: the default layout, unchanged, then one page per
+ * product line with its picture, name, description and price. A product without
+ * a picture gets a page with text only. An example to start from; it is used
+ * only when a user picks it.
+ */
+const buildStandardQuoteProductPagesAst = (): TemplateAst => {
+  const ast = buildStandardQuoteDefaultAst();
+  const layout = ast.layout as TemplateDocumentNode;
+  return {
+    ...ast,
+    metadata: { ...ast.metadata, templateName: 'Quote With Product Pages' },
+    layout: {
+      ...layout,
+      children: [
+        ...layout.children,
+        {
+          id: 'product-pages',
+          type: 'stack',
+          direction: 'column',
+          repeat: { sourceBinding: { bindingId: 'productItems' }, itemBinding: 'item' },
+          children: [
+            {
+              id: 'product-page',
+              type: 'stack',
+              direction: 'column',
+              style: { inline: { breakBefore: 'page', gap: '16px' } },
+              children: [
+                { id: 'product-page-name', type: 'text', content: { type: 'path', path: 'description' }, style: { inline: { fontSize: '22px', fontWeight: 700, lineHeight: 1.2 } } },
+                {
+                  id: 'product-page-image',
+                  type: 'image',
+                  src: { type: 'path', path: 'image_url' },
+                  alt: { type: 'path', path: 'image_alt' },
+                  style: { inline: { width: '100%', maxHeight: '480px', objectFit: 'contain', objectPosition: 'left' } },
+                },
+                { id: 'product-page-description', type: 'text', content: { type: 'path', path: 'catalog_description' }, style: { inline: { color: '#374151', lineHeight: 1.5 } } },
+                { id: 'product-page-optional', type: 'text', content: { type: 'path', path: 'optional_label' }, style: { inline: { color: '#7c45d3', fontSize: '12px', fontWeight: 600 } } },
+                {
+                  id: 'product-page-price',
+                  type: 'stack',
+                  direction: 'row',
+                  style: { inline: { gap: '40px', padding: '12px 14px', border: '1px solid #e5e7eb', borderRadius: '10px' } },
+                  children: [
+                    productPageFigure('quantity', 'labels.qty', 'Qty', 'quantity'),
+                    productPageFigure('rate', 'labels.rate', 'Rate', 'unit_price|currency'),
+                    productPageFigure('amount', 'labels.amount', 'Amount', 'total_price|currency'),
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    },
+  };
+};
+
 export const STANDARD_QUOTE_TEMPLATE_ASTS: Record<string, TemplateAst> = {
   'standard-quote-default': buildStandardQuoteDefaultAst(),
   'standard-quote-detailed': buildStandardQuoteDetailedAst(),
   'standard-quote-grouped': buildStandardQuoteGroupedAst(),
   'standard-quote-by-location': buildStandardQuoteByLocationAst(),
+  'standard-quote-product-pages': buildStandardQuoteProductPagesAst(),
 };
 
 export const STANDARD_QUOTE_DEFAULT_CODE = 'standard-quote-default';

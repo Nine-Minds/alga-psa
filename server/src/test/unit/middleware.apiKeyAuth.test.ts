@@ -3,6 +3,13 @@ import { describe, expect, it } from 'vitest';
 import { shouldSkipApiKeyAuth } from 'server/src/middleware';
 
 describe('shouldSkipApiKeyAuth', () => {
+  it('delegates only a single call audio download to session authentication', () => {
+    const path = '/api/telephony/call-recordings/';
+    expect(shouldSkipApiKeyAuth(path + 'artifact-id')).toBe(true);
+    expect(shouldSkipApiKeyAuth(path)).toBe(false);
+    expect(shouldSkipApiKeyAuth(path + 'artifact-id/extra')).toBe(false);
+  });
+
   it('lets recipient-bound attachment links authenticate in their session-aware handler', () => {
     expect(shouldSkipApiKeyAuth('/api/ticket-comment-attachments/download')).toBe(true);
     expect(shouldSkipApiKeyAuth('/api/ticket-comment-attachments/download-malicious')).toBe(false);
@@ -128,6 +135,17 @@ describe('shouldSkipApiKeyAuth', () => {
     expect(shouldSkipApiKeyAuth('/api/tickets/ticket-123/comments')).toBe(false);
   });
 
+  it('delegates the single-ticket close warning to session authentication', () => {
+    expect(shouldSkipApiKeyAuth('/api/tickets/ticket-123/open-email-conversations')).toBe(true);
+    expect(shouldSkipApiKeyAuth('/api/tickets/ticket-123/open-email-conversations-extra')).toBe(false);
+    expect(shouldSkipApiKeyAuth('/api/tickets/ticket-123/open-email-conversations/extra')).toBe(false);
+    expect(shouldSkipApiKeyAuth('/api/tickets/ticket-123/extra/open-email-conversations')).toBe(false);
+    expect(shouldSkipApiKeyAuth('/api/tickets/open-email-conversations')).toBe(false);
+    expect(shouldSkipApiKeyAuth('/api/conversation-files/file-123')).toBe(true);
+    expect(shouldSkipApiKeyAuth('/api/conversation-files')).toBe(false);
+    expect(shouldSkipApiKeyAuth('/api/conversation-files/file-123/extra')).toBe(false);
+  });
+
   it('allows the Level.io webhook route (X-Alga-Webhook-Secret authenticated in-route)', () => {
     expect(shouldSkipApiKeyAuth('/api/webhooks/levelio')).toBe(true);
     expect(shouldSkipApiKeyAuth('/api/webhooks/levelio/')).toBe(true);
@@ -150,6 +168,13 @@ describe('shouldSkipApiKeyAuth', () => {
   it('allows the Datto RMM webhook route (X-Alga-Webhook-Secret authenticated in-route)', () => {
     expect(shouldSkipApiKeyAuth('/api/webhooks/datto')).toBe(true);
     expect(shouldSkipApiKeyAuth('/api/webhooks/datto/')).toBe(true);
+  });
+
+  it('allows the Salesbuildr webhook route exactly (X-Alga-Webhook-Secret authenticated in-route)', () => {
+    expect(shouldSkipApiKeyAuth('/api/webhooks/salesbuildr')).toBe(true);
+    expect(shouldSkipApiKeyAuth('/api/webhooks/salesbuildr/')).toBe(true);
+    expect(shouldSkipApiKeyAuth('/api/webhooks/salesbuildrevil')).toBe(false);
+    expect(shouldSkipApiKeyAuth('/api/webhooks/salesbuildr/malicious')).toBe(false);
   });
 
   it('exempts the Datto RMM route exactly, never a prefixed or deeper sibling', () => {

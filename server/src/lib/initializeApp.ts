@@ -10,6 +10,7 @@ import type { InvoiceZipJobData } from 'server/src/lib/jobs/handlers/invoiceZipH
 import { initializeJobRunner, stopJobRunner } from 'server/src/lib/jobs/initializeJobRunner';
 import { registerContractCadenceReplenishmentSchedule } from 'server/src/lib/jobs/scheduleContractCadenceReplenishment';
 import { getConnection } from 'server/src/lib/db/db';
+import { isHeldForTenantImport, TenantImportActiveError } from '@alga-psa/jobs/lib/migrations/tenantHold';
 import { initializeScheduler } from 'server/src/lib/jobs';
 import { validateEmailConfiguration, logEmailConfigWarnings } from './validation/emailConfigValidation';
 import { initializeNotificationAccumulator, shutdownNotificationAccumulator } from './eventBus/subscribers/ticketEmailSubscriber';
@@ -19,8 +20,9 @@ import { TokenBucketRateLimiter, type BucketConfig } from '@alga-psa/core/rateLi
 import { EventEmailRetryQueue } from './notifications/EventEmailRetryQueue';
 import { registerAuthEmailProvider } from '@alga-psa/auth';
 import { broadcastNotification, runPostCreationHooks } from '@alga-psa/notifications';
-import { registerWorkflowInAppNotificationDispatcher } from '@alga-psa/shared/workflow/runtime';
-import { registerWorkflowEmailProvider } from '@alga-psa/workflows/runtime';
+import { onQuoteSent } from '@alga-psa/opportunities/lib/quoteLifecycleHooks';
+import { registerWorkflowQuotePublication, registerWorkflowInAppNotificationDispatcher } from '@alga-psa/shared/workflow/runtime';
+import { registerWorkflowDocumentPreviewGenerator, registerWorkflowEmailProvider } from '@alga-psa/workflows/runtime';
 import { registerWorkflowScheduleJobRunner } from '@alga-psa/workflows/lib/jobRunnerProvider';
 import { getRedisClient } from '../config/redisConfig';
 import { registerEnterpriseStorageProviders } from './storage/registerEnterpriseStorageProviders';
@@ -87,6 +89,18 @@ export async function initializeApp() {
       logger.error('Failed to register the SLA integration:', error);
     }
 
+    // The comment composer's "log time": the time entry is written on the comment's transaction.
+    try {
+      const { registerCommentTimeEntryIntegration } = await import(
+        '@alga-psa/msp-composition/tickets/registerCommentTimeEntryIntegration'
+      );
+      registerCommentTimeEntryIntegration();
+      const { assertCommentTimeEntryWriterRegistered } = await import('@alga-psa/tickets/lib/commentTimeEntryHooks');
+      assertCommentTimeEntryWriterRegistered('server/initializeApp');
+    } catch (error) {
+      logger.error('Failed to register the comment time entry integration:', error);
+    }
+
     // The one board create, for the callers that cannot import the tickets package: the
     // reference-data board import creates a board through this registration rather than inserting
     // one of its own (F111).
@@ -100,6 +114,19 @@ export async function initializeApp() {
       logger.info('Board lifecycle registered');
     } catch (error) {
       logger.error('Failed to register the board lifecycle:', error);
+    }
+
+    // Accounting auto-export for vendor bills: inventory opens the bill, billing queues the export,
+    // and inventory cannot import billing (billing already depends on it).
+    try {
+      const { registerVendorBillAutoExporter } = await import('@alga-psa/inventory/lib/vendorBillAutoExport');
+      registerVendorBillAutoExporter(async (knex, tenant, billId) => {
+        const { enqueueVendorBillAutoExport } = await import('@alga-psa/billing/runtime');
+        await enqueueVendorBillAutoExport(knex, tenant, billId);
+      });
+      logger.info('Vendor bill auto-export registered');
+    } catch (error) {
+      logger.error('Failed to register vendor bill auto-export:', error);
     }
 
     // Admin notifications for quarantined inbound email. The quarantine row is
@@ -186,11 +213,16 @@ export async function initializeApp() {
       getSystemEmailService: async () => getSystemEmailService(),
       getTenantEmailService: async (tenant) => TenantEmailService.getInstance(tenant),
     });
+    registerWorkflowQuotePublication(onQuoteSent);
     registerWorkflowEmailProvider({
       TenantEmailService: Object.assign(TenantEmailService, { resolveOutboundSenderForTenant: TenantEmailService.resolveOutboundSenderForTenant }) as any,
       StaticTemplateProcessor: StaticTemplateProcessor as any,
       EmailProviderManager: EmailProviderManager as any,
       buildTenantPortalUrl,
+    });
+    registerWorkflowDocumentPreviewGenerator(async (documentId) => {
+      const { generatePreviewsForDocument } = await import('@alga-psa/documents/lib/documentPreviewGenerator');
+      return generatePreviewsForDocument(documentId);
     });
     registerWorkflowInAppNotificationDispatcher(async (notification) => {
       await broadcastNotification(notification).catch((err) => {
@@ -218,6 +250,9 @@ export async function initializeApp() {
           : typeof payload.userId === 'string'
             ? payload.userId
             : undefined;
+      // A held tenant's runner skips the job and reports success, so the caller would show it as done.
+      const tenantId = payload.tenantId;
+      if (typeof tenantId === 'string' && await isHeldForTenantImport(await getConnection(tenantId), tenantId)) throw new TenantImportActiveError();
       const result = await runner.scheduleJob(
         jobName,
         data as never,

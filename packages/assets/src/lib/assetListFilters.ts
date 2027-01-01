@@ -1,6 +1,7 @@
 import { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import type { AssetQueryParams } from '@alga-psa/types';
+import { openCheckoutOverdueSql } from '@alga-psa/shared/models/checkoutOverdue';
 
 /**
  * The filterable subset of {@link AssetQueryParams}.
@@ -20,13 +21,18 @@ export type AssetListFilterParams =
     | 'asset_type'
     | 'asset_types'
     | 'status'
+    | 'statuses'
     | 'ownership'
     | 'in_custody'
+    | 'holder_kind'
+    | 'checkout_overdue'
+    | 'checkout_acceptance_state'
     | 'vendor_id'
     | 'group_id'
     | 'ungrouped_only'
     | 'search'
     | 'source_id'
+    | 'agent_statuses'
     | 'rmm_managed'
     | 'last_audit_result'
     | 'not_audited_days'
@@ -72,6 +78,8 @@ export interface ApplyAssetListFiltersOptions {
      * never zeroes out the remaining bubbles.
      */
     exclude?: 'asset_type';
+    /** Tenant timezone for `checkout_overdue` (see `resolveCheckoutTimezone`); UTC when omitted. */
+    checkoutTimezone?: string;
 }
 
 /**
@@ -80,7 +88,7 @@ export interface ApplyAssetListFiltersOptions {
  */
 export function applyAssetListFilters(
     query: Knex.QueryBuilder,
-    { trx, tenant, params, exclude }: ApplyAssetListFiltersOptions,
+    { trx, tenant, params, exclude, checkoutTimezone }: ApplyAssetListFiltersOptions,
 ): Knex.QueryBuilder {
     if (params.client_id) {
         query.where('assets.client_id', params.client_id);
@@ -94,9 +102,7 @@ export function applyAssetListFilters(
     if (exclude !== 'asset_type') {
         applyAssetTypeFilter(query, selectedAssetTypes(params));
     }
-    if (params.status) {
-        query.where('assets.status', params.status);
-    }
+    whereAnyOf(query, 'assets.status', selectedValues(params.statuses, params.status));
     if (params.ownership) {
         query.where('assets.ownership', params.ownership);
     }
@@ -110,6 +116,25 @@ export function applyAssetListFilters(
         } else {
             query.whereNotIn('assets.asset_id', openCustody);
         }
+    }
+    if (params.holder_kind || params.checkout_overdue || params.checkout_acceptance_state) {
+        // S36: every checkout filter reads the asset's one open checkout (state 'open'), so the predicates
+        // combine on the same row. Overdue uses the shared SQL twin of isCheckoutOverdue.
+        const openCheckouts = tenantScopedTable(trx, 'checkouts as co', tenant)
+            .where('co.item_kind', 'asset')
+            .where('co.state', 'open')
+            .whereNull('co.checked_in_at')
+            .select('co.item_id');
+        if (params.holder_kind) {
+            openCheckouts.where('co.holder_kind', params.holder_kind);
+        }
+        if (params.checkout_acceptance_state) {
+            openCheckouts.where('co.acceptance_state', params.checkout_acceptance_state);
+        }
+        if (params.checkout_overdue) {
+            openCheckouts.whereRaw(openCheckoutOverdueSql('co', checkoutTimezone ?? 'UTC'));
+        }
+        query.whereIn('assets.asset_id', openCheckouts);
     }
     if (params.vendor_id) {
         query.where('assets.vendor_id', params.vendor_id);
@@ -156,9 +181,7 @@ export function applyAssetListFilters(
                 .select('target_entity_id')
         );
     }
-    if (params.agent_status) {
-        query.where('assets.agent_status', params.agent_status);
-    }
+    whereAnyOf(query, 'assets.agent_status', selectedValues(params.agent_statuses, params.agent_status));
     // Site audits: the verdict of the last completed run. 'never' is its own
     // answer — a device no audit has ever looked for is not "present".
     if (params.last_audit_result) {
@@ -187,6 +210,21 @@ export function applyAssetListFilters(
     return query;
 }
 
+/** The multi-select values when there are any, otherwise the single one, without duplicates. */
+function selectedValues(many: readonly string[] | undefined, single: string | undefined): string[] {
+    return Array.from(new Set(many?.length ? many : single ? [single] : []));
+}
+
+/** Narrows a column to any of the values with a single predicate. No values: no predicate. */
+function whereAnyOf(query: Knex.QueryBuilder, column: string, values: readonly string[]): Knex.QueryBuilder {
+    if (values.length === 1) {
+        query.where(column, values[0]);
+    } else if (values.length > 1) {
+        query.whereIn(column, [...values]);
+    }
+    return query;
+}
+
 /**
  * The type slugs the list is narrowed to, merging the single `asset_type`
  * param with the multi-select `asset_types`. Empty means "every type".
@@ -194,10 +232,7 @@ export function applyAssetListFilters(
 export function selectedAssetTypes(
     params: Pick<AssetListFilterParams, 'asset_type' | 'asset_types'>,
 ): string[] {
-    const slugs = params.asset_types?.length
-        ? params.asset_types
-        : params.asset_type ? [params.asset_type] : [];
-    return Array.from(new Set(slugs));
+    return selectedValues(params.asset_types, params.asset_type);
 }
 
 /** Narrows to any of the selected types with a single predicate. */
@@ -205,10 +240,5 @@ export function applyAssetTypeFilter(
     query: Knex.QueryBuilder,
     assetTypes: readonly string[],
 ): Knex.QueryBuilder {
-    if (assetTypes.length === 1) {
-        query.where('assets.asset_type', assetTypes[0]);
-    } else if (assetTypes.length > 1) {
-        query.whereIn('assets.asset_type', [...assetTypes]);
-    }
-    return query;
+    return whereAnyOf(query, 'assets.asset_type', assetTypes);
 }

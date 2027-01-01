@@ -1,5 +1,5 @@
 import type { Knex } from 'knex';
-import type { TicketVisibilityScope } from '../portal/visibility';
+import type { ContactVisibilityContext } from '../portal/visibility';
 
 export type AuthorizationDecisionStage = 'rbac' | 'builtin' | 'bundle' | 'mutation' | 'redaction';
 
@@ -84,7 +84,17 @@ export interface AuthorizationRecord {
   billingProfileId?: string | null;
   /** Contact ids of the ticket's active contact watchers. */
   watcherContactIds?: string[];
+  /** The contact group the ticket is shared with. */
+  contactGroupId?: string | null;
   teamIds?: string[];
+  /**
+   * The record's own client restriction (`'all'` | `'restricted'`), for the
+   * `client_scope_in_scope` guard. A knowledge base article carries one; most
+   * resources do not, and the guard then passes.
+   */
+  clientScope?: string | null;
+  /** The clients a `restricted` record names. Absent on a restricted record is refused. */
+  restrictedClientIds?: string[];
   [key: string]: unknown;
 }
 
@@ -103,7 +113,7 @@ export interface AuthorizationMutationInput {
 }
 
 /** Trusted, resolved portal scope; null context means resolution failed (deny). */
-export type ContactVisibilityScope = TicketVisibilityScope;
+export type ContactVisibilityScope = ContactVisibilityContext;
 
 export interface AuthorizationEvaluationInput {
   contactVisibility?: ContactVisibilityScope | null;
@@ -130,6 +140,7 @@ export interface AuthorizationEvaluationInput {
 
 export interface AuthorizationMutationDecision {
   allowed: boolean;
+  redactedFields: string[];
   reasons: AuthorizationReason[];
 }
 
@@ -161,6 +172,7 @@ export type RelationshipTemplateKey =
   | 'selected_boards'
   | 'selected_records'
   | 'contact_visibility'
+  | 'same_visibility_group'
   | 'readable_via_published_parent';
 
 export interface RelationshipRule {

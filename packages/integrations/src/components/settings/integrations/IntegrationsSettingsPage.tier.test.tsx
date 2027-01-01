@@ -8,6 +8,9 @@ import IntegrationsSettingsPage from './IntegrationsSettingsPage';
 const state = vi.hoisted(() => ({ category: 'providers', isEnterpriseEdition: true }));
 vi.mock('next/navigation', () => ({ useSearchParams: () => new URLSearchParams({ category: state.category }) }));
 vi.mock('next/dynamic', () => ({ default: () => () => <div>Paid dynamic integration</div> }));
+vi.mock('@alga-psa/ui/hooks', () => ({
+  useFeatureFlag: () => ({ enabled: false, loading: false, error: null, resolved: true }),
+}));
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 vi.mock('@alga-psa/ui/components/CustomTabs', () => ({ default: ({ tabs, defaultTab }: any) => tabs.find((tab: any) => tab.id === defaultTab)?.content }));
 vi.mock('@alga-psa/ui/components/tier-gating/FeatureUpgradeNotice', () => ({ FeatureUpgradeNotice: ({ featureName, requiredTier }: any) => <div role="status">{featureName} requires {requiredTier}</div> }));

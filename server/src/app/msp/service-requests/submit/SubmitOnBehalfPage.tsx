@@ -7,6 +7,7 @@ import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
 import { ContactPicker } from '@alga-psa/ui/components/ContactPicker';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { Alert, AlertDescription, AlertTitle } from '@alga-psa/ui/components/Alert';
+import { ListPageHeading, ListPage } from '@alga-psa/ui/components/ListToolbar';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { getContactsByClient } from '@alga-psa/clients/actions';
 import type { IContact } from '@alga-psa/types';
@@ -33,7 +34,7 @@ export default function SubmitOnBehalfPage({ canSubmit, ...props }: SubmitOnBeha
   const { t } = useTranslation('msp/service-requests');
   if (!canSubmit) {
     return (
-      <div className="p-6 max-w-3xl">
+      <div className="max-w-3xl">
         <Alert variant="destructive" id="service-request-submit-no-access">
           <AlertTitle>{t('submit.noAccess.title', { defaultValue: 'You cannot submit service requests' })}</AlertTitle>
           <AlertDescription>
@@ -142,149 +143,169 @@ function SubmitOnBehalfFlow({
   const rules = formView?.form.visibilityRules ?? [];
 
   return (
-    <div className="space-y-4 p-6">
-      <div>
-        <h1 className="text-2xl font-semibold">{t('submit.title', { defaultValue: 'Submit service request' })}</h1>
-        <p className="text-sm text-[rgb(var(--color-text-600))]">
-          {t('submit.description', {
-            defaultValue: 'File a published service request for a client contact. The contact is recorded as the requester and you as the submitter.',
-          })}
-        </p>
-      </div>
-
-      {outcome?.status === 'success' ? (
-        <Alert variant="success">
-          <AlertTitle>
-            {outcome.replayed
-              ? t('submit.alreadySubmitted', { defaultValue: 'This request was already submitted' })
-              : t('submit.submitted', { defaultValue: 'Service request submitted' })}
-          </AlertTitle>
-          <AlertDescription>
-            {outcome.ticketId ? (
-              <Link id="service-request-submit-ticket-link" href={`/msp/tickets/${outcome.ticketId}`} className="underline">
-                {t('submit.viewTicket', { defaultValue: 'View the ticket' })}
-              </Link>
-            ) : (
-              t('submit.noTicket', { defaultValue: 'No ticket was created for this request.' })
-            )}
-          </AlertDescription>
-        </Alert>
-      ) : (
-        <>
-          <section className="grid gap-4 md:grid-cols-3">
-            <div className="space-y-1">
-              <span className="text-sm font-medium">{t('submit.client', { defaultValue: 'Client' })}</span>
-              <ClientPicker
-                id="service-request-submit-client"
-                selectedClientId={clientId}
-                onSelect={(id) => {
-                  setClientId(id);
-                  setContactId('');
-                }}
-                filterState="active"
-                onFilterStateChange={() => {}}
-                clientTypeFilter="all"
-                onClientTypeFilterChange={() => {}}
-                placeholder={t('submit.clientPlaceholder', { defaultValue: 'Select client' })}
-              />
-            </div>
-            <div className="space-y-1">
-              <span className="text-sm font-medium">{t('submit.contact', { defaultValue: 'Requester (contact)' })}</span>
-              <ContactPicker
-                id="service-request-submit-contact"
-                contacts={contacts}
-                value={contactId}
-                onValueChange={setContactId}
-                clientId={clientId ?? undefined}
-                disabled={!clientId}
-                placeholder={t('submit.contactPlaceholder', { defaultValue: 'Select contact' })}
-              />
-            </div>
-            <div className="space-y-1">
-              <span className="text-sm font-medium">{t('submit.definition', { defaultValue: 'Service request' })}</span>
-              <CustomSelect
-                id="service-request-submit-definition"
-                value={definitionId}
-                onValueChange={setDefinitionId}
-                disabled={!contactId || catalog === null}
-                placeholder={t('submit.definitionPlaceholder', { defaultValue: 'Select a service request' })}
-                options={(catalog ?? []).map((item) => ({ value: item.definitionId, label: item.title }))}
-              />
-            </div>
-          </section>
-
-          {loadError && (
-            <Alert variant="destructive">
-              <AlertDescription>
-                {t('submit.loadError', { defaultValue: 'Unable to load service requests for this contact.' })}
-              </AlertDescription>
-            </Alert>
-          )}
-          {catalog !== null && catalog.length === 0 && (
-            <p className="text-sm text-[rgb(var(--color-text-600))]">
-              {t('submit.emptyCatalog', { defaultValue: 'This contact cannot see any published service requests.' })}
-            </p>
-          )}
-          {formUnavailable && (
-            <Alert variant="destructive">
-              <AlertDescription>
-                {t('submit.notAvailable', { defaultValue: 'This service request is not available to this contact.' })}
-              </AlertDescription>
-            </Alert>
-          )}
-          {outcome?.status === 'error' && (
-            <Alert variant="destructive">
-              <AlertTitle>{t('submit.unableToSubmit', { defaultValue: 'Unable to submit' })}</AlertTitle>
-              <AlertDescription>{outcome.message}</AlertDescription>
-            </Alert>
-          )}
-
-          {formView && clientId && contactId && (
-            <section className="rounded border p-4 bg-[rgb(var(--color-border-100))] space-y-2">
-              <h2 className="text-base font-semibold">{formView.form.title}</h2>
-              {formView.form.description && (
-                <p className="text-sm text-[rgb(var(--color-text-700))]">{formView.form.description}</p>
-              )}
-              {fields.length === 0 ? (
-                <p className="text-sm text-[rgb(var(--color-text-600))]">
-                  {t('submit.noFields', { defaultValue: 'This request has no fields.' })}
+    <ListPage>
+      <ListPageHeading
+        title={t('submit.title', { defaultValue: 'Submit service request' })}
+        subtitle={t('submit.description', {
+          defaultValue: 'File a published service request for a client contact. The contact is recorded as the requester and you as the submitter.',
+        })}
+      />
+      <div className="space-y-block">
+        {outcome?.status === 'success' ? (
+          <Alert variant={outcome.executionStatus === 'failed' ? 'warning' : outcome.executionStatus === 'pending' ? 'info' : 'success'}>
+            <AlertTitle>
+              {outcome.executionStatus === 'failed'
+                ? t('submit.failedTitle', { defaultValue: 'Request saved, but processing failed' })
+                : outcome.executionStatus === 'pending'
+                  ? t('submit.pendingTitle', { defaultValue: 'Request saved' })
+                  : outcome.replayed
+                    ? t('submit.alreadySubmitted', { defaultValue: 'This request was already submitted' })
+                    : t('submit.submitted', { defaultValue: 'Service request submitted' })}
+            </AlertTitle>
+            <AlertDescription>
+              {outcome.executionStatus === 'failed' ? (
+                <p>
+                  {t('submit.failedBody', {
+                    defaultValue: "The request was saved, but processing it failed. See the request's submission details for the reason.",
+                  })}
                 </p>
-              ) : (
-                <RequestServiceForm
-                  action={submit}
-                  fields={fields}
-                  settings={formSchema.settings}
-                  initialValues={formView.form.initialValues}
-                  visibility={{
-                    enabled: rules.length > 0,
-                    rules,
-                    context: formView.visibilityContext,
+              ) : outcome.executionStatus === 'pending' ? (
+                <p>{t('submit.pendingBody', { defaultValue: 'The request was saved and is still being processed.' })}</p>
+              ) : null}
+              {outcome.ticketId ? (
+                <Link id="service-request-submit-ticket-link" href={`/msp/tickets/${outcome.ticketId}`} className="underline">
+                  {t('submit.viewTicket', { defaultValue: 'View the ticket' })}
+                </Link>
+              ) : outcome.executionStatus === 'succeeded' ? (
+                t('submit.noTicket', { defaultValue: 'No ticket was created for this request.' })
+              ) : null}
+            </AlertDescription>
+          </Alert>
+        ) : (
+          <>
+            <section className="grid gap-block md:grid-cols-3">
+              <div className="space-y-fact">
+                <span className="text-sm font-medium">{t('submit.client', { defaultValue: 'Client' })}</span>
+                <ClientPicker
+                  id="service-request-submit-client"
+                  selectedClientId={clientId}
+                  onSelect={(id) => {
+                    setClientId(id);
+                    setContactId('');
                   }}
-                  clientSubmissionKey={submissionKey}
-                  labels={{
-                    selectPlaceholder: t('submit.selectOption', { defaultValue: 'Select an option' }),
-                    datePlaceholder: t('submit.datePlaceholder', { defaultValue: 'Select a date' }),
-                    submit: t('submit.submit', { defaultValue: 'Submit request' }),
-                    requiredField: t('submit.requiredField', { defaultValue: 'This field is required' }),
-                    validation: {
-                      type: tForm('detail.validation.type'),
-                      minLength: tForm('detail.validation.minLength'),
-                      maxLength: tForm('detail.validation.maxLength'),
-                      pattern: tForm('detail.validation.pattern'),
-                      min: tForm('detail.validation.min'),
-                      max: tForm('detail.validation.max'),
-                      minDate: tForm('detail.validation.minDate'),
-                      maxDate: tForm('detail.validation.maxDate'),
-                      minSelected: tForm('detail.validation.minSelected'),
-                      maxSelected: tForm('detail.validation.maxSelected'),
-                    },
-                  }}
+                  filterState="active"
+                  onFilterStateChange={() => {}}
+                  clientTypeFilter="all"
+                  onClientTypeFilterChange={() => {}}
+                  placeholder={t('submit.clientPlaceholder', { defaultValue: 'Select client' })}
                 />
-              )}
+              </div>
+              <div className="space-y-fact">
+                <span className="text-sm font-medium">{t('submit.contact', { defaultValue: 'Requester (contact)' })}</span>
+                <ContactPicker
+                  id="service-request-submit-contact"
+                  contacts={contacts}
+                  value={contactId}
+                  onValueChange={setContactId}
+                  clientId={clientId ?? undefined}
+                  disabled={!clientId}
+                  placeholder={t('submit.contactPlaceholder', { defaultValue: 'Select contact' })}
+                />
+              </div>
+              <div className="space-y-fact">
+                <span className="text-sm font-medium">{t('submit.definition', { defaultValue: 'Service request' })}</span>
+                <CustomSelect
+                  id="service-request-submit-definition"
+                  value={definitionId}
+                  onValueChange={setDefinitionId}
+                  disabled={!contactId || catalog === null}
+                  placeholder={t('submit.definitionPlaceholder', { defaultValue: 'Select a service request' })}
+                  options={(catalog ?? []).map((item) => ({ value: item.definitionId, label: item.title }))}
+                />
+              </div>
             </section>
-          )}
-        </>
-      )}
-    </div>
+
+            {loadError && (
+              <Alert variant="destructive">
+                <AlertDescription>
+                  {t('submit.loadError', { defaultValue: 'Unable to load service requests for this contact.' })}
+                </AlertDescription>
+              </Alert>
+            )}
+            {catalog !== null && catalog.length === 0 && (
+              <p className="text-sm text-[rgb(var(--color-text-600))]">
+                {t('submit.emptyCatalog', { defaultValue: 'This contact cannot see any published service requests.' })}
+              </p>
+            )}
+            {formUnavailable && (
+              <Alert variant="destructive">
+                <AlertDescription>
+                  {t('submit.notAvailable', { defaultValue: 'This service request is not available to this contact.' })}
+                </AlertDescription>
+              </Alert>
+            )}
+            {outcome?.status === 'error' && (
+              <Alert variant="destructive">
+                <AlertTitle>{t('submit.unableToSubmit', { defaultValue: 'Unable to submit' })}</AlertTitle>
+                <AlertDescription>{outcome.message}</AlertDescription>
+              </Alert>
+            )}
+
+            {formView && clientId && contactId && (
+              <section className="rounded border p-tile bg-[rgb(var(--color-border-100))] space-y-2">
+                <h2 className="text-base font-semibold">{formView.form.title}</h2>
+                {formView.form.description && (
+                  <p className="text-sm text-[rgb(var(--color-text-700))]">{formView.form.description}</p>
+                )}
+                {fields.length === 0 ? (
+                  <p className="text-sm text-[rgb(var(--color-text-600))]">
+                    {t('submit.noFields', { defaultValue: 'This request has no fields.' })}
+                  </p>
+                ) : (
+                  <RequestServiceForm
+                    action={submit}
+                    fields={fields}
+                    settings={formSchema.settings}
+                    initialValues={formView.form.initialValues}
+                    lookupOptions={formView.lookupOptions ?? {}}
+                    visibility={{
+                      enabled: rules.length > 0,
+                      rules,
+                      context: formView.visibilityContext,
+                    }}
+                    clientSubmissionKey={submissionKey}
+                    equipmentItems={formView.form.equipmentItems}
+                    labels={{
+                      selectPlaceholder: t('submit.selectOption', { defaultValue: 'Select an option' }),
+                      submit: t('submit.submit', { defaultValue: 'Submit request' }),
+                      requiredField: t('submit.requiredField', { defaultValue: 'This field is required' }),
+                      validation: {
+                        type: tForm('detail.validation.type'),
+                        minLength: tForm('detail.validation.minLength'),
+                        maxLength: tForm('detail.validation.maxLength'),
+                        pattern: tForm('detail.validation.pattern'),
+                        min: tForm('detail.validation.min'),
+                        max: tForm('detail.validation.max'),
+                        minDate: tForm('detail.validation.minDate'),
+                        maxDate: tForm('detail.validation.maxDate'),
+                        minSelected: tForm('detail.validation.minSelected'),
+                        maxSelected: tForm('detail.validation.maxSelected'),
+                        equipment: tForm('detail.validation.equipment'),
+                      },
+                      equipment: {
+                        none: tForm('detail.equipment.none'),
+                        available: tForm('detail.equipment.available'),
+                        unavailable: tForm('detail.equipment.unavailable'),
+                        availableCount: tForm('detail.equipment.availableCount'),
+                      },
+                    }}
+                  />
+                )}
+              </section>
+            )}
+          </>
+        )}
+      </div>
+    </ListPage>
   );
 }

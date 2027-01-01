@@ -25,9 +25,9 @@ export function QueueSnapshot({
     <section
       id="opportunities-queue-snapshot"
       aria-labelledby="opportunities-queue-snapshot-title"
-      className="mb-6 rounded-lg border border-[rgb(var(--color-border-200))] bg-white p-5"
+      className="mb-block rounded-lg border border-[rgb(var(--color-border-200))] bg-white p-tile"
     >
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-toolbar">
         <BriefcaseBusiness className="h-5 w-5 text-[rgb(var(--color-primary-500))]" aria-hidden="true" />
         <h2
           id="opportunities-queue-snapshot-title"
@@ -44,7 +44,7 @@ export function QueueSnapshot({
       </p>
 
       {loadFailed ? (
-        <p className="mt-4 rounded-md bg-[rgb(var(--badge-warning-bg))] px-3 py-2 text-sm text-[rgb(var(--color-text-700))]">
+        <p className="mt-block rounded-md bg-[rgb(var(--badge-warning-bg))] px-3 py-2 text-sm text-[rgb(var(--color-text-700))]">
           {t(
             'opportunities.snapshot.unavailable',
             'Opportunity totals are temporarily unavailable. Open Opportunities to continue working.',
@@ -52,7 +52,7 @@ export function QueueSnapshot({
         </p>
       ) : !snapshot ? (
         <div
-          className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-3"
+          className="mt-block grid grid-cols-1 gap-block sm:grid-cols-3"
           aria-label={t('opportunities.snapshot.loading', 'Loading opportunity snapshot')}
         >
           {[0, 1, 2].map((item) => (
@@ -61,22 +61,22 @@ export function QueueSnapshot({
         </div>
       ) : (
         <>
-          <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <div className="mt-block grid grid-cols-1 gap-block sm:grid-cols-3">
             <Metric label={t('opportunities.snapshot.openCount', 'Open opportunities')} value={snapshot.open_count} icon={BriefcaseBusiness} />
             <Metric label={t('opportunities.snapshot.actionsDue', 'Actions due')} value={snapshot.queue_counts.actions_due} icon={Clock3} />
             <Metric label={t('opportunities.snapshot.stalled', 'Stalled')} value={snapshot.queue_counts.stalled} icon={PauseCircle} />
           </div>
 
-          <div className="mt-5 border-t border-[rgb(var(--color-border-100))] pt-4">
+          <div className="mt-block border-t border-[rgb(var(--color-border-100))] pt-block">
             <h3 className="text-sm font-semibold text-[rgb(var(--color-text-800))]">
               {t('opportunities.snapshot.pipelineByStage', 'Pipeline by stage')}
             </h3>
             {snapshot.pipeline_by_stage.length === 0 ? (
-              <p className="mt-2 text-sm text-[rgb(var(--color-text-500))]">
+              <p className="mt-title text-sm text-[rgb(var(--color-text-500))]">
                 {t('opportunities.snapshot.empty', 'No open opportunities yet.')}
               </p>
             ) : (
-              <div className="mt-2 grid grid-cols-1 gap-2 md:grid-cols-2">
+              <div className="mt-head grid grid-cols-1 gap-2 md:grid-cols-2">
                 {snapshot.pipeline_by_stage.map((row) => (
                   <div
                     key={`${row.stage}:${row.currency_code}`}
@@ -145,11 +145,11 @@ function Metric({
   icon: typeof BriefcaseBusiness;
 }) {
   return (
-    <div className="flex items-center gap-3 rounded-md bg-[rgb(var(--color-primary-50))] px-3 py-3">
+    <div className="flex items-center gap-toolbar rounded-md bg-[rgb(var(--color-primary-50))] px-3 py-tile-y">
       <Icon className="h-5 w-5 text-[rgb(var(--color-primary-500))]" aria-hidden="true" />
       <div>
         <p className="text-xl font-semibold leading-none text-[rgb(var(--color-text-900))]">{value}</p>
-        <p className="mt-1 text-xs text-[rgb(var(--color-text-600))]">{label}</p>
+        <p className="mt-title text-xs text-[rgb(var(--color-text-600))]">{label}</p>
       </div>
     </div>
   );

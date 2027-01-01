@@ -96,8 +96,8 @@ export const fetchNotificationActivities = withAuth(async (
       metadata: notification.metadata ?? undefined,
       category: notification.category ?? undefined,
       actions: [
-        { id: 'view', label: 'View Details' },
-        { id: 'mark-read', label: notification.is_read ? 'Mark Unread' : 'Mark Read' },
+        { id: 'view', label: 'View details' },
+        { id: 'mark-read', label: notification.is_read ? 'Mark unread' : 'Mark read' },
       ],
       tenant: notification.tenant,
       createdAt: toIsoString(notification.created_at),

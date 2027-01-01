@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
+import { Dialog, DialogContent, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
 import TreeSelect, { TreeSelectOption, TreeSelectPath } from '@alga-psa/ui/components/TreeSelect';
 import { toast } from 'react-hot-toast';
@@ -80,17 +80,17 @@ export default function MoveTaskDialog({
     <Dialog 
       isOpen={isOpen} 
       onClose={onClose}
-      title={t('dialogs.moveTask.title', 'Move Task')}
+      title={t('dialogs.moveTask.title', 'Move task')}
       className="max-w-lg max-h-[90vh] overflow-y-auto"
     >
       <DialogContent>
-        <div className="mb-2 text-sm text-gray-600">
+        <div className="mb-head text-sm text-gray-600">
           {t('dialogs.moveTask.message', 'Move task "{{taskName}}" to a new phase/status:', {
             taskName: task.task_name,
           })}
         </div>
 
-          <div className="mb-6"> {/* Increased bottom margin */}
+          <div className="mb-block"> {/* Increased bottom margin */}
             <TreeSelect<'project' | 'phase' | 'status'>
                 // Use status if selected, otherwise phase, to show full path including status
                 value={selectedTargetPath?.['status'] || selectedTargetPath?.['phase'] || ''}
@@ -108,7 +108,7 @@ export default function MoveTaskDialog({
 
         {/* No switches needed for move */}
 
-        <div className="flex justify-end space-x-2">
+        <DialogFooter>
           <Button id='cancel-move-button' variant="ghost" onClick={onClose} disabled={isSubmitting}>
             {t('common:actions.cancel', 'Cancel')}
           </Button>
@@ -124,9 +124,9 @@ export default function MoveTaskDialog({
           >
             {isSubmitting
               ? t('dialogs.moveTask.moving', 'Moving...')
-              : t('dialogs.moveTask.confirm', 'Confirm Move')}
+              : t('dialogs.moveTask.confirm', 'Confirm move')}
           </Button>
-        </div>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   );

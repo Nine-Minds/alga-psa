@@ -120,6 +120,19 @@ export interface AddMaterialInternalOptions {
    * the new material, all in the material's transaction.
    */
   fromStagingLineId?: string | null;
+  /**
+   * Sink for asset-link problems of a delivered serialized unit. The link runs in an after-commit hook (the
+   * delivery is already committed), so it cannot throw to the caller; the hook pushes the message here instead.
+   * The hook has run by the time the caller's `withTransaction(...)` resolves, so read the array only then.
+   * When the material is added inside a savepoint (nested transaction) the hook defers to the owning
+   * transaction, so read it after that one commits.
+   */
+  assetWarnings?: string[];
+  /**
+   * The accepted quote line this material delivers (ordered-quote import). Quote conversions skip
+   * lines recorded here, so the line is not invoiced or put on a sales order as well.
+   */
+  quoteItemId?: string | null;
 }
 
 export interface UpdateProjectMaterialBillingInput {
@@ -400,6 +413,7 @@ export async function addMaterial(
         currency_code: materialCurrency,
         description: input.description ?? null,
         is_billed: false,
+        ...(internal.quoteItemId ? { quote_item_id: internal.quoteItemId } : {}),
         ...(ticketBilling ? { billing_mode: ticketBilling.billing_mode, contract_id: ticketBilling.contract_id } : {}),
         ...(projectBillingDestination ? {
           billing_destination: projectBillingDestination,
@@ -488,6 +502,8 @@ export async function addMaterial(
         parentId: input.parent_id,
         createdBy: performedBy,
         assetOwnership: input.asset_ownership ?? null,
+        checkoutSource: (fromStagingLineId ? 'staging' : 'delivery') as 'staging' | 'delivery',
+        materialId: String(row[cfg.pk]),
       };
       registerAfterCommitWithConnection(trx, async (rootConnection) => {
         try {
@@ -495,6 +511,13 @@ export async function addMaterial(
           await createAndLinkDeliveredAsset(rootConnection, tenant, assetLink);
         } catch (e) {
           console.error(`Asset creation for delivered ${cfg.label}-material unit failed:`, e);
+          // Hook errors are swallowed by the flush, so record what the technician should hear here.
+          const { DeliveredAssetWarning } = await import('./assetLink');
+          internal.assetWarnings?.push(
+            e instanceof DeliveredAssetWarning
+              ? e.message
+              : `Asset creation failed for unit ${assetLink.unit.serial_number || assetLink.unit.unit_id}; the delivery succeeded; create and link the asset manually.`,
+          );
         }
       }, `delivered-${cfg.label}-material-asset`);
     }

@@ -21,6 +21,8 @@ import { ReconcileBucketUsageJobData } from '@alga-psa/jobs/handlers/reconcileBu
 import { ReconcileHourBlockAllocationsJobData } from '@alga-psa/jobs/handlers/reconcileHourBlockAllocationsHandler';
 import { handleAssetImportJob, AssetImportJobData } from './handlers/assetImportHandler';
 import { handleMigrationApplyJob, MigrationApplyJobData } from '@alga-psa/jobs/handlers/migrationApplyHandler';
+import { handleTenantExportJob, type TenantExportJobData } from '@alga-psa/jobs/handlers/tenantExportHandler';
+import { TENANT_EXPORT_JOB_NAME } from '@alga-psa/jobs/lib/migrations/types';
 import { EmailWebhookMaintenanceJobData } from './handlers/emailWebhookMaintenanceHandler';
 import { GoogleGmailWatchRenewalJobData } from '@alga-psa/jobs/handlers/googleGmailWatchRenewalHandler';
 import { RenewalQueueProcessorJobData } from '@alga-psa/jobs/handlers/processRenewalQueueHandler';
@@ -32,7 +34,7 @@ import {
   projectDateReadinessHandler,
   ProjectDateReadinessJobData,
 } from './handlers/projectDateReadinessHandler';
-import { cleanupAiSessionKeysHandler, CleanupAiSessionKeysJobData } from '@alga-psa/jobs/handlers/cleanupAiSessionKeysHandler';
+import { cleanupAiSessionKeysHandler, CleanupAiSessionKeysJobData } from './handlers/cleanupAiSessionKeysHandler';
 import {
   MicrosoftWebhookRenewalJobData,
   GooglePubSubVerificationJobData
@@ -54,6 +56,11 @@ import {
   TelephonyCallArtifactSweepJobData,
   TELEPHONY_CALL_ARTIFACT_SWEEP_JOB,
 } from '@alga-psa/jobs/handlers/telephonyCallArtifactHandler';
+import {
+  recheckDeferredAutoTickets,
+  TelephonyDeferredAutoTicketJobData,
+  TELEPHONY_DEFERRED_AUTO_TICKET_JOB,
+} from '@alga-psa/jobs/handlers/telephonyDeferredAutoTicketHandler';
 import {
   teamsMeetingCleanupHandler,
   TeamsMeetingCleanupJobData,
@@ -154,6 +161,12 @@ export const initializeScheduler = async (storageService?: StorageService) => {
 
     // Register the AMP migration application handler
     jobScheduler.registerJobHandler<MigrationApplyJobData>('migration_apply', handleMigrationApplyJob);
+
+    // Self-serve tenant data export
+    jobScheduler.registerJobHandler<TenantExportJobData>(TENANT_EXPORT_JOB_NAME, async job => {
+      await import('@alga-psa/billing/services/invoicePdfExportRenderer');
+      await handleTenantExportJob(job);
+    });
     
     jobScheduler.registerJobHandler<ProjectDateReadinessJobData>(PROJECT_DATE_READINESS_JOB, async (job: Job<ProjectDateReadinessJobData>) => {
       await projectDateReadinessHandler(job.data);
@@ -236,6 +249,13 @@ export const initializeScheduler = async (storageService?: StorageService) => {
         TELEPHONY_CALL_ARTIFACT_SWEEP_JOB,
         async (job: Job<TelephonyCallArtifactSweepJobData>) => {
           await telephonyCallArtifactSweepHandler(job.data);
+        }
+      );
+
+      jobScheduler.registerJobHandler<TelephonyDeferredAutoTicketJobData>(
+        TELEPHONY_DEFERRED_AUTO_TICKET_JOB,
+        async (job: Job<TelephonyDeferredAutoTicketJobData>) => {
+          await recheckDeferredAutoTickets(job.data);
         }
       );
 

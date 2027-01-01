@@ -29,7 +29,7 @@ export function QboLiveMappingManager({ defaultConnection }: QboLiveMappingManag
     <AccountingMappingManager
       modules={modules}
       context={context}
-      realmLabel={t('integrations.qbo.live.defaultCompany', { defaultValue: 'Connected QuickBooks Company' })}
+      realmLabel={t('integrations.qbo.live.defaultCompany', { defaultValue: 'Connected QuickBooks company' })}
       tabStyles={tabStyles}
       defaultTabId="Items / Services"
       urlParamKey="qboMappingTab"

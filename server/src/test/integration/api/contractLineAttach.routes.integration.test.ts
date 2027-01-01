@@ -10,6 +10,15 @@ vi.mock('@/lib/api/middleware/withApiKeyRouteAuth', () => ({
   withApiKeyRouteAuth: (handler: unknown) => handler,
 }));
 
+// The routes ask for a billing permission; granting it is not what these tests are about.
+vi.mock('@/lib/api/middleware/apiContextPermission', () => ({
+  hasApiContextPermission: vi.fn(async () => true),
+}));
+vi.mock('@/lib/db/db', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/db/db')>()),
+  getConnection: vi.fn(async () => db),
+}));
+
 let db: Knex;
 let tenantId: string;
 vi.mock('@alga-psa/db', async () => {
@@ -48,7 +57,7 @@ function makeRequest(url: string, body: unknown) {
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify(body),
   });
-  (request as any).context = { tenant: tenantId, userId: uuidv4() };
+  (request as any).context = { tenant: tenantId, userId: uuidv4(), user: { user_id: uuidv4() } };
   return request;
 }
 

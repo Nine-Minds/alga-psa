@@ -214,6 +214,7 @@ describe('route registry filesystem inventory', () => {
   // classified here so they are a decision, not an accident.
   const PRODUCT_AGNOSTIC_AREAS: Record<string, string> = {
     '.well-known': 'well-known URIs (app deep links, security.txt)',
+    accept: 'public tokened asset checkout acceptance (emailed /accept/<token>); the asset checkout flow that issues the link is product- and flag-gated',
     auth: 'authentication flows for both portals, pre-product by nature',
     'ext-ui': 'extension iframe host surface',
     pay: 'public tokened invoice payment redirect (emailed /pay/<token>); the billing feature that issues the link is product-gated',

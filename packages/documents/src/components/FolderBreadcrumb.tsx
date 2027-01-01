@@ -17,9 +17,9 @@ export default function FolderBreadcrumb({
 
   if (!folderPath) {
     return (
-      <div className="flex items-center gap-2 text-sm text-gray-600">
+      <div className="flex items-center gap-toolbar text-sm text-gray-600">
         <Home className="w-4 h-4" />
-        <span>{t('folders.allDocuments', { defaultValue: 'All Documents' })}</span>
+        <span>{t('folders.allDocuments', { defaultValue: 'All documents' })}</span>
       </div>
     );
   }
@@ -31,7 +31,7 @@ export default function FolderBreadcrumb({
   }));
 
   return (
-    <div className="flex items-center gap-2 text-sm">
+    <div className="flex items-center gap-toolbar text-sm">
       <button
         id="breadcrumb-home"
         onClick={() => onNavigate(null)}

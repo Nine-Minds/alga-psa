@@ -76,13 +76,13 @@ export default function ClientPortalConfigEditor({
   };
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-field">
 
       {/* What clients will see summary */}
       <Alert variant="info">
         <AlertTitle>{t('clientPortal.clientsWillSee', 'Clients will see:')}</AlertTitle>
         <AlertDescription>
-          <ul className="space-y-1 mt-1">
+          <ul className="space-y-fact mt-1">
             {getVisibilitySummary().map((item, index) => (
               <li key={index} className="flex items-start gap-1.5">
                 <span className="mt-0.5">•</span>
@@ -93,16 +93,16 @@ export default function ClientPortalConfigEditor({
         </AlertDescription>
       </Alert>
 
-      <div className="space-y-4 border-l-2 border-gray-200 pl-4">
+      <div className="space-y-field border-l-2 border-gray-200 pl-4">
         {/* Show Budget Hours Toggle */}
-        <div className="space-y-3">
+        <div className="space-y-field">
           <div className="flex items-center justify-between">
             <div className="flex-1">
               <label htmlFor="show-budget-hours" className="text-sm font-medium text-gray-700">
-                {t('clientPortal.showBudgetHours', 'Show Budget Hours')}
+                {t('clientPortal.showBudgetHours', 'Show budget hours')}
               </label>
               <p className="text-xs text-gray-500">
-                {t('clientPortal.showBudgetHoursDescription', 'Clients will see the project-level Budget Hours card with spent vs. budgeted hours and % of budget used.')}
+                {t('clientPortal.showBudgetHoursDescription', 'Clients will see the project-level budget hours card with spent vs. budgeted hours and % of budget used.')}
               </p>
             </div>
             <Switch
@@ -115,11 +115,11 @@ export default function ClientPortalConfigEditor({
         </div>
 
         {/* Show Billing Toggle */}
-        <div className="space-y-3">
+        <div className="space-y-field">
           <div className="flex items-center justify-between">
             <div className="flex-1">
               <label htmlFor="show-billing" className="text-sm font-medium text-gray-700">
-                {t('clientPortal.showBilling', 'Show Billing')}
+                {t('clientPortal.showBilling', 'Show billing')}
               </label>
               <p className="text-xs text-gray-500">
                 {t('clientPortal.showBillingDescription', 'Clients will see a read-only billing summary with the payment schedule, amounts, and invoiced-to-date. Only applies to projects with billing enabled.')}
@@ -135,11 +135,11 @@ export default function ClientPortalConfigEditor({
         </div>
 
         {/* Show Phases Toggle */}
-        <div className="space-y-3">
+        <div className="space-y-field">
           <div className="flex items-center justify-between">
             <div className="flex-1">
               <label htmlFor="show-phases" className="text-sm font-medium text-gray-700">
-                {t('clientPortal.showPhases', 'Show Phases')}
+                {t('clientPortal.showPhases', 'Show phases')}
               </label>
               <p className="text-xs text-gray-500">
                 {t('clientPortal.showPhasesDescription', 'Clients will see phase cards with names, descriptions, and date ranges. They can select phases to view associated tasks.')}
@@ -163,7 +163,7 @@ export default function ClientPortalConfigEditor({
           {/* Show Phase Completion (nested under Show Phases) */}
           {config.show_phases && (
             <div className="ml-6 border-l-2 border-gray-200 pl-4">
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-toolbar">
                 <Checkbox
                   id="show-phase-completion"
                   checked={config.show_phase_completion}
@@ -172,7 +172,7 @@ export default function ClientPortalConfigEditor({
                 />
                 <div>
                   <label htmlFor="show-phase-completion" className="text-sm font-medium text-gray-700">
-                    {t('clientPortal.showCompletion', 'Show Completion %')}
+                    {t('clientPortal.showCompletion', 'Show completion %')}
                   </label>
                   <p className="text-xs text-gray-500">
                     {t('clientPortal.showCompletionDescription', 'Display a progress bar and percentage showing how many tasks are completed in each phase.')}
@@ -184,11 +184,11 @@ export default function ClientPortalConfigEditor({
         </div>
 
         {/* Show Tasks Toggle */}
-        <div className="space-y-3">
+        <div className="space-y-field">
           <div className="flex items-center justify-between">
             <div className="flex-1">
               <label htmlFor="show-tasks" className="text-sm font-medium text-gray-700">
-                {t('clientPortal.showTasks', 'Show Tasks')}
+                {t('clientPortal.showTasks', 'Show tasks')}
               </label>
               <p className="text-xs text-gray-500">
                 {t('clientPortal.showTasksDescription', 'Clients can view individual tasks within each phase. Tasks are displayed in a Kanban board or list view grouped by status.')}
@@ -205,13 +205,13 @@ export default function ClientPortalConfigEditor({
           {/* Task Fields Selection (nested under Show Tasks) */}
           {config.show_tasks && config.show_phases && (
             <div className="ml-6 border-l-2 border-gray-200 pl-4">
-              <label className="text-sm font-medium text-gray-700 block mb-1">
-                {t('clientPortal.visibleTaskFields', 'Visible Task Fields')}
+              <label className="text-sm font-medium text-gray-700 block mb-label">
+                {t('clientPortal.visibleTaskFields', 'Visible task fields')}
               </label>
-              <p className="text-xs text-gray-500 mb-3">
+              <p className="text-xs text-gray-500 mb-label">
                 {t('clientPortal.visibleTaskFieldsDescription', 'Select which task details are visible to clients. Unchecked fields will be hidden from task cards.')}
               </p>
-              <div className="space-y-2">
+              <div className="space-y-field">
                 {CONFIGURABLE_TASK_FIELDS.map(field => (
                   <div key={field.key} className="flex items-start">
                     <Checkbox

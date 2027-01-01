@@ -6,11 +6,16 @@ import { StorageService } from '@alga-psa/storage/StorageService';
 import {
   getVisiblePublishedServiceRequestDefinitionDetail,
   resolveSubmissionVisibility,
-  toPortalFormView,
+  toPortalFormViewWithEquipment,
+  applyEquipmentFlagToDetail,
   collectSubmissionValidationIssues,
+  resolveLookupOptionsForFields,
   ServiceRequestSubmissionValidationError,
+  type LookupOption,
   type ServiceRequestPortalCatalogItem,
   type ServiceRequestSubmissionAttachmentInput,
+  type ServiceRequestSubmissionExecutionStatus,
+  type SubmitPortalServiceRequestResult,
   type ServiceRequestPortalFormView,
 } from '../../../lib/service-requests';
 import { getFieldElementKind } from '@alga-psa/ui/form-fields';
@@ -31,12 +36,25 @@ import { CLIENT_SUBMISSION_KEY_FIELD_NAME } from '../../../components/service-re
 
 export interface OnBehalfFormView {
   form: ServiceRequestPortalFormView;
+  /**
+   * Server-resolved options for each lookup field, keyed by field key. Scoped to the chosen contact's
+   * client (the requester built by `resolveRequesterForMspSubmission`), never to the technician's own
+   * context; `{}` when the form has none. There is no list-all-contacts action.
+   */
+  lookupOptions: Record<string, LookupOption[]>;
   /** The contact's identity, for `context.*` visibility sources. Never the technician. */
   visibilityContext: { requesterUserId: string | null; clientId: string; contactId: string };
 }
 
 export type OnBehalfSubmitOutcome =
-  | { status: 'success'; submissionId: string; ticketId: string | null; replayed: boolean }
+  | {
+      status: 'success';
+      submissionId: string;
+      ticketId: string | null;
+      replayed: boolean;
+      /** How the request settled. `success` means it was saved; this says whether it was processed. */
+      executionStatus: ServiceRequestSubmissionExecutionStatus;
+    }
   | { status: 'error'; code: 'forbidden' | 'contact_not_found' | 'not_visible' | 'invalid' | 'failed'; message: string };
 
 export const listOnBehalfCatalogAction = withAuth(async (
@@ -69,8 +87,15 @@ export const getOnBehalfDefinitionFormAction = withAuth(async (
     definitionId
   );
   if (!detail) return null;
+  const lookupOptions = await resolveLookupOptionsForFields(
+    knex,
+    tenant,
+    (detail.formSchema as { fields?: unknown } | null)?.fields,
+    { clientId: requester.clientId, contactId: requester.contactId }
+  );
   return {
-    form: toPortalFormView(detail),
+    form: await toPortalFormViewWithEquipment(knex, tenant, clientId, detail),
+    lookupOptions,
     visibilityContext: { requesterUserId: requester.requesterUserId, clientId, contactId },
   };
 });
@@ -113,19 +138,24 @@ export const submitOnBehalfServiceRequestAction = withAuth(async (
     return await outcomeForError(error);
   }
 
-  return withTransaction(knex, async (trx): Promise<OnBehalfSubmitOutcome> => {
+  const recordedOutcome = await withTransaction(knex, async (trx): Promise<
+    | { status: 'recorded'; recorded: SubmitPortalServiceRequestResult }
+    | OnBehalfSubmitOutcome
+  > => {
     const uploadedFileIds: string[] = [];
     try {
       await requireContactInReadScope(trx, tenant, user, contactId);
       const requester = await resolveRequesterForMspSubmission(trx, tenant, clientId, contactId, user.user_id);
-      const detail = await getVisiblePublishedServiceRequestDefinitionDetail(
+      const loadedDetail = await getVisiblePublishedServiceRequestDefinitionDetail(
         trx,
         { tenant, requesterUserId: requester.requesterUserId, clientId, contactId },
         definitionId
       );
-      if (!detail) {
+      if (!loadedDetail) {
         throw new MspSubmissionError('definition_not_visible', 'Service request is not visible to this contact');
       }
+      // With `asset-checkout` off a published Equipment field is not part of the form (S41).
+      const detail = await applyEquipmentFlagToDetail(tenant, loadedDetail);
 
       // LEVERAGE: pattern service-request-formdata-payload — same FormData→payload/upload extraction as client-portal/request-services/[definitionId]/actions.ts; a shared parser would remove the copy.
       const fields = Array.isArray((detail.formSchema as any)?.fields) ? ((detail.formSchema as any).fields as any[]) : [];
@@ -197,20 +227,48 @@ export const submitOnBehalfServiceRequestAction = withAuth(async (
         payload,
         attachments,
         clientSubmissionKey,
+        // Execution may hand work to other connections (workflow launch), so it runs after
+        // this transaction commits, on the plain tenant connection.
+        deferExecution: true,
       });
 
       if (result.replayed && uploadedFileIds.length > 0) {
         await Promise.allSettled(uploadedFileIds.map((fileId) => StorageService.deleteFile(fileId, user.user_id)));
       }
-      return {
-        status: 'success',
-        submissionId: result.submissionId,
-        ticketId: result.createdTicketId ?? null,
-        replayed: result.replayed === true,
-      };
+      return { status: 'recorded', recorded: result };
     } catch (error) {
       await Promise.allSettled(uploadedFileIds.map((fileId) => StorageService.deleteFile(fileId, user.user_id)));
       return await outcomeForError(error);
     }
   });
+
+  if (recordedOutcome.status !== 'recorded') return recordedOutcome;
+
+  // The submission (and its uploaded files) is committed. Execute it on the plain connection so
+  // the workflow engine can see the rows. A failed execution is stored on the submission and the
+  // outcome stays a success, as before; an unexpected throw is reported as an error and the
+  // uploaded files stay because the committed submission references them.
+  let settled = recordedOutcome.recorded;
+  if (settled.runDeferredExecution) {
+    try {
+      settled = await settled.runDeferredExecution(knex);
+    } catch {
+      // The submission is committed; report it as saved but still pending rather than an error
+      // the technician would answer by submitting it again.
+      return {
+        status: 'success',
+        submissionId: settled.submissionId,
+        ticketId: null,
+        replayed: false,
+        executionStatus: 'pending',
+      };
+    }
+  }
+  return {
+    status: 'success',
+    executionStatus: settled.executionStatus,
+    submissionId: settled.submissionId,
+    ticketId: settled.createdTicketId ?? null,
+    replayed: settled.replayed === true,
+  };
 });

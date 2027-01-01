@@ -40,12 +40,14 @@ vi.mock('@alga-psa/ui/lib/errorHandling', () => ({
   isActionPermissionError: () => false,
 }));
 vi.mock('react-hot-toast', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
-vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }) }));
-vi.mock('lucide-react', () => ({ Search: () => null, RotateCcw: () => null }));
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
+}));
+vi.mock('@alga-psa/ui/components/ListFilterToolbar', () => ({ ListFilterToolbar: () => null }));
 vi.mock('@alga-psa/ui/components/Button', () => ({
   Button: ({ children, ...props }: any) => <button {...props}>{children}</button>,
 }));
-vi.mock('@alga-psa/ui/components/Card', () => ({ Card: ({ children }: any) => <section>{children}</section> }));
 vi.mock('@alga-psa/ui/components/Input', () => ({
   Input: ({ preserveCursor, ...props }: any) => <input {...props} />,
 }));

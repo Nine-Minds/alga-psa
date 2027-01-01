@@ -533,4 +533,6 @@ export const projectMaterialResponseSchema = z.object({
   from_staging_line_id: uuidSchema.nullable().optional(),
   created_at: z.string().nullable().optional(),
   updated_at: z.string().nullable().optional(),
+  warnings: z.array(z.string()).optional()
+    .describe('Present on POST only, when a delivered serialized unit could not be linked to an asset (cross-client or ambiguous serial, already linked, checkout refused or failed). The material was still added.'),
 });

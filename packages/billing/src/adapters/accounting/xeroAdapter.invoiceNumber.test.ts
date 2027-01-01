@@ -19,7 +19,11 @@ const harness = vi.hoisted(() => {
     ]) {
       qb[method] = () => qb;
     }
-    qb.where = (criteria: Record<string, unknown> | string, value?: unknown) => {
+    qb.where = (criteria: Record<string, unknown> | string | ((q: any) => void), value?: unknown) => {
+      if (typeof criteria === 'function') {
+        criteria(qb);
+        return qb;
+      }
       selected = selected.filter((row) => typeof criteria === 'string'
         ? row[criteria.split('.').at(-1)!] === value
         : Object.entries(criteria).every(([key, expected]) => row[key.split('.').at(-1)!] === expected));
@@ -37,6 +41,7 @@ const harness = vi.hoisted(() => {
   };
   const knex: any = (expr: string) => builder(rows[tableName(expr)] ?? []);
   knex.table = knex;
+  knex.fn = { now: () => 'now()' };
   // Charge expansion probes for the mid-period adjustments table before it
   // projects contract-change descriptions; these fixtures carry none.
   knex.schema = { hasTable: async () => false };
@@ -67,6 +72,14 @@ vi.mock('../../services/accountingMappingResolver', () => ({
     ensureCompanyMapping = vi.fn(async () => null);
     static create = vi.fn(async () => new this());
   }
+}));
+
+const numberSource = vi.hoisted(() => ({
+  resolve: vi.fn(async (): Promise<'alga' | 'pending_external' | 'external'> => 'alga')
+}));
+vi.mock('../../services/accountingSync/invoiceNumberSource', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  resolveInitialInvoiceNumberSource: numberSource.resolve
 }));
 
 vi.mock('../../services/accountingSync/accountingSyncSettings', () => ({
@@ -112,12 +125,19 @@ const INVOICE = 'invoice-1';
 const CHARGE = 'charge-1';
 const NOW = '2026-01-01T00:00:00.000Z';
 
-function seed(invoiceNumber: string | null, poNumber: string | null): Array<Partial<AccountingExportLine>> {
+function seed(
+  invoiceNumber: string | null,
+  poNumber: string | null,
+  numberSource?: string,
+  extra: Record<string, unknown> = {}
+): Array<Partial<AccountingExportLine>> {
   harness.rows.invoices = [{
     invoice_id: INVOICE, invoice_number: invoiceNumber, po_number: poNumber,
     invoice_date: '2026-01-05', due_date: '2026-02-04', total_amount: 1000,
     client_id: CLIENT, currency_code: 'USD', exchange_rate_basis_points: null,
-    invoice_type: 'standard', billing_profile_id: null, tax_source: 'internal'
+    invoice_type: 'standard', billing_profile_id: null, tax_source: 'internal',
+    ...(numberSource ? { invoice_number_source: numberSource } : {}),
+    ...extra
   }];
   harness.rows.invoice_charges = [{
     item_id: CHARGE, invoice_id: INVOICE, service_id: 'svc-1', description: 'Consulting',
@@ -147,27 +167,34 @@ function context(lines: Array<Partial<AccountingExportLine>>): AccountingExportA
   };
 }
 
-async function invoicePayload(invoiceNumber: string | null, poNumber: string | null) {
+async function transformPayload(invoiceNumber: string | null, poNumber: string | null, numberSource?: string) {
   const { XeroAdapter } = await import('./xeroAdapter');
   const adapter = new XeroAdapter();
-  const result = await adapter.transform(context(seed(invoiceNumber, poNumber)));
-  return (result.documents[0].payload as any).invoice;
+  const result = await adapter.transform(context(seed(invoiceNumber, poNumber, numberSource)));
+  return result.documents[0].payload as any;
+}
+
+async function invoicePayload(invoiceNumber: string | null, poNumber: string | null, numberSource?: string) {
+  return (await transformPayload(invoiceNumber, poNumber, numberSource)).invoice;
 }
 
 beforeEach(() => {
   vi.clearAllMocks();
+  numberSource.resolve.mockResolvedValue('alga');
   for (const key of Object.keys(harness.rows)) delete harness.rows[key];
 });
 
 describe('XeroAdapter invoice payload number vs reference', () => {
   it('keeps invoiceNumber plain while reference carries the PO', async () => {
     const invoice = await invoicePayload('INV-000123', '4567');
+    expect(invoice.dueDate).toBe('2026-02-04');
     expect(invoice.invoiceNumber).toBe('INV-000123');
     expect(invoice.reference).toBe('INV-000123 | PO 4567');
   });
 
   it('uses the plain number for both when there is no PO', async () => {
     const invoice = await invoicePayload('INV-000123', null);
+    expect(invoice.dueDate).toBe('2026-02-04');
     expect(invoice.invoiceNumber).toBe('INV-000123');
     expect(invoice.reference).toBe('INV-000123');
   });
@@ -176,5 +203,127 @@ describe('XeroAdapter invoice payload number vs reference', () => {
     const invoice = await invoicePayload(null, null);
     expect(invoice.invoiceNumber).toBeNull();
     expect(invoice.invoiceNumber).not.toBe(INVOICE);
+  });
+});
+
+describe('XeroAdapter Xero-assigned invoice numbers (alga-2026-0002746)', () => {
+  it('sends invoiceNumber null for pending_external and keeps the Reference (with PO suffix)', async () => {
+    const payload = await transformPayload('PROV-000007', '4567', 'pending_external');
+    expect(payload.invoice.invoiceNumber).toBeNull();
+    expect(payload.invoice.reference).toBe('PROV-000007 | PO 4567');
+    expect(payload.numberSource).toBe('pending_external');
+    expect(payload.provisionalInvoiceNumber).toBe('PROV-000007');
+  });
+
+  it('keeps the plain Reference for pending_external without a PO', async () => {
+    const invoice = await invoicePayload('PROV-000007', null, 'pending_external');
+    expect(invoice.invoiceNumber).toBeNull();
+    expect(invoice.reference).toBe('PROV-000007');
+  });
+
+  it('sends the plain number for alga (today\'s behaviour), also when the column is absent', async () => {
+    expect((await invoicePayload('INV-000123', '4567', 'alga')).invoiceNumber).toBe('INV-000123');
+    const payload = await transformPayload('INV-000123', null);
+    expect(payload.invoice.invoiceNumber).toBe('INV-000123');
+    expect(payload.numberSource).toBe('alga');
+  });
+
+  it('sends the (Xero-assigned) number for an external invoice', async () => {
+    const payload = await transformPayload('INV-0042', null, 'external');
+    expect(payload.invoice.invoiceNumber).toBe('INV-0042');
+    expect(payload.numberSource).toBe('external');
+  });
+
+  it.each(['pending_external', 'external', 'alga'])(
+    'an existing mapping always yields externalInvoiceId (%s); the client strips the number on update',
+    async (source) => {
+      const lines = seed('PROV-000007', null, source);
+      harness.rows.tenant_external_entity_mappings = [
+        {
+          id: 'map-inv', integration_type: 'xero', alga_entity_type: 'invoice', alga_entity_id: INVOICE,
+          external_entity_id: 'xero-inv-9', external_realm_id: REALM, metadata: null, deleted_at: null
+        },
+        ...harness.rows.tenant_external_entity_mappings
+      ];
+      const { XeroAdapter } = await import('./xeroAdapter');
+      const result = await new XeroAdapter().transform(context(lines));
+      const invoice = (result.documents[0].payload as any).invoice;
+      expect(invoice.externalInvoiceId).toBe('xero-inv-9');
+      // mapInvoicePayload never emits InvoiceNumber when externalInvoiceId is set
+      // (pinned in xeroClientService.invoiceNumber.test.ts).
+      if (source === 'pending_external') expect(invoice.invoiceNumber).toBeNull();
+    }
+  );
+});
+
+describe('XeroAdapter line description on a retried batch (alga-2026-0002746 review)', () => {
+  it('describes the line from the charge, never from the failure note a previous delivery left on the export line', async () => {
+    const { XeroAdapter } = await import('./xeroAdapter');
+    const lines = seed('PROV-000007', null, 'pending_external').map((line) => ({
+      ...line,
+      status: 'failed',
+      notes: 'Xero numbered this invoice INV-1046, but Alga invoice INV-1046 already uses INV-1046. Rename one of them, then retry the export.'
+    })) as Array<Partial<AccountingExportLine>>;
+    const result = await new XeroAdapter().transform(context(lines));
+    const payload = result.documents[0].payload as any;
+    expect(payload.invoice.lines.map((line: any) => line.description)).toEqual(['Consulting']);
+  });
+});
+
+describe('XeroAdapter number source of a delegated-tax draft before its first export (alga-2026-0002746 repair)', () => {
+  async function transformDraft(extra: Record<string, unknown>, mapping = false) {
+    const lines = seed('PROV-000009', '77', 'alga', { finalized_at: null, tax_source: 'pending_external', ...extra });
+    if (mapping) {
+      harness.rows.tenant_external_entity_mappings = [
+        {
+          id: 'map-inv', integration_type: 'xero', alga_entity_type: 'invoice', alga_entity_id: INVOICE,
+          external_entity_id: 'xero-inv-9', external_realm_id: REALM, metadata: null, deleted_at: null
+        },
+        ...harness.rows.tenant_external_entity_mappings
+      ];
+    }
+    const { XeroAdapter } = await import('./xeroAdapter');
+    return (await new XeroAdapter().transform(context(lines))).documents[0].payload as any;
+  }
+
+  it('with the setting on, resolves with finalize\'s resolver and omits InvoiceNumber on the first create', async () => {
+    numberSource.resolve.mockResolvedValue('pending_external');
+    const payload = await transformDraft({});
+    expect(numberSource.resolve).toHaveBeenCalledTimes(1);
+    expect(payload.invoice.invoiceNumber).toBeNull();
+    expect(payload.numberSource).toBe('pending_external');
+    expect(payload.invoice.reference).toBe('PROV-000009 | PO 77');
+    // Resolved against the draft's own facts, then recorded so finalize agrees.
+    expect(numberSource.resolve.mock.calls[0]).toEqual([
+      expect.anything(), TENANT, expect.objectContaining({ invoice_id: INVOICE, tax_source: 'pending_external' }), 'standard'
+    ]);
+  });
+
+  it('with the setting off, the payload is unchanged (the Alga number is sent)', async () => {
+    numberSource.resolve.mockResolvedValue('alga');
+    const payload = await transformDraft({});
+    expect(payload.invoice.invoiceNumber).toBe('PROV-000009');
+    expect(payload.numberSource).toBe('alga');
+  });
+
+  it('re-decides a stale pending mark left by an attempt that never reached Xero', async () => {
+    numberSource.resolve.mockResolvedValue('alga');
+    const lines = seed('PROV-000009', '77', 'pending_external', { finalized_at: null, tax_source: 'pending_external' });
+    const { XeroAdapter } = await import('./xeroAdapter');
+    const payload = (await new XeroAdapter().transform(context(lines))).documents[0].payload as any;
+    expect(numberSource.resolve).toHaveBeenCalledTimes(1);
+    expect(payload.numberSource).toBe('alga');
+    expect(payload.invoice.invoiceNumber).toBe('PROV-000009');
+  });
+
+  it.each([
+    ['a finalized invoice (finalize already decided)', { finalized_at: '2026-01-02' }, false],
+    ['an invoice whose tax is not delegated', { tax_source: 'internal' }, false],
+    ['an invoice already in Xero', {}, true]
+  ])('does not resolve for %s', async (_label, extra, mapping) => {
+    numberSource.resolve.mockResolvedValue('pending_external');
+    const payload = await transformDraft(extra, mapping);
+    expect(numberSource.resolve).not.toHaveBeenCalled();
+    expect(payload.numberSource).toBe('alga');
   });
 });

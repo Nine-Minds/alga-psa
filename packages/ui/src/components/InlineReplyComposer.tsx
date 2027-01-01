@@ -104,7 +104,7 @@ export function InlineReplyComposer({
             checked={isInternal}
             onCheckedChange={setIsInternal}
           />
-          <Label htmlFor={`${componentId}-internal-toggle`}>{t('inlineReplyComposer.fields.internal.label', { defaultValue: 'Mark as Internal' })}</Label>
+          <Label htmlFor={`${componentId}-internal-toggle`}>{t('inlineReplyComposer.fields.internal.label', { defaultValue: 'Mark as internal' })}</Label>
         </div>
       )}
       <TextEditor

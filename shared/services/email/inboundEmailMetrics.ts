@@ -41,6 +41,7 @@ export const MESSAGE_OUTCOME_VALUES = [
   'replied',
   'deduped',
   'quarantined',
+  'conversation_accepted',
   'skipped',
   'failed',
 ] as const;
@@ -54,6 +55,7 @@ export const MESSAGE_REASON_VALUES = [
   'notification_loop',
   'rule_skip',
   'unauthorized_thread_header_sender',
+  'conversation_reply_unserved',
   'provider_inactive',
   'provider_paused',
   'source_unavailable',

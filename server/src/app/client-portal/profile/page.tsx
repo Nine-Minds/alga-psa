@@ -1,16 +1,18 @@
 'use client';
 
 import React from 'react';
-import { ClientProfile } from '@alga-psa/client-portal/components';
+import { ClientProfile, useSetClientPortalHeader } from '@alga-psa/client-portal/components';
+import { SettingsPageFrame } from '@alga-psa/ui/components/SettingsPageFrame';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
 export default function ProfilePage() {
   const { t } = useTranslation('client-portal');
+  // The title stands on the page, so the top bar shows none.
+  useSetClientPortalHeader({ title: '' });
 
   return (
-    <div className="container mx-auto p-4">
-      <h1 className="text-3xl font-bold mb-6">{t('profile.title')}</h1>
+    <SettingsPageFrame edge="shell" title={t('profile.title')} subtitle={t('profile.pageDescription')}>
       <ClientProfile />
-    </div>
+    </SettingsPageFrame>
   );
 }

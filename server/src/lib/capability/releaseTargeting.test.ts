@@ -12,7 +12,7 @@ import { resolveCapabilityBootstrap } from './bootstrap';
 const OZ = '00000000-0000-4000-8000-000000000001';
 const EMERALD = '00000000-0000-4000-8000-000000000002';
 const KANSAS = '00000000-0000-4000-8000-000000000003';
-const checker = vi.fn(async () => false);
+const checker = vi.fn(async (_flag: string, _ctx?: { tenantId?: string }) => false);
 
 describe('production capability decisions (co-managed)', () => {
   beforeEach(() => {
@@ -21,7 +21,8 @@ describe('production capability decisions (co-managed)', () => {
     vi.stubEnv('DISABLE_FEATURE_FLAGS', 'false');
     vi.stubEnv('NEXT_PUBLIC_DISABLE_FEATURE_FLAGS', 'false');
     resetCapabilityRegistry();
-    checker.mockReset().mockResolvedValue(false);
+    // The release flag is on for OZ and EMERALD and off for KANSAS; only ticket-conversations reads it.
+    checker.mockReset().mockImplementation(async (_flag, ctx) => ctx?.tenantId !== KANSAS);
     registerFeatureFlagChecker(checker);
     registerCapabilityEligibility('co-managed', async ({ tenantId }) => tenantId === OZ);
     registerCapabilityParticipation('co-managed', async ({ tenantIds }) => new Set(tenantIds.filter((id) => id === OZ)));
@@ -33,13 +34,13 @@ describe('production capability decisions (co-managed)', () => {
     vi.unstubAllEnvs();
   });
 
-  // Co-managed shipped with 2.0: the gate carries no release flag, so entitlement and participation
-  // alone decide and no tenant targeting (or PostHog call) takes part in the answer.
+  // Co-managed shipped with 2.0: its gate carries no release flag, so entitlement and participation
+  // alone decide. ticket-conversations still rolls out behind the flag, which is its only PostHog read.
   it.each([
-    [OZ, true, true],
-    [EMERALD, false, false],
-    [KANSAS, false, false],
-  ])('keeps server and browser bootstrap aligned for %s', async (tenantId, admitted, served) => {
+    [OZ, true, true, true],
+    [EMERALD, true, false, false],
+    [KANSAS, false, false, false],
+  ])('keeps server and browser bootstrap aligned for %s', async (tenantId, flag, admitted, served) => {
     expect(await evaluateCapability('co-managed', tenantId)).toMatchObject({ admitted, served, forced: null });
     expect(await resolveCapabilityBootstrap(tenantId)).toEqual({
       'capability:co-managed': served,
@@ -47,8 +48,11 @@ describe('production capability decisions (co-managed)', () => {
       // No seat resolver is registered here: the seat capability stays closed.
       'capability:co-managed-seat': false,
       'capability:co-managed-seat:admit': false,
+      // ticket-conversations: admitted by the flag alone, never served before L1 registers participation.
+      'capability:ticket-conversations': false,
+      'capability:ticket-conversations:admit': flag,
     });
-    expect(checker).not.toHaveBeenCalled();
+    for (const [flagKey] of checker.mock.calls) expect(flagKey).toBe('ticket-conversations');
   });
 
   it('keeps the kill switch above eligibility and participation', async () => {
@@ -59,6 +63,8 @@ describe('production capability decisions (co-managed)', () => {
       'capability:co-managed:admit': false,
       'capability:co-managed-seat': false,
       'capability:co-managed-seat:admit': false,
+      'capability:ticket-conversations': false,
+      'capability:ticket-conversations:admit': true, // co-managed:off does not touch it
     });
   });
 

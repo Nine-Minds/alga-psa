@@ -2,6 +2,7 @@ import React from 'react';
 import AccountManagement from '@/empty/components/settings/account/AccountManagement';
 import { ADD_ONS, type AddOnKey } from '@alga-psa/types';
 import { getServerTranslation } from '@alga-psa/ui/lib/i18n/serverOnly';
+import { SettingsPageFrame } from '@alga-psa/ui/components/SettingsPageFrame';
 
 type AddOnsPageProps = {
   searchParams: Promise<{ addon?: string | string[] }>;
@@ -14,13 +15,21 @@ function parseSelectedAddOn(addon: string | string[] | undefined): AddOnKey | un
 }
 
 export default async function AddOnsPage({ searchParams }: AddOnsPageProps) {
-  const [{ addon }, { t }] = await Promise.all([searchParams, getServerTranslation(undefined, 'msp/account')]);
+  const [{ addon }, { t }, { t: tCommon }] = await Promise.all([
+    searchParams,
+    getServerTranslation(undefined, 'msp/account'),
+    getServerTranslation(undefined, 'common'),
+  ]);
   const selectedAddOn = parseSelectedAddOn(addon);
 
   return (
-    <div className="container mx-auto p-4">
-      <h1 className="text-3xl font-bold mb-6">{t('addOns.title')}</h1>
+    // The same groups as Account management, so the same sentence.
+    <SettingsPageFrame
+      edge="bottom"
+      title={t('addOns.title')}
+      subtitle={tCommon('pages.descriptions.accountManagement')}
+    >
       <AccountManagement selectedAddOn={selectedAddOn} />
-    </div>
+    </SettingsPageFrame>
   );
 }

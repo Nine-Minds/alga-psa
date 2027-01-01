@@ -63,7 +63,7 @@ const ContractInfoBanner = memo(function ContractInfoBanner({
   // Don't render anything if loading
   if (contractInfo.loading) {
     return (
-      <div className="p-3 bg-[rgb(var(--color-border-50))] border border-[rgb(var(--color-border-200))] rounded-md animate-pulse">
+      <div className="p-tile bg-[rgb(var(--color-border-50))] border border-[rgb(var(--color-border-200))] rounded-md animate-pulse">
         <div className="h-4 skeleton-fill rounded w-3/4"></div>
       </div>
     );
@@ -72,9 +72,9 @@ const ContractInfoBanner = memo(function ContractInfoBanner({
   // Show "no contract" message only when we have a service but couldn't find a matching contract
   if (contractInfo.noContract) {
     return (
-      <div className="p-3 bg-gray-50 border border-gray-200 rounded-md">
+      <div className="p-tile bg-gray-50 border border-gray-200 rounded-md">
         <div className="flex items-center">
-          <Info className="h-5 w-5 text-gray-400 mr-2 flex-shrink-0" />
+          <Info className="h-5 w-5 text-gray-400 mr-toolbar flex-shrink-0" />
           <p className="text-sm text-gray-600">
             {t('contractInfo.noContract', {
               defaultValue: 'No contract line found for this service. Time will be routed to the system-managed default contract.'

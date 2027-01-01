@@ -37,25 +37,17 @@
     },
     "summary": {
       "total": "Łącznie",
-      "activeWorkflows": "Aktywne workflow",
       "runCount": "{{count}} uruchomień"
     },
     "filters": {
-      "all": "Wszystkie",
       "allWorkflows": "Wszystkie workflow",
-      "searchLabel": "ID uruchomienia lub klucz korelacji",
       "searchPlaceholder": "Szukaj po ID uruchomienia lub kluczu korelacji",
       "statusLabel": "Status",
       "workflowLabel": "Workflow",
       "versionLabel": "Wersja workflow",
-      "versionPlaceholder": "Dowolna wersja",
-      "fromLabel": "Od",
-      "toLabel": "Do",
       "sortLabel": "Sortuj"
     },
     "actions": {
-      "applyFilters": "Zastosuj filtry",
-      "reset": "Resetuj",
       "viewLatestRun": "Zobacz najnowsze uruchomienie",
       "runNow": "Uruchom teraz",
       "exportCsv": "Eksportuj CSV",
@@ -143,6 +135,7 @@
     }
   },
   "runDetails": {
+    "invalidInteractionType": "Wybrany typ interakcji jest niedostępny. Wybierz inny typ.",
     "common": {
       "emptyValue": "—"
     },
@@ -158,8 +151,6 @@
       "replay": "Powtórz",
       "close": "Zamknij",
       "view": "Zobacz",
-      "apply": "Zastosuj",
-      "reset": "Resetuj",
       "exportCsv": "Eksportuj CSV",
       "loadMore": "Załaduj więcej",
       "exportAuditCsv": "Eksportuj CSV audytu"
@@ -252,7 +243,6 @@
     "logs": {
       "title": "Dzienniki uruchomienia",
       "description": "Zdarzenia dziennika operacyjnego dla tego uruchomienia.",
-      "searchLabel": "Szukaj",
       "searchPlaceholder": "Szukaj komunikatu dziennika",
       "levelLabel": "Poziom",
       "empty": "Nie znaleziono wpisów dziennika.",
@@ -423,6 +413,7 @@
       "typeMismatches": "Niezgodności typów",
       "typeMismatchLine": "{{field}}: zdarzenie {{eventType}} vs workflow {{payloadType}}",
       "selectedEventWarningPrefix": "Wybrane zdarzenie ({{selectedEventType}}) może nie pasować do wyzwalacza tego workflow ({{triggerEventName}}). ",
+      "noTriggerEvent": "brak",
       "matchOptional": "Referencje schematu są zgodne; mapowanie wyzwalacza zostanie zastosowane (opcjonalnie).",
       "matchIdentity": "Referencje schematu są zgodne; zostanie użyte mapowanie tożsamościowe (mapowanie nie jest wymagane).",
       "diffWillApply": "Referencje schematu różnią się ({{eventSchemaRef}} → {{payloadSchemaRef}}); mapowanie wyzwalacza zostanie zastosowane.",
@@ -475,6 +466,7 @@
       "launchFailedTitle": "Nie udało się rozpocząć uruchomienia",
       "launchFailedDescription": "Uruchomienie zostało zapisane i oznaczone jako nieudane. Otwórz je, aby zobaczyć błąd.",
       "genericTitle": "Uruchomienie nie rozpoczęło się",
+      "missingRunId": "Serwer nie zwrócił ID uruchomienia dla rozpoczętego uruchomienia.",
       "technicalDetails": "Szczegóły techniczne"
     },
     "startProgress": "Łączenie z silnikiem workflow…",
@@ -535,7 +527,9 @@
         "renewal": "data decyzji o odnowieniu umowy",
         "contractEnd": "data zakończenia umowy",
         "warrantyEnd": "data zakończenia gwarancji zasobu",
+        "licenseExpiration": "data wygaśnięcia licencji (lub data przypomnienia)",
         "maintenanceDue": "data terminu przeglądu zasobu",
+        "checkinDue": "oczekiwana data zwrotu zasobu",
         "ticketDueDate": "termin zgłoszenia",
         "ticketStatusAge": "dzień, w którym zgłoszenie osiąga liczbę dni w statusie"
       }
@@ -553,22 +547,16 @@
     },
     "filters": {
       "eventNameLabel": "Nazwa zdarzenia",
-      "eventNamePlaceholder": "workflow.event",
+      "eventNamePlaceholder": "Nazwa zdarzenia…",
       "correlationKeyLabel": "Klucz korelacji",
-      "correlationKeyPlaceholder": "corr-123",
-      "statusLabel": "Status",
-      "fromLabel": "Od",
-      "toLabel": "Do",
-      "datePlaceholder": "Dowolna data"
+      "statusLabel": "Status"
     },
     "actions": {
       "applyFilters": "Zastosuj filtry",
-      "reset": "Resetuj",
       "exportCsv": "Eksportuj CSV",
       "exportJson": "Eksportuj JSON",
       "close": "Zamknij",
-      "viewRunDetails": "Zobacz szczegóły uruchomienia",
-      "backToEvents": "Wróć do zdarzeń"
+      "viewRunDetails": "Zobacz szczegóły uruchomienia"
     },
     "table": {
       "schemaConflict": "katalog ≠ zgłoszenie",
@@ -630,8 +618,7 @@
     },
     "actions": {
       "refresh": "Odśwież",
-      "loadMore": "Załaduj więcej",
-      "backToList": "Wróć do kolejki martwych komunikatów"
+      "loadMore": "Załaduj więcej"
     },
     "table": {
       "columns": {
@@ -691,11 +678,9 @@
   "designer": {
     "page": {
       "controlPanelTitle": "Panel sterowania workflow",
-      "controlPanelDescription": "Zarządzaj harmonogramami, uruchomieniami, zdarzeniami i katalogiem zdarzeń.",
       "designerTitle": "Projektant workflow",
       "designerDescription": "Twórz i utrzymuj automatyzacje workflow.",
-      "editorTitle": "Edytor workflow",
-      "editorDescription": "Wybierz workflow do edycji lub utwórz nowy."
+      "editorTitle": "Edytor workflow"
     },
     "controlPanel": {
       "tabs": {
@@ -706,25 +691,20 @@
         "deadLetter": "Kolejka błędów"
       },
       "quota": {
-        "consumedLabel": "Zużyto",
         "consumedUnit": "zużyto",
         "loading": "Ładowanie...",
         "planLimit": "Limit: {{limit}}",
-        "remainingLabel": "Pozostało",
         "remainingUnit": "pozostało",
         "resetsOn": "Resetuje się {{date}}",
         "title": "Akcje workflow",
         "unavailable": "Niedostępne",
         "unlimitedPlan": "Plan bez limitu",
-        "unlimitedRemaining": "Bez limitu",
         "unlimited": "Bez limitu"
       }
     },
     "toolbar": {
-      "backToList": "Wróć do workflow",
       "newWorkflow": "Nowy workflow",
       "saveDraft": "Zapisz wersję roboczą",
-      "saving": "Zapisywanie...",
       "publish": "Opublikuj",
       "publishing": "Publikowanie...",
       "run": "Uruchom",
@@ -799,7 +779,9 @@
       "dateSourceRenewal": "Data decyzji o odnowieniu umowy",
       "dateSourceContractEnd": "Data zakończenia umowy",
       "dateSourceWarranty": "Koniec gwarancji zasobu",
+      "dateSourceLicenseExpiration": "Wygaśnięcie licencji",
       "dateSourceMaintenanceDue": "Przegląd zasobu do wykonania",
+      "dateSourceCheckinDue": "Termin zwrotu zasobu",
       "dateOffset": "Dni",
       "dateDirection": "Moment",
       "before": "Przed",
@@ -836,8 +818,10 @@
       "statusAgeRepeatEvery": "Powtarzaj co (dni)",
       "statusAgeNoActivity": "Tylko jeśli w tym czasie nie było aktywności (komentarzy ani zmian wprowadzonych przez osoby)",
       "statusAgeSummary": "Uruchamiany codziennie o {{time}} ({{timezone}}) dla każdego zgłoszenia, które jest w wybranym statusie przez ustaloną liczbę dni",
-      "saving": "Zapisywanie...",
-      "saveSettings": "Zapisz ustawienia"
+      "saveSettings": "Zapisz ustawienia",
+      "eventCategoryOther": "Inne",
+      "eventCategoryUnknown": "Nieznane zdarzenie",
+      "unknownEventOption": "Nieznane zdarzenie ({{eventName}})"
     },
     "stepPanel": {
       "readOnly": "Dostęp tylko do odczytu: edycja kroków jest wyłączona.",
@@ -1173,7 +1157,7 @@
           "description": "Iteruj po elementach"
         },
         "control.tryCatch": {
-          "label": "Try/Catch",
+          "label": "Try/catch",
           "description": "Obsługa błędów"
         },
         "control.callWorkflow": {
@@ -1194,7 +1178,7 @@
             "description": "Iteruj po elementach"
           },
           "tryCatch": {
-            "label": "Try/Catch",
+            "label": "Try/catch",
             "description": "Obsługa błędów"
           },
           "callWorkflow": {
@@ -1343,6 +1327,10 @@
         "maintenance": {
           "label": "Konserwacja",
           "description": "Znajduj konserwacje, łącz zgłoszenia, kończ lub pomijaj wystąpienia oraz wstrzymuj lub wznawiaj plany."
+        },
+        "tags": {
+          "label": "Tagi",
+          "description": "Dodawaj lub usuwaj tagi w zgłoszeniach, u klientów, w kontaktach i innych rekordach obsługujących tagi."
         }
       },
       "noMatches": {
@@ -1444,7 +1432,8 @@
       "mapDataFromPrefix": "Mapuj dane z",
       "mapDataFromSuffix": "na dane wejściowe workflow.",
       "viewSchema": "Zobacz schemat",
-      "viewEffective": "Zobacz obowiązujący schemat"
+      "viewEffective": "Zobacz obowiązujący schemat",
+      "moreIssues": "+{{count}} więcej"
     },
     "schemaSettings": {
       "lockVersion": "Zablokuj wersję schematu",
@@ -1474,14 +1463,16 @@
       "modeLabel": "Tryb:",
       "modePinned": "Przypięty",
       "modeInferred": "Wywnioskowany",
-      "close": "Zamknij",
       "loadingSchema": "Ładowanie schematu…",
       "publishedContractSchema": "Opublikowany schemat kontraktu",
       "publishedSnapshot": "Opublikowana migawka schematu.",
       "publishedSnapshotMissing": "Brak opublikowanej migawki schematu; wyświetlane są bieżące dane z rejestru schematów.",
       "publishedLoadFailed": "Nie udało się załadować opublikowanego schematu.",
       "noPublishedSnapshot": "Nie zapisano opublikowanej migawki schematu dla wersji {{version}}.",
-      "noPublishedSnapshotWithRef": "Nie zapisano opublikowanej migawki schematu dla wersji {{version}}. (payloadSchemaRef: {{schemaRef}})"
+      "noPublishedSnapshotWithRef": "Nie zapisano opublikowanej migawki schematu dla wersji {{version}}. (payloadSchemaRef: {{schemaRef}})",
+      "previewWhenLoaded": "Podgląd schematu będzie dostępny po jego załadowaniu.",
+      "unknownSchema": "{{schema}} (nieznany)",
+      "moreFields": "+{{count}} więcej"
     },
     "expression": {
       "insertField": "Wstaw pole",
@@ -1506,7 +1497,12 @@
       "copyPath": "Kopiuj {{path}}",
       "copied": "Skopiowano!",
       "noPreviousSteps": "Brak wcześniejszych kroków ze skonfigurowaną opcją „Zapisz wynik jako”",
-      "globals": "Zmienne globalne"
+      "globals": "Zmienne globalne",
+      "transformedObject": "Wynik przekształconego obiektu",
+      "environmentVariables": "Zmienne środowiskowe",
+      "workflowSecrets": "Sekrety workflow",
+      "caughtErrorStep": "Błąd przechwycony przez ten blok try/catch",
+      "caughtErrorOption": "error (przechwycony przez ten blok try/catch)"
     },
     "logoAlt": "Logo edytora workflow",
     "nodes": {
@@ -1556,11 +1552,9 @@
       "selectValue": "Wybierz wartość",
       "booleanTrue": "prawda",
       "booleanFalse": "fałsz",
-      "numberPlaceholder": "Liczba",
       "textPlaceholder": "Wartość",
       "removeValue": "Usuń wartość",
       "addValue": "Dodaj wartość",
-      "builderUnavailable": "Kreator może pokazywać tylko warunki będące listą sprawdzeń pól połączonych wyłącznie przez \"and\" lub wyłącznie przez \"or\".",
       "modes": {
         "builder": "Kreator",
         "expression": "Wyrażenie"
@@ -1592,7 +1586,6 @@
         "not_contains_ci": "nie zawiera bez rozróżniania wielkości liter",
         "starts_with": "zaczyna się od",
         "ends_with": "kończy się na",
-        "not_contains": "nie zawiera",
         "not_starts_with": "nie zaczyna się od",
         "not_ends_with": "nie kończy się na",
         "is_empty": "jest puste",
@@ -1663,7 +1656,8 @@
         "issueRoot": "(ładunek)",
         "openEvent": "Otwórz zdarzenie",
         "loadError": "Nie udało się wczytać pominiętych zdarzeń.",
-        "empty": "Brak pominiętych zdarzeń w tym przedziale czasu."
+        "empty": "Brak pominiętych zdarzeń w tym przedziale czasu.",
+        "groupLabel": "Typ"
       }
     },
     "waitFilterOperators": {
@@ -1731,7 +1725,9 @@
       "client": "Wybierz klienta",
       "contact": "Wybierz kontakt",
       "user": "Wybierz użytkownika",
-      "userOrTeam": "Wybierz użytkownika lub zespół"
+      "userOrTeam": "Wybierz użytkownika lub zespół",
+      "field": "Wybierz: {{field}}",
+      "users": "Wybierz użytkowników"
     },
     "errors": {
       "loadTicket": "Nie udało się wczytać zgłoszenia",
@@ -1741,6 +1737,9 @@
     "dependencyHints": {
       "contact": {
         "client_id": "Proszę najpierw wybrać stałego klienta, aby wczytać opcje kontaktu."
+      },
+      "contact-group": {
+        "client_id": "Proszę najpierw wybrać stałego klienta, aby wczytać opcje grupy kontaktów."
       },
       "client-location": {
         "client_id": "Proszę najpierw wybrać stałego klienta, aby wczytać opcje lokalizacji."
@@ -1758,6 +1757,33 @@
       "ticket-subcategory": {
         "board_id": "Proszę najpierw wybrać stałą tablicę, aby wczytać opcje podkategorii.",
         "category_id": "Proszę najpierw wybrać stałą kategorię, aby wczytać opcje podkategorii."
+      },
+      "project-phase": {
+        "project_id": "Najpierw wybierz stały projekt, aby wczytać opcje faz.",
+        "target_project_id": "Najpierw wybierz stały projekt, aby wczytać opcje faz.",
+        "filters": {
+          "project_id": "Najpierw wybierz stały projekt, aby wczytać opcje faz."
+        }
+      },
+      "project-task": {
+        "project_id": "Najpierw wybierz stały projekt, aby wczytać opcje zadań.",
+        "phase_id": "Najpierw wybierz stałą fazę, aby wczytać opcje zadań.",
+        "target_project_id": "Najpierw wybierz stały projekt, aby wczytać opcje zadań.",
+        "target_phase_id": "Najpierw wybierz stałą fazę, aby wczytać opcje zadań.",
+        "filters": {
+          "project_id": "Najpierw wybierz stały projekt, aby wczytać opcje zadań.",
+          "phase_id": "Najpierw wybierz stałą fazę, aby wczytać opcje zadań."
+        }
+      },
+      "project-task-status": {
+        "project_id": "Najpierw wybierz stały projekt, aby wczytać opcje statusów.",
+        "phase_id": "Najpierw wybierz stałą fazę, aby wczytać opcje statusów.",
+        "target_project_id": "Najpierw wybierz stały projekt, aby wczytać opcje statusów.",
+        "target_phase_id": "Najpierw wybierz stałą fazę, aby wczytać opcje statusów.",
+        "filters": {
+          "project_id": "Najpierw wybierz stały projekt, aby wczytać opcje statusów.",
+          "phase_id": "Najpierw wybierz stałą fazę, aby wczytać opcje statusów."
+        }
       }
     },
     "ticketNoMatches": "Brak pasujących zgłoszeń. Spróbuj numeru zgłoszenia (na przykład 1122) lub słów z tytułu.",
@@ -1770,7 +1796,9 @@
       "noEndDate": "Brak daty zakończenia",
       "warrantyEndsOn": "Gwarancja kończy się {{date}}",
       "noWarrantyEnd": "Brak daty zakończenia gwarancji",
-      "anyBoardStatus": "{{name}} (dowolna tablica)"
+      "anyBoardStatus": "{{name}} (dowolna tablica)",
+      "user": "Użytkownik: {{name}}",
+      "team": "Zespół: {{name}}"
     },
     "clientScope": {
       "showingAll": "Wyświetlani są wszyscy klienci",
@@ -1834,7 +1862,6 @@
   },
   "taskInbox": {
     "title": "Skrzynka zadań",
-    "backToList": "← Wróć do listy zadań",
     "tabs": {
       "pending": "Oczekujący",
       "claimed": "Przypisane",
@@ -1929,8 +1956,7 @@
   },
   "embeddedTaskInbox": {
     "title": "Moje zadania",
-    "viewAll": "Zobacz wszystko",
-    "backToTasks": "← Wróć do zadań"
+    "viewAll": "Zobacz wszystko"
   },
   "actionButton": {
     "processing": "Przetwarzanie...",
@@ -1945,7 +1971,13 @@
     "toggleLabel": "Zapisz wyjście",
     "placeholder": "np. ticketDefaults",
     "copyPathTitle": "Kopiuj pełną ścieżkę",
-    "accessibleAs": "Dostępne jako:"
+    "accessibleAs": "Dostępne jako:",
+    "validation": {
+      "reservedName": "„{{name}}” to zastrzeżona nazwa zmiennej",
+      "pointerField": "Ścieżki zapisu ze wskaźnikiem JSON muszą wskazywać pole ładunku",
+      "pathShape": "Ścieżka wyjścia musi być nazwą zmiennej lub ścieżką z zakresem, np. payload.result",
+      "segmentNames": "Segmenty ścieżki powinny zaczynać się od litery i zawierać tylko litery, cyfry i podkreślenia"
+    }
   },
   "aiSchemaSection": {
     "heading": "Format odpowiedzi AI",
@@ -1998,7 +2030,17 @@
       "noCodeBlock": "Nie można wstawiać referencji wewnątrz bloków kodu. Proszę przenieść kursor do innego bloku i spróbować ponownie."
     },
     "placeholder": "Napisz tekst w formacie Markdown…",
-    "referenceHint": "Odwołania są wyświetlane jako wstawki w tekście i zapisywane jako węzły odwołań bezpieczne dla workflow."
+    "referenceHint": "Odwołania są wyświetlane jako wstawki w tekście i zapisywane jako węzły odwołań bezpieczne dla workflow.",
+    "blockTypes": {
+      "paragraph": "Akapit",
+      "heading1": "Nagłówek 1",
+      "heading2": "Nagłówek 2",
+      "heading3": "Nagłówek 3",
+      "bulletList": "Lista punktowana",
+      "numberedList": "Lista numerowana",
+      "quote": "Blok przytoczenia",
+      "codeBlock": "Blok kodu"
+    }
   },
   "referenceSelector": {
     "placeholders": {
@@ -2022,7 +2064,15 @@
     "emptyActivePrompt": "Nowe kroki trafiają tutaj. Wybierz jeden z palety.",
     "stepCount": "(kroków: {{count}})",
     "stepCount_few": "({{count}} kroki)",
-    "stepCount_many": "({{count}} kroków)"
+    "stepCount_many": "({{count}} kroków)",
+    "summary": {
+      "iterateAs": "iteruj jako",
+      "catchAs": "przechwyć jako",
+      "filters": "filtry: {{total}}",
+      "timeout": "limit czasu: {{ms}} ms",
+      "waitFor": "przez {{duration}}",
+      "untilExpression": "do wyrażenia"
+    }
   },
   "expressionEditor": {
     "ariaLabel": "Edytor wyrażeń",
@@ -2084,12 +2134,669 @@
         }
       },
       "functionsHeading": "Funkcje",
-      "transformsPointer": "Do bardziej złożonej pracy z tekstem dodaj zamiast tego krok Transform: Truncate Text, Compose Text, Split Text, Regex Extract, Regex Replace i inne. Wyszukaj w palecie „text” lub „regex”."
+      "transformsPointer": "Do bardziej złożonej pracy z tekstem dodaj zamiast tego krok Transform: Truncate Text, Compose Text, Split Text, Regex Extract, Regex Replace i inne. Wyszukaj w palecie „text” lub „regex”.",
+      "functions": {
+        "nowIso": "Bieżący znacznik czasu jako ciąg ISO 8601.",
+        "coalesce": "Pierwszy argument, który nie jest null ani undefined, w przeciwnym razie null.",
+        "len": "Długość ciągu lub tablicy; 0 dla wszystkich innych wartości.",
+        "toString": "Dowolna wartość w postaci ciągu; pusty ciąg dla null/undefined.",
+        "append": "Dołącza wartości do listy. Listy niebędące tablicami są opakowywane w tablicę ([] dla null/undefined); elementy tablic są dodawane pojedynczo.",
+        "contains": "Prawda, gdy text zawiera part (z uwzględnieniem wielkości liter). Fałsz, gdy brakuje którejś z wartości.",
+        "containsCI": "Prawda, gdy text istnieje i zawiera part, bez uwzględniania wielkości liter.",
+        "notContainsCI": "Prawda, gdy text istnieje i nie zawiera part, bez uwzględniania wielkości liter.",
+        "startsWith": "Prawda, gdy text zaczyna się od prefix (z uwzględnieniem wielkości liter). Fałsz, gdy brakuje którejś z wartości.",
+        "endsWith": "Prawda, gdy text kończy się na suffix (z uwzględnieniem wielkości liter). Fałsz, gdy brakuje którejś z wartości.",
+        "notContains": "Prawda, chyba że text zawiera part (z uwzględnieniem wielkości liter). Prawda, gdy brakuje text lub nie jest to ciąg. Dla listy prawda, gdy żaden element nie zawiera part.",
+        "notStartsWith": "Prawda, chyba że text zaczyna się od prefix (z uwzględnieniem wielkości liter). Prawda, gdy brakuje text lub nie jest to ciąg. Dla listy prawda, gdy żaden element nie zaczyna się od prefix.",
+        "notEndsWith": "Prawda, chyba że text kończy się na suffix (z uwzględnieniem wielkości liter). Prawda, gdy brakuje text lub nie jest to ciąg. Dla listy prawda, gdy żaden element nie kończy się na suffix.",
+        "lower": "Tekst małymi literami; pusty ciąg dla null/undefined. Używaj do porównań bez uwzględniania wielkości liter.",
+        "upper": "Tekst wielkimi literami; pusty ciąg dla null/undefined.",
+        "truncate": "Tekst skrócony do maksymalnie length znaków, zakończony „...” (lub własnym zakończeniem), jeśli został ucięty. Pusty ciąg dla null/undefined.",
+        "substring": "Część tekstu od start (0 to pierwszy znak; wartości ujemne liczone są od końca), do length znaków. Pusty ciąg dla null/undefined."
+      }
     },
     "preview": {
       "title": "Podgląd na danych przykładowych",
       "emptyResult": "(puste)",
       "cannotPreview": "Podgląd jeszcze niemożliwy: {{message}}"
+    },
+    "metaFields": {
+      "state": "Stan workflow",
+      "traceId": "Identyfikator śledzenia",
+      "tags": "Tagi workflow"
+    },
+    "errorFields": {
+      "message": "Co poszło nie tak",
+      "code": "Kod błędu akcji, która się nie powiodła, np. NOT_FOUND",
+      "category": "Rodzaj błędu, np. ActionError lub ValidationError",
+      "nodePath": "Który krok się nie powiódł",
+      "at": "Kiedy wystąpił błąd (ISO 8601)",
+      "details": "Dodatkowe szczegóły akcji, która się nie powiodła"
+    },
+    "completions": {
+      "roots": {
+        "payload": {
+          "detail": "Dane wejściowe workflow",
+          "documentation": "Dostęp do ładunku workflow (danych wyzwalacza)"
+        },
+        "event": {
+          "detail": "Zdarzenie przychodzące",
+          "documentation": "Dostęp do przychodzącego zdarzenia wyzwalającego (użyj event.payload, aby uzyskać ładunek źródłowy)"
+        },
+        "vars": {
+          "detail": "Zmienne workflow",
+          "documentation": "Dostęp do zmiennych ustawionych w poprzednich krokach"
+        },
+        "meta": {
+          "detail": "Metadane workflow",
+          "documentation": "Dostęp do metadanych workflow (state, traceId itp.)"
+        },
+        "error": {
+          "detail": "Przechwycony błąd",
+          "documentation": "Dostęp do błędu przechwyconego w bloku try/catch"
+        },
+        "forEachItem": {
+          "detail": "Element forEach",
+          "documentation": "Bieżący element iteracji forEach"
+        },
+        "forEachIndex": {
+          "detail": "Indeks forEach",
+          "documentation": "Bieżący indeks iteracji forEach"
+        }
+      },
+      "keywords": {
+        "true": {
+          "detail": "Wartość logiczna true"
+        },
+        "false": {
+          "detail": "Wartość logiczna false"
+        },
+        "null": {
+          "detail": "Wartość null"
+        },
+        "and": {
+          "detail": "Logiczne AND",
+          "documentation": "Operator logiczny AND: `a and b` zwraca true, jeśli obie wartości są interpretowane jako prawda"
+        },
+        "or": {
+          "detail": "Logiczne OR",
+          "documentation": "Operator logiczny OR: `a or b` zwraca true, jeśli co najmniej jedna wartość jest interpretowana jako prawda"
+        },
+        "not": {
+          "detail": "Logiczne NOT",
+          "documentation": "Operator logiczny NOT: `not a` zwraca true, jeśli a jest interpretowane jako fałsz"
+        },
+        "in": {
+          "detail": "Sprawdzanie przynależności",
+          "documentation": "Operator przynależności: `a in b` zwraca true, jeśli a znajduje się w tablicy b"
+        }
+      },
+      "snippets": {
+        "conditional": {
+          "detail": "Trójargumentowy operator warunkowy",
+          "documentation": "Wyrażenie warunkowe: condition ? trueValue : falseValue"
+        },
+        "coalesce": {
+          "detail": "Funkcja pomocnicza wyboru wartości różnej od null",
+          "documentation": "Zwróć pierwszą wartość różną od null i undefined za pomocą funkcji pomocniczej dozwolonej w środowisku wykonawczym"
+        },
+        "append": {
+          "detail": "Dodaj wartości do listy",
+          "documentation": "Dodaj jedną wartość lub listę do istniejącej listy za pomocą funkcji pomocniczej środowiska wykonawczego"
+        },
+        "stringTemplate": {
+          "detail": "Łączenie ciągów znaków",
+          "documentation": "Połącz ciągi znaków i wartości"
+        },
+        "arrayIndex": {
+          "detail": "Dostęp do elementu tablicy",
+          "documentation": "Uzyskaj dostęp do elementu tablicy za pomocą indeksu"
+        },
+        "arrayFilter": {
+          "detail": "Filtruj tablicę za pomocą wyrażenia",
+          "documentation": "Filtruj tablicę za pomocą wyrażenia predykatu"
+        },
+        "objectConstruct": {
+          "detail": "Utwórz obiekt",
+          "documentation": "Utwórz nowy literał obiektu"
+        },
+        "dateNow": {
+          "detail": "Bieżący znacznik czasu",
+          "documentation": "Pobierz bieżącą datę i godzinę jako ciąg ISO za pomocą funkcji pomocniczej środowiska wykonawczego"
+        }
+      }
+    },
+    "functions": {
+      "toString": {
+        "params": {
+          "value": "Wartość do przekształcenia"
+        }
+      },
+      "contains": {
+        "params": {
+          "text": "Tekst do przeszukania",
+          "part": "Szukany tekst"
+        }
+      },
+      "containsCI": {
+        "params": {
+          "text": "Tekst do przeszukania",
+          "part": "Szukany tekst"
+        }
+      },
+      "notContainsCI": {
+        "params": {
+          "text": "Tekst do przeszukania",
+          "part": "Szukany tekst"
+        }
+      },
+      "startsWith": {
+        "params": {
+          "text": "Tekst do sprawdzenia",
+          "prefix": "Oczekiwany początek"
+        }
+      },
+      "endsWith": {
+        "params": {
+          "text": "Tekst do sprawdzenia",
+          "suffix": "Oczekiwane zakończenie"
+        }
+      },
+      "notContains": {
+        "params": {
+          "text": "Tekst do sprawdzenia",
+          "part": "Tekst, który nie może wystąpić"
+        }
+      },
+      "notStartsWith": {
+        "params": {
+          "text": "Tekst do sprawdzenia",
+          "prefix": "Początek, który nie może wystąpić"
+        }
+      },
+      "notEndsWith": {
+        "params": {
+          "text": "Tekst do sprawdzenia",
+          "suffix": "Zakończenie, które nie może wystąpić"
+        }
+      },
+      "lower": {
+        "params": {
+          "text": "Tekst do przekształcenia"
+        }
+      },
+      "upper": {
+        "params": {
+          "text": "Tekst do przekształcenia"
+        }
+      },
+      "truncate": {
+        "params": {
+          "text": "Tekst do skrócenia",
+          "length": "Maksymalna liczba znaków, łącznie z zakończeniem",
+          "ending": "Dodawane przy skróceniu tekstu; domyślnie „...”"
+        }
+      },
+      "substring": {
+        "params": {
+          "text": "Tekst źródłowy",
+          "start": "Indeks pierwszego znaku, liczony od 0; wartość ujemna oznacza liczenie od końca",
+          "length": "Liczba znaków; pominięcie oznacza resztę tekstu"
+        }
+      },
+      "append": {
+        "params": {
+          "list": "Lista, do której zostaną dodane wartości",
+          "value": "Wartość lub lista wartości do dodania"
+        }
+      },
+      "coalesce": {
+        "params": {
+          "value1": "Pierwsza rozpatrywana wartość",
+          "value2": "Wartość zastępcza",
+          "rest": "Kolejne wartości zastępcze"
+        }
+      },
+      "len": {
+        "params": {
+          "value": "Wartość, której długość ma zostać zmierzona"
+        }
+      },
+      "string": {
+        "description": "Przekształca wartość w ciąg znaków",
+        "params": {
+          "value": "Wartość do przekształcenia"
+        }
+      },
+      "length": {
+        "description": "Zwraca długość ciągu znaków",
+        "params": {
+          "str": "Ciąg znaków, którego długość ma zostać zmierzona"
+        }
+      },
+      "substringBefore": {
+        "description": "Zwraca fragment ciągu przed pierwszym wystąpieniem chars",
+        "params": {
+          "str": "Źródłowy ciąg znaków",
+          "chars": "Szukany separator"
+        }
+      },
+      "substringAfter": {
+        "description": "Zwraca fragment ciągu po pierwszym wystąpieniu chars",
+        "params": {
+          "str": "Źródłowy ciąg znaków",
+          "chars": "Szukany separator"
+        }
+      },
+      "uppercase": {
+        "description": "Zamienia litery w ciągu znaków na wielkie",
+        "params": {
+          "str": "Ciąg znaków do przekształcenia"
+        }
+      },
+      "lowercase": {
+        "description": "Zamienia litery w ciągu znaków na małe",
+        "params": {
+          "str": "Ciąg znaków do przekształcenia"
+        }
+      },
+      "trim": {
+        "description": "Usuwa początkowe i końcowe białe znaki",
+        "params": {
+          "str": "Ciąg znaków, z którego mają zostać usunięte początkowe i końcowe białe znaki"
+        }
+      },
+      "pad": {
+        "description": "Dopełnia ciąg znaków do podanej szerokości",
+        "params": {
+          "str": "Ciąg znaków do dopełnienia",
+          "width": "Docelowa szerokość (ujemna oznacza dopełnienie z lewej)",
+          "char": "Znak dopełnienia (domyślnie: spacja)"
+        }
+      },
+      "split": {
+        "description": "Dzieli ciąg znaków na tablicę fragmentów",
+        "params": {
+          "str": "Ciąg znaków do podziału",
+          "separator": "Wzorzec separatora",
+          "limit": "Maksymalna liczba podziałów"
+        }
+      },
+      "join": {
+        "description": "Łączy elementy tablicy w ciąg znaków",
+        "params": {
+          "array": "Tablica do połączenia",
+          "separator": "Separator między elementami (domyślnie: pusty ciąg)"
+        }
+      },
+      "replace": {
+        "description": "Zastępuje wystąpienia pattern wartością replacement",
+        "params": {
+          "str": "Źródłowy ciąg znaków",
+          "pattern": "Szukany wzorzec",
+          "replacement": "Tekst zastępujący",
+          "limit": "Maksymalna liczba zastąpień"
+        }
+      },
+      "match": {
+        "description": "Zwraca tablicę dopasowań do wzorca",
+        "params": {
+          "str": "Ciąg znaków do przeszukania",
+          "pattern": "Wzorzec wyrażenia regularnego",
+          "limit": "Maksymalna liczba dopasowań"
+        }
+      },
+      "number": {
+        "description": "Przekształca wartość w liczbę",
+        "params": {
+          "value": "Wartość do przekształcenia"
+        }
+      },
+      "abs": {
+        "description": "Zwraca wartość bezwzględną",
+        "params": {
+          "number": "Liczba"
+        }
+      },
+      "floor": {
+        "description": "Zaokrągla w dół do najbliższej liczby całkowitej",
+        "params": {
+          "number": "Liczba do zaokrąglenia"
+        }
+      },
+      "ceil": {
+        "description": "Zaokrągla w górę do najbliższej liczby całkowitej",
+        "params": {
+          "number": "Liczba do zaokrąglenia"
+        }
+      },
+      "round": {
+        "description": "Zaokrągla do podanej precyzji",
+        "params": {
+          "number": "Liczba do zaokrąglenia",
+          "precision": "Liczba miejsc po przecinku (domyślnie: 0)"
+        }
+      },
+      "power": {
+        "description": "Zwraca base podniesione do potęgi exponent",
+        "params": {
+          "base": "Podstawa potęgi",
+          "exponent": "Wykładnik potęgi"
+        }
+      },
+      "sqrt": {
+        "description": "Zwraca pierwiastek kwadratowy",
+        "params": {
+          "number": "Liczba"
+        }
+      },
+      "random": {
+        "description": "Zwraca losową liczbę z zakresu od 0 do 1"
+      },
+      "formatNumber": {
+        "description": "Formatuje liczbę zgodnie z wzorcem formatowania",
+        "params": {
+          "number": "Liczba do sformatowania",
+          "picture": "Wzorzec formatowania",
+          "options": "Opcje formatowania"
+        }
+      },
+      "count": {
+        "description": "Zwraca liczbę elementów tablicy",
+        "params": {
+          "array": "Tablica, której elementy mają zostać zliczone"
+        }
+      },
+      "sum": {
+        "description": "Zwraca sumę liczbowych elementów tablicy",
+        "params": {
+          "array": "Tablica liczb"
+        }
+      },
+      "max": {
+        "description": "Zwraca największą wartość w tablicy",
+        "params": {
+          "array": "Tablica liczb"
+        }
+      },
+      "min": {
+        "description": "Zwraca najmniejszą wartość w tablicy",
+        "params": {
+          "array": "Tablica liczb"
+        }
+      },
+      "average": {
+        "description": "Zwraca średnią liczbowych elementów tablicy",
+        "params": {
+          "array": "Tablica liczb"
+        }
+      },
+      "reverse": {
+        "description": "Odwraca kolejność elementów tablicy",
+        "params": {
+          "array": "Tablica, której kolejność ma zostać odwrócona"
+        }
+      },
+      "shuffle": {
+        "description": "Losowo zmienia kolejność elementów tablicy",
+        "params": {
+          "array": "Tablica, której elementy mają zostać losowo przemieszane"
+        }
+      },
+      "sort": {
+        "description": "Sortuje elementy tablicy",
+        "params": {
+          "array": "Tablica do posortowania",
+          "function": "Funkcja porównująca"
+        }
+      },
+      "distinct": {
+        "description": "Zwraca unikalne wartości z tablicy",
+        "params": {
+          "array": "Tablica, z której mają zostać usunięte duplikaty"
+        }
+      },
+      "zip": {
+        "description": "Łączy elementy wielu tablic według ich indeksów",
+        "params": {
+          "arrays": "Tablice do połączenia według indeksów"
+        }
+      },
+      "keys": {
+        "description": "Zwraca tablicę kluczy obiektu",
+        "params": {
+          "object": "Obiekt"
+        }
+      },
+      "lookup": {
+        "description": "Zwraca wartość przypisaną do klucza w obiekcie",
+        "params": {
+          "object": "Obiekt do przeszukania",
+          "key": "Szukany klucz"
+        }
+      },
+      "spread": {
+        "description": "Przekształca obiekt w tablicę par klucz–wartość",
+        "params": {
+          "object": "Obiekt do rozłożenia na pary klucz–wartość"
+        }
+      },
+      "merge": {
+        "description": "Scala tablicę obiektów w jeden obiekt",
+        "params": {
+          "array": "Tablica obiektów do scalenia"
+        }
+      },
+      "sift": {
+        "description": "Filtruje właściwości obiektu za pomocą funkcji predykatu",
+        "params": {
+          "object": "Obiekt do filtrowania",
+          "function": "Funkcja predykatu"
+        }
+      },
+      "each": {
+        "description": "Stosuje funkcję do każdej pary klucz–wartość",
+        "params": {
+          "object": "Obiekt do iteracji",
+          "function": "Funkcja do zastosowania"
+        }
+      },
+      "boolean": {
+        "description": "Przekształca wartość w wartość logiczną",
+        "params": {
+          "value": "Wartość do przekształcenia"
+        }
+      },
+      "not": {
+        "description": "Zwraca negację logiczną wartości",
+        "params": {
+          "value": "Wartość do zanegowania"
+        }
+      },
+      "exists": {
+        "description": "Zwraca true, jeśli wartość istnieje (nie jest undefined)",
+        "params": {
+          "value": "Wartość do sprawdzenia"
+        }
+      },
+      "now": {
+        "description": "Zwraca bieżący znacznik czasu w milisekundach lub w sformatowanej postaci",
+        "params": {
+          "picture": "Wzorzec formatowania",
+          "timezone": "Strefa czasowa"
+        }
+      },
+      "millis": {
+        "description": "Zwraca bieżący znacznik czasu w milisekundach"
+      },
+      "fromMillis": {
+        "description": "Przekształca milisekundy w sformatowany ciąg daty",
+        "params": {
+          "millis": "Znacznik czasu w milisekundach",
+          "picture": "Wzorzec formatowania",
+          "timezone": "Strefa czasowa"
+        }
+      },
+      "toMillis": {
+        "description": "Przetwarza ciąg daty na milisekundy",
+        "params": {
+          "timestamp": "Ciąg daty do przetworzenia",
+          "picture": "Wzorzec formatowania"
+        }
+      },
+      "map": {
+        "description": "Stosuje funkcję do każdego elementu i zwraca nową tablicę",
+        "params": {
+          "array": "Tablica do przekształcenia",
+          "function": "Funkcja do zastosowania"
+        }
+      },
+      "filter": {
+        "description": "Filtruje elementy tablicy za pomocą funkcji predykatu",
+        "params": {
+          "array": "Tablica do filtrowania",
+          "function": "Funkcja predykatu"
+        }
+      },
+      "reduce": {
+        "description": "Redukuje tablicę do jednej wartości",
+        "params": {
+          "array": "Tablica do zredukowania",
+          "function": "Funkcja redukująca",
+          "init": "Wartość początkowa"
+        }
+      },
+      "single": {
+        "description": "Zwraca jedyny pasujący element lub zgłasza błąd",
+        "params": {
+          "array": "Tablica do przeszukania",
+          "function": "Funkcja predykatu"
+        }
+      },
+      "type": {
+        "description": "Zwraca typ wartości jako ciąg znaków",
+        "params": {
+          "value": "Wartość do sprawdzenia"
+        }
+      },
+      "assert": {
+        "description": "Zgłasza błąd, jeśli warunek jest fałszywy",
+        "params": {
+          "condition": "Warunek do sprawdzenia",
+          "message": "Komunikat błędu"
+        }
+      },
+      "error": {
+        "description": "Zgłasza błąd z podanym komunikatem",
+        "params": {
+          "message": "Komunikat błędu"
+        }
+      },
+      "eval": {
+        "description": "Oblicza wartość wyrażenia JSONata zapisanego jako ciąg znaków",
+        "params": {
+          "expr": "Wyrażenie do obliczenia",
+          "context": "Kontekst obliczania"
+        }
+      },
+      "uuid": {
+        "description": "Generuje identyfikator UUID v4"
+      },
+      "encodeUrl": {
+        "description": "Koduje ciąg znaków w formacie URL",
+        "params": {
+          "str": "Ciąg znaków do zakodowania"
+        }
+      },
+      "decodeUrl": {
+        "description": "Dekoduje ciąg znaków z formatu URL",
+        "params": {
+          "str": "Ciąg znaków do zdekodowania"
+        }
+      },
+      "base64encode": {
+        "description": "Koduje ciąg znaków w formacie Base64",
+        "params": {
+          "str": "Ciąg znaków do zakodowania"
+        }
+      },
+      "base64decode": {
+        "description": "Dekoduje ciąg znaków z formatu Base64",
+        "params": {
+          "str": "Ciąg Base64 do zdekodowania"
+        }
+      }
+    },
+    "hover": {
+      "examples": "Przykłady:",
+      "optional": "(opcjonalne)",
+      "returns": "Zwraca:",
+      "parameters": "Parametry:",
+      "properties": "Właściwości:",
+      "payload": {
+        "summary": "Dane wejściowe workflow (ładunek wyzwalacza).",
+        "usage": "Uzyskaj dostęp do pól za pomocą notacji kropkowej: `payload.fieldName`",
+        "unavailable": "**payload** nie jest dostępny w tym kontekście.",
+        "useEvent": "Użyj zamiast tego `event.payload`."
+      },
+      "event": {
+        "summary": "Przychodzące zdarzenie wyzwalające.",
+        "usage": "Ładunek źródłowy znajduje się w `event.payload`."
+      },
+      "vars": {
+        "summary": "Zmienne workflow ustawione w poprzednich krokach.",
+        "usage": "Każdy krok z `saveAs` tworzy zmienną dostępną w tym miejscu."
+      },
+      "meta": {
+        "state": "Bieżący stan workflow",
+        "traceId": "Identyfikator śledzenia",
+        "summary": "Metadane workflow."
+      },
+      "error": {
+        "summary": "Błąd przechwycony przez ten blok try/catch.",
+        "onlyInCatch": "(dostępny tylko w blokach catch)",
+        "object": "Obiekt przechwyconego błędu."
+      },
+      "forEach": {
+        "item": "Bieżący element pętli forEach.",
+        "index": "Bieżący indeks pętli forEach (liczony od 0)."
+      },
+      "items": "Elementy:",
+      "values": "Wartości:",
+      "operators": {
+        "and": {
+          "summary": "Operator logiczny AND.",
+          "usage": "`a and b` zwraca `true`, jeśli zarówno `a`, jak i `b` są interpretowane jako prawda."
+        },
+        "or": {
+          "summary": "Operator logiczny OR.",
+          "usage": "`a or b` zwraca `true`, jeśli co najmniej jedna z wartości `a` i `b` jest interpretowana jako prawda."
+        },
+        "not": {
+          "summary": "Operator logiczny NOT.",
+          "usage": "`not a` zwraca `true`, jeśli `a` jest interpretowane jako fałsz."
+        },
+        "in": {
+          "summary": "Operator przynależności.",
+          "usage": "`a in b` zwraca `true`, jeśli `a` znajduje się w tablicy `b`."
+        }
+      },
+      "literals": {
+        "true": "Literał logiczny oznaczający prawdę.",
+        "false": "Literał logiczny oznaczający fałsz.",
+        "null": "Literał null oznaczający brak wartości."
+      }
+    },
+    "diagnostics": {
+      "unexpectedClosingBracket": "Nieoczekiwany nawias zamykający „{{bracket}}”",
+      "mismatchedBrackets": "Niedopasowane nawiasy: oczekiwano „{{expected}}”, znaleziono „{{found}}”",
+      "unclosedBracket": "Niezamknięty nawias „{{bracket}}”",
+      "unterminatedString": "Niezakończony literał ciągu znaków",
+      "unknownFunction": "Nieznana funkcja „{{name}}”",
+      "unknownFunctionSuggestion": "Nieznana funkcja „{{name}}”. Czy chodziło o „{{suggestion}}”?",
+      "unexpectedCharacter": "Nieoczekiwany znak „{{character}}”",
+      "unknownIdentifierSuggestion": "Nieznany identyfikator „{{name}}”. Czy chodziło o „{{suggestion}}”?",
+      "pathNotFound": "Nie znaleziono ścieżki „{{path}}” w schemacie"
     }
   },
   "sourceDataTree": {
@@ -2143,7 +2850,7 @@
     "askAi": {
       "ariaLabel": "Poproś AI o pomoc dotyczącą transformacji",
       "title": "Zapytaj AI",
-      "shortcutHint": "Otwórz Quick Ask, aby uzyskać pomoc dotyczącą transformacji"
+      "shortcutHint": "Otwórz szybkie pytanie, aby uzyskać pomoc dotyczącą transformacji"
     },
     "applySuggestions": "Zastosuj sugestie ({{count}})",
     "applySuggestionTitle": "Zastosuj sugestię: {{sourcePath}}",
@@ -2170,7 +2877,32 @@
     },
     "primitiveList": {
       "placeholder": "Wprowadź jedną wartość na wiersz lub rozdzielone przecinkami",
-      "helperText": "Proszę użyć separatorów: nowa linia, przecinek lub średnik."
+      "helperText": "Proszę użyć separatorów: nowa linia, przecinek lub średnik.",
+      "errors": {
+        "number": "Element {{index}} nie jest prawidłową liczbą",
+        "integer": "Element {{index}} musi być liczbą całkowitą",
+        "minimum": "Element {{index}} musi być >= {{value}}",
+        "maximum": "Element {{index}} musi być <= {{value}}",
+        "boolean": "Element {{index}} musi mieć wartość true/false",
+        "email": "Element {{index}} nie jest prawidłowym adresem e-mail",
+        "minLength_one": "Element {{index}} musi mieć co najmniej {{count}} znak",
+        "minLength_few": "Element {{index}} musi mieć co najmniej {{count}} znaki",
+        "minLength_many": "Element {{index}} musi mieć co najmniej {{count}} znaków",
+        "minLength_other": "Element {{index}} musi mieć co najmniej {{count}} znaku",
+        "maxLength_one": "Element {{index}} może mieć maksymalnie {{count}} znak",
+        "maxLength_few": "Element {{index}} może mieć maksymalnie {{count}} znaki",
+        "maxLength_many": "Element {{index}} może mieć maksymalnie {{count}} znaków",
+        "maxLength_other": "Element {{index}} może mieć maksymalnie {{count}} znaku",
+        "pattern": "Element {{index}} nie spełnia wymaganego formatu",
+        "minItems_one": "Wymagana jest co najmniej {{count}} wartość",
+        "minItems_few": "Wymagane są co najmniej {{count}} wartości",
+        "minItems_many": "Wymagane jest co najmniej {{count}} wartości",
+        "minItems_other": "Wymagane jest co najmniej {{count}} wartości",
+        "maxItems_one": "Dozwolona jest maksymalnie {{count}} wartość",
+        "maxItems_few": "Dozwolone są maksymalnie {{count}} wartości",
+        "maxItems_many": "Dozwolone jest maksymalnie {{count}} wartości",
+        "maxItems_other": "Dozwolone jest maksymalnie {{count}} wartości"
+      }
     },
     "structuredGroup": {
       "collapseAria": "Zwiń {{title}}",
@@ -2243,7 +2975,14 @@
     "partialMatchSuffix": "(podobna nazwa: sprawdź przed użyciem)",
     "kindMatchSuffix": "(ten sam rodzaj rekordu)",
     "kindMatchSuffixAn": "(także: {{kind}})",
-    "kindMatchSuffixA": "(także: {{kind}})"
+    "kindMatchSuffixA": "(także: {{kind}})",
+    "compatibility": {
+      "exact": "Dokładne dopasowanie",
+      "coercible": "Można przekonwertować",
+      "incompatible": "Niezgodne typy",
+      "unknown": "Nieznana zgodność",
+      "unknownType": "nieznany"
+    }
   },
   "schemaReference": {
     "selectAction": "Proszę wybrać akcję, aby zobaczyć jej schemat wejścia/wyjścia",
@@ -2265,7 +3004,10 @@
     "copyAllPaths": "Kopiuj wszystkie ścieżki",
     "copyAllPathsTitle": "Kopiuj wszystkie ścieżki pól",
     "copied": "Skopiowano!",
-    "pathsCopied": "Skopiowano {{count}} ścieżek",
+    "pathsCopied_one": "Skopiowano {{count}} ścieżkę",
+    "pathsCopied_few": "Skopiowano {{count}} ścieżki",
+    "pathsCopied_many": "Skopiowano {{count}} ścieżek",
+    "pathsCopied_other": "Skopiowano {{count}} ścieżki",
     "nullableSuffix": "| null",
     "constraints": {
       "values": "Wartości: {{list}}{{suffix}}",
@@ -2361,7 +3103,6 @@
     },
     "actions": {
       "replay": "Powtórz",
-      "cancel": "Anuluj",
       "refresh": "Odśwież"
     },
     "status": {
@@ -2486,9 +3227,9 @@
     },
     "stepLabels": {
       "action": "Akcja: {{actionId}}",
-      "ifCondition": "Warunek If",
+      "ifCondition": "Warunek if",
       "forEach": "Dla każdego",
-      "tryCatch": "Try/Catch",
+      "tryCatch": "Try/catch",
       "waitForEvent": "Czekaj na zdarzenie",
       "waitForTime": "Czekaj na czas",
       "humanTask": "Zadanie dla człowieka",
@@ -2528,12 +3269,8 @@
     "lastRefreshed": "Ostatnio odświeżono {{time}}",
     "navigation": {
       "backToRuns": "← Powrót do uruchomień workflow",
-      "breadcrumbLabel": "Lokalizacja uruchomienia",
-      "workflows": "Workflow",
-      "runs": "Uruchomienia",
       "currentRunOf": "Uruchomienie: {{workflow}}",
-      "currentRun": "Uruchomienie {{id}}",
-      "backToWorkflow": "Wróć do workflow"
+      "currentRun": "Uruchomienie {{id}}"
     },
     "title": "Studio uruchamiania workflow",
     "communityEdition": {
@@ -2548,9 +3285,7 @@
       "entityName": "harmonogram"
     },
     "heading": {
-      "reflectionLabel": "Harmonogramy workflow",
-      "title": "Harmonogramy",
-      "description": "Zarządzaj wielokrotnie używanymi harmonogramami workflow i ich zapisanymi ładunkami."
+      "reflectionLabel": "Harmonogramy workflow"
     },
     "actions": {
       "new": "Nowy harmonogram",
@@ -2559,8 +3294,6 @@
       "resume": "Wznów",
       "delete": "Usuń",
       "cancel": "Anuluj",
-      "saving": "Zapisywanie…",
-      "saveChanges": "Zapisz zmiany",
       "create": "Utwórz harmonogram",
       "rowMenu": "Akcje harmonogramu dla {{name}}"
     },
@@ -2916,7 +3649,6 @@
       "actions": {
         "eventCatalog": "Katalog zdarzeń",
         "newWorkflow": "Nowy workflow",
-        "createFirst": "Utwórz swój pierwszy workflow",
         "retry": "Ponów",
         "resetFilters": "Resetuj"
       },
@@ -3041,10 +3773,9 @@
           "categoryName": "Kategoria · Nazwa",
           "mostActive": "Najaktywniejsze (7 dni)"
         },
-        "apply": "Zastosuj",
-        "clear": "Wyczyść",
         "viewGrid": "Widok siatki",
-        "viewList": "Widok listy"
+        "viewList": "Widok listy",
+        "category": "Kategoria"
       },
       "card": {
         "workflowsCount": "{{count}} workflow",
@@ -3230,7 +3961,6 @@
         }
       },
       "toasts": {
-        "loadEventsFailed": "Nie udało się załadować zdarzeń",
         "workflowCreated": "Utworzono workflow",
         "createWorkflowFailed": "Nie udało się utworzyć workflow",
         "detachConfirm": "Odłączyć ten workflow od zdarzenia? Spowoduje to opublikowanie nowej wersji bez wyzwalacza.",
@@ -3479,5 +4209,30 @@
     "includeCustomFieldsCount": "Pola niestandardowe ({{n}})",
     "includeChecklistCount": "Lista kontrolna ({{total}} pozycji: {{templates}} z szablonów / {{adHoc}} doraźnych)",
     "checklistTemplateNote": "Pozycje z szablonów są stosowane ponownie z bieżącego szablonu, więc zmiany wprowadzone w tym zgłoszeniu nie są przenoszone."
+  },
+  "expressionTextArea": {
+    "autocompleteHint": "Wpisz payload., vars. lub meta., aby użyć autouzupełniania"
+  },
+  "recordKinds": {
+    "asset": "zasób",
+    "board": "tablica",
+    "client": "klient",
+    "clientLocation": "lokalizacja klienta",
+    "contact": "kontakt",
+    "contract": "umowa",
+    "emailSender": "nadawca wiadomości e-mail",
+    "opportunity": "szansa sprzedaży",
+    "project": "projekt",
+    "projectPhase": "faza projektu",
+    "projectTask": "zadanie projektowe",
+    "projectTaskStatus": "status zadania projektowego",
+    "role": "rola",
+    "ticket": "zgłoszenie",
+    "ticketCategory": "kategoria zgłoszenia",
+    "ticketPriority": "priorytet zgłoszenia",
+    "ticketStatus": "status zgłoszenia",
+    "ticketSubcategory": "podkategoria zgłoszenia",
+    "user": "użytkownik",
+    "userOrTeam": "użytkownik lub zespół"
   }
 }

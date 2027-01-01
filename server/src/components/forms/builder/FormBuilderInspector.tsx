@@ -8,16 +8,24 @@
 import React from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { Switch } from '@alga-psa/ui/components/Switch';
 import CustomSelect, { type SelectOption } from '@alga-psa/ui/components/CustomSelect';
+import { DatePicker } from '@alga-psa/ui/components/DatePicker';
+import { FormField } from '@alga-psa/ui/components/FormField';
+import { dateFromString, dateToString } from '@alga-psa/ui/lib/dateInput';
 import { useFormBuilderTranslation } from './i18n';
 import {
   FieldInputControl,
+  LOOKUP_ENTITIES,
   RATING_SCALES,
   RATING_TYPES,
+  defaultLookupScope,
   getFieldType,
+  isUnsupportedFieldType,
   ratingChoices,
   validateFieldValue,
   type FieldValidationRuleKey,
@@ -112,13 +120,13 @@ function InspectorGroup({
   children: React.ReactNode;
 }) {
   return (
-    <section className="space-y-2 border-t border-[rgb(var(--color-border-200))] px-4 py-3 first:border-t-0">
+    <section className="space-y-2 border-t border-[rgb(var(--color-border-200))] px-tile-x py-tile-y first:border-t-0">
       <div>
         <h3 className="text-xs font-semibold uppercase tracking-wider text-[rgb(var(--color-text-500))]">
           {title}
         </h3>
         {description ? (
-          <p className="mt-0.5 text-xs text-[rgb(var(--color-text-600))]">{description}</p>
+          <p className="mt-title text-xs text-[rgb(var(--color-text-600))]">{description}</p>
         ) : null}
       </div>
       {children}
@@ -159,7 +167,7 @@ export function FormBuilderInspector({
 
   if (showFormSettings || !element) {
     return (
-      <div id="service-request-form-builder-inspector-body" className="pb-6">
+      <div id="service-request-form-builder-inspector-body" className="pb-block">
         <InspectorGroup
           title={t('formBuilder.inspector.formSettings.title')}
           description={t('formBuilder.inspector.formSettings.description')}
@@ -221,7 +229,7 @@ export function FormBuilderInspector({
             description={t('formBuilder.inspector.formSettings.appearanceHelp')}
           >
             {appearanceControls.map((key) => (
-              <div key={key} className="flex items-center justify-between gap-2">
+              <div key={key} className="flex items-center justify-between gap-toolbar">
                 <label
                   htmlFor={`service-request-form-settings-appearance-${key}`}
                   className="text-sm text-[rgb(var(--color-text-800))]"
@@ -279,7 +287,7 @@ export function FormBuilderInspector({
           </InspectorGroup>
         ) : null}
         {!element && !showFormSettings ? (
-          <p className="px-4 text-sm text-[rgb(var(--color-text-600))]">
+          <p className="px-tile-x text-sm text-[rgb(var(--color-text-600))]">
             {t('formBuilder.inspector.nothingSelected')}
           </p>
         ) : null}
@@ -342,8 +350,8 @@ export function FormBuilderInspector({
   }));
 
   return (
-    <div id="service-request-form-builder-inspector-body" className="pb-6">
-      <div className="flex items-center justify-between gap-2 px-4 py-3">
+    <div id="service-request-form-builder-inspector-body" className="pb-block">
+      <div className="flex items-center justify-between gap-toolbar px-tile-x py-list-row">
         <span className="truncate text-sm font-semibold text-[rgb(var(--color-text-900))]">
           {typeLabel}
         </span>
@@ -416,7 +424,7 @@ export function FormBuilderInspector({
           />
         ) : null}
         {element.type === 'section' ? (
-          <label className="flex items-center justify-between gap-2 text-sm text-[rgb(var(--color-text-800))]">
+          <label className="flex items-center justify-between gap-toolbar text-sm text-[rgb(var(--color-text-800))]">
             <span>{t('formBuilder.inspector.sectionCollapsible')}</span>
             <Switch
               id="service-request-form-builder-section-collapsible"
@@ -444,6 +452,45 @@ export function FormBuilderInspector({
           />
         ) : null}
       </InspectorGroup>
+
+      {isUnsupportedFieldType(element.type) ? (
+        <p id="service-request-form-builder-unsupported-type" role="note" className="px-tile-x py-list-row text-sm text-destructive">
+          {t('formBuilder.inspector.unsupportedType', { type: String(element.type) })}
+        </p>
+      ) : null}
+
+      {element.lookup ? (
+        <InspectorGroup
+          title={t('formBuilder.inspector.lookup.title')}
+          description={t('formBuilder.inspector.lookup.help')}
+        >
+          <CustomSelect
+            id="service-request-form-builder-lookup-entity"
+            label={t('formBuilder.inspector.lookup.entity')}
+            value={element.lookup.entity}
+            options={LOOKUP_ENTITIES.map((entity) => ({
+              value: entity,
+              label: t(`formBuilder.inspector.lookup.entities.${entity}`),
+            }))}
+            // The scope is derived from the entity, never chosen: a contact is only ever
+            // offered from the requester's own client.
+            onValueChange={(value) => {
+              const entity = value as (typeof LOOKUP_ENTITIES)[number];
+              onChange({ lookup: { entity, scope: defaultLookupScope(entity) } });
+            }}
+          />
+          <div className="space-y-0.5">
+            <p className="text-sm font-medium text-[rgb(var(--color-text-700))]">
+              {t('formBuilder.inspector.lookup.scope')}
+            </p>
+            <p id="service-request-form-builder-lookup-scope" className="text-sm text-[rgb(var(--color-text-600))]">
+              {t(`formBuilder.inspector.lookup.scopes.${element.lookup.scope}`, {
+                defaultValue: String(element.lookup.scope),
+              })}
+            </p>
+          </div>
+        </InspectorGroup>
+      ) : null}
 
       {element.type === 'rating' ? (
         <InspectorGroup
@@ -506,7 +553,7 @@ export function FormBuilderInspector({
 
       {!isDisplay ? (
         <InspectorGroup title={t('formBuilder.inspector.asking')}>
-          <label className="flex items-center justify-between gap-2 text-sm text-[rgb(var(--color-text-800))]">
+          <label className="flex items-center justify-between gap-toolbar text-sm text-[rgb(var(--color-text-800))]">
             <span>{t('formBuilder.inspector.required')}</span>
             <Switch
               id="service-request-form-builder-required"
@@ -549,7 +596,7 @@ export function FormBuilderInspector({
           title={t('formBuilder.inspector.choices')}
           description={t('formBuilder.inspector.choicesHelp')}
         >
-          <ul className="space-y-1.5">
+          <ul className="space-y-fact">
             {(element.options ?? []).map((option, index) => (
               <li key={`${option.value}-${index}`} className="flex items-center gap-1.5">
                 <Input
@@ -577,7 +624,7 @@ export function FormBuilderInspector({
               </li>
             ))}
           </ul>
-          <Button
+          <CreateButton
             id="service-request-form-builder-option-add"
             variant="outline"
             size="sm"
@@ -596,10 +643,8 @@ export function FormBuilderInspector({
                 ],
               });
             }}
-          >
-            <Plus className="h-4 w-4" />
-            {t('formBuilder.inspector.addChoice')}
-          </Button>
+            label={t('formBuilder.inspector.addChoice')}
+          />
         </InspectorGroup>
       ) : null}
 
@@ -658,31 +703,35 @@ export function FormBuilderInspector({
         >
           {validationRules.map((rule) =>
             NUMERIC_RULES.includes(rule) ? (
-              <Input
+              <NumericInput
                 key={rule}
                 id={`service-request-form-builder-rule-${rule}`}
-                type="number"
                 label={t(`formBuilder.inspector.rules.${element.type}.${rule}`, {
                   defaultValue: t(`formBuilder.inspector.rules.default.${rule}`),
                 })}
                 containerClassName="mb-0"
-                value={
-                  validation[rule] === undefined || validation[rule] === null
-                    ? ''
-                    : String(validation[rule])
-                }
-                onChange={(event) =>
-                  setValidation(
-                    { [rule]: event.target.value === '' ? undefined : Number(event.target.value) },
-                    `rule.${element.key}.${rule}`
-                  )
-                }
+                maxDecimals={20}
+                value={validation[rule] as number | undefined}
+                onChange={(value) => setValidation({ [rule]: value }, `rule.${element.key}.${rule}`)}
               />
+            ) : rule === 'minDate' || rule === 'maxDate' ? (
+              <FormField
+                key={rule}
+                label={t(`formBuilder.inspector.rules.${element.type}.${rule}`, {
+                  defaultValue: t(`formBuilder.inspector.rules.default.${rule}`),
+                })}
+              >
+                <DatePicker
+                  id={`service-request-form-builder-rule-${rule}`}
+                  clearable
+                  value={dateFromString(validation[rule] as string | undefined)}
+                  onChange={(date) => setValidation({ [rule]: dateToString(date) }, `rule.${element.key}.${rule}`)}
+                />
+              </FormField>
             ) : (
               <Input
                 key={rule}
                 id={`service-request-form-builder-rule-${rule}`}
-                type={rule === 'minDate' || rule === 'maxDate' ? 'date' : 'text'}
                 label={t(`formBuilder.inspector.rules.${element.type}.${rule}`, {
                   defaultValue: t(`formBuilder.inspector.rules.default.${rule}`),
                 })}

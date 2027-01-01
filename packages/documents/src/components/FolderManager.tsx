@@ -36,12 +36,12 @@ export default function FolderManager({
   }
 
   const footer = (
-    <div className="flex gap-2 justify-end">
+    <div className="flex gap-toolbar justify-end">
       <Button id="folder-cancel-button" variant="outline" onClick={onClose}>
         {t('common.cancel', 'Cancel')}
       </Button>
       <Button id="folder-create-button" onClick={handleCreate} disabled={!folderName.trim()}>
-        <FolderPlus className="w-4 h-4 mr-2" />
+        <FolderPlus className="w-4 h-4 mr-toolbar" />
         {t('common.create', 'Create')}
       </Button>
     </div>
@@ -51,12 +51,12 @@ export default function FolderManager({
     <Dialog isOpen={open} onClose={onClose} footer={footer}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{t('documents.folderManager.title', 'Create New Folder')}</DialogTitle>
+          <DialogTitle>{t('documents.folderManager.title', 'Create new folder')}</DialogTitle>
         </DialogHeader>
 
-        <div className="space-y-4">
+        <div className="space-y-field">
           <div>
-            <label className="text-sm font-medium">{t('documents.folderManager.nameLabel', 'Folder Name')}</label>
+            <label className="text-sm font-medium">{t('documents.folderManager.nameLabel', 'Folder name')}</label>
             <Input
               id="folder-name-input"
               value={folderName}

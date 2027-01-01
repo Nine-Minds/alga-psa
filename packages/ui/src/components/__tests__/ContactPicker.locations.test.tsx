@@ -56,7 +56,7 @@ const renderPicker = (value = '') =>
 describe('ContactPicker locations', () => {
   it('shows the primary location, the extra-site count and Remote in the option rows', async () => {
     renderPicker();
-    fireEvent.click(screen.getByRole('button', { name: /Select Contact|Dorothy/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Select contact|Dorothy/i }));
 
     await waitFor(() => expect(screen.getByRole('listbox')).toBeTruthy());
     const hint = (contactId: string) =>

@@ -15,6 +15,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 
 const uploads = vi.hoisted(() => ({
   upload: vi.fn(),
+  capabilities: vi.fn(async () => ({ sources: [], outboundAddresses: [], allowPrivateAddresses: false })),
   limit: vi.fn(async () => ({ maxFileSize: 500 * 1024 * 1024 })),
 }));
 
@@ -28,13 +29,17 @@ vi.mock('@alga-psa/ui/lib/i18n/client', async () => {
 vi.mock('@/lib/migrations/migrationActions', () => ({
   listMigrationJobs: async () => [],
   getMigrationUploadLimit: uploads.limit,
+  // The dialog asks which sources can be connected to when it opens. None
+  // here: these cases are about the upload half.
+  getMigrationPullCapabilities: uploads.capabilities,
+  listMigrationSourceConnections: async () => [],
 }));
 vi.mock('@alga-psa/documents/lib/uploadSessionClient', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@alga-psa/documents/lib/uploadSessionClient')>()),
   uploadFileInSession: uploads.upload,
 }));
 vi.mock('@alga-psa/ui/components/CustomSelect', () => ({ default: ({ id, options, value, onValueChange, disabled }: any) => <select id={id} value={value} disabled={disabled} onChange={event => onValueChange(event.target.value)}>{options.map((option: any) => <option key={option.value} value={option.value}>{option.label}</option>)}</select> }));
-vi.mock('@alga-psa/ui/components/Dialog', () => ({ Dialog: ({ isOpen, children }: any) => isOpen ? <div role="dialog">{children}</div> : null, DialogContent: ({ children }: any) => <div>{children}</div>, DialogFooter: ({ children }: any) => <div>{children}</div> }));
+vi.mock('@alga-psa/ui/components/Dialog', () => ({ Dialog: ({ isOpen, children, footer }: any) => isOpen ? <div role="dialog">{children}{footer}</div> : null, DialogContent: ({ children }: any) => <div>{children}</div>, DialogFooter: ({ children }: any) => <div>{children}</div> }));
 vi.mock('@alga-psa/ui/components/Button', () => ({ Button: ({ variant, ...props }: any) => <button {...props} /> }));
 vi.mock('@alga-psa/ui/components/Input', () => ({ Input: (props: any) => <input {...props} /> }));
 vi.mock('@alga-psa/ui/components/Spinner', () => ({ default: () => <span>Loading</span> }));
@@ -56,6 +61,17 @@ function storingFiles(): void {
     return { file_id: `file-${index}`, file_name: file.name, mime_type: file.type, file_size: file.size };
   });
 }
+
+/** Answers the request that reads the columns, and passes every other one on. */
+const readingColumns = (jobs: any) => vi.fn(async (url: string, request: any) => url === '/api/migrations/jobs/inspect'
+  ? { ok: true, json: async () => ({ headers: ['Name', 'Email'], sourceHeaders: ['Name', 'Email'], sampleRows: [], mapping: { Name: 'full_name', Email: 'email' } }) }
+  : jobs(url, request));
+/** A spreadsheet goes through the step that matches its columns. */
+const uploadContacts = async () => {
+  fireEvent.change(document.getElementById('amp-spreadsheet-entity')!, { target: { value: 'contacts' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Upload', exact: true }));
+};
 
 beforeEach(() => {
   uploads.upload.mockReset();
@@ -95,6 +111,26 @@ it('uploads each source file through the session client, then creates the job an
   });
 });
 
+it.each(['connectwise-psa-csv', 'mspmanager-odata', 'halopsa-rest'])('keeps %s upload selection when pull discovery fails', async sourceType => {
+  uploads.capabilities.mockRejectedValueOnce(new Error('Pull runner unavailable'));
+  storingFiles();
+  const fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ migrationJobId: 'upload', state: 'uploaded' }) });
+  vi.stubGlobal('fetch', fetch);
+  render(<MigrationJobsHome onSelectJob={vi.fn()} />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Upload package' }));
+  selectSource(sourceType);
+  fireEvent.click(await screen.findByText('Tickets and time entries only'));
+  const connectWise = sourceType === 'connectwise-psa-csv';
+  const halo = sourceType === 'halopsa-rest';
+  chooseFiles(connectWise ? connectWiseFiles().slice(0, -1) : halo ? [new File(['id'], 'Clients.csv')] : [new File(['data'], 'export.xlsx')]);
+  fireEvent.click(screen.getByRole('button', { name: 'Upload' }));
+  await waitFor(() => expect(fetch).toHaveBeenCalledOnce());
+  const body = JSON.parse(fetch.mock.calls[0][1].body);
+  expect(body.sourceType).toBe(sourceType);
+  expect(body.excludeRecordTypes.sort()).toEqual(connectWise || halo
+    ? ['assets', 'attachments', 'contracts', 'products'] : ['assets', 'attachments', 'contracts']);
+});
+
 it('shows per-file and overall progress while it uploads', async () => {
   let release: (() => void) | undefined;
   uploads.upload.mockImplementation(async ({ file, onProgress }: any) => {
@@ -102,11 +138,11 @@ it('shows per-file and overall progress while it uploads', async () => {
     await new Promise<void>((resolve) => { release = resolve; });
     return { file_id: 'file-1', file_name: file.name, mime_type: file.type, file_size: file.size };
   });
-  vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({ migrationJobId: 'job', state: 'uploaded' }) }));
+  vi.stubGlobal('fetch', readingColumns(vi.fn().mockResolvedValue({ ok: true, json: async () => ({ migrationJobId: 'job', state: 'uploaded' }) })));
   render(<MigrationJobsHome onSelectJob={vi.fn()} />);
   fireEvent.click(await screen.findByRole('button', { name: 'Upload package' }));
   chooseFiles([new File(['contents-of-some-length'], 'contacts.csv', { type: 'text/csv' })]);
-  fireEvent.click(screen.getByRole('button', { name: 'Upload', exact: true }));
+  await uploadContacts();
 
   const progress = await screen.findByTestId('amp-upload-progress');
   expect(progress).toHaveTextContent('contacts.csv');
@@ -126,9 +162,27 @@ it('refuses a file over the storage limit before uploading anything', async () =
   await waitFor(() => expect(screen.getByText(/up to 0 MB per file/)).toBeInTheDocument());
   const file = new File(['x'.repeat(2048)], 'contacts.csv', { type: 'text/csv' });
   chooseFiles([file]);
-  fireEvent.click(screen.getByRole('button', { name: 'Upload', exact: true }));
+  fireEvent.click(screen.getByRole('button', { name: 'Next' }));
 
   expect(await screen.findByText(/must be 0 MB or smaller/)).toBeInTheDocument();
+  expect(uploads.upload).not.toHaveBeenCalled();
+});
+
+it('says that a CSV without any bytes is empty, and names it when there are several', async () => {
+  storingFiles();
+  render(<MigrationJobsHome onSelectJob={vi.fn()} />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Upload package' }));
+  const empty = 'This file is empty or has no rows below its header row.';
+  chooseFiles([new File([], 'clients.csv', { type: 'text/csv' })]);
+  fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+  expect((await screen.findByRole('alert')).textContent).toBe(empty);
+
+  selectSource('connectwise-psa-csv');
+  const files = connectWiseFiles();
+  files[2] = new File([], 'contacts.csv', { type: 'text/csv' });
+  chooseFiles(files);
+  fireEvent.click(screen.getByRole('button', { name: 'Upload', exact: true }));
+  await waitFor(() => expect(screen.getByRole('alert').textContent).toBe(`contacts.csv: ${empty}`));
   expect(uploads.upload).not.toHaveBeenCalled();
 });
 
@@ -172,6 +226,43 @@ it('lets a prebuilt package past the conversion ceiling', async () => {
   expect(uploads.upload).toHaveBeenCalledTimes(1);
 });
 
+it('uploads the files of a HaloPSA pull under their source account', async () => {
+  storingFiles();
+  const fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ migrationJobId: 'job-halo', state: 'uploaded' }) });
+  vi.stubGlobal('fetch', fetch);
+  const onSelectJob = vi.fn();
+  render(<MigrationJobsHome onSelectJob={onSelectJob} />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Upload package' }));
+  expect(screen.getByRole('option', { name: 'HaloPSA' })).toBeInTheDocument();
+  selectSource('halopsa-rest');
+  expect(screen.getByText(/CSV files of one HaloPSA pull/)).toBeInTheDocument();
+  expect(screen.getByText(/Opportunities, quotes, orders, stock levels/)).toBeInTheDocument();
+  expect(screen.getByText(/every import from the same HaloPSA account/)).toBeInTheDocument();
+  expect(document.body.textContent).not.toMatch(/MSP Manager feed/);
+  // Stated once: by the selection, no longer by the omissions as well.
+  expect(screen.getAllByText(/inactive drafts\./)).toHaveLength(1);
+  expect(document.body.textContent!.match(/Contracts arrive as inactive drafts/g)).toHaveLength(1);
+  const type = (name: string) => document.getElementById(`amp-record-type-${name}`) as HTMLInputElement;
+  // An action is the comment and its time: comments go only after time does.
+  expect(type('ticket_comments')).toBeDisabled();
+  fireEvent.click(type('time_entries'));
+  expect(type('ticket_comments')).toBeEnabled();
+  fireEvent.click(type('ticket_comments'));
+  fireEvent.click(type('contracts'));
+  expect(document.body.textContent).not.toMatch(/Contracts arrive as inactive drafts|Map technicians to import/);
+  expect(screen.getByText(/omit files for excluded types/)).toBeInTheDocument();
+  expect(document.getElementById('amp-package-file-input')).toHaveAttribute('accept', '.csv');
+
+  fireEvent.change(document.getElementById('amp-source-account')!, { target: { value: 'halo-main' } });
+  chooseFiles(['Clients', 'Tickets'].map((name) => new File(['id'], `${name}.csv`, { type: 'text/csv' })));
+  fireEvent.click(screen.getByRole('button', { name: 'Upload', exact: true }));
+  await waitFor(() => expect(onSelectJob).toHaveBeenCalledWith('job-halo'));
+  expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({
+    fileIds: ['file-1', 'file-2'], sourceType: 'halopsa-rest', sourceAccountKey: 'halo-main',
+    excludeRecordTypes: ['time_entries', 'ticket_comments', 'contracts'],
+  });
+});
+
 it('shows a localized refusal from the job endpoint without opening a job', async () => {
   storingFiles();
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
@@ -191,11 +282,11 @@ it('shows a localized refusal from the job endpoint without opening a job', asyn
 it('explains an interrupted session in the operator language', async () => {
   const { UploadSessionClientError } = await import('@alga-psa/documents/lib/uploadSessionClient');
   uploads.upload.mockRejectedValue(new UploadSessionClientError('network', 'connection reset'));
-  vi.stubGlobal('fetch', vi.fn());
+  vi.stubGlobal('fetch', readingColumns(vi.fn()));
   render(<MigrationJobsHome onSelectJob={vi.fn()} />);
   fireEvent.click(await screen.findByRole('button', { name: 'Upload package' }));
   chooseFiles([new File(['x'], 'contacts.csv', { type: 'text/csv' })]);
-  fireEvent.click(screen.getByRole('button', { name: 'Upload', exact: true }));
+  await uploadContacts();
 
   expect(await screen.findByText(/interrupted before it finished/)).toBeInTheDocument();
   expect(screen.queryByText(/connection reset/)).toBeNull();
@@ -227,15 +318,76 @@ it('creates an amp job for a prebuilt package, not a spreadsheet one', async () 
 it('keeps the entity selector for a generic spreadsheet and sends the chosen type', async () => {
   storingFiles();
   const fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ migrationJobId: 'job-sheet', state: 'uploaded' }) });
-  vi.stubGlobal('fetch', fetch);
+  vi.stubGlobal('fetch', readingColumns(fetch));
   render(<MigrationJobsHome onSelectJob={vi.fn()} />);
   fireEvent.click(await screen.findByRole('button', { name: 'Upload package' }));
   chooseFiles([new File(['Name,Email'], 'people.csv', { type: 'text/csv' })]);
-  fireEvent.change(document.getElementById('amp-spreadsheet-entity')!, { target: { value: 'contacts' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Upload', exact: true }));
+  await uploadContacts();
 
   await waitFor(() => expect(fetch).toHaveBeenCalled());
   expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({
     fileIds: ['file-1'], sourceType: 'generic', entityType: 'contacts',
+    columnMapping: { Name: 'full_name', Email: 'email' },
+    spreadsheetHeaders: ['Name', 'Email'],
+    spreadsheetSourceHeaders: ['Name', 'Email'],
+  });
+});
+
+it('connects to Snipe-IT in api mode and submits baseUrl, apiToken, and sourceAccountKey to /api/migrations/jobs/snipeit', async () => {
+  const fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ migrationJobId: 'job-snipeit-api', state: 'uploaded' }) });
+  vi.stubGlobal('fetch', fetch);
+  const onSelectJob = vi.fn();
+  render(<MigrationJobsHome onSelectJob={onSelectJob} />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Upload package' }));
+  selectSource('snipeit');
+
+  const submitButton = document.getElementById('amp-upload-submit-button') as HTMLButtonElement;
+  expect(submitButton.disabled).toBe(true);
+  expect(document.getElementById('amp-package-file-input')).toBeNull();
+
+  fireEvent.change(document.getElementById('amp-snipeit-base-url')!, { target: { value: 'https://snipe.customer.test' } });
+  fireEvent.change(document.getElementById('amp-snipeit-api-token')!, { target: { value: 'tok-abc-123' } });
+  fireEvent.change(document.getElementById('amp-source-account')!, { target: { value: 'snipe-hq' } });
+  expect(submitButton.disabled).toBe(false);
+
+  fireEvent.click(submitButton);
+
+  await waitFor(() => expect(onSelectJob).toHaveBeenCalledWith('job-snipeit-api'));
+  expect(uploads.upload).not.toHaveBeenCalled();
+  const [url, request] = fetch.mock.calls[0];
+  expect(url).toBe('/api/migrations/jobs/snipeit');
+  expect(JSON.parse(request.body)).toEqual({
+    baseUrl: 'https://snipe.customer.test',
+    apiToken: 'tok-abc-123',
+    sourceAccountKey: 'snipe-hq',
+  });
+});
+
+it('uploads Snipe-IT JSON files through the session client in files mode and creates a snipeit job', async () => {
+  storingFiles();
+  const fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ migrationJobId: 'job-snipeit-files', state: 'uploaded' }) });
+  vi.stubGlobal('fetch', fetch);
+  const onSelectJob = vi.fn();
+  render(<MigrationJobsHome onSelectJob={onSelectJob} />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Upload package' }));
+  selectSource('snipeit');
+  fireEvent.change(document.getElementById('amp-snipeit-mode')!, { target: { value: 'files' } });
+  fireEvent.change(document.getElementById('amp-source-account')!, { target: { value: 'snipe-dump' } });
+
+  const files = [
+    new File(['{"rows":[]}'], 'hardware.json', { type: 'application/json' }),
+    new File(['{"rows":[]}'], 'activity.json', { type: 'application/json' }),
+  ];
+  chooseFiles(files);
+  fireEvent.click(screen.getByRole('button', { name: 'Upload', exact: true }));
+
+  await waitFor(() => expect(onSelectJob).toHaveBeenCalledWith('job-snipeit-files'));
+  expect(uploads.upload).toHaveBeenCalledTimes(2);
+  const [url, request] = fetch.mock.calls[0];
+  expect(url).toBe('/api/migrations/jobs');
+  expect(JSON.parse(request.body)).toEqual({
+    fileIds: ['file-1', 'file-2'],
+    sourceType: 'snipeit',
+    sourceAccountKey: 'snipe-dump',
   });
 });

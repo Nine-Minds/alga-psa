@@ -13,7 +13,6 @@ import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import DocumentStorageCard from './DocumentStorageCard';
 import type { IDocument } from '@alga-psa/types';
 import { getAllDocuments, createDocumentAssociations, getDocumentsByFolder } from '../actions/documentActions';
-import { Text } from '@radix-ui/themes';
 import { ReflectionContainer } from '@alga-psa/ui/ui-reflection/ReflectionContainer';
 import Pagination from '@alga-psa/ui/components/Pagination';
 import FolderTreeView from './FolderTreeView';
@@ -33,7 +32,7 @@ const isDocumentActionError = (value: unknown): value is ActionMessageError | Ac
 interface DocumentSelectorProps {
     id: string;
     entityId?: string;  // Optional - when not provided, documents are returned without creating associations
-    entityType?: 'ticket' | 'client' | 'contact' | 'asset' | 'project_task' | 'contract' | 'opportunity';
+    entityType?: 'ticket' | 'client' | 'contact' | 'asset' | 'project_task' | 'contract' | 'opportunity' | 'product';
     onDocumentSelected?: (document: IDocument) => Promise<void>;
     onDocumentsSelected?: (documents?: IDocument[]) => Promise<void>;  // Now optionally receives selected documents
     singleSelect?: boolean;
@@ -74,7 +73,7 @@ export default function DocumentSelector({
     const [pageSize, setPageSize] = useState(12);
     const [selectedFolder, setSelectedFolder] = useState<string | null>(null);
     const { t } = useTranslation('common');
-    const resolvedTitle = title ?? t('documents.selector.title', 'Select Documents');
+    const resolvedTitle = title ?? t('documents.selector.title', 'Select documents');
     const resolvedDescription = description;
 
     useEffect(() => {
@@ -242,10 +241,10 @@ export default function DocumentSelector({
               isOpen={isOpen}
               onClose={onClose}
               data-testid="document-selector-dialog"
-              title={t('documents.selector.configErrorTitle', 'Configuration Error')}
+              title={t('documents.selector.configErrorTitle', 'Configuration error')}
             >
                 <DialogContent>
-                    <div className="p-4 text-red-500">
+                    <div className="text-red-500">
                         {t('documents.selector.configErrorMessage', 'Missing required configuration. Please contact support.')}
                     </div>
                 </DialogContent>
@@ -256,14 +255,14 @@ export default function DocumentSelector({
     const footer = (
         <>
             {isSaving && (
-                <div className="flex justify-center mb-3">
+                <div className="flex justify-center mb-head">
                     <LoadingIndicator
-                        text={t('documents.selector.saving', 'Saving...')}
+                        text={t('actions.saving')}
                         spinnerProps={{ size: 'sm' }}
                     />
                 </div>
             )}
-            <div className="flex justify-end space-x-2">
+            <div className="flex justify-end space-x-toolbar">
                 <Button
                     id="cancel-document-selection-button"
                     variant="outline"
@@ -278,8 +277,8 @@ export default function DocumentSelector({
                     disabled={selectedDocuments.size === 0 || isSaving}
                 >
                     {singleSelect
-                        ? t('documents.selector.selectDocument', 'Select Document')
-                        : t('documents.selector.associateSelected', 'Associate Selected')}
+                        ? t('documents.selector.selectDocument', 'Select document')
+                        : t('documents.selector.associateSelected', 'Associate selected')}
                 </Button>
             </div>
         </>
@@ -295,14 +294,14 @@ export default function DocumentSelector({
             <DialogContent>
                 <ReflectionContainer
                     id={id}
-                    label={t('documents.selector.reflectionLabel', 'Document Selector')}
+                    label={t('documents.selector.reflectionLabel', 'Document selector')}
                 >
-                    <div className="space-y-4">
+                    <div className="space-y-block">
                         {/* Description */}
                         {description && (
-                            <Text as="p" size="2" className="text-gray-600">
+                            <p className="text-sm text-[rgb(var(--color-text-600))]">
                                 {description}
-                            </Text>
+                            </p>
                         )}
 
                         {/* Search Bar */}
@@ -314,7 +313,7 @@ export default function DocumentSelector({
                                 onChange={handleSearchChange}
                               onClear={() => setSearchTerm('')}
                                 onKeyPress={handleSearchKeyPress}
-                                className="w-full h-9 text-sm"
+                                className="w-full text-sm"
                             />
                         </div>
 
@@ -326,10 +325,10 @@ export default function DocumentSelector({
                         )}
 
                         {/* Two-pane layout: Folders + Documents */}
-                        <div className="flex gap-4">
+                        <div className="flex gap-block">
                             {/* Folder Navigation Sidebar */}
-                            <div className="w-64 flex-shrink-0 border-r border-gray-200 pr-4">
-                                <div className="text-sm font-medium text-gray-700 mb-2">
+                            <div className="w-64 flex-shrink-0 border-r border-[rgb(var(--color-border-200))] pr-block">
+                                <div className="text-sm font-medium text-[rgb(var(--color-text-700))] mb-head">
                                     {t('documents.selector.foldersLabel', 'Folders')}
                                 </div>
                                 <FolderTreeView
@@ -344,13 +343,13 @@ export default function DocumentSelector({
                             {/* Documents Grid */}
                             <div className="flex-1">
                                 {isLoading ? (
-                                    <div className="flex justify-center py-8">
+                                    <div className="flex justify-center py-empty">
                                         <Spinner size="sm" />
                                     </div>
                                 ) : (
                                     <>
                                         {/* Unified Compact Grid for all document types */}
-                                        <div className="grid grid-cols-3 md:grid-cols-4 gap-3 max-h-[60vh] overflow-y-auto p-2">
+                                        <div className="grid grid-cols-3 md:grid-cols-4 gap-block max-h-[60vh] overflow-y-auto p-2">
                                             {documents.map((document): React.JSX.Element => {
                                                 const isImage = document.mime_type?.startsWith('image/');
                                                 const isVideo = document.mime_type?.startsWith('video/');
@@ -363,7 +362,7 @@ export default function DocumentSelector({
                                                         className={`relative cursor-pointer rounded-lg border-2 overflow-hidden transition-all aspect-square ${
                                                             selectedDocuments.has(document.document_id)
                                                                 ? 'border-primary-500 ring-2 ring-primary-500'
-                                                                : 'border-gray-200 hover:border-primary-300'
+                                                                : 'border-[rgb(var(--color-border-200))] hover:border-primary-300'
                                                         }`}
                                                         onClick={() => toggleDocumentSelection(document.document_id)}
                                                     >
@@ -394,17 +393,17 @@ export default function DocumentSelector({
                                                                 </div>
                                                             </div>
                                                         ) : (
-                                                            <div className="w-full h-full flex flex-col items-center justify-center bg-gray-50">
+                                                            <div className="w-full h-full flex flex-col items-center justify-center bg-[rgb(var(--color-border-50))]">
                                                                 {isVideo ? (
-                                                                    <Video className="w-12 h-12 text-gray-400 mb-2" />
+                                                                    <Video className="w-12 h-12 text-[rgb(var(--color-text-400))] mb-head" />
                                                                 ) : isPdf ? (
-                                                                    <FileText className="w-12 h-12 text-red-400 mb-2" />
+                                                                    <FileText className="w-12 h-12 text-red-400 mb-head" />
                                                                 ) : (
-                                                                    <File className="w-12 h-12 text-gray-400 mb-2" />
+                                                                    <File className="w-12 h-12 text-[rgb(var(--color-text-400))] mb-head" />
                                                                 )}
-                                                                <Text as="p" size="1" className="text-gray-500 text-center px-2">
+                                                                <p className="text-xs text-[rgb(var(--color-text-500))] text-center px-2">
                                                                     {document.mime_type?.split('/')[1]?.toUpperCase() || 'FILE'}
-                                                                </Text>
+                                                                </p>
                                                             </div>
                                                         )}
 
@@ -416,32 +415,27 @@ export default function DocumentSelector({
                                                         )}
 
                                                         {/* Document Name Overlay */}
-                                                        <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/70 via-black/50 to-transparent p-2 pt-8">
-                                                            <Text
-                                                                as="p"
-                                                                size="1"
-                                                                className="text-white font-medium truncate"
-                                                                title={document.document_name}
-                                                            >
+                                                        <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/70 via-black/50 to-transparent p-2 pt-block">
+                                                            <p title={document.document_name} className="text-xs text-white font-medium truncate">
                                                                 {document.document_name}
-                                                            </Text>
+                                                            </p>
                                                         </div>
                                                     </div>
                                                 );
                                             })}
                                             {documents.length === 0 && !isLoading && (
-                                                <div className="col-span-full text-center py-8">
-                                                    <File className="w-12 h-12 text-gray-400 mx-auto mb-2" />
-                                                    <Text as="div" size="2" color="gray">
+                                                <div className="col-span-full text-center py-empty">
+                                                    <File className="w-12 h-12 text-[rgb(var(--color-text-400))] mx-auto mb-head" />
+                                                    <div className="text-sm text-muted-foreground">
                                                         {t('documents.empty.default', 'No documents found')}
-                                                    </Text>
+                                                    </div>
                                                     {selectedFolder && (
-                                                        <Text as="div" size="1" color="gray" className="mt-1">
+                                                        <div className="text-xs text-muted-foreground mt-fact">
                                                             {t('documents.selector.folderHint', {
                                                                 folder: selectedFolder,
                                                                 defaultValue: `in folder "${selectedFolder}"`
                                                             })}
-                                                        </Text>
+                                                        </div>
                                                     )}
                                                 </div>
                                             )}

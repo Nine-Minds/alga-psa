@@ -29,7 +29,7 @@ export const SlaComplianceGauge: React.FC<SlaComplianceGaugeProps> = ({
     return (
       <Card>
         <CardHeader>
-          <CardTitle>{t('sla.dashboard.gauge.title', { defaultValue: 'SLA Compliance' })}</CardTitle>
+          <CardTitle>{t('sla.dashboard.gauge.title', { defaultValue: 'SLA compliance' })}</CardTitle>
         </CardHeader>
         <CardContent>
           <div className="animate-pulse flex flex-col items-center">
@@ -58,7 +58,7 @@ export const SlaComplianceGauge: React.FC<SlaComplianceGaugeProps> = ({
   return (
     <Card>
       <CardHeader>
-        <CardTitle>{t('sla.dashboard.gauge.title', { defaultValue: 'SLA Compliance' })}</CardTitle>
+        <CardTitle>{t('sla.dashboard.gauge.title', { defaultValue: 'SLA compliance' })}</CardTitle>
       </CardHeader>
       <CardContent>
         <div className="flex flex-col items-center">
@@ -97,7 +97,7 @@ export const SlaComplianceGauge: React.FC<SlaComplianceGaugeProps> = ({
           </div>
 
           {/* Legend */}
-          <div className="mt-4 w-full space-y-2">
+          <div className="mt-block w-full space-y-2">
             <div className="flex justify-between items-center">
               <span className="text-sm text-gray-600">{t('sla.dashboard.labels.responseSla', { defaultValue: 'Response SLA' })}</span>
               <span className={`text-sm font-medium ${getTextColor(responseRate)}`}>

@@ -1,5 +1,6 @@
 import axios, { AxiosInstance } from 'axios';
 import { BaseEmailAdapter } from '@alga-psa/shared/services/email/providers/base/BaseEmailAdapter';
+import { describeProviderConfigForLog } from '@alga-psa/shared/services/email/emailLogRedaction';
 import { EmailMessageDetails, EmailProviderConfig } from '@alga-psa/shared/interfaces/inbound-email.interfaces';
 import { resolveGoogleMailboxOAuthClient, toActionableGoogleRefreshError } from '@alga-psa/shared/services/email/providers/googleMailboxOAuthClient';
 import * as google from 'googleapis/build/src/apis/gmail/index.js';
@@ -7,6 +8,7 @@ import { OAuth2Client } from 'google-auth-library';
 import { getAdminConnection } from '@alga-psa/db/admin';
 import { tenantDb } from '@alga-psa/db';
 import { parseEmailAddress, parseEmailAddressList } from '@alga-psa/shared/lib/email/addressUtils';
+import { deriveReplyIdentity } from '@alga-psa/shared/services/email/inboundEmailMimeHelpers';
 
 /**
  * Gmail API adapter for email processing
@@ -163,7 +165,11 @@ export class GmailAdapter extends BaseEmailAdapter {
         
         this.log('info', 'Successfully persisted refreshed OAuth tokens to database');
       } catch (dbError: any) {
-        this.log('error', `Failed to persist credentials to database: ${dbError.message}`, dbError);
+        // Query errors can embed the bound values in message and stack, so log only these fields.
+        this.log('error', 'Failed to persist credentials to database', {
+          name: dbError?.name,
+          code: dbError?.code,
+        });
         // Don't throw here - we still have the tokens in memory, so the current operation can continue
         // But log the error so we know there's a persistence issue
       }
@@ -203,7 +209,7 @@ export class GmailAdapter extends BaseEmailAdapter {
         throw new Error('Google Cloud project ID not configured');
       }
 
-      console.log('📦 vendorConfig', vendorConfig);
+      this.log('info', 'Registering Gmail watch', describeProviderConfigForLog(vendorConfig));
 
       // Check if user has completed OAuth authorization
       if (!vendorConfig.access_token || !vendorConfig.refresh_token) {
@@ -274,7 +280,6 @@ This indicates a problem with the OAuth token saving process.`;
         requestBody: watchBody
       });
 
-      console.log('✅ Gmail watch response:', response.data);
       this.log('info', 'Gmail watch configured', { labelFilters: uniqueFilters, effectiveLabelIds });
 
       // Store the history ID for tracking changes in provider config
@@ -603,7 +608,16 @@ This indicates a problem with the OAuth token saving process.`;
       const parsedTo = parseEmailAddressList(toEmails);
       const parsedCc = parseEmailAddressList(ccEmails);
       
+      // Gmail's API threadId is the mailbox's own conversation id and is stable
+      // across a conversation, which is what tickets.email_metadata.threadId
+      // is compared against. Headers come from the same format:'full' response.
+      const replyIdentity = deriveReplyIdentity({
+        headers,
+        conversationId: message.data.threadId,
+      });
+
       return {
+        ...replyIdentity,
         id: message.data.id!,
         provider: 'google' as const,
         providerId: this.config.id,

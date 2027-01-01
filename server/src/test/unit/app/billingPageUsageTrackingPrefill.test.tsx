@@ -94,4 +94,29 @@ describe('BillingPage usage-tracking deep link', () => {
     expect(initialQuery.periodStart).toBeUndefined();
     expect(initialQuery.periodEnd).toBeUndefined();
   });
+
+  it('skips getServices on tabs that do not consume initialServices', async () => {
+    const mod = await import('@/app/msp/billing/page');
+
+    for (const tab of [undefined, 'client-contracts', 'quotes', 'invoice-templates', 'service-catalog']) {
+      getServicesMock.mockClear();
+      capturedClientProps.length = 0;
+
+      await mod.default({
+        searchParams: Promise.resolve(tab ? { tab } : {}),
+      });
+
+      expect(getServicesMock).not.toHaveBeenCalled();
+    }
+
+    for (const tab of ['invoicing', 'usage-tracking']) {
+      getServicesMock.mockClear();
+
+      await mod.default({
+        searchParams: Promise.resolve({ tab }),
+      });
+
+      expect(getServicesMock).toHaveBeenCalledTimes(1);
+    }
+  });
 });

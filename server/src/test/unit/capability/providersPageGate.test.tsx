@@ -51,7 +51,7 @@ describe('/msp/co-management/providers gate (L9 A2)', () => {
   });
 
   it('emits the page title only when the tenant is served', async () => {
-    await expect(generateMetadata()).resolves.toEqual({ title: 'Email and Identity Providers' });
+    await expect(generateMetadata()).resolves.toEqual({ title: 'Email and identity providers' });
   });
 
   it('emits no title on the unserved path: generateMetadata gets the standard not-found, like the page', async () => {

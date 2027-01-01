@@ -20,16 +20,20 @@ import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { builtInTerms } from '@alga-psa/shared/billingClients/paymentTermRules';
 
 const getDefaultBillingSettings = vi.fn();
 const updateDefaultBillingSettings = vi.fn();
 
 vi.mock('../../../actions/billingSettingsActions', () => ({
+  getBillingPaymentTerms: async () => builtInTerms,
+  getUnrecognizedPaymentTerms: async () => [],
   getDefaultBillingSettings: (...args: unknown[]) => getDefaultBillingSettings(...(args as [])),
   updateDefaultBillingSettings: (...args: unknown[]) => updateDefaultBillingSettings(...(args as [])),
 }));
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useOptionalI18n: () => undefined,
   useTranslation: () => ({
     t: (key: string, opts?: { defaultValue?: string }) => opts?.defaultValue ?? key,
   }),
@@ -133,7 +137,7 @@ describe('Billing → General shared settings load', () => {
     // Every card shows its own value from that one read.
     expect((screen.getByTestId('default-currency-code') as HTMLInputElement).value).toBe('AUD');
     expect((screen.getByTestId('default-payment-terms-select') as HTMLSelectElement).value).toBe('net_7');
-    expect((screen.getByTestId('default-quote-validity-days') as HTMLInputElement).value).toBe('15');
+    await waitFor(() => expect((screen.getByTestId('default-quote-validity-days') as HTMLInputElement).value).toBe('15'));
     expect(getDefaultBillingSettings).toHaveBeenCalledTimes(1);
   });
 

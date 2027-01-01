@@ -1,22 +1,39 @@
+import { activeMspTechnicians, lookupMappedTechnicianUserId, TECHNICIAN_WARNING } from '../technicianUserMapping';
 import { stagedRecordBatches } from './stagedRecordBatches';
 import { TicketModel } from '@alga-psa/shared/models/ticketModel';
 import { predictHistoryIssues } from './historyPlanning';
 import { validateTicketBoardConfiguration } from './ticketBoardConfiguration';
 import type { Knex } from 'knex';
 import { tenantDb, withTransaction } from '@alga-psa/db';
-import type { AmpEntityType } from '@alga-psa/migration-spec';
+import { AMP_BILLING_TABLES, AMP_CORE_DETAIL_FIELDS, type AmpEntityType } from '@alga-psa/migration-spec';
 import { getAssetTypeBySlug } from '@alga-psa/assets/lib/assetTypeRegistry';
 import { coerceAttributeValue, isBuiltinAssetTypeSlug } from '@alga-psa/assets/lib/assetTypeAttributes';
+import { isLicensedUserType } from '@alga-psa/types';
 import { planCatalogPrices } from '../catalogPricePlan';
+import { isExternalPsaSource } from '../sourceTypes';
+import { operatorExclusions } from '../pullReview';
+import { catalogImportPolicy } from '../priceBookJobIdentity';
 import {
   computeReconciliationPlan,
   type ReconciliationPlanResult,
 } from '../reconciliation';
 import {
+  extractCheckoutUserHolderIdentity,
+  lookupMappedCheckoutUserId,
+} from '../checkoutUserMapping';
+import {
+  asNonEmptyString,
+  parseConflictResolution,
+} from '../reconciliationEnrichment';
+import {
   MIGRATION_PHASE_ORDER,
   migrationTargetPolicies,
+  tenantImportScope,
   parseConfiguration,
+  parsePullOptionsRecord,
   type MigrationJobConfiguration,
+  type MigrationPlannedOutcome,
+  type MigrationPlannedOutcomeCounts,
   type PreflightCarriedSummary,
   type PreflightEntityPlan,
   type PreflightIssue,
@@ -24,6 +41,31 @@ import {
 } from '../types';
 
 const SAMPLE_LIMIT = 20;
+
+/**
+ * Outside admitted transfers a billing entity is carried for reference
+ * (`MigrationDomainApplier` records it as skipped with `CARRIED_NOT_APPLIED`),
+ * so the plan counts its staged rows as carried instead of promising creates
+ * the apply step is going to skip.
+ */
+export function carryBillingEntity(entry: PreflightEntityPlan): PreflightEntityPlan {
+  if (!(AMP_BILLING_TABLES as readonly string[]).includes(entry.entityType)) return entry;
+  return { ...entry, carriedNotApplied: entry.stagedCount, toCreate: 0 };
+}
+
+/** Say on the plan screen that a staged billing record will not become an Alga record. */
+export function carriedNotAppliedIssues(plan: readonly PreflightEntityPlan[], workspaceTarget = false): PreflightIssue[] {
+  const carried = plan.reduce((total, entry) => total + (entry.carriedNotApplied ?? 0), 0);
+  if (carried === 0) return [];
+  return [
+    {
+      severity: workspaceTarget ? 'blocking' : 'warning',
+      code: 'BILLING_CARRIED_NOT_APPLIED',
+      message: `Billing records carried for reference and not created: ${carried}. This importer does not restore financial state. ${workspaceTarget ? 'A fresh workspace cannot proceed. Keep the source and package and upgrade to a destination with billing restoration and balance reconciliation.' : 'This partial import is not a complete tenant transfer.'}`,
+      recordCount: carried,
+    },
+  ];
+}
 
 /**
  * Resolves operator configuration against tenant reference data and produces
@@ -57,6 +99,8 @@ export class MigrationPlanner {
       throw new Error(`Migration job ${migrationJobId} was not found in this tenant`);
     }
     const configuration = parseConfiguration(job.configuration);
+    const transfer = migrationTargetPolicies(job)?.transfer;
+    const tenantImport = tenantImportScope(migrationTargetPolicies(job));
 
     const stagedCounts = await this.stagedCountsByEntity(migrationJobId);
     const issues: PreflightIssue[] = [];
@@ -66,20 +110,56 @@ export class MigrationPlanner {
       this.knex,
       this.tenant,
       migrationJobId,
-      configuration
+      configuration,
+      { createAll: Boolean(tenantImport) }
     );
 
-    if ((stagedCounts.tickets ?? 0) > 0) {
+    if (!transfer && (stagedCounts.tickets ?? 0) > 0) {
       issues.push(...(await this.checkTicketConfiguration(migrationJobId, configuration)));
     }
-    if ((stagedCounts.assets ?? 0) > 0) {
+    if (!transfer && (stagedCounts.assets ?? 0) > 0) {
       issues.push(...(await this.checkAssetConfiguration(migrationJobId, configuration)));
     }
+    // Every packaged record of a whole tenant is restored, so an address it leaves empty is filled in instead.
+    if (!tenantImport) issues.push(...(await this.checkLocationRequirements(migrationJobId)));
+    if ((stagedCounts.checkouts ?? 0) > 0) {
+      issues.push(...(await this.checkCheckoutConfiguration(migrationJobId, configuration)));
+    }
+    if (stagedCounts.time_entries) {
+      issues.push(...await this.checkTechnicians(migrationJobId, configuration));
+    }
     let serviceMatched = 0;
-    if (!migrationTargetPolicies(job) && ((stagedCounts.services ?? 0) > 0 || (stagedCounts.catalog_prices ?? 0) > 0)) {
+    // External imports have no reviewed book or effective date. Preserve
+    // the prices for separate review without publishing them on apply.
+    const { deferPrices } = catalogImportPolicy(job, new Set(Object.keys(stagedCounts)));
+    if (deferPrices) {
+      const deferred = await db.table('migration_staged_records')
+        .where({ migration_job_id: migrationJobId, entity_type: 'catalog_prices', planned_outcome: 'new' })
+        .update({ planned_outcome: 'skipped' });
+      if (deferred) issues.push({
+        severity: 'warning', code: 'CATALOG_PRICES_DEFERRED', entityType: 'catalog_prices', recordCount: Number(deferred),
+        message: 'Download the staged prices and import them through Price books to review their effective date. This job skips price changes.',
+      });
+    } else if (!migrationTargetPolicies(job) && ((stagedCounts.services ?? 0) > 0 || (stagedCounts.catalog_prices ?? 0) > 0)) {
       const priceChecks = await this.checkCatalogPriceConfiguration(migrationJobId, configuration, stagedCounts);
       issues.push(...priceChecks.issues);
       serviceMatched = priceChecks.servicesMatched;
+    }
+    const inspection = await db.table('migration_reports')
+      .where({ migration_job_id: migrationJobId, report_type: 'inspection' }).first('summary');
+    const summary = typeof inspection?.summary === 'string' ? JSON.parse(inspection.summary) : inspection?.summary;
+    if (summary?.protectedFileCount) issues.push({
+      severity: 'warning', code: 'PROTECTED_FILES_HELD_BACK', recordCount: summary.protectedFileCount,
+      message: 'Files from named ticket conversations are held back. Their conversations are not part of the package, so they are not imported.',
+    });
+    if (isExternalPsaSource(job.source_system)) {
+      // Older jobs only stored the inline list.
+      const omitted = summary?.attachmentExclusionCount
+        ?? summary?.exclusions?.filter((item: { reason: string }) => item.reason === 'attachment_unreadable').length;
+      if (omitted) issues.push({
+        severity: 'warning', code: 'ATTACHMENT_FILES_EXCLUDED', recordCount: omitted,
+        message: 'Ticket attachment files are unavailable. Download the exclusion list for file names, sizes and tickets.',
+      });
     }
     if ((stagedCounts.products ?? 0) > 0 || (stagedCounts.vendor_products ?? 0) > 0) {
       const productChecks = await this.checkProductConfiguration(
@@ -89,9 +169,35 @@ export class MigrationPlanner {
       );
       issues.push(...productChecks.issues);
     }
-    issues.push(...(await this.checkLocationRequirements(migrationJobId)));
-    issues.push(...(await this.checkOrphanPlacement(migrationJobId, configuration, stagedCounts)));
+    if ((stagedCounts.product_stock ?? 0) > 0) {
+      issues.push(...(await this.checkStockInventorySettingsChanges(migrationJobId)));
+    }
+    issues.push(...(await this.checkOrphanPlacement(migrationJobId, configuration, stagedCounts, Boolean(transfer))));
     issues.push(...(await this.blockReconciliationConflicts(migrationJobId, reconciliation)));
+
+    // An operator skip has no target. An identity skip still resolves through the ledger.
+    for (const [entity, parent, field, code, message] of [
+      ['contracts', 'organizations', 'organization_package_record_id', 'CONTRACT_OWNER_UNAVAILABLE',
+        'Resolve the organization for each contract before applying the import.'],
+      ['time_entries', 'tickets', 'ticket_package_record_id', 'TIME_ENTRY_TICKET_UNAVAILABLE',
+        'Resolve the ticket for each time entry before applying the import.'],
+    ] as const) {
+      if (!stagedCounts[entity]) continue;
+      const liveTargets = parent === 'tickets'
+        ? db.table('tickets').select('ticket_id')
+        : db.table('clients').select('client_id');
+      const available = db.table('migration_staged_records')
+        .where({ migration_job_id: migrationJobId, entity_type: parent, validation_state: 'valid' })
+        .where(query => query.where({ planned_outcome: 'new' }).orWhereIn('planned_target_entity_id', liveTargets))
+        .select('package_record_id');
+      const blocked = await this.blockRecords(migrationJobId, entity, query => query
+        .where({ planned_outcome: 'new' })
+        .whereRaw("COALESCE(payload ->> ?, '') NOT IN (?)", [field, available]), { code, message });
+      if (blocked.count) issues.push({
+        severity: 'blocking', code, message, entityType: entity,
+        recordCount: blocked.count, sampleRecordIds: blocked.sample,
+      });
+    }
 
     const carried = await this.summarizeCarriedHistory(migrationJobId, stagedCounts);
     issues.push(...(await this.checkCarriedDates(migrationJobId, stagedCounts, configuration)));
@@ -101,6 +207,24 @@ export class MigrationPlanner {
       .groupBy('entity_type', 'planned_outcome', 'planned_match_key', 'validation_state')
       .select('entity_type', 'planned_outcome', 'planned_match_key', 'validation_state')
       .count({ count: '*' });
+    const plannedOutcomeCounts: MigrationPlannedOutcomeCounts = {
+      matched: 0,
+      new: 0,
+      skipped: 0,
+      conflict: 0,
+      byEntity: {},
+    };
+    for (const row of outcomeRows) {
+      const entity = row.entity_type as AmpEntityType;
+      const outcome = row.planned_outcome as MigrationPlannedOutcome | null;
+      if (!outcome || !(outcome in plannedOutcomeCounts)) continue;
+      const count = Number(row.count);
+      const entityTotals =
+        plannedOutcomeCounts.byEntity[entity] ??
+        (plannedOutcomeCounts.byEntity[entity] = { matched: 0, new: 0, skipped: 0, conflict: 0 });
+      entityTotals[outcome] += count;
+      plannedOutcomeCounts[outcome] += count;
+    }
     const plan: PreflightEntityPlan[] = MIGRATION_PHASE_ORDER.filter(
       entityType => (stagedCounts[entityType] ?? 0) > 0
     ).map(entityType => {
@@ -123,9 +247,20 @@ export class MigrationPlanner {
         entry.toCreate -= matchedServices;
         entry.toSkipIdentityMapped += matchedServices;
       }
-      return entry;
+      return transfer ? entry : carryBillingEntity(entry);
+    });
+    issues.push(...carriedNotAppliedIssues(plan, Boolean(migrationTargetPolicies(job))));
+    if (!transfer) issues.push(...await this.checkCoreDetails(migrationJobId));
+
+    const drafts = plan.find(entry => entry.entityType === 'contracts')?.toCreate;
+    if (drafts) issues.push({
+      severity: 'warning', code: 'CONTRACTS_IMPORTED_AS_DRAFTS', entityType: 'contracts', recordCount: drafts,
+      message: `${drafts} contract(s) will be imported as inactive drafts requiring manual activation.`,
     });
 
+    const excluded = parsePullOptionsRecord(job.pull_options)?.excludeRecordTypes ?? [];
+    const selection = excluded.length ? { excludedRecordTypes: operatorExclusions(excluded,
+      typeof job.pull_progress === 'string' ? JSON.parse(job.pull_progress) : job.pull_progress) } : {};
     const blocking = issues.filter((issue) => issue.severity === 'blocking');
     const state: PreflightResult['state'] = blocking.length > 0 ? 'blocked' : 'ready';
     const preflightedAt = await withTransaction(this.knex, async (trx) => {
@@ -137,16 +272,18 @@ export class MigrationPlanner {
       const nextState = options.applying
         ? undefined
         : (options.reservationUpdatedAt === undefined && ['applying', 'queued'].includes(job.state) ? job.state : state);
+      // Read first: Citus refuses to_char in RETURNING on a distributed table.
+      const stamp = await trx.raw(`select to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as version`);
+      const version = stamp.rows[0].version as string;
       const committed = await reservation.update({
         ...(nextState !== undefined ? { state: nextState } : {}),
-        planned_outcome_counts: JSON.stringify(reconciliation.counts),
-        preflighted_at: trx.fn.now(),
+        planned_outcome_counts: JSON.stringify(plannedOutcomeCounts),
+        preflighted_at: version,
         updated_at: trx.fn.now(),
-      }).returning(trx.raw(`to_char(preflighted_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as version`));
+      }).returning('migration_job_id');
       if (!committed.length) {
         throw new Error('This preflight was superseded by a newer request. Reopen the job to see the current preview.');
       }
-      const version = committed[0].version;
       await tx
         .table('migration_reports')
         .where({ migration_job_id: migrationJobId, report_type: 'preflight' })
@@ -155,12 +292,12 @@ export class MigrationPlanner {
         tenant: this.tenant,
         migration_job_id: migrationJobId,
         report_type: 'preflight',
-        summary: JSON.stringify({ state, issues, plan, ...(carried ? { carried } : {}), preflightedAt: version }),
+        summary: JSON.stringify({ state, issues, plan, ...selection, ...(carried ? { carried } : {}), preflightedAt: version }),
       });
       return version;
     });
 
-    return { state, issues, plan, ...(carried ? { carried } : {}), preflightedAt };
+    return { state, issues, plan, ...selection, ...(carried ? { carried } : {}), preflightedAt };
   }
 
   /**
@@ -265,6 +402,22 @@ export class MigrationPlanner {
     return Object.fromEntries(rows.map((row) => [row.entity_type, Number(row.count)]));
   }
 
+  /** Only a full transfer writes the details AMP 2.10 added to the core records. */
+  private async checkCoreDetails(migrationJobId: string): Promise<PreflightIssue[]> {
+    const issues: PreflightIssue[] = [];
+    for (const [entityType, fields] of Object.entries(AMP_CORE_DETAIL_FIELDS)) {
+      const row = await tenantDb(this.knex, this.tenant).table('migration_staged_records')
+        .where({ migration_job_id: migrationJobId, entity_type: entityType })
+        .whereRaw('jsonb_exists_any(jsonb_strip_nulls(payload), ?::text[])', [Object.keys(fields)]).count({ count: '*' }).first();
+      const recordCount = Number(row?.count ?? 0);
+      if (recordCount) issues.push({
+        severity: 'warning', code: 'DETAILS_CARRIED_NOT_APPLIED', entityType: entityType as AmpEntityType, recordCount,
+        message: `${recordCount} ${entityType} carry details that only a full workspace import applies. The records are imported without them.`,
+      });
+    }
+    return issues;
+  }
+
   private async resetRecordBlocks(migrationJobId: string): Promise<void> {
     const db = tenantDb(this.knex, this.tenant);
     await db
@@ -280,12 +433,14 @@ export class MigrationPlanner {
     reason: { code: string; message: string }
   ): Promise<{ count: number; sample: string[] }> {
     const db = tenantDb(this.knex, this.tenant);
+    // Grouped: a caller's top-level OR must not escape the tenant/job/entity scope.
     const base = () =>
-      where(
-        db
-          .table('migration_staged_records')
-          .where({ migration_job_id: migrationJobId, entity_type: entityType })
-      );
+      db
+        .table('migration_staged_records')
+        .where({ migration_job_id: migrationJobId, entity_type: entityType })
+        .where((query) => {
+          where(query);
+        });
     const sampleRows = await base()
       .orderBy('package_record_id')
       .limit(SAMPLE_LIMIT)
@@ -303,14 +458,18 @@ export class MigrationPlanner {
   private async distinctPayloadValues(
     migrationJobId: string,
     entityType: AmpEntityType,
-    field: string
+    field: string,
+    options: { excludeSkipped?: boolean } = {}
   ): Promise<string[]> {
     const db = tenantDb(this.knex, this.tenant);
-    const rows = await db
+    let query = db
       .table('migration_staged_records')
       .where({ migration_job_id: migrationJobId, entity_type: entityType })
-      .whereRaw(`payload ->> ? IS NOT NULL`, [field])
-      .distinct(this.knex.raw(`payload ->> ? AS value`, [field]));
+      .whereRaw(`payload ->> ? IS NOT NULL`, [field]);
+    if (options.excludeSkipped) {
+      query = query.whereRaw(`planned_outcome IS DISTINCT FROM 'skipped'`);
+    }
+    const rows = await query.distinct(this.knex.raw(`payload ->> ? AS value`, [field]));
     return rows.map((row: { value: string }) => row.value);
   }
 
@@ -476,6 +635,17 @@ export class MigrationPlanner {
     configuration: MigrationJobConfiguration
   ): Promise<PreflightIssue[]> {
     const issues: PreflightIssue[] = [];
+    const db = tenantDb(this.knex, this.tenant);
+    const activeAssetRow = await db
+      .table('migration_staged_records')
+      .where({ migration_job_id: migrationJobId, entity_type: 'assets' })
+      .whereRaw(`planned_outcome IS DISTINCT FROM 'skipped'`)
+      .count({ count: '*' })
+      .first();
+    if (Number(activeAssetRow?.count ?? 0) === 0) {
+      return issues;
+    }
+
     const assetConfig = configuration.assets;
     if (!assetConfig) {
       issues.push({
@@ -487,13 +657,18 @@ export class MigrationPlanner {
       return issues;
     }
 
-    const names = await this.distinctPayloadValues(migrationJobId, 'assets', 'asset_type_name');
+    const names = await this.distinctPayloadValues(migrationJobId, 'assets', 'asset_type_name', {
+      excludeSkipped: true,
+    });
     const unmapped = names.filter((name) => !Object.prototype.hasOwnProperty.call(assetConfig.assetTypeMapping, name) || !assetConfig.assetTypeMapping[name]);
     if (unmapped.length > 0) {
       const blocked = await this.blockRecords(
         migrationJobId,
         'assets',
-        (query) => query.whereRaw(`payload ->> 'asset_type_name' = ANY(?)`, [unmapped]),
+        (query) =>
+          query
+            .whereRaw(`planned_outcome IS DISTINCT FROM 'skipped'`)
+            .whereRaw(`payload ->> 'asset_type_name' = ANY(?)`, [unmapped]),
         {
           code: 'ASSET_TYPE_UNMAPPED',
           message: `Asset type is not mapped: ${unmapped.join(', ')}`,
@@ -534,13 +709,55 @@ export class MigrationPlanner {
     }
     if (mappingInvalid) issues.push({ severity: 'blocking', code: 'CONFIG_ASSET_FIELD_MAPPING_INVALID', message: 'Custom field mappings must target fields on a custom type that is mapped from at least one source type, without duplicate target keys.', entityType: 'assets' });
 
-    const db = tenantDb(this.knex, this.tenant);
+    // Validate optional operator-supplied status and vendor mappings.
+    const statusMapping = assetConfig.statusMapping ?? {};
+    const mappedStatusSlugs = [...new Set(Object.values(statusMapping).filter(Boolean))];
+    if (mappedStatusSlugs.length > 0) {
+      const existingStatuses = await db
+        .table('asset_statuses')
+        .where({ is_active: true })
+        .whereIn('slug', mappedStatusSlugs)
+        .select<{ slug: string }[]>('slug');
+      const validSlugs = new Set(existingStatuses.map((s) => s.slug));
+      for (const slug of mappedStatusSlugs) {
+        if (!validSlugs.has(slug)) {
+          issues.push({
+            severity: 'blocking',
+            code: 'CONFIG_ASSET_STATUS_NOT_FOUND',
+            message: `Mapped asset status "${slug}" does not exist or is inactive in this tenant.`,
+            entityType: 'assets',
+          });
+        }
+      }
+    }
+
+    const vendorMapping = assetConfig.vendorMapping ?? {};
+    const mappedVendorIds = [...new Set(Object.values(vendorMapping).filter(Boolean))];
+    if (mappedVendorIds.length > 0) {
+      const existingVendors = await db
+        .table<{ vendor_id: string }>('vendors')
+        .whereIn('vendor_id', mappedVendorIds)
+        .select('vendor_id');
+      const validVendors = new Set(existingVendors.map((v) => v.vendor_id));
+      for (const vendorId of mappedVendorIds) {
+        if (!validVendors.has(vendorId)) {
+          issues.push({
+            severity: 'blocking',
+            code: 'CONFIG_ASSET_VENDOR_NOT_FOUND',
+            message: `Mapped vendor does not exist in this tenant.`,
+            entityType: 'assets',
+          });
+        }
+      }
+    }
+
     const failures = new Map<string, string>();
     const requiredMissing = new Set<string>();
     let lastPackageRecordId = '';
     for (;;) {
       const rows = await db.table('migration_staged_records')
         .where({ migration_job_id: migrationJobId, entity_type: 'assets', validation_state: 'valid' })
+        .whereRaw(`planned_outcome IS DISTINCT FROM 'skipped'`)
         .where('package_record_id', '>', lastPackageRecordId)
         .orderBy('package_record_id')
         .limit(500)
@@ -645,6 +862,48 @@ export class MigrationPlanner {
   }
 
   /**
+   * Opening stock turns an existing (SKU-matched) product into a stock-tracked accessory,
+   * consumable or component. Report each matched product whose inventory settings will change
+   * (no settings row, stock tracking off, or asset role "none") so the operator is not surprised.
+   */
+  private async checkStockInventorySettingsChanges(migrationJobId: string): Promise<PreflightIssue[]> {
+    const db = tenantDb(this.knex, this.tenant);
+    const staged = () => db.table('migration_staged_records').where({ migration_job_id: migrationJobId, validation_state: 'valid' });
+    const stockRows = await staged().where({ entity_type: 'product_stock' }).select('package_record_id', 'payload');
+    const matchedProducts = await staged()
+      .where({ entity_type: 'products', planned_outcome: 'matched' })
+      .whereNotNull('planned_target_entity_id')
+      .select('package_record_id', 'planned_target_entity_id');
+    const serviceByProduct = new Map<string, string>(
+      matchedProducts.map((row: { package_record_id: string; planned_target_entity_id: string }) =>
+        [row.package_record_id, row.planned_target_entity_id] as [string, string]),
+    );
+    const rows: Array<{ stock_id: string; service_id: string }> = [];
+    for (const row of stockRows as Array<{ package_record_id: string; payload: unknown }>) {
+      const payload = (typeof row.payload === 'string' ? JSON.parse(row.payload) : row.payload) as Record<string, unknown> | null;
+      const serviceId = serviceByProduct.get(String(payload?.product_package_record_id ?? ''));
+      if (serviceId) rows.push({ stock_id: row.package_record_id, service_id: serviceId });
+    }
+    if (rows.length === 0) return [];
+    const configured = await db.table('product_inventory_settings')
+      .whereIn('service_id', rows.map((row: { service_id: string }) => row.service_id))
+      .where({ track_stock: true })
+      .whereNot({ asset_role: 'none' })
+      .select('service_id');
+    const alreadyStockRole = new Set(configured.map((row: { service_id: string }) => row.service_id));
+    const changing = rows.filter((row: { service_id: string }) => !alreadyStockRole.has(row.service_id));
+    if (changing.length === 0) return [];
+    return [{
+      severity: 'warning',
+      code: 'PRODUCT_INVENTORY_SETTINGS_CHANGE',
+      message: `${changing.length} existing product(s) matched by SKU will become stock-tracked with the Snipe-IT role; their on-hand stock at the matched location will be set to Snipe-IT's quantity.`,
+      entityType: 'product_stock',
+      recordCount: changing.length,
+      sampleRecordIds: changing.slice(0, SAMPLE_LIMIT).map((row: { stock_id: string }) => row.stock_id),
+    }];
+  }
+
+  /**
    * Dry-run checks for products and vendor price lists. Read-only apart from
    * marking records blocked: SKU matches are reported (never created), the
    * service type needed for NEW products is validated, and money without a
@@ -711,14 +970,15 @@ export class MigrationPlanner {
         (query) =>
           query
             .whereRaw(`payload ->> 'product_package_record_id' IS NULL`)
+            // Two NOT EXISTS, not NOT (EXISTS OR EXISTS): Citus refuses the OR of two subqueries.
+            .whereRaw(`NOT ${existingSku('migration_staged_records', 'product_sku')}`, [this.tenant])
             .whereRaw(
-              `NOT (${existingSku('migration_staged_records', 'product_sku')} OR EXISTS (
+              `NOT EXISTS (
                 SELECT 1 FROM migration_staged_records p
                 WHERE p.tenant = migration_staged_records.tenant
                   AND p.migration_job_id = migration_staged_records.migration_job_id
                   AND p.entity_type = 'products'
-                  AND btrim(p.payload ->> 'sku') = btrim(migration_staged_records.payload ->> 'product_sku')))`,
-              [this.tenant]
+                  AND btrim(p.payload ->> 'sku') = btrim(migration_staged_records.payload ->> 'product_sku'))`
             ),
         { code: 'VENDOR_PRODUCT_UNRESOLVED', message: 'No existing or staged product has this product SKU.' }
       );
@@ -764,10 +1024,315 @@ export class MigrationPlanner {
     return { issues, skuMatchedCount };
   }
 
+  private async checkTechnicians(jobId: string, configuration: MigrationJobConfiguration): Promise<PreflightIssue[]> {
+    const db = tenantDb(this.knex, this.tenant);
+    const active = new Set(await activeMspTechnicians(db).pluck('user_id'));
+    const scope = { migration_job_id: jobId, entity_type: 'time_entries' };
+    const query = db.table('migration_staged_records').where(scope).where({ planned_outcome: 'new' })
+      .select('package_record_id', 'payload');
+    let count = 0;
+    const sample: string[] = [];
+    for await (const rows of stagedRecordBatches(query)) {
+      const skipped = rows.filter(row => {
+        const payload = typeof row.payload === 'string' ? JSON.parse(row.payload) : row.payload;
+        const id = lookupMappedTechnicianUserId(configuration.technicians?.userMapping, payload);
+        return !id || !active.has(id);
+      }).map(row => row.package_record_id);
+      if (!skipped.length) continue;
+      await db.table('migration_staged_records').where(scope).whereIn('package_record_id', skipped)
+        .update({ planned_outcome: 'skipped' });
+      count += skipped.length;
+      sample.push(...skipped.slice(0, SAMPLE_LIMIT - sample.length));
+    }
+    return count ? [{
+      severity: 'warning', code: TECHNICIAN_WARNING, entityType: 'time_entries',
+      recordCount: count, sampleRecordIds: sample,
+      message: `${count} time entries will be skipped. Map their technicians to active MSP users in Configure.`,
+    }] : [];
+  }
+
+  private async checkCheckoutConfiguration(
+    migrationJobId: string,
+    configuration: MigrationJobConfiguration
+  ): Promise<PreflightIssue[]> {
+    const issues: PreflightIssue[] = [];
+    const db = tenantDb(this.knex, this.tenant);
+    const userMapping = configuration.checkouts?.userMapping ?? {};
+
+    const stagedCheckouts = await db
+      .table('migration_staged_records')
+      .where({ migration_job_id: migrationJobId, entity_type: 'checkouts' })
+      .select<
+        Array<{
+          migration_staged_record_id: string;
+          package_record_id: string;
+          payload: unknown;
+          planned_outcome: string | null;
+          planned_match_key: string | null;
+          conflict_resolution: unknown;
+        }>
+      >(
+        'migration_staged_record_id',
+        'package_record_id',
+        'payload',
+        'planned_outcome',
+        'planned_match_key',
+        'conflict_resolution'
+      );
+
+    const unresolvedHistoryPkgIds: string[] = [];
+    const activeRows: Array<{
+      migrationStagedRecordId: string;
+      packageRecordId: string;
+      payload: Record<string, unknown>;
+      isClosed: boolean;
+    }> = [];
+
+    for (const row of stagedCheckouts) {
+      if (row.planned_outcome === 'skipped') {
+        // Already-imported checkouts skipped via identity_mapping never warn or block.
+        if (row.planned_match_key === 'identity_mapping') {
+          continue;
+        }
+        const conflictResolution = parseConflictResolution(row.conflict_resolution);
+        if (conflictResolution?.action !== 'skip') {
+          unresolvedHistoryPkgIds.push(row.package_record_id);
+        }
+        continue;
+      }
+      const payload = (typeof row.payload === 'string' ? JSON.parse(row.payload) : row.payload) as Record<string, unknown>;
+      const isClosed = payload.is_open === 0 || asNonEmptyString(payload.checked_in_at) !== null;
+      activeRows.push({
+        migrationStagedRecordId: row.migration_staged_record_id,
+        packageRecordId: row.package_record_id,
+        payload,
+        isClosed,
+      });
+    }
+
+    const users = await db
+      .table<{
+        user_id: string;
+        email: string | null;
+        username: string | null;
+        user_type: string | null;
+        is_inactive: boolean | null;
+      }>('users')
+      .select('user_id', 'email', 'username', 'user_type', 'is_inactive');
+
+    const activeMspUsersById = new Map<string, { user_id: string }>();
+    const activeMspUsersByEmail = new Map<string, string>();
+    const activeMspUsersByUsername = new Map<string, string>();
+    const allLicensedMspUsersById = new Map<string, { user_id: string }>();
+    const allLicensedMspUsersByEmail = new Map<string, string>();
+    const allLicensedMspUsersByUsername = new Map<string, string>();
+
+    // Populate active users first so active matches always win over inactive on collision.
+    for (const user of users) {
+      if (!isLicensedUserType(user.user_type)) continue;
+      if (user.is_inactive !== false) continue;
+      activeMspUsersById.set(user.user_id, { user_id: user.user_id });
+      allLicensedMspUsersById.set(user.user_id, { user_id: user.user_id });
+      const email = typeof user.email === 'string' ? user.email.trim().toLowerCase() : '';
+      if (email) {
+        if (!activeMspUsersByEmail.has(email)) activeMspUsersByEmail.set(email, user.user_id);
+        if (!allLicensedMspUsersByEmail.has(email)) allLicensedMspUsersByEmail.set(email, user.user_id);
+      }
+      const username = typeof user.username === 'string' ? user.username.trim().toLowerCase() : '';
+      if (username) {
+        if (!activeMspUsersByUsername.has(username)) activeMspUsersByUsername.set(username, user.user_id);
+        if (!allLicensedMspUsersByUsername.has(username)) allLicensedMspUsersByUsername.set(username, user.user_id);
+      }
+    }
+    for (const user of users) {
+      if (!isLicensedUserType(user.user_type)) continue;
+      if (user.is_inactive === false) continue;
+      allLicensedMspUsersById.set(user.user_id, { user_id: user.user_id });
+      const email = typeof user.email === 'string' ? user.email.trim().toLowerCase() : '';
+      if (email && !allLicensedMspUsersByEmail.has(email)) allLicensedMspUsersByEmail.set(email, user.user_id);
+      const username = typeof user.username === 'string' ? user.username.trim().toLowerCase() : '';
+      if (username && !allLicensedMspUsersByUsername.has(username)) allLicensedMspUsersByUsername.set(username, user.user_id);
+    }
+
+    const openMappedTargetIds = new Set<string>();
+    const closedMappedTargetIds = new Set<string>();
+    const unresolvedOpenUserIds: string[] = [];
+    const newlySkippedHistoryIds: string[] = [];
+
+    // Collect non-user staged references used by closed history rows so we can detect
+    // any holder or item whose staged record is blocked (e.g. location missing address)
+    // or operator-skipped without an identity mapping.
+    const refIdsByEntity = new Map<AmpEntityType, Set<string>>();
+    const addRef = (entityType: AmpEntityType, pkgId: string | null) => {
+      if (!pkgId) return;
+      let set = refIdsByEntity.get(entityType);
+      if (!set) {
+        set = new Set<string>();
+        refIdsByEntity.set(entityType, set);
+      }
+      set.add(pkgId);
+    };
+    const closedNonUserRefChecks: Array<{
+      migrationStagedRecordId: string;
+      packageRecordId: string;
+      refs: Array<{ entityType: AmpEntityType; packageRecordId: string }>;
+    }> = [];
+
+    for (const row of activeRows) {
+      const holderKind = asNonEmptyString(row.payload.holder_kind);
+      if (holderKind === 'user') {
+        const identity = extractCheckoutUserHolderIdentity(row.payload);
+        const mapped = lookupMappedCheckoutUserId(userMapping, row.payload);
+        if (!row.isClosed) {
+          if (mapped) openMappedTargetIds.add(mapped);
+          const resolved =
+            (mapped && activeMspUsersById.has(mapped) ? mapped : null) ||
+            (identity.emailLower ? activeMspUsersByEmail.get(identity.emailLower) ?? null : null) ||
+            (identity.extLower ? activeMspUsersByUsername.get(identity.extLower) ?? null : null);
+          if (!resolved) {
+            unresolvedOpenUserIds.push(row.packageRecordId);
+          }
+        } else {
+          if (mapped) closedMappedTargetIds.add(mapped);
+          const resolved =
+            (mapped && allLicensedMspUsersById.has(mapped) ? mapped : null) ||
+            (identity.emailLower ? allLicensedMspUsersByEmail.get(identity.emailLower) ?? null : null) ||
+            (identity.extLower ? allLicensedMspUsersByUsername.get(identity.extLower) ?? null : null);
+          if (!resolved) {
+            newlySkippedHistoryIds.push(row.migrationStagedRecordId);
+            unresolvedHistoryPkgIds.push(row.packageRecordId);
+          }
+        }
+      } else if (row.isClosed) {
+        const refs: Array<{ entityType: AmpEntityType; packageRecordId: string }> = [];
+        const itemRef = asNonEmptyString(row.payload.item_package_record_id);
+        if (itemRef) {
+          addRef('assets', itemRef);
+          refs.push({ entityType: 'assets', packageRecordId: itemRef });
+        }
+        const holderRefMap: Partial<Record<string, { entityType: AmpEntityType; field: string }>> = {
+          contact: { entityType: 'contacts', field: 'holder_contact_package_record_id' },
+          location: { entityType: 'locations', field: 'holder_location_package_record_id' },
+          asset: { entityType: 'assets', field: 'holder_asset_package_record_id' },
+          client: { entityType: 'organizations', field: 'holder_organization_package_record_id' },
+        };
+        const holderSpec = holderKind ? holderRefMap[holderKind] : undefined;
+        const holderRef = holderSpec ? asNonEmptyString(row.payload[holderSpec.field]) : null;
+        if (holderSpec && holderRef) {
+          addRef(holderSpec.entityType, holderRef);
+          refs.push({ entityType: holderSpec.entityType, packageRecordId: holderRef });
+        }
+        if (refs.length > 0) {
+          closedNonUserRefChecks.push({
+            migrationStagedRecordId: row.migrationStagedRecordId,
+            packageRecordId: row.packageRecordId,
+            refs,
+          });
+        }
+      }
+    }
+
+    if (closedNonUserRefChecks.length > 0 && refIdsByEntity.size > 0) {
+      const unresolvableRefKeys = new Set<string>();
+      for (const [entityType, ids] of refIdsByEntity.entries()) {
+        const refRows = await db
+          .table('migration_staged_records')
+          .where({ migration_job_id: migrationJobId, entity_type: entityType })
+          .whereIn('package_record_id', [...ids])
+          .where((query) =>
+            query
+              .where({ validation_state: 'blocked' })
+              .orWhere((sub) =>
+                sub.where({ planned_outcome: 'skipped' }).whereNull('planned_match_key')
+              )
+          )
+          .select<{ package_record_id: string }[]>('package_record_id');
+        for (const refRow of refRows) {
+          unresolvableRefKeys.add(`${entityType}:${refRow.package_record_id}`);
+        }
+      }
+
+      for (const check of closedNonUserRefChecks) {
+        if (check.refs.some((ref) => unresolvableRefKeys.has(`${ref.entityType}:${ref.packageRecordId}`))) {
+          newlySkippedHistoryIds.push(check.migrationStagedRecordId);
+          unresolvedHistoryPkgIds.push(check.packageRecordId);
+        }
+      }
+    }
+
+    if (activeRows.length > 0) {
+      for (const [sourceKey, targetUserId] of Object.entries(userMapping)) {
+        if (!targetUserId) continue;
+        const isLicensed = allLicensedMspUsersById.has(targetUserId);
+        const isActive = activeMspUsersById.has(targetUserId);
+        const allowedForClosedOnly =
+          isLicensed && !isActive && closedMappedTargetIds.has(targetUserId) && !openMappedTargetIds.has(targetUserId);
+        if (!isLicensed || (!isActive && !allowedForClosedOnly)) {
+          issues.push({
+            severity: 'blocking',
+            code: 'CONFIG_CHECKOUT_USER_INVALID',
+            message: `Mapped MSP user for "${sourceKey}" is missing, inactive, or not a licensed MSP user.`,
+            entityType: 'checkouts',
+          });
+        }
+      }
+    }
+
+    if (newlySkippedHistoryIds.length > 0) {
+      for (let offset = 0; offset < newlySkippedHistoryIds.length; offset += 500) {
+        await db
+          .table('migration_staged_records')
+          .where({ migration_job_id: migrationJobId, entity_type: 'checkouts' })
+          .whereIn('migration_staged_record_id', newlySkippedHistoryIds.slice(offset, offset + 500))
+          .update({
+            planned_outcome: 'skipped',
+            planned_match_key: null,
+            planned_target_entity_type: null,
+            planned_target_entity_id: null,
+          });
+      }
+    }
+
+    if (unresolvedOpenUserIds.length > 0) {
+      const blocked = await this.blockRecords(
+        migrationJobId,
+        'checkouts',
+        (query) => query.whereIn('package_record_id', unresolvedOpenUserIds),
+        {
+          code: 'CHECKOUT_USER_UNMAPPED',
+          message: 'Open checkout holder is an MSP staff user that does not match an active licensed MSP user in this tenant; map the user in Configure.',
+        }
+      );
+      issues.push({
+        severity: 'blocking',
+        code: 'CHECKOUT_USER_UNMAPPED',
+        message: `${blocked.count} open checkout(s) reference an MSP staff user that could not be matched to an active licensed user.`,
+        entityType: 'checkouts',
+        recordCount: blocked.count,
+        sampleRecordIds: blocked.sample,
+      });
+    }
+
+    if (unresolvedHistoryPkgIds.length > 0) {
+      const sortedUnresolved = [...new Set(unresolvedHistoryPkgIds)].sort();
+      issues.push({
+        severity: 'warning',
+        code: 'CHECKOUT_HISTORY_HOLDER_UNRESOLVED',
+        message: `${sortedUnresolved.length} historical checkout(s) have a holder that could not be resolved in this tenant and will be skipped.`,
+        entityType: 'checkouts',
+        recordCount: sortedUnresolved.length,
+        sampleRecordIds: sortedUnresolved.slice(0, SAMPLE_LIMIT),
+      });
+    }
+
+    return issues;
+  }
+
   private async checkOrphanPlacement(
     migrationJobId: string,
     configuration: MigrationJobConfiguration,
-    stagedCounts: Partial<Record<AmpEntityType, number>>
+    stagedCounts: Partial<Record<AmpEntityType, number>>,
+    transfer = false
   ): Promise<PreflightIssue[]> {
     const issues: PreflightIssue[] = [];
     const db = tenantDb(this.knex, this.tenant);
@@ -784,13 +1349,15 @@ export class MigrationPlanner {
       }
     }
 
-    for (const entityType of ['contacts', 'assets'] as const) {
+    // A transfer restores a contact without a client as it stood at the source.
+    for (const entityType of transfer ? (['assets'] as const) : (['contacts', 'assets'] as const)) {
       if ((stagedCounts[entityType] ?? 0) === 0) {
         continue;
       }
       const orphanRows = await db
         .table('migration_staged_records')
         .where({ migration_job_id: migrationJobId, entity_type: entityType })
+        .whereRaw(`planned_outcome IS DISTINCT FROM 'skipped'`)
         .whereRaw(`payload ->> 'organization_package_record_id' IS NULL`)
         .count({ count: '*' })
         .first();
@@ -799,7 +1366,10 @@ export class MigrationPlanner {
         const blocked = await this.blockRecords(
           migrationJobId,
           entityType,
-          (query) => query.whereRaw(`payload ->> 'organization_package_record_id' IS NULL`),
+          (query) =>
+            query
+              .whereRaw(`planned_outcome IS DISTINCT FROM 'skipped'`)
+              .whereRaw(`payload ->> 'organization_package_record_id' IS NULL`),
           {
             code: 'ORPHAN_NO_DEFAULT_CLIENT',
             message: 'Record has no organization and no default client is configured.',
@@ -819,14 +1389,15 @@ export class MigrationPlanner {
     return issues;
   }
 
-  /** Locations are created through the client domain model, whose address
-   * invariant is stricter than AMP's portable optional address fields. Flag
-   * incompatible records during dry-run rather than failing an apply batch. */
+  /** The client location model needs an address AMP treats as optional. Such
+   * locations are left out (a client needs no location) and the rest imports;
+   * appliers drop references to them. */
   private async checkLocationRequirements(migrationJobId: string): Promise<PreflightIssue[]> {
     const db = tenantDb(this.knex, this.tenant);
     const rows = await db
       .table('migration_staged_records')
       .where({ migration_job_id: migrationJobId, entity_type: 'locations' })
+      .whereRaw(`planned_outcome IS DISTINCT FROM 'skipped'`)
       .where((query) => query
         .whereRaw("COALESCE(BTRIM(payload ->> 'address_line1'), '') = ''")
         .orWhereRaw("COALESCE(BTRIM(payload ->> 'city'), '') = ''")
@@ -839,18 +1410,22 @@ export class MigrationPlanner {
       migrationJobId,
       'locations',
       (query) => query
-        .whereRaw("COALESCE(BTRIM(payload ->> 'address_line1'), '') = ''")
-        .orWhereRaw("COALESCE(BTRIM(payload ->> 'city'), '') = ''")
-        .orWhereRaw("COALESCE(BTRIM(payload ->> 'country_code'), '') !~ '^[A-Za-z]{2}$'"),
+        .whereRaw(`planned_outcome IS DISTINCT FROM 'skipped'`)
+        .where((sub) =>
+          sub
+            .whereRaw("COALESCE(BTRIM(payload ->> 'address_line1'), '') = ''")
+            .orWhereRaw("COALESCE(BTRIM(payload ->> 'city'), '') = ''")
+            .orWhereRaw("COALESCE(BTRIM(payload ->> 'country_code'), '') !~ '^[A-Za-z]{2}$'")
+        ),
       {
         code: 'LOCATION_REQUIRED_ADDRESS_MISSING',
         message: 'Location requires address line 1, city, and a two-letter country code for the target location model.',
       }
     );
     return [{
-      severity: 'blocking',
+      severity: 'warning',
       code: 'LOCATION_REQUIRED_ADDRESS_MISSING',
-      message: `${count} location record(s) are missing target-required address fields.`,
+      message: `${count} location record(s) are missing target-required address fields and will not be imported.`,
       entityType: 'locations',
       recordCount: blocked.count,
       sampleRecordIds: blocked.sample,

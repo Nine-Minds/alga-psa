@@ -444,6 +444,7 @@ export const ticketContracts = {
             ticketId: closedTicket.ticket_id!,
             closedByUserId: IDS.user,
             closedAt: closedTicket.closed_at!,
+            changes: { status_id: { old: IDS.statusOpen, new: closedTicket.status_id } },
             suppressContactNotifications: false,
             suppressInternalNotifications: false,
           }),

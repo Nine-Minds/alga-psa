@@ -1,14 +1,11 @@
 import React, { useEffect, useState } from 'react';
-import { Text } from '@radix-ui/themes';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { Switch } from '@alga-psa/ui/components/Switch';
 import { Label } from '@alga-psa/ui/components/Label';
 import toast from 'react-hot-toast';
 import { handleError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
-import {
-  getClientContractLineSettingsAsync,
-  updateClientContractLineSettingsAsync
-} from "../../lib/billingHelpers";
+import { consumeInitial } from '../../lib/consumeInitial';
+import { getClientContractLineSettingsAsync, updateClientContractLineSettingsAsync } from "../../lib/clientContractLineSettingsClient";
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
 // Local type definition to avoid circular dependency
@@ -19,17 +16,20 @@ interface BillingSettings {
 
 interface ClientZeroDollarInvoiceSettingsProps {
   clientId: string;
+  /** Preloaded by the billing-setup bundle (null = no client row); absent = fetch. */
+  initialSettings?: any | null;
 }
 
-const ClientZeroDollarInvoiceSettings: React.FC<ClientZeroDollarInvoiceSettingsProps> = ({ clientId }) => {
+const ClientZeroDollarInvoiceSettings: React.FC<ClientZeroDollarInvoiceSettingsProps> = ({ clientId, initialSettings }) => {
   const { t } = useTranslation('msp/clients');
+  const initialSettingsRef = React.useRef(initialSettings);
   const [settings, setSettings] = useState<BillingSettings | null>(null);
   const [useDefault, setUseDefault] = useState(true);
 
   useEffect(() => {
     const loadSettings = async () => {
       try {
-        const clientSettings = await getClientContractLineSettingsAsync(clientId);
+        const clientSettings = await consumeInitial(initialSettingsRef, () => getClientContractLineSettingsAsync(clientId));
         if (clientSettings) {
           setSettings(clientSettings);
           setUseDefault(false);
@@ -115,25 +115,25 @@ const ClientZeroDollarInvoiceSettings: React.FC<ClientZeroDollarInvoiceSettingsP
   };
 
   const handlingOptions = [
-    { value: 'normal', label: t('clientZeroDollarInvoiceSettings.handling.normal', { defaultValue: 'Create as Draft' }) },
-    { value: 'finalized', label: t('clientZeroDollarInvoiceSettings.handling.finalized', { defaultValue: 'Create and Finalize' }) }
+    { value: 'normal', label: t('clientZeroDollarInvoiceSettings.handling.normal', { defaultValue: 'Create as draft' }) },
+    { value: 'finalized', label: t('clientZeroDollarInvoiceSettings.handling.finalized', { defaultValue: 'Create and finalize' }) }
   ];
 
   return (
-    <div className="mt-6">
+    <div className="mt-block">
       <div>
-        <Text as="div" size="3" mb="4" weight="medium" className="text-gray-900">
+        <div className="text-base mb-block font-medium text-[rgb(var(--color-text-900))]">
           {t('clientZeroDollarInvoiceSettings.title', { defaultValue: 'Zero-dollar invoice settings' })}
-        </Text>
-        <div className="space-y-4">
-          <div className="flex items-center space-x-2">
+        </div>
+        <div className="space-y-field">
+          <div className="flex items-center space-x-toolbar">
             <Switch
               id="use-default"
               checked={useDefault}
               onCheckedChange={handleUseDefaultChange}
             />
-            <div className="space-y-1">
-              <Label htmlFor="use-default">{t('clientZeroDollarInvoiceSettings.useDefault', { defaultValue: 'Use Default Settings' })}</Label>
+            <div className="space-y-label">
+              <Label htmlFor="use-default">{t('clientZeroDollarInvoiceSettings.useDefault', { defaultValue: 'Use default settings' })}</Label>
               <p className="text-sm text-muted-foreground">
                 {t('clientZeroDollarInvoiceSettings.useDefaultHelp', { defaultValue: 'Use the system-wide default settings for zero-dollar invoices' })}
               </p>
@@ -141,14 +141,14 @@ const ClientZeroDollarInvoiceSettings: React.FC<ClientZeroDollarInvoiceSettingsP
           </div>
 
           <div className={useDefault ? 'opacity-50 pointer-events-none' : ''}>
-            <div className="space-y-2">
+            <div className="space-y-help">
               <CustomSelect
                 id="zero-dollar-invoice-handling"
                 options={handlingOptions}
                 value={settings?.zeroDollarInvoiceHandling || 'normal'}
                 onValueChange={handleHandlingChange}
                 placeholder={t('clientZeroDollarInvoiceSettings.selectHandling', { defaultValue: 'Select handling option' })}
-                label={t('clientZeroDollarInvoiceSettings.invoiceHandling', { defaultValue: 'Invoice Handling' })}
+                label={t('clientZeroDollarInvoiceSettings.invoiceHandling', { defaultValue: 'Invoice handling' })}
                 disabled={useDefault}
               />
               <p className="text-sm text-muted-foreground">
@@ -156,15 +156,15 @@ const ClientZeroDollarInvoiceSettings: React.FC<ClientZeroDollarInvoiceSettingsP
               </p>
             </div>
 
-            <div className="flex items-center space-x-2 mt-4">
+            <div className="flex items-center space-x-toolbar mt-field">
               <Switch
                 id="suppress"
                 checked={settings?.suppressZeroDollarInvoices || false}
                 onCheckedChange={handleSuppressionChange}
                 disabled={useDefault}
               />
-              <div className="space-y-1">
-                <Label htmlFor="suppress">{t('clientZeroDollarInvoiceSettings.suppressEmptyInvoices', { defaultValue: 'Suppress Empty Invoices' })}</Label>
+              <div className="space-y-label">
+                <Label htmlFor="suppress">{t('clientZeroDollarInvoiceSettings.suppressEmptyInvoices', { defaultValue: 'Suppress empty invoices' })}</Label>
                 <p className="text-sm text-muted-foreground">
                   {t('clientZeroDollarInvoiceSettings.suppressEmptyHelp', { defaultValue: 'Skip creation of invoices with no line items' })}
                 </p>

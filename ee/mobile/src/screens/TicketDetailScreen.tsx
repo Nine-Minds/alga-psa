@@ -90,6 +90,7 @@ import { CommentComposer } from "../features/ticketDetail/components/CommentComp
 import { CommentsSection } from "../features/ticketDetail/components/CommentsSection";
 import { DescriptionSection } from "../features/ticketDetail/components/DescriptionSection";
 import { DocumentsSection } from "../features/ticketDetail/components/DocumentsSection";
+import { ticketDocumentsPath } from "../api/documents";
 import { MaterialsSection } from "../features/ticketDetail/components/MaterialsSection";
 import { AssetsSection } from "../features/ticketDetail/components/AssetsSection";
 import { TimeEntriesSection } from "../features/ticketDetail/components/TimeEntriesSection";
@@ -900,7 +901,7 @@ export function TicketDetailBody({
             <DocumentsSection
               client={client}
               apiKey={session.accessToken}
-              ticketId={ticketId}
+              documentsPath={ticketDocumentsPath(ticketId)}
               baseUrl={config.ok ? config.baseUrl : null}
               initiallyCollapsed={sectionsStartCollapsed}
               canDelete={!operationalOnly}

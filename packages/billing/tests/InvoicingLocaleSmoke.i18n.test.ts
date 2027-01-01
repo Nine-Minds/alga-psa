@@ -61,6 +61,7 @@ describe('Invoicing locale smoke', () => {
       'recordPayment',
       'invoicePayments',
       'draftInvoicePayments',
+      'algapay',
     ]);
   });
 
@@ -70,7 +71,6 @@ describe('Invoicing locale smoke', () => {
     );
 
     const pseudoKeys = [
-      'hub.title',
       'hub.tabs.generate',
       'hub.tabs.drafts',
       'hub.tabs.finalized',
@@ -93,7 +93,6 @@ describe('Invoicing locale smoke', () => {
     );
 
     const pseudoKeys = [
-      'templates.title',
       'templates.actions.create',
       'templateEditor.titles.create',
       'templateEditor.tabs.visual',
@@ -116,7 +115,6 @@ describe('Invoicing locale smoke', () => {
     );
 
     const translatedKeys = [
-      'billingCycles.title',
       'billingCycles.columns.client',
       'billingCycles.columns.contract',
       'billingCycles.columns.anchor',

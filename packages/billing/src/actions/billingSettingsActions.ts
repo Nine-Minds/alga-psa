@@ -4,6 +4,7 @@ import { createTenantKnex, tenantDb, withTransaction } from "@alga-psa/db";
 import { Knex } from 'knex';
 import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
+import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
 import { actionError, permissionError } from '@alga-psa/ui/lib/errorHandling';
 import type { ActionMessageError, ActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { assertBoardScopedTicketStatusSelection } from '@shared/lib/boardScopedTicketStatusValidation';
@@ -20,9 +21,24 @@ import {
   assertValidTenantDefaultTimeEntryService,
   InvalidDefaultTimeEntryServiceError,
 } from '@shared/billingClients/defaultTimeEntryServiceValidation';
-import { isPaymentTerms, type PaymentTerms } from '@shared/billingClients/paymentPreferences';
-import { readTenantDefaultPaymentTerms } from '@shared/billingClients/tenantPaymentTerms';
-import type { CadenceOwner } from '@alga-psa/types';
+import { assertPaymentTermAssignment, InvalidPaymentTermError } from '@alga-psa/shared/billingClients/paymentTermValidation';
+import { lockTenantBilling } from '@alga-psa/shared/billingClients/billingMutationLock';
+import {
+  normalizeBillingCurrencyCode,
+  syncSystemManagedDefaultContractCurrency,
+} from '@alga-psa/shared/billingClients/defaultContract';
+import { paymentTermDefinitionSchema, paymentTermIdSchema, type PaymentTermRule } from '@shared/billingClients/paymentTermRules';
+import { isPaymentTerms } from '@shared/billingClients/paymentPreferences';
+import {
+  InvalidLegacyPaymentTermError,
+  listPaymentTerms,
+  listUnrecognizedPaymentTerms,
+  readTenantDefaultPaymentTerms,
+  remapUnrecognizedPaymentTerm,
+  type RemapUnrecognizedPaymentTermResult,
+  type UnrecognizedPaymentTermSummary,
+} from '@shared/billingClients/tenantPaymentTerms';
+import type { CadenceOwner, IUserWithRoles } from '@alga-psa/types';
 import { DEFAULT_QUOTE_VALIDITY_DAYS, isValidQuoteValidityDays } from '../constants/billing';
 
 function tenantScopedTable(
@@ -55,10 +71,8 @@ const requireBillingSettingsUpdatePermission = async (user: unknown): Promise<Ac
  * normalized before it is compared or persisted so whitespace/casing cannot
  * trigger a spurious client-default propagation.
  */
-const normalizeCurrencyCode = (value: string | null | undefined): string => {
-  const normalized = typeof value === 'string' ? value.trim().toUpperCase() : '';
-  return normalized || 'USD';
-};
+const normalizeCurrencyCode = (value: string | null | undefined): string =>
+  normalizeBillingCurrencyCode(value);
 
 export interface DefaultBillingSettingsUpdateResult {
   success: boolean;
@@ -87,7 +101,7 @@ export interface BillingSettings {
   defaultNoticePeriodDays?: number;
   defaultQuoteValidityDays?: number;
   /** undefined = leave unchanged; a known term = tenant default; null = clear (not set, resolves to Net 30). */
-  defaultPaymentTerms?: PaymentTerms | null;
+  defaultPaymentTerms?: string | null;
   renewalDueDateActionPolicy?: RenewalDueDateActionPolicy;
   renewalTicketBoardId?: string;
   renewalTicketStatusId?: string;
@@ -201,6 +215,10 @@ export const updateDefaultBillingSettings = withAuth(async (
   if (denied) return denied;
 
   const { knex } = await createTenantKnex();
+  const clientScope = await createClientScopeContext(knex, tenant, user as IUserWithRoles);
+  if ((await clientScope.narrowing('client')).narrowed) {
+    return permissionError('Permission denied', 'msp/billing-settings:errors.permissions.updateSettings');
+  }
   // The billing settings page's sections save independently against this one
   // row; only keys present in `data` are written, so one section's save can't
   // clobber another section's just-saved values with its stale snapshot.
@@ -219,10 +237,6 @@ export const updateDefaultBillingSettings = withAuth(async (
     return actionError('Default quote validity must be between 1 and 365 days', 'msp/billing-settings:general.quotes.errors.range');
   }
 
-  if (has('defaultPaymentTerms') && data.defaultPaymentTerms != null && !isPaymentTerms(data.defaultPaymentTerms)) {
-    return actionError('Default payment terms must be a recognised term', 'msp/billing-settings:general.paymentTerms.errors.invalid');
-  }
-
   try {
     propagation = await withTransaction(knex, async (trx: Knex.Transaction) => {
       // Lock the settings row so concurrent currency saves cannot both decide
@@ -230,6 +244,10 @@ export const updateDefaultBillingSettings = withAuth(async (
       const existingSettings = await tenantScopedTable(trx, tenant, 'default_billing_settings')
         .forUpdate()
         .first();
+
+      if (has('defaultPaymentTerms')) {
+        await assertPaymentTermAssignment(trx, tenant, data.defaultPaymentTerms, existingSettings?.default_payment_terms);
+      }
 
       // A tenant currency change propagates to client currency snapshots that
       // still equal the previous tenant default; clients on any other currency
@@ -244,22 +262,110 @@ export const updateDefaultBillingSettings = withAuth(async (
 
       let propagatedClientCount = 0;
       let preservedClientCount = 0;
+      let billingLockAcquired = false;
+      const evaluatedClientIds = new Set<string>();
+      let allClients: Array<{ client_id: string; default_currency_code?: string | null }> | null = null;
+
       if (currencyChanged) {
-        const totalClientsRow = await tenantScopedTable(trx, tenant, 'clients')
-          .count({ count: '*' })
-          .first();
-        const totalClients = Number(
-          (totalClientsRow as { count?: string | number } | undefined)?.count ?? 0
+        allClients = (await tenantScopedTable(trx, tenant, 'clients')
+          .select('client_id', 'default_currency_code')) as Array<{
+          client_id: string;
+          default_currency_code?: string | null;
+        }>;
+        const totalClients = allClients.length;
+        const candidateClients = allClients.filter(
+          (client) => normalizeCurrencyCode(client.default_currency_code) === previousCurrencyCode
         );
 
-        propagatedClientCount = await tenantScopedTable(trx, tenant, 'clients')
-          .where({ default_currency_code: previousCurrencyCode })
-          .update({
-            default_currency_code: requestedCurrencyCode,
-            updated_at: trx.fn.now(),
-          });
+        const eligibleClientIds: string[] = [];
+        if (candidateClients.length > 0) {
+          await lockTenantBilling(trx, tenant);
+          billingLockAcquired = true;
+
+          for (const client of candidateClients) {
+            evaluatedClientIds.add(client.client_id);
+            const syncResult = await syncSystemManagedDefaultContractCurrency(trx, {
+              tenant,
+              clientId: client.client_id,
+              targetCurrencyCode: requestedCurrencyCode,
+              onBlocked: 'skip',
+              billingLockHeld: true,
+            });
+            if (syncResult.status !== 'blocked') {
+              eligibleClientIds.push(client.client_id);
+            }
+          }
+        }
+
+        if (eligibleClientIds.length > 0) {
+          propagatedClientCount = await tenantScopedTable(trx, tenant, 'clients')
+            .whereIn('client_id', eligibleClientIds)
+            .update({
+              default_currency_code: requestedCurrencyCode,
+              updated_at: trx.fn.now(),
+            });
+        }
 
         preservedClientCount = Math.max(0, totalClients - propagatedClientCount);
+      }
+
+      if (currencySupplied) {
+        const defaultContracts = (await tenantScopedTable(trx, tenant, 'contracts')
+          .where({ is_system_managed_default: true })
+          .select('owner_client_id', 'currency_code', 'is_template')) as Array<{
+          owner_client_id?: string | null;
+          currency_code?: string | null;
+          is_template?: boolean | null;
+        }>;
+        const mismatchedOwnerIds = [
+          ...new Set(
+            defaultContracts
+              .filter(
+                (row) =>
+                  row.is_template !== true &&
+                  typeof row.owner_client_id === 'string' &&
+                  row.owner_client_id.length > 0 &&
+                  !evaluatedClientIds.has(row.owner_client_id) &&
+                  normalizeCurrencyCode(row.currency_code) !== requestedCurrencyCode
+              )
+              .map((row) => row.owner_client_id as string)
+          ),
+        ];
+
+        if (mismatchedOwnerIds.length > 0) {
+          const targetClients = allClients
+            ? allClients.filter(
+                (client) =>
+                  mismatchedOwnerIds.includes(client.client_id) &&
+                  normalizeCurrencyCode(client.default_currency_code) === requestedCurrencyCode
+              )
+            : (
+                (await tenantScopedTable(trx, tenant, 'clients')
+                  .whereIn('client_id', mismatchedOwnerIds)
+                  .select('client_id', 'default_currency_code')) as Array<{
+                  client_id: string;
+                  default_currency_code?: string | null;
+                }>
+              ).filter(
+                (client) => normalizeCurrencyCode(client.default_currency_code) === requestedCurrencyCode
+              );
+
+          if (targetClients.length > 0) {
+            if (!billingLockAcquired) {
+              await lockTenantBilling(trx, tenant);
+              billingLockAcquired = true;
+            }
+            for (const client of targetClients) {
+              await syncSystemManagedDefaultContractCurrency(trx, {
+                tenant,
+                clientId: client.client_id,
+                targetCurrencyCode: requestedCurrencyCode,
+                onBlocked: 'skip',
+                billingLockHeld: true,
+              });
+            }
+          }
+        }
       }
 
       if (has('renewalTicketBoardId') || has('renewalTicketStatusId')) {
@@ -301,7 +407,7 @@ export const updateDefaultBillingSettings = withAuth(async (
       if (has('defaultRenewalMode')) columnValues.default_renewal_mode = renewalMode;
       if (has('defaultNoticePeriodDays')) columnValues.default_notice_period_days = noticePeriodDays;
       if (has('defaultQuoteValidityDays')) columnValues.default_quote_validity_days = data.defaultQuoteValidityDays;
-      if (has('defaultPaymentTerms')) columnValues.default_payment_terms = data.defaultPaymentTerms ?? null;
+      if (has('defaultPaymentTerms')) columnValues.default_payment_terms = data.defaultPaymentTerms || null;
       if (has('renewalDueDateActionPolicy')) columnValues.renewal_due_date_action_policy = renewalDueDateActionPolicy;
       if (has('renewalTicketBoardId')) columnValues.renewal_ticket_board_id = data.renewalTicketBoardId ?? null;
       if (has('renewalTicketStatusId')) columnValues.renewal_ticket_status_id = data.renewalTicketStatusId ?? null;
@@ -361,7 +467,7 @@ export const updateDefaultBillingSettings = withAuth(async (
           default_renewal_mode: renewalMode,
           default_notice_period_days: noticePeriodDays,
           default_quote_validity_days: data.defaultQuoteValidityDays ?? DEFAULT_QUOTE_VALIDITY_DAYS,
-          default_payment_terms: data.defaultPaymentTerms ?? null,
+          default_payment_terms: data.defaultPaymentTerms || null,
           renewal_due_date_action_policy: renewalDueDateActionPolicy,
           renewal_ticket_board_id: data.renewalTicketBoardId ?? null,
           renewal_ticket_status_id: data.renewalTicketStatusId ?? null,
@@ -386,6 +492,9 @@ export const updateDefaultBillingSettings = withAuth(async (
   } catch (error) {
     if (error instanceof Error && error.name === 'BoardScopedTicketStatusSelectionError') {
       return actionError(error.message);
+    }
+    if (error instanceof InvalidPaymentTermError) {
+      return actionError(error.message, 'msp/billing-settings:general.paymentTerms.errors.invalid');
     }
     if (error instanceof InvalidDefaultTimeEntryServiceError) {
       return actionError(error.message);
@@ -491,4 +600,143 @@ export const updateClientContractLineSettings = withAuth(async (
   }
 
   return { success: true };
+});
+
+export const getBillingPaymentTerms = withAuth(async (user, { tenant }) => {
+  if (!await hasPermission(user as any, 'billing_settings', 'read')) {
+    return permissionError('Permission denied', 'msp/billing-settings:errors.permissions.readSettings');
+  }
+  const { knex } = await createTenantKnex();
+  return listPaymentTerms(knex, tenant, true);
+});
+
+type TermChange = { id?: string; name: string; rule: PaymentTermRule } | { id: string; archive: true };
+
+export const saveBillingPaymentTerm = withAuth(async (user, { tenant }, input: TermChange) => {
+  const denied = await requireBillingSettingsUpdatePermission(user);
+  if (denied) return denied;
+  const invalid = () => actionError('Choose a valid, unique term name and rule.', 'features/billing:namedTerms.invalid');
+  const id = input.id;
+  if (id !== undefined && (isPaymentTerms(id) || !paymentTermIdSchema.safeParse(id).success)) return invalid();
+  const archive = 'archive' in input && input.archive === true;
+  const definition = paymentTermDefinitionSchema.safeParse(input);
+  if (archive ? !id : !definition.success) return invalid();
+  const { knex } = await createTenantKnex();
+  try {
+    return await withTransaction(knex, async (trx: Knex.Transaction) => {
+      const values = archive ? { is_active: false } : {
+        name: definition.data!.name, ...definition.data!.rule,
+      };
+      if (id) {
+        const changed = await tenantDb(trx, tenant)
+          .table('tenant_payment_terms')
+          .where({ payment_term_id: id, is_active: true })
+          .update({ ...values, updated_at: new Date() });
+        if (!changed) return invalid();
+      } else {
+        const maxRow = await tenantDb(trx, tenant)
+          .table('tenant_payment_terms')
+          .max({ maxSortOrder: 'sort_order' })
+          .first() as { maxSortOrder?: number | string | null } | undefined;
+        const nextSortOrder = Number(maxRow?.maxSortOrder ?? 0) + 1;
+        await tenantDb(trx, tenant)
+          .table('tenant_payment_terms')
+          .insert({ tenant, ...values, sort_order: nextSortOrder });
+      }
+      return listPaymentTerms(trx, tenant, true);
+    });
+  } catch (error) {
+    if ((error as { code?: string }).code === '23505') return invalid();
+    throw error;
+  }
+});
+
+export const reorderBillingPaymentTerms = withAuth(async (
+  user,
+  { tenant },
+  orderedIds: string[],
+) => {
+  const denied = await requireBillingSettingsUpdatePermission(user);
+  if (denied) return denied;
+  const invalid = () => actionError(
+    'Provide a valid list of custom payment terms to reorder.',
+    'features/billing:namedTerms.reorderInvalid',
+  );
+  if (!Array.isArray(orderedIds) || orderedIds.length === 0) return invalid();
+  const seen = new Set<string>();
+  for (const id of orderedIds) {
+    if (
+      typeof id !== 'string' ||
+      isPaymentTerms(id) ||
+      !paymentTermIdSchema.safeParse(id).success ||
+      seen.has(id)
+    ) {
+      return invalid();
+    }
+    seen.add(id);
+  }
+  const { knex } = await createTenantKnex();
+  return withTransaction(knex, async (trx: Knex.Transaction) => {
+    const existing = await tenantDb(trx, tenant)
+      .table('tenant_payment_terms')
+      .whereIn('payment_term_id', orderedIds)
+      .select('payment_term_id');
+    if (existing.length !== orderedIds.length) return invalid();
+    const now = new Date();
+    for (let index = 0; index < orderedIds.length; index += 1) {
+      await tenantDb(trx, tenant)
+        .table('tenant_payment_terms')
+        .where({ payment_term_id: orderedIds[index] })
+        .update({ sort_order: index + 1, updated_at: now });
+    }
+    return listPaymentTerms(trx, tenant, true);
+  });
+});
+
+export interface MapUnrecognizedPaymentTermResult extends RemapUnrecognizedPaymentTermResult {
+  unrecognized: UnrecognizedPaymentTermSummary[];
+}
+
+export const getUnrecognizedPaymentTerms = withAuth(async (
+  user,
+  { tenant },
+): Promise<UnrecognizedPaymentTermSummary[] | BillingSettingsActionError> => {
+  if (!await hasPermission(user as any, 'billing_settings', 'read')) {
+    return permissionError('Permission denied', 'msp/billing-settings:errors.permissions.readSettings');
+  }
+  const { knex } = await createTenantKnex();
+  const clientScope = await createClientScopeContext(knex, tenant, user as IUserWithRoles);
+  if ((await clientScope.narrowing('client')).narrowed) {
+    return permissionError('Permission denied', 'msp/billing-settings:errors.permissions.readSettings');
+  }
+  return listUnrecognizedPaymentTerms(knex, tenant);
+});
+
+export const mapUnrecognizedPaymentTerm = withAuth(async (
+  user,
+  { tenant },
+  input: { legacyValue: string; targetTermId: string | null },
+): Promise<MapUnrecognizedPaymentTermResult | BillingSettingsActionError> => {
+  const denied = await requireBillingSettingsUpdatePermission(user);
+  if (denied) return denied;
+  if (!input || typeof input.legacyValue !== 'string' || (input.targetTermId !== null && typeof input.targetTermId !== 'string')) {
+    return actionError('Choose a valid payment term to map this legacy value.', 'features/billing:namedTerms.legacyMapInvalid');
+  }
+  const { knex } = await createTenantKnex();
+  try {
+    return await withTransaction(knex, async (trx: Knex.Transaction) => {
+      const clientScope = await createClientScopeContext(trx, tenant, user as IUserWithRoles);
+      if ((await clientScope.narrowing('client')).narrowed) {
+        return permissionError('Permission denied', 'msp/billing-settings:errors.permissions.updateSettings');
+      }
+      const counts = await remapUnrecognizedPaymentTerm(trx, tenant, input.legacyValue, input.targetTermId);
+      const unrecognized = await listUnrecognizedPaymentTerms(trx, tenant);
+      return { ...counts, unrecognized };
+    });
+  } catch (error) {
+    if (error instanceof InvalidPaymentTermError || error instanceof InvalidLegacyPaymentTermError) {
+      return actionError(error.message, 'features/billing:namedTerms.legacyMapInvalid');
+    }
+    throw error;
+  }
 });

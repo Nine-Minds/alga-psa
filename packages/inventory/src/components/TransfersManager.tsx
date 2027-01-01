@@ -3,12 +3,15 @@
 import React, { useState, useCallback } from 'react';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Button } from '@alga-psa/ui/components/Button';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
-import { Dialog } from '@alga-psa/ui/components/Dialog';
+import { Dialog, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { LabelPrintDialog } from '@alga-psa/ui/components/labels/LabelPrintDialog';
+import { ListPage, ListPageActions, ListPageHeading } from '@alga-psa/ui/components/ListToolbar';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { usePageCreateShortcut, useDialogSubmitShortcut } from '@alga-psa/ui/keyboard-shortcuts';
 import {
@@ -34,7 +37,8 @@ import {
 
 interface LineInput {
   service_id: string;
-  quantity: number;
+  /** Undefined while the field is empty. */
+  quantity: number | undefined;
 }
 
 interface FormState {
@@ -287,7 +291,7 @@ export function TransfersManager({
     }
     const lines = form.lines
       .filter((l) => l.service_id.trim())
-      .map((l) => ({ service_id: l.service_id.trim(), quantity: Number(l.quantity) }));
+      .map((l) => ({ service_id: l.service_id.trim(), quantity: l.quantity ?? 0 }));
     if (lines.length === 0) {
       toast.error(t('transfers.lineRequired', 'At least one line with a service is required'));
       return;
@@ -380,24 +384,30 @@ export function TransfersManager({
   const loadListHasQty = loadListResult?.rows.some((row) => Number(row.load_qty) > 0) ?? false;
 
   const columns: ColumnDefinition<IStockTransfer>[] = [
-    { title: t('transfers.columns.from', 'From'), dataIndex: 'from_location_id', render: (v: any) => locationName(v) },
-    { title: t('transfers.columns.to', 'To'), dataIndex: 'to_location_id', render: (v: any) => locationName(v) },
+    { title: t('transfers.columns.from', 'From'), dataIndex: 'from_location_id', kind: 'text', render: (v: any) => locationName(v) },
+    { title: t('transfers.columns.to', 'To'), dataIndex: 'to_location_id', kind: 'text', keep: 1, render: (v: any) => locationName(v) },
     {
       title: t('common.status', 'Status'),
       dataIndex: 'status',
+      kind: 'status',
+      keep: 2,
       render: (v: any) => (
         <Badge variant={STATUS_VARIANT[v] ?? 'secondary'} size="sm">
           {statusLabel(v)}
         </Badge>
       ),
     },
-    { title: t('transfers.columns.dispatched', 'Dispatched'), dataIndex: 'dispatched_at', render: (v: any) => formatDate(v) },
-    { title: t('transfers.columns.received', 'Received'), dataIndex: 'received_at', render: (v: any) => formatDate(v) },
+    { title: t('transfers.columns.dispatched', 'Dispatched'), dataIndex: 'dispatched_at', kind: 'date', keep: 3, render: (v: any) => formatDate(v) },
+    { title: t('transfers.columns.received', 'Received'), dataIndex: 'received_at', kind: 'date', keep: 4, render: (v: any) => formatDate(v) },
     {
       title: t('common.actions', 'Actions'),
       dataIndex: 'transfer_id',
+      kind: 'actions',
+      keep: 'always',
+      // Row buttons cannot end in "…": wide enough for them in every language.
+      minWidth: '420px',
       render: (_: any, rec: IStockTransfer) => (
-        <div className="flex gap-2">
+        <div className="flex gap-toolbar">
           <Button
             id={`print-transfer-labels-${rec.transfer_id}`}
             variant="ghost"
@@ -432,23 +442,26 @@ export function TransfersManager({
   ];
 
   return (
-    <div className="p-6 space-y-4" id="transfers-page">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-semibold">{t('transfers.title', 'Transfers')}</h1>
-        <div className="flex gap-2">
-          <Button
-            id="transfers-load-list-button"
-            variant="outline"
-            onClick={openLoadList}
-            disabled={loadListOpening}
-          >
-            {t('transfers.loadList', 'Load list')}
-          </Button>
-          <Button id="transfers-add-button" onClick={openCreate}>
-            {t('transfers.dispatchTransfer', 'Dispatch Transfer')}
-          </Button>
-        </div>
-      </div>
+    <ListPage edge="shell" id="transfers-page">
+      <ListPageHeading
+        title={t('transfers.title', 'Transfers')}
+        actions={
+          <ListPageActions
+            id="transfers"
+            secondary={[{
+              id: 'transfers-load-list-button',
+              label: t('transfers.loadList', 'Load list'),
+              onSelect: openLoadList,
+              disabled: loadListOpening,
+            }]}
+            primary={
+              <Button id="transfers-add-button" onClick={openCreate}>
+                {t('transfers.dispatchTransfer', 'Dispatch transfer')}
+              </Button>
+            }
+          />
+        }
+      />
 
       <DataTable id="transfers-table" data={transfers} columns={columns} />
 
@@ -470,10 +483,10 @@ export function TransfersManager({
       <Dialog
         isOpen={dialogOpen}
         onClose={() => setDialogOpen(false)}
-        title={t('transfers.dispatchTransfer', 'Dispatch Transfer')}
+        title={t('transfers.dispatchTransfer', 'Dispatch transfer')}
         id="transfer-dialog"
       >
-        <div className="space-y-4 p-1">
+        <div className="space-y-field">
           <CustomSelect
             id="transfer-from-location"
             label={t('transfers.fromLocation', 'From location')}
@@ -493,17 +506,15 @@ export function TransfersManager({
             options={locationOptions}
           />
 
-          <div className="space-y-2">
+          <div className="space-y-field">
             <div className="flex items-center justify-between">
               <label className="block text-sm font-medium">{t('transfers.linesLabel', 'Lines *')}</label>
-              <Button id="transfer-add-line" variant="outline" size="sm" onClick={addLine}>
-                {t('transfers.addLine', 'Add Line')}
-              </Button>
+              <CreateButton id="transfer-add-line" variant="outline" size="sm" onClick={addLine} label={t('transfers.addLine', 'Add line')} />
             </div>
             {form.lines.map((line, idx) => (
-              <div key={idx} className="flex items-end gap-2">
+              <div key={idx} className="flex items-end gap-field">
                 <div className="flex-1">
-                  <label className="block text-xs text-gray-500 mb-1">{t('transfers.serviceId', 'Service ID')}</label>
+                  <label className="block text-xs text-gray-500 mb-label">{t('transfers.serviceId', 'Service ID')}</label>
                   <Input
                     id={`transfer-line-service-${idx}`}
                     value={line.service_id}
@@ -511,12 +522,13 @@ export function TransfersManager({
                   />
                 </div>
                 <div className="w-28">
-                  <label className="block text-xs text-gray-500 mb-1">{t('common.quantity', 'Quantity')}</label>
-                  <Input
+                  <label className="block text-xs text-gray-500 mb-label">{t('common.quantity', 'Quantity')}</label>
+                  <NumericInput
                     id={`transfer-line-quantity-${idx}`}
-                    type="number"
-                    value={String(line.quantity)}
-                    onChange={(e) => setLine(idx, { quantity: Number(e.target.value) })}
+                    maxDecimals={0}
+                    min={1}
+                    value={line.quantity}
+                    onChange={(quantity) => setLine(idx, { quantity })}
                   />
                 </div>
                 <Button
@@ -532,14 +544,14 @@ export function TransfersManager({
             ))}
           </div>
 
-          <div className="flex justify-end gap-2 pt-2">
+          <DialogFooter>
             <Button id="transfer-cancel" variant="outline" onClick={() => setDialogOpen(false)}>
               {t('common.cancel', 'Cancel')}
             </Button>
             <Button id="transfer-save" onClick={save} disabled={saving}>
               {saving ? t('transfers.dispatching', 'Dispatching…') : t('transfers.dispatch', 'Dispatch')}
             </Button>
-          </div>
+          </DialogFooter>
         </div>
       </Dialog>
 
@@ -549,8 +561,8 @@ export function TransfersManager({
         title={t('transfers.vanLoadList', 'Van load list')}
         id="load-list-dialog"
       >
-        <div className="space-y-4 p-1">
-          <div className="grid gap-3 md:grid-cols-2">
+        <div className="space-y-field">
+          <div className="grid gap-field md:grid-cols-2">
             <CustomSelect
               id="load-list-to"
               label={t('transfers.loadDestination', 'Load (destination)')}
@@ -587,7 +599,7 @@ export function TransfersManager({
           </div>
 
           {loadListResult && (
-            <div className="space-y-2">
+            <div className="space-y-head">
               {loadListResult.rows.length === 0 ? (
                 <p id="load-list-empty" className="text-sm text-gray-500">
                   {t('transfers.noLowStock', 'No low-stock lines found for this destination.')}
@@ -597,51 +609,51 @@ export function TransfersManager({
                   <table className="min-w-full divide-y divide-gray-200 text-sm">
                     <thead className="bg-gray-50">
                       <tr>
-                        <th className="px-3 py-2 text-left font-medium text-gray-600">{t('transfers.columns.product', 'Product')}</th>
-                        <th className="px-3 py-2 text-right font-medium text-gray-600">{t('transfers.columns.needed', 'Needed')}</th>
-                        <th className="px-3 py-2 text-right font-medium text-gray-600">{t('transfers.columns.atSource', 'At source')}</th>
-                        <th className="px-3 py-2 text-right font-medium text-gray-600">{t('transfers.columns.loadQty', 'Load qty')}</th>
-                        <th className="px-3 py-2 text-left font-medium text-gray-600">{t('transfers.columns.serials', 'Serials')}</th>
+                        <th className="px-3 py-list-row text-left font-medium text-gray-600">{t('transfers.columns.product', 'Product')}</th>
+                        <th className="px-3 py-list-row text-right font-medium text-gray-600">{t('transfers.columns.needed', 'Needed')}</th>
+                        <th className="px-3 py-list-row text-right font-medium text-gray-600">{t('transfers.columns.atSource', 'At source')}</th>
+                        <th className="px-3 py-list-row text-right font-medium text-gray-600">{t('transfers.columns.loadQty', 'Load qty')}</th>
+                        <th className="px-3 py-list-row text-left font-medium text-gray-600">{t('transfers.columns.serials', 'Serials')}</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-gray-100 bg-white">
                       {loadListResult.rows.map((row) => (
                         <tr key={row.service_id}>
-                          <td className="px-3 py-2 align-top">
+                          <td className="px-3 py-list-row align-top">
                             <div className="font-medium text-gray-900">{row.service_name || row.service_id}</div>
                             {row.sku && <div className="text-xs text-gray-500">{row.sku}</div>}
                           </td>
-                          <td className="px-3 py-2 text-right align-top">{row.needed}</td>
-                          <td className="px-3 py-2 text-right align-top">
+                          <td className="px-3 py-list-row text-right align-top">{row.needed}</td>
+                          <td className="px-3 py-list-row text-right align-top">
                             <div>{row.source_available}</div>
                             {row.short_at_source > 0 && (
                               <div className="text-xs text-amber-700">{t('transfers.shortAtSource', 'short {{n}} at source', { n: row.short_at_source })}</div>
                             )}
                           </td>
-                          <td className="px-3 py-2 text-right align-top">
+                          <td className="px-3 py-list-row text-right align-top">
                             {row.is_serialized ? (
                               <div>
                                 <div>{row.load_qty}</div>
                                 {row.load_qty > 0 && <div className="text-xs text-gray-500">{t('transfers.fifoPicked', 'FIFO picked')}</div>}
                               </div>
                             ) : (
-                              <Input
+                              <NumericInput
                                 id={`load-list-qty-${row.service_id}`}
-                                type="number"
+                                className="ml-auto w-24 text-right"
+                                maxDecimals={0}
                                 min={0}
                                 max={Math.max(0, row.source_available)}
-                                value={String(row.load_qty)}
-                                onChange={(e) => setLoadListQty(row.service_id, Number(e.target.value))}
-                                className="ml-auto w-24 text-right"
+                                value={row.load_qty}
+                                onChange={(value) => setLoadListQty(row.service_id, value ?? 0)}
                               />
                             )}
                           </td>
-                          <td className="px-3 py-2 align-top">
+                          <td className="px-3 py-list-row align-top">
                             {row.is_serialized ? (
                               row.units.length > 0 ? (
-                                <div className="space-y-1">
+                                <div className="space-y-fact">
                                   {row.units.map((unit) => (
-                                    <div key={unit.unit_id} className="font-mono text-xs text-gray-700">
+                                    <div key={unit.unit_id} className="font-identifier text-xs text-gray-700">
                                       {unit.serial_number}
                                     </div>
                                   ))}
@@ -662,7 +674,7 @@ export function TransfersManager({
             </div>
           )}
 
-          <div className="flex justify-end gap-2 pt-2">
+          <DialogFooter>
             <Button
               id="load-list-cancel"
               variant="outline"
@@ -678,7 +690,7 @@ export function TransfersManager({
             >
               {loadListDispatching ? t('transfers.dispatchingLoad', 'Dispatching...') : t('transfers.dispatchLoad', 'Dispatch load')}
             </Button>
-          </div>
+          </DialogFooter>
         </div>
       </Dialog>
 
@@ -693,6 +705,6 @@ export function TransfersManager({
         confirmLabel={t('transfers.cancelTitle', 'Cancel transfer')}
         cancelLabel={t('transfers.keepTransfer', 'Keep transfer')}
       />
-    </div>
+    </ListPage>
   );
 }

@@ -1,5 +1,6 @@
 'use server';
 
+import { lockTenantBilling } from '../lib/billing/billingMutationLock';
 import { assertContractLineClientScope } from '../lib/billing/contractLineClientScope';
 
 import { resolveNextUnbilledSeatBoundary } from '../lib/billing/seatRevisions';
@@ -59,6 +60,7 @@ export const setUsageMeasurementMode = withAuth(
     try {
       const { knex } = await createTenantKnex();
       const result = await knex.transaction(async (trx) => {
+        await lockTenantBilling(trx, tenant);
         await assertContractLineClientScope(trx, tenant, user, input.contract_line_id);
         const transition = await setUsageMeasurementModeInTransaction({ trx, tenant, input });
         if (!transition.ok) {

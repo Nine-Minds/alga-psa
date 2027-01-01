@@ -5,7 +5,7 @@ import { render, screen, fireEvent, cleanup } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import translations from '../../../../public/locales/en/msp/service-catalog.json';
 vi.mock('@alga-psa/core', async () => await import('../../../../../packages/core/src/lib/formatters'));
-vi.mock('@alga-psa/ui/lib/i18n/client', () => ({ useTranslation: () => ({ i18n: { language: 'en' },
+vi.mock('@alga-psa/ui/lib/i18n/client', () => ({ useOptionalI18n: () => undefined, useTranslation: () => ({ i18n: { language: 'en' },
   t: (key: string, vars: Record<string, unknown> = {}) => {
     const text = key.split('.').reduce((value: any, key) => value?.[key], translations) ?? key;
     return text.replace(/\{\{(\w+)\}\}/g, (_: string, key: string) => String(vars[key] ?? ''));
@@ -34,9 +34,9 @@ afterEach(cleanup);
 describe('rendered cap configuration controls', () => {
   it('hydrates exact saved values; editing, zero and clear submit different payloads', () => {
     const save = vi.fn();
-    render(<Form original={{ cap_amount: '9007199254740991', currency_code: 'USD' }} save={save} />);
+    render(<Form original={{ cap_amount: '999999999999999', currency_code: 'USD' }} save={save} />);
     const amount = screen.getByLabelText(/Tax cap \(USD\)/);
-    expect(amount).toHaveValue('90071992547409.91');
+    expect(amount).toHaveValue('9,999,999,999,999.99');
     fireEvent.click(screen.getByText('Save'));
     expect(save).toHaveBeenLastCalledWith({});
     fireEvent.change(amount, { target: { value: '3.00' } });
@@ -53,10 +53,10 @@ describe('rendered cap configuration controls', () => {
     const save = vi.fn();
     render(<Form original={{ cap_amount: 500, currency_code: 'USD' }} save={save} />);
     const amount = screen.getByLabelText(/Tax cap \(USD\)/);
-    fireEvent.change(amount, { target: { value: '5.000' } });
+    fireEvent.change(amount, { target: { value: '5.001' } });
     fireEvent.click(screen.getByText('Save'));
     expect(save).not.toHaveBeenCalled();
-    expect(amount).toHaveValue('5.000');
+    expect(amount).toHaveValue('5.001');
     expect(amount).toHaveAttribute('aria-invalid', 'true');
     fireEvent.change(screen.getByLabelText('Rate currency'), { target: { value: 'JPY' } });
     fireEvent.click(screen.getByText('Save'));

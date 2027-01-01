@@ -135,6 +135,13 @@ describe('generateManualInvoice structured errors', () => {
     mocks.validateClientBillingEmail.mockResolvedValue({ valid: true });
   });
 
+  it('returns a selection error before insert when a picked term is unavailable', async () => {
+    const result = await generateManualInvoice({ ...request, paymentTermId: 'unavailable' });
+    expect(result).toMatchObject({ success: false, code: 'INVALID_PAYMENT_TERM' });
+    expect(mocks.insert).not.toHaveBeenCalled();
+    expect(mocks.error).not.toHaveBeenCalled();
+  });
+
   it('does not refuse an invoice for a client without a billing email', async () => {
     // The address is consumed when the invoice is emailed or paid online, and
     // those paths refuse on their own; generation itself never asks.

@@ -42,7 +42,10 @@ describe('prepaid replenishment pending-state lifecycle wiring', () => {
 
   it('keeps hourly replenishment on the additive hour-block purchase core', () => {
     const replenishmentSource = source('packages/billing/src/lib/prepaidAutoReplenishment.ts');
-    const hourBlockSource = source('packages/billing/src/actions/hourBlockActions.ts');
+    const actionSource = source('packages/billing/src/actions/hourBlockActions.ts');
+    const hourBlockSource = source('packages/billing/src/services/hourBlockPurchaseInvoice.ts');
+    expect(actionSource).toContain("from '../services/hourBlockPurchaseInvoice'");
+    expect(replenishmentSource).toContain("from '../services/hourBlockPurchaseInvoice'");
     expect(replenishmentSource).toContain('createHourBlockPurchaseInvoiceInternal');
     expect(replenishmentSource).toContain('hours: input.amount / 60');
     const pendingBlockSource = source('packages/billing/src/services/pendingHourBlockService.ts');

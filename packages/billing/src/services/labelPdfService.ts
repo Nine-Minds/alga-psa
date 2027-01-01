@@ -1,5 +1,10 @@
 import type { BrowserContext, Page } from 'puppeteer';
-import { configureIsolatedPage, prepareHtmlForIsolatedRendering } from '@alga-psa/core/rendering/isolatedRendering';
+import {
+  configureIsolatedPage,
+  omitUndecodableImages,
+  prepareHtmlForIsolatedRendering,
+  type IsolatedRenderingOptions,
+} from '@alga-psa/core/rendering/isolatedRendering';
 import logger from '@alga-psa/core/logger';
 import { PDFDocument } from 'pdf-lib';
 import { createTenantKnex } from '@alga-psa/db';
@@ -30,8 +35,12 @@ import type { LabelClass } from '@alga-psa/types';
 import { browserPoolService } from './browserPoolService';
 
 /** Print an already composed HTML document with explicit print options. */
-export async function renderHtmlToPdf(html: string, printOptions: InvoicePdfPrintOptions): Promise<Buffer> {
-  const isolatedHtml = await prepareHtmlForIsolatedRendering(html);
+export async function renderHtmlToPdf(
+  html: string,
+  printOptions: InvoicePdfPrintOptions,
+  options: Pick<IsolatedRenderingOptions, 'unembeddableImages'> = {}
+): Promise<Buffer> {
+  const isolatedHtml = await prepareHtmlForIsolatedRendering(html, options);
   const browser = await browserPoolService.getBrowser();
   let context: BrowserContext | null = null;
   let page: Page | null = null;
@@ -40,6 +49,7 @@ export async function renderHtmlToPdf(html: string, printOptions: InvoicePdfPrin
     page = await context.newPage();
     await configureIsolatedPage(page);
     await page.setContent(isolatedHtml, { waitUntil: 'load' });
+    if (options.unembeddableImages === 'omit') await omitUndecodableImages(page);
     await page.emulateMediaType('print');
     const clippedWorksheets = await page.evaluate(async () => {
       await document.fonts.ready;

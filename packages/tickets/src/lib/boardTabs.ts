@@ -63,6 +63,18 @@ export function resolveActiveBoardId(selectedBoards: readonly string[]): string 
     : null;
 }
 
+/**
+ * True when a board filter change moves the view from "on a single board" to
+ * "on no single board" (cleared, several boards, or only the no-board sentinel).
+ * That is the transition that leaves a remembered last-active board stale.
+ */
+export function boardScopeWasCleared(
+  previousBoards: readonly string[],
+  nextBoards: readonly string[],
+): boolean {
+  return resolveActiveBoardId(previousBoards) !== null && resolveActiveBoardId(nextBoards) === null;
+}
+
 /** Board-filter selection produced by clicking a tab. */
 export function boardTabSelection(boardId: string | null): {
   selectedBoards: string[];
@@ -161,10 +173,13 @@ export function buildBoardTabs(params: {
   ];
 }
 
-/** True when the URL already expresses a board selection. */
+/**
+ * True when the URL already expresses a board selection. `boardFilterState=all` is one too: it asks for
+ * every board, inactive ones included, so the remembered board must not narrow it.
+ */
 export function hasBoardFilterParam(search: string): boolean {
   const params = new URLSearchParams(search);
-  return BOARD_FILTER_URL_PARAMS.some(param => (params.get(param) ?? '').trim().length > 0);
+  return params.get('boardFilterState') === 'all' || BOARD_FILTER_URL_PARAMS.some(param => (params.get(param) ?? '').trim().length > 0);
 }
 
 /**

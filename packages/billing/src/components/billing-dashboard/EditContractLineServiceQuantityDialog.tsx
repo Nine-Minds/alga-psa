@@ -7,7 +7,8 @@ import {
   DialogFooter
 } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Input } from '@alga-psa/ui/components/Input';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
 import { Label } from '@alga-psa/ui/components/Label';
 import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -47,8 +48,8 @@ export function EditContractLineServiceQuantityDialog({
     }
   }, [isOpen, currentQuantity]);
 
-  const handleInputChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const value = event.target.value;
+  const handleInputChange = (number: number | undefined) => {
+    const value = numberToText(number);
     setQuantity(value);
     // Basic validation on change
     if (value === '') {
@@ -122,25 +123,24 @@ export function EditContractLineServiceQuantityDialog({
       id="edit-contract-line-service-quantity-dialog" 
       className="sm:max-w-[425px]" 
       title={t('editQuantityDialog.title', {
-        defaultValue: 'Edit Quantity for {{serviceName}}',
+        defaultValue: 'Edit quantity for {{serviceName}}',
         serviceName,
       })}
     >
       <DialogContent>
-        <div className="grid gap-4 py-4">
-          <div className="grid grid-cols-4 items-center gap-4">
+        <div className="grid gap-block">
+          <div className="grid grid-cols-4 items-center gap-block">
             <Label htmlFor="quantity-input" className="text-right">
               {t('editQuantityDialog.fields.quantity', { defaultValue: 'Quantity' })}
             </Label>
-            <Input
+            <NumericInput
               id="quantity-input"
-              type="number"
-              value={quantity}
-              onChange={handleInputChange}
               className={`col-span-3 ${validationError ? 'border-red-500' : ''}`}
-              min="1"
-              step="1"
               disabled={isSaving}
+              maxDecimals={0}
+              min={1}
+              value={textToNumber(quantity)}
+              onChange={handleInputChange}
             />
           </div>
           {validationError && (
@@ -175,12 +175,12 @@ export function EditContractLineServiceQuantityDialog({
               <>
                 <LoadingIndicator
                   spinnerProps={{ size: "sm" }}
-                  text={t('editQuantityDialog.actions.saving', { defaultValue: 'Saving...' })}
-                  className="mr-2"
+                  text={t('common:actions.saving')}
+                  className="mr-toolbar"
                 />
               </>
             ) : (
-              t('editQuantityDialog.actions.saveQuantity', { defaultValue: 'Save Quantity' })
+              t('editQuantityDialog.actions.saveQuantity', { defaultValue: 'Save quantity' })
             )}
           </Button>
         </DialogFooter>

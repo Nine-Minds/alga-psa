@@ -82,7 +82,7 @@ it('ring-only instances (enableInbox: false) never read the inbox, even on a cha
   expect(mocks.polling.every(options => options.enabled === false)).toBe(true);
   const call = { callId: 'call-1', participantId: 'p-1', dn: '101', contact: null };
   await act(async () => { provider.options.onStateless({ payload: JSON.stringify({ type: 'telephony.incoming_call', entry: { event: 'ringing', call, receivedAt: new Date().toISOString() } }) }); });
-  expect(result.current.incomingCall).toMatchObject({ event: 'ringing', call });
+  expect(result.current.incomingCalls[0]).toMatchObject({ state: 'ringing', call });
 });
 
 it('polls only while disconnected', async () => {
@@ -197,24 +197,25 @@ it('delivers a telephony ring to the card over the same authenticated signal cha
     provider.options.onStateless({ payload: JSON.stringify({ type: 'telephony.incoming_call', entry: { event, call, receivedAt } }) });
   });
 
-  expect(result.current.incomingCall).toBeNull();
+  expect(result.current.incomingCalls).toEqual([]);
   await ring('ringing');
-  expect(result.current.incomingCall).toMatchObject({ event: 'ringing', call });
+  expect(result.current.incomingCalls[0]).toMatchObject({ state: 'ringing', call });
   // The transport carries the ring; the document it happens to own never caches it.
   expect(provider.options.document.getMap('incomingCall').get('data')).toBeUndefined();
   expect(result.current.notifications[0].message).toBe('Current authorized content');
 
   act(() => { result.current.dismissIncomingCall(); });
-  expect(result.current.incomingCall).toBeNull();
+  expect(result.current.incomingCalls).toEqual([]);
 
-  // reduceIncomingCall still owns the fold: connected/ended clears the same call.
+  // reduceIncomingCalls still owns the fold: a call that only rang here, with
+  // nothing typed into it, closes on `ended` as it always did.
   await ring('ringing');
   await ring('ended');
-  expect(result.current.incomingCall).toBeNull();
+  expect(result.current.incomingCalls).toEqual([]);
 
   // A ring older than the reducer's freshness window never reaches the card.
   await ring('ringing', new Date(Date.now() - 120_000).toISOString());
-  expect(result.current.incomingCall).toBeNull();
+  expect(result.current.incomingCalls).toEqual([]);
 });
 
 it('shares one token request and one socket between the bell and the ring-only instance, and closes it with the last subscriber', async () => {
@@ -228,7 +229,7 @@ it('shares one token request and one socket between the bell and the ring-only i
   // A signal reaches both; only the bell reads the inbox.
   const call = { callId: 'call-1', participantId: 'p-1', dn: '101', contact: null };
   await act(async () => { mocks.providers[0].options.onStateless({ payload: JSON.stringify({ type: 'telephony.incoming_call', entry: { event: 'ringing', call, receivedAt: new Date().toISOString() } }) }); });
-  expect(ring.result.current.incomingCall).toMatchObject({ event: 'ringing', call });
+  expect(ring.result.current.incomingCalls[0]).toMatchObject({ state: 'ringing', call });
 
   const socket = mocks.providers[0].configuration.websocketProvider.destroy;
   bell.unmount();
@@ -315,4 +316,160 @@ it('keeps polling on a temporary token outage and stops when the retry confirms 
     expect(mocks.get).toHaveBeenCalledTimes(readsAfterDenial);
     expect(mocks.fetch).toHaveBeenCalledTimes(requestsAfterDenial);
   } finally { vi.useRealTimers(); }
+});
+
+it('leaves no call cards behind for the next person at this computer', async () => {
+  // Cards hold caller names and the agent's own notes. A sign-out cannot be
+  // heard by a hook that is already gone, so two things clear them: an
+  // explicitly unauthenticated session, and the next identity to mount the
+  // card surface sweeping every stored list that is not its own.
+  window.localStorage.clear();
+  const previous = `alga.telephony.incomingCalls.${tenant}.somebody-else`;
+  const otherTenant = 'alga.telephony.incomingCalls.other-tenant.home-user';
+  const stored = JSON.stringify({ version: 1, cards: [] });
+  window.localStorage.setItem(previous, stored);
+  window.localStorage.setItem(otherTenant, stored);
+  window.localStorage.setItem('alga.unrelated', 'keep me');
+
+  const surface = renderSessionHook(() => useInternalNotifications({
+    tenant, userId, limit: 1, enablePolling: false, enableInbox: false, ownsCallCards: true,
+  }));
+  await waitFor(() => expect(surface.result.current.isConnected).toBe(true));
+
+  expect(window.localStorage.getItem(previous)).toBeNull();
+  expect(window.localStorage.getItem(otherTenant)).toBeNull();
+  expect(window.localStorage.getItem('alga.unrelated')).toBe('keep me');
+
+  const call = { callId: 'call-1', participantId: 'p-1', dn: '101', provider: 'yeastar', number: '+15551234567', contact: null };
+  await act(async () => {
+    mocks.providers[0].options.onStateless({
+      payload: JSON.stringify({
+        type: 'telephony.incoming_call',
+        entry: { event: 'ringing', call, receivedAt: new Date().toISOString() },
+      }),
+    });
+  });
+  act(() => { surface.result.current.setIncomingCallNotes('yeastar|call-1', 'printer is jammed'); });
+  const key = `alga.telephony.incomingCalls.${tenant}.${userId}`;
+  expect(window.localStorage.getItem(key)).toBeTruthy();
+
+  // Signing out forgets them rather than waiting out the 12-hour window.
+  mocks.auth = { status: 'unauthenticated', data: null };
+  surface.rerender();
+  await waitFor(() => expect(window.localStorage.getItem(key)).toBeNull());
+  expect(surface.result.current.incomingCalls).toEqual([]);
+  window.localStorage.clear();
+});
+
+it('stores the call cards from the owning surface only, so a bell that heard the same ring cannot erase typed notes', async () => {
+  // Both instances receive every signal, and a `storage` event never fires in
+  // the document that wrote it — so a second writer is a silent data loss.
+  const storageKey = `alga.telephony.incomingCalls.${tenant}.${userId}`;
+  window.localStorage.clear();
+  const bell = renderSessionHook(() => useInternalNotifications({ tenant, userId }));
+  const surface = renderSessionHook(() => useInternalNotifications({
+    tenant, userId, limit: 1, enablePolling: false, enableInbox: false, ownsCallCards: true,
+  }));
+  await waitFor(() => expect(surface.result.current.isConnected).toBe(true));
+
+  const call = { callId: 'call-1', participantId: 'p-1', dn: '101', provider: 'yeastar', number: '+15551234567', contact: null };
+  const signal = (event: string, callId = call.callId) => act(async () => {
+    mocks.providers[0].options.onStateless({
+      payload: JSON.stringify({
+        type: 'telephony.incoming_call',
+        entry: { event, call: { ...call, callId }, receivedAt: new Date().toISOString() },
+      }),
+    });
+  });
+
+  await signal('ringing');
+  await signal('connected');
+  act(() => { surface.result.current.setIncomingCallNotes('yeastar|call-1', 'printer is jammed'); });
+  expect(JSON.parse(window.localStorage.getItem(storageKey)!).cards[0].notes).toBe('printer is jammed');
+
+  // The bell reduces the same signals in its own state; nothing it does reaches
+  // the store, so the notes survive a second call arriving.
+  expect(bell.result.current.incomingCalls[0]).toMatchObject({ state: 'connected' });
+  await signal('ringing', 'call-2');
+  const stored = JSON.parse(window.localStorage.getItem(storageKey)!).cards;
+  expect(stored.find((card: { key: string }) => card.key === 'yeastar|call-1').notes).toBe('printer is jammed');
+  expect(stored).toHaveLength(2);
+
+  // And dismissing on the surface really removes it rather than letting a stale
+  // copy write it back.
+  act(() => { surface.result.current.dismissIncomingCall('yeastar|call-1'); });
+  expect(JSON.parse(window.localStorage.getItem(storageKey)!).cards.map((card: { key: string }) => card.key))
+    .toEqual(['yeastar|call-2']);
+  window.localStorage.clear();
+});
+
+// ---- T016: live toast on arrival (F031/F032) ----
+const note = (id: string, over: Record<string, unknown> = {}) => ({
+  internal_notification_id: id, title: id, message: `${id} body`, link: `/msp/tickets/${id}`,
+  is_read: false, toast_on_arrival: true, created_at: new Date().toISOString(), ...over,
+});
+const list = (...items: any[]) => ({ notifications: items, unread_count: items.length, unread_high: 0 });
+const signal = (provider: any) => act(async () => {
+  provider.options.onStateless({ payload: JSON.stringify({ type: 'notifications.changed' }) });
+});
+
+it('toasts a fresh flagged arrival from a signal refresh exactly once, never on initial load', async () => {
+  const onArrival = vi.fn();
+  mocks.get.mockResolvedValue(list(note('backlog')));
+  const { result } = renderSessionHook(() => useInternalNotifications({ tenant, userId, onArrival }));
+  await waitFor(() => expect(result.current.notifications).toHaveLength(1));
+  await waitFor(() => expect(result.current.isConnected).toBe(true));
+  expect(onArrival).not.toHaveBeenCalled();
+
+  mocks.get.mockResolvedValue(list(note('fresh'), note('backlog')));
+  await signal(mocks.providers[0]);
+  expect(onArrival).toHaveBeenCalledTimes(1);
+  expect(onArrival.mock.calls[0][0].map((n: any) => n.internal_notification_id)).toEqual(['fresh']);
+
+  await signal(mocks.providers[0]); // identical list again
+  expect(onArrival).toHaveBeenCalledTimes(1);
+});
+
+it('does not toast unflagged, stale, or already-read arrivals', async () => {
+  const onArrival = vi.fn();
+  mocks.get.mockResolvedValue(list());
+  const { result } = renderSessionHook(() => useInternalNotifications({ tenant, userId, onArrival }));
+  await waitFor(() => expect(result.current.isConnected).toBe(true));
+  mocks.get.mockResolvedValue(list(
+    note('plain', { toast_on_arrival: false }),
+    note('old', { created_at: new Date(Date.now() - 10 * 60 * 1000).toISOString() }),
+    note('read', { is_read: true }),
+  ));
+  await signal(mocks.providers[0]);
+  expect(onArrival).not.toHaveBeenCalled();
+});
+
+it('does not toast on the post-reconnect refresh or a manual refresh, but still marks items seen', async () => {
+  const onArrival = vi.fn();
+  mocks.get.mockResolvedValue(list());
+  const { result } = renderSessionHook(() => useInternalNotifications({ tenant, userId, onArrival }));
+  await waitFor(() => expect(result.current.isConnected).toBe(true));
+  const provider = mocks.providers[0];
+
+  mocks.get.mockResolvedValue(list(note('missed-while-offline')));
+  await act(async () => { provider.options.onAuthenticated(); });
+  await waitFor(() => expect(result.current.notifications).toHaveLength(1));
+  mocks.get.mockResolvedValue(list(note('manual'), note('missed-while-offline')));
+  await act(async () => { await result.current.refresh(); });
+  expect(onArrival).not.toHaveBeenCalled();
+
+  // A later signal must not treat those as new.
+  await signal(provider);
+  expect(onArrival).not.toHaveBeenCalled();
+});
+
+it('does not toast on fallback polling while the socket is down', async () => {
+  const onArrival = vi.fn();
+  mocks.get.mockResolvedValue(list());
+  const { result } = renderSessionHook(() => useInternalNotifications({ tenant, userId, onArrival }));
+  await waitFor(() => expect(result.current.isConnected).toBe(true));
+  // Polling runs the same refresh function the hook uses; it is never flagged as a signal.
+  mocks.get.mockResolvedValue(list(note('polled')));
+  await act(async () => { await result.current.refresh(); });
+  expect(onArrival).not.toHaveBeenCalled();
 });

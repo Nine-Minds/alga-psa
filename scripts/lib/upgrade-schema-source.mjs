@@ -1,13 +1,16 @@
 import { execFileSync } from 'node:child_process';
 import { cpSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { resolveCommit } from './integration-selection.mjs';
 
 // Materialize the old release, including migration helpers. Never substitute
 // candidate helpers for the baseline or reset its ledger during upgrade.
 export function prepareUpgradeSchema({ repository, commit, destination, edition = 'ee' }) {
   if (!/^[a-f0-9]{40}$/.test(commit)) throw new Error('Upgrade baseline requires a full commit SHA');
   if (!['ce', 'ee'].includes(edition)) throw new Error('Edition must be ce or ee');
-  const resolved = execFileSync('git', ['rev-parse', `${commit}^{commit}`], { cwd: repository, encoding: 'utf8' }).trim();
+  // A shallow candidate checkout may lack the pinned release. Resolve its
+  // exact tree without checking it out or changing the candidate revision.
+  const resolved = resolveCommit(repository, commit);
   if (resolved !== commit) throw new Error('Baseline commit did not resolve exactly');
   destination = path.resolve(destination);
   // Exclusive creation prevents overwriting another fixture or reusing stale files.

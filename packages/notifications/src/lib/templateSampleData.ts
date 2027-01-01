@@ -159,18 +159,25 @@ export function previewConditionPredicate(
   };
 }
 
-/** Expand innermost conditionals first so nested preview blocks keep their surrounding content. */
+/**
+ * Expand innermost conditionals first so nested preview blocks keep their surrounding content.
+ *
+ * `isSet` answers `{{#unless}}`. It is separate from `show` because the editor shows every optional
+ * block: inverting `show` there would hide each unless block instead.
+ */
 export function expandIfBlocksForPreview(
   content: string,
   show: (condition: string) => boolean = () => true,
+  isSet: (condition: string) => boolean = () => false,
 ): string {
-  const innermostIf = /\{\{#if\s+([^{}]+)\}\}((?:(?!\{\{#if\s|\{\{\/if\}\})[\s\S])*)\{\{\/if\}\}/g;
+  const innermostBlock = /\{\{#(if|unless)\s+([^{}]+)\}\}((?:(?!\{\{#(?:if|unless)\s|\{\{\/(?:if|unless)\}\})[\s\S])*)\{\{\/\1\}\}/g;
   let result = content;
-  while (innermostIf.test(result)) {
-    innermostIf.lastIndex = 0;
-    result = result.replace(innermostIf, (_match, condition: string, blockContent: string) => {
+  while (innermostBlock.test(result)) {
+    innermostBlock.lastIndex = 0;
+    result = result.replace(innermostBlock, (_match, helper: string, condition: string, blockContent: string) => {
       const branches = blockContent.split(/\{\{else(?:\s+if\s+([^}]+?))?\s*\}\}/);
-      if (show(condition.trim())) return branches[0];
+      const path = condition.trim();
+      if (helper === 'unless' ? !isSet(path) : show(path)) return branches[0];
       for (let index = 1; index < branches.length; index += 2) {
         const nextCondition = branches[index];
         if (nextCondition === undefined || show(nextCondition.trim())) return branches[index + 1] ?? '';
@@ -187,7 +194,9 @@ export function replaceTemplateSampleVariables(
   data: Record<string, string>,
   show: (condition: string) => boolean = () => true,
 ): string {
-  const expanded = expandIfBlocksForPreview(expandEachBlocksForPreview(content, data), show);
+  const isSet = (condition: string) =>
+    Object.hasOwn(data, condition) && !['', 'false', '0'].includes(data[condition]);
+  const expanded = expandIfBlocksForPreview(expandEachBlocksForPreview(content, data), show, isSet);
   return expanded.replace(/\{{2,3}([^{}]+)\}{2,3}/g, (match, key: string) => {
     const trimmedKey = key.trim();
     return Object.hasOwn(data, trimmedKey) ? data[trimmedKey] : match;

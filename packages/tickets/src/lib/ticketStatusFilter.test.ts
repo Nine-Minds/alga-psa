@@ -11,7 +11,7 @@ import {
 
 const STATUS_OPTIONS: TicketStatusFilterOption[] = [
   { value: TICKET_STATUS_FILTER_OPEN, label: 'All open statuses' },
-  { value: TICKET_STATUS_FILTER_ALL, label: 'All Statuses' },
+  { value: TICKET_STATUS_FILTER_ALL, label: 'All statuses' },
   { value: 'status-a-new', label: 'New', statusName: 'New', boardId: 'board-a', isClosed: false },
   { value: 'status-b-new', label: 'New', statusName: 'New', boardId: 'board-b', isClosed: false },
   { value: 'status-a-closed', label: 'Closed', statusName: 'Closed', boardId: 'board-a', isClosed: true },

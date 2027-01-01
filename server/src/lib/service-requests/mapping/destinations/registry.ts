@@ -1,5 +1,6 @@
 import { accountDestinationProvider } from './accountDestinationProvider';
 import { assetDestinationProvider } from './assetDestinationProvider';
+import { equipmentCheckoutDestinationProvider } from './equipmentCheckoutDestinationProvider';
 import type { MappingDestinationProvider, MappingTargetField } from '../types';
 
 /**
@@ -19,6 +20,7 @@ interface MappingDestinationRegistryStore {
 const builtInProviders: MappingDestinationProvider[] = [
   accountDestinationProvider,
   assetDestinationProvider,
+  equipmentCheckoutDestinationProvider,
 ];
 
 declare global {

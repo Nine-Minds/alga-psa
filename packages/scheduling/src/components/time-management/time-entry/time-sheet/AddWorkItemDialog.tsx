@@ -29,7 +29,7 @@ export function AddWorkItemDialog({ isOpen, onClose, onAdd, availableWorkItems, 
   const { automationIdProps: dialogProps } = useAutomationIdAndRegister<DialogComponent>({
     type: 'dialog',
     id: 'add-work-item-dialog',
-    title: t('addWorkItemDialog.title', { defaultValue: 'Add Work Item' }),
+    title: t('addWorkItemDialog.title', { defaultValue: 'Add work item' }),
     open: isOpen,
   }, () => [
     CommonActions.close(t('addWorkItemDialog.close', { defaultValue: 'Close add work item dialog' })),
@@ -53,7 +53,7 @@ export function AddWorkItemDialog({ isOpen, onClose, onAdd, availableWorkItems, 
     <Dialog 
       isOpen={isOpen} 
       onClose={onClose}
-      title={t('addWorkItemDialog.title', { defaultValue: 'Add Work Item' })}
+      title={t('addWorkItemDialog.title', { defaultValue: 'Add work item' })}
       {...dialogProps}
     >
       <DialogContent className="z-[500]">

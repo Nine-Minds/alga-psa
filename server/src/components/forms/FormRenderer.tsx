@@ -18,7 +18,12 @@
 import React from 'react';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { CollapseToggleButton } from '@alga-psa/ui/components/CollapseToggleButton';
-import { FieldInputControl, getFieldType } from '@alga-psa/ui/form-fields';
+import {
+  FieldInputControl,
+  getFieldType,
+  isUnsupportedFieldType,
+  type FieldLookupOption,
+} from '@alga-psa/ui/form-fields';
 import {
   formSurfaceStyle,
   getBasicFormWidthClass,
@@ -29,7 +34,8 @@ import {
 
 export interface FormRendererLabels {
   selectPlaceholder: string;
-  datePlaceholder: string;
+  /** Shown instead of an input for a question whose type this build does not support. */
+  unsupportedField?: string;
   /** Appended to a label to mark it required, e.g. "Full name *". */
   requiredMarker?: string;
 }
@@ -39,6 +45,8 @@ export interface FormRendererProps {
   settings?: BasicFormSettings;
   values: Record<string, unknown>;
   onValueChange: (key: string, value: unknown) => void;
+  /** Server-resolved choices for lookup elements, keyed by element key. */
+  lookupOptions?: Record<string, FieldLookupOption[]>;
   /** Already-localized error text per field key. */
   errors?: Record<string, string>;
   /** When present, a key missing from the set is not rendered at all. */
@@ -104,6 +112,7 @@ export function FormRenderer({
   settings,
   values,
   onValueChange,
+  lookupOptions,
   errors,
   visibleFieldKeys,
   labels,
@@ -125,12 +134,20 @@ export function FormRenderer({
   const isVisible = (element: BasicFormField): boolean =>
     !visibleFieldKeys || visibleFieldKeys.has(element.key);
 
+  // The one display-side answer to "is this question required?". A question of a type this build
+  // cannot render is an inert row and never required, exactly as on the server (formValidation,
+  // submissionService), so it must not be marked. A missing type reads as short-text and stays
+  // required. Every marker and required attribute below reads this, never `element.required`.
+  // LEVERAGE: pattern effective-required — the same rule is written in formValidation.ts and submissionService.ts
+  const isEffectivelyRequired = (element: BasicFormField): boolean =>
+    Boolean(element.required) && !isUnsupportedFieldType(element.type);
+
   const renderLabel = (element: BasicFormField): React.ReactNode => {
     const text = element.label || element.key;
     const body = renderLabelText ? renderLabelText(element, text) : text;
     // The marker is part of the accessible name, as it has always been: a screen reader
     // announces "Reason star" rather than leaving required-ness unspoken.
-    return element.required ? (
+    return isEffectivelyRequired(element) ? (
       <>
         {body} {labels.requiredMarker ?? '*'}
       </>
@@ -155,7 +172,7 @@ export function FormRenderer({
 
     if (element.type === 'text') {
       return (
-        <div className="space-y-1">
+        <div className="space-y-fact">
           {element.label ? (
             <p className="text-sm font-medium text-[rgb(var(--color-text-800))]">{renderLabel(element)}</p>
           ) : null}
@@ -182,10 +199,23 @@ export function FormRenderer({
       );
     }
 
+    // A type this build has no control for is an inert row, never a text box: it can hold no
+    // answer, the server never stores one, and the builder's preview must not pretend otherwise.
+    if (isUnsupportedFieldType(element.type)) {
+      return (
+        <div className="space-y-fact">
+          <p className="text-sm font-medium text-[rgb(var(--color-text-700))]">{renderLabel(element)}</p>
+          <p id={elementId} role="note" className="text-sm text-destructive">
+            {labels.unsupportedField ?? ''}
+          </p>
+        </div>
+      );
+    }
+
     // An input: label, control, help, error.
     const isCheckbox = element.type === 'checkbox';
     return (
-      <div className="space-y-1">
+      <div className="space-y-label">
         {isCheckbox ? null : (
           <label
             htmlFor={elementId}
@@ -201,8 +231,13 @@ export function FormRenderer({
           onChange={(next) => onValueChange(key, next)}
           options={element.options}
           rating={element.rating}
+          lookup={
+            element.lookup
+              ? { entity: element.lookup.entity, options: lookupOptions?.[key] ?? [] }
+              : undefined
+          }
           placeholder={element.placeholder}
-          required={Boolean(element.required)}
+          required={isEffectivelyRequired(element)}
           disabled={disabled}
           name={postFieldNames ? key : undefined}
           label={isCheckbox ? renderLabel(element) : undefined}
@@ -210,7 +245,6 @@ export function FormRenderer({
           describedBy={describedBy}
           labels={{
             selectPlaceholder: labels.selectPlaceholder,
-            datePlaceholder: labels.datePlaceholder,
           }}
         />
         {errorText ? (
@@ -244,8 +278,8 @@ export function FormRenderer({
           key={row.elements.map((entry) => entry.element.key).join('|')}
           className={
             previewWidth === 'mobile'
-              ? 'grid grid-cols-1 gap-4'
-              : 'grid grid-cols-1 gap-4 sm:grid-cols-2'
+              ? 'grid grid-cols-1 gap-block'
+              : 'grid grid-cols-1 gap-block sm:grid-cols-2'
           }
         >
           {row.elements.map((entry) => (
@@ -269,7 +303,7 @@ export function FormRenderer({
   const surfaceStyle = formSurfaceStyle(settings?.appearance);
 
   return (
-    <div className={`${containerClass} space-y-6`} style={surfaceStyle}>
+    <div className={`${containerClass} space-y-block`} style={surfaceStyle}>
       {groups.map((group, groupIndex) => {
         const entries = group.elements.map((element) => ({
           element,
@@ -278,7 +312,7 @@ export function FormRenderer({
 
         if (!group.section) {
           return (
-            <div key={`group-${groupIndex}`} className="space-y-4">
+            <div key={`group-${groupIndex}`} className="space-y-block">
               {renderRows(entries)}
             </div>
           );
@@ -289,8 +323,8 @@ export function FormRenderer({
         const collapsible = group.section.display?.collapsible === true;
         const isCollapsed = collapsible && collapsedSections.has(group.section.key);
         const sectionHeader = (
-          <div className="flex items-start justify-between gap-2">
-            <div className="min-w-0 space-y-0.5">
+          <div className="flex items-start justify-between gap-toolbar">
+            <div className="min-w-0 space-y-title">
               <h3
                 id={`${sectionId}-title`}
                 className="text-base font-semibold text-[rgb(var(--color-text-900))]"
@@ -330,14 +364,14 @@ export function FormRenderer({
             key={group.section.key}
             id={sectionId}
             aria-labelledby={`${sectionId}-title`}
-            className="space-y-4 rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-4"
+            className="space-y-block rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-tile"
             style={surfaceStyle}
           >
             {renderElement
               ? renderElement(group.section, sectionIndex, sectionHeader)
               : sectionHeader}
             {isCollapsed ? null : (
-              <div id={`${sectionId}-body`} className="space-y-4">
+              <div id={`${sectionId}-body`} className="space-y-block">
                 {renderRows(entries)}
               </div>
             )}

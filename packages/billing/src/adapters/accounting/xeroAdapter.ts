@@ -8,6 +8,7 @@ import {
   AccountingExportAdapterCapabilities,
   AccountingExportAdapterContext,
   AccountingExportDeliveryResult,
+  AccountingExportDeliveryDocumentFailure,
   AccountingExportTransformResult,
   AccountingExportDocument,
   AccountingExternalChange,
@@ -21,6 +22,7 @@ import {
 import {
   XeroClientService,
   XeroInvoicePayload,
+  XeroInvoiceDetails,
   XeroInvoiceLinePayload,
   XeroTrackingCategoryOption,
   XeroTaxComponentPayload
@@ -29,7 +31,11 @@ import {
   readXeroServiceTargetKind,
   XeroServiceTargetKind
 } from '@alga-psa/integrations/lib/xero/xeroServiceMappingTarget';
-import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
+import { createHash } from 'node:crypto';
+import { createTenantKnex, registerAfterCommit, tenantDb, withTransaction } from '@alga-psa/db';
+import { publishEvent } from '@alga-psa/event-bus/publishers';
+import { startInvoiceAutopay } from '../../services/autopayBridge';
+import { issueReplenishmentAwaitingInvoiceNumber } from '../../lib/prepaidReplenishmentEmail';
 import { lockInvoiceForExternalSync } from '../../lib/invoiceExternalSyncLock';
 import { discountTaxDonorItemId } from '../../lib/billing/invoiceDiscountPools';
 import { AccountingMappingResolver, MappingResolution } from '../../services/accountingMappingResolver';
@@ -42,14 +48,17 @@ import { KnexInvoiceMappingRepository } from '../../repositories/invoiceMappingR
 import { resolveXeroRealmAliases } from '../../services/accountingSync/xeroRealmIdentity';
 import { AppError, currencyFractionDigits, fromMinorUnits, toMinorUnits } from '@alga-psa/core';
 import { reconcileExportLineQuantity } from './exportLineQuantity';
+import { resolveInitialInvoiceNumberSource } from '../../services/accountingSync/invoiceNumberSource';
+import { classifyInvoiceCreditHandling } from '../../services/prepaidReplenishmentSettlement';
+import {
+  buildXeroInvoiceReference,
+  referenceCarriesNumber
+} from '@alga-psa/integrations/lib/xero/xeroReference';
 
 const XERO_MAX_QUANTITY_DECIMALS = 4;
 const XERO_MAX_UNIT_PRICE_DECIMALS = 4;
 
-export function buildXeroInvoiceReference(baseReference: string, poNumber?: string | null): string {
-  const reference = poNumber ? `${baseReference} | PO ${poNumber}` : baseReference;
-  return reference.length > 255 ? reference.slice(0, 255) : reference;
-}
+export { buildXeroInvoiceReference };
 
 function resolveXeroLineServicePeriod(
   line: AccountingExportAdapterContext['lines'][number]
@@ -81,6 +90,15 @@ type DbInvoice = {
   due_date?: string | Date | null;
   client_id?: string | null;
   currency_code?: string | null;
+  /** alga | pending_external | external (alga-2026-0002746). Absent on legacy fixtures = alga. */
+  invoice_number_source?: string | null;
+  /** Drafts exported ahead of finalize (delegated tax) have no finalized_at yet. */
+  finalized_at?: string | Date | null;
+  tax_source?: string | null;
+  invoice_type?: string | null;
+  is_prepayment?: boolean | null;
+  total_amount?: number | string | null;
+  updated_at?: string | Date | null;
 };
 
 type DbCharge = {
@@ -97,6 +115,8 @@ type DbCharge = {
   tax_region?: string | null;
   is_discount?: boolean | null;
   is_taxable?: boolean | null;
+  tax_treatment?: 'taxable' | 'non_taxable' | null;
+  external_tax_code?: string | null;
   adjustment_source_kind?: string | null;
   applies_to_item_id?: string | null;
   applies_to_service_id?: string | null;
@@ -108,6 +128,7 @@ type DbClient = {
   client_id: string;
   client_name: string;
   billing_email?: string | null;
+  region_code?: string | null;
 };
 
 type MappingRowRaw = {
@@ -138,6 +159,15 @@ interface XeroDocumentPayload {
   chargeIds: string[];
   /** Original invoice parent and fixed-detail identities parallel to chargeIds. */
   chargeLineage: Array<{ parentChargeId: string; allocationDetailId?: string }>;
+  /**
+   * Who owns the invoice number. `pending_external` invoices are sent without an
+   * InvoiceNumber and settled (Xero's number written back) on every delivery.
+   */
+  numberSource?: 'alga' | 'pending_external' | 'external';
+  /** The Alga number the invoice carried when exported (provisional while pending). */
+  provisionalInvoiceNumber?: string | null;
+  /** invoices.updated_at at transform time; feeds the idempotency key. */
+  invoiceUpdatedAt?: string | null;
   mapping: {
     clientId: string;
     source?: string;
@@ -383,7 +413,7 @@ export class XeroAdapter implements AccountingExportAdapter {
     const documents: AccountingExportDocument[] = [];
 
     for (const [invoiceId, exportLines] of linesByInvoice.entries()) {
-      const invoice = invoicesById.get(invoiceId);
+      let invoice = invoicesById.get(invoiceId);
       if (!invoice) {
         throw new AppError('XERO_INVOICE_NOT_FOUND', `Invoice ${invoiceId} not found for tenant ${tenantId}`);
       }
@@ -417,6 +447,14 @@ export class XeroAdapter implements AccountingExportAdapter {
               'Relink it or explicitly re-create it before exporting — nothing was written to Xero.'
           );
         }
+      }
+
+      // A draft whose tax is delegated is exported before finalize. Decide its
+      // number source now, with finalize's own resolver, so the first create
+      // already omits InvoiceNumber when Xero is to number it. Only a first
+      // export: an invoice already in Xero was numbered by whoever created it.
+      if (!existingMapping) {
+        invoice = await this.resolveDraftNumberSource(knex, tenantId, invoice);
       }
       const storedChargeLineMappings = Array.isArray(
         (existingMapping?.metadata as any)?.chargeLineMappings
@@ -524,13 +562,22 @@ export class XeroAdapter implements AccountingExportAdapter {
 
         // Handle tax based on delegation mode
         const shouldExcludeTax = context.excludeTaxFromExport || context.taxDelegationMode === 'delegate';
+        const xeroComputesTax = shouldExcludeTax;
 
-        // Resolve tax mapping - needed for both delegation and non-delegation
-        const taxMapping = charge.tax_region
+        // Resolve the tax region from the line. Only a delegated export falls
+        // back to the client's configured region: a delegated line with no
+        // internal rate still has a client region whose realm-scoped mapping
+        // tells Xero which tax to apply. A non-delegated export resolves from
+        // the line alone, exactly as before delegation existed.
+        const chargeTaxRegion = xeroComputesTax
+          ? (charge.tax_region ?? clientRow.region_code ?? null)
+          : (charge.tax_region ?? null);
+
+        const taxMapping = chargeTaxRegion
           ? await resolver.resolveTaxCodeMapping({
               tenantId: context.batch.tenant,
               adapterType: this.type,
-              taxRegionId: charge.tax_region,
+              taxRegionId: chargeTaxRegion,
               targetRealm: context.batch.target_realm
             })
           : null;
@@ -539,14 +586,74 @@ export class XeroAdapter implements AccountingExportAdapter {
         let taxComponents: XeroTaxComponentPayload[] | undefined = undefined;
         let taxAmountCents: number | null = null;
 
-        // Always resolve tax type (needed so external system knows which tax to apply)
+        // A line whose tax Xero already calculated (and Alga imported) is
+        // re-exported with the tax type Xero last confirmed for it, which a Xero
+        // user may have changed and the tax-only refresh imported. Re-resolving
+        // the region mapping here would switch it back, so Xero would
+        // recalculate a tax Alga does not hold while the mapping reads synced.
+        const confirmedExternalTaxType = xeroComputesTax
+          ? undefined
+          : safeString(charge.external_tax_code);
+
+        // Precedence: Xero-confirmed type (already-imported tax only) > explicit
+        // line resolution > realm-scoped region mapping > service metadata. The
+        // service setting is intentionally last so a region mapping wins for a
+        // delegated line.
         taxType =
+          confirmedExternalTaxType ??
           safeString(lineResolution.taxType) ??
           safeString(taxMapping?.external_entity_id) ??
           safeString(serviceMetadata.taxType);
 
-        if (!shouldExcludeTax) {
-          // Include pre-calculated tax amounts and components
+        const explicitNonTaxable = charge.tax_treatment === 'non_taxable';
+        const explicitTaxable = charge.tax_treatment === 'taxable';
+
+        // A legacy line (no persisted intent) recorded as non-taxable keeps its
+        // historical exemption on ordinary export, even when the client region
+        // now maps to a tax type. It becomes taxable only through the explicit
+        // per-invoice remediation action that persists tax_treatment='taxable'.
+        const legacyExempt =
+          !explicitTaxable && !explicitNonTaxable && !charge.is_discount && charge.is_taxable === false;
+
+        if (xeroComputesTax) {
+          if (explicitNonTaxable || legacyExempt) {
+            // Deliberate (or historical) exemption: never let Xero tax it.
+            taxType = 'NONE';
+          } else if (taxType && taxType !== 'NONE') {
+            // A resolved external tax type lets Xero calculate the tax.
+          } else if (charge.is_discount) {
+            // Discount lines inherit the donor line's tax type below.
+            taxType = undefined;
+          } else {
+            const lineLabel = charge.description?.trim() || charge.item_id;
+            let serviceLabel: string | null = null;
+            if (charge.service_id) {
+              const serviceRow = await tenantDb(knex, tenantId).table('service_catalog')
+                .where({ service_id: charge.service_id })
+                .first('service_name');
+              serviceLabel = (serviceRow?.service_name as string | undefined)?.trim() || null;
+            }
+            throw new AppError(
+              'XERO_TAX_TYPE_UNRESOLVED',
+              `Invoice ${invoice.invoice_number ?? invoiceId} line "${lineLabel}"` +
+                (serviceLabel ? ` (service "${serviceLabel}")` : '') +
+                ` cannot be taxed by Xero: no tax type is configured` +
+                (chargeTaxRegion ? ` for tax region ${chargeTaxRegion}` : '') +
+                `. Map the region to a Xero tax type, or mark the line explicitly non-taxable.`,
+              {
+                invoiceId,
+                lineId: line.line_id,
+                itemId: charge.item_id,
+                serviceId: charge.service_id ?? null,
+                taxRegion: chargeTaxRegion,
+                taxTreatment: charge.tax_treatment ?? null
+              }
+            );
+          }
+          // Xero is the tax authority: send the TaxType and let it compute the
+          // amount. Omitting Alga's tax amount prevents a zero/tax mismatch.
+        } else {
+          // Alga is the authority: include pre-calculated tax amounts and components.
           taxComponents = normalizeTaxComponents(
             lineResolution.taxComponents ??
               serviceMetadata.taxComponents ??
@@ -556,8 +663,6 @@ export class XeroAdapter implements AccountingExportAdapter {
 
           taxAmountCents = coerceChargeCents(charge.tax_amount);
         }
-        // When shouldExcludeTax is true, taxComponents and taxAmountCents remain undefined/null
-        // This allows the external system to calculate tax based on the taxType
 
         const tracking = mergeTrackingOptions(
           normalizeTrackingOptions(lineResolution.tracking),
@@ -571,8 +676,10 @@ export class XeroAdapter implements AccountingExportAdapter {
           detectedLineAmountType = lineAmountTypeHint;
         }
 
+        // Not line.notes: the export service writes delivery-failure text there
+        // (e.g. XERO_NUMBER_CONFLICT), so a retried batch would send the error
+        // message to Xero as the line description.
         const description =
-          line.notes ??
           charge.description ??
           `Invoice ${invoice.invoice_number ?? invoice.invoice_id} line`;
 
@@ -610,7 +717,7 @@ export class XeroAdapter implements AccountingExportAdapter {
           throw new AppError(
             'XERO_SERVICE_MAPPING_KIND_INVALID',
             `Service ${charge.service_id} has a Xero mapping with an unrecognised target kind; ` +
-              're-save the mapping as a Xero Item or a Xero Revenue Account.'
+              're-save the mapping as a Xero item or a Xero revenue account.'
           );
         }
 
@@ -724,7 +831,10 @@ export class XeroAdapter implements AccountingExportAdapter {
         externalInvoiceId: existingMapping?.externalInvoiceId ?? null,
         contactId: clientMapping.external_entity_id,
         currency: invoice.currency_code ?? exportLines[0]?.currency_code ?? null,
-        invoiceNumber: invoice.invoice_number ?? null,
+        // Pending invoices go to Xero without a number so Xero assigns its own;
+        // Reference (below) still carries the provisional Alga number and is the
+        // recovery key if the create response is lost.
+        invoiceNumber: invoice.invoice_number_source === 'pending_external' ? null : invoice.invoice_number ?? null,
         reference,
         invoiceDate: formatDate(invoice.invoice_date),
         dueDate: formatDate(invoice.due_date),
@@ -744,6 +854,11 @@ export class XeroAdapter implements AccountingExportAdapter {
         invoice: invoicePayload,
         chargeIds, // Alga charge IDs in same order as invoice.lines[]
         chargeLineage,
+        numberSource: invoice.invoice_number_source === 'pending_external'
+          ? 'pending_external'
+          : invoice.invoice_number_source === 'external' ? 'external' : 'alga',
+        provisionalInvoiceNumber: invoice.invoice_number ?? null,
+        invoiceUpdatedAt: invoice.updated_at ? new Date(invoice.updated_at).toISOString() : null,
         mapping: {
           clientId,
           source: extractMappingSource(clientMapping.metadata)
@@ -792,11 +907,6 @@ export class XeroAdapter implements AccountingExportAdapter {
       invoiceCount: documents.length
     });
 
-    const payloads: XeroInvoicePayload[] = documents.map((document) => {
-      const payload = document.payload as unknown as XeroDocumentPayload;
-      return payload.invoice;
-    });
-
     // Serialize against invoice void on the shared invoice row lock
     // (invoiceExternalSyncLock.ts). Xero delivers the whole batch in one remote
     // call, so every invoice row is locked FOR UPDATE and confirmed not
@@ -810,10 +920,24 @@ export class XeroAdapter implements AccountingExportAdapter {
         await lockInvoiceForExternalSync(trx, tenantId, invoiceId);
       }
 
-      const deliveryResults = await client.createInvoices(payloads);
-      if (deliveryResults.length !== documents.length) {
+      const failedDocuments: AccountingExportDeliveryDocumentFailure[] = [];
+
+      // Xero-numbered creates have no InvoiceNumber for Xero to match a retry on,
+      // so look for an earlier attempt by Reference before creating anything.
+      // Runs under the invoice locks, so two executions cannot both pass it.
+      const skipped = await this.recoverPendingCreates(trx, tenantId, targetRealm, client, documents, failedDocuments);
+      const postDocuments = documents.filter((document) => !skipped.has(document.documentId));
+      const payloads: XeroInvoicePayload[] = postDocuments.map(
+        (document) => (document.payload as unknown as XeroDocumentPayload).invoice
+      );
+
+      const idempotencyKey = this.buildIdempotencyKey(tenantId, targetRealm, postDocuments);
+      const deliveryResults = payloads.length > 0
+        ? await client.createInvoices(payloads, { idempotencyKey })
+        : [];
+      if (deliveryResults.length !== postDocuments.length) {
         throw new AppError('XERO_DELIVERY_MISMATCH', 'Xero returned unexpected number of invoices', {
-          expected: documents.length,
+          expected: postDocuments.length,
           actual: deliveryResults.length
         });
       }
@@ -821,9 +945,10 @@ export class XeroAdapter implements AccountingExportAdapter {
       const invoiceMappingRepository = new KnexInvoiceMappingRepository(trx);
 
       const deliveredLines: { lineId: string; externalDocumentRef: string }[] = [];
+      const settledAlgaNumbers: Array<{ invoiceId: string; previousNumber: string; invoiceNumber: string }> = [];
 
-      for (let i = 0; i < documents.length; i++) {
-        const document = documents[i];
+      for (let i = 0; i < postDocuments.length; i++) {
+        const document = postDocuments[i];
         const result = deliveryResults[i];
         const payload = document.payload as unknown as XeroDocumentPayload;
         const externalRef = result.invoiceId ?? result.documentId;
@@ -852,6 +977,9 @@ export class XeroAdapter implements AccountingExportAdapter {
           }
         }
 
+        const isPending = payload.numberSource === 'pending_external';
+        const xeroNumber: string | null = result.invoiceNumber ?? rawInvoice?.InvoiceNumber ?? null;
+
         // Store invoice mapping with the authoritative delivery snapshot the
         // drift detector compares against, plus the charge line mappings used
         // for tax import. Older mappings that lack a snapshot are handled
@@ -861,19 +989,47 @@ export class XeroAdapter implements AccountingExportAdapter {
         const exportedTotal = Number.isFinite(rawTotal)
           ? rawTotal
           : fromMinorUnits(payload.invoice.amountCents, 'en-US', payload.invoice.currency ?? 'USD');
-        const metadata = {
+        // Export baseline for later inbound classification. Net amounts, line
+        // identities, account/item codes, contact and status let a later
+        // tax-only Xero edit be told apart from a material change.
+        const baselineCurrency = payload.invoice.currency ?? 'USD';
+        const lineBaseline = payload.chargeIds.map((chargeId, index) => {
+          const rawLine = xeroLines[index] ?? {};
+          return {
+            chargeId,
+            lineItemId: rawLine.LineItemID != null ? String(rawLine.LineItemID) : null,
+            netAmountCents: Number.isFinite(Number(rawLine.LineAmount))
+              ? toMinorUnits(Number(rawLine.LineAmount), 'en-US', baselineCurrency)
+              : null,
+            taxAmountCents: Number.isFinite(Number(rawLine.TaxAmount))
+              ? toMinorUnits(Number(rawLine.TaxAmount), 'en-US', baselineCurrency)
+              : null,
+            taxType: typeof rawLine.TaxType === 'string' ? rawLine.TaxType : null,
+            accountCode: typeof rawLine.AccountCode === 'string' ? rawLine.AccountCode : null,
+            itemCode: typeof rawLine.ItemCode === 'string' ? rawLine.ItemCode : null,
+          };
+        });
+
+        const metadata: Record<string, unknown> = {
           last_exported_at: new Date().toISOString(),
-          invoiceNumber: result.invoiceNumber ?? rawInvoice?.InvoiceNumber ?? null,
+          invoiceNumber: xeroNumber,
           // Plain Alga number; invoiceNumber/doc_number hold what Xero actually stores
           // (legacy exports keep their PO-suffixed number, auto-numbered ones keep AUTO-xxxx).
-          algaInvoiceNumber: payload.invoice.invoiceNumber ?? null,
-          doc_number: result.invoiceNumber ?? rawInvoice?.InvoiceNumber ?? null,
+          // A pending invoice has no Xero-bound Alga number: until settled, Alga's
+          // number is the provisional one it still carries.
+          algaInvoiceNumber: isPending ? payload.provisionalInvoiceNumber ?? null : payload.invoice.invoiceNumber ?? null,
+          doc_number: xeroNumber,
           sync_token: rawInvoice?.UpdatedDateUTC != null ? String(rawInvoice.UpdatedDateUTC) : null,
           exported_total: exportedTotal,
+          exported_status: typeof rawInvoice?.Status === 'string' ? rawInvoice.Status : null,
+          contact_id: payload.invoice.contactId ?? null,
           external_entity_type: 'Invoice',
+          line_baseline: lineBaseline,
           chargeLineMappings // Store mapping for tax import
         };
 
+        // The mapping is what stops a second Xero invoice being created, so it
+        // is written first and survives whatever the settle step does next.
         await invoiceMappingRepository.upsertInvoiceMapping({
           tenantId,
           adapterType: this.type,
@@ -883,6 +1039,60 @@ export class XeroAdapter implements AccountingExportAdapter {
           metadata
         });
 
+        if (isPending) {
+          const outcome = await this.settleXeroAssignedNumber(trx, {
+            tenantId,
+            invoiceId: document.documentId,
+            provisionalNumber: payload.provisionalInvoiceNumber ?? null,
+            xeroNumber
+          });
+
+          if (outcome.status === 'not_returned') {
+            failedDocuments.push({
+              documentId: document.documentId,
+              lineIds: document.lineIds,
+              code: 'XERO_NUMBER_NOT_RETURNED',
+              message:
+                'Xero created the invoice but did not return an invoice number. The invoice stays waiting for its number; export it again to fetch the number from Xero.',
+              metadata: { remoteDocumentCreated: true, externalInvoiceId: externalRef }
+            });
+            continue;
+          }
+          if (outcome.status === 'conflict') {
+            failedDocuments.push({
+              documentId: document.documentId,
+              lineIds: document.lineIds,
+              code: 'XERO_NUMBER_CONFLICT',
+              message:
+                `Xero numbered this invoice ${xeroNumber}, but Alga invoice ${outcome.otherInvoiceLabel} already uses ${xeroNumber}. ` +
+                'Rename one of them, then retry the export.',
+              metadata: { remoteDocumentCreated: true, externalInvoiceId: externalRef, xeroNumber }
+            });
+            continue;
+          }
+
+          if (outcome.status === 'settled') {
+            // Step 5: audit trail. algaInvoiceNumber again means "the number Alga shows".
+            await invoiceMappingRepository.upsertInvoiceMapping({
+              tenantId,
+              adapterType: this.type,
+              invoiceId: document.documentId,
+              externalInvoiceId: externalRef,
+              targetRealm,
+              metadata: {
+                ...metadata,
+                algaInvoiceNumber: xeroNumber,
+                provisionalAlgaInvoiceNumber: outcome.previousNumber
+              }
+            });
+            settledAlgaNumbers.push({
+              invoiceId: document.documentId,
+              previousNumber: outcome.previousNumber,
+              invoiceNumber: xeroNumber as string
+            });
+          }
+        }
+
         deliveredLines.push(
           ...document.lineIds.map((lineId) => ({
             lineId,
@@ -891,14 +1101,384 @@ export class XeroAdapter implements AccountingExportAdapter {
         );
       }
 
+      // Step 6: events, the deferred autopay and the held replenishment email run only once the transaction
+      // that holds the new numbers has committed.
+      for (const settled of settledAlgaNumbers) {
+        registerAfterCommit(
+          trx,
+          async () => {
+            await publishEvent({
+              eventType: 'INVOICE_NUMBER_ASSIGNED',
+              payload: {
+                tenantId,
+                occurredAt: new Date().toISOString(),
+                invoiceId: settled.invoiceId,
+                previousNumber: settled.previousNumber,
+                invoiceNumber: settled.invoiceNumber,
+                source: 'xero'
+              }
+            });
+          },
+          `INVOICE_NUMBER_ASSIGNED invoice=${settled.invoiceId}`
+        );
+        // Separate hook so a failed publish cannot skip autopay. Finalize skipped
+        // autopay for this invoice (it would have quoted the provisional number);
+        // start it now that the number is Xero's.
+        registerAfterCommit(
+          trx,
+          async () => {
+            await startInvoiceAutopay(knex, tenantId, settled.invoiceId);
+          },
+          `INVOICE_AUTOPAY_AFTER_XERO_NUMBER invoice=${settled.invoiceId}`
+        );
+        // Third independent hook, for the same reason: the held replenishment
+        // email must not depend on the event publish. The claim inside is
+        // idempotent (pending -> issued before enqueueing), so the
+        // INVOICE_NUMBER_ASSIGNED subscriber and this hook cannot both send.
+        registerAfterCommit(
+          trx,
+          async () => {
+            await issueReplenishmentAwaitingInvoiceNumber(knex, tenantId, settled.invoiceId);
+          },
+          `REPLENISHMENT_EMAIL_AFTER_XERO_NUMBER invoice=${settled.invoiceId}`
+        );
+      }
+
       return {
         deliveredLines,
+        failedDocuments: failedDocuments.length > 0 ? failedDocuments : undefined,
         metadata: {
           adapter: this.type,
-          deliveredInvoices: documents.length
+          deliveredInvoices: documents.length - failedDocuments.length,
+          ...(failedDocuments.length > 0 ? { failedInvoices: failedDocuments.length } : {})
         }
       };
     });
+  }
+
+  /**
+   * Before creating a Xero-numbered invoice, look for one a previous attempt
+   * already created (a lost response, or an Alga rollback after Xero committed).
+   * The Reference starts with the provisional Alga number, unique per tenant; the
+   * match is on that number alone (or the number then ` | PO ...`), never on the
+   * whole current Reference, so a PO edited after the lost create still matches.
+   *
+   * One GET per batch that contains pending creates; none otherwise.
+   * - exactly one live match with the same contact, not already mapped to another
+   *   Alga invoice in this Xero organisation: adopt it (the create becomes an
+   *   update by InvoiceID, carrying the existing line ids);
+   * - none: create as normal;
+   * - several, one under another contact, or one already mapped to a different
+   *   Alga invoice: fail that document and never create or update anything.
+   *   Returns the ids of documents that must not be posted.
+   *
+   * Xero docs relied on:
+   * - `where` filters on Reference with `==` and `StartsWith()`, combined with
+   *   AND/OR: https://developer.xero.com/documentation/best-practices/api-call-efficiencies/filtering
+   *   (the Invoices page lists only equality as an optimised filter for Reference:
+   *   https://developer.xero.com/documentation/api/accounting/invoices);
+   * - an ACCREC invoice created without InvoiceNumber is numbered by Xero from the
+   *   organisation's settings (same Invoices page). The docs do not say whether a
+   *   DRAFT is numbered at create, so draft-time numbering is not assumed;
+   * - the Idempotency-Key header (max 128 chars, POST/PUT/PATCH) replays the first
+   *   response for a repeated key:
+   *   https://developer.xero.com/documentation/guides/idempotent-requests/idempotency/
+   *   It is only an optimisation here; the Reference lookup covers every retry.
+   */
+  private async recoverPendingCreates(
+    trx: Knex.Transaction,
+    tenantId: string,
+    targetRealm: string,
+    client: XeroClientService,
+    documents: AccountingExportDocument[],
+    failedDocuments: AccountingExportDeliveryDocumentFailure[]
+  ): Promise<Set<string>> {
+    const skipped = new Set<string>();
+    const pendingCreates = documents.filter((document) => {
+      const payload = document.payload as unknown as XeroDocumentPayload;
+      return payload.numberSource === 'pending_external' && !payload.invoice.externalInvoiceId;
+    });
+    if (pendingCreates.length === 0) {
+      return skipped;
+    }
+
+    const provisionalNumberOf = (payload: XeroDocumentPayload): string =>
+      buildXeroInvoiceReference(payload.provisionalInvoiceNumber ?? payload.invoice.invoiceId);
+    const provisionalNumbers = pendingCreates.map((document) =>
+      provisionalNumberOf(document.payload as unknown as XeroDocumentPayload)
+    );
+
+    const startedAt = Date.now();
+    const found = await client.findInvoicesByProvisionalNumber(provisionalNumbers);
+    logger.info('[XeroAdapter] Xero reference lookup for pending-number creates', {
+      provisionalNumbers: provisionalNumbers.length,
+      matches: found.length,
+      durationMs: Date.now() - startedAt
+    });
+
+    for (const document of pendingCreates) {
+      const payload = document.payload as unknown as XeroDocumentPayload;
+      const matches = found.filter(
+        (candidate) =>
+          referenceCarriesNumber(candidate.reference, provisionalNumberOf(payload)) &&
+          !['DELETED', 'VOIDED'].includes(String(candidate.status ?? '').toUpperCase())
+      );
+
+      if (matches.length === 0) {
+        continue;
+      }
+
+      const matchContact = (matches[0].raw as Record<string, any> | undefined)?.Contact?.ContactID;
+      if (matches.length === 1 && matchContact === payload.invoice.contactId) {
+        // The invoice is Xero-side state that may already belong to another Alga
+        // invoice in this organisation (e.g. a restored copy reusing a provisional
+        // number). Adopting it would overwrite that invoice's Xero document.
+        const owner = await this.findOtherInvoiceMappedTo(
+          trx, tenantId, targetRealm, matches[0].invoiceId, payload.invoice.invoiceId
+        );
+        if (owner) {
+          skipped.add(document.documentId);
+          failedDocuments.push({
+            documentId: document.documentId,
+            lineIds: document.lineIds,
+            code: 'XERO_INVOICE_MAPPED_ELSEWHERE',
+            message:
+              `Xero invoice ${matches[0].invoiceNumber ?? matches[0].invoiceId} matches this invoice's reference, ` +
+              'but it is already linked to a different Alga invoice in this Xero organisation. ' +
+              'Nothing was sent to Xero and nothing was changed in Alga. Resolve the link, then retry the export.',
+            // The Xero invoice exists, so the batch needs a person, not a blind retry.
+            metadata: { remoteDocumentCreated: true, externalInvoiceId: matches[0].invoiceId, linkedInvoiceId: owner }
+          });
+          continue;
+        }
+        this.adoptExistingXeroInvoice(payload, matches[0]);
+        continue;
+      }
+
+      skipped.add(document.documentId);
+      failedDocuments.push({
+        documentId: document.documentId,
+        lineIds: document.lineIds,
+        code: 'XERO_DUPLICATE_REFERENCE',
+        message:
+          matches.length > 1
+            ? `Xero already has ${matches.length} invoices with the reference "${payload.invoice.reference}" (${matches
+                .map((match) => match.invoiceNumber ?? match.invoiceId)
+                .join(', ')}). Nothing was created. Remove the duplicates in Xero, then retry the export.`
+            : `Xero already has an invoice with the reference "${payload.invoice.reference}" under a different contact (${
+                matches[0].invoiceNumber ?? matches[0].invoiceId
+              }). Nothing was created. Resolve it in Xero, then retry the export.`,
+        metadata: { xeroInvoiceIds: matches.map((match) => match.invoiceId) }
+      });
+    }
+
+    return skipped;
+  }
+
+  /** The other Alga invoice (if any) whose live mapping already points at this Xero InvoiceID in this organisation. */
+  private async findOtherInvoiceMappedTo(
+    trx: Knex.Transaction,
+    tenantId: string,
+    targetRealm: string,
+    xeroInvoiceId: string,
+    algaInvoiceId: string
+  ): Promise<string | null> {
+    const aliases = await resolveXeroRealmAliases(tenantId, targetRealm);
+    const realms = aliases.length > 0 ? aliases : [targetRealm];
+    const row = await tenantDb(trx, tenantId).table<MappingRowRaw>('tenant_external_entity_mappings')
+      .select('alga_entity_id')
+      .where('integration_type', this.type)
+      .where('alga_entity_type', 'invoice')
+      .where('external_entity_id', xeroInvoiceId)
+      .whereIn('external_realm_id', realms)
+      .whereNot('alga_entity_id', algaInvoiceId)
+      .whereNull('deleted_at')
+      .first();
+    return row ? String(row.alga_entity_id) : null;
+  }
+
+  private adoptExistingXeroInvoice(payload: XeroDocumentPayload, existing: XeroInvoiceDetails): void {
+    payload.invoice.externalInvoiceId = existing.invoiceId;
+    // Thread the existing line ids (positionally, as the delivery mapping does) so
+    // the update replaces lines instead of appending duplicates.
+    if (existing.lineItems.length === payload.invoice.lines.length) {
+      payload.invoice.lines.forEach((line, index) => {
+        if (!line.externalLineItemId && existing.lineItems[index]?.lineItemId) {
+          line.externalLineItemId = existing.lineItems[index].lineItemId;
+        }
+      });
+    }
+    logger.info('[XeroAdapter] adopted existing Xero invoice for pending-number create', {
+      invoiceId: payload.invoice.invoiceId,
+      externalInvoiceId: existing.invoiceId
+    });
+  }
+
+  /**
+   * Optional Idempotency-Key for the create POST. Derived from the tenant, the
+   * organisation, the pending creates and their updated_at (so the key changes
+   * when an invoice is edited between attempts) plus a digest of the exact
+   * payloads (so one key never meets two different bodies). Correctness does not
+   * depend on it: the Reference lookup covers every retry.
+   */
+  private buildIdempotencyKey(
+    tenantId: string,
+    targetRealm: string,
+    documents: AccountingExportDocument[]
+  ): string | undefined {
+    const pending = documents
+      .map((document) => ({ document, payload: document.payload as unknown as XeroDocumentPayload }))
+      .filter(({ payload }) => payload.numberSource === 'pending_external' && !payload.invoice.externalInvoiceId);
+    if (pending.length === 0) {
+      return undefined;
+    }
+    const identity = pending
+      .map(({ document, payload }) => `${document.documentId}@${payload.invoiceUpdatedAt ?? ''}`)
+      .sort()
+      .join(',');
+    const bodies = createHash('sha256')
+      .update(JSON.stringify(documents.map((document) => (document.payload as unknown as XeroDocumentPayload).invoice)))
+      .digest('hex');
+    // 64 hex chars: inside Xero's 128-character key limit.
+    return createHash('sha256').update(`${tenantId}|${targetRealm}|${identity}|${bodies}`).digest('hex');
+  }
+
+  /**
+   * The settle step for a `pending_external` invoice, run on every delivery
+   * (create or update) so retries converge. Inside a savepoint, writes Xero's
+   * number onto the invoice and renames the unissued working PDF. A unique
+   * violation rolls back only the savepoint: the mapping written before it, and
+   * the rest of the batch, survive.
+   */
+  private async settleXeroAssignedNumber(
+    trx: Knex.Transaction,
+    params: { tenantId: string; invoiceId: string; provisionalNumber: string | null; xeroNumber: string | null }
+  ): Promise<
+    | { status: 'settled'; previousNumber: string }
+    | { status: 'already_settled' }
+    | { status: 'not_returned' }
+    | { status: 'conflict'; otherInvoiceLabel: string }
+  > {
+    const { tenantId, invoiceId, xeroNumber } = params;
+    if (!xeroNumber || !xeroNumber.trim()) {
+      return { status: 'not_returned' };
+    }
+
+    try {
+      return await trx.transaction(async (savepoint) => {
+        const current = await tenantDb(savepoint, tenantId).table<DbInvoice>('invoices')
+          .where({ invoice_id: invoiceId })
+          .select('invoice_number', 'invoice_number_source')
+          .first();
+        const previousNumber = current?.invoice_number ?? params.provisionalNumber ?? '';
+
+        const updated = await tenantDb(savepoint, tenantId).table('invoices')
+          .where({ invoice_id: invoiceId, invoice_number_source: 'pending_external' })
+          .update({
+            invoice_number: xeroNumber,
+            invoice_number_source: 'external',
+            updated_at: savepoint.fn.now()
+          });
+        if (!updated) {
+          // Settled by an earlier delivery (or no longer pending): nothing to do.
+          return { status: 'already_settled' as const };
+        }
+
+        await this.renameWorkingInvoicePdf(savepoint, tenantId, invoiceId, previousNumber, xeroNumber);
+        return { status: 'settled' as const, previousNumber };
+      });
+    } catch (error: any) {
+      if (error?.code === '23505') {
+        const other = await tenantDb(trx, tenantId).table<DbInvoice & { client_name?: string | null }>('invoices')
+          .where({ invoice_number: xeroNumber })
+          .whereNot({ invoice_id: invoiceId })
+          .select('invoice_id', 'client_id')
+          .first();
+        const client = other?.client_id
+          ? await tenantDb(trx, tenantId).table<{ client_id: string; client_name?: string | null }>('clients')
+              .where({ client_id: other.client_id })
+              .select('client_name')
+              .first()
+          : null;
+        logger.warn('[XeroAdapter] Xero-assigned invoice number collides with an Alga invoice', {
+          tenantId,
+          invoiceId,
+          xeroNumber
+        });
+        return {
+          status: 'conflict',
+          otherInvoiceLabel: client?.client_name ? `${xeroNumber} (${client.client_name})` : String(xeroNumber)
+        };
+      }
+      throw error;
+    }
+  }
+
+  /**
+   * Rename the unissued working PDF (Invoice_<provisional>.pdf ->
+   * Invoice_<xeroNumber>.pdf), found like pdfGenerationService.findStoredPdf with
+   * clientVisible=false. Without it the next render would file a second document
+   * under the new name. No issued copy can exist: client issuance is blocked
+   * while the number is pending.
+   */
+  private async renameWorkingInvoicePdf(
+    savepoint: Knex.Transaction,
+    tenantId: string,
+    invoiceId: string,
+    previousNumber: string,
+    newNumber: string
+  ): Promise<void> {
+    if (!previousNumber || previousNumber === newNumber) {
+      return;
+    }
+    const db = tenantDb(savepoint, tenantId);
+    const query = db.table('document_associations as da')
+      .where({ 'da.entity_id': invoiceId, 'da.entity_type': 'invoice' })
+      .andWhere('d.document_name', `Invoice_${previousNumber}.pdf`)
+      .andWhere('d.is_client_visible', false)
+      .select('d.document_id');
+    db.tenantJoin(query, 'documents as d', 'da.document_id', 'd.document_id');
+    const documentIds = (await query).map((row: { document_id: string }) => row.document_id);
+    if (documentIds.length === 0) {
+      return;
+    }
+    await db.table('documents')
+      .whereIn('document_id', documentIds)
+      .update({ document_name: `Invoice_${newNumber}.pdf`, updated_at: savepoint.fn.now() });
+  }
+
+  /**
+   * For a not-yet-finalized invoice with delegated tax that is `alga`-numbered
+   * and not yet in Xero: ask finalize's resolver what the number source will be
+   * and, when it is `pending_external`, record it on the draft so this export
+   * (and finalize afterwards, which keeps a resolved source) agree. A finalized
+   * invoice already has its source from finalize.
+   */
+  private async resolveDraftNumberSource(
+    knex: Knex,
+    tenantId: string,
+    invoice: DbInvoice
+  ): Promise<DbInvoice> {
+    const source = invoice.invoice_number_source ?? 'alga';
+    if (invoice.finalized_at || invoice.tax_source !== 'pending_external' || source === 'external') {
+      return invoice;
+    }
+    // Called only for an invoice with no Xero mapping, so a stored pending mark
+    // is a leftover of an earlier attempt that never reached Xero: decide again.
+    const resolved = await resolveInitialInvoiceNumberSource(
+      knex,
+      tenantId,
+      invoice,
+      classifyInvoiceCreditHandling({ ...invoice, total_amount: Number(invoice.total_amount ?? 0) })
+    );
+    if (resolved === source || (resolved === 'external')) {
+      return invoice;
+    }
+    const updated = await tenantDb(knex, tenantId).table('invoices')
+      .where({ invoice_id: invoice.invoice_id, invoice_number_source: source })
+      .whereNull('finalized_at')
+      .update({ invoice_number_source: resolved, updated_at: knex.fn.now() });
+    return updated ? { ...invoice, invoice_number_source: resolved } : invoice;
   }
 
   private async loadInvoices(
@@ -919,7 +1499,14 @@ export class XeroAdapter implements AccountingExportAdapter {
         'invoice_date',
         'due_date',
         'client_id',
-        'currency_code'
+        'currency_code',
+        'invoice_number_source',
+        'finalized_at',
+        'tax_source',
+        'invoice_type',
+        'is_prepayment',
+        'total_amount',
+        'updated_at'
       )
       .whereIn('invoice_id', invoiceIds);
 
@@ -954,6 +1541,8 @@ export class XeroAdapter implements AccountingExportAdapter {
         'tax_region',
         'is_discount',
         'is_taxable',
+        'tax_treatment',
+        'external_tax_code',
         'adjustment_source_kind',
         'applies_to_item_id',
         'applies_to_service_id',
@@ -989,7 +1578,7 @@ export class XeroAdapter implements AccountingExportAdapter {
     }
 
     const clients = await tenantDb(knex, tenantId).table<DbClient>('clients')
-      .select('client_id', 'client_name', 'billing_email')
+      .select('client_id', 'client_name', 'billing_email', 'region_code')
       .whereIn('client_id', Array.from(clientIds));
 
     // The contact's email is the address the client's invoices are emailed to
@@ -1601,7 +2190,9 @@ function defaultLineAmountType(lines: XeroInvoiceLinePayload[]): LineAmountType 
   // Xero knows which rate to apply. Those TaxType codes are only valid on
   // Exclusive/Inclusive invoices — on a NoTax invoice Xero overrides TaxType to
   // NONE and charges no tax, which silently breaks writeback.
-  if (lines.some((line) => Boolean(line.taxType))) {
+  // NONE is an explicit exemption, not a rate to apply. Only a real tax type
+  // requires the Exclusive/Inclusive invoice mode.
+  if (lines.some((line) => Boolean(line.taxType) && line.taxType !== 'NONE')) {
     return 'Exclusive';
   }
   return 'NoTax';

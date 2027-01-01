@@ -1,5 +1,6 @@
 import { Readable } from 'node:stream';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { csvFormatHeader } from '@/lib/migrations/csvFormatHeader';
 import { MAX_PRICE_BOOK_UPLOAD_BYTES } from '@/lib/migrations/priceBookUploadLimits';
 
 const mocks = vi.hoisted(() => ({
@@ -26,7 +27,8 @@ vi.mock('@alga-psa/storage/StorageService', () => ({ StorageService: {} }));
 vi.mock('@alga-psa/inventory/lib/tenantCurrency', () => ({ resolveConfiguredTenantCurrency: vi.fn() }));
 vi.mock('@/lib/migrations/MigrationStager', () => ({ MigrationStager: {} }));
 vi.mock('@alga-psa/migration-connectors/csv', () => ({
-  inspectSpreadsheet: mocks.inspect, inferPriceBookMapping: mocks.infer, convertPriceBookSpreadsheet: vi.fn(),
+  inspectSpreadsheet: mocks.inspect, inferPriceBookMapping: mocks.infer, convertPriceBookSpreadsheet: vi.fn(), streamSpreadsheet: vi.fn(),
+  decimalCommaMatters: vi.fn(),
 }));
 
 import { POST as inspect } from '@/app/api/migrations/price-books/inspect/route';
@@ -79,6 +81,14 @@ describe('price-book web request upload bounds', () => {
     const response = await upload(request(MAX_PRICE_BOOK_UPLOAD_BYTES, MAX_PRICE_BOOK_UPLOAD_BYTES, 'csv'));
     expect(await response.json()).toEqual({ error: 'AMP_SPREADSHEET_NO_RECOGNIZED_HEADERS' });
     expect(mocks.infer).toHaveBeenCalledOnce();
+  });
+
+  it('reads the upload the way the user said in the mapping step', async () => {
+    const chosen = { delimiter: '\t', decimalMark: 'comma' } as const;
+    const sent = request(4, 4, 'csv');
+    for (const [name, value] of Object.entries(csvFormatHeader(chosen))) sent.headers.set(name, value);
+    await upload(sent);
+    expect(mocks.infer).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ format: chosen }));
   });
 
   it.each(['csv', 'xlsx'])('bounds inspection of %s by actual bytes before parsing', async (extension) => {

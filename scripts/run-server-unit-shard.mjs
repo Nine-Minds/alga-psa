@@ -8,10 +8,11 @@ import { normalizeTestFile } from './lib/test-execution-evidence.mjs';
 import { collectedTestsFromJournal } from './lib/vitest-progress-reporter.mjs';
 import { partitionTestFiles } from './lib/test-sharding.mjs';
 import { readServerUnitDurations } from './lib/server-unit-durations.mjs';
+import { readServerUnitPlan, requiredFiles } from './lib/server-unit-plan.mjs';
 import { testRevision } from './lib/test-revision.mjs';
 import { captureServerUnitSource, verifyServerUnitExecution } from './verify-server-unit-execution.mjs';
 
-// One partition of the full server unit suite with coverage. Every shard
+// One partition of the planned server unit suite with coverage. Every shard
 // collects the complete inventory, takes its partition (the same partitioning
 // the enterprise unit shards use), proves the shard config selects exactly
 // that partition, then runs it with a fresh forked process per file; the
@@ -61,7 +62,9 @@ export function runServerUnitShard({ root, index, total, workers, env = process.
     before = captureServerUnitSource(root);
     phase = 'File collection';
     if (vitest(['list', ...serverUnitSelection, '--filesOnly', `--json=${paths.collectedAll}`]).status !== 0) throw new Error('Collection failed');
-    const allFiles = normalized(JSON.parse(readFileSync(paths.collectedAll, 'utf8')));
+    const inventory = normalized(JSON.parse(readFileSync(paths.collectedAll, 'utf8')));
+    const selection = readServerUnitPlan(root, before.revision, env.SERVER_UNIT_PLAN_SHA);
+    const allFiles = requiredFiles(selection, inventory);
     if (!allFiles.length) throw new Error('Server unit suite collected no files');
     phase = 'Partition';
     // Balanced by the committed main-run durations; the merge job reads the
@@ -103,7 +106,7 @@ export function runServerUnitShard({ root, index, total, workers, env = process.
     try { after = testRevision(root); } catch (error) { sourceError = error.message; }
     evidence = verifyServerUnitExecution({ root, revision: before.revision, candidateRevision: env.GITHUB_SHA,
       outcome: result.status === 0 ? 'success' : 'failure', sourceAfter: after, sourceError, sourceDirty: after?.dirty,
-      reportPath: paths.results, shard: { index, total, allFiles }, extraFailures: flaky.failures });
+      reportPath: paths.results, selection, shard: { index, total, allFiles }, extraFailures: flaky.failures });
   } catch (error) {
     evidence = fail(error.message);
     writeFileSync(paths.evidence, JSON.stringify(evidence, null, 2) + '\n');

@@ -20,7 +20,7 @@ vi.mock('@alga-psa/user-composition/actions', () => ({
 }));
 
 const translations: Record<string, string> = {
-  'conversation.unknownUser': 'Unknown User',
+  'conversation.unknownUser': 'Unknown user',
 };
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
@@ -83,7 +83,7 @@ function renderComment(comment: IComment) {
 }
 
 describe('CommentItem unresolved-author avatar', () => {
-  it('seeds the avatar with the inbound sender name instead of Unknown User', () => {
+  it('seeds the avatar with the inbound sender name instead of Unknown user', () => {
     renderComment(
       buildComment({
         metadata: {
@@ -109,10 +109,10 @@ describe('CommentItem unresolved-author avatar', () => {
     expect(screen.getByText('AD')).toBeInTheDocument();
   });
 
-  it('keeps the Unknown User avatar when no identity is available', () => {
+  it('keeps the Unknown user avatar when no identity is available', () => {
     renderComment(buildComment({ is_system_generated: false }));
 
     expect(screen.getByText('UU')).toBeInTheDocument();
-    expect(screen.getByText('Unknown User')).toBeInTheDocument();
+    expect(screen.getByText('Unknown user')).toBeInTheDocument();
   });
 });

@@ -33,6 +33,11 @@ const immutable = (reason: string) => ({ kind: 'immutable', reason }) as const;
 
 export const INVOICE_FIELD_POLICY = {
   // --- billing terms: writable on both surfaces ---
+  payment_term_id: { create: writable, update: writable },
+  payment_term_name: { create: derived('payment terms'), update: owned('payment terms') },
+  payment_term_rule: { create: derived('payment terms'), update: owned('payment terms') },
+  payment_term_source: { create: derived('payment terms'), update: owned('payment terms') },
+  due_date_overridden: { create: derived('due date'), update: writable },
   payment_method: { create: writable, update: writable },
   billing_profile_id: { create: writable, update: writable },
   due_date: { create: writable, update: writable },

@@ -11,6 +11,7 @@ import {
   isActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
 import { useTranslation } from 'react-i18next';
+import { invalidateReferenceList } from '@alga-psa/ui/lib/referenceData';
 
 interface ProjectActiveToggleProps {
   projectId: string;
@@ -32,14 +33,15 @@ export default function ProjectActiveToggle({ projectId, initialIsInactive }: Pr
         handleError(getErrorMessage(updatedProject));
         return;
       }
+      invalidateReferenceList('projectsWithPhases');
       setIsInactive(updatedProject.is_inactive);
     } catch (error) {
-      handleError(error, t('projectEdit.updateError', 'Failed to update project status'));
+      handleError(error, t('projectEdit.updateError', 'Failed to update project'));
     }
   };
 
   return (
-    <div className="flex items-center space-x-2">
+    <div className="flex items-center space-x-toolbar">
       <Badge variant={isInactive ? 'default-muted' : 'success'}>
         {isInactive ? t('status.inactive', 'Inactive') : t('status.active', 'Active')}
       </Badge>

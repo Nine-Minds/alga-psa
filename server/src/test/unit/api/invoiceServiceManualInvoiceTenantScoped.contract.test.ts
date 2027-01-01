@@ -16,13 +16,12 @@ function sectionBetween(startMarker: string, endMarker: string): string {
 }
 
 describe('invoice service manual invoice tenant-scoped query contract', () => {
-  it('uses structural tenant scoping for manual invoice post-create reloads', () => {
+  it('uses structural tenant scoping for manual invoice insert and post-create hydration', () => {
     const manualSection = sectionBetween('async generateManualInvoice', 'async generatePDF');
 
     expect(manualSection).toContain('tenantDb(');
-    expect(manualSection).toContain(".table('invoices')");
-    expect(manualSection).toContain(".table('invoice_charges')");
     expect(manualSection).toContain("await tenantDb(trx, tenant).table('invoices').insert({");
+    expect(manualSection).toContain('InvoiceModel.getFullInvoiceById(trx, tenant, invoiceId)');
 
     expect(manualSection).not.toMatch(/trx\('invoices'\)\s*\.(?:where|first)/);
     expect(manualSection).not.toMatch(/trx\('invoice_charges'\)\s*\.(?:where|orderBy)/);

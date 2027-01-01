@@ -18,6 +18,8 @@ const h = vi.hoisted(() => ({
   data: {} as Record<string, Record<string, Record<string, any>[]>>,
   tablesRead: [] as Array<{ tenant: string; table: string }>,
   authorizeRecord: vi.fn(),
+  /** What the seat lookup answers: null for MSP staff, a list (possibly empty) for a seat technician. */
+  seatAudience: null as string[] | null,
 }));
 
 vi.mock('@alga-psa/auth', () => ({
@@ -32,6 +34,9 @@ vi.mock('../lib/ticketRecordAuthorization', () => ({
   authorizeTicketRecordAccess: (...args: any[]) => h.authorizeRecord(...args),
 }));
 vi.mock('@alga-psa/core', () => ({ workedMinutes: vi.fn() }));
+vi.mock('@alga-psa/shared/lib/humanWork/seatAssigneeAudience', () => ({
+  resolveSeatAssigneeAudience: vi.fn(async () => h.seatAudience),
+}));
 
 function scopedBuilder(tenant: string, tableExpression: string) {
   const table = tableExpression.split(' ')[0];
@@ -44,6 +49,11 @@ function scopedBuilder(tenant: string, tableExpression: string) {
         const key = column.split('.').pop() as string;
         rows = rows.filter((row) => row[key] === expected);
       }
+      return builder;
+    },
+    whereNot: (column: string, value: unknown) => {
+      const key = column.split('.').pop() as string;
+      rows = rows.filter((row) => row[key] !== value);
       return builder;
     },
     orderBy: () => builder,
@@ -120,10 +130,14 @@ describe('getTicketSlaDeadlineExplanation access', () => {
     h.currentUser = { user_id: 'user-a', user_type: 'internal', tenant: 'tenant-a' };
     h.canReadTicket = true;
     h.recordAllowed = true;
+    h.seatAudience = null;
     h.data = {};
     h.tablesRead = [];
     h.authorizeRecord.mockReset();
-    h.authorizeRecord.mockImplementation(async () => {
+    h.authorizeRecord.mockImplementation(async ({ tenant, ticketId }) => {
+      if (!h.data[tenant]?.tickets?.some((row) => row.ticket_id === ticketId)) {
+        throw new Error('Ticket not found');
+      }
       if (!h.recordAllowed) throw new Error('Permission denied: Cannot access ticket');
       return {};
     });
@@ -138,7 +152,7 @@ describe('getTicketSlaDeadlineExplanation access', () => {
     expect(result.phases.response.inputs?.policyName).toBe('Gold');
     expect(result.events).toHaveLength(1);
     expect(result.currentPolicy).toEqual({ policyId: 'tenant-a-policy', policyName: 'Gold' });
-    expect(h.authorizeRecord).toHaveBeenCalledWith(
+    expect(h.authorizeRecord).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({ tenant: 'tenant-a', ticketId: 'ticket-a', action: 'read' }),
     );
     // Every table was read through the session tenant's scope.
@@ -153,11 +167,14 @@ describe('getTicketSlaDeadlineExplanation access', () => {
     const result = await getTicketSlaDeadlineExplanation('ticket-b');
 
     expect(isExplanation(result)).toBe(false);
-    expect(JSON.stringify(result)).toMatch(/not found/i);
+    expect(result).toEqual({ permissionError: 'Permission denied: Cannot access ticket' });
     expect(JSON.stringify(result)).not.toContain('Foreign secret policy');
     expect(h.tablesRead.some((read) => read.tenant !== 'tenant-a')).toBe(false);
     expect(h.tablesRead.some((read) => read.table === 'sla_audit_log')).toBe(false);
-    expect(h.authorizeRecord).not.toHaveBeenCalled();
+    expect(h.authorizeRecord).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ tenant: 'tenant-a', ticketId: 'ticket-b', action: 'read' }),
+    );
+    expect(h.tablesRead).toEqual([]);
   });
 
   it('rejects a user without ticket:read before any SLA evidence is read', async () => {
@@ -188,5 +205,59 @@ describe('getTicketSlaDeadlineExplanation access', () => {
     expect(JSON.stringify(result)).toMatch(/internal-only/i);
     expect(h.tablesRead).toEqual([]);
     expect(h.authorizeRecord).not.toHaveBeenCalled();
+  });
+
+  describe('SLA corrections', () => {
+    const REASON = 'Customer confirmed the fix on the phone before the deadline';
+    const AUTHOR = 'Morgan Manager';
+
+    beforeEach(() => {
+      h.data['tenant-a'].sla_audit_log.push({
+        tenant: 'tenant-a',
+        log_id: 'tenant-a-log-correction',
+        ticket_id: 'ticket-a',
+        event_type: 'sla_corrected',
+        created_at: '2026-11-03T09:00:00.000Z',
+        triggered_by: 'manager-1',
+        triggered_by_name: AUTHOR,
+        event_data: {
+          phase: 'resolution',
+          reason: REASON,
+          prior: { met: false },
+          corrected: { met: true },
+        },
+      });
+    });
+
+    it('gives MSP staff who may read the ticket the reason and the author of a correction', async () => {
+      const result = await getTicketSlaDeadlineExplanation('ticket-a');
+
+      if (!isExplanation(result)) throw new Error(`Expected an explanation, got ${JSON.stringify(result)}`);
+      const correction = result.events.find((event) => event.type === 'sla_corrected');
+      expect(correction).toMatchObject({
+        actorId: 'manager-1',
+        actorName: AUTHOR,
+        detail: { reason: REASON },
+      });
+    });
+
+    it.each([
+      ['a co-managed technician', ['seat-user']],
+      ['a co-managed technician whose seat is not live', []],
+    ])('gives %s neither the reason nor the author of a correction', async (_label, audience) => {
+      h.seatAudience = audience;
+
+      const result = await getTicketSlaDeadlineExplanation('ticket-a');
+
+      if (!isExplanation(result)) throw new Error(`Expected an explanation, got ${JSON.stringify(result)}`);
+      expect(result.events.map((event) => event.type)).toEqual(['sla_started']);
+      const payload = JSON.stringify(result);
+      expect(payload).not.toContain(REASON);
+      expect(payload).not.toContain(AUTHOR);
+      expect(payload).not.toContain('manager-1');
+      expect(payload).not.toContain('sla_corrected');
+      // The clocks are still explained from the remaining events.
+      expect(result.phases.response.inputs?.policyName).toBe('Gold');
+    });
   });
 });

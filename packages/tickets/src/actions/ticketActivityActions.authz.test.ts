@@ -10,6 +10,7 @@ const hasPermissionMock = vi.fn();
 const authorizeMock = vi.fn();
 const buildTimelineMock = vi.fn();
 const readActivityMock = vi.fn();
+const seatAudienceMock = vi.fn();
 const canSearchTicketOriginsMock = vi.fn();
 
 vi.mock('@alga-psa/authorization/ticketSearchAuthorization', () => ({
@@ -29,6 +30,9 @@ vi.mock('@alga-psa/db', () => ({
 }));
 vi.mock('../lib/ticketRecordAuthorization', () => ({
   authorizeTicketRecordAccessConcealed: (...args: any[]) => authorizeMock(...args),
+}));
+vi.mock('@alga-psa/shared/lib/humanWork/seatAssigneeAudience', () => ({
+  resolveSeatAssigneeAudience: (...args: any[]) => seatAudienceMock(...args),
 }));
 vi.mock('@alga-psa/shared/lib/ticketActivity', () => ({
   buildUnifiedTicketTimeline: (...args: any[]) => buildTimelineMock(...args),
@@ -118,5 +122,80 @@ describe.each(actions)('%s record-level authorization', (_name, run) => {
     expect(await run('t1')).toMatchObject({ permissionError: expect.stringMatching(/Permission denied/) });
     expect(authorizeMock).not.toHaveBeenCalled();
     builders().forEach((b) => expect(b).not.toHaveBeenCalled());
+  });
+});
+
+describe('getTicketTimelineEntries SLA events', () => {
+  beforeEach(() => {
+    currentUser = { user_id: 'u1', user_type: 'internal' };
+    hasPermissionMock.mockReset().mockResolvedValue(true);
+    authorizeMock.mockReset().mockImplementation(async (i: any) => ({ ticket_id: i.ticketId }));
+    buildTimelineMock.mockReset().mockResolvedValue([]);
+    seatAudienceMock.mockReset().mockResolvedValue(null);
+  });
+
+  const builderOptions = () => buildTimelineMock.mock.calls[0][3];
+
+  it('includes SLA alerts, outcomes and corrections for MSP staff when asked', async () => {
+    await (getTicketTimelineEntries as any)('t1', { includeSlaEvents: true });
+    expect(builderOptions()).toMatchObject({ includeSlaEvents: true });
+  });
+
+  it('withholds them from a seat technician, whose own client is the subject of the SLA', async () => {
+    seatAudienceMock.mockResolvedValue(['u1']);
+    await (getTicketTimelineEntries as any)('t1', { includeSlaEvents: true });
+    expect(builderOptions().includeSlaEvents).toBeUndefined();
+
+    // A seat technician whose seat is not live is still a seat subject.
+    buildTimelineMock.mockClear();
+    seatAudienceMock.mockResolvedValue([]);
+    await (getTicketTimelineEntries as any)('t1', { includeSlaEvents: true });
+    expect(builderOptions().includeSlaEvents).toBeUndefined();
+  });
+
+  it('does not ask who the reader is, or read SLA events, unless they are requested', async () => {
+    await (getTicketTimelineEntries as any)('t1');
+    expect(seatAudienceMock).not.toHaveBeenCalled();
+    expect(builderOptions().includeSlaEvents).toBeUndefined();
+  });
+
+  describe('correction reason and author', () => {
+    const REASON = 'Customer confirmed the fix on the phone before the deadline';
+    const AUTHOR = 'Morgan Manager';
+    const comment = { entryType: 'comment', id: 'c1' };
+    const correction = {
+      entryType: 'sla',
+      id: 's1',
+      slaEvent: {
+        kind: 'correction',
+        correction: { reason: REASON, actorUserId: 'manager-1', actorName: AUTHOR },
+      },
+    };
+
+    beforeEach(() => {
+      // The reader returns SLA entries only when the action asks for them.
+      buildTimelineMock.mockImplementation(async (_trx: unknown, _tenant: unknown, _ticketId: unknown, options: any) =>
+        options.includeSlaEvents ? [comment, correction] : [comment]);
+    });
+
+    it('reach MSP staff who may read the ticket', async () => {
+      const entries = await (getTicketTimelineEntries as any)('t1', { includeSlaEvents: true });
+      expect(entries).toEqual([comment, correction]);
+      expect(JSON.stringify(entries)).toContain(REASON);
+      expect(JSON.stringify(entries)).toContain(AUTHOR);
+    });
+
+    it.each([
+      ['a co-managed technician', ['u1']],
+      ['a co-managed technician whose seat is not live', []],
+    ])('do not reach %s', async (_label, audience) => {
+      seatAudienceMock.mockResolvedValue(audience);
+      const entries = await (getTicketTimelineEntries as any)('t1', { includeSlaEvents: true });
+      expect(entries).toEqual([comment]);
+      const payload = JSON.stringify(entries);
+      expect(payload).not.toContain(REASON);
+      expect(payload).not.toContain(AUTHOR);
+      expect(payload).not.toContain('manager-1');
+    });
   });
 });

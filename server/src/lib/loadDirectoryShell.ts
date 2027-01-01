@@ -6,10 +6,12 @@ import { getCurrentUser, getThemePreferenceAction, getUserAvatarUrlAction, getUs
 import {
   billingNavigationSections,
   collectRequiredPermissionKeys,
+  isInternalAdmin,
   menuItems as legacyMenuItems,
   navigationSections as originalSections,
 } from '@/config/menuConfig';
 import { resolveCurrentUserGrants } from '@/lib/auth/currentUserGrants';
+import { MSP_SUBMIT_PERMISSION_KEYS } from '@/lib/service-requests/mspSubmitPermissions';
 import { KEYBOARD_SHORTCUTS_PREFERENCE_KEY, migrateShortcutPreferences } from '@alga-psa/ui/keyboard-shortcuts';
 import { DATA_TABLE_PAGE_SIZES_PREFERENCE_KEY, type DataTablePageSizes } from '@alga-psa/ui/components/DataTablePreferences';
 import { isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
@@ -27,7 +29,7 @@ import { getNotificationsAction } from '@alga-psa/notifications/actions/internal
 
 const SIDEBAR_PERMISSION_KEYS = collectRequiredPermissionKeys(
   [...originalSections, { title: '', items: legacyMenuItems }, ...billingNavigationSections],
-  ['workflow:admin', 'co_management:read'],
+  ['workflow:admin', 'co_management:read', ...MSP_SUBMIT_PERMISSION_KEYS],
 );
 
 // LEVERAGE: pattern shell-seed-once — licenseStatus, userAvatar, callLinkState, themePreference, inbox and stopwatch are each a shell promise a client consumer reads once, falling back to its own fetch; a seeded-read hook/registry would replace the per-consumer ref+fallback
@@ -40,6 +42,7 @@ export function loadDirectoryShell(userId: string, tenant: string, selfHost: Pro
   const identity = getCurrentUser().then((user) => user && ({
       user_id: user.user_id,
       user_type: user.user_type,
+      isAdmin: isInternalAdmin(user),
       tenant: user.tenant,
       contact_id: user.contact_id,
       email: user.email,

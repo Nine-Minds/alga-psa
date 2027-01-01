@@ -22,7 +22,7 @@ vi.mock('@alga-psa/core/logger', () => ({
 
 vi.mock('@alga-psa/db', () => ({
   createTenantKnex: vi.fn(async () => ({
-    knex: vi.fn((table: string) => makeQueryBuilder(table)),
+    knex: Object.assign(vi.fn((table: string) => makeQueryBuilder(table)), { raw: (sql: string) => sql }),
   })),
   tenantDb: (conn: any, tenant: string) => ({
     table: (t: string) => conn(t).where({ tenant }),
@@ -53,6 +53,7 @@ function makeQueryBuilder(table: string) {
       return builder;
     }),
     whereNotNull: vi.fn(() => builder),
+    whereRaw: vi.fn(() => builder),
     orderBy: vi.fn(() => builder),
     first: vi.fn(async () => {
       if (table === 'comments') {

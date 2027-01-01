@@ -26,6 +26,7 @@ const stubModule = (overrides: Record<string, unknown> = {}) =>
 vi.mock('next/navigation', () => ({ useParams: () => ({ definitionId: 'definition-1' }), usePathname: () => '/', useSearchParams: () => new URLSearchParams(), useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }));
 vi.mock('@alga-psa/ui', () => ({ useDrawer: () => ({ openDrawer: vi.fn(), replaceDrawer: vi.fn(), closeDrawer: vi.fn() }) }));
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useOptionalI18n: () => undefined,
   useTranslation: () => ({ t: (key: string, options?: any) => lookup(key) ?? options?.defaultValue ?? key }),
   useFormatters: () => ({ formatDate: (value: unknown) => String(value) }),
 }));

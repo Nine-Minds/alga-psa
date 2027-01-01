@@ -22,10 +22,21 @@ const actions = vi.hoisted(() => ({
   publish: vi.fn().mockResolvedValue({}),
 }));
 
+// S41: the builder and the mapping editor read `asset-checkout`; these specs run with it off (the default).
+const mockAssetCheckoutFlag = vi.hoisted(() => ({ enabled: false }));
+vi.mock('@alga-psa/ui/hooks/useFeatureFlag', () => ({
+  useFeatureFlag: () => ({ enabled: mockAssetCheckoutFlag.enabled, loading: false, error: null, resolved: true }),
+}));
+
 vi.mock('@alga-psa/surveys/actions/surveyFormActions', () => ({
   replaceSurveyFormSchemaAction: actions.replaceSchema,
   validateSurveyFormForPublishAction: actions.validateForPublish,
   publishSurveyFormAction: actions.publish,
+}));
+
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), back: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
 }));
 
 vi.mock('next/link', () => ({

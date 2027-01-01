@@ -1,8 +1,8 @@
 {
   "catalog": {
-    "title": "⟦Şḗřṽīƈḗ Řḗʠŭḗşŧş⟧",
+    "title": "⟦Şḗřṽīƈḗ řḗʠŭḗşŧş⟧",
     "description": "⟦Şŭƀḿīŧ ȧ şŧřŭƈŧŭřḗḓ řḗʠŭḗşŧ ȧƞḓ ẇḗ'ŀŀ ŧȧķḗ ƈȧřḗ ȯƒ ŧħḗ řḗşŧ.⟧",
-    "myRequests": "⟦Ḿẏ Řḗʠŭḗşŧş⟧",
+    "myRequests": "⟦Ḿẏ řḗʠŭḗşŧş⟧",
     "empty": "⟦Ƞȯ řḗʠŭḗşŧ şḗřṽīƈḗş ȧřḗ ƈŭřřḗƞŧŀẏ ȧṽȧīŀȧƀŀḗ.⟧",
     "fallbackCategory": "⟦Şḗřṽīƈḗ⟧",
     "noDescription": "⟦Ƞȯ ḓḗşƈřīƥŧīȯƞ ƥřȯṽīḓḗḓ⟧",
@@ -11,12 +11,12 @@
   "detail": {
     "submitted": "⟦Řḗʠŭḗşŧ şŭƀḿīŧŧḗḓ⟧",
     "unableToSubmit": "⟦Ŭƞȧƀŀḗ ŧȯ şŭƀḿīŧ řḗʠŭḗşŧ⟧",
-    "formTitle": "⟦Řḗʠŭḗşŧ Ƒȯřḿ⟧",
+    "formTitle": "⟦Řḗʠŭḗşŧ ƒȯřḿ⟧",
     "noFields": "⟦Ƞȯ ƒīḗŀḓş ƈȯƞƒīɠŭřḗḓ.⟧",
     "selectOption": "⟦Şḗŀḗƈŧ ȧƞ ȯƥŧīȯƞ⟧",
     "datePlaceholder": "⟦Şḗŀḗƈŧ ḓȧŧḗ⟧",
     "optionLabel": "⟦Ȯƥŧīȯƞ {{index}}⟧",
-    "submit": "⟦Şŭƀḿīŧ Řḗʠŭḗşŧ⟧",
+    "submit": "⟦Şŭƀḿīŧ řḗʠŭḗşŧ⟧",
     "requiredField": "⟦Ŧħīş ƒīḗŀḓ īş řḗʠŭīřḗḓ.⟧",
     "validation": {
       "type": "⟦Ŧħīş ȧƞşẇḗř īş ƞȯŧ īƞ ŧħḗ ḗẋƥḗƈŧḗḓ ƒȯřḿ.⟧",
@@ -28,13 +28,22 @@
       "minDate": "⟦Ƥīƈķ {{minDate}} ȯř ŀȧŧḗř.⟧",
       "maxDate": "⟦Ƥīƈķ {{maxDate}} ȯř ḗȧřŀīḗř.⟧",
       "minSelected": "⟦Ƥīƈķ ȧŧ ŀḗȧşŧ {{minSelected}}.⟧",
-      "maxSelected": "⟦Ƥīƈķ {{maxSelected}} ȧŧ ḿȯşŧ.⟧"
+      "maxSelected": "⟦Ƥīƈķ {{maxSelected}} ȧŧ ḿȯşŧ.⟧",
+      "equipment": "⟦Ŧħīş īŧḗḿ īş ƞȯ ŀȯƞɠḗř ȧṽȧīŀȧƀŀḗ ŧȯ řḗʠŭḗşŧ.⟧"
+    },
+    "unsupportedField": "⟦Ŧħīş ʠŭḗşŧīȯƞ īş ƞȯŧ ȧṽȧīŀȧƀŀḗ.⟧",
+    "equipment": {
+      "none": "⟦Ƞȯŧħīƞɠ īş ȧṽȧīŀȧƀŀḗ ŧȯ řḗʠŭḗşŧ.⟧",
+      "available": "⟦Ȧṽȧīŀȧƀŀḗ⟧",
+      "unavailable": "⟦Ƞȯŧ ȧṽȧīŀȧƀŀḗ⟧",
+      "availableCount": "⟦{{quantity}} ȧṽȧīŀȧƀŀḗ⟧"
     }
   },
   "myRequests": {
-    "title": "⟦Ḿẏ Řḗʠŭḗşŧş⟧",
-    "browseServices": "⟦Ɓřȯẇşḗ Şḗřṽīƈḗş⟧",
-    "empty": "⟦Ẏȯŭ ħȧṽḗ ƞȯŧ şŭƀḿīŧŧḗḓ ȧƞẏ şḗřṽīƈḗ řḗʠŭḗşŧş ẏḗŧ.⟧",
+    "title": "⟦Ḿẏ řḗʠŭḗşŧş⟧",
+    "browseServices": "⟦Ɓřȯẇşḗ şḗřṽīƈḗş⟧",
+    "empty": "⟦Ƞȯ şḗřṽīƈḗ řḗʠŭḗşŧş ŧȯ ḓīşƥŀȧẏ.⟧",
+    "unnamedRequest": "⟦Ŭƞƞȧḿḗḓ řḗʠŭḗşŧ⟧",
     "columns": {
       "request": "⟦Řḗʠŭḗşŧ⟧",
       "submitted": "⟦Şŭƀḿīŧŧḗḓ⟧",
@@ -53,10 +62,9 @@
     "noTicket": "⟦Ƞȯ ŧīƈķḗŧ⟧"
   },
   "submissionDetail": {
-    "backToMyRequests": "⟦Ɓȧƈķ ŧȯ Ḿẏ Řḗʠŭḗşŧş⟧",
     "statusSection": "⟦Şŧȧŧŭş⟧",
     "submittedAt": "⟦Şŭƀḿīŧŧḗḓ: {{date}}⟧",
-    "submittedAnswersTitle": "⟦Şŭƀḿīŧŧḗḓ Ȧƞşẇḗřş⟧",
+    "submittedAnswersTitle": "⟦Şŭƀḿīŧŧḗḓ ȧƞşẇḗřş⟧",
     "noResponse": "⟦Ƞȯ řḗşƥȯƞşḗ⟧",
     "attachmentsTitle": "⟦Ȧŧŧȧƈħḿḗƞŧş⟧",
     "noAttachments": "⟦Ƞȯ ȧŧŧȧƈħḿḗƞŧş īƞƈŀŭḓḗḓ.⟧",
@@ -70,7 +78,8 @@
       "service_request_submission_execution_failed": "⟦Řḗʠŭḗşŧ ƥřȯƈḗşşīƞɠ ƒȧīŀḗḓ⟧",
       "service_request_submission_cancelled": "⟦Řḗʠŭḗşŧ ƈȧƞƈḗŀŀḗḓ⟧"
     },
-    "unnamedAttachment": "⟦Ȧŧŧȧƈħḿḗƞŧ⟧"
+    "unnamedAttachment": "⟦Ȧŧŧȧƈħḿḗƞŧ⟧",
+    "lookupUnavailable": "⟦(ƞȯ ŀȯƞɠḗř ȧṽȧīŀȧƀŀḗ)⟧"
   },
   "recent": {
     "title": "⟦Ẏȯŭř řḗƈḗƞŧ řḗʠŭḗşŧş⟧",
@@ -83,7 +92,13 @@
     "title": "⟦Ẏȯŭř řḗʠŭḗşŧş⟧"
   },
   "submittedBanner": {
-    "summary": "⟦{{requestName}}, şŭƀḿīŧŧḗḓ {{date}}⟧"
+    "summary": "⟦{{requestName}}, şŭƀḿīŧŧḗḓ {{date}}⟧",
+    "failedTitle": "⟦Řḗʠŭḗşŧ řḗƈḗīṽḗḓ, ƀŭŧ ƞȯŧ ƥřȯƈḗşşḗḓ⟧",
+    "failedBody": "⟦Ẏȯŭř řḗʠŭḗşŧ ẇȧş řḗƈḗīṽḗḓ ȧƞḓ şȧṽḗḓ, ƀŭŧ īŧ ƈȯŭŀḓ ƞȯŧ ƀḗ ƥřȯƈḗşşḗḓ ȧŭŧȯḿȧŧīƈȧŀŀẏ. Ƥŀḗȧşḗ ḓȯ ƞȯŧ şŭƀḿīŧ īŧ ȧɠȧīƞ. Ƈȯƞŧȧƈŧ ẏȯŭř şḗřṽīƈḗ ƥřȯṽīḓḗř ƒȯř ħḗŀƥ.⟧",
+    "pendingTitle": "⟦Řḗʠŭḗşŧ řḗƈḗīṽḗḓ⟧",
+    "pendingBody": "⟦Ẏȯŭř řḗʠŭḗşŧ ẇȧş řḗƈḗīṽḗḓ ȧƞḓ īş şŧīŀŀ ƀḗīƞɠ ƥřȯƈḗşşḗḓ.⟧",
+    "cancelledTitle": "⟦Řḗʠŭḗşŧ ƈȧƞƈḗŀŀḗḓ⟧",
+    "cancelledBody": "⟦Ŧħīş řḗʠŭḗşŧ ẇȧş ƈȧƞƈḗŀŀḗḓ ȧƞḓ īş ƞȯŧ ƀḗīƞɠ ƥřȯƈḗşşḗḓ. Ƈȯƞŧȧƈŧ ẏȯŭř şḗřṽīƈḗ ƥřȯṽīḓḗř īƒ ẏȯŭ ħȧṽḗ ʠŭḗşŧīȯƞş.⟧"
   },
   "ticketReference": {
     "label": "⟦Ŧīƈķḗŧ⟧",

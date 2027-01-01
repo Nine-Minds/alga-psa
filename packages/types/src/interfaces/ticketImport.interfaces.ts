@@ -47,12 +47,12 @@ export const TICKET_IMPORT_FIELDS: Record<MappableTicketField, { label: string; 
   subcategory: { label: 'Subcategory', required: false },
   client: { label: 'Client *', required: true },
   contact: { label: 'Contact', required: false },
-  assigned_to: { label: 'Assigned To', required: false },
-  assigned_team: { label: 'Assigned Team', required: false },
-  due_date: { label: 'Due Date', required: false },
+  assigned_to: { label: 'Assigned to', required: false },
+  assigned_team: { label: 'Assigned team', required: false },
+  due_date: { label: 'Due date', required: false },
   entered_at: { label: 'Created Date', required: false },
   closed_at: { label: 'Closed Date', required: false },
-  is_closed: { label: 'Is Closed', required: false },
+  is_closed: { label: 'Is closed', required: false },
   tags: { label: 'Tags', required: false },
 };
 
@@ -298,28 +298,13 @@ export interface IProcessedTicketData {
 }
 
 /**
- * Result of the import operation
- */
-export interface ITicketImportResult {
-  success: boolean;
-  ticketsCreated: number;
-  ticketsSkipped: number;
-  /** Hard failures (e.g. ticket creation threw an error) */
-  errors: string[];
-  /** Non-fatal messages (skipped rows, contact client mismatches, etc.) */
-  warnings: string[];
-  /** Ticket numbers of successfully created tickets, for post-import discoverability */
-  ticketNumbers: string[];
-}
-
-/**
  * Reference data for import operations.
  * Contains both full objects (for dropdowns) and lookup maps (for validation).
  * Fetched in a single transaction to reduce DB connection usage.
  */
 export interface ITicketImportReferenceData {
   // Full objects for dropdowns/pickers
-  boards: Array<{ board_id: string; board_name: string; is_default: boolean; priority_type?: 'custom' | 'itil' }>;
+  boards: Array<{ board_id: string; board_name: string; is_default: boolean; priority_type?: 'custom' | 'itil'; category_type?: 'custom' | 'itil' | null }>;
   users: ITicketImportUser[];
   teams: Array<{ team_id: string; team_name: string }>;
   priorities: Array<{ priority_id: string; priority_name: string; is_from_itil_standard?: boolean }>;
@@ -342,6 +327,9 @@ export interface ITicketImportReferenceData {
   statusLookupByBoard: Record<string, Record<string, string>>;
   /** board_id → (lowercase category name → category_id) */
   categoryLookupByBoard: Record<string, Record<string, string>>;
+
+  /** What the user may create from the file. `ticketSettings` covers statuses and categories. */
+  canCreate: { clients: boolean; contacts: boolean; priorities: boolean; ticketSettings: boolean };
 }
 
 /**
@@ -513,9 +501,9 @@ export interface ITicketImportOptions {
 }
 
 /**
- * Maximum number of rows to import at once
+ * Maximum number of rows in one file: what a records import accepts (`RECORDS_IMPORT_MAX_ROWS`)
  */
-export const MAX_TICKET_IMPORT_ROWS = 5000;
+export const MAX_TICKET_IMPORT_ROWS = 100_000;
 
 /**
  * Threshold for showing confirmation before import

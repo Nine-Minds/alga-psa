@@ -103,7 +103,7 @@ describe('BillingOverviewTab recurring service periods', () => {
     expect(
       screen.getByText('Recurring service periods follow the client billing schedule for this line.')
     ).toBeInTheDocument();
-    expect(screen.getByText('Service Period: 2026-01-01 - 2026-02-01')).toBeInTheDocument();
+    expect(screen.getByText('Service period: 2026-01-01 - 2026-02-01')).toBeInTheDocument();
   });
 
   it('surfaces financial-only invoice guidance when the next invoice has no recurring service-period summary', () => {
@@ -151,5 +151,37 @@ describe('BillingOverviewTab recurring service periods', () => {
     expect(
       screen.getByText('Financial-only invoice. Recurring service periods appear only on recurring detail lines.')
     ).toBeInTheDocument();
+  });
+});
+
+describe('BillingOverviewTab without an active contract line', () => {
+  const renderWithoutLine = (isLoading: boolean) => {
+    render(
+      <BillingOverviewTab
+        contractLine={null}
+        invoices={[{ invoice_id: 'inv-1', status: 'paid', total: 100 }] as any}
+        quotes={[]}
+        bucketUsage={[]}
+        isBucketUsageLoading={false}
+        isUsageRestricted
+        isLoading={isLoading}
+        formatCurrency={String}
+        formatDate={String}
+      />
+    );
+    return document.getElementById('view-plan-details-button')!.parentElement!;
+  };
+
+  it('says there is no data once loading has finished, and offers no details', () => {
+    const card = renderWithoutLine(false);
+    expect(card).toHaveTextContent('common.noData');
+    expect(card).not.toHaveTextContent('loading');
+    expect(document.getElementById('view-plan-details-button')).toBeDisabled();
+  });
+
+  it('shows the placeholder while loading', () => {
+    const card = renderWithoutLine(true);
+    expect(card).toHaveTextContent('loading');
+    expect(card).not.toHaveTextContent('common.noData');
   });
 });

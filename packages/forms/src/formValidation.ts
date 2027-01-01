@@ -9,6 +9,8 @@
  */
 import {
   getFieldElementKind,
+  isUnsupportedFieldType,
+  resolveFieldType,
   validateFieldValue,
   type FieldValidationIssue,
   type FieldValidationRules,
@@ -54,6 +56,11 @@ export function collectFormFieldIssues(input: {
     if (getFieldElementKind(field.type) === 'display') {
       continue;
     }
+    // A published question of a type this build cannot render is an inert row: nothing to answer,
+    // so nothing to require (otherwise the whole form would be unsubmittable).
+    if (isUnsupportedFieldType(field.type)) {
+      continue;
+    }
     const fieldKey = field.key;
     if (input.visibleFieldKeys && !input.visibleFieldKeys.has(fieldKey)) {
       continue;
@@ -67,7 +74,7 @@ export function collectFormFieldIssues(input: {
     }
 
     const issue = validateFieldValue({
-      type: typeof field.type === 'string' ? field.type : 'short-text',
+      type: resolveFieldType(field.type),
       value: input.values[fieldKey],
       required: Boolean(field.required),
       validation: (field.validation as FieldValidationRules | undefined) ?? null,

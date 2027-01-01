@@ -248,7 +248,7 @@
   {
     "id": "F031",
     "description": "Web: notifications arriving via the live signal whose subtype has toast_on_arrival show a toast with title, body and Open action following the link",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "Requirements > Functional Requirements > R15",
       "UX / UI Notes"
@@ -257,7 +257,7 @@
   {
     "id": "F032",
     "description": "Web: the toast never fires for notifications already present at page load or fetched by polling catch-up after reconnect beyond a short freshness window",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "UX / UI Notes"
     ]

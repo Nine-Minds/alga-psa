@@ -93,7 +93,9 @@ vi.mock('@alga-psa/ui/components/Alert', () => ({
 // The global test setup mocks useAutomationIdAndRegister with empty automation
 // props, which strips `id` from the real Input; stub it so #custom-rate resolves.
 vi.mock('@alga-psa/ui/components/Input', () => ({
-  Input: ({ id, ...props }: any) => <input id={id} {...props} />,
+  Input: ({ id, leadingAdornment, containerClassName, ...props }: any) => (
+    <div className={containerClassName}><span>{leadingAdornment}</span><input id={id} {...props} /></div>
+  ),
 }));
 
 vi.mock('@alga-psa/ui/components/Skeleton', () => ({
@@ -195,7 +197,6 @@ describe('PricingScheduleDialog contract-currency custom rate', () => {
 
     const input = rateInput();
     expect(input.value).toBe('123.45');
-    expect(input).toHaveAttribute('step', '0.01');
     expect(screen.getByText('€')).toBeInTheDocument();
 
     fireEvent.change(input, { target: { value: '150.5' } });
@@ -215,8 +216,7 @@ describe('PricingScheduleDialog contract-currency custom rate', () => {
     });
 
     const input = rateInput();
-    expect(input.value).toBe('5000');
-    expect(input).toHaveAttribute('step', '1');
+    expect(input.value).toBe('5,000');
     expect(input).toHaveAttribute('placeholder', '0');
     expect(screen.getByText('¥')).toBeInTheDocument();
 
@@ -531,7 +531,7 @@ describe('PricingScheduleDialog scope', () => {
     ).toBeInTheDocument();
     expect(screen.getByText(/Change the unit price on the line instead/)).toBeInTheDocument();
     expect(
-      (screen.getByText('Add Schedule').closest('button') as HTMLButtonElement)
+      (screen.getByText('Add schedule').closest('button') as HTMLButtonElement)
     ).toBeDisabled();
   });
 
@@ -552,7 +552,7 @@ describe('PricingScheduleDialog scope', () => {
     expect(linePicker()).toHaveDisplayValue('Managed Services');
     expect(screen.getByRole('option', { name: 'Managed Services' })).toBeDisabled();
     expect(
-      (screen.getByText('Update Schedule').closest('button') as HTMLButtonElement)
+      (screen.getByText('Update schedule').closest('button') as HTMLButtonElement)
     ).not.toBeDisabled();
 
     fireEvent.change(dateInput('effective-date'), { target: { value: '2026-02-01' } });

@@ -1,11 +1,12 @@
 'use client';
 
 import React from 'react';
-import { CallLinkProvider } from '@alga-psa/ui/components/CallLink';
+import { CallLinkProvider, TELEPHONY_CONNECTION_CHANGED } from '@alga-psa/ui/components/CallLink';
 import {
   createTelephonyCallIntent,
   getTelephonyCallLinkState,
   placeThreecxCall as placeThreecxCallAction,
+  placeYeastarCall as placeYeastarCallAction,
 } from '@alga-psa/integrations/actions/integrations/telephonyActions';
 import { isEnterprise } from '@alga-psa/core/features';
 import { useToast } from '@alga-psa/ui/hooks/use-toast';
@@ -30,26 +31,46 @@ export function MspCallLinkProvider({
   const [state, setState] = React.useState({
     teamsIntegrationActive: false,
     teamsPhoneConnected: false,
+    zoomPhoneConnected: false,
     threecx: { connected: false, extension: null as string | null },
+    yeastar: { connected: false, extension: null as string | null },
   });
+
+  const [connectionVersion, refresh] = React.useReducer(version => version + 1, 0);
+  React.useEffect(() => {
+    if (!isEnterprise) return;
+    window.addEventListener(TELEPHONY_CONNECTION_CHANGED, refresh);
+    return () => window.removeEventListener(TELEPHONY_CONNECTION_CHANGED, refresh);
+  }, []);
 
   React.useEffect(() => {
     let cancelled = false;
-    const none = { teamsIntegrationActive: false, teamsPhoneConnected: false, threecx: { connected: false, extension: null } };
+    const none = {
+      teamsIntegrationActive: false,
+      teamsPhoneConnected: false,
+      zoomPhoneConnected: false,
+      threecx: { connected: false, extension: null },
+      yeastar: { connected: false, extension: null },
+    };
     if (!isEnterprise) {
       setState(none);
       return () => { cancelled = true; };
     }
 
-    void Promise.resolve(initialState)
+    void Promise.resolve(connectionVersion ? null : initialState)
       .then((seed) => seed ?? getTelephonyCallLinkState())
       .then((result) => {
-        if (!cancelled && result.success) {
+        if (cancelled) return;
+        if (result.success) {
           setState({
             teamsIntegrationActive: result.teamsIntegrationActive,
             teamsPhoneConnected: result.teamsPhoneConnected,
+            zoomPhoneConnected: Boolean(result.zoomPhoneConnected),
             threecx: result.threecx ?? none.threecx,
+            yeastar: result.yeastar ?? none.yeastar,
           });
+        } else {
+          setState(none);
         }
       })
       .catch(() => {
@@ -59,7 +80,16 @@ export function MspCallLinkProvider({
       });
 
     return () => { cancelled = true; };
-  }, [initialState]);
+  }, [initialState, connectionVersion]);
+
+  const warnNotFiled = React.useCallback((otherClient?: boolean) => {
+    toast({
+      title: t('callLink.notFiled', { defaultValue: 'This call will not be added to the ticket' }),
+      description: otherClient
+        ? t('callLink.notFiledOtherClient', { defaultValue: 'The number belongs to another client.' })
+        : undefined,
+    });
+  }, [t, toast]);
 
   const placeThreecxCall = React.useCallback(async (input: { phoneNumber: string; ticketId?: string | null }) => {
     try {
@@ -69,6 +99,7 @@ export function MspCallLinkProvider({
           title: t('callLink.threecxDialing', { defaultValue: 'Dialing from your 3CX extension' }),
           description: input.phoneNumber,
         });
+        if (result.notFiled) warnNotFiled(true);
       } else {
         toast({
           variant: 'destructive',
@@ -83,26 +114,58 @@ export function MspCallLinkProvider({
         description: error instanceof Error ? error.message : String(error),
       });
     }
-  }, [t, toast]);
+  }, [t, toast, warnNotFiled]);
 
-  const recordCallIntent = React.useCallback(async (input: { ticketId: string; phoneNumber: string }) => {
-    // A failed intent must never prevent the Teams deep link from opening. The
-    // server action re-checks provider state, permissions, and ticket scope.
+  const placeYeastarCall = React.useCallback(async (input: { phoneNumber: string; ticketId?: string | null }) => {
     try {
-      await createTelephonyCallIntent(input);
-    } catch {
-      // The destination already opened in a separate tab; ingestion will use
-      // the normal phone-number matcher if no intent was persisted.
+      const result = await placeYeastarCallAction(input);
+      if (result.success) {
+        toast({
+          title: t('callLink.yeastarDialing', { defaultValue: 'Dialing from your Yeastar extension' }),
+          description: input.phoneNumber,
+        });
+        if (result.notFiled) warnNotFiled(true);
+      } else {
+        toast({
+          variant: 'destructive',
+          title: t('callLink.yeastarFailed', { defaultValue: 'The PBX could not place the call' }),
+          description: result.message,
+        });
+      }
+    } catch (error) {
+      toast({
+        variant: 'destructive',
+        title: t('callLink.yeastarFailed', { defaultValue: 'The PBX could not place the call' }),
+        description: error instanceof Error ? error.message : String(error),
+      });
     }
-  }, []);
+  }, [t, toast, warnNotFiled]);
+
+  const recordCallIntent = React.useCallback(async (input: { ticketId: string; phoneNumber: string; provider?: 'zoom-phone' }) => {
+    // A failed intent must never prevent the dialer from opening. The
+    // server action re-checks provider state, permissions, and ticket scope.
+    // Teams links also work without Teams Phone, which never files calls.
+    const filesCalls = input.provider === 'zoom-phone' || state.teamsPhoneConnected;
+    try {
+      const result = await createTelephonyCallIntent(input);
+      if (!result.success && filesCalls) warnNotFiled(result.otherClient);
+    } catch {
+      // The dialer already opened. Ingestion will use
+      // the normal phone-number matcher if no intent was persisted.
+      if (filesCalls) warnNotFiled();
+    }
+  }, [state.teamsPhoneConnected, warnNotFiled]);
 
   return (
     <CallLinkProvider
       teamsCallEnabled={state.teamsIntegrationActive}
+      zoomPhoneConnected={state.zoomPhoneConnected}
       teamsPhoneConnected={state.teamsPhoneConnected}
       recordCallIntent={recordCallIntent}
       threecx={state.threecx}
       placeThreecxCall={placeThreecxCall}
+      yeastar={state.yeastar}
+      placeYeastarCall={placeYeastarCall}
     >
       {children}
     </CallLinkProvider>

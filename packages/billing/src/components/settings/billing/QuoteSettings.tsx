@@ -1,9 +1,10 @@
 'use client';
 
 import React from 'react';
-import { Input } from '@alga-psa/ui/components/Input';
-import { Label } from '@alga-psa/ui/components/Label';
-import { Button } from '@alga-psa/ui/components/Button';
+import { SettingsField } from '@alga-psa/ui/components/SettingsSection';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import toast from 'react-hot-toast';
 import { getErrorMessage, handleError, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -65,13 +66,30 @@ const QuoteSettings = (): React.JSX.Element => {
     }
   };
 
-  return <div className="space-y-3">
-    <div className="space-y-2">
-      <Label htmlFor="default-quote-validity-days">{t('general.quotes.fields.validityDays.label', { defaultValue: 'Default validity period (days)' })}</Label>
-      <Input id="default-quote-validity-days" data-automation-id="default-quote-validity-days" type="number" min={MIN_QUOTE_VALIDITY_DAYS} max={MAX_QUOTE_VALIDITY_DAYS} step="1" value={days} onChange={(event) => setDays(event.target.value)} className="max-w-xs" aria-invalid={!valid} />
-      <p className="text-sm text-muted-foreground">{t('general.quotes.fields.validityDays.help', { defaultValue: 'New quotes are valid for this many days.' })}</p>
-    </div>
-    <Button id="save-default-quote-validity-days" data-automation-id="save-default-quote-validity-days" onClick={save} disabled={!valid || loadError}>{t('general.quotes.actions.save', { defaultValue: 'Save' })}</Button>
+  return <div className="space-y-field">
+    <SettingsField
+      label={t('general.quotes.fields.validityDays.label', { defaultValue: 'Default validity period (days)' })}
+      htmlFor="default-quote-validity-days"
+      help={t('general.quotes.fields.validityDays.help', { defaultValue: 'New quotes are valid for this many days.' })}
+    >
+      <NumericInput
+        id="default-quote-validity-days"
+        data-automation-id="default-quote-validity-days"
+        aria-invalid={!valid}
+        maxDecimals={0}
+        min={MIN_QUOTE_VALIDITY_DAYS}
+        max={MAX_QUOTE_VALIDITY_DAYS}
+        value={textToNumber(days)}
+        onChange={(value) => setDays(numberToText(value))}
+      />
+    </SettingsField>
+    <FormActions
+      id="default-quote-validity-days"
+      saveId="save-default-quote-validity-days"
+      mode="edit"
+      saveDisabled={!valid || loadError}
+      onSave={save}
+    />
   </div>;
 };
 
