@@ -164,6 +164,23 @@ describe('useReferenceLists', () => {
     expect(load).toHaveBeenCalledTimes(1);
   });
 
+  it('an errored boards entry is not cached as a value: the next mount fetches it again', async () => {
+    const cache = new Map();
+    const load = vi.fn<LoadReferenceLists>()
+      .mockResolvedValueOnce({ boards: referenceListError('boards read failed') })
+      .mockResolvedValueOnce({ boards: [{ board_id: 'b1' }] });
+    const first = renderHook(() => useReferenceLists(['boards']), { wrapper: wrapperFor(cache, load, 't:u1') });
+    await waitFor(() => expect(first.result.current.loading.boards).toBe(false));
+    expect(first.result.current.data.boards).toBeUndefined();
+    expect(first.result.current.errors.boards).toBe('boards read failed');
+    first.unmount();
+
+    const second = renderHook(() => useReferenceLists(['boards']), { wrapper: wrapperFor(cache, load, 't:u1') });
+    await waitFor(() => expect(second.result.current.data.boards).toEqual([{ board_id: 'b1' }]));
+    expect(load).toHaveBeenCalledTimes(2);
+    expect(second.result.current.errors.boards).toBeUndefined();
+  });
+
   it('a failed batch marks every requested key as errored without crashing', async () => {
     const load = vi.fn<LoadReferenceLists>().mockRejectedValue(new Error('boom'));
     const { result } = renderHook(() => useReferenceLists(['boards']), { wrapper: wrapperFor(new Map(), load, 't:u1') });

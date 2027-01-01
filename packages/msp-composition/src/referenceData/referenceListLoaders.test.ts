@@ -3,7 +3,7 @@ import type { Knex } from 'knex';
 import type { IUserWithRoles } from '@alga-psa/types';
 
 const mocks = vi.hoisted(() => ({
-  loadBoards: vi.fn(),
+  loadBoardsOrThrow: vi.fn(),
   loadStatuses: vi.fn(),
   loadPriorities: vi.fn(),
   loadTagsByType: vi.fn(),
@@ -11,7 +11,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('@alga-psa/reference-data/lib/referenceListQueries', () => ({
-  loadBoards: mocks.loadBoards,
+  loadBoardsOrThrow: mocks.loadBoardsOrThrow,
   loadStatuses: mocks.loadStatuses,
   loadPriorities: mocks.loadPriorities,
 }));
@@ -29,7 +29,7 @@ const user = { user_id: 'u1', tenant: 't1' } as IUserWithRoles;
 describe('loadReferenceListsFor', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mocks.loadBoards.mockResolvedValue([{ board_id: 'b1' }]);
+    mocks.loadBoardsOrThrow.mockResolvedValue([{ board_id: 'b1' }]);
     mocks.loadStatuses.mockResolvedValue([{ status_id: 's1' }]);
     mocks.loadPriorities.mockImplementation(async (_d, _t, type) => [{ priority_id: `p-${type}` }]);
     mocks.loadTagsByType.mockImplementation(async (_d, _t, _u, type) => [{ tag_id: `tag-${type}` }]);
@@ -46,7 +46,7 @@ describe('loadReferenceListsFor', () => {
       'priorities:ticket',
       'priorities:project_task',
     ]);
-    expect(mocks.loadBoards).toHaveBeenCalledWith(db, 't1', true);
+    expect(mocks.loadBoardsOrThrow).toHaveBeenCalledWith(db, 't1', true);
     expect(mocks.loadStatuses).toHaveBeenCalledWith(db, 't1', 'ticket');
     expect(mocks.loadTagsByType).toHaveBeenCalledWith(db, 't1', user, 'ticket');
     expect(mocks.loadTagsByType).toHaveBeenCalledWith(db, 't1', user, 'project_task');
@@ -61,17 +61,17 @@ describe('loadReferenceListsFor', () => {
   it('only runs the requested keys, once each', async () => {
     const result = await loadReferenceListsFor(db, 't1', user, ['boards', 'boards']);
     expect(Object.keys(result)).toEqual(['boards']);
-    expect(mocks.loadBoards).toHaveBeenCalledTimes(1);
+    expect(mocks.loadBoardsOrThrow).toHaveBeenCalledTimes(1);
     expect(mocks.loadProjectsWithPhases).not.toHaveBeenCalled();
   });
 
   it('runs the loaders in parallel', async () => {
     const release: Array<() => void> = [];
-    mocks.loadBoards.mockImplementation(() => new Promise((resolve) => release.push(() => resolve([]))));
+    mocks.loadBoardsOrThrow.mockImplementation(() => new Promise((resolve) => release.push(() => resolve([]))));
     mocks.loadStatuses.mockImplementation(() => new Promise((resolve) => release.push(() => resolve([]))));
     const pending = loadReferenceListsFor(db, 't1', user, ['boards', 'ticketStatuses']);
     await Promise.resolve();
-    expect(mocks.loadBoards).toHaveBeenCalled();
+    expect(mocks.loadBoardsOrThrow).toHaveBeenCalled();
     expect(mocks.loadStatuses).toHaveBeenCalled(); // started before the first one settled
     release.forEach((fn) => fn());
     await pending;
@@ -91,6 +91,19 @@ describe('loadReferenceListsFor', () => {
     expect(isReferenceListError(result.ticketTags)).toBe(true);
     expect(isReferenceListError(result.projectTaskTags)).toBe(true);
     expect(result.boards).toEqual([{ board_id: 'b1' }]);
+  });
+
+  it('a failed board load is an error entry for boards, never an empty list, and is fetched again next call', async () => {
+    mocks.loadBoardsOrThrow.mockRejectedValueOnce(new Error('boards read failed'));
+    const first = await loadReferenceListsFor(db, 't1', user, ['boards', 'ticketStatuses']);
+    expect(isReferenceListError(first.boards)).toBe(true);
+    expect(first.boards).not.toEqual([]);
+    expect(first.ticketStatuses).toEqual([{ status_id: 's1' }]);
+
+    // Nothing is remembered between calls: the next one asks the database again.
+    const second = await loadReferenceListsFor(db, 't1', user, ['boards']);
+    expect(mocks.loadBoardsOrThrow).toHaveBeenCalledTimes(2);
+    expect(second.boards).toEqual([{ board_id: 'b1' }]);
   });
 
   it('marks an unknown key without failing the batch', async () => {

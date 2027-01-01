@@ -11,16 +11,21 @@ import Priority from '../models/priority';
 export const statusesQuery = (trx: Knex | Knex.Transaction, tenant: string) =>
   tenantDb(trx, tenant).table<IStatus>('statuses');
 
+/** The board query itself. Throws on failure: the batched loader reports that as an error for the key. */
+export async function loadBoardsOrThrow(db: Knex, tenant: string, includeAll: boolean = true): Promise<IBoard[]> {
+  return await withTransaction(db, async (trx: Knex.Transaction) => {
+    const boards = await tenantDb(trx, tenant).table('boards')
+      .where(includeAll ? {} : { is_inactive: false })
+      .orderBy('display_order', 'asc')
+      .orderBy('board_name', 'asc') as IBoard[];
+    return boards;
+  });
+}
+
 /** Body of `getAllBoards`. Like the action, a failed query yields an empty list. */
 export async function loadBoards(db: Knex, tenant: string, includeAll: boolean = true): Promise<IBoard[]> {
   try {
-    return await withTransaction(db, async (trx: Knex.Transaction) => {
-      const boards = await tenantDb(trx, tenant).table('boards')
-        .where(includeAll ? {} : { is_inactive: false })
-        .orderBy('display_order', 'asc')
-        .orderBy('board_name', 'asc') as IBoard[];
-      return boards;
-    });
+    return await loadBoardsOrThrow(db, tenant, includeAll);
   } catch (error) {
     console.error('Failed to fetch boards:', error);
     return [];

@@ -10,15 +10,16 @@ import {
 // getAllPriorities, findAllTagsByType, getProjectsWithPhases). The actions call the very same
 // functions, so each key returns what the matching action returns for the same user.
 // eslint-disable-next-line custom-rules/no-feature-to-feature-imports -- composition layer is the one place allowed to join these packages
-import { loadBoards, loadPriorities, loadStatuses } from '@alga-psa/reference-data/lib/referenceListQueries';
+import { loadBoardsOrThrow, loadPriorities, loadStatuses } from '@alga-psa/reference-data/lib/referenceListQueries';
 import { loadTagsByType } from '@alga-psa/tags/lib/tagListQueries';
 import { loadProjectsWithPhases } from '@alga-psa/projects/lib/projectsWithPhases';
 
 type Loader = (db: Knex, tenant: string, user: IUserWithRoles) => Promise<unknown>;
 
 const LOADERS: Record<ReferenceListKey, Loader> = {
-  // The activities page asks for every board, active or not: getAllBoards(true).
-  boards: (db, tenant) => loadBoards(db, tenant, true),
+  // The activities page asks for every board, active or not: getAllBoards(true). The action turns a failed
+  // query into an empty list; here it must stay an error for this key, or the empty list would be cached as a success.
+  boards: (db, tenant) => loadBoardsOrThrow(db, tenant, true),
   ticketStatuses: (db, tenant) => loadStatuses(db, tenant, 'ticket' as ItemType),
   ticketTags: (db, tenant, user) => loadTagsByType(db, tenant, user, 'ticket' as TaggedEntityType),
   projectTaskTags: (db, tenant, user) => loadTagsByType(db, tenant, user, 'project_task' as TaggedEntityType),
