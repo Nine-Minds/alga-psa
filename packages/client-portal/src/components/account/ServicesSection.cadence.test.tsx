@@ -5,9 +5,9 @@ import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 
-const mocks = vi.hoisted(() => ({ services: vi.fn(), upgrades: vi.fn() }));
+const mocks = vi.hoisted(() => ({ services: vi.fn(), upgrades: vi.fn(), upgrade: vi.fn() }));
 vi.mock('@alga-psa/client-portal/actions', () => ({
-  getActiveServices: mocks.services, getServiceUpgrades: mocks.upgrades, upgradeService: vi.fn(), downgradeService: vi.fn(),
+  getActiveServices: mocks.services, getServiceUpgrades: mocks.upgrades, upgradeService: mocks.upgrade, downgradeService: vi.fn(),
 }));
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
   useOptionalI18n: () => ({ locale: 'de' }),
@@ -30,6 +30,22 @@ import ServicesSection from './ServicesSection';
 
 afterEach(cleanup);
 describe('active services localized billed cadence', () => {
+  it('keeps a refused plan change in the translated dialog summary', async () => {
+    mocks.services.mockResolvedValue([{
+      id: 'service', name: 'Support', status: 'active', canManage: true,
+      billing: { type: 'Fixed', frequency: 'monthly', isCustom: false },
+      rate: { amount: '90000', currencyCode: 'EUR', isCustom: false },
+    }]);
+    mocks.upgrades.mockResolvedValue([{ id: 'upgrade', name: 'Premium', rate: { amount: '95000' } }]);
+    mocks.upgrade.mockResolvedValue({ actionError: 'Service upgrade functionality is temporarily unavailable.', messageKey: 'client-portal:errors.account.serviceUpgradeUnavailable' });
+    render(<ServicesSection />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Verwalten' }));
+    fireEvent.click((await screen.findByRole('dialog')).querySelector('button')!);
+    const message = await screen.findByText(/Das Höherstufen von Services/);
+    expect(message.closest('[data-form-error-summary]')).toBeTruthy();
+    expect(mocks.upgrade).toHaveBeenCalledWith('service', 'upgrade');
+  });
+
   it.each([['monthly', 'Monatlich'], ['quarterly', 'Vierteljährlich'], ['bi-weekly', 'Zweiwöchentlich']])(
     'formats %s and contract currency in the table and manage dialog', async (frequency, label) => {
       mocks.services.mockResolvedValue([{

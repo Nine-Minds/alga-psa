@@ -4,7 +4,8 @@ import { Card } from "@alga-psa/ui/components/Card";
 import { Badge } from "@alga-psa/ui/components/Badge";
 import { Table } from "@alga-psa/ui/components/Table";
 import { Button } from "@alga-psa/ui/components/Button";
-import { Dialog, DialogContent, DialogFooter } from "@alga-psa/ui/components/Dialog";
+import { Form } from '@alga-psa/ui/components/Form';
+import { Dialog, DialogContent } from "@alga-psa/ui/components/Dialog";
 import { useState, useEffect } from 'react';
 import {
   getActiveServices,
@@ -17,7 +18,7 @@ import {
 import { useCurrencyFormat } from '@alga-psa/ui/lib/currency/useCurrencyFormat';
 import { formatBilledCadence } from '../billing/billedCadenceLabel';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
+import { getActionErrorMessageKey, getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 
 const isReturnedActionError = (
   value: unknown
@@ -95,18 +96,13 @@ export default function ServicesSection() {
     setActionError('');
 
     try {
-      if (isUpgrade) {
-        const result = await upgradeService(selectedService.id, contractLineId);
-        if (isReturnedActionError(result)) {
-          setActionError(getErrorMessage(result));
-          return;
-        }
-      } else {
-        const result = await downgradeService(selectedService.id, contractLineId);
-        if (isReturnedActionError(result)) {
-          setActionError(getErrorMessage(result));
-          return;
-        }
+      const result = isUpgrade
+        ? await upgradeService(selectedService.id, contractLineId)
+        : await downgradeService(selectedService.id, contractLineId);
+      if (isReturnedActionError(result)) {
+        const key = getActionErrorMessageKey(result);
+        setActionError(key ? tAccount(key.replace(/^client-portal:/, ''), { defaultValue: getErrorMessage(result) }) : getErrorMessage(result));
+        return;
       }
 
       // Refresh services list
@@ -216,9 +212,7 @@ export default function ServicesSection() {
         setActionError('');
       }}>
         <DialogContent>
-          <div className="space-y-block">
-
-
+          <Form nested error={actionError} onSubmit={() => {}}>
             <div>
               <h4 className="text-sm font-medium mb-title">{tAccountServices('currentContractLine', 'Current contract line')}</h4>
               <div className="text-sm text-gray-600">
@@ -269,26 +263,7 @@ export default function ServicesSection() {
               </div>
             </div>
 
-            {actionError && (
-              <p className="text-sm text-red-500">{actionError}</p>
-            )}
-
-            <DialogFooter>
-              <Button
-                id="close-service-dialog-button"
-                variant="ghost"
-                onClick={() => {
-                  setIsManaging(false);
-                  setSelectedService(null);
-                  setAvailableContractLines([]);
-                  setActionError('');
-                }}
-                disabled={isProcessing}
-              >
-                {tCommon('common.close', 'Close')}
-              </Button>
-            </DialogFooter>
-          </div>
+          </Form>
         </DialogContent>
       </Dialog>
 
