@@ -38,7 +38,7 @@ export function EmailConversationReopenSetting({ checked, disabled, onCheckedCha
     <div className="flex items-center justify-between">
       <div>
         <Label htmlFor={id}>{t('ticketing.boards.fields.inboundReplyReopen.emailConversationsLabel')}</Label>
-        <p id={helpId} className="text-xs text-muted-foreground mt-1">
+        <p id={helpId} className="text-xs text-muted-foreground mt-help">
           {t('ticketing.boards.fields.inboundReplyReopen.emailConversationsHelp')}
         </p>
       </div>
