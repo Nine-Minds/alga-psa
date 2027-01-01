@@ -80,11 +80,6 @@ export function resolveTicketNumberMatches(
   const reference = query.reference;
   if (!reference) return new Set();
   const numbers = ticketNumbers.map((number) => compactTicketReference(number ?? ''));
-
-  const isIncompleteAlgaReference = /^alga\d{1,10}$/i.test(reference);
-  if (query.isCompleteReference && !isIncompleteAlgaReference || query.isHashMarkedNumeric || (query.isHashMarked && !isIncompleteAlgaReference)) {
-    return numbers.includes(reference) ? new Set([reference]) : new Set();
-  }
-  // Incomplete ALGA and numeric fragments stay incremental, including labeled forms.
+  if (numbers.includes(reference)) return new Set([reference]);
   return new Set(numbers.filter((number) => number.includes(reference)));
 }
