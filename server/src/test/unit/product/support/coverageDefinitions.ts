@@ -104,11 +104,15 @@ export const COVERED_TABLES: ReadonlyMap<string, string> = new Map(
  * checks: they decide which client, never whether the caller may do the thing, so a portal action that
  * only calls them is still pinned by the permission-coverage contract.
  * Verified by grep: each name is defined once, in `packages/billing/src/lib/clientPortalAccess.ts`,
- * `packages/client-portal/src/lib/clientAuth.ts` (getAuthenticatedClientId and getClientIdFromPortalSession) and `packages/authorization/src/portal/visibility.server.ts`.
+ * `packages/client-portal/src/lib/clientAuth.ts` (getAuthenticatedClientId and getClientIdFromPortalSession),
+ * `packages/authorization/src/portal/visibility.server.ts` and `packages/authorization/src/serviceRequestReadAuthorization.ts`.
  */
 // LEVERAGE: pattern portal-own-client-helper — five local copies of session-contact -> client derivation (getClientIdFromUser in client-portal/account.ts, getClientPortalUserClientId in billing/invoiceQueries.ts and clients/authHelpers.ts, ...) cannot be recognised by name; one shared helper would let this set name it
 export const CLIENT_PORTAL_OWN_CLIENT_SCOPE: ReadonlySet<string> = new Set([
   'getClientIdFromPortalUser', 'getAuthenticatedClientId', 'getClientContactVisibilityContext', 'getClientIdFromPortalSession',
+  // Service Request submissions, narrowed to the ones the caller can read. Its rows carry the only
+  // ticket ids the portal uses to look up a request's latest public reply.
+  'selectReadableServiceRequests',
 ]);
 
 /**
@@ -122,10 +126,13 @@ export const AUTHORIZATION_ENTRY_POINTS: ReadonlySet<string> = new Set([
   'createTicketReadScope', 'createTicketReadScopeFromRules', 'narrowTicketQueryToReadable', 'narrowTicketsToReadable',
   'readableTicketIds', 'authorizeTicketRecordAccess', 'authorizeTicketRecordAccessConcealed', 'createTicketAuthorizationContext',
   'applyTicketReadAuthorizationSql',
+  // The ticket linked to a Service Request, resolved only through a submission the portal caller can read.
+  'resolveServiceRequestLinkedTicket',
   // The conversation engine delegates record authorization to the owner provider, then applies audience visibility.
   'resolveConversationAccess',
   // projects
   'createProjectReadAuthorizer', 'createProjectReadDecider', 'createProjectActionDecider', 'assertProjectReadAllowed', 'assertProjectReadAllowedById',
+  'authorizeProjectRecordAccess',
   // assets
   'createAssetReadContext', 'createAssetReadContextWithRules', 'isAssetReadAllowed', 'isAssetActionAllowed',
   'isAssetClientActionAllowed', 'isAssetClientReadAllowed', 'authorizeAssetsForAction', 'filterAssetsAllowedForAction',
@@ -177,8 +184,14 @@ export const NAMED_PERMISSION_GATES: ReadonlySet<string> = new Set([
   'assertProjectCreateAllowed', 'assertManualProductAccess', 'assertProductApiAccess', 'assertInternalReadAccess',
   'assertPsaOnlyTenantAccess', 'assertAccess', 'assertTierAccess', 'assertCanActOnBehalf', 'assertCanApproveSubject',
   'withPermission', 'withAuthorizedAssetGroup',
+  // The workflow task access rule (shared/workflow/persistence/workflowTaskAccess.ts).
+  'loadAuthorizedWorkflowTask', 'applyWorkflowTaskAccess',
   // Checks service:update before permitting catalog cost fields in the response.
   'catalogCostPolicyForUser',
+  // Checks MSP service:read and inventory:read before material catalog and stock-unit reads.
+  'canReadMaterialCatalog',
+  // Checks MSP service:read before the project material catalog and price reads.
+  'canReadProjectMaterialCatalog',
   // Decides whether the session is an authenticated client-portal user (isClientUserType), refusing internal/MSP users; portal own-client actions have no RBAC permission every portal role holds.
   'canAccessClientPortal',
 ]);

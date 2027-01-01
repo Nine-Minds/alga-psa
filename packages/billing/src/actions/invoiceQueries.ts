@@ -3,6 +3,8 @@
 
 import { readInvoiceSnapshot } from '@alga-psa/shared/billingClients/invoiceTermSnapshot';
 import { isClientUserType } from '@alga-psa/types';
+import { restrictToInvoiceScope } from '@alga-psa/shared/billingClients/portalInvoiceScope';
+import { resolveFlaggedPortalInvoiceScope } from '../lib/portalInvoiceScope';
 import { tenantDb, withTransaction } from '@alga-psa/db';
 import { Knex } from 'knex';
 import { Temporal } from '@js-temporal/polyfill';
@@ -10,7 +12,8 @@ import {
   IInvoice,
   InvoiceViewModel,
   IInvoiceCharge,
-  InvoiceBundleRowsLayout
+  InvoiceBundleRowsLayout,
+  WasmInvoiceViewModel,
 } from '@alga-psa/types';
 import { createTenantKnex } from '@alga-psa/db';
 import { toPlainDate, formatLocationAddress } from '@alga-psa/core';
@@ -21,6 +24,8 @@ import { resolveClientInvoiceTemplate } from '../lib/resolveClientInvoiceTemplat
 import { getClientContractPurchaseOrderContext, getPurchaseOrderConsumedCents } from '@alga-psa/billing/services/purchaseOrderService';
 import { withAuth } from '@alga-psa/auth';
 import { withSerializableAuth } from './serializableAuth';
+import { INVOICE_ACTION_CAPABILITY } from './invoiceActionCapabilities';
+import { findInvoiceVoidStateRefusal } from '../services/accountingSync/invoiceExportGuards';
 import { hasPermission } from '@alga-psa/auth/rbac';
 import {
   permissionError,
@@ -77,12 +82,15 @@ async function assertClientPortalInvoiceAccess(
   if (!portalClientId) {
     return permissionError('Permission denied: invoice access denied', 'msp/invoicing:errors.permissions.invoiceAccess');
   }
-  const invoice = await tenantDb(knex, tenant).table('invoices')
+  const query = tenantDb(knex, tenant).table('invoices')
     .where({ invoice_id: invoiceId })
     .whereNot('status', 'draft')
     // Waiting for its accounting-system number: not client-facing yet.
-    .whereNot('invoice_number_source', 'pending_external')
-    .first('client_id');
+    .whereNot('invoice_number_source', 'pending_external');
+  // A sibling billing profile's invoice reads exactly like a missing one.
+  const scope = await resolveFlaggedPortalInvoiceScope(knex, tenant, user);
+  if (scope) restrictToInvoiceScope(query, scope, 'billing_profile_id');
+  const invoice = await query.first('client_id');
   if (!invoice || invoice.client_id !== portalClientId) {
     return permissionError('Permission denied: invoice access denied', 'msp/invoicing:errors.permissions.invoiceAccess');
   }
@@ -624,6 +632,10 @@ export const fetchInvoicesByClient = withAuth(async (
       }
     }
 
+    const profileScope = user.user_type === 'client'
+      ? await resolveFlaggedPortalInvoiceScope(knex, tenant, user)
+      : null;
+
     // Get invoices with client info and location data in a single query, filtered by client_id
     const invoices = await withTransaction(knex, async (trx: Knex.Transaction) => {
       const db = tenantDb(trx, tenant);
@@ -644,6 +656,8 @@ export const fetchInvoicesByClient = withAuth(async (
           }
         }
       );
+
+      if (profileScope) restrictToInvoiceScope(query, profileScope, 'invoices.billing_profile_id');
 
       const clientQuery = query
         .where({
@@ -712,7 +726,7 @@ export const fetchInvoicesByClient = withAuth(async (
     });
 
     // Map to view models without line items
-    return Promise.all(uniqueInvoices.map(invoice => {
+    return await Promise.all(uniqueInvoices.map(invoice => {
       const clientProperties = invoice.properties as { logo?: string } || {};
       
       // Format location address
@@ -760,9 +774,14 @@ export const fetchInvoicesByContract = withAuth(async (
       }
     }
 
+    const profileScope = user.user_type === 'client'
+      ? await resolveFlaggedPortalInvoiceScope(knex, tenant, user)
+      : null;
+
     const invoices = await withTransaction(knex, async (trx: Knex.Transaction) => {
       const db = tenantDb(trx, tenant);
       const query = db.table('invoices');
+      if (profileScope) restrictToInvoiceScope(query, profileScope, 'invoices.billing_profile_id');
       db.tenantJoin(query, 'client_contracts', 'invoices.client_contract_id', 'client_contracts.client_contract_id');
       db.tenantJoin(query, 'clients', 'invoices.client_id', 'clients.client_id');
 
@@ -808,7 +827,7 @@ export const fetchInvoicesByContract = withAuth(async (
         .orderBy('invoices.invoice_date', 'desc');
     });
 
-    return Promise.all(invoices.map((invoice) => {
+    return await Promise.all(invoices.map((invoice) => {
       const clientProperties = invoice.properties as { logo?: string } || {};
 
       return getBasicInvoiceViewModel(invoice, {
@@ -883,7 +902,7 @@ export const getInvoiceForRendering = withAuth(async (
     if (bundleRowsLayout !== undefined) {
       invoice.bundle_rows_layout = bundleRowsLayout;
     }
-    return enrichInvoiceWithProjectRenderingData(
+    return await enrichInvoiceWithProjectRenderingData(
       knex,
       tenant,
       invoiceId,
@@ -895,11 +914,13 @@ export const getInvoiceForRendering = withAuth(async (
   }
 });
 
+export type EnrichedInvoiceViewModel = WasmInvoiceViewModel & { canVoidExportedDraft: boolean };
+
 export const getEnrichedInvoiceViewModel = withSerializableAuth(withAuth(async (
   user,
   { tenant },
   invoiceId: string
-): Promise<import('@alga-psa/types').WasmInvoiceViewModel | null | ActionPermissionError> => {
+): Promise<EnrichedInvoiceViewModel | null | ActionPermissionError> => {
   if (!await hasPermission(user, 'billing', 'read')) {
     return permissionError('Permission denied: billing read required', 'msp/billing:errors.permissions.billingRead');
   }
@@ -952,7 +973,12 @@ export const getEnrichedInvoiceViewModel = withSerializableAuth(withAuth(async (
   }
 
   await enrichInvoiceViewModelWithLocations(knex, tenant, viewModel, invoiceId);
-  return viewModel;
+  const canVoidExportedDraft = !isClientUserType(user.user_type)
+    && dbInvoiceData.status === 'draft'
+    && !dbInvoiceData.finalized_at
+    && await hasPermission(user, 'invoice', INVOICE_ACTION_CAPABILITY.voidInvoice)
+    && !(await findInvoiceVoidStateRefusal(knex, tenant, invoiceId, dbInvoiceData));
+  return { ...viewModel, canVoidExportedDraft };
 }));
 
 /**

@@ -47,7 +47,7 @@ function tenantScopedTable(conn: Conn, tenant: string, table: string): Knex.Quer
   return tenantDb(conn, tenant).table(table) as Knex.QueryBuilder;
 }
 
-export function toTicketAuthorizationRecord(ticket: Partial<ITicket>): AuthorizationRecord {
+export function toTicketAuthorizationRecord(ticket: Partial<TicketRecordRow>): AuthorizationRecord {
   // Only the primary assignee grants ticket read authorization. Do not trust
   // `ticket_resources.additional_user_id` as an authorization assignment because
   // time-entry workflows can create those rows without ticket row-level access.
@@ -279,7 +279,7 @@ async function assertProposedPlacementAllowed(
   for (const key of ['client_id', 'board_id', 'contact_name_id', 'contact_group_id', 'billing_profile_id'] as const) {
     if (proposed[key] !== undefined) next[key] = proposed[key] as never;
   }
-  const record = toTicketAuthorizationRecord(next as Partial<ITicket>);
+  const record = toTicketAuthorizationRecord(next);
   const postImage = { ...evaluation, record };
   if (resolveAppliedBuiltinResolvers(postImage).length === 0) return;
   const decision = await context.authorizationKernel.authorizeMutation(postImage);
@@ -317,7 +317,7 @@ async function assertProposedPlacementAllowed(
   }
 }
 
-export async function authorizeTicketRecordAccess(input: {
+export async function authorizeTicketRecordAccessDecision(input: {
   trx: Conn;
   tenant: string;
   user: IUserWithRoles;
@@ -333,7 +333,7 @@ export async function authorizeTicketRecordAccess(input: {
    * subject no resolver governs, only a contact group the write sets is checked, against their client scope.
    */
   proposed?: TicketProposedPlacement;
-}): Promise<TicketRecordRow> {
+}) {
   const ticket =
     input.ticketRow ?? (await resolveTicketRecord(input.trx, input.tenant, input.ticketId));
   if (!ticket) {
@@ -348,7 +348,7 @@ export async function authorizeTicketRecordAccess(input: {
       action: input.action,
       id: input.ticketId,
     },
-    record: toTicketAuthorizationRecord(ticket as Partial<ITicket>),
+    record: toTicketAuthorizationRecord(ticket),
     selectedBoardIds: context.selectedBoardIds,
     contactVisibility: context.contactVisibility,
     requestCache: context.requestCache,
@@ -388,7 +388,13 @@ export async function authorizeTicketRecordAccess(input: {
     throw new Error('Permission denied: Cannot delete ticket');
   }
 
-  return ticket;
+  return { ticket, decision };
+}
+
+export async function authorizeTicketRecordAccess(
+  input: Parameters<typeof authorizeTicketRecordAccessDecision>[0],
+): Promise<TicketRecordRow> {
+  return (await authorizeTicketRecordAccessDecision(input)).ticket;
 }
 
 /** The columns of a ticket that name a client, or a record belonging to one. */

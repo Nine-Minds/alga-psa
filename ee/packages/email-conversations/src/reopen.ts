@@ -1,6 +1,5 @@
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
-import { detectAutomatedInboundMessage } from '@alga-psa/shared/lib/email/automatedMessage';
 import { findInternalUserByEmail } from '@alga-psa/shared/lib/email/internalUserByEmail';
 import {
   applyInboundReplyReopenTransition, classifyInboundReplyAcknowledgement, decideInboundReplyReopen,
@@ -21,11 +20,10 @@ const BOARD_SWITCH = 'inbound_reply_reopen_email_conversations_enabled';
 export async function prepareConversationReplyReopen(
   trx: Knex.Transaction,
   { emailData, tenantId, providerId, mailbox, options }: TicketConversationMatchInput,
-  reply: { ticketId: string; sender: string; text: string },
+  reply: { ticketId: string; sender: string; text: string; automated: boolean },
 ) {
-  const { ticketId, sender } = reply;
+  const { ticketId, sender, automated } = reply;
   const subject = emailData.subject?.replace(/tc1:[0-9a-f]{64}/gi, '');
-  const automated = detectAutomatedInboundMessage(emailData).isAutomated;
 
   const readFacts = async (connection: Knex.Transaction) => {
     const db = tenantDb(connection, tenantId);
@@ -34,7 +32,9 @@ export async function prepareConversationReplyReopen(
     const board = await db.table('boards').where({ board_id: policy.boardId }).first(BOARD_SWITCH);
     const internalUser = await findInternalUserByEmail(db, sender);
     return {
-      policy, sideEnabled: Boolean(board?.[BOARD_SWITCH]), receivedAt: emailData.receivedAt, automated,
+      policy, sideEnabled: Boolean(board?.[BOARD_SWITCH]), receivedAt: emailData.receivedAt,
+      // A conversation reply is only ever automated in the narrow sense.
+      automaticMail: automated, automated,
       senderIsInternal: Boolean(internalUser), internalUserId: internalUser?.user_id as string | undefined,
     };
   };

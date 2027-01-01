@@ -1643,7 +1643,8 @@
       "noChecklistPrefix": "Ce plan ne comporte aucune liste de contrôle —",
       "addStepsLink": "ajouter des étapes sur l'actif",
       "noChecklistSuffix": "pour guider les techniciens.",
-      "timeline": "Chronologie"
+      "timeline": "Chronologie",
+      "ticketRestricted": "Un ticket est lié, mais vous n’y avez pas accès."
     },
     "timeline": {
       "created": "Occurrence créée",
@@ -2122,7 +2123,10 @@
       "workspaceMember": "Cet actif appartient à un espace de travail partagé ; il ne peut pas être attribué à une seule personne.",
       "billingProfileUnavailable": "Le profil de facturation sélectionné n'est pas disponible pour ce client.",
       "mspDefaultCompanyMissing": "Impossible d’enregistrer un actif appartenant au MSP car aucune entreprise par défaut n’est configurée pour ce locataire.",
-      "mspClientMismatch": "Les actifs appartenant au MSP doivent être rattachés à la fiche client de votre propre entreprise."
+      "mspClientMismatch": "Les actifs appartenant au MSP doivent être rattachés à la fiche client de votre propre entreprise.",
+      "ticketUpdateDenied": "Vous n’êtes pas autorisé à modifier ce ticket.",
+      "projectUpdateDenied": "Vous n’êtes pas autorisé à modifier ce projet.",
+      "removeLinkDenied": "Vous n’êtes pas autorisé à supprimer ce lien avec l’actif."
     },
     "assetGroup": {
       "not_found": "Groupe d'actifs introuvable.",
@@ -3136,5 +3140,10 @@
     "loadError": "Impossible de charger le registre des attributions.",
     "exportFailed": "Impossible d'exporter le registre des attributions.",
     "exportTruncated": "Seules les {{cap}} premières attributions sur {{total}} ont été exportées. Affinez les filtres pour exporter le reste."
+  },
+  "assetTagPreview": {
+    "loading": "Chargement de la prochaine étiquette…",
+    "notAllowed": "Vous n’êtes pas autorisé à créer des actifs pour ce client.",
+    "failed": "Impossible de charger la prochaine étiquette."
   }
 }

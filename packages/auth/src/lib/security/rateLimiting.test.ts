@@ -14,7 +14,6 @@ import {
   checkAuthVerificationLimit,
   checkPasswordResetLimit,
   checkPortalInvitationLimit,
-  checkRegistrationLimit,
   formatRateLimitError,
   logSecurityEvent,
 } from './rateLimiting';
@@ -71,12 +70,6 @@ describe('limits', () => {
     const third = await checkPasswordResetLimit(`${base}@EXAMPLE.COM`);
     expect(third).toMatchObject({ success: true, remainingPoints: 0 });
     expect((await checkPasswordResetLimit(`${base}@example.com`)).success).toBe(false);
-  });
-
-  it('registration allows five per address', async () => {
-    const email = `${key()}@example.com`;
-    for (let i = 0; i < 5; i++) expect((await checkRegistrationLimit(email)).success).toBe(true);
-    expect((await checkRegistrationLimit(email)).success).toBe(false);
   });
 
   it('auth verification allows five per identifier', async () => {

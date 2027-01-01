@@ -24,7 +24,6 @@ const USER_MODEL_DISCOVERY_TENANT = '__user_model_discovery__';
 const USER_DISCOVERY_BY_EMAIL_REASON = 'user discovery by email before tenant context exists';
 const USER_DISCOVERY_BY_EMAIL_AND_TYPE_REASON = 'user discovery by email and type before tenant context exists';
 const USER_PASSWORD_VERIFY_REASON = 'password verification by user id before tenant context exists';
-const USER_REGISTRATION_LOOKUP_REASON = 'registration lookup by user id before tenant context exists';
 const INTERNAL_EMAIL_CLAIM_REASON = 'internal user emails are unique across tenants, including pending co-managed administrators';
 
 export type InternalEmailClaim =
@@ -519,7 +518,7 @@ const User = {
       if (!user?.hashed_password) {
         return false;
       }
-      return verifyPassword(password, user.hashed_password);
+      return await verifyPassword(password, user.hashed_password);
     } catch (error) {
       logger.error(`Error verifying password for user ${user_id}:`, error);
       throw error;
@@ -672,21 +671,6 @@ const User = {
       await setUserRoles(knexOrTrx, tenant, user_id, roles.map((role) => role.role_id));
     } catch (error) {
       logger.error(`Error updating roles for user with id ${user_id}:`, error);
-      throw error;
-    }
-  },
-
-  getForRegistration: async (user_id: string): Promise<IUser | undefined> => {
-    const db = await getAdminConnection();
-    try {
-      const user = await tenantDb(db, USER_MODEL_DISCOVERY_TENANT)
-        .unscoped<IUser>('users', USER_REGISTRATION_LOOKUP_REASON)
-        .select('*')
-        .where('user_id', user_id)
-        .first();
-      return user;
-    } catch (error) {
-      logger.error(`Error getting user for registration with id ${user_id}:`, error);
       throw error;
     }
   },

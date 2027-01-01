@@ -751,6 +751,8 @@
           "portalSelectable": "Les utilisateurs du portail client peuvent sélectionner ce statut"
         },
         "inboundReplyReopen": {
+          "emailConversationsLabel": "Appliquer la politique de réouverture aux conversations par e-mail",
+          "emailConversationsHelp": "S’applique uniquement si la réouverture des tickets fermés à la réception d’une réponse est activée.",
           "enabledLabel": "Rouvrir les tickets fermés lors des réponses entrantes",
           "enabledHelp": "S'applique aux réponses groupées correspondant à des tickets déjà fermés sur ce tableau.",
           "cutoffHoursLabel": "Délai de réouverture (heures)",
@@ -1848,7 +1850,24 @@
     },
     "yourCompanyName": "Nom de votre entreprise",
     "brandingPreviewMode": "Mode de thème d'aperçu de la marque",
-    "brandingUpdated": "Paramètres de marque mis à jour"
+    "brandingUpdated": "Paramètres de marque mis à jour",
+    "notices": {
+      "severity": {
+        "info": "Information",
+        "warning": "Avertissement",
+        "critical": "Critique"
+      },
+      "status": {
+        "live": "Actif",
+        "scheduled": "Planifié",
+        "expired": "Expiré"
+      },
+      "audience": {
+        "all": "Tous les clients",
+        "clients": "Clients spécifiques",
+        "tags": "Clients avec étiquettes"
+      }
+    }
   },
   "appearance": {
     "title": "Thème",
@@ -5418,6 +5437,7 @@
         "title": "Tickets à risque"
       },
       "breachChart": {
+        "measured": "{{count}} mesurés",
         "breachRate": "Taux de dépassement",
         "empty": "Aucune donnée de dépassement disponible",
         "title": "Dépassements par priorité"
@@ -5443,6 +5463,8 @@
         "responseSla": "SLA de réponse"
       },
       "metrics": {
+        "responseMet": "{{count}} respectés",
+        "responseBreached": "{{count}} dépassés",
         "approachingBreach": "tickets proches de l’échéance SLA",
         "atRisk": "À risque",
         "currentlyPaused": "Actuellement en pause",
@@ -5460,6 +5482,10 @@
         "unassigned": "Non attribué"
       },
       "trendChart": {
+        "ticketsByDay": "Tickets par jour",
+        "ticketCount_many": "{{count}} tickets",
+        "ticketCount_one": "{{count}} ticket",
+        "ticketCount_other": "{{count}} tickets",
         "breaches": "Dépassements",
         "compliance": "Respect",
         "compliancePercent": "% de respect",

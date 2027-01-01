@@ -82,7 +82,8 @@
     "material": {
       "referenceMissing": "Het geselecteerde project, de klant, het product of de voorraadeenheid is niet meer geldig. Vernieuw de pagina en probeer het opnieuw.",
       "missingField": "Er ontbreekt een verplicht materiaalveld.",
-      "missingFieldNamed": "Er ontbreekt een verplicht materiaalveld: {{field}}."
+      "missingFieldNamed": "Er ontbreekt een verplicht materiaalveld: {{field}}.",
+      "serialUnitNeedsInventory": "Dit product wordt op serienummer bijgehouden. Om het toe te voegen hebt u leesrechten voor de voorraad nodig, zodat u een exemplaar kunt kiezen."
     },
     "statusUpdate": {
       "noRecipient": "Er is geen e-mailadres ingesteld voor het klantcontact van dit project.",

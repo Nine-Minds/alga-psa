@@ -751,6 +751,8 @@
           "portalSelectable": "Gli utenti del portale clienti possono selezionare questo stato"
         },
         "inboundReplyReopen": {
+          "emailConversationsLabel": "Applica la regola di riapertura alle conversazioni via email",
+          "emailConversationsHelp": "Si applica solo se è attiva la riapertura dei ticket chiusi alle risposte in arrivo.",
           "enabledLabel": "Riapri ticket chiusi in caso di risposte in arrivo",
           "enabledHelp": "Si applica alle risposte in thread corrispondenti a ticket già chiusi su questa bacheca.",
           "cutoffHoursLabel": "Limite di riapertura (ore)",
@@ -1848,7 +1850,24 @@
     },
     "yourCompanyName": "Nome della tua azienda",
     "brandingPreviewMode": "Modalità tema anteprima branding",
-    "brandingUpdated": "Impostazioni di branding aggiornate"
+    "brandingUpdated": "Impostazioni di branding aggiornate",
+    "notices": {
+      "severity": {
+        "info": "Informazione",
+        "warning": "Avvertenza",
+        "critical": "Critico"
+      },
+      "status": {
+        "live": "Attivo",
+        "scheduled": "Pianificato",
+        "expired": "Scaduto"
+      },
+      "audience": {
+        "all": "Tutti i clienti",
+        "clients": "Clienti specifici",
+        "tags": "Clienti con tag"
+      }
+    }
   },
   "appearance": {
     "title": "Tema",
@@ -5418,6 +5437,7 @@
         "title": "Ticket a rischio"
       },
       "breachChart": {
+        "measured": "{{count}} misurati",
         "breachRate": "Tasso di mancato rispetto",
         "empty": "Nessun dato disponibile sui mancati rispetti",
         "title": "Mancati rispetti per priorità"
@@ -5443,6 +5463,8 @@
         "responseSla": "SLA di risposta"
       },
       "metrics": {
+        "responseMet": "{{count}} rispettati",
+        "responseBreached": "{{count}} violati",
         "approachingBreach": "ticket prossimi alla scadenza SLA",
         "atRisk": "A rischio",
         "currentlyPaused": "Attualmente in pausa",
@@ -5460,6 +5482,10 @@
         "unassigned": "Non assegnato"
       },
       "trendChart": {
+        "ticketsByDay": "Ticket per giorno",
+        "ticketCount_many": "{{count}} ticket",
+        "ticketCount_one": "{{count}} ticket",
+        "ticketCount_other": "{{count}} ticket",
         "breaches": "Mancati rispetti",
         "compliance": "Conformità",
         "compliancePercent": "% conformità",

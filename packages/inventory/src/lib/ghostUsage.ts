@@ -2,7 +2,9 @@ import { mainStreamCommentSql } from '@alga-psa/shared/lib/commentAudience';
 import { reportMidnight } from '@alga-psa/reporting/lib/reportExecutionClock';
 import { exclusiveEndBound } from '@alga-psa/reporting/actions/reportRange';
 import type { Knex } from 'knex';
-import { sameCategoryOrStandardCopy } from '@alga-psa/shared/lib/ticketQuery/ticketQuerySchema';
+import type { PredicateClause } from '@alga-psa/predicates';
+import { ticketReportHref } from '@alga-psa/shared/lib/ticketQuery/ticketPopulation';
+import { filterReportTickets, ticketReportCount } from '@alga-psa/reporting/actions/ticketReportPopulation';
 import { dedupeStandardCategoriesForFilter } from '@alga-psa/shared/lib/tickets/standardCategoryFilterOptions';
 import type {
   GhostClassificationResult,
@@ -20,7 +22,6 @@ type Db = Knex | Knex.Transaction;
  * funnel count and row list is built from. Omitted (or a no-op) for a viewer nothing narrows.
  */
 export type NarrowGhostTickets = (builder: Knex.QueryBuilder, alias: string) => void;
-type CountRow = { count?: string | number | bigint };
 type RawCandidateRow = Omit<GhostUsageCandidateRow, 'ai_confidence' | 'closed_at'> & {
   ai_confidence: string | number | null;
   closed_at: string | Date | null;
@@ -36,54 +37,34 @@ function isBareDate(value: string): boolean {
   return /^\d{4}-\d{2}-\d{2}$/.test(value);
 }
 
-function applyClosedDateFilters(
-  tenant: string,
-  query: Knex.QueryBuilder,
-  filters: GhostUsageFilters,
-): Knex.QueryBuilder {
+function ghostClosedPopulation(tenant: string, filters: GhostUsageFilters): PredicateClause[] {
+  const clauses: PredicateClause[] = [{ path: 'ghost_closed', operator: 'equals', value: true }];
   if (filters.closedFrom) {
-    query.andWhere('t.closed_at', '>=', reportMidnight(tenant, filters.closedFrom, filters.timeZone));
+    clauses.push({ path: 'closed_at', operator: 'gte', value: reportMidnight(tenant, filters.closedFrom, filters.timeZone) });
   }
-
   if (filters.closedTo) {
-    if (isBareDate(filters.closedTo)) {
-      query.andWhere('t.closed_at', '<', reportMidnight(tenant, exclusiveEndBound(filters.closedTo), filters.timeZone));
-    } else {
-      query.andWhere('t.closed_at', '<=', filters.closedTo);
-    }
+    const day = isBareDate(filters.closedTo);
+    clauses.push({
+      path: 'closed_at', operator: day ? 'lt' : 'lte',
+      value: reportMidnight(tenant, day ? exclusiveEndBound(filters.closedTo) : filters.closedTo, filters.timeZone),
+    });
   }
-
-  return query;
+  return clauses;
 }
 
-function applyHardwareScope(query: Knex.QueryBuilder, tenant: string, filters: GhostUsageFilters): Knex.QueryBuilder {
+function ghostHardwarePopulation(filters: GhostUsageFilters): PredicateClause[] {
+  const clauses: PredicateClause[] = [];
   const boardIds = nonEmptyIds(filters.boardIds);
-  if (boardIds.length > 0) {
-    query.andWhere(function () {
-      this.whereIn('t.board_id', boardIds);
-    });
-  }
-
   const categoryIds = nonEmptyIds(filters.categoryIds);
-  if (categoryIds.length > 0) {
-    query.andWhere(function () {
-      const parent = sameCategoryOrStandardCopy('t', 'category_id', categoryIds, tenant);
-      const child = sameCategoryOrStandardCopy('t', 'subcategory_id', categoryIds, tenant);
-      this.whereRaw(parent.sql, parent.bindings).orWhereRaw(child.sql, child.bindings);
-    });
-  }
-
-  return query;
+  if (boardIds.length) clauses.push({ path: 'board_id', operator: 'in', value: boardIds });
+  if (categoryIds.length) clauses.push({ path: 'category', operator: 'in', value: categoryIds });
+  return clauses;
 }
 
-function applyMaterialPredicate(query: Knex.QueryBuilder, db: Db, exists: boolean): Knex.QueryBuilder {
-  const method = exists ? 'whereExists' : 'whereNotExists';
-  return query[method](function () {
-    this.select(db.raw('1'))
-      .from('ticket_materials as tm')
-      .whereRaw('tm.tenant = t.tenant')
-      .andWhereRaw('tm.ticket_id = t.ticket_id');
-  });
+const materialPopulation = (exists: boolean): PredicateClause => ({ path: 'has_materials', operator: 'equals', value: exists });
+
+function applyMaterialPredicate(query: Knex.QueryBuilder, tenant: string, exists: boolean): Knex.QueryBuilder {
+  return filterReportTickets(query, tenant, [materialPopulation(exists)]);
 }
 
 function applyReviewAbsentPredicate(query: Knex.QueryBuilder, db: Db): Knex.QueryBuilder {
@@ -101,21 +82,9 @@ function baseClosedTicketQuery(
   filters: GhostUsageFilters,
   narrow?: NarrowGhostTickets,
 ): Knex.QueryBuilder {
-  const query = db('tickets as t')
-    .leftJoin('statuses as s', function () {
-      this.on('t.status_id', 's.status_id')
-        .andOn('t.tenant', 's.tenant');
-    })
-    .where({ 't.tenant': tenant })
-    .andWhere(function () {
-      this.where('t.is_closed', true).orWhere('s.is_closed', true);
-    })
-    .andWhere(function () {
-      this.whereNull('s.name').orWhereRaw('LOWER(s.name) NOT IN (?, ?, ?)', ['cancelled', 'canceled', 'void']);
-    });
-
+  const query = filterReportTickets(db('tickets as t').where({ 't.tenant': tenant }), tenant, ghostClosedPopulation(tenant, filters));
   narrow?.(query, 't');
-  return applyClosedDateFilters(tenant, query, filters);
+  return query;
 }
 
 function baseHardwareScopedQuery(
@@ -124,12 +93,7 @@ function baseHardwareScopedQuery(
   filters: GhostUsageFilters,
   narrow?: NarrowGhostTickets,
 ): Knex.QueryBuilder {
-  return applyHardwareScope(baseClosedTicketQuery(db, tenant, filters, narrow), tenant, filters);
-}
-
-async function countRows(query: Knex.QueryBuilder): Promise<number> {
-  const row = await query.count({ count: '*' }).first<CountRow>();
-  return Number(row?.count ?? 0);
+  return filterReportTickets(baseClosedTicketQuery(db, tenant, filters, narrow), tenant, ghostHardwarePopulation(filters));
 }
 
 function normalizeCap(value: number, fallback: number): number {
@@ -215,7 +179,7 @@ function candidateRowsBase(
       'gr.disposition',
     ]);
 
-  return applyMaterialPredicate(query, db, false);
+  return applyMaterialPredicate(query, tenant, false);
 }
 
 export async function queryGhostUsageReport(
@@ -227,10 +191,15 @@ export async function queryGhostUsageReport(
 ): Promise<GhostUsageReportResult> {
   const cap = normalizeCap(candidateCap, 500);
 
-  const closedInScope = await countRows(baseClosedTicketQuery(trx, tenant, filters, narrow));
-  const hardwareScoped = await countRows(baseHardwareScopedQuery(trx, tenant, filters, narrow));
-  const withConsumption = await countRows(applyMaterialPredicate(baseHardwareScopedQuery(trx, tenant, filters, narrow), trx, true));
-  const candidatesCount = await countRows(applyMaterialPredicate(baseHardwareScopedQuery(trx, tenant, filters, narrow), trx, false));
+  const hardware = ghostHardwarePopulation(filters);
+  const withConsumption = [...hardware, materialPopulation(true)];
+  const withoutConsumption = [...hardware, materialPopulation(false)];
+  const counts = await baseClosedTicketQuery(trx, tenant, filters, narrow).select(
+    trx.raw('COUNT(*) AS closed_in_scope'),
+    ticketReportCount(trx, tenant, 'hardware_scoped', hardware),
+    ticketReportCount(trx, tenant, 'with_consumption', withConsumption),
+    ticketReportCount(trx, tenant, 'candidates', withoutConsumption),
+  ).first();
 
   const candidateRows = await candidateRowsBase(trx, tenant, filters, narrow)
     .andWhere(function () {
@@ -262,12 +231,19 @@ export async function queryGhostUsageReport(
     parent_category,
   }));
 
+  const closed = ghostClosedPopulation(tenant, filters);
   return {
+    funnelLinks: {
+      closed_in_scope: ticketReportHref('client', closed),
+      hardware_scoped: ticketReportHref('client', [...closed, ...hardware]),
+      with_consumption: ticketReportHref('client', [...closed, ...withConsumption]),
+      candidates: ticketReportHref('client', [...closed, ...withoutConsumption]),
+    },
     funnel: {
-      closed_in_scope: closedInScope,
-      hardware_scoped: hardwareScoped,
-      with_consumption: withConsumption,
-      candidates: candidatesCount,
+      closed_in_scope: Number(counts?.closed_in_scope ?? 0),
+      hardware_scoped: Number(counts?.hardware_scoped ?? 0),
+      with_consumption: Number(counts?.with_consumption ?? 0),
+      candidates: Number(counts?.candidates ?? 0),
     },
     candidates: candidateRows.map(mapCandidateRow),
     worklist: worklistRows.map(mapCandidateRow),
@@ -362,7 +338,7 @@ export async function selectClassifiableCandidates(
   }
 
   const query = applyReviewAbsentPredicate(
-    applyMaterialPredicate(baseHardwareScopedQuery(trx, tenant, filters, narrow), trx, false),
+    applyMaterialPredicate(baseHardwareScopedQuery(trx, tenant, filters, narrow), tenant, false),
     trx,
   )
     .select<{ ticket_id: string }[]>('t.ticket_id')

@@ -7,6 +7,7 @@ import { TaxService } from '../services/taxService';
 import { BillingEngine } from '../lib/billing/billingEngine';
 import { lockTenantBilling } from '../lib/billing/billingMutationLock';
 import * as invoiceService from '../services/invoiceService';
+import { calculateTaxAfterCommit, inCommitHookTransaction, rereadAfterTaxAttempt } from '../lib/tax-provider/calculateAfterCommit';
 import Invoice from '../models/invoice';
 import { withAuth } from '@alga-psa/auth';
 import { getSession } from '@alga-psa/auth';
@@ -24,6 +25,7 @@ import { resolveInvoiceDates } from '../lib/billing/invoiceDueDate';
 import { resolveManualInvoiceCurrency } from '../lib/billing/resolveManualInvoiceCurrency';
 import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import logger from '@alga-psa/core/logger';
+import { findLinkedReopenRefusal } from '../lib/algapayLinkedRecords';
 import {
   ManualInvoiceError,
   type ManualInvoiceErrorCode,
@@ -311,6 +313,10 @@ export const generateManualInvoice = withAuth(async (
       };
     });
 
+    const taxAttempt = await calculateTaxAfterCommit(knex, tenant, invoiceId);
+    result.invoice = await rereadAfterTaxAttempt(taxAttempt, result.invoice, () =>
+      Invoice.getFullInvoiceById(knex, tenant, invoiceId));
+
     // A delegated-tax draft is ready for the provider as soon as its charges
     // are persisted; enqueue now so the next scheduled cycle exports it without
     // a manual Sync Now. Fire-and-forget: never breaks invoice creation.
@@ -378,9 +384,17 @@ export const updateManualInvoice = withAuth(async (
 
   // Replace the charges and recalculate in one transaction: if tax cannot be
   // calculated, the invoice keeps its original charges and totals.
+  // The commit hooks run before this resolves, so the tax provider has been asked
+  // by the time the invoice is read back.
   try {
-    await knex.transaction(async (trx) => {
+    const refusal = await inCommitHookTransaction(knex, async (trx) => {
       await lockTenantBilling(trx, tenant);
+
+      await tenantDb(trx, tenant).table('invoices').where({ invoice_id: invoiceId }).forUpdate().first('invoice_id');
+      // Refund notes are fixed records; a source invoice's charges are referenced
+      // by its adjustment, so replacing them would fail on the foreign key.
+      const linkedRefusal = await findLinkedReopenRefusal(trx, tenant, invoiceId);
+      if (linkedRefusal) return linkedRefusal.message;
 
       // Delete existing items
       await tenantDb(trx, tenant).table('invoice_charges')
@@ -411,6 +425,9 @@ export const updateManualInvoice = withAuth(async (
       // Recalculate the entire invoice
       await billingEngine.recalculateInvoice(invoiceId, trx, tenant);
     });
+    if (refusal) {
+      return { success: false, error: refusal };
+    }
   } catch (error) {
     const context = { tenant, clientId, userId: session.user.id };
     return error instanceof ManualInvoiceError

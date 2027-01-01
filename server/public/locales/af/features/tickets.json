@@ -285,6 +285,7 @@
     "matchMode": "Passing",
     "excludingLabel": "Sluit {{label}} uit",
     "droppedFromLink": "Sommige filters in hierdie skakel is ongeldig en is geïgnoreer.",
+    "invalidReportLink": "Hierdie verslagskakel is ongeldig. Maak die verslag oop om ’n nuwe skakel te kry.",
     "clearFilters": "Vee filters uit",
     "location": "Ligging",
     "requesterLocation": "Versoeker se ligging"
@@ -725,6 +726,19 @@
     "uploadFile": "Laai lêer op"
   },
   "dashboard": {
+    "stats": {
+      "title": "Kaartjiestatistiek",
+      "open": "Oop",
+      "unassigned": "Ontoegewys",
+      "slaAtRisk": "SLA in gevaar",
+      "slaBreached": "SLA oorskry",
+      "awaitingCustomer": "Wag op kliënt",
+      "clear": "Verwyder filter {{filter}}",
+      "loading": "Laai kaartjietellings…",
+      "unavailable": "Kaartjietellings is nie vir hierdie aansig beskikbaar nie.",
+      "reports": "Verslae",
+      "reportFilter": "Verslagfilter toegepas"
+    },
     "title": "Kontrolepaneel vir ondersteuningskaartjies",
     "addTicket": "Nuwe ondersteuningskaartjie",
     "shareTooltip": "Druk, voer in en voer uit",
@@ -2488,7 +2502,7 @@
     },
     "timeline": {
       "subtitle": "Antwoorde, tyd en stelselwysigings op een plek",
-      "fieldCleared": "{{field}} leeggemaak",
+      "fieldCleared": "{{actor}} het {{field}} leeggemaak",
       "field": {
         "title": "titel",
         "status": "status",
@@ -2506,7 +2520,12 @@
         "response_state": "antwoordstatus",
         "closed_at": "sluitingsdatum",
         "closed_by": "gesluit deur",
-        "url": "URL"
+        "url": "URL",
+        "location": "ligging",
+        "itil_impact": "ITIL-impak",
+        "itil_urgency": "ITIL-dringendheid",
+        "description": "beskrywing",
+        "master_ticket": "bundel-hoofkaartjie"
       },
       "event": {
         "created": "geskep",
@@ -2534,7 +2553,12 @@
         "close_rules_overridden": "sluitingsreëls tersyde gestel",
         "close_rules_bypassed": "sluitingsreëls omseil",
         "auto_close_warning_sent": "waarskuwing oor outomatiese sluiting gestuur",
-        "bundle_child_added": "ondergeskikte ondersteuningskaartjie by bundel gevoeg"
+        "bundle_child_added": "ondergeskikte ondersteuningskaartjie by bundel gevoeg",
+        "watcher_added": "dopgehouer bygevoeg",
+        "watcher_paused": "dopgehouer gestaak",
+        "watcher_resumed": "dopgehouer hervat",
+        "watcher_removed": "dopgehouer verwyder",
+        "bundle_membership_changed": "bundellidmaatskap verander"
       },
       "filterEverything": "Alles",
       "filterReplies": "Antwoorde",
@@ -2552,7 +2576,7 @@
       "someone": "Iemand",
       "ticketUpdated": "Ondersteuningskaartjie bygewerk",
       "fieldChanged": "{{actor}} het {{field}} verander: {{from}} → {{to}}",
-      "fieldSet": "{{field}} ingestel op {{to}}",
+      "fieldSet": "{{actor}} het {{field}} op {{to}} gestel",
       "actorEvent": "{{actor}} · {{eventName}}",
       "bundleStatusNotPropagated": "{{actor}} het die hoofondersteuningskaartjie se status verander (ondergeskikte ondersteuningskaartjies nie bygewerk nie)",
       "bundleStatusClosed": "{{actor}} het die hoofondersteuningskaartjie en die ondergeskikte ondersteuningskaartjies ({{count}}) gesluit.",
@@ -2581,7 +2605,19 @@
       "showAllActivity": "Wys alle aktiwiteit",
       "collapseActivity": "Vou ouer aktiwiteit in",
       "replyingToComment": "Antwoord aan {{name}}",
-      "createdFromTemplate": "{{actor}} het hierdie ondersteuningskaartjie uit die sjabloon “{{name}}” geskep."
+      "createdFromTemplate": "{{actor}} het hierdie ondersteuningskaartjie uit die sjabloon “{{name}}” geskep.",
+      "watcherAdded": "{{actor}} het {{watcher}} by die dopgehoulys gevoeg",
+      "watcherPaused": "{{actor}} het {{watcher}} op die dopgehoulys gestaak",
+      "watcherResumed": "{{actor}} het {{watcher}} op die dopgehoulys hervat",
+      "watcherRemoved": "{{actor}} het {{watcher}} van die dopgehoulys verwyder",
+      "watcherFallback": "'n dopgehouer",
+      "descriptionEdited": "{{actor}} het die beskrywing gewysig",
+      "fieldChangedPlain": "{{actor}} het {{field}} gewysig",
+      "bundleJoined": "{{actor}} het hierdie kaartjie onder {{master}} by die bundel gevoeg",
+      "bundleLeft": "{{actor}} het hierdie kaartjie uit die bundel verwyder (was onder {{master}})",
+      "bundlePromoted": "{{actor}} het hierdie kaartjie die hoofkaartjie van die bundel gemaak (was onder {{master}})",
+      "bundleMasterChanged": "{{actor}} het die bundel se hoofkaartjie van {{from}} na {{to}} verander",
+      "bundleMasterFallback": "nog 'n kaartjie"
     },
     "board": {
       "conversation": "Gesprek",
@@ -3503,7 +3539,12 @@
       "closedAt": "sluitingstyd",
       "closedBy": "gesluit deur",
       "title": "titel",
-      "url": "URL"
+      "url": "URL",
+      "location": "ligging",
+      "itilImpact": "ITIL-impak",
+      "itilUrgency": "ITIL-dringendheid",
+      "description": "beskrywing",
+      "bundleMaster": "bundel-hoofkaartjie"
     },
     "externalSystemFallback": "’n eksterne stelsel",
     "annotation": {
@@ -3553,6 +3594,17 @@
       "externalLinkUpdated": "{{actor}} het die skakel na {{reference}} bygewerk.",
       "externalLinkRemoved": "{{actor}} het {{reference}} ontkoppel.",
       "fallback": "{{actor}} • {{eventType}}",
+      "descriptionEdited": "{{actor}} het die beskrywing gewysig",
+      "watcherFallback": "'n dopgehouer",
+      "watcherAdded": "{{actor}} het {{watcher}} by die dopgehoulys gevoeg",
+      "watcherPaused": "{{actor}} het {{watcher}} op die dopgehoulys gestaak",
+      "watcherResumed": "{{actor}} het {{watcher}} op die dopgehoulys hervat",
+      "watcherRemoved": "{{actor}} het {{watcher}} van die dopgehoulys verwyder",
+      "bundleJoined": "{{actor}} het hierdie kaartjie onder {{master}} by die bundel gevoeg",
+      "bundleLeft": "{{actor}} het hierdie kaartjie uit die bundel verwyder (was onder {{master}})",
+      "bundlePromoted": "{{actor}} het hierdie kaartjie die hoofkaartjie van die bundel gemaak (was onder {{master}})",
+      "bundleMasterChanged": "{{actor}} het die bundel se hoofkaartjie van {{from}} na {{to}} verander",
+      "bundleMasterFallback": "nog 'n kaartjie",
       "contactGroupNotified_one": "Kontakgroep {{group}} in kennis gestel: {{count}} lid",
       "contactGroupNotified_few": "Kontakgroep {{group}} in kennis gestel: {{count}} lede",
       "contactGroupNotified_many": "Kontakgroep {{group}} in kennis gestel: {{count}} lede",
@@ -3597,6 +3649,7 @@
         "duplicatedTo": "Gedupliseer na",
         "bundleReopened": "Bundel heropen",
         "bundleStatusPropagated": "Bundelstatus op ondergeskikte ondersteuningskaartjies toegepas",
+        "bundleMembershipChanged": "Bundellidmaatskap verander",
         "contactGroupNotified": "Kontakgroep in kennis gestel"
       },
       "sources": {
@@ -3647,7 +3700,9 @@
     "boardFieldAdjusted": {
       "none": "Geen",
       "unknownValue": "’n waarde wat nie meer bestaan nie"
-    }
+    },
+    "fieldCleared": "het {{field}} uitgevee",
+    "fieldChangedPlain": "het {{field}} gewysig"
   },
   "bundle": {
     "toggleChildren": "Wys of versteek ondergeskikte ondersteuningskaartjies",
@@ -3869,6 +3924,7 @@
     "messages": {
       "aiAuthor": "KI",
       "unknownAuthor": "Onbekende gebruiker",
+      "filesMissing": "Nie gestoor nie: {{names}}. Vra die sender om dit weer te stuur.",
       "reply": "Antwoord",
       "replyingTo": "Antwoord aan {{name}}",
       "replyParentUnavailable": "Antwoord op 'n boodskap wat nie meer beskikbaar is nie.",

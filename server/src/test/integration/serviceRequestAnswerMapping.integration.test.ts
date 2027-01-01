@@ -124,6 +124,7 @@ describe('service request answer mapping', () => {
     const user = await createUser(tenant, 'mapper');
     await grant(tenant, user.user_id, [
       { resource: 'client', action: 'update' },
+      { resource: 'billing', action: 'update' },
       { resource: 'asset', action: 'update' },
     ]);
     return user;
@@ -872,5 +873,55 @@ describe('service request answer mapping', () => {
       const asset = await table(tenant, 'assets').where({ asset_id: assetId }).first();
       expect(new Date(asset.warranty_end_date).toISOString().slice(0, 10)).toBe(expected);
     }
+  });
+
+  async function mapBillingAndNotes(permissions: Array<{ resource: string; action: string }>) {
+    const tenant = await createTenant();
+    const actor = await createUser(tenant, 'billingrules');
+    await grant(tenant, actor.user_id, permissions);
+    const clientId = await createClient(tenant, 'Billing Co', { credit_limit: 500, billing_email: 'old@bill.example', notes: 'old' });
+    const definition = await createDefinition(tenant);
+    const submissionId = await createSubmission(tenant, definition, clientId, {
+      credit_limit: '900',
+      account_name: 'new@bill.example',
+      notes: 'new note',
+    });
+    await publishRules(tenant, definition.definitionId, [
+      accountRule('credit_limit', 'credit_limit'),
+      accountRule('billing_email', 'account_name'),
+      accountRule('notes', 'notes'),
+    ]);
+    const run = await applyAnswerMapping({ knex: db, tenant, submissionId, actorUserId: actor.user_id, actorUser: actor });
+    const client = await table(tenant, 'clients').where({ client_id: clientId }).first();
+    return { results: byField(run.results), client };
+  }
+
+  it('refuses billing fields without billing:update while the other rules in the run apply', async () => {
+    const { results, client } = await mapBillingAndNotes([{ resource: 'client', action: 'update' }]);
+    for (const field of ['credit_limit', 'billing_email']) {
+      expect(results.get(field)?.status).toBe('failed_permission');
+      expect(results.get(field)?.error_detail).toBe('Missing billing:update');
+    }
+    expect(results.get('notes')?.status).toBe('applied');
+    expect(Number(client.credit_limit)).toBe(500);
+    expect(client.billing_email).toBe('old@bill.example');
+    expect(client.notes).toBe('new note');
+
+    const permitted = await mapBillingAndNotes([
+      { resource: 'client', action: 'update' },
+      { resource: 'billing', action: 'update' },
+    ]);
+    expect(Number(permitted.client.credit_limit)).toBe(900);
+    expect(permitted.client.billing_email).toBe('new@bill.example');
+  });
+
+  it('still needs client:update for a billing field', async () => {
+    const { results, client } = await mapBillingAndNotes([{ resource: 'billing', action: 'update' }]);
+    for (const field of ['credit_limit', 'billing_email', 'notes']) {
+      expect(results.get(field)?.status).toBe('failed_permission');
+    }
+    expect(Number(client.credit_limit)).toBe(500);
+    expect(client.billing_email).toBe('old@bill.example');
+    expect(client.notes).toBe('old');
   });
 });

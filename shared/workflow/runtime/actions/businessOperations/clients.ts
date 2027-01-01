@@ -38,13 +38,11 @@ import {
 import type { BuiltWorkflowPayload, WorkflowCatalogEventType } from '@alga-psa/event-schemas';
 import { buildContactArchivedPayload } from '../../../streams/domainEventBuilders/contactEventBuilders';
 import { buildInteractionLoggedPayload, buildNoteCreatedPayload } from '../../../streams/domainEventBuilders/crmInteractionNoteEventBuilders';
-import { ticketUpdateStamp } from '../../../../lib/tickets/ticketUpdateStamp';
+import { applyTicketPatch, TICKET_ACTIVITY_ACTOR, TICKET_ACTIVITY_SOURCE } from '../../../../lib/ticketActivity';
 import {
   prepareTicketContactGroupPatch,
-  recordTicketContactGroupChange,
   type TicketContactGroupState,
 } from '../../../../lib/tickets/ticketContactGroup';
-import { TICKET_ACTIVITY_SOURCE } from '../../../../lib/ticketActivity';
 import {
   uuidSchema,
   isoDateTimeSchema,
@@ -1565,6 +1563,15 @@ export function registerClientActions(): void {
           if (key !== 'updated_at') changedFields.push(key);
         }
 
+        // The billing columns this action can write. Asked only when one of them would actually change,
+        // so automations that leave billing alone do not need billing:update.
+        const changesBilling = (['billing_email', 'payment_terms'] as const).some(
+          (column) => column in clientPatch && (clientPatch[column] || null) !== (before[column] || null)
+        );
+        if (changesBilling) {
+          await requirePermission(ctx, tx, { resource: 'billing', action: 'update' });
+        }
+
         if (Object.keys(clientPatch).length > 0) {
           // LEVERAGE: pattern client-inactive-write — every clients.is_inactive write asks the seat arrangement guard in its transaction
           await assertPaymentTermAssignment(tx.trx, tx.tenantId, clientPatch.payment_terms, before.payment_terms);
@@ -2228,7 +2235,6 @@ export function registerClientActions(): void {
 
         const patch: Record<string, unknown> & TicketContactGroupState = {
           client_id: input.client_id,
-          ...ticketUpdateStamp(tx.trx, tx.actorUserId),
         };
         await prepareTicketContactGroupPatch(tx.trx, tx.tenantId, ticket, patch);
 
@@ -2240,19 +2246,25 @@ export function registerClientActions(): void {
           patch.location_id = input.location_id ?? null;
         }
 
-        await tenantScopedTable(tx, 'tickets').where('ticket_id', input.ticket_id).update(patch);
-        // LEVERAGE: pattern ticket-placement-write — every tickets.client_id / tickets.board_id change settles the seat work state in its transaction
-        await releaseSeatTicketOnMove(tx.trx, tx.tenantId, input.ticket_id, ticket, { ...ticket, client_id: input.client_id });
+        await applyTicketPatch(tx.trx, {
+          tenant: tx.tenantId,
+          ticketId: input.ticket_id,
+          patch,
+          actor: { actorType: TICKET_ACTIVITY_ACTOR.WORKFLOW, userId: tx.actorUserId ?? null },
+          source: TICKET_ACTIVITY_SOURCE.WORKFLOW,
+          stampUserId: tx.actorUserId ?? null,
+          // A client move can strand a seat technician. The release clears the assignee and team on
+          // the same ticket; `settle` hands that back so the client change and the cleared assignee
+          // read as one entry at the one stamp. A no-op (same client) skips this and writes nothing.
+          // LEVERAGE: pattern ticket-placement-write — every tickets.client_id / tickets.board_id change settles the seat work state in its transaction
+          settle: async (trx) => {
+            const released = await releaseSeatTicketOnMove(trx, tx.tenantId, input.ticket_id, ticket, { ...ticket, client_id: input.client_id });
+            return released.assigneeCleared ? { assigned_to: null, assigned_team_id: null } : undefined;
+          },
+        });
 
-        if ('contact_group_id' in patch) {
-          await recordTicketContactGroupChange(tx.trx, tx.tenantId, {
-            ticketId: input.ticket_id,
-            from: ticket.contact_group_id ?? null,
-            to: patch.contact_group_id ?? null,
-            source: TICKET_ACTIVITY_SOURCE.WORKFLOW,
-            userId: tx.actorUserId,
-          });
-        }
+        // A contact group dropped by the client move is in `patch`, and contact_group_id is a curated
+        // field, so the entry applyTicketPatch wrote above already carries it. No second entry.
 
         const after = await ensureTicketExists(ctx, tx, input.ticket_id);
 

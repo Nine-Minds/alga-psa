@@ -307,6 +307,8 @@ Controls access to the AlgaPay payment connection and collection integration acr
   - Client billing profiles (`packages/clients/src/components/clients/ClientBillingProfiles.tsx` & `AlgaPayBillingProfileAutopay.tsx`): renders the profile-scoped AlgaPay saved-method & autopay card (masked method, consent status, approval cap, schedule timing + advance notice, next scheduled attempt, hosted setup/management session link, policy updates, and consent revocation) for profiles without an existing direct-provider mandate only when `alga-pay` is enabled
 - **Client Portal:**
   - Billing overview & Payment Methods tab (`packages/client-portal/src/components/billing/BillingOverview.tsx`, `PaymentMethodsTab.tsx`, `AlgaPayPaymentMethodsPanel.tsx`): enables the Payment Methods tab on Essentials (CE) and Pro (EE) when AlgaPay payer controls are available, rendering profile-scoped AlgaPay saved-method & autopay controls (hosted setup/management launch, masked method, consent status, approval cap, schedule timing & advance notice, next attempt, policy updates, and consent revocation) for permitted profiles without an existing direct-provider mandate while leaving existing direct-provider controls untouched
+  - Refunds and credit, read-only (`packages/client-portal/src/components/billing/ClientCreditCard.tsx`, `InvoiceCreditHistory.tsx`; `actions/client-portal-actions/clientCreditActions.ts`; `packages/billing/src/lib/clientCreditView.ts`; `shared/billingClients/clientCreditProjection.ts`): available credit per billing profile and currency, non-expiring refund credit apart from expiring credit, held balances, repayment amounts due, paged history, and, once refund records exist on a permitted profile, related records on source and consuming invoices
+  - Billing-profile access to invoices and invoice documents: the portal invoice actions, billing's portal-callable invoice readers, `account.getInvoices`, the dashboard's recent-invoice activity, the Documents list and folders, and document download, view, preview, thumbnail and content routes (`shared/billingClients/portalInvoiceScope.ts`, `shared/lib/invoiceDocumentAuthorization.ts`)
   - Invoices tab (`packages/client-portal/src/components/billing/InvoicesTab.tsx`): displays upcoming AlgaPay autopay schedule notices, above-cap approval badges, explicit **Approve automatic payment** controls (scoped to exact invoice revision, amount, and currency), and hosted payment links when `alga-pay` is enabled
 - **Server Actions & Read/Write Seams:**
   - `packages/billing/src/actions/algapayConnectionActions.ts` (`startAlgaPayConnectionAction`, `pollAlgaPayConnectionAction`, `getAlgaPayConnectionStatusAction`, `refreshAlgaPayConnectionAction`, `reauthorizeAlgaPayConnectionAction`, `revokeAlgaPayConnectionAction`, `retryAlgaPayRemoteRevokeAction`, `listAlgaPayMerchantMappingsAction`, `setDefaultAlgaPayMerchantAction`, `initiateAlgaPayTransferAction`, `reconcileAlgaPayTransferAction`)
@@ -340,6 +342,12 @@ Controls access to the AlgaPay payment connection and collection integration acr
 
 - With `alga-pay` enabled, `refundAlgaPayPaymentAction` enforces the shared compensation cap under the same settlement locks as adjustment submissions. It counts posted reversals, pending refunds, adjustment reservations and issued credit, including credit already spent. Staff can use the existing refund action while adjustment discovery is disabled. Confirmed legacy refunds reverse payment and reopen the invoice.
 - With `alga-pay` disabled, the refund action refuses new requests before checking permissions or writing an outbox command. The sync engine continues to process accepted commands and financial outcomes.
+- Refunds made outside Alga, flag on: a confirmed refund that matches no adjustment leg and no refund command is posted as a payment reversal once, with no price reduction, credit note or credit. The same transaction opens a review item, and collection on the invoice is held until finance resolves it: no payment link, checkout, reminder, direct or AlgaPay autopay, attempt confirmation, or publish, amend, renew or repayment release sent to AlgaPay. The balance still shows. Refunds that would take a payment's reversals, refund credit and outstanding refunds past its amount are posted and flagged `reversal_mismatch`. Failed payments, ACH returns, lost disputes and Alga's own refunds are unchanged. See [the operator runbook](../operations/algapay-operator-runbook.md#refunds-made-outside-alga).
+- Refunds made outside Alga, flag off: the reversal posts as before, with no new review item or hold, and the headroom check counts posted reversals only. The one exception is a refund that an unacknowledged refund command claimed while the flag was on: if that command later fails or names another refund, the classification is finished and the review item and hold are added even though the flag is now off. A flag lookup that fails counts as off, so a refund processed during a flag outage is not held, and resolving the outage does not add the hold later.
+- Turning the flag off keeps holds that already exist. The review queue and its resolve action are flag-gated, so a held invoice stays uncollectible until the flag is turned on again and the item is resolved.
+
+- Client portal refunds and credit with `alga-pay` enabled: a billing contact sees balances, history and repayment amounts only for billing profiles they may view, never summed across currencies. A contact restricted to some profiles gets a sibling profile's invoice, or a document filed against it, exactly as a missing one, even when another association would grant the document. Invoices and ordinary credits without a profile count as the default profile. The card states whether credit is applied automatically or by the provider's staff, names no target invoice and offers no allocation. Rows carry an explicit allowlist: no staff reasons or notes, provider errors, remote ids or metadata. Payment methods are named only as original card, original bank account or original payment method. The dashboard's pending-invoice count, shown to contacts with `billing:read`, counts only invoices on permitted profiles. The per-invoice refunds and credit section appears only when a refund record exists on a profile the contact may view (a sibling profile's refunds do not reveal it); ordinary credit events are then listed on the invoice too. MSP users are unaffected.
+- With `alga-pay` disabled, unresolved or failing to evaluate: the portal shows the previous available-credit card and history, makes no refund or credit-view calls, and applies no billing-profile restriction to invoice lists, the dashboard's pending-invoice count, invoice details, credits or invoice documents beyond what it applied before. The new read actions refuse.
 
 #### `alga-pay-adjustments`
 
@@ -350,6 +358,29 @@ The dialog requires a resolved, enabled `alga-pay` flag and server admission und
 Match the payment reference in the adjustment dialog to the same reference in the settled payment row. AlgaPay v1 settlement records supply the payment method type. The dialog indicates when historical masked details are unavailable.
 
 When an authorized receipt confirms completion, the dialog keeps it in view and retires its submission key. The next adjustment uses a fresh key. While `alga-pay` is enabled, authorized saved receipts remain available after closing the dialog or starting another adjustment, even if discovery fails or admission closes. When a submission has an unknown outcome, review the original payment, mode and amounts before retrying. The retry checks for a receipt first and keeps the original submission key for that mode. Collections shows receipts for the selected transaction. Submission-key lookup and refresh require an enabled, resolved server evaluation of `alga-pay` for the authenticated tenant and staff user. They read the authorized ledger record without submitting an adjustment. Adjustment-ID recovery and processing accepted work retain their existing authorization.
+
+**Repayment refunds on a partly paid invoice.** When the AlgaPay request is still open, Alga closes it before sending the refund. It takes the repayment hold (no payment links, reminders, renewals, amendments or automatic debits), withdraws the request, confirms that it is closed, and then sends the refund once. A payment already in progress is never cancelled: Alga waits, then reads the request again. A new repayment is refused unless the connection has `payment_requests:read` and `payment_requests:write`.
+
+While the refund has not been sent, the staff invoice view and the adjustment receipt show the amount, the reason and whether staff must act. The client portal does not show it.
+
+| Reason shown | Meaning | Staff must act |
+|---|---|---|
+| Queued | Accepted and not yet attempted | No |
+| Closing the old request | Close requested, not yet confirmed | No |
+| Payment in progress | Alga waits for that payment to finish | No |
+| Request does not match | The AlgaPay request does not match the invoice; nothing is withdrawn or sent | Yes |
+| Close not permitted | The connection lacks permission, or AlgaPay refused | Yes |
+| Connection unavailable | AlgaPay cannot be reached or the connection is unusable | Only if the connection must be fixed |
+| Refund failed | AlgaPay confirmed the failure; the invoice stays held | Yes: retry, or release collection |
+| Needs review | The command stopped, or an earlier release is unresolved | Yes |
+
+After a confirmed refund failure, staff can retry the refund or release collection of the unchanged balance. An unknown or parked refund result does not allow release.
+
+Conditions for switching on partly paid repayment refunds (the flag opens all adjustment modes together):
+
+- The automatic close is merged and deployed.
+- Live AlgaPay is confirmed to withdraw a partly paid request, and to refund a payment whose request is withdrawn. Only the emulator has shown this.
+- Staff have a screen for releasing collection (S27/S28). The server action exists; no screen calls it yet.
 
 ### 15. `ticket-conversations`
 Rollout flag for the `ticket-conversations` capability (see [Capabilities](#capabilities)), which
@@ -397,6 +428,10 @@ the first tenant; until then the capability stays closed.
   `/api/v1/tickets/{id}/conversations/{conversationId}/messages`. The key must belong to an internal
   user with ticket and audience access. Seat technicians can use a mobile session key for eligible
   Shared IT conversations on their own client’s tickets.
+- **Board settings (Enterprise, Pro tier):** **Apply the reopen policy to email conversations**
+  is available to board administrators while the capability admits new use and the kill switch
+  is inactive. The option defaults to off and applies only when the board also reopens closed
+  tickets on inbound replies. The saved preference is kept when the board's master switch is off.
 
 **Behavior:**
 - When disabled (default): creation is closed. Tenants without named conversations see the native
@@ -418,6 +453,10 @@ the first tenant; until then the capability stays closed.
   REST callers can still list, read and post, and their workflow
   event remains in the catalog and event history. With the flag off and no stored conversations,
   all four REST operations return HTTP 404 and the workflow event stays hidden.
+- With rollout off, board settings hide the option even for tenants still served because they
+  have stored conversations. Board actions and REST ignore the field and retain its saved value
+  while rollout is off, the kill switch is active, or the edition or tier is ineligible. While
+  admitted, eligible board administrators can save either boolean value through settings or REST.
 - **Ask AI** appears in writable internal conversations in Pro when the flag is enabled,
   AI Assistant is enabled for the workspace, and a provider is available. Turning off
   the flag removes Ask AI while existing conversations continue to be served.

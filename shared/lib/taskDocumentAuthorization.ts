@@ -16,6 +16,7 @@ export async function deniedTaskDocuments(
   associationOverrides?: Map<string, TaskLink[]>,
   verifiedRecipientLifecycleAccess?: (documentId: string) => Promise<boolean>,
   readableTicketIds?: Set<string>,
+  canReadLinkedCommentAttachment?: (documentId: string, ticketId: string) => Promise<boolean>,
 ): Promise<Set<string>> {
   const db = tenantDb(trx, tenant);
   const parentLinks: TaskLink[] = associationOverrides
@@ -46,6 +47,15 @@ export async function deniedTaskDocuments(
       if (await canReadTicket(trx, tenant, user.user_id, ticketId)) {
         readableTicketIds?.add(ticketId);
         for (const link of ticketLinks.filter(link => link.entity_id === ticketId)) denied.delete(link.document_id);
+      }
+    }
+    if (canReadLinkedCommentAttachment) {
+      const destinationImages = new Set([...links, ...templateImages].map(link => link.document_id));
+      for (const link of ticketLinks) {
+        if (denied.has(link.document_id) && !destinationImages.has(link.document_id) &&
+            await canReadLinkedCommentAttachment(link.document_id, link.entity_id)) {
+          denied.delete(link.document_id);
+        }
       }
     }
   }

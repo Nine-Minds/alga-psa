@@ -7,7 +7,7 @@ import { createProjectActionDecider } from '@alga-psa/authorization/projectRecor
 import { randomUUID } from 'node:crypto';
 import { resolveTicketEventActor, scrubLegacyTicketIdActor, ticketEventActorFields } from '@alga-psa/event-schemas';
 import { canReadTicket, canWriteTicket } from '@alga-psa/authorization/portal/ticketAccess.server';
-import { COMMENT_UPLOAD_URL_PATTERN, admitCommentAudienceReader, resolveCommentAudienceForRead, admitInternalReaderAudienceSql, isKnownStaffReader, mainStreamCommentSql, mainStreamThreadSql } from './commentAudience';
+import { COMMENT_UPLOAD_URL_PATTERN, commentAudienceVisibleSql, admitCommentAudienceReader, resolveCommentAudienceForRead, admitInternalReaderAudienceSql, isKnownStaffReader, mainStreamCommentSql, mainStreamThreadSql } from './commentAudience';
 import { retainedCommentAuthorLabel } from './tickets/retainedCommentAuthor';
 import { isContentAudienceVisible } from './contentAudience';
 import { resolveContactBoardRestriction } from '../models/contactGroupMembership';
@@ -158,11 +158,11 @@ export function commentAttachmentFileIds(note: unknown): string[] {
 
 /** Thin adapters over the canonical record-scope ticket predicates; see portal/ticketAccess.server. */
 export const canAccessAttachmentTicket = (conn: Connection, tenant: string, userId: string, ticketId: string): Promise<boolean> =>
-  canReadTicket(conn, tenant, userId, ticketId);
+  canReadTicket(conn, tenant, userId, ticketId, { allowServiceRequestSubmissionLink: true });
 
 /** Write-side gate: attaching, uploading and reconciling need the ticket's update scope, not just read. */
 export const canWriteAttachmentTicket = (conn: Connection, tenant: string, userId: string, ticketId: string): Promise<boolean> =>
-  canWriteTicket(conn, tenant, userId, ticketId);
+  canWriteTicket(conn, tenant, userId, ticketId, { allowServiceRequestSubmissionLink: true });
 
 export async function isPublicAttachmentComment(conn: Connection, tenant: string, commentId: string, ticketId: string): Promise<boolean> {
   const db = tenantDb(conn, tenant);
@@ -216,7 +216,11 @@ export async function reconcileCommentAttachments(trx: Connection, tenant: strin
 export type AttachmentReader = string | { user_id: string; user_type?: string; seat_reader?: boolean | null };
 
 /** An additional gate, never an alternative to existing document authorization. */
-export async function canReadCommentAttachment(conn: Connection, tenant: string, reader: AttachmentReader, documentId: string, ticketAccess?: Map<string, Promise<boolean>>): Promise<boolean> {
+export async function canReadCommentAttachment(
+  conn: Connection, tenant: string, reader: AttachmentReader, documentId: string,
+  ticketAccess?: Map<string, Promise<boolean>>,
+  { allowSubmissionLink = true } = {},
+): Promise<boolean> {
   const userId = typeof reader === 'string' ? reader : reader.user_id;
   const db = tenantDb(conn, tenant);
   const scopedDraft = await db.table('comment_attachment_drafts').where({ document_id: documentId }).first();
@@ -273,7 +277,9 @@ export async function canReadCommentAttachment(conn: Connection, tenant: string,
   // Callers filtering many attachments share one decision per ticket.
   let access = ticketAccess?.get(row.ticket_id);
   if (!access) {
-    access = canAccessAttachmentTicket(conn, tenant, userId, row.ticket_id);
+    access = allowSubmissionLink
+      ? canAccessAttachmentTicket(conn, tenant, userId, row.ticket_id)
+      : canReadTicket(conn, tenant, userId, row.ticket_id);
     ticketAccess?.set(row.ticket_id, access);
   }
   if (!await access) return false;
@@ -293,7 +299,19 @@ export async function canReadCommentAttachment(conn: Connection, tenant: string,
     ] : []));
   if (!comment || comment.deleted_at || comment.publish_state === 'canceled') return false;
   if (audience) return comment.audience_visible === true && comment.document_visible === true;
-  return user?.user_type === 'internal' || await isPublicAttachmentComment(conn, tenant, row.comment_id, row.ticket_id);
+  if (user?.user_type === 'internal') return true;
+  if (!user || user.is_inactive || !await isPublicAttachmentComment(conn, tenant, row.comment_id, row.ticket_id)) return false;
+  if (!await db.table('documents').where({ document_id: documentId, is_client_visible: true }).first('document_id')) return false;
+  const query = db.table('comments as c').where({ 'c.comment_id': row.comment_id, 'c.ticket_id': row.ticket_id });
+  db.tenantJoin(query, 'comment_threads as ct', 'ct.thread_id', 'c.thread_id');
+  db.tenantJoin(query, 'comments as rc', 'rc.comment_id', 'ct.root_comment_id', { type: 'left' });
+  return Boolean(await query
+    // Citus rejects this comparison inside the outer join. The requester audience needs a root row anyway.
+    .whereRaw('?? = ??', ['rc.ticket_id', 'c.ticket_id'])
+    .whereRaw('?', [mainStreamThreadSql(conn, 'ct')])
+    .whereRaw('?', [
+      commentAudienceVisibleSql(conn, { kind: 'requester', tenant }, { thread: 'ct', root: 'rc', comment: 'c', ownerTenant: 'c.tenant' }),
+    ]).first('c.comment_id'));
 }
 
 function commentAttachmentRows(conn: Connection, tenant: string, ticketId: string, commentId: string) {

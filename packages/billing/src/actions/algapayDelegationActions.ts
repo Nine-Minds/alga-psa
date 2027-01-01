@@ -26,6 +26,7 @@ import {
   type ActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
 import { computeBalanceDue } from '../lib/balanceDue';
+import { hasAlgaPayExternalRefundHold } from '../services/algapay/externalRefundHold';
 import { ALGAPAY_FEATURE_FLAG, isAlgaPayConfigured } from '../services/algapay/connectionConfig';
 import { ALGAPAY_DEFAULT_AUTHORITY_HOURS } from '../services/algapay/publishPolicy';
 import {
@@ -46,6 +47,7 @@ import {
   readPostedAlgaPayAmount,
 } from '../services/algapay/delegationMutationGuard';
 import { createServerAlgaPayOutboundSyncEngine } from '../services/algapay/outboundServerFactory';
+import { pickRepaymentWait, readRepaymentWaits, type AlgaPayRepaymentWait } from '../services/algapay/repaymentWait';
 import { sanitizeSyncDetail, sanitizeSyncErrorCode } from '../services/algapay/syncPolicy';
 import { createKnexAlgaPaySyncTx } from '../services/algapay/syncStore';
 import { isAlgaPayConnectionUsable } from '../services/algapay/types';
@@ -95,6 +97,8 @@ export interface AlgaPayInvoiceDelegationSummary {
   canRenew: boolean;
   renewalBlockedReason: string | null;
   canReconcilePermission: boolean;
+  /** A repayment refund that has not been sent or has failed; null otherwise. */
+  repaymentWait: AlgaPayRepaymentWait | null;
 }
 
 const KEY_PREFIX = 'msp/invoicing:algapay.delegation';
@@ -194,7 +198,8 @@ async function loadDelegationSummary(
           total_amount: number | string | null;
           credit_applied: number | string | null;
           currency_code: string | null;
-        }>('total_amount', 'credit_applied', 'currency_code'),
+          client_id: string;
+        }>('total_amount', 'credit_applied', 'currency_code', 'client_id'),
       tenantDb(conn, tenant)
         .table('invoice_payments')
         .where({ invoice_id: invoiceId })
@@ -281,7 +286,12 @@ async function loadDelegationSummary(
       'AlgaPay connection state must finish syncing and reconciling before renewing authority.';
   }
 
+  const repaymentWait = invoice
+    ? pickRepaymentWait(await readRepaymentWaits(conn, tenant, delegation, invoice.client_id))
+    : null;
+
   return {
+    repaymentWait,
     state: delegation.state,
     revision: Number(delegation.revision ?? 0),
     currencyCode,
@@ -957,6 +967,15 @@ export const acknowledgeAlgaPayDelegationReconciliationAction = withAuth(
         errorResult = actionError(
           'This invoice is not delegated to AlgaPay.',
           `${KEY_PREFIX}.notDelegated`,
+        );
+        return;
+      }
+
+      // Acknowledging here would amend the request up to the restored balance.
+      if (await hasAlgaPayExternalRefundHold(trx, tenant, invoiceId)) {
+        errorResult = actionError(
+          'Resolve the refund made outside Alga in the AlgaPay review queue before reconciling this invoice.',
+          `${KEY_PREFIX}.externalRefundReviewRequired`,
         );
         return;
       }

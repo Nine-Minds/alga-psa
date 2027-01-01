@@ -1709,8 +1709,6 @@ export function registerCrmActions(): void {
             tax_region: item.tax_region ?? null,
             tax_rate: item.tax_rate ?? null,
             location_id: item.location_id ?? null,
-            cost: item.cost ?? null,
-            cost_currency: item.cost_currency ?? null,
             created_by: tx.actorUserId,
             // Preserve the authoritative quote-time catalog-description snapshot
             // verbatim through the internal-only copy channel. This survives the
@@ -1720,6 +1718,9 @@ export function registerCrmActions(): void {
             // deleted catalog row, store null and lose the snapshot. The snapshot
             // is never sourced from caller input.
           } as any, {
+            ...(!item.service_id
+              ? { costSnapshot: { cost: item.cost ?? null, cost_currency: item.cost_currency ?? null } }
+              : {}),
             catalogDescriptionSnapshot: item.catalog_description ?? null,
             // The divergence flag travels with the text so an edited line stays edited.
             catalogDescriptionEdited: item.catalog_description_edited ?? false,

@@ -59,9 +59,9 @@ import {
   type AuthorizationSimulationDecision,
   type AuthorizationSimulationOption,
 } from 'ee/server/src/lib/actions/auth/authorizationBundleActions';
+import { bundleRuleActionsForResource, isBundleRuleAction } from '@alga-psa/authorization/bundles/catalog';
 import { buildResourceSections, type ResourceSection } from './policyResourceSections';
 
-const ACTION_OPTIONS = ['read', 'create', 'update', 'delete', 'approve'];
 const ASSIGNMENT_TARGET_TYPES = ['role', 'team', 'user', 'api_key'] as const;
 
 type AssignmentTargetType = (typeof ASSIGNMENT_TARGET_TYPES)[number];
@@ -527,10 +527,11 @@ export default function PolicyManagement() {
     return groups;
   }, [assignmentData]);
 
-  const actionOptions = useMemo<SelectOption[]>(
-    () => ACTION_OPTIONS.map((action) => ({ value: action, label: action })),
-    []
-  );
+  const actionOptions = (resourceType: string): SelectOption[] =>
+    bundleRuleActionsForResource(resourceType).map((action) => ({
+      value: action,
+      label: t(`policyManagement.actions.${action}`, { defaultValue: action }),
+    }));
 
   const assignmentTargetTypeOptions = useMemo<SelectOption[]>(
     () =>
@@ -1495,7 +1496,7 @@ export default function PolicyManagement() {
                               <div className="mb-label text-muted-foreground">{t('policyManagement.editor.ruleForm.action')}</div>
                               <CustomSelect
                                 id={`authorization-bundle-rule-action-${section.resourceType}`}
-                                options={actionOptions}
+                                options={actionOptions(section.resourceType)}
                                 value={draft.action}
                                 onValueChange={(value) => updateRuleDraft(section.resourceType, { action: value })}
                               />
@@ -1829,6 +1830,7 @@ export default function PolicyManagement() {
                         value={simulatorResourceType}
                         onValueChange={(value) => {
                           setSimulatorResourceType(value);
+                          if (!isBundleRuleAction(value, simulatorAction)) setSimulatorAction('read');
                           setSimulatorRecordId('');
                           setSimulationResult(null);
                         }}
@@ -1839,7 +1841,7 @@ export default function PolicyManagement() {
                       <div className="mb-label text-muted-foreground">{t('policyManagement.simulator.action')}</div>
                       <CustomSelect
                         id="authorization-bundle-simulator-action"
-                        options={actionOptions}
+                        options={actionOptions(simulatorResourceType)}
                         value={simulatorAction}
                         onValueChange={setSimulatorAction}
                       />

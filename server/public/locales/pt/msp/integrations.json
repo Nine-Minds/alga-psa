@@ -28,6 +28,7 @@
         "status": {
           "ignored": "Ignorado",
           "mapped": "Mapeado",
+          "connectionLost": "A ligação foi perdida ou excedeu o tempo limite antes de esta linha ser confirmada. Aguarde um minuto e guarde novamente. As linhas já guardadas aparecerão como mapeadas.",
           "noResult": "Nenhum resultado foi devolvido para esta linha.",
           "pending": "Pendente",
           "saved": "Guardado",
@@ -3287,7 +3288,12 @@
           "sourceTypes": "Tipos de origem",
           "titleTemplate": "Modelo de título do ticket",
           "titleTemplatePlaceholder": "por exemplo, [{{severity}}] {{device}} – {{message}}",
-          "unassigned": "Não atribuído"
+          "unassigned": "Não atribuído",
+          "patternSkipped": {
+            "invalid": "Regra ignorada: padrão de mensagem inválido",
+            "unsupported": "Regra ignorada: padrão de mensagem não suportado",
+            "too_complex": "Regra ignorada: padrão de mensagem muito complexo"
+          }
         },
         "schedule": {
           "crossesMidnight": "O horário de término é anterior ao de início — a janela atravessa a meia-noite.",
@@ -3410,7 +3416,8 @@
           "organizations": "Organizações {{count}}",
           "devices": "Dispositivos {{count}}",
           "activeAlerts": "Alertas ativos {{count}}",
-          "lastSynced": "Última sincronização: {{time}}"
+          "lastSynced": "Última sincronização: {{time}}",
+          "webhookSetupRequired": "A configuração do webhook está incompleta, por isso as atualizações em tempo real do NinjaOne não estão sendo recebidas. Reconecte para corrigir. Suas credenciais de API salvas e os mapeamentos de organizações são mantidos."
         },
         "setup": {
           "title": "Instruções de configuração",
@@ -3454,7 +3461,8 @@
           "syncDevices": "Sincronizar dispositivos",
           "disconnecting": "Desconectando...",
           "disconnect": "Desconectar",
-          "connect": "Conecte-se ao NinjaOne"
+          "connect": "Conecte-se ao NinjaOne",
+          "reconnect": "Reconectar"
         },
         "disconnectModal": {
           "title": "Desconecte NinjaOne",
@@ -3478,7 +3486,10 @@
           "disconnect": "Falha ao desconectar NinjaOne.",
           "disconnectUnexpected": "Ocorreu um erro inesperado ao desconectar.",
           "orgSyncFailed": "Falha na sincronização da organização.",
-          "deviceSyncFailed": "Falha na sincronização do dispositivo."
+          "deviceSyncFailed": "Falha na sincronização do dispositivo.",
+          "reconnectUnknownRegion": "A URL da instância NinjaOne salva não corresponde a nenhuma região conhecida, por isso não é possível iniciar a reconexão. Desconecte e conecte novamente.",
+          "webhookNotSystemAdministrator": "O NinjaOne está conectado, mas a configuração do webhook falhou porque apenas um administrador de sistema do NinjaOne pode configurar webhooks. Um administrador de sistema do NinjaOne precisa reconectar.",
+          "webhookRegistration": "O NinjaOne está conectado, mas a configuração do webhook falhou. Reconecte para tentar novamente."
         },
         "compliance": {
           "actions": {
@@ -6297,7 +6308,9 @@
         "startBeforeEnd": "O horário de início deve ser anterior ao horário de término.",
         "timesMustDiffer": "Os horários de início e término devem ser diferentes. Use vários dias para uma janela que abranja um dia inteiro.",
         "unknownTimezone": "Fuso horário desconhecido: {{timezone}}.",
-        "messagePatternInvalid": "O padrão da mensagem não é uma expressão regular válida."
+        "messagePatternInvalid": "O padrão da mensagem não é uma expressão regular válida.",
+        "messagePatternUnsupported": "O padrão de mensagem usa uma sintaxe não suportada, como lookarounds ou retrorreferências. Remova-o e use condições \"contém\".",
+        "messagePatternTooComplex": "O padrão de mensagem é muito longo ou muito complexo. Remova-o e use condições \"contém\"."
       }
     },
     "mappings": {

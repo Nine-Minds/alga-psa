@@ -5,6 +5,7 @@ import {
   detectAutomatedInboundMessage,
   detectOwnNotificationStamp,
   extractRelevantInboundHeaders,
+  isAutomaticMail,
 } from '../automatedMessage';
 
 function withHeaders(headers: Record<string, string>) {
@@ -83,6 +84,32 @@ describe('detectAutomatedInboundMessage', () => {
       detectAutomatedInboundMessage(withHeaders({ 'X-Auto-Response-Suppress': 'All' })).reason
     ).toBe('x-auto-response-suppress');
     expect(detectAutomatedInboundMessage(withHeaders({ 'X-Autoreply': 'yes' })).reason).toBe('x-autoreply');
+  });
+});
+
+describe('isAutomaticMail', () => {
+  const group = { 'List-Id': '<l.example.com>', Precedence: 'list' };
+  const automatic: Array<[string, Record<string, string>]> = [
+    ['Auto-Submitted', { 'Auto-Submitted': 'auto-replied' }],
+    ['a null Return-Path', { 'Return-Path': '<>' }],
+    ['a delivery report', { 'Content-Type': 'multipart/report; report-type=delivery-status' }],
+    ['a read report', { 'Content-Type': 'multipart/report; report-type=disposition-notification' }],
+  ];
+
+  it.each(automatic)('accepts %s, with or without list headers', (_label, headers) => {
+    expect(isAutomaticMail(detectAutomatedInboundMessage({ headers }))).toBe(true);
+    expect(isAutomaticMail(detectAutomatedInboundMessage({ headers: { ...group, ...headers } }))).toBe(true);
+  });
+
+  it.each<[string, Record<string, string>]>([
+    ['List-Id', { 'List-Id': '<l.example.com>' }],
+    ['Precedence', { Precedence: 'bulk' }],
+    ['X-Auto-Response-Suppress', { 'X-Auto-Response-Suppress': 'All' }],
+    ['X-Autoreply', { 'X-Autoreply': 'yes' }],
+    ['X-Loop', { 'X-Loop': 'v' }],
+    ['Auto-Submitted: no', { 'Auto-Submitted': 'no' }],
+  ])('rejects %s alone', (_label, headers) => {
+    expect(isAutomaticMail(detectAutomatedInboundMessage({ headers }))).toBe(false);
   });
 });
 

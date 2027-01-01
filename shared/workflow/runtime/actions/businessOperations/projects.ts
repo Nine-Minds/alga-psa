@@ -25,8 +25,9 @@ import {
   RequestLocalAuthorizationCache,
   createAuthorizationKernel,
   type AuthorizationRecord,
-  type AuthorizationSubject,
+  type AuthorizationResourceRef,
 } from '@alga-psa/authorization/kernel';
+import { resolveAuthorizationSubject } from '@alga-psa/authorization/subject';
 import { resolveBundleNarrowingRulesForEvaluation } from '@alga-psa/authorization/bundles/service';
 import { withWorkflowPicker, withWorkflowNotFoundPolicy } from '@alga-psa/event-schemas';
 import { getActionRegistryV2, type ActionContext } from '../../registries/actionRegistry';
@@ -38,6 +39,7 @@ import {
   withTenantTransaction,
   workflowProvenance,
   requirePermission,
+  authorizeWorkflowTicket,
   writeRunAudit,
   throwActionError,
   rethrowAsStandardError,
@@ -447,8 +449,9 @@ function tenantJoin(
   return tenantDb(tx.trx, tx.tenantId).tenantJoin(query, table, left, right, options);
 }
 
-async function ensureProjectExists(ctx: any, tx: TenantTxContext, projectId: string): Promise<Record<string, unknown>> {
-  const project = await tenantScopedTable(tx, 'projects').where('project_id', projectId).first();
+async function ensureProjectExists(ctx: any, tx: TenantTxContext, projectId: string, lock = true): Promise<Record<string, unknown>> {
+  const query = tenantScopedTable(tx, 'projects').where('project_id', projectId);
+  const project = await (lock ? query.forUpdate() : query).first();
   if (!project) {
     throwActionError(ctx, {
       category: 'ActionError',
@@ -461,7 +464,7 @@ async function ensureProjectExists(ctx: any, tx: TenantTxContext, projectId: str
 }
 
 async function ensurePhaseExists(ctx: any, tx: TenantTxContext, phaseId: string): Promise<Record<string, unknown>> {
-  const phase = await tenantScopedTable(tx, 'project_phases').where('phase_id', phaseId).first();
+  const phase = await tenantScopedTable(tx, 'project_phases').where('phase_id', phaseId).forUpdate().first();
   if (!phase) {
     throwActionError(ctx, {
       category: 'ActionError',
@@ -481,6 +484,7 @@ async function ensureTaskContext(ctx: any, tx: TenantTxContext, taskId: string):
   const task = await taskQuery
     .where('pt.task_id', taskId)
     .select('pt.*', 'pp.project_id')
+    .forUpdate('pt', 'pp')
     .first();
 
   if (!task) {
@@ -519,7 +523,7 @@ function validateOptionalTaskScope(
 }
 
 async function ensureTicketExists(ctx: any, tx: TenantTxContext, ticketId: string): Promise<Record<string, unknown>> {
-  const ticket = await tenantScopedTable(tx, 'tickets').where('ticket_id', ticketId).first();
+  const ticket = await tenantScopedTable(tx, 'tickets').where('ticket_id', ticketId).forShare().first();
   if (!ticket) {
     throwActionError(ctx, {
       category: 'ActionError',
@@ -867,23 +871,6 @@ async function reconcileTaskAdditionalUsers(
   );
 }
 
-async function canReadTickets(ctx: any, tx: TenantTxContext): Promise<boolean> {
-  try {
-    await requirePermission(ctx, tx, { resource: 'ticket', action: 'read' });
-    return true;
-  } catch (error) {
-    if (
-      error &&
-      typeof error === 'object' &&
-      'code' in error &&
-      (error as { code?: unknown }).code === 'PERMISSION_DENIED'
-    ) {
-      return false;
-    }
-    throw error;
-  }
-}
-
 async function deleteFromTableIfExists(
   tx: TenantTxContext,
   tableName: string,
@@ -1074,144 +1061,145 @@ function toTicketAuthorizationRecord(ticket: Record<string, unknown>): Authoriza
   };
 }
 
-async function resolveActorAuthorizationSubject(tx: TenantTxContext): Promise<AuthorizationSubject> {
-  const userColumns = await getTableColumns(tx, 'users');
-  const actor = await tenantScopedTable(tx, 'users')
-    .where('user_id', tx.actorUserId)
-    .select('*')
-    .first<Record<string, unknown>>();
+async function resolveActorAuthorizationSubject(tx: TenantTxContext, requestCache: RequestLocalAuthorizationCache) {
+  const users = tenantScopedTable(tx, 'users as u');
+  tenantJoin(tx, users, 'contacts as c', 'c.contact_name_id', 'u.contact_id', { type: 'left' });
+  const actor = await users.where('u.user_id', tx.actorUserId).first('u.*', 'c.client_id as contact_client_id');
+  if (!actor) throw new Error('Workflow publisher could not be resolved');
 
-  const roleRows = await tenantScopedTable(tx, 'user_roles')
-    .where('user_id', tx.actorUserId)
-    .select<{ role_id: string }[]>('role_id')
-    .catch(() => []);
-  const teamRows = await tenantScopedTable(tx, 'team_members')
-    .where('user_id', tx.actorUserId)
-    .select<{ team_id: string }[]>('team_id')
-    .catch(() => []);
-  const managedRows = userColumns.has('reports_to')
-    ? await tenantScopedTable(tx, 'users')
-        .where('reports_to', tx.actorUserId)
-        .select<{ user_id: string }[]>('user_id')
-        .catch(() => [])
-    : [];
-
-  const clientId = parseNullableUuid(actor?.client_id ?? actor?.clientId);
-  const userType = actor?.user_type === 'internal' || actor?.user_type === 'client' || actor?.user_type === 'service' ? actor.user_type : 'internal';
-  return {
-    // LEVERAGE: pattern authorization-subject-resolution — workflow project actions hand-build a subject (under a transaction lock); the shared resolver (packages/authorization/src/subject) already builds this subject, and S2 left this site to its own slice.
+  return resolveAuthorizationSubject(tx.trx, {
     tenant: tx.tenantId,
-    userId: tx.actorUserId,
-    userType,
-    roleIds: roleRows.map((row) => row.role_id),
-    teamIds: teamRows.map((row) => row.team_id),
-    managedUserIds: managedRows.map((row) => row.user_id),
-    clientId,
-    portfolioClientIds: clientId ? [clientId] : [],
-  };
+    user: { ...actor, client_id: actor.client_id ?? actor.contact_client_id },
+    requestCache,
+  });
 }
 
-async function createProjectReadAuthorizer(tx: TenantTxContext): Promise<(project: Record<string, unknown>) => Promise<boolean>> {
-  const subject = await resolveActorAuthorizationSubject(tx);
-  const authorizationKernel = createAuthorizationKernel({
+type WorkflowRecordAuthorizer = (
+  resource: AuthorizationResourceRef,
+  record: AuthorizationRecord,
+) => Promise<boolean>;
+
+const workflowRecordAuthorizers = new WeakMap<TenantTxContext, WorkflowRecordAuthorizer>();
+
+function getWorkflowRecordAuthorizer(tx: TenantTxContext): WorkflowRecordAuthorizer {
+  const existing = workflowRecordAuthorizers.get(tx);
+  if (existing) return existing;
+
+  const requestCache = new RequestLocalAuthorizationCache();
+  const subject = resolveActorAuthorizationSubject(tx, requestCache);
+  const createKernel = (lock: boolean) => createAuthorizationKernel({
     builtinProvider: new BuiltinAuthorizationKernelProvider(),
     bundleProvider: new BundleAuthorizationKernelProvider({
-      resolveRules: (input) => resolveBundleNarrowingRulesForEvaluation(tx.trx, input),
+      resolveRules: (input) => resolveBundleNarrowingRulesForEvaluation(tx.trx, input, { lock }),
     }),
+    // Workflow handlers check coarse publisher RBAC in this transaction.
     rbacEvaluator: async () => true,
   });
-  const requestCache = new RequestLocalAuthorizationCache();
+  const readKernel = createKernel(false);
+  const mutationKernel = createKernel(true);
 
-  return async (project: Record<string, unknown>): Promise<boolean> => {
-    const projectId = parseNullableUuid(project.project_id);
-    if (!projectId) return false;
+  const authorize: WorkflowRecordAuthorizer = async (resource, record) => {
+    const publisher = await subject;
+    if (!record.id) return false;
 
-    const decision = await authorizationKernel.authorizeResource({
-      subject,
-      resource: { type: 'project', action: 'read', id: projectId },
-      record: toProjectAuthorizationRecord(project),
+    const evaluation = {
+      subject: publisher,
+      resource: { ...resource, id: record.id },
+      record,
       requestCache,
       knex: tx.trx,
-    });
+    };
+    const decision = resource.action === 'read'
+      ? await readKernel.authorizeResource(evaluation)
+      : await mutationKernel.authorizeMutation(evaluation);
     return decision.allowed;
   };
+  workflowRecordAuthorizers.set(tx, authorize);
+  return authorize;
 }
 
-async function createTicketReadAuthorizer(tx: TenantTxContext): Promise<(ticket: Record<string, unknown>) => Promise<boolean>> {
-  const subject = await resolveActorAuthorizationSubject(tx);
-  const authorizationKernel = createAuthorizationKernel({
-    builtinProvider: new BuiltinAuthorizationKernelProvider(),
-    bundleProvider: new BundleAuthorizationKernelProvider({
-      resolveRules: async (input) => {
-        try {
-          return await resolveBundleNarrowingRulesForEvaluation(tx.trx, input);
-        } catch {
-          return [];
-        }
-      },
-    }),
-    rbacEvaluator: async () => true,
-  });
-  const requestCache = new RequestLocalAuthorizationCache();
-
-  return async (ticket: Record<string, unknown>): Promise<boolean> => {
-    const ticketId = parseNullableUuid(ticket.ticket_id);
-    if (!ticketId) return false;
-
-    const decision = await authorizationKernel.authorizeResource({
-      subject,
-      resource: { type: 'ticket', action: 'read', id: ticketId },
-      record: toTicketAuthorizationRecord(ticket),
-      requestCache,
-      knex: tx.trx,
-    });
-    return decision.allowed;
-  };
-}
-
-async function canReadProject(tx: TenantTxContext, project: Record<string, unknown>): Promise<boolean> {
-  const authorize = await createProjectReadAuthorizer(tx);
-  return authorize(project);
-}
-
-async function assertProjectReadable(
-  ctx: any,
+async function assertRecordAuthorized(
+  ctx: ActionContext,
   tx: TenantTxContext,
-  project: Record<string, unknown>
+  resource: AuthorizationResourceRef,
+  record: AuthorizationRecord,
 ): Promise<void> {
-  const allowed = await canReadProject(tx, project);
-  if (!allowed) {
+  if (!(await getWorkflowRecordAuthorizer(tx)(resource, record))) {
     throwActionError(ctx, {
       category: 'ActionError',
       code: 'PERMISSION_DENIED',
-      message: 'Permission denied: project:read',
-      details: { project_id: project.project_id },
+      message: `Permission denied: ${resource.type}:${resource.action}`,
+      details: { [`${resource.type}_id`]: record.id },
     });
   }
 }
 
-async function assertTicketReadable(
-  ctx: any,
+function assertProjectAuthorized(
+  ctx: ActionContext,
   tx: TenantTxContext,
-  ticket: Record<string, unknown>
+  project: Record<string, unknown>,
+  action: 'read' | 'create' | 'create_task' | 'update' | 'delete',
 ): Promise<void> {
-  const authorize = await createTicketReadAuthorizer(tx);
-  const allowed = await authorize(ticket);
-  if (!allowed) {
-    throwActionError(ctx, {
-      category: 'ActionError',
-      code: 'PERMISSION_DENIED',
-      message: 'Permission denied: ticket:read',
-      details: { ticket_id: ticket.ticket_id },
-    });
-  }
+  return assertRecordAuthorized(ctx, tx, { type: 'project', action }, toProjectAuthorizationRecord(project));
+}
+
+function canReadProject(tx: TenantTxContext, project: Record<string, unknown>): Promise<boolean> {
+  return getWorkflowRecordAuthorizer(tx)({ type: 'project', action: 'read' }, toProjectAuthorizationRecord(project));
 }
 
 async function filterAuthorizedProjects(tx: TenantTxContext, projects: Record<string, unknown>[]) {
-  if (projects.length === 0) return [];
-  const authorize = await createProjectReadAuthorizer(tx);
-  const allowed = await Promise.all(projects.map((project) => authorize(project)));
+  const allowed = await Promise.all(projects.map((project) => canReadProject(tx, project)));
   return projects.filter((_, idx) => allowed[idx]);
+}
+
+async function assertTicketLinksWritable(ctx: ActionContext, tx: TenantTxContext, ticketIds: string[]): Promise<void> {
+  if (ticketIds.length === 0) return;
+  await requirePermission(ctx, tx, { resource: 'ticket', action: 'update' });
+  for (const ticketId of [...new Set(ticketIds)].sort()) {
+    const ticket = await ensureTicketExists(ctx, tx, ticketId);
+    await assertRecordAuthorized(ctx, tx, { type: 'ticket', action: 'update' }, toTicketAuthorizationRecord(ticket));
+    await authorizeWorkflowTicket(ctx, tx, { ticketId, operation: 'update', fields: ['entity_links'] });
+  }
+}
+
+async function assertTaskTicketLinksWritable(ctx: ActionContext, tx: TenantTxContext, taskIds: string[], projectId?: string): Promise<void> {
+  const ticketIds = await tenantScopedTable(tx, 'project_ticket_links')
+    .modify((query) => {
+      if (projectId) query.where('project_id', projectId);
+      else query.whereIn('task_id', taskIds);
+    })
+    .pluck<string[]>('ticket_id');
+  if (taskIds.length > 0) {
+    ticketIds.push(...await tenantScopedTable(tx, 'ticket_entity_links')
+      .where('entity_type', 'project_task')
+      .whereIn('entity_id', taskIds)
+      .pluck<string[]>('ticket_id'));
+  }
+  await assertTicketLinksWritable(ctx, tx, ticketIds);
+}
+
+async function assertExternalTaskDependenciesWritable(
+  ctx: ActionContext,
+  tx: TenantTxContext,
+  projectId: string,
+  taskIds: string[],
+): Promise<void> {
+  const dependencies = await tenantScopedTable(tx, 'project_task_dependencies')
+    .where((query) => query.whereIn('predecessor_task_id', taskIds).orWhereIn('successor_task_id', taskIds))
+    .select('predecessor_task_id', 'successor_task_id');
+  const deletedTaskIds = new Set(taskIds);
+  const externalTaskIds = new Set<string>();
+  for (const dependency of dependencies) {
+    if (!deletedTaskIds.has(dependency.predecessor_task_id)) externalTaskIds.add(dependency.predecessor_task_id);
+    if (!deletedTaskIds.has(dependency.successor_task_id)) externalTaskIds.add(dependency.successor_task_id);
+  }
+  for (const taskId of externalTaskIds) {
+    const task = await ensureTaskContext(ctx, tx, taskId);
+    if (task.project_id === projectId) continue;
+    await requireProjectUpdatePermission(ctx, tx);
+    const project = await ensureProjectExists(ctx, tx, String(task.project_id));
+    await assertProjectAuthorized(ctx, tx, project, 'update');
+  }
 }
 
 export function registerProjectActions(): void {
@@ -1251,15 +1239,18 @@ export function registerProjectActions(): void {
     handler: async (input, ctx) => withTenantTransaction(ctx, async (tx) => {
       await requirePermission(ctx, tx, { resource: 'project_task', action: 'create' });
 
-      const project = await tenantScopedTable(tx, 'projects').where('project_id', input.project_id).first();
-      if (!project) throwActionError(ctx, { category: 'ActionError', code: 'NOT_FOUND', message: 'Project not found' });
+      const project = await ensureProjectExists(ctx, tx, input.project_id);
+      await assertProjectAuthorized(ctx, tx, project, 'create_task');
+      if (input.link_ticket_id) {
+        await assertTicketLinksWritable(ctx, tx, [input.link_ticket_id]);
+      }
 
       const phaseId = input.phase_id ?? (await tenantScopedTable(tx, 'project_phases')
         .where('project_id', input.project_id)
         .orderBy('order_number', 'asc')
         .first())?.phase_id;
       if (!phaseId) throwActionError(ctx, { category: 'ActionError', code: 'NOT_FOUND', message: 'Project phase not found' });
-      const phase = await tenantScopedTable(tx, 'project_phases').where('phase_id', phaseId).first();
+      const phase = await tenantScopedTable(tx, 'project_phases').where('phase_id', phaseId).forUpdate().first();
       if (!phase || phase.project_id !== input.project_id) {
         throwActionError(ctx, { category: 'ValidationError', code: 'VALIDATION_ERROR', message: 'Project phase does not belong to project' });
       }
@@ -1413,7 +1404,7 @@ export function registerProjectActions(): void {
         }
 
         if (project) {
-          await assertProjectReadable(ctx, tx, project);
+          await assertProjectAuthorized(ctx, tx, project, 'read');
         }
 
         if (!project) {
@@ -1605,8 +1596,8 @@ export function registerProjectActions(): void {
           return { phase: null };
         }
 
-        const project = await ensureProjectExists(ctx, tx, String(phase.project_id));
-        await assertProjectReadable(ctx, tx, project);
+        const project = await ensureProjectExists(ctx, tx, String(phase.project_id), false);
+        await assertProjectAuthorized(ctx, tx, project, 'read');
 
         ctx.logger?.info('workflow_action:projects.find_phase', {
           duration_ms: Date.now() - startedAt,
@@ -1958,7 +1949,7 @@ export function registerProjectActions(): void {
         await requireProjectUpdatePermission(ctx, tx);
         const projectColumns = await getTableColumns(tx, 'projects');
         const project = await ensureProjectExists(ctx, tx, input.project_id);
-        await assertProjectReadable(ctx, tx, project);
+        await assertProjectAuthorized(ctx, tx, project, 'update');
 
         const patch: Record<string, unknown> = {};
         if (input.patch.project_name !== undefined && projectColumns.has('project_name')) patch.project_name = input.patch.project_name;
@@ -2021,7 +2012,7 @@ export function registerProjectActions(): void {
         const phaseColumns = await getTableColumns(tx, 'project_phases');
         const phase = await ensurePhaseExists(ctx, tx, input.phase_id);
         const project = await ensureProjectExists(ctx, tx, String(phase.project_id));
-        await assertProjectReadable(ctx, tx, project);
+        await assertProjectAuthorized(ctx, tx, project, 'update');
 
         const patch: Record<string, unknown> = {};
         if (input.patch.phase_name !== undefined && phaseColumns.has('phase_name')) patch.phase_name = input.patch.phase_name;
@@ -2085,7 +2076,7 @@ export function registerProjectActions(): void {
         const taskColumns = await getTableColumns(tx, 'project_tasks');
         const task = await ensureTaskContext(ctx, tx, input.task_id);
         const project = await ensureProjectExists(ctx, tx, String(task.project_id));
-        await assertProjectReadable(ctx, tx, project);
+        await assertProjectAuthorized(ctx, tx, project, 'update');
 
         const patch: Record<string, unknown> = {};
         if (input.patch.task_name !== undefined && taskColumns.has('task_name')) patch.task_name = input.patch.task_name;
@@ -2150,7 +2141,7 @@ export function registerProjectActions(): void {
         await requireProjectUpdatePermission(ctx, tx);
         const sourceTask = await ensureTaskContext(ctx, tx, input.task_id);
         const sourceProject = await ensureProjectExists(ctx, tx, String(sourceTask.project_id));
-        await assertProjectReadable(ctx, tx, sourceProject);
+        await assertProjectAuthorized(ctx, tx, sourceProject, 'update');
 
         const targetPhase = await ensurePhaseExists(ctx, tx, input.target_phase_id);
         const targetProjectId = String(targetPhase.project_id);
@@ -2164,7 +2155,7 @@ export function registerProjectActions(): void {
         }
 
         const targetProject = await ensureProjectExists(ctx, tx, targetProjectId);
-        await assertProjectReadable(ctx, tx, targetProject);
+        await assertProjectAuthorized(ctx, tx, targetProject, 'update');
 
         const targetProjectStatusMappingId = await resolveTargetProjectStatusMappingId(tx, {
           sourceTask,
@@ -2207,6 +2198,7 @@ export function registerProjectActions(): void {
           statusMappingId: targetProjectStatusMappingId as string,
           statusId: targetStatusId,
           orderKey,
+          authorizeTicketLinkUpdates: (ticketIds) => assertTicketLinksWritable(ctx, tx, ticketIds),
         });
 
         await writeRunAudit(ctx, tx, {
@@ -2261,7 +2253,7 @@ export function registerProjectActions(): void {
         const task = await ensureTaskContext(ctx, tx, input.task_id);
         validateOptionalTaskScope(ctx, task, { project_id: input.project_id, phase_id: input.phase_id });
         const project = await ensureProjectExists(ctx, tx, String(task.project_id));
-        await assertProjectReadable(ctx, tx, project);
+        await assertProjectAuthorized(ctx, tx, project, 'update');
 
         const resolvedUsers = await resolveActiveTaskAssignmentUsers(ctx, tx, {
           primaryUserId: input.primary_user_id,
@@ -2359,15 +2351,28 @@ export function registerProjectActions(): void {
       try {
         await requirePermission(ctx, tx, { resource: 'project', action: 'create' });
         await requireProjectReadPermission(ctx, tx);
+        await requirePermission(ctx, tx, { resource: 'project_task', action: 'create' });
 
         const sourceTask = await ensureTaskContext(ctx, tx, input.source_task_id);
         const sourceProject = await ensureProjectExists(ctx, tx, String(sourceTask.project_id));
-        await assertProjectReadable(ctx, tx, sourceProject);
+        await assertProjectAuthorized(ctx, tx, sourceProject, 'read');
 
         const targetPhase = await ensurePhaseExists(ctx, tx, input.target_phase_id);
         const targetProjectId = String(targetPhase.project_id);
         const targetProject = await ensureProjectExists(ctx, tx, targetProjectId);
-        await assertProjectReadable(ctx, tx, targetProject);
+        await assertProjectAuthorized(ctx, tx, targetProject, 'read');
+        await assertProjectAuthorized(ctx, tx, targetProject, 'create');
+        await assertProjectAuthorized(ctx, tx, targetProject, 'create_task');
+
+        const sourceLinks = input.copy_ticket_links
+          ? await tenantScopedTable(tx, 'project_ticket_links')
+              .where('task_id', input.source_task_id)
+              .select<Array<Record<string, unknown> & { ticket_id: string }>>('*')
+          : [];
+        if (sourceLinks.length > 0) {
+          await requirePermission(ctx, tx, { resource: 'ticket', action: 'read' });
+          await assertTicketLinksWritable(ctx, tx, sourceLinks.map((link) => link.ticket_id));
+        }
 
         const explicitMapping = input.target_project_status_mapping_id
           ? await ensureStatusMappingExists(ctx, tx, input.target_project_status_mapping_id)
@@ -2475,53 +2480,25 @@ export function registerProjectActions(): void {
           }
         }
 
-        let copiedTicketLinkCount = 0;
-        if (input.copy_ticket_links) {
-          const sourceLinks = await tenantScopedTable(tx, 'project_ticket_links')
-            .where('task_id', input.source_task_id)
-            .select('*');
-          if (sourceLinks.length > 0) {
-            const canReadTicketLinks = await canReadTickets(ctx, tx);
-            const sourceTicketIds = sourceLinks.map((link: Record<string, unknown>) => String(link.ticket_id));
-            const tickets = canReadTicketLinks
-              ? await tenantScopedTable(tx, 'tickets').whereIn('ticket_id', sourceTicketIds).select('*')
-              : [];
-            const authorizeTicket = await createTicketReadAuthorizer(tx);
-            const ticketAuthorization = await Promise.all(tickets.map((ticket: Record<string, unknown>) => authorizeTicket(ticket)));
-            const allowedTicketIds = new Set(
-              tickets
-                .filter((_ticket: Record<string, unknown>, idx: number) => ticketAuthorization[idx])
-                .map((ticket: Record<string, unknown>) => String(ticket.ticket_id))
-            );
-
-            if (allowedTicketIds.size > 0) {
-              const inserts = sourceLinks
-                .filter((link: Record<string, unknown>) => allowedTicketIds.has(String(link.ticket_id)))
-                .map((link: Record<string, unknown>) => ({
-                  ...link,
-                  link_id: uuidv4(),
-                  project_id: targetProjectId,
-                  phase_id: input.target_phase_id,
-                  task_id: copiedTaskId,
-                  created_at: nowIso,
-                }));
-              for (const link of inserts) {
-                const ticketId = String((link as Record<string, unknown>).ticket_id);
-                await tenantScopedTable(tx, 'project_ticket_links').insert(link).catch(() => undefined);
-                await tenantScopedTable(tx, 'ticket_entity_links').insert({
-                  tenant: tx.tenantId,
-                  link_id: uuidv4(),
-                  ticket_id: ticketId,
-                  entity_type: 'project_task',
-                  entity_id: copiedTaskId,
-                  link_type: 'project_task',
-                  metadata: { project_id: targetProjectId, phase_id: input.target_phase_id },
-                  created_at: nowIso,
-                }).catch(() => undefined);
-                copiedTicketLinkCount += 1;
-              }
-            }
-          }
+        for (const link of sourceLinks) {
+          await tenantScopedTable(tx, 'project_ticket_links').insert({
+            ...link,
+            link_id: uuidv4(),
+            project_id: targetProjectId,
+            phase_id: input.target_phase_id,
+            task_id: copiedTaskId,
+            created_at: nowIso,
+          });
+          await tenantScopedTable(tx, 'ticket_entity_links').insert({
+            tenant: tx.tenantId,
+            link_id: uuidv4(),
+            ticket_id: link.ticket_id,
+            entity_type: 'project_task',
+            entity_id: copiedTaskId,
+            link_type: 'project_task',
+            metadata: { project_id: targetProjectId, phase_id: input.target_phase_id },
+            created_at: nowIso,
+          });
         }
 
         await writeRunAudit(ctx, tx, {
@@ -2533,7 +2510,7 @@ export function registerProjectActions(): void {
             target_phase_id: input.target_phase_id,
             copied_checklist_count: copiedChecklistCount,
             copied_additional_assignee_count: copiedAdditionalAssigneeCount,
-            copied_ticket_link_count: copiedTicketLinkCount,
+            copied_ticket_link_count: sourceLinks.length,
           },
           details: {
             action_id: 'projects.duplicate_task',
@@ -2552,7 +2529,7 @@ export function registerProjectActions(): void {
           target_status_id: targetStatusId,
           copied_checklist_count: copiedChecklistCount,
           copied_additional_assignee_count: copiedAdditionalAssigneeCount,
-          copied_ticket_link_count: copiedTicketLinkCount,
+          copied_ticket_link_count: sourceLinks.length,
           created_at: nowIso,
         });
       } catch (error) {
@@ -2575,8 +2552,10 @@ export function registerProjectActions(): void {
         const task = await ensureTaskContext(ctx, tx, input.task_id);
         validateOptionalTaskScope(ctx, task, { project_id: input.project_id, phase_id: input.phase_id });
         const project = await ensureProjectExists(ctx, tx, String(task.project_id));
-        await assertProjectReadable(ctx, tx, project);
+        await assertProjectAuthorized(ctx, tx, project, 'delete');
 
+        await assertTaskTicketLinksWritable(ctx, tx, [input.task_id]);
+        await assertExternalTaskDependenciesWritable(ctx, tx, String(task.project_id), [input.task_id]);
         const countForTask = async (table: string): Promise<number> => {
           const row = await tenantScopedTable(tx, table).where('task_id', input.task_id).count('* as count').first();
           return Number((row as { count?: string | number } | undefined)?.count ?? 0);
@@ -2626,12 +2605,16 @@ export function registerProjectActions(): void {
         await requireProjectDeletePermission(ctx, tx);
         const phase = await ensurePhaseExists(ctx, tx, input.phase_id);
         const project = await ensureProjectExists(ctx, tx, String(phase.project_id));
-        await assertProjectReadable(ctx, tx, project);
+        await assertProjectAuthorized(ctx, tx, project, 'delete');
 
         const taskIds = await tenantScopedTable(tx, 'project_tasks')
           .where('phase_id', input.phase_id)
           .pluck<string[]>('task_id');
 
+        await assertTaskTicketLinksWritable(ctx, tx, taskIds);
+        if (taskIds.length > 0) {
+          await assertExternalTaskDependenciesWritable(ctx, tx, String(phase.project_id), taskIds);
+        }
         await deleteProjectTasks(tx.trx, tx.tenantId, taskActor(ctx, tx), taskIds, {
           timeEntriesMessage: (count) => `Cannot delete phase: ${count} associated task time entries exist.`,
         });
@@ -2676,7 +2659,7 @@ export function registerProjectActions(): void {
       try {
         await requireProjectDeletePermission(ctx, tx);
         const project = await ensureProjectExists(ctx, tx, input.project_id);
-        await assertProjectReadable(ctx, tx, project);
+        await assertProjectAuthorized(ctx, tx, project, 'delete');
 
         const deletionConfig = getDeletionConfig('project');
         if (!deletionConfig) {
@@ -2712,6 +2695,11 @@ export function registerProjectActions(): void {
               .whereIn('phase_id', phaseIds)
               .pluck<string[]>('task_id')
           : [];
+
+        await assertTaskTicketLinksWritable(ctx, tx, taskIds, input.project_id);
+        if (taskIds.length > 0) {
+          await assertExternalTaskDependenciesWritable(ctx, tx, input.project_id, taskIds);
+        }
 
         try {
           // Refuses before it writes anything, so the refusal can be returned instead of thrown.
@@ -2795,9 +2783,8 @@ export function registerProjectActions(): void {
         await requirePermission(ctx, tx, { resource: 'ticket', action: 'read' });
         const task = await ensureTaskContext(ctx, tx, input.task_id);
         const project = await ensureProjectExists(ctx, tx, String(task.project_id));
-        await assertProjectReadable(ctx, tx, project);
-        const ticket = await ensureTicketExists(ctx, tx, input.ticket_id);
-        await assertTicketReadable(ctx, tx, ticket);
+        await assertProjectAuthorized(ctx, tx, project, 'update');
+        await assertTicketLinksWritable(ctx, tx, [input.ticket_id]);
 
         if (input.project_id && input.project_id !== String(task.project_id)) {
           throwActionError(ctx, {
@@ -2942,7 +2929,7 @@ export function registerProjectActions(): void {
       try {
         await requireProjectUpdatePermission(ctx, tx);
         const project = await ensureProjectExists(ctx, tx, input.project_id);
-        await assertProjectReadable(ctx, tx, project);
+        await assertProjectAuthorized(ctx, tx, project, 'update');
         const tagResult = await ensureTagMappings(tx, {
           taggedType: 'project',
           taggedId: input.project_id,
@@ -2992,7 +2979,7 @@ export function registerProjectActions(): void {
         const task = await ensureTaskContext(ctx, tx, input.task_id);
         validateOptionalTaskScope(ctx, task, { project_id: input.project_id, phase_id: input.phase_id });
         const project = await ensureProjectExists(ctx, tx, String(task.project_id));
-        await assertProjectReadable(ctx, tx, project);
+        await assertProjectAuthorized(ctx, tx, project, 'update');
 
         const tagResult = await ensureTagMappings(tx, {
           taggedType: 'project_task',
@@ -3025,12 +3012,6 @@ export function registerProjectActions(): void {
     }),
   });
 
-  void ensureTicketExists;
-  void ensurePhaseExists;
-  void ensureTaskContext;
-  void ensureStatusMappingExists;
-  void requireProjectUpdatePermission;
-  void requireProjectDeletePermission;
   void tagResultSchema;
   void assignmentResultSchema;
   void linkResultSchema;

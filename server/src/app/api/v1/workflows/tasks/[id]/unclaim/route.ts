@@ -23,13 +23,13 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   try {
     const { id } = await params;
     const auth = await resolveWorkflowTaskAuthContext(req);
-    const { tenant, user } = auth;
+    const { tenant, user, viaPrincipalUserId } = auth;
 
     if (!workflowTasksFeatureEnabled) {
       throw new NotFoundError('Workflow tasks are not available');
     }
 
-    const result = await runWithWorkflowTaskAuth(auth, () => unclaimWorkflowTaskForApi(user, tenant, id));
+    const result = await runWithWorkflowTaskAuth(auth, () => unclaimWorkflowTaskForApi(user, tenant, id, viaPrincipalUserId));
 
     return createSuccessResponse(result);
   } catch (error) {

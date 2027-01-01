@@ -221,6 +221,43 @@ afterAll(async () => {
 
 beforeEach(() => actAs('staff'));
 
+it('reorders saved quote lines for both editors and only returns cost snapshots with service update', async () => {
+  const quoteId = await makeQuote();
+  const first = await addLine(quoteId, await makeProduct(), { display_order: 0 });
+  const secondProduct = await makeProduct();
+  await t('service_catalog').where({ service_id: secondProduct }).update({ cost: 2700, cost_currency: 'EUR' });
+  const second = await addLine(quoteId, secondProduct, { display_order: 1 });
+  const snapshots = [
+    { quote_item_id: first.quote_item_id, cost: 4000, cost_currency: 'USD' },
+    { quote_item_id: second.quote_item_id, cost: 2700, cost_currency: 'EUR' },
+  ];
+
+  for (const [canUpdateService, lines] of [
+    [false, [snapshots[1], snapshots[0]]],
+    [true, snapshots],
+  ] as const) {
+    actAs('staff', PERMISSIONS.filter((permission) => canUpdateService || permission !== 'service:update'));
+    const order = lines.map((line) => line.quote_item_id);
+    const result = await inTenant(() => quotes.reorderQuoteItems(quoteId, order));
+    expect(result).toHaveLength(2);
+    if (!Array.isArray(result)) throw new Error('Expected reordered quote items');
+    for (const [index, item] of result.entries()) {
+      expect(item).toMatchObject({ quote_item_id: order[index], display_order: index });
+      if (canUpdateService) {
+        expect(item).toMatchObject(lines[index]);
+      } else {
+        expect(item).not.toHaveProperty('cost');
+        expect(item).not.toHaveProperty('cost_currency');
+      }
+    }
+
+    const persisted = await t('quote_items').where({ quote_id: quoteId }).orderBy('display_order')
+      .select('quote_item_id', 'display_order', 'cost', 'cost_currency');
+    expect(persisted.map((line) => ({ ...line, cost: Number(line.cost) })))
+      .toEqual(lines.map((line, index) => ({ ...line, display_order: index })));
+  }
+});
+
 describe('which picture a line gets', () => {
   it("takes the product's chosen image, else the oldest, and nothing for a service or a custom line", async () => {
     const productId = await makeProduct();

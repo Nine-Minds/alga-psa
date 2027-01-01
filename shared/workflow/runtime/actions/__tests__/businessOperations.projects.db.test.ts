@@ -2,6 +2,14 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
 import { tenantDb } from '@alga-psa/db';
+import {
+  createAuthorizationBundle,
+  createBundleAssignment,
+  ensureDraftBundleRevision,
+  publishBundleRevision,
+  upsertBundleRule,
+} from '@alga-psa/authorization/bundles/service';
+import { runAuthorizationBundleSimulationAction } from '@ee/lib/actions/auth/authorizationBundleActions';
 
 import { createTestDbConnection, createTenant, createUser } from './_dbTestUtils';
 
@@ -27,23 +35,39 @@ const runtimeState = vi.hoisted(() => ({
   tenantId: '',
   actorUserId: '',
   deniedPermissions: new Set<string>(),
-  rejectProjectBundleResolution: false,
+  useRealPermissions: false,
+  rejectBundleScope: null as string | null,
 }));
 
-vi.mock('@alga-psa/authorization/bundles/service', () => ({
-  resolveBundleNarrowingRulesForEvaluation: async () => {
-    if (runtimeState.rejectProjectBundleResolution) {
-      throw new Error('project bundle store unavailable');
-    }
-    return [];
-  },
+vi.mock('@alga-psa/authorization/bundles/service', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@alga-psa/authorization/bundles/service')>();
+  return {
+    ...actual,
+    resolveBundleNarrowingRulesForEvaluation: async (...args: Parameters<typeof actual.resolveBundleNarrowingRulesForEvaluation>) => {
+      if (runtimeState.rejectBundleScope === `${args[1].resource.type}:${args[1].resource.action}`) {
+        throw new Error('Bundle store unavailable');
+      }
+      return actual.resolveBundleNarrowingRulesForEvaluation(...args);
+    },
+  };
+});
+
+// Exercise the simulator against real bundle storage and RBAC, with an authorized policy administrator session.
+vi.mock('@alga-psa/auth', () => ({
+  withAuth: (handler: (...args: any[]) => unknown) => (input: unknown) =>
+    handler({ user_id: runtimeState.actorUserId }, { tenant: runtimeState.tenantId }, input),
 }));
+vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: async () => true }));
+vi.mock('@/lib/db', () => ({ createTenantKnex: async () => ({ knex: runtimeState.db }) }));
+vi.mock('server/src/lib/tier-gating/assertTierAccess', () => ({ assertTierAccess: async () => undefined }));
 
 vi.mock('../businessOperations/shared', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../businessOperations/shared')>();
 
   return {
     ...actual,
+    // This suite uses a native publisher without a co-managed ticket authority.
+    authorizeWorkflowTicket: async () => ({ redactedFields: [] }),
     withTenantTransaction: async (_ctx: any, fn: any) => {
       if (!runtimeState.db) {
         throw new Error('DB unavailable for test runtime state');
@@ -60,7 +84,8 @@ vi.mock('../businessOperations/shared', async (importOriginal) => {
         });
       });
     },
-    requirePermission: async (ctx: any, _tx: any, permission: { resource: string; action: string }) => {
+    requirePermission: async (ctx: any, tx: any, permission: { resource: string; action: string }) => {
+      if (runtimeState.useRealPermissions) return actual.requirePermission(ctx, tx, permission);
       const key = `${permission.resource}:${permission.action}`;
       if (!runtimeState.deniedPermissions.has(key)) return;
       throw {
@@ -480,7 +505,7 @@ async function createTicket(
   db: Knex,
   tenantId: string,
   actorUserId: string,
-  options: { clientId?: string } = {}
+  options: { clientId?: string; boardId?: string } = {}
 ): Promise<string> {
   const ticketId = uuidv4();
   const nowIso = new Date().toISOString();
@@ -492,6 +517,7 @@ async function createTicket(
 
   if (columns.has('created_at')) row.created_at = nowIso;
   if (columns.has('updated_at')) row.updated_at = nowIso;
+  if (options.boardId) row.board_id = options.boardId;
   if (columns.has('ticket_number')) row.ticket_number = `T-${ticketId.slice(0, 8)}`;
   if (columns.has('title')) row.title = 'Workflow move task test ticket';
   if (columns.has('description')) row.description = 'Test ticket for project_ticket_links update validation';
@@ -521,7 +547,7 @@ describe('project business operation db actions', () => {
     if (!registry.get('projects.search_tasks', 1)) {
       registerProjectActions();
     }
-  }, 120000);
+  }, 360000);
 
   afterAll(async () => {
     runtimeState.db = null;
@@ -532,6 +558,7 @@ describe('project business operation db actions', () => {
 
   beforeEach(async () => {
     runtimeState.deniedPermissions.clear();
+    runtimeState.useRealPermissions = false;
     runtimeState.tenantId = await createTenant(db, 'Project Test Tenant');
     runtimeState.actorUserId = await createUser(db, runtimeState.tenantId, { email: `actor-${Date.now()}@example.com` });
   });
@@ -1817,11 +1844,11 @@ describe('project business operation db actions', () => {
       clientOrCompanyId: entity.clientId,
       wbsCode: '98',
     });
-    runtimeState.rejectProjectBundleResolution = true;
+    runtimeState.rejectBundleScope = 'project:read';
     try {
       await expect(invokeAction('projects.find', { project_id: projectId })).rejects.toBeDefined();
     } finally {
-      runtimeState.rejectProjectBundleResolution = false;
+      runtimeState.rejectBundleScope = null;
     }
   });
 
@@ -1832,7 +1859,7 @@ describe('project business operation db actions', () => {
       clientOrCompanyId: entity.clientId,
       wbsCode: '97',
     });
-    runtimeState.rejectProjectBundleResolution = true;
+    runtimeState.rejectBundleScope = 'project:read';
     try {
       await expect(invokeAction('projects.search', {
         query: 'Bundle Failure List Project',
@@ -1840,7 +1867,490 @@ describe('project business operation db actions', () => {
         page_size: 25,
       })).rejects.toBeDefined();
     } finally {
-      runtimeState.rejectProjectBundleResolution = false;
+      runtimeState.rejectBundleScope = null;
+    }
+  });
+
+  type ProjectPolicyRule = {
+    action: 'read' | 'create' | 'update' | 'create_task';
+    clients: ('a' | 'b')[];
+  };
+
+  async function createScopedProjectFixture(scope: 'mutations' | 'read' | ProjectPolicyRule[] = 'mutations') {
+    const tenant = runtimeState.tenantId;
+    const actorUserId = runtimeState.actorUserId;
+    const clientA = (await createClientOrCompany(db, tenant)).clientId;
+    const clientB = (await createClientOrCompany(db, tenant)).clientId;
+    await ensureStatusId(db, tenant, 'project', 'Open', actorUserId);
+    const statusId = await ensureStatusId(db, tenant, 'project_task', 'To Do', actorUserId);
+    const boardIds = [uuidv4(), uuidv4()];
+    await tenantTable(db, tenant, 'boards').insert(boardIds.map((board_id, display_order) => ({
+      tenant, board_id, display_order, board_name: `Scope board ${display_order}`,
+    })));
+
+    const role_id = uuidv4();
+    await tenantTable(db, tenant, 'roles').insert({ tenant, role_id, role_name: 'Project publisher', msp: true, client: false });
+    const permissions = [
+      ['project', 'read'], ['project', 'update'], ['project', 'delete'], ['project', 'create'],
+      ['project_task', 'create'], ['ticket', 'read'], ['ticket', 'update'],
+    ].map(([resource, action]) => ({ tenant, permission_id: uuidv4(), resource, action, msp: true, client: false }));
+    await tenantTable(db, tenant, 'permissions').insert(permissions);
+    await tenantTable(db, tenant, 'role_permissions').insert(
+      permissions.map(({ permission_id }) => ({ tenant, role_id, permission_id }))
+    );
+    await tenantTable(db, tenant, 'user_roles').insert({ tenant, role_id, user_id: actorUserId });
+    runtimeState.useRealPermissions = true;
+
+    const fixture = await Promise.all([clientA, clientB].map(async (clientId, index) => {
+      const projectId = await createProject(db, tenant, {
+        name: `Scoped project ${index}`, clientOrCompanyId: clientId, wbsCode: `9${index}`,
+      });
+      const phaseId = await createPhase(db, tenant, projectId, {
+        name: 'Scoped phase', orderNumber: 1, orderKey: 'a0',
+      });
+      const taskId = await createTask(db, tenant, phaseId, projectId, { taskName: 'Scoped task', statusId });
+      const ticketId = await createTicket(db, tenant, actorUserId, { clientId, boardId: boardIds[0] });
+      return { projectId, phaseId, taskId, ticketId };
+    }));
+
+    const { bundleId } = await createAuthorizationBundle(db, { tenant, name: `Project scope (${typeof scope === 'string' ? scope : 'closed'})`, actorUserId });
+    const { revisionId } = await ensureDraftBundleRevision(db, { tenant, bundleId, actorUserId });
+    const clients = { a: clientA, b: clientB };
+    const rules = Array.isArray(scope)
+      ? scope.map(({ action, clients: keys }) => ({
+          resourceType: 'project', action, selectedClientIds: keys.map((key) => clients[key]),
+        }))
+      : (scope === 'read' ? [['project', 'read']] : [
+          ['project', 'update'], ['project', 'delete'], ['project', 'create'], ['project', 'create_task'], ['ticket', 'update'],
+        ]).map(([resourceType, action]) => ({ resourceType, action, selectedClientIds: [clientA] }));
+    for (const { resourceType, action, selectedClientIds } of rules) {
+      await upsertBundleRule(db, {
+        tenant, bundleId, revisionId, actorUserId, resourceType, action,
+        templateKey: 'selected_clients', config: { selectedClientIds },
+      });
+    }
+    if (scope === 'mutations') {
+      await upsertBundleRule(db, {
+        tenant, bundleId, revisionId, actorUserId, resourceType: 'ticket', action: 'update',
+        templateKey: 'selected_boards', config: { selectedBoardIds: [boardIds[0]] },
+      });
+    }
+    await publishBundleRevision(db, {
+      tenant, bundleId, revisionId, actorUserId, baseline: Array.isArray(scope) ? 'closed' : 'open',
+    });
+    await createBundleAssignment(db, { tenant, bundleId, actorUserId, targetType: 'user', targetId: actorUserId });
+    return {
+      bundleId,
+      clientA,
+      a: fixture[0],
+      b: fixture[1],
+      otherBoardTicketId: await createTicket(db, tenant, actorUserId, { clientId: clientA, boardId: boardIds[1] }),
+      rolePermissions: tenantTable(db, tenant, 'role_permissions'),
+      roleId: role_id,
+      projectReadPermissionId: permissions.find(({ resource, action }) => resource === 'project' && action === 'read')!.permission_id,
+      ticketUpdatePermissionId: permissions.find(({ resource, action }) => resource === 'ticket' && action === 'update')!.permission_id,
+      taskCreatePermissionId: permissions.find(({ resource, action }) => resource === 'project_task' && action === 'create')!.permission_id,
+    };
+  }
+
+  async function mutationSnapshot() {
+    return Promise.all([
+      ['projects', 'project_id'], ['project_phases', 'phase_id'], ['project_tasks', 'task_id'],
+      ['project_status_mappings', 'project_status_mapping_id'], ['project_ticket_links', 'link_id'],
+      ['ticket_entity_links', 'link_id'], ['tag_definitions', 'tag_id'], ['tag_mappings', 'mapping_id'],
+      ['audit_logs', 'audit_id'], ['project_task_dependencies', 'dependency_id'],
+    ].map(([table, key]) => tenantTable(db, runtimeState.tenantId, table).select('*').orderBy(key)));
+  }
+
+  it('enforces published project write scopes while preserving reads', async () => {
+    const { a, b, bundleId, clientA } = await createScopedProjectFixture();
+    expect((await invokeAction('projects.find', { project_id: b.projectId })).project).toMatchObject({
+      project_id: b.projectId,
+    });
+    await invokeAction('projects.update', { project_id: a.projectId, patch: { project_name: 'Allowed project update' } });
+    await invokeAction('projects.update_phase', { phase_id: a.phaseId, patch: { phase_name: 'Allowed phase update' } });
+    await invokeAction('projects.update_task', { task_id: a.taskId, patch: { task_name: 'Allowed task update' } });
+    await invokeAction('projects.create_task', { project_id: a.projectId, title: 'Allowed task' });
+
+    const before = await mutationSnapshot();
+    const denied: Array<[string, Record<string, unknown>]> = [
+      ['update', { project_id: b.projectId, patch: { project_name: 'Denied update' } }],
+      ['delete', { project_id: b.projectId }],
+      ['create_task', { project_id: b.projectId, title: 'Denied create' }],
+      ['update_phase', { phase_id: b.phaseId, patch: { phase_name: 'Denied phase update' } }],
+      ['update_task', { task_id: b.taskId, patch: { task_name: 'Denied task update' } }],
+      ['delete_phase', { phase_id: b.phaseId }],
+      ['delete_task', { task_id: b.taskId }],
+      ['assign_task', { task_id: b.taskId, primary_user_id: runtimeState.actorUserId }],
+      ['add_tag', { project_id: b.projectId, tags: ['Denied tag'] }],
+      ['add_task_tag', { task_id: b.taskId, tags: ['Denied task tag'] }],
+      ['move_task', { task_id: a.taskId, target_phase_id: b.phaseId }],
+      ['move_task', { task_id: b.taskId, target_phase_id: a.phaseId }],
+      ['duplicate_task', { source_task_id: a.taskId, target_phase_id: b.phaseId }],
+      ['link_ticket_to_task', { task_id: b.taskId, ticket_id: a.ticketId }],
+      ['link_ticket_to_task', { task_id: a.taskId, ticket_id: b.ticketId }],
+    ];
+    for (const [action, input] of denied) {
+      await expect(invokeAction(`projects.${action}`, input), action).rejects.toMatchObject({ code: 'PERMISSION_DENIED' });
+      expect(await mutationSnapshot(), action).toEqual(before);
+    }
+
+    const tenant = runtimeState.tenantId;
+    const actorUserId = runtimeState.actorUserId;
+    const { revisionId } = await ensureDraftBundleRevision(db, { tenant, bundleId, actorUserId });
+    await upsertBundleRule(db, {
+      tenant, bundleId, revisionId, actorUserId, resourceType: 'project', action: 'read',
+      templateKey: 'selected_clients', config: { selectedClientIds: [clientA] },
+    });
+    await publishBundleRevision(db, { tenant, bundleId, revisionId, actorUserId });
+    await expect(invokeAction('projects.duplicate_task', { source_task_id: b.taskId, target_phase_id: a.phaseId }))
+      .rejects.toMatchObject({ code: 'PERMISSION_DENIED', details: { project_id: b.projectId } });
+    expect(await mutationSnapshot()).toEqual(before);
+  });
+
+  it('authorizes ticket association before creating a task or either link', async () => {
+    const { a, b, otherBoardTicketId, rolePermissions, roleId, ticketUpdatePermissionId } = await createScopedProjectFixture();
+    const input = { project_id: a.projectId, title: 'Linked task' };
+    const before = await mutationSnapshot();
+
+    for (const link_ticket_id of [b.ticketId, otherBoardTicketId]) {
+      await expect(invokeAction('projects.create_task', { ...input, link_ticket_id }))
+        .rejects.toMatchObject({ code: 'PERMISSION_DENIED' });
+      expect(await mutationSnapshot()).toEqual(before);
+    }
+
+    const permission = { tenant: runtimeState.tenantId, role_id: roleId, permission_id: ticketUpdatePermissionId };
+    await rolePermissions.clone().where(permission).delete();
+    await expect(invokeAction('projects.create_task', { ...input, link_ticket_id: a.ticketId }))
+      .rejects.toMatchObject({ code: 'PERMISSION_DENIED', details: { resource: 'ticket', action: 'update' } });
+    expect(await mutationSnapshot()).toEqual(before);
+    await rolePermissions.clone().insert(permission);
+
+    runtimeState.rejectBundleScope = 'ticket:update';
+    try {
+      await expect(invokeAction('projects.create_task', { ...input, link_ticket_id: a.ticketId }))
+        .rejects.toThrow('Bundle store unavailable');
+      expect(await mutationSnapshot()).toEqual(before);
+    } finally {
+      runtimeState.rejectBundleScope = null;
+    }
+
+    const { task_id } = await invokeAction('projects.create_task', { ...input, link_ticket_id: a.ticketId });
+    expect(await tenantTable(db, runtimeState.tenantId, 'project_tasks').where({ task_id }).first()).toBeDefined();
+    expect(await tenantTable(db, runtimeState.tenantId, 'project_ticket_links').where({ task_id }).first())
+      .toMatchObject({ ticket_id: a.ticketId, project_id: a.projectId });
+    expect(await tenantTable(db, runtimeState.tenantId, 'ticket_entity_links').where({ entity_id: task_id }).first())
+      .toMatchObject({ ticket_id: a.ticketId, entity_type: 'project_task' });
+  });
+
+  async function linkScopedTask(
+    task: { projectId: string; phaseId: string; taskId: string },
+    ticketId: string,
+    entityOnly = false,
+  ) {
+    const tenant = runtimeState.tenantId;
+    if (!entityOnly) await createProjectTicketLink(db, tenant, { ...task, ticketId });
+    await tenantTable(db, tenant, 'ticket_entity_links').insert({
+      tenant, ticket_id: ticketId, entity_type: 'project_task', entity_id: task.taskId,
+      link_type: 'project_task', metadata: { project_id: task.projectId, phase_id: task.phaseId },
+    });
+  }
+
+  function associationSnapshot() {
+    return Promise.all(['project_ticket_links', 'ticket_entity_links'].map((table) =>
+      tenantTable(db, runtimeState.tenantId, table).select('*').orderBy('link_id')
+    ));
+  }
+
+  it.each([
+    { label: 'omitted', options: {} },
+    { label: 'false', options: { copy_ticket_links: false } },
+  ])('duplicates a task with a protected linked ticket when copy_ticket_links is $label', async ({ options }) => {
+    const { a, b } = await createScopedProjectFixture();
+    await linkScopedTask(a, b.ticketId);
+    const before = await associationSnapshot();
+
+    const result = await invokeAction('projects.duplicate_task', {
+      source_task_id: a.taskId, target_phase_id: a.phaseId, ...options,
+    });
+
+    expect(result).toMatchObject({ copied_ticket_link_count: 0, target_phase_id: a.phaseId });
+    expect(result.task_id).not.toBe(a.taskId);
+    expect(await tenantTable(db, runtimeState.tenantId, 'project_tasks').where('task_id', result.task_id).first())
+      .toMatchObject({ phase_id: a.phaseId, task_name: 'Scoped task (Copy)' });
+    expect(await associationSnapshot()).toEqual(before);
+  });
+
+  it('denies duplication atomically when a copied link is protected or authorization resolution fails', async () => {
+    const { a, b } = await createScopedProjectFixture();
+    await linkScopedTask(a, a.ticketId);
+    await linkScopedTask(a, b.ticketId);
+    const input = { source_task_id: a.taskId, target_phase_id: a.phaseId, copy_ticket_links: true };
+    const before = await mutationSnapshot();
+
+    await expect(invokeAction('projects.duplicate_task', input)).rejects.toMatchObject({
+      code: 'PERMISSION_DENIED', details: { ticket_id: b.ticketId },
+    });
+    expect(await mutationSnapshot()).toEqual(before);
+
+    runtimeState.rejectBundleScope = 'ticket:update';
+    try {
+      await expect(invokeAction('projects.duplicate_task', input)).rejects.toThrow('Bundle store unavailable');
+      expect(await mutationSnapshot()).toEqual(before);
+    } finally {
+      runtimeState.rejectBundleScope = null;
+    }
+  });
+
+  it('copies exactly the authorized project links into both tables with a protected entity-only link present', async () => {
+    const { a, b } = await createScopedProjectFixture();
+    const tenant = runtimeState.tenantId;
+    const targetPhaseId = await createPhase(db, tenant, a.projectId, { name: 'Target', orderNumber: 2 });
+    await linkScopedTask(a, a.ticketId);
+    await linkScopedTask(a, b.ticketId, true);
+    const [projectLinksBefore, entityLinksBefore] = await associationSnapshot();
+
+    const result = await invokeAction('projects.duplicate_task', {
+      source_task_id: a.taskId, target_phase_id: targetPhaseId, copy_ticket_links: true,
+    });
+
+    expect(result).toMatchObject({ copied_ticket_link_count: 1, target_phase_id: targetPhaseId });
+    expect(result.task_id).not.toBe(a.taskId);
+    expect(await tenantTable(db, tenant, 'project_tasks').where('task_id', result.task_id).first())
+      .toMatchObject({ phase_id: targetPhaseId, task_name: 'Scoped task (Copy)' });
+    const [projectLinks, entityLinks] = await associationSnapshot();
+    expect(projectLinks.filter((link) => link.task_id === result.task_id)).toMatchObject([{
+      ticket_id: a.ticketId, project_id: a.projectId, phase_id: targetPhaseId,
+    }]);
+    expect(entityLinks.filter((link) => link.entity_id === result.task_id)).toMatchObject([{
+      ticket_id: a.ticketId, entity_type: 'project_task', link_type: 'project_task',
+      metadata: { project_id: a.projectId, phase_id: targetPhaseId },
+    }]);
+    expect(projectLinks.filter((link) => link.task_id !== result.task_id)).toEqual(projectLinksBefore);
+    expect(entityLinks.filter((link) => link.entity_id !== result.task_id)).toEqual(entityLinksBefore);
+  });
+
+  it('changes status within the same phase with a protected linked ticket', async () => {
+    const { a, b } = await createScopedProjectFixture();
+    const tenant = runtimeState.tenantId;
+    await linkScopedTask(a, b.ticketId);
+    const statusId = uuidv4();
+    await tenantTable(db, tenant, 'statuses').insert({
+      tenant, status_id: statusId, status_type: 'project_task', name: 'In progress', order_number: 2,
+      created_by: runtimeState.actorUserId,
+    });
+    const mappingId = await createProjectStatusMapping(db, tenant, a.projectId, { statusId, displayOrder: 2 });
+    const before = await associationSnapshot();
+
+    const result = await invokeAction('projects.move_task', {
+      task_id: a.taskId, target_phase_id: a.phaseId, target_project_status_mapping_id: mappingId,
+    });
+
+    expect(result).toMatchObject({
+      previous_phase_id: a.phaseId, current_phase_id: a.phaseId,
+      current_project_status_mapping_id: mappingId, current_status_id: statusId,
+    });
+    expect(await tenantTable(db, tenant, 'project_tasks').where('task_id', a.taskId).first())
+      .toMatchObject({ phase_id: a.phaseId, project_status_mapping_id: mappingId, status_id: statusId });
+    expect(await associationSnapshot()).toEqual(before);
+  });
+
+  it('changes order within the same phase with a protected linked ticket', async () => {
+    const { a, b } = await createScopedProjectFixture();
+    const tenant = runtimeState.tenantId;
+    await linkScopedTask(a, b.ticketId);
+    const tasks = tenantTable(db, tenant, 'project_tasks');
+    const original = await tasks.clone().where('task_id', a.taskId).first();
+    const neighbour = await createTask(db, tenant, a.phaseId, a.projectId, {
+      taskName: 'Neighbour', statusId: original.status_id,
+      projectStatusMappingId: original.project_status_mapping_id, orderKey: 'a1',
+    });
+    const before = await associationSnapshot();
+
+    const result = await invokeAction('projects.move_task', {
+      task_id: a.taskId, target_phase_id: a.phaseId, after_task_id: neighbour,
+    });
+
+    expect(result).toMatchObject({
+      previous_phase_id: a.phaseId, current_phase_id: a.phaseId,
+      current_project_status_mapping_id: original.project_status_mapping_id, order_key: 'a2',
+    });
+    expect(await tasks.clone().where('task_id', a.taskId).first()).toMatchObject({
+      phase_id: a.phaseId, project_status_mapping_id: original.project_status_mapping_id, order_key: 'a2',
+    });
+    expect(await associationSnapshot()).toEqual(before);
+  });
+
+  it('denies a phase change atomically when a rewritten link is protected', async () => {
+    const { a, b } = await createScopedProjectFixture();
+    const tenant = runtimeState.tenantId;
+    const targetPhaseId = await createPhase(db, tenant, a.projectId, { name: 'Target', orderNumber: 2 });
+    await linkScopedTask(a, a.ticketId);
+    await linkScopedTask(a, b.ticketId);
+    const before = await mutationSnapshot();
+
+    await expect(invokeAction('projects.move_task', { task_id: a.taskId, target_phase_id: targetPhaseId }))
+      .rejects.toMatchObject({ code: 'PERMISSION_DENIED', details: { ticket_id: b.ticketId } });
+    expect(await mutationSnapshot()).toEqual(before);
+  });
+
+  it('rewrites only authorized project links on a phase change with a protected entity-only link present', async () => {
+    const { a, b } = await createScopedProjectFixture();
+    const tenant = runtimeState.tenantId;
+    const targetPhaseId = await createPhase(db, tenant, a.projectId, { name: 'Target', orderNumber: 2 });
+    await linkScopedTask(a, a.ticketId);
+    await linkScopedTask(a, b.ticketId, true);
+    const [projectLinksBefore, entityLinksBefore] = await associationSnapshot();
+
+    const result = await invokeAction('projects.move_task', { task_id: a.taskId, target_phase_id: targetPhaseId });
+
+    expect(result).toMatchObject({ previous_phase_id: a.phaseId, current_phase_id: targetPhaseId });
+    expect(await tenantTable(db, tenant, 'project_tasks').where('task_id', a.taskId).first())
+      .toMatchObject({ phase_id: targetPhaseId });
+    expect(await associationSnapshot()).toEqual([
+      projectLinksBefore.map((link) => ({ ...link, phase_id: targetPhaseId })),
+      entityLinksBefore,
+    ]);
+  });
+
+  it('checks linked tickets and cross-project dependencies before deletes', async () => {
+    const { a, b } = await createScopedProjectFixture();
+    const tenant = runtimeState.tenantId;
+    await createProjectTicketLink(db, tenant, {
+      projectId: a.projectId, phaseId: a.phaseId, taskId: a.taskId, ticketId: b.ticketId,
+    });
+    const before = await mutationSnapshot();
+    for (const [action, input] of [
+      ['delete_task', { task_id: a.taskId }],
+      ['delete_phase', { phase_id: a.phaseId }],
+      ['delete', { project_id: a.projectId }],
+    ] as const) {
+      await expect(invokeAction(`projects.${action}`, input)).rejects.toMatchObject({
+        code: 'PERMISSION_DENIED', details: { ticket_id: b.ticketId },
+      });
+      expect(await mutationSnapshot()).toEqual(before);
+    }
+
+    await tenantTable(db, tenant, 'project_ticket_links').where('task_id', a.taskId).delete();
+    await tenantTable(db, tenant, 'project_task_dependencies').insert({
+      tenant, predecessor_task_id: a.taskId, successor_task_id: b.taskId,
+    });
+    const withDependency = await mutationSnapshot();
+    await expect(invokeAction('projects.delete_task', { task_id: a.taskId })).rejects.toMatchObject({
+      code: 'PERMISSION_DENIED', details: { project_id: b.projectId },
+    });
+    expect(await mutationSnapshot()).toEqual(withDependency);
+  });
+
+  it('simulates the same published create_task scope the workflow enforces', async () => {
+    const { a, b, rolePermissions, roleId, taskCreatePermissionId } = await createScopedProjectFixture();
+
+    const simulate = (resourceId: string) => runAuthorizationBundleSimulationAction({
+      principalUserId: runtimeState.actorUserId, resourceType: 'project', action: 'create_task', resourceId,
+    });
+    await expect(simulate(a.projectId)).resolves.toMatchObject({ ok: true, data: { published: { allowed: true } } });
+    await expect(simulate(b.projectId)).resolves.toMatchObject({ ok: true, data: { published: { allowed: false } } });
+    await expect(invokeAction('projects.create_task', { project_id: a.projectId, title: 'Allowed' })).resolves.toHaveProperty('task_id');
+    await expect(invokeAction('projects.create_task', { project_id: b.projectId, title: 'Denied' }))
+      .rejects.toMatchObject({ code: 'PERMISSION_DENIED' });
+
+    await rolePermissions.where({ role_id: roleId, permission_id: taskCreatePermissionId }).delete();
+    await expect(invokeAction('projects.create_task', { project_id: a.projectId, title: 'Missing permission' }))
+      .rejects.toMatchObject({ code: 'PERMISSION_DENIED', details: { resource: 'project_task', action: 'create' } });
+    await expect(simulate(a.projectId)).resolves.toMatchObject({
+      ok: true, data: { published: { allowed: false, reasonCodes: ['rbac:rbac_denied'] } },
+    });
+  });
+
+  it('requires the parent project read scope for task creation under an open read-only bundle', async () => {
+    const { a, b, rolePermissions, roleId, projectReadPermissionId } = await createScopedProjectFixture('read');
+    // The parent read prerequisite applies even without coarse project:read permission.
+    await rolePermissions.where({ role_id: roleId, permission_id: projectReadPermissionId }).delete();
+
+    const simulate = (resourceId: string) => runAuthorizationBundleSimulationAction({
+      principalUserId: runtimeState.actorUserId, resourceType: 'project', action: 'create_task', resourceId,
+    });
+    await expect(simulate(a.projectId)).resolves.toMatchObject({ ok: true, data: { published: { allowed: true } } });
+    const { task_id } = await invokeAction('projects.create_task', {
+      project_id: a.projectId, title: 'Allowed task', link_ticket_id: a.ticketId,
+    });
+    expect(await tenantTable(db, runtimeState.tenantId, 'project_tasks').where({ task_id }).first())
+      .toMatchObject({ phase_id: a.phaseId });
+
+    const before = await mutationSnapshot();
+    await expect(invokeAction('projects.create_task', {
+      project_id: b.projectId, title: 'Denied task', link_ticket_id: b.ticketId,
+    })).rejects.toMatchObject({ code: 'PERMISSION_DENIED', details: { project_id: b.projectId } });
+    expect(await mutationSnapshot()).toEqual(before);
+    await expect(simulate(b.projectId)).resolves.toMatchObject({
+      ok: true, data: { published: { allowed: false, reasonCodes: expect.arrayContaining(['mutation:prerequisite_action_denied']) } },
+    });
+  });
+
+  const closedTaskCreationCases: Array<{
+    name: string;
+    rules: ProjectPolicyRule[];
+    allowed: ('a' | 'b')[];
+  }> = [
+    {
+      name: 'inherits update scope with client-scoped parent read',
+      rules: [{ action: 'read', clients: ['a'] }, { action: 'update', clients: ['a'] }],
+      allowed: ['a'],
+    },
+    {
+      name: 'denies a readable project outside the inherited update scope',
+      rules: [{ action: 'read', clients: ['a', 'b'] }, { action: 'update', clients: ['a'] }],
+      allowed: ['a'],
+    },
+    {
+      name: 'uses explicit create-task scope ahead of a different update scope',
+      rules: [
+        { action: 'read', clients: ['a', 'b'] },
+        { action: 'update', clients: ['a'] },
+        { action: 'create_task', clients: ['b'] },
+      ],
+      allowed: ['b'],
+    },
+    {
+      name: 'denies creation under a closed read-only project policy',
+      rules: [{ action: 'read', clients: ['a', 'b'] }],
+      allowed: [],
+    },
+    {
+      name: 'keeps project creation separate from task creation',
+      rules: [{ action: 'read', clients: ['a', 'b'] }, { action: 'create', clients: ['a', 'b'] }],
+      allowed: [],
+    },
+    {
+      name: 'denies creation outside parent read scope even with an explicit create-task rule',
+      rules: [{ action: 'read', clients: ['a'] }, { action: 'create_task', clients: ['b'] }],
+      allowed: [],
+    },
+  ];
+
+  it.each(closedTaskCreationCases)('$name in the workflow and simulator', async ({ rules, allowed }) => {
+    const fixture = await createScopedProjectFixture(rules);
+    for (const client of ['a', 'b'] as const) {
+      const project = fixture[client];
+      const canCreate = allowed.includes(client);
+      await expect(runAuthorizationBundleSimulationAction({
+        principalUserId: runtimeState.actorUserId,
+        resourceType: 'project',
+        action: 'create_task',
+        resourceId: project.projectId,
+      })).resolves.toMatchObject({ ok: true, data: { published: { allowed: canCreate } } });
+
+      const input = { project_id: project.projectId, title: 'Closed scope task' };
+      if (canCreate) {
+        const { task_id } = await invokeAction('projects.create_task', input);
+        expect(await tenantTable(db, runtimeState.tenantId, 'project_tasks').where({ task_id }).first())
+          .toMatchObject({ phase_id: project.phaseId });
+      } else {
+        const before = await mutationSnapshot();
+        await expect(invokeAction('projects.create_task', { ...input, link_ticket_id: project.ticketId }))
+          .rejects.toMatchObject({ code: 'PERMISSION_DENIED', details: { project_id: project.projectId } });
+        expect(await mutationSnapshot()).toEqual(before);
+      }
     }
   });
 
