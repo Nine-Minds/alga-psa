@@ -98,7 +98,7 @@ export const NEW_CLIENT_BILLING_DEFAULTS = {
  */
 export function billingValuesSuppliedOnCreate(data: object): ClientBillingColumn[] {
   const given = Object.fromEntries(
-    Object.entries(data).filter(([, value]) => value !== null && value !== ''),
+    Object.entries(data).filter(([, value]) => value !== undefined && value !== null && value !== ''),
   );
   return partitionClientBillingWrite(given, NEW_CLIENT_BILLING_DEFAULTS).changedBillingFields;
 }

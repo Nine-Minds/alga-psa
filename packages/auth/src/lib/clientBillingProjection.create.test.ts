@@ -10,6 +10,14 @@ describe('billingValuesSuppliedOnCreate', () => {
     expect(billingValuesSuppliedOnCreate({ auto_invoice: null, billing_cycle: null })).toEqual([]);
   });
 
+  it.each(['billing_cycle', 'auto_invoice'])('ignores an own %s key set to undefined', (key) => {
+    expect(billingValuesSuppliedOnCreate({ [key]: undefined })).toEqual([]);
+  });
+
+  it('ignores undefined defaulted values given together', () => {
+    expect(billingValuesSuppliedOnCreate({ billing_cycle: undefined, auto_invoice: undefined })).toEqual([]);
+  });
+
   it('reports values other than the defaults, including a zero credit limit', () => {
     expect(billingValuesSuppliedOnCreate({ billing_cycle: 'weekly', auto_invoice: true, credit_limit: 0 }))
       .toEqual(['billing_cycle', 'auto_invoice', 'credit_limit']);
@@ -24,6 +32,13 @@ describe('gateClientBillingOnCreate', () => {
   it('does not ask for permission when nothing was supplied', async () => {
     const canWrite = vi.fn(async () => false);
     const data = { client_name: 'A', billing_cycle: 'monthly' };
+    expect(await gateClientBillingOnCreate(data, canWrite)).toEqual({ data, refused: [] });
+    expect(canWrite).not.toHaveBeenCalled();
+  });
+
+  it('does not ask for permission when the defaulted keys are undefined', async () => {
+    const canWrite = vi.fn(async () => false);
+    const data = { billing_cycle: undefined, auto_invoice: undefined };
     expect(await gateClientBillingOnCreate(data, canWrite)).toEqual({ data, refused: [] });
     expect(canWrite).not.toHaveBeenCalled();
   });

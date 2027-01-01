@@ -585,6 +585,20 @@ describeDb('client billing columns need billing:update to change', { shuffle: fa
     expect((await row(zero.client_id)).credit_limit).toBeNull();
   });
 
+  it('ClientService.create without a billing_cycle does not warn without billing:update', async () => {
+    const { plain } = await creatorFixture();
+    const { ClientService } = await import('../../lib/api/services/ClientService');
+    const { runWithTenant } = await import('@alga-psa/db');
+    const service = new ClientService();
+    vi.spyOn(service as any, 'getKnex').mockResolvedValue({ knex: db, tenant });
+
+    const created: any = await runWithTenant(tenant, () => service.create(
+      { client_name: newName('service') }, { tenant, userId: plain.user_id, user: plain } as any));
+
+    expect(created).not.toHaveProperty('warnings');
+    expect(await row(created.client_id)).toMatchObject({ billing_cycle: 'monthly', auto_invoice: false });
+  });
+
   it('REST create also requires billing:update of the delegating principal', async () => {
     const { plain, billing } = await creatorFixture();
     const result = await restCreate(billing, { payment_terms: 'net_15' }, plain.user_id);
