@@ -2962,6 +2962,7 @@
         "settings": "ustawienia wyświetlania i wartości domyślne",
         "conditions": "warunki",
         "opportunity": "powiązana szansa sprzedaży",
+        "invoice_numbering": "kto nadał numer faktury (numer wciąż oczekujący na Xero trafia jako zwykły numer faktury, z numerem tymczasowym, który miał)",
         "additional_fields": "dodatkowe pola",
         "billing_layout": "wybrany układ",
         "contract_template": "źródłowy szablon umowy",
