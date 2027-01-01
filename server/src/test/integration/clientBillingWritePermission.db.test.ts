@@ -410,12 +410,12 @@ describeDb('client billing columns need billing:update to change', { shuffle: fa
     return id;
   };
   const standardTemplate = async () => (await db('standard_invoice_templates').first('template_id')).template_id as string;
-  const restClients = async () => {
+  const restClients = async (as: any = billingEditor) => {
     const { ClientService } = await import('../../lib/api/services/ClientService');
     const { runWithTenant } = await import('@alga-psa/db');
     const inner = new ClientService();
     vi.spyOn(inner as any, 'getKnex').mockResolvedValue({ knex: db, tenant });
-    const context = { tenant, userId: billingEditor.user_id, user: billingEditor, viaPrincipalUserId: null } as any;
+    const context = { tenant, userId: as.user_id, user: as, viaPrincipalUserId: null } as any;
     return {
       create: (data: any) => runWithTenant(tenant, () => inner.create(data, context)),
       update: (id: string, data: any) => runWithTenant(tenant, () => inner.update(id, data, context)),
@@ -454,32 +454,106 @@ describeDb('client billing columns need billing:update to change', { shuffle: fa
     expect(await row(c.id)).toMatchObject({ invoice_template_id: stale, notes: 'rest round trip' });
   });
 
-  it('client create stores only a layout the tenant can use', async () => {
-    const { createClient: createClientAction } = await import('../../../../packages/clients/src/actions/clientActions');
-    const rest = await restClients();
-    const named = (name: string) => db('clients').where({ tenant, client_name: name });
-    actor.user = await (async () => {
-      const id = await createUser(db, tenant, { user_type: 'internal', username: `creator.${randomUUID().slice(0, 6)}` });
-      await grantRole(id, await makeRole(`BW Creator ${randomUUID().slice(0, 6)}`, [['client', 'read'], ['client', 'create']]));
-      return db('users').where({ tenant, user_id: id }).first();
-    })();
+  // A fresh MSP user holding exactly these grants.
+  const mspUser = async (grants: Array<[string, string]>) => {
+    const tag = randomUUID().slice(0, 6);
+    const id = await createUser(db, tenant, { user_type: 'internal', username: `creator.${tag}` });
+    await grantRole(id, await makeRole(`BW Creator ${tag}`, grants));
+    return db('users').where({ tenant, user_id: id }).first();
+  };
+  const creator = () => mspUser([['client', 'read'], ['client', 'create']]);
+  const billingCreator = () => mspUser([['client', 'read'], ['client', 'create'], ['billing', 'update']]);
+  const named = (name: string) => db('clients').where({ tenant, client_name: name });
+  const freshName = (label: string) => `${label} ${randomUUID().slice(0, 6)}`;
 
-    const refused = `Refused ${randomUUID().slice(0, 6)}`;
-    for (const id of [await foreignTemplate(), randomUUID()]) {
-      const result: any = await createClientAction({ client_name: refused, invoice_template_id: id } as any);
-      expect(result).toMatchObject({ success: false, error: expect.stringContaining('Invoice template not found') });
-      await expect(rest.create({ client_name: refused, invoice_template_id: id })).rejects.toMatchObject({ statusCode: 400 });
+  it('client create with an invoice layout requires billing:update', async () => {
+    const { createClient: createClientAction } = await import('../../../../packages/clients/src/actions/clientActions');
+    const user = await creator();
+    const rest = await restClients(user);
+    actor.user = user;
+
+    const refused = freshName('Refused');
+    for (const id of [await seedTemplate(), await standardTemplate(), await foreignTemplate(), randomUUID()]) {
+      expect(await createClientAction({ client_name: refused, invoice_template_id: id } as any))
+        .toEqual({ success: false, error: expect.stringMatching(/Permission denied.*billing:update/) });
+      await expect(rest.create({ client_name: refused, invoice_template_id: id }))
+        .rejects.toMatchObject({ statusCode: 403, message: expect.stringContaining('billing:update') });
     }
     expect(await named(refused)).toEqual([]);
 
-    const standard = await standardTemplate();
+    for (const layout of [{}, { invoice_template_id: '' }, { invoice_template_id: null }]) {
+      for (const [label, create] of [
+        ['Action', (data: any) => createClientAction(data)],
+        ['Rest', (data: any) => rest.create(data)],
+      ] as const) {
+        const name = freshName(`${label} plain`);
+        await create({ client_name: name, ...layout } as any);
+        expect((await named(name))[0], `${label} ${JSON.stringify(layout)}`).toMatchObject({ invoice_template_id: null });
+      }
+    }
+  });
+
+  it('client create with billing:update stores only a layout the tenant can use', async () => {
+    const { createClient: createClientAction } = await import('../../../../packages/clients/src/actions/clientActions');
+    const user = await billingCreator();
+    const rest = await restClients(user);
+    actor.user = user;
+
+    const missing = freshName('Missing');
+    for (const id of [await foreignTemplate(), randomUUID()]) {
+      const result: any = await createClientAction({ client_name: missing, invoice_template_id: id } as any);
+      expect(result).toMatchObject({ success: false, error: expect.stringContaining('Invoice template not found') });
+      await expect(rest.create({ client_name: missing, invoice_template_id: id })).rejects.toMatchObject({ statusCode: 400 });
+    }
+    expect(await named(missing)).toEqual([]);
+
+    for (const id of [await seedTemplate(), await standardTemplate()]) {
+      const viaAction = freshName('Action');
+      const viaRest = freshName('Rest');
+      expect(await createClientAction({ client_name: viaAction, invoice_template_id: id } as any)).toMatchObject({ success: true });
+      await rest.create({ client_name: viaRest, invoice_template_id: id });
+      expect((await named(viaAction))[0].invoice_template_id).toBe(id);
+      expect((await named(viaRest))[0].invoice_template_id).toBe(id);
+    }
+  });
+
+  it('integration client create with an invoice layout requires an MSP user with billing:update', async () => {
+    const { createIntegrationClient } = await import('../../../../packages/integrations/src/actions/clientLookupActions');
+    const refused = freshName('Integration refused');
+    const refusal = { success: false, error: expect.stringMatching(/Permission denied.*billing:update/) };
+    const layouts = [await seedTemplate(), await standardTemplate(), randomUUID()];
+
+    actor.user = await creator();
+    for (const id of layouts) {
+      expect(await createIntegrationClient({ client_name: refused, invoice_template_id: id } as any)).toEqual(refusal);
+    }
+
+    // A client portal user holding both permissions in the portal.
+    const portal = await portalAdmin(await billedClient('integration'));
+    const roleId = (await db('user_roles').where({ tenant, user_id: portal.user_id }).first('role_id')).role_id;
+    const { hasPermission } = await import('@alga-psa/auth/rbac');
+    if (!await hasPermission(portal, 'client', 'create', db)) {
+      const permissionId = randomUUID();
+      await db('permissions').insert({ tenant, permission_id: permissionId, resource: 'client', action: 'create', msp: false, client: true });
+      await db('role_permissions').insert({ tenant, role_id: roleId, permission_id: permissionId });
+    }
+    expect(await hasPermission(portal, 'client', 'create', db)).toBe(true);
+    actor.user = portal;
+    for (const id of layouts) {
+      expect(await createIntegrationClient({ client_name: refused, invoice_template_id: id } as any)).toEqual(refusal);
+    }
+    expect(await named(refused)).toEqual([]);
+
+    actor.user = await creator();
+    const plain = freshName('Integration plain');
+    expect(await createIntegrationClient({ client_name: plain })).toMatchObject({ success: true });
+    expect((await named(plain))[0].invoice_template_id).toBeNull();
+
+    actor.user = await billingCreator();
+    const granted = freshName('Integration granted');
     const own = await seedTemplate();
-    const viaAction = `Action ${randomUUID().slice(0, 6)}`;
-    const viaRest = `Rest ${randomUUID().slice(0, 6)}`;
-    expect(await createClientAction({ client_name: viaAction, invoice_template_id: own } as any)).toMatchObject({ success: true });
-    await rest.create({ client_name: viaRest, invoice_template_id: standard });
-    expect((await named(viaAction))[0].invoice_template_id).toBe(own);
-    expect((await named(viaRest))[0].invoice_template_id).toBe(standard);
+    expect(await createIntegrationClient({ client_name: granted, invoice_template_id: own } as any)).toMatchObject({ success: true });
+    expect((await named(granted))[0].invoice_template_id).toBe(own);
   });
 
   it('workflow clients.update needs billing:update from the publisher only when a billing value changes', async () => {

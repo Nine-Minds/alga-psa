@@ -543,6 +543,11 @@ export class ClientService extends BaseService<IClient> {
     const properties = normalized.properties;
     const { knex } = await this.getKnex();
     const client = await withTransaction(knex, async (trx) => {
+      // Client creation with an invoice layout requires billing:update. Checked before the layout lookup.
+      if (data.invoice_template_id && !(await this.clientBillingWritable(context, trx))) {
+        throw new ForbiddenError('Permission denied: Cannot set a client invoice layout without billing:update');
+      }
+
       // Prepare client data
       const clientData = {
         client_id: knex.raw('gen_random_uuid()'),

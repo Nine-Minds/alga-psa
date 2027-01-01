@@ -642,6 +642,11 @@ export const createClient = withAuth(async (user, { tenant }, client: Omit<IClie
 
     const { knex } = await createTenantKnex();
 
+    // Client creation with an invoice layout requires billing:update. Checked before the layout lookup.
+    if (client.invoice_template_id && !await canWriteClientBilling(user, knex)) {
+      throw new Error('Permission denied: Cannot set a client invoice layout without billing:update');
+    }
+
     // Ensure website field is synchronized between properties.website and url
     const clientData = { ...client };
 
