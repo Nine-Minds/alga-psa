@@ -8,6 +8,16 @@ import { syncCollabSnapshot } from '../actions/collaborativeEditingActions';
 import { updateBlockContent, createBlockDocument } from '../actions/documentBlockContentActions';
 import { getDocumentsByFolder, updateDocument } from '../actions/documentActions';
 
+/** Documents open for reading; the editor starts from the Edit button. */
+const openForEditing = async () => {
+  fireEvent.click(screen.getByTestId('doc-card'));
+  // Promises only, so it also works under fake timers.
+  await act(async () => {});
+  expect(screen.queryByTestId('collab-editor')).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+  await act(async () => {});
+};
+
 const mockRefresh = vi.fn();
 const mockReplace = vi.fn();
 let mockSearchParams = new URLSearchParams();
@@ -78,6 +88,10 @@ vi.mock('../actions/documentBlockContentActions', () => ({
   getBlockContent: vi.fn(),
   updateBlockContent: vi.fn(),
   createBlockDocument: vi.fn().mockResolvedValue({ document_id: 'doc-1', content_id: 'content-1' }),
+}));
+
+vi.mock('../actions/documentPermissionActions', () => ({
+  getDocumentPermissions: vi.fn().mockResolvedValue({ canEdit: true }),
 }));
 
 vi.mock('../actions/collaborativeEditingActions', () => ({
@@ -303,18 +317,18 @@ describe('Documents drawer', () => {
     const { rerender } = render(<Documents {...props} documentToOpen={image} />);
     expect(await screen.findByAltText('image.jpg')).toBeInTheDocument();
     rerender(<Documents {...props} documentToOpen={note} />);
-    expect(await screen.findByTestId('collab-editor')).toBeInTheDocument();
+    expect(await screen.findByTestId('viewer')).toBeInTheDocument();
     expect(screen.queryByAltText('image.jpg')).not.toBeInTheDocument();
     expect(onDocumentClosed).not.toHaveBeenCalled();
     rerender(<Documents {...props} documentToOpen={image} />);
     expect(await screen.findByAltText('image.jpg')).toBeInTheDocument();
-    expect(screen.queryByTestId('collab-editor')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('viewer')).not.toBeInTheDocument();
     expect(onDocumentClosed).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Close preview' }));
     await waitFor(() => expect(onDocumentClosed).toHaveBeenCalledTimes(1));
   });
 
-  it('opens the standard editor directly in drawer-only mode and reports closing', async () => {
+  it('opens the reading view directly in drawer-only mode and reports closing', async () => {
     const document = {
       document_id: 'doc-1', document_name: 'Runbook', type_id: null,
       user_id: 'user-1', order_number: 0, created_by: 'user-1',
@@ -324,15 +338,18 @@ describe('Documents drawer', () => {
     render(<Documents id="documents" documents={[document]} userId="user-1"
       entityId="ticket-1" entityType="ticket" drawerOnly documentToOpen={document}
       onDocumentClosed={onDocumentClosed} />);
-    await waitFor(() => expect(screen.getByTestId('collab-editor')).toBeInTheDocument());
-    expect(screen.getByText('Edit document')).toBeInTheDocument();
+    expect(await screen.findByTestId('viewer')).toBeInTheDocument();
+    expect(screen.queryByTestId('collab-editor')).not.toBeInTheDocument();
+    expect(screen.getByText('View document')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Runbook' })).toBeInTheDocument();
     expect(screen.getByText('PDF')).toBeInTheDocument();
     expect(screen.getByText('Markdown')).toBeInTheDocument();
     expect(screen.getByText('Print')).toBeInTheDocument();
-    expect(screen.getByText('Save changes')).toBeInTheDocument();
+    expect(screen.queryByText('Save changes')).not.toBeInTheDocument();
+    expect(screen.queryByText('Cancel')).not.toBeInTheDocument();
     expect(screen.queryByTestId('doc-card')).not.toBeInTheDocument();
     expect(onDocumentClosed).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByText('Cancel'));
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
     await waitFor(() => expect(onDocumentClosed).toHaveBeenCalledTimes(1));
     expect(screen.queryByTestId('drawer')).not.toBeInTheDocument();
   });
@@ -361,7 +378,7 @@ describe('Documents drawer', () => {
       />
     );
 
-    fireEvent.click(screen.getByTestId('doc-card'));
+    await openForEditing();
 
     await waitFor(() => {
       expect(screen.getByTestId('collab-editor')).toBeInTheDocument();
@@ -392,7 +409,7 @@ describe('Documents drawer', () => {
       />
     );
 
-    fireEvent.click(screen.getByTestId('doc-card'));
+    await openForEditing();
 
     await waitFor(() => {
       expect(screen.getByTestId('collab-editor')).toBeInTheDocument();
@@ -403,6 +420,8 @@ describe('Documents drawer', () => {
     await waitFor(() => {
       expect(syncCollabSnapshot).toHaveBeenCalledWith('doc-1');
     });
+    expect(await screen.findByTestId('viewer')).toBeInTheDocument();
+    expect(screen.queryByTestId('collab-editor')).not.toBeInTheDocument();
   });
 
   it('does not snapshot when closing the drawer', async () => {
@@ -429,7 +448,7 @@ describe('Documents drawer', () => {
       />
     );
 
-    fireEvent.click(screen.getByTestId('doc-card'));
+    await openForEditing();
 
     await waitFor(() => {
       expect(screen.getByTestId('collab-editor')).toBeInTheDocument();
@@ -474,7 +493,7 @@ describe('Documents drawer', () => {
       />
     );
 
-    fireEvent.click(screen.getByTestId('doc-card'));
+    await openForEditing();
 
     await act(async () => {
       await Promise.resolve();
@@ -518,7 +537,7 @@ describe('Documents drawer', () => {
       />
     );
 
-    fireEvent.click(screen.getByTestId('doc-card'));
+    await openForEditing();
 
     await act(async () => {
       await vi.advanceTimersByTimeAsync(3000);
@@ -544,6 +563,9 @@ describe('Documents drawer', () => {
     expect(updateDocument).toHaveBeenCalledExactlyOnceWith('doc-1', { document_name: 'Renamed' });
     expect(vi.mocked(updateBlockContent).mock.invocationCallOrder[0])
       .toBeLessThan(vi.mocked(updateDocument).mock.invocationCallOrder[0]);
+    await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+    expect(screen.getByRole('heading', { name: 'Renamed' })).toBeInTheDocument();
+    expect(screen.queryByTestId('fallback-editor')).not.toBeInTheDocument();
 
     vi.useRealTimers();
   });
@@ -567,7 +589,7 @@ describe('Documents drawer', () => {
       />
     );
 
-    fireEvent.click(screen.getByTestId('doc-card'));
+    await openForEditing();
     await act(async () => { await vi.advanceTimersByTimeAsync(3000); });
     fireEvent.change(screen.getByDisplayValue('Runbook'), { target: { value: 'Renamed' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
@@ -598,7 +620,7 @@ describe('Documents drawer', () => {
           gridColumns={3} userId="user-1" entityId="entity-1" entityType="asset" isLoading={false}
         />
       );
-      fireEvent.click(screen.getByTestId('doc-card'));
+      await openForEditing();
       await act(async () => { await vi.advanceTimersByTimeAsync(mode === 'fallback' ? 3000 : 0); });
       expect(screen.getByTestId(mode === 'fallback' ? 'fallback-editor' : 'collab-editor')).toBeInTheDocument();
       fireEvent.change(screen.getByDisplayValue('Runbook'), { target: { value: 'Renamed' } });
@@ -641,7 +663,7 @@ describe('Documents drawer', () => {
       />
     );
 
-    fireEvent.click(screen.getByTestId('doc-card'));
+    await openForEditing();
 
     await act(async () => {
       await vi.advanceTimersByTimeAsync(3000);
@@ -689,7 +711,7 @@ describe('Documents drawer', () => {
       expect(createBlockDocument).toHaveBeenCalledWith(expect.objectContaining({ document_name: 'Untitled Document' }));
 
       fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-      await waitFor(() => expect(screen.queryByTestId('drawer')).not.toBeInTheDocument());
+      expect(await screen.findByRole('heading', { name: 'Untitled Document' })).toBeInTheDocument();
       // Saving renames only when the name differs from the stored one.
       expect(updateDocument).not.toHaveBeenCalled();
     } finally {
@@ -778,7 +800,7 @@ describe('Documents drawer', () => {
       />
     );
 
-    fireEvent.click(screen.getByTestId('doc-card'));
+    await openForEditing();
 
     const nameInput = await screen.findByPlaceholderText('Untitled document');
     fireEvent.change(nameInput, { target: { value: 'Updated Name' } });
@@ -814,7 +836,7 @@ describe('Documents drawer', () => {
       />
     );
 
-    fireEvent.click(screen.getByTestId('doc-card'));
+    await openForEditing();
 
     await act(async () => {
       await vi.advanceTimersByTimeAsync(3000);

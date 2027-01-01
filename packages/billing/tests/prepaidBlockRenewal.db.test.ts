@@ -124,6 +124,7 @@ async function setup(opts: {
     await db('contract_line_prepaid_blocks').insert({
       tenant, contract_line_id: lineId, block_minutes: 600, block_price: 100000, expiry_months: 12,
       trigger_on_expiry: true, trigger_on_renewal: opts.triggerOnRenewal ?? true, sold_as_service_id: serviceId,
+      // Predates the 2027-01-01 cycle: a config created on/after the cycle start never owes that renewal.
       created_at: '2025-12-01T00:00:00Z',
     });
     await db('contract_lines').insert({ tenant, contract_line_id: renewalLineId, contract_id: renewalContractId, contract_line_name: 'Block B', contract_line_type: 'Hourly', created_at: '2025-12-01T00:00:00Z' });
@@ -133,8 +134,7 @@ async function setup(opts: {
     await db('contract_line_prepaid_blocks').insert({
       tenant, contract_line_id: renewalLineId, block_minutes: 600, block_price: 100000, expiry_months: 12,
       trigger_on_expiry: opts.renewalTriggerOnExpiry ?? false, trigger_on_renewal: opts.renewalTriggerOnRenewal ?? true,
-      sold_as_service_id: serviceId,
-      created_at: '2025-12-01T00:00:00Z',
+      sold_as_service_id: serviceId, created_at: '2025-12-01T00:00:00Z',
     });
     return {
       clientId, ticketId, serviceId, otherServiceId, contractId, lineId, clientContractId,

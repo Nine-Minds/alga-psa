@@ -3579,7 +3579,6 @@
   },
   "packages/projects/src/components/TaskDocumentsSimple.tsx": {
     "ui-create-button": 1,
-    "ui-overlay-spacing": 3,
     "ui-page-spacing": 3,
     "ui-raw-button": 1
   },

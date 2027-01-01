@@ -331,7 +331,8 @@
     "print": "Druk",
     "edit": "Wysig",
     "upload": "Laai op",
-    "closePreview": "Sluit voorskou"
+    "closePreview": "Sluit voorskou",
+    "close": "Sluit"
   },
   "card": {
     "noDate": "Geen datum",
