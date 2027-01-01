@@ -830,14 +830,19 @@ async function loadQuickViewContacts(
   trx: Knex.Transaction, tenant: string, user: IUserWithRoles, clientId: string,
   clientFields: readonly string[], ids?: string[],
 ): Promise<ClientQuickViewContactOption[]> {
-  if (PRIMARY_CONTACT_FIELDS.some((field) => isClientQuickViewFieldHidden(clientFields, field))
-    || !await hasPermission(user, 'contact', 'read', trx)) return [];
+  if (PRIMARY_CONTACT_FIELDS.some((field) => isClientQuickViewFieldHidden(clientFields, field))) return [];
+  return loadReadableContactOptions(trx, tenant, user, { clientId, ids });
+}
+
+async function loadReadableContactOptions(
+  trx: Knex.Transaction, tenant: string, user: IUserWithRoles,
+  selection: { clientId: string; ids?: string[] } | { assignedContactId: string; lock: boolean },
+): Promise<ClientQuickViewContactOption[]> {
+  if (!await hasPermission(user, 'contact', 'read', trx)) return [];
 
   const scope = await createClientScopeContext(trx, tenant, user);
   const facade = tenantDb(trx, tenant);
   const query = facade.table('contacts')
-    .where('contacts.client_id', clientId)
-    .whereRaw('coalesce(contacts.is_inactive, false) = false')
     .select<Array<ClientQuickViewContactOption & { client_id: string }>>(
       'contacts.contact_name_id', 'contacts.full_name', 'contacts.email',
       'contacts.client_id',
@@ -846,7 +851,15 @@ async function loadQuickViewContacts(
   facade.tenantJoin(query, 'clients', 'contacts.client_id', 'clients.client_id');
   (await scope.narrowing('client', 'clients')).apply(query);
   (await scope.narrowing('contact', 'contacts')).apply(query);
-  if (ids) query.whereIn('contacts.contact_name_id', ids);
+  if ('assignedContactId' in selection) {
+    // An existing assignment is editable if the contact is readable at its current client.
+    query.where('contacts.contact_name_id', selection.assignedContactId);
+    if (selection.lock) query.forShare('contacts');
+  } else {
+    query.where('contacts.client_id', selection.clientId)
+      .whereRaw('coalesce(contacts.is_inactive, false) = false');
+    if (selection.ids) query.whereIn('contacts.contact_name_id', selection.ids);
+  }
 
   const rows = await query;
   if (rows.length === 0) return [];
@@ -2819,6 +2832,22 @@ async function authorizeProjectEdit(
     return { project, fields, decideRead, decideUpdate };
 }
 
+async function canEditCurrentProjectContact(
+    trx: Knex.Transaction, tenant: string, user: IUserWithRoles,
+    assignedContactId: IProject['contact_name_id'], lock: boolean,
+): Promise<boolean> {
+    if (!assignedContactId) return true;
+    const [contact] = await loadReadableContactOptions(trx, tenant, user, { assignedContactId, lock });
+    return Boolean(contact);
+}
+
+function projectContactReassignmentRestricted() {
+    return actionError(
+        'No project changes were saved. Ask someone who can edit the project contact to reassign the project.',
+        'projects:errors.project.contactReassignmentRestricted',
+    );
+}
+
 export const getProjectEditAccess = withAuth(async (
     user, { tenant }, projectId: string,
 ): Promise<{ restrictedFields: string[] } | ProjectActionError> => {
@@ -2829,8 +2858,13 @@ export const getProjectEditAccess = withAuth(async (
 
     try {
         return await withTransaction(knex, async (trx: Knex.Transaction) => {
-            const { fields } = await authorizeProjectEdit(trx, tenant, user, projectId);
-            return { restrictedFields: projectRestrictedFields(Object.keys(updateProjectSchema.shape), fields) };
+            const { project, fields } = await authorizeProjectEdit(trx, tenant, user, projectId);
+            const restrictedFields = projectRestrictedFields(Object.keys(updateProjectSchema.shape), fields);
+            if (!restrictedFields.includes('contact_name_id')
+                && !await canEditCurrentProjectContact(trx, tenant, user, project.contact_name_id, false)) {
+                restrictedFields.push('contact_name_id');
+            }
+            return { restrictedFields };
         });
     } catch (error) {
         const expected = projectActionErrorFrom(error);
@@ -2874,6 +2908,11 @@ export const updateProject = withAuth(async (
             const contactId = validatedData.contact_name_id === undefined
                 ? beforeProject.contact_name_id
                 : validatedData.contact_name_id;
+            const canEditContact = !(contactChanged || clientChanged) || await canEditCurrentProjectContact(
+                trx, tenant, user, beforeProject.contact_name_id, true,
+            );
+            if (contactChanged && !canEditContact) throw projectContactReassignmentRestricted();
+
             if (clientChanged || (contactChanged && contactId)) {
                 const destination = await getAuthorizedProjectPickerClients(trx, tenant, user, [clientId]);
                 if (destination.length === 0) {
@@ -2888,11 +2927,8 @@ export const updateProject = withAuth(async (
                     .first('contact_name_id');
                 const canSelectContact = !contactChanged || (await loadQuickViewContacts(trx, tenant, user, clientId, [], [contactId])).length > 0;
                 if (!member || !canSelectContact) {
-                    if (projectRestrictedFields(['contact_name_id'], fields).length > 0) {
-                        throw actionError(
-                            'No project changes were saved. Ask someone who can edit the project contact to reassign the project.',
-                            'projects:errors.project.contactReassignmentRestricted',
-                        );
+                    if (!canEditContact || projectRestrictedFields(['contact_name_id'], fields).length > 0) {
+                        throw projectContactReassignmentRestricted();
                     }
                     throw actionError(
                         'Clear the project contact or select an active contact you can access for the selected client.',

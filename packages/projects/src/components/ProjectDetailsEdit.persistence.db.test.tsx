@@ -5,7 +5,7 @@ import knexLib, { type Knex } from 'knex';
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { createInventoryTestTenant, getInventoryTestDatabaseConnection } from '../../../inventory/src/test-utils/inventoryTestDatabase';
-import { getProject, getProjectMetadata } from '../actions/projectActions';
+import { getProject, getProjectEditAccess, getProjectMetadata } from '../actions/projectActions';
 import ProjectModel from '../models/project';
 import ProjectDetailsEdit from './ProjectDetailsEdit';
 
@@ -14,6 +14,8 @@ const state = vi.hoisted(() => ({
   tenant: '',
   user: { user_id: '', user_type: 'internal', roles: [], tenant: '' },
   canReadClients: true,
+  canReadContacts: true,
+  deniedContactId: undefined as string | undefined,
   hideProjectContact: false,
   restrictDescription: false,
   update: vi.fn(),
@@ -33,8 +35,21 @@ vi.mock('@alga-psa/auth/rbac', () => ({
   hasPermission: async (_user: unknown, resource: string, action: string) =>
     (resource === 'project' && ['read', 'update'].includes(action))
       || (resource === 'client' && action === 'read' && state.canReadClients)
-      || (resource === 'contact' && action === 'read'),
+      || (resource === 'contact' && action === 'read' && state.canReadContacts),
 }));
+vi.mock('@alga-psa/authorization/clientReadAuthorization', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@alga-psa/authorization/clientReadAuthorization')>();
+  return {
+    ...actual,
+    createContactReadDecider: async (...args: Parameters<typeof actual.createContactReadDecider>) => {
+      const decide = await actual.createContactReadDecider(...args);
+      return async (contact: Parameters<typeof decide>[0]) => {
+        const decision = await decide(contact);
+        return { ...decision, allowed: decision.allowed && contact.contact_name_id !== state.deniedContactId };
+      };
+    },
+  };
+});
 vi.mock('@alga-psa/authorization/projectReadAuthorization', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@alga-psa/authorization/projectReadAuthorization')>();
   return {
@@ -104,6 +119,8 @@ beforeAll(async () => {
 
 beforeEach(async () => {
   state.canReadClients = true;
+  state.canReadContacts = true;
+  state.deniedContactId = undefined;
   state.hideProjectContact = false;
   state.restrictDescription = false;
   state.update.mockClear();
@@ -430,6 +447,49 @@ it('can clear an inactive assignment and move the project from its detail editor
   expect(reopened).toMatchObject({ client_id: destinationId, contact_name_id: null });
   render(<ProjectDetailsEdit initialProject={reopened} onSave={vi.fn()} onCancel={vi.fn()} />);
   expect(await screen.findByText('Paging Branch 25')).toBeTruthy();
+});
+
+it.each([
+  { denial: 'coarse', change: 'clear' },
+  { denial: 'record', change: 'clear' },
+  { denial: 'record', change: 'replace' },
+  { denial: 'coarse', change: 'replace' },
+])('rejects a stale $change after $denial contact access is revoked', async ({ denial, change }) => {
+  const sourceContact = await assignSourceContact(true);
+  const destinationContact = randomUUID();
+  await fixture('contacts').insert({
+    tenant: state.tenant, contact_name_id: destinationContact, client_id: destinationId,
+    full_name: 'Destination contact', email: 'destination-contact@example.invalid',
+  });
+  const order = await commitStatusFixture();
+  const onSave = await renderAndReorder(order[0]);
+  await selectDestinationClient();
+  fireEvent.keyDown(screen.getByRole('combobox', { name: /select contact/i }), { key: 'Enter' });
+  fireEvent.click(await screen.findByRole('option', { name: change === 'clear' ? 'No contact' : 'Destination contact' }));
+  fireEvent.change(screen.getByLabelText('Description'), { target: { value: 'Pending reassignment' } });
+
+  if (denial === 'coarse') state.canReadContacts = false;
+  else state.deniedContactId = sourceContact;
+  await saveEditor();
+
+  expect(state.update.mock.calls[0]?.[1]).toEqual({
+    client_id: destinationId, contact_name_id: change === 'clear' ? null : destinationContact,
+    description: 'Pending reassignment',
+  });
+  expect.soft(onSave).not.toHaveBeenCalled();
+  expect.soft(await readStoredProject()).toEqual({ client_id: sourceId, contact_name_id: sourceContact, description: null });
+  expect.soft(await readStoredOrder()).toEqual(order);
+  expect.soft(state.error).toHaveBeenCalledWith(expect.stringContaining('Ask someone who can edit the project contact'));
+  expect.soft(screen.queryByDisplayValue('Pending reassignment')).not.toBeNull();
+  expect.soft(screen.queryByText('Unsaved status column changes')).not.toBeNull();
+
+  cleanup();
+  const metadata = await loadDetailProject();
+  expect(JSON.stringify(metadata)).not.toContain(sourceContact);
+  expect(await getProjectEditAccess(projectId)).toEqual({ restrictedFields: ['contact_name_id'] });
+  render(<ProjectDetailsEdit initialProject={metadata} onSave={vi.fn()} onCancel={vi.fn()} />);
+  await waitFor(() => expect(document.getElementById('client-picker-trigger')).toHaveProperty('disabled', false));
+  expect(screen.queryByRole('combobox', { name: /select contact/i })).toBeNull();
 });
 
 it('rejects a newly restricted project field without committing the reordered columns', async () => {
