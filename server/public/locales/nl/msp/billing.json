@@ -30,7 +30,6 @@
       "description": "Ons vernieuwde factureringssysteem bevindt zich momenteel in de bètafase. Het kan zijn dat u problemen of onvolledige functies tegenkomt. We stellen uw geduld op prijs terwijl we de ervaring blijven verbeteren."
     },
     "errorPrefix": "Fout:",
-    "quoteTemplatesHeading": "Offertesjablonen",
     "tabs": {
       "quotes": "Offertes",
       "quoteLayouts": "Offerte-indelingen",
@@ -143,20 +142,17 @@
     "bucketHoursOverview": "Overzicht van bucketuren",
     "bucketLoadError": "De saldi van de urenbundels konden niet worden geladen. Probeer het opnieuw om de huidige saldi te bekijken.",
     "retryBucketBalances": "Saldi van urenbundels opnieuw laden",
-    "usageRecords": "Gebruiksrecords",
     "actions": {
       "addUsage": "Gebruik toevoegen",
+      "newUsage": "Nieuw gebruiksrecord",
       "updateUsage": "Gebruik bijwerken",
       "edit": "Bewerken",
-      "delete": "Verwijderen",
-      "resetFilters": "Opnieuw instellen"
+      "delete": "Verwijderen"
     },
     "filters": {
       "client": "Klant",
       "service": "Dienst",
       "clientPlaceholder": "Filter op klant",
-      "servicePlaceholder": "Filter op dienst",
-      "allClients": "Alle klanten",
       "allServices": "Alle diensten"
     },
     "table": {
@@ -217,8 +213,7 @@
     "periodReport": "Gebruiksrapport per periode",
     "periodAlreadyInvoiced": "Deze periode is al gefactureerd. Corrigeer dit via het correctieproces voor facturen.",
     "periodFilter": {
-      "notice": "Toont het gebruik voor de serviceperiode {{start}} tot {{end}}",
-      "clear": "Wissen"
+      "notice": "Toont het gebruik voor de serviceperiode {{start}} tot {{end}}"
     }
   },
   "lineItem": {
@@ -396,7 +391,6 @@
     }
   },
   "accountingExports": {
-    "title": "Boekhoudkundige exporten",
     "description": "Maak exportbatches, valideer toewijzingen en lever bestanden aan voor handmatige import in uw boekhoudsysteem.",
     "table": {
       "batch": "Partij",
@@ -831,22 +825,17 @@
   },
   "cadenceFrequencyAudit": {
     "amount": "{{amount}} per {{cycle}} periode; maandwaarde {{billedMonthly}} (vastgelegde frequentie: {{authoredMonthly}}/maand).",
-    "amountDormant": "Factureert vandaag niet: de contractregel, het contract of de klanttoewijzing is inactief, of de datums omvatten vandaag niet. Zodra deze actief is, wordt het tarief eenmaal per facturatieperiode van de klant in rekening gebracht.",
+    "amountDormant": "Factureert vandaag niet: de contractregel, het contract of de klanttoewijzing is inactief, of de datums omvatten vandaag niet. Zodra deze actief is, wordt het tarief eenmaal per facturatieperiode in rekening gebracht.",
     "amountUnavailable": "Bedrag per periode niet beschikbaar; open de contractregel voor tariefdetails.",
     "loadError": "Meer contractregels konden niet worden geladen. Probeer het opnieuw.",
     "initialLoadError": "De controle van de factuurfrequentie van contractregels kon niet worden geladen. Probeer het opnieuw.",
     "title": "Contractregels die op een andere frequentie factureren dan is ingevoerd",
-    "description": "{{count}} contractregel(s) worden op het facturatieschema van de klant gefactureerd maar vermelden een andere facturatiefrequentie. Elke regel brengt het volledige tarief eenmaal per facturatieperiode van de klant in rekening zolang de regel actief is. Open de contractregel en factureer deze op het eigen schema van het contract of bevestig het tarief per klantperiode.",
+    "description": "{{count}} contractregel(s) worden op het facturatieschema van de klant gefactureerd maar vermelden een andere facturatiefrequentie. Elke regel brengt het volledige tarief eenmaal per facturatieperiode in rekening zolang de regel actief is. De periode is die van de klant, of die van het facturatieprofiel als dat een eigen cyclus heeft. Open de contractregel en factureer deze op het eigen schema van het contract of bevestig het tarief per facturatieperiode.",
     "row": "{{client}} — {{contract}} / {{line}}: ingevoerd als {{frequency}}, factureert per {{cycle}} periode",
     "rowDormant": "{{client}} — {{contract}} / {{line}}: ingevoerd als {{frequency}}, zou per {{cycle}} periode factureren",
     "more": "en nog {{count}}"
   },
   "payments": {
-    "header": {
-      "title": "AlgaPay-betalingen",
-      "description": "Monitor incasso's, uitbetalingen, synchronisatiestatus en beoordelingsconflicten en beheer uw AlgaPay-handelaarsverbinding.",
-      "staffDescription": "Monitor AlgaPay-incasso's, uitbetalingen, synchronisatiestatus en afstemmingsconflicten."
-    },
     "tabs": {
       "collections": "Incasso's",
       "payouts": "Uitbetalingen",
@@ -1090,6 +1079,7 @@
       "paymentNotFound": "Er is op deze factuur geen afgewikkelde AlgaPay-betaling met die referentie gevonden.",
       "currencyMismatch": "De valuta van de betaling komt niet overeen met die van de factuur en vereist handmatige controle.",
       "openDisputeBlocksRefund": "Een betaling kan niet worden terugbetaald zolang er een geschil openstaat.",
+      "refundRefreshRequired": "Vernieuw de factuur en selecteer de verwerkte betaling opnieuw. Als terugbetaling nog steeds niet beschikbaar is, controleer dan eerst de AlgaPay-geschiedenis.",
       "refundExceedsRemaining": "Het terugbetalingsbedrag overschrijdt het resterende terugbetaalbare saldo van deze betaling."
     },
     "adjustments": {
@@ -1099,7 +1089,20 @@
       "disabled": "AlgaPay-correcties zijn uitgeschakeld voor dit account.",
       "noCapacity": "Voor deze keuze is er bij deze betaling geen bedrag beschikbaar.",
       "mappingRequired": "Controleer het correctieartikel en de omzet- en belastingtoewijzingen voordat u een voorbeeld aanvraagt.",
-      "capacityExceeded": "Verlaag de correctie tot het resterende beschikbare bedrag."
+      "capacityExceeded": "Verlaag de correctie tot het resterende beschikbare bedrag.",
+      "pendingAch": "Wacht tot de ACH-betaling is verwerkt voordat u de correctiemogelijkheden bekijkt.",
+      "achServiceConfirmation": "AlgaPay moet bevestigen dat terugbetalingen van ACH-betalingen worden ondersteund.",
+      "unsupportedCashMethod": "Controleer de oorspronkelijke betaalmethode. Terugbetaling vereist een verwerkte kaartbetaling.",
+      "refundConnectionUnavailable": "Herstel de AlgaPay-handelaarsverbinding voordat u een terugbetaling aanvraagt.",
+      "refundsDisabled": "Schakel terugbetalingen in voor de AlgaPay-handelaarsverbinding voordat u er een aanvraagt.",
+      "missingRefundGrant": "Autoriseer de AlgaPay-verbinding opnieuw met rechten voor terugbetalingen voordat u er een aanvraagt.",
+      "refundWriterUnavailable": "Stem de AlgaPay-verbinding en de factuurdelegatie af op de actieve schrijfinstantie voordat u een terugbetaling aanvraagt.",
+      "invalidRefundPayload": "Controleer de oorspronkelijke betalingsreferentie en de terugbetalingsgegevens voordat u het opnieuw probeert.",
+      "openDispute": "Los het openstaande AlgaPay-geschil op voordat u een correctie uitvoert.",
+      "invalidSubmission": "Controleer de gegevens van de correctie en geef een geldige reden op.",
+      "staleQuote": "Het voorbeeld van de correctie is gewijzigd. Vernieuw het en controleer de nieuwe bedragen.",
+      "submissionConflict": "Deze indieningssleutel is al gebruikt voor een andere correctie.",
+      "submissionFailed": "De correctie kon niet worden gereserveerd. Probeer het opnieuw met dezelfde indieningssleutel."
     },
     "alerts": {
       "openReviewQueue": "Beoordelingswachtrij openen",
@@ -1160,15 +1163,7 @@
       "withdrawing": "Intrekken...",
       "confirmWithdraw": "Intrekking bevestigen",
       "filters": {
-        "all": "Alle",
-        "upcoming": "Aankomend",
-        "processing": "In verwerking",
-        "settled": "Verrekend",
-        "failed": "Mislukt",
-        "returned": "Teruggestort",
-        "disputed": "Betwist",
-        "refunded": "Terugbetaald",
-        "ariaLabel": "Filters voor incassostatus"
+        "all": "Alle"
       },
       "status": {
         "upcoming": "Aankomend",
@@ -1256,7 +1251,7 @@
         "open": "Open",
         "resolved": "Opgelost",
         "all": "Alle",
-        "ariaLabel": "Statusfilters voor de beoordelingswachtrij"
+        "kind": "Type conflict"
       },
       "status": {
         "open": "Open",
@@ -1335,8 +1330,6 @@
     },
     "filters": {
       "searchPlaceholder": "Zoeken op klant, contract, product of object...",
-      "statusLabel": "Filter op probleemstatus",
-      "severityLabel": "Filter op ernst van probleem",
       "openAndAcknowledged": "Openstaand en bevestigd",
       "openOnly": "Alleen openstaand",
       "acknowledgedOnly": "Alleen bevestigd",
@@ -1344,7 +1337,9 @@
       "allStatuses": "Alle statussen",
       "allSeverities": "Alle ernstniveaus",
       "blockingHolds": "Blokkades",
-      "warnings": "Waarschuwingen"
+      "warnings": "Waarschuwingen",
+      "status": "Status",
+      "severity": "Ernst"
     },
     "history": {
       "title": "Probleemgeschiedenis",
@@ -1500,7 +1495,6 @@
       "unmappedSubjects": "Niet-gekoppelde / dubbelzinnige objecten",
       "expectedUnusedCapacity": "Verwachte ongebruikte capaciteit"
     },
-    "title": "Marketplace-factureringsprobleemwachtrij",
     "varianceCodes": {
       "expected_pool_residual": "Verwacht poolrestant",
       "expected_contracted_commitment": "Verwachte contractuele verplichting",

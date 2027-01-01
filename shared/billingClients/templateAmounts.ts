@@ -45,6 +45,8 @@ export interface TemplateAmountSlot {
   base_amount: number;
   /** False only for bundle shares (derived from the line rate). */
   required: boolean;
+  /** A per-unit Fixed member's unit rate: the one amount that may not be $0. */
+  per_unit_fixed_rate: boolean;
   /** Human label for error messages and the Pricing grid. */
   label: string;
   template_line_name: string;
@@ -291,7 +293,13 @@ async function loadTemplateStructures(
         baseAmount: number,
         required: boolean,
         field: string,
-        extra: { service_id?: string; service_name?: string; bucket_id?: string; bucket_name?: string | null } = {},
+        extra: {
+          service_id?: string;
+          service_name?: string;
+          bucket_id?: string;
+          bucket_name?: string | null;
+          per_unit_fixed_rate?: boolean;
+        } = {},
       ) => {
         const labelTarget = extra.service_name ?? (extra.bucket_id ? extra.bucket_name || 'Bucket pool' : null);
         slots.push({
@@ -306,6 +314,7 @@ async function loadTemplateStructures(
           bucket_id: extra.bucket_id ?? null,
           base_amount: baseAmount,
           required,
+          per_unit_fixed_rate: extra.per_unit_fixed_rate ?? false,
           label: labelTarget ? `${lineName} · ${labelTarget} — ${field}` : `${lineName} — ${field}`,
           template_line_name: lineName,
           line_type: lineType,
@@ -345,6 +354,7 @@ async function loadTemplateStructures(
           push('member_rate', memberRate, !bundleShare, field, {
             service_id: service.service_id,
             service_name: serviceName,
+            per_unit_fixed_rate: isUnit && lineType !== 'Hourly' && lineType !== 'Usage',
           });
         }
 
@@ -527,16 +537,30 @@ export async function listTemplateCurrencies(
 // ---------------------------------------------------------------------------
 
 /**
- * Upsert a price set: header + one row per passed slot. Rows for slots that are
- * not passed are left alone. Rejects the base currency, slot keys that are not in
- * the template's current structure, and negative or non-integer rates.
+ * A $0 price for a per-unit Fixed member. Contract creation reads it as "use the
+ * catalog price", so a price set may not store one.
+ */
+export class TemplateUnitRateZeroError extends Error {
+  constructor(readonly serviceName: string) {
+    super(`Enter a price above zero for "${serviceName}", or leave it blank and set the price when you create the contract.`);
+    this.name = 'TemplateUnitRateZeroError';
+  }
+}
+
+/**
+ * Write a price set: header + the passed slots. A number upserts that slot's row,
+ * `null` deletes it, and a slot that is not passed is left alone. The header stays
+ * even when the last row is cleared. Rejects the base currency, slot keys that are
+ * not in the template's current structure (`null` included), `undefined`, negative
+ * or non-integer rates, and $0 for a per-unit Fixed member. Every entry is checked
+ * before anything is written.
  */
 export async function writeTemplatePriceSet(
   trx: KnexLike,
   tenant: string,
   templateId: string,
   currency: string,
-  amounts: Record<string, number>,
+  amounts: Record<string, number | null>,
   userId: string | null,
 ): Promise<void> {
   const code = typeof currency === 'string' ? currency.trim().toUpperCase() : '';
@@ -556,8 +580,13 @@ export async function writeTemplatePriceSet(
     if (!slotByKey.has(key)) {
       throw new Error(`Slot "${key}" is not part of template ${templateId}'s current structure`);
     }
+    if (rate === null) continue;
     if (typeof rate !== 'number' || !Number.isInteger(rate) || rate < 0) {
       throw new Error(`Rate for slot "${key}" must be a non-negative integer (minor units), got ${String(rate)}`);
+    }
+    const slot = slotByKey.get(key)!;
+    if (rate === 0 && slot.per_unit_fixed_rate) {
+      throw new TemplateUnitRateZeroError(slot.service_name ?? slot.label);
     }
   }
 
@@ -578,6 +607,13 @@ export async function writeTemplatePriceSet(
     .merge({ updated_at: now, updated_by: userId });
 
   for (const [key, rate] of entries) {
+    if (rate === null) {
+      await db
+        .table('contract_template_prices')
+        .where({ template_id: templateId, currency_code: code, slot_key: key })
+        .del();
+      continue;
+    }
     const slot = slotByKey.get(key)!;
     await db
       .table('contract_template_prices')

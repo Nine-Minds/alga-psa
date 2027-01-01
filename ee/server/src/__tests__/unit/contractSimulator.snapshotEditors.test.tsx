@@ -17,6 +17,7 @@ import { simulateContractScenario } from "@ee/lib/billing/simulator/simulateCont
 vi.mock("server/src/context/TierContext", () => ({ useTierFeature: () => true }));
 vi.mock("@alga-psa/billing/actions/invoiceTemplates", () => ({
   getInvoiceTemplates: async () => [],
+  getClientInvoiceTemplate: async () => null,
 }));
 vi.mock("@alga-psa/billing/actions/contractSimulationActions", () => ({
   getContractScenarioSnapshot: vi.fn(),
@@ -129,21 +130,37 @@ function scenario(lines: ScenarioLine[], currency = "JPY"): ContractScenario {
 }
 
 function fixedLine() {
-  return line("Fixed", [service("Seats", {
+  const seats = service("Seats", {
     configuration_type: "Fixed",
     pricing_basis: "unit",
     base_rate_basis: "per_unit",
     base_rate: 40,
-    unit_pricing: {
-      currency_code: "JPY",
-      legacy_catalog_rate: null,
-      catalog_prices: [{ effective_date: "2026-01-01", rate: 50 }],
-      revisions: [
-        { effective_date: "2026-02-01", quantity: 5, rate: 125, price_policy: "override" },
-        { effective_date: "2026-01-01", quantity: 2, rate: 40, price_policy: "override" },
-      ],
-    },
-  })]);
+  });
+  seats.configuration_id = "cfg-Seats";
+  const revision = (effective_period_start: string, quantity: number, unit_rate_cents: number) => ({
+    revision_id: `rev-${effective_period_start}`,
+    client_contract_id: null,
+    service_id: "Seats",
+    config_id: "cfg-Seats",
+    quantity,
+    unit_rate_cents,
+    price_policy: "override" as const,
+    version: 1,
+    effective_period_start,
+    created_at: null,
+  });
+  seats.unit_pricing = {
+    client_contract_id: null,
+    tenant_default_currency: "JPY",
+    legacy_catalog_rate_eligible: false,
+    display_date: "2026-01-01",
+    catalog_prices: [{
+      price_id: "price-seats", service_id: "Seats", currency_code: "JPY", rate: 50,
+      effective_date: "2026-01-01", created_at: null, display_order: null, is_retired: false,
+    }],
+    revisions: [revision("2026-02-01", 5, 125), revision("2026-01-01", 2, 40)],
+  };
+  return line("Fixed", [seats]);
 }
 
 function hourlyScenario(lineType: "Hourly" | "Fixed", savedOverride?: number): ContractScenario {
@@ -317,7 +334,7 @@ describe("contract simulator saved snapshot rate editors", () => {
     screen.getAllByText("Edit rules").forEach((button) => fireEvent.click(button));
 
     await simulate();
-    const fixedRate = () => screen.getByRole("button", { name: "Service base rate" });
+    const fixedRate = () => screen.getByRole("button", { name: "Unit rate" });
     const usageRate = () => screen.getByRole("button", { name: "Usage rate" });
 
     // February invoices advance Fixed seats and January's arrears Usage.
@@ -400,9 +417,9 @@ describe("contract simulator saved snapshot rate editors", () => {
     await simulate();
     expect(periods.map(({ total }) => total)).toEqual([80, 625, 625]);
 
-    const rate = () => screen.getByRole("button", { name: "Service base rate" });
+    const rate = () => screen.getByRole("button", { name: "Unit rate" });
     fireEvent.click(rate());
-    const fixedInput = screen.getByRole("spinbutton", { name: "Service base rate" });
+    const fixedInput = screen.getByRole("spinbutton", { name: "Unit rate" });
     expect(fixedInput).toHaveValue(125);
     fireEvent.blur(fixedInput);
     selectInvoice(1);

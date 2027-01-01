@@ -87,6 +87,7 @@ export const contractExpirationReport: ReportDefinition = {
         filters: [
           { field: 'client_contracts.tenant', operator: 'eq', value: '{{tenant}}' },
           { field: 'client_contracts.is_active', operator: 'eq', value: true },
+          { field: 'contract_lines.is_active', operator: 'eq', value: true },
           { field: "raw:COALESCE(client_contracts.start_date, CURRENT_DATE)", operator: 'lte', value: '{{today}}' },
           { field: 'client_contracts.end_date', operator: 'is_not_null', value: null },
           { field: 'client_contracts.end_date', operator: 'gte', value: '{{today}}' },

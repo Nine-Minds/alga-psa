@@ -28,6 +28,7 @@ vi.mock('@alga-psa/ui/hooks/useFeatureFlag', () => ({
 vi.mock('../../src/actions/algapayOperationsActions', () => opsActionsMock);
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useOptionalI18n: () => undefined,
   useTranslation: () => ({
     t: (_key: string, opts?: Record<string, unknown> | string) => {
       const template =

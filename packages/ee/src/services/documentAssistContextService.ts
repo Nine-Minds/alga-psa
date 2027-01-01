@@ -27,6 +27,21 @@ function canonicalCadenceName(value: string | null | undefined): string | null {
   return CADENCE_SPELLING_ALIASES[normalized] ?? normalized;
 }
 
+/** `BILLING_CYCLES` in the same shared file. Other text on a billing profile inherits the client's cycle. */
+const BILLING_CYCLES: ReadonlySet<string | null> = new Set([
+  'weekly', 'bi-weekly', 'monthly', 'quarterly', 'semi-annually', 'annually',
+]);
+
+/**
+ * `mainStreamCommentCondition` of `@alga-psa/shared/lib/commentAudience`, copied for the reason
+ * above: ticket AI context reads the main stream only, never a named conversation. The contract
+ * test `mainStreamThreadReaders` holds the two texts equal.
+ */
+export function mainStreamCommentCondition(commentAlias: string): string {
+  return `NOT EXISTS (SELECT 1 FROM comment_threads ms_t WHERE ms_t.tenant = ${commentAlias}.tenant`
+    + ` AND ms_t.thread_id = ${commentAlias}.thread_id AND NOT (ms_t.conversation_id IS NULL))`;
+}
+
 const MAX_ENTITY_CONTEXT_CHARS = 12000;
 const MAX_COMMENTS = 20;
 const MAX_COMMENT_CHARS = 500;
@@ -88,6 +103,7 @@ async function resolveTicket(knex: Knex, entityId: string, tenant: string): Prom
     )
     .where('c.ticket_id', entityId)
     .whereNot('c.is_system_generated', true)
+    .whereRaw(mainStreamCommentCondition('c'))
     .orderBy('c.created_at', 'desc')
     .limit(MAX_COMMENTS);
   db.tenantJoin(commentsQuery, 'users as u', 'c.user_id', 'u.user_id', { type: 'left' });
@@ -225,11 +241,42 @@ async function resolveProjectTask(knex: Knex, entityId: string, tenant: string):
 }
 
 /**
+ * The cycle each client-cadence line of the contract bills on: its billing
+ * profile's own when that one is invoiced separately, the client's default
+ * profile's otherwise, the client's where the profile sets none. The rule of
+ * `buildLineInvoiceProfileResolver` in shared, which this package cannot import.
+ */
+async function loadLineCycleReader(
+  db: ReturnType<typeof tenantDb>,
+  contractId: string,
+  owner: { client_id?: string | null; billing_cycle?: string | null } | undefined,
+): Promise<(lineProfileId: string | null | undefined) => string | null> {
+  const clientCycle = canonicalCadenceName(owner?.billing_cycle);
+  if (!owner?.client_id) return () => clientCycle;
+  const profiles = await db.table('client_billing_profiles').where({ client_id: owner.client_id })
+    .select('billing_profile_id', 'is_default', 'is_active', 'bills_separately', 'billing_cycle') as Array<{
+      billing_profile_id: string; is_default: boolean; is_active: boolean; bills_separately: boolean; billing_cycle: string | null;
+    }>;
+  if (!profiles.some((profile) => profile.billing_cycle)) return () => clientCycle;
+  const assignment = await db.table('client_contracts')
+    .where({ contract_id: contractId, client_id: owner.client_id })
+    .orderBy('is_active', 'desc')
+    .first('billing_profile_id') as { billing_profile_id?: string | null } | undefined;
+  return (lineProfileId) => {
+    const own = profiles.find((profile) =>
+      profile.billing_profile_id === (lineProfileId ?? assignment?.billing_profile_id));
+    const billing = own?.is_active && own.bills_separately ? own : profiles.find((profile) => profile.is_default);
+    const profileCycle = canonicalCadenceName(billing?.billing_cycle);
+    return BILLING_CYCLES.has(profileCycle) ? profileCycle : clientCycle;
+  };
+}
+
+/**
  * What the contract actually bills on, for the "Billing:" fact in the LLM
  * context.
  *
  * `contracts.billing_frequency` is not that: the engine schedules per line, so a
- * client-cadence line follows `clients.billing_cycle` and a contract-cadence
+ * client-cadence line follows `clients.billing_cycle` (or its billing profile's) and a contract-cadence
  * line its own frequency, while the header column is never read. Stating the
  * header value here would feed document assistance a frequency the corrected
  * screens contradict, so the cadence is derived from the lines — and omitted
@@ -241,33 +288,30 @@ async function resolveContractBilledCadence(
 ): Promise<string | null> {
   const ownerQuery = db.table('contracts as c').where('c.contract_id', contractId);
   db.tenantJoin(ownerQuery, 'clients as oc', 'oc.client_id', 'c.owner_client_id', { type: 'left' });
-  const owner = await ownerQuery.first({ billing_cycle: 'oc.billing_cycle' }) as
-    | { billing_cycle?: string | null }
+  const owner = await ownerQuery.first({ client_id: 'oc.client_id', billing_cycle: 'oc.billing_cycle' }) as
+    | { client_id?: string | null; billing_cycle?: string | null }
     | undefined;
   // Active lines only: the engine bills none of the inactive ones, so letting
   // one contribute a cadence would state a frequency no invoice carries (and an
   // active-monthly contract would read as disagreeing with itself).
   const lineRows = await db.table('contract_lines')
     .where({ contract_id: contractId, is_active: true })
-    .select('cadence_owner', 'billing_frequency') as
-    Array<{ cadence_owner?: string | null; billing_frequency?: string | null }>;
+    .select('cadence_owner', 'billing_frequency', 'billing_profile_id') as
+    Array<{ cadence_owner?: string | null; billing_frequency?: string | null; billing_profile_id?: string | null }>;
 
   // Mirrors `resolveEffectiveContractCadence`: a client-cadence line bills on
-  // the owning client's cycle, a contract-cadence line on its own frequency,
+  // the owning client's or its profile's cycle, a contract-cadence line on its own frequency,
   // and only an agreed cadence is stated — lines that disagree, or a client
   // cadence with no known cycle, name no frequency at all.
-  const clientCycle = canonicalCadenceName(owner?.billing_cycle);
+  const cycleOf = await loadLineCycleReader(db, contractId, owner);
   const followsClient = (line: { cadence_owner?: string | null }) => (line.cadence_owner ?? 'client') === 'client';
-  const hasClientCadenceLines = lineRows.some(followsClient);
-  if (hasClientCadenceLines && clientCycle === null) return null;
 
   const cadences = new Set<string>();
   for (const line of lineRows) {
-    if (followsClient(line)) continue;
-    const canonical = canonicalCadenceName(line.billing_frequency);
+    const canonical = followsClient(line) ? cycleOf(line.billing_profile_id) : canonicalCadenceName(line.billing_frequency);
     if (canonical !== null) cadences.add(canonical);
+    else if (followsClient(line)) return null;
   }
-  if (hasClientCadenceLines && clientCycle !== null) cadences.add(clientCycle);
 
   if (cadences.size !== 1) return null;
   const [cadence] = [...cadences];

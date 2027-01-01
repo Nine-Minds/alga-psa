@@ -458,7 +458,8 @@ describe('TicketWatchListCard', () => {
     const addContactButton = document.querySelector(
       '[data-automation-id="ticket-watch-list-add-contact-btn"]'
     );
-    expect(addContactButton).toBeTruthy();
+    expect(addContactButton?.textContent).toBe('Add contact');
+    expect(addContactButton?.querySelector('.lucide-plus')).toBeTruthy();
   });
 
   it('T051: adding a contact from client-scoped quick picker persists contact metadata', async () => {

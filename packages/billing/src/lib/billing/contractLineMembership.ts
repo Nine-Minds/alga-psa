@@ -109,18 +109,44 @@ async function addServiceToTemplateLine(
   }
 
   const now = trx.fn.now();
+  const existingConfig = await tenantScopedTable(trx, tenant, 'contract_template_line_service_configuration')
+    .where({ template_line_id: templateLine.template_line_id, service_id: serviceId })
+    .first();
+  const configId: string = existingConfig ? existingConfig.config_id : uuidv4();
+  const templateConfigService = new ContractLineServiceConfigurationService(trx, tenant);
+
+  // A Fixed service always states its basis; adding without one means bundle.
+  const requested = resolvedTypeConfig as Partial<IContractLineServiceFixedConfig>;
+  const fixed = configurationType === 'Fixed'
+    ? await templateConfigService.resolveTemplateFixedBasis(trx, {
+        configId: existingConfig ? configId : null,
+        serviceId,
+        quantity: quantity ?? 1,
+        pricingBasis: requested.pricing_basis ?? 'bundle',
+        unitRate: requested.base_rate !== undefined ? requested.base_rate : customRate ?? null,
+      })
+    : null;
+  const isUnit = fixed?.basis === 'unit';
+  if (fixed) {
+    resolvedTypeConfig = { pricing_basis: fixed.basis, base_rate: fixed.unitRate };
+  }
+
   // Hourly and usage services bill on reported work, not a quantity: the
   // template wizard stores no quantity for them, and neither does this path.
   const resolvedQuantity: number | null = configurationType === 'Usage' || configurationType === 'Hourly'
     ? null
-    : typeof quantity === 'number' && quantity > 0 ? quantity : 1;
+    // A per-unit quantity is billable as written, zero included.
+    : isUnit ? quantity ?? 1 : typeof quantity === 'number' && quantity > 0 ? quantity : 1;
   // A template stores its member rates in its own base currency. Absent an
   // explicit rate, snapshot the catalog price IN THAT CURRENCY (mode default,
   // then the current service_prices row); never the currency-untagged
   // service_catalog.default_rate. No price in the currency leaves the member
   // rate null so it follows the catalog.
+  // A per-unit rate lives only in the fixed row, never on these two rows.
   let resolvedRate: number | null = null;
-  if (typeof customRate === 'number') {
+  if (isUnit) {
+    resolvedRate = null;
+  } else if (typeof customRate === 'number') {
     resolvedRate = customRate;
   } else {
     const template = await tenantScopedTable(trx, tenant, 'contract_templates')
@@ -160,11 +186,18 @@ async function addServiceToTemplateLine(
     });
   }
 
-  const existingConfig = await tenantScopedTable(trx, tenant, 'contract_template_line_service_configuration')
-    .where({ template_line_id: templateLine.template_line_id, service_id: serviceId })
-    .first();
-
-  const configId = existingConfig ? existingConfig.config_id : uuidv4();
+  // A re-add that changes the basis leaves other-currency prices meaning something else.
+  let basisChanged = false;
+  if (existingConfig) {
+    if (fixed) {
+      basisChanged = fixed.basis !== fixed.previousBasis;
+    } else {
+      const stored = await tenantScopedTable(trx, tenant, 'contract_template_line_service_fixed_config')
+        .where({ config_id: configId })
+        .first();
+      basisChanged = stored?.pricing_basis === 'unit';
+    }
+  }
 
   if (existingConfig) {
     await tenantScopedTable(trx, tenant, 'contract_template_line_service_configuration')
@@ -190,10 +223,10 @@ async function addServiceToTemplateLine(
     });
   }
 
-  const templateConfigService = new ContractLineServiceConfigurationService(trx, tenant);
   await templateConfigService.clearStaleTemplateTypeRows(trx, configId, configurationType);
-  if (configurationType !== 'Fixed') {
-    await templateConfigService.upsertTemplateTypeConfig(trx, configId, configurationType, resolvedTypeConfig);
+  await templateConfigService.upsertTemplateTypeConfig(trx, configId, configurationType, resolvedTypeConfig);
+  if (basisChanged) {
+    await deleteTemplateServicePrices(trx, tenant, templateLine.template_line_id, serviceId);
   }
 
   return configId;

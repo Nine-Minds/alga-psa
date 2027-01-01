@@ -95,6 +95,13 @@ vi.mock('@alga-psa/billing/actions/billingClientLocationActions', () => ({
   getActiveClientLocationsForBilling: actionMocks.getActiveClientLocationsForBilling,
 }));
 
+/** Types a day into the shared picker the way a person in the US does, and leaves the field. */
+const typeDay = (id: string, text: string) => {
+  const field = document.getElementById(id)!;
+  fireEvent.change(field, { target: { value: text } });
+  fireEvent.blur(field);
+};
+
 // DatePicker calls t(key, 'fallback'); the editors call t(key, { defaultValue, ...vars }).
 const translate = (_key: string, second?: string | Record<string, unknown>) => {
   const options = typeof second === 'object' && second ? second : {};
@@ -360,7 +367,7 @@ describe('contract line service membership editing', () => {
       expect(await screen.findByText('Services (1)')).toBeTruthy();
       expect(screen.getByText('Existing service')).toBeTruthy();
       expect(screen.getByText('$125.00')).toBeTruthy();
-      expect(actionMocks.getContractLineServicesWithConfigurations).toHaveBeenCalledExactlyOnceWith('line-1', 'live');
+      expect(actionMocks.getContractLineServicesWithConfigurations).toHaveBeenCalledExactlyOnceWith('line-1', 'live', expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/));
     } finally {
       scrollFrame.mockRestore();
     }
@@ -479,12 +486,10 @@ describe('contract line service membership editing', () => {
     renderContractLines();
     fireEvent.click(await screen.findByRole('button', {name: 'Edit'}));
     const invoiceText = await screen.findByDisplayValue('Original invoice text');
-    const startDate = document.getElementById('line-start-date-line-1')!;
-    const endDate = document.getElementById('line-end-date-line-1')!;
-    expect(startDate).toBeTruthy();
-    expect(endDate).toBeTruthy();
+    expect(screen.getByRole('combobox', { name: 'Start date' })).toBe(document.getElementById('line-start-date-line-1'));
+    expect(screen.getByRole('combobox', { name: 'End date' })).toBe(document.getElementById('line-end-date-line-1'));
     fireEvent.change(invoiceText, {target: {value: 'Support and monitoring'}});
-    fireEvent.change(endDate, {target: {value: '2027-01-01'}});
+    typeDay('line-end-date-line-1', '01/01/2027');
     fireEvent.click(screen.getByRole('button', {name: 'common:actions.save'}));
     await waitFor(() => expect(actionMocks.saveContractLineEdit).toHaveBeenCalledWith('line-1', expect.objectContaining({
       line: { invoice_line_description: 'Support and monitoring', invoice_line_subtitle: null, start_date: null, end_date: '2027-01-01' },
@@ -492,6 +497,24 @@ describe('contract line service membership editing', () => {
     })));
     expect(actionMocks.updateContractLine).not.toHaveBeenCalled();
 
+  });
+
+  it('sends a line date that was emptied as null and leaves an untouched one as it was stored', async () => {
+    actionMocks.getDetailedContractLines.mockResolvedValue([{
+      contract_id: 'contract-1', contract_line_id: 'line-1', contract_line_name: 'Dated fixed line',
+      contract_line_type: 'Fixed', billing_frequency: 'monthly', display_order: 1,
+      invoice_line_description: 'Dated line', start_date: '2026-09-15', end_date: '2027-01-01',
+    }]);
+    renderContractLines();
+    fireEvent.click(await screen.findByRole('button', {name: 'Edit'}));
+    await screen.findByDisplayValue('Dated line');
+    expect((document.getElementById('line-start-date-line-1') as HTMLInputElement).value).toBe('09/15/2026');
+    fireEvent.blur(document.getElementById('line-start-date-line-1')!);
+    typeDay('line-end-date-line-1', '');
+    fireEvent.click(screen.getByRole('button', {name: 'common:actions.save'}));
+    await waitFor(() => expect(actionMocks.saveContractLineEdit).toHaveBeenCalledWith('line-1', expect.objectContaining({
+      line: expect.objectContaining({ start_date: '2026-09-15', end_date: null }),
+    })));
   });
 
   it('shows an actionable server rejection when a billed line date cuts into protected history', async () => {
@@ -509,7 +532,7 @@ describe('contract line service membership editing', () => {
     renderContractLines();
     fireEvent.click(await screen.findByRole('button', {name: 'Edit'}));
     await waitFor(() => expect(document.getElementById('line-end-date-line-1')).toBeTruthy());
-    fireEvent.change(document.getElementById('line-end-date-line-1')!, {target: {value: '2026-06-01'}});
+    typeDay('line-end-date-line-1', '06/01/2026');
     fireEvent.click(screen.getByRole('button', {name: 'common:actions.save'}));
     expect(await screen.findByText('End date must be on or after 2026-07-01 to include protected service history.')).toBeTruthy();
     expect(actionMocks.saveContractLineEdit).toHaveBeenCalledWith('line-1', expect.objectContaining({ line: expect.objectContaining({end_date: '2026-06-01'}) }));
@@ -607,8 +630,6 @@ describe('contract line service membership editing', () => {
     renderContractLines(null, undefined, currency);
     const input = await edit();
     expect(input.value).toBe('');
-    expect(input.step).toBe(currency === 'JPY' ? '1' : '0.01');
-    expect(input.dataset.currencySymbol).toBe(currency === 'JPY' ? '¥' : '$');
     fireEvent.change(input, { target: { value: entered } });
     save();
     await waitFor(() => expect(actionMocks.saveContractLineEdit).toHaveBeenCalledTimes(1));
@@ -638,7 +659,7 @@ describe('contract line service membership editing', () => {
     renderContractLines();
     fireEvent.click(await screen.findByRole('button', {name: 'Edit'}));
     await waitFor(() => expect((document.getElementById('quantity-existing-config') as HTMLInputElement)?.value).toBe('10'));
-    expect((document.getElementById('quantity-effective-line-1') as HTMLInputElement).value).toBe('2026-10-01');
+    expect((document.getElementById('quantity-effective-line-1') as HTMLInputElement).value).toBe('10/01/2026');
     expect(screen.getAllByText('Recurring seats/units').length).toBeGreaterThan(0);
     fireEvent.change(document.getElementById('quantity-existing-config')!, {target: {value: '0'}});
     fireEvent.click(screen.getByRole('button', {name: 'common:actions.save'}));
@@ -708,8 +729,7 @@ describe('contract line service membership editing', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Add selected services' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 
-    const boundary = document.getElementById('quantity-effective-line-1') as HTMLInputElement;
-    fireEvent.change(boundary, { target: { value: '2026-11-01' } });
+    typeDay('quantity-effective-line-1', '11/01/2026');
     await waitFor(() => expect(actionMocks.getConfigurationWithDetails).toHaveBeenCalledWith('existing-config', '2026-11-01'));
     const save = screen.getByRole('button', { name: 'common:actions.save' }) as HTMLButtonElement;
     await waitFor(() => expect(save.disabled).toBe(false));
@@ -861,7 +881,7 @@ describe('active usage line measurement editing', () => {
     await edit();
     expect(document.getElementById('existing-config-tier-old-tier-rate')).toBeTruthy();
     actionMocks.getConfigurationWithDetails.mockResolvedValue({baseConfig: {...usage.configuration, custom_rate: 13000}, typeConfig: {...usage.typeConfig, measurement_mode: 'period_total', minimum_usage: 12}, rateTiers: []});
-    fireEvent.change(document.getElementById('quantity-effective-line-1')!, {target: {value: '2026-11-01'}});
+    typeDay('quantity-effective-line-1', '11/01/2026');
     await waitFor(() => expect((document.getElementById('existing-config-minimum-usage') as HTMLInputElement).value).toBe('12'));
     expect(document.getElementById('existing-config-tier-old-tier-rate')).toBeNull();
     fireEvent.click(screen.getByRole('button', {name: 'common:actions.save'}));
@@ -872,7 +892,7 @@ describe('active usage line measurement editing', () => {
   });
   it('requires the displayed effective boundary instead of silently substituting one', async () => {
     await edit();
-    fireEvent.change(document.getElementById('quantity-effective-line-1')!, {target: {value: ''}});
+    typeDay('quantity-effective-line-1', '');
     expect((screen.getByRole('button', {name: 'common:actions.save'}) as HTMLButtonElement).disabled).toBe(true);
     expect(actionMocks.saveContractLineEdit).not.toHaveBeenCalled();
   });

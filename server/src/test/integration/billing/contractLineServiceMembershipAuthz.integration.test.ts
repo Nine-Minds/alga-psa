@@ -139,6 +139,13 @@ async function insertService(name: string): Promise<{ serviceId: string; service
   return { serviceId, serviceName };
 }
 
+/** A bundled service may carry its own rate only when the line prices the bundle. */
+async function insertPricedLiveLine(): Promise<string> {
+  const lineId = await insertLiveLine();
+  await t('contract_lines').where({ contract_line_id: lineId }).update({ custom_rate: 5000, rate_provenance: 'custom' });
+  return lineId;
+}
+
 async function insertLiveLine(): Promise<string> {
   const contractId = uuidv4();
   await t('contracts').insert({
@@ -307,7 +314,7 @@ describe('addServiceToContractLine authorizes against the rows it writes', () =>
   });
 
   it('1. refuses a create-only user on an already-attached, configured service and leaves the configuration unchanged', async () => {
-    const lineId = await insertLiveLine();
+    const lineId = await insertPricedLiveLine();
     const { serviceId, serviceName } = await insertService('Managed Backup');
     const seeded = await asFullUser(() => addServiceToContractLine(lineId, serviceId, 2, 1000));
     expect(typeof seeded, JSON.stringify(seeded)).toBe('string');
@@ -351,7 +358,7 @@ describe('addServiceToContractLine authorizes against the rows it writes', () =>
   }, 60_000);
 
   it('4. lets an update-only user reprice an attached, configured service', async () => {
-    const lineId = await insertLiveLine();
+    const lineId = await insertPricedLiveLine();
     const { serviceId } = await insertService('Reprice Me');
     await asFullUser(() => addServiceToContractLine(lineId, serviceId, 2, 1000));
 
@@ -488,7 +495,7 @@ describe('addServiceToContractLine authorizes against the rows it writes', () =>
   }, 60_000);
 
   it('copies a line with its services without waiting on its own billing lock', async () => {
-    const lineId = await insertLiveLine();
+    const lineId = await insertPricedLiveLine();
     const { serviceId } = await insertService('Copied through REST');
     await asFullUser(() => addServiceToContractLine(lineId, serviceId, 4, 1200));
 
@@ -515,7 +522,7 @@ describe('addServiceToContractLine authorizes against the rows it writes', () =>
     const day = (value: any) => db.raw('select ?::date::text as day', [value]).then(({ rows }: any) => rows[0].day);
 
     async function insertTypedLine(type: 'Usage' | 'Hourly' | 'Fixed', custom_rate: number | null = null) {
-      const lineId = await insertLiveLine();
+      const lineId = await insertPricedLiveLine();
       await t('contract_lines').where({ contract_line_id: lineId }).update({
         contract_line_type: type, custom_rate, rate_provenance: custom_rate === null ? 'inherited' : 'custom',
       });
@@ -870,7 +877,7 @@ describe('addServiceToContractLine authorizes against the rows it writes', () =>
   }, 60_000);
 
   it('keeps standalone and live editor writes independent when a template shares the live ID', async () => {
-    const lineId = await insertLiveLine();
+    const lineId = await insertPricedLiveLine();
     const { serviceId } = await insertService('Shared identity');
     const membership = await import('@alga-psa/billing/lib/billing/contractLineMembership');
     const { lockTenantBilling } = await import('@alga-psa/billing/lib/billing/billingMutationLock');
@@ -940,9 +947,20 @@ describe('addServiceToContractLine authorizes against the rows it writes', () =>
     expect(await templateConfig(lineId, serviceId)).toEqual(beforeConfig);
   }, 60_000);
 
+  it('refuses to read line pricing for a client outside the reader\'s scope', async () => {
+    const { getContractLineServicesWithConfigurations } = await import('@alga-psa/billing/actions/contractLineServiceActions');
+    const lineId = await insertLiveLine();
+    const { contract_id } = await t('contract_lines').where({ contract_line_id: lineId }).first('contract_id');
+    expect(await asFullUser(() => getContractLineServicesWithConfigurations(lineId, 'live', '2026-12-01'))).toEqual([]);
+    await t('contracts').where({ contract_id }).update({ owner_client_id: await insertClient() });
+    expect(permissionDenied(
+      await asFullUser(() => getContractLineServicesWithConfigurations(lineId, 'live', '2026-12-01')),
+    )).toContain('outside your client scope');
+  }, 60_000);
+
   it('deletes only the snapshot when it copied live line and configuration IDs', async () => {
     const { default: templates } = await import('@alga-psa/billing/models/contractTemplate');
-    const lineId = await insertLiveLine();
+    const lineId = await insertPricedLiveLine();
     const { serviceId } = await insertService('Copied member');
     const configId = await asFullUser(() => addServiceToContractLine(lineId, serviceId, 4, 1200));
     if (typeof configId !== 'string') throw new Error('Missing source configuration');

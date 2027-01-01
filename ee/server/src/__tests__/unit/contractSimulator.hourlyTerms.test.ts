@@ -140,11 +140,15 @@ function scenarioFor(line: ScenarioLine): ContractScenario {
   };
 }
 
-/** The charge the simulator produces for one invoice window of this line. */
-async function simulatedHourlyCharge(line: ScenarioLine) {
-  const diagnostics: SimulationDiagnostic[] = [];
-  const source = new ScenarioChargeSource({
-    scenario: scenarioFor(line),
+/** The simulator's charge source for one invoice window of this line. */
+function chargeSource(
+  line: ScenarioLine,
+  diagnostics: SimulationDiagnostic[] = [],
+  periodIndex = 0,
+  scenario: ContractScenario = scenarioFor(line),
+) {
+  return new ScenarioChargeSource({
+    scenario,
     line,
     lineFacts: {
       tenantId: "tenant-1",
@@ -165,15 +169,18 @@ async function simulatedHourlyCharge(line: ScenarioLine) {
     client: { client_id: "client-1", is_tax_exempt: false },
     billingPeriod: BILLING_PERIOD,
     timings: { line: TIMING },
-    periodIndex: 0,
+    periodIndex,
     taxPorts: NO_TAX,
     currencyCode: "USD",
     lineCycle: "monthly",
     diagnostics,
     run: createScenarioRunState(),
   });
+}
 
-  const supplied = await source.hourly(TIMING, null);
+/** The charge the simulator produces for one invoice window of this line. */
+async function simulatedHourlyCharge(line: ScenarioLine) {
+  const supplied = await chargeSource(line).hourly(TIMING, null);
   if (!supplied) throw new Error("the scenario produced no hourly charge");
   const result = calculateNormalizedContractCharge(
     supplied.facts,
@@ -356,5 +363,117 @@ describe("hourly membership repair pricing", () => {
     }, NO_TAX).charges;
     expect(charges.map((charge) => charge.total)).toEqual(expected);
     expect(billedShape(charges)).toEqual(billedShape(live));
+  });
+});
+
+/** A member with a rate, or with none anywhere when `rate` is null. */
+function member(
+  kind: "hourly" | "usage",
+  serviceId: string,
+  serviceName: string,
+  rate: number | null,
+): ScenarioLineService {
+  return {
+    ...hourlyService({ minimum: 15, roundUp: 15 }),
+    configuration_id: `cfg-${serviceId}`,
+    service_id: serviceId,
+    service_name: serviceName,
+    default_rate: rate,
+    legacy_default_rate: rate,
+    configuration:
+      kind === "hourly"
+        ? {
+            configuration_type: "Hourly",
+            hourly_rate: rate,
+            minimum_billable_time: 15,
+            round_up_to_nearest: 15,
+            user_type_rates: [],
+          }
+        : {
+            configuration_type: "Usage",
+            base_rate: rate,
+            unit_of_measure: "device",
+            minimum_usage: null,
+            enable_tiered_pricing: false,
+            tiers: [],
+          },
+  };
+}
+
+/** Bills every period onto one diagnostics array, as a run does. */
+async function billPeriods(kind: "hourly" | "usage", services: ScenarioLineService[]) {
+  const line = scenarioLine({
+    contract_line_type: kind === "hourly" ? "Hourly" : "Usage",
+    services,
+  });
+  const scenario: ContractScenario = {
+    ...scenarioFor(line),
+    assumptions: Object.fromEntries(
+      services.map((service) => [
+        assumptionKey(LINE_KEY, service.service_id),
+        { flat: kind === "hourly" ? ASSUMED_HOURS : 5 },
+      ]),
+    ),
+  };
+  const diagnostics: SimulationDiagnostic[] = [];
+  const totals: number[] = [];
+  for (const periodIndex of [0, 1, 2]) {
+    const source = chargeSource(line, diagnostics, periodIndex, scenario);
+    const supplied =
+      kind === "hourly" ? await source.hourly(TIMING, null) : await source.usage(TIMING, []);
+    const charges = supplied
+      ? calculateNormalizedContractCharge(supplied.facts, "simulate", supplied.taxContext).charges
+      : [];
+    totals.push(charges.reduce((sum, charge) => sum + Number(charge.total), 0));
+  }
+  return { totals, diagnostics };
+}
+
+describe.each([
+  {
+    kind: "hourly",
+    messageKey: "contractSimulator.diagnostics.missingHourlyRate",
+    message: "Remote support has no USD hourly rate, so its hours are omitted. Add a catalog or service rate to include it.",
+    pricedTotal: 3_000,
+  },
+  {
+    kind: "usage",
+    messageKey: "contractSimulator.diagnostics.missingUsageRate",
+    message: "Remote support has no USD usage rate, so its activity is omitted. Add a catalog or service rate to include it.",
+    pricedTotal: 60_000,
+  },
+] as const)("the missing $kind rate warning", ({ kind, messageKey, message, pricedTotal }) => {
+  const warning = (serviceId: string) => ({
+    severity: "warning",
+    line_key: LINE_KEY,
+    service_id: serviceId,
+    service_name: "Remote support",
+    message,
+    message_key: messageKey,
+    message_params: { serviceName: "Remote support", currencyCode: "USD" },
+  });
+  const unpriced = member(kind, "svc-unpriced", "Remote support", null);
+  const priced = member(kind, "svc-priced", "Onsite support", HOURLY_RATE);
+
+  it("is said once across several periods, and the service adds no charge", async () => {
+    const { totals, diagnostics } = await billPeriods(kind, [unpriced]);
+    expect(totals).toEqual([0, 0, 0]);
+    expect(diagnostics).toEqual([warning("svc-unpriced")]);
+  });
+
+  it("is said for each of two services that share a name", async () => {
+    const twin = member(kind, "svc-twin", "Remote support", null);
+    const { diagnostics } = await billPeriods(kind, [unpriced, twin]);
+    expect(diagnostics).toEqual([warning("svc-unpriced"), warning("svc-twin")]);
+  });
+
+  it("stays quiet for a priced service, whose total an unpriced sibling leaves alone", async () => {
+    const alone = await billPeriods(kind, [priced]);
+    expect(alone.totals).toEqual([pricedTotal, pricedTotal, pricedTotal]);
+    expect(alone.diagnostics).toEqual([]);
+
+    const mixed = await billPeriods(kind, [priced, unpriced]);
+    expect(mixed.totals).toEqual(alone.totals);
+    expect(mixed.diagnostics).toEqual([warning("svc-unpriced")]);
   });
 });

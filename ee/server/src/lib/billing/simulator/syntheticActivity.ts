@@ -182,7 +182,11 @@ export function usageCustomRate(service: ScenarioLineService): number | null {
   const usage = expectUsageConfig(service);
   // Live billing uses the base configuration override. The typed base rate
   // remains available to draft/template scenarios that author amounts there.
-  const rate = service.usage_catalog_prices ? service.custom_rate : service.custom_rate ?? usage.base_rate;
+  // Billing reads only the configuration's own override, so a snapshot that
+  // states it (even as null) is authoritative over the service row.
+  const rate = service.configuration_custom_rate !== undefined
+    ? service.configuration_custom_rate
+    : service.usage_catalog_prices ? service.custom_rate : service.custom_rate ?? usage.base_rate;
   // Live Usage treats a zero override as catalog inheritance.
   return rate || null;
 }
@@ -190,6 +194,7 @@ export function usageCustomRate(service: ScenarioLineService): number | null {
 export function setUsageCustomRate(service: ScenarioLineService, rate: number | null): void {
   const usage = expectUsageConfig(service);
   service.custom_rate = rate || null;
+  service.configuration_custom_rate = rate || null;
   usage.base_rate = null;
   for (const revision of usage.pricing_revisions ?? []) {
     delete revision.custom_rate;

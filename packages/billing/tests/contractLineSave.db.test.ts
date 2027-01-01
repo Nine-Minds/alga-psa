@@ -13,6 +13,8 @@ import { getContractOverview } from '../src/actions/contractActions';
 import { isContractLineConflict } from '../src/lib/billing/contractLineConflict';
 import { ContractLineServiceConfigurationService } from '../src/services/contractLineServiceConfigurationService';
 import { syncRecurringServicePeriodsForContractLine } from '../src/actions/recurringServicePeriodSync';
+import { getContractLineServicesWithConfigurations } from '../src/actions/contractLineServiceActions';
+import { getNextContractServiceBoundary } from '../src/actions/contractLineSemanticsActions';
 
 // Guarded DB test (real schema) for the single-transaction Contract Lines save
 // (alga-2026-0002714). Enable with CONTRACT_LINE_SAVE_DB_TESTS=1. Connection
@@ -116,8 +118,11 @@ describe.runIf(enabled)('saveContractLineEdit: one transaction per edit', () => 
       'contract_line_service_configuration',
       'contract_line_services',
       'contract_lines',
+      'recurring_service_periods',
+      'client_contracts',
       'contracts',
       'service_prices',
+      'catalog_price_books',
       'service_catalog',
       'service_types',
       'client_billing_profiles',
@@ -561,6 +566,188 @@ describe.runIf(enabled)('saveContractLineEdit: one transaction per edit', () => 
       const rows = await revisionRows();
       expect(rows).toHaveLength(1);
       expect([rows[0].quantity, Number(rows[0].version)]).toEqual([12, 4]);
+    });
+  });
+
+  describe('a unit rate saved on a contract that has not started', () => {
+    const year = new Date().getUTCFullYear() + 1;
+
+    async function seedFutureContract(startDate: string) {
+      const line = await db('contract_lines').where({ tenant, contract_line_id: seed.lineId }).first();
+      const contract = await db('contracts').where({ tenant, contract_id: line.contract_id }).first();
+      await db('client_contracts').insert({
+        tenant, client_contract_id: uuidv4(), client_id: contract.owner_client_id,
+        contract_id: contract.contract_id, start_date: startDate, is_active: true,
+      });
+      await db('contract_line_service_fixed_config').where({ tenant, config_id: seed.fixedConfigId })
+        .update({ pricing_basis: 'unit', base_rate: 100 });
+    }
+
+    /** Save $75.00 the way the editor does: at the boundary it showed. */
+    async function saveRate() {
+      const boundary = await getNextContractServiceBoundary(seed.lineId) as string;
+      const result = await saveContractLineEdit(seed.lineId, draft(await version(), {
+        members: [{ config_id: seed.fixedConfigId, service_id: seed.fixedServiceId, quantity: 2, base_rate: 7500 }],
+        effective_boundary: boundary,
+      }));
+      expect(result).toMatchObject({ status: 'saved' });
+      const revisions = await db('contract_line_unit_pricing_revisions').where({ tenant });
+      expect(revisions.map((row) => Number(row.unit_rate_cents))).toEqual([7500]);
+      return boundary;
+    }
+
+    /** The view-mode read after a reload. */
+    async function viewRate(effectiveDate?: string) {
+      const services = await getContractLineServicesWithConfigurations(seed.lineId, 'live', effectiveDate) as any[];
+      return Number(services.find((s) => s.configuration.config_id === seed.fixedConfigId).typeConfig.base_rate);
+    }
+
+    it('is written as a revision and read back as of the contract start', async () => {
+      const start = `${year}-01-01`;
+      await seedFutureContract(start);
+      expect(await saveRate()).toBe(start);
+      expect(await viewRate(start)).toBe(7500);
+      // Callers that pass no date still read as of today, where the baseline applies.
+      expect(await viewRate()).toBe(100);
+    });
+
+    it('is read back when the first service boundary falls after the contract start', async () => {
+      const start = `${year}-01-15`;
+      await seedFutureContract(start);
+      expect(await saveRate()).toBe(`${year}-02-01`);
+      expect(await viewRate(start)).toBe(7500);
+    });
+
+    it('is not presented as current once the line has billed history', async () => {
+      const start = `${year}-01-15`;
+      await seedFutureContract(start);
+      await saveRate();
+      await db('recurring_service_periods').insert({
+        tenant, record_id: uuidv4(), schedule_key: 'view-rate', period_key: 'billed-1', obligation_id: seed.lineId,
+        charge_family: 'fixed', cadence_owner: 'client', due_position: 'advance', lifecycle_state: 'billed',
+        service_period_start: start, service_period_end: `${year}-02-01`,
+        invoice_window_start: start, invoice_window_end: `${year}-02-01`,
+        provenance_kind: 'generated', source_rule_version: 'test',
+      });
+      expect(await viewRate(start)).toBe(100);
+      // The saved rate is reported beside the current one, with its start date.
+      const services = await getContractLineServicesWithConfigurations(seed.lineId, 'live', start) as any[];
+      expect(services.find((s) => s.configuration.config_id === seed.fixedConfigId).upcoming_unit_rate)
+        .toEqual({ rateCents: 7500, effectiveDate: `${year}-02-01` });
+    });
+  });
+
+  describe('the catalog price of a seat-priced service that follows the catalog', () => {
+    const AS_OF = '2025-06-01';
+    // The seeded contract is USD, the tenant's default; default_rate is 10000.
+
+    async function followCatalog(state: 'catalog revision' | 'no stored rate') {
+      await db('contract_line_service_fixed_config').where({ tenant, config_id: seed.fixedConfigId })
+        .update({
+          pricing_basis: 'unit',
+          ...(state === 'no stored rate' ? { base_rate: null, base_rate_basis: null, rate_provenance: null } : {}),
+        });
+      if (state === 'catalog revision') {
+        await db('contract_line_unit_pricing_revisions').insert({
+          tenant, contract_line_id: seed.lineId, service_id: seed.fixedServiceId, config_id: seed.fixedConfigId,
+          quantity: 2, unit_rate_cents: null, effective_period_start: '2024-01-01', price_policy: 'catalog', version: 1,
+        });
+      }
+    }
+
+    async function seedPrice(effectiveDate: string, rate: number, extra: Record<string, unknown> = {}) {
+      await db('service_prices').insert({
+        tenant, service_id: seed.fixedServiceId, currency_code: 'USD', rate, effective_date: effectiveDate, ...extra,
+      });
+    }
+
+    const setContractCurrency = (currency_code: string) => db('contracts').where({ tenant }).update({ currency_code });
+
+    async function read(effectiveDate?: string) {
+      const services = await getContractLineServicesWithConfigurations(seed.lineId, 'live', effectiveDate) as any[];
+      return {
+        unit: services.find((s) => s.configuration.config_id === seed.fixedConfigId),
+        hourly: services.find((s) => s.configuration.config_id === seed.hourlyConfigId),
+      };
+    }
+
+    describe.each(['catalog revision', 'no stored rate'] as const)('with %s', (state) => {
+      beforeEach(() => followCatalog(state));
+
+      it('returns the price in force on the date, beside an empty typed rate', async () => {
+        await seedPrice('2020-01-01', 1500);
+        await seedPrice('2025-01-01', 2000);
+        await seedPrice('2099-01-01', 9900);
+
+        const { unit, hourly } = await read(AS_OF);
+        expect(unit.catalog_unit_rate).toEqual({ rate_cents: 2000, currency_code: 'USD', as_of: AS_OF });
+        expect(unit.typeConfig.base_rate).toBeNull();
+        expect(unit.typeConfig.price_policy).toBe('catalog');
+        expect(hourly).not.toHaveProperty('catalog_unit_rate');
+
+        expect((await read('2024-06-01')).unit.catalog_unit_rate.rate_cents).toBe(1500);
+        expect((await read('2099-02-01')).unit.catalog_unit_rate.rate_cents).toBe(9900);
+      });
+    });
+
+    it('returns a zero price as a price', async () => {
+      await followCatalog('no stored rate');
+      await seedPrice('2025-01-01', 0);
+      expect((await read(AS_OF)).unit.catalog_unit_rate.rate_cents).toBe(0);
+    });
+
+    it('returns no price, not the legacy rate, in a non-default currency without one', async () => {
+      await followCatalog('catalog revision');
+      await setContractCurrency('EUR');
+      await seedPrice('2025-01-01', 2000);
+      expect((await read(AS_OF)).unit.catalog_unit_rate)
+        .toEqual({ rate_cents: null, currency_code: 'EUR', as_of: AS_OF });
+
+      await seedPrice('2025-01-01', 1800, { currency_code: 'EUR' });
+      expect((await read(AS_OF)).unit.catalog_unit_rate.rate_cents).toBe(1800);
+    });
+
+    it('returns no price once the latest price is retired', async () => {
+      await followCatalog('catalog revision');
+      await seedPrice('2020-01-01', 1500);
+      await seedPrice('2025-01-01', 1500, { is_retired: true });
+      expect((await read(AS_OF)).unit.catalog_unit_rate.rate_cents).toBeNull();
+    });
+
+    it('ignores a price in an unpublished price book', async () => {
+      await followCatalog('catalog revision');
+      await seedPrice('2020-01-01', 1500);
+      const priceBookId = uuidv4();
+      await db('catalog_price_books').insert({
+        tenant, price_book_id: priceBookId, name: 'Draft book', effective_date: '2025-01-01', status: 'draft',
+      });
+      await seedPrice('2025-01-01', 7000, { price_book_id: priceBookId });
+      expect((await read(AS_OF)).unit.catalog_unit_rate.rate_cents).toBe(1500);
+    });
+
+    it('falls back to the legacy catalog rate when it is what would bill', async () => {
+      await followCatalog('no stored rate');
+      expect((await read(AS_OF)).unit.catalog_unit_rate)
+        .toEqual({ rate_cents: 10000, currency_code: 'USD', as_of: AS_OF });
+
+      // Another currency is this service's primary price: the legacy rate is no longer eligible.
+      await seedPrice('2025-01-01', 2000, { currency_code: 'EUR' });
+      expect((await read(AS_OF)).unit.catalog_unit_rate.rate_cents).toBeNull();
+    });
+
+    it('adds nothing for a typed rate', async () => {
+      await db('contract_line_service_fixed_config').where({ tenant, config_id: seed.fixedConfigId })
+        .update({ pricing_basis: 'unit' });
+      await seedPrice('2025-01-01', 2000);
+      const { unit } = await read(AS_OF);
+      expect(unit).not.toHaveProperty('catalog_unit_rate');
+      expect(Number(unit.typeConfig.base_rate)).toBe(1000);
+    });
+
+    it('adds nothing for a caller that passes no date', async () => {
+      await followCatalog('catalog revision');
+      await seedPrice('2025-01-01', 2000);
+      expect((await read()).unit).not.toHaveProperty('catalog_unit_rate');
     });
   });
 });

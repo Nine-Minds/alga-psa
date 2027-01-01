@@ -1,7 +1,6 @@
 /**
- * Operator-facing wording for the ways a CIPP API call can be refused that are
- * not a bad credential. Shared by the sync adapter and the connect probe so
- * the Connection tab and the run history say the same thing.
+ * Operator-facing wording for CIPP API failures, shared by the sync adapter
+ * and the connection probe.
  *
  * Mirrored verbatim into packages/ee; keep it free of imports.
  */
@@ -42,7 +41,7 @@ export function cippHtmlResponseMessage(): string {
 }
 
 export function cippApiClientRejectedMessage(): string {
-  return 'CIPP rejected a freshly issued access token for this API client. In CIPP > Integrations > CIPP-API, confirm the client is enabled and its Role allows API access, then reconnect from the Connection tab.';
+  return 'CIPP rejected a freshly issued access token for this API client. In CIPP > Integrations > CIPP-API, confirm the client is enabled and its Role allows API access, then reconnect CIPP in the Entra integration.';
 }
 
 /**
@@ -59,28 +58,32 @@ export function classifyCippTransportError(code: unknown): CippTransportCause {
   if (value === 'ECONNABORTED' || value === 'ETIMEDOUT' || value === 'ESOCKETTIMEDOUT') return 'timeout';
   if (
     value.startsWith('CERT_')
+    || value.startsWith('ERR_SSL_')
+    || value.startsWith('ERR_OSSL_SSL_')
     || value.startsWith('ERR_TLS')
     || value.includes('SELF_SIGNED')
     || value === 'UNABLE_TO_VERIFY_LEAF_SIGNATURE'
     || value === 'UNABLE_TO_GET_ISSUER_CERT_LOCALLY'
+    || value === 'UNABLE_TO_GET_ISSUER_CERT'
   ) {
     return 'tls';
   }
   return 'network';
 }
 
-export function cippUnreachableMessage(host: string, cause: CippTransportCause): string {
+export function cippUnreachableMessage(host: string | null, cause: CippTransportCause): string {
+  const target = host ? `CIPP at ${host}` : 'CIPP';
   switch (cause) {
     case 'dns':
-      return `Could not reach CIPP at ${host}: the host name does not resolve (DNS). Check the API URL for typos; copy it from CIPP > Integrations > CIPP-API.`;
+      return `Could not reach ${target}: the host name does not resolve (DNS). Check the API URL for typos; copy it from CIPP > Integrations > CIPP-API.`;
     case 'refused':
-      return `Could not reach CIPP at ${host}: the connection was refused. The host exists but nothing is accepting connections on that port. Check the API URL and that the CIPP-API function app is running.`;
+      return `Could not reach ${target}: the connection was refused. The host exists but nothing is accepting connections on that port. Check the API URL and that the CIPP-API function app is running.`;
     case 'timeout':
-      return `Could not reach CIPP at ${host}: the request timed out. The host may be down, or a firewall may be dropping our traffic. Check the API URL and try again.`;
+      return `Could not reach ${target}: the request timed out. The host may be down, or a firewall may be dropping our traffic. Check the API URL and try again.`;
     case 'tls':
-      return `Could not reach CIPP at ${host}: the TLS certificate was not accepted. Use the https CIPP-API URL shown in CIPP > Integrations > CIPP-API.`;
+      return `Could not reach ${target}: the TLS certificate was not accepted. Check that the CIPP-API URL shown in CIPP > Integrations > CIPP-API matches the certificate and that the server presents a trusted certificate chain.`;
     default:
-      return `Could not reach CIPP at ${host}: the network request failed before CIPP answered. Check the API URL and try again.`;
+      return `Could not reach ${target}: the network request failed before CIPP answered. Check the API URL and try again.`;
   }
 }
 

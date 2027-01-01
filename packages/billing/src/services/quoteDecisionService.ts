@@ -1,3 +1,4 @@
+import { captureQuoteDecisionSnapshot } from './quoteDecisionSnapshots';
 /**
  * Quote decision service: the one place a sent quote is accepted or rejected.
  *
@@ -50,6 +51,7 @@ export interface QuoteDecisionContext {
   ip?: string | null;
   userAgent?: string | null;
   agreementTextHash?: string | null;
+  agreementText?: string | null;
   /** Version of the agreement wording the hash was computed from. */
   agreementVersion?: string | null;
   /** sha256 of the public quote content the signer was shown (email-link decisions only). */
@@ -128,7 +130,6 @@ export async function authorizePortalUserForQuote(
 async function persistOptionalQuoteSelections(
   trx: Knex.Transaction,
   tenant: string,
-  quoteId: string,
   quoteItems: IQuoteItem[],
   selectedOptionalQuoteItemIds: string[],
 ): Promise<{ selectedIds: string[]; deselectedIds: string[] }> {
@@ -145,8 +146,6 @@ async function persistOptionalQuoteSelections(
         updated_at: trx.fn.now(),
       });
   }
-
-  await recalculateQuoteFinancials(trx, tenant, quoteId);
 
   return {
     selectedIds,
@@ -375,11 +374,12 @@ async function decideInTransaction(
     ? await persistOptionalQuoteSelections(
         trx,
         tenantId,
-        quoteId,
         authorized.quote.quote_items || [],
         input.selections.selectedOptionalQuoteItemIds,
       )
     : null;
+  // Persist the final amounts before the decision freezes the quote.
+  await recalculateQuoteFinancials(trx, tenantId, quoteId);
 
   // 2. The transition (with its lifecycle event). Null means the quote left its pending status:
   // throw so the selection writes above roll back with it.
@@ -415,6 +415,21 @@ async function decideInTransaction(
     return { status: 'already_decided' };
   }
 
+  const decidedQuote = await Quote.getById(trx, tenantId, quoteId);
+  if (!decidedQuote) throw new Error('Quote not found after decision');
+  const snapshot = await captureQuoteDecisionSnapshot(trx, tenantId, decidedQuote, action === 'accept' ? {
+    acceptedAt: decidedAt,
+    method: methodFor(actor),
+    signerName: trimmedOrNull(input.signer?.name),
+    signerEmail: trimmedOrNull(input.signer?.email),
+    signerTitle: trimmedOrNull(input.signer?.title),
+    signerContactId: actor.kind === 'access_link' ? actor.contactId ?? null : null,
+    ipAddress: input.context?.ip ?? null,
+  } : null, {
+    version: input.context?.agreementVersion ?? null,
+    text: input.context?.agreementText ?? null,
+    hash: input.context?.agreementTextHash ?? null,
+  });
   // 3. Audit row.
   const [decision] = await tenantDb(trx, tenantId).table('quote_decisions')
     .insert({
@@ -441,6 +456,7 @@ async function decideInTransaction(
       ip: input.context?.ip ?? null,
       user_agent: input.context?.userAgent ?? null,
       decided_at: decidedAt,
+      ...snapshot,
     })
     .returning('decision_id') as Array<{ decision_id: string }>;
 
@@ -457,11 +473,7 @@ async function decideInTransaction(
     metadata: { ...activity.metadata, decision_id: decision.decision_id },
   });
 
-  // 5. Hook, last, on the committed-in-this-transaction state.
-  const decidedQuote = await Quote.getById(trx, tenantId, quoteId);
-  if (!decidedQuote) {
-    throw new Error(action === 'accept' ? 'Quote not found after acceptance' : 'Quote not found after rejection');
-  }
+  // 5. Hook on the decided state within the transaction.
   if (action === 'accept') {
     await onQuoteAccepted(trx, decidedQuote);
   }

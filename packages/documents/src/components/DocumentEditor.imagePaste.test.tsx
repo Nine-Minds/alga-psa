@@ -40,9 +40,7 @@ vi.mock('@tiptap/react', () => ({
   EditorContent: () => null,
 }));
 
-vi.mock('@tiptap/extension-link', () => ({ default: { configure: vi.fn(() => ({})) } }));
-
-vi.mock('@alga-psa/ui/editor', () => ({ Emoticon: {} }));
+vi.mock('@alga-psa/ui/editor', () => ({ Emoticon: {}, MentionNode: {}, AiResponseBlock: {} }));
 
 vi.mock('./EditorToolbar', () => ({
   EditorToolbar: () => <div data-testid="editor-toolbar" />,

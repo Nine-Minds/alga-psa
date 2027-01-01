@@ -9,9 +9,19 @@ export async function deleteCoManagedProvisioningRows(trx: Knex.Transaction, ope
   deletionOrder: readonly string[]): Promise<void> {
   if (!trx.isTransaction) throw new CoManagedProvisioningError('OPERATION_CLOSED');
   const customer = tenantDb(trx, operation.customer_tenant);
-  const columns = await trx('information_schema.columns as c')
-    .join('information_schema.tables as t', function () { this.on('t.table_schema', 'c.table_schema').andOn('t.table_name', 'c.table_name'); })
-    .where({ 'c.table_schema': 'public', 't.table_type': 'BASE TABLE' }).select('c.table_name', 'c.column_name', 'c.is_nullable');
+  // Joining the information_schema views can repeat privilege checks for
+  // every column and table pair. Read the installed base-table shape directly.
+  const columns = await trx('pg_catalog.pg_attribute as a')
+    .join('pg_catalog.pg_class as c', 'c.oid', 'a.attrelid')
+    .join('pg_catalog.pg_namespace as n', 'n.oid', 'c.relnamespace')
+    .join('pg_catalog.pg_type as t', 't.oid', 'a.atttypid')
+    .where({ 'n.nspname': 'public', 'a.attisdropped': false })
+    .whereIn('c.relkind', ['r', 'p'])
+    .where('a.attnum', '>', 0)
+    .whereRaw(`(pg_has_role(c.relowner, 'USAGE')
+      OR has_column_privilege(c.oid, a.attnum, 'SELECT, INSERT, UPDATE, REFERENCES'))`)
+    .select('c.relname as table_name', 'a.attname as column_name',
+      trx.raw("NOT (a.attnotnull OR (t.typtype = 'd' AND t.typnotnull)) AS is_nullable"));
   const tenantColumns = new Map<string, string>();
   for (const column of columns) if (column.column_name === 'tenant' || column.column_name === 'tenant_id' && !tenantColumns.has(column.table_name))
     tenantColumns.set(column.table_name, column.column_name);
@@ -44,7 +54,7 @@ export async function deleteCoManagedProvisioningRows(trx: Knex.Transaction, ope
   // Verify installed columns first so an optional module cannot abort the transaction.
   for (const [table, column] of [['clients', 'account_manager_id'], ['contacts', 'client_id'], ['statuses', 'board_id'],
     ['authorization_bundles', 'published_revision_id'], ['inbound_ticket_defaults', 'client_id'], ['assets', 'stock_unit_id'], ['opportunities', 'suggestion_id']]) {
-    if (columns.some(row => row.table_name === table && row.column_name === column && row.is_nullable === 'YES'))
+    if (columns.some(row => row.table_name === table && row.column_name === column && row.is_nullable))
       await query(table).whereNotNull(column).update({ [column]: null });
   }
   for (const table of order) {

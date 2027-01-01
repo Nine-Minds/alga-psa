@@ -2,7 +2,7 @@
 
 import { assignLineServiceTimings, buildInvoicePeriods } from "../../../lib/billing/simulator/hypotheticalPeriods";
 import { lineOwnedBucketPoolForService, lineOwnedBucketPools } from "../../../lib/billing/simulator/scenarioPoolCoverage";
-import { hasDatedScenarioServicePricing, setScenarioFixedRate } from "../../../lib/billing/simulator/scenarioServicePricing";
+import { hasDatedScenarioServicePricing } from "../../../lib/billing/simulator/scenarioServicePricing";
 import { setHourlyCustomRate, setUsageCustomRate } from "../../../lib/billing/simulator/syntheticActivity";
 import React, {
   useCallback,
@@ -64,7 +64,8 @@ import SimulatedInvoiceDetail from "./SimulatedInvoiceDetail";
 import ChargeExplanationPanel from "./ChargeExplanationPanel";
 import { compareSimulations } from "@ee/lib/billing/simulator/compareSimulations";
 import { BillingTermsSection } from "@alga-psa/billing/components/billing-dashboard/contracts/BillingTermsSection";
-import { getInvoiceTemplates } from "@alga-psa/billing/actions/invoiceTemplates";
+import { getClientInvoiceTemplate } from "@alga-psa/billing/actions/invoiceTemplates";
+import { isActionPermissionError } from "@alga-psa/ui/lib/errorHandling";
 
 interface ContractSimulatorWorkspaceProps {
   contractId?: string;
@@ -142,21 +143,6 @@ const ContractSimulatorWorkspace: React.FC<ContractSimulatorWorkspaceProps> = ({
     ScenarioReplayInvoice[]
   >([]);
   const [focusedLineKey, setFocusedLineKey] = useState<string | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    void getInvoiceTemplates().then((templates) => {
-      if (cancelled || !Array.isArray(templates)) return;
-      setInvoiceTemplate(
-        templates.find((template) => template.is_default) ??
-          templates[0] ??
-          null,
-      );
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
 
   const [selectedPeriodIndex, setSelectedPeriodIndex] = useState<number | null>(
     null,
@@ -247,6 +233,26 @@ const ContractSimulatorWorkspace: React.FC<ContractSimulatorWorkspaceProps> = ({
     hasSimulatorAccess,
   ]);
 
+  // The preview uses the layout the scenario's client is invoiced with.
+  const hasScenario = working !== null;
+  const layoutClientId =
+    working?.client_binding.kind === "client"
+      ? working.client_binding.client_id
+      : null;
+
+  useEffect(() => {
+    if (!hasSimulatorAccess || !hasScenario) return;
+    let cancelled = false;
+    setInvoiceTemplate(null);
+    void getClientInvoiceTemplate(layoutClientId).then((template) => {
+      if (cancelled || !template || isActionPermissionError(template)) return;
+      setInvoiceTemplate(template);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [hasSimulatorAccess, hasScenario, layoutClientId]);
+
   const updateWorking = useCallback(
     (mutate: (draft: ContractScenario) => void) => {
       scenarioRevisionRef.current += 1;
@@ -288,7 +294,8 @@ const ContractSimulatorWorkspace: React.FC<ContractSimulatorWorkspaceProps> = ({
         if (configuration.configuration_type === "Hourly") {
           setHourlyCustomRate(service, cents);
         } else if (configuration.configuration_type === "Fixed") {
-          setScenarioFixedRate(configuration, cents);
+          configuration.base_rate = cents;
+          if (service.unit_pricing) service.unit_pricing.rate_edited = true;
         } else if (configuration.configuration_type === "Usage") {
           setUsageCustomRate(service, cents);
         } else if (configuration.configuration_type === "Bucket") {
@@ -625,7 +632,7 @@ const ContractSimulatorWorkspace: React.FC<ContractSimulatorWorkspaceProps> = ({
         .map((count) => ({
           value: String(count),
           label: t("contractSimulator.runBar.horizonOption", {
-            defaultValue: "{{count}} client billing periods",
+            defaultValue: "{{count}} billing periods",
             count,
           }),
         })),
@@ -664,7 +671,7 @@ const ContractSimulatorWorkspace: React.FC<ContractSimulatorWorkspaceProps> = ({
 
   if (isLoadingSnapshot) {
     return (
-      <div className="py-16">
+      <div className="py-empty">
         <LoadingIndicator
           layout="stacked"
           text={t("contractSimulator.loadingSnapshot", {
@@ -678,13 +685,13 @@ const ContractSimulatorWorkspace: React.FC<ContractSimulatorWorkspaceProps> = ({
 
   if (unavailable) {
     return (
-      <div className="rounded-xl border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] py-12 text-center">
+      <div className="rounded-xl border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-empty text-center">
         <p className="text-lg font-medium text-[rgb(var(--color-text-900))]">
           {t("contractSimulator.unavailable.title", {
             defaultValue: "Pro feature",
           })}
         </p>
-        <p className="mt-2 text-sm text-[rgb(var(--color-text-500))]">
+        <p className="mt-fact text-sm text-[rgb(var(--color-text-500))]">
           {t("contractSimulator.unavailable.description", {
             defaultValue:
               "The contract simulator is available in AlgaPSA Pro.",
@@ -709,8 +716,8 @@ const ContractSimulatorWorkspace: React.FC<ContractSimulatorWorkspaceProps> = ({
 
   return (
     <div className="relative overflow-hidden">
-      <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[390px_minmax(0,1fr)]">
-        <div className="flex flex-col gap-4">
+      <div className="grid grid-cols-1 items-start gap-field xl:grid-cols-[390px_minmax(0,1fr)]">
+        <div className="flex flex-col gap-block">
           {/* Absent on scenarios persisted before billing_identity existed. */}
           {working.billing_identity && (
             <BillingTermsSection trace={working.billing_identity} variant="simulation" />
@@ -751,13 +758,13 @@ const ContractSimulatorWorkspace: React.FC<ContractSimulatorWorkspaceProps> = ({
           )}
         </div>
 
-        <div className="min-w-0 space-y-4">
-          <div className="flex flex-wrap items-center gap-3 rounded-xl border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-4 py-3">
+        <div className="min-w-0 space-y-field">
+          <div className="flex flex-wrap items-center gap-toolbar rounded-xl border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-tile-x py-tile-y">
             <Button
               id="simulate-scenario-button"
               onClick={() => void handleSimulate()}
               disabled={isSimulating}
-              className="gap-2"
+              className="gap-toolbar"
             >
               {isSimulating ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
@@ -838,7 +845,7 @@ const ContractSimulatorWorkspace: React.FC<ContractSimulatorWorkspaceProps> = ({
                   <CheckCircle2 className="h-3.5 w-3.5" />
                   {t("contractSimulator.runBar.lastRun", {
                     defaultValue:
-                      "Simulation current · {{count}} client billing periods",
+                      "Simulation current · {{count}} billing periods",
                     count: result?.periods.length ?? horizonCount,
                   })}
                 </>
@@ -897,7 +904,7 @@ const ContractSimulatorWorkspace: React.FC<ContractSimulatorWorkspaceProps> = ({
                 />
               )}
               {comparison && (
-                <div className="flex items-center justify-between rounded-xl border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-4 py-3">
+                <div className="flex items-center justify-between rounded-xl border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-tile-x py-tile-y">
                   <div>
                     <div className="text-xs font-medium text-[rgb(var(--color-text-600))]">
                       {t("contractSimulator.compare.horizonImpact", {
@@ -912,7 +919,7 @@ const ContractSimulatorWorkspace: React.FC<ContractSimulatorWorkspaceProps> = ({
                       })}
                     </div>
                   </div>
-                  <div className="font-mono text-lg font-semibold text-[rgb(var(--color-text-900))]">
+                  <div className="tabular-nums text-lg font-semibold text-[rgb(var(--color-text-900))]">
                     {comparison.horizon_total_delta === 0
                       ? t("contractSimulator.compare.noChange", {
                           defaultValue: "No simulated change",
@@ -936,7 +943,7 @@ const ContractSimulatorWorkspace: React.FC<ContractSimulatorWorkspaceProps> = ({
                   aria-label={t("contractSimulator.diagnostics.title", {
                     defaultValue: "Simulation notes",
                   })}
-                  className="space-y-1 rounded-xl border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-4 py-3"
+                  className="space-y-fact rounded-xl border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-tile-x py-tile-y"
                 >
                   <li className="pb-1 text-xs font-semibold text-[rgb(var(--color-text-700))]">
                     {t("contractSimulator.diagnostics.title", {
@@ -948,7 +955,7 @@ const ContractSimulatorWorkspace: React.FC<ContractSimulatorWorkspaceProps> = ({
                     .map((diagnostic, index) => (
                     <li
                       key={`${diagnostic.message}-${index}`}
-                      className="flex items-start gap-2 text-xs text-[rgb(var(--color-text-600))]"
+                      className="flex items-start gap-toolbar text-xs text-[rgb(var(--color-text-600))]"
                     >
                       {diagnostic.severity === "warning" ? (
                         <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" />
@@ -1019,7 +1026,7 @@ const ContractSimulatorWorkspace: React.FC<ContractSimulatorWorkspaceProps> = ({
               )}
             </>
           ) : (
-            <div className="rounded-xl border border-dashed border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] py-14 text-center text-sm text-[rgb(var(--color-text-500))]">
+            <div className="rounded-xl border border-dashed border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-empty text-center text-sm text-[rgb(var(--color-text-500))]">
               {t("contractSimulator.timeline.empty", {
                 defaultValue:
                   "Simulate to see upcoming billing periods and inspect each charge.",

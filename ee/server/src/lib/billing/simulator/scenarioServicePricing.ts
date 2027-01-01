@@ -1,33 +1,6 @@
-import type { ScenarioFixedConfig, ScenarioLineService } from "@alga-psa/types";
+import type { ScenarioLineService } from "@alga-psa/types";
+import { baselineFixedRateCents, resolveScenarioUnitPricing } from "./scenarioUnitPricing";
 import { hourlyCustomRate, usageCustomRate } from "./syntheticActivity";
-
-/** The saved Fixed unit price and quantity for a covered service-period start. */
-export function resolveScenarioFixedUnitPricing(
-  configuration: ScenarioFixedConfig,
-  currencyCode: string,
-  servicePeriodStart: string,
-): { quantity: number; rate: number | null } | null {
-  const pricing = configuration.unit_pricing;
-  const revision = pricing?.revisions.find((row) => row.effective_date <= servicePeriodStart);
-  if (!pricing || !revision) return null;
-  if (revision.price_policy === "override") return { quantity: revision.quantity, rate: revision.rate };
-  if (pricing.currency_code !== currencyCode) return { quantity: revision.quantity, rate: null };
-  const catalogPrice = pricing.catalog_prices.find((row) => row.effective_date <= servicePeriodStart);
-  return {
-    quantity: revision.quantity,
-    rate: catalogPrice ? catalogPrice.rate : pricing.legacy_catalog_rate ?? null,
-  };
-}
-
-export function setScenarioFixedRate(configuration: ScenarioFixedConfig, rate: number | null): void {
-  configuration.base_rate = rate;
-  // An inline edit applies to the whole projection. Retain the dated seat
-  // counts and only replace the rate policy at each boundary.
-  for (const revision of configuration.unit_pricing?.revisions ?? []) {
-    revision.rate = rate;
-    revision.price_policy = rate === null ? "catalog" : "override";
-  }
-}
 
 export function resolveScenarioUsagePricing(
   service: ScenarioLineService,
@@ -43,6 +16,9 @@ export function resolveScenarioUsagePricing(
       ? service.usage_catalog_prices.find((price) => price.effective_date <= servicePeriodStart)?.rate ?? null
       : service.default_rate,
     custom_rate: revision?.custom_rate === undefined ? service.custom_rate : revision.custom_rate,
+    configuration_custom_rate: revision?.custom_rate === undefined
+      ? service.configuration_custom_rate
+      : revision.custom_rate,
     configuration: revision ? { ...configuration, ...revision.terms } : configuration,
   };
 }
@@ -61,7 +37,7 @@ export function resolveScenarioHourlyPricing(
 export function hasDatedScenarioServicePricing(service: ScenarioLineService): boolean {
   if (service.item_kind === "product") return false;
   const configuration = service.configuration;
-  return (configuration.configuration_type === "Fixed" && configuration.unit_pricing != null) ||
+  return (configuration.configuration_type === "Fixed" && service.unit_pricing != null) ||
     (configuration.configuration_type === "Hourly" && service.hourly_catalog_prices != null) ||
     (configuration.configuration_type === "Usage" &&
       (configuration.pricing_revisions != null || service.usage_catalog_prices != null));
@@ -80,8 +56,10 @@ export function resolveScenarioServiceRateDisplay(
   const rates = (dates ?? [undefined]).map((date) => {
     switch (configuration.configuration_type) {
       case "Fixed": {
-        const unit = date === undefined ? null : resolveScenarioFixedUnitPricing(configuration, currencyCode, date);
-        return unit ? unit.rate : configuration.base_rate ?? service.default_rate;
+        // Without covered periods the saved schedule is read at its display date.
+        const at = date ?? service.unit_pricing?.display_date;
+        const unit = at === undefined ? null : resolveScenarioUnitPricing(service, at, currencyCode);
+        return unit ? unit.rateCents : baselineFixedRateCents(service) ?? service.default_rate;
       }
       case "Hourly": {
         const priced = date === undefined ? service : resolveScenarioHourlyPricing(service, date);

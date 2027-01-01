@@ -4,7 +4,7 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
-import { Input } from '@alga-psa/ui/components/Input';
+import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
 import { UnitOfMeasureInput, type UnitSelection } from '@alga-psa/ui/components/UnitOfMeasureInput';
 import { listTenantUnitsOfMeasure, registerTenantUnitOfMeasure } from '@alga-psa/billing/actions/unitOfMeasureActions';
 import { Plus, MoreVertical, Trash2, Save } from 'lucide-react';
@@ -62,7 +62,7 @@ interface PresetServiceWithBucket extends IContractLinePresetService {
 
 const UsageContractLinePresetServicesList: React.FC<UsageContractLinePresetServicesListProps> = ({ presetId, onServiceAdded }) => {
   const { t } = useTranslation('msp/contract-lines');
-  const { money, symbol } = useCurrencyFormat();
+  const { money } = useCurrencyFormat();
   const [presetServices, setPresetServices] = useState<PresetServiceWithBucket[]>([]);
   const [originalServices, setOriginalServices] = useState<PresetServiceWithBucket[]>([]);
   const [availableServices, setAvailableServices] = useState<IService[]>([]);
@@ -327,7 +327,7 @@ const UsageContractLinePresetServicesList: React.FC<UsageContractLinePresetServi
   return (
     <div>
       {hasUnsavedChanges && (
-        <Alert variant="warning" className="mb-4">
+        <Alert variant="warning" className="mb-block">
           <AlertDescription>
             {t('services.usagePreset.unsavedChanges.banner', {
               defaultValue: 'You have unsaved changes. Click "Save changes" to apply them.',
@@ -337,19 +337,19 @@ const UsageContractLinePresetServicesList: React.FC<UsageContractLinePresetServi
       )}
 
       {error && (
-        <Alert variant="destructive" className="mb-4">
+        <Alert variant="destructive" className="mb-block">
           <AlertCircle className="h-4 w-4" />
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       )}
 
       {isLoading ? (
-        <div className="text-center py-4">
+        <div className="text-center py-empty">
           {t('services.usagePreset.loadingServices', { defaultValue: 'Loading services...' })}
         </div>
       ) : (
         <>
-          <div className="mb-4">
+          <div className="mb-field">
             {presetServices.length === 0 ? (
               <p className="text-sm text-muted-foreground">
                 {t('services.usagePreset.emptyState', {
@@ -357,11 +357,11 @@ const UsageContractLinePresetServicesList: React.FC<UsageContractLinePresetServi
                 })}
               </p>
             ) : (
-              <div className="space-y-3">
+              <div className="space-y-field">
                 {presetServices.map((service) => (
-                  <div key={service.service_id} className="border rounded-lg p-4 bg-card">
+                  <div key={service.service_id} className="border rounded-lg p-tile bg-card">
                     {/* Service Header */}
-                    <div className="flex items-start justify-between gap-4 mb-3">
+                    <div className="flex items-start justify-between gap-block mb-head">
                       <div className="flex-1">
                         <h4 className="font-medium">{service.service_name}</h4>
                         <p className="text-sm text-muted-foreground">
@@ -381,7 +381,7 @@ const UsageContractLinePresetServicesList: React.FC<UsageContractLinePresetServi
                           <Button
                             id={`preset-service-actions-${service.service_id}`}
                             variant="ghost"
-                            className="h-8 w-8 p-0"
+                            className="h-control w-control p-0"
                           >
                             <span className="sr-only">
                               {t('common.actions.openMenu', { defaultValue: 'Open menu' })}
@@ -395,7 +395,7 @@ const UsageContractLinePresetServicesList: React.FC<UsageContractLinePresetServi
                             className="text-red-600 focus:text-red-600"
                             onClick={() => handleRemoveService(service.service_id)}
                           >
-                            <Trash2 className="h-4 w-4 mr-2" />
+                            <Trash2 className="h-4 w-4 mr-toolbar" />
                             {t('common.actions.remove', { defaultValue: 'Remove' })}
                           </DropdownMenuItem>
                         </DropdownMenuContent>
@@ -403,25 +403,19 @@ const UsageContractLinePresetServicesList: React.FC<UsageContractLinePresetServi
                     </div>
 
                     {/* Rate and Unit */}
-                    <div className="grid grid-cols-2 gap-4 mb-3">
-                      <div className="flex items-center gap-2">
+                    <div className="grid grid-cols-2 gap-field mb-field">
+                      <div className="flex items-center gap-toolbar">
                         <label className="text-sm font-medium">
                           {t('services.usagePreset.ratePerUnitLabel', { defaultValue: 'Rate per unit:' })}
                         </label>
-                        <span className="text-muted-foreground">{symbol()}</span>
-                      <Input
-                        type="text"
-                        inputMode="decimal"
-                        value={service.custom_rate != null ? (service.custom_rate / 100).toFixed(2) : ''}
-                        onChange={(e) => {
-                          const dollars = parseFloat(e.target.value) || 0;
-                          const cents = Math.round(dollars * 100);
-                          handleRateChange(service.service_id, cents);
-                        }}
-                          className="w-24"
-                        />
+                      <CurrencyInput
+                        className="w-32"
+                        min={0}
+                        value={service.custom_rate != null ? service.custom_rate / 100 : undefined}
+                        onChange={(rate) => handleRateChange(service.service_id, Math.round((rate ?? 0) * 100))}
+                      />
                       </div>
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-toolbar">
                         <label className="text-sm font-medium">
                           {t('services.usagePreset.unitLabel', { defaultValue: 'Unit:' })}
                         </label>
@@ -437,7 +431,7 @@ const UsageContractLinePresetServicesList: React.FC<UsageContractLinePresetServi
                     </div>
 
                     {/* Bucket Overlay Section */}
-                    <div className="space-y-3 pt-3 border-t border-dashed border-secondary-100">
+                    <div className="space-y-field pt-block border-t border-dashed border-secondary-100">
                       <SwitchWithLabel
                         label={t('services.usagePreset.recommendBucketLabel', {
                           defaultValue: 'Recommend bucket of consumption',
@@ -462,8 +456,8 @@ const UsageContractLinePresetServicesList: React.FC<UsageContractLinePresetServi
             )}
           </div>
 
-          <div className="mt-6 border-t pt-4">
-            <h4 className="text-md font-medium mb-2">
+          <div className="mt-block border-t pt-block">
+            <h4 className="text-md font-medium mb-title">
               {t('services.usagePreset.addServicesHeading', {
                 defaultValue: 'Add services to contract line preset',
               })}
@@ -476,7 +470,7 @@ const UsageContractLinePresetServicesList: React.FC<UsageContractLinePresetServi
               </p>
             ) : (
               <>
-                <div className="mb-3">
+                <div className="mb-block">
                   <div className="grid grid-cols-1 gap-2 max-h-60 overflow-y-auto border rounded p-2">
                     {servicesAvailableToAdd.map(service => {
                       const serviceTypeName = service.service_type_name || t('common.notAvailable', { defaultValue: 'N/A' });
@@ -487,7 +481,7 @@ const UsageContractLinePresetServicesList: React.FC<UsageContractLinePresetServi
                       return (
                         <div
                           key={service.service_id}
-                          className="flex items-center space-x-2 p-1 hover:bg-muted/50 rounded"
+                          className="flex items-center space-x-toolbar p-1 hover:bg-muted/50 rounded"
                         >
                           <div>
                             <Checkbox
@@ -526,7 +520,7 @@ const UsageContractLinePresetServicesList: React.FC<UsageContractLinePresetServi
                   disabled={selectedServicesToAdd.length === 0}
                   className="w-full sm:w-auto"
                 >
-                  <Plus className="h-4 w-4 mr-2" />
+                  <Plus className="h-4 w-4 mr-toolbar" />
                   {t('services.usagePreset.addSelectedServices', {
                     defaultValue: 'Add selected ({{count}}) services',
                     count: selectedServicesToAdd.length,
@@ -537,7 +531,7 @@ const UsageContractLinePresetServicesList: React.FC<UsageContractLinePresetServi
           </div>
 
           {/* Save/Reset Button Group */}
-          <div className="flex justify-end gap-3 mt-4 pt-4 border-t">
+          <div className="flex justify-end gap-toolbar mt-block pt-block border-t">
             <Button
               id="reset-preset-services"
               variant="outline"
@@ -558,7 +552,7 @@ const UsageContractLinePresetServicesList: React.FC<UsageContractLinePresetServi
                     ? `${t('common:actions.saveChanges')} *`
                     : t('common:actions.saveChanges')}
               </span>
-              {!isSaving && <Save className="ml-2 h-4 w-4" />}
+              {!isSaving && <Save className="ml-toolbar h-4 w-4" />}
             </Button>
           </div>
         </>

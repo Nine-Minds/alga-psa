@@ -1,9 +1,12 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import * as root from '../index';
 import {
   getConversationKind, registerConversationKind, requireConversationKind, resolveConversationAccess,
-  registerConversationAccessProvider, unregisterConversationAccessProvider,
+  prepareConversationShare, registerConversationAccessProvider, unregisterConversationAccessProvider,
 } from '../server';
+
+const { loadNativeStorage } = vi.hoisted(() => ({ loadNativeStorage: vi.fn(() => ({})) }));
+vi.mock('@alga-psa/storage/StorageProviderFactory', loadNativeStorage);
 
 const id = '00000000-0000-4000-8000-000000000001';
 const owner = { tenant: id, ownerType: 'widget', ownerId: id };
@@ -11,7 +14,7 @@ const actor = { tenant: id, userId: id };
 const db = {} as never;
 
 describe('conversation kinds', () => {
-  it('registers internal and leaves email to its edition', () => {
+  it('registers internal and leaves email unregistered by default', () => {
     expect(requireConversationKind('internal')).toMatchObject({ publish: 'post', audiences: ['organization_private', 'shared_it'] });
     expect(getConversationKind('email')).toBeUndefined();
     expect(() => requireConversationKind('email')).toThrow(expect.objectContaining({ code: 'CONVERSATION_KIND_UNAVAILABLE' }));
@@ -49,5 +52,14 @@ describe('access seam', () => {
 describe('package root', () => {
   it('exports no server function', () => {
     expect(Object.keys(root).filter((key) => /Conversation(Kind|Access)|^create|^list|^get/.test(key))).toEqual([]);
+  });
+});
+
+describe('sharing without native storage', () => {
+  it('can reject an unsupported owner without loading the attachment provider', async () => {
+    await expect(prepareConversationShare(db, actor, owner, {
+      sourceCommentId: id, destinationConversationId: null, expectedRevision: 0,
+    })).rejects.toMatchObject({ code: 'CONVERSATION_NOT_FOUND' });
+    expect(loadNativeStorage).not.toHaveBeenCalled();
   });
 });

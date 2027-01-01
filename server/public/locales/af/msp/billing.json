@@ -30,7 +30,6 @@
       "description": "Ons opgeknapte stelsel vir rekeningadministrasie is tans in die betafase. U kan probleme ondervind en sommige funksies is dalk nog onvolledig. Ons waardeer u geduld terwyl ons die stelsel verder verbeter."
     },
     "errorPrefix": "Fout:",
-    "quoteTemplatesHeading": "Kwotasiesjablone",
     "tabs": {
       "quotes": "Kwotasies",
       "quoteLayouts": "Kwotasie-uitlegte",
@@ -143,20 +142,17 @@
     "bucketLoadError": "Die urepoelsaldo’s kon nie gelaai word nie. Probeer weer om die huidige saldo’s te sien.",
     "retryBucketBalances": "Laai urepoelsaldo’s weer",
     "bucketHoursOverview": "Oorsig van urepoele",
-    "usageRecords": "Verbruiksrekords",
     "actions": {
       "addUsage": "Voeg verbruik by",
+      "newUsage": "Nuwe verbruiksrekord",
       "updateUsage": "Werk verbruik by",
       "edit": "Wysig",
-      "delete": "Skrap",
-      "resetFilters": "Stel terug"
+      "delete": "Skrap"
     },
     "filters": {
       "client": "Kliënt",
       "service": "Diens",
       "clientPlaceholder": "Filtreer volgens kliënt",
-      "servicePlaceholder": "Filtreer volgens diens",
-      "allClients": "Alle kliënte",
       "allServices": "Alle dienste"
     },
     "table": {
@@ -217,8 +213,7 @@
     "periodReport": "Verbruiksverslag vir die tydperk",
     "periodAlreadyInvoiced": "Hierdie tydperk is reeds gefaktureer. Gebruik die proses vir faktuuraanpassings om dit reg te stel.",
     "periodFilter": {
-      "notice": "Verbruik vir die dienstydperk van {{start}} tot {{end}}",
-      "clear": "Vee uit"
+      "notice": "Verbruik vir die dienstydperk van {{start}} tot {{end}}"
     }
   },
   "lineItem": {
@@ -396,7 +391,6 @@
     }
   },
   "accountingExports": {
-    "title": "Uitvoer van rekeningkundige data",
     "description": "Skep uitvoerbondels, valideer karterings en lewer lêers af wat u handmatig in u rekeningkundige stelsel kan invoer.",
     "table": {
       "batch": "Bondel",
@@ -831,22 +825,17 @@
   },
   "cadenceFrequencyAudit": {
     "amount": "{{amount}} per tydperk ({{cycle}}). Dit kom neer op {{billedMonthly}} per maand, teenoor {{authoredMonthly}} per maand volgens die ingestelde frekwensie.",
-    "amountDormant": "Hierdie kontrakreël word nie vandag gefaktureer nie. Die kontrakreël, die kontrak of die toewysing aan die kliënt is onaktief, of vandag val buite die geldigheidstydperk. Sodra die reël van krag is, word die tarief een keer per faktureringstydperk van die kliënt gehef.",
+    "amountDormant": "Hierdie kontrakreël word nie vandag gefaktureer nie. Die kontrakreël, die kontrak of die toewysing aan die kliënt is onaktief, of vandag val buite die geldigheidstydperk. Sodra die reël van krag is, word die tarief een keer per faktureringstydperk gehef.",
     "amountUnavailable": "Die bedrag per tydperk is nie beskikbaar nie. Maak die kontrakreël oop vir besonderhede oor die tarief.",
     "loadError": "Meer kontrakreëls kon nie gelaai word nie. Probeer weer.",
     "initialLoadError": "Die oudit van kontrakte se faktureringsfrekwensies kon nie gelaai word nie. Probeer weer.",
     "title": "Kontrakreëls met afwykende faktureringsfrekwensies",
-    "description": "Aantal kontrakreëls wat die kliënt se faktureringskedule volg, al is ’n ander frekwensie ingestel: {{count}}. Vir elke aktiewe reël word die volle tarief een keer per faktureringstydperk van die kliënt gehef. Maak die kontrakreël oop en kies die kontrak se eie skedule of bevestig die tarief per faktureringstydperk van die kliënt.",
+    "description": "Aantal kontrakreëls wat die kliënt se faktureringskedule volg, al is ’n ander frekwensie ingestel: {{count}}. Vir elke aktiewe reël word die volle tarief een keer per faktureringstydperk gehef. Dit is die kliënt se tydperk, of dié van die faktureringsprofiel as dit ’n eie siklus het. Maak die kontrakreël oop en kies die kontrak se eie skedule of bevestig die tarief per faktureringstydperk.",
     "row": "{{client}} — {{contract}} / {{line}}: ingestel op {{frequency}}, word een keer per tydperk ({{cycle}}) gefaktureer",
     "rowDormant": "{{client}} — {{contract}} / {{line}}: ingestel op {{frequency}}, sou een keer per tydperk ({{cycle}}) gefaktureer word",
     "more": "Laai meer ({{count}} oor)"
   },
   "payments": {
-    "header": {
-      "title": "AlgaPay-betalings",
-      "description": "Monitor invorderings, uitbetalings, sinchronisasiegesondheid en hersieningskonflikte, en bestuur u AlgaPay-handelaarsverbinding.",
-      "staffDescription": "Monitor AlgaPay-invorderings, uitbetalings, sinchronisasiegesondheid en rekonsiliasiekonflikte."
-    },
     "tabs": {
       "collections": "Invorderings",
       "payouts": "Uitbetalings",
@@ -1090,6 +1079,7 @@
       "paymentNotFound": "Geen vereffende AlgaPay-betaling met daardie verwysing is op hierdie faktuur gevind nie.",
       "currencyMismatch": "Die betaling se geldeenheid stem nie met die faktuur se geldeenheid ooreen nie en moet handmatig nagegaan word.",
       "openDisputeBlocksRefund": "’n Betaling kan nie terugbetaal word terwyl ’n dispuut oop is nie.",
+      "refundRefreshRequired": "Verfris die faktuur en kies die vereffende betaling weer. As die terugbetaling steeds nie beskikbaar is nie, gaan die AlgaPay-geskiedenis na voordat jy weer probeer.",
       "refundExceedsRemaining": "Die terugbetalingsbedrag oorskry hierdie betaling se oorblywende terugbetaalbare saldo."
     },
     "adjustments": {
@@ -1099,7 +1089,20 @@
       "disabled": "AlgaPay-aanpassings is vir hierdie rekening gedeaktiveer.",
       "noCapacity": "Die vereffening het geen beskikbare bedrag vir hierdie keuse nie.",
       "mappingRequired": "Kontroleer die aanpassingsitem en die toewysings vir inkomste en belasting voordat jy ’n kwotasie aanvra.",
-      "capacityExceeded": "Verminder die aanpassing tot die oorblywende beskikbare bedrag."
+      "capacityExceeded": "Verminder die aanpassing tot die oorblywende beskikbare bedrag.",
+      "pendingAch": "Wag totdat die ACH-betaling vereffen is voordat jy die aanpassingsopsies nagaan.",
+      "achServiceConfirmation": "AlgaPay moet bevestig dat terugbetalings vir ACH-betalings ondersteun word.",
+      "unsupportedCashMethod": "Verifieer die oorspronklike betaalmetode. Kontantterugbetalings vereis ’n vereffende kaartbetaling.",
+      "refundConnectionUnavailable": "Herstel die AlgaPay-handelaarsverbinding voordat jy ’n terugbetaling versoek.",
+      "refundsDisabled": "Aktiveer terugbetalings op die AlgaPay-handelaarsverbinding voordat jy ’n terugbetaling versoek.",
+      "missingRefundGrant": "Magtig die AlgaPay-verbinding weer met terugbetalingstoestemming voordat jy ’n terugbetaling versoek.",
+      "refundWriterUnavailable": "Versoen die AlgaPay-verbinding en faktuurdelegering met die aktiewe skrywer voordat jy ’n terugbetaling versoek.",
+      "invalidRefundPayload": "Gaan die oorspronklike betaalverwysing en terugbetalingsbesonderhede na voordat jy weer probeer.",
+      "openDispute": "Los die oop AlgaPay-dispuut op voordat jy ’n aanpassing maak.",
+      "invalidSubmission": "Kontroleer die aansuiwering se besonderhede en gee ’n geldige rede.",
+      "staleQuote": "Die aansuiweringskwotasie het verander. Verfris dit en gaan die nuwe bedrae na.",
+      "submissionConflict": "Hierdie indieningsleutel is reeds vir ’n ander aansuiwering gebruik.",
+      "submissionFailed": "Die aansuiwering kon nie gereserveer word nie. Probeer weer met dieselfde indieningsleutel."
     },
     "alerts": {
       "openReviewQueue": "Maak hersieningsry oop",
@@ -1160,15 +1163,7 @@
       "withdrawing": "Onttrek tans...",
       "confirmWithdraw": "Bevestig onttrekking",
       "filters": {
-        "all": "Alles",
-        "upcoming": "Komend",
-        "processing": "Verwerk tans",
-        "settled": "Vereffen",
-        "failed": "Misluk",
-        "returned": "Teruggestuur",
-        "disputed": "Betwis",
-        "refunded": "Terugbetaal",
-        "ariaLabel": "Filters vir invorderingstatus"
+        "all": "Alles"
       },
       "status": {
         "upcoming": "Komend",
@@ -1256,7 +1251,7 @@
         "open": "Oop",
         "resolved": "Opgelos",
         "all": "Alles",
-        "ariaLabel": "Statusfilters vir die hersieningsry"
+        "kind": "Konfliktipe"
       },
       "status": {
         "open": "Oop",
@@ -1335,8 +1330,6 @@
     },
     "filters": {
       "searchPlaceholder": "Soek volgens kliënt, kontrak, produk of onderwerp...",
-      "statusLabel": "Filter volgens kwessiestatus",
-      "severityLabel": "Filter volgens erns van kwessie",
       "openAndAcknowledged": "Oop en erken",
       "openOnly": "Slegs oop",
       "acknowledgedOnly": "Slegs erken",
@@ -1344,7 +1337,9 @@
       "allStatuses": "Alle statusse",
       "allSeverities": "Alle ernsvlakke",
       "blockingHolds": "Faktureringsblokkasies",
-      "warnings": "Waarskuwings"
+      "warnings": "Waarskuwings",
+      "status": "Status",
+      "severity": "Erns"
     },
     "history": {
       "title": "Kwessiegeskiedenis",
@@ -1500,7 +1495,6 @@
       "unmappedSubjects": "Ongekoppelde / dubbelsinnige onderwerpe",
       "expectedUnusedCapacity": "Verwagte ongebruikte kapasiteit"
     },
-    "title": "Markplek-fakturering-kwessiewaglys",
     "varianceCodes": {
       "expected_pool_residual": "Verwagte ongebruikte poelkapasiteit",
       "expected_contracted_commitment": "Verwagte kontrakverbintenis",

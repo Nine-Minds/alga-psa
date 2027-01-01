@@ -42,7 +42,8 @@
   "myRequests": {
     "title": "Moje zgłoszenia",
     "browseServices": "Przeglądaj usługi",
-    "empty": "Nie przesłano jeszcze żadnych zgłoszeń serwisowych.",
+    "empty": "Brak zgłoszeń serwisowych do wyświetlenia.",
+    "unnamedRequest": "Zgłoszenie bez nazwy",
     "columns": {
       "request": "Zgłoszenie",
       "submitted": "Przesłano",
@@ -91,7 +92,13 @@
     "title": "Twoje zgłoszenia"
   },
   "submittedBanner": {
-    "summary": "{{requestName}}, przesłano {{date}}"
+    "summary": "{{requestName}}, przesłano {{date}}",
+    "failedTitle": "Zgłoszenie otrzymane, ale nieprzetworzone",
+    "failedBody": "Twoje zgłoszenie zostało odebrane i zapisane, ale nie udało się go automatycznie przetworzyć. Nie wysyłaj go ponownie. Skontaktuj się ze swoim dostawcą usług.",
+    "pendingTitle": "Zgłoszenie otrzymane",
+    "pendingBody": "Twoje zgłoszenie zostało odebrane i jest nadal przetwarzane.",
+    "cancelledTitle": "Zgłoszenie anulowane",
+    "cancelledBody": "To zgłoszenie zostało anulowane i nie jest przetwarzane. W razie pytań skontaktuj się ze swoim dostawcą usług."
   },
   "ticketReference": {
     "label": "Zgłoszenie",

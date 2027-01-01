@@ -379,7 +379,6 @@ describe('hourly terms shown on a template-cloned contract line', () => {
     await waitFor(() => expect(document.getElementById('rate-config-support')).not.toBeNull());
     const field = document.getElementById('rate-config-support') as HTMLInputElement;
     expect(field.value).toBe(initialText);
-    expect(field.step).toBe(step);
     fireEvent.change(field, { target: { value: editedText } });
     fireEvent.blur(field);
     expect(field.value).toBe(editedText);

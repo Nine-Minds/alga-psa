@@ -30,7 +30,6 @@
       "description": "Nosso sistema de faturamento renovado está atualmente em versão beta. Você pode encontrar problemas ou recursos incompletos. Agradecemos sua paciência enquanto continuamos a melhorar a experiência."
     },
     "errorPrefix": "Erro:",
-    "quoteTemplatesHeading": "Modelos de cotação",
     "tabs": {
       "quotes": "Cotações",
       "quoteLayouts": "Layouts de cotação",
@@ -143,20 +142,17 @@
     "bucketHoursOverview": "Visão geral das horas de intervalo",
     "bucketLoadError": "Não foi possível carregar os saldos dos pacotes de horas. Tente novamente para ver os saldos atuais.",
     "retryBucketBalances": "Recarregar saldos dos pacotes de horas",
-    "usageRecords": "Registros de uso",
     "actions": {
       "addUsage": "Adicionar uso",
+      "newUsage": "Novo registro de uso",
       "updateUsage": "Atualizar uso",
       "edit": "Editar",
-      "delete": "Excluir",
-      "resetFilters": "Reiniciar"
+      "delete": "Excluir"
     },
     "filters": {
       "client": "Cliente",
       "service": "Serviço",
       "clientPlaceholder": "Filtrar por cliente",
-      "servicePlaceholder": "Filtrar por serviço",
-      "allClients": "Todos os clientes",
       "allServices": "Todos os serviços"
     },
     "table": {
@@ -217,8 +213,7 @@
     "periodReport": "Informação de uso do período",
     "periodAlreadyInvoiced": "Este período já foi faturado. Corrija-o pelo processo de ajuste de fatura.",
     "periodFilter": {
-      "notice": "Exibindo o uso do período de serviço de {{start}} a {{end}}",
-      "clear": "Limpar"
+      "notice": "Exibindo o uso do período de serviço de {{start}} a {{end}}"
     }
   },
   "lineItem": {
@@ -396,7 +391,6 @@
     }
   },
   "accountingExports": {
-    "title": "Exportações contábeis",
     "description": "Crie lotes de exportação, valide mapeamentos e entregue arquivos para importação manual em seu sistema de contabilidade.",
     "table": {
       "batch": "Lote",
@@ -831,22 +825,17 @@
   },
   "cadenceFrequencyAudit": {
     "amount": "{{amount}} por período {{cycle}}; valor mensal {{billedMonthly}} (frequência registada: {{authoredMonthly}}/mês).",
-    "amountDormant": "Hoje não fatura: a linha de contrato, o seu contrato ou a sua atribuição ao cliente está inativa, ou as suas datas não incluem hoje. Quando estiver ativa, a taxa é cobrada uma vez por período de faturamento do cliente.",
+    "amountDormant": "Hoje não fatura: a linha de contrato, o seu contrato ou a sua atribuição ao cliente está inativa, ou as suas datas não incluem hoje. Quando estiver ativa, a taxa é cobrada uma vez por período de faturamento.",
     "amountUnavailable": "Montante por período indisponível; abra a linha do contrato para consultar as tarifas.",
     "loadError": "Não foi possível carregar mais linhas de contrato. Tente novamente.",
     "initialLoadError": "Não foi possível carregar a verificação da frequência de faturamento das linhas de contrato. Tente novamente.",
     "title": "Linhas de contrato faturadas com frequência diferente da definida",
-    "description": "{{count}} linha(s) de contrato são faturadas na programação de faturamento do cliente, mas indicam outra frequência de faturamento. Cada uma cobra a taxa integral uma vez por período de faturamento do cliente enquanto estiver ativa. Abra a linha de contrato e fature-a na programação do próprio contrato ou confirme a taxa por período do cliente.",
+    "description": "{{count}} linha(s) de contrato são faturadas na programação de faturamento do cliente, mas indicam outra frequência de faturamento. Cada uma cobra a taxa integral uma vez por período de faturamento enquanto estiver ativa. O período é o do cliente, ou o do perfil de faturamento se ele tiver um ciclo próprio. Abra a linha de contrato e fature-a na programação do próprio contrato ou confirme a taxa por período de faturamento.",
     "row": "{{client}} — {{contract}} / {{line}}: definida como {{frequency}}, fatura a cada período {{cycle}}",
     "rowDormant": "{{client}} — {{contract}} / {{line}}: definida como {{frequency}}, faturaria a cada período {{cycle}}",
     "more": "e mais {{count}}"
   },
   "payments": {
-    "header": {
-      "title": "Pagamentos AlgaPay",
-      "description": "Acompanhe cobranças, repasses, integridade de sincronização e conflitos de revisão, e gerencie sua conexão de comerciante AlgaPay.",
-      "staffDescription": "Acompanhe cobranças, repasses, integridade de sincronização e conflitos de conciliação do AlgaPay."
-    },
     "tabs": {
       "collections": "Cobranças",
       "payouts": "Repasses",
@@ -1090,6 +1079,7 @@
       "paymentNotFound": "Nenhum pagamento AlgaPay liquidado com essa referência foi encontrado nesta fatura.",
       "currencyMismatch": "A moeda do pagamento não corresponde à moeda da fatura e requer revisão manual.",
       "openDisputeBlocksRefund": "Não é possível reembolsar um pagamento enquanto houver uma contestação aberta.",
+      "refundRefreshRequired": "Atualize a fatura e selecione novamente o pagamento liquidado. Se o reembolso continuar indisponível, consulte o histórico do AlgaPay antes de tentar novamente.",
       "refundExceedsRemaining": "O valor do reembolso excede o saldo reembolsável restante deste pagamento."
     },
     "adjustments": {
@@ -1099,7 +1089,20 @@
       "disabled": "Os ajustes do AlgaPay estão desativados para esta conta.",
       "noCapacity": "Este pagamento não tem um valor elegível para a opção selecionada.",
       "mappingRequired": "Verifique o item de ajuste e os mapeamentos de receita e impostos antes de solicitar uma prévia.",
-      "capacityExceeded": "Reduza o ajuste ao valor elegível restante."
+      "capacityExceeded": "Reduza o ajuste ao valor elegível restante.",
+      "pendingAch": "Aguarde a liquidação do pagamento ACH antes de revisar as opções de ajuste.",
+      "achServiceConfirmation": "O AlgaPay precisa confirmar o suporte a reembolsos de pagamentos ACH.",
+      "unsupportedCashMethod": "Verifique a forma de pagamento original. O reembolso de valores exige um pagamento com cartão já liquidado.",
+      "refundConnectionUnavailable": "Restabeleça a conexão comercial do AlgaPay antes de solicitar um reembolso.",
+      "refundsDisabled": "Ative os reembolsos na conexão comercial do AlgaPay antes de solicitar um reembolso.",
+      "missingRefundGrant": "Autorize novamente a conexão do AlgaPay com permissão de reembolso antes de solicitar um reembolso.",
+      "refundWriterUnavailable": "Reconcilie a conexão do AlgaPay e a delegação da fatura com a instância de gravação ativa antes de solicitar um reembolso.",
+      "invalidRefundPayload": "Revise a referência do pagamento original e os detalhes do reembolso antes de tentar novamente.",
+      "openDispute": "Resolva a contestação aberta no AlgaPay antes de fazer um ajuste.",
+      "invalidSubmission": "Confira os dados do ajuste e informe um motivo válido.",
+      "staleQuote": "A prévia do ajuste mudou. Atualize-a e confira os novos valores.",
+      "submissionConflict": "Esta chave de envio já foi usada para outro ajuste.",
+      "submissionFailed": "Não foi possível reservar o ajuste. Tente novamente com a mesma chave de envio."
     },
     "alerts": {
       "openReviewQueue": "Abrir fila de revisão",
@@ -1160,15 +1163,7 @@
       "withdrawing": "Retirando...",
       "confirmWithdraw": "Confirmar retirada",
       "filters": {
-        "all": "Todos",
-        "upcoming": "Futuras",
-        "processing": "Em processamento",
-        "settled": "Liquidadas",
-        "failed": "Falhas",
-        "returned": "Devolvidas",
-        "disputed": "Contestadas",
-        "refunded": "Reembolsadas",
-        "ariaLabel": "Filtros de status de cobrança"
+        "all": "Todos"
       },
       "status": {
         "upcoming": "Futura",
@@ -1256,7 +1251,7 @@
         "open": "Abertos",
         "resolved": "Resolvidos",
         "all": "Todos",
-        "ariaLabel": "Filtros de status da fila de revisão"
+        "kind": "Tipo de conflito"
       },
       "status": {
         "open": "Aberto",
@@ -1335,8 +1330,6 @@
     },
     "filters": {
       "searchPlaceholder": "Pesquisar por cliente, contrato, produto ou item...",
-      "statusLabel": "Filtro por status da ocorrência",
-      "severityLabel": "Filtro por gravidade da ocorrência",
       "openAndAcknowledged": "Abertas e reconhecidas",
       "openOnly": "Somente abertas",
       "acknowledgedOnly": "Somente reconhecidas",
@@ -1344,7 +1337,9 @@
       "allStatuses": "Todos os status",
       "allSeverities": "Todas as gravidades",
       "blockingHolds": "Retenções bloqueantes",
-      "warnings": "Avisos"
+      "warnings": "Avisos",
+      "status": "Status",
+      "severity": "Gravidade"
     },
     "history": {
       "title": "Histórico da ocorrência",
@@ -1500,7 +1495,6 @@
       "unmappedSubjects": "Itens não mapeados / ambíguos",
       "expectedUnusedCapacity": "Capacidade ociosa esperada"
     },
-    "title": "Fila de ocorrências de faturamento do marketplace",
     "varianceCodes": {
       "expected_pool_residual": "Saldo de pool esperado",
       "expected_contracted_commitment": "Compromisso contratual esperado",

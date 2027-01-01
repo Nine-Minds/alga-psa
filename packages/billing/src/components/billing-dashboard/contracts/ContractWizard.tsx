@@ -21,7 +21,7 @@ import { WizardNavigation } from "@alga-psa/ui/components/onboarding/WizardNavig
 import { ConfirmationDialog } from "@alga-psa/ui/components/ConfirmationDialog";
 import { Button } from "@alga-psa/ui/components/Button";
 import { Checkbox } from "@alga-psa/ui/components/Checkbox";
-import { useBillingClient } from "../../../hooks/useBillingClient";
+import { billsOnProfileCycle, lineBillingCycleOf, useBillingClient } from "../../../hooks/useBillingClient";
 import { getPublishedHourlyCatalogRates } from "../../../actions/serviceActions";
 import { useProductCatalogRates } from "../../../hooks/useProductCatalogRates";
 import { ContractBasicsStep } from "./wizard-steps/ContractBasicsStep";
@@ -34,6 +34,13 @@ import {
   type PrepaidBlockLineDraft,
   type PrepaidBlockLineSubmission,
 } from "./prepaidBlockConfigDraft";
+import {
+  FALLBACK_RENEWAL_DEFAULTS,
+  loadTenantRenewalDefaults,
+  resolveRenewalSettings,
+  type RenewalDefaults,
+  type RenewalField,
+} from "./renewalSettings";
 import { UsageBasedServicesStep } from "./wizard-steps/UsageBasedServicesStep";
 import { ReviewContractStep } from "./wizard-steps/ReviewContractStep";
 import { ContractDiscountsPanel } from "./wizard-steps/ContractDiscountsPanel";
@@ -105,10 +112,6 @@ import { DEFAULT_HOURLY_MINUTES } from "../../../constants/billing";
 const REQUIRED_STEPS = [0, 5];
 const MIN_NOTICE_PERIOD_DAYS = 0;
 const MAX_NOTICE_PERIOD_DAYS = 3650;
-const HARD_DEFAULT_RENEWAL_MODE: NonNullable<
-  ContractWizardData["renewal_mode"]
-> = "manual";
-const HARD_DEFAULT_NOTICE_PERIOD_DAYS = 30;
 const RECURRING_LINE_TYPE_KEYS = {
   Fixed: "fixed",
   Product: "product",
@@ -214,12 +217,17 @@ export interface ContractWizardData {
   notice_period_days?: number;
   renewal_term_months?: number;
   use_tenant_renewal_defaults?: boolean;
+  /**
+   * With tenant defaults off, the renewal fields the user has not set: they
+   * still take the tenant default. UI only; see `renewalSettings.ts`.
+   */
+  renewal_inherited_fields?: RenewalField[];
   description?: string;
   cadence_owner?: "client" | "contract";
   billing_timing?: "arrears" | "advance";
   billing_frequency: string;
   /**
-   * `clients.billing_cycle` of the selected client, mirrored into wizard state
+   * The billing cycle this contract's client-cadence lines bill on, mirrored into wizard state
    * by the basics step. UI only — never submitted; the server reads the client's
    * cycle itself. Under client cadence it IS the frequency every line bills on.
    */
@@ -308,6 +316,7 @@ export const createDefaultContractWizardData = (): ContractWizardData => ({
   notice_period_days: 30,
   renewal_term_months: undefined,
   use_tenant_renewal_defaults: true,
+  renewal_inherited_fields: undefined,
   description: "",
   cadence_owner: "client",
   billing_timing: "arrears",
@@ -490,10 +499,40 @@ export function ContractWizard({
     ...buildInitialContractWizardData(editingContract),
   }));
 
+  // Held beside the wizard data, not in it: loading the tenant defaults must
+  // neither overwrite an edit nor count as an unsaved change.
+  const [tenantRenewalDefaults, setTenantRenewalDefaults] = useState(
+    FALLBACK_RENEWAL_DEFAULTS,
+  );
+  const tenantRenewalDefaultsRequest = useRef<Promise<RenewalDefaults> | null>(
+    null,
+  );
+  useEffect(() => {
+    if (!open) return;
+    let cancelled = false;
+    const request = loadTenantRenewalDefaults();
+    tenantRenewalDefaultsRequest.current = request;
+    void request.then((defaults) => {
+      if (!cancelled) setTenantRenewalDefaults(defaults);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [open]);
+  // The wizard data as it is displayed and as it will be saved.
+  const effectiveWizardData = useMemo(
+    () => ({
+      ...wizardData,
+      ...resolveRenewalSettings(wizardData, tenantRenewalDefaults),
+    }),
+    [wizardData, tenantRenewalDefaults],
+  );
+
   // Keep the lookup mounted across steps, and never let a resumed draft or a
   // previous client's cycle stand in for the selected client's live schedule.
-  const billingClient = useBillingClient(open ? wizardData.client_id : null);
-  const clientBillingCycle = billingClient.client?.billing_cycle ?? null;
+  // The cycle is the one this contract's lines bill on: the client's, or that of the billing profile picked for it.
+  const billingClient = useBillingClient(open ? wizardData.client_id : null, wizardData.billing_profile_id ?? null);
+  const clientBillingCycle = lineBillingCycleOf(billingClient.client);
   const followsClientSchedule = (wizardData.cadence_owner ?? "client") === "client";
   const isClientCycleUnknown = followsClientSchedule && Boolean(wizardData.client_id) &&
     (billingClient.isLoading || !clientBillingCycle ||
@@ -839,6 +878,7 @@ export function ContractWizard({
     getContractTemplateLinesForClientWizard(
       templateId,
       wizardData.client_id || undefined,
+      wizardData.billing_profile_id ?? null,
     )
       .then((view) => {
         if (cancelled) return;
@@ -896,7 +936,7 @@ export function ContractWizard({
     return () => {
       cancelled = true;
     };
-  }, [open, wizardData.template_id, wizardData.client_id, t]);
+  }, [open, wizardData.template_id, wizardData.client_id, wizardData.billing_profile_id, t]);
 
   const buildSubmissionData =
     async (
@@ -904,36 +944,11 @@ export function ContractWizard({
       options?: { includeDiscounts?: boolean },
     ): Promise<ClientContractWizardSubmission> => {
       const useTenantDefaults = wizardData.use_tenant_renewal_defaults ?? true;
-
-      let tenantDefaultRenewalMode:
-        | ContractWizardData["renewal_mode"]
-        | undefined;
-      let tenantDefaultNoticePeriodDays: number | undefined;
-
-      try {
-        const tenantDefaults = await getDefaultBillingSettings();
-        tenantDefaultRenewalMode = tenantDefaults.defaultRenewalMode;
-        tenantDefaultNoticePeriodDays = tenantDefaults.defaultNoticePeriodDays;
-      } catch (error) {
-        console.warn(
-          "Failed to load tenant renewal defaults for wizard submission",
-          error,
-        );
-      }
-
-      const resolvedRenewalMode: NonNullable<
-        ContractWizardData["renewal_mode"]
-      > = useTenantDefaults
-        ? (tenantDefaultRenewalMode ?? HARD_DEFAULT_RENEWAL_MODE)
-        : (wizardData.renewal_mode ??
-          tenantDefaultRenewalMode ??
-          HARD_DEFAULT_RENEWAL_MODE);
-
-      const resolvedNoticePeriodDays = useTenantDefaults
-        ? (tenantDefaultNoticePeriodDays ?? HARD_DEFAULT_NOTICE_PERIOD_DAYS)
-        : (wizardData.notice_period_days ??
-          tenantDefaultNoticePeriodDays ??
-          HARD_DEFAULT_NOTICE_PERIOD_DAYS);
+      // A save pressed before the defaults arrive waits for them.
+      const renewalDefaults =
+        (await tenantRenewalDefaultsRequest.current) ??
+        FALLBACK_RENEWAL_DEFAULTS;
+      const renewal = resolveRenewalSettings(wizardData, renewalDefaults);
 
       const submission: ClientContractWizardSubmission = {
         contract_id: wizardData.contract_id,
@@ -942,8 +957,10 @@ export function ContractWizard({
         client_id: wizardData.client_id || "",
         billing_profile_id: wizardData.billing_profile_id ?? null,
         start_date: wizardData.start_date,
-        renewal_mode: resolvedRenewalMode,
-        notice_period_days: resolvedNoticePeriodDays,
+        renewal_mode: renewal.renewal_mode,
+        // Empty only where the field is hidden (no renewal); validation blocks it otherwise.
+        notice_period_days:
+          renewal.notice_period_days ?? renewalDefaults.notice_period_days,
         renewal_term_months: wizardData.renewal_term_months,
         use_tenant_renewal_defaults: useTenantDefaults,
         cadence_owner: wizardData.cadence_owner ?? "client",
@@ -1099,7 +1116,7 @@ export function ContractWizard({
     if (!divergence) return null;
     return t("clientCadenceFrequency.draftFrequencyUnanswered", {
       defaultValue:
-        "Choose what the {{frequency}} lines bill on the {{cycle}} client billing schedule.",
+        "Choose what the {{frequency}} lines bill on the {{cycle}} billing cycle.",
       frequency: divergence.authoredFrequencies.map(formatCadenceName).join(", "),
       cycle: formatCadenceName(divergence.clientCycle),
     });
@@ -1142,6 +1159,32 @@ export function ContractWizard({
     }
 
     return null;
+  };
+
+  // Only an override is checked: the tenant defaults are not editable here.
+  const validateRenewalNotice = (errorKey: number): boolean => {
+    if (wizardData.use_tenant_renewal_defaults ?? true) return true;
+    const { renewal_mode, notice_period_days } = effectiveWizardData;
+    if (renewal_mode === "none") return true;
+
+    let message: string | null = null;
+    if (!Number.isInteger(notice_period_days)) {
+      message = t("wizard.validation.noticePeriodWholeNumber", {
+        defaultValue: "Notice period must be a whole number of days",
+      });
+    } else if (
+      (notice_period_days as number) < MIN_NOTICE_PERIOD_DAYS ||
+      (notice_period_days as number) > MAX_NOTICE_PERIOD_DAYS
+    ) {
+      message = t("wizard.validation.noticePeriodRange", {
+        defaultValue: "Notice period must be between {{min}} and {{max}} days",
+        min: MIN_NOTICE_PERIOD_DAYS,
+        max: MAX_NOTICE_PERIOD_DAYS,
+      });
+    }
+    if (!message) return true;
+    setErrors((prev) => ({ ...prev, [errorKey]: message }));
+    return false;
   };
 
   // `stepIndex` selects the validation logic (logical step); `errorKey` is the
@@ -1204,7 +1247,7 @@ export function ContractWizard({
           }));
           return false;
         }
-        if (wizardData.end_date && !wizardData.renewal_mode) {
+        if (wizardData.end_date && !effectiveWizardData.renewal_mode) {
           setErrors((prev) => ({
             ...prev,
             [errorKey]: t("wizard.validation.renewalModeRequiredWithEndDate", {
@@ -1213,34 +1256,7 @@ export function ContractWizard({
           }));
           return false;
         }
-        if (wizardData.renewal_mode && wizardData.renewal_mode !== "none") {
-          if (!Number.isInteger(wizardData.notice_period_days)) {
-            setErrors((prev) => ({
-              ...prev,
-              [errorKey]: t("wizard.validation.noticePeriodWholeNumber", {
-                defaultValue: "Notice period must be a whole number of days",
-              }),
-            }));
-            return false;
-          }
-
-          const noticePeriod = wizardData.notice_period_days as number;
-          if (
-            noticePeriod < MIN_NOTICE_PERIOD_DAYS ||
-            noticePeriod > MAX_NOTICE_PERIOD_DAYS
-          ) {
-            setErrors((prev) => ({
-              ...prev,
-              [errorKey]: t("wizard.validation.noticePeriodRange", {
-                defaultValue:
-                  "Notice period must be between {{min}} and {{max}} days",
-                min: MIN_NOTICE_PERIOD_DAYS,
-                max: MAX_NOTICE_PERIOD_DAYS,
-              }),
-            }));
-            return false;
-          }
-        }
+        if (!validateRenewalNotice(errorKey)) return false;
         if (
           wizardData.renewal_term_months !== undefined &&
           wizardData.renewal_term_months !== null
@@ -1359,6 +1375,8 @@ export function ContractWizard({
         return true;
       }
       case 5: {
+        // Re-checked at Finish: the step bar can leave the basics step without Next.
+        if (!validateRenewalNotice(errorKey)) return false;
         if (wizardData.template_id) {
           // Template mode: the lines (and their services) come from the
           // template; recurring-combination checks were applied when the
@@ -1770,6 +1788,7 @@ export function ContractWizard({
         return (
           <ContractBasicsStep
             data={wizardData}
+            renewalDefaults={tenantRenewalDefaults}
             billingClient={billingClient}
             updateData={updateData}
             templates={templates}
@@ -1789,6 +1808,7 @@ export function ContractWizard({
               loadError={templateViewError}
               edits={wizardData.template_lines ?? []}
               onChange={(edits) => updateData({ template_lines: edits })}
+              fromBillingProfile={billsOnProfileCycle(billingClient.client)}
             />
           );
         }
@@ -1808,8 +1828,8 @@ export function ContractWizard({
           // Simulation of a template-derived draft is deferred: the simulator
           // consumes the flat per-type payload, which template mode no longer builds.
           return (
-            <div className="space-y-6">
-              <div className="space-y-1">
+            <div className="space-y-field">
+              <div className="space-y-title">
                 <h3 className="text-base font-semibold">
                   {wizardData.contract_name}
                 </h3>
@@ -1845,8 +1865,8 @@ export function ContractWizard({
           );
         }
         return (
-          <div className="space-y-6">
-            <ReviewContractStep data={wizardData} hourlyCatalogRates={hourlyCatalogRates} catalogPricesUnverified={Boolean(hourlyCatalogNotice)} />
+          <div className="space-y-block">
+            <ReviewContractStep data={effectiveWizardData} hourlyCatalogRates={hourlyCatalogRates} catalogPricesUnverified={Boolean(hourlyCatalogNotice)} />
             <ContractDiscountsPanel
               discounts={wizardData.discounts ?? []}
               currencyCode={wizardData.currency_code}
@@ -1854,7 +1874,7 @@ export function ContractWizard({
             />
             <section
               aria-labelledby="draft-simulation-heading"
-              className="space-y-3 border-t pt-6"
+              className="space-y-block border-t pt-block"
             >
               <h3
                 id="draft-simulation-heading"
@@ -1940,9 +1960,9 @@ export function ContractWizard({
         disableFocusTrap
         footer={wizardFooter}
       >
-        <div className="flex flex-col h-full">
+        <div>
           {!createdContract && (
-            <div className="flex-shrink-0 px-6 pt-6">
+            <div className="mb-block">
               <WizardProgress
                 steps={stepLabels as unknown as string[]}
                 currentStep={currentStep}
@@ -1952,8 +1972,8 @@ export function ContractWizard({
             </div>
           )}
 
-          <div className="flex-1 overflow-y-auto px-6 py-6">
-            <div className="mb-4">
+          <div>
+            <div className="mb-block">
               {createdContract ? (
                 <ContractCreatedConfirmation data={createdContract} />
               ) : (
@@ -1971,7 +1991,7 @@ export function ContractWizard({
               <p role="alert" className="mb-4 text-sm text-[rgb(var(--color-destructive))]">{confirmedHourlyPricingError}</p>
             )}
             {errors[currentStep] && (
-              <div className="mb-4 p-3 bg-[rgb(var(--color-destructive)/0.1)] border border-[rgb(var(--color-destructive)/0.3)] rounded-md">
+              <div className="mb-block p-tile bg-[rgb(var(--color-destructive)/0.1)] border border-[rgb(var(--color-destructive)/0.3)] rounded-md">
                 <p className="text-[rgb(var(--color-destructive))] text-sm">
                   {errors[currentStep]}
                 </p>

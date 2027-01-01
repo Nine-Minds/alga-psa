@@ -234,7 +234,7 @@ export function ServiceSelectionDialog({
               </span>
             )}
           </div>
-          <div className="flex gap-2">
+          <div className="flex gap-toolbar">
             <Button
               id="cancel-service-selection-button"
               variant="outline"
@@ -259,9 +259,9 @@ export function ServiceSelectionDialog({
     >
       <DialogContent className="flex flex-col">
 
-        <div className="flex flex-col space-y-4 h-full">
+        <div className="flex flex-col space-y-block h-full">
           {/* Search and filters */}
-          <div className="flex flex-col gap-3 shrink-0">
+          <div className="flex flex-col gap-field shrink-0">
             <SearchInput
               id="service-search-input"
               placeholder={t('serviceSelection.searchPlaceholder', {
@@ -273,7 +273,7 @@ export function ServiceSelectionDialog({
               onClear={() => setSearchQuery('')}
             />
 
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap gap-toolbar">
               {serviceTypes.map((type, index) => (
                 <Button
                   key={type}
@@ -343,7 +343,7 @@ export function ServiceSelectionDialog({
                         </div>
                       </TableCell>
                       <TableCell>
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-toolbar">
                           <span>{service.service_name}</span>
                           <Badge variant={service.item_kind === 'product' ? 'default' : 'outline'}>
                             {service.item_kind === 'product'
@@ -370,8 +370,8 @@ export function ServiceSelectionDialog({
           </div>
           
           {/* Quick add section */}
-          <div className="flex flex-wrap gap-2 p-3 bg-muted rounded-md">
-            <span className="text-sm font-medium text-[rgb(var(--color-text-700))] mr-2">
+          <div className="flex flex-wrap gap-toolbar p-tile bg-muted rounded-md">
+            <span className="text-sm font-medium text-[rgb(var(--color-text-700))] mr-toolbar">
               {t('serviceSelection.quickAdd.label', { defaultValue: 'Quick add:' })}
             </span>
             {serviceTypes.map((type, index) => (

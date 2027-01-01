@@ -14,6 +14,7 @@ const EXPECTED_CLIENT_ACTION_IDS = [
   'clients.delete',
   'clients.duplicate',
   'clients.add_tag',
+  'clients.set_default_contact_group',
   'clients.assign_to_ticket',
   'clients.add_note',
   'clients.add_interaction',
