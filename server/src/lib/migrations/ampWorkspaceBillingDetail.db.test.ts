@@ -97,7 +97,10 @@ async function seed(tenant: string): Promise<Ids> {
     internal_notes: 'Margin is thin', terms_and_conditions_block: JSON.stringify([{ type: 'paragraph', content: 'Net 15' }]), recurring_section_title: 'Every month', onetime_section_title: 'Once',
     accepted_by: id.user, viewed_at: '2026-09-01T10:00:00Z', accepted_at: '2026-09-02T10:00:00Z' });
   await insert('quote_items', { quote_item_id: id.quoteItem, quote_id: id.quote, service_id: id.service, description: 'Support', quantity: 1, unit_price: 10000, total_price: 10000, is_optional: true,
-    service_item_kind: 'service', service_name: 'Support hour', service_sku: 'SKU-1', phase: 'Year one', cost: 4200, cost_currency: 'CAD', location_id: id.location, catalog_description: 'On-site', unit_code: 'hour' });
+    service_item_kind: 'service', service_name: 'Support hour', service_sku: 'SKU-1', phase: 'Year one', cost: 4200, cost_currency: 'CAD', location_id: id.location, catalog_description: 'On-site', catalog_description_edited: true, unit_code: 'hour', tax_unresolved: true });
+  // A line whose text is still the product's own.
+  await insert('quote_items', { quote_item_id: randomUUID(), quote_id: id.quote, service_id: id.service, description: 'Setup', quantity: 1, unit_price: 0, total_price: 0,
+    service_item_kind: 'service', service_name: 'Support hour', service_sku: 'SKU-1', catalog_description: 'Per the catalog', catalog_description_edited: false, unit_code: 'hour' });
   await insert('quote_decisions', { decision_id: id.decision, quote_id: id.quote, decision: 'accepted', method: 'email_link', contact_id: id.contact, link_id: randomUUID(), signer_name: 'Casey Buyer',
     signer_email: 'casey@example.invalid', selections: { selected_optional_quote_item_ids: [id.quoteItem], deselected_optional_quote_item_ids: [] }, decided_at: '2026-09-02T10:00:00Z' });
   await insert('quote_activities', { quote_id: id.quote, activity_type: 'accepted', description: 'Accepted by email', performed_by: id.user, metadata: { decision_id: id.decision, link_id: randomUUID(), method: 'email_link' } });
@@ -240,8 +243,10 @@ describe('billing details of a full transfer', () => {
     expect(await own('invoice_charge_fixed_details').first()).toMatchObject({ item_detail_id: detail.item_detail_id, base_rate: '100.25', allocated_amount: 10000 });
     expect((await own('invoice_time_entries').first()).work_item_snapshot).toMatchObject({ workItemId: ticket.ticket_id, serviceId: service.service_id, billedMinutes: 60, netAmount: 10000, ticketNumber: 'T-1' });
     expect(quote).toMatchObject({ internal_notes: 'Margin is thin', terms_and_conditions_block: [{ type: 'paragraph', content: 'Net 15' }], accepted_by: user.user_id, converted_contract_id: contract.contract_id });
-    const quoteItem = await own('quote_items').first(), decision = await own('quote_decisions').first();
-    expect(quoteItem).toMatchObject({ service_name: 'Support hour', phase: 'Year one', cost: '4200', cost_currency: 'CAD', location_id: (await own('client_locations').first()).location_id });
+    const quoteItem = await own('quote_items').where({ description: 'Support' }).first(), decision = await own('quote_decisions').first();
+    expect(quoteItem).toMatchObject({ service_name: 'Support hour', phase: 'Year one', cost: '4200', cost_currency: 'CAD', catalog_description: 'On-site', catalog_description_edited: true, tax_unresolved: true, location_id: (await own('client_locations').first()).location_id });
+    expect(await own('quote_items').where({ description: 'Setup' }).first()).toMatchObject({ catalog_description: 'Per the catalog', catalog_description_edited: false });
+    expect(String(new AmpSqliteReader(path).manifestRows()[0].format_version)).toBe('2.17.0');
     expect(decision).toMatchObject({ signer_name: 'Casey Buyer', link_id: null, selections: { selected_optional_quote_item_ids: [quoteItem.quote_item_id], deselected_optional_quote_item_ids: [] } });
     expect((await own('quote_activities').first()).metadata).toEqual({ decision_id: decision.decision_id, link_id: null, method: 'email_link' });
 
@@ -277,6 +282,26 @@ describe('billing details of a full transfer', () => {
   }, 180_000);
 
   // The documents below come from the product's own writers, not from shapes this test invented.
+  it('restores a package that lacks the quote line flag with every line not edited', async () => {
+    const source = randomUUID();
+    await seed(source);
+    // Nothing was edited, so the package is stamped before 2.17 and has no such column.
+    await db('quote_items').where({ tenant: source }).update({ catalog_description_edited: false });
+    const { path } = await exportPackage(source, 'before-2-17');
+    const reader = new AmpSqliteReader(path);
+    try {
+      expect(String(reader.manifestRows()[0].format_version)).not.toBe('2.17.0');
+      expect(reader.columnNames('quote_items')).not.toContain('catalog_description_edited');
+    } finally { reader.close(); }
+    const { target } = await transfer(path);
+    const own = (table: string) => db(table).where({ tenant: target });
+    expect((await own('migration_record_outcomes').where({ action: 'failed' })).map(row => row.errors)).toEqual([]);
+    const lines = await own('quote_items');
+    expect(lines).toHaveLength(2);
+    expect(lines.map(line => line.catalog_description_edited)).toEqual([false, false]);
+    expect(lines.map(line => line.catalog_description).sort()).toEqual(['On-site', 'Per the catalog']);
+  }, 180_000);
+
   it('transfers the history ordinary billing work leaves behind', async () => {
     const source = randomUUID(), id = await seed(source);
     const [{ default: Quote }, { default: QuoteActivity }, { persistManualInvoiceCharges }, { releaseAndVoidLinkedBlock }] = await Promise.all([

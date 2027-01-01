@@ -76,10 +76,10 @@ export const TagManager: React.FC<TagManagerProps> = ({
   const [localAllTags, setLocalAllTags] = useState<ITag[]>([]);
   // What a resolver-governed seat may pick from: the definitions it can see, including those with no use left.
   const [seatChoices, setSeatChoices] = useState<ITag[] | null>(null);
-  const [permissions, setPermissions] = useState(
+  const [fetchedPermissions, setPermissions] = useState<TagManagerPermissions>(
     // Until the server has answered nothing is writable: a default that offered "+" and "remove" would mislead a
     // caller who is then refused (the server refuses the write either way).
-    passedPermissions || {
+    {
       canAddExisting: false,
       canCreateNew: false,
       canEditColors: false,
@@ -90,6 +90,8 @@ export const TagManager: React.FC<TagManagerProps> = ({
       resolverGoverned: false
     }
   );
+  // Read in the render that brings them, for the same reason as the tags (see useReconciledTags).
+  const permissions = passedPermissions ?? fetchedPermissions;
   const lastGlobalTagsRef = useRef<ITag[]>([]);
   const skipNextSyncRef = useRef(false);
   const [pendingRemoveTagId, setPendingRemoveTagId] = useState<string | null>(null);
@@ -174,11 +176,7 @@ export const TagManager: React.FC<TagManagerProps> = ({
 
   // Re-enable proper permissions checking
   useEffect(() => {
-    if (passedPermissions) {
-      console.log('Using passed permissions:', passedPermissions);
-      setPermissions(passedPermissions);
-      return;
-    }
+    if (passedPermissions) return;
 
     // Fetch permissions from TagContext if not passed as props
     const fetchPermissions = async () => {

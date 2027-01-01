@@ -19,6 +19,10 @@ const hoisted = vi.hoisted(() => ({
   getCurrentUserAsync: vi.fn(),
 }));
 
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(window.location.search),
+}));
 vi.mock('@alga-psa/ui', () => ({
   useDrawer: () => ({ openDrawer: vi.fn(), replaceDrawer: vi.fn(), closeDrawer: vi.fn() }),
 }));
@@ -78,6 +82,10 @@ vi.mock('@alga-psa/ui/components/DataTable', () => ({
   ),
 }));
 vi.mock('@radix-ui/react-dropdown-menu', () => ({
+  Group: ({ children }: any) => <>{children}</>,
+  Portal: ({ children }: any) => <>{children}</>,
+  Sub: ({ children }: any) => <>{children}</>,
+  RadioGroup: ({ children }: any) => <>{children}</>,
   Root: ({ children }: any) => <div>{children}</div>,
   Trigger: ({ children }: any) => <>{children}</>,
   Content: ({ children }: any) => <div>{children}</div>,
@@ -111,6 +119,9 @@ const renderList = () => render(<ClientContactsList clientId="emerald-id" client
 const typeSearch = (value: string) => {
   fireEvent.change(screen.getByPlaceholderText('Search contacts...'), { target: { value } });
 };
+
+// A list keeps its filters in the page address, so no test may see those of the one before.
+beforeEach(() => window.history.replaceState(null, '', '/'));
 
 describe('ClientContactsList search', () => {
   beforeEach(() => {
@@ -176,7 +187,7 @@ describe('ClientContactsList search', () => {
     typeSearch('coffee');
     expect(screen.queryByTestId('row-contact-dorothy')).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: /clear.*search/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
     expect(screen.getByTestId('row-contact-zelda')).toBeInTheDocument();
     expect(screen.getByTestId('row-contact-dorothy')).toBeInTheDocument();
   });

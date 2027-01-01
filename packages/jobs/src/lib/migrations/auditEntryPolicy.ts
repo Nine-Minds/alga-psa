@@ -160,7 +160,7 @@ const WITHHELD: ReadonlyArray<{ group: WithheldAuditGroup; tables?: readonly str
   { group: 'credential_vault', operations: /^(?:credential_|hudu_password_reveal$)/ },
   { group: 'sign_in', tables: ['mobile_auth', 'audit_log'] },
   { group: 'sign_in', operations: /^(?:PASSWORD_RESET|LOGIN_POLICY_REFUSED|auth_\w+)$/ },
-  { group: 'connection_secrets', tables: ['imap_email_provider_config', 'email_providers', 'provider_disconnect_records', 'document_fetch_hosts'] },
+  { group: 'connection_secrets', tables: ['imap_email_provider_config', 'email_providers', 'provider_disconnect_records', 'document_fetch_hosts', 'mcp_oauth_grants'] },
   { group: 'connection_secrets', operations: /^(?:scim_token_\w+|accounting_credentials_saved|REMOTE_ACCESS_INITIATED)$/ },
   { group: 'agent_subscriptions', operations: /^mcp_events\./ },
   { group: 'payment_accounts', tables: ['payment_methods', 'stripe_customers'] },
@@ -172,7 +172,7 @@ const WITHHELD: ReadonlyArray<{ group: WithheldAuditGroup; tables?: readonly str
   { group: 'accounting_reads', operations: /^ACCOUNTING_CATALOG_READ$/ },
   { group: 'shared_work', tables: ['tickets', 'project_tasks', 'co_managed_ticket_references', 'co_managed_project_task_references'] },
   { group: 'shared_work', operations: /^co_managed_/ },
-  { group: 'other', operations: /^contact_group_(?:deleted|removed_on_client_change)$/ },
+  { group: 'other', operations: /^contact_group_(?:default_changed|deleted|removed_on_client_change)$/ },
 ];
 
 /** What the import of an earlier package wrote. The entry it holds is judged by its own operation. */

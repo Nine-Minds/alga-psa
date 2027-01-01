@@ -5,6 +5,7 @@
       "security": "Bezpieczeństwo",
       "sso": "Pojedyncze logowanie",
       "apiKeys": "Klucze API",
+      "apiAndMcp": "API i MCP",
       "notifications": "Powiadomienia",
       "calendar": "Kalendarz",
       "keyboardShortcuts": "Skróty klawiaturowe",
@@ -100,6 +101,7 @@
       "userRoles": "Role użytkowników",
       "policies": "Zasady",
       "apiKeys": "Klucze API",
+      "apiAndMcp": "API i MCP",
       "webhooks": "Webhooki",
       "userProvisioning": "Inicjowanie obsługi użytkowników",
       "servicePrincipals": "Podmioty usług"
@@ -171,7 +173,6 @@
       "title": "Wszystkie sesje użytkowników",
       "description": "Wszystkie osoby zalogowane w tej chwili: użytkownicy wewnętrzni i użytkownicy portalu klienta. Unieważnienie sesji wylogowuje daną osobę na tym urządzeniu.",
       "filters": {
-        "search": "Szukaj",
         "searchPlaceholder": "Szukaj po nazwie, e-mailu, urządzeniu lub adresie IP...",
         "user": "Użytkownik",
         "allUsers": "Wszyscy użytkownicy",
@@ -180,9 +181,7 @@
         "userType": "Typ użytkownika",
         "allTypes": "Wszystkie typy",
         "from": "Od",
-        "to": "Do",
-        "selectDate": "Wybierz datę",
-        "reset": "Resetuj"
+        "to": "Do"
       },
       "loginMethods": {
         "password": "Hasło",
@@ -792,8 +791,7 @@
           "active": "Aktywny",
           "inactive": "Nieaktywny",
           "lastUsedAfter": "Ostatnio użyty po",
-          "expiresBefore": "Wygasa przed",
-          "reset": "Resetuj"
+          "expiresBefore": "Wygasa przed"
         },
         "columns": {
           "description": "Opis",
@@ -907,6 +905,33 @@
         "active": "Aktywny w źródle nadrzędnym",
         "inactive": "Nieaktywny w źródle nadrzędnym"
       }
+    },
+    "mcpConnections": {
+      "title": "Połączone klienty MCP",
+      "description": "Aplikacje AI, które użytkownicy połączyli z AlgaPSA przez MCP. Każda aplikacja działa z uprawnieniami swojego właściciela. Data ostatniej aktywności jest przybliżona: pokazuje, kiedy aplikacja ostatnio odnowiła dostęp.",
+      "searchPlaceholder": "Szukaj według właściciela lub aplikacji",
+      "columns": {
+        "owner": "Właściciel",
+        "app": "Aplikacja",
+        "host": "Host",
+        "connected": "Połączono",
+        "lastActive": "Ostatnia aktywność (ok.)",
+        "actions": "Akcje"
+      },
+      "inactiveOwner": "Nieaktywny",
+      "unknownOwner": "Nieznany właściciel",
+      "neverActive": "Nigdy",
+      "empty": "Brak połączonych klientów.",
+      "disconnect": "Odłącz",
+      "subscriptionsLink": "Wyświetl subskrypcje MCP",
+      "dialog": {
+        "title": "Odłącz klienta",
+        "message": "Odłączyć klienta „{{app}}”? Właściciel tego połączenia: {{owner}}. Dostęp zakończy się natychmiast, a subskrypcje zdarzeń klienta również zostaną usunięte. Aby połączyć się ponownie, właściciel musi jeszcze raz autoryzować aplikację."
+      },
+      "errors": {
+        "loadFailed": "Nie udało się załadować połączeń.",
+        "disconnectFailed": "Nie udało się rozłączyć."
+      }
     }
   },
   "platformUpdates": {
@@ -987,6 +1012,10 @@
       "invalidExpiration": "Wybierz prawidłową datę wygaśnięcia tego klucza API.",
       "notFound": "Nie znaleziono klucza API.",
       "rateLimitsPositive": "Limity szybkości API muszą być dodatnimi liczbami całkowitymi."
+    },
+    "mcpConnections": {
+      "internalOnly": "Odmowa uprawnień: zarządzanie połączeniami MCP jest zastrzeżone dla użytkowników wewnętrznych",
+      "notFound": "Nie znaleziono połączenia."
     },
     "webhooks": {
       "invalidInput": "Sprawdź ustawienia webhooka i spróbuj ponownie.",

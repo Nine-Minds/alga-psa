@@ -33,7 +33,6 @@ describe('BillingCycles i18n wiring contract', () => {
       'billingCycles.description',
       'billingCycles.searchPlaceholder',
       'billingCycles.dateRange',
-      'billingCycles.search',
       'billingCycles.loading',
       'billingCycles.errors.loadFailed',
       'billingCycles.columns.client',

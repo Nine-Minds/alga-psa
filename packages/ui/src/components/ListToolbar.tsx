@@ -7,6 +7,7 @@ import { useTranslation } from '../lib/i18n/client';
 import { cn } from '../lib/utils';
 import { Button, type ButtonProps } from './Button';
 import { Checkbox } from './Checkbox';
+import { CreateButton } from './CreateButton';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from './DropdownMenu';
 import { Input } from './Input';
 import { PageHeader, type PageHeaderProps } from './PageHeader';
@@ -83,14 +84,14 @@ const LIST_BASE: ListFilterDensity = {
   filterControlClass: FILTER_CONTROL_BASE,
 };
 
-/** Debounces a fast-changing value; the native dashboard search uses 500 ms. */
+/** Debounces a fast-changing value; the native dashboard search uses 500 ms. With 0 the value passes straight through. */
 export function useDebouncedValue<T>(value: T, delay: number): T {
   const [debounced, setDebounced] = React.useState<T>(value);
   React.useEffect(() => {
     const handle = setTimeout(() => setDebounced(value), delay);
     return () => clearTimeout(handle);
   }, [value, delay]);
-  return debounced;
+  return delay > 0 ? debounced : value;
 }
 
 /**
@@ -153,22 +154,29 @@ export function ListPageHeading({ summary, badges, ...header }: Omit<PageHeaderP
   );
 }
 
-export interface ListPageAction {
+export type ListPageAction = {
   id: string;
-  label: React.ReactNode;
-  icon?: LucideIcon;
   /** What it does, or `href`: where it leads. */
   onSelect?: () => void;
   href?: string;
   disabled?: boolean;
-}
+  /** One sentence shown on hover, where the label alone does not say what happens. */
+  title?: string;
+  /** It deletes the record: the first button of the row, and the last line of the menu. */
+  destructive?: boolean;
+} & (
+  | { label: React.ReactNode; icon?: LucideIcon; create?: false }
+  /** It starts something new, "New from template": a `CreateButton`, which never goes into the menu. */
+  | { label: string; icon?: never; create: true }
+);
 
 /**
- * The actions of a list page, for `ListPageHeading`: view controls and the share menu, secondary
- * buttons, the primary button last. Where the heading row is under 768 px wide the secondary buttons
- * go into one menu beside the primary button.
+ * The actions of a list or record page, for its heading row: view controls and the share menu,
+ * secondary buttons, the primary button last. Where the heading row is under 768 px wide the
+ * secondary buttons go into one menu beside the primary button, more than four of them already
+ * under 1280 px, so the name keeps its line; a `create` action stays outside the menu.
  */
-export function ListPageActions({ id, controls, secondary = [], primary }: {
+export function ListPageActions({ id, controls, secondary: actions = [], primary }: {
   id: string;
   controls?: React.ReactNode;
   secondary?: ListPageAction[];
@@ -176,22 +184,28 @@ export function ListPageActions({ id, controls, secondary = [], primary }: {
 }) {
   const { t } = useTranslation('common');
   const moreLabel = t('actions.moreActions', { defaultValue: 'More actions' });
+  const folding = actions.filter((action) => !action.create);
+  const destructive = folding.filter((action) => action.destructive);
+  const plain = folding.filter((action) => !action.destructive);
+  const secondary = [...destructive, ...plain];
+  const menu = [...plain, ...destructive];
+  const crowded = secondary.length > 4;
   return (
     <>
       {controls}
       {secondary.length > 0 && (
         <>
-          <div className="hidden @3xl:contents">
-            {secondary.map(({ id: actionId, label, icon: Icon, onSelect, href, disabled }) => {
+          <div className={crowded ? 'hidden @7xl:contents' : 'hidden @3xl:contents'}>
+            {secondary.map(({ id: actionId, label, icon: Icon, onSelect, href, disabled, destructive: isDestructive, title }) => {
               const content = <>{Icon ? <Icon className="mr-2 h-4 w-4" /> : null}{label}</>;
               return (
-                <Button key={actionId} id={actionId} variant="outline" onClick={onSelect} disabled={disabled} asChild={!!href}>
+                <Button key={actionId} id={actionId} variant={isDestructive ? 'destructive' : 'outline'} onClick={onSelect} disabled={disabled} title={title} asChild={!!href}>
                   {href ? <Link href={href}>{content}</Link> : content}
                 </Button>
               );
             })}
           </div>
-          <div className="@3xl:hidden">
+          <div className={crowded ? '@7xl:hidden' : '@3xl:hidden'}>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button id={`${id}-more`} variant="outline" className="w-control px-0" aria-label={moreLabel} title={moreLabel}>
@@ -199,10 +213,10 @@ export function ListPageActions({ id, controls, secondary = [], primary }: {
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
-                {secondary.map(({ id: actionId, label, icon: Icon, onSelect, href, disabled }) => {
-                  const content = <>{Icon ? <Icon className="h-4 w-4 text-[rgb(var(--color-text-500))]" /> : null}{label}</>;
+                {menu.map(({ id: actionId, label, icon: Icon, onSelect, href, disabled, destructive: isDestructive, title }) => {
+                  const content = <>{Icon ? <Icon className={cn('h-4 w-4', !isDestructive && 'text-[rgb(var(--color-text-500))]')} /> : null}{label}</>;
                   return (
-                    <DropdownMenuItem key={actionId} id={`${actionId}-menu-item`} onSelect={onSelect} disabled={disabled} className="gap-2" asChild={!!href}>
+                    <DropdownMenuItem key={actionId} id={`${actionId}-menu-item`} onSelect={onSelect} disabled={disabled} title={title} className={cn('gap-2', isDestructive && 'text-destructive focus:text-destructive')} asChild={!!href}>
                       {href ? <Link href={href}>{content}</Link> : content}
                     </DropdownMenuItem>
                   );
@@ -212,14 +226,20 @@ export function ListPageActions({ id, controls, secondary = [], primary }: {
           </div>
         </>
       )}
+      {actions.map((action) => (action.create ? (
+        <CreateButton key={action.id} id={action.id} variant="outline" label={action.label} onClick={action.onSelect} href={action.href} disabled={action.disabled} />
+      ) : null))}
       {primary}
     </>
   );
 }
 
-/** The raised card that holds a list's toolbar and results. */
+/**
+ * The raised card that holds a list's toolbar and results. It ends with its table, toolbar
+ * included, but never narrower than the toolbar row needs on one line (styles/data-table.css).
+ */
 export function ListCard({ className, ...rest }: React.HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn('bg-[rgb(var(--color-card))] shadow rounded-lg', className)} {...rest} />;
+  return <div className={cn('bg-[rgb(var(--color-card))] shadow rounded-lg', className)} data-list-card="" {...rest} />;
 }
 
 /**
@@ -230,6 +250,7 @@ export function ListToolbarSurface({ density = LIST_BASE, children, ...rest }: {
   return (
     <div
       className={`sticky top-0 z-40 bg-[rgb(var(--color-card))] rounded-t-lg ${density.filterPadding} pb-head`}
+      data-list-toolbar=""
       {...rest}
     >
       {children}
@@ -243,8 +264,8 @@ export function ListCardBody({ className, ...rest }: React.HTMLAttributes<HTMLDi
 }
 
 /** First toolbar row: search, Filters, Reset on the left and view controls pushed right by ListToolbarEnd. */
-export function ListToolbarRow({ className, ...rest }: React.HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn('flex flex-wrap items-center gap-x-toolbar gap-y-head', className)} {...rest} />;
+export function ListToolbarRow({ className, ...rest }: React.ComponentProps<'div'>) {
+  return <div className={cn('flex flex-wrap items-center gap-x-toolbar gap-y-head', className)} data-action-row {...rest} />;
 }
 
 export function ListToolbarEnd({ children }: { children: React.ReactNode }) {

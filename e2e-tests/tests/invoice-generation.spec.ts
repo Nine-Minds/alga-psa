@@ -30,7 +30,7 @@ test('recurring usage generates one draft, finalizes and downloads the correct i
   const scope = { tenant: tenant.tenantId };
   await signIn(page, { email: operator.email, password: credentials.password });
   await page.goto('/msp/billing?tab=invoicing&subtab=generate');
-  await page.locator('#filter-clients-input').fill(client.name);
+  await page.locator('#automatic-invoices-search').fill(client.name);
   const monthLabel = new Intl.DateTimeFormat('en-US', { month: 'short', year: 'numeric', timeZone: 'UTC' })
     .format(new Date(`${period.start}T00:00:00Z`));
   const dueRow = page.locator('[data-automation-id="automatic-invoices-table"]').getByRole('row')

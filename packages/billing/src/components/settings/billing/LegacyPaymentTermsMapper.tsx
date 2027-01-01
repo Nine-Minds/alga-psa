@@ -76,14 +76,14 @@ export function LegacyPaymentTermsMapper({
           'These values currently fall back to your default payment terms. Map them to an active term or clear them to inherit the default. Issued invoices are not changed.',
       })}
     >
-      <div className="space-y-2">
+      <div className="space-y-block">
         {unrecognized.map((item, index) => {
           const selected = targets[item.value] ?? '';
           const isBusy = busyValue !== null;
           return (
             <div
               key={item.value}
-              className="flex flex-col gap-2 rounded-md border border-border bg-[rgb(var(--color-card))] px-3 py-1.5 sm:flex-row sm:items-center"
+              className="flex flex-col gap-toolbar rounded-md border border-border bg-[rgb(var(--color-card))] p-tile sm:flex-row sm:items-center"
             >
               <div className="flex-1">
                 <div className="font-medium break-words">{item.value}</div>

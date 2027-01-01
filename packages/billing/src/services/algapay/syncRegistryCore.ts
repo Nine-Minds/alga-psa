@@ -1,3 +1,4 @@
+import type { AdjustmentAccountingConnections } from '../accountingSync/algapayAccounting';
 import type { Knex } from 'knex';
 import type {
   AlgaPayClient,
@@ -109,6 +110,7 @@ export interface AlgaPayCommandHandler {
 }
 
 export interface AlgaPayEventHandlerContext {
+  accountingConnections?: AdjustmentAccountingConnections;
   tenant: string;
   connectionId: string;
   event: AlgaPayEventEnvelope;
@@ -146,6 +148,7 @@ export interface AlgaPaySnapshotDiscrepancyInput {
 }
 
 export interface AlgaPaySnapshotReconcilerContext {
+  accountingConnections?: AdjustmentAccountingConnections;
   tenant: string;
   connectionId: string;
   snapshot: AlgaPayCompleteSnapshot;

@@ -1,4 +1,6 @@
 const messages = {
+  EMAIL_RECIPIENTS_INVALID: 'Enter explicit To and Cc recipients.',
+  EMAIL_BODY_INVALID: 'Enter a valid email body.',
   EMAIL_SUBJECT_INVALID: 'Enter a valid email subject.',
   EMAIL_MAILBOX_UNAVAILABLE: 'The selected mailbox is unavailable.',
   EMAIL_MAILBOX_CANNOT_SEND: 'The selected mailbox cannot send email.',

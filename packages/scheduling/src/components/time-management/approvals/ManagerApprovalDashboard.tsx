@@ -187,7 +187,7 @@ export default function ManagerApprovalDashboard({ currentUser }: ManagerApprova
               {t('managerDashboard.access.title', { defaultValue: 'Team lead access required' })}
             </CardTitle>
           </CardHeader>
-          <CardContent className="p-0">
+          <CardContent>
             <p className="text-[rgb(var(--color-text-700))] mb-block">
               {t('managerDashboard.access.description', {
                 defaultValue: 'To approve time sheets for your team members, you need to be a team lead.'
@@ -245,7 +245,7 @@ export default function ManagerApprovalDashboard({ currentUser }: ManagerApprova
           {
             title: t('managerDashboard.columns.select', { defaultValue: 'Select' }),
             dataIndex: 'select',
-            width: '10%',
+            kind: 'selection',
             sortable: false, // Non-data column, sorting disabled
             render: (_, record) => {
               const isDisabled = record.approval_status === 'CHANGES_REQUESTED' || record.approval_status === 'APPROVED';
@@ -273,7 +273,7 @@ export default function ManagerApprovalDashboard({ currentUser }: ManagerApprova
           {
             title: t('managerDashboard.columns.employee', { defaultValue: 'Employee' }),
             dataIndex: 'employee_name',
-            width: '20%'
+            kind: 'name',
           },
           {
             title: t('managerDashboard.columns.period', { defaultValue: 'Period' }),
@@ -282,7 +282,8 @@ export default function ManagerApprovalDashboard({ currentUser }: ManagerApprova
             // parses ISO-8601 date strings for accurate chronological sorting.
             // The render function displays both start and end dates from the full record.
             dataIndex: 'time_period.start_date',
-            width: '25%',
+            kind: 'text',
+            keep: 1,
             render: (_, record) => (
               <>
                 {record.time_period?.start_date ? formatDate(parseISO(record.time_period.start_date), { dateStyle: 'medium' }) : t('common.fallbacks.na', { defaultValue: 'N/A' })} -{' '}
@@ -293,7 +294,8 @@ export default function ManagerApprovalDashboard({ currentUser }: ManagerApprova
           {
             title: t('managerDashboard.columns.status', { defaultValue: 'Status' }),
             dataIndex: 'approval_status',
-            width: '20%',
+            keep: 2,
+            kind: 'status',
             // Badge variants align with TimeSheetApproval.tsx statusConfig
             render: (status) => {
               const badgeMap: Record<string, { variant: 'secondary' | 'success' | 'warning' | 'outline'; label: string }> = {
@@ -308,10 +310,12 @@ export default function ManagerApprovalDashboard({ currentUser }: ManagerApprova
           {
             title: t('managerDashboard.columns.actions', { defaultValue: 'Actions' }),
             dataIndex: 'actions',
-            width: '15%',
+            kind: 'actions',
+            // Row buttons cannot end in "…": wide enough for them in every language.
+            minWidth: '250px',
             sortable: false, // Non-data column, sorting disabled
             render: (_, record) => (
-              <div className="flex gap-2">
+              <div className="flex gap-toolbar">
                 {/* Unique IDs for UI reflection system */}
                 <Button
                   id={`view-timesheet-${record.id}-btn`}

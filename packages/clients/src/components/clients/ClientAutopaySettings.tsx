@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
+import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
@@ -31,6 +32,7 @@ export function ClientAutopaySettings({ clientId, billingProfileId, profileName,
   const applyOverview = useCallback((result: AutopayOverviewResult) => {
     const value = result.enabled ? result : null;
     setOverview(value);
+    setAttested(false);
     setMethodId(defaultChargeableMethod(value?.enrollment?.payment_method_id ?? undefined, value?.chargeableMethods ?? []));
   }, []);
 
@@ -116,6 +118,7 @@ export function ClientAutopaySettings({ clientId, billingProfileId, profileName,
     scheduled: t('clientAutopay.attemptStatus.scheduled', { defaultValue: 'Scheduled' }),
     processing: t('clientAutopay.attemptStatus.processing', { defaultValue: 'Processing' }),
     succeeded: t('clientAutopay.attemptStatus.succeeded', { defaultValue: 'Succeeded' }),
+    returned: t('clientAutopay.attemptStatus.returned', { defaultValue: 'Bank debit returned' }),
     failed: t('clientAutopay.attemptStatus.failed', { defaultValue: 'Failed' }),
     requires_action: t('clientAutopay.attemptStatus.requiresAction', { defaultValue: 'Requires action' }),
     cancelled: t('clientAutopay.attemptStatus.cancelled', { defaultValue: 'Cancelled' }),
@@ -123,23 +126,34 @@ export function ClientAutopaySettings({ clientId, billingProfileId, profileName,
   const cardStatuses: Record<string, string> = {
     active: t('clientAutopay.cardStatus.active', { defaultValue: 'Active' }),
   };
+  const enrolledMethod = overview.methods.find(method => method.payment_method_id === enrolledMethodId);
+  const methodLabel = (method: AutopayOverview['methods'][number]) => method.type === 'bank_account'
+    ? `${method.bank_name ?? t('clientAutopay.bankAccount', { defaultValue: 'US bank account' })} •••• ${method.last4}`
+    : `${method.brand ?? cardLabel} •••• ${method.last4}`;
   const authorizationSource = overview.enrollment?.authorization_source ?? '';
   const authorizedAt = overview.enrollment?.authorized_at;
   const cardAuthorization = <>
-    <CustomSelect id={`msp-autopay-card-${billingProfileId}`} value={methodId} onValueChange={setMethodId} options={overview.chargeableMethods.map((method) => ({ value: method.payment_method_id, label: `${method.brand ?? cardLabel} •••• ${method.last4} (${method.exp_month}/${method.exp_year}) · ${cardStatuses[method.status] ?? method.status}` }))} />
+    <CustomSelect id={`msp-autopay-card-${billingProfileId}`} value={methodId} onValueChange={(value) => {
+      setMethodId(value);
+      setAttested(false);
+    }} options={overview.chargeableMethods.map((method) => ({ value: method.payment_method_id, label: `${methodLabel(method)}${method.type === 'bank_account' ? '' : ` (${method.exp_month}/${method.exp_year})`} · ${cardStatuses[method.status] ?? method.status}` }))} />
     <p className="text-sm text-muted-foreground">{overview.consentText}</p>
     <Checkbox id={`msp-autopay-attestation-${billingProfileId}`} checked={attested} onChange={(event) => setAttested((event.target as HTMLInputElement).checked)} label={t('clientAutopay.attestation', { defaultValue: 'Client has authorized recurring charges' })} />
   </>;
 
-  return <><Card className="mt-3 border-border">
+  return <><Card className="mt-block border-border">
     <CardHeader className="pb-2"><CardTitle className="text-base">{t('clientAutopay.title', { profile: profileName, defaultValue: 'Auto-pay · {{profile}}' })}</CardTitle></CardHeader>
-    <CardContent className="space-y-3">
+    <CardContent className="space-y-field">
       {enrolled ? <>
-        <p className="text-sm">{t('clientAutopay.active', { defaultValue: 'Enabled' })}: {overview.methods.find((method) => method.payment_method_id === overview.enrollment?.payment_method_id)?.brand ?? cardLabel} •••• {overview.methods.find((method) => method.payment_method_id === overview.enrollment?.payment_method_id)?.last4}</p>
+        {enrolledMethod?.status === 'requires_update'
+          ? <Alert variant="warning"><AlertDescription>{enrolledMethod.type === 'bank_account'
+              ? t('clientAutopay.notCollecting', { method: methodLabel(enrolledMethod), defaultValue: 'Auto-pay is not collecting: {{method}} needs new authorization. The client must add it again in the client portal and choose it for auto-pay.' })
+              : t('clientAutopay.notCollectingCard', { method: methodLabel(enrolledMethod), defaultValue: "Auto-pay is not collecting: {{method}} can't be charged. The client must add this card again or use another one in the client portal, then choose it for auto-pay." })}</AlertDescription></Alert>
+          : <p className="text-sm">{t('clientAutopay.active', { defaultValue: 'Enabled' })}: {enrolledMethod ? methodLabel(enrolledMethod) : cardLabel}</p>}
         <p className="text-xs text-muted-foreground">{t('clientAutopay.authorization', { source: authorizationSources[authorizationSource] ?? authorizationSource, user: overview.enrollment?.authorized_by_display_name ?? t('clientAutopay.unknownUser', { defaultValue: 'Unknown user' }), date: authorizedAt ? formatDate(authorizedAt, { dateStyle: 'medium', timeStyle: 'short' }) : '', defaultValue: 'Authorized by {{user}} on {{date}} ({{source}})' })}</p>
         {canChangeCard && <>
           {cardAuthorization}
-          <Button id={`msp-change-autopay-card-${billingProfileId}`} disabled={busy || !selectedMethod || methodId === enrolledMethodId || !attested} onClick={() => void changeEnrollment(true)}>{t('clientAutopay.changeCard', { defaultValue: 'Use this card for auto-pay' })}</Button>
+          <Button id={`msp-change-autopay-card-${billingProfileId}`} disabled={busy || !selectedMethod || methodId === enrolledMethodId || !attested} onClick={() => void changeEnrollment(true)}>{selectedMethod?.type === 'bank_account' ? t('clientAutopay.changeBankAccount', { defaultValue: 'Use this bank account for auto-pay' }) : t('clientAutopay.changeCard', { defaultValue: 'Use this card for auto-pay' })}</Button>
         </>}
         <Button id={`msp-disable-autopay-${billingProfileId}`} variant="outline" disabled={busy} onClick={() => void changeEnrollment(false)}>{t('clientAutopay.disable', { defaultValue: 'Disable auto-pay' })}</Button>
       </> : <>
@@ -149,10 +163,10 @@ export function ClientAutopaySettings({ clientId, billingProfileId, profileName,
           <Button id={`msp-enable-autopay-${billingProfileId}`} disabled={busy || !selectedMethod || !attested} onClick={() => void changeEnrollment(true)}>{t('clientAutopay.enable', { defaultValue: 'Enable auto-pay' })}</Button>
         </>}
       </>}
-      <div className="space-y-1">
+      <div className="space-y-fact">
         <p className="text-sm font-medium">{t('clientAutopay.recentAttempts', { defaultValue: 'Recent attempts' })}</p>
-        {overview.attempts.length === 0 ? <p className="text-sm text-muted-foreground">{t('clientAutopay.noAttempts', { defaultValue: 'No attempts yet' })}</p> : overview.attempts.map((attempt) => <p key={attempt.attempt_id} className="text-xs text-muted-foreground">{formatDate(attempt.scheduled_for)} · {attemptStatuses[attempt.status] ?? attempt.status}{attempt.failure_code ? ` · ${attempt.failure_code}` : ''}{attempt.failure_message ? `: ${attempt.failure_message}` : ''}</p>)}
+        {overview.attempts.length === 0 ? <p className="text-sm text-muted-foreground">{t('clientAutopay.noAttempts', { defaultValue: 'No attempts yet' })}</p> : overview.attempts.map((attempt) => <p key={attempt.attempt_id} className="text-xs text-muted-foreground">{formatDate(attempt.scheduled_for)} · {attemptStatuses[attempt.status] ?? attempt.status}{attempt.failure_code ? ` · ${attempt.failure_code}` : ''}{attempt.failure_message ? `: ${attempt.failure_message}` : ''}{attempt.ach_notice_review && <> · {t('clientAutopay.noticeReview', { defaultValue: 'Verify the email delivery in your provider log before resending' })}</>}</p>)}
       </div>
     </CardContent>
-  </Card><Dialog isOpen={!!setupUrl} onClose={() => setSetupUrl(null)} title={t('clientAutopay.setupLinkTitle', { defaultValue: 'Card setup link' })} className="max-w-lg"><DialogContent><p className="mb-3 text-sm text-muted-foreground">{t('clientAutopay.setupLinkFallback', { defaultValue: 'Copy this link to share it with your client.' })}</p><Input id={`msp-card-setup-link-${billingProfileId}`} readOnly value={setupUrl ?? ''} onFocus={(event) => event.currentTarget.select()} /></DialogContent></Dialog></>;
+  </Card><Dialog isOpen={!!setupUrl} onClose={() => setSetupUrl(null)} title={t('clientAutopay.setupLinkTitle', { defaultValue: 'Card setup link' })} className="max-w-lg"><DialogContent><p className="mb-block text-sm text-muted-foreground">{t('clientAutopay.setupLinkFallback', { defaultValue: 'Copy this link to share it with your client.' })}</p><Input id={`msp-card-setup-link-${billingProfileId}`} readOnly value={setupUrl ?? ''} onFocus={(event) => event.currentTarget.select()} /></DialogContent></Dialog></>;
 }

@@ -115,12 +115,12 @@ export default function CoManagedArchive() {
   const clientName = (name: string | null) => name ?? t('archive.unknownClient', { defaultValue: 'Unnamed client' });
 
   const columns: ColumnDefinition<CoManagedArchiveSummary>[] = [
-    { title: t('archive.columns.client', { defaultValue: 'Client' }), dataIndex: 'clientName', id: 'client',
+    { title: t('archive.columns.client', { defaultValue: 'Client' }), dataIndex: 'clientName', kind: 'name', id: 'client',
       render: (_v, row) => <span className="font-semibold text-[rgb(var(--color-text-900))]">{clientName(row.clientName)}</span> },
-    { title: t('archive.columns.sealed', { defaultValue: 'Archived' }), dataIndex: 'sealedAt', id: 'sealed', width: '12rem', render: (_v, row) => date(row.sealedAt) },
-    { title: t('archive.columns.evidence', { defaultValue: 'Records' }), dataIndex: 'evidenceCount', id: 'evidence', width: '8rem' },
-    { title: t('archive.columns.files', { defaultValue: 'Files' }), dataIndex: 'fileCount', id: 'files', width: '8rem' },
-    { title: t('archive.columns.actions', { defaultValue: 'Actions' }), dataIndex: 'operationId', id: 'actions', sortable: false, width: '9rem',
+    { title: t('archive.columns.sealed', { defaultValue: 'Archived' }), dataIndex: 'sealedAt', kind: 'date', keep: 1, id: 'sealed', render: (_v, row) => date(row.sealedAt) },
+    { title: t('archive.columns.evidence', { defaultValue: 'Records' }), dataIndex: 'evidenceCount', kind: 'number', keep: 2, id: 'evidence' },
+    { title: t('archive.columns.files', { defaultValue: 'Files' }), dataIndex: 'fileCount', kind: 'number', keep: 3, id: 'files' },
+    { title: t('archive.columns.actions', { defaultValue: 'Actions' }), dataIndex: 'operationId', kind: 'actions', id: 'actions', sortable: false,
       render: (_v, row) => <Button id={`co-managed-archive-open-${row.operationId}`} variant="outline" size="xs"
         disabled={opening !== null} aria-busy={opening === row.operationId}
         onClick={(event) => { event.stopPropagation(); openRecord(row.operationId); }}>
@@ -148,7 +148,7 @@ export default function CoManagedArchive() {
     ? <BackNav id="co-managed-archive-back" href={listHref} backTo="archives" />
     : <BackNav id="co-managed-archive-overview" href="/msp/co-managed" backTo="coManaged" />;
   const header = showingRecord && !open
-    ? <div className="flex items-start gap-3">
+    ? <div className="flex items-start gap-toolbar">
         {back}
         <div aria-hidden className="space-y-2"><div className="h-8 w-64 animate-pulse rounded bg-[rgb(var(--color-border-200))]" />
           <div className="h-4 w-80 animate-pulse rounded bg-[rgb(var(--color-border-100))]" /></div>
@@ -170,15 +170,15 @@ export default function CoManagedArchive() {
     ...open.exclusions.map(e => ({ key: `${e.evidenceClass}-${e.reason}`,
       text: t('archive.notRetained.records', { total: e.count, defaultValue: '{{reason}} ({{total}})', reason: reasonLabel(e.reason) }) })),
   ] : [];
-  const loading = (text: string) => <LoadingIndicator className="py-8" text={text} textClassName="text-sm text-[rgb(var(--color-text-500))]" spinnerProps={{ size: 'sm' }} />;
+  const loading = (text: string) => <LoadingIndicator className="py-empty" text={text} textClassName="text-sm text-[rgb(var(--color-text-500))]" spinnerProps={{ size: 'sm' }} />;
 
-  if (failed) return <div id="co-managed-archive" className="min-w-0 space-y-5">{header}<Alert variant="destructive"><AlertDescription id="co-managed-archive-load-error">
+  if (failed) return <div id="co-managed-archive" className="min-w-0 space-y-block">{header}<Alert variant="destructive"><AlertDescription id="co-managed-archive-load-error">
     {t('archive.loadError', { defaultValue: 'The archive could not be loaded. Reload the page to try again.' })}</AlertDescription></Alert></div>;
 
-  if (denied) return <div id="co-managed-archive" className="min-w-0 space-y-5">{header}<Alert variant="destructive"><AlertDescription id="co-managed-archive-denied">
+  if (denied) return <div id="co-managed-archive" className="min-w-0 space-y-block">{header}<Alert variant="destructive"><AlertDescription id="co-managed-archive-denied">
     {t('archive.denied', { defaultValue: 'You do not have permission to view this archive.' })}</AlertDescription></Alert></div>;
 
-  if (showingRecord && missing) return <div id="co-managed-archive" className="min-w-0 space-y-5">
+  if (showingRecord && missing) return <div id="co-managed-archive" className="min-w-0 space-y-block">
     {header}
     <Card id="co-managed-archive-missing"><EmptyState icon={<Archive className="h-6 w-6" />}
       title={t('archive.missingTitle', { defaultValue: 'Archive record not found' })}
@@ -186,12 +186,12 @@ export default function CoManagedArchive() {
       action={<Button id="co-managed-archive-missing-list" variant="outline" asChild><Link href={listHref}>{t('archive.backToList', { defaultValue: 'All archives' })}</Link></Button>} /></Card>
   </div>;
 
-  if (showingRecord) return <div id="co-managed-archive" className="min-w-0 space-y-5">
+  if (showingRecord) return <div id="co-managed-archive" className="min-w-0 space-y-field">
     {header}
     {!open ? loading(t('archive.opening', { defaultValue: 'Opening…' })) : <>
-      {groups.length ? <div id="co-managed-archive-entries" className="space-y-4">
+      {groups.length ? <div id="co-managed-archive-entries" className="space-y-block">
         {groups.map(group => <Card key={group.key} className="overflow-hidden">
-          <div className="flex items-center gap-2 border-b border-[rgb(var(--color-border-200))] px-4 py-3">
+          <div className="flex items-center gap-toolbar border-b border-[rgb(var(--color-border-200))] px-tile-x py-tile-y">
             <Ticket className="h-4 w-4 shrink-0 text-[rgb(var(--color-text-400))]" aria-hidden />
             {group.number && <span className="text-sm font-medium text-[rgb(var(--color-text-500))]">{group.number}</span>}
             <h2 className="min-w-0 truncate text-sm font-semibold text-[rgb(var(--color-text-900))]">
@@ -200,13 +200,13 @@ export default function CoManagedArchive() {
               {t('archive.groupCount', { count: group.entries.length, defaultValue: '{{count}} records' })}</span>
           </div>
           <ol className="divide-y divide-[rgb(var(--color-border-200))]">
-            {group.entries.map(entry => <li key={entry.id} className="grid gap-x-6 gap-y-1 px-4 py-3 sm:grid-cols-[13rem_1fr]">
+            {group.entries.map(entry => <li key={entry.id} className="grid gap-x-block gap-y-fact px-tile-x py-list-row sm:grid-cols-[13rem_1fr]">
               <div className="text-sm leading-snug">
                 <div className="font-medium text-[rgb(var(--color-text-900))]">{entry.author?.name ?? kindLabel(entry.kind)}</div>
                 {entry.author && <div className="text-xs text-[rgb(var(--color-text-500))]">{entry.author.organization}</div>}
               </div>
-              <div className="min-w-0 space-y-1 text-sm">
-                <div className="flex flex-wrap items-center gap-2 text-xs text-[rgb(var(--color-text-500))]">
+              <div className="min-w-0 space-y-fact text-sm">
+                <div className="flex flex-wrap items-center gap-toolbar text-xs text-[rgb(var(--color-text-500))]">
                   <Badge variant="default-muted" size="sm">{kindLabel(entry.kind)}</Badge>
                   <time dateTime={entry.occurredAt}>{formatDate(new Date(entry.occurredAt), { dateStyle: 'medium', timeStyle: 'short' })}</time>
                 </div>
@@ -223,13 +223,13 @@ export default function CoManagedArchive() {
         {opening ? t('archive.loadingMore', { defaultValue: 'Loading…' }) : t('archive.more', { defaultValue: 'Load more' })}</Button>}
       {moreFailed && <Alert variant="destructive"><AlertDescription id="co-managed-archive-more-error">
         {t('archive.loadError', { defaultValue: 'The archive could not be loaded. Reload the page to try again.' })}</AlertDescription></Alert>}
-      {open.files.length > 0 && <Card id="co-managed-archive-files"><CardContent className="space-y-1 pt-4">
+      {open.files.length > 0 && <Card id="co-managed-archive-files"><CardContent className="space-y-fact pt-card-y">
         <h2 className="font-medium">{t('archive.filesHeading', { defaultValue: 'Files' })}</h2>
         {open.files.map(file => <p key={file.archiveFileId}>
           <a className="text-[rgb(var(--color-primary-500))] underline" href={`/api/co-management/archive-files/${file.archiveFileId}`}>
             {file.fileName ?? t('archive.fileUnnamed', { defaultValue: 'Download file' })}</a></p>)}
       </CardContent></Card>}
-      {notRetained.length > 0 && <div id="co-managed-archive-not-retained" className="space-y-1 rounded-lg border border-dashed border-[rgb(var(--color-border-300))] p-4">
+      {notRetained.length > 0 && <div id="co-managed-archive-not-retained" className="space-y-1 rounded-lg border border-dashed border-[rgb(var(--color-border-300))] p-tile">
         <h2 className="text-sm font-medium text-[rgb(var(--color-text-700))]">{t('archive.notRetainedHeading', { defaultValue: 'Not included in this archive' })}</h2>
         <ul className="list-disc space-y-0.5 pl-5 text-sm text-[rgb(var(--color-text-600))]">{notRetained.map(item => <li key={item.key}>{item.text}</li>)}</ul>
       </div>}

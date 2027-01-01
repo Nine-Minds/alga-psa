@@ -258,11 +258,9 @@
       },
       "placeholders": {
         "allTemplates": "Alle sjablonen",
-        "allTechnicians": "Alle technici",
-        "allClients": "Alle klanten"
+        "allTechnicians": "Alle technici"
       },
       "actions": {
-        "apply": "Toepassen",
         "reset": "Resetten"
       }
     },

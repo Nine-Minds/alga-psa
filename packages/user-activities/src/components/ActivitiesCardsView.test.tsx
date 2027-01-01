@@ -18,8 +18,14 @@ const mocks = vi.hoisted(() => ({
   },
 }));
 
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(window.location.search),
+}));
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
   useTranslation: () => ({ t: (_k: string, o: any) => o?.defaultValue ?? _k }),
+  useFormatters: () => ({ formatDate: (date: Date) => date.toISOString().slice(0, 10) }),
+  useOptionalI18n: () => null,
 }));
 vi.mock('@alga-psa/user-composition/hooks', () => ({
   useUserPreference: (_k: string, opts: any) => ({ value: opts.defaultValue, setValue: mocks.setSaved, hasLoadedInitial: true, hasResolved: true }),
@@ -29,24 +35,12 @@ vi.mock('@alga-psa/ui/components/Card', () => ({
   CardHeader: ({ children, onClick, id }: any) => <div id={id} onClick={onClick}>{children}</div>,
 }));
 vi.mock('@alga-psa/ui/components/Button', () => ({ Button: ({ children, ...p }: any) => <button {...p}>{children}</button> }));
-vi.mock('@alga-psa/ui/components/Label', () => ({ Label: ({ children }: any) => <label>{children}</label> }));
-vi.mock('@alga-psa/ui/components/Checkbox', () => ({
-  Checkbox: ({ id, label, checked, onChange }: any) => (
-    <label><input type="checkbox" id={id} checked={!!checked} onChange={onChange} />{label}</label>
+vi.mock('@alga-psa/ui/components/Switch', () => ({
+  Switch: ({ id, checked, onCheckedChange }: any) => (
+    <input type="checkbox" id={id} checked={checked} onChange={(event) => onCheckedChange(event.target.checked)} />
   ),
 }));
-vi.mock('@alga-psa/ui/components/SearchInput', () => ({
-  SearchInput: ({ id, value, onChange }: any) => <input id={id} value={value} onChange={onChange} />,
-}));
 vi.mock('@alga-psa/ui/components/CustomSelect', () => ({ default: () => null }));
-vi.mock('@alga-psa/ui/components/DateRangePicker', () => ({
-  StringDateRangePicker: () => null,
-  parseLocalYMD: (s: string) => new Date(s),
-  formatLocalYMD: (d: Date) => d.toISOString().slice(0, 10),
-}));
-vi.mock('@alga-psa/ui/components/ClientPicker', () => ({ ClientPicker: () => null }));
-vi.mock('@alga-psa/ui/components/TreeSelect', () => ({ default: () => null }));
-vi.mock('@alga-psa/ui/components', () => ({ TagFilter: () => null }));
 vi.mock('./ViewingUserPicker', () => ({
   ViewingUserPicker: ({ id, onChange }: any) => (
     <button id={id} onClick={() => onChange('other-user')}>pick</button>
@@ -73,7 +67,16 @@ function Harness({ focus = false, onViewAll = vi.fn() }: { focus?: boolean; onVi
   return <ActivitiesCardsView filterState={filterState} filterOptions={emptyOptions} focusNotifications={focus} onViewAll={onViewAll} />;
 }
 
+// The Types control is a menu that stays open while several are chosen.
+function toggleType(container: HTMLElement, type: string) {
+  if (!document.getElementById(`activities-filter-types-${type}`)) {
+    fireEvent.keyDown(container.querySelector('#activities-filter-types')!, { key: 'Enter' });
+  }
+  fireEvent.click(document.getElementById(`activities-filter-types-${type}`)!);
+}
+
 beforeEach(() => {
+  window.history.replaceState(null, '', '/msp/user-activities');
   mocks.sectionProps = {};
   mocks.viewable = { canViewOthers: false, viewableUsers: [] };
 });
@@ -82,9 +85,9 @@ afterEach(cleanup);
 describe('ActivitiesCardsView inline filters', () => {
   it('renders the table filter bar inline, with no Filter buttons or dialogs', () => {
     const { container, queryByRole, queryByText } = render(<Harness />);
-    expect(container.querySelector('#activities-search-input')).toBeTruthy();
-    expect(container.querySelector('#activity-type-ticket')).toBeTruthy();
-    expect(container.querySelector('#show-closed')).toBeTruthy();
+    expect(container.querySelector('#activities-search')).toBeTruthy();
+    expect(container.querySelector('#activities-filter-types')).toBeTruthy();
+    expect(container.querySelector('#activities-filter-closed')).toBeTruthy();
     expect(queryByRole('dialog')).toBeNull();
     expect(queryByText('Filter')).toBeNull();
   });
@@ -92,7 +95,7 @@ describe('ActivitiesCardsView inline filters', () => {
   it('unchecking Tickets hides the Tickets card only', () => {
     const { container } = render(<Harness />);
     expect(container.querySelector('#tickets-activities-card')).toBeTruthy();
-    fireEvent.click(container.querySelector('#activity-type-ticket')!);
+    toggleType(container, 'ticket');
     expect(container.querySelector('#tickets-activities-card')).toBeNull();
     expect(container.querySelector('#projects-activities-card')).toBeTruthy();
     expect(container.querySelector('#schedule-activities-card')).toBeTruthy();
@@ -100,19 +103,17 @@ describe('ActivitiesCardsView inline filters', () => {
 
   it('shows all four cards when no type is selected', () => {
     const { container } = render(<Harness />);
-    for (const t of ['schedule', 'ticket', 'projectTask', 'workflowTask']) {
-      const box = container.querySelector(`#activity-type-${t}`) as HTMLInputElement | null;
-      if (box?.checked) fireEvent.click(box);
-    }
+    for (const type of ['schedule', 'ticket', 'projectTask', 'workflowTask']) toggleType(container, type);
     for (const id of ['schedule', 'tickets', 'projects', 'workflow-tasks']) {
       expect(container.querySelector(`#${id}-activities-card`)).toBeTruthy();
     }
   });
 
-  it('search and Show closed reach every visible section', () => {
+  it('search and Show closed reach every visible section', async () => {
     const { container } = render(<Harness />);
-    fireEvent.change(container.querySelector('#activities-search-input')!, { target: { value: 'printer' } });
-    fireEvent.click(container.querySelector('#show-closed')!);
+    fireEvent.change(container.querySelector('#activities-search')!, { target: { value: 'printer' } });
+    fireEvent.keyDown(container.querySelector('#activities-search')!, { key: 'Enter' });
+    fireEvent.click(container.querySelector('#activities-filter-closed')!);
     for (const name of ['schedule', 'tickets', 'projects', 'workflowTasks']) {
       expect(mocks.sectionProps[name].filters).toMatchObject({ search: 'printer', isClosed: true });
     }
@@ -120,15 +121,15 @@ describe('ActivitiesCardsView inline filters', () => {
 
   it('Reset restores the default types and open-only', () => {
     const { container } = render(<Harness />);
-    fireEvent.click(container.querySelector('#show-closed')!);
-    fireEvent.click(container.querySelector('#activity-type-ticket')!);
-    fireEvent.click(container.querySelector('#reset-filters-button')!);
+    fireEvent.click(container.querySelector('#activities-filter-closed')!);
+    toggleType(container, 'ticket');
+    fireEvent.click(container.querySelector('#activities-reset')!);
     expect(mocks.sectionProps.tickets.filters).toMatchObject({ types: DEFAULT_TABLE_TYPES, isClosed: false });
   });
 
   it('renders the bar in the focus layout too', () => {
     const { container } = render(<Harness focus />);
-    expect(container.querySelector('#activities-search-input')).toBeTruthy();
+    expect(container.querySelector('#activities-search')).toBeTruthy();
     expect(container.querySelector('#notifications-activities-card')).toBeTruthy();
     expect(mocks.sectionProps.notifications.fullMode).toBe(true);
     // others are collapsed below it
@@ -142,7 +143,7 @@ describe('ActivitiesCardsView inline filters', () => {
     for (const focus of [false, true]) {
       const { container, unmount } = render(<Harness focus={focus} />);
       const header = container.querySelector('#cards-notifications-header')!;
-      const bar = container.querySelector('#activities-search-input')!;
+      const bar = container.querySelector('#activities-search')!;
       const schedule = container.querySelector('#schedule-activities-card');
       expect(before(header, bar)).toBe(true);
       if (schedule) expect(before(bar, schedule)).toBe(true);
@@ -153,9 +154,9 @@ describe('ActivitiesCardsView inline filters', () => {
 
   it('keeps the bar above the remaining sections when Schedule is hidden', () => {
     const { container } = render(<Harness />);
-    fireEvent.click(container.querySelector('#activity-type-schedule')!);
+    toggleType(container, 'schedule');
     expect(container.querySelector('#schedule-activities-card')).toBeNull();
-    const bar = container.querySelector('#activities-search-input')!;
+    const bar = container.querySelector('#activities-search')!;
     const tickets = container.querySelector('#tickets-activities-card')!;
     expect(!!(bar.compareDocumentPosition(tickets) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
   });

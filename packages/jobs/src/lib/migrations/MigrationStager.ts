@@ -127,7 +127,11 @@ export class MigrationStager {
         await trx.raw('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', [`amp-stage:${this.tenant}:${migrationJobId}`]);
 
         await db.table('migration_staged_attachments').where({ migration_job_id: migrationJobId }).delete();
-        for (const sha256 of reader.attachmentDigests()) {
+        // Only the bytes of ordinary attachments are staged. A protected file's bytes stay in the
+        // package: nothing here may make them readable, so they never reach the database.
+        const presentTables = reader.tableNames();
+        const staging = new Set(presentTables.includes('attachments') ? reader.allRows('attachments').map(row => String(row.sha256)) : []);
+        for (const sha256 of reader.attachmentDigests().filter(digest => staging.has(digest))) {
           const content = readFileSync(reader.attachmentPath(sha256)!);
           await db.table('migration_staged_attachments').insert({ tenant: this.tenant, migration_job_id: migrationJobId, sha256, size: content.length, content });
         }
@@ -154,7 +158,6 @@ export class MigrationStager {
             attachmentIndex.set(key, attachment);
           } else directAttachments += 1;
         }
-        const presentTables = reader.tableNames();
         for (const entityType of AMP_ENTITY_TABLES) {
           if (excluded.has(entityType)) continue;
           // A package whose documents all hang off tickets, comments or projects
@@ -273,8 +276,10 @@ export class MigrationStager {
           }
           if (paged && exclusions.length) await flushPage();
         }
+        const protectedFileCount = presentTables.includes('protected_files') ? reader.rowCount('protected_files') : 0;
         await db.table('migration_reports').insert({ ...report, report_type: 'inspection',
-          summary: JSON.stringify({ diagnostics: validation.diagnostics, exclusions, exclusionPages, attachmentExclusionCount }) });
+          summary: JSON.stringify({ diagnostics: validation.diagnostics, exclusions, exclusionPages, attachmentExclusionCount,
+            ...(protectedFileCount ? { protectedFileCount } : {}) }) });
         await db.table('migration_jobs').where({ migration_job_id: migrationJobId }).update({
           state: 'needs_configuration',
           package_id: manifest.package_id,

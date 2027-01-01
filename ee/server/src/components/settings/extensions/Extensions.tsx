@@ -248,7 +248,7 @@ function ExtensionsTable({
     {
       title: t('list.colExtension'),
       dataIndex: 'name',
-      width: '320px',
+      kind: 'name',
       headerClassName: 'sticky left-0 bg-card z-20',
       cellClassName: 'sticky left-0 bg-card z-10',
       render: (_v, extension) => (
@@ -290,7 +290,8 @@ function ExtensionsTable({
     {
       title: t('list.colVersion'),
       dataIndex: ['manifest','version'],
-      width: '40px',
+      keep: 1,
+      kind: 'identifier',
       render: (value) => (
         <span className="text-sm text-foreground">{String(value ?? '—')}</span>
       )
@@ -298,7 +299,8 @@ function ExtensionsTable({
     {
       title: t('list.colAuthor'),
       dataIndex: ['manifest','author'],
-      width: '40px',
+      kind: 'text',
+      keep: 2,
       render: (value) => {
         const label = typeof value === 'string' ? value : (value?.name ?? '—');
         return <span className="text-sm text-foreground">{label}</span>;
@@ -307,6 +309,8 @@ function ExtensionsTable({
     {
       title: t('list.colDomain'),
       dataIndex: 'id',
+      kind: 'text',
+      keep: 3,
       render: (_v, extension) => (
         <div className="flex flex-col gap-label">
           <div className="text-sm text-foreground truncate">
@@ -331,8 +335,11 @@ function ExtensionsTable({
       title: t('list.colActions'),
       id: 'extension_actions',
       dataIndex: 'id',
+      kind: 'actions',
+      keep: 'always',
       sortable: false,
-      width: '380px',
+      // Row buttons cannot end in "…": wide enough for them in every language.
+      minWidth: '380px',
       headerClassName: 'text-right sticky right-0 bg-card z-20',
       cellClassName: 'sticky right-0 bg-card z-10',
       render: (_v, extension) => (

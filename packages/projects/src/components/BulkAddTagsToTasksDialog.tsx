@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
+import { Dialog, DialogContent, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { QuickAddTagPicker } from '@alga-psa/tags/components';
@@ -54,12 +54,12 @@ export default function BulkAddTagsToTasksDialog({
     >
       <DialogContent>
         {failed.length > 0 && (
-          <Alert variant="destructive" className="mb-4">
+          <Alert variant="destructive" className="mb-block">
             <AlertDescription>
               <p className="font-medium">
                 {t('bulk.tags.failedHeading', 'Tags could not be added to the following tasks:')}
               </p>
-              <ul className="mt-2 space-y-1">
+              <ul className="mt-head space-y-fact">
                 {failed.map((error) => (
                   <li key={error.taskId}>
                     <span className="font-medium">{error.label ?? error.taskId}</span>: {error.message}
@@ -69,14 +69,14 @@ export default function BulkAddTagsToTasksDialog({
             </AlertDescription>
           </Alert>
         )}
-        <div className="mb-3 text-sm text-gray-600">
+        <div className="mb-block text-sm text-gray-600">
           {t(
             'bulk.tags.message',
             'Add one or more tags to {{count}} selected task(s). Tags already on a task are skipped.',
             { count: taskCount },
           )}
         </div>
-        <div className="mb-4">
+        <div className="mb-block">
           <QuickAddTagPicker
             id={`${idPrefix}-picker`}
             entityType="project_task"
@@ -86,7 +86,7 @@ export default function BulkAddTagsToTasksDialog({
             disabled={isSubmitting}
           />
         </div>
-        <div className="flex justify-end space-x-2">
+        <DialogFooter>
           <Button id={`${idPrefix}-cancel`} variant="ghost" onClick={onClose} disabled={isSubmitting}>
             {t('common:actions.cancel', 'Cancel')}
           </Button>
@@ -98,7 +98,7 @@ export default function BulkAddTagsToTasksDialog({
                   defaultValue: taskCount === 1 ? 'Add tags to {{count}} task' : 'Add tags to {{count}} tasks',
                 })}
           </Button>
-        </div>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   );

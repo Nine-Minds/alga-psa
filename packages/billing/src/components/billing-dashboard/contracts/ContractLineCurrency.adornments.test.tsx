@@ -15,9 +15,10 @@ const SYMBOLS: Record<string, string> = { USD: '$', CAD: 'CA$', EUR: '€' };
 
 // Override is honoured; no argument yields a distinct tenant-default marker so
 // a regression to symbol()/money(x) is visible.
-vi.mock('@alga-psa/ui/lib', () => ({
+vi.mock('@alga-psa/ui/lib/currency/useCurrencyFormat', () => ({
   useCurrencyFormat: () => ({
-    symbol: (currency?: string) => (currency ? SYMBOLS[currency] : 'TENANT-DEFAULT'),
+    currencyCode: 'XTS',
+    symbol: (currency?: string) => (currency && currency !== 'XTS' ? SYMBOLS[currency] : 'TENANT-DEFAULT'),
     fractionDigits: () => 2,
     money: (minor: number, currency?: string) =>
       `${currency ? SYMBOLS[currency] : 'TENANT-DEFAULT'}${(minor / 100).toFixed(2)}`,
@@ -30,6 +31,7 @@ const stableTranslation = {
     String(options?.defaultValue ?? key).replace(/{{(\w+)}}/g, (_m, k) => String(options?.[k] ?? '')),
 };
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useOptionalI18n: () => undefined,
   useTranslation: () => stableTranslation,
 }));
 
@@ -100,16 +102,12 @@ describe('ContractLinePresetPicker currency', () => {
       presetServices: { p1: [service] },
       presetFixedConfigs: { p1: { base_rate: 12345 } },
       presetServiceCounts: { p1: 1 },
-      getRateInput: () => '',
-      handleRateInputChange: vi.fn(),
-      handleRateInputBlur: vi.fn(),
-      getServiceRateInput: () => '',
-      handleServiceRateChange: vi.fn(),
-      handleServiceRateBlur: vi.fn(),
-      getHourlyInput: () => '',
+      getPresetRate: () => undefined,
+      setPresetRate: vi.fn(),
+      getServiceRate: () => undefined,
+      setServiceRate: vi.fn(),
       getEffectiveHourlyMinutes: () => 15,
-      handleHourlyInputChange: vi.fn(),
-      handleHourlyInputBlur: vi.fn(),
+      setHourlyMinutes: vi.fn(),
     } as any;
   };
 

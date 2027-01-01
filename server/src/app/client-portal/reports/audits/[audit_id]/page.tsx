@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 import { checkClientPortalPermissions } from '@alga-psa/client-portal/actions';
 import { ClientAuditReportDetail, ClientReportsShell } from '@alga-psa/client-portal/components';
 import { getServerTranslation } from '@alga-psa/ui/lib/i18n/serverOnly';
+import BackNav from '@alga-psa/ui/components/BackNav';
 
 interface AuditPageProps {
   params: Promise<{ audit_id: string }>;
@@ -29,6 +30,7 @@ export default async function ClientPortalAuditReportPage({ params }: AuditPageP
   return (
     <ClientReportsShell
       selectedKey="audits"
+      back={<BackNav id="client-audit-report-list-button" href="/client-portal/reports/audits" backTo="siteAudits" />}
       hasWarrantyReportAccess={permissions.hasWarrantyReportAccess}
       hasAuditReportAccess={permissions.hasAuditReportAccess}
       hasServiceSummaryReportAccess={permissions.hasServiceSummaryReportAccess}

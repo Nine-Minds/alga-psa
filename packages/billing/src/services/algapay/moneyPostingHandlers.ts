@@ -59,6 +59,7 @@ import type {
 import type { AlgaPaySyncTx } from './syncStore';
 import { ALGAPAY_PROVIDER } from './types';
 import { correlateAdjustmentRefund, type MatchedRefund, type RefundEvidence } from './adjustmentRefundEvidence';
+import { prepareAdjustmentAccounting, queueAdjustmentAccounting, type AdjustmentAccountingConnections } from '../accountingSync/algapayAccounting';
 import { postConsumedRefundCorrection } from './consumedRefundCorrection';
 import type { AlgaPayCommandHandlerContext } from './syncRegistryCore';
 
@@ -106,6 +107,7 @@ interface TargetInvoiceRow {
 }
 
 interface MoneyExecutionContext {
+  accountingConnections?: AdjustmentAccountingConnections;
   collectionEnabled?: boolean;
   tenant: string;
   connectionId: string;
@@ -1720,7 +1722,7 @@ async function applyReversalCorrection(
     ...(matchedRefund ? {
       settleFullyCredited: matchedRefund.adjustment.mode !== 'repayment',
       postReversalEffects: async (trx, { paymentId, transactionId }) => {
-        await algapayAdjustmentTables(trx, ctx.tenant).effects().insert({
+        const [effect] = await algapayAdjustmentTables(trx, ctx.tenant).effects().insert({
           adjustment_id: matchedRefund.adjustment.adjustment_id,
           leg_id: matchedRefund.attempt.leg_id,
           attempt_id: matchedRefund.attempt.attempt_id,
@@ -1731,8 +1733,23 @@ async function applyReversalCorrection(
           amount_minor: input.amount,
           posted_at: now,
         });
-        if (matchedRefund.adjustment.mode !== 'repayment') {
-          await postConsumedRefundCorrection(trx, ctx.tenant, matchedRefund, input.amount, now);
+        const { adjustment, refundId } = matchedRefund;
+        const posting = {
+          adjustment,
+          effect,
+          reversal: {
+            transactionId: input.transactionId,
+            allocationId: input.allocationId,
+            refundId,
+            occurredAt: ctx.occurredAt,
+          },
+        };
+        if (adjustment.mode === 'repayment') {
+          await queueAdjustmentAccounting(trx, { ...posting, kind: 'algapay_repayment_reversal' }, ctx.accountingConnections);
+        } else {
+          const { effect: correction, noteInvoiceId } =
+            await postConsumedRefundCorrection(trx, ctx.tenant, matchedRefund, input.amount, now);
+          await queueAdjustmentAccounting(trx, { ...posting, kind: 'algapay_cash_correction', correction, noteInvoiceId }, ctx.accountingConnections);
         }
       },
     } : {}),
@@ -2203,7 +2220,7 @@ async function applyRefundEvidence(
       (snapshotReversalId && recordedEvidence.snapshot_reversal_id && recordedEvidence.snapshot_reversal_id !== snapshotReversalId))) {
       return conflict();
     }
-    if (effect || correction || existing?.applied_at) {
+    if (recordedEvidence || match.superseded || effect || correction || existing?.applied_at) {
       const sameIdentity = existing?.applied_at &&
         existing.original_transaction_id === evidence.originalTransactionId &&
         Number(existing.amount_minor) === evidence.amount && existing.currency_code === evidence.currency;
@@ -2215,7 +2232,7 @@ async function applyRefundEvidence(
         Number(allocation.amount_minor) === evidence.amount && allocation.currency_code === evidence.currency &&
         (match.adjustment.mode === 'repayment' ? !correction : correction &&
           correction.attempt_id === effect.attempt_id && Number(correction.amount_minor) === evidence.amount);
-      const sameFailure = !effect && !correction && !allocation && evidence.status === 'failed' &&
+      const sameFailure = (match.superseded || (!effect && !correction)) && !allocation && evidence.status === 'failed' &&
         existing?.transaction_kind === 'refund_failed';
       if (!recordedEvidence || !sameIdentity || (!samePosting && !sameFailure)) return conflict();
       if ((snapshotReversalId && !recordedEvidence.snapshot_reversal_id) || (ctx.eventId && !recordedEvidence.event_id)) {
@@ -2288,6 +2305,7 @@ export async function replayDeferredRefund(
   // Resolve the flag before opening the transaction: replayed evidence can turn out to be external.
   const collectionEnabled = ctx.collectionEnabled ??
     await isAlgaPayFlagEnabled({ tenantId: ctx.tenant }).catch(() => false);
+  const accountingConnections = ctx.store.rootKnex ? await prepareAdjustmentAccounting(ctx.tenant) : undefined;
   await ctx.store.connectionTransaction(ctx.tenant, ctx.connectionId, async tx => {
     if (!tx.knexTx) return;
     const pending = await algapayTables(tx.knexTx, ctx.tenant).transactionIdentities()
@@ -2307,6 +2325,7 @@ export async function replayDeferredRefund(
         clock: ctx.clock,
         externalReferenceResolver: ctx.externalReferenceResolver,
         onAfterCommit: callback => { callbacks.push(callback); },
+        accountingConnections,
         eventId: deferred.eventId,
         occurredAt: new Date(deferred.occurredAt),
       }, deferred.evidence);
@@ -2926,6 +2945,7 @@ function buildEventExecutionContext(ctx: AlgaPayEventHandlerContext): MoneyExecu
     trx: ctx.tx.knexTx,
     rootKnex: ctx.rootKnex,
     collectionEnabled: ctx.collectionEnabled,
+    accountingConnections: ctx.accountingConnections,
     clock: ctx.clock,
     externalReferenceResolver: ctx.externalReferenceResolver,
     onAfterCommit: ctx.onAfterCommit ?? (() => undefined),
@@ -3097,6 +3117,7 @@ export async function reconcileMoneyFromSnapshot(
     trx: ctx.tx.knexTx,
     rootKnex: ctx.rootKnex,
     collectionEnabled: ctx.collectionEnabled,
+    accountingConnections: ctx.accountingConnections,
     clock: ctx.clock,
     externalReferenceResolver: ctx.externalReferenceResolver,
     onAfterCommit: ctx.onAfterCommit ?? (() => undefined),

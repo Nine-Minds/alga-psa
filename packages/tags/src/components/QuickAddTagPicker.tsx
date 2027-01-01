@@ -3,7 +3,8 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Plus, X } from 'lucide-react';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
+import { X } from 'lucide-react';
 import type { TaggedEntityType, ITag, PendingTag } from '@alga-psa/types';
 import { generateEntityColor } from '@alga-psa/ui/lib/colorUtils';
 import { getAllTags, isTagActionError } from '../actions';
@@ -185,7 +186,7 @@ export const QuickAddTagPicker: React.FC<QuickAddTagPickerProps> = ({
       )}
 
       {/* Display pending tags */}
-      <div className="flex flex-wrap gap-2 items-center">
+      <div className="flex flex-wrap gap-toolbar items-center">
         {pendingTags.map((tag, index) => {
           const colors = tag.background_color && tag.text_color
             ? { background: tag.background_color, text: tag.text_color }
@@ -217,17 +218,16 @@ export const QuickAddTagPicker: React.FC<QuickAddTagPickerProps> = ({
 
         {/* Add tag button / input */}
         {!isEditing ? (
-          <Button
+          <CreateButton
             id={`${id}-add-button`}
-            type="button"
+            collapse="always"
             onClick={() => !disabled && setIsEditing(true)}
             className="text-gray-500 hover:text-gray-700"
             variant="icon"
             size="icon"
             disabled={disabled}
-          >
-            <Plus size={16} />
-          </Button>
+            label={t('tags.actions.addTag', { defaultValue: 'Add tag' })}
+          />
         ) : (
           <div className="inline-flex flex-col">
             <div className="flex shadow-sm rounded-md bg-white border border-gray-200">

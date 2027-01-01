@@ -64,8 +64,8 @@ describe('a tenant transfer accounts for every tenant table', () => {
   });
 
   it('gives each area that stays behind for good a reason of its own', () => {
-    expect(Object.keys(STAY_BEHIND_REASONS).sort()).toEqual(['email_senders', 'extensions', 'monitoring_alerts', 'report_runs', 'webhooks']);
+    expect(Object.keys(STAY_BEHIND_REASONS).sort()).toEqual(['email_senders', 'extensions', 'monitoring_alerts', 'report_runs', 'tax_provider_records', 'webhooks']);
     expect(Object.keys(STAY_BEHIND_REASONS).filter(area => !Object.hasOwn(ACCEPTABLE_AREAS, area))).toEqual([]);
-    expect(new Set(Object.values(STAY_BEHIND_REASONS)).size).toBe(5);
+    expect(new Set(Object.values(STAY_BEHIND_REASONS)).size).toBe(6);
   });
 });

@@ -7,6 +7,7 @@ import DockerExtensionIframe from './DockerExtensionIframe';
 import { getInstallInfo } from '@ee/lib/actions/extensionDomainActions';
 import { buildExtUiSrc } from './lib/extensions/assets/url.shared';
 import { getServerTranslation } from '@alga-psa/ui/lib/i18n/serverOnly';
+import { CodeBlock } from '@alga-psa/ui/components/Code';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -45,12 +46,12 @@ export default async function Page({ params }: { params: PageParams | Promise<Pa
   }
 
   if (error) {
-    return <div className="p-6 text-red-600">{error}</div>;
+    return <div className="px-page-edge pt-page-top pb-page-edge text-red-600">{error}</div>;
   }
 
   if (!info) {
     return (
-      <div className="p-6 space-y-2">
+      <div className="space-y-block px-page-edge pt-page-top pb-page-edge">
         <div className="text-gray-800 font-medium">
           {t('runtime.notFoundTitle', { defaultValue: 'Extension not found.' })}
         </div>
@@ -65,7 +66,7 @@ export default async function Page({ params }: { params: PageParams | Promise<Pa
   if (runnerBackend === 'docker') {
     if (!info.content_hash) {
       return (
-        <div className="p-6 space-y-2">
+        <div className="space-y-block px-page-edge pt-page-top pb-page-edge">
           <div className="text-gray-800 font-medium">
             {t('runtime.bundleUnavailableTitle', { defaultValue: 'Extension bundle not available.' })}
           </div>
@@ -93,7 +94,7 @@ export default async function Page({ params }: { params: PageParams | Promise<Pa
     console.log('[extensions] iframeSrc', { iframeSrc, uiHostMode, runnerBackend });
 
     const debugBanner = (
-      <pre className="text-xs text-gray-500 p-2 bg-gray-50 border border-gray-200 rounded">
+      <CodeBlock>
         docker-mode
         {' '}
         {JSON.stringify(
@@ -106,7 +107,7 @@ export default async function Page({ params }: { params: PageParams | Promise<Pa
           null,
           2,
         )}
-      </pre>
+      </CodeBlock>
     );
 
     return (
@@ -120,7 +121,7 @@ export default async function Page({ params }: { params: PageParams | Promise<Pa
   // Knative backend mode: Use custom domain approach
   if (!info.runner_domain) {
     return (
-      <div className="p-6 space-y-2">
+      <div className="space-y-block px-page-edge pt-page-top pb-page-edge">
         <div className="text-gray-800 font-medium">
           {t('runtime.runtimeDomainUnavailableTitle', {
             defaultValue: 'Extension runtime domain not available.',

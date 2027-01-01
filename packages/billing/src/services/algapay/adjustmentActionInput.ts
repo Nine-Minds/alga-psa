@@ -40,6 +40,11 @@ const reference = OpaqueReferenceSchema
   .refine(value => !/[\p{Cc}\p{Cf}\s]/u.test(value) && excludesPaymentDetails(value));
 const privateOrClientText = z.string().trim().min(1).max(maxTextLength).refine(excludesPaymentDetails);
 
+export const adjustmentDetailInput = z.object({ adjustmentId: uuid }).strict();
+export const adjustmentRetryInput = adjustmentDetailInput.extend({ legId: uuid, failedAttemptId: uuid }).strict();
+export const adjustmentConvertInput = adjustmentRetryInput;
+export type AdjustmentRetryInput = z.infer<typeof adjustmentRetryInput>;
+
 export const adjustmentInvoiceInput = z.object({ invoiceId: uuid }).strict();
 export const adjustmentCollectionsInput = adjustmentInvoiceInput.extend({ transactionReference: reference }).strict();
 

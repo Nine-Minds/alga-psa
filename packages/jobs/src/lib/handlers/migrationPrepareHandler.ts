@@ -73,6 +73,7 @@ import {
 import { mspManagerImportNamespace, validateMspManagerFiles } from '../migrations/mspManagerUpload';
 import { validateHaloPsaFiles } from '../migrations/haloPsaUpload';
 import { validateSnipeItFiles } from '../migrations/snipeItUpload';
+import { spreadsheetFailureFindings } from '../migrations/migrationUploadErrors';
 import { packageDigest } from '../migrations/packageFile';
 import { assertWorkspacePackageBinding } from '../migrations/workspaceProvenance';
 import { PREPARE_CLAIM_STALE_MS, PREPARE_HEARTBEAT_MS } from '../migrations/preparationClaim';
@@ -315,11 +316,16 @@ async function runPreparation(tenantId: string, userId: string, migrationJobId: 
         });
         return;
       }
-      await fail(knex, tenantId, migrationJobId, code, error, diagnosticsOf(error));
+      const message = error instanceof Error ? error.message : String(error);
       logger.error('[migration_prepare] failed', {
-        tenant: tenantId, migrationJobId, failureCode: code,
-        error: error instanceof Error ? error.message : String(error),
+        tenant: tenantId, migrationJobId, failureCode: code, error: message,
       });
+      const diagnostics = diagnosticsOf(error);
+      // Generic spreadsheet failures are rendered from their code and safe row findings.
+      const spreadsheet = job.source_type === 'generic';
+      const summary = error instanceof Error ? message.slice(0, 2000) : message;
+      await fail(knex, tenantId, migrationJobId, code, spreadsheet ? null : summary,
+        spreadsheet ? spreadsheetFailureFindings(code, diagnostics) : diagnostics);
       // Only a failure another attempt could survive is reported to the runner;
       // a refused package would otherwise be converted twice more for nothing.
       if (RETRYABLE_FAILURES.has(code)) throw error;
@@ -409,6 +415,9 @@ async function prepare(
   if (!validation.valid) {
     return { ...converted, packagePath: outputPath, packageFileId: job.source_file_id ?? '', packageFileName: job.source_file_name, packageSha256: '' };
   }
+  if (sourceType === 'generic' && !hasImportableRecords(validation)) {
+    await writeConversionNotes(knex, tenant, job.migration_job_id, converted);
+  }
   requireImportableRecords(validation, 'The converted package');
 
   const { size } = await stat(outputPath);
@@ -440,10 +449,13 @@ async function prepare(
  * job — the row counts come from the thread's validation, so the host never
  * opens the package to find out.
  */
+function hasImportableRecords(validation: ConversionValidation): boolean {
+  return AMP_ENTITY_TABLES.some((entity) => (validation.rowCounts[entity] ?? 0) > 0);
+}
+
 function requireImportableRecords(validation: ConversionValidation, subject: string): void {
-  if (AMP_ENTITY_TABLES.some((entity) => (validation.rowCounts[entity] ?? 0) > 0)) return;
-  throw new ConversionWorkerError('no_importable_records',
-    `${subject} carries no record any entity could import`);
+  if (hasImportableRecords(validation)) return;
+  throw new ConversionWorkerError('no_importable_records', `${subject} carries no record any entity could import`);
 }
 
 /** What the thread is asked to do, and with which source files on disk. */
@@ -616,7 +628,7 @@ async function fail(
   tenant: string,
   migrationJobId: string,
   code: MigrationFailureCode,
-  error: unknown,
+  message: string | null,
   diagnostics: ConversionValidation['diagnostics'],
 ): Promise<void> {
   const bounded = diagnostics.slice(0, MAX_PERSISTED_FAILURE_DIAGNOSTICS);
@@ -624,7 +636,7 @@ async function fail(
     state: 'failed',
     failure_code: code,
     failure_diagnostics: bounded.length > 0 ? JSON.stringify(bounded) : null,
-    error: error instanceof Error ? error.message.slice(0, 2000) : String(error).slice(0, 2000),
+    error: message,
     completed_at: knex.fn.now(),
     updated_at: knex.fn.now(),
   }).catch((updateError) => {

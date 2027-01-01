@@ -119,7 +119,7 @@ import {
 import { resolveBundleNarrowingRulesForEvaluation } from '@alga-psa/authorization/bundles/service';
 import { resolveAuthorizationSubject } from '@alga-psa/authorization/subject';
 import { projectReadableRecord } from '@alga-psa/authorization/recordProjection';
-import { createAssetReadContext, isAssetReadAllowed, type AssetAuthUser } from '@alga-psa/authorization/assetReadAuthorization';
+import { assertTicketAssetLinksAllowed } from '../lib/ticketAssetLinkAuthorization';
 import { publishTicketTransitionsAfterCommit } from '@alga-psa/shared/lib/tickets/ticketLifecycleEvents';
 import {
   buildTicketAssignedPayload,
@@ -450,14 +450,15 @@ async function publishResponseStateChangedEvent(
 }
 /**
  * Links assets to a freshly created ticket, one `asset_associations` row each, inside the caller's
- * transaction. Ids are deduplicated; every asset must exist in the tenant (and, when `clientId` is
- * given, belong to that client), otherwise this throws and the caller's create rolls back.
+ * transaction. Ids are deduplicated; every asset must exist in the tenant and belong to `clientId`,
+ * otherwise this throws and the caller's create rolls back. Callers authorize first with
+ * assertTicketAssetLinksAllowed; this check is defense in depth.
  * LEVERAGE: pattern ticket-asset-association-insert — assetActions.createAssetAssociation inserts the same row for an existing ticket
  */
 async function linkAssetsToNewTicket(
   trx: Knex.Transaction,
   tenant: string,
-  params: { ticketId: string; assetIds: string[]; userId: string; clientId?: string }
+  params: { ticketId: string; assetIds: string[]; userId: string; clientId: string }
 ): Promise<void> {
   const assetIds = Array.from(new Set(params.assetIds.filter(Boolean)));
   if (assetIds.length === 0) return;
@@ -471,7 +472,7 @@ async function linkAssetsToNewTicket(
     if (!row) {
       throw new Error(`Invalid asset: ${assetId} was not found`);
     }
-    if (params.clientId && row.client_id !== params.clientId) {
+    if (row.client_id !== params.clientId) {
       throw new Error(`Invalid asset: ${assetId} does not belong to the selected client`);
     }
   }
@@ -524,33 +525,16 @@ export const createTicketFromAsset = withAuth(async (user, { tenant }, data: Cre
               entered_by: user.user_id,
             });
 
-            // The asset the ticket is created from must be one the creator may read: for a seat technician that is
-            // their own client's, and anything else answers as missing. Without a restricting rule this allows.
-            const sourceAsset = await tenantScopedTable(trx, 'assets', tenant)
-              .where({ asset_id: data.asset_id })
-              .first('asset_id', 'client_id');
-            if (!sourceAsset || !await isAssetReadAllowed(
-              trx, tenant, await createAssetReadContext(trx, tenant, user as AssetAuthUser), sourceAsset,
-            )) {
-              throw new Error(`Invalid asset: ${data.asset_id} was not found`);
-            }
-
             // Use shared TicketModel for asset ticket creation
             const ticketResult = await TicketModel.createTicketFromAsset(
-                data,
+                // A client's own user is not told about the default group, so it does not apply to them.
+                { ...data, contact_group_id: isClientUserType(user.user_type) ? null : undefined },
                 user.user_id,
                 tenant,
                 trx,
                 eventPublisher,
                 analyticsTracker
             );
-
-            // Server-specific: Create the asset association
-            await linkAssetsToNewTicket(trx, tenant, {
-              ticketId: ticketResult.ticket_id,
-              assetIds: [data.asset_id],
-              userId: user.user_id,
-            });
 
             // Server-specific: Get full ticket data for return
             const fullTicket = await tenantScopedTable(trx, 'tickets', tenant)
@@ -560,6 +544,22 @@ export const createTicketFromAsset = withAuth(async (user, { tenant }, data: Cre
             if (!fullTicket) {
                 throw new Error('Created ticket could not be reloaded after insert.');
             }
+
+            // The source asset must be one the creator may read (a seat technician: their own client's; anything
+            // else answers as missing) and belong to the persisted ticket's client. Same record-level read rule as
+            // assetActions.linkAssetToTicket; no new coarse asset permission is required here.
+            await assertTicketAssetLinksAllowed(trx, tenant, user, {
+              ticketClientId: fullTicket.client_id,
+              assetIds: [data.asset_id],
+            });
+
+            // Server-specific: Create the asset association
+            await linkAssetsToNewTicket(trx, tenant, {
+              ticketId: ticketResult.ticket_id,
+              assetIds: [data.asset_id],
+              userId: user.user_id,
+              clientId: fullTicket.client_id,
+            });
 
             // TICKET_SLA_STAGE_ENTERED belongs to the moment the SLA starts: the ticket has no
             // policy and no due time yet here, and the TICKET_CREATED subscriber publishes it
@@ -601,27 +601,31 @@ export const addTicket = withAuth(async (user, { tenant }, data: FormData): Prom
       const description = data.get('description');
       const location_id = data.get('location_id');
       const billing_profile_id = data.get('billing_profile_id');
+      const contact_group_id = data.get('contact_group_id');
       const asset_id = data.get('asset_id');
       const due_date = data.get('due_date');
 
       // Optional create extras (linked assets, watchers). Parsed and validated before anything is
       // written; both are optional so callers that send none behave as before.
       const extras = parseTicketCreateExtras(data);
-      const hasCreateExtras = extras.assetIds.length > 0 || extras.watcherIds.length > 0 || extras.additionalAgentIds.length > 0;
-      if (hasCreateExtras) {
-        if (user.user_type !== 'internal') {
-          throw new Error('Permission denied: operation not available in client portal');
-        }
-        if (extras.assetIds.length > 0 && !await hasPermission(user, 'asset', 'update', trx)) {
-          throw new Error('Permission denied: Cannot link assets to tickets');
-        }
-      }
       // The asset the dialog was opened from leads the picked ones, so it is
-      // also the one whose billing profile the ticket inherits below.
+      // also the one whose billing profile the ticket inherits below. Normalized before any gating so the
+      // legacy singular `asset_id` is subject to the same checks as the list.
       const linkedAssetIds = dedupeTicketAssetIds([
         typeof asset_id === 'string' ? asset_id : '',
         ...extras.assetIds,
       ]);
+      const hasCreateExtras = linkedAssetIds.length > 0 || extras.watcherIds.length > 0 || extras.additionalAgentIds.length > 0;
+      if (hasCreateExtras) {
+        if (user.user_type !== 'internal') {
+          throw new Error('Permission denied: operation not available in client portal');
+        }
+        // `asset:update` is required only where a list of assets is supplied; the single `asset_id` ("opened
+        // from an asset") needs the record-level read and same-client checks below, as createTicketFromAsset does.
+        if (extras.assetIds.length > 0 && !await hasPermission(user, 'asset', 'update', trx)) {
+          throw new Error('Permission denied: Cannot link assets to tickets');
+        }
+      }
 
       // Duplicate-ticket fields. The client only names the source; the hidden
       // carry-over (custom fields, checklist) is copied below from the source
@@ -673,7 +677,14 @@ export const addTicket = withAuth(async (user, { tenant }, data: FormData): Prom
           ? undefined
           : (billing_profile_id as string),
         contact_id: contact_name_id === '' ? undefined : (contact_name_id as string), // Note: maps to contact_name_id
-        contact_group_id: (data.get('contact_group_id') as string | null) || null,
+        // The same three states as the location: absent takes the client's default group, 'none' is
+        // the operator choosing none. A client's own user is not told about the default, so for them
+        // absent means none.
+        contact_group_id: contact_group_id === null || contact_group_id === ''
+          ? (isClientUserType(user.user_type) ? null : undefined)
+          : contact_group_id === 'none'
+            ? null
+            : (contact_group_id as string),
         status_id: data.get('status_id') as string,
         // Missing means omitted (board defaults may apply); an empty submitted
         // value means the caller explicitly cleared assignment.
@@ -828,17 +839,6 @@ export const addTicket = withAuth(async (user, { tenant }, data: FormData): Prom
 
       // Asset associations, in the same transaction as the insert: the single `asset_id` ("opened from
       // an asset") merged with the optional `asset_ids` list. Any failure rolls the whole create back.
-      if (linkedAssetIds.length > 0) {
-        await linkAssetsToNewTicket(trx, tenant, {
-          ticketId: ticketResult.ticket_id,
-          assetIds: linkedAssetIds,
-          userId: user.user_id,
-          // The picker is client-scoped, so a supplied list must match the ticket's client. The legacy
-          // single `asset_id` on its own keeps its old behaviour (existence only).
-          clientId: extras.assetIds.length > 0 ? createTicketInput.client_id : undefined,
-        });
-      }
-
       // Server-specific: Get full ticket data for return
       const fullTicket = await tenantScopedTable(trx, 'tickets', tenant)
         .where({ ticket_id: ticketResult.ticket_id })
@@ -846,6 +846,20 @@ export const addTicket = withAuth(async (user, { tenant }, data: FormData): Prom
 
       if (!fullTicket) {
         throw new Error('Created ticket could not be reloaded after insert.');
+      }
+
+      // Authorize against the persisted client (not the raw form value), then link.
+      if (linkedAssetIds.length > 0) {
+        await assertTicketAssetLinksAllowed(trx, tenant, user, {
+          ticketClientId: fullTicket.client_id,
+          assetIds: linkedAssetIds,
+        });
+        await linkAssetsToNewTicket(trx, tenant, {
+          ticketId: ticketResult.ticket_id,
+          assetIds: linkedAssetIds,
+          userId: user.user_id,
+          clientId: fullTicket.client_id,
+        });
       }
 
       // Shared creation may apply a board user or team lead. Publish the final
@@ -1283,7 +1297,8 @@ export const duplicateTicketBatch = withAuth(async (
               title: copy.title,
               client_id: source.client_id as string,
               contact_id: copy.contactId ?? undefined,
-              contact_group_id: source.contact_group_id ?? undefined,
+              // A copy has the source's group, or none like the source.
+              contact_group_id: source.contact_group_id ?? null,
               board_id: source.board_id ?? undefined,
               location_id: source.location_id ?? undefined,
               category_id: source.category_id ?? undefined,
@@ -2493,7 +2508,7 @@ async function performTicketDelete(
   ticketId: string,
   tenant: string,
   user: IUserWithRoles
-): Promise<void> {
+): Promise<(knex: Knex) => Promise<void>> {
   await authorizeTicketRecordAccessConcealed({ trx, tenant, user, ticketId, action: 'delete' });
 
   // Serialize child cleanup with creation of conversations that lock this ticket.
@@ -2510,7 +2525,7 @@ async function performTicketDelete(
 
   // Clean up every child row that references the ticket (shared with the REST
   // API delete path in TicketService) before deleting the ticket itself.
-  await deleteTicketChildRecords(trx, ticketId, tenant, ticket);
+  const removeStoredFiles = await deleteTicketChildRecords(trx, ticketId, tenant, ticket);
 
   await tenantScopedTable(trx, 'tickets', tenant)
     .where({ ticket_id: ticketId })
@@ -2531,6 +2546,8 @@ async function performTicketDelete(
     age_in_days: ticket.entered_at ?
       Math.round((Date.now() - new Date(ticket.entered_at).getTime()) / 1000 / 60 / 60 / 24) : 0,
   }, user.user_id);
+
+  return removeStoredFiles;
 }
 
 export const deleteTicket = withAuth(async (
@@ -2541,11 +2558,13 @@ export const deleteTicket = withAuth(async (
   try {
     const { knex } = await createTenantKnex();
     await authorizeTicketRecordAccessConcealed({ trx: knex, tenant, user, ticketId, action: 'delete' });
+    let removeStoredFiles: ((knex: Knex) => Promise<void>) | undefined;
     const result = await deleteEntityWithValidation('ticket', ticketId, knex, tenant, async (trx, tenantId) => {
-      await performTicketDelete(trx, ticketId, tenantId, user);
+      removeStoredFiles = await performTicketDelete(trx, ticketId, tenantId, user);
     });
 
     if (result.deleted) {
+      await removeStoredFiles?.(knex);
       try {
         const cancelSla = getSlaCancellationHook();
         if (cancelSla) {
@@ -2599,11 +2618,13 @@ export const deleteTickets = withAuth(async (user, { tenant }, ticketIds: string
         ticketId,
         action: 'delete',
       });
+      let removeStoredFiles: ((knex: Knex) => Promise<void>) | undefined;
       const result = await deleteEntityWithValidation('ticket', ticketId, ticketKnex, tenant, async (trx, tenantId) => {
-        await performTicketDelete(trx, ticketId, tenantId, user);
+        removeStoredFiles = await performTicketDelete(trx, ticketId, tenantId, user);
       });
 
       if (result.deleted) {
+        await removeStoredFiles?.(ticketKnex);
         try {
           const cancelSla = getSlaCancellationHook();
           if (cancelSla) {

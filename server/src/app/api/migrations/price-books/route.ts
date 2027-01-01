@@ -153,7 +153,7 @@ export async function POST(request: Request) {
       // The job currency (the upload form's picker) outranks the tenant default for blank currency cells.
       const defaultCurrency = (jobCurrency || (await resolveConfiguredTenantCurrency(knex, user.tenant))) ?? undefined;
       const rawSourceDigest = sourceDigest.digest('hex');
-      const sheet = await streamSpreadsheet(inputPath, format);
+      const sheet = await streamSpreadsheet(inputPath, format, 'named-feed');
       const identityFormat = {
         chosenFormat: format,
         readAs: sheet.format,

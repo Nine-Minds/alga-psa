@@ -268,7 +268,6 @@
 }
 
 .message-content code {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
   font-size: 0.8125rem;
   padding: 0.125rem 0.375rem;
   border-radius: 0.25rem;
@@ -476,7 +475,6 @@
 }
 
 .function-card__endpoint {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
   font-size: 0.82rem;
 }
 
@@ -607,7 +605,7 @@
   overflow-wrap: anywhere;
 }
 
-.function-card__detail-row pre {
+.function-card__detail-block {
   max-height: 13rem;
   overflow: auto;
   margin: 0;
