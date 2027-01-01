@@ -220,8 +220,8 @@ describe.each(['personal default', 'direct link'])('Projects saved view via %s',
     { label: 'confirmed deleted client', obsolete: true, clientId: 'deleted', rows: ['Late client', 'Other client'] },
     { label: 'client beyond page one', obsolete: false, clientId: 'directory-204', rows: ['Late client'] },
     { label: 'failed lookup', obsolete: undefined, clientId: 'directory-204', rows: ['Late client'] },
-    { label: 'returned lookup error', obsolete: { error: 'Lookup unavailable' }, clientId: 'directory-204', rows: ['Late client'] },
-    { label: 'returned authorization refusal', obsolete: { actionError: 'Access unavailable' }, clientId: 'directory-204', rows: ['Late client'] },
+    { label: 'returned lookup error', obsolete: { actionError: 'Lookup unavailable' }, clientId: 'directory-204', rows: ['Late client'] },
+    { label: 'returned authorization refusal', obsolete: { permissionError: 'Access unavailable' }, clientId: 'directory-204', rows: ['Late client'] },
   ])('applies the correct filters and rows for $label', async ({ obsolete, clientId, rows }) => {
     const view = {
       view_id: 'saved-view', list_key: 'projects', name: 'Saved view',
