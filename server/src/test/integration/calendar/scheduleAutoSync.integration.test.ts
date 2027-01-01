@@ -324,16 +324,16 @@ describe('Schedule entry creation triggers calendar sync', () => {
     const entryId = createResult.entry!.entry_id;
 
     shared.syncCalls.length = 0;
-    shared.deleteCalls.length = 0;
+    shared.removeCopyCalls.length = 0;
 
     const deleteResult = await deleteScheduleEntry(entryId);
     expect(deleteResult.success).toBe(true);
 
     await vi.waitFor(() => {
-      expect(shared.deleteCalls.length).toBeGreaterThan(0);
+      expect(shared.removeCopyCalls.length).toBeGreaterThan(0);
     });
 
-    expect(shared.deleteCalls[0]).toMatchObject({
+    expect(shared.removeCopyCalls[0]).toMatchObject({
       entryId,
       providerId,
     });

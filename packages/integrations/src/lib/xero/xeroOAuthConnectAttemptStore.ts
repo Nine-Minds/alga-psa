@@ -25,6 +25,9 @@ import { getRedisConfig } from '@alga-psa/event-bus';
 
 const STATE_NAMESPACE = 'xero:connect_attempt';
 const DEFAULT_TTL_SECONDS = 10 * 60;
+const REDIS_CONNECT_TIMEOUT_MS = 1500;
+const REDIS_RECONNECT_RETRY_DELAY_MS = 100;
+const REDIS_CONNECT_DEADLINE_MS = 3500;
 
 export const XERO_CONNECT_ATTEMPT_TTL_SECONDS = DEFAULT_TTL_SECONDS;
 export const XERO_CONNECT_ATTEMPT_PROVIDER = 'xero' as const;
@@ -45,9 +48,37 @@ export interface XeroConnectAttempt {
 let redisClientPromise: Promise<RedisClientType | null> | null = null;
 const memoryStore = new Map<string, { attempt: XeroConnectAttempt; expiresAt: number }>();
 
+async function connectWithDeadline(client: RedisClientType): Promise<void> {
+  let timeoutId: ReturnType<typeof setTimeout> | undefined;
+  const connectPromise = client.connect();
+  // Prevent an unhandled rejection if the deadline fires before connect() settles.
+  void connectPromise.catch(() => {});
+
+  const deadlinePromise = new Promise<never>((_, reject) => {
+    timeoutId = setTimeout(() => {
+      reject(new Error(`Redis connect timed out after ${REDIS_CONNECT_DEADLINE_MS}ms`));
+    }, REDIS_CONNECT_DEADLINE_MS);
+    timeoutId.unref?.();
+  });
+
+  try {
+    await Promise.race([connectPromise, deadlinePromise]);
+  } catch (error) {
+    if (typeof (client as { disconnect?: unknown }).disconnect === 'function') {
+      await client.disconnect().catch(() => {});
+    }
+    throw error;
+  } finally {
+    if (timeoutId !== undefined) {
+      clearTimeout(timeoutId);
+    }
+  }
+}
+
 async function getRedisClient(): Promise<RedisClientType | null> {
   if (!redisClientPromise) {
-    redisClientPromise = (async () => {
+    let pending: Promise<RedisClientType | null> | undefined;
+    pending = (async () => {
       try {
         const config = getRedisConfig();
         const secretProvider = await getSecretProviderInstance();
@@ -55,17 +86,36 @@ async function getRedisClient(): Promise<RedisClientType | null> {
           (await secretProvider.getAppSecret('redis_password')) ||
           process.env.REDIS_PASSWORD ||
           undefined;
-        const client = createClient({ url: config.url, password });
+        const client = createClient({
+          url: config.url,
+          password,
+          socket: {
+            connectTimeout: REDIS_CONNECT_TIMEOUT_MS,
+            // Bound initial retries so slow DNS/Redis falls back to memoryStore instead
+            // of hanging OAuth connect requests until HTTP or browser timeouts fire.
+            reconnectStrategy: (retries) =>
+              retries >= 1 ? false : REDIS_RECONNECT_RETRY_DELAY_MS,
+          },
+        });
         client.on('error', (error) => {
           logger.error('[XeroConnectAttemptStore] Redis client error', error);
         });
-        await client.connect();
+        client.on('end', () => {
+          if (pending && redisClientPromise === pending) {
+            redisClientPromise = null;
+          }
+        });
+        await connectWithDeadline(client as RedisClientType);
         return client as RedisClientType;
       } catch (error) {
         logger.error('[XeroConnectAttemptStore] Failed to create Redis client', error);
+        if (pending && redisClientPromise === pending) {
+          redisClientPromise = null;
+        }
         return null;
       }
     })();
+    redisClientPromise = pending;
   }
 
   return redisClientPromise;

@@ -32,6 +32,24 @@ export type ClientBillingColumn = (typeof CLIENT_BILLING_COLUMNS)[number];
  */
 export const CLIENT_BILLING_PERMISSION = { resource: 'billing', action: 'read' } as const;
 
+/**
+ * The permission that lets a subject write a client's billing columns. Kept separate from
+ * `billing:read` so a caller may be allowed to change billing settings without being allowed to see
+ * them (and vice versa).
+ */
+export const CLIENT_BILLING_WRITE_PERMISSION = { resource: 'billing', action: 'update' } as const;
+
+/**
+ * The billing columns present in a write payload: every `CLIENT_BILLING_COLUMNS` key whose value is
+ * not `undefined`. An explicit `null` counts as present because clearing a stored value is a write.
+ *
+ * Pure: it reads `data` and returns a new list. Callers intersecting this with a table's persisted
+ * columns must do that themselves; `credit_balance` is derived, so it is never writable.
+ */
+export function billingColumnsPresent(data: Record<string, unknown>): ClientBillingColumn[] {
+  return CLIENT_BILLING_COLUMNS.filter((column) => data[column] !== undefined);
+}
+
 /** The subject may see a client's billing columns when it holds `billing:read` in its own scope. */
 export async function canReadClientBilling(
   user: IUser,

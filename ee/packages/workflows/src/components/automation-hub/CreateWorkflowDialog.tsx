@@ -86,7 +86,7 @@ export default function CreateWorkflowDialog({
   };
 
   const footer = (
-    <div className="flex justify-end space-x-2">
+    <div className="flex justify-end space-x-toolbar">
       <Button
         id="cancel-create-workflow"
         variant="outline"
@@ -98,7 +98,7 @@ export default function CreateWorkflowDialog({
         id="confirm-create-workflow"
         onClick={handleCreate}
       >
-        {t('automation.createWorkflow.actions.create', { defaultValue: 'Create Workflow' })}
+        {t('automation.createWorkflow.actions.create', { defaultValue: 'Create workflow' })}
       </Button>
     </div>
   );
@@ -108,31 +108,31 @@ export default function CreateWorkflowDialog({
       id="create-workflow-dialog"
       isOpen={isOpen}
       onClose={handleClose}
-      title={t('automation.createWorkflow.dialogTitle', { defaultValue: 'Create New Workflow' })}
+      title={t('automation.createWorkflow.dialogTitle', { defaultValue: 'Create new workflow' })}
       className="max-w-lg"
       draggable={false}
       footer={footer}
     >
-      <div className="space-y-6">
+      <div className="space-y-field">
         {/* Workflow Name */}
         <div>
           <Input
             id="new-workflow-name"
-            label={t('automation.createWorkflow.fields.name', { defaultValue: 'Workflow Name' })}
+            label={t('automation.createWorkflow.fields.name', { defaultValue: 'Workflow name' })}
             value={workflowName}
             onChange={handleNameChange}
-            placeholder={t('automation.createWorkflow.fields.namePlaceholder', { defaultValue: 'e.g., Send Welcome Email' })}
+            placeholder={t('automation.createWorkflow.fields.namePlaceholder', { defaultValue: 'e.g., Send welcome email' })}
             autoFocus
           />
           {nameError && (
-            <p className="mt-1 text-sm text-destructive">{nameError}</p>
+            <p className="mt-help text-sm text-destructive">{nameError}</p>
           )}
         </div>
 
         {/* Trigger Type Selection */}
         <div>
-          <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-3">
-            {t('automation.createWorkflow.fields.triggerType', { defaultValue: 'Trigger Type' })}
+          <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-label">
+            {t('automation.createWorkflow.fields.triggerType', { defaultValue: 'Trigger type' })}
           </label>
           <div className="space-y-2">
             {TRIGGER_OPTIONS.map((option) => (
@@ -142,14 +142,14 @@ export default function CreateWorkflowDialog({
                 type="button"
                 onClick={() => setSelectedType(option.type)}
                 className={`
-                  w-full p-4 rounded-lg border-2 text-left transition-all
+                  w-full p-tile rounded-lg border-2 text-left transition-all
                   ${selectedType === option.type
                     ? 'border-[rgb(var(--color-primary-500))] bg-[rgb(var(--color-primary-50))]'
                     : 'border-[rgb(var(--color-border-200))] hover:border-[rgb(var(--color-border-300))] bg-white'
                   }
                 `}
               >
-                <div className="flex items-start gap-3">
+                <div className="flex items-start gap-block">
                   <div className={`
                     flex-shrink-0 p-2 rounded-lg
                     ${selectedType === option.type
@@ -160,7 +160,7 @@ export default function CreateWorkflowDialog({
                     {option.icon}
                   </div>
                   <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-toolbar">
                       <span className={`font-medium ${
                         selectedType === option.type
                           ? 'text-[rgb(var(--color-primary-700))]'
@@ -172,7 +172,7 @@ export default function CreateWorkflowDialog({
                         <Check className="w-4 h-4 text-[rgb(var(--color-primary-600))]" />
                       )}
                     </div>
-                    <p className="mt-1 text-sm text-[rgb(var(--color-text-500))]">
+                    <p className="mt-fact text-sm text-[rgb(var(--color-text-500))]">
                       {option.description}
                     </p>
                   </div>

@@ -19,7 +19,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Input } from '@alga-psa/ui/components/Input';
+import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Link2 } from 'lucide-react';
@@ -108,12 +108,14 @@ export function CredentialLinkDialog({
   };
 
   const body = (
-      <div className="space-y-3">
-        <Input
+      <div className="space-y-field">
+        <SearchInput
           id="credential-link-search"
           placeholder={t('credentials.link.searchPlaceholder')}
           value={search}
           onChange={(event) => setSearch(event.target.value)}
+          onClear={() => setSearch('')}
+          className="w-full text-sm"
         />
         {isLoading && (
           <p className="text-sm text-[rgb(var(--color-text-500))]">{t('credentials.screen.loading')}</p>
@@ -131,9 +133,9 @@ export function CredentialLinkDialog({
         {visible.length > 0 && (
           <ul id="credential-link-list" className="divide-y divide-[rgb(var(--color-border-100))]">
             {visible.map((item) => (
-              <li key={item.id} className="flex items-center justify-between gap-3 py-2">
+              <li key={item.id} className="flex items-center justify-between gap-toolbar py-2">
                 <div className="flex min-w-0 flex-col gap-0.5">
-                  <span className="flex items-center gap-2 font-medium text-[rgb(var(--color-text-900))]">
+                  <span className="flex items-center gap-toolbar font-medium text-[rgb(var(--color-text-900))]">
                     <span id={`credential-link-name-${item.id}`} className="min-w-0 truncate">
                       {item.name}
                     </span>

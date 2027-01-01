@@ -3,6 +3,7 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import Popup from './Popup';
+import { humanizeWorkflowFieldName } from '../workflow-designer/workflowFieldNames';
 import { Template } from '../../services/flow/types/workflowTypes';
 import { Input } from '@alga-psa/ui/components/Input';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -87,16 +88,9 @@ const ComboBoxFieldSelector: React.FC<ComboBoxFieldSelectorProps> = ({
         onClick={() => handleFieldSelect(field)}
         style={styles.fieldOption}
       >
-        {formatFieldName(field)}
+        {humanizeWorkflowFieldName(field)}
       </button>
     ));
-  };
-
-  const formatFieldName = (fieldName: string) => {
-    return fieldName
-      .split('_')
-      .map(word => word.charAt(0).toUpperCase() + word.slice(1))
-      .join(' ');
   };
 
   return (

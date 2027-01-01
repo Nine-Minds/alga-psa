@@ -12,7 +12,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getServerTranslation(undefined, 'metadata');
 
   return {
-    title: t('msp.inventory.counts.title', { defaultValue: 'Cycle Counts' }),
+    title: t('msp.inventory.counts.title', { defaultValue: 'Cycle counts' }),
   };
 }
 

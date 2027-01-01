@@ -21,6 +21,11 @@ vi.mock('../../meetings/meetingConfig', () => ({
 }));
 
 import { downloadTeamsCallArtifactContent, fetchTeamsCallArtifacts } from '../callArtifacts';
+import {
+  SPEAKER_ATTRIBUTION_NOT_ALLOWED_BODY,
+  TRANSCRIPT_ACCESS_DISABLED_BODY,
+  UNATTRIBUTED_TRANSCRIPT,
+} from '../../meetings/__tests__/fixtures/graphTranscriptErrors';
 
 const VTT = 'WEBVTT\n\n00:00:00.000 --> 00:00:04.000\n<v Caller>The printer is on fire again.';
 
@@ -68,7 +73,7 @@ describe('fetchTeamsCallArtifacts', () => {
     });
     vi.stubGlobal('fetch', fetchMock);
 
-    const artifacts = await fetchTeamsCallArtifacts({
+    const { artifacts, failures } = await fetchTeamsCallArtifacts({
       tenantId: 'tenant-1',
       providerCallId: 'call-1',
       organizerUserId: 'agent-object-id',
@@ -100,6 +105,55 @@ describe('fetchTeamsCallArtifacts', () => {
         transcriptContent: VTT,
       },
     ]);
+    expect(failures).toEqual([]);
+  });
+
+  describe('when Microsoft refuses the transcript', () => {
+    const input = { tenantId: 'tenant-1', providerCallId: 'call-1', organizerUserId: 'agent-object-id' };
+    const recording = { value: [{ id: 'rec-1', callId: 'call-1' }] };
+
+    it('keeps the recording and reports that transcript access is turned off', async () => {
+      vi.stubGlobal('fetch', vi.fn(async (url: string) =>
+        (url.includes('getAllRecordings(')
+          ? jsonResponse(recording)
+          : new Response(JSON.stringify(TRANSCRIPT_ACCESS_DISABLED_BODY), { status: 403 }))));
+
+      const { artifacts, failures } = await fetchTeamsCallArtifacts(input);
+
+      expect(artifacts.map((artifact) => artifact.providerArtifactId)).toEqual(['rec-1']);
+      expect(failures).toEqual([
+        expect.objectContaining({ artifactType: 'transcript', code: 'transcript_access_disabled', permanent: true }),
+      ]);
+    });
+
+    it('stores the transcript without speaker names when the tenant does not allow them', async () => {
+      const fetchMock = vi.fn(async (url: string, init?: { headers?: Record<string, string> }) => {
+        if (url.includes('getAllRecordings(')) return jsonResponse(recording);
+        if (url.includes('getAllTranscripts(')) return jsonResponse({ value: [{ id: 'tr-1', callId: 'call-1' }] });
+        return init?.headers?.Accept === 'text/vtt'
+          ? new Response(JSON.stringify(SPEAKER_ATTRIBUTION_NOT_ALLOWED_BODY), { status: 403 })
+          : new Response(UNATTRIBUTED_TRANSCRIPT);
+      });
+      vi.stubGlobal('fetch', fetchMock);
+
+      const { artifacts, failures } = await fetchTeamsCallArtifacts(input);
+
+      expect(failures).toEqual([]);
+      expect(artifacts.map((artifact) => artifact.transcriptContent)).toEqual([undefined, UNATTRIBUTED_TRANSCRIPT]);
+    });
+
+    it('keeps the recording when a transcript download fails for now', async () => {
+      vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+        if (url.includes('getAllRecordings(')) return jsonResponse(recording);
+        if (url.includes('getAllTranscripts(')) return jsonResponse({ value: [{ id: 'tr-1', callId: 'call-1' }] });
+        return new Response('boom', { status: 503 });
+      }));
+
+      const { artifacts, failures } = await fetchTeamsCallArtifacts(input);
+
+      expect(artifacts.map((artifact) => artifact.providerArtifactId)).toEqual(['rec-1']);
+      expect(failures).toEqual([expect.objectContaining({ stage: 'content', permanent: false })]);
+    });
   });
 
   it('T073: treats 403/404 as "nothing recorded", because Teams Phone recording is off by default', async () => {
@@ -113,7 +167,7 @@ describe('fetchTeamsCallArtifacts', () => {
       tenantId: 'tenant-1',
       providerCallId: 'call-1',
       organizerUserId: 'agent-object-id',
-    })).resolves.toEqual([]);
+    })).resolves.toEqual({ artifacts: [], failures: [] });
   });
 
   it('T073: a real Graph failure throws, so a transient error is never read as "no recording"', async () => {
@@ -135,7 +189,7 @@ describe('fetchTeamsCallArtifacts', () => {
       tenantId: 'tenant-1',
       providerCallId: 'call-1',
       organizerUserId: 'agent-object-id',
-    })).resolves.toEqual([]);
+    })).resolves.toEqual({ artifacts: [], failures: [] });
     expect(fetchMock).not.toHaveBeenCalled();
   });
 

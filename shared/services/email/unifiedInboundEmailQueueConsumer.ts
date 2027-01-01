@@ -3,7 +3,9 @@ import type { UnifiedInboundEmailQueueJob } from '../../interfaces/inbound-email
 import {
   ackUnifiedInboundEmailQueueJob,
   claimUnifiedInboundEmailQueueJob,
+  deferUnifiedInboundEmailQueueJob,
   failUnifiedInboundEmailQueueJob,
+  promoteDueUnifiedInboundEmailQueueJobs,
   reclaimExpiredUnifiedInboundEmailQueueJobs,
 } from './unifiedInboundEmailQueue';
 import { observeQueueJobDuration, recordConsumerLoopError, recordQueueJobOutcome } from './inboundEmailMetrics';
@@ -90,6 +92,7 @@ export class UnifiedInboundEmailQueueConsumer {
 
   public async runOnce(): Promise<boolean> {
     await reclaimExpiredUnifiedInboundEmailQueueJobs(this.options.reclaimLimit ?? 20);
+    await promoteDueUnifiedInboundEmailQueueJobs();
 
     const claim = await claimUnifiedInboundEmailQueueJob({
       consumerId: this.consumerId,
@@ -129,7 +132,11 @@ export class UnifiedInboundEmailQueueConsumer {
         });
         recordQueueJobOutcome({ queue: 'v1', providerType: claim.job.provider, outcome: 'skip' });
       }
-      await ackUnifiedInboundEmailQueueJob(claim);
+      if (resultAsAny?.outcome === 'deferred') {
+        await deferUnifiedInboundEmailQueueJob({ claim, delayMs: resultAsAny.retryAfterMs });
+      } else {
+        await ackUnifiedInboundEmailQueueJob(claim);
+      }
       observeQueueJobDuration({
         queue: 'v1',
         providerType: claim.job.provider,

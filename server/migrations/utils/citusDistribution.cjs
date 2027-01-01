@@ -89,12 +89,11 @@ async function ensureCompositeFk(knex, spec) {
   return true;
 }
 
-// Citus rejects CREATE/DROP TRIGGER on a distributed table unless
-// citus.enable_unsafe_triggers is set, which this codebase does not set. A
-// trigger on a tenant-distributed table is therefore defense-in-depth for plain
-// Postgres and for tables Citus leaves local; where the table is distributed the
-// invariant rests on the application path that writes it. Probe the extension
-// first: pg_dist_partition does not exist on plain Postgres.
+// This helper leaves distributed triggers disabled. Citus requires an explicit
+// citus.enable_unsafe_triggers opt-in for distributed trigger DDL. Callers using
+// this helper rely on the write path to enforce the invariant on distributed
+// tables. Probe the extension first: pg_dist_partition does not exist on plain
+// Postgres.
 async function supportsTriggers(knex, tableName) {
   if (!(await canCreateDistributedTable(knex))) return true;
   return !(await isDistributed(knex, tableName));
@@ -120,16 +119,20 @@ async function inLockBoundedTransaction(knex, work) {
   }
 }
 
-// Local tables that FK to `tableName` would lose all their rows to the
-// cascading TRUNCATE in distributeLocalTenantTables (see 20260513100800's header).
+// TRUNCATE cascades through the entire FK graph. A Citus-local table
+// (including one automatically registered by create_reference_table) is
+// still local even though it has a pg_dist_partition row.
 async function localReferrers(knex, tableName) {
   const r = await knex.raw(
-    `SELECT DISTINCT con.conrelid::regclass::text AS tbl
-       FROM pg_constraint con
-      WHERE con.contype = 'f'
-        AND con.confrelid = ?::regclass
-        AND con.conrelid <> con.confrelid
-        AND NOT EXISTS (SELECT 1 FROM pg_dist_partition p WHERE p.logicalrelid = con.conrelid)`,
+    `WITH RECURSIVE referrers(relid) AS (
+       SELECT ?::regclass::oid
+       UNION
+       SELECT con.conrelid FROM pg_constraint con
+       JOIN referrers r ON r.relid = con.confrelid WHERE con.contype = 'f'
+     )
+     SELECT r.relid::regclass::text AS tbl
+       FROM referrers r LEFT JOIN pg_dist_partition p ON p.logicalrelid = r.relid
+      WHERE p.logicalrelid IS NULL OR (p.partmethod = 'n' AND p.repmodel <> 't' AND p.colocationid = 0)`,
     [tableName],
   );
   return (r.rows ?? []).map((row) => row.tbl);
@@ -187,7 +190,8 @@ async function repairOrphanedReferences(knex, table, removable = []) {
         );
       }
 
-      // Each batch commits on its own: the caller runs outside a transaction.
+      // The caller's transaction, if supplied, also covers these repairs.
+      // Without one, each batch commits independently.
       const orphans = 'SELECT ctid FROM ?? WHERE tenant = ? AND ?? = ANY(?::uuid[]) LIMIT ?';
       const statement = nullify
         ? `UPDATE ?? SET ?? = NULL WHERE ctid = ANY (ARRAY(${orphans}))`
@@ -205,6 +209,71 @@ async function repairOrphanedReferences(knex, table, removable = []) {
   }
 }
 
+// Exclude already managed tables from both DDL and heap cleanup on installs
+// where the target shape is already in place.
+async function pendingLocalTables(knex, tables) {
+  if (!(await hasCitus(knex))) return [];
+  const { rows } = await knex.raw(`
+    SELECT c.relname FROM pg_class c
+     WHERE c.relnamespace = 'public'::regnamespace AND c.relname = ANY(?::text[])
+       AND NOT EXISTS (SELECT 1 FROM pg_dist_partition p WHERE p.logicalrelid = c.oid)
+  `, [tables]);
+  const local = new Set(rows.map(row => row.relname));
+  return tables.filter(table => local.has(table));
+}
+
+// Keep these keys detached until indirect ancestors are clean. Use the
+// actual catalog definition to preserve delete actions and NOT VALID. A
+// failed restore must roll back cleanup and distribution together.
+async function detachLocalForeignKeys(trx, pending, keys) {
+  const { rows } = await trx.raw(`
+    SELECT child.relname AS tbl, con.conname AS key, pg_get_constraintdef(con.oid) AS definition
+      FROM pg_constraint con
+      JOIN pg_class child ON child.oid = con.conrelid
+     WHERE con.contype = 'f' AND child.relnamespace = 'public'::regnamespace
+       AND con.conname = ANY(?::text[]) AND con.confrelid = ANY(?::regclass[])
+       AND NOT EXISTS (SELECT 1 FROM pg_dist_partition p WHERE p.logicalrelid = con.conrelid)
+     ORDER BY child.relname, con.conname
+  `, [keys, pending]);
+  for (const { tbl, key } of rows) {
+    await trx.raw('ALTER TABLE public.?? DROP CONSTRAINT ??', [tbl, key]);
+  }
+  return rows;
+}
+
+async function truncateLocalHeaps(knex, tables) {
+  // Rows that existed before distribution stay in the coordinator parent heap,
+  // invisible to routed queries but in the way of later DDL. Referrers first;
+  // a table something local still references keeps its heap rather than
+  // cascade into that table.
+  for (const table of [...tables].reverse()) {
+    const heap = await knex.raw('SELECT pg_relation_size(?::regclass) AS bytes', [table]);
+    if (Number(heap.rows?.[0]?.bytes ?? 0) === 0) continue;
+    const blockers = await localReferrers(knex, table);
+    if (blockers.length > 0) {
+      console.log(`${table}: skipping local-heap truncate; local referrers: ${blockers.join(', ')}`);
+      continue;
+    }
+    await knex.raw('SELECT truncate_local_data_after_distributing_table(?::regclass)', [table]);
+  }
+}
+
+async function convertLocalReferenceTables(knex, { tables, dropForeignKeys = {} }) {
+  const pending = await pendingLocalTables(knex, tables);
+  if (!pending.length) return;
+
+  await inLockBoundedTransaction(knex, async (trx) => {
+    await trx.raw("SET LOCAL citus.multi_shard_modify_mode TO 'sequential'");
+    for (const table of pending) {
+      for (const [referrer, constraint] of dropForeignKeys[table] ?? []) {
+        await trx.raw('ALTER TABLE ?? DROP CONSTRAINT IF EXISTS ??', [referrer, constraint]);
+      }
+      await trx.raw('SELECT create_reference_table(?)', [table]);
+    }
+    await truncateLocalHeaps(trx, pending);
+  });
+}
+
 // Move tenant tables that were left coordinator-local onto the shards, next to
 // an already-distributed table they join. A local table joined to distributed
 // ones is recursively planned into a subplan shipped over a loopback
@@ -215,12 +284,16 @@ async function repairOrphanedReferences(knex, table, removable = []) {
 // - `dropTriggers`: { table: [trigger, ...] }. Citus refuses to distribute a
 //   table that has triggers; whatever a trigger did becomes the application's
 //   job once the table is distributed, so audit the writers first.
+// - `detachLocalKeys`: named foreign keys from plain local children that
+//   block heap cleanup. The caller must supply a transaction.
 // - `removeOrphans`: { table: [column, ...] }, see repairOrphanedReferences.
 //
 // All pending tables move in one transaction, so a failed attempt leaves every
 // table local with its triggers in place. No-op on plain Postgres, when
 // `colocateWith` is not distributed, and for tables already distributed.
-async function distributeLocalTenantTables(knex, { tables, colocateWith, dropTriggers = {}, removeOrphans = {} }) {
+async function distributeLocalTenantTables(knex, {
+  tables, colocateWith, dropTriggers = {}, removeOrphans = {}, detachLocalKeys = [],
+}) {
   if (!(await hasCitus(knex))) return;
   if (!(await isDistributed(knex, colocateWith))) return;
 
@@ -233,6 +306,9 @@ async function distributeLocalTenantTables(knex, { tables, colocateWith, dropTri
     if (!(await isDistributed(knex, table))) pending.push(table);
   }
 
+  if (pending.length && detachLocalKeys.length && !knex.isTransaction) {
+    throw new Error('Detaching local keys requires a transaction');
+  }
   for (const table of pending) await repairOrphanedReferences(knex, table, removeOrphans[table]);
 
   if (pending.length > 0) {
@@ -249,19 +325,12 @@ async function distributeLocalTenantTables(knex, { tables, colocateWith, dropTri
     });
   }
 
-  // Rows that existed before distribution stay in the coordinator parent heap,
-  // invisible to routed queries but in the way of later DDL. Referrers first;
-  // a table something local still references keeps its heap rather than
-  // cascade into that table.
-  for (const table of [...present].reverse()) {
-    const heap = await knex.raw('SELECT pg_relation_size(?::regclass) AS bytes', [table]);
-    if (Number(heap.rows?.[0]?.bytes ?? 0) === 0) continue;
-    const blockers = await localReferrers(knex, table);
-    if (blockers.length > 0) {
-      console.log(`${table}: skipping local-heap truncate; local referrers: ${blockers.join(', ')}`);
-      continue;
-    }
-    await knex.raw('SELECT truncate_local_data_after_distributing_table(?::regclass)', [table]);
+  const detached = pending.length && detachLocalKeys.length
+    ? await detachLocalForeignKeys(knex, pending, detachLocalKeys)
+    : [];
+  await truncateLocalHeaps(knex, present);
+  for (const { tbl, key, definition } of detached) {
+    await knex.raw(`ALTER TABLE public.?? ADD CONSTRAINT ?? ${definition}`, [tbl, key]);
   }
 }
 
@@ -270,6 +339,9 @@ module.exports = {
   isDistributed,
   ensureTenantDistribution,
   inLockBoundedTransaction,
+  pendingLocalTables,
+  truncateLocalHeaps,
+  convertLocalReferenceTables,
   distributeLocalTenantTables,
   hasCitus,
   withCitusCoordinatorDdl,

@@ -8,6 +8,8 @@ import { TileLink, count, useCurrencyFormat } from './shared';
 
 interface FooterStripProps {
   footer: InventoryDashboardData['footer'];
+  /** Whether the viewer may open the Inventory Value report; its page is a 404 to anyone else. */
+  canOpenValueReport?: boolean;
 }
 
 type MoneyBucket = InventoryDashboardData['footer']['value_by_currency'][number];
@@ -38,15 +40,15 @@ function Stat({
   detail?: React.ReactNode;
 }) {
   return (
-    <div className="flex min-w-0 flex-wrap items-baseline gap-2 text-xs text-[rgb(var(--color-text-500))]">
+    <div className="flex min-w-0 flex-wrap items-baseline gap-toolbar text-xs text-[rgb(var(--color-text-500))]">
       <span className="font-semibold uppercase tracking-wider text-[10px] text-[rgb(var(--color-text-400))]">{label}</span>
-      <span className="font-mono font-medium text-[rgb(var(--color-text-800))]">{value}</span>
+      <span className="tabular-nums font-medium text-[rgb(var(--color-text-800))]">{value}</span>
       {detail ? <span className="text-[rgb(var(--color-text-500))]">{detail}</span> : null}
     </div>
   );
 }
 
-export function FooterStrip({ footer }: FooterStripProps) {
+export function FooterStrip({ footer, canOpenValueReport = false }: FooterStripProps) {
   const { t } = useTranslation('features/inventory');
   const { money } = useCurrencyFormat();
   const deltaPositive =
@@ -54,7 +56,7 @@ export function FooterStrip({ footer }: FooterStripProps) {
   return (
     <section
       id="inventory-dashboard-health-footer"
-      className="flex flex-col gap-3 rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-4 py-3 md:flex-row md:flex-wrap md:items-center"
+      className="flex flex-col gap-toolbar rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-tile-x py-tile-y md:flex-row md:flex-wrap md:items-center"
     >
       <Stat
         label={t('dashboard.footer.title', 'Inventory health')}
@@ -104,11 +106,13 @@ export function FooterStrip({ footer }: FooterStripProps) {
           rmas: count(footer.week.rmas),
         })}
       />
-      <div className="md:ml-auto">
-        <TileLink id="inventory-dashboard-valuation-report-link" href="/msp/inventory/margin">
-          {t('dashboard.footer.valuationReport', 'Valuation report')}
-        </TileLink>
-      </div>
+      {canOpenValueReport ? (
+        <div className="md:ml-auto">
+          <TileLink id="inventory-dashboard-valuation-report-link" href="/msp/inventory/value">
+            {t('dashboard.footer.valuationReport', 'Valuation report')}
+          </TileLink>
+        </div>
+      ) : null}
     </section>
   );
 }

@@ -15,6 +15,7 @@ import { Input } from '@alga-psa/ui/components/Input';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { dateFromString, dateToString } from '@alga-psa/ui/lib/dateInput';
 import { Label } from '@alga-psa/ui/components/Label';
+import { InvoiceTermPicker } from './InvoiceTermPicker';
 import { BillingProfilePicker } from '@alga-psa/ui/components/BillingProfilePicker';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { toPlainDate } from '@alga-psa/core';
@@ -36,6 +37,7 @@ import {
 export interface DraftInvoiceDetailsSummary extends Pick<
   DbInvoiceViewModel,
   'invoice_id' | 'invoice_number' | 'status' | 'total_amount' | 'currencyCode' | 'client'
+  | 'payment_term_id' | 'payment_term_name' | 'payment_term_rule' | 'payment_term_source' | 'due_date_overridden'
   | 'client_id' | 'billing_profile_id' | 'billing_profile_name' | 'client_has_multiple_billing_profiles'
 > {
   invoice_date: DateValue;
@@ -48,6 +50,8 @@ interface DraftInvoiceDetailsCardProps {
 }
 
 interface DraftInvoiceDetailsFormState {
+  selection: string | null;
+  restore?: boolean;
   invoiceNumber: string;
   invoiceDate: string;
   dueDate: string;
@@ -68,6 +72,7 @@ const normalizeDateInputValue = (value: DraftInvoiceDetailsSummary['invoice_date
 };
 
 const EMPTY_FORM_STATE: DraftInvoiceDetailsFormState = {
+  selection: null,
   invoiceNumber: '',
   invoiceDate: '',
   dueDate: '',
@@ -75,6 +80,7 @@ const EMPTY_FORM_STATE: DraftInvoiceDetailsFormState = {
 };
 
 const buildFormState = (invoice: DraftInvoiceDetailsSummary): DraftInvoiceDetailsFormState => ({
+  selection: invoice.payment_term_source === 'invoice' ? invoice.payment_term_id ?? null : null,
   invoiceNumber: invoice.invoice_number ?? '',
   invoiceDate: normalizeDateInputValue(invoice.invoice_date),
   dueDate: normalizeDateInputValue(invoice.due_date),
@@ -97,6 +103,7 @@ const DraftInvoiceDetailsCard: React.FC<DraftInvoiceDetailsCardProps> = ({
     invoice?.invoice_id,
     invoice?.invoice_number,
     invoice?.billing_profile_id,
+    invoice?.payment_term_id, invoice?.payment_term_source, invoice?.due_date_overridden,
     invoice ? normalizeDateInputValue(invoice.invoice_date) : '',
     invoice ? normalizeDateInputValue(invoice.due_date) : '',
   ]);
@@ -152,7 +159,7 @@ const DraftInvoiceDetailsCard: React.FC<DraftInvoiceDetailsCardProps> = ({
     return null;
   }
 
-  const hasChanges =
+  const hasChanges = formState.restore || formState.selection !== savedState.selection ||
     formState.invoiceNumber !== savedState.invoiceNumber ||
     formState.invoiceDate !== savedState.invoiceDate ||
     formState.dueDate !== savedState.dueDate ||
@@ -184,7 +191,9 @@ const DraftInvoiceDetailsCard: React.FC<DraftInvoiceDetailsCardProps> = ({
       const updated = await updateDraftInvoiceProperties(invoice.invoice_id, {
         invoiceNumber: trimmedInvoiceNumber,
         invoiceDate: formState.invoiceDate,
-        dueDate: formState.dueDate || null,
+        ...(formState.restore ? { restoreDueDate: true }
+          : formState.dueDate !== savedState.dueDate ? { dueDate: formState.dueDate || null } : {}),
+        ...(formState.selection !== savedState.selection ? { paymentTermId: formState.selection } : {}),
         // Only a segmented client may re-point; leaving the key out keeps an
         // unsegmented draft's attribution untouched (D6).
         ...(invoice.client_has_multiple_billing_profiles
@@ -211,6 +220,7 @@ const DraftInvoiceDetailsCard: React.FC<DraftInvoiceDetailsCardProps> = ({
       }
 
       const nextSavedState: DraftInvoiceDetailsFormState = {
+        selection: formState.selection,
         invoiceNumber: updated.invoiceNumber,
         invoiceDate: updated.invoiceDate,
         dueDate: updated.dueDate ?? '',
@@ -252,24 +262,24 @@ const DraftInvoiceDetailsCard: React.FC<DraftInvoiceDetailsCardProps> = ({
   };
 
   return (
-    <Card className="mb-4" id="draft-invoice-details-card">
-      <CardHeader className="pb-4">
-        <CardTitle>{t('draftInvoiceDetails.title', { defaultValue: 'Invoice Details' })}</CardTitle>
+    <Card className="mb-block" id="draft-invoice-details-card">
+      <CardHeader>
+        <CardTitle>{t('draftInvoiceDetails.title', { defaultValue: 'Invoice details' })}</CardTitle>
         <CardDescription>
           {t('draftInvoiceDetails.description', { defaultValue: 'Edit draft invoice metadata before finalizing.' })}
         </CardDescription>
       </CardHeader>
-      <CardContent className="space-y-4">
+      <CardContent className="space-y-field">
         {formError ? (
           <Alert variant="destructive">
             <AlertDescription>{formError}</AlertDescription>
           </Alert>
         ) : null}
 
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid gap-block md:grid-cols-2">
           <Input
             id="draft-invoice-number-input"
-            label={t('common.labels.invoiceNumber', { defaultValue: 'Invoice Number' })}
+            label={t('common.labels.invoiceNumber', { defaultValue: 'Invoice number' })}
             value={formState.invoiceNumber}
             onChange={(event) => {
               setFormState((current) => ({ ...current, invoiceNumber: event.target.value }));
@@ -279,11 +289,11 @@ const DraftInvoiceDetailsCard: React.FC<DraftInvoiceDetailsCardProps> = ({
             disabled={isSaving}
           />
 
-          <div className="space-y-1">
+          <div className="space-y-fact">
             <span className="block text-sm font-medium text-[rgb(var(--color-text-700))]">
               {t('common.labels.status', { defaultValue: 'Status' })}
             </span>
-            <div className="h-10 flex items-center">
+            <div className="h-control flex items-center">
               <Badge variant="warning">
                 {invoice.status === 'draft'
                   ? t('draftsTab.status.draft', { defaultValue: 'Draft' })
@@ -292,14 +302,13 @@ const DraftInvoiceDetailsCard: React.FC<DraftInvoiceDetailsCardProps> = ({
             </div>
           </div>
 
-          <div className="space-y-1">
-            <Label className="block mb-1" htmlFor="draft-invoice-date-input">
-              {t('common.labels.invoiceDate', { defaultValue: 'Invoice Date' })}
+          <div className="space-y-label">
+            <Label className="block mb-label" htmlFor="draft-invoice-date-input">
+              {t('common.labels.invoiceDate', { defaultValue: 'Invoice date' })}
             </Label>
             <DatePicker
               id="draft-invoice-date-input"
-              label={t('common.labels.invoiceDate', { defaultValue: 'Invoice Date' })}
-              placeholder={t('common.labels.invoiceDate', { defaultValue: 'Invoice Date' })}
+              label={t('common.labels.invoiceDate', { defaultValue: 'Invoice date' })}
               clearable
               className="w-full"
               value={dateFromString(formState.invoiceDate)}
@@ -309,48 +318,56 @@ const DraftInvoiceDetailsCard: React.FC<DraftInvoiceDetailsCardProps> = ({
             />
           </div>
 
-          <div className="space-y-1">
-            <Label className="block mb-1" htmlFor="draft-due-date-input">
-              {t('common.labels.dueDate', { defaultValue: 'Due Date' })}
+          <div className="space-y-label">
+            <Label className="block mb-label" htmlFor="draft-due-date-input">
+              {t('common.labels.dueDate', { defaultValue: 'Due date' })}
             </Label>
             <DatePicker
               id="draft-due-date-input"
-              label={t('common.labels.dueDate', { defaultValue: 'Due Date' })}
-              placeholder={t('common.labels.dueDate', { defaultValue: 'Due Date' })}
+              label={t('common.labels.dueDate', { defaultValue: 'Due date' })}
               clearable
               className="w-full"
               value={dateFromString(formState.dueDate)}
-              onChange={(date) => setFormState((current) => ({ ...current, dueDate: dateToString(date) }))}
+              onChange={(date) => setFormState((current) => ({ ...current, restore: false, dueDate: dateToString(date) }))}
               disabled={isSaving}
             />
           </div>
         </div>
 
-        <div className="grid gap-4 md:grid-cols-2">
-          <div className="space-y-1">
+        <div className="grid gap-block md:grid-cols-2">
+          <div className="space-y-fact">
             <span className="block text-sm font-medium text-[rgb(var(--color-text-700))]">
               {t('common.labels.client', { defaultValue: 'Client' })}
             </span>
-            <div className="min-h-10 rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] px-3 py-2 text-sm text-[rgb(var(--color-text-900))]">
+            <div className="min-h-control rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] px-3 py-[5px] text-sm text-[rgb(var(--color-text-900))]">
               {invoice.client?.name || t('common.labels.unknownClient', { defaultValue: 'Unknown client' })}
             </div>
           </div>
 
-          <div className="space-y-1">
+          <div className="space-y-fact">
             <span className="block text-sm font-medium text-[rgb(var(--color-text-700))]">
               {t('common.labels.amount', { defaultValue: 'Amount' })}
             </span>
-            <div className="min-h-10 rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] px-3 py-2 text-sm text-[rgb(var(--color-text-900))]">
+            <div className="min-h-control rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] px-3 py-[5px] text-sm text-[rgb(var(--color-text-900))]">
               {money(Number(invoice.total_amount ?? 0), invoice.currencyCode || undefined)}
             </div>
           </div>
+
+          {invoice.client_id && (
+            <InvoiceTermPicker clientId={invoice.client_id} profileId={formState.billingProfileId}
+              issue={formState.invoiceDate} snapshot={invoice} selection={formState.selection}
+              onChange={selection => setFormState(current => ({ ...current, selection }))}
+              manualDate={!formState.restore && (invoice.due_date_overridden || formState.dueDate !== savedState.dueDate || !invoice.payment_term_rule)
+                ? formState.dueDate : undefined}
+              onRestore={() => setFormState(current => ({ ...current, restore: true }))} />
+          )}
 
           {/* Which profile the draft bills — shown only for a segmented client,
               where the pick was a real decision worth confirming (D6). The
               draft is the last place a wrong pick can still be corrected: once
               finalized the invoice, its charges and its recipient are settled. */}
           {invoice.client_has_multiple_billing_profiles ? (
-            <div className="space-y-1" id="draft-invoice-billing-profile">
+            <div className="space-y-fact" id="draft-invoice-billing-profile">
               <BillingProfilePicker
                 id="draft-invoice-billing-profile-select"
                 key={`draft-invoice-billing-profile-${profileRetry}`}
@@ -360,7 +377,7 @@ const DraftInvoiceDetailsCard: React.FC<DraftInvoiceDetailsCardProps> = ({
                 onChange={(billingProfileId) =>
                   setFormState((current) => ({ ...current, billingProfileId }))
                 }
-                label={t('draftInvoiceDetails.labels.billingProfile', { defaultValue: 'Billing Profile' })}
+                label={t('draftInvoiceDetails.labels.billingProfile', { defaultValue: 'Billing profile' })}
                 unassignedLabel={t('draftInvoiceDetails.labels.billingProfileDefault', {
                   defaultValue: "The client's default profile",
                 })}
@@ -370,10 +387,10 @@ const DraftInvoiceDetailsCard: React.FC<DraftInvoiceDetailsCardProps> = ({
                 disabled={isSaving}
               />
               {profileAuthenticationExpired ? (
-                <Alert variant="warning" className="mt-2">
+                <Alert variant="warning" className="mt-head">
                   <AlertDescription>
                     {t('draftInvoiceDetails.sessionExpired', { defaultValue: 'Your session expired while loading invoice details. Sign in again, then retry loading.' })}
-                    <span className="ml-3 inline-flex gap-3">
+                    <span className="ml-toolbar inline-flex gap-toolbar">
                       <a id="draft-invoice-details-sign-in" href="/auth/msp/signin" target="_blank" rel="noreferrer" className="underline">{t('draftInvoiceAdjustments.signIn', { defaultValue: 'Sign in' })}</a>
                       <Button id="draft-invoice-details-retry" type="button" variant="secondary" onClick={() => setProfileRetry((attempt) => attempt + 1)}>{t('draftInvoiceAdjustments.retry', { defaultValue: 'Retry loading' })}</Button>
                     </span>
@@ -384,7 +401,7 @@ const DraftInvoiceDetailsCard: React.FC<DraftInvoiceDetailsCardProps> = ({
           ) : null}
         </div>
       </CardContent>
-      <CardFooter className="justify-end gap-2">
+      <CardFooter className="justify-end gap-toolbar">
         <Button
           id="draft-invoice-details-cancel"
           variant="outline"
@@ -399,8 +416,8 @@ const DraftInvoiceDetailsCard: React.FC<DraftInvoiceDetailsCardProps> = ({
           disabled={!hasChanges || isSaving}
         >
           {isSaving
-            ? t('draftInvoiceDetails.actions.saving', { defaultValue: 'Saving...' })
-            : t('common.actions.save', { defaultValue: 'Save' })}
+            ? t('common:actions.saving')
+            : t('common:actions.saveChanges')}
         </Button>
       </CardFooter>
     </Card>

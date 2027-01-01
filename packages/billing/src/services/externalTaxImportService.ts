@@ -1,6 +1,11 @@
 import { v4 as uuid4 } from 'uuid';
+import type { Knex } from 'knex';
 import logger from '@alga-psa/core/logger';
-import { createTenantKnex, tenantDb } from '@alga-psa/db';
+import { createTenantKnex, tenantDb, withSavepoint, withTransaction } from '@alga-psa/db';
+import {
+  assertAlgaPayDelegatedInvoiceMutationAllowedInTx,
+  isAlgaPayDelegationBlockedError,
+} from './algapay/delegationMutationGuard';
 import { IExternalTaxImport, TaxSource } from '@alga-psa/types';
 import {
   AccountingExportAdapter,
@@ -192,127 +197,269 @@ export class ExternalTaxImportService {
         };
       }
 
-      // Tax import stays invoice- and charge-amount-driven. Canonical recurring
-      // service periods may explain why a charge exists, but they do not change
-      // external tax matching or the imported amount basis.
-      // 6. Get current invoice charges and their tax
-      const charges = await db.table('invoice_charges')
-        .where({ invoice_id: invoiceId })
-        .select('item_id', 'description', 'tax_amount', 'net_amount');
+      const externalInvoice = fetchResult.invoice;
+      let originalTax = 0;
 
-      const originalTax = charges.reduce(
-        (sum, c) => sum + Number(c.tax_amount ?? 0),
-        0
-      );
+      const runAtomicImport = async (trx: Knex.Transaction): Promise<SingleImportResult> => {
+        const trxDb = tenantDb(trx, tenant);
 
-      // 7. Match external lines to invoice charges and update
-      const importResult = await this.applyExternalTaxToCharges(
-        knex,
-        tenant,
-        invoiceId,
-        charges,
-        fetchResult.invoice
-      );
+        // Lock the invoice row first to preserve repository lock order
+        // (invoices -> algapay_invoice_delegations -> algapay_attempt_reservations -> algapay_connections)
+        // and re-verify it is still pending external tax after external HTTP I/O.
+        const lockedInvoice = await trxDb
+          .table('invoices')
+          .where({ invoice_id: invoiceId })
+          .select('invoice_id', 'status', 'tax_source', 'credit_applied')
+          .forUpdate()
+          .first();
 
-      // 8. Update invoice tax_source
-      await db.table('invoices')
-        .where({ invoice_id: invoiceId })
-        .update({
-          tax_source: 'external' as TaxSource,
-          updated_at: knex.fn.now()
+        if (!lockedInvoice) {
+          return {
+            success: false,
+            invoiceId,
+            originalTax: 0,
+            importedTax: 0,
+            difference: 0,
+            chargesUpdated: 0,
+            error: 'Invoice not found'
+          };
+        }
+
+        if (lockedInvoice.tax_source !== 'pending_external') {
+          return {
+            success: false,
+            invoiceId,
+            originalTax: 0,
+            importedTax: 0,
+            difference: 0,
+            chargesUpdated: 0,
+            error: `Invoice tax source is '${lockedInvoice.tax_source}', expected 'pending_external'`
+          };
+        }
+
+        // Tax import stays invoice- and charge-amount-driven. Canonical recurring
+        // service periods may explain why a charge exists, but they do not change
+        // external tax matching or the imported amount basis.
+        // 6. Get current invoice charges and their tax
+        const charges = await trxDb.table('invoice_charges')
+          .where({ invoice_id: invoiceId })
+          .select('item_id', 'description', 'tax_amount', 'net_amount', 'is_taxable', 'tax_treatment');
+
+        originalTax = charges.reduce(
+          (sum, c) => sum + Number(c.tax_amount ?? 0),
+          0
+        );
+
+        // Zero tax is only a valid result for explicitly non-taxable lines (or a
+        // provider-side zero/exempt rate). If an intended-taxable line comes back
+        // with no tax type at all, refusing the import prevents a falsely
+        // successful zero-tax result from being recorded as `external`.
+        const intendedTaxable = charges.filter(
+          (charge) =>
+            charge.tax_treatment === 'taxable' ||
+            (charge.tax_treatment == null && charge.is_taxable === true)
+        );
+        const providerHasTaxType = externalInvoice.charges.some(
+          (charge) => typeof charge.taxCode === 'string' && charge.taxCode !== 'NONE'
+        );
+        // Scope the zero-tax guard to Xero: its delegated lines carry an explicit
+        // TaxType (NONE vs a real code), so "taxable but NONE" is unambiguous.
+        if (
+          mapping.integration_type === 'xero' &&
+          intendedTaxable.length > 0 &&
+          externalInvoice.totalTax === 0 &&
+          !providerHasTaxType
+        ) {
+          const message =
+            `The accounting system returned no tax type or tax amount for ${intendedTaxable.length} ` +
+            `taxable line(s) on invoice ${invoice.invoice_number ?? invoiceId}. ` +
+            'Configure a tax-type mapping for the line region or mark the line non-taxable.';
+          await trxDb.table('external_tax_imports').insert({
+            import_id: uuid4(),
+            tenant,
+            invoice_id: invoiceId,
+            adapter_type: mapping.integration_type,
+            external_invoice_ref: externalInvoice.externalInvoiceRef,
+            imported_at: trx.fn.now(),
+            imported_by: userId ?? null,
+            import_status: 'failed',
+            original_internal_tax: originalTax,
+            imported_external_tax: externalInvoice.totalTax,
+            tax_difference: externalInvoice.totalTax - originalTax,
+            metadata: { reason: 'zero_tax_for_taxable_line', affectedCharges: intendedTaxable.length },
+            created_at: trx.fn.now(),
+            updated_at: trx.fn.now()
+          });
+          logger.warn('[ExternalTaxImportService] Refusing zero-tax import for intended-taxable lines', {
+            invoiceId,
+            tenant,
+            affectedCharges: intendedTaxable.length
+          });
+          return {
+            success: false,
+            invoiceId,
+            originalTax,
+            importedTax: 0,
+            difference: -originalTax,
+            chargesUpdated: 0,
+            error: message
+          };
+        }
+
+        // 7. Match external lines to invoice charges and update
+        const importResult = await this.applyExternalTaxToCharges(
+          trx,
+          tenant,
+          invoiceId,
+          charges,
+          externalInvoice
+        );
+
+        // 8. Update invoice tax_source
+        await trxDb.table('invoices')
+          .where({ invoice_id: invoiceId })
+          .update({
+            tax_source: 'external' as TaxSource,
+            updated_at: trx.fn.now()
+          });
+
+        // 8b. The import does not re-run calculateAndDistributeTax, so settle the
+        // charge rows here on the same basis the header totals below use: the
+        // imported amount becomes the charge tax, and a fixed-plan parent's share
+        // is pushed onto its allocation rows so accounting export expansion can
+        // reconcile detail tax against the parent.
+        const settledCharges = await trxDb.table('invoice_charges')
+          .where({ invoice_id: invoiceId })
+          .select('item_id', 'net_amount', 'tax_amount', 'external_tax_amount');
+
+        for (const charge of settledCharges) {
+          const chargeTax = Number(charge.external_tax_amount ?? charge.tax_amount ?? 0);
+          const netAmount = Number(charge.net_amount ?? 0);
+          await trxDb.table('invoice_charges')
+            .where({ item_id: charge.item_id })
+            .update({
+              tax_amount: chargeTax,
+              total_price: netAmount + chargeTax,
+              updated_at: trx.fn.now()
+            });
+        }
+
+        await distributeExternalTaxToFixedDetails(trx, tenant, invoiceId);
+
+        // 9. Recalculate invoice total
+        const newTotals = await trxDb.table('invoice_charges')
+          .where({ invoice_id: invoiceId })
+          .select(
+            trx.raw('COALESCE(SUM(net_amount), 0) as subtotal'),
+            trx.raw('COALESCE(SUM(COALESCE(external_tax_amount, tax_amount, 0)), 0) as tax')
+          )
+          .first();
+
+        const newTotalsRow = newTotals as unknown as { subtotal?: number | string; tax?: number | string } | undefined;
+        const newSubtotal = Number(newTotalsRow?.subtotal ?? 0);
+        const newTax = Number(newTotalsRow?.tax ?? 0);
+        const newTotal = newSubtotal + newTax;
+
+        if (lockedInvoice.status !== 'draft') {
+          const paidRow = await trxDb
+            .table('invoice_payments')
+            .where({ invoice_id: invoiceId })
+            .sum('amount as total')
+            .first();
+          await assertAlgaPayDelegatedInvoiceMutationAllowedInTx({
+            trx,
+            tenant,
+            invoiceId,
+            mutationKind: 'tax_source_change',
+            totalAmount: newTotal,
+            creditApplied: Number(lockedInvoice.credit_applied ?? 0),
+            totalPaid: Number(paidRow?.total ?? 0),
+            actorUserId: userId ?? null,
+          });
+        }
+
+        await trxDb
+          .table('invoices')
+          .where({ invoice_id: invoiceId })
+          .update({
+            subtotal: newSubtotal,
+            tax: newTax,
+            total_amount: newTotal,
+            updated_at: trx.fn.now(),
+          });
+
+        // 10. Record the import
+        const importId = uuid4();
+        const importedTax = externalInvoice.totalTax;
+        const difference = importedTax - originalTax;
+
+        await trxDb.table('external_tax_imports').insert({
+          import_id: importId,
+          tenant,
+          invoice_id: invoiceId,
+          adapter_type: mapping.integration_type,
+          external_invoice_ref: externalInvoice.externalInvoiceRef,
+          imported_at: trx.fn.now(),
+          imported_by: userId ?? null,
+          import_status: 'success',
+          original_internal_tax: originalTax,
+          imported_external_tax: importedTax,
+          tax_difference: difference,
+          metadata: {
+            externalInvoiceId: externalInvoice.externalInvoiceId,
+            currency: externalInvoice.currency,
+            status: externalInvoice.status,
+            chargesUpdated: importResult.chargesUpdated
+          },
+          created_at: trx.fn.now(),
+          updated_at: trx.fn.now()
         });
 
-      // 8b. The import does not re-run calculateAndDistributeTax, so settle the
-      // charge rows here on the same basis the header totals below use: the
-      // imported amount becomes the charge tax, and a fixed-plan parent's share
-      // is pushed onto its allocation rows so accounting export expansion can
-      // reconcile detail tax against the parent.
-      const settledCharges = await db.table('invoice_charges')
-        .where({ invoice_id: invoiceId })
-        .select('item_id', 'net_amount', 'tax_amount', 'external_tax_amount');
+        return {
+          success: true,
+          invoiceId,
+          importId,
+          originalTax,
+          importedTax,
+          difference,
+          chargesUpdated: importResult.chargesUpdated
+        };
+      };
 
-      for (const charge of settledCharges) {
-        const chargeTax = Number(charge.external_tax_amount ?? charge.tax_amount ?? 0);
-        const netAmount = Number(charge.net_amount ?? 0);
-        await db.table('invoice_charges')
-          .where({ item_id: charge.item_id })
-          .update({
-            tax_amount: chargeTax,
-            total_price: netAmount + chargeTax,
-            updated_at: knex.fn.now()
-          });
+      let result: SingleImportResult;
+      try {
+        result = (knex as Knex.Transaction).isTransaction
+          ? await withSavepoint(knex as Knex.Transaction, runAtomicImport)
+          : await withTransaction(knex, runAtomicImport);
+      } catch (error) {
+        if (isAlgaPayDelegationBlockedError(error)) {
+          return {
+            success: false,
+            invoiceId,
+            originalTax,
+            importedTax: externalInvoice.totalTax,
+            difference: externalInvoice.totalTax - originalTax,
+            chargesUpdated: 0,
+            error: error.message,
+          };
+        }
+        throw error;
       }
 
-      await distributeExternalTaxToFixedDetails(knex, tenant, invoiceId);
-
-      // 9. Recalculate invoice total
-      const newTotals = await db.table('invoice_charges')
-        .where({ invoice_id: invoiceId })
-        .select(
-          knex.raw('COALESCE(SUM(net_amount), 0) as subtotal'),
-          knex.raw('COALESCE(SUM(COALESCE(external_tax_amount, tax_amount, 0)), 0) as tax')
-        )
-        .first();
-
-      const newTotalsRow = newTotals as unknown as { subtotal?: number | string; tax?: number | string } | undefined;
-      const newSubtotal = Number(newTotalsRow?.subtotal ?? 0);
-      const newTax = Number(newTotalsRow?.tax ?? 0);
-      const newTotal = newSubtotal + newTax;
-
-      await db.table('invoices')
-        .where({ invoice_id: invoiceId })
-        .update({
-          subtotal: newSubtotal,
-          tax: newTax,
-          total_amount: newTotal,
-          updated_at: knex.fn.now()
-        });
-
-      // 10. Record the import
-      const importId = uuid4();
-      const importedTax = fetchResult.invoice.totalTax;
-      const difference = importedTax - originalTax;
-
-      await db.table('external_tax_imports').insert({
-        import_id: importId,
-        tenant,
-        invoice_id: invoiceId,
-        adapter_type: mapping.integration_type,
-        external_invoice_ref: fetchResult.invoice.externalInvoiceRef,
-        imported_at: knex.fn.now(),
-        imported_by: userId ?? null,
-        import_status: 'success',
-        original_internal_tax: originalTax,
-        imported_external_tax: importedTax,
-        tax_difference: difference,
-        metadata: {
-          externalInvoiceId: fetchResult.invoice.externalInvoiceId,
-          currency: fetchResult.invoice.currency,
-          status: fetchResult.invoice.status,
-          chargesUpdated: importResult.chargesUpdated
-        },
-        created_at: knex.fn.now(),
-        updated_at: knex.fn.now()
-      });
+      if (!result.success) {
+        return result;
+      }
 
       logger.info('[ExternalTaxImportService] Successfully imported tax for invoice', {
         invoiceId,
         tenant,
-        originalTax,
-        importedTax,
-        difference,
-        chargesUpdated: importResult.chargesUpdated
+        originalTax: result.originalTax,
+        importedTax: result.importedTax,
+        difference: result.difference,
+        chargesUpdated: result.chargesUpdated
       });
 
-      return {
-        success: true,
-        invoiceId,
-        importId,
-        originalTax,
-        importedTax,
-        difference,
-        chargesUpdated: importResult.chargesUpdated
-      };
+      return result;
     } catch (error: any) {
       logger.error('[ExternalTaxImportService] Failed to import tax for invoice', {
         invoiceId,

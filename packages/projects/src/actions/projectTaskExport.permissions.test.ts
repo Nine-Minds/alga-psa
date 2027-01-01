@@ -59,8 +59,8 @@ vi.mock('@shared/services/productAccessGuard', () => ({
 
 vi.mock('@alga-psa/tags/actions/tagActions', () => ({ findTagsByEntityIds: vi.fn(async () => []) }));
 vi.mock('@alga-psa/tags/actions/tagActionErrors', () => ({ isTagActionError: () => false }));
-vi.mock('@alga-psa/projects/models/project', () => ({ default: { getById: projectGetByIdMock } }));
-vi.mock('../models/project', () => ({ default: { getById: projectGetByIdMock } }));
+vi.mock('@alga-psa/projects/models/project', () => ({ default: { getByIdRecord: projectGetByIdMock } }));
+vi.mock('../models/project', () => ({ default: { getByIdRecord: projectGetByIdMock } }));
 vi.mock('@alga-psa/authorization/kernel', () => ({
   BuiltinAuthorizationKernelProvider: class {},
   BundleAuthorizationKernelProvider: class {

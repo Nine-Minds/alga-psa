@@ -1,9 +1,10 @@
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
-import type { IAssetCustody, IAssetCustodyEvent } from '@alga-psa/types';
+import { HELD_BY_MSP_STATUS, type IAssetCustody, type IAssetCustodyEvent } from '@alga-psa/types';
 import type { OpenCustodyInput } from '../schemas/assetCustody.schema';
 import { CustodyError } from './errors';
 import { writeCustodyHistory } from './history';
+import { reconcileAssetClientForTicket, type AssetClientAuthorizer } from './transferAsset';
 import { associateAdvanceReturnWithCustody, lockUnlinkedAdvanceReturnsForIntake } from './advanceWarrantyAssociation';
 import {
   CUSTODY_RETURNING,
@@ -25,20 +26,23 @@ export interface OpenCustodyResult {
   custody: IAssetCustody;
   event: IAssetCustodyEvent;
   assetClientId: string;
+  /** Set when `assets.status` changed (active -> held_by_msp), for the post-commit ASSET_UPDATED publish. */
+  assetStatusChange: { assetId: string; before: string; after: string } | null;
 }
 
 export async function openCustody(
   trx: Knex.Transaction,
   tenant: string,
   actorUserId: string,
-  input: OpenCustodyInput
+  input: OpenCustodyInput,
+  authorizeTransfer?: AssetClientAuthorizer
 ): Promise<OpenCustodyResult> {
   const db = tenantDb(trx, tenant);
 
   const asset = await db
     .table('assets')
     .where({ asset_id: input.asset_id })
-    .select('asset_id', 'client_id', 'asset_tag', 'name')
+    .select('asset_id', 'client_id', 'ownership', 'asset_tag', 'name', 'status')
     .first();
   if (!asset) throw new CustodyError('asset_not_found', 'Asset not found.');
 
@@ -69,6 +73,8 @@ export async function openCustody(
   }
 
   let ticketNumber: string | null = null;
+  // With a ticket the episode belongs to the ticket's client (also for an MSP asset with no or another client).
+  let custodyClientId: string | null = asset.client_id ?? null;
   if (input.ticket_id) {
     const ticket = await db
       .table('tickets')
@@ -77,10 +83,18 @@ export async function openCustody(
       .first();
     if (!ticket) throw new CustodyError('ticket_not_found', 'Ticket not found.');
     if (!ticket.client_id) throw new CustodyError('ticket_has_no_client', 'This ticket has no client. Set a client before receiving equipment.');
-    if (ticket.client_id !== asset.client_id) {
-      throw new CustodyError('client_mismatch', "This asset belongs to a different client than the ticket.");
-    }
+    // MSP-owned assets are accepted whatever their client; a client-owned asset on another client is refused
+    // unless the caller opted in to the explicit, permission-gated transfer.
+    await reconcileAssetClientForTicket(trx, tenant, actorUserId, asset, ticket, {
+      transfer: input.transfer_to_ticket_client,
+      authorize: authorizeTransfer,
+    });
     ticketNumber = ticket.ticket_number ?? null;
+    custodyClientId = ticket.client_id;
+  }
+  if (!custodyClientId) {
+    // asset_custody.client_id is NOT NULL: an asset with no client can only be received against a ticket.
+    throw new CustodyError('invalid_transition', 'This asset has no client. Receive it from a ticket so the episode has a client.');
   }
 
   const location = await loadLocation(trx, tenant, input.location_id);
@@ -101,7 +115,7 @@ export async function openCustody(
       .insert({
         tenant,
         asset_id: input.asset_id,
-        client_id: asset.client_id,
+        client_id: custodyClientId,
         ticket_id: input.ticket_id,
         state: 'in_office',
         purpose: input.purpose,
@@ -152,6 +166,14 @@ export async function openCustody(
     })
     .returning('*');
 
+  // An ordinary `active` asset becomes `held_by_msp` while in custody (matching ticket intake; a `returned`
+  // event restores `active`). Any other status (retired, lost, ...) is someone else's decision: left alone.
+  let assetStatusChange: OpenCustodyResult['assetStatusChange'] = null;
+  if (asset.status === 'active') {
+    await db.table('assets').where({ asset_id: input.asset_id }).update({ status: HELD_BY_MSP_STATUS, updated_at: now });
+    assetStatusChange = { assetId: input.asset_id, before: 'active', after: HELD_BY_MSP_STATUS };
+  }
+
   await writeCustodyHistory(trx, tenant, {
     assetId: input.asset_id,
     actorUserId,
@@ -171,5 +193,5 @@ export async function openCustody(
     },
   });
 
-  return { custody: mapCustodyRow(inserted), event: mapEventRow(event), assetClientId: asset.client_id };
+  return { custody: mapCustodyRow(inserted), event: mapEventRow(event), assetClientId: custodyClientId, assetStatusChange };
 }

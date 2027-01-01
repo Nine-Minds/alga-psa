@@ -37,9 +37,16 @@ export async function readAuthorizedStagingContainers(
   const authorize = await createProjectReadAuthorizer(knex, tenant, user);
   const allowed = new Set<string>();
   for (const project of projects) {
-    if (await authorize(project)) allowed.add(project.project_id);
+    const decision = await authorize(project);
+    if (decision.allowed && decision.redactedFields.length === 0) allowed.add(project.project_id);
   }
   return containers.map((c) => (c && allowed.has(c.project_id) ? c : null));
+}
+
+/** "Contains client-owned equipment (n)" when any member of the box is a client line (D9); null otherwise. */
+export function stagingContainerOwnershipNote(container: Pick<StagingContainerView, 'members'>): string | null {
+  const clientLines = container.members.filter((m) => m.kind === 'client_asset' || m.kind === 'client_item').length;
+  return clientLines > 0 ? `Contains client-owned equipment (${clientLines})` : null;
 }
 
 /** The printable box label: the box identifier is both the human-readable line and the Code 128 value. */
@@ -57,6 +64,7 @@ export function stagingContainerLabelViewModel(container: StagingContainerView, 
     secondaryIdentifier: null,
     serialSuffix: null,
     sequence: { n: container.position.n, total: container.position.total },
+    ownershipNote: stagingContainerOwnershipNote(container),
   };
 }
 

@@ -12,11 +12,14 @@ import { withDataAutomationId } from '@alga-psa/ui/ui-reflection/withDataAutomat
 import { getCurrentUser, getCurrentUserAvatarUrl } from '@alga-psa/user-composition/actions';
 import UserAvatar from '@alga-psa/ui/components/UserAvatar';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { useTranslation } from 'react-i18next';
 import CommentThreadDrawer from '@alga-psa/ui/components/CommentThreadDrawer';
 import { CommentThreadList, HybridThreadNode, buildCommentThreadGroups } from '@alga-psa/ui/components';
 import { usePageCreateShortcut } from '@alga-psa/ui/keyboard-shortcuts';
 import { toast } from 'react-hot-toast';
+import { useTaskCommentUploadSession } from './useTaskCommentUploadSession';
+import { searchUsersForMentions } from '@alga-psa/user-composition/actions';
 import {
   getErrorMessage,
   isActionMessageError,
@@ -57,6 +60,10 @@ export const TaskCommentThread: React.FC<TaskCommentThreadProps> = ({
   const [reverseOrder, setReverseOrder] = useState(false);
   const [reactionsMap, setReactionsMap] = useState<Record<string, IAggregatedReaction[]>>({});
   const [reactionUserNames, setReactionUserNames] = useState<Record<string, string>>({});
+  const [isDrawerReplySubmitting, setIsDrawerReplySubmitting] = useState(false);
+  const drawerUploadSession = useTaskCommentUploadSession(
+    'ProjectTaskCommentDrawerReply', taskId, currentUser?.user_id, () => setOpenPanelCommentId(null),
+  );
   // These loaders await server actions and then set state. Nothing cancelled them
   // on unmount, so a late resolution reached React after teardown -- which surfaced
   // in CI as an unhandled "window is not defined" rejection from setIsLoading in the
@@ -240,17 +247,23 @@ export const TaskCommentThread: React.FC<TaskCommentThreadProps> = ({
     parentCommentId: string;
     content: any[];
   }) => {
+    if (isDrawerReplySubmitting || drawerUploadSession.isUploading || drawerUploadSession.isDeletingDraftImages) return;
     if (comments.find(comment => comment.taskCommentId === params.parentCommentId)?.canReply === false) return;
-    const result = await createTaskComment({
-      taskId,
-      note: JSON.stringify(params.content),
-      parent_comment_id: params.parentCommentId,
-    });
-    if (showReturnedActionError(result)) {
-      return;
+    const note = JSON.stringify(params.content);
+    setIsDrawerReplySubmitting(true);
+    try {
+      const result = await createTaskComment({
+        taskId,
+        note,
+        parent_comment_id: params.parentCommentId,
+      });
+      if (showReturnedActionError(result)) return;
+      await drawerUploadSession.reconcileDraftUploads(note);
+      await loadComments();
+      setOpenPanelCommentId(null);
+    } finally {
+      setIsDrawerReplySubmitting(false);
     }
-    await loadComments();
-    setOpenPanelCommentId(null);
   };
 
   const renderTaskComment = (comment: IProjectTaskCommentWithUser) => (
@@ -271,6 +284,7 @@ export const TaskCommentThread: React.FC<TaskCommentThreadProps> = ({
             taskId={taskId}
             projectId={projectId}
             parentCommentId={comment.taskCommentId}
+            userId={currentUser?.user_id}
             onCommentAdded={handleCommentAdded}
             onCancel={() => setReplyingToCommentId(null)}
             autoFocus
@@ -283,11 +297,11 @@ export const TaskCommentThread: React.FC<TaskCommentThreadProps> = ({
   return (
     <div
       {...withDataAutomationId({ id: `task-comment-thread-${taskId}` })}
-      className="space-y-4"
+      className="space-y-field"
     >
       {/* Header with Sort Button */}
       <div className="flex items-center justify-between">
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-toolbar">
           <h3
             {...withDataAutomationId({ id: 'task-comments-title' })}
             className="text-lg font-semibold text-gray-900"
@@ -300,10 +314,10 @@ export const TaskCommentThread: React.FC<TaskCommentThreadProps> = ({
             className="flex items-center gap-1"
           >
             <Lock className="h-3 w-3" />
-            {t('comments.internalOnly', 'Internal Only')}
+            {t('comments.internalOnly', 'Internal only')}
           </Badge>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-toolbar">
           <button
             {...withDataAutomationId({ id: 'task-comments-sort-toggle' })}
             onClick={toggleCommentOrder}
@@ -313,7 +327,7 @@ export const TaskCommentThread: React.FC<TaskCommentThreadProps> = ({
             <span>{reverseOrder ? t('comments.newestFirst', 'Newest first') : t('comments.oldestFirst', 'Oldest first')}</span>
           </button>
           {!showEditor && !threadUnknown && (
-            <Button
+            <CreateButton
               id="task-comments-add-button"
               type="button"
               onClick={(e) => {
@@ -321,9 +335,8 @@ export const TaskCommentThread: React.FC<TaskCommentThreadProps> = ({
                 e.stopPropagation();
                 setShowEditor(true);
               }}
-            >
-              {t('comments.addComment', 'Add Comment')}
-            </Button>
+              label={t('comments.addComment', 'Add comment')}
+            />
           )}
         </div>
       </div>
@@ -334,9 +347,9 @@ export const TaskCommentThread: React.FC<TaskCommentThreadProps> = ({
       {showEditor && (
         <div
           {...withDataAutomationId({ id: 'task-comment-form-container' })}
-          className="border rounded-lg p-4 bg-gray-50"
+          className="border rounded-lg p-tile bg-gray-50"
         >
-          <div className="flex items-start gap-3">
+          <div className="flex items-start gap-toolbar">
             <div className="flex-shrink-0">
               <UserAvatar
                 {...withDataAutomationId({ id: 'task-comment-current-user-avatar' })}
@@ -350,6 +363,7 @@ export const TaskCommentThread: React.FC<TaskCommentThreadProps> = ({
               <TaskCommentForm
                 taskId={taskId}
                 projectId={projectId}
+                userId={currentUser?.user_id}
                 onCommentAdded={handleCommentAdded}
                 onCancel={() => setShowEditor(false)}
                 autoFocus
@@ -363,7 +377,7 @@ export const TaskCommentThread: React.FC<TaskCommentThreadProps> = ({
       {isLoading && (
         <div
           {...withDataAutomationId({ id: 'task-comments-loading' })}
-          className="text-center py-8 text-gray-500"
+          className="text-center py-empty text-gray-500"
         >
           {t('comments.loading', 'Loading...')}
         </div>
@@ -376,8 +390,8 @@ export const TaskCommentThread: React.FC<TaskCommentThreadProps> = ({
       {!isLoading && loadError && (
         <div
           className={threadUnknown
-            ? 'flex flex-col items-center gap-3 py-8'
-            : 'flex items-center justify-between gap-3 rounded-lg border border-red-200 bg-red-50 px-4 py-2'}
+            ? 'flex flex-col items-center gap-field py-tile-y'
+            : 'flex items-center justify-between gap-field rounded-lg border border-red-200 bg-red-50 px-tile-x py-2'}
         >
           <p
             role="alert"
@@ -406,7 +420,7 @@ export const TaskCommentThread: React.FC<TaskCommentThreadProps> = ({
       {!isLoading && !threadUnknown && comments.length === 0 && (
         <div
           {...withDataAutomationId({ id: 'task-comments-empty' })}
-          className="text-center py-8 text-gray-500"
+          className="text-center py-empty text-gray-500"
         >
           {t('comments.empty', 'No comments yet. Be the first to comment!')}
         </div>
@@ -416,7 +430,7 @@ export const TaskCommentThread: React.FC<TaskCommentThreadProps> = ({
       {!isLoading && !threadUnknown && comments.length > 0 && (
         <div
           {...withDataAutomationId({ id: 'task-comments-list' })}
-          className="space-y-3"
+          className="space-y-block"
         >
           <CommentThreadList<IProjectTaskCommentWithUser>
             comments={comments}
@@ -440,7 +454,7 @@ export const TaskCommentThread: React.FC<TaskCommentThreadProps> = ({
       <CommentThreadDrawer<IProjectTaskCommentWithUser>
         id={`task-${taskId}-comment-thread-drawer`}
         isOpen={Boolean(openPanelThreadGroup)}
-        onClose={() => setOpenPanelCommentId(null)}
+        onClose={() => { void drawerUploadSession.requestDiscard(); }}
         group={openPanelThreadGroup}
         getCommentId={(comment) => comment.taskCommentId}
         renderComment={(comment) => renderTaskComment(comment)}
@@ -449,6 +463,10 @@ export const TaskCommentThread: React.FC<TaskCommentThreadProps> = ({
         canReply={openPanelComment?.canReply !== false}
         initialInternal={false}
         showInternalToggle={false}
+        uploadFile={drawerUploadSession.uploadFile}
+        searchMentions={searchUsersForMentions}
+        isSubmitting={isDrawerReplySubmitting}
+        replySubmitDisabled={drawerUploadSession.isUploading || drawerUploadSession.isDeletingDraftImages}
         onSubmitReply={handleDrawerReplySubmit}
       />
     </div>

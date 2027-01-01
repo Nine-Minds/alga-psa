@@ -1,18 +1,24 @@
 /**
  * @vitest-environment jsdom
  */
+/// <reference types="@testing-library/jest-dom/vitest" />
+
 import React from 'react';
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import HourBlocksCard from './HourBlocksCard';
+import { countryDateFormat } from '@alga-psa/core/i18n/countryDateFormat';
 
 const getClientHourBlocksMock = vi.hoisted(() => vi.fn());
 const getClientHourBlockBurnHistoryMock = vi.hoisted(() => vi.fn());
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
-  useFormatters: () => ({ locale: 'en' }),
+  // The card's dates go through usePortalDateFormatter, which takes the
+  // client's country from here. GB = day first.
+  useFormatters: () => ({ locale: 'en', dateFormat: countryDateFormat('GB') }),
   useTranslation: () => ({
     t: (key: string, fallback?: string | ({ defaultValue?: string } & Record<string, unknown>)) => {
+      if (key === 'dashboard.prepaidHours') return 'Vorausbezahlte Stunden';
       if (!fallback) return key;
       if (typeof fallback === 'string') return fallback;
       const base = typeof fallback.defaultValue === 'string' ? fallback.defaultValue : key;
@@ -48,6 +54,14 @@ describe('HourBlocksCard contract label', () => {
   });
   afterEach(() => cleanup());
 
+  it('uses the translated prepaid label for an unnamed service', async () => {
+    getClientHourBlocksMock.mockResolvedValue([
+      { block_id: 'no-name', service_name: '', hours_total: 10, hours_remaining: 5 },
+    ]);
+    render(<HourBlocksCard />);
+    expect(await screen.findByText('Vorausbezahlte Stunden')).toBeInTheDocument();
+  });
+
   it('labels contract blocks with the contract name and leaves ad-hoc blocks unlabeled', async () => {
     render(<HourBlocksCard />);
     expect(await screen.findByText('Contract: Acme MSP')).toBeInTheDocument();
@@ -72,6 +86,8 @@ describe('HourBlocksCard contract label', () => {
     expect(await screen.findByText('5.0h left · €550.00')).toBeInTheDocument();
     expect(document.getElementById('hour-block-remaining-cad-1')).not.toBeNull();
     expect(document.getElementById('hour-block-valid-from-cad-1')).not.toBeNull();
+    expect(document.getElementById('hour-block-valid-from-cad-1')!.textContent)
+      .toBe('Valid from 01/11/2026');
     // A block without a rate has no value line.
     expect(document.getElementById('hour-block-remaining-nov-1')).toBeNull();
     expect(document.getElementById('hour-block-valid-from-nov-1')).toBeNull();

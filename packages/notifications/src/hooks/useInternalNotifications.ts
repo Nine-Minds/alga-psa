@@ -3,9 +3,8 @@
 	"use client";
 	
 	
-	import { useState, useEffect, useCallback, useRef } from 'react';
-	import * as Y from 'yjs';
-	import { HocuspocusProvider } from '@hocuspocus/provider';
+	import { useState, useEffect, useCallback, useRef, useContext } from 'react';
+import { SessionContext } from 'next-auth/react';
 import { useActionPolling } from '@alga-psa/ui/hooks';
 import type {
   InternalNotification,
@@ -16,7 +15,21 @@ import {
   markAsReadAction,
   markAllAsReadAction,
 	} from '@alga-psa/notifications/actions/internal-notification-actions/internalNotificationActions';
-import { reduceIncomingCall, type IncomingCallEntry } from './incomingCall';
+import { collectArrivalToasts } from './notificationArrival';
+import type { InboxSeedNotification } from './inboxSeed';
+import {
+  foreignIncomingCallStorageKeys,
+  incomingCallStorageKey,
+  mergeIncomingCalls,
+  parseStoredIncomingCalls,
+  patchIncomingCall,
+  pruneIncomingCalls,
+  reduceIncomingCalls,
+  serializeIncomingCalls,
+  touchIncomingCall,
+  type IncomingCallCardEntry,
+} from './incomingCall';
+import { subscribeNotificationSignals } from './notificationSignalTransport';
 	
 	// Choose the Hocuspocus URL from the build environment, never the hostname,
 	// so a dev server reached over a LAN/tailnet address still targets the
@@ -45,13 +58,22 @@ import { reduceIncomingCall, type IncomingCallEntry } from './incomingCall';
 	  return `${protocol}//${window.location.host}/hocuspocus`;
 	};
 	const POLLING_INTERVAL = 30000;
-	const MAX_RECONNECT_DELAY = 30000;
-	const INITIAL_RECONNECT_DELAY = 1000;
-	// Tokens live 300s (hocuspocus caps exp - iat at 300). Reconnect with a fresh
-	// one shortly before expiry: ~285s, not the 55s a 60s token would force.
-	const TOKEN_ROTATION_LEAD_MS = 15000;
+export interface InternalNotificationsSeed {
+  tenant: string;
+  userId: string;
+  /**
+   * The shell sends only the fields the bell and dropdown render (see InboxSeedNotification); a later
+   * refresh replaces the list with full records from the action.
+   */
+  response: PromiseLike<{
+    notifications: InboxSeedNotification[];
+    unread_count: number;
+    unread_high?: number;
+  }>;
+}
 
 interface UseInternalNotificationsOptions {
+  initialInbox?: InternalNotificationsSeed;
   tenant: string;
   userId: string;
   limit?: number;
@@ -62,6 +84,24 @@ interface UseInternalNotificationsOptions {
    * IncomingCallProvider so its second socket does not double the inbox reads.
    */
   enableInbox?: boolean;
+  /**
+   * Whether this instance owns the stored call cards.
+   *
+   * Every instance in the tab receives the same ring signal, but only the
+   * surface that renders the cards holds the notes, the collapsed state and the
+   * claim. `storage` events never fire in the document that wrote them, so a
+   * second instance writing its own (noteless) copy would silently overwrite
+   * the live one — and a reload would come back without the typed notes. One
+   * owner per tab: IncomingCallProvider.
+   */
+  ownsCallCards?: boolean;
+  /**
+   * Opt-in. Called with notifications that arrived live (a `notifications.changed`
+   * signal refresh) and whose subtype is flagged `toast_on_arrival`. Never called
+   * for the initial load, reconnect, polling, or manual refresh. Only one mounted
+   * instance should pass this, otherwise each socket would report the same arrival.
+   */
+  onArrival?: (notifications: InternalNotification[]) => void;
 }
 
 interface UseInternalNotificationsReturn {
@@ -75,9 +115,23 @@ interface UseInternalNotificationsReturn {
   markAsRead: (notificationId: string) => Promise<void>;
   markAllAsRead: () => Promise<void>;
   refresh: () => Promise<void>;
-  /** Latest ringing call for this user, until connected/ended, dismiss, or expiry. */
-  incomingCall: IncomingCallEntry | null;
-  dismissIncomingCall: () => void;
+  /**
+   * Every call still on screen for this user: a ring, a call in progress, or
+   * one in wrap-up. Survives navigation, reload and a second concurrent call.
+   */
+  incomingCalls: IncomingCallCardEntry[];
+  dismissIncomingCall: (key?: string) => void;
+  /** Agent-typed notes for one card; kept until the agent saves or dismisses. */
+  setIncomingCallNotes: (key: string, notes: string) => void;
+  setIncomingCallCollapsed: (key: string, collapsed: boolean) => void;
+  /**
+   * Says the agent is still working this call, so the wrap-up window (counted
+   * from the hangup) starts again. For the card's actions that take them to
+   * another screen rather than change the card.
+   */
+  touchIncomingCall: (key: string) => void;
+  /** Applies a server answer (picked party, opened claim) to one card. */
+  patchIncomingCallEntry: (key: string, patch: Partial<IncomingCallCardEntry>) => void;
 }
 
 const EMPTY = { notifications: [] as InternalNotification[], unreadCount: 0, highUnreadCount: 0 };
@@ -85,40 +139,184 @@ const EMPTY = { notifications: [] as InternalNotification[], unreadCount: 0, hig
 export function useInternalNotifications(
   options: UseInternalNotificationsOptions
 ): UseInternalNotificationsReturn {
-  const { tenant, userId, limit = 20, enablePolling = true, enableInbox = true } = options;
-  const scope = `${tenant}:${userId}:${limit}`;
+  const {
+    tenant,
+    userId,
+    limit = 20,
+    enablePolling = true,
+    enableInbox = true,
+    ownsCallCards = false,
+    initialInbox,
+    onArrival,
+  } = options;
+  const auth = useContext(SessionContext);
+  const session = auth?.data;
+  const sessionId =
+    auth?.status === 'authenticated' && session?.user?.tenant === tenant && session.user.id === userId
+      ? session.session_id
+      : undefined;
+  const socketScope = JSON.stringify([tenant, userId, sessionId]);
+  const scope = JSON.stringify([socketScope, limit]);
+  const [stream, setStream] = useState<{ scope: string; status: 'available' | 'unauthorized' }>();
+  const streamStatus = stream?.scope === socketScope ? stream.status : undefined;
+  const retryDeniedRef = useRef<(() => Promise<void> | undefined) | undefined>(undefined);
+  const inboxAllowed = useRef(false);
+  const canReadInbox = Boolean(sessionId && streamStatus === 'available');
+  inboxAllowed.current = canReadInbox;
   const currentScope = useRef(scope);
   currentScope.current = scope;
   const requestId = useRef(0);
   const loadedScope = useRef<string | null>(null);
+  const pendingInbox = useRef(initialInbox);
+
+  // Ids already seen in this scope, and whether a live signal is awaiting the
+  // next read. A signal that lands while a read is in flight is coalesced into
+  // that read by useActionPolling; the flag then rides on the next read, which
+  // still only toasts unseen, fresh, unread flagged items.
+  const seenIds = useRef(new Set<string>());
+  const seenScope = useRef<string | null>(null);
+  const liveSignalPending = useRef(false);
+  const onArrivalRef = useRef(onArrival);
+  onArrivalRef.current = onArrival;
 
   const [inbox, setInbox] = useState({ scope, ...EMPTY });
   const [isConnected, setIsConnected] = useState<boolean>(false);
   const [isLoading, setIsLoading] = useState<boolean>(enableInbox);
   const [error, setError] = useState<string | null>(null);
-  const [incomingCall, setIncomingCall] = useState<IncomingCallEntry | null>(null);
+  const [incomingCalls, setIncomingCalls] = useState<IncomingCallCardEntry[]>([]);
+  const callStorageKey = tenant && userId ? incomingCallStorageKey(tenant, userId) : null;
+  const callStorageKeyRef = useRef(callStorageKey);
+  callStorageKeyRef.current = callStorageKey;
+  const ownsCards = useRef(ownsCallCards);
+  ownsCards.current = ownsCallCards;
+
+  // Write-through to localStorage on every change, so a navigation, a reload
+  // or a second tab picks the live card up instead of losing the call. Only the
+  // owning instance writes: a bell that also heard the ring holds no notes.
+  const applyCards = useCallback(
+    (updater: (cards: IncomingCallCardEntry[]) => IncomingCallCardEntry[]) => {
+      setIncomingCalls((current) => {
+        const next = updater(current);
+        if (next === current) return current;
+        const key = ownsCards.current ? callStorageKeyRef.current : null;
+        if (key && typeof window !== 'undefined') {
+          try {
+            if (next.length === 0) window.localStorage.removeItem(key);
+            else window.localStorage.setItem(key, serializeIncomingCalls(next));
+          } catch {
+            // A full or blocked store must not break the card.
+          }
+        }
+        return next;
+      });
+    },
+    [],
+  );
+
+  const clearCards = useCallback((forget: boolean) => {
+    const key = callStorageKeyRef.current;
+    if (forget && key && typeof window !== 'undefined') {
+      try {
+        window.localStorage.removeItem(key);
+      } catch {
+        /* ignore */
+      }
+    }
+    setIncomingCalls([]);
+  }, []);
+
+  // Nobody else's cards stay on this computer. A sign-out that never comes
+  // back cannot clear anything itself, so the next identity to mount the card
+  // surface sweeps every stored list that is not its own — and an explicitly
+  // unauthenticated session forgets this one's too, with its caller names and
+  // notes, rather than waiting out STORED_CALL_MAX_AGE_MS.
+  useEffect(() => {
+    if (!ownsCallCards || typeof window === 'undefined') return;
+    try {
+      // Enumerated by index: `Object.keys` on a Storage is not dependable.
+      const keys: Array<string | null> = [];
+      for (let index = 0; index < window.localStorage.length; index += 1) {
+        keys.push(window.localStorage.key(index));
+      }
+      for (const key of foreignIncomingCallStorageKeys(keys, callStorageKey)) {
+        window.localStorage.removeItem(key);
+      }
+    } catch {
+      // A blocked store is not a reason to fail the card surface.
+    }
+  }, [callStorageKey, ownsCallCards]);
+
+  useEffect(() => {
+    if (auth?.status !== 'unauthenticated') return;
+    clearCards(true);
+  }, [auth?.status, clearCards]);
+
+  // Restore this identity's cards, and follow other tabs. Cards are keyed by
+  // tenant and user, so one user's call never shows on another's screen. Only
+  // the owning instance restores, for the same reason only it writes.
+  useEffect(() => {
+    if (!ownsCallCards || !callStorageKey || typeof window === 'undefined') {
+      setIncomingCalls([]);
+      return undefined;
+    }
+    try {
+      setIncomingCalls(parseStoredIncomingCalls(window.localStorage.getItem(callStorageKey)));
+    } catch {
+      setIncomingCalls([]);
+    }
+    const onStorage = (event: StorageEvent) => {
+      if (event.key !== null && event.key !== callStorageKey) return;
+      let theirs: IncomingCallCardEntry[] = [];
+      try {
+        theirs = parseStoredIncomingCalls(
+          event.key === null ? window.localStorage.getItem(callStorageKey) : event.newValue,
+        );
+      } catch {
+        theirs = [];
+      }
+      setIncomingCalls((mine) => mergeIncomingCalls(mine, theirs));
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, [callStorageKey, ownsCallCards]);
+
+  // Retire stale rings and untouched wrap-up cards without a timer per card.
+  useEffect(() => {
+    if (incomingCalls.length === 0) return undefined;
+    const timer = setInterval(() => applyCards((cards) => pruneIncomingCalls(cards)), 15_000);
+    return () => clearInterval(timer);
+  }, [applyCards, incomingCalls.length]);
 
   const fetchNotifications = useCallback(async () => {
-    if (!enableInbox) {
+    if (!enableInbox || !inboxAllowed.current) {
       setIsLoading(false);
       return;
     }
     const id = ++requestId.current;
-    const current = () => currentScope.current === scope && requestId.current === id;
-    if (!tenant || !userId) {
-      setInbox({ scope, ...EMPTY });
-      setError(null);
-      setIsLoading(false);
-      return;
-    }
-
+    const fromSignal = liveSignalPending.current;
+    liveSignalPending.current = false;
+    const current = () => currentScope.current === scope && requestId.current === id && inboxAllowed.current;
     try {
-      const response: InternalNotificationListResponse = await getNotificationsAction({
+      const seed = pendingInbox.current;
+      const matchesSeed = seed?.tenant === tenant && seed?.userId === userId && limit === 20;
+      const response = await (matchesSeed ? seed.response : getNotificationsAction({
         tenant,
         user_id: userId,
         limit,
-      });
+      }));
       if (!current()) return;
+      const firstForScope = seenScope.current !== scope;
+      if (firstForScope) {
+        seenScope.current = scope;
+        seenIds.current = new Set();
+      }
+      const arrivals = collectArrivalToasts(
+        seenIds.current,
+        response.notifications,
+        firstForScope ? 'initial' : fromSignal ? 'signal' : 'other'
+      );
+      if (arrivals.length > 0) onArrivalRef.current?.(arrivals);
+      pendingInbox.current = undefined;
       loadedScope.current = scope;
       setInbox({
         scope,
@@ -135,11 +333,10 @@ export function useInternalNotifications(
     } catch (err) {
       // A failed read must not leave earlier content looking current, and a
       // response for a previous identity is ignored.
-      if (current()) {
-        loadedScope.current = scope;
-        setInbox({ scope, ...EMPTY });
-        setError('Failed to load notifications');
-      }
+      if (!current()) return;
+      loadedScope.current = scope;
+      setInbox({ scope, ...EMPTY });
+      setError('Failed to load notifications');
       throw err;
     } finally {
       if (current()) setIsLoading(false);
@@ -149,152 +346,90 @@ export function useInternalNotifications(
   const { runNow: refreshNow } = useActionPolling(fetchNotifications, {
     intervalMs: POLLING_INTERVAL,
     // The socket only signals; polling is the fallback while it is down.
-    enabled: enablePolling && enableInbox && !isConnected && Boolean(tenant && userId),
+    enabled: enablePolling && enableInbox && !isConnected && canReadInbox,
     runImmediately: false,
   });
 
   useEffect(() => {
-    if (!enableInbox) return undefined;
+    if (!enableInbox || !canReadInbox) return undefined;
+    let active = true;
     setIsLoading(true);
     setError(null);
     void refreshNow().then(() => {
       // Polling coalesces concurrent requests. If this waited on a previous
       // identity's request, read the new scope once that settles.
-      if (currentScope.current === scope && loadedScope.current !== scope) void refreshNow();
+      if (active && inboxAllowed.current && currentScope.current === scope && loadedScope.current !== scope) {
+        void refreshNow();
+      }
     });
     return () => {
+      active = false;
       requestId.current++;
     };
-  }, [enableInbox, scope, refreshNow]);
+  }, [enableInbox, canReadInbox, scope, refreshNow]);
 
   useEffect(() => {
     const url = getHocuspocusUrl();
     setIsConnected(false);
-    // A ring belongs to one identity's socket; never let it outlive that socket.
-    setIncomingCall(null);
-    if (!url || !tenant || !userId) return undefined;
+    setStream(undefined);
+    setInbox({ scope: '', ...EMPTY });
+    loadedScope.current = null;
+    // A card now outlives the socket on purpose (reload mid-call restores it);
+    // the restore effect is what keys it to an identity, so re-subscribing
+    // must not wipe it.
+    if (!url || !tenant || !userId || !sessionId) return undefined;
 
-    let disposed = false;
-    let generation = 0;
-    let delay = INITIAL_RECONNECT_DELAY;
-    let provider: HocuspocusProvider | undefined;
-    let ydoc: Y.Doc | undefined;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-
-    const destroy = () => {
-      const old = provider;
-      provider = undefined;
-      old?.destroy();
-      // This provider owns its socket. Hocuspocus v2 detaches the document but
-      // leaves the socket's connection-check interval alive after destroy().
-      old?.configuration.websocketProvider.destroy();
-      ydoc?.destroy();
-      ydoc = undefined;
-    };
-
-    const schedule = (wait: number) => {
-      if (disposed) return;
-      if (timer) clearTimeout(timer);
-      timer = setTimeout(() => {
-        void connect();
-      }, wait);
-    };
-
-    const backoff = () => {
-      schedule(delay);
-      delay = Math.min(MAX_RECONNECT_DELAY, delay * 2);
-    };
-
-    const connect = async () => {
-      const attempt = ++generation;
-      destroy();
-      setIsConnected(false);
-      try {
-        // A fresh token per connection: the signer only mints for a live session.
-        const response = await fetch('/api/notifications/live-token', {
-          credentials: 'include',
-          cache: 'no-store',
-        });
-        if (!response.ok) throw new Error('Notification stream authentication failed');
-        const access = (await response.json()) as {
-          token: string;
-          tenant: string;
-          userId: string;
-          expiresAt: number;
-          expiresInMs: number;
-        };
-        const receivedAt = Date.now();
-        if (disposed || attempt !== generation) return;
-        if (
-          !access.token ||
-          access.tenant !== tenant ||
-          access.userId !== userId ||
-          // Relative to the server's clock; expiresAt is never compared with the browser's.
-          !Number.isFinite(access.expiresInMs) ||
-          access.expiresInMs <= 0
-        ) {
-          throw new Error('Invalid notification stream identity');
+    // The socket is shared by every hook instance for this authenticated session (bell and incoming-call surface).
+    const subscription = subscribeNotificationSignals({ url, tenant, userId, sessionId }, {
+      onStatusChange: (status) => {
+        if (status === 'unauthorized') {
+          inboxAllowed.current = false;
+          requestId.current++;
+          loadedScope.current = null;
+          // Sign-out (or a revoked session) also forgets the stored cards:
+          // they hold caller names and notes on a possibly shared computer.
+          clearCards(true);
+          setInbox({ scope: '', ...EMPTY });
+          setIsLoading(false);
+          setStream({ scope: socketScope, status: 'unauthorized' });
+          return;
         }
-
-        ydoc = new Y.Doc();
-        const next: HocuspocusProvider = new HocuspocusProvider({
-          url,
-          name: `notification-signals:${tenant}:${userId}`,
-          document: ydoc,
-          parameters: { token: access.token },
-          connect: false,
-          onConnect: () => {
-            if (disposed || provider !== next) return;
-            setIsConnected(true);
-            delay = INITIAL_RECONNECT_DELAY;
-            void refreshNow();
-          },
-          onDisconnect: () => {
-            if (disposed || provider !== next) return;
-            setIsConnected(false);
-            backoff();
-          },
-          onStateless: ({ payload }) => {
-            if (disposed || provider !== next) return;
-            let signal: { type?: string; entry?: unknown } | null = null;
-            try {
-              signal = JSON.parse(payload);
-            } catch {
-              return; // Ignore malformed hints.
-            }
-            if (signal?.type === 'notifications.changed') {
-              void refreshNow();
-              return;
-            }
-            // The ring is transient UI state on the same per-connection filtered
-            // stateless channel. It is never merged into the inbox nor read back
-            // from a document, so no later connection can replay it.
-            if (signal?.type === 'telephony.incoming_call') {
-              setIncomingCall((current) => reduceIncomingCall(current, signal!.entry));
-            }
-          },
-        });
-        provider = next;
-        // Nothing in the Yjs document is trusted or read: the socket carries
-        // only a request to refresh (inbox) or the transient ring.
-        next.connect();
-        schedule(Math.max(1000, receivedAt + access.expiresInMs - TOKEN_ROTATION_LEAD_MS - Date.now()));
-      } catch {
-        if (!disposed && attempt === generation) {
-          backoff();
+        inboxAllowed.current = true;
+        setStream({ scope: socketScope, status: 'available' });
+      },
+      onConnectionChange: (connected) => {
+        setIsConnected(connected);
+        if (connected) void refreshNow();
+      },
+      onSignal: (signal) => {
+        if (signal.type === 'notifications.changed') {
+          liveSignalPending.current = true;
           void refreshNow();
+          return;
         }
-      }
-    };
-
-    void connect();
+        // The ring is transient UI state on the same per-connection filtered
+        // stateless channel. It is never merged into the inbox nor read back
+        // from a document, so no later connection can replay it.
+        if (signal.type === 'telephony.incoming_call') {
+          applyCards((cards) => reduceIncomingCalls(cards, signal.entry));
+        }
+      },
+    });
+    retryDeniedRef.current = subscription.retryIfDenied;
     return () => {
-      disposed = true;
-      generation++;
-      if (timer) clearTimeout(timer);
-      destroy();
+      retryDeniedRef.current = undefined;
+      subscription.unsubscribe();
     };
-  }, [tenant, userId, refreshNow]);
+  }, [tenant, userId, sessionId, socketScope, refreshNow]);
+
+  useEffect(() => {
+    retryDeniedRef.current?.();
+  }, [session?.expires]);
+
+  const refresh = useCallback(() => {
+    if (!inboxAllowed.current) return retryDeniedRef.current?.() ?? Promise.resolve();
+    return refreshNow();
+  }, [refreshNow]);
 
   const markAsRead = useCallback(
     async (notificationId: string) => {
@@ -317,20 +452,57 @@ export function useInternalNotifications(
     }
   }, [tenant, userId, refreshNow]);
 
-  const dismissIncomingCall = useCallback(() => setIncomingCall(null), []);
+  const dismissIncomingCall = useCallback(
+    (key?: string) => {
+      if (!key) {
+        clearCards(true);
+        return;
+      }
+      applyCards((cards) => cards.filter((card) => card.key !== key));
+    },
+    [applyCards, clearCards],
+  );
 
-  const visible = inbox.scope === scope ? inbox : EMPTY;
+  const setIncomingCallNotes = useCallback(
+    (key: string, notes: string) => applyCards((cards) => patchIncomingCall(cards, key, { notes })),
+    [applyCards],
+  );
+
+  const setIncomingCallCollapsed = useCallback(
+    (key: string, collapsed: boolean) => applyCards((cards) => patchIncomingCall(cards, key, { collapsed })),
+    [applyCards],
+  );
+
+  const touchCard = useCallback(
+    (key: string) => applyCards((cards) => touchIncomingCall(cards, key)),
+    [applyCards],
+  );
+
+  const patchIncomingCallEntry = useCallback(
+    (key: string, patch: Partial<IncomingCallCardEntry>) =>
+      applyCards((cards) => patchIncomingCall(cards, key, patch)),
+    [applyCards],
+  );
+
+  // Cards belong to the signed-in identity, not to the socket: a reload during
+  // a call restores them before (or without) the stateless channel coming back.
+  const visibleCalls = sessionId ? incomingCalls : [];
+  const visible = canReadInbox && inbox.scope === scope ? inbox : EMPTY;
   return {
     notifications: visible.notifications,
     unreadCount: visible.unreadCount,
     highUnreadCount: visible.highUnreadCount,
-    isConnected,
-    isLoading,
-    error,
+    isConnected: canReadInbox && isConnected,
+    isLoading: Boolean(sessionId && enableInbox && (streamStatus === undefined || (canReadInbox && isLoading))),
+    error: streamStatus === 'unauthorized' ? 'Failed to load notifications' : canReadInbox ? error : null,
     markAsRead,
     markAllAsRead,
-    refresh: refreshNow,
-    incomingCall,
+    refresh,
+    incomingCalls: visibleCalls,
     dismissIncomingCall,
+    setIncomingCallNotes,
+    setIncomingCallCollapsed,
+    touchIncomingCall: touchCard,
+    patchIncomingCallEntry,
   };
 }

@@ -1,0 +1,42 @@
+{
+  "canary": "CONTROL-A242-20261201042648",
+  "ticket": "ea90c3fe-1e02-572f-b8b8-dc43cd9af134",
+  "relationship": "66cb6b8e-062f-5fd0-a48f-6092b7d5c05c",
+  "startedAt": "2026-12-01T04:26:48.227Z",
+  "results": {
+    "customerAuthor": {
+      "editorHasCanary": true,
+      "sendEnabled": true,
+      "canaryVisibleAfterSend": true,
+      "url": "http://feature-security-2-findings-in-deliveryprovider-ts.localhost:3988/msp/tickets/ea90c3fe-1e02-572f-b8b8-dc43cd9af134",
+      "video": "/tmp/255f8e1d-evidence/current-a242e1a6/video-control/22acd5c7c0837c1b7f3b613faa27d2c4.webm"
+    },
+    "visibleSponsorControl": {
+      "url": "http://feature-security-2-findings-in-deliveryprovider-ts.localhost:3988/msp/co-management/tickets/96d5fbd6-c264-51a1-98cd-2c9e480cd959/66cb6b8e-062f-5fd0-a48f-6092b7d5c05c/ea90c3fe-1e02-572f-b8b8-dc43cd9af134",
+      "titleVisible": true,
+      "canaryVisible": true,
+      "notificationButtons": [
+        {
+          "aria": "Notifications",
+          "title": null,
+          "id": "notification-bell",
+          "text": ""
+        },
+        {
+          "aria": "Board",
+          "title": null,
+          "id": "ticket-details-bento-hero-board-select",
+          "text": "Notification Security"
+        },
+        {
+          "aria": null,
+          "title": null,
+          "id": "ticket-details-bento-client-open",
+          "text": "NS\nNotification Security Custo"
+        }
+      ],
+      "video": "/tmp/255f8e1d-evidence/current-a242e1a6/video-control/1792a67d682d6b4f48aa64be98d1bc0e.webm"
+    }
+  },
+  "finishedAt": "2026-12-01T04:27:58.963Z"
+}

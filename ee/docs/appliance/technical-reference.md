@@ -33,8 +33,6 @@ Relevant repo paths:
   - GitOps topology and profile values
 - `ee/appliance/flux/profiles/single-node/`
   - values profile for the single-node appliance
-- `ee/docs/premise/`
-  - legacy Talos reference docs only
 
 ## Appliance Release Model
 
@@ -228,4 +226,3 @@ Install and app-channel update flows are not driven by local lifecycle scripts i
 - `quick-start.md`
 - `operators-manual.md`
 - `architecture.md`
-- `../premise/README.md` — legacy Talos reference only

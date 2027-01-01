@@ -2,8 +2,6 @@
 set -euo pipefail
 
 KUBECONFIG_PATH="${KUBECONFIG:-}"
-TALOSCONFIG_PATH="${TALOSCONFIG:-}"
-NODE_IP=""
 SITE_ID="appliance-single-node"
 OUTPUT_DIR="${PWD}"
 REPO_ROOT="$(CDPATH= cd -- "$(dirname -- "$0")/../../.." && pwd)"
@@ -16,8 +14,6 @@ Usage:
 
 Options:
   --kubeconfig <path>        Kubeconfig path
-  --talosconfig <path>       Optional legacy Talos config path for Talos-only diagnostics
-  --node-ip <ip>             Optional legacy Talos node IP for node-level collection
   --site-id <id>             Bundle identifier (default: appliance-single-node)
   --output-dir <path>        Directory for the .tar.gz bundle (default: current directory)
   --help                     Show this help
@@ -57,17 +53,6 @@ kubectl_capture() {
   capture_cmd "$output_file" kubectl --kubeconfig "$KUBECONFIG_PATH" "$@"
 }
 
-talos_capture() {
-  local output_file="$1"
-  shift
-
-  if [ -z "$TALOSCONFIG_PATH" ] || [ -z "$NODE_IP" ]; then
-    return 0
-  fi
-
-  capture_cmd "$output_file" talosctl --talosconfig "$TALOSCONFIG_PATH" -n "$NODE_IP" -e "$NODE_IP" "$@"
-}
-
 collect_namespace_logs() {
   local namespace="$1"
   local pod_list
@@ -96,14 +81,6 @@ while [ "$#" -gt 0 ]; do
   case "$1" in
     --kubeconfig)
       KUBECONFIG_PATH="$2"
-      shift 2
-      ;;
-    --talosconfig)
-      TALOSCONFIG_PATH="$2"
-      shift 2
-      ;;
-    --node-ip)
-      NODE_IP="$2"
       shift 2
       ;;
     --site-id)
@@ -140,21 +117,15 @@ if [ ! -f "$KUBECONFIG_PATH" ]; then
   exit 1
 fi
 
-if [ -n "$TALOSCONFIG_PATH" ] && [ ! -f "$TALOSCONFIG_PATH" ]; then
-  echo "Talosconfig file not found: $TALOSCONFIG_PATH" >&2
-  exit 1
-fi
-
 TEMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/alga-support-bundle.XXXXXX")"
 trap cleanup EXIT
 
-mkdir -p "$TEMP_DIR"/{cluster,logs,talos,meta}
+mkdir -p "$TEMP_DIR"/{cluster,logs,meta}
 
 cat >"$TEMP_DIR/meta/summary.txt" <<EOF
 siteId: $SITE_ID
 generatedAt: $(date -u +"%Y-%m-%dT%H:%M:%SZ")
 repoRoot: $REPO_ROOT
-hasTalosContext: $( [ -n "$TALOSCONFIG_PATH" ] && [ -n "$NODE_IP" ] && printf yes || printf no )
 EOF
 
 kubectl_capture "$TEMP_DIR/cluster/version.txt" version
@@ -178,15 +149,6 @@ kubectl_capture "$TEMP_DIR/cluster/describe-alga-core.txt" -n msp describe deplo
 collect_namespace_logs "flux-system"
 collect_namespace_logs "alga-system"
 collect_namespace_logs "msp"
-
-talos_capture "$TEMP_DIR/talos/version.txt" version
-talos_capture "$TEMP_DIR/talos/health.txt" health --wait-timeout 30s
-talos_capture "$TEMP_DIR/talos/services.txt" service
-talos_capture "$TEMP_DIR/talos/links.txt" get links
-talos_capture "$TEMP_DIR/talos/addresses.txt" get addresses
-talos_capture "$TEMP_DIR/talos/routes.txt" get routes
-talos_capture "$TEMP_DIR/talos/hostname.txt" get hostname
-talos_capture "$TEMP_DIR/talos/resolvers.txt" get resolvers
 
 BUNDLE_PATH="$OUTPUT_DIR/${SITE_ID}-support-bundle-$(date -u +"%Y%m%dT%H%M%SZ").tar.gz"
 mkdir -p "$OUTPUT_DIR"

@@ -7,6 +7,7 @@ import { withAuth } from '@alga-psa/auth/withAuth';
 import { hasPermission } from '@alga-psa/auth/rbac';
 import { getSecretProviderInstance } from '@alga-psa/core/secrets';
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
+import { isTenantSuspended } from '@alga-psa/db';
 import type { IUserWithRoles } from '@alga-psa/types';
 import {
   actionError,
@@ -25,9 +26,11 @@ import type {
   InboundWebhookIdempotencySource,
 } from '@/lib/inboundWebhooks/types';
 import {
+  RESERVED_SLUG_ISSUE,
   inboundWebhookUpsertInputSchema,
   type InboundWebhookUpsertInput,
 } from '@/lib/inboundWebhooks/schemas';
+import { isReservedInboundWebhookIntegrationType } from '@/lib/inboundWebhooks/reservedIntegrationTypes';
 import { bootstrapInboundWebhookActions } from '@/lib/inboundWebhooks/actions/bootstrap';
 import { listActions, type InboundActionTargetField } from '@alga-psa/shared/inboundWebhooks/actions/registry';
 import { createInboundDelivery, updateInboundDeliveryOutcome } from '@/lib/inboundWebhooks/deliveryPersistence';
@@ -294,6 +297,7 @@ function mapInboundDelivery(row: InboundWebhookDeliveryRow): InboundWebhookDeliv
 function mapWebhookRowToDispatchWebhook(row: InboundWebhookRow) {
   return {
     tenant: row.tenant,
+    inbound_webhook_id: row.inbound_webhook_id,
     slug: row.slug,
     handler_type: row.handler_type,
     handler_config: row.handler_config ?? {},
@@ -636,6 +640,11 @@ export const upsertInboundWebhook = withAuth(
 
     if (parsed.inbound_webhook_id && !existing) {
       return actionError('Inbound webhook not found.', 'msp/profile:errors.inboundWebhooks.notFound');
+    }
+
+    // Create is refused by the schema; an existing webhook keeps a slug reserved after it was made.
+    if (existing && existing.slug !== parsed.slug && isReservedInboundWebhookIntegrationType(parsed.slug)) {
+      return actionError(RESERVED_SLUG_ISSUE.message, RESERVED_SLUG_ISSUE.params.messageKey);
     }
 
     const slugCollision = await db.table<InboundWebhookRow>('inbound_webhooks')
@@ -1020,6 +1029,20 @@ async function dispatchAndRecordOutcome(args: {
   headers: Record<string, string | string[]>;
   startedAt: number;
 }): Promise<void> {
+  // A replay or test runs the same handler as a live request, so a suspended tenant runs neither.
+  if (await isTenantSuspended(args.knex, args.webhook.tenant)) {
+    await updateInboundDeliveryOutcome(args.knex, {
+      tenant: args.webhook.tenant,
+      deliveryId: args.deliveryId,
+      dispatchStatus: 'failed',
+      handlerOutcome: { error: 'tenant_suspended' },
+      responseStatus: 503,
+      responseBody: { error: 'temporarily_unavailable' },
+      durationMs: Date.now() - args.startedAt,
+    });
+    return;
+  }
+
   try {
     const outcome = await dispatchInboundWebhookHandler({
       webhook: mapWebhookRowToDispatchWebhook(args.webhook),

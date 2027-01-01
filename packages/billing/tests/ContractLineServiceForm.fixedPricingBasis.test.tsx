@@ -67,6 +67,7 @@ const translate = (key: string, options?: Record<string, unknown>) => {
 };
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useOptionalI18n: () => undefined,
   useTranslation: () => ({ t: translate }),
 }));
 
@@ -161,7 +162,7 @@ const renderFixedEditor = async () => {
       onServiceUpdated={vi.fn()}
     />
   );
-  await screen.findByText('Fixed Price Configuration');
+  await screen.findByText('Fixed price configuration');
 };
 
 const basisRadio = (value: string): HTMLInputElement =>

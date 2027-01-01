@@ -3,6 +3,7 @@
  */
 import React from 'react';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { IKBArticleWithDocument } from '@alga-psa/types';
 
@@ -63,7 +64,7 @@ function buildArticle(overrides: Partial<IKBArticleWithDocument> = {}): IKBArtic
   };
 }
 
-function renderList(articles: IKBArticleWithDocument[]) {
+function renderList(articles: IKBArticleWithDocument[], extraProps: Partial<React.ComponentProps<typeof KBArticleList>> = {}) {
   const onRefresh = vi.fn();
   render(
     <KBArticleList
@@ -77,6 +78,8 @@ function renderList(articles: IKBArticleWithDocument[]) {
       onPageChange={vi.fn()}
       onPageSizeChange={vi.fn()}
       onRefresh={onRefresh}
+      permissions={{ canCreate: true, canUpdate: true, canDelete: true }}
+      {...extraProps}
     />
   );
   return onRefresh;
@@ -208,7 +211,7 @@ describe('KBArticleList bulk delete', () => {
 
   it('reports a permission error from the action without claiming success', async () => {
     deleteArticleMock.mockImplementation(async (articleId: string) =>
-      articleId === 'draft-b' ? { code: 'PERMISSION_DENIED', message: 'nope' } : { success: true }
+      articleId === 'draft-b' ? { permissionError: 'Permission denied' } : { success: true }
     );
 
     const onRefresh = renderList([
@@ -248,5 +251,74 @@ describe('KBArticleList bulk delete', () => {
     expect(archiveArticleMock.mock.calls.map(([articleId]) => articleId)).toEqual(['draft-a', 'draft-b']);
     expect(toastErrorMock).toHaveBeenCalledWith('Archived 1 article(s); 1 could not be archived');
     expect(screen.getByText('1 selected')).toBeInTheDocument();
+  });
+});
+
+describe('KBArticleList permissions', () => {
+  afterEach(() => {
+    cleanup();
+  });
+
+  const openRowMenu = async (articleId: string) => {
+    await userEvent.click(document.getElementById(`kb-article-menu-${articleId}`)!);
+    await screen.findByRole('menu');
+    return screen.getAllByRole('menuitem').map((item) => item.textContent?.trim());
+  };
+
+  it('opens a row for reading, and only the menu Edit starts editing', async () => {
+    const onOpen = vi.fn();
+    const onEdit = vi.fn();
+    renderList([buildArticle()], { onOpen, onEdit });
+    screen.getByText('Article 1').click();
+    expect(onOpen).toHaveBeenCalledTimes(1);
+    expect(onEdit).not.toHaveBeenCalled();
+
+    expect(await openRowMenu('article-1')).toEqual(['Open', 'Edit', 'Archive', 'Delete permanently']);
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Edit' }));
+    expect(onEdit).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['read only', { canCreate: false, canUpdate: false, canDelete: false }],
+    ['no answer from the server yet', null],
+  ])('offers only Open and no selection: %s', async (_case, permissions) => {
+    renderList([buildArticle()], { onOpen: vi.fn(), onEdit: vi.fn(), permissions });
+    expect(document.getElementById('kb-select-all')).toBeNull();
+    expect(document.getElementById('kb-checkbox-article-1')).toBeNull();
+    expect(await openRowMenu('article-1')).toEqual(['Open']);
+  });
+
+  it('hides Delete, also in the bulk bar, from someone who may only update', async () => {
+    renderList([buildArticle()], {
+      onOpen: vi.fn(),
+      onEdit: vi.fn(),
+      permissions: { canCreate: true, canUpdate: true, canDelete: false },
+    });
+    selectRow('article-1');
+    expect(await screen.findByRole('button', { name: 'Archive' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull();
+    expect(await openRowMenu('article-1')).toEqual(['Open', 'Edit', 'Archive']);
+  });
+});
+
+describe('KBArticleList create affordances', () => {
+  afterEach(() => {
+    cleanup();
+  });
+
+  it('does not render a toolbar New Article button when onCreateNew is passed', () => {
+    renderList([buildArticle()], { onCreateNew: vi.fn() });
+    expect(document.getElementById('kb-list-create')).toBeNull();
+    expect(document.getElementById('kb-list-create-empty')).toBeNull();
+  });
+
+  it('renders the empty-state create button and wires it to onCreateNew', () => {
+    const onCreateNew = vi.fn();
+    renderList([], { onCreateNew });
+    const button = document.getElementById('kb-list-create-empty');
+    expect(button).not.toBeNull();
+    expect(document.getElementById('kb-list-create')).toBeNull();
+    button!.click();
+    expect(onCreateNew).toHaveBeenCalledTimes(1);
   });
 });

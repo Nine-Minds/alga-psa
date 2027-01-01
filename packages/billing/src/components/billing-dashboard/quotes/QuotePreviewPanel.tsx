@@ -10,6 +10,7 @@ import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { FileText } from 'lucide-react';
 import type { IQuoteDocumentTemplate } from '@alga-psa/types';
 import { renderQuotePreview, updateQuote } from '../../../actions/quoteActions';
+import { PreviewSheetFrame } from '../../invoice-designer/preview/PreviewSheetFrame';
 import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 
 interface QuotePreviewPanelProps {
@@ -29,7 +30,7 @@ const QuotePreviewPanel: React.FC<QuotePreviewPanelProps> = ({
   onOpen,
 }) => {
   const { t } = useTranslation('msp/quotes');
-  const [previewHtml, setPreviewHtml] = useState<{ html: string; css: string } | null>(null);
+  const [previewHtml, setPreviewHtml] = useState<{ html: string; css: string; documentHtml?: string } | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isActionLoading, setIsActionLoading] = useState(false);
@@ -77,11 +78,13 @@ const QuotePreviewPanel: React.FC<QuotePreviewPanelProps> = ({
         const result = await renderQuotePreview(
           quoteId,
           effectiveTemplateId || undefined,
+          // Drawn as the pages it prints as, so a layout with page breaks is read as sheets.
+          { paginate: true },
         );
         if (isActionMessageError(result) || isActionPermissionError(result)) {
           throw new Error(getErrorMessage(result));
         }
-        setPreviewHtml(result as { html: string; css: string });
+        setPreviewHtml(result as { html: string; css: string; documentHtml?: string });
       } catch (err) {
         console.error('Error loading quote preview:', err);
         setError(t('quotePreview.errors.load', {
@@ -135,9 +138,9 @@ const QuotePreviewPanel: React.FC<QuotePreviewPanelProps> = ({
   if (!quoteId) {
     return (
       <Card className="h-full">
-        <div className="p-6 flex items-center justify-center h-64 text-muted-foreground">
+        <div className="p-card flex items-center justify-center h-64 text-muted-foreground">
           <div className="text-center">
-            <FileText className="h-12 w-12 mx-auto mb-2 text-muted-foreground" />
+            <FileText className="h-12 w-12 mx-auto mb-head text-muted-foreground" />
             <p>{t('quotePreview.empty.selectQuote', { defaultValue: 'Select a quote to preview' })}</p>
           </div>
         </div>
@@ -147,10 +150,10 @@ const QuotePreviewPanel: React.FC<QuotePreviewPanelProps> = ({
 
   return (
     <Card className="h-full">
-      <div className="p-6" ref={containerRef}>
-        <div className="mb-4">
-          <h3 className="text-lg font-semibold mb-2">
-            {t('quotePreview.title', { defaultValue: 'Quote Preview' })}
+      <div className="p-card" ref={containerRef}>
+        <div className="mb-block">
+          <h3 className="text-lg font-semibold mb-head">
+            {t('quotePreview.title', { defaultValue: 'Quote preview' })}
           </h3>
           <CustomSelect
             id="quote-preview-layout-select"
@@ -165,7 +168,7 @@ const QuotePreviewPanel: React.FC<QuotePreviewPanelProps> = ({
         </div>
 
         {error && (
-          <Alert variant="destructive" className="mb-4">
+          <Alert variant="destructive" className="mb-block">
             <AlertDescription className="text-sm">{error}</AlertDescription>
           </Alert>
         )}
@@ -173,13 +176,13 @@ const QuotePreviewPanel: React.FC<QuotePreviewPanelProps> = ({
         {isLoading ? (
           <div className="flex items-center justify-center h-64">
             <LoadingIndicator
-              text={t('quotePreview.loading', { defaultValue: 'Loading Preview...' })}
+              text={t('quotePreview.loading', { defaultValue: 'Loading preview...' })}
               spinnerProps={{ size: 'sm' }}
             />
           </div>
         ) : previewHtml ? (
           <>
-            <div className="flex flex-wrap gap-2 mb-4">
+            <div className="flex flex-wrap gap-toolbar mb-head">
               {onOpen && (
                 <Button
                   id="quote-preview-open"
@@ -188,7 +191,7 @@ const QuotePreviewPanel: React.FC<QuotePreviewPanelProps> = ({
                   disabled={isActionLoading}
                   className="flex-1"
                 >
-                  {t('quotePreview.actions.openQuote', { defaultValue: 'Open Quote' })}
+                  {t('quotePreview.actions.openQuote', { defaultValue: 'Open quote' })}
                 </Button>
               )}
               {onDownload && (
@@ -209,20 +212,30 @@ const QuotePreviewPanel: React.FC<QuotePreviewPanelProps> = ({
               )}
             </div>
 
-            <div className="mb-4 max-h-[80vh] overflow-y-auto overflow-x-auto">
-              <div
-                style={{
-                  zoom: scale,
-                  width: `${baseWidth}px`,
-                  transition: 'zoom 0.2s ease-out',
-                  colorScheme: 'light',
-                  backgroundColor: 'white',
-                  color: 'black',
-                }}
-              >
-                <style dangerouslySetInnerHTML={{ __html: previewHtml.css }} />
-                <div dangerouslySetInnerHTML={{ __html: previewHtml.html }} />
-              </div>
+            <div className="mb-block max-h-[80vh] overflow-y-auto overflow-x-auto">
+              {previewHtml.documentHtml ? (
+                <PreviewSheetFrame
+                  html={previewHtml.documentHtml}
+                  title={t('quotePreview.title', { defaultValue: 'Quote preview' })}
+                  zoomMode="fit"
+                  automationId="quote-preview-pages"
+                />
+              ) : (
+                // A single roll beats no preview when the chunking pass could not run.
+                <div
+                  style={{
+                    zoom: scale,
+                    width: `${baseWidth}px`,
+                    transition: 'zoom 0.2s ease-out',
+                    colorScheme: 'light',
+                    backgroundColor: 'white',
+                    color: 'black',
+                  }}
+                >
+                  <style dangerouslySetInnerHTML={{ __html: previewHtml.css }} />
+                  <div dangerouslySetInnerHTML={{ __html: previewHtml.html }} />
+                </div>
+              )}
             </div>
           </>
         ) : (

@@ -64,7 +64,7 @@ async function openMenu() {
   trigger.focus();
   fireEvent.keyDown(trigger, { key: 'Enter', code: 'Enter' });
   await waitFor(() => {
-    expect(screen.getByRole('menuitem', { name: /Edit Configuration/i })).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: /Edit configuration/i })).toBeInTheDocument();
   });
   return screen.getByRole('menu');
 }

@@ -154,6 +154,19 @@ export const notificationReadEventPayloadSchema = BaseDomainEventPayloadSchema.e
 
 export type NotificationReadEventPayload = z.infer<typeof notificationReadEventPayloadSchema>;
 
+// Emitted by worker-side runtimes (services/workflow-worker) after
+// `notifications.send_in_app` commits an `internal_notifications` row.
+// Worker runtimes cannot import `@alga-psa/notifications` (transitive auth/UI
+// deps), so the server subscriber loads the persisted row and runs realtime
+// broadcast + post-creation push hooks where the full domain graph loads.
+export const workflowInAppNotificationCreatedEventPayloadSchema = BaseDomainEventPayloadSchema.extend({
+  notificationId: z.string().guid().describe('Persisted internal_notifications.internal_notification_id'),
+}).describe('Payload for WORKFLOW_IN_APP_NOTIFICATION_CREATED');
+
+export type WorkflowInAppNotificationCreatedEventPayload = z.infer<
+  typeof workflowInAppNotificationCreatedEventPayloadSchema
+>;
+
 const surveyTypeSchema = z.enum(['csat', 'nps', 'custom']).describe('Survey type');
 
 export const surveySentEventPayloadSchema = BaseDomainEventPayloadSchema.extend({

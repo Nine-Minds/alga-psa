@@ -30,7 +30,11 @@ The `email_reply_tokens` table keeps the mapping so the inbound workflow can res
 1. **Preheader removal** – strips `data-alga-preheader` elements (nested-safe) before token extraction and trimming, so a reply that lost the boundary does not inherit the preview excerpt as comment text. Emails sent with the older layout (token text inside the hidden div, banner at the top) still parse unchanged.
 2. **Explicit boundary** – trims at `--- Please reply above this line ---` or localized variants.
 3. **Token stripping** – removes `[ALGA-REPLY-TOKEN …]` and ID footers from the sanitized body.
-4. **Provider headers** – recognises Gmail (`On … wrote:`), Outlook quoting, Microsoft Graph forwarded headers, and drops quoted history.
+4. **Provider headers** – recognises Gmail (`On … wrote:`), Outlook quoting, Microsoft Graph forwarded headers, and drops quoted history. The parser cuts only where the shape really is provider history, so it does not delete text the customer wrote:
+   - **Wrapped Gmail attributions.** Gmail can fold a long `On <date> <Name> <addr> wrote:` line over two or three lines. The parser accepts it only when the `On …` part carries a date or time, the sender's address sits directly before `wrote:`, and the quoted previous message runs from there to the end of the message or to a signature.
+   - **Replying to your own reply.** If an `On … wrote:` line is followed by a `>`-quoted run and then more authored text, the customer is answering inline. The parser keeps the attribution and the answer below it, and drops only the quoted run.
+   - **Pasted evidence above the boundary.** Above the explicit Alga boundary, the parser preserves quotations and Outlook-style `From:`/`Sent:` blocks that carry no provider attribution with a sender address. This covers pasted error output, forwarded reports and localized quotations (`a écrit`, `escribió`, `schrieb`), along with any instructions written below them. A line such as "Here is what the deployment script wrote:" is not treated as a reply header.
+   - **HTML marker boundary** (`html-marker-boundary`). Some clients quote in plain `<div>`s, which gives the HTML part no attribute or `<blockquote>` to cut at. Older notifications also carry the hidden token and banner as ordinary nodes. In both cases the HTML is cut at the earliest Alga marker, but only when the text part shows that everything after that marker is quoted history. When that is unclear, both renditions are kept.
 5. **Quote filtering** – skips `>` prefixed lines while still allowing inline responses after quoted blocks.
 6. **Signature trimming** – strips common signatures (`Thanks,`, `Best regards,`, `Sent from …`) within the trailing 12 lines.
 7. **Fallback** – if everything is removed the original body is retained and flagged as low confidence.
@@ -50,6 +54,9 @@ The workflow stores the parser result (`metadata.parser`) alongside the comment.
 
 - If a conversation token is present, `find_ticket_by_reply_token` resolves the target ticket/comment before consulting threading headers.
 - Low-confidence parses log a warning and include truncated raw bodies in the comment metadata for operator review.
+- **A successful parse owns the stored body.** The in-app processor (`processInboundEmailInApp.ts`) and the workflow email actions (`registerEmailWorkflowActions.ts`, `emailNodes.ts`) make this decision with one helper, `shared/services/email/inboundReplyBody.ts`. If the parser rejects its own HTML trim, it returns `sanitizedHtml: undefined`, and the comment is built from `sanitizedText`. The original HTML is never used in that case. Reviving it used to bring back the quoted history, hidden reply tokens and duplicate signatures the parser had just removed. The raw body is used only when parsing threw and there is no parse result.
+- **Empty replies are suppressed, attachment-only replies are not.** A reply with no text above the boundary once tokens and banners are stripped creates no comment, in both the in-app and workflow paths. A reply that carries attachments, or authored media in its HTML, still creates a comment and updates the ticket's response state.
+- The rule applies to newly processed messages. Comments stored earlier are not rewritten.
 - Attachments are processed exactly as before; trimming only affects the comment body.
 
 ## Provider Notes

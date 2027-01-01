@@ -6,6 +6,7 @@ import { useAssetCrossFeature } from '../context/AssetCrossFeatureContext';
 import { useRegisterUIComponent } from '@alga-psa/ui/ui-reflection/useRegisterUIComponent';
 import { withDataAutomationId } from '@alga-psa/ui/ui-reflection/withDataAutomationId';
 import { useClientDrawer } from '@alga-psa/ui';
+import { useFeatureFlag } from '@alga-psa/ui/hooks/useFeatureFlag';
 import { Card } from '@alga-psa/ui/components/Card';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { CustodyBadge, useCustodyBadges } from './custody/CustodyBadge';
@@ -13,6 +14,7 @@ import { RmaBadge, useRmaBadges } from './warranty/RmaBadge';
 import { AssetAgentCell, AssetCoverageCell, AssetIdentityMeta, AssetPatchingCell } from './assetListCells';
 import ClientNameCell from '@alga-psa/ui/components/ClientNameCell';
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { usePrintAction } from '@alga-psa/ui/components/PrintButton';
@@ -26,7 +28,6 @@ import { PrintableTable } from '@alga-psa/ui/components/PrintableTable';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
-import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
 import { ContactPicker } from '@alga-psa/ui/components/ContactPicker';
 import CustomSelect, { type SelectOption } from '@alga-psa/ui/components/CustomSelect';
 import {
@@ -36,11 +37,21 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator
 } from '@alga-psa/ui/components/DropdownMenu';
-import type { Asset, AssetGroup, AssetGroupKind, AssetListResponse, AssetQueryParams, AssetStatus, ClientMaintenanceSummary, ColumnDefinition, IClientLocation, IContact } from '@alga-psa/types';
+import type { Asset, AssetGroup, AssetGroupKind, AssetListResponse, AssetStatus, ClientMaintenanceSummary, ColumnDefinition, IClientLocation, IContact } from '@alga-psa/types';
 import { bulkDeleteAssets, bulkUpdateAssets, getClientMaintenanceSummaries, listAssets } from '../actions/assetActions';
 import { assetActionErrorMessage, isAssetActionError, unwrapAssetActionResult } from '../actions/assetActionErrors';
+import { bulkCheckInAssets, bulkCheckOutAssets } from '../actions/assetCheckoutActions';
+import { CheckoutHolderChip } from './checkouts/CheckoutHolderChip';
+import { CheckOutDialog, type CheckOutConfirmPayload } from './checkouts/CheckOutDialog';
+import {
+  DEFAULT_CHECKOUT_HOLDER_KINDS,
+  acceptanceBadgeVariant,
+  acceptanceStateLabel,
+  formatExpectedCheckinDate,
+  holderKindLabel,
+} from './checkouts/checkoutUiUtils';
 import { loadAssetDetailDrawerData } from '../actions/assetDrawerActions';
-import { getClientByIdForAssets, getClientContactsForAssets, getClientLocationsForAssets } from '../actions/clientLookupActions';
+import { getClientContactsForAssets, getClientLocationsForAssets } from '../actions/clientLookupActions';
 import { addAssetsToGroup, createAssetGroup, listAssetGroups } from '../actions/assetGroupActions';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { useClientPickerSearch } from '@alga-psa/ui/context';
@@ -48,15 +59,13 @@ import { useRangeSelection } from '@alga-psa/ui/hooks';
 import { toast } from 'react-hot-toast';
 import { formatClientLocation } from '../lib/formatClientLocation';
 import { QuickAddAsset } from './QuickAddAsset';
-import Link from 'next/link';
 import LabelFirstAssetIntake from './LabelFirstAssetIntake';
 import { AssetCommandPalette } from './AssetCommandPalette';
 import { AssetTypeBreakdownCard } from './AssetTypeBreakdownCard';
-import { useAssetTypeRegistry } from './shared/useAssetTypeOptions';
+import { assetTypeLabel, useAssetTypeRegistry } from './shared/useAssetTypeOptions';
 import { buildAssetStatusOptions, useAssetStatusRegistry } from './shared/useAssetStatusOptions';
 import { assetStatusLabel } from '../lib/assetStatus';
-import { fallbackAssetTypeLabel, resolveAssetTypeLabel } from '../lib/assetTypeDisplay';
-import { isBuiltinAssetTypeSlug } from '../lib/assetTypeAttributes';
+import { formatAssetImportSourcesText, formatImportSourceSystem } from '../lib/assetImportSourceDisplay';
 import { getIconComponent } from '@alga-psa/ui/components/IconPicker';
 import { BulkActionBar } from '@alga-psa/ui/components/BulkActionBar';
 import { ShortcutActiveRegion, useCatalogShortcut, usePageCreateShortcut, useShortcutScope } from '@alga-psa/ui/keyboard-shortcuts';
@@ -72,76 +81,59 @@ import {
   tabToPanelParam,
   type AssetDrawerServerData,
 } from './AssetDetailDrawer.types';
-import {
-  Monitor,
-  Server,
-  Smartphone,
-  Printer,
-  Network,
-  Boxes,
-  Clock,
-  AlertTriangle,
-  TrendingUp,
-  Filter,
-  Search,
-  MoreVertical,
-  ChevronDown,
-  RefreshCw,
-  X,
-  Settings2,
-  Trash2,
-  MapPin,
-  CircleDot,
-  UserPlus,
-} from 'lucide-react';
+import { Monitor, Server, Smartphone, Printer, Network, Boxes, Clock, AlertTriangle, TrendingUp, Filter, MoreVertical, RefreshCw, X, Settings2, Trash2, MapPin, CircleDot, UserPlus, LogIn, LogOut, Plus } from 'lucide-react';
 import { MAX_LABELS_PER_REQUEST } from '@alga-psa/types';
 import { LabelPrintDialog } from '@alga-psa/ui/components/labels/LabelPrintDialog';
-import { useListViews } from '@alga-psa/list-views/hooks';
-import { ListViewPicker } from '@alga-psa/list-views/components';
 import {
-  assetColumnsFromView,
-  assetColumnsToView,
+  ListCard,
+  ListCardBody,
+  ListPage,
+  ListPageActions,
+  ListPageHeading,
+  ListToolbarSurface,
+} from '@alga-psa/ui/components/ListToolbar';
+import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
+import {
+  clientFilter,
+  multiSelectFilter,
+  selectFilter,
+  textFilter,
+  toggleFilter,
+} from '@alga-psa/ui/components/ListFilters';
+import { useListController } from '@alga-psa/ui/hooks/useListController';
+import type { ListState } from '@alga-psa/ui/lib/listAddress';
+import {
+  keepSavedViewsInAddress,
+  LIST_VIEW_URL_PARAM,
+  listViewParam,
+  type AssetListViewFilters,
+  type LoadedListViews,
+} from '@alga-psa/list-views';
+import { useListColumns, useListViews, useOpenedListViews } from '@alga-psa/list-views/hooks';
+import { ListViewMenu } from '@alga-psa/list-views/components';
+import {
   createAssetListViewAdapter,
+  DEFAULT_ASSET_LIST_SORT,
   type AssetListLiveState,
 } from '../lib/assetListViewAdapter';
+import { assetListColumns, type AssetColumnId } from '../lib/assetListColumns';
+import {
+  ASSET_LIST_PARAMS,
+  assetListQuery,
+  assetListValues,
+  DEFAULT_ASSET_PAGE_SIZE,
+  openAssetList,
+  toAssetViewFilters,
+  type AssetListValues,
+} from '../lib/assetListAddress';
 
 interface AssetDashboardClientProps {
   initialAssets: AssetListResponse;
+  /** What `initialAssets` answers. Without it the list loads its first page itself. */
+  initialQuery?: ListState<AssetListValues>;
+  /** The saved views, and the one the page address or the personal default names. */
+  initialListViews?: LoadedListViews<AssetListViewFilters>;
 }
-
-/** The column chooser's starting selection, in display order. */
-const DEFAULT_VISIBLE_ASSET_COLUMNS = [
-  'select',
-  'name',
-  'agent',
-  'patching',
-  'coverage',
-  'client_name',
-  'location',
-  'actions',
-] as const satisfies readonly ColumnKey[];
-
-type ColumnKey =
-  | 'select'
-  | 'name'
-  | 'asset_tag'
-  | 'asset_type'
-  | 'details'
-  | 'status'
-  | 'agent_status'
-  // Composite cells (see assetListCells): each pairs a signal with its
-  // qualifier. 'agent_status' is kept as the plain single-value column so the
-  // column picker and print selection still offer the old, narrower rendering.
-  | 'agent'
-  | 'patching'
-  | 'coverage'
-  | 'client_name'
-  | 'contact_name'
-  | 'manufacturer'
-  | 'model'
-  | 'group'
-  | 'location'
-  | 'actions';
 
 /**
  * Status badge tone per lifecycle kind. Full class strings on purpose —
@@ -168,8 +160,9 @@ const STATUS_KIND_BADGE: Record<string, { pill: string; dot: string }> = {
 
 const TYPE_OPTIONS: string[] = ['workstation', 'server', 'network_device', 'mobile_device', 'printer'];
 const ASSETS_PRINT_PAGE_SIZE = 5000;
+const NO_GROUPS: AssetGroup[] = [];
 
-export default function AssetDashboardClient({ initialAssets }: AssetDashboardClientProps) {
+export default function AssetDashboardClient({ initialAssets, initialQuery, initialListViews }: AssetDashboardClientProps) {
   // What the server's seat authority closes for this user: those controls are left out, not disabled.
   const { canCreate, canUpdate, canDelete } = useAssetSurfaceControls();
   const { t } = useTranslation('msp/assets');
@@ -185,51 +178,21 @@ export default function AssetDashboardClient({ initialAssets }: AssetDashboardCl
     () => [...TYPE_OPTIONS, ...customAssetTypes.map((entry) => entry.slug)],
     [customAssetTypes]
   );
-  const rmmManagedOptions = useMemo(() => [
-    {
-      value: 'managed',
-      label: t('assetDashboardClient.filters.rmmManaged.managed', {
-        defaultValue: 'RMM Managed'
-      })
-    },
-    {
-      value: 'unmanaged',
-      label: t('assetDashboardClient.filters.rmmManaged.unmanaged', {
-        defaultValue: 'Not Managed'
-      })
-    }
-  ], [t]);
   useRegisterUIComponent({
     id: 'asset-dashboard',
     type: 'container',
-    label: t('assetDashboardClient.reflection.label', { defaultValue: 'Asset Dashboard' })
+    label: t('assetDashboardClient.reflection.label', { defaultValue: 'Asset dashboard' })
   });
 
-  const [assets, setAssets] = useState<Asset[]>(initialAssets.assets);
-  const [totalAssets, setTotalAssets] = useState(initialAssets.total);
   const [assetTypeCounts, setAssetTypeCounts] = useState(initialAssets.asset_type_counts);
-  const [pageSize, setPageSize] = useState(initialAssets.limit || 10);
-  const [currentPage, setCurrentPage] = useState(initialAssets.page || 1);
   const [maintenanceSummaries, setMaintenanceSummaries] = useState<Record<string, ClientMaintenanceSummary>>({});
-  const [assetsLoading, setAssetsLoading] = useState(false);
   const [maintenanceLoading, setMaintenanceLoading] = useState(false);
-  const loading = assetsLoading || maintenanceLoading;
 
-  const [searchTerm, setSearchTerm] = useState('');
-  const [debouncedSearchTerm, setDebouncedSearchTerm] = useState('');
-  const [sortBy, setSortBy] = useState<string>('created_at');
-  const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('desc');
-  const [statusFilters, setStatusFilters] = useState<string[]>([]);
+  const { address: openedAddress, views: loadedViews, hasFilters: openedWithFilters } = useOpenedListViews(initialListViews, ASSET_LIST_PARAMS);
+  const [opened] = useState(() => openAssetList(loadedViews?.view));
   // F021: status filter + bulk options come from the tenant's status registry.
   const { statuses: assetStatuses } = useAssetStatusRegistry();
-  const [typeFilters, setTypeFilters] = useState<string[]>([]);
-  const [clientFilters, setClientFilters] = useState<string[]>([]);
-  const [clientFilterState, setClientFilterState] = useState<'all' | 'active' | 'inactive'>('active');
-  const [clientTypeFilter, setClientTypeFilter] = useState<'all' | 'company' | 'individual'>('all');
-  const [agentStatusFilters, setAgentStatusFilters] = useState<string[]>([]);
-  const [rmmManagedFilter, setRmmManagedFilter] = useState<string[]>([]);
-  const [visibleColumnIds, setVisibleColumnIds] = useState<ColumnKey[]>(() => [...DEFAULT_VISIBLE_ASSET_COLUMNS]);
-  const [columnSizing, setColumnSizing] = useState<Record<string, number> | undefined>(undefined);
+  const [columnSizing, setColumnSizing] = useState<Record<string, number> | undefined>(opened.columnSizing);
   const [selectedAssetIds, setSelectedAssetIds] = useState<string[]>([]);
   const [isPrintLabelsOpen, setIsPrintLabelsOpen] = useState(false);
   const [isBulkStatusOpen, setIsBulkStatusOpen] = useState(false);
@@ -239,17 +202,17 @@ export default function AssetDashboardClient({ initialAssets }: AssetDashboardCl
   const [bulkContacts, setBulkContacts] = useState<IContact[]>([]);
   // F075: grouping only makes sense inside one client, like assignment.
   const [isBulkGroupOpen, setIsBulkGroupOpen] = useState(false);
-  const [clientGroups, setClientGroups] = useState<AssetGroup[]>([]);
+  /** Undefined until they are loaded for the first time. */
+  const [loadedGroups, setLoadedGroups] = useState<AssetGroup[]>();
+  const clientGroups = loadedGroups ?? NO_GROUPS;
   const [bulkGroupId, setBulkGroupId] = useState<string>('');
   const [newGroupName, setNewGroupName] = useState('');
   const [newGroupKind, setNewGroupKind] = useState<AssetGroupKind>('bundle');
-  const [groupFilter, setGroupFilter] = useState<string>('');
-  // C4: '' = any. Ownership and "in MSP custody" are server-side listAssets params.
-  const [ownershipFilter, setOwnershipFilter] = useState<'' | 'client' | 'msp'>('');
-  const [inCustodyFilter, setInCustodyFilter] = useState<'' | 'yes' | 'no'>('');
-  // Site audits: one select over two server params — the last verdict, or
-  // "nothing has looked at this device in 90 days".
-  const [auditFilter, setAuditFilter] = useState<'' | 'present' | 'missing' | 'never' | 'stale90'>('');
+  // S36 / F022-F023 (asset-checkout flag): holder/due filters and bulk Check out / Check in. Off: none of this renders.
+  const checkoutFlag = useFeatureFlag('asset-checkout', { defaultValue: false });
+  const checkoutEnabled = checkoutFlag.enabled === true;
+  const [isBulkCheckOutOpen, setIsBulkCheckOutOpen] = useState(false);
+  const [isBulkCheckInOpen, setIsBulkCheckInOpen] = useState(false);
   const [confirmBulkWorkspace, setConfirmBulkWorkspace] = useState(false);
   const [isBulkLocationOpen, setIsBulkLocationOpen] = useState(false);
   const [isBulkDeleteOpen, setIsBulkDeleteOpen] = useState(false);
@@ -271,13 +234,147 @@ export default function AssetDashboardClient({ initialAssets }: AssetDashboardCl
   const [ticketDialogAsset, setTicketDialogAsset] = useState<Asset | null>(null);
   const { renderQuickAddTicket } = useAssetCrossFeature();
   const lastRequestIdRef = useRef<number>(0);
-  const lastAssetsRequestIdRef = useRef<number>(0);
-  const lastAssetsQueryKeyRef = useRef<string>('');
-  const [refreshCounter, setRefreshCounter] = useState(0);
+  const getAssetStatusLabel = useCallback(
+    (status: string) => assetStatusLabel(t, status, assetStatuses),
+    [assetStatuses, t]
+  );
 
-  const refreshAssets = useCallback(() => {
-    setRefreshCounter((prev) => prev + 1);
-  }, []);
+  const statusFilterOptions = useMemo(
+    () => buildAssetStatusOptions(assetStatuses, t),
+    [assetStatuses, t]
+  );
+
+  const getAssetTypeLabel = useCallback(
+    (type: string) => assetTypeLabel(t, type, assetTypeEntries),
+    [assetTypeEntries, t]
+  );
+
+  const getAgentStatusLabel = useFormatRmmAgentStatus();
+  const agentStatusOptions = useRmmAgentStatusOptions();
+
+  // The checkout filters are offered with the flag. While that is still loading they hold on to what
+  // the address asks for.
+  const offersCheckoutFilters = checkoutEnabled
+    || (checkoutFlag.loading && ['holderKind', 'overdue', 'acceptance'].some((key) => openedAddress.has(key)));
+  // F075: only offered once the list is narrowed to one client, because a group belongs to a client.
+  const offersGroups = clientGroups.length > 0
+    || (loadedGroups === undefined && openedAddress.has('groupId') && openedAddress.has('clientId'));
+  const auditOptions = [
+    { value: '', label: t('assetDashboardClient.filters.audit.any', { defaultValue: 'Any audit result' }) },
+    { value: 'present', label: t('assetDashboardClient.filters.audit.present', { defaultValue: 'Last audit: present' }) },
+    { value: 'missing', label: t('assetDashboardClient.filters.audit.missing', { defaultValue: 'Last audit: missing' }) },
+    { value: 'never', label: t('assetDashboardClient.filters.audit.never', { defaultValue: 'Never audited' }) },
+    { value: 'stale90', label: t('assetDashboardClient.filters.audit.stale', { defaultValue: 'Not audited in 90 days' }) },
+  ] as const;
+
+  const list = useListController({
+    id: 'assets',
+    search: {
+      placeholder: t('assetDashboardClient.filters.searchPlaceholder', {
+        defaultValue: 'Search by name, tag, serial number, or source ID'
+      }),
+    },
+    filters: [
+      textFilter({ key: 'sourceId', name: t('assetDashboardClient.filters.sourceIdPlaceholder', { defaultValue: 'Source ID' }) }),
+      multiSelectFilter({
+        key: 'status',
+        name: t('assetDashboardClient.filters.status', { defaultValue: 'Status' }),
+        options: statusFilterOptions.map(({ value }) => ({ value, label: getAssetStatusLabel(value) })),
+      }),
+      ...(offersGroups ? [selectFilter({
+        key: 'groupId',
+        name: t('assetDashboardClient.table.group', { defaultValue: 'Group' }),
+        options: [
+          { value: '', label: t('assetDashboardClient.filters.allGroups', { defaultValue: 'All groups' }) },
+          ...clientGroups.map((group) => ({ value: group.group_id, label: group.name })),
+        ],
+        optionsLoadLater: true,
+        all: '',
+      })] : []),
+      selectFilter({
+        key: 'ownership',
+        name: t('assetForm.fields.ownership', { defaultValue: 'Ownership' }),
+        options: [
+          { value: '', label: t('assetDashboardClient.filters.ownership.any', { defaultValue: 'Any ownership' }) },
+          { value: 'client', label: t('assetDashboardClient.filters.ownership.client', { defaultValue: 'Client-owned' }) },
+          { value: 'msp', label: t('assetDashboardClient.filters.ownership.msp', { defaultValue: 'MSP-owned' }) },
+        ],
+        all: '',
+      }),
+      selectFilter({
+        key: 'custody',
+        name: t('custody.card.title', { defaultValue: 'Custody' }),
+        options: [
+          { value: '', label: t('assetDashboardClient.filters.custody.any', { defaultValue: 'Any custody' }) },
+          { value: 'yes', label: t('assetDashboardClient.filters.custody.inCustody', { defaultValue: 'In MSP custody' }) },
+          { value: 'no', label: t('assetDashboardClient.filters.custody.notInCustody', { defaultValue: 'Not in MSP custody' }) },
+        ],
+        all: '',
+      }),
+      ...(offersCheckoutFilters ? [
+        selectFilter({
+          key: 'holderKind',
+          name: t('checkoutLedger.columns.holder', { defaultValue: 'Holder' }),
+          options: [
+            { value: '', label: t('assetDashboardClient.filters.holderKind.any', { defaultValue: 'Any holder' }) },
+            ...DEFAULT_CHECKOUT_HOLDER_KINDS.map((kind) => ({ value: kind, label: holderKindLabel(t, kind) })),
+          ],
+          all: '',
+        }),
+        toggleFilter({ key: 'overdue', name: t('assetDashboardClient.filters.overdue.overdue', { defaultValue: 'Overdue' }) }),
+        selectFilter({
+          key: 'acceptance',
+          name: t('checkoutLedger.filters.acceptance', { defaultValue: 'Acceptance' }),
+          options: [
+            { value: '', label: t('assetDashboardClient.filters.acceptance.any', { defaultValue: 'Any acceptance' }) },
+            ...(['pending', 'accepted', 'declined', 'not_required'] as const).map((state) => ({
+              value: state,
+              label: acceptanceStateLabel(t, state),
+            })),
+          ],
+          all: '',
+        }),
+      ] as const : []),
+      {
+        ...selectFilter({
+          key: 'audit',
+          name: t('assetAudits.columns.audit', { defaultValue: 'Audit' }),
+          options: auditOptions,
+          all: '',
+        }),
+        // The options name the filter themselves.
+        chipText: (value) => auditOptions.find((option) => option.value === value)?.label ?? value,
+      },
+      multiSelectFilter({
+        key: 'type',
+        name: t('assetDashboardClient.filters.type', { defaultValue: 'Type' }),
+        options: typeFilterOptions.map((type) => ({ value: type, label: getAssetTypeLabel(type) })),
+      }),
+      multiSelectFilter({
+        key: 'agent',
+        name: t('assetDashboardClient.filters.agent', { defaultValue: 'Agent' }),
+        options: [
+          ...agentStatusOptions.map(({ value }) => ({ value, label: getAgentStatusLabel(value) })),
+          { value: 'managed', label: t('assetDashboardClient.filters.rmmManaged.managed', { defaultValue: 'RMM managed' }) },
+          { value: 'unmanaged', label: t('assetDashboardClient.filters.rmmManaged.unmanaged', { defaultValue: 'Not managed' }) },
+        ],
+      }),
+      clientFilter({ key: 'clientId', name: t('assetDashboardClient.filters.client.placeholder', { defaultValue: 'Client' }) }),
+    ],
+    defaultSort: DEFAULT_ASSET_LIST_SORT,
+    pageSize: DEFAULT_ASSET_PAGE_SIZE,
+    preset: { values: opened.state.values, sort: opened.sort, pageSize: opened.pageSize },
+    fetch: async (query, { signal }) => {
+      const response = unwrapAssetActionResult(await listAssets(assetListQuery(query)));
+      if (!signal.aborted) setAssetTypeCounts(response.asset_type_counts);
+      return { rows: response.assets, total: response.total };
+    },
+    initial: initialQuery && { rows: initialAssets.assets, total: initialAssets.total, query: initialQuery },
+    address: { keep: [LIST_VIEW_URL_PARAM] },
+  });
+  const { rows: assets, total: totalAssets, refresh: refreshAssets, recordHref, setFilter } = list;
+  const { clientId: filteredClientId, groupId: groupFilter, type: typeFilters } = list.query.values;
+  const loading = list.loading || maintenanceLoading;
 
   const loadDrawerData = useCallback(async (assetId: string, tab: AssetDrawerTab) => {
     const requestId = lastRequestIdRef.current + 1;
@@ -317,15 +414,6 @@ export default function AssetDashboardClient({ initialAssets }: AssetDashboardCl
     };
   }, []);
 
-  useEffect(() => {
-    const trimmed = searchTerm.trim();
-    const handle = window.setTimeout(() => {
-      setDebouncedSearchTerm(trimmed);
-    }, 250);
-
-    return () => window.clearTimeout(handle);
-  }, [searchTerm]);
-
   const openDrawerForAsset = useCallback((asset: Asset, tab?: AssetDrawerTab) => {
     const nextTab = tab ?? ASSET_DRAWER_TABS.OVERVIEW;
     if (drawerAssetId !== asset.asset_id) {
@@ -357,8 +445,8 @@ export default function AssetDashboardClient({ initialAssets }: AssetDashboardCl
     }
 
     if (typeof window === 'undefined') return;
-    window.location.assign(url);
-  }, []);
+    window.location.assign(recordHref(url));
+  }, [recordHref]);
 
   const handleCommandSelectAsset = useCallback((asset: Asset) => {
     openDrawerForAsset(asset);
@@ -433,18 +521,6 @@ export default function AssetDashboardClient({ initialAssets }: AssetDashboardCl
   }, [maintenanceSummaries]);
 
   const filteredCount = totalAssets;
-  const hasActiveFilters = Boolean(
-    searchTerm ||
-    statusFilters.length > 0 ||
-    typeFilters.length > 0 ||
-    clientFilters.length > 0 ||
-    agentStatusFilters.length > 0 ||
-    rmmManagedFilter.length > 0 ||
-    ownershipFilter !== '' ||
-    inCustodyFilter !== '' ||
-    auditFilter !== ''
-  );
-
   const isAllSelected = filteredCount > 0 && assets.every(asset => selectedAssetIds.includes(asset.asset_id));
   const isIndeterminate = selectedAssetIds.length > 0 && !isAllSelected;
   const selectedAssetIdSet = useMemo(() => new Set(selectedAssetIds), [selectedAssetIds]);
@@ -486,6 +562,12 @@ export default function AssetDashboardClient({ initialAssets }: AssetDashboardCl
     return unique.size === 1 ? known[0] : null;
   }, [selectedAssetIds, selectedAssetClientIds]);
   const canBulkAssignSavedLocation = Boolean(singleClientSelectionId);
+  // MSP-owned items may be lent across clients (A4); with any unloaded (other-page) selection, stay on client rules.
+  const bulkSelectionIsMspOwned = useMemo(() => {
+    if (selectedAssetIds.length === 0) return false;
+    const byId = new Map(assets.map((asset) => [asset.asset_id, asset]));
+    return selectedAssetIds.every((id) => byId.get(id)?.ownership === 'msp');
+  }, [assets, selectedAssetIds]);
 
   const toggleSelectAll = useCallback(() => {
     setSelectedAssetIds(prev => {
@@ -497,55 +579,6 @@ export default function AssetDashboardClient({ initialAssets }: AssetDashboardCl
       return Array.from(ids);
     });
   }, [assets, isAllSelected]);
-
-  const handleTableSortChange = useCallback((columnId: string, direction: 'asc' | 'desc') => {
-    if (columnId === sortBy && direction === sortDirection) {
-      return;
-    }
-    setSortBy(columnId);
-    setSortDirection(direction);
-  }, [sortBy, sortDirection]);
-
-  const getAssetListParams = useCallback((overrides: Partial<AssetQueryParams> = {}): AssetQueryParams => {
-    const rmmManaged =
-      rmmManagedFilter.length === 0
-        ? undefined
-        : rmmManagedFilter.includes('managed') && rmmManagedFilter.includes('unmanaged')
-          ? undefined
-          : rmmManagedFilter.includes('managed');
-
-    return {
-      search: debouncedSearchTerm || undefined,
-      status: statusFilters.length > 0 ? statusFilters[0] : undefined,
-      asset_types: typeFilters.length > 0 ? typeFilters : undefined,
-      client_id: clientFilters.length > 0 ? clientFilters[0] : undefined,
-      agent_status: agentStatusFilters.length > 0 ? (agentStatusFilters[0] as AssetQueryParams['agent_status']) : undefined,
-      rmm_managed: rmmManaged,
-      group_id: groupFilter || undefined,
-      ownership: ownershipFilter || undefined,
-      in_custody: inCustodyFilter === '' ? undefined : inCustodyFilter === 'yes',
-      last_audit_result: auditFilter === '' || auditFilter === 'stale90' ? undefined : auditFilter,
-      not_audited_days: auditFilter === 'stale90' ? 90 : undefined,
-      // Patch/OS state lives on the per-type extension row.
-      include_extension_data: true,
-      sort_by: sortBy,
-      sort_direction: sortDirection,
-      ...overrides,
-    };
-  }, [
-    agentStatusFilters,
-    auditFilter,
-    clientFilters,
-    debouncedSearchTerm,
-    groupFilter,
-    inCustodyFilter,
-    ownershipFilter,
-    rmmManagedFilter,
-    sortBy,
-    sortDirection,
-    statusFilters,
-    typeFilters,
-  ]);
 
   const preparePrintAssets = useCallback(async () => {
     const selectedAssetSet = new Set(selectedAssetIds);
@@ -559,107 +592,20 @@ export default function AssetDashboardClient({ initialAssets }: AssetDashboardCl
       }
     }
 
-    const response = unwrapAssetActionResult(await listAssets(getAssetListParams({
+    const response = unwrapAssetActionResult(await listAssets({
+      ...assetListQuery(list.query),
       page: 1,
-      limit: Math.max(totalAssets, pageSize, ASSETS_PRINT_PAGE_SIZE),
-    })));
+      limit: Math.max(totalAssets, list.query.pageSize, ASSETS_PRINT_PAGE_SIZE),
+    }));
 
     setPrintAssets(selectedAssetIds.length > 0
       ? response.assets.filter((asset) => selectedAssetSet.has(asset.asset_id))
       : response.assets);
-  }, [assets, getAssetListParams, pageSize, selectedAssetIds, totalAssets]);
-
-  const assetsQueryKey = useMemo(() => {
-    return JSON.stringify({
-      search: debouncedSearchTerm,
-      status: statusFilters,
-      type: typeFilters,
-      client: clientFilters,
-      agentStatus: agentStatusFilters,
-      rmmManaged: rmmManagedFilter,
-      ownership: ownershipFilter,
-      inCustody: inCustodyFilter,
-      audit: auditFilter,
-      pageSize,
-      sortBy,
-      sortDirection,
-    });
-  }, [agentStatusFilters, auditFilter, clientFilters, debouncedSearchTerm, inCustodyFilter, ownershipFilter, pageSize, rmmManagedFilter, sortBy, sortDirection, statusFilters, typeFilters]);
-
-  useEffect(() => {
-    const queryChanged = assetsQueryKey !== lastAssetsQueryKeyRef.current;
-    if (queryChanged) {
-      lastAssetsQueryKeyRef.current = assetsQueryKey;
-      if (currentPage !== 1) {
-        setCurrentPage(1);
-        return;
-      }
-    }
-
-    const requestId = lastAssetsRequestIdRef.current + 1;
-    lastAssetsRequestIdRef.current = requestId;
-
-    setAssetsLoading(true);
-    (async () => {
-      try {
-          const response = unwrapAssetActionResult(await listAssets(getAssetListParams({
-            page: currentPage,
-            limit: pageSize,
-          })));
-
-        if (lastAssetsRequestIdRef.current !== requestId) {
-          return;
-        }
-
-        setAssets(response.assets);
-        setTotalAssets(response.total);
-        setAssetTypeCounts(response.asset_type_counts);
-      } catch (error) {
-        if (lastAssetsRequestIdRef.current !== requestId) {
-          return;
-        }
-        console.error('Error fetching assets:', error);
-      } finally {
-        if (lastAssetsRequestIdRef.current === requestId) {
-          setAssetsLoading(false);
-        }
-      }
-    })();
-  }, [
-    agentStatusFilters,
-    assetsQueryKey,
-    currentPage,
-    clientFilters,
-    debouncedSearchTerm,
-    getAssetListParams,
-    pageSize,
-    rmmManagedFilter,
-    sortBy,
-    sortDirection,
-    statusFilters,
-    typeFilters,
-    refreshCounter,
-  ]);
+  }, [assets, list.query, selectedAssetIds, totalAssets]);
 
   const handleAssetAdded = useCallback(() => {
     refreshAssets();
   }, [refreshAssets]);
-
-  const toggleFilterValue = (values: string[], value: string, setter: (next: string[]) => void) => {
-    setter(values.includes(value) ? values.filter(v => v !== value) : [...values, value]);
-  };
-
-  const clearFilters = () => {
-    setSearchTerm('');
-    setStatusFilters([]);
-    setTypeFilters([]);
-    setClientFilters([]);
-    setAgentStatusFilters([]);
-    setRmmManagedFilter([]);
-    setOwnershipFilter('');
-    setInCustodyFilter('');
-    setAuditFilter('');
-  };
 
   const bulkLocationOptions = useMemo<SelectOption[]>(() => (
     bulkLocations.map((location) => ({
@@ -799,29 +745,29 @@ export default function AssetDashboardClient({ initialAssets }: AssetDashboardCl
   }, [isBulkAssignOpen, singleClientSelectionId]);
 
   useEffect(() => {
-    const clientId = singleClientSelectionId ?? (clientFilters.length === 1 ? clientFilters[0] : null);
+    const clientId = singleClientSelectionId ?? filteredClientId;
     if (!clientId) {
-      setClientGroups([]);
+      setLoadedGroups([]);
       return;
     }
     let mounted = true;
     void (async () => {
       const result = await listAssetGroups(clientId);
-      if (mounted && Array.isArray(result)) setClientGroups(result);
+      if (mounted) setLoadedGroups(Array.isArray(result) ? result : []);
     })();
     return () => {
       mounted = false;
     };
-  }, [singleClientSelectionId, clientFilters, isBulkGroupOpen]);
+  }, [singleClientSelectionId, filteredClientId, isBulkGroupOpen]);
 
   // The group select only renders while a client is in scope. Without this a
   // filter picked and then orphaned by clearing the selection kept filtering
   // the list from a control nobody could see.
   useEffect(() => {
-    if (groupFilter && !clientGroups.some((group) => group.group_id === groupFilter)) {
-      setGroupFilter('');
+    if (groupFilter && loadedGroups && !loadedGroups.some((group) => group.group_id === groupFilter)) {
+      setFilter('groupId', '');
     }
-  }, [clientGroups, groupFilter]);
+  }, [loadedGroups, groupFilter, setFilter]);
 
   /** The kind the bulk dialog would put the selection into. */
   const bulkTargetKind: AssetGroupKind = bulkGroupId
@@ -891,6 +837,62 @@ export default function AssetDashboardClient({ initialAssets }: AssetDashboardCl
       console.error('Failed to bulk assign assets:', error);
       toast.error(t('assetDashboardClient.bulk.errors.assignFailed', {
         defaultValue: 'Unable to assign selected assets.'
+      }));
+    } finally {
+      setBulkActionLoading(false);
+    }
+  }, [refreshAssets, removeSucceededSelections, selectedAssetIds, summarizeBulkResult, t]);
+
+  // S36 / F023 (flag on): bulk Check out / Check in go through the checkout engine one asset at a time on the
+  // server (bulkCheckOutAssets / bulkCheckInAssets), so each asset keeps the single-asset permission and rule checks
+  // and a refused asset only counts as a failure. Failed assets stay selected.
+  const handleBulkCheckOut = useCallback(async ({ holder, expectedCheckinAt, note }: CheckOutConfirmPayload) => {
+    setBulkActionLoading(true);
+    try {
+      const response = unwrapAssetActionResult(await bulkCheckOutAssets(
+        selectedAssetIds,
+        holder,
+        { expectedCheckinAt, note, source: 'manual' },
+      ));
+      summarizeBulkResult(
+        t('assetDashboardClient.bulk.actions.checkOut', { defaultValue: 'Check out' }),
+        response.succeeded,
+        response.failed,
+      );
+      removeSucceededSelections(response.results);
+      refreshAssets();
+    } catch (error) {
+      console.error('Failed to bulk check out assets:', error);
+      throw new Error(t('assetDashboardClient.bulk.errors.checkOutFailed', {
+        defaultValue: 'Unable to check out selected assets.',
+      }));
+    } finally {
+      setBulkActionLoading(false);
+    }
+  }, [refreshAssets, removeSucceededSelections, selectedAssetIds, summarizeBulkResult, t]);
+
+  const handleBulkCheckIn = useCallback(async () => {
+    setBulkActionLoading(true);
+    try {
+      const response = unwrapAssetActionResult(await bulkCheckInAssets(selectedAssetIds));
+      if (response.succeeded === 0 && response.failed === 0) {
+        toast.error(t('assetDashboardClient.bulk.checkInNoneOpen', {
+          defaultValue: 'None of the selected assets are checked out.',
+        }));
+      } else {
+        summarizeBulkResult(
+          t('assetDashboardClient.bulk.actions.checkIn', { defaultValue: 'Check in' }),
+          response.succeeded,
+          response.failed,
+        );
+      }
+      removeSucceededSelections(response.results);
+      setIsBulkCheckInOpen(false);
+      refreshAssets();
+    } catch (error) {
+      console.error('Failed to bulk check in assets:', error);
+      toast.error(t('assetDashboardClient.bulk.errors.checkInFailed', {
+        defaultValue: 'Unable to check in selected assets.',
       }));
     } finally {
       setBulkActionLoading(false);
@@ -967,48 +969,14 @@ export default function AssetDashboardClient({ initialAssets }: AssetDashboardCl
   // One reading of a slug across every surface: the registry label wins and
   // only an untouched builtin is translated, so a renamed status reads the
   // same here, in the drawer and on the details page.
-  const getAssetStatusLabel = useCallback(
-    (status: string) => assetStatusLabel(t, status, assetStatuses),
-    [assetStatuses, t]
-  );
-
-  const statusFilterOptions = useMemo(
-    () => buildAssetStatusOptions(assetStatuses, t),
-    [assetStatuses, t]
-  );
-
-  const getAssetTypeLabel = useCallback((type: string) => {
-    // Built-ins keep their existing i18n labels; custom slugs resolve to the
-    // registry name; unknown slugs keep the historical title-cased fallback.
-    if (isBuiltinAssetTypeSlug(type)) {
-      return t(`assetDashboardClient.types.${type}`, {
-        defaultValue: fallbackAssetTypeLabel(type)
-      });
-    }
-    return resolveAssetTypeLabel(assetTypeEntries, type);
-  }, [assetTypeEntries, t]);
-
-  const getAgentStatusLabel = useFormatRmmAgentStatus();
-  const agentStatusOptions = useRmmAgentStatusOptions();
-
-  const toggleColumn = useCallback((key: ColumnKey) => {
-    setVisibleColumnIds(prev => {
-      if (prev.includes(key)) {
-        if (prev.length === 3) {
-          return prev; // keep minimum columns visible
-        }
-        return prev.filter(id => id !== key);
-      }
-      return [...prev, key];
-    });
-  }, []);
 
   const custodyBadges = useCustodyBadges(useMemo(() => assets.map((a) => a.asset_id), [assets]));
   const rmaBadges = useRmaBadges(useMemo(() => assets.map((a) => a.asset_id), [assets]));
 
-  const columnLibrary: Record<ColumnKey, ColumnDefinition<Asset>> = useMemo(() => ({
+  const columnLibrary: Record<AssetColumnId, ColumnDefinition<Asset>> = useMemo(() => ({
     select: {
       dataIndex: 'select',
+      kind: 'selection',
       title: (
         <div
           onClick={(event) => event.stopPropagation()}
@@ -1067,15 +1035,16 @@ export default function AssetDashboardClient({ initialAssets }: AssetDashboardCl
           </div>
         );
       },
-      width: '4%',
       headerClassName: 'text-center px-4',
       cellClassName: 'relative text-center px-4'
     },
     name: {
       dataIndex: 'name',
+      kind: 'name',
+      keep: 'always',
       title: t('assetDashboardClient.table.name', { defaultValue: 'Name' }),
       render: (_value: unknown, record: Asset) => (
-        <div className="max-w-[240px] truncate" title={record.name}>
+        <div className="truncate" title={record.name}>
           <button
             type="button"
             className="font-medium text-primary-600 hover:text-primary-700 hover:underline transition-colors block w-full truncate text-left"
@@ -1110,17 +1079,23 @@ export default function AssetDashboardClient({ initialAssets }: AssetDashboardCl
     },
     agent: {
       dataIndex: 'agent_status',
+      kind: 'status',
+      keep: 2,
       title: t('assetDashboardClient.table.agent', { defaultValue: 'Agent' }),
       render: (_: unknown, record: Asset) => <AssetAgentCell asset={record} now={Date.now()} />
     },
     patching: {
       dataIndex: 'patching',
+      kind: 'status',
+      keep: 9,
       title: t('assetDashboardClient.table.patching', { defaultValue: 'Patching' }),
       sortable: false,
       render: (_: unknown, record: Asset) => <AssetPatchingCell asset={record} now={Date.now()} />
     },
     coverage: {
       dataIndex: 'coverage',
+      kind: 'status',
+      keep: 8,
       title: t('assetDashboardClient.table.coverage', { defaultValue: 'Coverage' }),
       sortable: false,
       render: (_: unknown, record: Asset) => (
@@ -1129,16 +1104,20 @@ export default function AssetDashboardClient({ initialAssets }: AssetDashboardCl
     },
     asset_tag: {
       dataIndex: 'asset_tag',
+      kind: 'identifier',
+      keep: 10,
       title: t('assetDashboardClient.table.tag', { defaultValue: 'Tag' }),
       render: (value: unknown) => (
-        <span className="font-mono text-sm text-gray-600">{value as string}</span>
+        <span className="font-identifier text-sm text-gray-600">{value as string}</span>
       )
     },
     asset_type: {
       dataIndex: 'asset_type',
+      kind: 'status',
+      keep: 7,
       title: t('assetDashboardClient.table.type', { defaultValue: 'Type' }),
       render: (value: string) => (
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-toolbar">
           <div className="p-1.5 bg-gray-50 rounded-lg border border-gray-100">
             {getAssetTypeIcon(value)}
           </div>
@@ -1150,6 +1129,8 @@ export default function AssetDashboardClient({ initialAssets }: AssetDashboardCl
     },
     details: {
       dataIndex: 'details',
+      kind: 'text',
+      keep: 16,
       title: t('assetDashboardClient.table.details', { defaultValue: 'Details' }),
       sortable: false,
       render: (_: unknown, record: Asset) => (
@@ -1158,6 +1139,8 @@ export default function AssetDashboardClient({ initialAssets }: AssetDashboardCl
     },
     status: {
       dataIndex: 'status',
+      kind: 'status',
+      keep: 3,
       title: t('assetDashboardClient.table.status', { defaultValue: 'Status' }),
       render: (value: unknown) => {
         const status = value as string;
@@ -1176,6 +1159,8 @@ export default function AssetDashboardClient({ initialAssets }: AssetDashboardCl
     },
     agent_status: {
       dataIndex: 'agent_status',
+      kind: 'status',
+      keep: 2,
       title: t('assetDashboardClient.table.agent', { defaultValue: 'Agent' }),
       render: (_: unknown, record: Asset) => {
         // Only show for RMM-managed assets
@@ -1187,6 +1172,8 @@ export default function AssetDashboardClient({ initialAssets }: AssetDashboardCl
     },
     client_name: {
       dataIndex: 'client_name',
+      kind: 'person',
+      keep: 1,
       title: t('assetDashboardClient.table.client', { defaultValue: 'Client' }),
       render: (_: unknown, record: Asset) => {
         const name = record.client?.client_name || t('assetDashboardClient.details.unassigned', { defaultValue: 'Unassigned' });
@@ -1212,13 +1199,81 @@ export default function AssetDashboardClient({ initialAssets }: AssetDashboardCl
     },
     contact_name: {
       dataIndex: 'contact_name',
+      kind: 'person',
+      keep: 6,
       title: t('assetDashboardClient.table.assignedTo', { defaultValue: 'Assigned to' }),
       render: (value: unknown) => (
         <span className="text-sm font-medium text-gray-700">{(value as string) || t('common.states.none', { defaultValue: 'None' })}</span>
       )
     },
+    // S36 (asset-checkout flag): replaces contact_name. Held by shows the holder chip for every kind and, for an
+    // asset holder, the effective contact the engine keeps on assets.contact_name_id/contact_name (A5).
+    held_by: {
+      dataIndex: 'held_by',
+      kind: 'person',
+      keep: 4,
+      title: t('assetDashboardClient.table.heldBy', { defaultValue: 'Held by' }),
+      sortable: false,
+      render: (_: unknown, record: Asset) => {
+        if (!record.holder_kind || !record.holder_id) {
+          return <span className="text-sm text-[rgb(var(--color-text-500))]">{t('common.states.none', { defaultValue: 'None' })}</span>;
+        }
+        const acceptanceState = record.open_checkout?.acceptance_state;
+        const acceptanceVariant = acceptanceState ? acceptanceBadgeVariant(acceptanceState) : null;
+        return (
+          <div className="flex min-w-0 flex-col gap-0.5" data-testid={`asset-held-by-${record.asset_id}`}>
+            <CheckoutHolderChip
+              id={`asset-held-by-chip-${record.asset_id}`}
+              holderKind={record.holder_kind}
+              holderId={record.holder_id}
+              holderName={record.holder_name}
+              holderClientId={record.holder_client_id}
+            />
+            {record.holder_kind === 'asset' && record.contact_name ? (
+              <span className="truncate text-xs text-[rgb(var(--color-text-500))]">
+                {t('assetDashboardClient.table.heldVia', {
+                  defaultValue: 'Effective contact: {{name}}',
+                  name: record.contact_name,
+                })}
+              </span>
+            ) : null}
+            {acceptanceState && acceptanceVariant ? (
+              <Badge variant={acceptanceVariant} className="w-fit">
+                {acceptanceStateLabel(t, acceptanceState)}
+              </Badge>
+            ) : null}
+          </div>
+        );
+      },
+    },
+    due: {
+      dataIndex: 'due',
+      kind: 'date',
+      keep: 5,
+      title: t('assetDashboardClient.table.due', { defaultValue: 'Due' }),
+      sortable: false,
+      render: (_: unknown, record: Asset) => {
+        const checkout = record.open_checkout;
+        const due = checkout ? formatExpectedCheckinDate(checkout.expected_checkin_at) : null;
+        if (!due) {
+          return <span className="text-sm text-[rgb(var(--color-text-500))]">{t('assetDashboardClient.table.noDueDate', { defaultValue: '—' })}</span>;
+        }
+        return (
+          <div className="flex flex-wrap items-center gap-1.5" data-testid={`asset-due-${record.asset_id}`}>
+            <span className={`text-sm ${checkout?.is_overdue ? 'font-medium text-[rgb(var(--badge-error-text))]' : 'text-[rgb(var(--color-text-700))]'}`}>{due}</span>
+            {checkout?.is_overdue ? (
+              <Badge variant="error" id={`asset-overdue-badge-${record.asset_id}`}>
+                {t('assetDashboardClient.table.overdue', { defaultValue: 'Overdue' })}
+              </Badge>
+            ) : null}
+          </div>
+        );
+      },
+    },
     group: {
       dataIndex: 'group',
+      kind: 'text',
+      keep: 14,
       title: t('assetDashboardClient.table.group', { defaultValue: 'Group' }),
       sortable: false,
       render: (_: unknown, record: Asset) => (
@@ -1227,8 +1282,52 @@ export default function AssetDashboardClient({ initialAssets }: AssetDashboardCl
         </span>
       )
     },
+    import_source: {
+      dataIndex: 'import_source',
+      kind: 'text',
+      keep: 15,
+      title: t('assetDashboardClient.table.importSource', { defaultValue: 'Import source' }),
+      sortable: false,
+      render: (_: unknown, record: Asset) => {
+        const sources = record.import_sources ?? [];
+        if (sources.length === 0) {
+          return (
+            <span className="text-xs text-[rgb(var(--color-text-400))]">
+              {t('common.states.none', { defaultValue: 'None' })}
+            </span>
+          );
+        }
+        const primary = sources[0];
+        const systemLabel = primary.source_system_label
+          || formatImportSourceSystem(primary.source_system, primary.namespace);
+        return (
+          <div className="flex flex-col gap-0.5 min-w-0">
+            <div className="flex items-baseline gap-1.5 min-w-0">
+              {systemLabel ? (
+                <span className="text-sm font-medium text-[rgb(var(--color-text-700))] truncate">
+                  {systemLabel}
+                </span>
+              ) : null}
+              <span className="font-identifier text-xs text-[rgb(var(--color-text-500))] flex-shrink-0">
+                {primary.source_id}
+              </span>
+            </div>
+            {sources.length > 1 ? (
+              <span className="text-xs text-[rgb(var(--color-text-400))]">
+                {t('assetDashboardClient.table.moreImportSources', {
+                  defaultValue: '+{{count}} more',
+                  count: sources.length - 1,
+                })}
+              </span>
+            ) : null}
+          </div>
+        );
+      }
+    },
     manufacturer: {
       dataIndex: 'manufacturer',
+      kind: 'text',
+      keep: 13,
       title: t('assetDashboardClient.table.manufacturer', { defaultValue: 'Manufacturer' }),
       render: (value: unknown) => (
         <span className="text-sm font-medium text-gray-700">{(value as string) || t('common.states.none', { defaultValue: 'None' })}</span>
@@ -1236,6 +1335,8 @@ export default function AssetDashboardClient({ initialAssets }: AssetDashboardCl
     },
     model: {
       dataIndex: 'model',
+      kind: 'text',
+      keep: 12,
       title: t('assetDashboardClient.table.model', { defaultValue: 'Model' }),
       render: (value: unknown) => (
         <span className="text-sm font-medium text-gray-700">{(value as string) || t('common.states.none', { defaultValue: 'None' })}</span>
@@ -1243,6 +1344,8 @@ export default function AssetDashboardClient({ initialAssets }: AssetDashboardCl
     },
     location: {
       dataIndex: 'location',
+      kind: 'text',
+      keep: 11,
       title: t('assetDashboardClient.table.location', { defaultValue: 'Location' }),
       render: (value: unknown) => (
         <span className="text-sm font-medium text-gray-700">{(value as string) || t('common.states.none', { defaultValue: 'None' })}</span>
@@ -1250,6 +1353,7 @@ export default function AssetDashboardClient({ initialAssets }: AssetDashboardCl
     },
     actions: {
       dataIndex: 'actions',
+      kind: 'actions',
       title: t('assetDashboardClient.table.actions', { defaultValue: 'Actions' }),
       sortable: false,
       render: (_: unknown, record: Asset) => (
@@ -1259,7 +1363,7 @@ export default function AssetDashboardClient({ initialAssets }: AssetDashboardCl
               id={`asset-${record.asset_id}-actions-menu`}
               variant="ghost"
               size="icon"
-              className="h-8 w-8"
+              className="h-control w-control"
               aria-label={t('assetDashboardClient.actions.openActionsForAsset', {
                 defaultValue: 'Open actions for asset {{name}}',
                 name: record.name
@@ -1275,7 +1379,7 @@ export default function AssetDashboardClient({ initialAssets }: AssetDashboardCl
               id={`view-asset-${record.asset_id}`}
               onSelect={() => {
                 if (typeof window !== 'undefined') {
-                  window.location.assign(`/msp/assets/${record.asset_id}`);
+                  window.location.assign(recordHref(`/msp/assets/${record.asset_id}`));
                 }
               }}
             >
@@ -1298,7 +1402,8 @@ export default function AssetDashboardClient({ initialAssets }: AssetDashboardCl
               id={`create-ticket-${record.asset_id}`}
               onSelect={() => setTicketDialogAsset(record)}
             >
-              {t('assetDashboardClient.actions.createTicket', { defaultValue: 'Create ticket' })}
+              <Plus className="h-4 w-4 mr-toolbar" />
+              {t('assetDashboardClient.actions.createTicket', { defaultValue: 'Add ticket' })}
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
@@ -1321,38 +1426,21 @@ export default function AssetDashboardClient({ initialAssets }: AssetDashboardCl
     rmaBadges,
   ]);
 
-  const columns: ColumnDefinition<Asset>[] = useMemo(() => {
-    return visibleColumnIds.map((key) => columnLibrary[key]);
-  }, [visibleColumnIds, columnLibrary]);
+  const columnCatalog = assetListColumns(checkoutEnabled);
+  const listColumns = useListColumns(columnCatalog, loadedViews?.view ? opened : undefined);
+  const columns = useMemo(
+    () => listColumns.value.columnOrder.map((id) => columnLibrary[id as AssetColumnId]),
+    [listColumns.value, columnLibrary],
+  );
 
   // ── Named list views ──────────────────────────────────────────────────────
-  const allColumnIds = useMemo(() => Object.keys(columnLibrary) as ColumnKey[], [columnLibrary]);
-
   const listViewLive = useMemo<AssetListLiveState>(() => ({
-    filters: {
-      statuses: statusFilters,
-      types: typeFilters,
-      clientIds: clientFilters,
-      agentStatuses: agentStatusFilters,
-      rmmManaged: rmmManagedFilter,
-    },
-    sort: { by: sortBy, direction: sortDirection },
-    pageSize,
+    filters: toAssetViewFilters(list.query.values),
+    sort: list.query.sort ?? DEFAULT_ASSET_LIST_SORT,
+    pageSize: list.query.pageSize,
     columnSizing,
-    ...assetColumnsToView(visibleColumnIds, allColumnIds),
-  }), [
-    statusFilters,
-    typeFilters,
-    clientFilters,
-    agentStatusFilters,
-    rmmManagedFilter,
-    sortBy,
-    sortDirection,
-    pageSize,
-    columnSizing,
-    visibleColumnIds,
-    allColumnIds,
-  ]);
+    ...listColumns.value,
+  }), [list.query, columnSizing, listColumns.value]);
 
   const { searchClients } = useClientPickerSearch();
   const [verifiedClientIds, setVerifiedClientIds] = useState<ReadonlySet<string> | undefined>(undefined);
@@ -1360,36 +1448,28 @@ export default function AssetDashboardClient({ initialAssets }: AssetDashboardCl
   const checkedClientIdsRef = useRef<Set<string>>(new Set());
 
   const assetListViewAdapter = useMemo(() => createAssetListViewAdapter({
-    defaultPageSize: 10,
-    defaultColumns: assetColumnsToView(DEFAULT_VISIBLE_ASSET_COLUMNS, allColumnIds),
+    defaultPageSize: DEFAULT_ASSET_PAGE_SIZE,
+    columnCatalog,
     knownClientIds: verifiedClientIds,
-  }), [allColumnIds, verifiedClientIds]);
-
-  const handleListViewApply = useCallback((next: AssetListLiveState) => {
-    // A view replaces the whole filter set; search text is not part of it.
-    setSearchTerm('');
-    setStatusFilters(next.filters.statuses ?? []);
-    setTypeFilters(next.filters.types ?? []);
-    setClientFilters(next.filters.clientIds ?? []);
-    setAgentStatusFilters(next.filters.agentStatuses ?? []);
-    setRmmManagedFilter(next.filters.rmmManaged ?? []);
-    setSortBy(next.sort.by);
-    setSortDirection(next.sort.direction);
-    setPageSize(next.pageSize);
-    setCurrentPage(1);
-    setColumnSizing(next.columnSizing);
-    setVisibleColumnIds(assetColumnsFromView(
-      next.columnVisibility,
-      next.columnOrder,
-      allColumnIds,
-      DEFAULT_VISIBLE_ASSET_COLUMNS,
-    ));
-  }, [allColumnIds]);
+  }), [columnCatalog, verifiedClientIds]);
 
   const listViews = useListViews({
     adapter: assetListViewAdapter,
     live: listViewLive,
-    onApply: handleListViewApply,
+    searchText: list.search?.draft ?? '',
+    // A view replaces the whole filter set; search text is not part of it.
+    onApply: (next: AssetListLiveState, { viewId }: { viewId: string | null }) => {
+      list.applyView(
+        { values: assetListValues(next.filters), sort: next.sort, pageSize: next.pageSize },
+        listViewParam(viewId, listViews.defaultViewId ?? loadedViews?.collection.defaultViewId),
+      );
+      setColumnSizing(next.columnSizing);
+      listColumns.onChange(viewId ? next : undefined);
+    },
+    // The list writes the address, `?view=` included, so a view and its filters go there in one step.
+    ownsUrl: true,
+    urlHasExplicitState: openedWithFilters,
+    initial: loadedViews,
     // Hold off applying a view until the client ids it references are checked.
     ready: savedViewClientsChecked,
   });
@@ -1400,7 +1480,7 @@ export default function AssetDashboardClient({ initialAssets }: AssetDashboardCl
   useEffect(() => {
     if (listViews.isLoading) return;
     const referenced = new Set<string>();
-    listViews.views.forEach((view) => {
+    [...listViews.views, ...(loadedViews?.view ? [loadedViews.view] : [])].forEach((view) => {
       (view.settings.filters?.clientIds ?? []).forEach((id) => referenced.add(id));
     });
     const unchecked = Array.from(referenced).filter((id) => !checkedClientIdsRef.current.has(id));
@@ -1434,34 +1514,10 @@ export default function AssetDashboardClient({ initialAssets }: AssetDashboardCl
     return () => {
       cancelled = true;
     };
-  }, [listViews.isLoading, listViews.views, searchClients]);
-
-  // Names for the active client filter pills, looked up by id.
-  const [clientFilterLabels, setClientFilterLabels] = useState<Record<string, string>>({});
-  useEffect(() => {
-    const missing = clientFilters.filter((id) => clientFilterLabels[id] === undefined);
-    if (missing.length === 0) return;
-    let cancelled = false;
-    missing.forEach((id) => {
-      void (async () => {
-        try {
-          const client = await getClientByIdForAssets(id);
-          // Keyed by id, so an out-of-order response can only fill its own pill.
-          if (!cancelled && client?.client_name) {
-            setClientFilterLabels((prev) => ({ ...prev, [id]: client.client_name }));
-          }
-        } catch (error) {
-          console.error('Error fetching client for filter pill:', error);
-        }
-      })();
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [clientFilters, clientFilterLabels]);
+  }, [listViews.isLoading, listViews.views, loadedViews, searchClients]);
 
   const printColumns = useMemo(() => (
-    createPrintColumnsFromColumnDefinitions(Object.values(columnLibrary), {
+    createPrintColumnsFromColumnDefinitions(columnCatalog.columns.map(({ id }) => columnLibrary[id as AssetColumnId]), {
       excludeColumnKeys: ['select', 'actions'],
       emptyValue: t('assetDashboardClient.print.emptyValue', { defaultValue: '-' }),
       renderers: {
@@ -1476,13 +1532,18 @@ export default function AssetDashboardClient({ initialAssets }: AssetDashboardCl
         client_name: (asset) => asset.client?.client_name
           || t('assetDashboardClient.details.unassigned', { defaultValue: 'Unassigned' }),
         contact_name: (asset) => asset.contact_name || t('assetDashboardClient.print.emptyValue', { defaultValue: '-' }),
+        held_by: (asset) => asset.holder_name || t('assetDashboardClient.print.emptyValue', { defaultValue: '-' }),
+        due: (asset) => formatExpectedCheckinDate(asset.open_checkout?.expected_checkin_at)
+          || t('assetDashboardClient.print.emptyValue', { defaultValue: '-' }),
         group: (asset) => asset.group?.name || t('assetDashboardClient.print.emptyValue', { defaultValue: '-' }),
+        import_source: (asset) =>
+          formatAssetImportSourcesText(asset.import_sources) || t('assetDashboardClient.print.emptyValue', { defaultValue: '-' }),
         manufacturer: (asset) => asset.manufacturer || t('assetDashboardClient.print.emptyValue', { defaultValue: '-' }),
         model: (asset) => asset.model || t('assetDashboardClient.print.emptyValue', { defaultValue: '-' }),
         location: (asset) => asset.location || t('assetDashboardClient.print.emptyValue', { defaultValue: '-' }),
       },
     })
-  ), [columnLibrary, getAgentStatusLabel, getAssetStatusLabel, getAssetTypeLabel, renderAssetDetails, t]);
+  ), [columnCatalog, columnLibrary, getAgentStatusLabel, getAssetStatusLabel, getAssetTypeLabel, renderAssetDetails, t]);
   const {
     selectedColumnKeys: selectedAssetPrintColumnKeys,
     selectedColumns: selectedAssetPrintColumns,
@@ -1491,6 +1552,7 @@ export default function AssetDashboardClient({ initialAssets }: AssetDashboardCl
   } = usePrintColumnSelection('print-columns:assets-list', printColumns);
 
   const [isPrintOptionsOpen, setIsPrintOptionsOpen] = useState(false);
+  const [isLabelIntakeOpen, setIsLabelIntakeOpen] = useState(false);
 
   const { triggerPrint: triggerPrintAssets, isPreparing: isPreparingAssetPrint } = usePrintAction({
     onBeforePrint: preparePrintAssets,
@@ -1498,468 +1560,142 @@ export default function AssetDashboardClient({ initialAssets }: AssetDashboardCl
   });
 
   return (
-    <div className="relative p-6">
-      <div className="space-y-6">
-          <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-            <div>
-              <h1 className="text-3xl font-bold text-gray-900">
-                {t('assetDashboardClient.title', { defaultValue: 'Asset Workspace' })}
-              </h1>
-              <p className="text-sm text-gray-500">
-                {t('assetDashboardClient.description', {
-                  defaultValue: 'Operate at scale with filters, saved views, and bulk actions.'
-                })}
-              </p>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <ShareActionsMenu
-                id="assets-share-actions"
-                triggerSize="sm"
-                tooltip={t('actions.print', { defaultValue: 'Print' })}
-                actions={[
-                  {
-                    id: 'assets-share-print',
-                    icon: Printer,
-                    label: selectedAssetIds.length > 0
-                      ? t('actions.printSelected', {
-                          count: selectedAssetIds.length,
-                          defaultValue: 'Print selected ({{count}})',
-                        })
-                      : t('actions.print', { defaultValue: 'Print' }),
-                    onSelect: () => { void triggerPrintAssets(); },
-                    disabled: isPreparingAssetPrint,
-                  },
-                  {
-                    id: 'assets-share-print-options',
-                    icon: Settings2,
-                    label: t('actions.printOptions', { defaultValue: 'Print options' }),
-                    onSelect: () => setIsPrintOptionsOpen(true),
-                  },
-                ] satisfies ShareAction[]}
-              />
-              <Button
-                id="refresh-assets-button"
-              variant="ghost"
-              size="sm"
-              className="gap-2"
-              onClick={() => { void handleAssetAdded(); }}
-            >
-                <RefreshCw className="h-4 w-4" />
-                {t('assetDashboardClient.actions.refreshData', { defaultValue: 'Refresh data' })}
-              </Button>
-              {canCreate && <QuickAddAsset onAssetAdded={() => { void handleAssetAdded(); }} />}
-              {canCreate && (
-                <Button asChild id="full-add-asset-button" variant="outline">
-                  <Link href="/msp/assets/new">{t('assetDashboardClient.actions.fullAdd', { defaultValue: 'Full add' })}</Link>
-                </Button>
-              )}
-              {canCreate && <LabelFirstAssetIntake />}
-            </div>
-          </div>
-
-          <Card className="p-4 space-y-4" {...withDataAutomationId({ id: 'asset-toolbar-card' })}>
-            <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-              <div className="flex flex-1 items-center gap-3">
-                <div className="relative flex-1 max-w-md">
-                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
-                  <Input
-                    id="asset-search-input"
-                    placeholder={t('assetDashboardClient.filters.searchPlaceholder', {
-                      defaultValue: 'Search by name, tag, or serial number'
-                    })}
-                    value={searchTerm}
-                    onChange={(event) => setSearchTerm(event.target.value)}
-                    className="pl-9"
-                  />
-                </div>
-                  <Button
-                    id="asset-filters-clear-button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={clearFilters}
-                    disabled={!searchTerm && statusFilters.length === 0 && typeFilters.length === 0 && clientFilters.length === 0 && ownershipFilter === '' && inCustodyFilter === '' && auditFilter === ''}
-                  >
-                  {t('assetDashboardClient.filters.reset', { defaultValue: 'Reset' })}
-                  </Button>
-                  <ListViewPicker id="assets-view-picker" controller={listViews} />
-                </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button id="status-filter-button" variant="ghost" size="sm" className="gap-1">
-                      <Filter className="h-4 w-4" />
-                      {t('assetDashboardClient.filters.status', { defaultValue: 'Status' })}
-                      <ChevronDown className="h-4 w-4" />
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="start" className="w-48">
-                    {statusFilterOptions.map(({ value: status }: { value: string }) => (
-                      <DropdownMenuItem key={status} id={`filter-status-${status}`} onSelect={(event) => event.preventDefault()}>
-                        <Checkbox
-                          id={`status-checkbox-${status}`}
-                          checked={statusFilters.includes(status)}
-                          onChange={() => toggleFilterValue(statusFilters, status, setStatusFilters)}
-                          className="mr-2"
-                        />
-                        <span className="capitalize">{getAssetStatusLabel(status)}</span>
-                      </DropdownMenuItem>
-                    ))}
-                  </DropdownMenuContent>
-                </DropdownMenu>
-
-                {/* F075: only offered once the list is narrowed to one client,
-                    because a group belongs to a client. */}
-                {clientGroups.length > 0 ? (
-                  <CustomSelect
-                    id="group-filter-select"
-                    value={groupFilter}
-                    onValueChange={setGroupFilter}
-                    options={[
-                      { value: '', label: t('assetDashboardClient.filters.allGroups', { defaultValue: 'All groups' }) },
-                      ...clientGroups.map((group) => ({ value: group.group_id, label: group.name })),
-                    ]}
-                    className="min-w-[180px]"
-                  />
-                ) : null}
-
-                <CustomSelect
-                  id="ownership-filter-select"
-                  value={ownershipFilter}
-                  onValueChange={(value) => setOwnershipFilter(value as '' | 'client' | 'msp')}
-                  options={[
-                    { value: '', label: t('assetDashboardClient.filters.ownership.any', { defaultValue: 'Any ownership' }) },
-                    { value: 'client', label: t('assetDashboardClient.filters.ownership.client', { defaultValue: 'Client-owned' }) },
-                    { value: 'msp', label: t('assetDashboardClient.filters.ownership.msp', { defaultValue: 'MSP-owned' }) },
-                  ]}
-                  className="min-w-[160px]"
-                />
-                <CustomSelect
-                  id="in-custody-filter-select"
-                  value={inCustodyFilter}
-                  onValueChange={(value) => setInCustodyFilter(value as '' | 'yes' | 'no')}
-                  options={[
-                    { value: '', label: t('assetDashboardClient.filters.custody.any', { defaultValue: 'Any custody' }) },
-                    { value: 'yes', label: t('assetDashboardClient.filters.custody.inCustody', { defaultValue: 'In MSP custody' }) },
-                    { value: 'no', label: t('assetDashboardClient.filters.custody.notInCustody', { defaultValue: 'Not in MSP custody' }) },
-                  ]}
-                  className="min-w-[160px]"
-                />
-                <CustomSelect
-                  id="audit-filter-select"
-                  value={auditFilter}
-                  onValueChange={(value) => setAuditFilter(value as '' | 'present' | 'missing' | 'never' | 'stale90')}
-                  options={[
-                    { value: '', label: t('assetDashboardClient.filters.audit.any', { defaultValue: 'Any audit result' }) },
-                    { value: 'present', label: t('assetDashboardClient.filters.audit.present', { defaultValue: 'Last audit: present' }) },
-                    { value: 'missing', label: t('assetDashboardClient.filters.audit.missing', { defaultValue: 'Last audit: missing' }) },
-                    { value: 'never', label: t('assetDashboardClient.filters.audit.never', { defaultValue: 'Never audited' }) },
-                    { value: 'stale90', label: t('assetDashboardClient.filters.audit.stale', { defaultValue: 'Not audited in 90 days' }) },
-                  ]}
-                  className="min-w-[180px]"
-                />
-
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button id="type-filter-button" variant="ghost" size="sm" className="gap-1">
-                      <Filter className="h-4 w-4" />
-                      {t('assetDashboardClient.filters.type', { defaultValue: 'Type' })}
-                      <ChevronDown className="h-4 w-4" />
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="start" className="w-52">
-                    {typeFilterOptions.map((type) => (
-                      <DropdownMenuItem key={type} id={`filter-type-${type}`} onSelect={(event) => event.preventDefault()}>
-                        <Checkbox
-                          id={`type-checkbox-${type}`}
-                          checked={typeFilters.includes(type)}
-                          onChange={() => toggleFilterValue(typeFilters, type, setTypeFilters)}
-                          className="mr-2"
-                        />
-                        <span className="capitalize">{getAssetTypeLabel(type)}</span>
-                      </DropdownMenuItem>
-                    ))}
-                  </DropdownMenuContent>
-                </DropdownMenu>
-
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button id="agent-status-filter-button" variant="ghost" size="sm" className="gap-1">
-                      <Monitor className="h-4 w-4" />
-                      {t('assetDashboardClient.filters.agent', { defaultValue: 'Agent' })}
-                      <ChevronDown className="h-4 w-4" />
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="start" className="w-48">
-                    {agentStatusOptions.map(({ value }) => (
-                      <DropdownMenuItem key={value} id={`filter-agent-${value}`} onSelect={(event) => event.preventDefault()}>
-                        <Checkbox
-                          id={`agent-checkbox-${value}`}
-                          checked={agentStatusFilters.includes(value)}
-                          onChange={() => toggleFilterValue(agentStatusFilters, value, setAgentStatusFilters)}
-                          className="mr-2"
-                        />
-                        <span>{getAgentStatusLabel(value)}</span>
-                      </DropdownMenuItem>
-                    ))}
-                    <DropdownMenuSeparator />
-                    {rmmManagedOptions.map(({ value, label }) => (
-                      <DropdownMenuItem key={value} id={`filter-rmm-${value}`} onSelect={(event) => event.preventDefault()}>
-                        <Checkbox
-                          id={`rmm-checkbox-${value}`}
-                          checked={rmmManagedFilter.includes(value)}
-                          onChange={() => toggleFilterValue(rmmManagedFilter, value, setRmmManagedFilter)}
-                          className="mr-2"
-                        />
-                        <span>{label}</span>
-                      </DropdownMenuItem>
-                    ))}
-                  </DropdownMenuContent>
-                </DropdownMenu>
-
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button id="column-chooser-button" variant="ghost" size="sm" className="gap-1">
-                      {t('assetDashboardClient.filters.columns', { defaultValue: 'Columns' })}
-                      <ChevronDown className="h-4 w-4" />
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end" className="w-56">
-                    {(Object.keys(columnLibrary) as ColumnKey[]).map((key) => (
-                      <DropdownMenuItem key={key} id={`column-toggle-${key}`} onSelect={(event) => event.preventDefault()}>
-                        <Checkbox
-                          id={`column-checkbox-${key}`}
-                          checked={visibleColumnIds.includes(key)}
-                          onChange={() => toggleColumn(key)}
-                          className="mr-2"
-                        />
-                        <span className="capitalize">
-                          {t(`assetDashboardClient.columns.${key}`, {
-                            defaultValue: key.replace('_', ' ')
-                          })}
-                        </span>
-                      </DropdownMenuItem>
-                    ))}
-                  </DropdownMenuContent>
-                </DropdownMenu>
-
-                <div className="flex items-center gap-1 border-l border-gray-200 pl-2 ml-1">
-                  <ClientPicker
-                    id="asset-client-filter"
-                    selectedClientId={clientFilters[0] ?? null}
-                    onSelect={(clientId) => setClientFilters(clientId ? [clientId] : [])}
-                    filterState={clientFilterState}
-                    onFilterStateChange={setClientFilterState}
-                    clientTypeFilter={clientTypeFilter}
-                    onClientTypeFilterChange={setClientTypeFilter}
-                    placeholder={t('assetDashboardClient.filters.client.placeholder', { defaultValue: 'Client' })}
-                    fitContent
-                    triggerVariant="ghost"
-                    triggerSize="sm"
-                    className="min-w-[200px]"
-                    triggerButtonClassName="gap-1"
-                  />
-                  {clientFilters.length > 0 && (
-                    <Button
-                      id="asset-client-filter-clear"
-                      variant="ghost"
-                      size="sm"
-                      className="px-0 w-9"
-                      aria-label={t('assetDashboardClient.filters.client.clear', {
-                        defaultValue: 'Clear client filter'
-                      })}
-                      onClick={(event) => {
-                        event.preventDefault();
-                        event.stopPropagation();
-                        setClientFilters([]);
-                      }}
-                    >
-                      <X className="h-4 w-4" />
-                    </Button>
-                  )}
-                </div>
-              </div>
-            </div>
-
-            {(statusFilters.length > 0 || typeFilters.length > 0 || clientFilters.length > 0 || agentStatusFilters.length > 0 || rmmManagedFilter.length > 0) && (
-              <div className="flex flex-wrap gap-2" {...withDataAutomationId({ id: 'active-filters-bar' })}>
-                {statusFilters.map((status) => (
-                  <Badge key={`status-pill-${status}`} variant="outline" className="flex items-center gap-2">
-                    {t('assetDashboardClient.activeFilters.status', {
-                      defaultValue: 'Status: {{value}}',
-                      value: getAssetStatusLabel(status)
-                    })}
-                    <Button
-                      id={`remove-status-${status}`}
-                      variant="ghost"
-                      size="icon"
-                      className="h-6 w-6"
-                      onClick={() => toggleFilterValue(statusFilters, status, setStatusFilters)}
-                    >
-                      ×
-                    </Button>
-                  </Badge>
-                ))}
-                {typeFilters.map((type) => (
-                  <Badge key={`type-pill-${type}`} variant="outline" className="flex items-center gap-2">
-                    {t('assetDashboardClient.activeFilters.type', {
-                      defaultValue: 'Type: {{value}}',
-                      value: getAssetTypeLabel(type)
-                    })}
-                    <Button
-                      id={`remove-type-${type}`}
-                      variant="ghost"
-                      size="icon"
-                      className="h-6 w-6"
-                      onClick={() => toggleFilterValue(typeFilters, type, setTypeFilters)}
-                    >
-                      ×
-                    </Button>
-                  </Badge>
-                ))}
-                {clientFilters.map((clientId) => {
-                  const label = clientFilterLabels[clientId] ?? t('assetDashboardClient.filters.client.placeholder', { defaultValue: 'Client' });
-                  return (
-                    <Badge key={`client-pill-${clientId}`} variant="outline" className="flex items-center gap-2">
-                      {t('assetDashboardClient.activeFilters.client', {
-                        defaultValue: 'Client: {{value}}',
-                        value: label
-                      })}
-                      <Button
-                        id={`remove-client-${clientId}`}
-                        variant="ghost"
-                        size="icon"
-                        className="h-6 w-6"
-                        onClick={() => toggleFilterValue(clientFilters, clientId, setClientFilters)}
-                      >
-                        ×
-                      </Button>
-                    </Badge>
-                  );
-                })}
-                {agentStatusFilters.map((status) => {
-                  const label = getAgentStatusLabel(status);
-                  return (
-                    <Badge key={`agent-pill-${status}`} variant="outline" className="flex items-center gap-2">
-                      {t('assetDashboardClient.activeFilters.agent', {
-                        defaultValue: 'Agent: {{value}}',
-                        value: label
-                      })}
-                      <Button
-                        id={`remove-agent-${status}`}
-                        variant="ghost"
-                        size="icon"
-                        className="h-6 w-6"
-                        onClick={() => toggleFilterValue(agentStatusFilters, status, setAgentStatusFilters)}
-                      >
-                        ×
-                      </Button>
-                    </Badge>
-                  );
-                })}
-                {rmmManagedFilter.map((filter) => {
-                  const label = rmmManagedOptions.find(opt => opt.value === filter)?.label || filter;
-                  return (
-                    <Badge key={`rmm-pill-${filter}`} variant="outline" className="flex items-center gap-2">
-                      {label}
-                      <Button
-                        id={`remove-rmm-${filter}`}
-                        variant="ghost"
-                        size="icon"
-                        className="h-6 w-6"
-                        onClick={() => toggleFilterValue(rmmManagedFilter, filter, setRmmManagedFilter)}
-                      >
-                        ×
-                      </Button>
-                    </Badge>
-                  );
-                })}
-              </div>
-            )}
-          </Card>
-
-          <Card className="p-6 space-y-6">
-            <div className="grid grid-cols-1 lg:grid-cols-4 gap-4" {...withDataAutomationId({ id: 'asset-metrics-strip' })}>
-              <SummaryTile
-                id="metric-total-assets"
-                title={t('assetDashboardClient.metrics.totalAssets.title', { defaultValue: 'Total Assets' })}
-                helper={t('assetDashboardClient.metrics.totalAssets.helper', { defaultValue: 'Across all clients' })}
-                icon={<Boxes className="h-4 w-4 text-blue-500" />}
-                value={totalAssets}
-                isLoading={loading}
-              />
-              <SummaryTile
-                id="metric-active-schedules"
-                title={t('assetDashboardClient.metrics.activeSchedules.title', { defaultValue: 'Active Schedules' })}
-                helper={t('assetDashboardClient.metrics.activeSchedules.helper', { defaultValue: 'Lifecycle automation' })}
-                icon={<TrendingUp className="h-4 w-4 text-emerald-500" />}
-                value={maintenanceStats.totalSchedules}
-                isLoading={loading}
-              />
-              <SummaryTile
-                id="metric-overdue-maintenance"
-                title={t('assetDashboardClient.metrics.overdueMaintenance.title', { defaultValue: 'Maintenance Overdue' })}
-                helper={t('assetDashboardClient.metrics.overdueMaintenance.helper', { defaultValue: 'Needs attention' })}
-                icon={<AlertTriangle className="h-4 w-4 text-amber-500" />}
-                value={maintenanceStats.overdueMaintenances}
-                isLoading={loading}
-              />
-              <SummaryTile
-                id="metric-upcoming-maintenance"
-                title={t('assetDashboardClient.metrics.upcomingMaintenance.title', { defaultValue: 'Upcoming Maintenance' })}
-                helper={t('assetDashboardClient.metrics.upcomingMaintenance.helper', { defaultValue: 'Next 30 days' })}
-                icon={<Clock className="h-4 w-4 text-violet-500" />}
-                value={maintenanceStats.upcomingMaintenances}
-                isLoading={loading}
-              />
-            </div>
-
-            <AssetTypeBreakdownCard
-              getTypeLabel={getAssetTypeLabel}
-              counts={assetTypeCounts}
-              activeTypes={typeFilters}
-              onSelectType={(slug) => toggleFilterValue(typeFilters, slug, setTypeFilters)}
+    <ListPage className="relative">
+      <ListPageHeading
+        title={t('assetDashboardClient.title', { defaultValue: 'Asset workspace' })}
+        actions={
+          <ListPageActions id="assets-page" controls={
+            <ShareActionsMenu
+              id="assets-share-actions"
+              tooltip={t('actions.print', { defaultValue: 'Print' })}
+              actions={[
+                {
+                  id: 'assets-share-print',
+                  icon: Printer,
+                  label: selectedAssetIds.length > 0
+                    ? t('actions.printSelected', {
+                        count: selectedAssetIds.length,
+                        defaultValue: 'Print selected ({{count}})',
+                      })
+                    : t('actions.print', { defaultValue: 'Print' }),
+                  onSelect: () => { void triggerPrintAssets(); },
+                  disabled: isPreparingAssetPrint,
+                },
+                {
+                  id: 'assets-share-print-options',
+                  icon: Settings2,
+                  label: t('actions.printOptions', { defaultValue: 'Print options' }),
+                  onSelect: () => setIsPrintOptionsOpen(true),
+                },
+              ] satisfies ShareAction[]}
             />
+          } secondary={[
+            {
+              id: 'refresh-assets-button',
+              icon: RefreshCw,
+              label: t('assetDashboardClient.actions.refreshData', { defaultValue: 'Refresh data' }),
+              onSelect: () => { void handleAssetAdded(); },
+            },
+            ...(canCreate ? [
+              {
+                id: 'full-add-asset-button',
+                label: t('assetDashboardClient.actions.fullAdd', { defaultValue: 'Full add' }),
+                href: '/msp/assets/new',
+              },
+              {
+                id: 'label-first-asset-intake-button',
+                label: t('labelFirstIntake.start', { defaultValue: 'Label-first intake' }),
+                onSelect: () => setIsLabelIntakeOpen(true),
+              },
+            ] : []),
+          ]} primary={canCreate && <QuickAddAsset onAssetAdded={() => { void handleAssetAdded(); }} />} />
+        }
+      />
+      {canCreate && <LabelFirstAssetIntake isOpen={isLabelIntakeOpen} onClose={() => setIsLabelIntakeOpen(false)} />}
 
-            <ShortcutActiveRegion id="assets-shortcut-region" className="outline-none">
-              <DataTable
-                id="asset-table"
-                data={assets}
-                columns={columns}
-                pagination
-                pageSize={pageSize}
-                currentPage={currentPage}
-                totalItems={totalAssets}
-                onPageChange={setCurrentPage}
-                onItemsPerPageChange={setPageSize}
-                onRowClick={(asset) => openAssetRecordPage(asset.asset_id)}
-                manualSorting={true}
-                sortBy={sortBy}
-                sortDirection={sortDirection}
-                onSortChange={handleTableSortChange}
-                columnSizing={columnSizing}
-                onColumnSizingChange={setColumnSizing}
-              />
-            </ShortcutActiveRegion>
-            <div className="app-print-root app-print-only">
-              <PrintableTable
-                title={selectedAssetIds.length > 0
-                  ? t('assetDashboardClient.print.selectedTitle', {
-                      count: selectedAssetIds.length,
-                      defaultValue: 'Selected Assets',
-                    })
-                  : t('assetDashboardClient.print.title', { defaultValue: 'Assets' })}
-                subtitle={t('assetDashboardClient.print.subtitle', {
-                  count: printAssets.length,
-                  defaultValue: '{{count}} assets',
-                })}
-                rows={printAssets}
-                columns={selectedAssetPrintColumns}
-                getRowKey={(asset) => asset.asset_id}
-                emptyMessage={t('assetDashboardClient.print.noAssets', { defaultValue: 'No assets to print' })}
-              />
-            </div>
-          </Card>
-      </div>
+      <ListCard>
+        <ListToolbarSurface {...withDataAutomationId({ id: 'asset-toolbar-card' })}>
+          <ListFilterToolbar
+            controller={list}
+            end={<ListViewMenu id="assets-view-picker" controller={keepSavedViewsInAddress(listViews, list)} columns={listColumns} />}
+          />
+        </ListToolbarSurface>
+
+        <ListCardBody className="space-y-block">
+        <div className="grid grid-cols-1 lg:grid-cols-4 gap-block" {...withDataAutomationId({ id: 'asset-metrics-strip' })}>
+          <SummaryTile
+            id="metric-total-assets"
+            title={t('assetDashboardClient.metrics.totalAssets.title', { defaultValue: 'Total assets' })}
+            helper={t('assetDashboardClient.metrics.totalAssets.helper', { defaultValue: 'Across all clients' })}
+            icon={<Boxes className="h-4 w-4 text-blue-500" />}
+            value={totalAssets}
+            isLoading={loading}
+          />
+          <SummaryTile
+            id="metric-active-schedules"
+            title={t('assetDashboardClient.metrics.activeSchedules.title', { defaultValue: 'Active schedules' })}
+            helper={t('assetDashboardClient.metrics.activeSchedules.helper', { defaultValue: 'Lifecycle automation' })}
+            icon={<TrendingUp className="h-4 w-4 text-emerald-500" />}
+            value={maintenanceStats.totalSchedules}
+            isLoading={loading}
+          />
+          <SummaryTile
+            id="metric-overdue-maintenance"
+            title={t('assetDashboardClient.metrics.overdueMaintenance.title', { defaultValue: 'Maintenance overdue' })}
+            helper={t('assetDashboardClient.metrics.overdueMaintenance.helper', { defaultValue: 'Needs attention' })}
+            icon={<AlertTriangle className="h-4 w-4 text-amber-500" />}
+            value={maintenanceStats.overdueMaintenances}
+            isLoading={loading}
+          />
+          <SummaryTile
+            id="metric-upcoming-maintenance"
+            title={t('assetDashboardClient.metrics.upcomingMaintenance.title', { defaultValue: 'Upcoming maintenance' })}
+            helper={t('assetDashboardClient.metrics.upcomingMaintenance.helper', { defaultValue: 'Next 30 days' })}
+            icon={<Clock className="h-4 w-4 text-violet-500" />}
+            value={maintenanceStats.upcomingMaintenances}
+            isLoading={loading}
+          />
+        </div>
+
+        <AssetTypeBreakdownCard
+          getTypeLabel={getAssetTypeLabel}
+          counts={assetTypeCounts}
+          activeTypes={typeFilters}
+          onSelectType={(slug) => setFilter('type', typeFilters.includes(slug) ? typeFilters.filter((type) => type !== slug) : [...typeFilters, slug])}
+        />
+
+        <ShortcutActiveRegion id="assets-shortcut-region" className="outline-none">
+          <DataTable
+            id="asset-table"
+            {...list.table}
+            columns={columns}
+            cellsLoading={list.loading}
+            pagination
+            onRowClick={(asset) => openAssetRecordPage(asset.asset_id)}
+            columnSizing={columnSizing}
+            onColumnSizingChange={setColumnSizing}
+          />
+        </ShortcutActiveRegion>
+        <div className="app-print-root app-print-only">
+          <PrintableTable
+            title={selectedAssetIds.length > 0
+              ? t('assetDashboardClient.print.selectedTitle', {
+                  count: selectedAssetIds.length,
+                  defaultValue: 'Selected assets',
+                })
+              : t('assetDashboardClient.print.title', { defaultValue: 'Assets' })}
+            subtitle={t('assetDashboardClient.print.subtitle', {
+              count: printAssets.length,
+              defaultValue: '{{count}} assets',
+            })}
+            rows={printAssets}
+            columns={selectedAssetPrintColumns}
+            getRowKey={(asset) => asset.asset_id}
+            emptyMessage={t('assetDashboardClient.print.noAssets', { defaultValue: 'No assets to print' })}
+          />
+        </div>
+        </ListCardBody>
+      </ListCard>
       <PrintOptionsDialog
         id="assets-print-options-dialog"
         open={isPrintOptionsOpen}
@@ -1990,7 +1726,7 @@ export default function AssetDashboardClient({ initialAssets }: AssetDashboardCl
         className="max-w-md"
         disableFocusTrap
         footer={(
-          <div className="flex justify-end gap-2">
+          <div className="flex justify-end gap-toolbar">
             <Button id="bulk-status-cancel" variant="outline" onClick={() => setIsBulkStatusOpen(false)}>
               {t('common.actions.cancel', { defaultValue: 'Cancel' })}
             </Button>
@@ -2003,7 +1739,7 @@ export default function AssetDashboardClient({ initialAssets }: AssetDashboardCl
         )}
       >
         <DialogContent>
-          <div className="space-y-4">
+          <div className="space-y-field">
             <p className="text-sm text-gray-600">
               {t('assetDashboardClient.bulk.statusDialog.description', {
                 defaultValue: 'Update {{count}} selected asset(s).',
@@ -2028,7 +1764,7 @@ export default function AssetDashboardClient({ initialAssets }: AssetDashboardCl
         className="max-w-lg"
         disableFocusTrap
         footer={(
-          <div className="flex justify-end gap-2">
+          <div className="flex justify-end gap-toolbar">
             <Button id="bulk-location-cancel" variant="outline" onClick={() => setIsBulkLocationOpen(false)}>
               {t('common.actions.cancel', { defaultValue: 'Cancel' })}
             </Button>
@@ -2049,7 +1785,7 @@ export default function AssetDashboardClient({ initialAssets }: AssetDashboardCl
         )}
       >
         <DialogContent>
-          <div className="space-y-4">
+          <div className="space-y-field">
             <p className="text-sm text-gray-600">
               {t('assetDashboardClient.bulk.locationDialog.description', {
                 defaultValue: 'Update {{count}} selected asset(s).',
@@ -2122,7 +1858,7 @@ export default function AssetDashboardClient({ initialAssets }: AssetDashboardCl
         title={t('assetDashboardClient.bulk.deleteDialog.title', { defaultValue: 'Delete selected assets' })}
         className="max-w-md"
         footer={(
-          <div className="flex justify-end gap-2">
+          <div className="flex justify-end gap-toolbar">
             <Button id="bulk-delete-cancel" variant="outline" onClick={() => setIsBulkDeleteOpen(false)}>
               {t('common.actions.cancel', { defaultValue: 'Cancel' })}
             </Button>
@@ -2150,7 +1886,7 @@ export default function AssetDashboardClient({ initialAssets }: AssetDashboardCl
         title={t('assetDashboardClient.bulk.assignDialog.title', { defaultValue: 'Assign to contact' })}
         className="max-w-lg"
         footer={(
-          <div className="flex justify-between gap-2">
+          <div className="flex justify-between gap-toolbar">
             <Button
               id="bulk-assign-unassign"
               variant="outline"
@@ -2166,7 +1902,7 @@ export default function AssetDashboardClient({ initialAssets }: AssetDashboardCl
         )}
       >
         <DialogContent>
-          <div className="space-y-4">
+          <div className="space-y-field">
             <p className="text-sm text-gray-600">
               {t('assetDashboardClient.bulk.assignDialog.description', {
                 defaultValue: 'Assign {{count}} selected asset(s) to one of this client\u2019s contacts.',
@@ -2187,6 +1923,37 @@ export default function AssetDashboardClient({ initialAssets }: AssetDashboardCl
           </div>
         </DialogContent>
       </Dialog>
+      {checkoutEnabled ? (
+        <>
+          <CheckOutDialog
+            id="bulk-check-out-assets"
+            isOpen={isBulkCheckOutOpen}
+            onClose={() => setIsBulkCheckOutOpen(false)}
+            clientId={singleClientSelectionId ?? ''}
+            ownership={bulkSelectionIsMspOwned ? 'msp' : 'client'}
+            itemSummary={t('assetDashboardClient.bulk.checkOutDialog.summary', {
+              defaultValue: 'Check out {{count}} selected asset(s) to one holder.',
+              count: selectedAssetIds.length,
+            })}
+            title={t('assetDashboardClient.bulk.checkOutDialog.title', { defaultValue: 'Check out selected assets' })}
+            onConfirm={handleBulkCheckOut}
+          />
+          <ConfirmationDialog
+            id="bulk-check-in-confirm-dialog"
+            isOpen={isBulkCheckInOpen}
+            onClose={() => setIsBulkCheckInOpen(false)}
+            onConfirm={() => { void handleBulkCheckIn(); }}
+            title={t('assetDashboardClient.bulk.checkInDialog.title', { defaultValue: 'Check in selected assets' })}
+            message={t('assetDashboardClient.bulk.checkInDialog.message', {
+              defaultValue: 'Check in every selected asset that has an open checkout ({{count}} selected). Assets that are not checked out are skipped.',
+              count: selectedAssetIds.length,
+            })}
+            confirmLabel={t('assetDashboardClient.bulk.actionBar.checkIn', { defaultValue: 'Check in' })}
+            cancelLabel={t('common.actions.cancel', { defaultValue: 'Cancel' })}
+            isConfirming={bulkActionLoading}
+          />
+        </>
+      ) : null}
       <Dialog
         id="bulk-add-to-group"
         isOpen={isBulkGroupOpen}
@@ -2194,22 +1961,20 @@ export default function AssetDashboardClient({ initialAssets }: AssetDashboardCl
         title={t('assetDashboardClient.bulk.groupDialog.title', { defaultValue: 'Add to group' })}
         className="max-w-lg"
         footer={(
-          <div className="flex justify-end gap-2">
-            <Button id="bulk-group-cancel" variant="secondary" onClick={() => setIsBulkGroupOpen(false)}>
-              {t('common.actions.cancel', { defaultValue: 'Cancel' })}
-            </Button>
-            <Button
-              id="bulk-group-apply"
-              disabled={bulkActionLoading || (!bulkGroupId && !newGroupName.trim())}
-              onClick={() => { void handleBulkAddToGroup(); }}
-            >
-              {t('common.actions.save', { defaultValue: 'Save' })}
-            </Button>
-          </div>
+          <FormActions
+            id="bulk-group"
+            cancelId="bulk-group-cancel"
+            saveId="bulk-group-apply"
+            mode="create"
+            isSaving={bulkActionLoading}
+            saveDisabled={!bulkGroupId && !newGroupName.trim()}
+            onCancel={() => setIsBulkGroupOpen(false)}
+            onSave={() => { void handleBulkAddToGroup(); }}
+          />
         )}
       >
         <DialogContent>
-          <div className="space-y-4">
+          <div className="space-y-field">
             <p className="text-sm text-gray-600">
               {t('assetDashboardClient.bulk.groupDialog.description', {
                 defaultValue: 'Add {{count}} selected asset(s) to one of this client\u2019s groups, or create a new one.',
@@ -2226,7 +1991,7 @@ export default function AssetDashboardClient({ initialAssets }: AssetDashboardCl
               ]}
             />
             {!bulkGroupId ? (
-              <div className="space-y-2">
+              <div className="space-y-field">
                 <label className="block text-sm font-medium" htmlFor="bulk-group-name">
                   {t('assetGroups.fields.name', { defaultValue: 'Name' })}
                   <Input id="bulk-group-name" value={newGroupName} onChange={(event) => setNewGroupName(event.target.value)} />
@@ -2243,7 +2008,7 @@ export default function AssetDashboardClient({ initialAssets }: AssetDashboardCl
                       { value: 'bundle', label: t('assetGroups.kinds.bundle', { defaultValue: 'Bundle' }) },
                       { value: 'shared_workspace', label: t('assetGroups.kinds.shared_workspace', { defaultValue: 'Shared workspace' }) },
                     ]}
-                    className="mt-1"
+                    className="mt-label"
                   />
                 </div>
               </div>
@@ -2288,7 +2053,20 @@ export default function AssetDashboardClient({ initialAssets }: AssetDashboardCl
               setIsBulkLocationOpen(true);
             },
           }] : []),
-          ...(canUpdate ? [{
+          ...(canUpdate && checkoutEnabled ? [{
+            id: 'check-out',
+            label: t('assetDashboardClient.bulk.actionBar.checkOut', { defaultValue: 'Check out' }),
+            icon: <LogOut className="h-4 w-4" />,
+            // Holder pickers (contact, location, asset, client) are scoped to one client, like Assign was.
+            disabled: !singleClientSelectionId,
+            onClick: () => setIsBulkCheckOutOpen(true),
+          }, {
+            id: 'check-in',
+            label: t('assetDashboardClient.bulk.actionBar.checkIn', { defaultValue: 'Check in' }),
+            icon: <LogIn className="h-4 w-4" />,
+            onClick: () => setIsBulkCheckInOpen(true),
+          }] : []),
+          ...(canUpdate && !checkoutEnabled ? [{
             id: 'assign',
             label: t('assetDashboardClient.bulk.actionBar.assignContact', { defaultValue: 'Assign to contact' }),
             icon: <UserPlus className="h-4 w-4" />,
@@ -2339,12 +2117,13 @@ export default function AssetDashboardClient({ initialAssets }: AssetDashboardCl
         isOpen={isCommandPaletteOpen}
         assets={assets}
         filteredAssets={assets}
-        hasActiveFilters={hasActiveFilters}
+        getTypeLabel={getAssetTypeLabel}
+        hasActiveFilters={list.isFiltered}
         onClose={() => setIsCommandPaletteOpen(false)}
         onSelectAsset={handleCommandSelectAsset}
         onCreateAsset={triggerQuickAdd}
         onRefreshData={() => { void handleAssetAdded(); }}
-        onClearFilters={clearFilters}
+        onClearFilters={list.reset}
       />
 
       <AssetDetailDrawerClient
@@ -2374,13 +2153,13 @@ export default function AssetDashboardClient({ initialAssets }: AssetDashboardCl
               id: ticketDialogAsset.client_id,
               name:
                 ticketDialogAsset.client?.client_name ||
-                t('assetDetailHeader.values.unknownClient', { defaultValue: 'Unknown Client' }),
+                t('assetDetailHeader.values.unknownClient', { defaultValue: 'Unknown client' }),
             }
           : undefined,
         assetId: ticketDialogAsset?.asset_id,
         assetName: ticketDialogAsset?.name,
       })}
-    </div>
+    </ListPage>
   );
 }
 
@@ -2395,8 +2174,8 @@ type SummaryTileProps = {
 
 function SummaryTile({ id, title, helper, value, icon, isLoading }: SummaryTileProps) {
   return (
-    <Card className="p-4" {...withDataAutomationId({ id })}>
-      <div className="flex items-center gap-3">
+    <Card className="p-tile" {...withDataAutomationId({ id })}>
+      <div className="flex items-center gap-block">
         <div className="rounded-lg bg-gray-100 p-2 text-gray-700">
           {icon}
         </div>

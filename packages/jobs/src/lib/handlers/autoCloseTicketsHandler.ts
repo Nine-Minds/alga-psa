@@ -1,3 +1,4 @@
+import { mainStreamCommentSql } from '@alga-psa/shared/lib/commentAudience';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { Knex } from 'knex';
 import logger from '@alga-psa/core/logger';
@@ -39,12 +40,14 @@ export interface AutoCloseTicketsJobData extends Record<string, unknown> {
 
 /**
  * Audit events written by the engine itself must not count as ticket activity,
- * or every warning would push back the close it warned about.
+ * or every warning would push back the close it warned about. Neither does the
+ * record of an email round: the change that caused it is already counted.
  */
 const NON_ACTIVITY_AUDIT_EVENTS = [
   TICKET_ACTIVITY_EVENT.AUTO_CLOSE_WARNING_SENT,
   TICKET_ACTIVITY_EVENT.CLOSE_RULES_BYPASSED,
   TICKET_ACTIVITY_EVENT.CLOSE_RULES_OVERRIDDEN,
+  TICKET_ACTIVITY_EVENT.CONTACT_GROUP_NOTIFIED,
 ];
 
 /**
@@ -85,6 +88,7 @@ async function computePendingCloses(
   const commentActivity = db.table('comments as c')
     .select('c.tenant', 'c.ticket_id')
     .max('c.created_at as last_comment_at')
+    .whereRaw('?', [mainStreamCommentSql(conn, 'c')])
     .groupBy('c.tenant', 'c.ticket_id')
     .as('comment_activity');
   const auditActivity = db.table('ticket_audit_logs as a')
@@ -362,7 +366,7 @@ async function closeDueTickets(knex: Knex, tenant: string): Promise<{ closed: nu
         // The comment precedes the status change, mirroring the manual
         // close-with-comment flow; closes_ticket suppresses the duplicate
         // comment email.
-        await TicketModel.createComment(
+        const closingComment = await TicketModel.createComment(
           {
             ticket_id: row.ticket_id,
             content: `Closed automatically after ${row.inactivity_days} days of inactivity.`,
@@ -390,6 +394,9 @@ async function closeDueTickets(knex: Knex, tenant: string): Promise<{ closed: nu
             bypassCloseRules: { source: 'auto_close' },
             suppressContactNotifications: Boolean(row.suppress_contact_notifications),
             suppressInternalNotifications: Boolean(row.suppress_internal_notifications),
+            // The close email is the only message this note gets, so the event names it: its
+            // files and inline images travel with the close, and no earlier resolution's do.
+            ...(closingComment?.comment_id ? { closingCommentIds: [closingComment.comment_id] } : {}),
           },
           undefined,
           AUTO_CLOSE_TICKET_AUTHORIZATION,

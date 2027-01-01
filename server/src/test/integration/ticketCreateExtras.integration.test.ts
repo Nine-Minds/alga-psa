@@ -25,6 +25,7 @@ import * as dbModule from '@alga-psa/db';
 import { tenantDb } from '@alga-psa/db';
 import { flushAfterCommitHooks } from '../../../../packages/db/src/lib/afterCommit';
 import { publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
+import { removeTeamFromTicketCore } from '../../../../shared/services/tickets/teamAssignmentCore';
 
 vi.mock('@alga-psa/event-bus/publishers', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@alga-psa/event-bus/publishers')>()),
@@ -265,12 +266,67 @@ describe.sequential('addTicket create extras (integration)', () => {
       expect(assignedEvents).toHaveLength(expectedAssignee ? 1 : 0);
       if (expectedAssignee) {
         expect(assignedEvents[0].payload).toMatchObject({ ticketId: result.ticket_id, userId: expectedAssignee });
+        expect(assignedEvents[0].payload).not.toHaveProperty('assignedTeamId');
       }
       await flushAfterCommitHooks(context.db);
       expect(vi.mocked(publishWorkflowEvent).mock.calls
         .filter(([event]) => event.eventType === 'TICKET_ASSIGNED')).toHaveLength(assignedEvents.length);
     },
   );
+
+  it.each([false, true])('creates a team atomically with one assignment event (explicit user: %s)', async explicitUser => {
+    const teamId = uuidv4();
+    await tt('teams').insert({ tenant: tenantId, team_id: teamId, team_name: 'Atomic team', manager_id: primaryAgentId });
+    await tt('team_members').insert([primaryAgentId, additionalAgentId, secondAdditionalAgentId].map(user_id => ({ tenant: tenantId, team_id: teamId, user_id })));
+    const form = createForm({ assigned_team_id: teamId, assigned_to: explicitUser ? watcherUserId : '' });
+    // The same member may also have been selected as an additional agent.
+    form.set('additional_agent_ids', JSON.stringify([additionalAgentId]));
+    vi.mocked(publishWorkflowEvent).mockClear();
+    const result: any = await ticketActions.addTicket(form);
+    expect(result?.ticket_id).toBeTruthy();
+    expect(await tt('tickets').where({ ticket_id: result.ticket_id }).first()).toMatchObject({
+      assigned_team_id: teamId, assigned_to: explicitUser ? watcherUserId : primaryAgentId,
+    });
+    const members = await tt('ticket_resources').where({ ticket_id: result.ticket_id }).pluck('additional_user_id');
+    expect(members.sort()).toEqual((explicitUser
+      ? [primaryAgentId, additionalAgentId, secondAdditionalAgentId]
+      : [additionalAgentId, secondAdditionalAgentId]).sort());
+    expect(await tt('ticket_resources').where({ ticket_id: result.ticket_id, additional_user_id: additionalAgentId }).first())
+      .toMatchObject({ role: 'support' });
+    expect(await tt('ticket_resources').where({ ticket_id: result.ticket_id, additional_user_id: secondAdditionalAgentId }).first())
+      .toMatchObject({ role: 'team_member' });
+    await flushAfterCommitHooks(context.db);
+    const assignments = vi.mocked(publishWorkflowEvent).mock.calls.filter(([event]) => event.eventType === 'TICKET_ASSIGNED');
+    expect(assignments).toHaveLength(1);
+    expect(assignments[0][0].payload).toMatchObject({
+      ticketId: result.ticket_id,
+      userId: explicitUser ? watcherUserId : primaryAgentId,
+      assignedTeamId: teamId,
+      assignedByUserId: creator.user_id,
+    });
+    await removeTeamFromTicketCore(context.db, tenantId, creator.user_id, result.ticket_id, { mode: 'remove_all' });
+    expect(await tt('ticket_resources').where({ ticket_id: result.ticket_id })).toEqual([
+      expect.objectContaining({ additional_user_id: additionalAgentId, role: 'support' }),
+    ]);
+    expect(await tt('tickets').where({ ticket_id: result.ticket_id }).first()).toMatchObject({
+      assigned_team_id: null, assigned_to: explicitUser ? watcherUserId : primaryAgentId,
+    });
+  });
+
+  it('rolls quick add back when the selected team has no lead', async () => {
+    const teamId = uuidv4();
+    await tt('teams').insert({ tenant: tenantId, team_id: teamId, team_name: 'No lead', manager_id: null });
+    const before = await countTickets();
+    // Give the action its own savepoint so a refused team rolls back the insert,
+    // instead of leaving it visible in TestContext's reused outer transaction.
+    vi.spyOn(dbModule, 'createTenantKnex').mockImplementationOnce(async () => ({
+      knex: poolLikeForActionTransactions(), tenant: tenantId,
+    }) as any);
+    const result: any = await ticketActions.addTicket(createForm({ assigned_team_id: teamId }));
+    expect(result.ticket_id).toBeUndefined();
+    expect(JSON.stringify(result)).toContain('team lead');
+    expect(await countTickets()).toBe(before);
+  });
 
   it('rolls the whole create back when an asset belongs to another client', async () => {
     const before = await countTickets();
@@ -464,6 +520,14 @@ describe.sequential('addTicket create extras (integration)', () => {
       }
     } finally {
       await observerDb.destroy();
+      // This test commits its setup transaction for real (above) to prove post-commit
+      // visibility, so unlike every other test here its writes survive this test and are
+      // never undone by TestContext's rollback-based reset. `sequence.shuffle` (seeded in
+      // CI) does not guarantee this test runs last, so the fixed-tag asset fixtures it
+      // shares with every other test in this file must be undone by hand, or a later test's
+      // own insertAsset(..., 'EXT-A') permanently conflicts with the row this one left behind.
+      await tt('asset_tag_claims').whereIn('owner_id', [assetA, assetB, foreignAsset]).delete();
+      await tt('assets').whereIn('asset_id', [assetA, assetB, foreignAsset]).delete();
     }
   });
 });

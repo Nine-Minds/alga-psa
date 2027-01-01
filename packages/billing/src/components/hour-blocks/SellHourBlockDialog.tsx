@@ -214,11 +214,11 @@ export default function SellHourBlockDialog({ clientId, currencyCode, isOpen, on
   return (
     <Dialog isOpen={isOpen} onClose={handleClose} title={t('sell.title', { defaultValue: 'Sell hour block' })} id="sell-hour-block-dialog" data-automation-id="sell-hour-block-dialog">
       <DialogContent>
-        <div className="space-y-4">
+        <div className="space-y-field">
           {servicesLoading ? (
-            <Skeleton className="h-10 w-full" />
+            <Skeleton className="h-control w-full" />
           ) : (
-            <div className="space-y-1.5">
+            <div className="space-y-label">
               <Label htmlFor="hb-service">{t('sell.serviceLabel', { defaultValue: 'Service' })}</Label>
               <SearchableSelect
                 id="hb-service"
@@ -233,19 +233,18 @@ export default function SellHourBlockDialog({ clientId, currencyCode, isOpen, on
             </div>
           )}
 
-          <div className="grid grid-cols-2 gap-4">
-            <div className="space-y-1.5">
+          <div className="grid grid-cols-2 gap-field">
+            <div className="space-y-label">
               <Label htmlFor="hb-hours">{t('sell.hoursLabel', { defaultValue: 'Hours' })}</Label>
               <NumericInput
                 id="hb-hours"
                 precision={1}
                 value={hours === '' ? undefined : Number(hours)}
                 onChange={(value) => setHours(value === undefined ? '' : String(value))}
-                placeholder={t('sell.hoursPlaceholder', { defaultValue: 'e.g. 10' })}
               />
             </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="hb-rate">{t('sell.rateLabel', { defaultValue: 'Rate per hour' })}</Label>
+            <div className="space-y-label">
+              <Label htmlFor="hb-rate">{t('sell.rateLabel', { defaultValue: 'Rate per hour ({{currency}})', currency: currencyCode })}</Label>
               <CurrencyInput
                 id="hb-rate"
                 currencyCode={currencyCode}
@@ -256,7 +255,7 @@ export default function SellHourBlockDialog({ clientId, currencyCode, isOpen, on
             </div>
           </div>
 
-          <div className="space-y-1.5">
+          <div className="space-y-label">
             <Label htmlFor="hb-expiration">{t('sell.expirationLabel', { defaultValue: 'Expiration (optional)' })}</Label>
             <DatePicker
               id="hb-expiration"
@@ -267,14 +266,14 @@ export default function SellHourBlockDialog({ clientId, currencyCode, isOpen, on
             />
           </div>
 
-          <div className="space-y-1.5">
+          <div className="space-y-label">
             <Label>{t('sell.scopeLabel', { defaultValue: 'Scope — services this block covers (empty = all labor)' })}</Label>
-            <div className="max-h-40 space-y-1 overflow-y-auto rounded-md border border-[rgb(var(--color-border-100))] p-2">
+            <div className="max-h-40 space-y-fact overflow-y-auto rounded-md border border-[rgb(var(--color-border-100))] p-2">
               {services.length === 0 ? (
                 <p className="text-sm text-[rgb(var(--color-text-500))]">{t('sell.noServices', { defaultValue: 'No services available' })}</p>
               ) : (
                 services.map((service) => (
-                  <label key={service.service_id} className="flex cursor-pointer items-center gap-2 text-sm">
+                  <label key={service.service_id} className="flex cursor-pointer items-center gap-toolbar text-sm">
                     <Checkbox
                       id={`hb-scope-service-${service.service_id}`}
                       checked={scopeServiceIds.has(service.service_id)}
@@ -287,7 +286,7 @@ export default function SellHourBlockDialog({ clientId, currencyCode, isOpen, on
             </div>
           </div>
 
-          <div className="space-y-1.5">
+          <div className="space-y-label">
             <Label htmlFor="hb-notes">{t('sell.notesLabel', { defaultValue: 'Notes (optional)' })}</Label>
             <TextArea id="hb-notes" value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} />
           </div>

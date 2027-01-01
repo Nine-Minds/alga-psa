@@ -61,6 +61,14 @@ vi.mock('../invoice-designer/DesignerShell', () => ({
   DesignerShell: () => <div data-testid="designer-shell-mock">Designer Shell</div>,
 }));
 
+// The preview is the printed pages, drawn server-side and shown in an iframe. jsdom has no iframe
+// document to lay out, so the frame is stubbed and the HTML it was handed is asserted instead.
+vi.mock('../invoice-designer/preview/PreviewSheetFrame', () => ({
+  PreviewSheetFrame: (props: { html: string }) => (
+    <div data-automation-id="preview-sheet-frame-mock">{props.html}</div>
+  ),
+}));
+
 const installLocalStorageMock = () => {
   const backing = new Map<string, string>();
   const storageMock: Storage = {
@@ -186,6 +194,8 @@ describe('InvoiceTemplateEditor authoritative preview flow', () => {
         status: 'success',
         html: `<div>${invoiceData?.invoiceNumber ?? 'N/A'}</div>`,
         css: '',
+        // The preview surface renders the paginated document the action returns.
+        documentHtml: `<html><body><div>${invoiceData?.invoiceNumber ?? 'N/A'}</div></body></html>`,
       },
       verification: {
         status: 'pass',
@@ -227,7 +237,7 @@ describe('InvoiceTemplateEditor authoritative preview flow', () => {
 
     expect(document.querySelector('[data-automation-id=\"invoice-designer-preview-render-template\"]')).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Save Template' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save template' }));
 
     await waitFor(() => expect(saveInvoiceTemplateMock).toHaveBeenCalledTimes(1));
     const payload = saveInvoiceTemplateMock.mock.calls[0][0];
@@ -272,12 +282,12 @@ describe('InvoiceTemplateEditor authoritative preview flow', () => {
     render(<InvoiceTemplateEditor templateId={null} />);
     fireEvent.change(document.getElementById('templateName') as HTMLInputElement, { target: { value: 'Fresh Layout' } });
 
-    const save = await screen.findByRole('button', { name: 'Save Template' }) as HTMLButtonElement;
+    const save = await screen.findByRole('button', { name: 'Save template' }) as HTMLButtonElement;
     fireEvent.click(save);
     await waitFor(() => expect(saveInvoiceTemplateMock).toHaveBeenCalledTimes(1));
     expect(saveInvoiceTemplateMock.mock.calls[0][0].template_id).toBeUndefined();
 
-    await waitFor(() => expect(screen.getByText('Edit Layout: Fresh Layout')).toBeTruthy());
+    await waitFor(() => expect(screen.getByText('Edit layout: Fresh Layout')).toBeTruthy());
     expect(String(replaceStateSpy.mock.calls.at(-1)?.[2])).toContain('templateId=tpl-new');
     expect(pushMock).not.toHaveBeenCalled();
 
@@ -297,10 +307,10 @@ describe('InvoiceTemplateEditor authoritative preview flow', () => {
     await waitFor(() => expect(runAuthoritativeInvoiceTemplatePreviewMock).toHaveBeenCalled());
     // Preview can dispatch before the separate template load completes. Its
     // invocation is not a signal that Save is ready (the CI race).
-    expect(screen.queryByRole('button', { name: 'Save Template' })).toBeNull();
-    expect((screen.getByRole('button', { name: 'Saving...' }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.queryByRole('button', { name: 'Save template' })).toBeNull();
+    expect((screen.getByRole('button', { name: 'common:actions.saving' }) as HTMLButtonElement).disabled).toBe(true);
     await act(async () => { finishLoad(loadedTemplate); });
-    const save = await screen.findByRole('button', { name: 'Save Template' }) as HTMLButtonElement;
+    const save = await screen.findByRole('button', { name: 'Save template' }) as HTMLButtonElement;
     await waitFor(() => expect(save.disabled).toBe(false));
     fireEvent.click(save);
     await waitFor(() => expect(saveInvoiceTemplateMock).toHaveBeenCalledTimes(1));

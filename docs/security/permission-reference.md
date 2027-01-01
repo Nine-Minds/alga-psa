@@ -114,6 +114,7 @@ Opening and working a ticket needs only the `ticket` permissions. The pickers ar
 | Insert a canned response | `canned_response:read` | Not available |
 | Close a ticket | `ticket:update` | The change is refused |
 | Close a ticket that fails its close rules | `ticket:close_override` | The change is refused |
+| Correct a ticket's recorded SLA outcome | `ticket:correct_sla` and `ticket:update` | The correction is refused |
 | See time entries | `time_entry:read` | The section is empty |
 | Log time | `time_entry:create` and `client:read` | See [Time entry](#time-entry-approvals-schedule-and-dispatch) |
 | See documents | `document:read` | The section is empty |
@@ -199,8 +200,11 @@ Opening a client needs both `client:read` and `contact:read`. A client's billing
 | Import contacts | `contact:read`, `client:read` and `contact:create` | The import is refused |
 | See the client portal section on a contact | `client:read` | The section is hidden |
 | See the contact's portal user and invitation history | `user:read` | They do not show |
-| See or change the contact's visibility groups | `contact:update` | Errors when the portal dialog opens |
+| See or change the contact's contact groups in the portal dialog | `contact:update` | Errors when the portal dialog opens |
+| See a client's contact groups and their members, also over the REST API | `contact:read` | The view shows an error |
+| Create, edit or delete a client's contact groups, add or remove members, also over the REST API | `contact:update` | The controls are hidden |
 | Send, resend or revoke a portal invitation | `user:invite` | The button is disabled |
+| Invite several contacts at once from the client's contacts list (selection column, **Invite to portal (N)**, **Invite all eligible**) | `user:invite` | The selection column and buttons are hidden |
 | Make a portal user an admin, or activate or deactivate them | `user:update` | The change is refused |
 | Assign a portal role | `user:update` or `client:update` | The change is refused |
 
@@ -584,10 +588,13 @@ Asset permissions also control documents and tickets linked to assets. A user wi
 | Pick the person for a custody hand-off | `user:read` | The picker is empty |
 | Run site audits | `asset:read` to view, `asset:update` to run | The action is refused |
 | Open a warranty claim | `asset:update`, and `warranty:create` or `inventory:create` | The button is hidden |
-| Refresh RMM data, reboot or run a script | `asset:update`. Datto RMM devices also need `rmm:execute_command`. | The action is refused |
+| See an asset's cached RMM vitals | `asset:read`, and access rules must allow reading that asset | The asset shows as not RMM-managed |
+| Refresh RMM data, reboot, run a script, or list and open remote sessions | `asset:update`, and access rules must allow reading and updating that asset. Datto RMM devices also need `rmm:execute_command`. NinjaOne remote access, which used to need only `asset:read`, now needs `asset:update` too. | The action is refused |
 | Print labels | `asset:read` | The action is refused |
 | Link an asset to a ticket | `asset:update` | The change is refused |
 | Unlink an asset from a ticket | `asset:delete` | The change is refused |
+
+- **Access rules apply to each asset's RMM actions.** Holding `asset:update` is not enough on its own: refresh, reboot, scripts, remote session types and remote session URLs (including NinjaOne remote access) are decided per asset, using the authorization bundles assigned to the user, their roles and teams, or the API key. An asset the bundle does not let the user read answers as if it did not exist, so asset ids cannot be probed. An asset they can read but not update answers `Permission denied: Cannot update assets`. On the asset page, a refused reboot or refresh shows that reason instead of a generic error.
 
 **Passwords**
 
@@ -725,7 +732,9 @@ Every user sees every settings tab. Each tab checks permissions only when it loa
 | --- | --- |
 | Create, edit or delete boards | `ticket_settings:create`, `update` or `delete` |
 | Edit board statuses and display settings | `ticket_settings:update` |
-| Edit close rules and external systems | `ticket:update` |
+| View a board's close rules and auto-close rules | `ticket_settings:read` |
+| Change close rules, or create, edit or delete auto-close rules | `ticket_settings:update` to change close rules and edit auto-close rules, `ticket_settings:create` to add one, `ticket_settings:delete` to remove one |
+| Edit external systems | `ticket:update` |
 | Change ticket numbering | `settings:update` |
 | Edit checklist templates | `ticket_settings:update` |
 | Manage SLA policies | `sla_policy:read`, `create`, `update`, `delete` |
@@ -737,12 +746,13 @@ Every user sees every settings tab. Each tab checks permissions only when it loa
 | Task | Permissions required |
 | --- | --- |
 | See email settings | `settings:read` |
-| Save outbound email settings and email providers | `ticket_settings:update` |
+| List email providers | `ticket_settings:read` |
+| Save outbound email settings and email providers, or connect, reconnect or resync an IMAP mailbox | `ticket_settings:update` |
 | Manage sender addresses | `settings:update` |
 | Notifications and email templates | `settings:read` to view, `settings:update` to change |
 | RMM, Entra, Microsoft, Google, Teams and Hudu integrations | `system_settings:read` to view, `system_settings:update` to change |
 | NinjaOne and Huntress | `settings:read` and `settings:update` |
-| QuickBooks and Xero | `accounting_integrations:catalog_read`, `connections_manage` and `mappings_manage` |
+| QuickBooks and Xero | `accounting_integrations:catalog_read`, `connections_manage` and `mappings_manage`. The sync health panel's errored operations list also needs `exports_execute`; without it the errored count shows as plain text. |
 
 **Other settings and admin pages**
 
@@ -765,6 +775,7 @@ Four things to know:
 - **Some admin features need the role named Admin, not a permission.** Resetting another user's password, managing everyone's API keys and webhooks check for a role called Admin. Granting `user:reset_password` or the `webhook` permissions to another role does not unlock them.
 - **The Role permissions do nothing on screen.** They apply only to the REST API. Managing roles uses `security_settings`.
 - **Saving email settings needs `ticket_settings:update`, not `settings:update`.**
+- **Board close rules are a settings permission, not a ticket permission.** Viewing or changing close rules and auto-close rules checks `ticket_settings`, so `ticket:update` alone no longer opens them. Client portal users are always refused. Closing a ticket still needs `ticket:update`, plus `ticket:read` for the close-rule check that runs first.
 - **Your profile needs no permission.** Every user can edit their own name, avatar, password and API keys.
 
 ## Client portal
@@ -785,7 +796,7 @@ Client portal users have their own roles: Admin, Finance and User. You manage th
 | View and edit company details and logo | Yes | Yes | Yes |
 | See the list of company users | Yes | Yes | No |
 | Add, edit, deactivate or delete users, reset passwords, assign roles | Yes | No | No |
-| Manage visibility groups | Yes | No | No |
+| Manage contact groups | Yes | No | No |
 | See devices, book appointments, submit service requests, edit own profile | Yes | Yes | Yes |
 
 **Portal screens**
@@ -806,11 +817,12 @@ Client portal users have their own roles: Admin, Finance and User. You manage th
 | Edit company details and logo | `client:update` | The save is refused |
 | User Management tab | `user:read` | The tab is hidden |
 
-**Managing portal users needs the Admin role itself.** Adding, editing, deactivating or deleting portal users, resetting passwords, assigning roles and managing visibility groups all require the portal role named Admin. A custom portal role that grants `user:create` or `user:update` is not enough on its own.
+**Managing portal users needs the Admin role itself.** Adding, editing, deactivating or deleting portal users, resetting passwords, assigning roles and managing contact groups all require the portal role named Admin. A custom portal role that grants `user:create` or `user:update` is not enough on its own.
 
 **Settings that control portal access without permissions:**
 
-- **Visibility groups** decide whether a portal user sees every ticket, device and project of their company or only their own. A user without a group sees everything for their company. A portal Admin always does.
+- **Contact groups** that limit the client portal decide whether a portal user sees every ticket, device and project of their company or only their own. A user in several limiting groups sees what each of them grants. A user without a group, or only in groups that do not limit the portal, sees all of them. A portal Admin always does.
+- **Service requests** follow their own rule. A portal user sees their own requests and those of the people who report to them. A contact group can add the requests of its other members, or every request of the company, whether or not it limits the portal. A portal Admin sees every request of the company. A security policy can narrow this; its rule for contacts who share a contact group with the viewer shows no requests to anyone who is in no group, a portal Admin included.
 - **Boards** that are not visible in the client portal are hidden from every portal user, and portal users cannot create tickets on them.
 - **Ticket statuses** must be marked as selectable in the portal before a portal user can choose them.
 - **Appointments** appear only when you turn them on in the client portal settings.

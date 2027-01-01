@@ -17,6 +17,11 @@ const completeOnboardingWizardMock = vi.hoisted(() => vi.fn());
 const getOnboardingWizardStateMock = vi.hoisted(() => vi.fn());
 const getQboCustomersMock = vi.hoisted(() => vi.fn());
 
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), back: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
+}));
+
 vi.mock('../../actions/qboOnboardingActions', () => ({
   getCustomerMatchCandidates: async (...args: unknown[]) => getCustomerMatchCandidatesMock(...args),
   linkClientToQboCustomer: async () => ({ linked: true }),
@@ -161,6 +166,35 @@ describe('QboOnboardingWizard contracts', () => {
     await waitFor(() => {
       expect(backfillPaymentsForLinkedInvoicesMock).toHaveBeenCalledWith(['inv-1']);
     });
+  });
+
+  it('shows a label for each review reason, and a neutral one for an unknown code', async () => {
+    const review = (invoiceId: string, reason: string) => ({
+      ...confidentMatches.confident[0],
+      invoiceId,
+      reason,
+    });
+    getHistoricalInvoiceMatchesMock.mockResolvedValue({
+      confident: [{ ...confidentMatches.confident[0], invoiceTotal: 123456 }],
+      review: [
+        review('inv-2', 'doc_number_collision'),
+        review('inv-3', 'total_mismatch'),
+        review('inv-4', 'customer_mismatch'),
+        review('inv-5', 'some_new_code'),
+      ],
+    });
+
+    const { QboOnboardingWizard } = await import('./QboOnboardingWizard');
+    render(<QboOnboardingWizard />);
+    fireEvent.click(screen.getByRole('button', { name: /^Next$/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /Load matches/i }));
+
+    expect(await screen.findByText('Several QuickBooks invoices use this number')).toBeInTheDocument();
+    expect(screen.getByText('Totals do not match')).toBeInTheDocument();
+    expect(screen.getByText('Customers do not match')).toBeInTheDocument();
+    expect(screen.getByText('Needs a manual check')).toBeInTheDocument();
+    expect(screen.queryByText(/_mismatch|_collision|some_new_code/)).toBeNull();
+    expect(screen.getByText('1,234.56')).toBeInTheDocument();
   });
 
   it('T089: backfill checkbox is present and checked by default on the history step', async () => {

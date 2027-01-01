@@ -8,7 +8,6 @@ import { BlockNoteView } from '@blocknote/mantine';
 import { BlockNoteSchema, defaultBlockSpecs } from '@blocknote/core';
 import { useAppTheme } from '@alga-psa/ui/hooks/useAppTheme';
 import type { CoManagedRichTextDocument } from '@alga-psa/co-managed/conversationRichText';
-import '@blocknote/core/fonts/inter.css';
 import '@alga-psa/ui/editor/blocknote-styles.css';
 
 // Resource-bearing blocks need an owner-qualified upload/read path. Keeping them
@@ -37,7 +36,7 @@ export default function CoManagedConversationDocument({ id, label, document, edi
     domAttributes: { editor: { id: `${id}-input`, ...(label ? { 'aria-labelledby': `${id}-label` } : {}) } },
   }, [dictionary]);
   return <div className="min-w-0" data-keyboard-shortcuts-editor-root={editable || undefined}>
-    {label && <p id={`${id}-label`} className="mb-2 text-sm font-medium">{label}</p>}
+    {label && <p id={`${id}-label`} className="mb-head text-sm font-medium">{label}</p>}
     <BlockNoteView editor={editor} editable={editable} theme={resolvedTheme === 'dark' ? 'dark' : 'light'}
       id={id} aria-labelledby={label ? `${id}-label` : undefined} emojiPicker={false}
       onChange={() => onChange?.(editor.document)}

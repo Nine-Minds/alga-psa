@@ -119,13 +119,13 @@ export default function DocumentImagePickerWidget({ currentSrc, onSourceChange }
         onClick={() => setIsPickerOpen(true)}
       >
         <ImageIcon className="mr-1.5 h-3.5 w-3.5" />
-        {t('invoiceDesigner.imagePicker.browse', { defaultValue: 'Browse Documents' })}
+        {t('invoiceDesigner.imagePicker.browse', { defaultValue: 'Browse documents' })}
       </Button>
 
       {/* Visibility warning */}
       {visibility && !visibility.isClientVisible && (
-        <div className="rounded-md border border-amber-300 dark:border-amber-600 bg-amber-50 dark:bg-amber-950/40 px-3 py-2 space-y-1.5">
-          <div className="flex items-start gap-2">
+        <div className="rounded-md border border-amber-300 dark:border-amber-600 bg-amber-50 dark:bg-amber-950/40 px-3 py-2 space-y-fact">
+          <div className="flex items-start gap-toolbar">
             <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
             <p className="text-xs text-amber-800 dark:text-amber-300">
               {t('invoiceDesigner.imagePicker.hiddenFromClients', {
@@ -166,7 +166,7 @@ export default function DocumentImagePickerWidget({ currentSrc, onSourceChange }
         onClose={() => setIsPickerOpen(false)}
         singleSelect
         typeFilter="image"
-        title={t('invoiceDesigner.imagePicker.dialogTitle', { defaultValue: 'Select Image' })}
+        title={t('invoiceDesigner.imagePicker.dialogTitle', { defaultValue: 'Select image' })}
         description={t('invoiceDesigner.imagePicker.dialogDescription', {
           defaultValue: 'Choose an image from your documents to use in this template.',
         })}

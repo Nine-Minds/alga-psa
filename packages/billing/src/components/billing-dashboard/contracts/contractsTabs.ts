@@ -2,7 +2,7 @@ export type ContractSubTab = 'templates' | 'client-contracts' | 'drafts';
 
 export const CONTRACT_SUBTAB_LABELS: Record<ContractSubTab, string> = {
   templates: 'Templates',
-  'client-contracts': 'Client Contracts',
+  'client-contracts': 'Client contracts',
   drafts: 'Drafts',
 };
 

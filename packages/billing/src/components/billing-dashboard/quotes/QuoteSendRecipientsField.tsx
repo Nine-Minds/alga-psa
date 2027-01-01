@@ -291,7 +291,7 @@ export function QuoteSendRecipientsField({
       onMouseDown={(event) => event.stopPropagation()}
     >
       <div className="flex items-center border-b border-[rgb(var(--color-border-200))] px-3 py-2">
-        <Search className="mr-2 h-4 w-4 shrink-0 opacity-50" />
+        <Search className="mr-toolbar h-4 w-4 shrink-0 opacity-50" />
         <Input
           ref={searchInputRef}
           type="text"
@@ -300,7 +300,7 @@ export function QuoteSendRecipientsField({
           placeholder={t('quoteRecipients.searchPlaceholder', {
             defaultValue: 'Search by name or email...',
           })}
-          className="h-8 border-0 bg-transparent px-0 focus-visible:ring-0"
+          className="border-0 bg-transparent px-0 focus-visible:ring-0"
           onKeyDown={(event) => {
             if (event.key === 'Escape') {
               event.stopPropagation();
@@ -311,7 +311,7 @@ export function QuoteSendRecipientsField({
       </div>
       <div className="max-h-60 overflow-y-auto p-1">
         {filteredRows.length === 0 ? (
-          <div className="py-6 text-center text-sm text-muted-foreground">
+          <div className="py-empty text-center text-sm text-muted-foreground">
             {rows.length === 0
               ? t('quoteRecipients.empty.noneAvailable', { defaultValue: 'No recipients available' })
               : t('quoteRecipients.empty.noMatches', { defaultValue: 'No matches' })}
@@ -325,7 +325,7 @@ export function QuoteSendRecipientsField({
                 addRecipient(row);
                 setSearch('');
               }}
-              className="flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-left text-sm text-foreground hover:bg-[rgb(var(--color-border-100))] dark:hover:bg-[rgb(var(--color-border-200))] focus:bg-[rgb(var(--color-border-100))] dark:focus:bg-[rgb(var(--color-border-200))] focus:outline-none"
+              className="flex w-full items-center gap-toolbar rounded-sm px-2 py-1.5 text-left text-sm text-foreground hover:bg-[rgb(var(--color-border-100))] dark:hover:bg-[rgb(var(--color-border-200))] focus:bg-[rgb(var(--color-border-100))] dark:focus:bg-[rgb(var(--color-border-200))] focus:outline-none"
             >
               {row.kind === 'internal' ? (
                 <UserAvatar
@@ -369,10 +369,10 @@ export function QuoteSendRecipientsField({
         aria-expanded={open}
         disabled={disabled || !clientId}
         onClick={() => setOpen((prev) => !prev)}
-        className="w-full justify-between h-10"
+        className="w-full justify-between"
       >
         <span className="truncate text-muted-foreground">{triggerLabel}</span>
-        <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+        <ChevronsUpDown className="ml-toolbar h-4 w-4 shrink-0 opacity-50" />
       </Button>
 
       {dropdownContent && portalContainer && createPortal(dropdownContent, portalContainer)}

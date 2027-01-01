@@ -18,6 +18,7 @@ import {
 import { IService, IContractLineFixedConfig } from '@alga-psa/types';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Button } from '@alga-psa/ui/components/Button';
+import { DialogFooter } from '@alga-psa/ui/components/Dialog';
 import { SwitchWithLabel } from '@alga-psa/ui/components/SwitchWithLabel';
 import { BucketOverlayFields } from '../contracts/BucketOverlayFields';
 import type { BucketOverlayInput } from '@alga-psa/billing/actions/bucketOverlayActions';
@@ -162,7 +163,7 @@ export function ServiceConfigurationPanel({
   };
 
   return (
-    <div className={`space-y-4 ${className}`}>
+    <div className={`space-y-field ${className}`}>
       {error && (
         <Alert variant="destructive">
           <AlertDescription>{error}</AlertDescription>
@@ -223,7 +224,7 @@ export function ServiceConfigurationPanel({
 
       {/* Bucket Overlay Section - Only for Hourly and Usage types */}
       {(configurationType === 'Hourly' || configurationType === 'Usage') && onBucketOverlayChange && (
-        <div className="space-y-3 pt-4 border-t border-dashed border-gray-200">
+        <div className="space-y-field pt-block border-t border-dashed border-gray-200">
           <SwitchWithLabel
             label={configurationType === 'Hourly'
               ? t('serviceConfig.bucketOverlay.recommendHours', {
@@ -260,7 +261,7 @@ export function ServiceConfigurationPanel({
       )}
 
       {(onSave || onCancel) && (
-        <div className="flex justify-end space-x-2 mt-4">
+        <DialogFooter>
           {onCancel && (
             <Button
               id="cancel-service-config-button"
@@ -280,13 +281,13 @@ export function ServiceConfigurationPanel({
               disabled={disabled || isSubmitting}
             >
               {isSubmitting
-                ? t('serviceConfig.actions.saving', { defaultValue: 'Saving...' })
+                ? t('common:actions.saving')
                 : t('serviceConfig.actions.save', {
-                    defaultValue: 'Save Configuration',
+                    defaultValue: 'Save configuration',
                   })}
             </Button>
           )}
-        </div>
+        </DialogFooter>
       )}
     </div>
   );

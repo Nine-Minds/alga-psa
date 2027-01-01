@@ -93,6 +93,10 @@ const ACTIVE_PERMISSIONS = [
   { resource: 'asset', action: 'read', msp: true, client: false, description: 'View assets, maintenance, custody and audits. Documents linked to an asset are hidden without it.', products: ['psa'], defaultGrants: { psa: ['msp:Admin', 'msp:Dispatcher', 'msp:Finance', 'msp:Manager', 'msp:Project Manager', 'msp:Technician'] } },
   { resource: 'asset', action: 'update', msp: true, client: false, description: 'Edit assets, run maintenance, custody and audits, link assets to tickets, upload asset documents, and refresh or run RMM actions', products: ['psa'], defaultGrants: { psa: ['msp:Admin', 'msp:Manager', 'msp:Technician'] } },
 
+  { resource: 'asset_checkout', action: 'approve', msp: true, client: false, description: 'Approve or reject requested asset, license, and accessory checkouts for other users', products: ['psa'], defaultGrants: { psa: ['msp:Admin', 'msp:Manager'] } },
+  // Client-facing, deliberately narrower than `asset:read` (which would unhide asset-linked documents etc. in the portal): gates only the portal "My equipment" actions.
+  { resource: 'asset_checkout', action: 'read', msp: false, client: true, description: 'See the equipment, licenses and accessories checked out to you, and accept or decline them, in the client portal', products: ['psa'], defaultGrants: { psa: ['client:Admin', 'client:Finance', 'client:User'] } },
+
   { resource: 'billing', action: 'create', msp: true, client: false, description: 'Create contracts, quotes, manual invoices, service categories and tax rates, and email invoices to clients', products: ['psa'], defaultGrants: { psa: ['msp:Admin', 'msp:Finance'] } },
   { resource: 'billing', action: 'create', msp: false, client: true, description: 'Create billing entries in client portal', products: ['psa'], defaultGrants: { psa: ['client:Admin'] } },
   { resource: 'billing', action: 'delete', msp: true, client: false, description: 'Delete contracts, quotes, layouts, service categories and tax rates, and reverse recurring invoices', products: ['psa'], defaultGrants: { psa: ['msp:Admin', 'msp:Finance'] } },
@@ -204,6 +208,11 @@ const ACTIVE_PERMISSIONS = [
 
   { resource: 'job', action: 'delete', msp: true, client: false, description: 'Clear job monitoring history', products: ['psa'], defaultGrants: { psa: ['msp:Admin'] } },
 
+  { resource: 'license', action: 'create', msp: true, client: false, description: 'Create software licenses and store product keys', products: ['psa'], defaultGrants: { psa: ['msp:Admin', 'msp:Manager', 'msp:Technician'] } },
+  { resource: 'license', action: 'delete', msp: true, client: false, description: 'Delete software licenses and their stored product keys', products: ['psa'], defaultGrants: { psa: ['msp:Admin'] } },
+  { resource: 'license', action: 'read', msp: true, client: false, description: 'View software licenses, seat availability, and seat holders, without revealing product keys', products: ['psa'], defaultGrants: { psa: ['msp:Admin', 'msp:Dispatcher', 'msp:Finance', 'msp:Manager', 'msp:Project Manager', 'msp:Technician'] } },
+  { resource: 'license', action: 'update', msp: true, client: false, description: 'Edit software licenses, reveal or change product keys, and check license seats out or in', products: ['psa'], defaultGrants: { psa: ['msp:Admin', 'msp:Manager', 'msp:Technician'] } },
+
   // Named list views. Owners always manage their own views; these gate
   // publishing to everyone and administering other users' shared views.
   { resource: 'list_view', action: 'manage', msp: true, client: false, description: "Edit or delete other users' shared list views", products: ['algadesk', 'psa', 'co_managed'], defaultGrants: { algadesk: ['msp:Admin'], psa: ['msp:Admin'], co_managed: ['msp:Admin'] } },
@@ -212,7 +221,7 @@ const ACTIVE_PERMISSIONS = [
   { resource: 'marketing', action: 'manage', msp: true, client: false, description: 'Manage marketing campaigns, content, posts, sequences, and forms', products: ['algadesk', 'psa'], defaultGrants: { algadesk: ['msp:Admin'], psa: ['msp:Admin'] } },
   { resource: 'marketing', action: 'read', msp: true, client: false, description: 'View marketing campaigns, content, posts, and sequences', products: ['algadesk', 'psa'], defaultGrants: { algadesk: ['msp:Admin'], psa: ['msp:Admin'] } },
 
-  { resource: 'metadata', action: 'read', msp: true, client: false, description: 'Read the API metadata: the OpenAPI document, endpoint catalog, schemas and API statistics', products: ['algadesk', 'psa', 'co_managed'], defaultGrants: { algadesk: ['msp:Admin'], psa: ['msp:Admin'], co_managed: ['msp:Admin'] } },
+  { resource: 'metadata', action: 'read', msp: true, client: false, description: 'View REST API metadata, including the OpenAPI document, endpoint catalog, schemas, API statistics and capability descriptions', products: ['algadesk', 'psa', 'co_managed'], defaultGrants: { algadesk: ['msp:Admin'], psa: ['msp:Admin'], co_managed: ['msp:Admin'] } },
 
   { resource: 'notification', action: 'manage', msp: true, client: false, description: 'Manage notifications', products: ['psa', 'co_managed'], defaultGrants: { psa: ['msp:Admin'], co_managed: ['msp:Admin'] } },
   { resource: 'notification', action: 'read', msp: true, client: false, description: 'Read notifications', products: ['psa', 'co_managed'], defaultGrants: { psa: ['msp:Admin'], co_managed: ['msp:Admin'] } },
@@ -221,6 +230,11 @@ const ACTIVE_PERMISSIONS = [
   { resource: 'opportunities', action: 'delete', msp: true, client: false, description: 'Delete opportunities', products: ['psa'], defaultGrants: { psa: ['msp:Admin'] } },
   { resource: 'opportunities', action: 'read', msp: true, client: false, description: 'View opportunities, including a client\'s Opportunities tab', products: ['psa'], defaultGrants: { psa: ['msp:Admin'] } },
   { resource: 'opportunities', action: 'update', msp: true, client: false, description: 'Edit opportunities, move stages, add steps, link quotes, and mark them won or lost', products: ['psa'], defaultGrants: { psa: ['msp:Admin'] } },
+
+  { resource: 'permission', action: 'create', msp: true, client: false, description: 'Create permission definitions', products: ['algadesk', 'psa', 'co_managed'], defaultGrants: { algadesk: ['msp:Admin'], psa: ['msp:Admin'], co_managed: ['msp:Admin'] } },
+  { resource: 'permission', action: 'delete', msp: true, client: false, description: 'Delete permission definitions', products: ['algadesk', 'psa', 'co_managed'], defaultGrants: { algadesk: ['msp:Admin'], psa: ['msp:Admin'], co_managed: ['msp:Admin'] } },
+  { resource: 'permission', action: 'read', msp: true, client: false, description: 'View the permission catalog, permission categories, the roles that hold a permission, and run permission checks', products: ['algadesk', 'psa', 'co_managed'], defaultGrants: { algadesk: ['msp:Admin'], psa: ['msp:Admin'], co_managed: ['msp:Admin'] } },
+  { resource: 'permission', action: 'update', msp: true, client: false, description: 'Update permission definitions', products: ['algadesk', 'psa', 'co_managed'], defaultGrants: { algadesk: ['msp:Admin'], psa: ['msp:Admin'], co_managed: ['msp:Admin'] } },
 
   { resource: 'priority', action: 'create', msp: true, client: false, description: 'Create ticket priorities', products: ['algadesk', 'psa', 'co_managed'], defaultGrants: { algadesk: ['msp:Admin'], psa: ['msp:Admin'], co_managed: ['msp:Admin'] } },
 
@@ -249,17 +263,26 @@ const ACTIVE_PERMISSIONS = [
   { resource: 'recurring_ticket', action: 'read', msp: true, client: false, description: 'View recurring ticket definitions and run history', products: ['algadesk', 'psa', 'co_managed'], defaultGrants: { algadesk: ['msp:Admin', 'msp:Agent'], psa: ['msp:Admin', 'msp:Dispatcher', 'msp:Manager', 'msp:Technician'], co_managed: ['msp:Admin', 'msp:Dispatcher', 'msp:Technician'] } },
   { resource: 'recurring_ticket', action: 'update', msp: true, client: false, description: 'Modify recurring ticket definitions, clients and schedules', products: ['algadesk', 'psa', 'co_managed'], defaultGrants: { algadesk: ['msp:Admin'], psa: ['msp:Admin', 'msp:Dispatcher', 'msp:Manager'], co_managed: ['msp:Admin', 'msp:Dispatcher'] } },
 
+  { resource: 'role', action: 'create', msp: true, client: false, description: 'Create tenant roles', products: ['algadesk', 'psa', 'co_managed'], defaultGrants: { algadesk: ['msp:Admin'], psa: ['msp:Admin'], co_managed: ['msp:Admin'] } },
+  { resource: 'role', action: 'delete', msp: true, client: false, description: 'Delete tenant roles', products: ['algadesk', 'psa', 'co_managed'], defaultGrants: { algadesk: ['msp:Admin'], psa: ['msp:Admin'], co_managed: ['msp:Admin'] } },
+  { resource: 'role', action: 'read', msp: true, client: false, description: 'View tenant roles and assignments', products: ['algadesk', 'psa', 'co_managed'], defaultGrants: { algadesk: ['msp:Admin'], psa: ['msp:Admin'], co_managed: ['msp:Admin'] } },
+  { resource: 'role', action: 'update', msp: true, client: false, description: 'Update tenant roles and assignments', products: ['algadesk', 'psa', 'co_managed'], defaultGrants: { algadesk: ['msp:Admin'], psa: ['msp:Admin'], co_managed: ['msp:Admin'] } },
+
   { resource: 'reports', action: 'create', msp: true, client: false, description: 'Create reports', products: ['algadesk', 'psa'], defaultGrants: { algadesk: ['msp:Admin'], psa: ['msp:Admin'] } },
   { resource: 'reports', action: 'delete', msp: true, client: false, description: 'Delete reports', products: ['algadesk', 'psa'], defaultGrants: { algadesk: ['msp:Admin'], psa: ['msp:Admin'] } },
   { resource: 'reports', action: 'read', msp: true, client: false, description: 'Read reports', products: ['algadesk', 'psa'], defaultGrants: { algadesk: ['msp:Admin', 'msp:Agent'], psa: ['msp:Admin', 'msp:Dispatcher', 'msp:Finance', 'msp:Manager', 'msp:Project Manager', 'msp:Technician'] } },
   { resource: 'reports', action: 'update', msp: true, client: false, description: 'Update reports', products: ['algadesk', 'psa'], defaultGrants: { algadesk: ['msp:Admin'], psa: ['msp:Admin'] } },
 
-  { resource: 'rmm', action: 'execute_command', msp: true, client: false, description: 'Reboot, run scripts and open remote control on Datto RMM devices. Also needs Asset > Update.', products: ['psa'], defaultGrants: { psa: ['msp:Admin'] } },
+  // Client-portal reports. Deliberately granted to NO role by default — not even
+  // client:Admin: each report is off until the MSP turns it on for a portal role
+  // (Settings > Roles, Client Portal view). The empty `defaultGrants` is the
+  // switch: synchronization provisions the permission row and no role_permissions
+  // row, so a tenant that upgrades gains the option, never the exposure.
+  { resource: 'warranty_report', action: 'read', msp: false, client: true, description: 'See the Warranty expiry report in the client portal', products: ['psa'], defaultGrants: {} },
+  { resource: 'audit_report', action: 'read', msp: false, client: true, description: 'See site audits the MSP has shared, in the client portal', products: ['psa'], defaultGrants: {} },
+  { resource: 'service_summary_report', action: 'read', msp: false, client: true, description: 'See the Service summary report in the client portal', products: ['psa'], defaultGrants: {} },
 
-  { resource: 'role', action: 'create', msp: true, client: false, description: 'REST API only. In the app, creating roles needs Security Settings > Create.', products: ['algadesk', 'psa'], defaultGrants: { algadesk: ['msp:Admin'], psa: ['msp:Admin'] } },
-  { resource: 'role', action: 'delete', msp: true, client: false, description: 'REST API only. In the app, deleting roles needs Security Settings > Delete.', products: ['algadesk', 'psa'], defaultGrants: { algadesk: ['msp:Admin'], psa: ['msp:Admin'] } },
-  { resource: 'role', action: 'read', msp: true, client: false, description: 'REST API only. Anyone can view roles in the app.', products: ['algadesk', 'psa'], defaultGrants: { algadesk: ['msp:Admin'], psa: ['msp:Admin'] } },
-  { resource: 'role', action: 'update', msp: true, client: false, description: 'REST API only. In the app, changing roles needs Security Settings > Update.', products: ['algadesk', 'psa'], defaultGrants: { algadesk: ['msp:Admin'], psa: ['msp:Admin'] } },
+  { resource: 'rmm', action: 'execute_command', msp: true, client: false, description: 'Reboot, run scripts and open remote control on Datto RMM devices. Also needs Asset > Update.', products: ['psa'], defaultGrants: { psa: ['msp:Admin'] } },
 
   { resource: 'sales_order', action: 'create', msp: true, client: false, description: 'Create sales orders', products: ['psa'], defaultGrants: { psa: ['msp:Admin'] } },
   { resource: 'sales_order', action: 'delete', msp: true, client: false, description: 'Delete sales orders', products: ['psa'], defaultGrants: { psa: ['msp:Admin'] } },
@@ -318,6 +341,7 @@ const ACTIVE_PERMISSIONS = [
 
   { resource: 'tax', action: 'read', msp: true, client: false, description: 'Not used. Tax screens use Billing permissions.', products: ['algadesk', 'psa'], defaultGrants: { algadesk: ['msp:Admin'], psa: ['msp:Admin'] } },
 
+  { resource: 'team', action: 'create', msp: true, client: false, description: 'Create teams', products: ['algadesk', 'psa', 'co_managed'], defaultGrants: { algadesk: ['msp:Admin'], psa: ['msp:Admin'], co_managed: ['msp:Admin'] } },
   { resource: 'team', action: 'delete', msp: true, client: false, description: 'Delete teams', products: ['algadesk', 'psa', 'co_managed'], defaultGrants: { algadesk: ['msp:Admin'], psa: ['msp:Admin'], co_managed: ['msp:Admin'] } },
   { resource: 'team', action: 'read', msp: true, client: false, description: 'View teams and their members', products: ['algadesk', 'psa', 'co_managed'], defaultGrants: { algadesk: ['msp:Admin'], psa: ['msp:Admin'], co_managed: ['msp:Admin'] } },
   { resource: 'team', action: 'update', msp: true, client: false, description: 'Update teams and their membership', products: ['algadesk', 'psa', 'co_managed'], defaultGrants: { algadesk: ['msp:Admin'], psa: ['msp:Admin'], co_managed: ['msp:Admin'] } },
@@ -328,6 +352,7 @@ const ACTIVE_PERMISSIONS = [
   { resource: 'technician_dispatch', action: 'update', msp: true, client: false, description: 'Edit on the Technician Dispatch board. Assigning work to other technicians also needs User Schedule > Update.', products: ['psa'], defaultGrants: { psa: ['msp:Admin', 'msp:Dispatcher'] } },
 
   { resource: 'ticket', action: 'close_override', msp: true, client: false, description: 'Close a ticket that does not meet its board\'s close rules', products: ['psa', 'co_managed'], defaultGrants: { psa: ['msp:Admin'], co_managed: ['msp:Admin'] } },
+  { resource: 'ticket', action: 'correct_sla', msp: true, client: false, description: 'Correct the recorded SLA outcome of a ticket, with a reason kept in the ticket history. Also needs Ticket > Update and access to the ticket.', products: ['psa'], defaultGrants: { psa: ['msp:Admin', 'msp:Manager'] } },
   { resource: 'ticket', action: 'create', msp: true, client: false, description: 'Create, duplicate and import tickets', products: ['algadesk', 'psa', 'co_managed'], defaultGrants: { algadesk: ['msp:Admin', 'msp:Agent'], psa: ['msp:Admin', 'msp:Dispatcher', 'msp:Manager', 'msp:Project Manager', 'msp:Technician'], co_managed: ['msp:Admin', 'msp:Dispatcher', 'msp:Project Manager', 'msp:Technician'] } },
   { resource: 'ticket', action: 'create', msp: false, client: true, description: 'Create tickets in the client portal', products: ['algadesk', 'psa', 'co_managed'], defaultGrants: { algadesk: ['client:Admin', 'client:User'], psa: ['client:Admin', 'client:Finance', 'client:User'], co_managed: ['client:Admin', 'client:User'] } },
   { resource: 'ticket', action: 'delete', msp: true, client: false, description: 'Delete tickets', products: ['algadesk', 'psa', 'co_managed'], defaultGrants: { algadesk: ['msp:Admin'], psa: ['msp:Admin'], co_managed: ['msp:Admin'] } },
@@ -408,20 +433,26 @@ const ACTIVE_PERMISSIONS = [
   { resource: 'warranty', action: 'read', msp: true, client: false, description: 'View warranty claims and RMA cases', products: ['psa'], defaultGrants: { psa: ['msp:Admin', 'msp:Manager', 'msp:Technician'] } },
   { resource: 'warranty', action: 'update', msp: true, client: false, description: 'Decide, ship, receive and close warranty claims. Also needs Asset > Update.', products: ['psa'], defaultGrants: { psa: ['msp:Admin', 'msp:Manager', 'msp:Technician'] } },
 
-  { resource: 'webhook', action: 'analytics', msp: true, client: false, description: 'View webhook delivery analytics and statistics', products: ['algadesk', 'psa'], defaultGrants: { algadesk: ['msp:Admin'], psa: ['msp:Admin'] } },
-  { resource: 'webhook', action: 'bulk_update', msp: true, client: false, description: 'Enable, disable or delete several webhooks in one request', products: ['algadesk', 'psa'], defaultGrants: { algadesk: ['msp:Admin'], psa: ['msp:Admin'] } },
-  { resource: 'webhook', action: 'create', msp: true, client: false, description: 'Create webhooks and webhook templates', products: ['algadesk', 'psa'], defaultGrants: { algadesk: ['msp:Admin'], psa: ['msp:Admin'] } },
-  { resource: 'webhook', action: 'delete', msp: true, client: false, description: 'Delete webhooks and stop their event deliveries', products: ['algadesk', 'psa'], defaultGrants: { algadesk: ['msp:Admin'], psa: ['msp:Admin'] } },
-  { resource: 'webhook', action: 'export', msp: true, client: false, description: 'Export webhook configuration and delivery history', products: ['algadesk', 'psa'], defaultGrants: { algadesk: ['msp:Admin'], psa: ['msp:Admin'] } },
-  { resource: 'webhook', action: 'manage_security', msp: true, client: false, description: 'Manage webhook signing secrets and security settings', products: ['algadesk', 'psa'], defaultGrants: { algadesk: ['msp:Admin'], psa: ['msp:Admin'] } },
-  { resource: 'webhook', action: 'manage_subscriptions', msp: true, client: false, description: 'Manage which events a webhook subscribes to', products: ['algadesk', 'psa'], defaultGrants: { algadesk: ['msp:Admin'], psa: ['msp:Admin'] } },
-  { resource: 'webhook', action: 'read', msp: true, client: false, description: 'View webhooks, their delivery history and test results. The Webhooks tab in Settings > Security requires the role named Admin instead.', products: ['algadesk', 'psa'], defaultGrants: { algadesk: ['msp:Admin'], psa: ['msp:Admin'] } },
-  { resource: 'webhook', action: 'retry', msp: true, client: false, description: 'Retry failed webhook deliveries', products: ['algadesk', 'psa'], defaultGrants: { algadesk: ['msp:Admin'], psa: ['msp:Admin'] } },
-  { resource: 'webhook', action: 'system_settings', msp: true, client: false, description: 'View and manage system-wide webhook settings', products: ['algadesk', 'psa'], defaultGrants: { algadesk: ['msp:Admin'], psa: ['msp:Admin'] } },
-  { resource: 'webhook', action: 'test', msp: true, client: false, description: 'Send test deliveries and test webhook endpoints', products: ['algadesk', 'psa'], defaultGrants: { algadesk: ['msp:Admin'], psa: ['msp:Admin'] } },
-  { resource: 'webhook', action: 'trigger', msp: true, client: false, description: 'Manually trigger webhook events', products: ['algadesk', 'psa'], defaultGrants: { algadesk: ['msp:Admin'], psa: ['msp:Admin'] } },
-  { resource: 'webhook', action: 'update', msp: true, client: false, description: 'Modify webhook configuration', products: ['algadesk', 'psa'], defaultGrants: { algadesk: ['msp:Admin'], psa: ['msp:Admin'] } },
-  { resource: 'webhook', action: 'verify', msp: true, client: false, description: 'Verify webhook signatures and endpoint ownership', products: ['algadesk', 'psa'], defaultGrants: { algadesk: ['msp:Admin'], psa: ['msp:Admin'] } },
+  { resource: 'webhook', action: 'analytics', msp: true, client: false, description: 'View webhook delivery analytics and statistics', products: ['algadesk', 'psa', 'co_managed'], defaultGrants: { algadesk: ['msp:Admin'], psa: ['msp:Admin'], co_managed: ['msp:Admin'] } },
+  { resource: 'webhook', action: 'bulk_update', msp: true, client: false, description: 'Enable, disable or delete several webhooks in one request', products: ['algadesk', 'psa', 'co_managed'], defaultGrants: { algadesk: ['msp:Admin'], psa: ['msp:Admin'], co_managed: ['msp:Admin'] } },
+  { resource: 'webhook', action: 'create', msp: true, client: false, description: 'Create webhooks and webhook templates', products: ['algadesk', 'psa', 'co_managed'], defaultGrants: { algadesk: ['msp:Admin'], psa: ['msp:Admin'], co_managed: ['msp:Admin'] } },
+  { resource: 'webhook', action: 'delete', msp: true, client: false, description: 'Delete webhooks and stop their event deliveries', products: ['algadesk', 'psa', 'co_managed'], defaultGrants: { algadesk: ['msp:Admin'], psa: ['msp:Admin'], co_managed: ['msp:Admin'] } },
+  { resource: 'webhook', action: 'export', msp: true, client: false, description: 'Export webhook configuration and delivery history', products: ['algadesk', 'psa', 'co_managed'], defaultGrants: { algadesk: ['msp:Admin'], psa: ['msp:Admin'], co_managed: ['msp:Admin'] } },
+  { resource: 'webhook', action: 'manage_security', msp: true, client: false, description: 'Manage webhook signing secrets and security settings', products: ['algadesk', 'psa', 'co_managed'], defaultGrants: { algadesk: ['msp:Admin'], psa: ['msp:Admin'], co_managed: ['msp:Admin'] } },
+  { resource: 'webhook', action: 'manage_subscriptions', msp: true, client: false, description: 'Manage which events a webhook subscribes to', products: ['algadesk', 'psa', 'co_managed'], defaultGrants: { algadesk: ['msp:Admin'], psa: ['msp:Admin'], co_managed: ['msp:Admin'] } },
+  { resource: 'webhook', action: 'read', msp: true, client: false, description: 'View webhooks, their delivery history and test results. The Webhooks tab in Settings > Security requires the role named Admin instead.', products: ['algadesk', 'psa', 'co_managed'], defaultGrants: { algadesk: ['msp:Admin'], psa: ['msp:Admin'], co_managed: ['msp:Admin'] } },
+  { resource: 'webhook', action: 'retry', msp: true, client: false, description: 'Retry failed webhook deliveries', products: ['algadesk', 'psa', 'co_managed'], defaultGrants: { algadesk: ['msp:Admin'], psa: ['msp:Admin'], co_managed: ['msp:Admin'] } },
+  { resource: 'webhook', action: 'system_settings', msp: true, client: false, description: 'View and manage system-wide webhook settings', products: ['algadesk', 'psa', 'co_managed'], defaultGrants: { algadesk: ['msp:Admin'], psa: ['msp:Admin'], co_managed: ['msp:Admin'] } },
+  { resource: 'webhook', action: 'test', msp: true, client: false, description: 'Send test deliveries and test webhook endpoints', products: ['algadesk', 'psa', 'co_managed'], defaultGrants: { algadesk: ['msp:Admin'], psa: ['msp:Admin'], co_managed: ['msp:Admin'] } },
+  { resource: 'webhook', action: 'trigger', msp: true, client: false, description: 'Manually trigger webhook events', products: ['algadesk', 'psa', 'co_managed'], defaultGrants: { algadesk: ['msp:Admin'], psa: ['msp:Admin'], co_managed: ['msp:Admin'] } },
+  { resource: 'webhook', action: 'update', msp: true, client: false, description: 'Modify webhook configuration', products: ['algadesk', 'psa', 'co_managed'], defaultGrants: { algadesk: ['msp:Admin'], psa: ['msp:Admin'], co_managed: ['msp:Admin'] } },
+  // AlgaPay (plan pl-9b55ce36, S2). Dark: nothing checks these yet. Connection management is an Admin
+  // surface; Finance may also refund and withdraw requests (money-moving actions, audited by the caller).
+  { resource: 'algapay', action: 'manage_connection', msp: true, client: false, description: 'Connect, reauthorize, transfer and disconnect AlgaPay online payments, and choose the default merchant', products: ['psa'], defaultGrants: { psa: ['msp:Admin'] } },
+  { resource: 'algapay', action: 'refund', msp: true, client: false, description: 'Refund AlgaPay online payments', products: ['psa'], defaultGrants: { psa: ['msp:Admin', 'msp:Finance'] } },
+  { resource: 'algapay', action: 'withdraw', msp: true, client: false, description: 'Withdraw invoices from AlgaPay online collection', products: ['psa'], defaultGrants: { psa: ['msp:Admin', 'msp:Finance'] } },
+
+  { resource: 'webhook', action: 'verify', msp: true, client: false, description: 'Verify webhook signatures and endpoint ownership', products: ['algadesk', 'psa', 'co_managed'], defaultGrants: { algadesk: ['msp:Admin'], psa: ['msp:Admin'], co_managed: ['msp:Admin'] } },
 
   { resource: 'workflow', action: 'admin', msp: true, client: false, description: 'Administer workflows', products: ['psa'], defaultGrants: { psa: ['msp:Admin'] } },
   { resource: 'workflow', action: 'manage', msp: true, client: false, description: 'Manage workflows', products: ['psa'], defaultGrants: { psa: ['msp:Admin'] } },
@@ -436,10 +467,12 @@ const ACTIVE_PERMISSIONS = [
  * Features that exist in only one edition contribute their permission entries
  * from a directory of `*.cjs` modules (each exporting an array of entries in the
  * shape above) instead of a literal in this file. Two layouts are searched: the
- * source checkout (`ee/server/permission-catalog`) and the packaged Temporal
- * worker image (`./contributions`, copied by ee/temporal-workflows/Dockerfile).
- * A directory that does not exist contributes nothing, so a CE checkout is
- * unchanged. Contributions join ACTIVE_PERMISSIONS before anything reads it, so
+ * source checkout (`ee/server/permission-catalog`) and the packaged Enterprise
+ * images (`./contributions`, copied by ee/server/Dockerfile and
+ * ee/temporal-workflows/Dockerfile). A directory that does not exist contributes
+ * nothing, so a CE checkout is unchanged — and an Enterprise layout that forgets
+ * the copy silently gets the CE catalog; see "Enterprise contributions" in
+ * ./README.md. Contributions join ACTIVE_PERMISSIONS before anything reads it, so
  * onboarding, seeds, reconciliation and `catalogVersion` all see them.
  */
 const CONTRIBUTION_DIRECTORIES = [

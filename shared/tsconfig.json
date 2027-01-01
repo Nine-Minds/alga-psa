@@ -13,6 +13,7 @@
     "isolatedModules": true,
     "jsx": "react-jsx",
     "paths": {
+      "@product/service-principals/entry": ["../packages/product-service-principals/oss/entry"],
       "@shared/*": ["./*"],
       "@shared/lib/*": ["./lib/*"],
       "@alga-psa/shared/*": ["./*"],
@@ -37,6 +38,7 @@
       "@alga-psa/tags/*": ["../packages/tags/src/*"],
       "@alga-psa/sla": ["../packages/sla/src"],
       "@alga-psa/sla/*": ["../packages/sla/src/*"],
+      "@alga-psa/licensing": ["../packages/licensing/src"],
       "@alga-psa/licensing/lifecycle-error": ["../packages/licensing/src/lifecycle-error.ts"],
       "next-auth": ["../node_modules/next-auth"],
       "next-auth/*": ["../node_modules/next-auth/*"]

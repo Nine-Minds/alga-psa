@@ -1,18 +1,19 @@
 'use client'
 
-import React, { useEffect, useState, useCallback, useRef } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { PanelGroup, Panel, PanelResizeHandle } from 'react-resizable-panels';
 import { Card } from '@alga-psa/ui/components/Card';
 import { Button } from '@alga-psa/ui/components/Button';
 import { BulkActionBar } from '@alga-psa/ui/components/BulkActionBar';
-import { Input } from '@alga-psa/ui/components/Input';
+import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
+import { useListController } from '@alga-psa/ui/hooks/useListController';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { toast } from 'react-hot-toast';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
-import { AlertTriangle, FileText, MoreVertical, GripVertical, Search, CheckCircle, Download, ArrowRight, RotateCcw } from 'lucide-react';
+import { AlertTriangle, FileText, MoreVertical, GripVertical, CheckCircle, Download, ArrowRight, RotateCcw } from 'lucide-react';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -33,6 +34,7 @@ import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { useRangeSelection } from '@alga-psa/ui/hooks';
 import { InvoiceSyncBadge } from '../../invoices/InvoiceSyncBadge';
 import { useInvoiceSyncStatuses } from '../../invoices/useInvoiceSyncStatuses';
+import { InvoiceSyncColumnHeader } from '../../invoices/InvoiceSyncColumnHeader';
 import {
   getErrorMessage,
   isActionMessageError,
@@ -56,8 +58,6 @@ const DraftsTab: React.FC<DraftsTabProps> = ({
   const [invoices, setInvoices] = useState<DbInvoiceViewModel[]>([]);
   const [templates, setTemplates] = useState<IInvoiceTemplate[]>([]);
   const [selectedInvoices, setSelectedInvoices] = useState<Set<string>>(new Set());
-  const [searchTerm, setSearchTerm] = useState('');
-  const [debouncedSearchTerm, setDebouncedSearchTerm] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [tableKey, setTableKey] = useState(0);
@@ -72,12 +72,15 @@ const DraftsTab: React.FC<DraftsTabProps> = ({
   const [finalizeNotice, setFinalizeNotice] = useState<string | null>(null);
 
   // Pagination state - server-side
-  const [currentPage, setCurrentPage] = useState(1);
-  const [pageSize, setPageSize] = useState(10);
   const [totalInvoices, setTotalInvoices] = useState(0);
 
-  // Ref to track if initial load has happened
-  const initialLoadDone = useRef(false);
+  const list = useListController({
+    id: 'invoice-drafts',
+    search: { placeholder: t('draftsTab.searchPlaceholder', { defaultValue: 'Search invoices...' }) },
+    filters: [],
+    address: { prefix: 'drafts.' },
+  });
+  const { page: currentPage, pageSize, search } = list.query;
 
   const selectedInvoiceId = searchParams?.get('invoiceId') ?? null;
   const selectedTemplateId = searchParams?.get('templateId') ?? null;
@@ -86,40 +89,14 @@ const DraftsTab: React.FC<DraftsTabProps> = ({
     isActionMessageError(result) || isActionPermissionError(result)
   );
 
-  // Debounce search term
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      setDebouncedSearchTerm(searchTerm);
-      // Reset to page 1 and clear selection when search changes
-      if (initialLoadDone.current) {
-        setCurrentPage(1);
-        setSelectedInvoices(new Set());
-        setFinalizeNotice(null);
-      }
-    }, 300);
-
-    return () => clearTimeout(timer);
-  }, [searchTerm]);
-
-  // Handle page size change - reset to page 1 and clear selection
-  const handlePageSizeChange = (newPageSize: number) => {
-    setPageSize(newPageSize);
-    setCurrentPage(1);
-    setSelectedInvoices(new Set());
-    setFinalizeNotice(null);
-  };
-
-  // Handle page change - clear selection (server-side pagination means selected items may not be visible)
-  const handlePageChange = (newPage: number) => {
-    setCurrentPage(newPage);
-    setSelectedInvoices(new Set());
-    setFinalizeNotice(null);
-  };
+  // The rows of another search or page are not the selected ones.
+  useEffect(() => setSelectedInvoices(new Set()), [search, currentPage, pageSize]);
+  useEffect(() => setFinalizeNotice(null), [search, pageSize]);
 
   // Load data when pagination, search, or refresh changes
   useEffect(() => {
     loadData();
-  }, [currentPage, pageSize, debouncedSearchTerm, refreshTrigger]);
+  }, [currentPage, pageSize, search, refreshTrigger]);
 
   const loadData = async (options: { silent?: boolean } = {}) => {
     if (!options.silent) {
@@ -131,7 +108,7 @@ const DraftsTab: React.FC<DraftsTabProps> = ({
         fetchInvoicesPaginated({
           page: currentPage,
           pageSize: pageSize,
-          searchTerm: debouncedSearchTerm,
+          searchTerm: search,
           status: 'draft',
           sortBy: 'invoice_date',
           sortOrder: 'desc'
@@ -154,13 +131,11 @@ const DraftsTab: React.FC<DraftsTabProps> = ({
       setInvoices(paginatedResult.invoices);
       setTotalInvoices(paginatedResult.total);
       setTemplates(fetchedTemplates);
-      initialLoadDone.current = true;
 
       // Clamp page if current page is beyond available pages (e.g., after delete/filter)
       const maxPage = Math.max(1, Math.ceil(paginatedResult.total / pageSize));
       if (currentPage > maxPage) {
-        setCurrentPage(maxPage);
-        setSelectedInvoices(new Set()); // Clear selection since visible rows changed
+        list.setPage(maxPage);
       }
     } catch (err) {
       console.error('Error fetching draft invoices data:', err);
@@ -459,7 +434,8 @@ const DraftsTab: React.FC<DraftsTabProps> = ({
         </div>
       ),
       dataIndex: 'invoice_id',
-      width: '50px',
+      kind: 'selection',
+      keep: 'always',
       render: (_, record) => (
         <div className="flex items-center" onClick={(e) => e.stopPropagation()}>
           <Checkbox
@@ -479,33 +455,45 @@ const DraftsTab: React.FC<DraftsTabProps> = ({
       ),
     },
     {
-      title: t('draftsTab.columns.invoiceNumber', { defaultValue: 'Invoice Number' }),
+      title: t('draftsTab.columns.invoiceNumber', { defaultValue: 'Invoice number' }),
       dataIndex: 'invoice_number',
+      kind: 'identifier',
+      keep: 'always',
     },
     {
       title: t('draftsTab.columns.client', { defaultValue: 'Client' }),
       dataIndex: ['client', 'name'],
+      kind: 'text',
+      keep: 1,
     },
     {
       title: t('draftsTab.columns.amount', { defaultValue: 'Amount' }),
       dataIndex: 'total_amount',
+      kind: 'number',
+      keep: 2,
       // Totals are minor units; the exponent is the currency's (USD 2, JPY 0), so this
       // column agrees with the rendered invoice instead of assuming a fixed divisor.
       render: (value, record) => formatCurrencyFromMinorUnits(Number(value), locale, record.currencyCode || 'USD'),
     },
     {
-      title: t('draftsTab.columns.invoiceDate', { defaultValue: 'Invoice Date' }),
+      title: t('draftsTab.columns.invoiceDate', { defaultValue: 'Invoice date' }),
       dataIndex: 'invoice_date',
+      kind: 'date',
+      keep: 5,
       render: (value) => formatDate(toPlainDate(value).toString()),
     },
     {
-      title: t('draftsTab.columns.dueDate', { defaultValue: 'Due Date' }),
+      title: t('draftsTab.columns.dueDate', { defaultValue: 'Due date' }),
       dataIndex: 'due_date',
+      kind: 'date',
+      keep: 4,
       render: (value) => value ? formatDate(toPlainDate(value).toString()) : '',
     },
     {
       title: t('draftsTab.columns.status', { defaultValue: 'Status' }),
       dataIndex: 'status',
+      kind: 'status',
+      keep: 3,
       render: () => (
         <Badge variant="warning">
           {t('draftsTab.status.draft', { defaultValue: 'Draft' })}
@@ -513,9 +501,11 @@ const DraftsTab: React.FC<DraftsTabProps> = ({
       ),
     },
     ...(syncHidden ? [] : [{
-      title: t('draftsTab.columns.quickbooks', { defaultValue: 'QuickBooks' }),
+      title: <InvoiceSyncColumnHeader statuses={syncStatuses} tab="draftsTab" />,
       id: 'quickbooks_sync',
       dataIndex: 'invoice_id' as const,
+      kind: 'status' as const,
+      keep: 6,
       sortable: false,
       render: (_: unknown, record: DbInvoiceViewModel) => {
         const syncStatus = syncStatuses[record.invoice_id];
@@ -527,8 +517,9 @@ const DraftsTab: React.FC<DraftsTabProps> = ({
       title: t('draftsTab.columns.actions', { defaultValue: 'Actions' }),
       id: 'actions',
       dataIndex: 'invoice_id',
+      kind: 'actions',
+      keep: 'always',
       sortable: false,
-      width: '5%',
       render: (_, record) => (
         <div onClick={(e) => e.stopPropagation()}>
           <DropdownMenu>
@@ -536,7 +527,7 @@ const DraftsTab: React.FC<DraftsTabProps> = ({
               <Button
                 id={`draft-row-actions-${record.invoice_id}`}
                 variant="ghost"
-                className="h-8 w-8 p-0"
+                className="h-control w-control p-0"
                 aria-label={t('common.actions.openMenu', { defaultValue: 'Open menu' })}
               >
                 <MoreVertical className="h-4 w-4" />
@@ -545,7 +536,7 @@ const DraftsTab: React.FC<DraftsTabProps> = ({
             <DropdownMenuContent align="end">
               <DropdownMenuItem
                 onClick={async () => await handleFinalizeSingle(record.invoice_id)}
-                className="flex items-center gap-2"
+                className="flex items-center gap-toolbar"
                 id={`finalize-draft-${record.invoice_id}-menu-item`}
               >
                 <CheckCircle className="h-4 w-4" />
@@ -576,7 +567,7 @@ const DraftsTab: React.FC<DraftsTabProps> = ({
                     }));
                   }
                 }}
-                className="flex items-center gap-2"
+                className="flex items-center gap-toolbar"
                 id={`download-draft-${record.invoice_id}-menu-item`}
               >
                 <Download className="h-4 w-4" />
@@ -584,11 +575,11 @@ const DraftsTab: React.FC<DraftsTabProps> = ({
               </DropdownMenuItem>
               <DropdownMenuItem
                 onClick={() => openReverseDialog([record.invoice_id])}
-                className="flex items-center gap-2 text-red-600 focus:text-red-600"
+                className="flex items-center gap-toolbar text-red-600 focus:text-red-600"
                 id={`reverse-draft-${record.invoice_id}-menu-item`}
               >
                 <RotateCcw className="h-4 w-4" />
-                {t('draftsTab.actions.reverseDraft', { defaultValue: 'Reverse Draft' })}
+                {t('draftsTab.actions.reverseDraft', { defaultValue: 'Reverse draft' })}
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
@@ -598,22 +589,8 @@ const DraftsTab: React.FC<DraftsTabProps> = ({
   ];
 
   return (
-    <div className="space-y-4">
-      <div className="flex justify-between items-center">
-        <div className="flex items-center gap-4 flex-1 max-w-md">
-          <div className="relative flex-1">
-            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" aria-hidden="true" />
-            <Input
-              type="text"
-              placeholder={t('draftsTab.searchPlaceholder', { defaultValue: 'Search invoices...' })}
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="pl-10"
-              aria-label={t('draftsTab.searchPlaceholder', { defaultValue: 'Search invoices...' })}
-            />
-          </div>
-        </div>
-      </div>
+    <div className="space-y-block">
+      <ListFilterToolbar controller={list} />
 
       <BulkActionBar
         idPrefix="drafts-bulk-action-bar"
@@ -625,13 +602,13 @@ const DraftsTab: React.FC<DraftsTabProps> = ({
         actions={[
           {
             id: 'finalize',
-            label: t('draftsTab.actions.finalizeSelected', { defaultValue: 'Finalize Selected' }),
+            label: t('draftsTab.actions.finalizeSelected', { defaultValue: 'Finalize selected' }),
             icon: <CheckCircle className="h-4 w-4" />,
             onClick: () => { void handleBulkFinalize(); },
           },
           {
             id: 'reverse',
-            label: t('draftsTab.actions.reverseSelected', { defaultValue: 'Reverse Selected' }),
+            label: t('draftsTab.actions.reverseSelected', { defaultValue: 'Reverse selected' }),
             icon: <RotateCcw className="h-4 w-4" />,
             onClick: () => { void handleBulkReverse(); },
             destructive: true,
@@ -642,20 +619,20 @@ const DraftsTab: React.FC<DraftsTabProps> = ({
       />
 
       {error && (
-        <Alert variant="destructive" className="mb-4">
+        <Alert variant="destructive" className="mb-block">
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       )}
 
       {finalizeNotice && (
-        <Alert variant="warning" className="mb-4">
+        <Alert variant="warning" className="mb-block">
           <AlertDescription>{finalizeNotice}</AlertDescription>
         </Alert>
       )}
 
       {isLoading ? (
         <Card>
-          <div className="p-12 flex items-center justify-center">
+          <div className="p-empty flex items-center justify-center">
             <LoadingIndicator
               text={t('draftsTab.loading', { defaultValue: 'Loading draft invoices...' })}
               spinnerProps={{ size: 'md' }}
@@ -666,12 +643,12 @@ const DraftsTab: React.FC<DraftsTabProps> = ({
         </Card>
       ) : filteredInvoices.length === 0 ? (
         <Card>
-          <div className="p-12 text-center">
-            <FileText className="h-12 w-12 mx-auto mb-4 text-muted-foreground" />
-            <h3 className="text-lg font-semibold text-[rgb(var(--color-text-900))] mb-2">
-              {t('draftsTab.empty.title', { defaultValue: 'No Draft Invoices' })}
+          <div className="p-empty text-center">
+            <FileText className="h-12 w-12 mx-auto mb-head text-muted-foreground" />
+            <h3 className="text-lg font-semibold text-[rgb(var(--color-text-900))] mb-title">
+              {t('draftsTab.empty.title', { defaultValue: 'No draft invoices' })}
             </h3>
-            <p className="text-muted-foreground mb-4">
+            <p className="text-muted-foreground mb-block">
               {t('draftsTab.empty.description', {
                 defaultValue: 'Draft invoices will appear here once you create invoices that have not been finalized.',
               })}
@@ -679,9 +656,9 @@ const DraftsTab: React.FC<DraftsTabProps> = ({
             <Button
               id="drafts-view-generate"
               onClick={() => router.push('/msp/billing?tab=invoicing&subtab=generate')}
-              className="flex items-center gap-2"
+              className="flex items-center gap-toolbar"
             >
-              {t('draftsTab.actions.generateInvoices', { defaultValue: 'Generate Invoices' })}
+              {t('draftsTab.actions.generateInvoices', { defaultValue: 'Generate invoices' })}
               <ArrowRight className="h-4 w-4" />
             </Button>
           </div>
@@ -696,10 +673,11 @@ const DraftsTab: React.FC<DraftsTabProps> = ({
                 data={filteredInvoices}
                 columns={columns}
                 pagination={true}
-                currentPage={currentPage}
-                onPageChange={handlePageChange}
-                pageSize={pageSize}
-                onItemsPerPageChange={handlePageSizeChange}
+                {...list.paging}
+                onPageChange={(page) => {
+                  setFinalizeNotice(null);
+                  list.setPage(page);
+                }}
                 totalItems={totalInvoices}
                 onRowClick={handleInvoiceSelect}
                 rowClassName={(record) =>
@@ -788,8 +766,8 @@ const DraftsTab: React.FC<DraftsTabProps> = ({
           count: reverseDialogState.invoiceIds.length,
           defaultValue:
             reverseDialogState.invoiceIds.length > 1
-              ? 'Reverse Draft Invoices'
-              : 'Reverse Draft Invoice',
+              ? 'Reverse draft invoices'
+              : 'Reverse draft invoice',
         })}
         message={t('draftsTab.reverseDialog.message', {
           count: reverseDialogState.invoiceIds.length,
@@ -798,7 +776,7 @@ const DraftsTab: React.FC<DraftsTabProps> = ({
               ? `Reversing ${reverseDialogState.invoiceIds.length} draft invoices will delete them and release any linked time entries or usage records. This action cannot be undone.`
               : 'Reversing this draft invoice will delete it and release any linked time entries or usage records. This action cannot be undone.',
         })}
-        confirmLabel={t('draftsTab.reverseDialog.confirm', { defaultValue: 'Reverse Draft' })}
+        confirmLabel={t('draftsTab.reverseDialog.confirm', { defaultValue: 'Reverse draft' })}
         cancelLabel={t('draftsTab.reverseDialog.cancel', { defaultValue: 'Cancel' })}
         isConfirming={isReverseConfirming}
       />

@@ -65,7 +65,7 @@ const AssetNotesPanelEditor: React.FC<AssetNotesPanelProps> = ({
       id="save-asset-note-btn"
       variant="ghost"
       size="sm"
-      className="h-8 gap-2 text-primary-600 hover:text-primary-700 hover:bg-primary-50"
+      className="gap-toolbar text-primary-600 hover:text-primary-700 hover:bg-primary-50"
       onClick={handleSave}
       disabled={isSaving || !!error}
     >
@@ -74,20 +74,20 @@ const AssetNotesPanelEditor: React.FC<AssetNotesPanelProps> = ({
       ) : (
         <Save size={14} />
       )}
-      {t('common.actions.save', { defaultValue: 'Save' })}
+      {t('common:actions.save')}
     </Button>
   );
 
   const content = (
     <>
       {error && (
-        <div className="mb-3">
+        <div className="mb-block">
           <Alert variant="destructive">
             <AlertTitle>
               {t('assetNotesPanel.errors.loadTitle', { defaultValue: 'Notes failed to load' })}
             </AlertTitle>
             <AlertDescription>
-              <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center justify-between gap-toolbar">
                 <span className="text-sm">
                   {t('assetNotesPanel.errors.loadDescription', { defaultValue: 'Could not load notes. Please try again.' })}
                 </span>

@@ -23,7 +23,7 @@ import { useAppResume } from "../hooks/useAppResume";
 import { usePullToRefresh } from "../hooks/usePullToRefresh";
 import { isOffline as isOfflineStatus } from "../network/isOffline";
 import { useNetworkStatus } from "../network/useNetworkStatus";
-import { ServicePickerModal } from "../features/timer/components/ServicePickerModal";
+import { StartTimerPicker } from "../features/timer/components/StartTimerPicker";
 import { useTimer, useTimerElapsedMs } from "../features/timer/TimerContext";
 import { formatElapsedClock } from "../features/timer/timerLogic";
 import { LogInteractionEntry } from "../features/interactions/components/LogInteractionEntry";
@@ -87,7 +87,7 @@ export function HomeScreen({ navigation }: Props) {
   const [ticketsError, setTicketsError] = useState(false);
   const [activities, setActivities] = useState<Activity[] | null>(null);
   const [activitiesError, setActivitiesError] = useState(false);
-  const [servicePickerOpen, setServicePickerOpen] = useState(false);
+  const [timerPickerOpen, setTimerPickerOpen] = useState(false);
   const [interactionOpen, setInteractionOpen] = useState(false);
   const [openEntry, setOpenEntry] = useState<ScheduleEntry | null>(null);
 
@@ -395,24 +395,14 @@ export function HomeScreen({ navigation }: Props) {
                 testID="home-action-start-timer"
                 icon="timer-outline"
                 label={t("quickActions.startTimer", "Start timer")}
-                onPress={() => setServicePickerOpen(true)}
+                onPress={() => setTimerPickerOpen(true)}
               />
             )}
           </View>
         </HomeCard>
       </ScrollView>
 
-      <ServicePickerModal
-        visible={servicePickerOpen}
-        client={timer.client}
-        apiKey={timer.apiKey}
-        onSelect={(service) => {
-          setServicePickerOpen(false);
-          // No work item: the same ad-hoc start the header chip offers.
-          void timer.start({ workItemId: "", workItemType: "ad_hoc", service });
-        }}
-        onClose={() => setServicePickerOpen(false)}
-      />
+      <StartTimerPicker visible={timerPickerOpen} onClose={() => setTimerPickerOpen(false)} />
       {/* FR27: the same sheet the Schedule tab opens, which also resolves an
           interaction entry's ticket, client and contact. Editing and deleting
           stay on the Schedule tab, which owns the forms. */}

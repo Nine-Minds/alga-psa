@@ -1,4 +1,11 @@
+import { mainStreamCommentSql } from '@alga-psa/shared/lib/commentAudience';
+import { resolveVoicemailComments, restrictTicketCallDocuments } from '@alga-psa/shared/lib/ticketCallArtifacts';
+import { convertBlockNoteToMarkdown } from '@alga-psa/formatting/blocknoteUtils';
+import { ticketOriginSearch } from '@alga-psa/shared/lib/tickets/originSearch';
 import { assertTicketCreateAllowed, assertTicketUpdateAllowed } from '@alga-psa/tickets/lib/ticketCreateAuthorization';
+import { assertTicketAssetLinksAllowed } from '@alga-psa/tickets/lib/ticketAssetLinkAuthorization';
+import type { AssetAuthUser } from '@alga-psa/authorization/assetReadAuthorization';
+import { addTicketLinkInTransaction, toProjectTaskActionError } from '@alga-psa/projects/actions/projectTaskActions';
 import { subjectFromServiceContext } from './serviceContextSubject';
 import { isClientUserType, isMspPrincipalUserType } from '@alga-psa/types';
 import { hasApiContextPermission } from '../middleware/apiContextPermission';
@@ -17,7 +24,7 @@ import {
   buildTicketTeamAssignedPayload,
   buildTicketUpdatedPayload,
 } from '@alga-psa/shared/lib/tickets/ticketWorkflowEventPayloads';
-import { persistCommentPublication } from '@shared/lib/ticketCommentAttachments';
+import { persistCommentPublication, scheduledCommentPublicationColumns } from '@shared/lib/ticketCommentAttachments';
 import { admitInternalReaderAudienceSql, nativeReplyAudience, nativeThreadAudience, resolveCommentWriteAuthor } from '@alga-psa/shared/lib/commentAudience';
 import { applyCommentResponseState, publishResponseStateChange, resolveCommentAuthor } from '@alga-psa/shared/lib/tickets/responseState';
 /**
@@ -38,6 +45,7 @@ import {
 import { resolveAuthorizationSubject } from '@alga-psa/authorization/subject';
 import { getAuthorizationKernel } from 'server/src/lib/authorization/kernel';
 import { applyTicketVisibilityFilter, type ContactVisibilityContext } from '@alga-psa/tickets/lib';
+import { redactCommentMetadataForClient } from '@alga-psa/tickets/lib/commentVisibility';
 import { displayTagKey, loadDisplayTagsForEntities } from '@alga-psa/tags/lib/loadDisplayTags';
 import { displayAudienceForUser } from '@alga-psa/tags/lib/tagDisplayRules';
 import { getClientContactVisibilityContext } from '@alga-psa/tickets/lib/clientPortalVisibility.server';
@@ -58,10 +66,18 @@ import {
   type BundleAfterCommitPublication,
   type BundleAttachFailure,
 } from '@alga-psa/tickets/actions/ticketBundleUtils';
+import { findPriorityBoardTypeProblem } from '@alga-psa/tickets/lib/ticketFieldReferences';
+import { sameCategoryOrStandardCopy } from '@alga-psa/shared/lib/ticketQuery/ticketQuerySchema';
 import {
-  findPriorityBoardTypeProblem,
-  findTicketUpdatePriorityBoardTypeProblem,
-} from '@alga-psa/tickets/lib/ticketFieldReferences';
+  isBoardFieldRuleError,
+  prepareTicketFieldPatch,
+} from '@alga-psa/shared/lib/tickets/boardFieldRules';
+import { diffTicketFields } from '@alga-psa/tickets/lib/liveUpdates';
+import {
+  isContactGroupOnlyChange,
+  isTicketContactGroupError,
+  prepareTicketContactGroupPatch,
+} from '@alga-psa/shared/lib/tickets/ticketContactGroup';
 import { BundlePropagationConfirmationRequiredError } from '@alga-psa/tickets/lib/ticketBundlePropagation';
 import {
   BundleConcurrentModificationError,
@@ -83,6 +99,8 @@ import {
 } from '@alga-psa/shared/services/tickets/ticketResourceCore';
 import {
   TeamAssignmentError,
+  applyTicketTeamColumnChange,
+  dropTicketTeamOnUnassignment,
   assignTeamToTicketCore,
   removeTeamFromTicketCore,
   type RemoveTeamFromTicketOptions,
@@ -95,11 +113,13 @@ import {
   persistExternalLinksForCreate,
   publishExternalLinkEvent,
 } from '@alga-psa/tickets/actions/externalLinks/externalLinkPersistence';
-import { NotFoundError, ValidationError, ConflictError, ForbiddenError, UnprocessableEntityError } from '../middleware/apiMiddleware';
-import { locationAddressSql } from './locationAddressSql';
-import { inboundSenderLabel } from './ticketCommentAuthor';
+import { NotFoundError, ValidationError, ConflictError, ForbiddenError, UnprocessableEntityError, throwServerActionError } from '../middleware/apiMiddleware';
+import { formatRestLocationAddress, selectLocationAddressParts } from './locationAddress';
+import { inboundSenderLabel, retainedCommentAuthorLabel } from './ticketCommentAuthor';
 import { hasPermission } from '../../auth/rbac';
 import { TicketModel, CreateTicketInput, HISTORICAL_TICKET_ERROR_PREFIX } from '@shared/models/ticketModel';
+import { historicalTimestamp } from '@shared/lib/tickets/historicalTimestamp';
+import { historicalCommentViolation } from '@shared/lib/tickets/historicalComment';
 import { auditCloseRulesBypassIfGated } from '@alga-psa/shared/lib/ticketCloseRules';
 import { preserveStoredWatchList } from '@shared/lib/tickets/watchList';
 import {
@@ -119,7 +139,6 @@ import {
   CommentEmailRecipientsError,
   prepareCommentEmailRecipients,
   readCommentEmailRecipients,
-  stripCommentBccFromMetadata,
 } from '@shared/lib/tickets/commentEmailRecipients';
 import {
   TICKET_ACTIVITY_ACTOR,
@@ -156,11 +175,11 @@ import { renderTicketDescriptionHtml, renderTicketRichTextHtml } from './ticketR
 import { getClientLogoUrl, getContactAvatarUrl, getUserAvatarUrl } from '@alga-psa/formatting/avatarUtils';
 import { aggregateReactions } from '@alga-psa/types';
 import { StorageService } from '@alga-psa/storage/StorageService';
-import { generatePreviewsForDocument } from '@alga-psa/documents/lib/documentPreviewGenerator';
+import { loadDocumentVariant, type DocumentVariant } from './documents/documentVariant';
 import { attachDocument } from './documents/attachDocument';
 import { Readable } from 'node:stream';
 import type { ReadableStream as NodeReadableStream } from 'node:stream/web';
-import { addMaterial, InsufficientStockError, MaterialValidationError } from '@alga-psa/inventory/lib';
+import { addMaterial, listMaterials, InsufficientStockError, MaterialValidationError } from '@alga-psa/inventory/lib';
 import { v4 as uuidv4 } from 'uuid';
 // import { performanceTracker } from '../../analytics/performanceTracking';
 
@@ -269,9 +288,46 @@ function resolveTicketNotificationSuppression(input: TicketNotificationSuppressi
   return { suppressContactNotifications, suppressInternalNotifications };
 }
 
-function throwTicketModelCreateApiError(error: unknown): never {
+/** The team rule's refusals, as the API reports them: a missing lead is the caller's input, not a fault. */
+function mapTicketTeamAssignmentError(error: unknown): unknown {
+  if (!(error instanceof TeamAssignmentError)) {
+    return error;
+  }
+
+  switch (error.kind) {
+    case 'ticket_not_found':
+      return new NotFoundError('Ticket not found');
+    case 'team_not_found':
+      return new NotFoundError('Team not found');
+    case 'team_lead_missing':
+      return new ValidationError('The selected team does not have a team lead');
+    default:
+      return error;
+  }
+}
+
+/** A contact group the ticket cannot carry is a 400 on its field, whichever check refused it. */
+function throwTicketContactGroupApiError(error: unknown): never {
+  if (!isTicketContactGroupError(error)) throw error;
+  throw new ValidationError('Validation failed', [{ path: [error.field], message: error.message }]);
+}
+
+/** Exported for the writers-create tests: the model's refusals must answer 400, not 500. */
+export function throwTicketModelCreateApiError(error: unknown): never {
+  // The team rule runs inside the create funnel, so a create refuses for it too.
+  const teamRefusal = mapTicketTeamAssignmentError(error);
+  if (teamRefusal !== error) {
+    throw teamRefusal;
+  }
+
   if (!(error instanceof Error)) {
     throw error;
+  }
+
+  // R6: the create funnel refuses a priority or category that does not fit the board, naming the
+  // field it refused, so the API answers 400 against that field.
+  if (isBoardFieldRuleError(error) || isTicketContactGroupError(error)) {
+    throw new ValidationError('Validation failed', [{ path: [error.field], message: error.message }]);
   }
 
   const message = error.message;
@@ -406,7 +462,7 @@ export interface BundleView {
   settings: { mode: BundleMode; reopen_on_child_reply: boolean } | null;
 }
 
-export type TicketDocumentVariant = 'thumbnail' | 'preview';
+export type TicketDocumentVariant = DocumentVariant;
 
 // Same job the web composer arms; publishScheduledCommentHandler flips the row
 // to 'published' and dispatches the withheld TICKET_COMMENT_ADDED event.
@@ -438,11 +494,6 @@ function resolveScheduledCommentPublication(
   return { publishAt, timeZone: data.scheduled_publish_tz };
 }
 
-function isPreviewableMime(mimeType: string | null | undefined): boolean {
-  const mime = (mimeType ?? '').toLowerCase();
-  return mime.startsWith('image/') || mime === 'application/pdf' || mime.startsWith('video/');
-}
-
 /**
  * tickets.closed_by has no foreign key, so a caller-supplied value must be checked
  * against the tenant's users or any UUID (including another tenant's) would be stored.
@@ -463,7 +514,7 @@ function isBareServicePrincipal(context: ServiceContext): boolean {
 
 const TICKET_FILTER_RESPONSE_FIELD: Readonly<Record<string, string>> = {
   title: 'title', ticket_number: 'ticket_number', board_id: 'board_id', client_id: 'client_id', location_id: 'location_id',
-  contact_name_id: 'contact_name_id', status_id: 'status_id', status_ids: 'status_id', category_id: 'category_id',
+  contact_name_id: 'contact_name_id', contact_group_id: 'contact_group_id', status_id: 'status_id', status_ids: 'status_id', category_id: 'category_id',
   subcategory_id: 'subcategory_id', entered_by: 'entered_by', assigned_to: 'assigned_to', priority_id: 'priority_id',
   is_open: 'status_is_closed', is_closed: 'status_is_closed', response_state: 'response_state',
   has_assignment: 'assigned_to', client_name: 'client_name', contact_name: 'contact_name', board_name: 'board_name',
@@ -472,6 +523,12 @@ const TICKET_FILTER_RESPONSE_FIELD: Readonly<Record<string, string>> = {
   closed_from: 'closed_at', closed_to: 'closed_at', updated_from: 'updated_at', updated_to: 'updated_at',
   master_ticket_id: 'master_ticket_id', bundle_view: 'master_ticket_id',
 };
+
+/** The ticket's contact group is staff information: a client portal caller never receives it. */
+function hideContactGroup(ticket: Record<string, any>): void {
+  delete ticket.contact_group_id;
+  delete ticket.contact_group_name;
+}
 
 /**
  * The reader a comment-audience check is made for: the verified user row when the transport
@@ -568,6 +625,7 @@ export class TicketService extends BaseService<ITicket> {
       contactColumn: 't.contact_name_id',
       billingProfileColumn: 't.billing_profile_id',
       watchListColumn: 't.attributes',
+      contactGroupColumn: 't.contact_group_id',
     });
   }
 
@@ -612,6 +670,7 @@ export class TicketService extends BaseService<ITicket> {
 
     await authorizeDelete(knex, context.tenant);
 
+    let removeStoredFiles: ((knex: Knex) => Promise<void>) | undefined;
     const result = await deleteEntityWithValidation(
       'ticket',
       id,
@@ -620,15 +679,17 @@ export class TicketService extends BaseService<ITicket> {
       async (trx, tenant) => {
         await authorizeDelete(trx, tenant);
 
+        // Serialize child cleanup with creation of conversations that lock this ticket.
         const ticket = await tenantScopedTable(trx, 'tickets', tenant)
           .where({ ticket_id: id })
+          .forUpdate()
           .first();
 
         if (!ticket) {
           throw new NotFoundError('Ticket not found');
         }
 
-        await deleteTicketChildRecords(trx, id, tenant, ticket);
+        removeStoredFiles = await deleteTicketChildRecords(trx, id, tenant, ticket);
 
         await tenantScopedTable(trx, 'tickets', tenant)
           .where({ ticket_id: id })
@@ -646,6 +707,8 @@ export class TicketService extends BaseService<ITicket> {
         }
       );
     }
+
+    await removeStoredFiles?.(knex);
 
     // Mirror the MSP server-action delete path: notify downstream consumers
     // (e.g. the search indexer removes the ticket from the index) once the
@@ -682,13 +745,13 @@ export class TicketService extends BaseService<ITicket> {
 
     // A hidden response field cannot be probed through the matching set or total.
     const predicateGuard = await createPredicateGuard(knex, context, 'ticket');
-    dataQuery = this.applyTicketFilters(dataQuery, filters, knex, context.tenant, predicateGuard);
-    countQuery = this.applyTicketFilters(countQuery, filters, knex, context.tenant, predicateGuard);
+    const clientVisibility = await this.resolveClientTicketVisibility(context);
+    dataQuery = this.applyTicketFilters(dataQuery, filters, knex, context.tenant, predicateGuard, Boolean(clientVisibility));
+    countQuery = this.applyTicketFilters(countQuery, filters, knex, context.tenant, predicateGuard, Boolean(clientVisibility));
 
     // Client-portal scope: same-client AND visibility-board predicates on both
     // the data and count builders, before limit/offset. Kept separate from the
     // controller-supplied kernel predicate (an OR-group), never merged into it.
-    const clientVisibility = await this.resolveClientTicketVisibility(context);
     if (clientVisibility) {
       dataQuery = this.applyClientTicketScope(dataQuery, clientVisibility);
       countQuery = this.applyClientTicketScope(countQuery, clientVisibility);
@@ -771,12 +834,15 @@ export class TicketService extends BaseService<ITicket> {
       dataQuery = scopedDb.tenantJoin(dataQuery, 'categories as cat', 't.category_id', 'cat.category_id', { type: 'left' });
       dataQuery = scopedDb.tenantJoin(dataQuery, 'categories as subcat', 't.subcategory_id', 'subcat.category_id', { type: 'left' });
       dataQuery = scopedDb.tenantJoin(dataQuery, 'boards as board', 't.board_id', 'board.board_id', { type: 'left' });
+      dataQuery = scopedDb.tenantJoin(dataQuery, 'client_portal_visibility_groups as tcg', 't.contact_group_id', 'tcg.group_id', { type: 'left' });
       dataQuery = scopedDb.tenantJoin(dataQuery, 'users as entered_user', 't.entered_by', 'entered_user.user_id', { type: 'left' });
       dataQuery = dataQuery
         .select(
           't.*',
+          'pri.itil_priority_level as itil_priority_level',
           'comp.client_name',
           'cont.full_name as contact_name',
+          'tcg.name as contact_group_name',
           'stat.name as status_name',
           'stat.is_closed as status_is_closed',
           'pri.priority_name',
@@ -856,6 +922,7 @@ export class TicketService extends BaseService<ITicket> {
       if (ticket.latest_activity_at instanceof Date) {
         ticket.latest_activity_at = ticket.latest_activity_at.toISOString();
       }
+      if (clientVisibility) hideContactGroup(ticket);
     }
 
     if (wants('tags')) {
@@ -1002,11 +1069,13 @@ export class TicketService extends BaseService<ITicket> {
     scopedDb.tenantJoin(ticketQuery, 'priorities as pri', 't.priority_id', 'pri.priority_id', { type: 'left' });
     scopedDb.tenantJoin(ticketQuery, 'categories as cat', 't.category_id', 'cat.category_id', { type: 'left' });
     scopedDb.tenantJoin(ticketQuery, 'categories as subcat', 't.subcategory_id', 'subcat.category_id', { type: 'left' });
+    scopedDb.tenantJoin(ticketQuery, 'client_portal_visibility_groups as tcg', 't.contact_group_id', 'tcg.group_id', { type: 'left' });
     scopedDb.tenantJoin(ticketQuery, 'users as assigned_user', 't.assigned_to', 'assigned_user.user_id', { type: 'left' });
     scopedDb.tenantJoin(ticketQuery, 'tickets as mt', 't.master_ticket_id', 'mt.ticket_id', { type: 'left' });
     const ticket = await ticketQuery
       .select(
         't.*',
+        'pri.itil_priority_level as itil_priority_level',
         'mt.ticket_number as bundle_master_ticket_number',
         knex.raw(
           '(SELECT COUNT(*)::int FROM tickets tc WHERE tc.tenant = t.tenant AND tc.master_ticket_id = t.ticket_id) AS bundle_child_count'
@@ -1014,11 +1083,12 @@ export class TicketService extends BaseService<ITicket> {
         'comp.client_name',
         'cl.location_name as location_name',
         // One-line postal address for map links; the name alone is a poor geocoding query.
-        knex.raw(`${locationAddressSql('cl')} as location_address`),
+        selectLocationAddressParts(knex),
         'cl.email as client_email',
         'cl.phone as client_phone',
         'cont.full_name as contact_name',
         'cont.email as contact_email',
+        'tcg.name as contact_group_name',
         'cpn_default.phone_number as contact_phone',
         'stat.name as status_name',
         'stat.is_closed as status_is_closed',
@@ -1037,6 +1107,7 @@ export class TicketService extends BaseService<ITicket> {
     if (!ticket) {
       return null;
     }
+    if (clientVisibility) hideContactGroup(ticket);
 
     const [documents, contactAvatarUrl, clientLogoUrl] = await Promise.all([
       this.getTicketDocuments(id, context),
@@ -1045,8 +1116,10 @@ export class TicketService extends BaseService<ITicket> {
       this.attachPartyDisplayTags(knex, context, [ticket], { contact: true, client: true }),
     ]);
 
+    const { location_address_parts, ...ticketFields } = ticket;
     return {
-      ...this.withDescriptionHtml(ticket as ITicketWithDetails),
+      ...this.withDescriptionHtml(ticketFields as ITicketWithDetails),
+      location_address: formatRestLocationAddress(location_address_parts),
       documents,
       contact_avatar_url: contactAvatarUrl,
       client_logo_url: clientLogoUrl,
@@ -1060,6 +1133,7 @@ export class TicketService extends BaseService<ITicket> {
     const scopedDb = tenantDb(knex, context.tenant);
     const documentQuery = tenantScopedTable(knex, 'documents as d', context.tenant);
     scopedDb.tenantJoin(documentQuery, 'document_associations as da', 'd.document_id', 'da.document_id');
+    await restrictTicketCallDocuments(documentQuery, scopedDb, ticketId);
     scopedDb.tenantJoin(documentQuery, 'users as u', 'd.created_by', 'u.user_id', { type: 'left' });
     scopedDb.tenantJoin(documentQuery, 'document_types as dt', 'd.type_id', 'dt.type_id', { type: 'left' });
 
@@ -1136,12 +1210,8 @@ export class TicketService extends BaseService<ITicket> {
       throw new NotFoundError('Ticket not found');
     }
 
-    const asset = await tenantScopedTable(knex, 'assets', context.tenant)
-      .where({ asset_id: data.asset_id })
-      .first();
-    if (!asset) {
-      throw new NotFoundError('Asset not found');
-    }
+    // The asset must exist, be readable by the caller (otherwise it answers as missing) and belong to the ticket's client.
+    await this.assertAssetLinksAllowed(knex, ticket.client_id, [data.asset_id], context, () => new NotFoundError('Asset not found'));
 
     const existing = await tenantScopedTable(knex, 'asset_associations', context.tenant)
       .where({
@@ -1444,7 +1514,7 @@ export class TicketService extends BaseService<ITicket> {
           data.team_id
         );
       } catch (error) {
-        throw this.mapTeamAssignmentError(error);
+        throw mapTicketTeamAssignmentError(error);
       }
 
       const updated = await tenantScopedTable(trx, 'tickets', context.tenant)
@@ -1482,7 +1552,7 @@ export class TicketService extends BaseService<ITicket> {
       try {
         await removeTeamFromTicketCore(trx, context.tenant, context.userId, ticketId, options);
       } catch (error) {
-        throw this.mapTeamAssignmentError(error);
+        throw mapTicketTeamAssignmentError(error);
       }
 
       const updated = await tenantScopedTable(trx, 'tickets', context.tenant)
@@ -1491,23 +1561,6 @@ export class TicketService extends BaseService<ITicket> {
 
       return this.withDescriptionHtml(updated as ITicket);
     });
-  }
-
-  private mapTeamAssignmentError(error: unknown): unknown {
-    if (!(error instanceof TeamAssignmentError)) {
-      return error;
-    }
-
-    switch (error.kind) {
-      case 'ticket_not_found':
-        return new NotFoundError('Ticket not found');
-      case 'team_not_found':
-        return new NotFoundError('Team not found');
-      case 'team_lead_missing':
-        return new ValidationError('The selected team does not have a team lead');
-      default:
-        return error;
-    }
   }
 
   private async buildTicketAgentsResponse(
@@ -1550,7 +1603,12 @@ export class TicketService extends BaseService<ITicket> {
     };
   }
 
-  async uploadTicketDocument(ticketId: string, file: File, context: ServiceContext, commentAttachmentDraft = false): Promise<IDocument> {
+  async uploadTicketDocument(
+    ticketId: string,
+    file: File,
+    context: ServiceContext,
+    { commentAttachmentDraft = false, isClientVisible = false }: { commentAttachmentDraft?: boolean; isClientVisible?: boolean } = {},
+  ): Promise<IDocument> {
     const { knex } = await this.getKnex();
     this.assertValidTicketId(ticketId);
 
@@ -1586,7 +1644,8 @@ export class TicketService extends BaseService<ITicket> {
         body: Readable.fromWeb(file.stream() as unknown as NodeReadableStream<Uint8Array>),
       },
       source: 'multipart',
-      options: { commentAttachmentDraft },
+      options: { commentAttachmentDraft, isClientVisible },
+      permissionContext: context,
       loadDocument: (documentId) => this.getDocumentById(documentId, context),
     });
   }
@@ -1603,6 +1662,7 @@ export class TicketService extends BaseService<ITicket> {
     const scopedDb = tenantDb(knex, context.tenant);
     const docQuery = tenantScopedTable(knex, 'documents as d', context.tenant);
     scopedDb.tenantJoin(docQuery, 'document_associations as da', 'd.document_id', 'da.document_id');
+    await restrictTicketCallDocuments(docQuery, scopedDb, ticketId);
 
     const clientVisibility = await this.resolveClientTicketVisibility(context);
     if (clientVisibility) {
@@ -1648,6 +1708,7 @@ export class TicketService extends BaseService<ITicket> {
     const scopedDb = tenantDb(knex, context.tenant);
     const docQuery = tenantScopedTable(knex, 'documents as d', context.tenant);
     scopedDb.tenantJoin(docQuery, 'document_associations as da', 'd.document_id', 'da.document_id');
+    await restrictTicketCallDocuments(docQuery, scopedDb, ticketId);
 
     const clientVisibility = await this.resolveClientTicketVisibility(context);
     if (clientVisibility) {
@@ -1667,30 +1728,7 @@ export class TicketService extends BaseService<ITicket> {
       throw new NotFoundError('Document not found');
     }
 
-    const column = variant === 'thumbnail' ? 'thumbnail_file_id' : 'preview_file_id';
-    let fileId = doc[column] ?? null;
-
-    if (!fileId && !doc.preview_generated_at && isPreviewableMime(doc.mime_type)) {
-      // Lazy backfill for documents that predate previews: inline because this response needs the
-      // image. Reads from storage; the request never holds the original in memory.
-      try {
-        const generated = await generatePreviewsForDocument(doc.document_id);
-        fileId = generated[column] ?? null;
-      } catch (error) {
-        console.error(`[TicketService] Preview backfill failed for document ${doc.document_id}:`, error);
-      }
-    }
-
-    if (!fileId) {
-      throw new NotFoundError(`Document ${variant} not available`);
-    }
-
-    const result = await StorageService.downloadFile(fileId);
-    return {
-      buffer: result.buffer,
-      fileId,
-      mimeType: result.metadata.mime_type ?? null,
-    };
+    return loadDocumentVariant(doc, variant);
   }
 
   async deleteTicketDocument(
@@ -1704,6 +1742,7 @@ export class TicketService extends BaseService<ITicket> {
     const scopedDb = tenantDb(knex, context.tenant);
     const docQuery = tenantScopedTable(knex, 'documents as d', context.tenant);
     scopedDb.tenantJoin(docQuery, 'document_associations as da', 'd.document_id', 'da.document_id');
+    await restrictTicketCallDocuments(docQuery, scopedDb, ticketId);
     const doc = await docQuery
       .where({
         'da.entity_id': ticketId,
@@ -1756,24 +1795,21 @@ export class TicketService extends BaseService<ITicket> {
     const { knex } = await this.getKnex();
     this.assertValidTicketId(ticketId);
 
-    const scopedDb = tenantDb(knex, context.tenant);
-    const materialQuery = tenantScopedTable(knex, 'ticket_materials as tm', context.tenant);
-    scopedDb.tenantJoin(materialQuery, 'service_catalog as sc', 'tm.service_id', 'sc.service_id', { type: 'left' });
-    const materials = await materialQuery
-      .where({
-        'tm.ticket_id': ticketId,
-      })
-      .select('tm.*', 'sc.service_name as service_name', 'sc.sku as sku')
-      .orderBy('tm.created_at', 'desc');
-
-    return materials as ITicketMaterial[];
+    // Same core read path as the MSP UI: joins the product, contract_name and the delivered
+    // asset's ownership, and adds is_serialized / quantity_locked.
+    const rows = await listMaterials(knex, context.tenant, 'ticket', ticketId);
+    // Catalog unit cost is not part of the REST shape (also covers the POST response, which reloads through here).
+    // rate is bigint; the pg driver can hand it back as a string, and the documented REST shape is a number.
+    // LEVERAGE: pattern rest-material-cost-strip — same strip + rate coercion as ProjectService.getProjectMaterials; a shared REST projection of listMaterials rows would own it.
+    return rows.map(({ catalog_unit_cost: _cost, catalog_cost_currency: _costCurrency, ...material }: any) =>
+      ({ ...material, rate: Number(material.rate) })) as ITicketMaterial[];
   }
 
   async addTicketMaterial(
     ticketId: string,
     data: CreateTicketMaterialData,
     context: ServiceContext,
-  ): Promise<ITicketMaterial> {
+  ): Promise<ITicketMaterial & { warnings?: string[] }> {
     const { knex } = await this.getKnex();
     this.assertValidTicketId(ticketId);
 
@@ -1781,6 +1817,9 @@ export class TicketService extends BaseService<ITicket> {
     // full parity with the MSP UI: stock consumption for tracked products, serialized
     // unit delivery + asset creation, and the negative-stock guard.
     let created: { ticket_material_id?: string };
+    // Asset-link refusals of a delivered serialized unit are recorded by an after-commit hook. addMaterial opens its
+    // own transaction on this bare knex and flushes the hooks before it resolves, so the array is complete below.
+    const assetWarnings: string[] = [];
     try {
       created = (await addMaterial(
         knex,
@@ -1794,8 +1833,13 @@ export class TicketService extends BaseService<ITicket> {
           currency_code: data.currency_code,
           description: data.description ?? null,
           unit_id: data.unit_id ?? null,
+          // Omitted billing_mode lets the core default to 'billable'; the core owns the rules.
+          billing_mode: data.billing_mode,
+          contract_id: data.contract_id ?? null,
+          asset_ownership: data.asset_ownership ?? null,
         },
         context.userId ?? null,
+        { assetWarnings },
       )) as { ticket_material_id?: string };
     } catch (error) {
       const name = (error as Error)?.name;
@@ -1819,6 +1863,7 @@ export class TicketService extends BaseService<ITicket> {
     }
 
     const material = await this.getTicketMaterialById(
+      ticketId,
       created.ticket_material_id as string,
       context,
     );
@@ -1827,7 +1872,7 @@ export class TicketService extends BaseService<ITicket> {
       throw new Error('Created material could not be loaded');
     }
 
-    return material;
+    return assetWarnings.length ? { ...material, warnings: assetWarnings } : material;
   }
 
   private async getDocumentById(documentId: string, context: ServiceContext): Promise<IDocument | null> {
@@ -1854,22 +1899,12 @@ export class TicketService extends BaseService<ITicket> {
   }
 
   private async getTicketMaterialById(
+    ticketId: string,
     ticketMaterialId: string,
     context: ServiceContext,
   ): Promise<ITicketMaterial | null> {
-    const { knex } = await this.getKnex();
-
-    const scopedDb = tenantDb(knex, context.tenant);
-    const materialQuery = tenantScopedTable(knex, 'ticket_materials as tm', context.tenant);
-    scopedDb.tenantJoin(materialQuery, 'service_catalog as sc', 'tm.service_id', 'sc.service_id', { type: 'left' });
-    const material = await materialQuery
-      .where({
-        'tm.ticket_material_id': ticketMaterialId,
-      })
-      .select('tm.*', 'sc.service_name as service_name', 'sc.sku as sku')
-      .first();
-
-    return (material as ITicketMaterial | undefined) ?? null;
+    const materials = await this.getTicketMaterials(ticketId, context);
+    return materials.find((material) => material.ticket_material_id === ticketMaterialId) ?? null;
   }
 
   private assertValidTicketId(id: string): void {
@@ -1900,6 +1935,109 @@ export class TicketService extends BaseService<ITicket> {
         path: ['asset_ids'],
         message: `asset_id ${assetId} was not found`,
       })));
+    }
+  }
+
+  /**
+   * The rule every way of attaching assets to a ticket shares: the caller is an internal user, may read each
+   * asset at record level (an unreadable asset answers as not found), and each asset belongs to the ticket's client.
+   * `notFound` shapes the not-found answer for the calling endpoint.
+   */
+  private async assertAssetLinksAllowed(
+    trx: Knex | Knex.Transaction,
+    ticketClientId: string | null | undefined,
+    assetIds: string[],
+    context: ServiceContext,
+    notFound: (assetId: string) => Error,
+  ): Promise<void> {
+    if (assetIds.length === 0) return;
+    const subject = subjectFromServiceContext(context);
+    if (subject.user_type !== 'internal') {
+      throw new ForbiddenError('Permission denied: operation not available in client portal');
+    }
+    try {
+      await assertTicketAssetLinksAllowed(trx, context.tenant, subject as unknown as AssetAuthUser, { ticketClientId, assetIds });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : '';
+      const notFoundMatch = /^Invalid asset: (\S+) was not found$/.exec(message);
+      if (notFoundMatch) throw notFound(notFoundMatch[1]);
+      const mismatch = /^Invalid asset: (\S+) does not belong to the selected client$/.exec(message);
+      if (mismatch) {
+        throw new ValidationError('Validation failed', [{ path: ['asset_id'], message: `asset_id ${mismatch[1]} does not belong to the ticket's client` }]);
+      }
+      throw error;
+    }
+  }
+
+  /**
+   * Links the ticket being created to `project_task.task_id`. The task's own
+   * phase and project are resolved here; the link itself (and all of its
+   * authorization) is written by the Projects package core the UI link path
+   * uses, inside the create transaction so nothing survives a refusal.
+   *
+   * `addTicketLinkInTransaction` throws plain Errors so this shared
+   * transaction still rolls back on a refusal, but a plain Error reaches
+   * `handleApiError` unmapped and answers 500. Classify it into the same 4xx
+   * the REST link endpoint already gives the identical refusal, so an
+   * under-privileged caller (or an agent retrying after a chat-approval
+   * denial) sees a refusal, not a server fault.
+   */
+  private async linkProjectTaskOnCreate(
+    ticketId: string,
+    projectTask: { task_id: string; bill_under_project?: boolean },
+    context: ServiceContext,
+    trx: Knex.Transaction,
+  ): Promise<void> {
+    // The package core checks project:update on the effective user only. The
+    // standalone link route gates on the API context, where an act-as request
+    // needs the permission from BOTH the effective user and the principal (PRD
+    // R5.2) -- so take that decision here too, or a principal without
+    // project:update could change billing attribution through ticket create
+    // while POST /tickets/{id}/project-links refused it the same refusal. It
+    // runs before the task is looked up, the same fast-fail order as the route,
+    // so a caller with no project rights learns nothing about which tasks exist.
+    if (!(await hasApiContextPermission(context, 'project', 'update', trx))) {
+      throw new ForbiddenError('Permission denied: Cannot update project');
+    }
+
+    const db = tenantDb(trx, context.tenant);
+    const query = db.table('project_tasks as pt');
+    db.tenantJoin(query, 'project_phases as pp', 'pt.phase_id', 'pp.phase_id');
+    const target = await query
+      .where({ 'pt.task_id': projectTask.task_id })
+      .first<{ phase_id: string; project_id: string }>('pt.phase_id', 'pp.project_id');
+
+    if (!target) {
+      throw new ValidationError('Validation failed', [{
+        path: ['project_task', 'task_id'],
+        message: `task_id ${projectTask.task_id} was not found`,
+      }]);
+    }
+
+    try {
+      await addTicketLinkInTransaction(trx, context.tenant, context.user as TicketServiceUser, {
+        projectId: target.project_id,
+        taskId: projectTask.task_id,
+        ticketId,
+        phaseId: target.phase_id,
+        billUnderProject: projectTask.bill_under_project,
+      });
+    } catch (error) {
+      // The model's duplicate guard throws rather than returning an action
+      // error, same as the REST link endpoint's own mapping.
+      if (error instanceof Error && error.message.startsWith('This ticket is already linked')) {
+        throw new ConflictError(error.message);
+      }
+      // 'Permission denied: Cannot read project' means the caller cannot even
+      // see the task's own project; the classifier below collapses that into
+      // "Task not found" so an existing-but-hidden task is a 404, never a
+      // confirmation it exists -- the same rule the REST link endpoint's own
+      // task resolution applies.
+      const expected = await toProjectTaskActionError(error);
+      if (expected) {
+        throwServerActionError(expected);
+      }
+      throw error;
     }
   }
 
@@ -1950,7 +2088,8 @@ export class TicketService extends BaseService<ITicket> {
 
       const { fullTicket, externalLinks } = await withTransaction(knex, async (trx) => {
         // Same create gate as the MSP ticket actions: the candidate ticket must be one the caller's scope includes.
-        await assertTicketCreateAllowed(trx, context.tenant, subjectFromServiceContext(context), data);
+        await assertTicketCreateAllowed(trx, context.tenant, subjectFromServiceContext(context), data)
+          .catch(throwTicketContactGroupApiError);
 
         // Validate status belongs to the specified board before proceeding
         const statusBelongsToBoard = await TicketModel.validateStatusBelongsToBoard(
@@ -1976,6 +2115,8 @@ export class TicketService extends BaseService<ITicket> {
         // bad asset id rolls back with no ticket written at all.
         const assetIds = dedupeTicketAssetIds(data.asset_ids);
         await this.assertAssetsBelongToTenant(assetIds, context, trx);
+        await this.assertAssetLinksAllowed(trx, data.client_id, assetIds, context, (assetId) =>
+          new ValidationError('Validation failed', [{ path: ['asset_ids'], message: `asset_id ${assetId} was not found` }]));
 
         // The first named device lends its billing profile, exactly like the
         // from-asset dialog and the web create (one shared rule, so the phone
@@ -1994,6 +2135,9 @@ export class TicketService extends BaseService<ITicket> {
           location_id: data.location_id,
           billing_profile_id: inheritedBillingProfileId ?? undefined,
           contact_id: data.contact_name_id, // Maps to contact_name_id in database
+          // Omitted takes the client's default group. A client's own user is not told about it, so
+          // for them omitted means none.
+          contact_group_id: isClientUserType(context.user?.user_type) ? data.contact_group_id ?? null : data.contact_group_id,
           status_id: data.status_id,
           category_id: data.category_id,
           subcategory_id: data.subcategory_id,
@@ -2061,6 +2205,15 @@ export class TicketService extends BaseService<ITicket> {
           );
         }
 
+        // Link the ticket to the named project task in the same transaction,
+        // through the same core the Projects UI links with, so the
+        // authorization, the duplicate rule and the billing default are one
+        // shared rule set. A task the caller may not update rolls the whole
+        // create back, exactly as a rejected asset does.
+        if (data.project_task) {
+          await this.linkProjectTaskOnCreate(ticketResult.ticket_id, data.project_task, context, trx);
+        }
+
         // Persist ticket-level external links in the same transaction so a bot's
         // create-with-links is atomic. Any invalid link — a second origin, a
         // duplicate external record, or an unusable destination — throws and
@@ -2125,7 +2278,7 @@ export class TicketService extends BaseService<ITicket> {
 
         // A ticket imported already closed never passes through the close-rule
         // gates; record the bypass on boards that have gates enabled.
-        // LEVERAGE: pattern historical-import-close-bypass-activity — same "imported closed => audit CLOSE_RULES_BYPASSED" as the CSV import (ticketImportActions.ts)
+        // LEVERAGE: pattern historical-import-close-bypass-activity — same "imported closed => audit CLOSE_RULES_BYPASSED" as the CSV import (ticketRowImporter.ts)
         if (isHistorical && fullTicket.is_closed) {
           await auditCloseRulesBypassIfGated(
             trx,
@@ -2168,6 +2321,7 @@ export class TicketService extends BaseService<ITicket> {
         await publishExternalLinkEvent('TICKET_EXTERNAL_LINK_ADDED', context.tenant, link, context.userId ?? null);
       }
 
+      if (isClientUserType(context.user?.user_type)) hideContactGroup(fullTicket);
       return fullTicket;
     }
 
@@ -2207,7 +2361,11 @@ export class TicketService extends BaseService<ITicket> {
       }
       // A subject scoped to a client and boards (a co-managed seat technician) must also be allowed where this
       // write would leave the ticket; the hook above judges the stored row only.
-      await assertTicketUpdateAllowed(trx, context.tenant, subjectFromServiceContext(context), currentTicket as any, data as any);
+      try {
+        await assertTicketUpdateAllowed(trx, context.tenant, subjectFromServiceContext(context), currentTicket as any, data as any);
+      } catch (error) {
+        throwTicketContactGroupApiError(error);
+      }
 
       if (enteredAt !== undefined) {
         // Preserve the chronology enforced when historical comments and closes are created.
@@ -2223,7 +2381,10 @@ export class TicketService extends BaseService<ITicket> {
       }
 
       // Remove undefined values from data object
+      const teamWasSupplied = data.assigned_team_id !== undefined;
+      const nextTeamId = data.assigned_team_id ?? null;
       const cleanedData = { ...data };
+      delete cleanedData.assigned_team_id;
       Object.keys(cleanedData).forEach(key => {
         if ((cleanedData as any)[key] === undefined) {
           delete (cleanedData as any)[key];
@@ -2264,8 +2425,10 @@ export class TicketService extends BaseService<ITicket> {
         : null;
       if (isChildWorkflowLocked({ isBundledChild: Boolean(currentTicket.master_ticket_id), masterSettings })) {
         const attempted = BUNDLE_CHILD_LOCKED_FIELDS.filter(
-          (field) => (cleanedData as Record<string, unknown>)[field] !== undefined
-            && (cleanedData as Record<string, unknown>)[field] !== (currentTicket as Record<string, unknown>)[field]
+          (field) => ((cleanedData as Record<string, unknown>)[field] !== undefined
+            && (cleanedData as Record<string, unknown>)[field] !== (currentTicket as Record<string, unknown>)[field])
+            // A successful team assignment fills a missing principal with its lead.
+            || (field === 'assigned_to' && Boolean(nextTeamId) && !currentTicket.assigned_to)
         );
         if (attempted.length > 0) {
           throw new ValidationError('Validation failed', attempted.map((field) => ({
@@ -2292,16 +2455,25 @@ export class TicketService extends BaseService<ITicket> {
         ]);
       }
 
-      // Priority family must match the board's priority_type; checked only when this patch changes either.
-      const priorityProblem = await findTicketUpdatePriorityBoardTypeProblem(
+      // R2/R4/R5/R6 through the one shared rule: the priority's family must fit the board, Impact
+      // and Urgency decide it on an ITIL board (and a direct priority change clears them, D5), and
+      // the category must be the board's own — another ITIL board's copy of a standard category is
+      // translated to this board's. Checked only where this patch touches those fields or the
+      // board, so an unrelated API edit still saves on a ticket that already breaks a rule (D3).
+      const fieldProblems = await prepareTicketFieldPatch(
         trx,
         context.tenant,
         currentTicket,
-        cleanedData as { board_id?: string | null; priority_id?: string | null }
+        cleanedData as Record<string, unknown>,
       );
-      if (priorityProblem) {
-        throw new ValidationError('Validation failed', [{ path: ['priority_id'], message: priorityProblem.message }]);
+      if (fieldProblems.length > 0) {
+        throw new ValidationError(
+          'Validation failed',
+          fieldProblems.map((problem) => ({ path: [problem.field], message: problem.message })),
+        );
       }
+      await prepareTicketContactGroupPatch(trx, context.tenant, currentTicket, cleanedData)
+        .catch(throwTicketContactGroupApiError);
 
       if (cleanedData.status_id && cleanedData.status_id !== currentTicket.status_id) {
         const effectiveBoardId = cleanedData.board_id ?? currentTicket.board_id;
@@ -2342,49 +2514,6 @@ export class TicketService extends BaseService<ITicket> {
           .where({ status_id: currentTicket.status_id })
           .first()
         : null;
-
-      // Pre-close validation gates: when this update flips the ticket from an
-      // open to a closed status, enforce the board's close rules before any
-      // writes. Surfaces as a 422 with structured failure details.
-      if (statusChanged) {
-        if (nextStatus?.is_closed && !previousStatus?.is_closed) {
-          const merged = { ...currentTicket, ...cleanedData };
-          try {
-            await enforceTicketCloseRules(trx, context.tenant, {
-              ticket: {
-                ticket_id: id,
-                board_id: merged.board_id ?? null,
-                category_id: merged.category_id ?? null,
-                subcategory_id: merged.subcategory_id ?? null,
-                priority_id: merged.priority_id ?? null,
-                assigned_to: merged.assigned_to ?? null,
-              },
-              override: overrideCloseRules
-                ? {
-                    requested: true,
-                    reason: overrideCloseRulesReason,
-                    user: { user_id: context.userId, user_type: 'internal', tenant: context.tenant },
-                  }
-                : undefined,
-              actor: { actorType: TICKET_ACTIVITY_ACTOR.USER, userId: context.userId, viaPrincipalUserId: context.viaPrincipalUserId ?? null },
-              source: TICKET_ACTIVITY_SOURCE.API,
-            });
-          } catch (error) {
-            if (error instanceof TicketCloseValidationError) {
-              throw new ValidationError(
-                'Ticket close rules not satisfied',
-                error.failures.map((f) => ({
-                  path: ['status_id'],
-                  rule: f.rule,
-                  message: f.message,
-                  ...(f.meta ?? {}),
-                }))
-              );
-            }
-            throw error;
-          }
-        }
-      }
 
       // Sync-mode bundle masters require an explicit propagation choice before a
       // boundary-crossing status write. Nothing is written when we bail here.
@@ -2483,7 +2612,7 @@ export class TicketService extends BaseService<ITicket> {
       }
       // A move that takes the ticket out of a seat arrangement is not refused: releaseSeatTicketOnMove,
       // after the write, clears and drops the seat technicians it strands (F094).
-      const finalizeResourceReassignment = isChangingAssignment
+      let finalizeResourceReassignment = isChangingAssignment
         ? await prepareTicketResourceReassignment(
           trx,
           context.tenant,
@@ -2500,15 +2629,87 @@ export class TicketService extends BaseService<ITicket> {
         .update({ ...updateData, ...ticketStatusClockPatch(trx, updateData.status_id as string | null | undefined) })
         .returning('*');
 
-      if (finalizeResourceReassignment) {
-        await finalizeResourceReassignment();
+      // Retain detached resources until a temporarily null principal is resolved.
+      if (finalizeResourceReassignment && (ticket.assigned_to || !teamWasSupplied)) {
+        await finalizeResourceReassignment(ticket.assigned_to);
+        finalizeResourceReassignment = null;
+      }
+
+      if (isChangingAssignment) {
         // LEVERAGE: pattern ticket-assignee-write — every tickets.assigned_to change advances the seat work revision in its transaction
         await recordTicketAssigneeChange(trx, context.tenant, id);
       }
 
       // LEVERAGE: pattern ticket-placement-write — every tickets.client_id / tickets.board_id change settles the seat work state in its transaction
-      if (ticket && (await releaseSeatTicketOnMove(trx, context.tenant, id, currentTicket, ticket)).assigneeCleared) {
+      const placementRelease = finalizeResourceReassignment ? { assigneeCleared: false } : await releaseSeatTicketOnMove(trx, context.tenant, id, currentTicket, ticket);
+      if (placementRelease.assigneeCleared) {
         ticket.assigned_to = null;
+      }
+
+      // Event snapshots include the resolved principal; child propagation only
+      // receives an implicit principal when team enforcement actually changes it.
+      const propagationData = { ...cleanedData };
+      const teamDropped = await dropTicketTeamOnUnassignment(trx, context.tenant, context.userId, id, currentTicket.assigned_to, ticket.assigned_to, teamWasSupplied);
+      if (teamWasSupplied) {
+        await applyTicketTeamColumnChange(trx, context.tenant, context.userId, id, {
+          currentTeamId: currentTicket.assigned_team_id ?? null,
+          nextTeamId,
+        }).catch((error) => { throw mapTicketTeamAssignmentError(error); });
+      }
+      if (teamWasSupplied || teamDropped || placementRelease.assigneeCleared) {
+        Object.assign(ticket, await tenantScopedTable(trx, 'tickets', context.tenant).where({ ticket_id: id }).first());
+        cleanedData.assigned_team_id = ticket.assigned_team_id;
+        cleanedData.assigned_to = ticket.assigned_to;
+        if (propagationData.assigned_to !== undefined || ticket.assigned_to !== currentTicket.assigned_to) {
+          propagationData.assigned_to = ticket.assigned_to;
+        }
+      }
+
+      if (finalizeResourceReassignment) {
+        await finalizeResourceReassignment(ticket.assigned_to);
+        // Settle placement after explicit team resolution and resource finalization.
+        await releaseSeatTicketOnMove(trx, context.tenant, id, currentTicket, ticket);
+      }
+
+      // Evaluate close rules against the final assignment after team resolution and
+      // resource changes. A refusal rolls back this transaction before publication.
+      if (statusChanged) {
+        if (nextStatus?.is_closed && !previousStatus?.is_closed) {
+          try {
+            await enforceTicketCloseRules(trx, context.tenant, {
+              ticket: {
+                ticket_id: id,
+                board_id: ticket.board_id ?? null,
+                category_id: ticket.category_id ?? null,
+                subcategory_id: ticket.subcategory_id ?? null,
+                priority_id: ticket.priority_id ?? null,
+                assigned_to: ticket.assigned_to ?? null,
+              },
+              override: overrideCloseRules
+                ? {
+                    requested: true,
+                    reason: overrideCloseRulesReason,
+                    user: { user_id: context.userId, user_type: 'internal', tenant: context.tenant },
+                  }
+                : undefined,
+              actor: { actorType: TICKET_ACTIVITY_ACTOR.USER, userId: context.userId, viaPrincipalUserId: context.viaPrincipalUserId ?? null },
+              source: TICKET_ACTIVITY_SOURCE.API,
+            });
+          } catch (error) {
+            if (error instanceof TicketCloseValidationError) {
+              throw new ValidationError(
+                'Ticket close rules not satisfied',
+                error.failures.map((f) => ({
+                  path: ['status_id'],
+                  rule: f.rule,
+                  message: f.message,
+                  ...(f.meta ?? {}),
+                }))
+              );
+            }
+            throw error;
+          }
+        }
       }
 
       if (clearsResponseStateOnClose) {
@@ -2557,8 +2758,8 @@ export class TicketService extends BaseService<ITicket> {
           previousMasterStatusId: currentTicket.status_id,
         },
         id,
-        cleanedData as Record<string, unknown>,
-        { propagateToChildren }
+        propagationData as Record<string, unknown>,
+        { propagateToChildren, suppressContactNotifications, suppressInternalNotifications }
       );
 
       // A sync_updates child can no longer be reopened through this REST path:
@@ -2575,6 +2776,7 @@ export class TicketService extends BaseService<ITicket> {
             ticketId: ticket.ticket_id,
             closedByUserId: (ticket.closed_by as string | null | undefined) ?? context.userId,
             closedAt: (closedAt ?? new Date()).toISOString(),
+            changes: { status_id: { old: currentTicket.status_id, new: ticket.status_id } },
             suppressContactNotifications,
             suppressInternalNotifications,
           }));
@@ -2584,11 +2786,21 @@ export class TicketService extends BaseService<ITicket> {
       // Transition events (TICKET_STATUS_CHANGED etc.), published after commit.
       await publishTicketTransitionsAfterCommit(trx, {
         tenant: context.tenant,
+        // Only a request that applies a team announces the assignment, so an
+        // ordinary reassignment publishes what it always published. TICKET_UPDATED
+        // below is still the one message the client and the staff receive.
+        ...(nextTeamId
+          ? {
+            publishAssignment: true,
+            assignmentPayloadExtras: { suppressContactNotifications: true, suppressInternalNotifications: true },
+          }
+          : {}),
         before: {
           ticketId: id,
           statusId: currentTicket.status_id,
           priorityId: currentTicket.priority_id ?? null,
           assignedTo: currentTicket.assigned_to ?? null,
+          assignedTeamId: currentTicket.assigned_team_id ?? null,
           boardId: currentTicket.board_id,
           escalated: currentTicket.escalated,
         },
@@ -2597,6 +2809,7 @@ export class TicketService extends BaseService<ITicket> {
           statusId: ticket.status_id,
           priorityId: ticket.priority_id ?? null,
           assignedTo: ticket.assigned_to ?? null,
+          assignedTeamId: ticket.assigned_team_id ?? null,
           boardId: ticket.board_id,
           escalated: ticket.escalated,
         },
@@ -2611,10 +2824,12 @@ export class TicketService extends BaseService<ITicket> {
         'status_id',
         'priority_id',
         'assigned_to',
+        'assigned_team_id',
         'board_id',
         'category_id',
         'subcategory_id',
         'due_date',
+        'contact_group_id',
       ];
       for (const field of trackedChangeFields) {
         const nextValue = (cleanedData as Record<string, unknown>)[field as string];
@@ -2629,13 +2844,20 @@ export class TicketService extends BaseService<ITicket> {
 
       // A date-only correction is historical bookkeeping, not a live ticket update.
       if (enteredAt === undefined || Object.keys(cleanedData).some((field) => field !== 'entered_at')) {
-        await this.safePublishEvent('TICKET_UPDATED', context, buildTicketUpdatedPayload({
+        const updatedPayload = buildTicketUpdatedPayload({
           ticketId: ticket.ticket_id,
           updatedByUserId: context.userId,
           changes: structuredChanges,
           suppressContactNotifications,
           suppressInternalNotifications,
-        }));
+          contactGroupOnly: isContactGroupOnlyChange(
+            diffTicketFields(currentTicket, cleanedData as Record<string, unknown>)
+          ),
+        });
+        // Notification subscribers read routing/resources on another connection.
+        // They must see the committed row before assignment delivery is deduplicated.
+        registerAfterCommit(trx, () => this.safePublishEvent('TICKET_UPDATED', context, updatedPayload),
+          `TICKET_UPDATED ticket=${ticket.ticket_id}`);
       }
 
       // Activity-timeline row for REST API updates. Uses curated diff so
@@ -2678,6 +2900,7 @@ export class TicketService extends BaseService<ITicket> {
         });
       }
 
+      if (isClientUserType(context.user?.user_type)) hideContactGroup(ticket);
       return this.withDescriptionHtml(ticket as ITicket);
     });
   }
@@ -2701,14 +2924,18 @@ export class TicketService extends BaseService<ITicket> {
       resolveTicketNotificationSuppression(data);
 
     const fullTicket = await withTransaction(knex, async (trx) => {
-      // Verify asset exists
-      const asset = await tenantScopedTable(trx, 'assets', context.tenant)
-        .where({ asset_id: data.asset_id })
-        .first();
-
-      if (!asset) {
-        throw new NotFoundError('Asset not found');
+      // A caller-supplied billing profile needs billing authority for a seat technician and must be the client's own.
+      if (data.billing_profile_id) {
+        await assertTicketCreateAllowed(trx, context.tenant, subjectFromServiceContext(context), {
+          client_id: data.client_id,
+          board_id: data.board_id,
+          contact_name_id: data.contact_name_id,
+          billing_profile_id: data.billing_profile_id,
+          entered_by: context.userId,
+        });
       }
+      // The asset must exist, be readable by the caller (otherwise it answers as missing) and belong to the ticket's client.
+      await this.assertAssetLinksAllowed(trx, data.client_id, [data.asset_id], context, () => new NotFoundError('Asset not found'));
 
       // Validate status belongs to the specified board
       const statusBelongsToBoard = await TicketModel.validateStatusBelongsToBoard(
@@ -2753,6 +2980,7 @@ export class TicketService extends BaseService<ITicket> {
           asset_id: data.asset_id,
           client_id: data.client_id,
           contact_name_id: contactNameId,
+          contact_group_id: isClientUserType(context.user?.user_type) ? null : undefined,
           // FR-F2: omitted lets the model inherit the asset's profile.
           billing_profile_id: data.billing_profile_id ?? null
         },
@@ -2761,7 +2989,7 @@ export class TicketService extends BaseService<ITicket> {
         trx,
         ticketCreatedPublishedByCaller('TicketService publishes TICKET_CREATED after the transaction commits'),
         analyticsTracker
-      );
+      ).catch(throwTicketModelCreateApiError);
 
       // Link the asset to the new ticket in asset_associations — the same table
       // the UI and the ticket/asset association endpoints read. (The shared model
@@ -2801,6 +3029,7 @@ export class TicketService extends BaseService<ITicket> {
       suppressInternalNotifications,
     }));
 
+    if (isClientUserType(context.user?.user_type)) hideContactGroup(fullTicket);
     return fullTicket;
   }
 
@@ -2842,9 +3071,15 @@ export class TicketService extends BaseService<ITicket> {
       if (audience) commentsQuery.whereRaw('?', [audience.commentVisible('tc.comment_id')]);
     }
 
-    const comments = await commentsQuery
+    // Before pagination, like every other visibility filter here.
+    commentsQuery.whereRaw('?', [mainStreamCommentSql(knex, 'tc')]);
+
+    const visibleComments = await commentsQuery
       .select(
         'tc.*',
+        // pg's Date parser truncates the precision needed to reorder history;
+        // a distinct alias avoids duplicating `created_at` alongside `tc.*` under Citus.
+        knex.raw(`to_char(?? AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS ??`, ['tc.created_at', 'created_at_iso']),
         knex.raw(`COALESCE(
           NULLIF(TRIM(CONCAT_WS(' ', u.first_name, u.last_name)), ''),
           NULLIF(TRIM(uc.full_name), ''),
@@ -2863,6 +3098,7 @@ export class TicketService extends BaseService<ITicket> {
         if (options?.limit !== undefined) query.limit(options.limit);
       });
 
+    const comments = await resolveVoicemailComments(knex, context.tenant, visibleComments);
     // Batch-fetch avatar URLs for all unique user IDs
     const userIds = [...new Set(comments.map(c => c.user_id).filter(Boolean))] as string[];
     const avatarMap: Record<string, string | null> = {};
@@ -2903,20 +3139,28 @@ export class TicketService extends BaseService<ITicket> {
     const useMarkdown = options?.contentFormat === 'markdown';
 
     // Map database fields to API response format
-    return comments.map(comment => {
+    return comments.map(rawComment => {
+      const { created_at_iso: createdAtIso, ...comment } = rawComment;
+      const createdAt = createdAtIso ?? comment.created_at;
+      // Model-created imports and legacy comments may only have `note`.
+      // Reuse the normal content converter so compact clients retain the body
+      // without receiving serialized editor JSON or requiring a data rewrite.
+      const markdownContent = comment.markdown_content || (comment.note ? convertBlockNoteToMarkdown(comment.note) : null);
       if (useMarkdown) {
         // Compact format: only markdown text and metadata, no heavy BlockNote JSON or HTML
         return {
           comment_id: comment.comment_id,
           ticket_id: comment.ticket_id,
-          markdown_content: comment.markdown_content || null,
+          markdown_content: markdownContent,
           author_type: comment.author_type,
+          actor_display_name: comment.actor_display_name ?? null,
+          actor_organization_name: comment.actor_organization_name ?? null,
           is_internal: comment.is_internal,
           is_resolution: comment.is_resolution,
-          created_at: comment.created_at,
+          created_at: createdAt,
           updated_at: comment.updated_at,
           created_by: comment.user_id ?? null,
-          created_by_name: comment.created_by_name || comment.author_contact_name || inboundSenderLabel(comment.metadata),
+          created_by_name: retainedCommentAuthorLabel(comment) || comment.created_by_name || comment.author_contact_name || inboundSenderLabel(comment.metadata),
           author_contact_id: comment.author_contact_id || comment.contact_id || null,
           author_contact_name: comment.author_contact_name || null,
           // Threading fields (mobile threaded comments) — explicitly enumerated
@@ -2927,24 +3171,25 @@ export class TicketService extends BaseService<ITicket> {
         };
       }
 
-      // Bcc is MSP-only. The raw row is spread below, so a client-visible
-      // caller gets the metadata with the bcc list emptied before anything
-      // reads it — the mask lives here rather than at the route so no future
+      // Bcc and inbound-email provenance (senders, recipients) are MSP-only.
+      // The raw row is spread below, so a client-visible caller gets the
+      // metadata redacted before anything reads it — the mask lives here rather than at the route so no future
       // client-facing caller of this service can leak it.
       const metadata = clientVisibility
-        ? stripCommentBccFromMetadata(comment.metadata)
+        ? redactCommentMetadataForClient(comment.metadata)
         : comment.metadata;
 
       // Full branch: select('tc.*') above means ...comment already carries
       // thread_id / parent_comment_id / deleted_at — no explicit mapping needed.
       return {
         ...comment,
+        created_at: createdAt,
         metadata,
         comment_text: comment.note,
-        markdown_content: comment.markdown_content || null,
+        markdown_content: markdownContent,
         comment_html: renderTicketRichTextHtml(comment.note),
         created_by: comment.user_id ?? null,
-        created_by_name: comment.created_by_name || comment.author_contact_name || inboundSenderLabel(comment.metadata),
+        created_by_name: retainedCommentAuthorLabel(comment) || comment.created_by_name || comment.author_contact_name || inboundSenderLabel(comment.metadata),
         created_by_avatar_url: comment.user_id ? (avatarMap[comment.user_id] ?? null) : null,
         author_contact_id: comment.author_contact_id || comment.contact_id || null,
         author_contact_name: comment.author_contact_name || null,
@@ -2973,7 +3218,9 @@ export class TicketService extends BaseService<ITicket> {
 
     const result = await withTransaction(knex, async (trx) => {
       // Verify ticket exists
-      const ticket = await tenantScopedTable(trx, 'tickets', context.tenant)
+      const ticketQuery = tenantScopedTable(trx, 'tickets', context.tenant);
+      if (data.created_at !== undefined) ticketQuery.select('*', trx.raw('entered_at::text as entered_at'));
+      const ticket = await ticketQuery
         .where({ ticket_id: ticketId })
         .first();
 
@@ -2987,10 +3234,14 @@ export class TicketService extends BaseService<ITicket> {
       // TICKET_COMMENT_ADDED). The schema already rejects it together with
       // scheduled publication and cc/bcc.
       const isHistoricalComment = data.created_at !== undefined;
-      const apiStampIso = isHistoricalComment ? new Date(data.created_at as string).toISOString() : apiNowIso;
-      if (isHistoricalComment && ticket.entered_at && Date.parse(apiStampIso) < new Date(ticket.entered_at).getTime()) {
+      const apiStampIso = isHistoricalComment ? historicalTimestamp(data.created_at as string)! : apiNowIso;
+      // One opinion about historical comment stamps, shared with TicketModel.createComment.
+      const ticketBoundViolation = isHistoricalComment
+        ? historicalCommentViolation(apiStampIso, { ticketEnteredAt: ticket.entered_at })
+        : null;
+      if (ticketBoundViolation) {
         throw new ValidationError('Validation failed', [
-          { path: ['created_at'], message: 'created_at must not be before the ticket entered_at' },
+          { path: [ticketBoundViolation.field], message: ticketBoundViolation.message },
         ]);
       }
       const apiParentCommentId = data.parent_comment_id || null;
@@ -3028,14 +3279,16 @@ export class TicketService extends BaseService<ITicket> {
             'parent.ticket_id',
             'parent.thread_id',
             'parent.deleted_at',
-            'parent.created_at as parent_created_at',
+            isHistoricalComment ? trx.raw('parent.created_at::text as parent_created_at') : 'parent.created_at as parent_created_at',
             'thread.is_internal as thread_is_internal',
-            'thread.collaboration_audience as thread_audience'
+            'thread.collaboration_audience as thread_audience',
+            'thread.conversation_id as thread_conversation_id'
           )
           .where('parent.comment_id', apiParentCommentId)
           .first();
 
-        if (!parent) {
+        // A named conversation's thread is refused as if the parent did not exist.
+        if (!parent || parent.thread_conversation_id) {
           throw new NotFoundError('Parent comment not found');
         }
         if (parent.ticket_id !== ticketId) {
@@ -3044,9 +3297,12 @@ export class TicketService extends BaseService<ITicket> {
         if (parent.deleted_at) {
           throw new ValidationError('Cannot reply to a deleted comment');
         }
-        if (isHistoricalComment && parent.parent_created_at && Date.parse(apiStampIso) < new Date(parent.parent_created_at).getTime()) {
+        const parentBoundViolation = isHistoricalComment
+          ? historicalCommentViolation(apiStampIso, { parentCreatedAt: parent.parent_created_at })
+          : null;
+        if (parentBoundViolation) {
           throw new ValidationError('Validation failed', [
-            { path: ['created_at'], message: 'created_at must not be before the parent comment created_at' },
+            { path: [parentBoundViolation.field], message: parentBoundViolation.message },
           ]);
         }
 
@@ -3195,6 +3451,12 @@ export class TicketService extends BaseService<ITicket> {
           });
       }
 
+      if (isHistoricalComment) {
+        // historical import: no bundle reopen
+      } else if (!comment.is_internal && !scheduledPublication) {
+        await maybeReopenBundleMasterFromChildReply(trx, context.tenant, ticketId, context.userId, notificationSuppression);
+      }
+
       // A scheduled public comment is not a client reply until publication
       // (the scheduled-publish worker applies the state then).
       if (!scheduledPublication && !isHistoricalComment) {
@@ -3205,12 +3467,6 @@ export class TicketService extends BaseService<ITicket> {
           isInternal: Boolean(comment.is_internal),
           userId: context.userId ?? null,
         });
-      }
-
-      if (isHistoricalComment) {
-        // historical import: no bundle reopen
-      } else if (!comment.is_internal && !scheduledPublication) {
-        await maybeReopenBundleMasterFromChildReply(trx, context.tenant, ticketId, context.userId);
       }
 
       // Update ticket updated_at
@@ -3250,11 +3506,14 @@ export class TicketService extends BaseService<ITicket> {
           : {}),
       });
       if (scheduledPublication) {
-        if (apiThreadAudience.collaboration_audience) {
-          // Keep the audience with the durable intent so the scheduled dispatch cannot widen it.
+        // Keep the audience with the durable intent so the scheduled dispatch cannot widen it.
+        const publicationColumns = scheduledCommentPublicationColumns(apiThreadAudience.collaboration_audience
+          ? { ...eventPayload, commentId: comment.comment_id }
+          : undefined);
+        if (publicationColumns.comment_publication_payload) {
           await tenantScopedTable(trx, 'comments', context.tenant)
             .where({ comment_id: comment.comment_id })
-            .update({ comment_publication_payload: JSON.stringify({ ...eventPayload, commentId: comment.comment_id }) });
+            .update(publicationColumns);
         }
         // Never arm the worker before the row is committed; the boot
         // reconciler repairs a post-commit scheduling failure.
@@ -3363,6 +3622,7 @@ export class TicketService extends BaseService<ITicket> {
     return withTransaction(knex, async (trx) => {
       const comment = await tenantScopedTable(trx, 'comments', context.tenant)
         .where({ comment_id: commentId, ticket_id: ticketId })
+        .whereRaw('?', [mainStreamCommentSql(trx, 'comments')])
         .first();
 
       if (!comment) {
@@ -3476,11 +3736,17 @@ export class TicketService extends BaseService<ITicket> {
 
     // Apply search query
     const searchFields = searchData.fields || ['title', 'ticket_number'];
-    guard.search(query, searchFields.map((field) => field === 'client_name'
+    const searchColumns = guard.columns(searchFields.map((field) => field === 'client_name'
       ? { column: 'comp.client_name', field }
       : field === 'contact_name'
         ? { column: 'cont.full_name', field }
-        : { column: `t.${field}`, field }), searchData.query);
+        : { column: `t.${field}`, field }));
+    const searchOrigin = searchFields.includes('ticket_number') && guard.readable('source_ticket_number');
+    if (!searchColumns.length && !searchOrigin) query.whereRaw('1 = 0');
+    else query.where((match) => {
+      for (const column of searchColumns) match.orWhereILike(column, `%${searchData.query}%`);
+      if (searchOrigin) match.orWhereExists(ticketOriginSearch(knex, context.tenant, `%${searchData.query}%`, Boolean(clientVisibility)));
+    });
 
     // Execute query
     const tickets = await query
@@ -3529,6 +3795,7 @@ export class TicketService extends BaseService<ITicket> {
     //   }
     // );
 
+    if (clientVisibility) tickets.forEach(hideContactGroup);
     return tickets as ITicket[];
   }
 
@@ -3633,15 +3900,21 @@ export class TicketService extends BaseService<ITicket> {
   /**
    * Apply ticket-specific filters
    */
-  private applyTicketFilters(query: Knex.QueryBuilder, filters: TicketFilterData, knex: Knex, tenant: string, guard: PredicateGuard): Knex.QueryBuilder {
+  private applyTicketFilters(query: Knex.QueryBuilder, filters: TicketFilterData, knex: Knex, tenant: string, guard: PredicateGuard, publicOnly = false): Knex.QueryBuilder {
     const scopedDb = tenantDb(knex, tenant);
 
-    // external_system + external_id must match the SAME external-link row when
-    // both are supplied; separate EXISTS clauses would let a ticket with
+    // external_system, external_id and external_realm must match the SAME external-link
+    // row when supplied together; separate EXISTS clauses would let a ticket with
     // github/42 and jira/99 match github + 99.
     const externalSystem = filters.external_system;
     const externalId = filters.external_id;
-    if (externalSystem || externalId) {
+    const externalRealm = filters.external_realm;
+    const filtersByLink = Boolean(externalSystem || externalId || externalRealm);
+    // Same rule as the by-external-link lookup (canSearchTicketOrigins): once any link field is
+    // hidden from the caller, links cannot be probed at all.
+    if (filtersByLink && !guard.readable('source_ticket_number')) {
+      query.whereRaw('1 = 0');
+    } else if (filtersByLink) {
       const externalLinkSubquery = scopedDb.subquery('external_entity_links as eel')
         .select('*')
         .whereRaw('eel.tenant = t.tenant')
@@ -3653,9 +3926,12 @@ export class TicketService extends BaseService<ITicket> {
       if (externalId) {
         externalLinkSubquery.andWhere('eel.external_id', externalId);
       }
+      if (externalRealm) {
+        externalLinkSubquery.andWhere('eel.realm', externalRealm);
+      }
       query.whereExists(externalLinkSubquery);
     }
-    const handledExternalFilters = new Set(['external_system', 'external_id']);
+    const handledExternalFilters = new Set(['external_system', 'external_id', 'external_realm']);
 
     Object.entries(filters).forEach(([key, value]) => {
       if (value === undefined || value === null) return;
@@ -3674,14 +3950,23 @@ export class TicketService extends BaseService<ITicket> {
         case 'ticket_number':
           query.whereILike('t.ticket_number', `%${value}%`);
           break;
+        case 'category_id':
+        case 'subcategory_id': {
+          const category = sameCategoryOrStandardCopy('t', key, [value as string], tenant);
+          query.whereRaw(category.sql, category.bindings);
+          break;
+        }
+        case 'contact_group_id':
+          // Not part of what client portal callers may read.
+          if (publicOnly) query.whereRaw('1 = 0');
+          else query.where('t.contact_group_id', value);
+          break;
         case 'board_id':
         case 'client_id':
         case 'location_id':
         case 'contact_name_id':
         case 'status_id':
         case 'status_ids':
-        case 'category_id':
-        case 'subcategory_id':
         case 'entered_by':
         case 'assigned_to':
         case 'priority_id':
@@ -3728,12 +4013,14 @@ export class TicketService extends BaseService<ITicket> {
         case 'search': {
           const searchColumns = guard.columns(this.searchableFields.map((field) => ({ column: `t.${field}`, field })));
           const searchClient = guard.readable('client_name');
-          if (searchColumns.length === 0 && !searchClient) {
+          const searchOrigin = guard.readable('source_ticket_number');
+          if (searchColumns.length === 0 && !searchClient && !searchOrigin) {
             query.whereRaw('1 = 0');
             break;
           }
           query.where((subQuery) => {
             searchColumns.forEach((column) => subQuery.orWhereILike(column, `%${value}%`));
+            if (searchOrigin) subQuery.orWhereExists(ticketOriginSearch(knex, tenant, `%${value}%`, publicOnly));
             if (searchClient) {
               subQuery.orWhereExists(
                 scopedDb.subquery('clients as c')
@@ -3987,6 +4274,10 @@ export class TicketService extends BaseService<ITicket> {
       case 'reopen_unavailable':
         throw new ConflictError(
           'The master cannot be reopened because no open ticket status is configured.',
+        );
+      case 'master_closed_state_mismatch':
+        throw new ConflictError(
+          'The existing bundle master and the ticket chosen as the new master must both be open or both be closed.',
         );
     }
   }

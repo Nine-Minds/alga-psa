@@ -27,6 +27,7 @@ import { computeBalanceDue } from '@alga-psa/billing/lib/balanceDue';
 import { isOfflinePaymentMethod } from '@alga-psa/shared/billingClients/paymentPreferences';
 import { withAuth, type AuthContext } from '@alga-psa/auth';
 import type { IUserWithRoles } from '@alga-psa/types';
+import { getPermittedBillingProfileIds } from './client-portal-actions/clientBillingProfileAccess';
 
 export type ClientPaymentErrorCode =
   | 'contact_missing'
@@ -39,6 +40,9 @@ export type ClientPaymentErrorCode =
   | 'no_amount_due'
   | 'offline_payment_method'
   | 'payment_not_configured'
+  | 'algapay_provisioning_pending'
+  | 'payment_pending'
+  | 'algapay_payment_pending'
   | 'payment_link_creation_failed'
   | 'stripe_permission_denied'
   | 'invalid_session';
@@ -94,8 +98,8 @@ export const getClientPortalInvoicePaymentLink = withAuth(async (
     const tenantId = tenant;
     const { knex } = await createTenantKnex();
 
-    // Get the user's client_id from their contact and verify invoice access
-    const { contact, invoice, totalPaid } = await withTransaction(knex, async (trx: Knex.Transaction) => {
+    // Get the user's client_id from their contact and verify invoice & billing-profile access
+    const { contact, invoice, totalPaid, profilePermitted } = await withTransaction(knex, async (trx: Knex.Transaction) => {
       const scopedDb = tenantDb(trx, tenantId);
 
       const contactResult = await scopedDb.table('contacts')
@@ -111,6 +115,22 @@ export const getClientPortalInvoicePaymentLink = withAuth(async (
         })
         .first();
 
+      let allowed = true;
+      if (contactResult?.client_id && invoiceResult && invoiceResult.client_id === contactResult.client_id) {
+        const permitted = await getPermittedBillingProfileIds(trx, tenantId, user, contactResult.client_id);
+        if (permitted) {
+          let effectiveProfileId: string | null = invoiceResult.billing_profile_id ?? null;
+          if (!effectiveProfileId) {
+            const def = await scopedDb
+              .table('client_billing_profiles')
+              .where({ client_id: contactResult.client_id, is_default: true })
+              .first('billing_profile_id');
+            effectiveProfileId = def?.billing_profile_id ?? null;
+          }
+          allowed = Boolean(effectiveProfileId && permitted.has(effectiveProfileId));
+        }
+      }
+
       // Net recorded payments (reversals are stored as negative rows), the
       // same definition as recordExternalPayment's sumPayments. Tenant-scoped
       // by tenantDb so it stays on the invoice's shard.
@@ -123,6 +143,7 @@ export const getClientPortalInvoicePaymentLink = withAuth(async (
         contact: contactResult,
         invoice: invoiceResult,
         totalPaid: parseInt(String(paymentsResult?.total ?? '0'), 10) || 0,
+        profilePermitted: allowed,
       };
     });
 
@@ -134,13 +155,13 @@ export const getClientPortalInvoicePaymentLink = withAuth(async (
       return actionError('invoice_not_found', 'Invoice not found');
     }
 
-    // Verify the invoice belongs to the user's client
-    if (invoice.client_id !== contact.client_id) {
+    // Verify the invoice belongs to the user's client and permitted billing profiles
+    if (invoice.client_id !== contact.client_id || !profilePermitted) {
       return actionError('access_denied', 'Access denied');
     }
 
     // Check if invoice is a draft or otherwise not finalized
-    if (!invoice.finalized_at || invoice.status === 'draft') {
+    if (!invoice.finalized_at || invoice.status === 'draft' || invoice.invoice_number_source === 'pending_external') {
       return actionError('invoice_unavailable', 'Invoice not available for payment');
     }
 
@@ -197,14 +218,21 @@ export const getClientPortalInvoicePaymentLink = withAuth(async (
         invoiceId,
         tenantId,
       });
+      const message = code === 'payment_not_configured'
+        ? 'Online payment is not available for this invoice.'
+        : stripePermission
+          ? 'Your payment could not be started. Please contact your tenant administrator.'
+          : code === 'algapay_provisioning_pending'
+            ? 'Your payment link is still being prepared. Please try again in a moment.'
+            : (code === 'algapay_payment_pending' || code === 'payment_pending')
+              ? 'A payment is already processing for this invoice.'
+              : 'We could not start the payment. Please try again.';
       return {
         success: false,
         error: {
           code: stripePermission ? 'stripe_permission_denied' : code,
-          message: code === 'payment_not_configured'
-            ? 'Online payment is not available for this invoice.'
-            : stripePermission ? 'Your payment could not be started. Please contact your tenant administrator.' : 'We could not start the payment. Please try again.',
-          retryable: code === 'payment_link_creation_failed' && !stripePermission,
+          message,
+          retryable: !stripePermission && (code === 'payment_link_creation_failed' || code === 'algapay_provisioning_pending'),
           stripePermission,
         },
       };
@@ -269,8 +297,8 @@ export const verifyClientPortalPayment = withAuth(async (
     const tenantId = tenant;
     const { knex } = await createTenantKnex();
 
-    // Get the user's client_id from their contact and verify invoice access
-    const { contact, invoice, recurringSummary } = await withTransaction(knex, async (trx: Knex.Transaction) => {
+    // Get the user's client_id from their contact and verify invoice & billing-profile access
+    const { contact, invoice, recurringSummary, profilePermitted } = await withTransaction(knex, async (trx: Knex.Transaction) => {
       const scopedDb = tenantDb(trx, tenantId);
 
       const contactResult = await scopedDb.table('contacts')
@@ -285,6 +313,22 @@ export const verifyClientPortalPayment = withAuth(async (
           invoice_id: invoiceId,
         })
         .first();
+
+      let allowed = true;
+      if (contactResult?.client_id && invoiceResult && invoiceResult.client_id === contactResult.client_id) {
+        const permitted = await getPermittedBillingProfileIds(trx, tenantId, user, contactResult.client_id);
+        if (permitted) {
+          let effectiveProfileId: string | null = invoiceResult.billing_profile_id ?? null;
+          if (!effectiveProfileId) {
+            const def = await scopedDb
+              .table('client_billing_profiles')
+              .where({ client_id: contactResult.client_id, is_default: true })
+              .first('billing_profile_id');
+            effectiveProfileId = def?.billing_profile_id ?? null;
+          }
+          allowed = Boolean(effectiveProfileId && permitted.has(effectiveProfileId));
+        }
+      }
 
       let recurringSummaryResult: InvoiceRecurringSummary | null = null;
       if (invoiceResult) {
@@ -301,7 +345,12 @@ export const verifyClientPortalPayment = withAuth(async (
           .first() as InvoiceRecurringSummary | null;
       }
 
-      return { contact: contactResult, invoice: invoiceResult, recurringSummary: recurringSummaryResult };
+      return {
+        contact: contactResult,
+        invoice: invoiceResult,
+        recurringSummary: recurringSummaryResult,
+        profilePermitted: allowed,
+      };
     });
 
     if (!contact?.client_id) {
@@ -312,9 +361,13 @@ export const verifyClientPortalPayment = withAuth(async (
       return actionError('invoice_not_found', 'Invoice not found');
     }
 
-    // Verify user has access via their client
-    if (invoice.client_id !== contact.client_id) {
+    // Verify user has access via their client and permitted billing profiles
+    if (invoice.client_id !== contact.client_id || !profilePermitted) {
       return actionError('access_denied', 'Access denied');
+    }
+
+    if (invoice.invoice_number_source === 'pending_external') {
+      return actionError('invoice_not_found', 'Invoice not found');
     }
 
     // Check if invoice is already marked as paid

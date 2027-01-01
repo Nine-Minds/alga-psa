@@ -3,7 +3,16 @@ import { randomUUID } from 'node:crypto';
 import type { NextFunction, Request, Response, Router } from 'express';
 import { route } from '@alga-psa/emulator-host';
 import type { HostEnv } from '@alga-psa/emulator-host';
-import { GraphApiError, OAuthError, publicEvent, publicOnlineMeeting, publicSubscription, publicTeam } from './core';
+import {
+  GraphApiError,
+  OAuthError,
+  publicEvent,
+  publicOnlineMeeting,
+  publicSubscription,
+  publicTeam,
+  UNATTRIBUTED_TRANSCRIPT_TYPE,
+  unattributedTranscript,
+} from './core';
 import type { MsGraphCore } from './core';
 import { BOT_FRAMEWORK_ISSUER, botFrameworkJwks } from './botFramework';
 import { entraJwks } from './entraOidc';
@@ -479,6 +488,12 @@ export function wire(router: Router, core: MsGraphCore, env: HostEnv): void {
   // Both shapes serve the same item: the adapter reads a series master through
   // /me/events/{seriesMasterId}, and its own calendar events through
   // /me/calendar/events/{id}. Either way the master carries its recurrence.
+  graph.get(['/me/calendar/events/:eventId/instances', '/me/events/:eventId/instances'], (req, res) => {
+    const master = ownedEvent(String(req.params.eventId));
+    const instances = core.listCalendarInstances(master, Date.parse(String(req.query.startDateTime)), Date.parse(String(req.query.endDateTime)));
+    const select = parseSelect(req.query.$select);
+    res.json({ value: instances.map(event => applySelect(publicEvent(event) as Record<string, unknown>, select)) });
+  });
   graph.get('/me/calendar/events/:eventId', (req, res) => res.json(publicEvent(ownedEvent(String(req.params.eventId)))));
   graph.get('/me/events/:eventId', (req, res) => res.json(publicEvent(ownedEvent(String(req.params.eventId)))));
   graph.patch('/me/calendar/events/:eventId', route(async (req, res) => {
@@ -564,10 +579,62 @@ export function wire(router: Router, core: MsGraphCore, env: HostEnv): void {
     res.status(204).end();
   });
 
+  // Tenant-wide transcript settings answer the way Microsoft does: 403 with the
+  // reason in innerError.code. Meetings and ad hoc calls share them.
+  const refuseTranscript = (req: Request, res: Response, code: string, message: string): never => {
+    const requestId = String(res.get('request-id'));
+    throw new GraphApiError(403, {
+      error: {
+        code: 'Forbidden',
+        message,
+        innerError: {
+          code,
+          message,
+          date: core.env.clock.now().toISOString().slice(0, 19),
+          'request-id': requestId,
+          'client-request-id': req.get('client-request-id') ?? requestId,
+        },
+      },
+    });
+  };
+
+  const requireArtifactAccess = (kind: 'recording' | 'transcript', req: Request, res: Response) => {
+    if (kind === 'transcript' && !core.teamsMeetingConfiguration.enableGraphTranscriptAccess) {
+      refuseTranscript(req, res, 'GraphAccessToTranscriptsDisabled', 'Graph API access to transcripts is disabled for this tenant.');
+    }
+  };
+
+  const sendArtifactContent = (
+    req: Request,
+    res: Response,
+    artifact: { kind: 'recording' | 'transcript'; content: string; contentType: string },
+  ) => {
+    if (artifact.kind === 'transcript') {
+      // Only the Accept header selects this format. That $format answers 400 is an assumption.
+      if (String(req.query.$format ?? '').replace(' ', '+') === UNATTRIBUTED_TRANSCRIPT_TYPE) {
+        throw new GraphApiError(400, { error: { code: 'BadRequest', message: 'Invalid format specified.' } });
+      }
+      if (req.get('accept')?.includes(UNATTRIBUTED_TRANSCRIPT_TYPE)) {
+        res.type(UNATTRIBUTED_TRANSCRIPT_TYPE).send(unattributedTranscript(artifact.content));
+        return;
+      }
+      if (!core.teamsMeetingConfiguration.enableAttributedTranscripts) {
+        refuseTranscript(
+          req,
+          res,
+          'SpeakerAttributionNotAllowed',
+          `Speaker-attributed transcript content is disabled for this tenant. Retry with Accept '${UNATTRIBUTED_TRANSCRIPT_TYPE}'.`,
+        );
+      }
+    }
+    res.type(artifact.contentType).send(artifact.content);
+  };
+
   for (const kind of ['recording', 'transcript'] as const) {
     const segment = kind === 'recording' ? 'recordings' : 'transcripts';
 
     graph.get(`/users/:userId/onlineMeetings/:meetingId/${segment}`, (req, res) => {
+      requireArtifactAccess(kind, req, res);
       res.json({
         value: core.listMeetingArtifacts(kind, String(req.params.meetingId)).map((artifact) => ({
           id: artifact.id,
@@ -577,8 +644,9 @@ export function wire(router: Router, core: MsGraphCore, env: HostEnv): void {
     });
 
     graph.get(`/users/:userId/onlineMeetings/:meetingId/${segment}/:artifactId/content`, (req, res) => {
+      requireArtifactAccess(kind, req, res);
       const artifact = core.getMeetingArtifact(kind, String(req.params.meetingId), String(req.params.artifactId));
-      res.type(artifact.contentType).send(artifact.content);
+      sendArtifactContent(req, res, artifact);
     });
   }
 
@@ -592,13 +660,15 @@ export function wire(router: Router, core: MsGraphCore, env: HostEnv): void {
     const segment = kind === 'recording' ? 'recordings' : 'transcripts';
 
     graph.get(`/users/:userId/adhocCalls/:callId/${segment}/:artifactId`, (req, res) => {
+      requireArtifactAccess(kind, req, res);
       const artifact = core.getCallArtifact(kind, String(req.params.callId), String(req.params.artifactId));
       res.json({ id: artifact.id, callId: artifact.callId, createdDateTime: artifact.createdDateTime });
     });
 
     graph.get(`/users/:userId/adhocCalls/:callId/${segment}/:artifactId/content`, (req, res) => {
+      requireArtifactAccess(kind, req, res);
       const artifact = core.getCallArtifact(kind, String(req.params.callId), String(req.params.artifactId));
-      res.type(artifact.contentType).send(artifact.content);
+      sendArtifactContent(req, res, artifact);
     });
   }
 
@@ -612,6 +682,7 @@ export function wire(router: Router, core: MsGraphCore, env: HostEnv): void {
       throw new GraphApiError(400, { error: { code: 'BadRequest', message: `Resource not found for the segment '${fn}'.` } });
     }
     const kind = match[1] === 'getAllRecordings' ? ('recording' as const) : ('transcript' as const);
+    requireArtifactAccess(kind, req, res);
     const args: Record<string, string> = {};
     for (const pair of match[2].split(',')) {
       const eq = pair.indexOf('=');

@@ -29,6 +29,7 @@ vi.mock('@alga-psa/ui/lib/i18n/client', async () => {
   const { formatCalendarDateValue, formatDateValue } = await import('@alga-psa/ui/lib/i18n/formatDateValue');
   const { countryDateFormat } = await import('@alga-psa/core/i18n/countryDateFormat');
   return {
+    useOptionalI18n: () => undefined,
     // UI primitives such as Input also use this shared translation mock and may
     // call t(key) without interpolation or a defaultValue.
     useTranslation: () => ({ t: (key: string, options?: { defaultValue?: string }) => options?.defaultValue ?? key }),

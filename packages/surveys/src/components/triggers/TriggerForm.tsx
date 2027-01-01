@@ -1,9 +1,10 @@
 'use client';
 
-import { useEffect, useId, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { useToast } from '@alga-psa/ui';
 import { Button } from '@alga-psa/ui/components/Button';
+import { DialogFooter } from '@alga-psa/ui/components/Dialog';
 import { Switch } from '@alga-psa/ui/components/Switch';
 import CustomSelect, { SelectOption } from '@alga-psa/ui/components/CustomSelect';
 import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
@@ -29,6 +30,9 @@ import {
 } from '@alga-psa/ui/lib/errorHandling';
 
 import type { SurveyTriggerConditions } from '@alga-psa/surveys/actions/surveyActions';
+// The shared copy, not `@alga-psa/tickets/lib/boardDefaultPriority`: surveys is a feature package
+// and may not import another feature package (custom-rules/no-feature-to-feature-imports).
+import { filterPrioritiesForBoard } from '@alga-psa/shared/lib/tickets/boardPriorityOptions';
 
 type TriggerType = 'ticket_closed' | 'project_completed';
 
@@ -71,7 +75,7 @@ const SelectionChips = ({ items, getLabel, onRemove, removeLabel, emptyLabel }: 
   }
 
   return (
-    <div className="flex flex-wrap gap-2">
+    <div className="flex flex-wrap gap-toolbar">
       {items.map((id) => {
         const label = getLabel(id);
         return (
@@ -154,6 +158,8 @@ export function TriggerForm({ templates, trigger, onSuccess, onDeleteSuccess, on
   const [prioritySelectValue, setPrioritySelectValue] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
+  /** The board selection the status list was last scoped to (see below). */
+  const previousBoardScopeRef = useRef<string | null>(null);
 
   useEffect(() => {
     setFormState({
@@ -161,11 +167,16 @@ export function TriggerForm({ templates, trigger, onSuccess, onDeleteSuccess, on
       triggerType: trigger?.triggerType ?? 'ticket_closed',
       enabled: trigger?.enabled ?? true,
     });
-    setSelectedBoardIds((trigger?.triggerType === 'ticket_closed' && 'board_id' in trigger.triggerConditions ? trigger.triggerConditions.board_id : undefined) ?? []);
+    const seededBoardIds =
+      (trigger?.triggerType === 'ticket_closed' && 'board_id' in trigger.triggerConditions
+        ? trigger.triggerConditions.board_id
+        : undefined) ?? [];
+    setSelectedBoardIds(seededBoardIds);
     setSelectedStatusIds(trigger?.triggerConditions.status_id ?? []);
     setSelectedPriorityIds((trigger?.triggerType === 'ticket_closed' && 'priority' in trigger.triggerConditions ? trigger.triggerConditions.priority : undefined) ?? []);
-    const boardId = trigger?.triggerType === 'ticket_closed' && 'board_id' in trigger.triggerConditions ? trigger.triggerConditions.board_id?.[0] : undefined;
-    setBoardPickerValue(boardId ?? null);
+    setBoardPickerValue(seededBoardIds[0] ?? null);
+    // Seeding is not an edit: the saved statuses survive it.
+    previousBoardScopeRef.current = [...seededBoardIds].sort().join(',');
   }, [trigger, templateOptions]);
 
   useEffect(() => {
@@ -240,16 +251,67 @@ export function TriggerForm({ templates, trigger, onSuccess, onDeleteSuccess, on
     return map;
   }, [priorities]);
 
-  const statusOptions = useMemo<SelectOption[]>(() => {
-    const source =
-      formState.triggerType === 'project_completed' ? projectStatuses : ticketStatuses;
-    return source
-      .filter((status): status is IStatus & { status_id: string } => Boolean(status.status_id))
-      .map((status) => ({
-        value: status.status_id,
-        label: status.name,
-      }));
-  }, [formState.triggerType, projectStatuses, ticketStatuses]);
+  /**
+   * The statuses this trigger can actually fire on.
+   *
+   * A ticket status belongs to a board, so naming a board narrows the list to
+   * that board's statuses — offering "Closed" from a board the trigger ignores
+   * only invites a condition that can never match. A status with no board of
+   * its own applies anywhere, so it stays listed. With several boards in play
+   * the names collide ("Closed" on each), so each option says which board it
+   * came from; naming no board at all leaves every status listed, and the same
+   * attribution applies for the same reason.
+   */
+  const statusChoices = useMemo<{ options: SelectOption[]; attributeBoards: boolean }>(() => {
+    if (formState.triggerType === 'project_completed') {
+      return {
+        options: projectStatuses
+          .filter((status): status is IStatus & { status_id: string } => Boolean(status.status_id))
+          .map((status) => ({ value: status.status_id, label: status.name })),
+        attributeBoards: false,
+      };
+    }
+
+    const boardScope = new Set(selectedBoardIds);
+    const scoped = ticketStatuses.filter(
+      (status): status is IStatus & { status_id: string } =>
+        Boolean(status.status_id) &&
+        (boardScope.size === 0 || !status.board_id || boardScope.has(status.board_id))
+    );
+    const boardsInScope = new Set(
+      scoped.map((status) => status.board_id).filter((boardId): boardId is string => Boolean(boardId))
+    );
+    const attributeBoards = boardsInScope.size > 1;
+
+    return {
+      options: scoped.map((status) => {
+        const boardName = status.board_id ? boardMap.get(status.board_id)?.board_name : undefined;
+        return {
+          value: status.status_id,
+          label: status.name,
+          ...(attributeBoards && boardName ? { dropdownHint: boardName } : {}),
+        };
+      }),
+      attributeBoards,
+    };
+  }, [boardMap, formState.triggerType, projectStatuses, selectedBoardIds, ticketStatuses]);
+
+  const statusOptions = statusChoices.options;
+
+  // Removing a board takes its statuses with it — but only when the author
+  // changes the boards here. On mount, and when the form is re-seeded from a
+  // saved trigger, whatever was stored stands: a condition is not dropped just
+  // because someone opened the dialog.
+  const boardScopeKey = useMemo(() => [...selectedBoardIds].sort().join(','), [selectedBoardIds]);
+  useEffect(() => {
+    const previous = previousBoardScopeRef.current;
+    previousBoardScopeRef.current = boardScopeKey;
+    if (previous === null || previous === boardScopeKey || boardScopeKey === '') {
+      return;
+    }
+    const offered = new Set(statusOptions.map((option) => option.value));
+    setSelectedStatusIds((prev) => prev.filter((statusId) => offered.has(statusId)));
+  }, [boardScopeKey, statusOptions]);
 
   interface PriorityOption {
     value: string;
@@ -299,12 +361,10 @@ export function TriggerForm({ templates, trigger, onSuccess, onDeleteSuccess, on
     if (formState.triggerType !== 'ticket_closed') {
       return [];
     }
-    if (selectedPriorityType === 'itil') {
-      return priorityOptions.filter((option) => option.is_from_itil_standard);
+    if (selectedPriorityType === 'itil' || selectedPriorityType === 'custom') {
+      return filterPrioritiesForBoard(priorityOptions, selectedPriorityType);
     }
-    if (selectedPriorityType === 'custom') {
-      return priorityOptions.filter((option) => !option.is_from_itil_standard);
-    }
+    // No board chosen, or boards of both kinds: every priority stays listed.
     return priorityOptions;
   }, [formState.triggerType, priorityOptions, selectedPriorityType]);
 
@@ -322,6 +382,9 @@ export function TriggerForm({ templates, trigger, onSuccess, onDeleteSuccess, on
   });
   const mixedPriorityNotice = t('settings.triggerForm.prioritiesMixed', {
     defaultValue: 'Selected boards use different priority types. Showing all priorities.',
+  });
+  const scopedStatusNotice = t('settings.triggerForm.statusesScoped', {
+    defaultValue: 'Only statuses from the selected boards are listed.',
   });
 
   const referenceErrorMessage = referenceDataError
@@ -499,12 +562,24 @@ export function TriggerForm({ templates, trigger, onSuccess, onDeleteSuccess, on
   };
 
   const getBoardLabel = (boardId: string) => boardMap.get(boardId)?.board_name ?? boardId;
-  const getStatusLabel = (statusId: string) => statusMap.get(statusId)?.name ?? statusId;
+  const getStatusLabel = (statusId: string) => {
+    const status = statusMap.get(statusId);
+    if (!status) {
+      return statusId;
+    }
+    // A chip carries the board for the same reason the dropdown does: several
+    // boards each have a "Closed", and the chips are the saved condition.
+    const boardName =
+      statusChoices.attributeBoards && status.board_id
+        ? boardMap.get(status.board_id)?.board_name
+        : undefined;
+    return boardName ? `${status.name} · ${boardName}` : status.name;
+  };
   const getPriorityLabel = (priorityId: string) => priorityMap.get(priorityId)?.priority_name ?? priorityId;
 
   if (isReferenceLoading && !referenceData) {
     return (
-      <div className="flex justify-center py-12">
+      <div className="flex justify-center py-empty">
         <LoadingIndicator layout="stacked" text={loadingText} />
       </div>
     );
@@ -514,11 +589,11 @@ export function TriggerForm({ templates, trigger, onSuccess, onDeleteSuccess, on
     isSubmitting || templateMissing || !formState.templateId || (!referenceData && !referenceDataError);
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-6">
+    <form onSubmit={handleSubmit} className="space-y-field">
       {referenceErrorMessage && (
         <Alert variant="destructive">
           <AlertDescription>{referenceErrorMessage}</AlertDescription>
-          <div className="mt-3 flex justify-end">
+          <div className="mt-block flex justify-end">
             <Button
               id="reload-reference-data"
               type="button"
@@ -538,7 +613,7 @@ export function TriggerForm({ templates, trigger, onSuccess, onDeleteSuccess, on
         </Alert>
       )}
 
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-field md:grid-cols-2">
         <CustomSelect
           id={`${formInstanceId}-template`}
           options={templateOptions}
@@ -572,9 +647,9 @@ export function TriggerForm({ templates, trigger, onSuccess, onDeleteSuccess, on
         />
       </div>
 
-      <div className="space-y-6">
+      <div className="space-y-field">
         {formState.triggerType === 'ticket_closed' && (
-          <div className="space-y-2">
+          <div className="space-y-label">
             <label className="text-sm font-medium text-gray-700" htmlFor={`${formInstanceId}-board-picker`}>
               {t('settings.triggerForm.labels.boardIds', { defaultValue: 'Boards' })}
             </label>
@@ -600,7 +675,7 @@ export function TriggerForm({ templates, trigger, onSuccess, onDeleteSuccess, on
           </div>
         )}
 
-        <div className="space-y-2">
+        <div className="space-y-label">
           <label className="text-sm font-medium text-gray-700" htmlFor={`${formInstanceId}-status`}>
             {t('settings.triggerForm.labels.statusIds', { defaultValue: 'Statuses' })}
           </label>
@@ -621,11 +696,16 @@ export function TriggerForm({ templates, trigger, onSuccess, onDeleteSuccess, on
             removeLabel={removeLabel}
             emptyLabel={anyLabel}
           />
+          {formState.triggerType === 'ticket_closed' && selectedBoardIds.length > 0 && (
+            <p id={`${formInstanceId}-status-scope`} className="text-xs text-[rgb(var(--color-text-500))]">
+              {scopedStatusNotice}
+            </p>
+          )}
           <p className="text-xs text-gray-500">{fieldHelpText}</p>
         </div>
 
         {formState.triggerType === 'ticket_closed' && (
-          <div className="space-y-2">
+          <div className="space-y-label">
             <label className="text-sm font-medium text-gray-700" htmlFor={`${formInstanceId}-priority`}>
               {t('settings.triggerForm.labels.priorities', { defaultValue: 'Priorities' })}
             </label>
@@ -654,52 +734,49 @@ export function TriggerForm({ templates, trigger, onSuccess, onDeleteSuccess, on
         )}
       </div>
 
-      <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-        <Switch
-          id={`${formInstanceId}-enabled`}
-          checked={formState.enabled}
-          onCheckedChange={(checked) => handleChange('enabled', Boolean(checked))}
-          label={t('settings.triggerForm.labels.enabled', {
-            defaultValue: 'Trigger enabled',
-          })}
-        />
+      <Switch
+        id={`${formInstanceId}-enabled`}
+        checked={formState.enabled}
+        onCheckedChange={(checked) => handleChange('enabled', Boolean(checked))}
+        label={t('settings.triggerForm.labels.enabled', {
+          defaultValue: 'Trigger enabled',
+        })}
+      />
 
-        <div className="flex flex-col gap-2 md:flex-row md:items-center">
-          {trigger && (
-            <Button
-              id={`${formInstanceId}-delete`}
-              type="button"
-              variant="accent"
-              onClick={handleDelete}
-              disabled={isDeleting || isSubmitting}
-            >
-              {t('settings.triggerForm.actions.delete', { defaultValue: 'Delete trigger' })}
-            </Button>
-          )}
-          <div className="flex items-center gap-2">
-            <Button
-              id={`${formInstanceId}-cancel`}
-              type="button"
-              variant="outline"
-              onClick={onCancel}
-              disabled={isSubmitting}
-            >
-              {tCommon('actions.cancel', { defaultValue: 'Cancel' })}
-            </Button>
-            <Button
-              id={`${formInstanceId}-submit`}
-              type="submit"
-              disabled={isSubmitDisabled}
-            >
-              {isSubmitting
-                ? tCommon('actions.saving', { defaultValue: 'Saving...' })
-                : trigger
-                ? t('settings.triggerForm.actions.save', { defaultValue: 'Save changes' })
-                : t('settings.triggerForm.actions.create', { defaultValue: 'Create trigger' })}
-            </Button>
-          </div>
-        </div>
-      </div>
+      <DialogFooter>
+        {trigger && (
+          <Button
+            id={`${formInstanceId}-delete`}
+            type="button"
+            variant="accent"
+            onClick={handleDelete}
+            className="mr-auto"
+            disabled={isDeleting || isSubmitting}
+          >
+            {t('settings.triggerForm.actions.delete', { defaultValue: 'Delete trigger' })}
+          </Button>
+        )}
+        <Button
+          id={`${formInstanceId}-cancel`}
+          type="button"
+          variant="outline"
+          onClick={onCancel}
+          disabled={isSubmitting}
+        >
+          {tCommon('actions.cancel', { defaultValue: 'Cancel' })}
+        </Button>
+        <Button
+          id={`${formInstanceId}-submit`}
+          type="submit"
+          disabled={isSubmitDisabled}
+        >
+          {isSubmitting
+            ? tCommon('actions.saving')
+            : trigger
+            ? t('common:actions.saveChanges')
+            : t('settings.triggerForm.actions.create', { defaultValue: 'Create trigger' })}
+        </Button>
+      </DialogFooter>
     </form>
   );
 }

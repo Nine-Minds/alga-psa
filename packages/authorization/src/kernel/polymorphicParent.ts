@@ -34,6 +34,8 @@ export interface PolymorphicChild {
 export interface ParentRefs {
   tenantRef: string;
   keyRef: string;
+  /** The tenant being read, as a constant: pins the child and the records it points at (see `PolymorphicRowColumns.tenant`). */
+  tenant?: string;
 }
 
 export function parentVisibleViaChildClients(
@@ -43,7 +45,7 @@ export function parentVisibleViaChildClients(
 ): (builder: Knex.QueryBuilder, clientIds: string[]) => void {
   const alias = child.alias ?? `${child.table}_scope`;
   // Throws now, at construction, when `table` is not declared resolver-owned.
-  const narrowChild = polymorphicClientsHook(child.table, alias, registry);
+  const narrowChild = polymorphicClientsHook(child.table, alias, registry, parent.tenant);
 
   return (builder, clientIds) => {
     if (clientIds.length === 0) {
@@ -55,6 +57,7 @@ export function parentVisibleViaChildClients(
         .from(`${child.table} as ${alias}`)
         .whereRaw('?? = ??', [`${alias}.tenant`, parent.tenantRef])
         .whereRaw('?? = ??', [`${alias}.${child.parentKeyColumn}`, parent.keyRef]);
+      if (parent.tenant) this.where(`${alias}.tenant`, parent.tenant);
       narrowChild(this, clientIds);
     });
   };

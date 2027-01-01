@@ -60,6 +60,11 @@ test('Citus CLI independently requires both complete suites and replaces stale g
   const missingSeatTrial = run();
   assert.equal(missingSeatTrial.status, 'failed');
   assert.ok(missingSeatTrial.failures.includes(`citus-runtime: Uncollected candidate: ${seatTrialMigration}`));
+  const grantsSuite = 'server/src/test/integration/emailOAuthGrants.citus.integration.test.ts';
+  seed('citus-runtime', citusRuntimeFiles.filter(file => file !== grantsSuite));
+  const missingGrantsSuite = run();
+  assert.equal(missingGrantsSuite.status, 'failed');
+  assert.ok(missingGrantsSuite.failures.includes(`citus-runtime: Uncollected candidate: ${grantsSuite}`));
   seed('citus-runtime');
   for (const CITUS_JOB_RESULT of ['failure', 'cancelled', 'skipped', '']) assert.equal(run({ CITUS_JOB_RESULT }).status, 'failed');
   for (const lane of Object.keys(files)) {

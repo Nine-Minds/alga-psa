@@ -160,6 +160,7 @@ describe('multi-service billed-fee disambiguation (Defect 2)', () => {
       creditTracking: [],
       creditInvoices: new Map(),
       bucketPeriods: [base, { ...base, usageId: 'u-b', serviceId: 'svc-b' }],
+      hourBlocks: [],
       billedFees: [
         {
           contractLineId: 'line-1',

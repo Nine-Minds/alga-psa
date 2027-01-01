@@ -110,6 +110,9 @@ export interface AiAutoTopupSettings {
  */
 export type AiGatewayUnavailable = { status: 'unavailable'; reason: 'not_configured' };
 export type AiGatewayResult<T> = { status: 'ok'; data: T } | AiGatewayUnavailable;
+/** A checkout refused because the workspace's Stripe customer could not be verified. */
+export type AiCheckoutRefused = { status: 'refused'; errorCode: 'billing_customer_unverified' };
+export type AiCheckoutResult = AiGatewayResult<{ checkoutUrl: string }> | AiCheckoutRefused;
 
 /**
  * Server-action surface consumed by the AI Usage UI.
@@ -121,7 +124,7 @@ export interface AiUsageActions {
   getAiUsageHistory(query: AiUsageQuery): Promise<AiGatewayResult<AiUsagePage>>;
   setAiAutoTopup(settings: AiAutoTopupSettings): Promise<AiGatewayResult<AiAccountSummary>>;
   /** Returns a Stripe Checkout URL for the AI add-on subscription. */
-  startAiAddonCheckout(): Promise<AiGatewayResult<{ checkoutUrl: string }>>;
+  startAiAddonCheckout(): Promise<AiCheckoutResult>;
   /** Returns a Stripe Checkout URL for a one-time top-up pack. */
-  startAiTopupCheckout(packPriceId: string): Promise<AiGatewayResult<{ checkoutUrl: string }>>;
+  startAiTopupCheckout(packPriceId: string): Promise<AiCheckoutResult>;
 }

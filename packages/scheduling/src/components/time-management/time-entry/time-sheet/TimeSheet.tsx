@@ -77,6 +77,7 @@ interface TimeSheetProps {
 }
 
 import { Temporal } from '@js-temporal/polyfill';
+import { RecordPage } from '@alga-psa/ui/components/RecordPage';
 
 function toDateOnlyString(dateValue: unknown): string {
     if (typeof dateValue === 'string') {
@@ -851,12 +852,7 @@ export function TimeSheet({
 
     const handleAddComment = async (comment: string) => {
         try {
-            const addedComment = await addCommentToTimeSheet(
-                timeSheet.id,
-                timeSheet.user_id,
-                comment,
-                false
-            );
+            const addedComment = await addCommentToTimeSheet(timeSheet.id, comment);
             if (isActionMessageError(addedComment) || isActionPermissionError(addedComment)) {
                 toast.error(getErrorMessage(addedComment));
                 return;
@@ -907,9 +903,15 @@ export function TimeSheet({
         }
     }, [closeDrawer, refreshTimeSheetData]);
 
-    const handleDeleteWorkItem = useCallback(async (workItemId: string) => {
+    const handleDeleteWorkItem = useCallback(async (workItemId: string, workItemType?: string) => {
         try {
-            const result = await deleteWorkItem(workItemId);
+            const selectedWorkItemType = workItemType ?? Object.values(workItemsByType)
+                .flat()
+                .find((workItem) => workItem.work_item_id === workItemId)?.type;
+            if (!selectedWorkItemType) {
+                throw new Error(`Could not determine the type for work item ${workItemId}`);
+            }
+            const result = await deleteWorkItem(workItemId, timeSheet.id, selectedWorkItemType);
             if (isActionMessageError(result) || isActionPermissionError(result)) {
                 toast.error(getErrorMessage(result));
                 return;
@@ -937,7 +939,7 @@ export function TimeSheet({
         } catch (error) {
             handleError(error, t('messages.deleteWorkItemFailed', { defaultValue: 'Failed to delete work item' }));
         }
-    }, [refreshTimeSheetData]);
+    }, [refreshTimeSheetData, timeSheet.id, workItemsByType]);
 
     const handleWorkItemClick = useCallback((workItem: IExtendedWorkItem) => {
         openDrawer(
@@ -996,12 +998,13 @@ export function TimeSheet({
     } as const;
 
     return (
-        <ReflectionContainer id="timesheet-main" label={t('timeSheet.reflectionLabel', { defaultValue: 'Time Sheet Management' })}>
-            <div className="h-full overflow-y-auto" {...timeSheetAutomationProps}>
+        <ReflectionContainer id="timesheet-main" label={t('timeSheet.reflectionLabel', { defaultValue: 'Time sheet management' })}>
+            <RecordPage>
+            <div {...timeSheetAutomationProps}>
                 {delegatedEditingBlocked && (
-                    <Alert variant="warning" className="mb-4">
+                    <Alert variant="warning" className="mb-block">
                         <AlertDescription>
-                            {t('timeSheet.delegationDisabledPrefix', { defaultValue: 'Delegated time entry is currently disabled. Enable the' })} <span className="font-mono">delegated-time-entry</span> {t('timeSheet.delegationDisabledSuffix', { defaultValue: "feature flag to edit other users' time sheets." })}
+                            {t('timeSheet.delegationDisabledPrefix', { defaultValue: 'Delegated time entry is currently disabled. Enable the' })} <span className="font-identifier">delegated-time-entry</span> {t('timeSheet.delegationDisabledSuffix', { defaultValue: "feature flag to edit other users' time sheets." })}
                         </AlertDescription>
                     </Alert>
                 )}
@@ -1025,7 +1028,7 @@ export function TimeSheet({
             />
 
             {(timeSheet.approval_status === 'CHANGES_REQUESTED' || comments.length > 0) && (
-                <div className="mb-8">
+                <div className="mb-block">
                     {isLoadingComments ? (
                         <div>{t('comments.loading', { defaultValue: 'Loading comments...' })}</div>
                     ) : (
@@ -1042,7 +1045,7 @@ export function TimeSheet({
             
             {/* Work-trail suggestions, shown only to a viewer who may edit this sheet */}
             {showSuggestions && suggestionsEnabled && timeSheet.time_period && (
-                <div className="mb-8">
+                <div className="mb-block">
                     <SuggestedEntriesSection
                         suggestions={suggestions}
                         isLoading={suggestionsLoading}
@@ -1128,6 +1131,7 @@ export function TimeSheet({
                 />
             )}
             </div>
+            </RecordPage>
         </ReflectionContainer>
     );
 }

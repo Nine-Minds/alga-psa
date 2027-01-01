@@ -113,7 +113,7 @@ describe('RecordPaymentDialog', () => {
     const amount = await screen.findByLabelText('Amount');
     await waitFor(() => expect(amount).toHaveValue('100'));
 
-    fireEvent.click(screen.getByText('Record Payment'));
+    fireEvent.click(screen.getByText('Record payment'));
 
     await waitFor(() => expect(mocks.recordManualInvoicePayment).toHaveBeenCalledWith(
       expect.objectContaining({ invoiceId: 'inv-1', amount: 10000, method: 'manual' }),
@@ -139,7 +139,7 @@ describe('RecordPaymentDialog', () => {
     fireEvent.change(screen.getByLabelText('Payment method') ?? screen.getByRole('combobox'), { target: { value: 'check' } });
     fireEvent.change(screen.getByLabelText('Reference'), { target: { value: '1042' } });
 
-    fireEvent.click(screen.getByText('Record Payment'));
+    fireEvent.click(screen.getByText('Record payment'));
 
     await waitFor(() => expect(mocks.recordManualInvoicePayment).toHaveBeenCalledWith(
       expect.objectContaining({ amount: 4000, method: 'check', referenceNumber: '1042' }),
@@ -156,9 +156,9 @@ describe('RecordPaymentDialog', () => {
     fireEvent.change(amount, { target: { value: '150' } });
 
     expect(screen.getByText(/more than the balance due/)).toBeInTheDocument();
-    expect(screen.getByText('Record Payment').closest('button')).toBeDisabled();
+    expect(screen.getByText('Record payment').closest('button')).toBeDisabled();
 
-    fireEvent.click(screen.getByText('Record Payment'));
+    fireEvent.click(screen.getByText('Record payment'));
     expect(mocks.recordManualInvoicePayment).not.toHaveBeenCalled();
   });
 
@@ -169,7 +169,7 @@ describe('RecordPaymentDialog', () => {
     fireEvent.change(amount, { target: { value: '150' } });
     fireEvent.click(screen.getByRole('checkbox'));
 
-    fireEvent.click(screen.getByText('Record Payment'));
+    fireEvent.click(screen.getByText('Record payment'));
 
     await waitFor(() => expect(mocks.recordManualInvoicePayment).toHaveBeenCalledWith(
       expect.objectContaining({ amount: 15000, allowOverpayment: true }),
@@ -182,11 +182,11 @@ describe('RecordPaymentDialog', () => {
     const amount = await screen.findByLabelText('Amount');
     fireEvent.change(amount, { target: { value: '150' } });
     fireEvent.click(screen.getByRole('checkbox'));
-    expect(screen.getByText('Record Payment').closest('button')).toBeEnabled();
+    expect(screen.getByText('Record payment').closest('button')).toBeEnabled();
 
     fireEvent.change(amount, { target: { value: '250' } });
     expect(screen.getByRole('checkbox')).not.toBeChecked();
-    expect(screen.getByText('Record Payment').closest('button')).toBeDisabled();
+    expect(screen.getByText('Record payment').closest('button')).toBeDisabled();
   });
 
   it('says nothing about overpayment for an amount within the balance', async () => {
@@ -198,7 +198,7 @@ describe('RecordPaymentDialog', () => {
     expect(screen.queryByText(/more than the balance due/)).not.toBeInTheDocument();
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByText('Record Payment'));
+    fireEvent.click(screen.getByText('Record payment'));
     await waitFor(() => expect(mocks.recordManualInvoicePayment).toHaveBeenCalledWith(
       expect.objectContaining({ amount: 4000, allowOverpayment: undefined }),
     ));
@@ -213,7 +213,7 @@ describe('RecordPaymentDialog', () => {
     render(<RecordPaymentDialog isOpen onClose={onClose} invoiceId="inv-1" />);
 
     await screen.findByLabelText('Amount');
-    fireEvent.click(screen.getByText('Record Payment'));
+    fireEvent.click(screen.getByText('Record payment'));
 
     expect(await screen.findByText('Cannot record a payment for an invoice with status: cancelled.')).toBeInTheDocument();
     expect(onClose).not.toHaveBeenCalled();
@@ -229,7 +229,7 @@ describe('RecordPaymentDialog', () => {
 
     expect(await screen.findByText('This invoice has no balance due.')).toBeInTheDocument();
     expect(screen.queryByLabelText('Amount')).not.toBeInTheDocument();
-    expect(screen.getByText('Record Payment').closest('button')).toBeDisabled();
+    expect(screen.getByText('Record payment').closest('button')).toBeDisabled();
   });
 
   it('names the status when the invoice can never take a payment', async () => {
@@ -251,6 +251,6 @@ describe('RecordPaymentDialog', () => {
 
     expect(await screen.findByText(/Permission denied/)).toBeInTheDocument();
     expect(screen.queryByLabelText('Amount')).not.toBeInTheDocument();
-    expect(screen.getByText('Record Payment').closest('button')).toBeDisabled();
+    expect(screen.getByText('Record payment').closest('button')).toBeDisabled();
   });
 });

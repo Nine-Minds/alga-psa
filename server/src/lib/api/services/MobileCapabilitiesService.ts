@@ -54,6 +54,8 @@ export interface MobileFeatureCapabilities {
     assets: boolean;
     /** Site audits; needs asset read AND write, so a read-only tech cannot start one. */
     assetAudit: boolean;
+    /** Asset read AND update; gates check-in by scan on the asset detail screen. Never granted to an operational-only session. */
+    assetsUpdate: boolean;
     /** Client/contact writes follow RBAC alone: both products have clients and contacts. */
     clientsCreate: boolean;
     clientsUpdate: boolean;
@@ -197,6 +199,7 @@ export class MobileCapabilitiesService extends BaseService<never> {
           projects,
           assets,
           assetAudit: false,
+          assetsUpdate: false,
           clientsCreate: false,
           clientsUpdate: false,
           contactsCreate: false,
@@ -227,6 +230,7 @@ export class MobileCapabilitiesService extends BaseService<never> {
           projects: false,
           assets: false,
           assetAudit: false,
+          assetsUpdate: false,
           dontNotifyCustomerDefault,
           ...crm,
         },
@@ -252,6 +256,7 @@ export class MobileCapabilitiesService extends BaseService<never> {
         projects,
         assets,
         assetAudit: assets && assetsUpdate,
+        assetsUpdate: assets && assetsUpdate,
         dontNotifyCustomerDefault,
         ...crm,
       },

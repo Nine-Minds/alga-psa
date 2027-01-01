@@ -1,28 +1,20 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
+import { Badge, type BadgeVariant } from '@alga-psa/ui/components/Badge';
+import { Button } from '@alga-psa/ui/components/Button';
+import { ListPage, ListPageHeading } from '@alga-psa/ui/components/ListToolbar';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { getClientLicenses } from '../../actions/client-portal-actions/client-licenses';
 import type { ClientLicenseContractSummary } from '../../actions/client-portal-actions/client-licenses';
 
-function statusBadge(status: string, label: string) {
-  const colors: Record<string, { bg: string; text: string }> = {
-    active:      { bg: '#dcfce7', text: '#15803d' },
-    inactive:    { bg: '#f3f4f6', text: '#6b7280' },
-    expired:     { bg: '#fef3c7', text: '#92400e' },
-    terminated:  { bg: '#fef2f2', text: '#b91c1c' },
-  };
-  const c = colors[status] ?? colors.inactive;
-  return (
-    <span style={{
-      display: 'inline-block', padding: '0.15rem 0.5rem', borderRadius: '9999px',
-      background: c.bg, color: c.text, fontSize: '0.78rem', fontWeight: 600,
-      textTransform: 'capitalize',
-    }}>
-      {label}
-    </span>
-  );
-}
+const STATUS_BADGES: Record<string, BadgeVariant> = {
+  active: 'success',
+  inactive: 'secondary',
+  expired: 'warning',
+  terminated: 'error',
+};
 
 /**
  * Portal Licenses view (C6).
@@ -74,89 +66,81 @@ export default function ClientLicensesPage() {
   }, []);
 
   if (loading) {
-    return <div style={{ padding: '2rem' }}>{t('licenses.loading', 'Loading licenses…')}</div>;
+    return <p className="text-sm text-[rgb(var(--color-text-500))]">{t('licenses.loading', 'Loading licenses…')}</p>;
   }
 
   return (
-    <div style={{ padding: '2rem' }}>
-      <h1 style={{ fontSize: '1.5rem', fontWeight: 600, marginBottom: '0.5rem' }}>{t('licenses.pageTitle', 'Appliance Licenses')}</h1>
-      <p style={{ color: '#6b7280', fontSize: '0.875rem', marginBottom: '1.5rem' }}>
-        {t('licenses.pageDescription', 'Your Alga appliance Pro license entitlements. Key documents are also available in the Documents section.')}
-      </p>
+    <ListPage edge="shell">
+      <ListPageHeading
+        title={t('licenses.pageTitle', 'Appliance licenses')}
+        subtitle={t('licenses.pageDescription', 'Your Alga appliance Pro license entitlements. Key documents are also available in the Documents section.')}
+      />
 
       {licenses && licenses.length === 0 ? (
-        <div style={{
-          padding: '2rem', border: '1px dashed #e5e7eb', borderRadius: '0.5rem',
-          textAlign: 'center', color: '#9ca3af',
-        }}>
+        <div className="rounded-lg border border-dashed border-[rgb(var(--color-border-200))] p-card text-center text-sm text-[rgb(var(--color-text-500))]">
           {t('licenses.empty.message', 'No appliance licenses found.')}{' '}
-          <a href="/client-portal/request-services" style={{ color: '#2563eb', textDecoration: 'underline' }}>
+          <Link href="/client-portal/request-services" className="text-[rgb(var(--color-primary-600))] underline">
             {t('licenses.empty.purchaseLink', 'Purchase a license')}
-          </a>{' '}
+          </Link>{' '}
           {t('licenses.empty.suffix', 'to get started.')}
         </div>
       ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+        <div className="space-y-block">
           {(licenses ?? []).map((lic) => {
-            const expiringSoon = lic.endDate
+            const expiringSoon = lic.status === 'active' && lic.endDate
               ? (new Date(lic.endDate).getTime() - Date.now()) < 30 * 24 * 60 * 60 * 1000
               : false;
 
             return (
               <div
                 key={lic.clientContractId}
-                style={{
-                  border: `1px solid ${expiringSoon && lic.status === 'active' ? '#fde68a' : '#e5e7eb'}`,
-                  borderRadius: '0.5rem',
-                  padding: '1.25rem',
-                  background: expiringSoon && lic.status === 'active' ? '#fffbeb' : '#fff',
-                }}
+                className={`rounded-lg border p-card ${
+                  expiringSoon ? 'border-warning/30 bg-warning/10' : 'border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))]'
+                }`}
               >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                <div className="flex items-start justify-between gap-toolbar">
                   <div>
-                    <span style={{ fontWeight: 600 }}>
+                    <span className="font-semibold">
                       {tierLabels[lic.tier] ?? lic.tier} — {transportLabels[lic.transport] ?? lic.transport}
                     </span>
-                    <div style={{ color: '#6b7280', fontSize: '0.85rem', marginTop: '0.15rem' }}>
+                    <div className="text-sm text-[rgb(var(--color-text-500))]">
                       {lic.contractName}
                     </div>
                   </div>
-                  <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
-                    {statusBadge(lic.status, statusLabels[lic.status] ?? lic.status)}
+                  <div className="flex items-center gap-toolbar">
+                    <Badge variant={STATUS_BADGES[lic.status] ?? 'secondary'}>
+                      {statusLabels[lic.status] ?? lic.status.replace(/^./, (letter) => letter.toUpperCase())}
+                    </Badge>
                     {lic.licenseDocumentId && (
-                      <a
-                        href={`/client-portal/documents?highlight=${lic.licenseDocumentId}`}
-                        style={{
-                          padding: '0.3rem 0.75rem', background: '#2563eb', color: '#fff',
-                          borderRadius: '0.375rem', fontSize: '0.8rem', textDecoration: 'none',
-                        }}
-                      >
-                        {t('licenses.downloadKey', 'Download key')}
-                      </a>
+                      <Button id={`client-license-download-${lic.clientContractId}`} asChild>
+                        <Link href={`/client-portal/documents?highlight=${lic.licenseDocumentId}`}>
+                          {t('licenses.downloadKey', 'Download key')}
+                        </Link>
+                      </Button>
                     )}
                   </div>
                 </div>
 
-                <dl style={{ display: 'grid', gridTemplateColumns: 'max-content 1fr', gap: '0.25rem 1rem', marginTop: '0.75rem', fontSize: '0.875rem' }}>
-                  <dt style={{ color: '#6b7280' }}>{t('licenses.validFrom', 'Valid from')}</dt>
+                <dl className="mt-head grid grid-cols-[max-content_1fr] gap-x-block gap-y-label text-sm">
+                  <dt className="text-[rgb(var(--color-text-500))]">{t('licenses.validFrom', 'Valid from')}</dt>
                   <dd>{formatDate(lic.startDate)}</dd>
-                  <dt style={{ color: '#6b7280' }}>{t('licenses.expires', 'Expires')}</dt>
+                  <dt className="text-[rgb(var(--color-text-500))]">{t('licenses.expires', 'Expires')}</dt>
                   <dd>
                     {formatDate(lic.endDate)}
-                    {expiringSoon && lic.status === 'active' && (
-                      <span style={{ marginLeft: '0.5rem', color: '#92400e', fontWeight: 600, fontSize: '0.8rem' }}>
+                    {expiringSoon && (
+                      <span className="ms-toolbar font-semibold text-warning">
                         ⚠ {t('licenses.expiringSoon', 'Expiring soon')}
                       </span>
                     )}
                   </dd>
-                  <dt style={{ color: '#6b7280' }}>{t('licenses.renewal', 'Renewal')}</dt>
-                  <dd style={{ textTransform: 'capitalize' }}>{lic.renewalMode === 'auto' ? t('licenses.renewalModes.auto', 'Auto-renews') : lic.renewalMode === 'manual' ? t('licenses.renewalModes.manual', 'Manual renewal') : '—'}</dd>
+                  <dt className="text-[rgb(var(--color-text-500))]">{t('licenses.renewal', 'Renewal')}</dt>
+                  <dd>{lic.renewalMode === 'auto' ? t('licenses.renewalModes.auto', 'Auto-renews') : lic.renewalMode === 'manual' ? t('licenses.renewalModes.manual', 'Manual renewal') : '—'}</dd>
                 </dl>
               </div>
             );
           })}
         </div>
       )}
-    </div>
+    </ListPage>
   );
 }

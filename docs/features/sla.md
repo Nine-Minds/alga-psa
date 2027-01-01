@@ -118,6 +118,17 @@ The settings page includes an SLA dashboard tab with:
 - **Recent breaches table** — ticket list with breach details
 - **Tickets at risk** — tickets approaching their SLA deadline
 
+### Deadline Explanation
+
+Each row of the ticket's **SLA clocks** tile opens a read-only account of that clock: the policy, target, business hours and timezone it ran on, when it started, the deadline as calculated and as stored on the ticket, the outcome, every pause and resume, and the source events oldest first.
+
+- The account is built only from the ticket's `sla_*` columns and its `sla_audit_log` rows (`shared/lib/sla/slaDeadlineExplanation.ts`). It never recomputes from the policy or schedule as configured today, so later edits do not change it. Today's policy name is shown only as labelled context.
+- Events that calculate deadlines (`sla_started`, `priority_changed`, `sla_policy_changed`) store an `effective_inputs` snapshot in `event_data`: policy, priority, targets, the instant calculated from, pause minutes applied, and the full schedule (name, timezone, 24x7 flag, daily entries, holidays).
+- Clocks that started before the snapshot existed are reported with named gaps ("not recorded") rather than filled in.
+- Disagreements between the ticket and its events are labelled: a deadline the events do not add up to, an outcome that differs from the recorded or timer-worker event, a policy that differs from the last calculation, an unmatched pause, or pause totals that do not add up.
+- Times render in the recorded clock timezone, or the viewer's when none was recorded; the view says which.
+- Read access: internal users with `ticket:read` and per-record ticket access, tenant scoped (`getTicketSlaDeadlineExplanation`). The co-managed shared ticket view does not expose it.
+
 ## Database Schema
 
 ### sla_policies
@@ -288,11 +299,23 @@ CREATE TABLE sla_audit_log (
     event_data    JSONB,
     triggered_by  UUID,               -- FK to users (ON DELETE SET NULL)
     created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+    operation_id  VARCHAR(128),       -- set on rows written once per operation (corrections)
     PRIMARY KEY (tenant, log_id)
 );
+-- UNIQUE (tenant, ticket_id, operation_id) WHERE operation_id IS NOT NULL
 ```
 
-Event types: `sla_started`, `sla_paused`, `sla_resumed`, `threshold_warning`, `sla_breach`, `response_recorded`, `resolution_recorded`, `priority_changed`, `policy_changed`, `manual_override`.
+Event types: `sla_started`, `sla_paused`, `sla_resumed`, `threshold_warning`, `sla_breach`, `response_recorded`, `resolution_recorded`, `priority_changed`, `policy_changed`, `manual_override`, `sla_corrected`.
+
+#### SLA corrections
+
+A correction changes what a ticket's SLA record says happened, for example a resolution logged as breached that was in fact met. Each correction is appended as an `sla_corrected` row: `triggered_by` is the user who made it, and `event_data` holds the `phase` (`response` or `resolution`), the `reason`, and the `prior` and `corrected` values (`met`, `at`, `due_at`) of that phase. Earlier rows, such as the breach `notification_sent`, are never rewritten, so ticket history shows the original alert, the recorded outcome and every correction in order.
+
+- **Permission:** `ticket:correct_sla`, checked together with `ticket:update` and access to the specific ticket by `authorizeTicketSlaCorrection` (`@alga-psa/authorization/slaCorrectionAuthorization`).
+- **Writing:** `recordSlaCorrection` (`@alga-psa/shared/lib/sla/slaCorrections`, re-exported from `@alga-psa/sla/services`) only accepts the transaction that updates the ticket. The caller passes a stable `operationId`; a retry of the same operation records nothing new, and a retry with different content is refused.
+- **Reading:** `readTicketSlaEvents` and `buildUnifiedTicketTimeline(..., { includeSlaEvents: true })` in `@alga-psa/shared/lib/ticketActivity`. The ticket timeline shows these events to MSP staff, not to co-managed seat technicians. The SLA clock detail dialog (`getTicketSlaDeadlineExplanation`) applies the same rule to corrections on the server (`canReadTicketSlaRecord`): a seat technician's account of the clocks carries no correction, so neither its reason nor its author.
+
+`event_data.effective_inputs` on `sla_started`, `priority_changed` and `sla_policy_changed` records the inputs that calculation used (see Deadline Explanation).
 
 ### escalation_managers
 
@@ -382,7 +405,7 @@ ALTER TABLE clients ADD COLUMN sla_policy_id    UUID;  -- FK to sla_policies (cl
 - Signal handlers: pause, resume, completeResponse, completeResolution, cancel
 - State query for real-time SLA status
 - **Pause self-healing**: while paused, the workflow polls `getTicketSlaPauseState` every 5 minutes to detect a missed resume signal. If a pause/resume cycle interrupts a threshold wait, the workflow re-enters the same threshold on resume rather than skipping it — threshold notifications always fire for in-progress waits.
-- **History management**: when Temporal's event history reaches 10,000 events (or the server requests a rollover), the workflow executes `continueAsNew`, carrying the SLA clock, pause state, notified thresholds, and deadlines forward. This prevents the 51,200-event hard limit from ever being reached on long-running or heavily-paused tickets.
+- **History management**: when Temporal's event history reaches 400 events (or the server requests a rollover), the workflow executes `continueAsNew`, carrying the SLA clock, pause state, notified thresholds, and deadlines forward. A paused run rolls over after about two hours. A run that has been cancelled or resolution-completed finishes instead of rolling over. Runs started before the 400-event limit was introduced keep the earlier 10,000-event limit until their next rollover.
 
 ## Integration Points
 

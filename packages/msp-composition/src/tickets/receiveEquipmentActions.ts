@@ -20,7 +20,8 @@ import type { IAssetCustody, IAssetCustodyEvent } from '@alga-psa/types';
  * Lives in the composition layer because the ticket record check needs @alga-psa/tickets, which depends
  * on inventory, which depends on @alga-psa/assets, so assets cannot import it. Permissions: `ticket:read`
  * plus the ticket record check, `asset:update` for an existing device, `asset:create` as well for a new
- * one. Nothing here touches stock, billing or time.
+ * one. `transfer_to_ticket_client` (explicit opt-in) additionally moves a client-owned asset recorded on another
+ * client to the ticket's client; it is checked against `asset:update` on the asset before any write. Nothing here touches stock, billing or time.
  *
  * Private documents and receive commit together. Storage ownership is durable before each upload,
  * so rollback or an interrupted request can recover originals and derived files without trusting IDs.

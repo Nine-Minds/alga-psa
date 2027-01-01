@@ -56,13 +56,17 @@ export function register(reg: ControlRegistry, core: XeroEmulatorCore): void {
       contactId: z.string(),
       amountCents: z.number().int(),
       invoiceNumber: z.string().optional(),
+      reference: z.string().optional(),
+      status: z.enum(['DRAFT', 'SUBMITTED', 'AUTHORISED', 'PAID', 'VOIDED', 'DELETED']).optional(),
       xeroTenantId: z.string().optional(),
     }),
-    run: ({ contactId, amountCents, invoiceNumber, xeroTenantId }) => {
+    run: ({ contactId, amountCents, invoiceNumber, reference, status, xeroTenantId }) => {
       const amount = Math.round(amountCents) / 100;
       return core.upsertInvoice(xeroTenantId ?? core.defaultTenantId, {
         Type: 'ACCREC',
         InvoiceNumber: invoiceNumber,
+        ...(reference !== undefined ? { Reference: reference } : {}),
+        ...(status !== undefined ? { Status: status } : {}),
         Contact: { ContactID: contactId },
         LineAmountTypes: 'Exclusive',
         LineItems: [{ Description: 'Seeded line', Quantity: 1, UnitAmount: amount, LineAmount: amount }],
@@ -71,6 +75,67 @@ export function register(reg: ControlRegistry, core: XeroEmulatorCore): void {
         Total: amount,
       });
     },
+  });
+
+  reg.action({
+    name: 'set-invoice-number-sequence',
+    description: 'Set where the organisation\'s invoice sequence continues: the next unnumbered create gets <prefix><next padded to padding digits>',
+    params: z.object({
+      next: z.number().int().min(1),
+      prefix: z.string().optional(),
+      padding: z.number().int().min(0).max(12).optional(),
+    }),
+    run: (params) => core.setInvoiceNumberSequence(params),
+  });
+
+  reg.action({
+    name: 'clear-invoices',
+    description: 'Remove stored invoices (one organisation, or all) while keeping applications, consent and tokens',
+    params: z.object({ xeroTenantId: z.string().optional() }),
+    run: ({ xeroTenantId }) => core.clearInvoices(xeroTenantId),
+  });
+
+  reg.action({
+    name: 'rename-invoice',
+    description: 'Change an invoice\'s number inside Xero, as a Xero user would',
+    params: z.object({ invoiceId: z.string().min(1), invoiceNumber: z.string().min(1) }),
+    run: ({ invoiceId, invoiceNumber }) =>
+      core.renameInvoice(core.organisationOfInvoice(invoiceId), invoiceId, invoiceNumber),
+  });
+
+  reg.action({
+    name: 'edit-invoice-tax',
+    description: 'Out-of-band tax edit as if a Xero user changed line tax: updates only tax fields and recomputes tax/totals, advancing UpdatedDateUTC',
+    params: z.object({
+      invoiceId: z.string().min(1),
+      xeroTenantId: z.string().optional(),
+      lineAmountType: z.enum(['Exclusive', 'Inclusive', 'NoTax']).optional(),
+      lineTaxTypes: z.array(z.string()).optional(),
+      lineTaxAmounts: z.array(z.number()).optional(),
+    }),
+    run: ({ invoiceId, xeroTenantId, ...rest }) =>
+      core.editInvoiceTax(xeroTenantId ?? core.defaultTenantId, invoiceId, rest),
+  });
+
+  reg.action({
+    name: 'edit-invoice',
+    description: 'Out-of-band material edit (line net amounts, add/remove lines, document number, status), recomputing tax and advancing UpdatedDateUTC',
+    params: z.object({
+      invoiceId: z.string().min(1),
+      xeroTenantId: z.string().optional(),
+      lineAmounts: z.array(z.number()).optional(),
+      invoiceNumber: z.string().optional(),
+      status: z.string().optional(),
+      lineAmountType: z.enum(['Exclusive', 'Inclusive', 'NoTax']).optional(),
+      addLines: z.array(z.object({
+        amount: z.number(),
+        description: z.string().optional(),
+        taxType: z.string().optional(),
+      })).optional(),
+      removeLineIndexes: z.array(z.number().int().min(0)).optional(),
+    }),
+    run: ({ invoiceId, xeroTenantId, ...rest }) =>
+      core.editInvoice(xeroTenantId ?? core.defaultTenantId, invoiceId, rest),
   });
 
   reg.action({
@@ -107,5 +172,17 @@ export function register(reg: ControlRegistry, core: XeroEmulatorCore): void {
     name: 'contacts',
     description: 'Stored contacts across all organisations (each row carries its xeroTenantId)',
     get: () => core.contacts(),
+  });
+
+  reg.stateView({
+    name: 'received-requests',
+    description: 'Accounting API requests received (method, path, query, If-Modified-Since, body) for asserting outbound payloads',
+    get: () => core.receivedRequests,
+  });
+
+  reg.stateView({
+    name: 'tax-rates',
+    description: 'Modelled tax-type catalog with effective rates and components',
+    get: () => core.taxRates(),
   });
 }

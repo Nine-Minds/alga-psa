@@ -1,6 +1,7 @@
 import type { TenantSelector } from '@alga-psa/jobs/fanout';
-import { getTenantTimezone } from '@alga-psa/tenancy/actions';
+import { getTenantTimezone } from '@alga-psa/tenancy/server/tenantSettings';
 import { getTenantDefaultLocale } from '@alga-psa/notifications/notifications/emailLocaleResolver';
+import { getServerTranslation } from '@alga-psa/ui/lib/i18n/serverOnly';
 import {
   generateRecurringTicketsForTenant,
   type GenerateRecurringTicketsSummary,
@@ -32,9 +33,13 @@ export async function generateRecurringTicketsHandler(
       getTenantTimezone(data.tenantId),
       getTenantDefaultLocale(data.tenantId, 'internal'),
     ]);
+    // There is no request locale on a job worker, so the asset-rule device list written onto a
+    // generated ticket is translated with the tenant's own default locale, resolved above.
+    const { t } = await getServerTranslation(locale, 'features/tickets');
     return generateRecurringTicketsForTenant(knex, data.tenantId, {
       timeZone: timeZone ?? DEFAULT_TENANT_TIMEZONE,
       locale,
+      translate: (key, defaultValue, params) => String(t(key, { defaultValue, ...params })),
     });
   });
 }

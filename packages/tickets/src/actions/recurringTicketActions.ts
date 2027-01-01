@@ -9,18 +9,35 @@ import { actionError } from '@alga-psa/ui/lib/errorHandling';
 import { loadTenantBusinessDayCalendar } from '@alga-psa/shared/lib/businessHours/loadBusinessDayCalendar';
 import type { BusinessDayCalendar } from '@alga-psa/shared/lib/businessHours/businessDayCalendar';
 import { parseRecurrenceRule, type RecurrenceRule } from '@alga-psa/shared/lib/recurrence';
+import {
+  assetConditionSignalFields,
+  projectAssetConditionSignals,
+  type AssetConditionSignalRecord,
+} from '@alga-psa/shared/lib/assets/assetConditions';
+import {
+  authorizeReadableAssets,
+  createAssetReadContext,
+  type AssetAuthUser,
+} from '@alga-psa/authorization/assetReadAuthorization';
 import { ticketActionErrorFrom, type TicketActionError } from './ticketActionErrors';
 import {
+  recurringAssetRuleSchema,
   recurringOccurrenceFiltersSchema,
   recurringSchedulePreviewInputSchema,
   recurringTicketClientUpdateSchema,
   recurringTicketDefinitionInputSchema,
   type ParsedRecurringTicketDefinitionInput,
+  type RecurringAssetRule,
   type RecurringOccurrenceFilters,
   type RecurringSchedulePreviewInput,
   type RecurringTicketClientUpdate,
   type RecurringTicketDefinitionInput,
 } from '../lib/recurring/definitionInput';
+import {
+  findRecurringAssetRuleMatches,
+  splitRecurringAssetRule,
+  RECURRING_ASSET_RULE_PREVIEW_LIMIT,
+} from '../lib/recurring/assetRule';
 import { recurringTicketOverridesSchema, type RecurringTemplateFields } from '../lib/recurring/effectiveFields';
 import { RecurringTicketError } from '../lib/recurring/errors';
 import { asJsonColumn } from '../lib/recurring/jsonColumn';
@@ -30,6 +47,7 @@ import { findTicketFieldReferenceProblems } from '../lib/ticketFieldReferences';
 import { resolveTemplateTicketFields } from '../lib/instantiateTicketTemplate';
 import { renderTitleTemplate } from '../lib/ticketTitleTokens';
 import type {
+  RecurringAssetRulePreview,
   RecurringDefinitionClientRecord,
   RecurringDefinitionDetail,
   RecurringDefinitionListItem,
@@ -118,7 +136,21 @@ function toDefinitionRecord(row: Record<string, any>, template: RecurringTemplat
     non_business_day_policy: row.non_business_day_policy,
     open_previous_policy: row.open_previous_policy,
     notify_client_on_create: row.notify_client_on_create,
+    asset_rule: readAssetRule(row.asset_rule),
+    skip_when_no_matching_assets: row.skip_when_no_matching_assets ?? false,
   };
+}
+
+/**
+ * The stored rule, as the editor should see it. A rule that no longer validates (written by an older
+ * release, an API client or a data repair) is handed over as stored rather than thrown away: reading
+ * the schedule must not fail, and the editor shows what is there so it can be corrected. Saving
+ * re-validates it, so a bad rule cannot be kept by accident.
+ */
+function readAssetRule(stored: unknown): RecurringAssetRule | null {
+  if (stored === null || stored === undefined) return null;
+  const parsed = recurringAssetRuleSchema.safeParse(asJsonColumn(stored));
+  return parsed.success ? parsed.data : (asJsonColumn(stored) as RecurringAssetRule);
 }
 
 /** Name and state of each template, by id. A template that no longer exists is simply absent. */
@@ -376,6 +408,8 @@ function definitionColumns(input: ParsedRecurringTicketDefinitionInput) {
     non_business_day_policy: input.non_business_day_policy,
     open_previous_policy: input.open_previous_policy,
     notify_client_on_create: input.notify_client_on_create,
+    asset_rule: input.asset_rule === null ? null : JSON.stringify(input.asset_rule),
+    skip_when_no_matching_assets: input.skip_when_no_matching_assets,
   };
 }
 
@@ -386,6 +420,13 @@ function definitionColumns(input: ParsedRecurringTicketDefinitionInput) {
 async function requireTemplateRead(user: Parameters<typeof hasPermission>[0], conn: Conn): Promise<void> {
   if (!(await hasPermission(user, 'ticket_template', 'read', conn as Knex.Transaction))) {
     throw new Error('Permission denied: Cannot use ticket templates');
+  }
+}
+
+/** Previewing an asset rule reads devices, so it needs `asset:read` too — record-level checks on top. */
+async function requireAssetRead(user: Parameters<typeof hasPermission>[0], conn: Conn): Promise<void> {
+  if (!(await hasPermission(user, 'asset', 'read', conn as Knex.Transaction))) {
+    throw new Error('Permission denied: Cannot read assets');
   }
 }
 
@@ -800,6 +841,65 @@ export const previewRecurringTicketOccurrences = withAuth(async (
     const expected = recurringActionErrorFrom(error);
     if (expected) return expected;
     console.error('Failed to preview recurring ticket occurrences:', error);
+    throw error;
+  }
+});
+
+/**
+ * What a draft asset rule matches for one client right now, for the schedule editor.
+ *
+ * Reading devices is an asset read, so it needs `asset:read` on top of `recurring_ticket:read`, and —
+ * as on every other asset surface — the coarse permission is not the boundary: each matched device
+ * goes through the same record-level decision the asset list applies, and a device whose identity or
+ * whose matching signal the caller may not read is left out of both the list and the count.
+ *
+ * So the preview is narrowed to this caller while generation runs as the system and is not: a
+ * narrowed user can be shown fewer devices than the schedule will actually link.
+ */
+export const previewRecurringAssetRule = withAuth(async (
+  user,
+  { tenant },
+  /** Null previews the draft rule across every client, for the schedule's own Assets card. */
+  clientId: string | null,
+  rawRule: unknown
+): Promise<RecurringAssetRulePreview | RecurringTicketActionError> => {
+  try {
+    const rule = recurringAssetRuleSchema.parse(rawRule);
+    const { knex } = await createTenantKnex();
+    await requirePermission(user, 'read', knex);
+    await requireAssetRead(user, knex);
+
+    const now = new Date();
+    const fields = assetConditionSignalFields(splitRecurringAssetRule(rule, clientId).conditions);
+    const matched = await findRecurringAssetRuleMatches(knex, tenant, {
+      clientId,
+      rule,
+      now,
+      limit: RECURRING_ASSET_RULE_PREVIEW_LIMIT,
+    });
+
+    const authorization = await createAssetReadContext(knex, tenant, user as AssetAuthUser);
+    const readable: AssetConditionSignalRecord[] = [];
+    for (const { asset, redactedFields } of await authorizeReadableAssets(knex, tenant, authorization, matched.assets)) {
+      const projection = projectAssetConditionSignals(asset, redactedFields);
+      // A device selected on a signal this caller may not read must not be listed either: which
+      // devices came back would otherwise report the hidden value.
+      if (!projection || fields.some((field) => !projection.readable(field))) continue;
+      readable.push(projection.record);
+    }
+
+    return {
+      matches: readable,
+      fields,
+      // `count` is of the devices this caller may read; `truncated` is of the capped read under it. So
+      // together they promise a floor, never "more than count": past the cap may be nothing readable.
+      count: readable.length,
+      truncated: matched.truncated,
+    };
+  } catch (error) {
+    const expected = recurringActionErrorFrom(error);
+    if (expected) return expected;
+    console.error('Failed to preview the recurring ticket asset rule:', error);
     throw error;
   }
 });

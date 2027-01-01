@@ -1,8 +1,10 @@
 'use client'
 
 import React, { useState, useEffect, useRef } from 'react';
+import { standardCategoryFilterOptions } from '@alga-psa/shared/lib/tickets/standardCategoryFilterOptions';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Plus, MoreVertical } from "lucide-react";
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
+import { MoreVertical } from "lucide-react";
 import { IBoard, IPriority, ITicketCategory, ColumnDefinition } from '@alga-psa/types';
 import {
   getAllBoards,
@@ -45,6 +47,10 @@ import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
+import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
+import { clientFilter } from '@alga-psa/ui/components/ListFilters';
+import { useListController } from '@alga-psa/ui/hooks/useListController';
+import { SettingsRow, SettingsSection } from '@alga-psa/ui/components/SettingsSection';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Switch } from '@alga-psa/ui/components/Switch';
@@ -78,22 +84,17 @@ const ChecklistTemplatesSettings: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [dialogError, setDialogError] = useState<string | null>(null);
 
-  // LEVERAGE: friction datatable-client-paging — re-derives page/size state + reset handler DataTable already owns internally
-  // Pagination state
-  const [currentPage, setCurrentPage] = useState(1);
-  const [pageSize, setPageSize] = useState(10);
-
-  const handlePageSizeChange = (newPageSize: number) => {
-    setPageSize(newPageSize);
-    setCurrentPage(1);
-  };
-
   // State for Add/Edit Dialog
   const [showAddEditDialog, setShowAddEditDialog] = useState(false);
   const [editingTemplate, setEditingTemplate] = useState<IChecklistTemplate | null>(null);
   const [formData, setFormData] = useState<{ name: string; description: string; is_active: boolean; client_id: string | null }>({ name: '', description: '', is_active: true, client_id: null });
-  // Settings list filter: null = every template; otherwise only templates scoped to that client
-  const [clientFilterId, setClientFilterId] = useState<string | null>(null);
+  const list = useListController({
+    id: 'checklist-templates',
+    filters: [clientFilter({ key: 'client', name: t('ticketing.checklistTemplates.filter.client') })],
+    address: { prefix: 'checklists.' },
+    rows: templates,
+    match: (template, { values }) => !values.client || template.client_id === values.client,
+  });
   const [duplicateDialog, setDuplicateDialog] = useState<{ template: IChecklistTemplate | null; clientId: string | null }>({ template: null, clientId: null });
   const [items, setItems] = useState<IChecklistTemplateItem[]>([]);
   const [newItemName, setNewItemName] = useState('');
@@ -528,15 +529,26 @@ const ChecklistTemplatesSettings: React.FC = () => {
   const boardNameById = new Map(boards.map((board) => [board.board_id, board.board_name || '-']));
   const boardRank = new Map(boardOptions.map((option, rank) => [option.value, rank]));
 
+  // R9/D10. A rule with no board matches a standard category on every ITIL board
+  // (`sameCategoryOrStandardCopy` in shared/lib/ticketQuery/ticketQuerySchema.ts), and every ITIL
+  // board owns its own copy of the standard set (D9) — so the cross-board list offers each standard
+  // category once, and without a board label, because it is not one board's.
+  const { categories: crossBoardCategories, aliases: categoryAliases } = standardCategoryFilterOptions(categories);
+  const displayRuleWhere = (node: PredicateNode): PredicateNode => {
+    if ('clauses' in node) return { ...node, clauses: node.clauses.map(displayRuleWhere) };
+    if (node.path !== 'category_id' && node.path !== 'subcategory_id') return node;
+    const translate = (value: unknown) => typeof value === 'string' ? categoryAliases[value] ?? value : value;
+    return { ...node, value: Array.isArray(node.value) ? node.value.map(translate) : translate(node.value) } as PredicateNode;
+  };
+
   // Category ids are board-scoped, so a rule's category must come from the rule's board.
-  // With no board selected, every board's categories are offered, grouped and labelled by board.
+  // With no board selected, every board's categories are offered, labelled by board.
   const categoryOptionsFor = (boardId: string | null): SelectOption[] => {
-    const topLevel = categories.filter((category) => !category.parent_category);
     if (boardId) {
       return [
         anyOption,
-        ...topLevel
-          .filter((category) => category.board_id === boardId)
+        ...categories
+          .filter((category) => !category.parent_category && category.board_id === boardId)
           .map((category): SelectOption => ({
             value: category.category_id,
             label: category.category_name,
@@ -545,14 +557,17 @@ const ChecklistTemplatesSettings: React.FC = () => {
     }
     return [
       anyOption,
-      ...topLevel
-        .slice()
+      ...crossBoardCategories
+        .filter((category) => !category.parent_category)
         .sort((a, b) =>
           (boardRank.get(a.board_id || '') ?? Number.MAX_SAFE_INTEGER) -
           (boardRank.get(b.board_id || '') ?? Number.MAX_SAFE_INTEGER)
         )
         .map((category): SelectOption => {
-          const boardName = category.board_id ? boardNameById.get(category.board_id) : undefined;
+          const boardName =
+            category.board_id && !category.standard_category_id
+              ? boardNameById.get(category.board_id)
+              : undefined;
           return {
             value: category.category_id,
             label: boardName ? `${category.category_name} (${boardName})` : category.category_name,
@@ -586,7 +601,7 @@ const ChecklistTemplatesSettings: React.FC = () => {
     {
       title: t('ticketing.checklistTemplates.table.name'),
       dataIndex: 'name',
-      width: '20%',
+      kind: 'name',
       render: (value: string) => (
         <span className="text-gray-700 font-medium">{value}</span>
       ),
@@ -594,7 +609,8 @@ const ChecklistTemplatesSettings: React.FC = () => {
     {
       title: t('ticketing.checklistTemplates.table.description'),
       dataIndex: 'description',
-      width: '25%',
+      kind: 'longText',
+      keep: 4,
       render: (value: string | null) => (
         <span className="text-gray-600">{value || '-'}</span>
       ),
@@ -602,7 +618,8 @@ const ChecklistTemplatesSettings: React.FC = () => {
     {
       title: t('ticketing.checklistTemplates.table.scope'),
       dataIndex: 'client_id',
-      width: '12%',
+      kind: 'text',
+      keep: 3,
       render: (_value: string | null, record: IChecklistTemplate) => (
         <span className="text-gray-600">
           {record.client_id
@@ -614,7 +631,8 @@ const ChecklistTemplatesSettings: React.FC = () => {
     {
       title: t('ticketing.checklistTemplates.table.items'),
       dataIndex: 'items',
-      width: '12%',
+      kind: 'number',
+      keep: 2,
       render: (value: IChecklistTemplateItem[] | undefined) => (
         <span className="text-gray-600">{value?.length || 0}</span>
       ),
@@ -622,7 +640,8 @@ const ChecklistTemplatesSettings: React.FC = () => {
     {
       title: t('ticketing.checklistTemplates.table.status'),
       dataIndex: 'is_active',
-      width: '15%',
+      kind: 'status',
+      keep: 1,
       render: (value: boolean, record: IChecklistTemplate) => (
         <div className="flex items-center space-x-2">
           <span className="text-sm text-gray-600">
@@ -650,7 +669,8 @@ const ChecklistTemplatesSettings: React.FC = () => {
     {
       title: t('ticketing.checklistTemplates.table.actions'),
       dataIndex: 'template_id',
-      width: '8%',
+      kind: 'actions',
+      keep: 'always',
       render: (value: string, record: IChecklistTemplate) => (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -682,55 +702,32 @@ const ChecklistTemplatesSettings: React.FC = () => {
   ];
 
   return (
-    <div className="bg-white p-6 rounded-lg shadow-sm">
-      <div>
-        <h3 className="text-lg font-semibold mb-4 text-gray-800">{t('ticketing.checklistTemplates.title')}</h3>
-        <Alert variant="info" className="mb-4">
-          <AlertDescription>
-            {t('ticketing.checklistTemplates.alert')}
-          </AlertDescription>
-        </Alert>
+    <>
+      <SettingsSection
+        wide
+        title={t('ticketing.checklistTemplates.title')}
+        description={t('ticketing.checklistTemplates.alert')}
+      >
         {error && (
-          <Alert variant="destructive" className="mb-4">
+          <Alert variant="destructive">
             <AlertDescription>{error}</AlertDescription>
           </Alert>
         )}
-        <div className="mb-4 flex items-center gap-2">
-          <Label htmlFor="checklist-template-client-filter">{t('ticketing.checklistTemplates.filter.client')}</Label>
-          <ClientPicker
-            id="checklist-template-client-filter"
-            searchClients={searchClientsForPicker}
-            selectedClientId={clientFilterId}
-            onSelect={(clientId) => { setClientFilterId(clientId); setCurrentPage(1); }}
-            placeholder={t('ticketing.checklistTemplates.filter.allClients')}
-            fitContent={true}
-          />
-          {clientFilterId && (
-            <Button id="clear-checklist-template-client-filter" variant="ghost" onClick={() => { setClientFilterId(null); setCurrentPage(1); }}>
-              {t('ticketing.checklistTemplates.filter.clear')}
-            </Button>
-          )}
-        </div>
+        <ListFilterToolbar controller={list} />
         <DataTable
           id="checklist-templates-table"
-          data={clientFilterId ? templates.filter((template) => template.client_id === clientFilterId) : templates}
           columns={columns}
           pagination={true}
-          currentPage={currentPage}
-          onPageChange={setCurrentPage}
-          pageSize={pageSize}
-          onItemsPerPageChange={handlePageSizeChange}
+          {...list.table}
         />
-        <div className="mt-4">
-          <Button
+        <SettingsRow>
+          <CreateButton
             id="add-checklist-template-button"
             onClick={startAdding}
-            className="bg-primary-500 text-white hover:bg-primary-600"
-          >
-            <Plus className="h-4 w-4 mr-2" /> {t('ticketing.checklistTemplates.actions.addTemplate')}
-          </Button>
-        </div>
-      </div>
+            label={t('ticketing.checklistTemplates.actions.addTemplate')}
+          />
+        </SettingsRow>
+      </SettingsSection>
 
       <ConfirmationDialog
         id="delete-checklist-template-dialog"
@@ -748,7 +745,7 @@ const ChecklistTemplatesSettings: React.FC = () => {
         onClose={() => setDuplicateDialog({ template: null, clientId: null })}
         title={t('ticketing.checklistTemplates.dialog.duplicateTitle')}
         footer={(
-          <div className="flex justify-end space-x-2">
+          <div className="flex justify-end space-x-toolbar">
             <Button id="cancel-duplicate-checklist-template" variant="outline" onClick={() => setDuplicateDialog({ template: null, clientId: null })}>
               {t('ticketing.checklistTemplates.actions.cancel')}
             </Button>
@@ -759,7 +756,7 @@ const ChecklistTemplatesSettings: React.FC = () => {
         )}
       >
         <DialogContent>
-          <div className="space-y-3">
+          <div className="space-y-field">
             <p className="text-sm text-gray-600">
               {t('ticketing.checklistTemplates.dialog.duplicateHelp', { name: duplicateDialog.template?.name ?? '' })}
             </p>
@@ -782,13 +779,13 @@ const ChecklistTemplatesSettings: React.FC = () => {
         onClose={closeDialog}
         title={editingTemplate ? t('ticketing.checklistTemplates.dialog.editTemplate') : t('ticketing.checklistTemplates.dialog.addTemplate')}
         footer={(
-          <div className="space-y-3">
+          <div className="space-y-block">
             {dialogError && (
               <Alert variant="destructive">
                 <AlertDescription>{dialogError}</AlertDescription>
               </Alert>
             )}
-            <div className="flex justify-end space-x-2">
+            <div className="flex justify-end space-x-toolbar">
               <Button
                 id="cancel-checklist-template-dialog"
                 variant="outline"
@@ -808,7 +805,7 @@ const ChecklistTemplatesSettings: React.FC = () => {
         )}
       >
         <DialogContent>
-          <div className="space-y-4">
+          <div className="space-y-field">
             <div>
               <Label htmlFor="checklist-template-name" required>{t('ticketing.checklistTemplates.fields.name.label')}</Label>
               <Input
@@ -838,7 +835,7 @@ const ChecklistTemplatesSettings: React.FC = () => {
 
             <div>
               <Label htmlFor="checklist-template-client">{t('ticketing.checklistTemplates.fields.availableTo.label')}</Label>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-toolbar">
                 <ClientPicker
                   id="checklist-template-client"
                   searchClients={searchClientsForPicker}
@@ -859,7 +856,7 @@ const ChecklistTemplatesSettings: React.FC = () => {
                   </Button>
                 )}
               </div>
-              <p className="text-xs text-muted-foreground mt-1">
+              <p className="text-xs text-muted-foreground mt-help">
                 {t('ticketing.checklistTemplates.fields.availableTo.help')}
               </p>
             </div>
@@ -871,16 +868,16 @@ const ChecklistTemplatesSettings: React.FC = () => {
             )}
 
             {editingTemplate && (
-              <div className="space-y-3 rounded-md border border-gray-200 p-4">
+              <div className="space-y-field rounded-md border border-gray-200 p-tile">
                 <div>
                   <Label>{t('ticketing.checklistTemplates.fields.items.label')}</Label>
-                  <p className="text-xs text-muted-foreground mt-1">
+                  <p className="text-xs text-muted-foreground mt-label">
                     {t('ticketing.checklistTemplates.fields.items.help')}
                   </p>
                 </div>
 
                 {items.map((item, index) => (
-                  <div key={item.template_item_id} className="grid gap-3 rounded-md border border-gray-200 p-3 md:grid-cols-[minmax(0,1fr)_auto_auto] md:items-center">
+                  <div key={item.template_item_id} className="grid gap-field rounded-md border border-gray-200 p-tile md:grid-cols-[minmax(0,1fr)_auto_auto] md:items-center">
                     <div>
                       <Label htmlFor={`checklist-template-item-name-${index}`}>{t('ticketing.checklistTemplates.fields.items.itemName')}</Label>
                       <Input
@@ -891,7 +888,7 @@ const ChecklistTemplatesSettings: React.FC = () => {
                         placeholder={t('ticketing.checklistTemplates.fields.items.itemName')}
                       />
                     </div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-toolbar">
                       <Label htmlFor={`checklist-template-item-required-${index}`}>{t('ticketing.checklistTemplates.fields.items.required')}</Label>
                       <Switch
                         id={`checklist-template-item-required-${index}`}
@@ -899,7 +896,7 @@ const ChecklistTemplatesSettings: React.FC = () => {
                         onCheckedChange={(checked) => handleToggleItemRequired(item, checked)}
                       />
                     </div>
-                    <div className="flex gap-2">
+                    <div className="flex gap-toolbar">
                       <Button
                         id={`move-checklist-template-item-up-${index}`}
                         type="button"
@@ -930,7 +927,7 @@ const ChecklistTemplatesSettings: React.FC = () => {
                   </div>
                 ))}
 
-                <div className="flex items-end gap-2">
+                <div className="flex items-end gap-toolbar">
                   <div className="flex-1">
                     <Label htmlFor="new-checklist-template-item-name">{t('ticketing.checklistTemplates.fields.items.newItemLabel')}</Label>
                     <Input
@@ -940,24 +937,23 @@ const ChecklistTemplatesSettings: React.FC = () => {
                       placeholder={t('ticketing.checklistTemplates.fields.items.newItemPlaceholder')}
                     />
                   </div>
-                  <Button
+                  <CreateButton
                     id="add-checklist-template-item-button"
                     type="button"
                     variant="outline"
                     onClick={handleAddItem}
                     disabled={!newItemName.trim()}
-                  >
-                    {t('ticketing.checklistTemplates.actions.addItem')}
-                  </Button>
+                    label={t('ticketing.checklistTemplates.actions.addItem')}
+                  />
                 </div>
               </div>
             )}
 
             {editingTemplate && (
-              <div className="space-y-3 rounded-md border border-gray-200 p-4">
+              <div className="space-y-field rounded-md border border-gray-200 p-tile">
                 <div>
                   <Label>{t('ticketing.checklistTemplates.fields.rules.label')}</Label>
-                  <p className="text-xs text-muted-foreground mt-1">
+                  <p className="text-xs text-muted-foreground mt-label">
                     {t('ticketing.checklistTemplates.fields.rules.help')}
                   </p>
                 </div>
@@ -975,8 +971,8 @@ const ChecklistTemplatesSettings: React.FC = () => {
                 )}
 
                 {applyRules.map((rule, index) => (
-                  <div key={rule.apply_rule_id} className="space-y-3 rounded-md border border-gray-200 p-3">
-                  <div className="flex items-center justify-between gap-3">
+                  <div key={rule.apply_rule_id} className="space-y-field rounded-md border border-gray-200 p-tile">
+                  <div className="flex items-center justify-between gap-toolbar">
                     <Switch id={`checklist-rule-enabled-${index}`} checked={rule.is_enabled}
                       label={t('ticketing.checklistTemplates.predicate.enabled')}
                       onCheckedChange={(is_enabled) => void persistRule(rule, { ...rule, is_enabled })} />
@@ -988,10 +984,10 @@ const ChecklistTemplatesSettings: React.FC = () => {
                     {t('ticketing.checklistTemplates.predicate.tagsFailed')}
                     <Button id={`retry-rule-tags-${index}`} variant="ghost" onClick={() => void loadTagOptions()}>{t('ticketing.checklistTemplates.predicate.retry')}</Button>
                   </AlertDescription></Alert>}
-                  <ChecklistRuleMatchers rule={rule} index={index} clientNames={clientNames}
+                  <ChecklistRuleMatchers rule={{ ...rule, where: displayRuleWhere(rule.where) as PredicateGroup }} index={index} clientNames={clientNames}
                     tags={tagOptions} locations={locationOptions} ownerClientName={ownerClientName}
                     options={{ boards: boardOptions, categories: categoryOptionsFor(null),
-                      subcategories: categories.filter((category) => category.parent_category).map((category) => ({ value: category.category_id, label: category.category_name })),
+                      subcategories: crossBoardCategories.filter((category) => category.parent_category).map((category) => ({ value: category.category_id, label: category.category_name })),
                       priorities: priorityOptions,
                       origins: ['internal', 'client_portal', 'inbound_email', 'api', 'recurring'].map((value) => ({ value, label: t(`ticketing.checklistTemplates.fields.rules.originLabels.${value}`, { defaultValue: value }) })),
                       definitions: serviceRequestDefinitions.map((definition) => ({ value: definition.definition_id, label: definition.name })) }}
@@ -1001,21 +997,20 @@ const ChecklistTemplatesSettings: React.FC = () => {
                 ))}
 
                 <div className="flex justify-start">
-                  <Button
+                  <CreateButton
                     id="add-checklist-template-rule-button"
                     type="button"
                     variant="outline"
                     onClick={handleAddRule}
-                  >
-                    {t('ticketing.checklistTemplates.actions.addRule')}
-                  </Button>
+                    label={t('ticketing.checklistTemplates.actions.addRule')}
+                  />
                 </div>
               </div>
             )}
           </div>
         </DialogContent>
       </Dialog>
-    </div>
+    </>
   );
 };
 

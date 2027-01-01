@@ -651,7 +651,7 @@ export const runUniFiAlertCheckNow = withAdvancedAssetsAccess(async (user, { ten
       success: true,
       remoteActive: result.remoteActive,
       ingested: result.ingested,
-      resolved: result.resetsSynthesized,
+      resolved: result.resolved,
       warnings: result.warnings,
     };
   } catch (error) {

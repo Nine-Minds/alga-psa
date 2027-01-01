@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { toast } from 'react-hot-toast';
-import { Dialog } from '@alga-psa/ui/components/Dialog';
+import { Dialog, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Input } from '@alga-psa/ui/components/Input';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -53,7 +53,7 @@ export function MarkPublishedDialog({
       onClose={onClose}
       title={t('marketing.posts.markPublished.title', 'Mark published')}
     >
-      <div className="space-y-4 pt-1">
+      <div className="space-y-field">
         <p className="text-sm text-[rgb(var(--color-text-600))]">
           {target?.content_title}
           {target?.channel_name ? ` · ${target.channel_name}` : ''}
@@ -65,7 +65,7 @@ export function MarkPublishedDialog({
           value={permalink}
           onChange={(e: React.ChangeEvent<HTMLInputElement>) => setPermalink(e.target.value)}
         />
-        <div className="flex justify-end gap-2">
+        <DialogFooter>
           <Button
             id="marketing-mark-published-cancel"
             type="button"
@@ -85,7 +85,7 @@ export function MarkPublishedDialog({
           >
             {t('marketing.posts.markPublished.confirm', 'Mark published')}
           </Button>
-        </div>
+        </DialogFooter>
       </div>
     </Dialog>
   );

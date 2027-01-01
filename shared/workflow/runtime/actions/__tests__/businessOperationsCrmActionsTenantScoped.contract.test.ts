@@ -23,7 +23,7 @@ function sectionFrom(start: string): string {
 }
 
 const helperSection = sectionBetween(
-  'async function validateInteractionTypeId',
+  'async function validateInteractionStatusId',
   'export function registerCrmActions'
 );
 const actionSection = sectionFrom('export function registerCrmActions');
@@ -39,7 +39,7 @@ describe('CRM workflow action tenant-scoped query contract', () => {
     expect(crmSource).toContain('tenantDb(trx, tenantId).table(table)');
     expect(crmSource).not.toContain('createTenantScopedQuery');
 
-    expect(helperSection).toContain("tenantScopedTable(tx, 'interaction_types')");
+    expect(actionSection).toContain("validateInteractionTypeId(ctx, tx, input.patch.type_id ?? before.type_id, 'type_id')");
     expect(helperSection).toContain("tenantScopedTable(tx, 'statuses')");
     expect(helperSection).toContain("const db = tenantDb(trx, tenantId);");
     expect(helperSection).toContain("const query = db.table('interactions as i');");

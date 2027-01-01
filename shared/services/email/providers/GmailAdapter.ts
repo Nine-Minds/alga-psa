@@ -2,12 +2,15 @@ import axios, { AxiosInstance } from 'axios';
 import { BaseEmailAdapter, type AdapterConnectionTestResult } from './base/BaseEmailAdapter';
 import { EmailMessageDetails, EmailProviderConfig } from '../../../interfaces/inbound-email.interfaces';
 import { resolveGoogleMailboxOAuthClient, toActionableGoogleRefreshError } from './googleMailboxOAuthClient';
-import { google } from 'googleapis';
+import * as google from 'googleapis/build/src/apis/gmail/index.js';
 import { OAuth2Client } from 'google-auth-library';
+import { simpleParser } from 'mailparser';
 import { getAdminConnection } from '@alga-psa/db/admin';
 import { tenantDb } from '@alga-psa/db';
 import { parseEmailAddress, parseEmailAddressList } from '../../../lib/email/addressUtils';
-import { repairUtf8Mojibake } from '../inboundEmailMimeHelpers';
+import { deriveReplyIdentity, repairUtf8Mojibake } from '../inboundEmailMimeHelpers';
+import { buildSenderAuthEvidence } from '../../../lib/email/senderAuthVerification';
+import { GOOGLE_TRUSTED_AUTHSERV_IDS } from '../../../lib/email/trustedAuthservIds';
 
 /**
  * Gmail API adapter for email processing
@@ -164,7 +167,11 @@ export class GmailAdapter extends BaseEmailAdapter {
         
         this.log('info', 'Successfully persisted refreshed OAuth tokens to database');
       } catch (dbError: any) {
-        this.log('error', `Failed to persist credentials to database: ${dbError.message}`, dbError);
+        // Query errors can embed the bound values in message and stack, so log only these fields.
+        this.log('error', 'Failed to persist credentials to database', {
+          name: dbError?.name,
+          code: dbError?.code,
+        });
         // Don't throw here - we still have the tokens in memory, so the current operation can continue
         // But log the error so we know there's a persistence issue
       }
@@ -180,6 +187,9 @@ export class GmailAdapter extends BaseEmailAdapter {
   async connect(): Promise<void> {
     try {
       await this.loadCredentials();
+      // The constructor's OAuth2Client has no client ID, so an expired token must be
+      // refreshed through the tenant's client before any Gmail call.
+      await this.ensureValidToken();
       const connection = await this.testConnection();
       if (!connection.success) {
         // Preserve structured failure metadata (status, code, responseBody)
@@ -259,7 +269,6 @@ This indicates a problem with the OAuth token saving process.`;
         requestBody: watchBody
       });
 
-      console.log('✅ Gmail watch response:', response.data);
       this.log('info', 'Gmail watch configured', { labelFilters: uniqueFilters, effectiveLabelIds });
 
       // Store the history ID for tracking changes in provider config
@@ -653,6 +662,7 @@ This indicates a problem with the OAuth token saving process.`;
       // Extract body content
       let bodyContent = '';
       let htmlContent = '';
+      let textDerivedFromHtml = false;
       
       const extractBody = (parts: any[]): void => {
         for (const part of parts) {
@@ -669,7 +679,16 @@ This indicates a problem with the OAuth token saving process.`;
       if (message.data.payload?.parts) {
         extractBody(message.data.payload.parts);
       } else if (message.data.payload?.body?.data) {
-        bodyContent = Buffer.from(message.data.payload.body.data, 'base64').toString();
+        const content = Buffer.from(message.data.payload.body.data, 'base64').toString();
+        if (message.data.payload.mimeType === 'text/html') {
+          // Inbound rules match on text. Derive it with the parser the IMAP and Microsoft paths use.
+          const parsed = await simpleParser(Buffer.from(`Content-Type: text/html; charset=utf-8\r\n\r\n${content}`));
+          htmlContent = content;
+          bodyContent = parsed.text || '';
+          textDerivedFromHtml = true;
+        } else {
+          bodyContent = content;
+        }
       }
 
       // Extract attachments
@@ -712,7 +731,16 @@ This indicates a problem with the OAuth token saving process.`;
       const parsedTo = parseEmailAddressList(toEmails);
       const parsedCc = parseEmailAddressList(ccEmails);
       
+      // Gmail's API threadId is the mailbox's own conversation id and is stable
+      // across a conversation, which is what tickets.email_metadata.threadId
+      // is compared against. Headers come from the same format:'full' response.
+      const replyIdentity = deriveReplyIdentity({
+        headers,
+        conversationId: message.data.threadId,
+      });
+
       return {
+        ...replyIdentity,
         id: message.data.id!,
         provider: 'google' as const,
         providerId: this.config.id,
@@ -727,7 +755,8 @@ This indicates a problem with the OAuth token saving process.`;
         subject: repairUtf8Mojibake(getHeader('Subject') || ''),
         body: {
           text: bodyContent,
-          html: htmlContent
+          html: htmlContent,
+          ...(textDerivedFromHtml ? { textDerivedFromHtml: true as const } : {}),
         },
         attachments: attachments.map(att => ({
           id: att.attachmentId,
@@ -737,7 +766,20 @@ This indicates a problem with the OAuth token saving process.`;
           contentId: att.contentId,
           isInline: att.isInline
         })),
-        headers: headers.reduce((acc: any, header: any) => {
+        senderAuth: buildSenderAuthEvidence({
+          provider: 'google',
+          // Gmail returns headers in wire order; the first Authentication-Results is the
+          // topmost block, stamped by Google's receiving MTA. Lower ones are sender-controlled.
+          authenticationResults: headers
+            .filter((header: any) => String(header?.name || '').toLowerCase() === 'authentication-results')
+            .map((header: any) => String(header?.value ?? '')),
+          fromEmail: parsedFrom?.email || fromEmail.trim(),
+          trustedAuthservIds: GOOGLE_TRUSTED_AUTHSERV_IDS,
+        }),
+        // Diagnostics only: nothing may derive a trust decision from these raw values.
+        // Duplicate names are kept in wire order (joined by newline) instead of letting
+        // the last occurrence overwrite earlier ones.
+        headers: headers.reduce((acc: Record<string, string>, header: any) => {
           const headerName = String(header?.name || '');
           const normalizedHeaderName = headerName.toLowerCase();
           // These names are trusted processor metadata, not provider headers.
@@ -746,7 +788,12 @@ This indicates a problem with the OAuth token saving process.`;
           if (normalizedHeaderName.startsWith('x-resolved-') || normalizedHeaderName.startsWith('x-list-')) {
             return acc;
           }
-          acc[headerName] = header.value;
+          const existingName = Object.keys(acc).find((name) => name.toLowerCase() === normalizedHeaderName);
+          if (existingName === undefined) {
+            acc[headerName] = String(header.value ?? '');
+          } else {
+            acc[existingName] = `${acc[existingName]}\n${String(header.value ?? '')}`;
+          }
           return acc;
         }, {})
       };

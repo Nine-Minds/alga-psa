@@ -10,6 +10,7 @@ import type { InvoiceZipJobData } from 'server/src/lib/jobs/handlers/invoiceZipH
 import { initializeJobRunner, stopJobRunner } from 'server/src/lib/jobs/initializeJobRunner';
 import { registerContractCadenceReplenishmentSchedule } from 'server/src/lib/jobs/scheduleContractCadenceReplenishment';
 import { getConnection } from 'server/src/lib/db/db';
+import { isHeldForTenantImport, TenantImportActiveError } from '@alga-psa/jobs/lib/migrations/tenantHold';
 import { initializeScheduler } from 'server/src/lib/jobs';
 import { validateEmailConfiguration, logEmailConfigWarnings } from './validation/emailConfigValidation';
 import { initializeNotificationAccumulator, shutdownNotificationAccumulator } from './eventBus/subscribers/ticketEmailSubscriber';
@@ -18,7 +19,9 @@ import { buildTenantPortalUrl } from '@alga-psa/tenancy/server';
 import { TokenBucketRateLimiter, type BucketConfig } from '@alga-psa/core/rateLimit';
 import { EventEmailRetryQueue } from './notifications/EventEmailRetryQueue';
 import { registerAuthEmailProvider } from '@alga-psa/auth';
-import { registerWorkflowEmailProvider } from '@alga-psa/workflows/runtime';
+import { broadcastNotification, runPostCreationHooks } from '@alga-psa/notifications';
+import { registerWorkflowInAppNotificationDispatcher } from '@alga-psa/shared/workflow/runtime';
+import { registerWorkflowDocumentPreviewGenerator, registerWorkflowEmailProvider } from '@alga-psa/workflows/runtime';
 import { registerWorkflowScheduleJobRunner } from '@alga-psa/workflows/lib/jobRunnerProvider';
 import { getRedisClient } from '../config/redisConfig';
 import { registerEnterpriseStorageProviders } from './storage/registerEnterpriseStorageProviders';
@@ -68,6 +71,61 @@ export async function initializeApp() {
       logger.info('Inbound auth-pause notifications registered');
     } catch (error) {
       logger.error('Failed to register inbound auth-pause notifications:', error);
+    }
+
+    // SLA integration for the tickets package: the ITIL policy setup a new ITIL board needs, and
+    // the cancellation a closed ticket needs. Registered here rather than from an MSP layout, so a
+    // server action reaches it without any page having rendered (F122).
+    try {
+      const { registerSlaIntegration } = await import(
+        '@alga-psa/msp-composition/tickets/registerSlaIntegration'
+      );
+      registerSlaIntegration();
+      const { assertSlaIntegrationRegistered } = await import('@alga-psa/tickets/lib/slaIntegrationHooks');
+      assertSlaIntegrationRegistered('server/initializeApp');
+      logger.info('SLA integration registered');
+    } catch (error) {
+      logger.error('Failed to register the SLA integration:', error);
+    }
+
+    // The comment composer's "log time": the time entry is written on the comment's transaction.
+    try {
+      const { registerCommentTimeEntryIntegration } = await import(
+        '@alga-psa/msp-composition/tickets/registerCommentTimeEntryIntegration'
+      );
+      registerCommentTimeEntryIntegration();
+      const { assertCommentTimeEntryWriterRegistered } = await import('@alga-psa/tickets/lib/commentTimeEntryHooks');
+      assertCommentTimeEntryWriterRegistered('server/initializeApp');
+    } catch (error) {
+      logger.error('Failed to register the comment time entry integration:', error);
+    }
+
+    // The one board create, for the callers that cannot import the tickets package: the
+    // reference-data board import creates a board through this registration rather than inserting
+    // one of its own (F111).
+    try {
+      const { registerBoardLifecycle } = await import('@alga-psa/tickets/services/registerBoardLifecycle');
+      registerBoardLifecycle();
+      const { isBoardCreatorRegistered } = await import('@alga-psa/reference-data/lib/boardCreator');
+      if (!isBoardCreatorRegistered()) {
+        logger.error('Board create is not registered; the reference-data board import will refuse');
+      }
+      logger.info('Board lifecycle registered');
+    } catch (error) {
+      logger.error('Failed to register the board lifecycle:', error);
+    }
+
+    // Accounting auto-export for vendor bills: inventory opens the bill, billing queues the export,
+    // and inventory cannot import billing (billing already depends on it).
+    try {
+      const { registerVendorBillAutoExporter } = await import('@alga-psa/inventory/lib/vendorBillAutoExport');
+      registerVendorBillAutoExporter(async (knex, tenant, billId) => {
+        const { enqueueVendorBillAutoExport } = await import('@alga-psa/billing/runtime');
+        await enqueueVendorBillAutoExport(knex, tenant, billId);
+      });
+      logger.info('Vendor bill auto-export registered');
+    } catch (error) {
+      logger.error('Failed to register vendor bill auto-export:', error);
     }
 
     // Admin notifications for quarantined inbound email. The quarantine row is
@@ -160,6 +218,21 @@ export async function initializeApp() {
       EmailProviderManager: EmailProviderManager as any,
       buildTenantPortalUrl,
     });
+    registerWorkflowDocumentPreviewGenerator(async (documentId) => {
+      const { generatePreviewsForDocument } = await import('@alga-psa/documents/lib/documentPreviewGenerator');
+      return generatePreviewsForDocument(documentId);
+    });
+    registerWorkflowInAppNotificationDispatcher(async (notification) => {
+      await broadcastNotification(notification).catch((err) => {
+        logger.error('[WorkflowNotifications] Failed to broadcast notification', {
+          notificationId: notification.internal_notification_id,
+          tenant: notification.tenant,
+          userId: notification.user_id,
+          error: err instanceof Error ? err.message : String(err),
+        });
+      });
+      runPostCreationHooks(notification);
+    });
     registerWorkflowScheduleJobRunner(async () => initializeJobRunner());
     // Let vertical packages (billing, client-portal, documents) enqueue jobs
     // without importing @alga-psa/jobs (which would create a vertical -> jobs
@@ -175,6 +248,9 @@ export async function initializeApp() {
           : typeof payload.userId === 'string'
             ? payload.userId
             : undefined;
+      // A held tenant's runner skips the job and reports success, so the caller would show it as done.
+      const tenantId = payload.tenantId;
+      if (typeof tenantId === 'string' && await isHeldForTenantImport(await getConnection(tenantId), tenantId)) throw new TenantImportActiveError();
       const result = await runner.scheduleJob(
         jobName,
         data as never,

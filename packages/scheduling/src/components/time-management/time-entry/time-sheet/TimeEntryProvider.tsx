@@ -5,7 +5,14 @@ import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { ITimeEntry, ITimeEntryWithWorkItem, ITimePeriod, ITimePeriodView } from '@alga-psa/types';
 import { IExtendedWorkItem } from '@alga-psa/types';
 import { TaxRegion } from '@alga-psa/types';
-import { fetchClientTaxRateForWorkItem, fetchScheduleEntryForWorkItem, fetchServicesForTimeEntry, fetchTaxRegions, resolveDefaultTicketTimeEntryService } from '../../../../actions/timeEntryActions';
+import {
+  fetchClientTaxRateForWorkItem,
+  fetchScheduleEntryForWorkItem,
+  fetchServicesForTimeEntry,
+  fetchTaxRegions,
+  resolveDefaultTicketTimeEntryService,
+  type TimeEntryBootstrapCommercialData,
+} from '../../../../actions/timeEntryActions';
 import { getClientIdForWorkItem } from '../../../../lib/contractLineDisambiguation';
 import { formatISO, parseISO } from 'date-fns';
 import { generateUUID } from '@alga-psa/core';
@@ -31,6 +38,7 @@ type TimeEntryAction =
   | { type: 'SET_EDITING_INDEX'; payload: number | null }
   | { type: 'UPDATE_TIME_INPUTS'; payload: { [key: string]: string } }
   | { type: 'UPDATE_ENTRY'; payload: { index: number; entry: ITimeEntryWithNew } }
+  | { type: 'REMOVE_ENTRY'; payload: number }
   | { type: 'SET_LOADING'; payload: boolean }
   | { type: 'SET_ERROR'; payload: string | null }
   | { type: 'UPDATE_DURATIONS'; payload: number[] };
@@ -73,13 +81,35 @@ function timeEntryReducer(state: TimeEntryState, action: TimeEntryAction): TimeE
           ...action.payload,
         },
       };
-    case 'UPDATE_ENTRY':
+    case 'UPDATE_ENTRY': {
       const newEntries = [...state.entries];
       newEntries[action.payload.index] = action.payload.entry;
+      // Keep the per-entry durations in step with the edited span; the multi-day footer total sums them.
+      const newDurations = [...state.totalDurations];
+      newDurations[action.payload.index] = calculateDuration(
+        parseISO(action.payload.entry.start_time),
+        parseISO(action.payload.entry.end_time),
+      );
       return {
         ...state,
         entries: newEntries,
+        totalDurations: newDurations,
       };
+    }
+    case 'REMOVE_ENTRY': {
+      const remaining = state.entries.filter((_, index) => index !== action.payload);
+      return {
+        ...state,
+        entries: remaining,
+        // Time inputs are keyed by entry index; after a removal they would belong to the wrong entry.
+        // An absent key makes the form read the entry's own times.
+        timeInputs: {},
+        totalDurations: remaining.map(entry =>
+          calculateDuration(parseISO(entry.start_time), parseISO(entry.end_time))
+        ),
+        editingIndex: remaining.length === 1 ? 0 : state.editingIndex,
+      };
+    }
     case 'SET_LOADING':
       return {
         ...state,
@@ -104,14 +134,21 @@ interface InitializeEntriesParams {
   existingEntries?: ITimeEntryWithWorkItem[];
   defaultStartTime?: Date;
   defaultEndTime?: Date;
+  /**
+   * One new entry per item (a stopwatch session split into work days). Takes precedence over
+   * defaultStartTime/defaultEndTime, which describe the single-entry case.
+   */
+  defaults?: Array<{ start: Date; end: Date }>;
   defaultTaxRegion?: string;
   workItem: Omit<IExtendedWorkItem, 'tenant'>;
   date: Date;
+  initialBootstrap?: TimeEntryBootstrapCommercialData | null;
 }
 
 interface TimeEntryContextType extends TimeEntryState {
   initializeEntries: (params: InitializeEntriesParams) => Promise<void>;
   updateEntry: (index: number, entry: ITimeEntryWithNew) => void;
+  removeEntry: (index: number) => void;
   setEditingIndex: (index: number | null) => void;
   updateTimeInputs: (inputs: { [key: string]: string }) => void;
 }
@@ -127,9 +164,11 @@ export function TimeEntryProvider({ children }: { children: React.ReactNode }): 
     existingEntries,
     defaultStartTime,
     defaultEndTime,
+    defaults,
     defaultTaxRegion,
     workItem,
     date,
+    initialBootstrap,
   }: InitializeEntriesParams): Promise<void> => {
     try {
       dispatch({ type: 'SET_LOADING', payload: true });
@@ -137,23 +176,40 @@ export function TimeEntryProvider({ children }: { children: React.ReactNode }): 
       // Operational mode (seat technician): no service catalog, tax, client-billing or contract reads at all.
       // The server actions are not invoked, so there is nothing to hide. Every other value below is derived
       // from local state exactly as the commercial path derives it.
-      const clientId = !operational && (workItem.type === 'ticket' || workItem.type === 'project_task')
-        ? await getClientIdForWorkItem(workItem.work_item_id, workItem.type)
-        : null;
+      let clientId: string | null = null;
+      let services: Service[] = [];
+      let taxRegions: TaxRegion[] = [];
+      let clientRegionCode: string | null = null;
+      let ticketDefaultServiceId = '';
 
-      const [services, taxRegions, client] = operational
-        ? [[] as Service[], [] as TaxRegion[], null]
-        : await Promise.all([
-          fetchServicesForTimeEntry(workItem.type),
-          fetchTaxRegions(),
-          clientId ? getSchedulingClientById(clientId) : Promise.resolve(null)
-        ]);
+      if (!operational) {
+        if (initialBootstrap) {
+          clientId = initialBootstrap.clientId;
+          services = initialBootstrap.services;
+          taxRegions = [];
+          clientRegionCode = initialBootstrap.clientRegionCode;
+        } else {
+          clientId = (workItem.type === 'ticket' || workItem.type === 'project_task')
+            ? await getClientIdForWorkItem(workItem.work_item_id, workItem.type)
+            : null;
 
-      if (isActionMessageError(services) || isActionPermissionError(services)) {
-        throw new Error(getErrorMessage(services));
-      }
-      if (isActionMessageError(taxRegions) || isActionPermissionError(taxRegions)) {
-        throw new Error(getErrorMessage(taxRegions));
+          const [fetchedServices, fetchedTaxRegions, client] = await Promise.all([
+            fetchServicesForTimeEntry(workItem.type),
+            fetchTaxRegions(),
+            clientId ? getSchedulingClientById(clientId) : Promise.resolve(null),
+          ]);
+
+          if (isActionMessageError(fetchedServices) || isActionPermissionError(fetchedServices)) {
+            throw new Error(getErrorMessage(fetchedServices));
+          }
+          if (isActionMessageError(fetchedTaxRegions) || isActionPermissionError(fetchedTaxRegions)) {
+            throw new Error(getErrorMessage(fetchedTaxRegions));
+          }
+
+          services = fetchedServices;
+          taxRegions = fetchedTaxRegions;
+          clientRegionCode = client?.region_code ?? null;
+        }
       }
 
       dispatch({
@@ -165,15 +221,18 @@ export function TimeEntryProvider({ children }: { children: React.ReactNode }): 
       // one resolves to a service still offered in the selector). Existing
       // entries and an explicitly supplied service are never overwritten.
       const serviceIds = new Set(services.map((service) => service.id));
-      let ticketDefaultServiceId = '';
       if (!operational && workItem.type === 'ticket' && !existingEntries?.length && clientId) {
         if (workItem.service_id && serviceIds.has(workItem.service_id)) {
           ticketDefaultServiceId = workItem.service_id;
+        } else if (initialBootstrap) {
+          if (initialBootstrap.defaultTicketServiceId && serviceIds.has(initialBootstrap.defaultTicketServiceId)) {
+            ticketDefaultServiceId = initialBootstrap.defaultTicketServiceId;
+          }
         } else {
           try {
             const resolved = await resolveDefaultTicketTimeEntryService({
               clientId,
-              effectiveDate: defaultStartTime ?? date,
+              effectiveDate: defaults?.[0]?.start ?? defaultStartTime ?? date,
             });
             if (
               resolved &&
@@ -210,44 +269,49 @@ export function TimeEntryProvider({ children }: { children: React.ReactNode }): 
           end_time: formatISO(parseISO(rest.end_time)),
           created_at: formatISO(parseISO(rest.created_at)),
           updated_at: formatISO(parseISO(rest.updated_at)),
-          tax_region: rest.tax_region || defaultTaxRegion || client?.region_code || '',
+          tax_region: rest.tax_region || defaultTaxRegion || clientRegionCode || '',
           isNew: false,
           isDirty: false,
           client_id: clientId || undefined,
         }));
-      } else if (defaultStartTime && defaultEndTime) {
-        const duration = calculateDuration(defaultStartTime, defaultEndTime);
+      } else if (defaults?.length || (defaultStartTime && defaultEndTime)) {
+        const spans = defaults?.length
+          ? defaults
+          : [{ start: defaultStartTime as Date, end: defaultEndTime as Date }];
         const isBillable = workItem.is_billable === false ? false : true;
 
-        console.log('Creating new time entry with defaults:', {
-          isBillable,
-          duration,
-          billableDuration: isBillable ? duration : 0,
-          prefilledServiceId: prefilledServiceId || null
-        });
+        newEntries = spans.map(({ start, end }): ITimeEntryWithNew => {
+          const duration = calculateDuration(start, end);
+          console.log('Creating new time entry with defaults:', {
+            isBillable,
+            duration,
+            billableDuration: isBillable ? duration : 0,
+            prefilledServiceId: prefilledServiceId || null
+          });
 
-        newEntries = [{
-          work_item_id: workItem.work_item_id,
-          start_time: formatISO(defaultStartTime),
-          end_time: formatISO(defaultEndTime),
-          billable_duration: isBillable ? duration : 0,
-          work_item_type: workItem.type,
-          notes: workItem.description ?? '',
-          entry_id: '',
-          user_id: '',
-          created_at: formatISO(new Date()),
-          updated_at: formatISO(new Date()),
-          approval_status: 'DRAFT',
-          service_id: prefilledServiceId,
-          tax_region: defaultTaxRegion || client?.region_code || '',
-          isNew: true,
-          tempId: generateUUID(),
-          client_id: clientId || undefined,
-          _isServicePrefilled: !!prefilledServiceId,
-          _originalServiceId: prefilledServiceId || null,
-          _serviceOverridden: false,
-          _serviceSource: prefilledServiceId ? workItem.service_source : undefined,
-        }];
+          return {
+            work_item_id: workItem.work_item_id,
+            start_time: formatISO(start),
+            end_time: formatISO(end),
+            billable_duration: isBillable ? duration : 0,
+            work_item_type: workItem.type,
+            notes: workItem.description ?? '',
+            entry_id: '',
+            user_id: '',
+            created_at: formatISO(new Date()),
+            updated_at: formatISO(new Date()),
+            approval_status: 'DRAFT',
+            service_id: prefilledServiceId,
+            tax_region: defaultTaxRegion || clientRegionCode || '',
+            isNew: true,
+            tempId: generateUUID(),
+            client_id: clientId || undefined,
+            _isServicePrefilled: !!prefilledServiceId,
+            _originalServiceId: prefilledServiceId || null,
+            _serviceOverridden: false,
+            _serviceSource: prefilledServiceId ? workItem.service_source : undefined,
+          };
+        });
       } else {
         let startTime: Date, endTime: Date;
         let scheduleEntry: { scheduled_start: string; scheduled_end: string } | null = null;
@@ -331,6 +395,10 @@ export function TimeEntryProvider({ children }: { children: React.ReactNode }): 
     dispatch({ type: 'UPDATE_ENTRY', payload: { index, entry } });
   }, []);
 
+  const removeEntry = useCallback((index: number) => {
+    dispatch({ type: 'REMOVE_ENTRY', payload: index });
+  }, []);
+
   const setEditingIndex = useCallback((index: number | null) => {
     dispatch({ type: 'SET_EDITING_INDEX', payload: index });
   }, []);
@@ -343,9 +411,10 @@ export function TimeEntryProvider({ children }: { children: React.ReactNode }): 
     ...state,
     initializeEntries,
     updateEntry,
+    removeEntry,
     setEditingIndex,
     updateTimeInputs,
-  }), [state, initializeEntries, updateEntry, setEditingIndex, updateTimeInputs]);
+  }), [state, initializeEntries, updateEntry, removeEntry, setEditingIndex, updateTimeInputs]);
 
   return (
     <TimeEntryContext.Provider

@@ -199,6 +199,22 @@ describe('validateDeletion', () => {
     expect(result.dependencies[0].viewUrl).toBe('/tickets/client-1');
   });
 
+  it('description is populated from the dependency describe query', async () => {
+    const { trx } = makeTrx(1);
+    const describeDependency = vi.fn().mockResolvedValue('Tickets: A, B');
+    const config: EntityDeletionConfig = {
+      entityType: 'client',
+      dependencies: [
+        { type: 'ticket', table: 'tickets', foreignKey: 'client_id', label: 'ticket', describe: describeDependency }
+      ]
+    };
+
+    const result = await validateDeletion(trx, config, 'client-1', 'tenant-1');
+
+    expect(describeDependency).toHaveBeenCalledWith(trx, { tenant: 'tenant-1', entityId: 'client-1' });
+    expect(result.dependencies[0].description).toBe('Tickets: A, B');
+  });
+
   it('T018: viewUrl is undefined when viewUrlTemplate is not configured', async () => {
     const { trx } = makeTrx(1);
     const config: EntityDeletionConfig = {

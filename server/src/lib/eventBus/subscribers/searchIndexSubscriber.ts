@@ -532,7 +532,8 @@ async function dispatchSearchIndexEvent(
 ): Promise<void> {
   const { knex } = await createTenantKnex(tenant);
 
-  if (isDeleteEvent(event.eventType)) {
+  // Schedule deletion events can remove an occurrence while retaining the master.
+  if (isDeleteEvent(event.eventType) && event.eventType !== 'SCHEDULE_ENTRY_DELETED') {
     for (const indexer of indexers) {
       const objectId = extractObjectId(event, indexer.objectType);
       if (!objectId) {
@@ -542,6 +543,19 @@ async function dispatchSearchIndexEvent(
           objectType: indexer.objectType,
         });
         continue;
+      }
+
+      if (indexer.objectType === 'category') {
+        // A standard category is indexed once. Keep its link on a surviving board's copy.
+        const documents = await tenantDb(knex, tenant).table('app_search_index')
+          .where({ object_type: 'category' })
+          .whereRaw("metadata->>'category_id' = ?", [objectId])
+          .select('object_id');
+        for (const document of documents) {
+          const surviving = await indexer.loadOne(knex, tenant, document.object_id);
+          if (surviving) await upsertSearchDoc(knex, surviving);
+          else await deleteSearchDoc(knex, tenant, 'category', document.object_id);
+        }
       }
 
       await deleteSearchDoc(knex, tenant, indexer.objectType, objectId);

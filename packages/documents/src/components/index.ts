@@ -34,6 +34,7 @@ export {
   KBArticleList,
   KBArticleFilters,
   KBArticleEditor,
+  KBArticleReader,
   KBPublishingControls,
   KBReviewDashboard,
   KBCategoryTree,

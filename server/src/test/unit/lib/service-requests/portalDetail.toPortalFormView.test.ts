@@ -101,6 +101,9 @@ describe('toPortalFormView', () => {
 describe('submission audit catalog', () => {
   it('allow-lists only client-audience operations', () => {
     expect([...CLIENT_VISIBLE_SUBMISSION_AUDIT_OPERATIONS].sort()).toEqual([
+      // A request an MSP user retired is the requester's business; the delete that
+      // followed it is internal-only.
+      'service_request_submission_cancelled',
       'service_request_submission_created',
       'service_request_submission_execution_failed',
       'service_request_submission_execution_succeeded',

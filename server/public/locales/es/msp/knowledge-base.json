@@ -1,7 +1,6 @@
 {
   "page": {
     "title": "Base de conocimientos",
-    "subtitle": "Crear y gestionar artículos de la base de conocimientos.",
     "actions": {
       "import": "Importar",
       "newArticle": "Nuevo artículo"
@@ -13,7 +12,8 @@
     "feedback": {
       "loadError": "No se pudieron cargar los artículos",
       "createError": "No se pudo crear el artículo",
-      "userLoadError": "No se pudo cargar el usuario. La edición del artículo no está disponible."
+      "userLoadError": "No se pudo cargar el usuario. La edición del artículo no está disponible.",
+      "categoryLoadError": "Error al cargar las categorías"
     },
     "newArticleTitle": "Nuevo artículo"
   },
@@ -48,11 +48,9 @@
     }
   },
   "list": {
-    "title": "Artículos de la base de conocimientos",
     "countSummary": "{{count}} artículo(s)",
     "itemLabel": "artículos",
     "empty": "No se encontraron artículos",
-    "createFirst": "Cree su primer artículo",
     "table": {
       "title": "Título",
       "type": "Tipo",
@@ -69,6 +67,7 @@
       "notHelpful": "No es útil"
     },
     "actions": {
+      "open": "Abrir",
       "edit": "Editar",
       "submitForReview": "Enviar para revisión",
       "publish": "Publicar",
@@ -120,36 +119,47 @@
         "delete": "Eliminar",
         "clear": "Limpiar selección"
       }
+    },
+    "clientScope": {
+      "none": "Ningún cliente",
+      "oneClient": "1 cliente seleccionado",
+      "clientCount": "{{count}} clientes",
+      "tooltip": "Solo estos clientes pueden ver este artículo: {{clients}}",
+      "noneTooltip": "Está limitado a clientes seleccionados, pero no hay ninguno seleccionado, por lo que ningún cliente puede verlo."
+    },
+    "externalSource": {
+      "stale": "Origen ausente",
+      "staleTooltip": "El artículo de {{integration}} del que se importó está archivado o ya no existe. Aquí no se eliminó nada; el contenido ya no se actualiza."
     }
   },
   "editor": {
     "header": {
-      "untitled": "Artículo sin título",
-      "back": "Atrás"
+      "untitled": "Artículo sin título"
     },
     "actions": {
       "submitForReview": "Enviar para revisión",
       "publish": "Publicar",
       "archive": "Archivar",
-      "saveMetadata": "Guardar metadatos",
-      "saving": "Guardando...",
-      "delete": "Eliminar permanentemente",
-      "saveContent": "Guardar"
+      "delete": "Eliminar permanentemente"
     },
     "feedback": {
       "permissionDenied": "Permiso denegado",
       "notFound": "Artículo no encontrado",
       "loadError": "No se pudo cargar el artículo",
-      "noChanges": "No hay cambios para guardar",
       "saveError": "No se pudo guardar el artículo",
-      "saveSuccess": "Metadatos del artículo guardados",
+      "saveSuccess": "Artículo guardado",
       "publishError": "No se pudo publicar el artículo",
       "publishSuccess": "Artículo publicado",
       "statusChangeError": "No se pudo cambiar el estado del artículo",
       "submitForReviewSuccess": "Artículo enviado para revisión",
       "archiveSuccess": "Artículo archivado",
       "deleteError": "No se pudo eliminar el artículo",
-      "deleteSuccess": "Artículo eliminado permanentemente"
+      "deleteSuccess": "Artículo eliminado permanentemente",
+      "snapshotSyncFailed": "Error al sincronizar la instantánea",
+      "contentSaveSuccess": "Contenido del artículo guardado",
+      "contentSaveError": "No se pudo guardar el contenido del artículo",
+      "contentConflict": "Otra persona guardó una versión más reciente de este artículo. Su texto se conserva en el editor y no se ha guardado.",
+      "contentNotSyncedYet": "Sus últimos cambios aún no se han guardado. Inténtelo de nuevo cuando se restablezca la conexión."
     },
     "badges": {
       "reviewOverdue": "Revisión vencida"
@@ -171,7 +181,13 @@
         "category": "Categoría",
         "reviewCycle": "Ciclo de revisión",
         "nextReview": "Próxima revisión",
-        "noCategory": "Sin categoría"
+        "noCategory": "Sin categoría",
+        "clientScope": "Visible para",
+        "clientScopeAll": "Todos los clientes",
+        "clientScopeRestricted": "Clientes seleccionados",
+        "clientScopePlaceholder": "Seleccione clientes…",
+        "clientScopeEmpty": "Si no selecciona ningún cliente, ningún cliente podrá ver este artículo.",
+        "clientScopePublicConflict": "Un artículo público no puede limitarse a clientes concretos. Al guardar se eliminará la restricción."
       }
     },
     "tags": {
@@ -188,6 +204,11 @@
       }
     }
   },
+  "reader": {
+    "details": "Detalles",
+    "reviewCycleDays": "{{days}} días",
+    "noTags": "Sin etiquetas"
+  },
   "filters": {
     "title": "Filtros",
     "actions": {
@@ -199,7 +220,8 @@
       "audience": "Audiencia",
       "articleType": "Tipo de artículo",
       "category": "Categoría",
-      "tags": "Etiquetas"
+      "tags": "Etiquetas",
+      "client": "Restringido al cliente"
     },
     "placeholders": {
       "search": "Buscar artículos...",
@@ -207,7 +229,8 @@
       "audience": "Seleccionar audiencia...",
       "articleType": "Seleccione tipo...",
       "category": "Seleccione categoría...",
-      "tags": "Filtrar por etiquetas..."
+      "tags": "Filtrar por etiquetas...",
+      "client": "Cualquier cliente"
     },
     "options": {
       "status": {

@@ -26,7 +26,7 @@ describe('seat effort summary neutrality', () => {
     expect(h.tableCalls).toBe(0);
   });
 
-  it('is null, at no statement, while the co-managed-seat capability does not admit the tenant (release flag off)', async () => {
+  it('is null, at no statement, while the co-managed-seat capability does not admit the tenant (no eligible pool)', async () => {
     h.admitted = false;
     expect(await resolveSeatEffortSummary({} as any, 'tenant', input({ viewer: 'client_it', arrangement: true, clientTechnicians: ['u'] }))).toBeNull();
     expect(await resolveSeatEffortSummary({} as any, 'tenant', input({ viewer: 'msp', arrangement: true, clientTechnicians: ['u'] }))).toBeNull();

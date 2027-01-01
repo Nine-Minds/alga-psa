@@ -87,7 +87,7 @@ export class BlockNoteDocumentHandler extends BaseDocumentHandler {
       return {
         success: true,
         previewImage: base64Image,
-        content: "BlockNote Document"
+        content: "BlockNote document"
       };
     } catch (error) {
       console.error(`[BlockNoteDocumentHandler] Error generating preview for document ${document.document_id}:`, error);

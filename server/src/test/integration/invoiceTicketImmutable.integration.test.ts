@@ -34,11 +34,8 @@ it('generates immutable ticket presentation from approved source records', async
         FROM pg_class c LEFT JOIN pg_dist_partition p ON p.logicalrelid = c.oid
         WHERE c.oid IN ('invoices'::regclass, 'invoice_charges'::regclass,
           'invoice_time_entries'::regclass, 'tickets'::regclass, 'time_entries'::regclass)`);
-      // The current combined migration chain leaves time-entry tables local.
-      // Record that topology; require the core invoice/ticket tables to exercise
-      // distributed billing without claiming all related tables are sharded.
       fs.writeFileSync(`${evidenceDir}/citus-topology.json`, JSON.stringify(rows, null, 2));
-      for (const name of ['invoice_charges', 'invoices', 'tickets']) {
+      for (const name of ['invoice_charges', 'invoices', 'tickets', 'invoice_time_entries', 'time_entries']) {
         expect(rows.find((row: { name: string }) => row.name === name)).toMatchObject({ partmethod: 'h' });
       }
     }
@@ -117,11 +114,10 @@ it('generates immutable ticket presentation from approved source records', async
       const foreignLink = { ...links[0], invoice_time_entry_id: foreignLinkId, tenant: foreignTenant,
         work_item_snapshot: { ...links[0].work_item_snapshot, title: 'FOREIGN_PRIVATE_SENTINEL' } };
       if (process.env.TEST_DB_BACKEND === 'citus') {
-        // Citus currency migrations replace the legacy invoice-only FK with
-        // (tenant, invoice_id). Prove storage rejects foreign ownership rather
-        // than disabling that protection to manufacture an impossible row.
+        // Both invoice and entry FKs include tenant. Either can reject the
+        // cross-tenant link first, and Citus reports the physical shard suffix.
         await expect(db('invoice_time_entries').insert(foreignLink)).rejects.toMatchObject({
-          code: '23503', constraint: 'invoice_time_entries_invoice_id_foreign',
+          code: '23503', constraint: expect.stringMatching(/^invoice_time_entries_(invoice|entry)_id_foreign_\d+$/),
         });
         expect(await db('invoice_time_entries').where({ invoice_time_entry_id: foreignLinkId })).toHaveLength(0);
       } else {

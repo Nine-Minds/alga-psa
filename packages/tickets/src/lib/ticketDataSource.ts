@@ -26,6 +26,27 @@
  */
 import type React from 'react';
 import type { CommentAudience, ITicket, TicketTimeEntriesSummary, WorkItemType } from '@alga-psa/types';
+import type { BackToKey } from '@alga-psa/ui/components/BackNav';
+import type {
+  canReadTicketConversationAnchor,
+  getTicketConversationAttention,
+  acknowledgeTicketConversationMessages,
+  setTicketConversationFollowing,
+  setTicketConversationStatus,
+  createTicketConversation,
+  getTicketConversationActivity,
+  getTicketConversation,
+  getTicketConversationCreationAudiences,
+  listTicketConversations,
+} from '../actions/ticketConversationActions';
+import type {
+  discardTicketConversationDraft, getTicketConversationDraft, publishTicketConversationDraft, saveTicketConversationDraft,
+  prepareTicketConversationShare, listTicketConversationShareDetails,
+  consumePreparedTicketConversationDraft, listTicketConversationShareFiles,
+} from '../actions/ticketConversationDraftActions';
+import type {
+  describeTicketConversationFiles, searchTicketConversationMentions, uploadTicketConversationFile,
+} from '../actions/ticketConversationComposerActions';
 
 // Types only: `typeof` on a type-only import erases at runtime, so this
 // module never loads an action. The native implementation owns the runtime
@@ -56,11 +77,13 @@ import type {
   getClientById,
   getClientBillingProfiles,
   getContactEffectiveLocation,
+  listTicketContactGroupOptions,
   searchClientsForPicker,
 } from '../actions/clientLookupActions';
 import type {
   addTicketCommentWithCache,
   addTicketCommentWithCacheForCurrentUser,
+  fetchBundleChildrenForMaster,
   updateTicketWithCache,
   updateTicketWithCacheForCurrentUser,
   getAdjacentTicketIds,
@@ -121,7 +144,10 @@ import type {
   listTicketMaterials,
   addTicketMaterial,
   deleteTicketMaterial,
+  updateTicketMaterial,
+  listClientActiveContractsForMaterial,
   searchServiceCatalogForPicker,
+  getTicketCatalogCategories,
   getServicePrices,
   listAvailableStockUnitsForMaterial,
 } from '../actions/materialCatalogActions';
@@ -132,8 +158,18 @@ import type {
   getTicketBillingRollup,
   getTicketAppointmentRequests as getTicketAppointmentRequestsFromBentoActions,
   getTicketSlaPolicyName,
+  getTicketSlaDeadlineExplanation,
 } from '../actions/ticketBentoActions';
 import type { preCheckDeletion } from '@alga-psa/auth/lib/preCheckDeletion';
+import type {
+  listTicketFixedFeeServices,
+  addTicketFixedFeeService,
+  deleteTicketFixedFeeService,
+  updateTicketFixedFeeService,
+  searchTicketFixedFeeServiceCatalog,
+  getTicketFixedFeeCatalogCategories,
+  getTicketFixedFeeServicePrices,
+} from '../actions/ticketFixedFeeActions';
 
 // ---------------------------------------------------------------------------
 // Identity
@@ -175,6 +211,8 @@ export interface TicketCapabilities {
   assets: boolean;
   /** Materials card. */
   materials: boolean;
+  /** Fixed-fee service entries. Alternate sources must explicitly implement this group. */
+  fixedFeeServices?: boolean;
   /** Billing rollup tile and billing profile lookups. */
   billing: boolean;
   /** Quick invoice (the injected `renderQuickInvoice` node). */
@@ -201,7 +239,7 @@ export interface TicketCapabilities {
   sla: boolean;
   /** Duplicate ticket button. */
   duplicate: boolean;
-  /** "Create template from ticket" menu. */
+  /** "New template from ticket" menu. */
   createTemplate: boolean;
   /** "Create workflow from ticket" menu entry (the injected `renderCreateWorkflowFromTicket` node). */
   createWorkflow: boolean;
@@ -215,12 +253,32 @@ export interface TicketCapabilities {
   timeEntryCreate: boolean;
   /** Editing the ticket's location. */
   locationEdit: boolean;
+  /** The ticket's contact group: the picker, or the group's name where the field is frozen. */
+  contactGroups: boolean;
   /** Adding (or removing) an associated asset. The linked assets stay under `assets`. */
   assetAdd: boolean;
   /** Edit and delete on the viewer's own comments. Reading and replying are unaffected. */
   commentOwnEdit: boolean;
+  /**
+   * The composer's "status after posting" picker: a status change that rides with the comment
+   * in one submit. Only a comment writer that carries `statusAfterPosting` can honour it; a
+   * source whose writer drops it (the co-managed shared conversation, which posts the message
+   * to the owning tenant and nothing else) leaves this off, so the picker never offers an
+   * intent the submit cannot keep.
+   */
+  commentStatusChange: boolean;
+  /**
+   * The composer's "log time": a time entry written with the comment in one submit. Off for the same
+   * sources as `commentStatusChange`, and for a seat technician, whose operational time has no service
+   * or billing choice to make here.
+   */
+  commentTimeEntry: boolean;
   /** Adding or removing a reaction. Existing reactions stay under `reactions`. */
   reactionToggle: boolean;
+  /** The Calls and emails tile (the client's logged interactions) and logging a call or email from it. */
+  interactions: boolean;
+  /** The watch list's "All contacts" scope: picking a watcher from contacts outside the ticket's client. */
+  watchListAllContacts: boolean;
 }
 
 export type TicketCapabilityKey = keyof TicketCapabilities;
@@ -236,6 +294,7 @@ export const NATIVE_TICKET_CAPABILITIES: Readonly<TicketCapabilities> = Object.f
   documents: true,
   assets: true,
   materials: true,
+  fixedFeeServices: true,
   billing: true,
   quickInvoice: true,
   emailLogs: true,
@@ -256,9 +315,14 @@ export const NATIVE_TICKET_CAPABILITIES: Readonly<TicketCapabilities> = Object.f
   timerStart: true,
   timeEntryCreate: true,
   locationEdit: true,
+  contactGroups: true,
   assetAdd: true,
   commentOwnEdit: true,
+  commentStatusChange: true,
+  commentTimeEntry: true,
   reactionToggle: true,
+  interactions: true,
+  watchListAllContacts: true,
 });
 
 /**
@@ -269,13 +333,15 @@ export const NATIVE_TICKET_CAPABILITIES: Readonly<TicketCapabilities> = Object.f
  */
 export const TICKET_WRITE_ACTION_CAPABILITIES: readonly TicketCapabilityKey[] = Object.freeze([
   'delete', 'duplicate', 'createTemplate', 'createWorkflow', 'createProjectTask', 'quickInvoice', 'categoryCreate',
-  'timerStart', 'timeEntryCreate', 'locationEdit', 'assetAdd', 'commentOwnEdit', 'reactionToggle',
+  'timerStart', 'timeEntryCreate', 'locationEdit', 'assetAdd', 'commentOwnEdit', 'reactionToggle', 'commentTimeEntry',
 ] as TicketCapabilityKey[]);
 
 /**
  * What a co-managed seat technician has on the native ticket screen. The conversation (already filtered by
  * the audience predicate), status, assignment and time stay; everything that is billing, catalogue, MSP
- * configuration or a destructive/administrative act is off. The server resolves the viewer's set once
+ * configuration or a destructive/administrative act is off. So are the MSP's interaction log (the seat policy
+ * denies `interaction`), creating or linking project tasks (the seat works shared tasks, it does not manage
+ * projects) and watchers from other clients' contacts (the technician reads only their own client's). The server resolves the viewer's set once
  * (`resolveTicketViewerCapabilities`), gates its preloads on it and hands the same object to the client.
  */
 export const SEAT_TECHNICIAN_TICKET_CAPABILITIES: Readonly<TicketCapabilities> = Object.freeze({
@@ -293,6 +359,11 @@ export const SEAT_TECHNICIAN_TICKET_CAPABILITIES: Readonly<TicketCapabilities> =
   createTemplate: false,
   createWorkflow: false,
   categoryCreate: false,
+  createProjectTask: false,
+  interactions: false,
+  watchListAllContacts: false,
+  commentTimeEntry: false,
+  contactGroups: false,
 });
 
 /** Every capability off: a convenient starting point for a reduced data source. */
@@ -320,8 +391,10 @@ export interface TicketScreenBehavior {
    * `window.location.reload()` for `reload`.
    */
   refresh?: (mode: TicketRefreshMode) => void | Promise<void>;
-  /** Where the header "Back to Tickets" control goes. Native: `/msp/tickets`. */
+  /** Where the header back control goes. Native: `/msp/tickets`. Set `backTo` with it so the label names that page. */
   backHref?: string;
+  /** The page the header back control names. Native: `tickets`. */
+  backTo?: BackToKey;
   /**
    * Lets an app layer tell the screen "the comment list changed outside the composer" (for example a
    * message published from a panel beside the screen). The screen subscribes once and, on each signal,
@@ -352,7 +425,7 @@ export interface TicketScreenBehavior {
 /** Every field / section key a read-only screen freezes. */
 export const TICKET_SCREEN_FIELDS: readonly string[] = Object.freeze([
   'title', 'description', 'status_id', 'priority_id', 'category_id', 'subcategory_id', 'board_id',
-  'assigned_to', 'due_date', 'response_state', 'client_id', 'contact_name_id', 'location_id',
+  'assigned_to', 'due_date', 'response_state', 'client_id', 'contact_name_id', 'contact_group_id', 'location_id',
   'billing_profile_id', 'itil_impact', 'itil_urgency', 'additional_agents', 'watch_list',
 ]);
 
@@ -498,6 +571,8 @@ export interface TicketPeopleMethods {
   getClientLocations: typeof getClientLocations;
   getClientBillingProfiles: typeof getClientBillingProfiles;
   getContactEffectiveLocation: typeof getContactEffectiveLocation;
+  /** The client's contact groups with member counts, for the contact group picker. */
+  listTicketContactGroupOptions: typeof listTicketContactGroupOptions;
   /** Paged/searchable client lookup backing the async client picker. */
   searchClientsForPicker: typeof searchClientsForPicker;
 }
@@ -539,6 +614,7 @@ export interface TicketCloseRuleMethods {
 }
 
 export interface TicketBundleMethods {
+  fetchBundleChildrenForMaster: typeof fetchBundleChildrenForMaster;
   previewBundleStatusPropagationAction: typeof previewBundleStatusPropagationAction;
   addChildrenToBundleAction: typeof addChildrenToBundleAction;
   findTicketByNumberAction: typeof findTicketByNumberAction;
@@ -582,10 +658,24 @@ export interface TicketMaterialMethods {
   listTicketMaterials: typeof listTicketMaterials;
   addTicketMaterial: typeof addTicketMaterial;
   deleteTicketMaterial: typeof deleteTicketMaterial;
+  updateTicketMaterial?: typeof updateTicketMaterial;
+  listClientActiveContractsForMaterial?: typeof listClientActiveContractsForMaterial;
   searchServiceCatalogForPicker: typeof searchServiceCatalogForPicker;
+  /** Alternate sources opt in with their own catalog category loader. */
+  getTicketCatalogCategories?: typeof getTicketCatalogCategories;
   getServicePrices: typeof getServicePrices;
   listAvailableStockUnitsForMaterial: typeof listAvailableStockUnitsForMaterial;
   getProductAvailability: typeof getProductAvailability;
+}
+
+export interface TicketFixedFeeMethods {
+  listTicketFixedFeeServices: typeof listTicketFixedFeeServices;
+  addTicketFixedFeeService: typeof addTicketFixedFeeService;
+  deleteTicketFixedFeeService: typeof deleteTicketFixedFeeService;
+  updateTicketFixedFeeService: typeof updateTicketFixedFeeService;
+  searchTicketFixedFeeServiceCatalog: typeof searchTicketFixedFeeServiceCatalog;
+  getTicketFixedFeeCatalogCategories: typeof getTicketFixedFeeCatalogCategories;
+  getTicketFixedFeeServicePrices: typeof getTicketFixedFeeServicePrices;
 }
 
 /** Bento (Grid layout) tile reads. */
@@ -595,6 +685,12 @@ export interface TicketTileMethods {
   getTicketBillingRollup: typeof getTicketBillingRollup;
   getTicketAppointmentRequests: typeof getTicketAppointmentRequestsFromBentoActions;
   getTicketSlaPolicyName: typeof getTicketSlaPolicyName;
+  /**
+   * Evidence behind the SLA deadlines. A source that must not expose the owning
+   * tenant's policy and business hours resolves null; the detail view then says
+   * the account is unavailable.
+   */
+  getTicketSlaDeadlineExplanation: typeof getTicketSlaDeadlineExplanation;
 }
 
 export interface TicketTagMethods {
@@ -641,6 +737,39 @@ export interface TicketResponsibilityMethods {
   handTicketToClientIt: typeof handTicketToClientIt;
 }
 
+/**
+ * Ticket-scoped named conversations (S15). Native only: a ticket in another tenant has no local
+ * conversations surface, so non-native sources omit this group.
+ */
+export interface TicketConversationSharingMethods {
+  prepareTicketConversationShare: typeof prepareTicketConversationShare;
+  listTicketConversationShareDetails: typeof listTicketConversationShareDetails;
+  consumePreparedTicketConversationDraft: typeof consumePreparedTicketConversationDraft;
+  listTicketConversationShareFiles: typeof listTicketConversationShareFiles;
+}
+
+export interface TicketNamedConversationMethods {
+  sharing?: TicketConversationSharingMethods;
+  canReadTicketConversationAnchor: typeof canReadTicketConversationAnchor;
+  getTicketConversationActivity: typeof getTicketConversationActivity;
+  getTicketConversationAttention: typeof getTicketConversationAttention;
+  acknowledgeTicketConversationMessages: typeof acknowledgeTicketConversationMessages;
+  setTicketConversationFollowing: typeof setTicketConversationFollowing;
+  setTicketConversationStatus: typeof setTicketConversationStatus;
+  countOpenTicketEmailConversations: (ticketId: string, signal: AbortSignal) => Promise<number>;
+  listTicketConversations: typeof listTicketConversations;
+  getTicketConversation: typeof getTicketConversation;
+  getTicketConversationCreationAudiences: typeof getTicketConversationCreationAudiences;
+  createTicketConversation: typeof createTicketConversation;
+  getTicketConversationDraft: typeof getTicketConversationDraft;
+  saveTicketConversationDraft: typeof saveTicketConversationDraft;
+  discardTicketConversationDraft: typeof discardTicketConversationDraft;
+  publishTicketConversationDraft: typeof publishTicketConversationDraft;
+  uploadTicketConversationFile: typeof uploadTicketConversationFile;
+  describeTicketConversationFiles: typeof describeTicketConversationFiles;
+  searchTicketConversationMentions: typeof searchTicketConversationMentions;
+}
+
 export interface TicketDataSource {
   readonly kind: TicketDataSourceKind;
   /**
@@ -668,6 +797,7 @@ export interface TicketDataSource {
   readonly activity: TicketActivityMethods;
   readonly email: TicketEmailMethods;
   readonly materials: TicketMaterialMethods;
+  readonly fixedFees: TicketFixedFeeMethods;
   readonly tiles: TicketTileMethods;
   readonly tags: TicketTagMethods;
   readonly avatars: TicketAvatarMethods;
@@ -675,6 +805,8 @@ export interface TicketDataSource {
   readonly viewer: TicketViewerMethods;
   /** Optional, native only: see {@link TicketResponsibilityMethods}. */
   readonly responsibility?: TicketResponsibilityMethods;
+  /** Optional, native only: see {@link TicketNamedConversationMethods}. */
+  readonly namedConversations?: TicketNamedConversationMethods;
 }
 
 /** One level of partial: each group may be overridden method by method. */
@@ -702,6 +834,42 @@ export function composeTicketDataSource(
       typeof value === 'object' && value !== null && !Array.isArray(value) &&
       typeof baseValue === 'object' && baseValue !== null;
     merged[key] = isGroup ? { ...(baseValue as object), ...(value as object) } : value;
+  }
+  if (overrides.kind && overrides.kind !== base.kind &&
+      !(overrides.fixedFees?.listTicketFixedFeeServices &&
+        overrides.fixedFees?.addTicketFixedFeeService &&
+        overrides.fixedFees?.deleteTicketFixedFeeService &&
+        overrides.fixedFees?.updateTicketFixedFeeService &&
+        overrides.fixedFees?.searchTicketFixedFeeServiceCatalog &&
+        overrides.fixedFees?.getTicketFixedFeeCatalogCategories &&
+        overrides.fixedFees?.getTicketFixedFeeServicePrices)) {
+    merged.capabilities = { ...(merged.capabilities as TicketCapabilities), fixedFeeServices: false };
+    // Never let a foreign source fall through to the native fixed-fee actions.
+    const unsupported = () => {
+      throw new Error(`The "${overrides.kind}" ticket source does not support fixed-fee services.`);
+    };
+    const fixedFeeOverrides = overrides.fixedFees ?? {};
+    merged.fixedFees = {
+      listTicketFixedFeeServices: fixedFeeOverrides.listTicketFixedFeeServices ?? unsupported,
+      addTicketFixedFeeService: fixedFeeOverrides.addTicketFixedFeeService ?? unsupported,
+      deleteTicketFixedFeeService: fixedFeeOverrides.deleteTicketFixedFeeService ?? unsupported,
+      updateTicketFixedFeeService: fixedFeeOverrides.updateTicketFixedFeeService ?? unsupported,
+      searchTicketFixedFeeServiceCatalog: fixedFeeOverrides.searchTicketFixedFeeServiceCatalog ?? unsupported,
+      getTicketFixedFeeCatalogCategories: fixedFeeOverrides.getTicketFixedFeeCatalogCategories ?? unsupported,
+      getTicketFixedFeeServicePrices: fixedFeeOverrides.getTicketFixedFeeServicePrices ?? unsupported,
+    } as unknown as TicketFixedFeeMethods;
+  }
+  if (overrides.kind && overrides.kind !== base.kind && !overrides.materials?.updateTicketMaterial) {
+    merged.materials = { ...(merged.materials as TicketMaterialMethods), updateTicketMaterial: undefined };
+  }
+  if (overrides.kind && overrides.kind !== base.kind && !overrides.materials?.listClientActiveContractsForMaterial) {
+    merged.materials = { ...(merged.materials as TicketMaterialMethods), listClientActiveContractsForMaterial: undefined };
+  }
+  if (overrides.kind && overrides.kind !== base.kind && !overrides.materials?.getTicketCatalogCategories) {
+    merged.materials = { ...(merged.materials as TicketMaterialMethods), getTicketCatalogCategories: undefined };
+  }
+  if (overrides.kind && overrides.kind !== base.kind && !overrides.namedConversations) {
+    merged.namedConversations = undefined;
   }
   // A read-only screen offers no pure-write action, whatever the base allowed.
   if ((merged.screen as TicketScreenBehavior | undefined)?.readOnly) {

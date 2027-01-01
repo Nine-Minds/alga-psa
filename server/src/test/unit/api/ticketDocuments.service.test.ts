@@ -7,10 +7,33 @@ function createDocumentsBuilder(rows: unknown[]) {
     join: vi.fn(() => builder),
     leftJoin: vi.fn(() => builder),
     where: vi.fn(() => builder),
+    whereNotExists: vi.fn(() => builder),
     select: vi.fn(() => builder),
     orderBy: vi.fn().mockResolvedValue(rows),
   };
 
+  return builder;
+}
+
+// No client has been merged into another.
+function createMergedClientsBuilder() {
+  const builder = {
+    where: vi.fn(() => builder),
+    whereNotNull: vi.fn(() => builder),
+    select: vi.fn().mockResolvedValue([]),
+  };
+  return builder;
+}
+
+function createDocumentLookup<T>(find: (documentId: string | undefined) => T) {
+  let documentId: string | undefined;
+  const builder = {
+    where: vi.fn((criteria: string | { document_id: string }) => {
+      if (typeof criteria === 'object') documentId = criteria.document_id;
+      return builder;
+    }),
+    first: vi.fn(async () => find(documentId)),
+  };
   return builder;
 }
 
@@ -22,7 +45,10 @@ describe('TicketService.getTicketDocuments', () => {
     user: { user_type: 'internal' },
   } as any;
 
-  it('T010: returns the document list for a ticket', async () => {
+  it.each([
+    { scenario: 'returns standalone ticket documents', includeRemovedDraft: false },
+    { scenario: 'excludes removed project task comment drafts from the ticket document list', includeRemovedDraft: true },
+  ])('T010: $scenario', async ({ includeRemovedDraft }) => {
     const service = new TicketService();
     const rows = [
       {
@@ -33,23 +59,30 @@ describe('TicketService.getTicketDocuments', () => {
         type_icon: 'file-text',
       },
     ];
+    const removedDraft = { document_id: 'removed-draft', document_name: 'removed.png' };
 
     const knex = Object.assign(vi.fn((table: string) => {
       if (table === 'documents as d') {
-        return createDocumentsBuilder(rows);
+        return createDocumentsBuilder(includeRemovedDraft ? [...rows, removedDraft] : rows);
+      }
+
+      if (table === 'comment_attachment_drafts') {
+        return createDocumentLookup(documentId => documentId === removedDraft.document_id
+          ? { entity_type: 'project_task', state: 'removed' }
+          : undefined);
       }
 
       if (table === 'ticket_comment_attachments') {
         // Standalone ticket documents have no lifecycle row and keep their original policy.
-        const builder: any = { where: vi.fn(() => builder), first: vi.fn(async () => undefined) };
-        return builder;
+        return createDocumentLookup(() => undefined);
       }
 
       if (table === 'users') {
         // An MSP staff reader: no comment that owns the document is hidden from them.
-        const builder: any = { where: vi.fn(() => builder), first: vi.fn(async () => ({ document_visible: true })) };
-        return builder;
+        return createDocumentLookup(() => ({ document_visible: true }));
       }
+
+      if (table === 'clients') return createMergedClientsBuilder();
 
       throw new Error(`Unexpected table ${table}`);
     }), {
@@ -67,6 +100,8 @@ describe('TicketService.getTicketDocuments', () => {
       if (table === 'documents as d') {
         return createDocumentsBuilder([]);
       }
+
+      if (table === 'clients') return createMergedClientsBuilder();
 
       throw new Error(`Unexpected table ${table}`);
     }), {

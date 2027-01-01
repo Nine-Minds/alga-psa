@@ -5,6 +5,7 @@
  */
 
 import type { TicketTimelineEntryType } from '@alga-psa/shared/lib/ticketActivity';
+import { compareHistoricalTimestamps } from '@alga-psa/shared/lib/tickets/historicalTimestamp';
 
 export type Lane = 'reply' | 'time' | 'system' | 'alert';
 export type LaneFilter = 'everything' | Lane;
@@ -13,6 +14,8 @@ export interface TimelineNodeLike {
   lane: Lane;
   occurredAt: string;
   sortId: string;
+  /** Hidden by the Replies filter and left out of its count; still shown under Everything. */
+  excludeFromReplies?: boolean;
 }
 
 /** Activity events whose whole content is "a reply was posted" — the reply itself says so. */
@@ -50,12 +53,11 @@ export function laneForEntryType(type: TicketTimelineEntryType): Lane {
 export function sortTimelineNodes<T extends TimelineNodeLike>(nodes: T[], order: 'asc' | 'desc'): T[] {
   const sorted = [...nodes];
   sorted.sort((a, b) => {
-    if (a.occurredAt === b.occurredAt) {
+    const chronological = compareHistoricalTimestamps(a.occurredAt, b.occurredAt);
+    if (chronological === 0) {
       return order === 'asc' ? a.sortId.localeCompare(b.sortId) : b.sortId.localeCompare(a.sortId);
     }
-    return order === 'asc'
-      ? a.occurredAt.localeCompare(b.occurredAt)
-      : b.occurredAt.localeCompare(a.occurredAt);
+    return order === 'asc' ? chronological : -chronological;
   });
   return sorted;
 }
@@ -63,14 +65,29 @@ export function sortTimelineNodes<T extends TimelineNodeLike>(nodes: T[], order:
 /** Count nodes per lane (used for the filter-pill badges). */
 export function laneCounts(nodes: TimelineNodeLike[]): Record<Lane, number> {
   const counts: Record<Lane, number> = { reply: 0, time: 0, system: 0, alert: 0 };
-  for (const node of nodes) counts[node.lane] += 1;
+  for (const node of nodes) {
+    if (node.lane === 'reply' && node.excludeFromReplies) continue;
+    counts[node.lane] += 1;
+  }
   return counts;
 }
 
 /** Reduce nodes to a single lane; 'everything' passes them all through. */
 export function filterByLane<T extends TimelineNodeLike>(nodes: T[], filter: LaneFilter): T[] {
   if (filter === 'everything') return nodes;
-  return nodes.filter((node) => node.lane === filter);
+  return nodes.filter((node) => node.lane === filter && !(filter === 'reply' && node.excludeFromReplies));
+}
+
+/**
+ * Whether a deep link to `commentId` must leave the Replies filter to land: true when that filter is
+ * active and the comment is one it hides (`hiddenFromReplies`, e.g. the ticket-opening email).
+ */
+export function shouldLeaveRepliesForFocus(
+  filter: LaneFilter,
+  commentId: string,
+  hiddenFromReplies: ReadonlySet<string>,
+): boolean {
+  return filter === 'reply' && hiddenFromReplies.has(commentId);
 }
 
 /**

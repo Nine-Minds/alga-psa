@@ -38,6 +38,7 @@ export interface TicketWorkflowBlueprint {
   description: string;
   client: { id: string; name: string; type: string | null };
   contact: { id: string; name: string } | null;
+  contact_group?: { id: string; name: string } | null;
   location_id: string | null;
   board_id: string | null;
   category_id: string | null;
@@ -117,6 +118,7 @@ function buildCreateTicketInput(
     description: blueprint.description,
   };
   if (blueprint.contact) input.contact_id = blueprint.contact.id;
+  if (blueprint.contact_group) input.contact_group_id = blueprint.contact_group.id;
   if (blueprint.location_id) input.location_id = blueprint.location_id;
   if (blueprint.board_id) input.board_id = blueprint.board_id;
   if (blueprint.priority_id) input.priority_id = blueprint.priority_id;
@@ -125,6 +127,8 @@ function buildCreateTicketInput(
 
   if (include.assignment) {
     // additional_user_ids is only valid alongside a primary assignment.
+    // The workflow schema accepts one primary. Keep the stored person so
+    // executing the draft cannot replace an explicit assignee with the lead.
     const primary = blueprint.assigned_to
       ? { type: 'user', id: blueprint.assigned_to }
       : blueprint.assigned_team_id

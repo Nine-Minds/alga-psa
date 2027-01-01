@@ -14,6 +14,8 @@ vi.mock('@alga-psa/core/rateLimit', () => ({
 
 import {
   checkInboundWebhookRateLimit,
+  DEFAULT_INBOUND_WEBHOOK_RATE_LIMIT_CONFIG,
+  inboundWebhookRateLimitConfigGetter,
   INBOUND_WEBHOOK_RATE_LIMIT_NAMESPACE,
 } from '@/lib/inboundWebhooks/rateLimitConfig';
 
@@ -57,5 +59,16 @@ describe('inbound webhook rate limiting', () => {
       'tenant-b',
       'shared-webhook-id',
     );
+  });
+
+  // The telephony receivers name their bucket ('telephony-yeastar',
+  // 'telephony-3cx') instead of carrying an inbound_webhooks row id, so the
+  // per-webhook override lookup must be skipped rather than attempted against
+  // a uuid column.
+  it('uses the default allowance for a provider bucket name without touching the database', async () => {
+    await expect(inboundWebhookRateLimitConfigGetter('tenant-a', 'telephony-yeastar'))
+      .resolves.toEqual(DEFAULT_INBOUND_WEBHOOK_RATE_LIMIT_CONFIG);
+    await expect(inboundWebhookRateLimitConfigGetter('tenant-a'))
+      .resolves.toEqual(DEFAULT_INBOUND_WEBHOOK_RATE_LIMIT_CONFIG);
   });
 });

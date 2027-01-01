@@ -202,6 +202,30 @@ export interface InvoiceTicketPresentationRow {
   contributions: Array<{ itemId: string; entryId: string | null; amount: number }>;
 }
 
+/**
+ * Customer-safe licence breakdown row projected strictly from the saved S12
+ * invoice evidence snapshot (sell-side fields only; zero wholesale cost,
+ * margin, supplier offer, policy, or internal ID fields).
+ */
+export interface WasmInvoiceLicenseBreakdownSegment {
+  productName: string;
+  productSku: string | null;
+  unitOfMeasure: string;
+  lineDescription: string;
+  segmentStart: string;
+  segmentEnd: string;
+  dateRangeLabel: string;
+  quantity: string;
+  isProrated: boolean;
+  coveredDays: number | null;
+  periodDays: number | null;
+  prorationLabel: string | null;
+  segmentKind: 'recurring' | 'contract_change';
+  sellUnitRateMinorUnits: number;
+  sellNetAmountMinorUnits: number;
+  currencyCode: string;
+}
+
 export interface WasmInvoiceViewModel {
   invoiceNumber: string;
   issueDate: string; // Consider using ISO8601String or a specific date format
@@ -276,6 +300,13 @@ export interface WasmInvoiceViewModel {
   ticketCoverageStatus?: 'complete' | 'partial' | 'unavailable' | 'none';
   ticketCoverageNote?: string;
   ticketDetailNote?: string;
+  /**
+   * Optional customer-safe marketplace licence breakdown segments projected
+   * strictly from the saved S12 invoice evidence snapshot when `marketplace-core`
+   * is enabled in Enterprise Edition. Absent when flag-off, on CE, or for
+   * unbound/legacy invoices.
+   */
+  licenseBreakdown?: WasmInvoiceLicenseBreakdownSegment[];
 }
 
 /**
@@ -284,6 +315,12 @@ export interface WasmInvoiceViewModel {
 export interface RenderOutput {
   html: string;
   css: string;
+  /**
+   * The same render as a full HTML document, drawn as the pages it prints as (one sheet per
+   * printed page, chunked by the engine that prints it). Only produced for callers that ask
+   * to paginate; a caller that shows the fragment inline never pays for the headless pass.
+   */
+  documentHtml?: string;
 }
 
 // --- Layout Data Structure (Returned by Wasm) ---

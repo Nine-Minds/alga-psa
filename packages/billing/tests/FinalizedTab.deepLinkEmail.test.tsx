@@ -28,6 +28,7 @@ vi.mock('@alga-psa/billing/actions/invoiceModification', () => ({ unfinalizeInvo
 vi.mock('@alga-psa/billing/actions/invoiceGeneration', () => ({ downloadInvoicePDF: vi.fn() }));
 vi.mock('@alga-psa/billing/actions/invoiceJobActions', () => ({ scheduleInvoiceZipAction: vi.fn() }));
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useOptionalI18n: () => null,
   useTranslation: () => ({ t: mocks.translate }),
   useFormatters: () => ({ formatCurrency: (value: number) => `$${value}`, formatDate: () => 'today' }),
 }));
@@ -67,7 +68,7 @@ vi.mock('../src/components/billing-dashboard/invoicing/InvoicePreviewPanel', () 
   default: ({ invoiceId, onEmail, onUnfinalize }: { invoiceId: string | null; onEmail: () => void; onUnfinalize: () => void }) => (
     <div>
       <span>Preview: {invoiceId}</span>
-      <button onClick={onEmail}>Send Email</button>
+      <button onClick={onEmail}>Send email</button>
       <button onClick={onUnfinalize}>Unfinalize invoice</button>
     </div>
   ),
@@ -79,6 +80,9 @@ vi.mock('../src/components/billing-dashboard/invoicing/SendInvoiceEmailDialog', 
 }));
 
 import FinalizedTab from '../src/components/billing-dashboard/invoicing/FinalizedTab';
+
+// A list keeps its filters in the page address, so no test may see those of the one before.
+beforeEach(() => window.history.replaceState(null, '', '/'));
 
 describe('FinalizedTab deep-linked invoice email', () => {
   beforeEach(() => {
@@ -101,7 +105,7 @@ describe('FinalizedTab deep-linked invoice email', () => {
 
     expect(await screen.findByText('Preview: deep-linked-invoice')).toBeInTheDocument();
     expect(screen.getByTestId('invoice-table')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Send Email' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Send email' }));
 
     await waitFor(() => expect(screen.getByRole('dialog')).toHaveTextContent('Email invoices: deep-linked-invoice'));
   });
@@ -115,7 +119,7 @@ describe('FinalizedTab deep-linked invoice email', () => {
     render(<FinalizedTab onRefreshNeeded={vi.fn()} refreshTrigger={0} />);
 
     expect(await screen.findByText('Preview: deep-linked-invoice')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Send Email' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Send email' }));
 
     expect(await screen.findByRole('dialog')).toHaveTextContent('Email invoices: deep-linked-invoice');
   });

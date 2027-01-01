@@ -96,6 +96,7 @@ vi.mock('../TicketStopwatchControls', () => ({
 }));
 vi.mock('../TicketTimeEntries', () => ({ __esModule: true, default: () => null }));
 vi.mock('../TicketMaterialsCard', () => ({ __esModule: true, default: () => null }));
+vi.mock('../TicketFixedFeeServicesCard', () => ({ __esModule: true, default: () => null }));
 vi.mock('../TicketWatchListCard', () => ({ __esModule: true, default: () => null }));
 
 function baseProps(overrides: Partial<TicketBentoLayoutProps> = {}): TicketBentoLayoutProps {
@@ -154,7 +155,7 @@ describe('TicketBentoLayout add time entry button', () => {
 
     // The Time tile's header "+" is the add-time-entry entry point.
     const button = document.getElementById('bento-add-time-entry')!;
-    expect(button).toHaveAttribute('aria-label', 'Add time entry');
+    expect(button).toHaveAccessibleName(/Add time entry/);
     expect(button).toBeDisabled();
     expect(button.querySelector('[role="status"]')).not.toBeNull();
   });

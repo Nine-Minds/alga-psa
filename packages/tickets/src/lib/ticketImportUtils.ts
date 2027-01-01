@@ -15,6 +15,7 @@ import {
   DateFormatInterpretation,
   IUnmatchedContactCandidate,
 } from '@alga-psa/types';
+import { readDayFirstDate } from '@alga-psa/core/csvValues';
 
 // ---------------------------------------------------------------------------
 // Date / number parsing helpers
@@ -58,7 +59,7 @@ const ISO_DATE_ONLY = /^(\d{4})-(\d{2})-(\d{2})$/;
  * Parse a date string to ISO string.
  * Supports many formats common in PSA exports:
  *   YYYY-MM-DD, YYYY-MM-DDTHH:mm:ssZ (ISO),
- *   MM/DD/YYYY, MM/DD/YYYY HH:mm, DD/MM/YYYY,
+ *   MM/DD/YYYY, MM/DD/YYYY HH:mm, DD/MM/YYYY, DD.MM.YYYY,
  *   Mar 15 2024, March 15 2024, 15 Mar 2024,
  *   and generic Date.parse fallback.
  */
@@ -142,6 +143,10 @@ function parseImportDate(dateStr: string | undefined): string | null {
     if (date) return date.toISOString();
   }
 
+  // DD.MM.YYYY; the generic parser would read 03.04.2024 as 4 March
+  const dayFirstDate = readDayFirstDate(trimmed);
+  if (dayFirstDate !== undefined) return dayFirstDate && parseImportDate(dayFirstDate);
+
   // Fallback: generic Date.parse
   const parsed = new Date(trimmed);
   return isNaN(parsed.getTime()) ? null : parsed.toISOString();
@@ -180,8 +185,8 @@ function classifyDatePattern(val: string): { patternKey: string; patternLabel: s
   if (/^\d{4}\.\d{1,2}\.\d{1,2}$/.test(trimmed)) {
     return { patternKey: 'NNNN.NN.NN', patternLabel: 'e.g. 2024.03.15', possibleFormats: ['YYYY.MM.DD', 'skip'] };
   }
-  // NN.NN.NNNN  (e.g. 15.03.2024)
-  if (/^\d{1,2}\.\d{1,2}\.\d{4}$/.test(trimmed)) {
+  // NN.NN.NNNN  (e.g. 15.03.2024), also with a time: one that cannot be read has to be shown
+  if (/^\d{1,2}\.\d{1,2}\.\d{4}(?!\d)/.test(trimmed)) {
     return { patternKey: 'NN.NN.NNNN', patternLabel: 'e.g. 15.03.2024', possibleFormats: ['DD.MM.YYYY', 'skip'] };
   }
   // N/N/NNNN with time (e.g. 03/15/2024 2:30 PM)
@@ -258,6 +263,8 @@ function parseDateWithFormat(val: string, format: DateFormatInterpretation): str
       break;
     }
     case 'DD.MM.YYYY': {
+      const read = parseImportDate(trimmed);
+      if (read) return read;
       const p = extractParts('.');
       if (!p) return null;
       day = parseInt(p[0], 10);
@@ -368,7 +375,8 @@ export function validateTicketImportData(
     // Category lookup (board-scoped)
     if (row.category?.trim()) {
       const key = row.category.trim().toLowerCase();
-      const boardCategories = categoryLookupByBoard[targetBoardId] || categoryLookupByBoard['_global'] || {};
+      // A category with no board belongs to no board (R2), so a row matches only within its own board.
+      const boardCategories = categoryLookupByBoard[targetBoardId] || {};
       if (!boardCategories[key] && !unmatchedCategoriesMap.has(key)) {
         unmatchedCategoriesMap.set(key, row.category.trim());
       }
@@ -620,7 +628,7 @@ export function processTicketRows(
     }
 
     // Resolve category (with resolution support)
-    const boardCats = categoryLookupByBoard[targetBoardId] || categoryLookupByBoard['_global'] || {};
+    const boardCats = categoryLookupByBoard[targetBoardId] || {};
     let categoryId: string | null = null;
     if (row.category?.trim()) {
       const catKey = row.category.trim().toLowerCase();

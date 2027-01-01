@@ -14,6 +14,7 @@ import type { SupportedLocale } from '@alga-psa/core/i18n/config';
 import { QuoteDocumentView, type QuoteDocumentItem, type QuoteDocumentLocation, type QuoteDocumentQuote } from './QuoteDocumentView';
 import { computePublicQuotePreview } from './publicQuotePreview';
 import QuoteLinkDecisionPanel, { type QuoteLinkAgreement, type QuoteLinkCommittedSnapshot, type QuoteLinkSettledOutcome } from './QuoteLinkDecisionPanel';
+import { PublicPage } from '@alga-psa/ui/components/PublicPage';
 
 export type PublicQuoteReviewItem = Omit<QuoteDocumentItem, 'quote_item_id' | 'location_id' | 'publicRef' | 'locationRef'> & {
   publicRef: string;
@@ -31,6 +32,8 @@ export interface PublicQuoteReviewProps {
   quote: PublicQuoteReviewQuote;
   items: PublicQuoteReviewItem[];
   locations: PublicQuoteReviewLocation[];
+  /** Line pictures as embedded data, by `publicRef`. */
+  images?: Record<string, string>;
   locale: SupportedLocale;
   resources?: PreloadedNamespaceResources;
   branding: { name: string | null; logoUrl: string | null };
@@ -47,7 +50,7 @@ export interface PublicQuoteReviewProps {
   defaultSignerName?: string;
 }
 
-function Inner({ quote, items, locations, branding, pdfHref, decidedNotice, token, agreement, quoteFingerprint, defaultSignerName }: PublicQuoteReviewProps) {
+function Inner({ quote, items, locations, images, branding, pdfHref, decidedNotice, token, agreement, quoteFingerprint, defaultSignerName }: PublicQuoteReviewProps) {
   const { t } = useTranslation('features/billing');
 
   // Optional-item selection is local until Accept commits it (same model as the portal).
@@ -139,9 +142,9 @@ function Inner({ quote, items, locations, branding, pdfHref, decidedNotice, toke
   );
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6 px-4 py-8">
+    <PublicPage width="text" align="top">
       {(branding.name || branding.logoUrl) && (
-        <div className="flex items-center gap-3" data-testid="public-quote-branding">
+        <div className="flex items-center gap-block" data-testid="public-quote-branding">
           {branding.logoUrl && (
             <img src={branding.logoUrl} alt={branding.name ?? ''} className="h-10 w-auto" />
           )}
@@ -152,6 +155,7 @@ function Inner({ quote, items, locations, branding, pdfHref, decidedNotice, toke
         quote={displayQuote}
         items={previewItems}
         locations={locations}
+        images={images}
         totals={totals}
         preview={preview}
         selection={{
@@ -166,7 +170,7 @@ function Inner({ quote, items, locations, branding, pdfHref, decidedNotice, toke
           noticeText ? (
             <div
               id="public-quote-notice"
-              className="rounded-lg border border-border bg-muted/40 px-4 py-3 text-sm"
+              className="rounded-lg border border-border bg-muted/40 px-tile-x py-tile-y text-sm"
             >
               {noticeText}
             </div>
@@ -187,7 +191,7 @@ function Inner({ quote, items, locations, branding, pdfHref, decidedNotice, toke
           ) : null
         }
       />
-    </div>
+    </PublicPage>
   );
 }
 

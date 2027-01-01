@@ -1,6 +1,10 @@
-import { badRequest, dynamic, ok, runtime } from '../../_responses';
+import { badRequest, conflict, dynamic, ok, runtime } from '../../_responses';
 import { requireEntraAccess } from '../../_guards';
-import { dismissEntraQueueItem } from '@ee/lib/integrations/entra/reconciliationQueueService';
+import {
+  dismissEntraQueueItem,
+  isEntraReconciliationQueueError,
+} from '@ee/lib/integrations/entra/reconciliationQueueService';
+import { isEntraContactLinkGuardError } from '@ee/lib/integrations/entra/sync/contactLinkRepository';
 
 export { dynamic, runtime };
 
@@ -30,6 +34,16 @@ export async function POST(request: Request): Promise<Response> {
   } catch (error: unknown) {
     if (error instanceof Error && error.message === 'Queue item does not exist for this tenant.') {
       return badRequest(error.message);
+    }
+    if (isEntraReconciliationQueueError(error)) {
+      return error.httpStatus === 400
+        ? badRequest(error.message)
+        : conflict(error.message, error.code);
+    }
+    if (isEntraContactLinkGuardError(error)) {
+      return error.code === 'MISSING_CLIENT_ID'
+        ? badRequest(error.message)
+        : conflict(error.message, error.code);
     }
     throw error;
   }

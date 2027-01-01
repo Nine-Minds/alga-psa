@@ -228,7 +228,8 @@ describeDb('seat arrangement administration', { shuffle: false }, () => {
 
   // F085
   it('withdrawing a pending invitation gives its seat back and spends the link', async () => {
-    const sponsor = await sponsorWithPool(3);
+    // No spare pool seat: the full arrangement cannot draw one, so only the withdrawal frees a seat.
+    const sponsor = await sponsorWithPool(1);
     const arrangement = await arrange(sponsor, 1);
     const invited = await invite(sponsor, arrangement.arrangement_id, { email: address(), name: 'Dana' });
     await expect(invite(sponsor, arrangement.arrangement_id, { email: address(), name: 'Full' }))

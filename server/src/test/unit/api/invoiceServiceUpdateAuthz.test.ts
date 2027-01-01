@@ -16,6 +16,7 @@ vi.mock('@alga-psa/db', async (importOriginal) => {
     const b: any = {
       where: () => b,
       forUpdate: () => b,
+      sum: () => b,
       first: async () => (table === 'invoices' ? mocks.existing : undefined),
       update: async (data: any) => {
         if (table === 'invoices') mocks.invoiceUpdate(data);
@@ -79,6 +80,21 @@ describe('InvoiceService.update authorization boundary', () => {
     });
     expect(mocks.assertInvoiceNotExported).toHaveBeenCalledWith(expect.anything(), 'tenant-1', 'inv-1', 'edit');
     expect(mocks.invoiceUpdate).not.toHaveBeenCalled();
+  });
+
+  it.each(['profile-2', null])('rejects changing a finalized draft billing profile to %s', async (billing_profile_id) => {
+    mocks.existing.billing_profile_id = 'profile-1';
+    mocks.existing.finalized_at = '2026-01-01';
+    await expect(service.update('inv-1', { billing_profile_id }, context)).rejects.toMatchObject({
+      statusCode: 409, message: expect.stringContaining('Billing profiles'),
+    });
+    expect(mocks.invoiceUpdate).not.toHaveBeenCalled();
+  });
+
+  it('allows clearing the profile on a sent invoice without payments', async () => {
+    mocks.existing = { ...mocks.existing, status: 'sent', finalized_at: '2026-01-01', billing_profile_id: 'profile-1' };
+    await service.update('inv-1', { billing_profile_id: null }, context);
+    expect(mocks.invoiceUpdate).toHaveBeenCalledWith({ billing_profile_id: null });
   });
 
   it('refuses date edits on a non-draft invoice', async () => {

@@ -46,6 +46,16 @@ class FakeQuery {
     return this;
   }
 
+  // The owning-client billing-cycle lookup joins contracts -> clients; this
+  // fixture has no owner client, so no client-cadence frequency rule applies.
+  join() {
+    return this;
+  }
+
+  andWhere(columnOrFilters: string | Record<string, unknown>, value?: unknown) {
+    return this.where(columnOrFilters as any, value);
+  }
+
   select(_columns?: string[] | string) {
     return this;
   }

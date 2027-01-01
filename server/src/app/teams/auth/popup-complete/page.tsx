@@ -3,26 +3,27 @@ import { Card } from '@alga-psa/ui/components/Card';
 import { isTeamsEnterpriseEdition } from '@alga-psa/integrations/lib/teamsAvailabilityCore';
 import { getServerTranslation } from '@alga-psa/ui/lib/i18n/serverOnly';
 import type { ReactNode } from 'react';
+import { PublicPage } from '@alga-psa/ui/components/PublicPage';
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getServerTranslation(undefined, 'metadata');
 
   return {
-    title: t('teams.auth.popupComplete.title', { defaultValue: 'Teams Authentication' }),
+    title: t('teams.auth.popupComplete.title', { defaultValue: 'Teams authentication' }),
   };
 }
 
-const PUBLIC_TEAMS_UNAVAILABLE_MESSAGE = 'Microsoft Teams integration is only available in Pro.';
-
-async function renderUnavailableCard(message: string) {
+async function renderUnavailableCard() {
   const { t } = await getServerTranslation(undefined, 'common');
   return (
-    <Card className="m-6 p-6 text-sm text-gray-700">
-      <div className="space-y-2">
-        <h1 className="text-lg font-semibold text-gray-900">{t('pages.errors.teamsSignInUnavailable')}</h1>
-        <p>{message}</p>
-      </div>
-    </Card>
+    <PublicPage width="document" align="top">
+      <Card className="p-card text-sm text-gray-700">
+        <div className="space-y-text">
+          <h1 className="text-lg font-semibold text-gray-900">{t('pages.errors.teamsSignInUnavailable')}</h1>
+          <p>{t('pages.errors.teamsProOnly', { defaultValue: 'Microsoft Teams integration is only available in Pro.' })}</p>
+        </div>
+      </Card>
+    </PublicPage>
   );
 }
 
@@ -34,7 +35,7 @@ let eePagePromise: Promise<EePopupCompleteModule | null> | null = null;
 
 export default async function TeamsTabPopupCompletePage() {
   if (!isTeamsEnterpriseEdition()) {
-    return await renderUnavailableCard(PUBLIC_TEAMS_UNAVAILABLE_MESSAGE);
+    return await renderUnavailableCard();
   }
 
   if (!eePagePromise) {
@@ -48,7 +49,7 @@ export default async function TeamsTabPopupCompletePage() {
 
   const eePage = await eePagePromise;
   if (!eePage?.default) {
-    return await renderUnavailableCard(PUBLIC_TEAMS_UNAVAILABLE_MESSAGE);
+    return await renderUnavailableCard();
   }
 
   return eePage.default();

@@ -24,9 +24,7 @@ import {
   ApiKeyServiceForApi 
 } from '../../services/apiKeyServiceForApi';
 import { hasApiContextPermission } from '../middleware/apiContextPermission';
-import { 
-  runWithTenant 
-} from '../../db';
+import { runWithApiContext } from '../middleware/apiWriteOrigin';
 import { 
   getConnection 
 } from '../../db/db';
@@ -108,7 +106,7 @@ export class ApiTimeEntryController extends ApiBaseController {
         const apiAuthContext = await buildAuthenticatedApiContext(keyRecord, req);
     const user = apiAuthContext.user;
 
-        await this.assertManualProductAccess(req, keyRecord, user, apiAuthContext);
+        const apiRequest = await this.assertManualProductAccess(req, keyRecord, user, apiAuthContext);
 
         // Check permissions
         const db = await getConnection(tenantId!);
@@ -138,12 +136,8 @@ export class ApiTimeEntryController extends ApiBaseController {
         }
 
         // Search within tenant context
-        const results = await runWithTenant(tenantId!, async () => {
-          return await this.timeEntryService.searchTimeEntries(searchParams, {
-            userId: user.user_id,
-            user,
-            tenant: tenantId!,
-          });
+        const results = await runWithApiContext(apiAuthContext, async () => {
+          return await this.timeEntryService.searchTimeEntries(searchParams, apiRequest.context);
         });
 
         const page = 1; // Search doesn't support pagination
@@ -194,7 +188,7 @@ export class ApiTimeEntryController extends ApiBaseController {
         const apiAuthContext = await buildAuthenticatedApiContext(keyRecord, req);
     const user = apiAuthContext.user;
 
-        await this.assertManualProductAccess(req, keyRecord, user, apiAuthContext);
+        const apiRequest = await this.assertManualProductAccess(req, keyRecord, user, apiAuthContext);
 
         // Check permissions
         const db = await getConnection(tenantId!);
@@ -214,12 +208,8 @@ export class ApiTimeEntryController extends ApiBaseController {
         const queryParams = Object.fromEntries(url.searchParams);
 
         // Get statistics within tenant context
-        const stats = await runWithTenant(tenantId!, async () => {
-          return await this.timeEntryService.getTimeEntryStatistics(queryParams, {
-            userId: user.user_id,
-            user,
-            tenant: tenantId!,
-          });
+        const stats = await runWithApiContext(apiAuthContext, async () => {
+          return await this.timeEntryService.getTimeEntryStatistics(queryParams, apiRequest.context);
         });
 
         return createSuccessResponse(stats);
@@ -263,7 +253,7 @@ export class ApiTimeEntryController extends ApiBaseController {
         const apiAuthContext = await buildAuthenticatedApiContext(keyRecord, req);
     const user = apiAuthContext.user;
 
-        await this.assertManualProductAccess(req, keyRecord, user, apiAuthContext);
+        const apiRequest = await this.assertManualProductAccess(req, keyRecord, user, apiAuthContext);
 
         // Check permissions
         const db = await getConnection(tenantId!);
@@ -293,12 +283,8 @@ export class ApiTimeEntryController extends ApiBaseController {
         }
 
         // Export within tenant context
-        const exportData = await runWithTenant(tenantId!, async () => {
-          return await this.timeEntryService.exportTimeEntries(exportParams, {
-            userId: user.user_id,
-            user,
-            tenant: tenantId!,
-          });
+        const exportData = await runWithApiContext(apiAuthContext, async () => {
+          return await this.timeEntryService.exportTimeEntries(exportParams, apiRequest.context);
         });
 
         // Return appropriate response based on format
@@ -352,7 +338,7 @@ export class ApiTimeEntryController extends ApiBaseController {
         const apiAuthContext = await buildAuthenticatedApiContext(keyRecord, req);
     const user = apiAuthContext.user;
 
-        await this.assertManualProductAccess(req, keyRecord, user, apiAuthContext);
+        const apiRequest = await this.assertManualProductAccess(req, keyRecord, user, apiAuthContext);
 
         // Check permissions
         const db = await getConnection(tenantId!);
@@ -380,12 +366,8 @@ export class ApiTimeEntryController extends ApiBaseController {
         }
 
         // Start tracking within tenant context
-        const session = await runWithTenant(tenantId!, async () => {
-          return await this.timeEntryService.startTimeTracking(trackingData, {
-            userId: user.user_id,
-            user,
-            tenant: tenantId!,
-          });
+        const session = await runWithApiContext(apiAuthContext, async () => {
+          return await this.timeEntryService.startTimeTracking(trackingData, apiRequest.context);
         });
 
         return createSuccessResponse(session, 201);
@@ -429,7 +411,7 @@ export class ApiTimeEntryController extends ApiBaseController {
         const apiAuthContext = await buildAuthenticatedApiContext(keyRecord, req);
     const user = apiAuthContext.user;
 
-        await this.assertManualProductAccess(req, keyRecord, user, apiAuthContext);
+        const apiRequest = await this.assertManualProductAccess(req, keyRecord, user, apiAuthContext);
 
         // Extract session ID from path
         const pathParts = req.url.split('/');
@@ -462,12 +444,8 @@ export class ApiTimeEntryController extends ApiBaseController {
         }
 
         // Stop tracking within tenant context
-        const timeEntry = await runWithTenant(tenantId!, async () => {
-          return await this.timeEntryService.stopTimeTracking(sessionId, stopData, {
-            userId: user.user_id,
-            user,
-            tenant: tenantId!,
-          });
+        const timeEntry = await runWithApiContext(apiAuthContext, async () => {
+          return await this.timeEntryService.stopTimeTracking(sessionId, stopData, apiRequest.context);
         });
 
         return createSuccessResponse(timeEntry, 201);
@@ -505,7 +483,7 @@ export class ApiTimeEntryController extends ApiBaseController {
 
         const apiAuthContext = await buildAuthenticatedApiContext(keyRecord, req);
         const user = apiAuthContext.user;
-        await this.assertManualProductAccess(req, keyRecord, user, apiAuthContext);
+        const apiRequest = await this.assertManualProductAccess(req, keyRecord, user, apiAuthContext);
 
         const pathParts = new URL(req.url).pathname.split('/');
         const sessionId = pathParts[pathParts.indexOf('cancel-tracking') + 1];
@@ -517,13 +495,8 @@ export class ApiTimeEntryController extends ApiBaseController {
           throw new ForbiddenError('Permission denied: Cannot update time entries');
         }
 
-        const result = await runWithTenant(tenantId!, async () => {
-          return await this.timeEntryService.cancelTimeTracking(sessionId, {
-            userId: apiAuthContext.userId,
-            viaPrincipalUserId: apiAuthContext.viaPrincipalUserId ?? null,
-            user,
-            tenant: tenantId!,
-          });
+        const result = await runWithApiContext(apiAuthContext, async () => {
+          return await this.timeEntryService.cancelTimeTracking(sessionId, apiRequest.context);
         });
 
         return createSuccessResponse(result);
@@ -567,15 +540,11 @@ export class ApiTimeEntryController extends ApiBaseController {
         const apiAuthContext = await buildAuthenticatedApiContext(keyRecord, req);
     const user = apiAuthContext.user;
 
-        await this.assertManualProductAccess(req, keyRecord, user, apiAuthContext);
+        const apiRequest = await this.assertManualProductAccess(req, keyRecord, user, apiAuthContext);
 
         // Get active session within tenant context
-        const session = await runWithTenant(tenantId!, async () => {
-          return await this.timeEntryService.getActiveSession(user.user_id, {
-            userId: user.user_id,
-            user,
-            tenant: tenantId!,
-          });
+        const session = await runWithApiContext(apiAuthContext, async () => {
+          return await this.timeEntryService.getActiveSession(apiRequest.context.userId, apiRequest.context);
         });
 
         return createSuccessResponse(session);
@@ -619,7 +588,7 @@ export class ApiTimeEntryController extends ApiBaseController {
         const apiAuthContext = await buildAuthenticatedApiContext(keyRecord, req);
     const user = apiAuthContext.user;
 
-        await this.assertManualProductAccess(req, keyRecord, user, apiAuthContext);
+        const apiRequest = await this.assertManualProductAccess(req, keyRecord, user, apiAuthContext);
 
         // Check permissions
         const db = await getConnection(tenantId!);
@@ -647,12 +616,8 @@ export class ApiTimeEntryController extends ApiBaseController {
         }
 
         // Approve entries within tenant context
-        const result = await runWithTenant(tenantId!, async () => {
-          return await this.timeEntryService.approveTimeEntries(approvalData, {
-            userId: user.user_id,
-            user,
-            tenant: tenantId!,
-          });
+        const result = await runWithApiContext(apiAuthContext, async () => {
+          return await this.timeEntryService.approveTimeEntries(approvalData, apiRequest.context);
         });
 
         return createSuccessResponse(result);
@@ -696,7 +661,7 @@ export class ApiTimeEntryController extends ApiBaseController {
         const apiAuthContext = await buildAuthenticatedApiContext(keyRecord, req);
     const user = apiAuthContext.user;
 
-        await this.assertManualProductAccess(req, keyRecord, user, apiAuthContext);
+        const apiRequest = await this.assertManualProductAccess(req, keyRecord, user, apiAuthContext);
 
         // Check permissions
         const db = await getConnection(tenantId!);
@@ -724,12 +689,8 @@ export class ApiTimeEntryController extends ApiBaseController {
         }
 
         // Request changes within tenant context
-        const result = await runWithTenant(tenantId!, async () => {
-          return await this.timeEntryService.requestChanges(changeData, {
-            userId: user.user_id,
-            user,
-            tenant: tenantId!,
-          });
+        const result = await runWithApiContext(apiAuthContext, async () => {
+          return await this.timeEntryService.requestChanges(changeData, apiRequest.context);
         });
 
         return createSuccessResponse(result);
@@ -773,15 +734,11 @@ export class ApiTimeEntryController extends ApiBaseController {
         const apiAuthContext = await buildAuthenticatedApiContext(keyRecord, req);
     const user = apiAuthContext.user;
 
-        await this.assertManualProductAccess(req, keyRecord, user, apiAuthContext);
+        const apiRequest = await this.assertManualProductAccess(req, keyRecord, user, apiAuthContext);
 
         // Get templates within tenant context
-        const templates = await runWithTenant(tenantId!, async () => {
-          return await this.timeEntryService.getTimeEntryTemplates({
-            userId: user.user_id,
-            user,
-            tenant: tenantId!,
-          });
+        const templates = await runWithApiContext(apiAuthContext, async () => {
+          return await this.timeEntryService.getTimeEntryTemplates(apiRequest.context);
         });
 
         return createSuccessResponse(templates);
@@ -825,7 +782,7 @@ export class ApiTimeEntryController extends ApiBaseController {
         const apiAuthContext = await buildAuthenticatedApiContext(keyRecord, req);
     const user = apiAuthContext.user;
 
-        await this.assertManualProductAccess(req, keyRecord, user, apiAuthContext);
+        const apiRequest = await this.assertManualProductAccess(req, keyRecord, user, apiAuthContext);
 
         // Check permissions
         const db = await getConnection(tenantId!);
@@ -853,12 +810,8 @@ export class ApiTimeEntryController extends ApiBaseController {
         }
 
         // Create entries within tenant context
-        const result = await runWithTenant(tenantId!, async () => {
-          return await this.timeEntryService.bulkCreateTimeEntries(bulkData, {
-            userId: user.user_id,
-            user,
-            tenant: tenantId!,
-          });
+        const result = await runWithApiContext(apiAuthContext, async () => {
+          return await this.timeEntryService.bulkCreateTimeEntries(bulkData, apiRequest.context);
         });
 
         return createSuccessResponse({ created_count: result.filter(r => r.success).length }, 201);
@@ -902,7 +855,7 @@ export class ApiTimeEntryController extends ApiBaseController {
         const apiAuthContext = await buildAuthenticatedApiContext(keyRecord, req);
     const user = apiAuthContext.user;
 
-        await this.assertManualProductAccess(req, keyRecord, user, apiAuthContext);
+        const apiRequest = await this.assertManualProductAccess(req, keyRecord, user, apiAuthContext);
 
         // Check permissions
         const db = await getConnection(tenantId!);
@@ -930,12 +883,8 @@ export class ApiTimeEntryController extends ApiBaseController {
         }
 
         // Update entries within tenant context
-        const result = await runWithTenant(tenantId!, async () => {
-          return await this.timeEntryService.bulkUpdateTimeEntries(bulkData, {
-            userId: user.user_id,
-            user,
-            tenant: tenantId!,
-          });
+        const result = await runWithApiContext(apiAuthContext, async () => {
+          return await this.timeEntryService.bulkUpdateTimeEntries(bulkData, apiRequest.context);
         });
 
         return createSuccessResponse({ updated_count: result.filter(r => r.success).length });
@@ -979,7 +928,7 @@ export class ApiTimeEntryController extends ApiBaseController {
         const apiAuthContext = await buildAuthenticatedApiContext(keyRecord, req);
     const user = apiAuthContext.user;
 
-        await this.assertManualProductAccess(req, keyRecord, user, apiAuthContext);
+        const apiRequest = await this.assertManualProductAccess(req, keyRecord, user, apiAuthContext);
 
         // Check permissions
         const db = await getConnection(tenantId!);
@@ -1007,12 +956,8 @@ export class ApiTimeEntryController extends ApiBaseController {
         }
 
         // Delete entries within tenant context
-        const result = await runWithTenant(tenantId!, async () => {
-          return await this.timeEntryService.bulkDeleteTimeEntries(bulkData, {
-            userId: user.user_id,
-            user,
-            tenant: tenantId!,
-          });
+        const result = await runWithApiContext(apiAuthContext, async () => {
+          return await this.timeEntryService.bulkDeleteTimeEntries(bulkData, apiRequest.context);
         });
 
         return new NextResponse(null, { status: 204 });

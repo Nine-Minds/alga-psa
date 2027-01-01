@@ -112,7 +112,9 @@ export const roleResponseSchema = z.object({
   role_id: uuidSchema,
   role_name: z.string(),
   description: z.string(),
-  tenant: uuidSchema
+  tenant: uuidSchema,
+  /** Owning capability when a capability, not an administrator, controls this role (read-only). */
+  managed_by: z.string().nullable().optional()
 });
 
 // Permission schema
@@ -287,12 +289,10 @@ export const bulkCreateUsersSchema = z.object({
     force_password_reset: z.boolean().optional().default(false),
     skip_invalid: z.boolean().optional().default(true),
     dry_run: z.boolean().optional().default(false)
-  }).default({
-    send_welcome_email: true,
-    force_password_reset: false,
-    skip_invalid: true,
-    dry_run: false
-  })
+  // prefault (not default) so an omitted options object is parsed as `{}` and
+  // picks up the defaults above: skip_invalid must mean the same thing whether
+  // the caller sends `options: {}` or no options at all.
+  }).prefault({})
 });
 
 export const bulkUpdateUsersSchema = z.object({

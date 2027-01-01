@@ -49,12 +49,23 @@ vi.mock('@alga-psa/shared/workflow/streams/domainEventBuilders/contactEventBuild
   buildContactArchivedPayload: vi.fn(() => ({ event: 'archived' })),
 }));
 
+vi.mock('@alga-psa/shared/models/contactGroupMembership', () => ({
+  listGroupsForContacts: vi.fn(async () => new Map()),
+}));
+
 vi.mock('@alga-psa/shared/models/contactLocation', () => ({
   getContactLocationsForContacts: (...args: any[]) => getContactLocationsForContactsMock(...(args as [])),
 }));
 
 vi.mock('@alga-psa/clients/models/contactLocation', () => ({
   replaceContactLocations: (...args: any[]) => replaceContactLocationsMock(...(args as [])),
+}));
+
+// The REST create goes through the one create command; its own gates are covered by contactCreateCommand*.integration.test.ts.
+// Here the command is a pass-through to the model mock so these suites keep asserting the input the service builds.
+vi.mock('@alga-psa/shared/models/contactCreateCommand', () => ({
+  createContactAs: (trx: unknown, { tenant, input }: { tenant: string; input: unknown }) => createContactMock(input, tenant, trx),
+  isContactEmailInUseError: () => false,
 }));
 
 vi.mock('@alga-psa/shared/models/contactModel', () => ({

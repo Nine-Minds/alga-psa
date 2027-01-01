@@ -126,8 +126,6 @@ export { finalizeCoManagedArchive, registerCoManagedClosureEvidenceSource } from
 export { listCoManagedArchives, getCoManagedArchiveHistory, readCoManagedArchiveFile } from './archiveReads';
 export type { CoManagedArchiveSummary, CoManagedArchiveEntry, CoManagedArchiveFile, CoManagedArchiveHistory } from './archiveReads';
 
-export * from './portableRestoreUploads';
-export { assertPortableRestoreInstallationAuthority } from './portableRestoreInstallationAuthority';
 // Independent upgrade (CM L8b): customer-owned purchase, screen and the receipt-idempotent transition.
 export { upgradeCoManagedRelationship, prepareCoManagedIndependentUpgrade, CoManagedIndependentUpgradeError } from './independentUpgrade';
 export type { CoManagedIndependentUpgradeRequest, CoManagedIndependentUpgradeCommand, CoManagedIndependentEntitlement,

@@ -12,28 +12,21 @@
  */
 import { pathToFileURL } from 'node:url';
 import { appendRows, getAccessToken, parseServiceAccountKey } from './record-test-metrics.mjs';
+import { createSheetsClient } from './lib/sheets-client.mjs';
 import { BROWSER_RETENTION_DAYS, BROWSER_WEEKLY_HEADER, browserSummaryKey, planBrowserMetricsRetention } from './lib/browser-metrics-retention.mjs';
 
 const TAB = 'browser_readiness';
 const WEEKLY_TAB = 'browser_readiness_weekly';
 
 export async function runBrowserMetricsRetention({ env = process.env, dryRun = true, now = Date.now(),
-  request = fetch, append = appendRows, token, log = console.log } = {}) {
+  request = fetch, sleep, append = appendRows, token, log = console.log } = {}) {
   const sheetId = env.TEST_METRICS_SHEET_ID;
   if (!sheetId) throw new Error('TEST_METRICS_SHEET_ID is required');
   if (token === undefined) {
     if (!env.GOOGLE_SA_KEY) throw new Error('GOOGLE_SA_KEY is required');
     token = await getAccessToken(parseServiceAccountKey(env.GOOGLE_SA_KEY));
   }
-  const api = async (pathAndQuery, method = 'GET', body) => {
-    const response = await request(`https://sheets.googleapis.com/v4/spreadsheets/${sheetId}${pathAndQuery}`, {
-      method, headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
-      body: body ? JSON.stringify(body) : undefined });
-    const json = await response.json().catch(() => ({}));
-    if (!response.ok) throw Object.assign(new Error(`Sheets ${method} failed with ${response.status}`), { status: response.status });
-    return json;
-  };
-  const readRange = range => api(`/values/${encodeURIComponent(range)}?majorDimension=ROWS&valueRenderOption=UNFORMATTED_VALUE`);
+  const { call: api, readRange } = createSheetsClient({ sheetId, token, request, ...(sleep ? { sleep } : {}) });
   const readGrid = async () => {
     const metadata = await api('?fields=spreadsheetId,sheets.properties');
     const tabs = (metadata.sheets ?? []).filter(sheet => sheet.properties?.title === TAB);

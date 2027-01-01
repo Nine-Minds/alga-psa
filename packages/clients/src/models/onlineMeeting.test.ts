@@ -20,7 +20,7 @@ type Row = Record<string, any>;
 
 class FakeQuery {
   private filters: Array<(row: Row) => boolean> = [];
-  private orderings: Array<{ column: string; order: 'asc' | 'desc' }> = [];
+  private orderings: Array<{ column: string; order: 'asc' | 'desc'; nulls?: 'first' | 'last' }> = [];
   private limitCount: number | null = null;
   private action: 'select' | 'insert' | 'update' = 'select';
   private insertRows: Row[] = [];
@@ -58,8 +58,8 @@ class FakeQuery {
     return this;
   }
 
-  orderBy(column: string, order: 'asc' | 'desc'): this {
-    this.orderings.push({ column, order });
+  orderBy(column: string, order: 'asc' | 'desc', nulls?: 'first' | 'last'): this {
+    this.orderings.push({ column, order, nulls });
     return this;
   }
 
@@ -147,8 +147,11 @@ class FakeQuery {
   private async execute(): Promise<Row[]> {
     let result = this.applyFilters(this.rows);
 
-    for (const { column, order } of [...this.orderings].reverse()) {
+    for (const { column, order, nulls } of [...this.orderings].reverse()) {
       result = [...result].sort((left, right) => {
+        if (nulls && (left[column] == null) !== (right[column] == null)) {
+          return (left[column] == null) === (nulls === 'first') ? -1 : 1;
+        }
         const leftValue = left[column]?.getTime?.() ?? left[column] ?? 0;
         const rightValue = right[column]?.getTime?.() ?? right[column] ?? 0;
         if (leftValue === rightValue) return 0;
@@ -286,6 +289,44 @@ describe('OnlineMeetingModel', () => {
       'ended',
       'recording-pending',
     ]);
+  });
+
+  it('T051 listPendingRecordings leaves out meetings that are not due per the backoff schedule', async () => {
+    const now = new Date('2026-06-01T12:00:00.000Z');
+    tables.online_meetings.push(
+      meeting({ meeting_id: 'just-tried', recording_fetch_attempts: 1, last_fetch_at: new Date('2026-06-01T11:55:00.000Z') }),
+      meeting({ meeting_id: 'due', recording_fetch_attempts: 1, last_fetch_at: new Date('2026-06-01T11:45:00.000Z') }),
+    );
+
+    const pending = await OnlineMeetingModel.listPendingRecordings('tenant-1', 100, now);
+
+    expect(pending.map((row) => row.meeting_id)).toEqual(['due']);
+  });
+
+  it('listPendingRecordings returns a new meeting although more than 100 older ones keep failing', async () => {
+    const now = new Date('2026-06-01T12:00:00.000Z');
+    const stuck = (index: number, minutesSinceFetch: number) => meeting({
+      meeting_id: `stuck-${index}`,
+      status: 'recording_pending',
+      end_time: new Date('2026-05-01T09:30:00.000Z'),
+      recording_fetch_attempts: 20,
+      last_fetch_at: new Date(now.getTime() - minutesSinceFetch * 60 * 1000),
+    });
+    tables.online_meetings.push(
+      ...Array.from({ length: 120 }, (_, index) => stuck(index, 30)),
+      meeting({ meeting_id: 'new', end_time: new Date('2026-06-01T11:00:00.000Z') }),
+    );
+    expect((await OnlineMeetingModel.listPendingRecordings('tenant-1', 100, now)).map((row) => row.meeting_id))
+      .toEqual(['new']);
+
+    // Even when all the old ones are due at once, the new meeting goes first.
+    tables.online_meetings = [
+      ...Array.from({ length: 120 }, (_, index) => stuck(index, 7 * 60)),
+      meeting({ meeting_id: 'new', end_time: new Date('2026-06-01T11:00:00.000Z') }),
+    ];
+    const pending = await OnlineMeetingModel.listPendingRecordings('tenant-1', 100, now);
+    expect(pending).toHaveLength(100);
+    expect(pending[0].meeting_id).toBe('new');
   });
 
   it('T015 all queries are tenant-scoped', async () => {

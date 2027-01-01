@@ -6,6 +6,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const h = vi.hoisted(() => ({
+  assertTagTargetWritable: vi.fn(async () => false),
+  isTagTextUsable: vi.fn(async () => true),
   getOrCreateWithStatus: vi.fn(),
   findByTextAndType: vi.fn(),
   insertMapping: vi.fn(),
@@ -21,6 +23,17 @@ vi.mock('../lib/tagCreationRestriction', () => ({
   isTagCreationRestricted: vi.fn(async () => false),
   TAG_CREATION_RESTRICTED_MESSAGE: 'restricted',
   TAG_CREATION_RESTRICTED_KEY: 'restricted',
+}));
+
+// The seat guard has its own tests (coManagedSeatTags.db.test.ts); here only that it is asked.
+vi.mock('../lib/tagWriteScope', () => ({
+  assertTagTargetWritable: h.assertTagTargetWritable,
+  isTagTextUsable: h.isTagTextUsable,
+  isTagWriteGoverned: vi.fn(async () => false),
+  isTagDefinitionManagementRestricted: vi.fn(async () => false),
+  assertTagDefinitionManagementAllowed: vi.fn(),
+  isTagDefinitionVisible: vi.fn(async () => true),
+  applyUsableDefinitionScope: vi.fn(),
 }));
 
 vi.mock('../lib/authHelpers', () => ({
@@ -86,5 +99,23 @@ describe('createTagsForEntityWithTransaction — tag text validation', () => {
 
     expect(h.getOrCreateWithStatus.mock.calls.map((call) => call[2])).toEqual(['VIP', 'Key Account']);
     expect(created.map((tag: { tag_text: string }) => tag.tag_text)).toEqual(['VIP', 'Key Account']);
+  });
+
+  it('refuses the whole call, before any write, when the caller may not write the target record', async () => {
+    h.assertTagTargetWritable.mockRejectedValueOnce(new Error("Permission denied: You don't have permission to update this ticket"));
+    await expect((createTagsForEntityWithTransaction as any)({} as any, 'tenant-1', 'ticket-1', 'ticket', [{ tag_text: 'urgent' }]))
+      .rejects.toThrow(/permission denied/i);
+    expect(h.assertTagTargetWritable).toHaveBeenCalledWith({}, 'tenant-1', { user_id: 'user-1' }, 'ticket', 'ticket-1');
+    expect(h.insertMapping).not.toHaveBeenCalled();
+  });
+
+  it('refuses a tag text the caller cannot use, leaving no mapping', async () => {
+    h.findByTextAndType.mockResolvedValue({ tag_id: 'd1' });
+    h.isTagTextUsable.mockResolvedValueOnce(false);
+    const { hasPermissionAsync } = await import('../lib/authHelpers');
+    vi.mocked(hasPermissionAsync).mockResolvedValueOnce(false);
+    await expect((createTagsForEntityWithTransaction as any)({} as any, 'tenant-1', 'ticket-1', 'ticket', [{ tag_text: 'secret' }]))
+      .rejects.toThrow(/permission denied/i);
+    expect(h.insertMapping).not.toHaveBeenCalled();
   });
 });

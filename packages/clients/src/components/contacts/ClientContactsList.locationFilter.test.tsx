@@ -22,6 +22,10 @@ const hoisted = vi.hoisted(() => ({
   getCurrentUserAsync: vi.fn(),
 }));
 
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(window.location.search),
+}));
 vi.mock('@alga-psa/ui', () => ({
   useDrawer: () => ({
     openDrawer: hoisted.openDrawer,
@@ -39,7 +43,12 @@ vi.mock('@alga-psa/ui/lib/i18n/client', () => {
     }
     return text;
   };
-  return { useTranslation: () => ({ t }) };
+  return {
+    useTranslation: () => ({ t }),
+    useFormatters: () => ({
+      formatDate: (value: string | Date) => new Date(value).toISOString().slice(0, 10),
+    }),
+  };
 });
 
 vi.mock('@alga-psa/clients/actions', () => ({
@@ -47,6 +56,7 @@ vi.mock('@alga-psa/clients/actions', () => ({
   getContactByContactNameId: hoisted.getContactByContactNameId,
   getAllClients: hoisted.getAllClients,
   searchContactListIds: hoisted.searchContactListIds,
+  getPortalInvitationStatesForClient: async () => [],
 }));
 vi.mock('@alga-psa/auth/actions', () => ({
   getContactPortalPermissions: async () => ({ canInvite: true, canUpdateRoles: true, canRead: true }),
@@ -73,7 +83,7 @@ vi.mock('@alga-psa/ui/components/Alert', () => ({
 // Radix's select never opens under jsdom; a native one keeps the option list and value contract.
 vi.mock('@alga-psa/ui/components/CustomSelect', () => ({
   default: ({ id, value, onValueChange, options }: any) => (
-    <select id={id} aria-label={id} value={value} onChange={(event) => onValueChange(event.target.value)}>
+    <select id={id} aria-label={id} value={value ?? 'all'} onChange={(event) => onValueChange(event.target.value)}>
       {(options ?? []).map((option: { value: string; label: string }) => (
         <option key={option.value} value={option.value}>{option.label}</option>
       ))}
@@ -94,6 +104,10 @@ vi.mock('@alga-psa/ui/components/DataTable', () => ({
   ),
 }));
 vi.mock('@radix-ui/react-dropdown-menu', () => ({
+  Group: ({ children }: any) => <>{children}</>,
+  Portal: ({ children }: any) => <>{children}</>,
+  Sub: ({ children }: any) => <>{children}</>,
+  RadioGroup: ({ children }: any) => <>{children}</>,
   Root: ({ children }: any) => <div>{children}</div>,
   Trigger: ({ children }: any) => <>{children}</>,
   Content: ({ children }: any) => <div>{children}</div>,
@@ -142,7 +156,7 @@ const unlinkedWorker: any = {
   primaryLocation: null,
 };
 
-const filter = () => screen.getByLabelText('contact-location-filter') as HTMLSelectElement;
+const filter = () => screen.getByLabelText('client-contacts-filter-location') as HTMLSelectElement;
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -150,6 +164,9 @@ beforeEach(() => {
   hoisted.getAllClients.mockResolvedValue([client]);
   hoisted.getCurrentUserAsync.mockResolvedValue({ user_id: 'user-1' });
 });
+
+// A list keeps its filters in the page address, so no test may see those of the one before.
+beforeEach(() => window.history.replaceState(null, '', '/'));
 
 describe('ClientContactsList Location filter', () => {
   it('T035: offers the on-screen locations plus Remote and No location', async () => {
