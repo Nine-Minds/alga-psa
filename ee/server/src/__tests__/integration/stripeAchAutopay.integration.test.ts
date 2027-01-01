@@ -705,7 +705,7 @@ describe('direct Stripe ACH settlement with isolated Postgres', () => {
     const hold = await holdForCredit(fixture);
 
     await hold.recover();
-    await fixture.autopay.finishAutopayWithFallback(attemptId);
+    await fixture.autopay.finishAutopayWithFallback(fixture.invoiceId, attemptId, 'fallback');
     await fixture.autopay.executeAttempt(attemptId);
     expect(await hold.command()).toMatchObject({ status: 'held_for_credit', last_error_code: 'automatic_credit_resolution_failed' });
     expect(await hold.allocations()).toEqual([]);
