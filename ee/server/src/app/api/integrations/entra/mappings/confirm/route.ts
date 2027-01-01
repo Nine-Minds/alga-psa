@@ -322,7 +322,10 @@ export async function POST(request: Request): Promise<Response> {
       return badRequest(error.message);
     }
     return badRequest(
-      entraRouteErrorMessage(error, 'Failed to save Entra tenant mappings.')
+      entraRouteErrorMessage(error, 'Failed to save Entra tenant mappings.', {
+        tenantId: accessGate.tenantId,
+        route: '/api/integrations/entra/mappings/confirm',
+      })
     );
   }
 }

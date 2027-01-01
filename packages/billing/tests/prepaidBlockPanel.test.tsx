@@ -20,6 +20,7 @@ const translate = (key: string, options?: Record<string, unknown>) => {
 };
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useOptionalI18n: () => undefined,
   useTranslation: () => ({ t: translate }),
   useFormatters: () => ({
     locale: 'en-US',

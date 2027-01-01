@@ -4,6 +4,7 @@ import logger from '@alga-psa/core/logger';
 import { resolveCreditDrawdownPolicy } from '@alga-psa/shared/billingClients/billingSettings';
 import { computeBalanceDue } from '../../lib/balanceDue';
 import { getInvoiceAvailableCredit } from '../../lib/creditBalance';
+import { hasSubmittedBankDebit } from '../directCollectionState';
 import { listOutstandingInvoicePaymentLinks } from '../accountingSync/invoiceTerminalStatusHandlers';
 import { loadEnterprisePaymentsModule } from '../enterprisePaymentsBridge';
 import { getDirectCollectionPin } from '../invoiceCollectionOwner';
@@ -57,6 +58,12 @@ export async function resolveAlgaPayInvoiceCredit(
         await listOutstandingInvoicePaymentLinks(trx, tenant, intent.invoiceId)
           .where('link.provider_type', 'stripe').first('link.link_id')) {
       throw new Error('Wait for the Stripe Checkout session to close or its payment to post before resolving initial credit.');
+    }
+
+    // A submitted bank debit may already be at Stripe. Keep the hold until its
+    // outcome is recorded, whether or not credit would be applied.
+    if (await hasSubmittedBankDebit(trx, tenant, intent.invoiceId)) {
+      throw new Error('Wait for the bank debit outcome to be recorded before resolving initial credit.');
     }
 
     const syncTx = createKnexAlgaPaySyncTx(trx, () => now);

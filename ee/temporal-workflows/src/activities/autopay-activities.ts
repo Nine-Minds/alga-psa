@@ -32,7 +32,7 @@ export async function executeAutopayAttempt(input: { tenantId: string; invoiceId
 
 export async function reconcileAutopayAttempt(input: { tenantId: string; invoiceId: string; attemptId: string; noIntentFound?: boolean }) {
   const service = await AutopayService.create(input.tenantId);
-  // Only a recovered submission can be replayed from reconciliation. Reading
+  // Reconciliation may submit a recovered card charge or an unsubmitted bank debit. Reading
   // Stripe for an ordinary attempt is allowed while an import holds the tenant.
   if (await service.hasRecoveredSubmission(input.attemptId)) await refuseChargeWhileHeld(input.tenantId);
   return service.reconcileAttempt(input.attemptId, input.noIntentFound === true);
@@ -62,13 +62,17 @@ export async function listAutopayReconcileWork() {
       .whereRaw('ppc.tenant = tenants.tenant')
       .where({ 'ppc.provider_type': 'stripe', 'ppc.is_enabled': true })
       .whereRaw("ppc.settings->>'autopayEnabled' = 'true'");
+  }).orWhereExists(function (this: any) {
+    this.select(knex.raw('1')).from('invoice_autopay_attempts as ach')
+      .whereRaw('ach.tenant = tenants.tenant').where('ach.is_ach', true)
+      .whereRaw("(ach.status = 'processing' OR ach.ach_effects <> '{}'::jsonb)");
   }).select('tenant');
   // A protected debit still needs reconciliation after autopay is disabled.
   // Such a tenant contributes only those attempts.
   const protectedTenants: Array<{ tenant: string }> = await knex('tenants').whereExists(function (this: any) {
     this.select(knex.raw('1')).from('invoice_autopay_attempts as aa')
       .whereRaw('aa.tenant = tenants.tenant')
-      .where({ 'aa.status': 'processing' })
+      .where({ 'aa.status': 'processing', 'aa.is_ach': false })
       .where(function (this: any) {
         this.whereNotNull('aa.submission_pending').orWhereExists(function (this: any) {
           this.select(knex.raw('1')).from('algapay_invoice_delegations as d')
@@ -83,12 +87,16 @@ export async function listAutopayReconcileWork() {
   }).select('tenant');
   const enabled = new Set(enabledTenants.map(({ tenant }) => tenant));
   const tenants = [...new Set([...enabled, ...protectedTenants.map(({ tenant }) => tenant)])];
-  const results = await Promise.all(tenants.map(async (tenant) =>
-    await isHeldForTenantImport(knex, tenant) ? []
-      : (await AutopayService.create(tenant)).listAutopayReconcileWork().then((items: any[]) => items
-        .filter((item) => enabled.has(tenant) || item.resumeProtectedAttempt)
-        .map((item) => ({ ...item, tenantId: tenant })))
-  ));
+  const results = await Promise.all(tenants.map(async (tenant) => {
+    if (await isHeldForTenantImport(knex, tenant)) return [];
+    const service = await AutopayService.create(tenant);
+    // ACH recovery reads existing submissions even when the original workflow
+    // completed or auto-pay is disabled. This does not start another debit.
+    if (enabled.has(tenant)) await service.reconcileStripeAchWork();
+    return (await service.listAutopayReconcileWork())
+      .filter((item) => enabled.has(tenant) || item.resumeProtectedAttempt)
+      .map((item) => ({ ...item, tenantId: tenant }));
+  }));
   const candidates = results.flat();
   const client = await getTemporalClient();
   const filtered = await Promise.all(candidates.map(async (item) => {

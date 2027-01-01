@@ -15,6 +15,7 @@ const mockDeleteAssetTypeAction = vi.fn();
 const mockToastSuccess = vi.fn();
 const mockToastError = vi.fn();
 
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }), useSearchParams: () => new URLSearchParams(window.location.search) }));
 vi.mock('../../actions/assetTypeRegistryActions', () => ({
   getAssetTypes: (...args: unknown[]) => mockGetAssetTypes(...args),
   getAssetType: (...args: unknown[]) => mockGetAssetType(...args),
@@ -43,6 +44,8 @@ const stableT = (key: string, options?: Record<string, unknown>) => {
 const stableTranslation = { t: stableT };
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useFormatters: () => ({ formatDate: String }),
+  useOptionalI18n: () => undefined,
   useTranslation: () => stableTranslation,
 }));
 
@@ -220,6 +223,8 @@ async function renderManager() {
 
 afterEach(() => {
   cleanup();
+  // The list keeps its search in the page address.
+  window.history.replaceState(null, '', '/');
 });
 
 describe('AssetTypesManager (T308)', () => {

@@ -30,14 +30,14 @@ describe('ContractBasicsStep renewal card rendering', () => {
     expect(source).toContain('{isRenewalEnabled && (');
     expect(source).toContain('id="notice-period-fixed"');
     expect(source).toContain('id="notice-period-evergreen"');
-    expect(source).toContain('notice_period_days: Number.isFinite(parsed)');
+    expect(source).toContain('onChange={setNoticePeriod}');
+    expect(source).toContain('overrideRenewalDefaults(data, { notice_period_days: days })');
   });
 
   it('shows renewal term input wiring for auto-renew mode', () => {
     expect(source).toContain('id="renewal-term-fixed"');
     expect(source).toContain('id="renewal-term-evergreen"');
-    expect(source).toContain('renewal_term_months:');
-    expect(source).toContain('Number.isFinite(parsed) && parsed > 0 ? parsed : undefined');
+    expect(source).toContain('updateData({ renewal_term_months: months || undefined })');
   });
 
   it('hides auto-renew term controls when mode is not auto', () => {
@@ -53,7 +53,7 @@ describe('ContractBasicsStep renewal card rendering', () => {
 
   it('includes use-tenant-defaults toggle wiring for renewal settings', () => {
     expect(source).toContain('Use tenant renewal defaults');
-    expect(source).toContain('use_tenant_renewal_defaults: checked');
+    expect(source).toContain('onCheckedChange={setUseTenantRenewalDefaults}');
     expect(source).toContain('id="use-tenant-renewal-defaults-fixed"');
     expect(source).toContain('id="use-tenant-renewal-defaults-evergreen"');
   });

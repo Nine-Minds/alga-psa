@@ -19,6 +19,7 @@ const contactGroupFields = {
   asset_scope: scopeSchema.optional(),
   project_scope: scopeSchema.optional(),
   service_request_scope: z.enum(['client', 'contact', 'group']).optional(),
+  is_client_default: z.boolean().optional(),
   board_ids: z.array(uuidSchema).max(MAX_CONTACT_GROUP_IDS).optional(),
 };
 

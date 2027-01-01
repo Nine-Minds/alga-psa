@@ -35,7 +35,6 @@
       "advancedSettings": "Configurações avançadas",
       "edit": "Editar",
       "delete": "Excluir",
-      "addNew": "Adicionar nova taxa de imposto",
       "add": "Adicionar taxa de imposto",
       "update": "Atualizar taxa de imposto",
       "cancel": "Cancelar"
@@ -54,8 +53,7 @@
       },
       "placeholders": {
         "loadingRegions": "Carregando regiões...",
-        "selectRegion": "Selecione a região fiscal",
-        "percentage": "Insira a porcentagem"
+        "selectRegion": "Selecione a região fiscal"
       },
       "activeHint": "As taxas inativas são ignoradas ao tributar as faturas.",
       "regionDescription": "Esta taxa aplica-se às faturas tributadas em {{region}}."
@@ -128,7 +126,6 @@
       "enableCompositeMessage": "Para usar componentes fiscais, marque esta alíquota como composta ao editá-la."
     },
     "brackets": {
-      "intro": "As faixas de impostos progressivas aplicam taxas diferentes a diferentes porções de um valor.",
       "precedence": "Quando os colchetes são definidos, eles têm precedência sobre a taxa percentual fixa."
     }
   },
@@ -264,13 +261,11 @@
       "configurationType": "Tipo de configuração",
       "quantity": {
         "label": "Quantidade",
-        "placeholder": "Insira a quantidade",
         "help": "Número de unidades deste serviço",
         "errorNegative": "A quantidade não pode ser negativa"
       },
       "customRate": {
         "label": "Taxa personalizada",
-        "placeholder": "Insira a taxa",
         "placeholderDefault": "Padrão: {{rate}}",
         "helpCustom": "Taxa personalizada para este serviço",
         "helpUseDefault": "Deixe em branco para usar a taxa padrão ({{rate}})",
@@ -297,7 +292,6 @@
       },
       "unitRate": {
         "label": "Tarifa unitária",
-        "placeholder": "0,00",
         "help": "Tarifa faturada por cada posto/unidade em cada período de serviço."
       }
     },
@@ -325,13 +319,11 @@
     "fields": {
       "minimumBillableTime": {
         "label": "Tempo mínimo faturável (minutos)",
-        "placeholder": "15",
         "help": "Tempo mínimo para faturar (por exemplo, 15 minutos)",
         "errorNegative": "O tempo mínimo faturável não pode ser negativo"
       },
       "roundUpToNearest": {
         "label": "Arredondar para o mais próximo (minutos)",
-        "placeholder": "15",
         "help": "Arredondar entradas de tempo até o incremento mais próximo",
         "errorNegative": "O valor de arredondamento não pode ser negativo"
       },
@@ -341,7 +333,6 @@
       },
       "newUserTypeRate": {
         "label": "Avaliar",
-        "placeholder": "Insira a taxa",
         "errorNegative": "A taxa de tipo de usuário não pode ser negativa"
       }
     },
@@ -378,7 +369,6 @@
       },
       "minimumUsage": {
         "label": "Limite mínimo de uso",
-        "placeholder": "0",
         "help": "Piso aplicado ao uso registrado (0 para nenhum mínimo). Só se aplica quando o período tem um registro de uso — mesmo um zero explícito — e nunca cria uma cobrança por si só.",
         "errorNegative": "O uso mínimo não pode ser negativo",
         "labelAdditive": "Mínimo por lançamento",
@@ -422,7 +412,6 @@
     "fields": {
       "totalMinutes": {
         "label": "Total de minutos",
-        "placeholder": "Insira o total de horas",
         "help": "O número total de minutos incluídos nesta linha de contrato de intervalo",
         "errorPositive": "O total de minutos precisa ser maior que zero"
       },
@@ -435,7 +424,6 @@
       },
       "overageRate": {
         "label": "Taxa excedente",
-        "placeholder": "Insira a taxa excedente",
         "help": "A taxa horária cobrada por horas usadas além do limite do bucket",
         "errorNegative": "A taxa excedente não pode ser negativa"
       },

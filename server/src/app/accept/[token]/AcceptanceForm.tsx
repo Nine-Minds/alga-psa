@@ -6,6 +6,7 @@ import { Card } from '@alga-psa/ui/components/Card';
 import { Input } from '@alga-psa/ui/components/Input';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import type { PublicAcceptanceView } from '@/lib/acceptance/publicAcceptance';
+import { PublicPage } from '@alga-psa/ui/components/PublicPage';
 
 type Labels = Record<
   | 'title' | 'intro' | 'heldBy' | 'items' | 'tag' | 'agreement' | 'version' | 'signerName' | 'accept' | 'decline'
@@ -53,33 +54,33 @@ export default function AcceptanceForm({ token, view, labels }: { token: string;
 
   if (done) {
     return (
-      <div className="mx-auto flex min-h-screen max-w-xl items-center px-4 py-12">
-        <Card className="w-full space-y-3 p-8 text-center" id="public-acceptance-done">
+      <PublicPage width="message">
+        <Card className="w-full space-y-title p-empty text-center" id="public-acceptance-done">
           <h1 className="text-xl font-semibold">{done === 'accepted' ? labels.acceptedTitle : labels.declinedTitle}</h1>
           <p className="text-sm text-muted-foreground">{done === 'accepted' ? labels.acceptedBody : labels.declinedBody}</p>
         </Card>
-      </div>
+      </PublicPage>
     );
   }
 
   return (
-    <div className="mx-auto max-w-2xl space-y-6 px-4 py-10">
-      <header className="space-y-1">
+    <PublicPage width="document" align="top">
+      <header className="space-y-title">
         <h1 className="text-2xl font-semibold">{labels.title}</h1>
         <p className="text-sm text-muted-foreground">{labels.intro}</p>
       </header>
 
-      <Card className="space-y-4 p-6" id="public-acceptance-card">
+      <Card className="space-y-field p-card" id="public-acceptance-card">
         <p className="text-sm">
           <span className="text-muted-foreground">{labels.heldBy}: </span>
           <span className="font-medium" id="public-acceptance-holder">{view.holderName}</span>
         </p>
 
         <section aria-labelledby="public-acceptance-items-heading">
-          <h2 id="public-acceptance-items-heading" className="mb-2 text-sm font-semibold">{labels.items}</h2>
+          <h2 id="public-acceptance-items-heading" className="mb-head text-sm font-semibold">{labels.items}</h2>
           <ul className="divide-y rounded border" id="public-acceptance-items">
             {view.items.map((item, index) => (
-              <li key={index} className="flex justify-between px-3 py-2 text-sm">
+              <li key={index} className="flex justify-between px-tile-x py-list-row text-sm">
                 <span>{item.name}</span>
                 {item.tag ? <span className="text-muted-foreground">{labels.tag}: {item.tag}</span> : null}
               </li>
@@ -88,16 +89,16 @@ export default function AcceptanceForm({ token, view, labels }: { token: string;
         </section>
 
         <section aria-labelledby="public-acceptance-agreement-heading">
-          <h2 id="public-acceptance-agreement-heading" className="mb-2 text-sm font-semibold">
+          <h2 id="public-acceptance-agreement-heading" className="mb-head text-sm font-semibold">
             {labels.agreement} <span className="font-normal text-muted-foreground">({labels.version} {view.agreementVersion})</span>
           </h2>
-          <div className="max-h-72 overflow-y-auto whitespace-pre-wrap rounded border bg-muted/30 p-3 text-sm" id="public-acceptance-agreement">
+          <div className="max-h-72 overflow-y-auto whitespace-pre-wrap rounded border bg-muted/30 p-tile text-sm" id="public-acceptance-agreement">
             {view.agreementText}
           </div>
         </section>
 
         {mode === 'review' ? (
-          <div className="space-y-3">
+          <div className="space-y-field">
             <Input
               id="public-acceptance-signer-name"
               label={labels.signerName}
@@ -107,7 +108,7 @@ export default function AcceptanceForm({ token, view, labels }: { token: string;
               onChange={(event) => setName(event.target.value)}
             />
             {error ? <p role="alert" className="text-sm text-destructive" id="public-acceptance-error">{error}</p> : null}
-            <div className="flex gap-2">
+            <div className="flex gap-toolbar">
               <Button id="public-acceptance-accept" onClick={() => submit('accept')} disabled={busy}>{labels.accept}</Button>
               <Button id="public-acceptance-decline" variant="outline" onClick={() => { setError(null); setMode('declining'); }} disabled={busy}>
                 {labels.decline}
@@ -115,7 +116,7 @@ export default function AcceptanceForm({ token, view, labels }: { token: string;
             </div>
           </div>
         ) : (
-          <div className="space-y-3">
+          <div className="space-y-field">
             <TextArea
               id="public-acceptance-decline-comment"
               label={labels.declineComment}
@@ -124,7 +125,7 @@ export default function AcceptanceForm({ token, view, labels }: { token: string;
               onChange={(event) => setComment(event.target.value)}
             />
             {error ? <p role="alert" className="text-sm text-destructive" id="public-acceptance-error">{error}</p> : null}
-            <div className="flex gap-2">
+            <div className="flex gap-toolbar">
               <Button id="public-acceptance-confirm-decline" variant="destructive" onClick={() => submit('decline')} disabled={busy}>
                 {labels.confirmDecline}
               </Button>
@@ -135,6 +136,6 @@ export default function AcceptanceForm({ token, view, labels }: { token: string;
           </div>
         )}
       </Card>
-    </div>
+    </PublicPage>
   );
 }

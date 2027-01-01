@@ -8,8 +8,10 @@ import type { IUsagePeriodTotal } from '@alga-psa/types';
 import React, { useState, useEffect, useMemo } from 'react';
 import { v4 as uuidv4 } from 'uuid';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Card, CardContent, CardHeader } from '@alga-psa/ui/components/Card';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Input } from '@alga-psa/ui/components/Input';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { dateFromString, dateToString } from '@alga-psa/ui/lib/dateInput';
@@ -17,7 +19,7 @@ import { todayUsageDate, usageDateFromStored, usageDateToStored } from '@alga-ps
 import { buildEligibleContractLineOptions } from '@alga-psa/billing/lib/contractLineOptionLabels';
 import { Label } from '@alga-psa/ui/components/Label';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
-import { Plus, AlertTriangle, Info, MoreVertical, Package } from 'lucide-react';
+import { AlertTriangle, Info, MoreVertical, Package } from 'lucide-react';
 import { useToast } from '@alga-psa/ui/hooks/use-toast';
 import { IUsageRecord, ICreateUsageRecord, IUsageFilter } from '@alga-psa/types';
 import { IService } from '@alga-psa/types';
@@ -42,12 +44,22 @@ import BucketUsageChart from '@alga-psa/ui/components/charts/BucketUsageChart';
 import { Skeleton } from '@alga-psa/ui/components/Skeleton';
 import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
-import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
+import { clientFilter, customFilter, dateRangeFilter, selectFilter } from '@alga-psa/ui/components/ListFilters';
+import { useListController } from '@alga-psa/ui/hooks/useListController';
+import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
   getErrorMessage,
   isActionMessageError,
   isActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
+import {
+  ListCard,
+  ListCardBody,
+  ListPage,
+  ListToolbarSurface,
+} from '@alga-psa/ui/components/ListToolbar';
+import { PageHeaderActions } from '@alga-psa/ui/components/PageHeaderActions';
 
 interface UsageTrackingProps {
   initialServices: IService[];
@@ -71,13 +83,6 @@ interface UsageTrackingProps {
   initialPeriodEnd?: string | null;
 }
 
-interface UsagePeriodFilter {
-  /** Plain calendar day (`YYYY-MM-DD`) the period starts on, inclusive. */
-  start: string;
-  /** Plain calendar day (`YYYY-MM-DD`) the period ends on, EXCLUSIVE — usage dated on this day belongs to the next period. */
-  end: string;
-}
-
 /**
  * getUsageRecords applies `end_date` inclusively (`usage_date <= end_date`),
  * but a service period is `[start, end)` — usage dated on the period end
@@ -95,6 +100,20 @@ function periodEndFilterBound(periodEnd: string): string {
 function isReturnedActionError(value: unknown): value is { actionError: string } | { permissionError: string } {
   return isActionMessageError(value) || isActionPermissionError(value);
 }
+
+const anyPeriod = dateRangeFilter({ key: 'period', name: '' });
+/**
+ * One service period, from a "Record usage" link. `to` is the first day after it: usage dated on
+ * that day belongs to the next period.
+ */
+const servicePeriodFilter = {
+  ...anyPeriod,
+  parse: (raw: string[]) => {
+    const period = anyPeriod.parse(raw);
+    return period?.from && period.to ? period : undefined;
+  },
+  linkOnly: true,
+};
 
 const UsageTracking: React.FC<UsageTrackingProps> = ({
   initialServices,
@@ -129,17 +148,10 @@ const UsageTracking: React.FC<UsageTrackingProps> = ({
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [usageRecords, setUsageRecords] = useState<IUsageRecord[]>([]);
-  const [selectedClient, setSelectedClient] = useState<string | null>(initialClientId ?? null);
-  const [selectedService, setSelectedService] = useState<string>(initialServiceId ?? '');
   const [editingUsage, setEditingUsage] = useState<IUsageRecord | null>(null);
   const [usageToDelete, setUsageToDelete] = useState<string | null>(null);
   const [filterState, setFilterState] = useState<'all' | 'active' | 'inactive'>('active');
   const [clientTypeFilter, setClientTypeFilter] = useState<'all' | 'company' | 'individual'>('all');
-  const [periodFilter, setPeriodFilter] = useState<UsagePeriodFilter | null>(
-    initialPeriodStart && initialPeriodEnd
-      ? { start: initialPeriodStart, end: initialPeriodEnd }
-      : null,
-  );
   const [newUsage, setNewUsage] = useState<ICreateUsageRecord>({
     client_id: '',
     service_id: '',
@@ -181,10 +193,6 @@ const UsageTracking: React.FC<UsageTrackingProps> = ({
   const [bucketLoadFailed, setBucketLoadFailed] = useState(false);
   const bucketRequest = React.useRef(0);
 
-  // Pagination state
-  const [currentPage, setCurrentPage] = useState(1);
-  const [pageSize, setPageSize] = useState(10);
-
   const usageServiceOptions = useMemo(
     () =>
       initialServices
@@ -196,11 +204,41 @@ const UsageTracking: React.FC<UsageTrackingProps> = ({
     [initialServices],
   );
 
-  // Handle page size change - reset to page 1
-  const handlePageSizeChange = (newPageSize: number) => {
-    setPageSize(newPageSize);
-    setCurrentPage(1);
-  };
+  const { formatDate } = useFormatters();
+  const linkedPeriod = { from: initialPeriodStart ?? '', to: initialPeriodEnd ?? '' };
+  const list = useListController({
+    id: 'usage',
+    filters: [
+      clientFilter({ key: 'clientId', name: t('usage.filters.client', { defaultValue: 'Client' }) }),
+      selectFilter({
+        key: 'serviceId',
+        name: t('usage.filters.service', { defaultValue: 'Service' }),
+        options: [
+          { value: '', label: t('usage.filters.allServices', { defaultValue: 'All services' }) },
+          ...usageServiceOptions,
+        ],
+        all: '',
+      }),
+      customFilter({
+        ...servicePeriodFilter,
+        chipText: ({ from, to }) => t('usage.periodFilter.notice', {
+          defaultValue: 'Showing usage for the service period {{start}} to {{end}}',
+          start: formatDate(dateFromString(from)!, { dateStyle: 'medium' }),
+          end: formatDate(dateFromString(toPlainDate(to).subtract({ days: 1 }).toString())!, { dateStyle: 'medium' }),
+        }),
+      }),
+    ],
+    preset: {
+      values: {
+        clientId: initialClientId ?? '',
+        serviceId: initialServiceId ?? '',
+        period: linkedPeriod.from && linkedPeriod.to ? linkedPeriod : { from: '', to: '' },
+      },
+    },
+    address: { prefix: 'usage.' },
+  });
+  const { setFilter } = list;
+  const { clientId: selectedClient, serviceId: selectedService, period } = list.query.values;
 
   const { automationIdProps: containerProps } = useAutomationIdAndRegister<ContainerComponent>({
     type: 'container',
@@ -212,37 +250,26 @@ const UsageTracking: React.FC<UsageTrackingProps> = ({
   // this tab from a server-side query snapshot first and swaps to the live URL
   // params on hydration, and client-side navigation (e.g. following "Billed on
   // recorded usage") re-renders with new props instead of remounting. The
-  // filters must follow those prop changes, not just the initial render.
+  // filters follow a change of those props; what the list opened with stays the
+  // user's to change.
+  const linked = React.useRef({ initialClientId, initialServiceId, initialPeriodStart, initialPeriodEnd });
   useEffect(() => {
-    if (initialClientId) {
-      setSelectedClient(initialClientId);
+    const before = linked.current;
+    linked.current = { initialClientId, initialServiceId, initialPeriodStart, initialPeriodEnd };
+    if (initialClientId && initialClientId !== before.initialClientId) setFilter('clientId', initialClientId);
+    if (initialServiceId && initialServiceId !== before.initialServiceId) setFilter('serviceId', initialServiceId);
+    if (initialPeriodStart && initialPeriodEnd
+      && (initialPeriodStart !== before.initialPeriodStart || initialPeriodEnd !== before.initialPeriodEnd)) {
+      setFilter('period', { from: initialPeriodStart, to: initialPeriodEnd });
     }
-  }, [initialClientId]);
-
-  useEffect(() => {
-    if (initialServiceId) {
-      setSelectedService(initialServiceId);
-    }
-  }, [initialServiceId]);
-
-  useEffect(() => {
-    if (initialPeriodStart && initialPeriodEnd) {
-      // Keep the existing state object when the bounds are unchanged so the
-      // records-load effect (keyed on periodFilter identity) does not refetch.
-      setPeriodFilter(prev =>
-        prev && prev.start === initialPeriodStart && prev.end === initialPeriodEnd
-          ? prev
-          : { start: initialPeriodStart, end: initialPeriodEnd },
-      );
-    }
-  }, [initialPeriodStart, initialPeriodEnd]);
+  }, [initialClientId, initialServiceId, initialPeriodStart, initialPeriodEnd, setFilter]);
 
   useEffect(() => {
     loadUsageRecords();
-  }, [selectedClient, selectedService, periodFilter]);
+  }, [selectedClient, selectedService, period.from, period.to]);
 
   useEffect(() => {
-    if (selectedClient && selectedClient !== 'all_clients') {
+    if (selectedClient) {
       loadBucketUsageForClient(selectedClient);
     } else {
       // No client selected; clear bucket view
@@ -347,11 +374,11 @@ const UsageTracking: React.FC<UsageTrackingProps> = ({
     try {
       setIsLoading(true);
       const filter: IUsageFilter = {};
-      if (selectedClient !== null && selectedClient !== 'all_clients') filter.client_id = selectedClient;
-      if (selectedService && selectedService !== 'all_services') filter.service_id = selectedService;
-      if (periodFilter) {
-        const startBound = usageDateToStored(periodFilter.start);
-        const endBound = periodEndFilterBound(periodFilter.end);
+      if (selectedClient) filter.client_id = selectedClient;
+      if (selectedService) filter.service_id = selectedService;
+      if (period.from && period.to) {
+        const startBound = usageDateToStored(period.from);
+        const endBound = periodEndFilterBound(period.to);
         if (startBound) filter.start_date = startBound;
         if (endBound) filter.end_date = endBound;
       }
@@ -484,8 +511,8 @@ const UsageTracking: React.FC<UsageTrackingProps> = ({
   // that specific period, so start the date inside it (at the period start).
   const defaultUsageDate = (): string => {
     const today = todayUsageDate();
-    if (periodFilter && (today < periodFilter.start || today >= periodFilter.end)) {
-      return periodFilter.start;
+    if (period.from && (today < period.from || today >= period.to)) {
+      return period.from;
     }
     return today;
   };
@@ -507,19 +534,26 @@ const UsageTracking: React.FC<UsageTrackingProps> = ({
     {
       title: t('usage.table.client', { defaultValue: 'Client' }),
       dataIndex: 'client_name',
+      kind: 'name',
       render: (value, record) => <ClientNameCell clientName={value as string | null | undefined} clientId={record.client_id} logoUrl={record.client_logo_url ?? null} />,
     },
     {
       title: t('usage.table.service', { defaultValue: 'Service' }),
       dataIndex: 'service_name',
+      kind: 'text',
+      keep: 1,
     },
     {
       title: t('usage.table.quantity', { defaultValue: 'Quantity' }),
       dataIndex: 'quantity',
+      kind: 'number',
+      keep: 2,
     },
     {
       title: t('usage.table.usageDate', { defaultValue: 'Usage date' }),
       dataIndex: 'usage_date',
+      kind: 'date',
+      keep: 3,
       // Render the plain calendar day from a local-midnight Date so the shown
       // date is the day the operator picked, never a UTC-boundary shift.
       render: (value) => {
@@ -531,6 +565,8 @@ const UsageTracking: React.FC<UsageTrackingProps> = ({
     {
       title: t('usage.table.contractLine', { defaultValue: 'Contract line' }),
       dataIndex: 'contract_line_id',
+      kind: 'text',
+      keep: 4,
       render: (value, record) => {
         // This would ideally be populated from a join in the backend
         // For now, we'll just show the ID or "Default"
@@ -542,13 +578,14 @@ const UsageTracking: React.FC<UsageTrackingProps> = ({
     {
       title: t('usage.table.actions', { defaultValue: 'Actions' }),
       dataIndex: 'usage_id',
-      width: '5%',
+      kind: 'actions',
+      keep: 'always',
       render: (_, record) => (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button
               variant="ghost"
-              className="h-8 w-8 p-0"
+              className="h-control w-control p-0"
               id={`usage-actions-menu-${record.usage_id}`}
               onClick={(e) => e.stopPropagation()}
             >
@@ -590,163 +627,82 @@ const UsageTracking: React.FC<UsageTrackingProps> = ({
 
   return (
     <ReflectionContainer {...containerProps}>
-      {contextError && <p role="alert">{contextError}</p>}
-      {entryContext?.measurement_mode === 'period_total' && initialClientId && initialContractLineId && initialServiceId && initialConfigId && initialPeriodStart && initialPeriodEnd && (
-        <section aria-label={t('usage.periodReport', {defaultValue: 'Period usage report'})} className="mb-4 rounded border p-4">
-          {entryContext.total?.lifecycle_state === 'billed' ? <p>{t('usage.periodAlreadyInvoiced', {defaultValue: 'This period is already invoiced. Correct it through the invoice adjustment process.'})}</p> : (
-            <ul><UsagePeriodTotalQuickEntry clientId={initialClientId} entryId="usage-tracking-context" onSaved={afterContextSave}
-              status={{client_contract_line_id: initialContractLineId, config_id: initialConfigId, service_id: initialServiceId,
-                service_name: initialServices.find(service => service.service_id === initialServiceId)?.service_name ?? null,
-                service_period_start: initialPeriodStart, service_period_end: toPlainDate(initialPeriodEnd).subtract({days: 1}).toString(),
-                measurement_mode: 'period_total', status: entryContext.total ? 'billable' : 'unreported', minimum_usage: 0}}
-              existing={entryContext.total ? {quantity: Number(entryContext.total.quantity), revision: Number(entryContext.total.revision)} : undefined}/></ul>
-          )}
-        </section>
-      )}
-      {/* Bucket Usage Overview */}
-      {(loadingBuckets || bucketLoadFailed || bucketData.length > 0) && (
-        <Card className="mb-6">
-          <CardHeader>
-            <div className="flex items-center">
-              <Package className="h-5 w-5 text-blue-600 mr-2" />
-              <h3 className="text-lg font-semibold">{t('usage.bucketHoursOverview', { defaultValue: 'Bucket hours overview' })}</h3>
-            </div>
-          </CardHeader>
-          <CardContent>
-            {loadingBuckets ? (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                {[1, 2, 3].map(i => (
-                  <Skeleton key={i} className="h-40 w-full" />
-                ))}
-              </div>
-            ) : bucketLoadFailed ? (
-              <Alert variant="destructive" role="alert">
-                <AlertDescription>
-                  {t('usage.bucketLoadError', { defaultValue: 'Bucket balances could not be loaded. Retry to see the current balances.' })}
-                </AlertDescription>
-                <Button id="retry-bucket-usage" variant="outline" className="mt-2"
-                  onClick={() => { if (selectedClient && selectedClient !== 'all_clients') void loadBucketUsageForClient(selectedClient); }}>
-                  {t('usage.retryBucketBalances', { defaultValue: 'Retry bucket balances' })}
-                </Button>
-              </Alert>
-            ) : bucketData.length > 0 ? (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                {bucketData.map((bucket) => (
-                  <BucketUsageChart
-                    key={`${bucket.plan_id}-${bucket.service_id}`}
-                    bucketData={bucket}
-                  />
-                ))}
-              </div>
-            ) : (
-              <p className="text-sm text-muted-foreground">{t('usage.states.noActiveBucketPlans', { defaultValue: 'No active bucket plans found.' })}</p>
+      <ListPage edge="shell">
+        <PageHeaderActions>
+          <CreateButton
+            id="add-usage-button"
+            onClick={() => {
+              resetForm();
+              setIsAddModalOpen(true);
+            }}
+            disabled={isSaving}
+            label={t('usage.actions.newUsage', { defaultValue: 'New usage record' })}
+          />
+        </PageHeaderActions>
+        {contextError && <p role="alert">{contextError}</p>}
+        {entryContext?.measurement_mode === 'period_total' && initialClientId && initialContractLineId && initialServiceId && initialConfigId && initialPeriodStart && initialPeriodEnd && (
+          <section aria-label={t('usage.periodReport', {defaultValue: 'Period usage report'})} className="mb-block rounded border p-card">
+            {entryContext.total?.lifecycle_state === 'billed' ? <p>{t('usage.periodAlreadyInvoiced', {defaultValue: 'This period is already invoiced. Correct it through the invoice adjustment process.'})}</p> : (
+              <ul><UsagePeriodTotalQuickEntry clientId={initialClientId} entryId="usage-tracking-context" onSaved={afterContextSave}
+                status={{client_contract_line_id: initialContractLineId, config_id: initialConfigId, service_id: initialServiceId,
+                  service_name: initialServices.find(service => service.service_id === initialServiceId)?.service_name ?? null,
+                  service_period_start: initialPeriodStart, service_period_end: toPlainDate(initialPeriodEnd).subtract({days: 1}).toString(),
+                  measurement_mode: 'period_total', status: entryContext.total ? 'billable' : 'unreported', minimum_usage: 0}}
+                existing={entryContext.total ? {quantity: Number(entryContext.total.quantity), revision: Number(entryContext.total.revision)} : undefined}/></ul>
             )}
-          </CardContent>
-        </Card>
-      )}
-
-      {/* Usage Records Table */}
-      <Card>
-        <CardHeader>
-          <div className="flex justify-between items-center">
-            <h3 className="text-lg font-semibold">{t('usage.usageRecords', { defaultValue: 'Usage records' })}</h3>
-            <Button
-              id="add-usage-button"
-              onClick={() => {
-                resetForm();
-                setIsAddModalOpen(true);
-              }}
-              className="flex items-center gap-2"
-              disabled={isSaving}
-            >
-              <Plus className="h-4 w-4" />
-              {t('usage.actions.addUsage', { defaultValue: 'Add usage' })}
-            </Button>
-          </div>
-        </CardHeader>
-        <CardContent>
-          <div className="space-y-4">
-            <div className="flex items-center space-x-2 mb-4">
-              <div className="flex-1">
-                <Label htmlFor="client-filter">{t('usage.filters.client', { defaultValue: 'Client' })}</Label>
-                <div className="flex items-center gap-2">
-                  <div className="flex-1">
-                    <ClientPicker
-                      id="client-filter"
-                      selectedClientId={selectedClient && selectedClient !== 'all_clients' ? selectedClient : null}
-                      onSelect={(id) => setSelectedClient(id || null)}
-                      filterState={filterState}
-                      onFilterStateChange={setFilterState}
-                      clientTypeFilter={clientTypeFilter}
-                      onClientTypeFilterChange={setClientTypeFilter}
-                      placeholder={t('usage.filters.allClients', { defaultValue: 'All clients' })}
-                    />
-                  </div>
-                  {selectedClient && selectedClient !== 'all_clients' && (
-                    <Button
-                      id="clear-client-filter-button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => setSelectedClient(null)}
-                    >
-                      {t('usage.filters.allClients', { defaultValue: 'All clients' })}
-                    </Button>
-                  )}
+          </section>
+        )}
+        {/* Bucket Usage Overview */}
+        {(loadingBuckets || bucketLoadFailed || bucketData.length > 0) && (
+          <Card className="mb-block">
+            <CardHeader>
+              <div className="flex items-center">
+                <Package className="h-5 w-5 text-blue-600 mr-toolbar" />
+                <h3 className="text-lg font-semibold">{t('usage.bucketHoursOverview', { defaultValue: 'Bucket hours overview' })}</h3>
+              </div>
+            </CardHeader>
+            <CardContent>
+              {loadingBuckets ? (
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-block">
+                  {[1, 2, 3].map(i => (
+                    <Skeleton key={i} className="h-40 w-full" />
+                  ))}
                 </div>
-              </div>
-              <div className="flex-1">
-                <Label htmlFor="service-filter">{t('usage.filters.service', { defaultValue: 'Service' })}</Label>
-                <CustomSelect
-                  id="service-filter"
-                  value={selectedService || 'all_services'}
-                  onValueChange={value => setSelectedService(value === 'all_services' ? '' : value)}
-                  placeholder={t('usage.filters.servicePlaceholder', { defaultValue: 'Filter by service' })}
-                  options={[
-                    { value: 'all_services', label: t('usage.filters.allServices', { defaultValue: 'All services' }) },
-                    ...usageServiceOptions,
-                  ]}
-                />
-              </div>
-              <div className="flex items-end">
-                <Button
-                  id="clear-filters-button"
-                  variant="outline"
-                  onClick={() => {
-                    setSelectedService('all_services');
-                    setSelectedClient('all_clients');
-                    setPeriodFilter(null);
-                  }}
-                >
-                  {t('usage.actions.resetFilters', { defaultValue: 'Reset' })}
-                </Button>
-              </div>
-            </div>
+              ) : bucketLoadFailed ? (
+                <Alert variant="destructive" role="alert">
+                  <AlertDescription>
+                    {t('usage.bucketLoadError', { defaultValue: 'Bucket balances could not be loaded. Retry to see the current balances.' })}
+                  </AlertDescription>
+                  <Button id="retry-bucket-usage" variant="outline" className="mt-head"
+                    onClick={() => { if (selectedClient) void loadBucketUsageForClient(selectedClient); }}>
+                    {t('usage.retryBucketBalances', { defaultValue: 'Retry bucket balances' })}
+                  </Button>
+                </Alert>
+              ) : bucketData.length > 0 ? (
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-block">
+                  {bucketData.map((bucket) => (
+                    <BucketUsageChart
+                      key={`${bucket.plan_id}-${bucket.service_id}`}
+                      bucketData={bucket}
+                    />
+                  ))}
+                </div>
+              ) : (
+                <p className="text-sm text-muted-foreground">{t('usage.states.noActiveBucketPlans', { defaultValue: 'No active bucket plans found.' })}</p>
+              )}
+            </CardContent>
+          </Card>
+        )}
 
-            {periodFilter && (
-              <div className="flex items-center justify-between gap-2 rounded-md border border-[rgb(var(--color-border-300))] px-3 py-2 text-sm text-[rgb(var(--color-text-700))]">
-                <span className="flex items-center gap-2">
-                  <Info className="h-4 w-4 shrink-0 text-blue-600" />
-                  {t('usage.periodFilter.notice', {
-                    defaultValue: 'Showing usage for the service period {{start}} to {{end}}',
-                    start: dateFromString(periodFilter.start)?.toLocaleDateString() ?? periodFilter.start,
-                    end: dateFromString(toPlainDate(periodFilter.end).subtract({days: 1}).toString())?.toLocaleDateString() ?? periodFilter.end,
-                  })}
-                </span>
-                <Button
-                  id="usage-period-filter-clear-button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setPeriodFilter(null)}
-                >
-                  {t('usage.periodFilter.clear', { defaultValue: 'Clear' })}
-                </Button>
-              </div>
-            )}
-
+        <ListCard>
+          <ListToolbarSurface>
+            <ListFilterToolbar controller={list} />
+          </ListToolbarSurface>
+          <ListCardBody>
             {isLoading ? (
               <LoadingIndicator
                 layout="stacked"
-                className="py-10 text-muted-foreground"
+                className="text-muted-foreground"
                 spinnerProps={{ size: 'md' }}
                 text={t('usage.states.loadingRecords', { defaultValue: 'Loading usage records' })}
               />
@@ -756,10 +712,7 @@ const UsageTracking: React.FC<UsageTrackingProps> = ({
                 data={usageRecords}
                 columns={columns}
                 pagination={true}
-                currentPage={currentPage}
-                onPageChange={setCurrentPage}
-                pageSize={pageSize}
-                onItemsPerPageChange={handlePageSizeChange}
+                {...list.paging}
                 onRowClick={(record) => {
                   setEditingUsage(record);
                   setNewUsage({
@@ -774,185 +727,185 @@ const UsageTracking: React.FC<UsageTrackingProps> = ({
                 }}
               />
             )}
-          </div>
-        </CardContent>
-      </Card>
+          </ListCardBody>
+        </ListCard>
 
-      <Dialog
-        isOpen={isAddModalOpen}
-        onClose={() => {
-          setIsAddModalOpen(false);
-          resetForm();
-        }}
-        id="usage-form-dialog"
-        title={editingUsage
-          ? t('usage.dialog.editTitle', { defaultValue: 'Edit usage record' })
-          : t('usage.dialog.addTitle', { defaultValue: 'Add usage record' })}
-        disableFocusTrap
-        footer={(
-          <div className="flex justify-end space-x-2">
-            <Button
-              id="cancel-usage-button"
-              variant="outline"
-              onClick={() => setIsAddModalOpen(false)}
-              disabled={isSaving}
-            >
-              {t('common.cancel', { defaultValue: 'Cancel' })}
-            </Button>
-            <Button
-              id="submit-usage-button"
-              onClick={editingUsage ? handleEditUsage : handleAddUsage}
-              disabled={isSaving}
-            >
-              {editingUsage
-                ? t('usage.actions.updateUsage', { defaultValue: 'Update usage' })
-                : t('usage.actions.addUsage', { defaultValue: 'Add usage' })}
-            </Button>
-          </div>
-        )}
-      >
-        <DialogContent>
-          <div className="space-y-4">
-            <div>
-              <Label htmlFor="client-select">{t('usage.dialog.fields.client', { defaultValue: 'Client' })}</Label>
-              <ClientPicker
-                id="client-select"
-                selectedClientId={newUsage.client_id}
-                onSelect={(id) => setNewUsage({ ...newUsage, client_id: id || '' })}
-                filterState={filterState}
-                onFilterStateChange={setFilterState}
-                clientTypeFilter={clientTypeFilter}
-                onClientTypeFilterChange={setClientTypeFilter}
-              />
+        <Dialog
+          isOpen={isAddModalOpen}
+          onClose={() => {
+            setIsAddModalOpen(false);
+            resetForm();
+          }}
+          id="usage-form-dialog"
+          title={editingUsage
+            ? t('usage.dialog.editTitle', { defaultValue: 'Edit usage record' })
+            : t('usage.dialog.addTitle', { defaultValue: 'Add usage record' })}
+          disableFocusTrap
+          footer={(
+            <div className="flex justify-end space-x-toolbar">
+              <Button
+                id="cancel-usage-button"
+                variant="outline"
+                onClick={() => setIsAddModalOpen(false)}
+                disabled={isSaving}
+              >
+                {t('common.cancel', { defaultValue: 'Cancel' })}
+              </Button>
+              <Button
+                id="submit-usage-button"
+                onClick={editingUsage ? handleEditUsage : handleAddUsage}
+                disabled={isSaving}
+              >
+                {editingUsage
+                  ? t('usage.actions.updateUsage', { defaultValue: 'Update usage' })
+                  : t('usage.actions.addUsage', { defaultValue: 'Add usage' })}
+              </Button>
             </div>
-            <div>
-              <Label htmlFor="service-select">{t('usage.dialog.fields.service', { defaultValue: 'Service' })}</Label>
-              <CustomSelect
-                id="service-select"
-                value={newUsage.service_id}
-                onValueChange={(value: string) => setNewUsage({ ...newUsage, service_id: value })}
-                placeholder={t('usage.dialog.servicePlaceholder', { defaultValue: 'Select service' })}
-                options={usageServiceOptions}
-              />
-            </div>
-            <div>
-              <Label htmlFor="quantity-input">{t('usage.dialog.fields.quantity', { defaultValue: 'Quantity' })}</Label>
-              <Input
-                id="quantity-input"
-                type="number"
-                value={newUsage.quantity}
-                onChange={(e) => setNewUsage({ ...newUsage, quantity: Number(e.target.value) })}
-              />
-            </div>
-            <div>
-              <Label htmlFor="usage-date-input">{t('usage.dialog.fields.usageDate', { defaultValue: 'Usage date' })}</Label>
-              <DatePicker
-                id="usage-date-input"
-                label={t('usage.dialog.fields.usageDate', { defaultValue: 'Usage date' })}
-                placeholder={t('usage.dialog.fields.usageDate', { defaultValue: 'Usage date' })}
-                clearable
-                className="w-full"
-                value={dateFromString(usageDateFromStored(newUsage.usage_date))}
-                onChange={(date) => setNewUsage({
-                  ...newUsage,
-                  usage_date: date ? usageDateToStored(dateToString(date)) : '',
-                })}
-              />
-            </div>
-            <div>
-              <Label htmlFor="comments-input">{t('usage.dialog.fields.comments', { defaultValue: 'Comments (optional)' })}</Label>
-              <Input
-                id="comments-input"
-                type="text"
-                value={newUsage.comments ?? ''}
-                onChange={(e) => setNewUsage({ ...newUsage, comments: e.target.value })}
-              />
-            </div>
-
-            {/* Contract Line Selector with enhanced guidance */}
-            {showContractLineSelector && (
+          )}
+        >
+          <DialogContent>
+            <div className="space-y-field">
               <div>
-                {eligibleContractLines.length > 1 && (
-                  <Alert variant="info" className="mb-2">
-                    <Info className="h-4 w-4" />
-                    <AlertDescription>
-                      {t('usage.contractLineGuidance.multipleLines', { defaultValue: 'This service appears in multiple contract lines. Please select which contract line to bill against.' })}
-                    </AlertDescription>
-                  </Alert>
-                )}
+                <Label htmlFor="client-select">{t('usage.dialog.fields.client', { defaultValue: 'Client' })}</Label>
+                <ClientPicker
+                  id="client-select"
+                  selectedClientId={newUsage.client_id}
+                  onSelect={(id) => setNewUsage({ ...newUsage, client_id: id || '' })}
+                  filterState={filterState}
+                  onFilterStateChange={setFilterState}
+                  clientTypeFilter={clientTypeFilter}
+                  onClientTypeFilterChange={setClientTypeFilter}
+                />
+              </div>
+              <div>
+                <Label htmlFor="service-select">{t('usage.dialog.fields.service', { defaultValue: 'Service' })}</Label>
+                <CustomSelect
+                  id="service-select"
+                  value={newUsage.service_id}
+                  onValueChange={(value: string) => setNewUsage({ ...newUsage, service_id: value })}
+                  placeholder={t('usage.dialog.servicePlaceholder', { defaultValue: 'Select service' })}
+                  options={usageServiceOptions}
+                />
+              </div>
+              <div>
+                <Label htmlFor="quantity-input">{t('usage.dialog.fields.quantity', { defaultValue: 'Quantity' })}</Label>
+                <NumericInput
+                  id="quantity-input"
+                  maxDecimals={6}
+                  value={Number(newUsage.quantity) || undefined}
+                  onChange={(quantity) => setNewUsage({ ...newUsage, quantity: quantity ?? 0 })}
+                />
+              </div>
+              <div>
+                <Label htmlFor="usage-date-input">{t('usage.dialog.fields.usageDate', { defaultValue: 'Usage date' })}</Label>
+                <DatePicker
+                  id="usage-date-input"
+                  label={t('usage.dialog.fields.usageDate', { defaultValue: 'Usage date' })}
+                  placeholder={t('usage.dialog.fields.usageDate', { defaultValue: 'Usage date' })}
+                  clearable
+                  className="w-full"
+                  value={dateFromString(usageDateFromStored(newUsage.usage_date))}
+                  onChange={(date) => setNewUsage({
+                    ...newUsage,
+                    usage_date: date ? usageDateToStored(dateToString(date)) : '',
+                  })}
+                />
+              </div>
+              <div>
+                <Label htmlFor="comments-input">{t('usage.dialog.fields.comments', { defaultValue: 'Comments (optional)' })}</Label>
+                <Input
+                  id="comments-input"
+                  type="text"
+                  value={newUsage.comments ?? ''}
+                  onChange={(e) => setNewUsage({ ...newUsage, comments: e.target.value })}
+                />
+              </div>
 
-                <div className="flex items-center space-x-1">
-                  <label className={`block text-sm font-medium ${eligibleContractLines.length > 1 ? 'text-blue-700' : 'text-[rgb(var(--color-text-700))]'}`}>
-                    {t('usage.dialog.fields.contractLine', { defaultValue: 'Contract line' })} <span className="text-red-500">*</span>
-                  </label>
-                  <div className="relative inline-block">
-                    <div
-                      className="cursor-help"
-                      title={!newUsage.client_id
-                        ? t('usage.contractLineGuidance.tooltipNoClient', { defaultValue: 'Client information not available. Usage will route to the system-managed default contract.' })
-                        : eligibleContractLines.length > 1
-                          ? t('usage.contractLineGuidance.tooltipMultiple', { defaultValue: 'This service appears in multiple contract lines. Please select which contract line to use. When only one of them is a bucket contract line, it is selected by default.' })
-                          : eligibleContractLines.length === 1
-                            ? t('usage.contractLineGuidance.tooltipSingle', { defaultValue: 'This usage will be billed under the "{{name}}" contract line.', name: eligibleContractLines[0].contract_line_name })
-                            : t('usage.contractLineGuidance.tooltipNone', { defaultValue: 'No eligible contract lines found for this service.' })}
-                    >
-                      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4 text-muted-foreground">
-                        <circle cx="12" cy="12" r="10"></circle>
-                        <path d="M12 16v-4M12 8h.01"></path>
-                      </svg>
+              {/* Contract Line Selector with enhanced guidance */}
+              {showContractLineSelector && (
+                <div>
+                  {eligibleContractLines.length > 1 && (
+                    <Alert variant="info" className="mb-2">
+                      <Info className="h-4 w-4" />
+                      <AlertDescription>
+                        {t('usage.contractLineGuidance.multipleLines', { defaultValue: 'This service appears in multiple contract lines. Please select which contract line to bill against.' })}
+                      </AlertDescription>
+                    </Alert>
+                  )}
+
+                  <div className="flex items-center space-x-1">
+                    <label className={`block text-sm font-medium ${eligibleContractLines.length > 1 ? 'text-blue-700' : 'text-[rgb(var(--color-text-700))]'}`}>
+                      {t('usage.dialog.fields.contractLine', { defaultValue: 'Contract line' })} <span className="text-red-500">*</span>
+                    </label>
+                    <div className="relative inline-block">
+                      <div
+                        className="cursor-help"
+                        title={!newUsage.client_id
+                          ? t('usage.contractLineGuidance.tooltipNoClient', { defaultValue: 'Client information not available. Usage will route to the system-managed default contract.' })
+                          : eligibleContractLines.length > 1
+                            ? t('usage.contractLineGuidance.tooltipMultiple', { defaultValue: 'This service appears in multiple contract lines. Please select which contract line to use. When only one of them is a bucket contract line, it is selected by default.' })
+                            : eligibleContractLines.length === 1
+                              ? t('usage.contractLineGuidance.tooltipSingle', { defaultValue: 'This usage will be billed under the "{{name}}" contract line.', name: eligibleContractLines[0].contract_line_name })
+                              : t('usage.contractLineGuidance.tooltipNone', { defaultValue: 'No eligible contract lines found for this service.' })}
+                      >
+                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4 text-muted-foreground">
+                          <circle cx="12" cy="12" r="10"></circle>
+                          <path d="M12 16v-4M12 8h.01"></path>
+                        </svg>
+                      </div>
                     </div>
                   </div>
+
+                  <CustomSelect
+                    id="contract-line-select"
+                    value={newUsage.contract_line_id || ''}
+                    onValueChange={(value: string) => setNewUsage({ ...newUsage, contract_line_id: value })}
+                    disabled={!newUsage.client_id || eligibleContractLines.length <= 1}
+                    className={`${eligibleContractLines.length > 1 ? 'border-blue-300 focus:border-blue-500 focus:ring-blue-500' : ''}`}
+                    placeholder={!newUsage.client_id
+                      ? t('usage.contractLineGuidance.placeholderNoClient', { defaultValue: 'Using system-managed default contract' })
+                      : eligibleContractLines.length === 0
+                        ? t('usage.contractLineGuidance.placeholderNone', { defaultValue: 'No eligible contract lines' })
+                        : eligibleContractLines.length === 1
+                          ? t('usage.contractLineGuidance.placeholderSingle', { defaultValue: 'Using {{name}}', name: eligibleContractLines[0].contract_line_name })
+                          : t('usage.contractLineGuidance.placeholderSelect', { defaultValue: 'Select a contract line' })}
+                    options={buildEligibleContractLineOptions(eligibleContractLines)}
+                  />
+
+                  {eligibleContractLines.length > 1 && (
+                    <div className="mt-help text-xs text-muted-foreground">
+                      <span className="flex items-center">
+                        <AlertTriangle className="h-3 w-3 text-amber-500 mr-1" />
+                        {t('usage.contractLineGuidance.wrongContractLineWarning', { defaultValue: 'Selecting the wrong contract line may result in incorrect billing' })}
+                      </span>
+                    </div>
+                  )}
+
+                  {!newUsage.client_id ? (
+                    <small className="text-muted-foreground mt-fact">
+                      {t('usage.contractLineGuidance.noClientNotice', { defaultValue: 'Client information not available. Usage will route to the system-managed default contract.' })}
+                    </small>
+                  ) : eligibleContractLines.length === 0 ? (
+                    <small className="text-muted-foreground mt-fact">
+                      {t('usage.contractLineGuidance.noEligibleNotice', { defaultValue: 'No eligible contract lines found for this service.' })}
+                    </small>
+                  ) : <></>}
                 </div>
+              )}
+            </div>
+          </DialogContent>
+        </Dialog>
 
-                <CustomSelect
-                  id="contract-line-select"
-                  value={newUsage.contract_line_id || ''}
-                  onValueChange={(value: string) => setNewUsage({ ...newUsage, contract_line_id: value })}
-                  disabled={!newUsage.client_id || eligibleContractLines.length <= 1}
-                  className={`${eligibleContractLines.length > 1 ? 'border-blue-300 focus:border-blue-500 focus:ring-blue-500' : ''}`}
-                  placeholder={!newUsage.client_id
-                    ? t('usage.contractLineGuidance.placeholderNoClient', { defaultValue: 'Using system-managed default contract' })
-                    : eligibleContractLines.length === 0
-                      ? t('usage.contractLineGuidance.placeholderNone', { defaultValue: 'No eligible contract lines' })
-                      : eligibleContractLines.length === 1
-                        ? t('usage.contractLineGuidance.placeholderSingle', { defaultValue: 'Using {{name}}', name: eligibleContractLines[0].contract_line_name })
-                        : t('usage.contractLineGuidance.placeholderSelect', { defaultValue: 'Select a contract line' })}
-                  options={buildEligibleContractLineOptions(eligibleContractLines)}
-                />
-
-                {eligibleContractLines.length > 1 && (
-                  <div className="mt-1 text-xs text-muted-foreground">
-                    <span className="flex items-center">
-                      <AlertTriangle className="h-3 w-3 text-amber-500 mr-1" />
-                      {t('usage.contractLineGuidance.wrongContractLineWarning', { defaultValue: 'Selecting the wrong contract line may result in incorrect billing' })}
-                    </span>
-                  </div>
-                )}
-
-                {!newUsage.client_id ? (
-                  <small className="text-muted-foreground mt-1">
-                    {t('usage.contractLineGuidance.noClientNotice', { defaultValue: 'Client information not available. Usage will route to the system-managed default contract.' })}
-                  </small>
-                ) : eligibleContractLines.length === 0 ? (
-                  <small className="text-muted-foreground mt-1">
-                    {t('usage.contractLineGuidance.noEligibleNotice', { defaultValue: 'No eligible contract lines found for this service.' })}
-                  </small>
-                ) : <></>}
-              </div>
-            )}
-          </div>
-        </DialogContent>
-      </Dialog>
-
-      <ConfirmationDialog
-        isOpen={isDeleteDialogOpen}
-        onClose={() => setIsDeleteDialogOpen(false)}
-        onConfirm={confirmDeleteUsage}
-        title={t('usage.deleteDialog.title', { defaultValue: 'Delete usage record' })}
-        message={t('usage.deleteDialog.message', { defaultValue: 'Are you sure you want to delete this usage record? This action cannot be undone.' })}
-        confirmLabel={t('common.delete', { defaultValue: 'Delete' })}
-        cancelLabel={t('common.cancel', { defaultValue: 'Cancel' })}
-      />
+        <ConfirmationDialog
+          isOpen={isDeleteDialogOpen}
+          onClose={() => setIsDeleteDialogOpen(false)}
+          onConfirm={confirmDeleteUsage}
+          title={t('usage.deleteDialog.title', { defaultValue: 'Delete usage record' })}
+          message={t('usage.deleteDialog.message', { defaultValue: 'Are you sure you want to delete this usage record? This action cannot be undone.' })}
+          confirmLabel={t('common.delete', { defaultValue: 'Delete' })}
+          cancelLabel={t('common.cancel', { defaultValue: 'Cancel' })}
+        />
+      </ListPage>
     </ReflectionContainer>
   );
 };

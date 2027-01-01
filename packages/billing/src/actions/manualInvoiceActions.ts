@@ -14,11 +14,12 @@ import { getAnalyticsAsync } from '../lib/authHelpers';
 
 import { tenantDb, resolveTenantToday } from '@alga-psa/db';
 import { getInitialInvoiceTaxSource } from './taxSourceActions';
+import { resolveTaxProviderStamp } from '@alga-psa/shared/billingClients/taxProvider/resolveEffectiveTaxProvider';
 import { enqueueInvoiceAutoExport } from '../services/accountingSync/syncProducers';
 import { z } from 'zod';
 import { InvalidPaymentTermError } from '@alga-psa/shared/billingClients/paymentTermValidation';
 import { invoiceTermSnapshot } from '@alga-psa/shared/billingClients/invoiceTermSnapshot';
-import { resolveInvoiceBillingTerms } from '../lib/billing/invoiceDueDate';
+import { resolveInvoiceDates } from '../lib/billing/invoiceDueDate';
 import { resolveManualInvoiceCurrency } from '../lib/billing/resolveManualInvoiceCurrency';
 import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import logger from '@alga-psa/core/logger';
@@ -189,7 +190,6 @@ export const generateManualInvoice = withAuth(async (
       request.currency_code,
     );
 
-    const currentDate = (await resolveTenantToday(knex, tenant)).toString();
     // Which profile this invoice bills (F095). The pick is validated against the
     // client so a profile that moved in with a merged client can never be billed
     // under the wrong customer. No pick leaves the invoice unattributed and its
@@ -216,12 +216,13 @@ export const generateManualInvoice = withAuth(async (
       throw new Error(getErrorMessage(taxSource));
     }
 
+    const taxProviderStamp = await resolveTaxProviderStamp(knex, tenant, clientId, taxSource);
+
     const invoice = {
       invoice_id: invoiceId,
       tenant,
       client_id: clientId,
       billing_profile_id: billingProfileId,
-      invoice_date: currentDate,
       invoice_number: invoiceNumber,
       status: 'draft',
       currency_code: currencyCode,
@@ -237,14 +238,23 @@ export const generateManualInvoice = withAuth(async (
         ? new Date(expirationDate).toISOString()
         : null,
       tax_source: taxSource,
+      ...taxProviderStamp,
       ticket_id: request.ticket_id ?? null,
     };
 
     const result = await knex.transaction(async (trx) => {
-      const terms = await resolveInvoiceBillingTerms(trx, tenant, clientId, currentDate, billingProfileId, request.paymentTermId);
+      const parsedDueDate = z.iso.date().optional().parse(request.dueDate);
+      const { invoiceDate, dueDate, billingTerms } = await resolveInvoiceDates(trx, tenant, {
+        dueDate: parsedDueDate,
+        clientId,
+        billingProfileId,
+        paymentTermId: request.paymentTermId,
+      });
       await tenantDb(trx, tenant).table('invoices').insert({
-        ...invoice, ...invoiceTermSnapshot(terms, z.iso.date().optional().parse(request.dueDate)),
-        payment_method: terms.paymentMethod,
+        ...invoice,
+        invoice_date: invoiceDate,
+        ...invoiceTermSnapshot(billingTerms!, parsedDueDate ? dueDate : undefined),
+        payment_method: billingTerms!.paymentMethod,
       });
       await invoiceService.persistManualInvoiceCharges(
         trx,

@@ -498,7 +498,7 @@ export function VisibilityGroupsSettings() {
           <div className="space-y-2">
             {groups.map((group) => (
               <div key={group.group_id} className="rounded-md border p-tile">
-                <div className="flex items-start justify-between gap-3">
+                <div className="flex items-start justify-between gap-toolbar">
                   <div>
                     <p className="font-medium">{group.name}</p>
                     {group.description ? <p className="text-sm text-muted-foreground">{group.description}</p> : null}
@@ -600,6 +600,11 @@ export function VisibilityGroupsSettings() {
                   defaultValue: 'Service request forms offered to this group: {{count}}. The group is removed from them.',
                   count: deleteImpact.serviceRequestCount,
                 })}
+              </p>
+            )}
+            {deleteImpact?.isClientDefault && (
+              <p id="visibility-group-delete-default">
+                {t('clientSettings.visibilityGroups.deleteDefault', 'This is the default group for new tickets. New tickets are then no longer shared with a group automatically.')}
               </p>
             )}
             {deleteImpact && deleteImpact.ticketCount > 0 && (

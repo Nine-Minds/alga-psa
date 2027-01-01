@@ -1,7 +1,6 @@
 {
   "page": {
     "title": "Kennisbank",
-    "subtitle": "Kennisbankartikelen maken en beheren",
     "actions": {
       "import": "Importeren",
       "newArticle": "Nieuw artikel"
@@ -49,11 +48,9 @@
     }
   },
   "list": {
-    "title": "Knowledge base-artikelen",
     "countSummary": "{{count}} artikel(en)",
     "itemLabel": "artikelen",
     "empty": "Geen artikelen gevonden",
-    "createFirst": "Maak uw eerste artikel",
     "table": {
       "title": "Titel",
       "type": "Type",

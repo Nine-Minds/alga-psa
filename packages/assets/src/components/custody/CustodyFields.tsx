@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { Plus, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import {
   CUSTODY_NEXT_ACTION_PARTIES,
   CUSTODY_PURPOSES,
@@ -11,8 +11,10 @@ import {
   type ICustodyLocationOption,
 } from '@alga-psa/types';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
@@ -69,7 +71,7 @@ export function CustodyPlaceFields({
   const suggestions = useCustodyBins(locationId || null);
   const listId = `${idPrefix}-bin-options`;
   return (
-    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+    <div className="grid grid-cols-1 gap-field sm:grid-cols-2">
       <div>
         <Label htmlFor={`${idPrefix}-location`}>
           {locationLabel ?? t('custody.fields.location', { defaultValue: 'Location' })}
@@ -153,8 +155,8 @@ export function CustodyDetailFields({
     onChange({ ...value, [key]: v });
 
   return (
-    <div className="space-y-3">
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+    <div className="space-y-field">
+      <div className="grid grid-cols-1 gap-field sm:grid-cols-2">
         {showPurpose ? (
           <div>
             <Label htmlFor={`${idPrefix}-purpose`}>{t('custody.fields.purpose', { defaultValue: 'Purpose' })}</Label>
@@ -201,7 +203,7 @@ export function CustodyDetailFields({
           value={value.next_action_note}
           onChange={(e) => set('next_action_note', e.target.value)}
         />
-        <p className="mt-1 text-xs text-[rgb(var(--color-text-400))]">
+        <p className="mt-help text-xs text-[rgb(var(--color-text-400))]">
           {t('custody.fields.internalNote', { defaultValue: 'Internal. Never printed on a label or shown to the client.' })}
         </p>
       </div>
@@ -242,7 +244,7 @@ export function CustodyAccessoriesEditor({
       <Label>{t('custody.fields.accessories', { defaultValue: 'Accessories received' })}</Label>
       <div className="space-y-2">
         {value.map((row, index) => (
-          <div key={index} className="flex items-center gap-2">
+          <div key={index} className="flex items-center gap-toolbar">
             <Input
               id={`${idPrefix}-accessory-${index}-label`}
               containerClassName="flex-1"
@@ -251,16 +253,16 @@ export function CustodyAccessoriesEditor({
               placeholder={t('custody.fields.accessoryPlaceholder', { defaultValue: 'e.g. Power adapter' })}
               onChange={(e) => onChange(value.map((r, i) => (i === index ? { ...r, label: e.target.value } : r)))}
             />
-            <Input
+            <NumericInput
               id={`${idPrefix}-accessory-${index}-qty`}
               containerClassName="w-20"
-              type="number"
+              aria-label={t('custody.fields.accessoryQuantity', { defaultValue: 'Quantity' })}
+              maxDecimals={0}
               min={1}
               max={999}
               value={row.quantity}
-              aria-label={t('custody.fields.accessoryQuantity', { defaultValue: 'Quantity' })}
-              onChange={(e) =>
-                onChange(value.map((r, i) => (i === index ? { ...r, quantity: Number(e.target.value) || 1 } : r)))
+              onChange={(quantity) =>
+                onChange(value.map((r, i) => (i === index ? { ...r, quantity: quantity ?? 1 } : r)))
               }
             />
             <Button
@@ -275,16 +277,14 @@ export function CustodyAccessoriesEditor({
             </Button>
           </div>
         ))}
-        <Button
+        <CreateButton
           id={`${idPrefix}-add-accessory`}
           type="button"
           variant="outline"
           size="sm"
           onClick={() => onChange([...value, { label: '', quantity: 1 }])}
-        >
-          <Plus className="mr-1 h-4 w-4" />
-          {t('custody.fields.addAccessory', { defaultValue: 'Add accessory' })}
-        </Button>
+          label={t('custody.fields.addAccessory', { defaultValue: 'Add accessory' })}
+        />
       </div>
     </div>
   );

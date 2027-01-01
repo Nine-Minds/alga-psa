@@ -66,6 +66,10 @@
       "import": "./dist/ticketRecordAuthorization.js",
       "types": "./src/ticketRecordAuthorization.ts"
     },
+    "./slaCorrectionAuthorization": {
+      "import": "./dist/slaCorrectionAuthorization.js",
+      "types": "./src/slaCorrectionAuthorization.ts"
+    },
     "./rbac": {
       "import": "./dist/rbac.js",
       "types": "./src/rbac.ts"

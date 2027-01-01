@@ -164,7 +164,8 @@
         "currentIntegration": "Buchhaltungsintegration",
         "selectedAction": "Ausgewählt",
         "reconnectRequired": "Erneute Verbindung erforderlich",
-        "settingsTitle": "{{title}}-Einstellungen"
+        "settingsTitle": "{{title}}-Einstellungen",
+        "title": "Buchhaltungsintegrationen"
       },
       "modules": {
         "tabs": {
@@ -761,7 +762,8 @@
             "info": "Zur Information",
             "warning": "Warnung"
           },
-          "title": "Erfordert Aufmerksamkeit"
+          "title": "Erfordert Aufmerksamkeit",
+          "description": "Was die Synchronisierung derzeit verhindert oder beeinträchtigt, das Dringendste zuerst, jeweils mit dem Schritt, der es behebt."
         },
         "clients": {
           "columns": {
@@ -803,7 +805,9 @@
           "syncFinished": "Synchronisierung für {{client}} abgeschlossen.",
           "syncing": "Synchronisierung läuft…",
           "syncTrackingFailed": "Die Synchronisierung wurde gestartet, aber diese Seite konnte sie nicht bis zum Abschluss verfolgen. Aktualisieren Sie die Seite, um das neueste Ergebnis zu sehen.",
-          "syncWorkerUnavailable": "Die Synchronisierung ist in der Warteschlange, aber derzeit verarbeitet nichts die Hintergrundwarteschlange. Sie läuft, sobald der Worker wieder da ist; bleibt sie hängen, starten Sie den Dienst temporal-worker neu."
+          "syncWorkerUnavailable": "Die Synchronisierung ist in der Warteschlange, aber derzeit verarbeitet nichts die Hintergrundwarteschlange. Sie läuft, sobald der Worker wieder da ist; bleibt sie hängen, starten Sie den Dienst temporal-worker neu.",
+          "title": "Zugeordnete Kunden",
+          "description": "Die Kunden, die mit Microsoft Entra synchronisiert werden, und wie ihre letzte Synchronisierung verlief. Synchronisieren Sie einen Kunden sofort, sehen Sie sich die Änderungen vorab an oder heben Sie die Verknüpfung auf."
         },
         "connection": {
           "changeAction": "Verbindung ändern",
@@ -815,7 +819,9 @@
           "rotate": "Anmeldedaten rotieren",
           "validate": "Verbindung testen",
           "validated": "Die Verbindung funktioniert.",
-          "validating": "Wird getestet…"
+          "validating": "Wird getestet…",
+          "detailsDescription": "Wie AlgaPSA auf Microsoft zugreift und mit welchem Mandanten es verbunden ist.",
+          "permissionsDescription": "Was diese Verbindung in Microsoft lesen darf und was sie niemals ändern kann."
         },
         "errors": {
           "loadFailed": "Dieser Bildschirm konnte nicht geladen werden; die Anzeige kann unvollständig sein.",
@@ -852,7 +858,10 @@
             "all": "Alle Läufe",
             "manual": "Manuell",
             "scheduled": "Geplant"
-          }
+          },
+          "title": "Synchronisierungsverlauf",
+          "description": "Jeder Synchronisierungslauf und was er geändert hat. Filtern Sie die Liste und exportieren Sie sie als CSV.",
+          "previewsHidden": "Vorschauen ausgeblendet"
         },
         "lastRun": {
           "columns": {
@@ -893,7 +902,8 @@
             "unknown": "Letzter Lauf {{time}}."
           },
           "title": "Letzte Synchronisierung",
-          "unavailable": "Der Ausführungsverlauf konnte nicht gelesen werden."
+          "unavailable": "Der Ausführungsverlauf konnte nicht gelesen werden.",
+          "description": "Was die letzte Synchronisierung bei jedem Kunden bewirkt hat: erstellte, verknüpfte, geänderte und deaktivierte Kontakte."
         },
         "lead": "{{clients}} Kunden zugeordnet · verbunden über {{method}}",
         "overwrites": {
@@ -901,7 +911,8 @@
           "inactivateOff": "Deaktivierte Microsoft-Konten bleiben unangetastet.",
           "inactivateOn": "Deaktivierte Microsoft-Konten werden als inaktiv markiert.",
           "none": "Nichts wird überschrieben.",
-          "title": "Erlaubte Überschreibungen"
+          "title": "Erlaubte Überschreibungen",
+          "description": "Die Kontaktfelder, die eine Synchronisierung durch die Werte aus Microsoft ersetzen darf. Ändern können Sie sie auf dem Tab „Feldregeln“."
         },
         "schedule": {
           "cadence": {
@@ -930,7 +941,8 @@
           "saveFailed": "Der Zeitplan konnte nicht gespeichert werden.",
           "saved": "Zeitplan gespeichert.",
           "savedPending": "Einstellung gespeichert. Der Zeitplan wird beim nächsten Abgleich des Workers aktualisiert.",
-          "title": "Automatische Synchronisierung"
+          "title": "Automatische Synchronisierung",
+          "overviewDescription": "Ob alle zugeordneten Kunden nach einem Zeitplan synchronisiert werden und wie oft. Ändern können Sie das auf dem Tab „Synchronisierung & Zeitplan“."
         },
         "sideRail": {
           "runs": "Läuft {{cadence}}",
@@ -963,7 +975,7 @@
         "empty": "Bestätigen Sie zuerst eine Mandanten-Client-Zuordnung; es gibt noch nichts zu pilotieren.",
         "errors": {
           "loadMappings": "Die zugeordneten Clients konnten nicht geladen werden.",
-          "preflightFailed": "Die Vorschau konnte nicht abgeschlossen werden.",
+          "preflightFailed": "Die Vorschau konnte nicht abgeschlossen werden. Führen Sie die Diagnose aus, um Ihre Entra-Verbindung zu prüfen.",
           "syncFailed": "Die Synchronisierung konnte nicht gestartet werden."
         },
         "gateNote": "Synchronisieren Sie zuerst einen Client. Die übrigen werden freigegeben, sobald dessen Lauf beendet ist.",
@@ -1252,7 +1264,8 @@
             "coManagedSeat": "Abgleich des Co-Managed-Platzes",
             "pendingLinkPromotion": "Ausstehende Aktivierung der Kontaktverknüpfung"
           }
-        }
+        },
+        "description": "Microsoft-Benutzer, die bei der Synchronisierung keinem Kontakt eindeutig zugeordnet werden konnten. Verknüpfen Sie jeden mit einem vorhandenen Kontakt, erstellen Sie einen neuen oder verwerfen Sie ihn."
       },
       "settings": {
         "actions": {
@@ -1445,7 +1458,8 @@
           "empty": "Derzeit sind keine Mandanten als übersprungen markiert.",
           "noPrimaryDomain": "Keine primäre Domain",
           "remap": "Neu zuordnen",
-          "title": "Übersprungene Mandanten"
+          "title": "Übersprungene Mandanten",
+          "description": "Microsoft-Mandanten, die Sie keinem Kunden zuordnen wollten. Sie bleiben von jeder Synchronisierung ausgenommen, bis Sie sie neu zuordnen."
         },
         "status": {
           "connectionHealth": "Verbindungsgesundheit",
@@ -1497,7 +1511,7 @@
       },
       "setup": {
         "appRegistration": {
-          "addButton": "App-Registrierung hinzufügen",
+          "addButton": "Neue App-Registrierung",
           "bindFailed": "Die Microsoft-App-Auswahl für Entra konnte nicht gespeichert werden.",
           "emptyBody": "Die Direktverbindung läuft über die App-Registrierung Ihrer eigenen Organisation. Registrieren Sie eine mandantenfähige App in Ihrer Partnerorganisation, fügen Sie die Entra-Redirect URI hinzu und erteilen Sie die Administratoreinwilligung für ManagedTenants.Read.All und Directory.Read.All.",
           "label": "Microsoft-App-Registrierung",
@@ -1909,7 +1923,8 @@
             "sameClient": "Wählen Sie einen anderen Zielkunden aus.",
             "alreadyMappedSibling": "Dieser Kunde ist diesem Verzeichnis bereits zugeordnet."
           }
-        }
+        },
+        "clientRowDescription": "Legen Sie fest, welche Benutzer und Gruppen dieses Verzeichnisses zu diesem Kunden gehören und wie deren Portalzugriff verwaltet wird."
       }
     },
     "google": {
@@ -2462,13 +2477,16 @@
         "callbackUri": "Postfach-Callback-URI",
         "complete": {
           "consentDone": "Von Ihrem Microsoft 365-Administrator genehmigt. Sie können jetzt ein Postfach verbinden.",
+          "consentDoneCalendar": "Von Ihrem Microsoft 365-Administrator genehmigt. Sie können jetzt ein Postfach oder einen Kalender verbinden.",
           "consentPending": "Ein Microsoft 365-Administrator Ihrer Organisation muss den Zugriff genehmigen, bevor Postfächer verbunden werden können.",
+          "consentPendingCalendar": "Ein Microsoft 365-Administrator Ihrer Organisation muss den Zugriff genehmigen, bevor Postfächer und Kalender verbunden werden können.",
           "profileCreated": "Microsoft Email profile created and bound",
           "ready": "Microsoft ist bereit",
           "waiting": "Warten auf Administratorgenehmigung"
         },
         "consent": {
           "confirmedDescription": "Die Microsoft-App ist für die Postfachautorisierung bereit.",
+          "confirmedDescriptionCalendar": "Die Microsoft-App ist für die Postfach- und Kalenderautorisierung bereit.",
           "confirmedTitle": "Administratoreinwilligung bestätigt",
           "url": "URL für die Administratoreinwilligung",
           "urlLabel": "Einwilligungs-URL",
@@ -2476,6 +2494,7 @@
         },
         "copied": "{{label}} kopiert",
         "description": "Wählen Sie aus, wie AlgaPSA eine Verbindung mit Microsoft herstellt. Die Postfächer verbinden Sie separat.",
+        "descriptionCalendar": "Wählen Sie, wie AlgaPSA sich mit Microsoft verbindet. Postfächer und Kalender verbinden Sie separat.",
         "errors": {
           "automated": "Die automatische Erstellung der Microsoft-App konnte nicht gestartet werden.",
           "generic": "Die Einrichtung von Microsoft-E-Mail wurde nicht abgeschlossen.",
@@ -2536,12 +2555,17 @@
           "description": "Verbinden Sie Microsoft 365 mit der von AlgaPSA bereitgestellten Anwendung. Eine Entra-App-Registrierung ist nicht erforderlich.",
           "readyDescription": "Die Microsoft-App ist genehmigt und für die Postfachanmeldung bereit.",
           "connectAction": "Postfach verbinden →",
+          "suppliedTitle": "Microsoft kann verbunden werden",
+          "suppliedReadyDescriptionCalendar": "Die von AlgaPSA bereitgestellte Microsoft-App ist genehmigt. Sie können damit Outlook-Postfächer und -Kalender verbinden.",
+          "connectCalendarAction": "Kalender verbinden →",
+          "approveCalendarAction": "Kalenderzugriff genehmigen",
+          "approveCalendarHint": "Verwenden Sie „Kalenderzugriff genehmigen“, wenn Ihr Microsoft-Administrator diese App genehmigt hat, bevor der Kalender enthalten war.",
           "unavailableTitle": "Microsoft-Plattformanmeldedaten sind nicht verfügbar",
           "unavailableDescription": "Diese Bereitstellung erfordert eine App, die von Ihrer Organisation verwaltet wird. Fügen Sie über die erweiterte Einrichtung unten eine hinzu."
         },
         "actions": {
           "entraLink": "Microsoft Entra",
-          "newProfile": "Neues Profil",
+          "newProfile": "Neue App-Registrierung",
           "openTeamsSetup": "Teams-Einrichtung öffnen",
           "refresh": "Aktualisieren",
           "resetProviders": "Microsoft-Provider zurücksetzen",
@@ -2630,7 +2654,6 @@
           "capabilitiesHelp": "Only enabled capabilities can bind to this Microsoft app."
         },
         "empty": {
-          "createButton": "Microsoft-Profil erstellen",
           "descriptionCe": "Erstellen Sie eine Microsoft-App-Registrierung für Outlook-E-Mail.",
           "descriptionEe": "Erstellen Sie zunächst ein benanntes Profil und binden Sie es anschließend explizit an MSP SSO, Outlook-E-Mail, Kalendersynchronisation und Teams.",
           "title": "Noch keine Microsoft-Profile"
@@ -2686,7 +2709,7 @@
           "setDefault": "Als Standard festlegen",
           "storedSecret": "Gespeichertes Secret",
           "teamsAppIdUri": "Teams Application ID URI",
-          "tenantIdLabel": "Microsoft-Mandanten-ID:",
+          "tenantIdLabel": "Microsoft-Mandanten-ID",
           "updating": "Wird aktualisiert…",
           "enabledCapabilities": "Enabled capabilities",
           "noEnabledCapabilities": "No enabled capabilities"
@@ -3785,7 +3808,7 @@
           "devices": "Geräte",
           "devicesDescription": "Datto-Geräte in Alga-Assets für Standorte mit aktivierter automatischer Synchronisation synchronisieren.",
           "alerts": "Alarme",
-          "alertsDescription": "Alarme werden gemäß dem unten unter Alarmautomatisierung konfigurierten Zeitplan abgerufen. Mit „Alarme synchronisieren“ rufen Sie offene Alarme sofort ab.",
+          "alertsDescription": "Alarme werden gemäß dem unten unter „Alarmabfrage“ konfigurierten Zeitplan abgerufen. Mit „Alarme synchronisieren“ rufen Sie offene Alarme sofort ab.",
           "webhooks": "Webhook (optionaler Schnellpfad)",
           "webhooksDescription": "Das Abrufen per Polling ist der garantierte Weg. Damit Alarme innerhalb von Sekunden ankommen, fügen Sie Ihren Datto-Monitor-Richtlinien eine Webhook-Antwortaktion mit der URL, dem benutzerdefinierten Header und der Body-Vorlage unten hinzu.",
           "assetActions": "Asset-Aktionen",
@@ -4085,7 +4108,7 @@
           "labelPlaceholder": "Zum Beispiel: Acme-Fabric",
           "keyField": "API-Schlüssel",
           "addKey": "Schlüssel hinzufügen",
-          "addAnother": "Weiteren Schlüssel hinzufügen",
+          "addAnother": "Schlüssel hinzufügen",
           "cancel": "Abbrechen",
           "replaceKey": "Schlüssel ersetzen",
           "replaceTitle": "Schlüssel ersetzen: {{label}}",
@@ -4541,7 +4564,7 @@
       },
       "msp": {
         "actions": {
-          "add": "Hinzufügen",
+          "add": "Domain hinzufügen",
           "refresh": "Aktualisieren",
           "request": "Anfordern",
           "resetChallenge": "Challenge zurücksetzen",
@@ -4850,7 +4873,11 @@
             "botProfileManifest": "Generieren Sie das Teams-App-Paket neu, damit seine Bot-ID zum für Teams ausgewählten Microsoft-Profil passt.",
             "userLinkage": "Verknüpfen Sie Ihr Microsoft-Konto in Ihren Profileinstellungen.",
             "conversationReference": "Öffnen Sie den AlgaPSA-Bot in Teams und senden Sie ihm zuerst eine beliebige Nachricht, und versuchen Sie es dann erneut.",
-            "deliveryFailure": "Überprüfen Sie den letzten Fehler bei der Teams-Zustellung und versuchen Sie es nach Behebung der Ursache erneut."
+            "deliveryFailure": "Überprüfen Sie den letzten Fehler bei der Teams-Zustellung und versuchen Sie es nach Behebung der Ursache erneut.",
+            "transcriptAccess": "Öffnen Sie im Teams Admin Center Meetings > Meeting settings > Transcript API access und aktivieren Sie \"Microsoft Graph access\".",
+            "speakerAttribution": "Öffnen Sie im Teams Admin Center Meetings > Meeting settings > Transcript API access, wählen Sie Configure und aktivieren Sie \"Include speaker attribution\".",
+            "transcriptConsent": "Erteilen Sie in Microsoft Entra die Administratorzustimmung für OnlineMeetingTranscript.Read.All und prüfen Sie die Teams-Anwendungszugriffsrichtlinie für den Organisator der Besprechung.",
+            "recordingConsent": "Erteilen Sie in Microsoft Entra die Administratorzustimmung für OnlineMeetingRecording.Read.All und prüfen Sie die Teams-Anwendungszugriffsrichtlinie für den Organisator der Besprechung."
           },
           "channelReadiness": {
             "title": "Kanalbereitschaft & Test-Ticketkarte",
@@ -4893,6 +4920,13 @@
               "eeUnavailable": "Die Microsoft Teams-Integration ist nur in der Enterprise Edition verfügbar.",
               "skipped": "Die Teams-Test-Ticketkarte wurde übersprungen."
             }
+          },
+          "recordingCapture": {
+            "transcriptAccessDisabled": "Microsoft verweigert Besprechungstranskripte, weil \"Microsoft Graph access\" im Teams Admin Center deaktiviert ist. Aufzeichnungen werden weiterhin gespeichert.",
+            "speakerAttributionDisabled": "Besprechungstranskripte werden ohne Sprechernamen gespeichert, weil \"Include speaker attribution\" im Teams Admin Center deaktiviert ist.",
+            "transcriptPermissionDenied": "Microsoft verweigert AlgaPSA den Zugriff auf Besprechungstranskripte.",
+            "recordingPermissionDenied": "Microsoft verweigert AlgaPSA den Zugriff auf Besprechungsaufzeichnungen.",
+            "affected": "Betroffene Besprechungen in den letzten 7 Tagen: {{total}}."
           }
         },
         "meetings": {
@@ -5031,8 +5065,7 @@
           "filter": {
             "surfaceLabel": "Oberfläche",
             "surfaceAll": "Alle Oberflächen",
-            "actionLabel": "Aktions-ID",
-            "actionPlaceholder": "z. B. assign_ticket"
+            "actionLabel": "Aktions-ID"
           },
           "surface": {
             "bot": "Bot",
@@ -5110,7 +5143,54 @@
           "title": "Teams-App-Paket ist veraltet",
           "warning": "Ihr Teams-App-Paket ist veraltet — neu erstellen und erneut hochladen.",
           "regenerate": "Paket neu erstellen",
-          "regenerating": "Wird neu erstellt..."
+          "regenerating": "Wird neu erstellt...",
+          "brandingWarning": "Das App-Branding wurde nach dem Generieren des letzten Pakets geändert. Erstellen Sie das Paket neu und laden Sie es erneut in Teams hoch, sonst zeigt Teams weiterhin den alten Namen, das alte Symbol und die alte Farbe an."
+        },
+        "branding": {
+          "title": "App-Branding",
+          "description": "Zeigen Sie die Teams-App unter Ihrem eigenen Namen, Symbol und Ihrer eigenen Farbe an. Der Herausgeber sowie die Links zu Datenschutz und Nutzungsbedingungen bleiben AlgaPSA.",
+          "enabled": {
+            "label": "Eigenes Branding verwenden",
+            "help": "Wenn diese Option deaktiviert ist, zeigt Teams AlgaPSA an. Ihre Werte bleiben erhalten.",
+            "notConfigured": "Speichern Sie zuerst oben die Teams-Einrichtung."
+          },
+          "name": {
+            "label": "App-Name",
+            "help": "{{used}} von {{max}} Zeichen. Wird für die App, ihre Registerkarte und die Texte des Bots verwendet."
+          },
+          "color": {
+            "label": "Akzentfarbe",
+            "help": "Teams kann sie hinter dem Symbol anzeigen."
+          },
+          "icon": {
+            "label": "Symbol",
+            "help": "Am besten eignet sich ein quadratisches Bild mit mindestens 192 x 192 Pixeln. PNG, JPEG, GIF, WebP oder SVG, bis zu 5 MB.",
+            "tenantLogo": "Mandantenlogo",
+            "upload": "Hochgeladenes Bild",
+            "default": "AlgaPSA-Symbol",
+            "choose": "Bild auswählen",
+            "unavailable": "Das gespeicherte Symbol kann nicht gelesen werden, daher verwendet das Paket das AlgaPSA-Symbol. Wählen Sie das Symbol erneut aus.",
+            "outlineFallback": "Teams benötigt zusätzlich ein kleines weißes Symbol auf transparentem Hintergrund. Aus diesem Bild lässt es sich nicht erstellen, daher wird dort eine einfache Sprechblase verwendet. Mit einem Logo mit transparentem Hintergrund lässt sich das vermeiden."
+          },
+          "preview": {
+            "label": "Vorschau",
+            "icon": "App-Symbol",
+            "outline": "Kleines App-Symbol"
+          },
+          "reset": "Auf Mandanten-Branding zurücksetzen",
+          "save": "Branding speichern",
+          "saved": "Teams-Branding gespeichert.",
+          "errors": {
+            "load": "Teams-Branding konnte nicht geladen werden",
+            "save": "Teams-Branding konnte nicht gespeichert werden",
+            "icon": "Das Bild konnte nicht gelesen werden",
+            "nameRequired": "Geben Sie einen Namen ein.",
+            "nameTooLong": "Teams erlaubt höchstens {{max}} Zeichen. Kürzen Sie den Namen.",
+            "color": "Geben Sie eine Farbe im Format #RRGGBB ein.",
+            "iconTooLarge": "Das Bild ist zu groß. Verwenden Sie ein Bild mit höchstens 5 MB.",
+            "iconUnsupported": "Diese Datei kann nicht verwendet werden. Wählen Sie ein PNG-, JPEG-, GIF-, WebP- oder SVG-Bild aus.",
+            "iconMissing": "Ihr Mandanten-Branding enthält kein Logo mehr. Wählen Sie ein anderes Symbol aus."
+          }
         }
       },
       "unavailable": {
@@ -5377,7 +5457,25 @@
           "dangerTitle": "Xero trennen"
         },
         "connectNeedsAttention": "Die Xero-Autorisierung ist abgeschlossen, aber die Verbindung erfordert noch Aufmerksamkeit. Die Synchronisierung bleibt pausiert.",
-        "credentialsStoredDescription": "Client-ID und Client-Geheimnis werden sicher gespeichert."
+        "credentialsStoredDescription": "Client-ID und Client-Geheimnis werden sicher gespeichert.",
+        "ownApp": {
+          "description": "AlgaPSA verbindet sich über eine Xero-App, die Ihrem Unternehmen gehört. Richten Sie sie einmal ein und klicken Sie dann auf „Xero verbinden“.",
+          "stepsTitle": "Ihre Xero-App einrichten",
+          "stepCreate": "Melden Sie sich im Xero-Entwicklerportal an, klicken Sie auf „New app“ und wählen Sie „Web app“.",
+          "openPortal": "Xero-Entwicklerportal öffnen",
+          "stepRedirect": "Geben Sie die Website Ihres Unternehmens und die unten angezeigte Redirect URI ein und erstellen Sie dann die App.",
+          "stepCredentials": "Öffnen Sie die Seite „Configuration“ der App, kopieren Sie die Client-ID und generieren Sie ein Client Secret. Xero zeigt das Secret nur einmal an.",
+          "stepSave": "Fügen Sie beide Werte in die Felder unten ein und speichern Sie sie.",
+          "redirectUriCopied": "Redirect URI kopiert",
+          "redirectUriCopyFailed": "Die Redirect URI konnte nicht kopiert werden."
+        },
+        "sharedApp": {
+          "title": "Gemeinsame AlgaPSA-App",
+          "optionDescription": "Sie können sich auch ohne eigene App verbinden. Xero begrenzt, wie viele Organisationen mit der gemeinsamen App verknüpft werden können. Daher kann Xero die Verbindung ablehnen.",
+          "connect": "Mit der gemeinsamen App verbinden",
+          "connectedTitle": "Gemeinsame AlgaPSA-App wird verwendet",
+          "connectedDescription": "Um zu Ihrer eigenen Xero-App zu wechseln, trennen Sie zuerst Xero und geben Sie dann Ihre Anmeldedaten hier ein. Die neue Verbindung übernimmt Ihre aktuellen Zuordnungen nicht."
+        }
       }
     },
     "stripe": {
@@ -5473,7 +5571,8 @@
         "configure": "Integration konfigurieren",
         "selectedAction": "Ausgewählt",
         "currentIntegration": "Telefonie-Integration",
-        "changeIntegration": "Andere auswählen"
+        "changeIntegration": "Andere auswählen",
+        "title": "Telefonieanbieter"
       },
       "providers": {
         "teamsPhone": {
@@ -5501,7 +5600,7 @@
           "missingScopes": "Erteilen Sie die erforderlichen Zoom-Phone-Berechtigungen.",
           "requestFailed": "Die Anfrage ist fehlgeschlagen. Versuchen Sie es erneut.",
           "permission": "Sie benötigen die Berechtigung zum Verwalten der Systemeinstellungen.",
-          "heading": "Zoom Phone · Server-zu-Server-OAuth"
+          "connectionDescription": "Die Server-zu-Server-OAuth-App, die AlgaPSA mit Ihrem Zoom-Konto verbindet, und ob zugeordnete Anrufe und Voicemails Tickets erstellen."
         },
         "threecx": {
           "label": "3CX",
@@ -5533,7 +5632,8 @@
             "lastChecked": "Zuletzt geprüft",
             "notConnectedHint": "Verbinden Sie oben die PBX-API, um diese Funktion zu nutzen.",
             "usersBlocked": "Die Rolle der 3CX-API-App darf keine Benutzer lesen. Vergeben Sie die nötigen Rechte unter 3CX Admin Console > Integrations > API > (app) > Role.",
-            "contactsBlocked": "Die Rolle der 3CX-API-App darf keine Kontakte verwalten. Vergeben Sie die nötigen Rechte unter 3CX Admin Console > Integrations > API > (app) > Role."
+            "contactsBlocked": "Die Rolle der 3CX-API-App darf keine Kontakte verwalten. Vergeben Sie die nötigen Rechte unter 3CX Admin Console > Integrations > API > (app) > Role.",
+            "description": "Verbindet AlgaPSA mit der 3CX Call Control API und der Configuration API. Anrufer-Popup, Click-to-Call, der Import des Anrufverlaufs und der Telefonbuch-Abgleich benötigen diese Verbindung."
           },
           "extensions": {
             "title": "Nebenstellen",
@@ -5545,7 +5645,8 @@
             "pbxUser": "PBX-Benutzer",
             "algaUser": "AlgaPSA-Benutzer",
             "unmapped": "Nicht zugeordnet",
-            "auto": "per E-Mail zugeordnet"
+            "auto": "per E-Mail zugeordnet",
+            "description": "Ordnen Sie jede 3CX-Nebenstelle einem AlgaPSA-Benutzer zu, damit ein Anruf auf dieser Nebenstelle diesem Benutzer angezeigt und für ihn erfasst wird. Nebenstellen werden nach Möglichkeit über die E-Mail-Adresse zugeordnet."
           },
           "cdr": {
             "title": "Anrufverlauf importieren",
@@ -5583,7 +5684,8 @@
             "email": "E-Mail",
             "number": "Telefonnummer",
             "cancel": "Abbrechen",
-            "save": "Kontakt erstellen"
+            "save": "Kontakt erstellen",
+            "description": "Über den 3CX-Client hinzugefügte Kontakte, denen noch ein Kunde oder eine E-Mail-Adresse fehlt. Wählen Sie einen Kunden, vervollständigen Sie den Kontakt oder verwerfen Sie ihn."
           }
         },
         "yeastar": {
@@ -5606,7 +5708,8 @@
             "lastChecked": "Zuletzt geprüft",
             "notConnectedHint": "Verbinden Sie oben die PBX-API, um diese Funktion zu nutzen.",
             "unreachable": "AlgaPSA konnte die PBX-Adresse nicht erreichen. Anrufe werden weiterhin über den Webhook protokolliert, aber Aufzeichnungen, die Nebenstellenzuordnung und Click-to-Call setzen voraus, dass unsere Server die PBX erreichen.",
-            "refused": "Die PBX hat diese Zugangsdaten abgelehnt. Prüfen Sie Client-ID und Client-Geheimnis der API-Anwendung."
+            "refused": "Die PBX hat diese Zugangsdaten abgelehnt. Prüfen Sie Client-ID und Client-Geheimnis der API-Anwendung.",
+            "description": "Verbindet AlgaPSA mit Ihrer Yeastar-PBX. Aufzeichnungen, die Nebenstellenliste und Click-to-Call benötigen diese Verbindung."
           },
           "webhook": {
             "title": "Ereignis-Push per Webhook",
@@ -5618,7 +5721,8 @@
             "notVerified": "Noch nicht bestätigt",
             "verifiedAt": "Bestätigt",
             "awaiting": "Warten auf das erste signierte Ereignis der PBX.",
-            "callStatusMonitor": "Karten in Echtzeit brauchen „Call Status Monitor“ auf den PBX-Trunks. Ohne diese Option werden Anrufe nach ihrem Ende weiterhin protokolliert, aber niemand sieht die Karte zum eingehenden Anruf."
+            "callStatusMonitor": "Karten in Echtzeit brauchen „Call Status Monitor“ auf den PBX-Trunks. Ohne diese Option werden Anrufe nach ihrem Ende weiterhin protokolliert, aber niemand sieht die Karte zum eingehenden Anruf.",
+            "description": "Damit meldet die PBX AlgaPSA, wann ein Anruf eingeht und wann er endet. So werden Anrufe erfasst und dem Techniker wird der Anrufer angezeigt."
           },
           "extensions": {
             "title": "Nebenstellen",
@@ -5630,7 +5734,8 @@
             "pbxUser": "PBX-Benutzer",
             "algaUser": "AlgaPSA-Benutzer",
             "unmapped": "Nicht zugeordnet",
-            "auto": "per E-Mail zugeordnet"
+            "auto": "per E-Mail zugeordnet",
+            "description": "Ordnen Sie jede Yeastar-Nebenstelle einem AlgaPSA-Benutzer zu, damit ein Anruf auf dieser Nebenstelle diesem Benutzer angezeigt und für ihn erfasst wird."
           }
         }
       },
@@ -6113,6 +6218,10 @@
           "remote_refused": "Salesbuildr hat den AlgaPSA-Wert nicht angenommen.",
           "close_gate": "AlgaPSA konnte die Verkaufschance nicht als gewonnen markieren.",
           "changed_again": "Die Verkaufschance hat sich seit der Anzeige oder Ihrer Entscheidung geändert. Prüfen Sie die Werte und wählen Sie erneut."
+        },
+        "itemDescriptions": {
+          "progress": "Der Stand der Opportunity auf beiden Seiten.",
+          "value": "Der Wert der Opportunity auf beiden Seiten."
         }
       },
       "closeRefusals": {
@@ -6123,6 +6232,11 @@
         "title": "Verkaufschance aus Salesbuildr",
         "nextAction": "Verkaufschance aus Salesbuildr prüfen"
       }
+    },
+    "setup": {
+      "configure": "Konfigurieren",
+      "overview": "Übersicht",
+      "connection": "Verbindung"
     }
   },
   "errors": {

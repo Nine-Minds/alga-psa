@@ -2457,7 +2457,8 @@
       "SKU: {{sku}}",
       "Aa",
       "ACME Corp",
-      "LAN/WAN"
+      "LAN/WAN",
+      "Kit: {{kit}}"
     ],
     "caseInsensitive": [
       "api",

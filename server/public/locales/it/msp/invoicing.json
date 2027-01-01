@@ -14,7 +14,6 @@
       "selectAllExplanation": "Seleziona gruppi principali o singole righe per controllare la generazione della fattura.",
       "filterPlaceholder": "Filtra le righe pronte per la fatturazione",
       "dateRange": "Finestra fattura",
-      "search": "Cerca",
       "groupedPreviewUnavailable": "L'anteprima supporta selezioni raggruppate; la funzione \"Genera da anteprima\" diretta rimane solo a selezione singola.",
       "selectionHintCombined": "1 fattura se selezionato dal genitore",
       "selectionHintSeparate": "Seleziona gli elementi individualmente",
@@ -322,12 +321,10 @@
       "notYetDue": "Non ancora dovuto"
     },
     "filters": {
-      "title": "Filtri",
       "windowOpen": "Finestra aperta",
       "charge": "Tariffa",
       "currency": "Valuta",
-      "any": "tutte",
-      "clear": "Cancella",
+      "any": "Tutte",
       "countSummary": "{{groups}} gruppo/i · {{obligations}} voce/i"
     },
     "lateTime": {
@@ -682,7 +679,6 @@
     }
   },
   "recurringServicePeriods": {
-    "title": "Periodi di servizio ricorrenti",
     "description": "Esamina le finestre ricorrenti di copertura delle fatture per una riga di contratto del cliente, risolvi i problemi relativi al motivo per cui il lavoro è o non è dovuto e controlla la cronologia fatturata collegata alle righe dei dettagli della fattura.",
     "fields": {
       "scheduleSelect": "Scegli un programma",
@@ -828,12 +824,9 @@
     }
   },
   "billingCycles": {
-    "title": "Cicli di fatturazione",
-    "tooltip": "Configura le pianificazioni di fatturazione dei clienti e visualizza in anteprima le finestre di fatturazione create per i servizi ricorrenti in base alla cadenza del cliente.",
-    "description": "Le pianificazioni di fatturazione cliente definiscono le finestre di fatturazione per le righe ricorrenti che fatturano in base alla pianificazione di fatturazione cliente. Le linee contratto-anniversario possono seguire la propria cadenza e non sono qui previste in anteprima.",
+    "description": "Le pianificazioni di fatturazione cliente definiscono le finestre di fatturazione per le righe ricorrenti che fatturano in base alla pianificazione di fatturazione cliente. Un profilo di fatturazione può avere un proprio ciclo; questo elenco mostra quello con cui viene fatturato il profilo predefinito del cliente. Le linee contratto-anniversario possono seguire la propria cadenza e non sono qui previste in anteprima.",
     "searchPlaceholder": "Cerca clienti...",
     "dateRange": "Intervallo di date del ciclo di fatturazione",
-    "search": "Cerca",
     "loading": "Caricamento cicli di fatturazione",
     "errors": {
       "loadFailed": "Impossibile recuperare i dati. Per favore riprova più tardi."
@@ -1150,7 +1143,6 @@
     }
   },
   "templates": {
-    "title": "Layout fattura",
     "columns": {
       "templateName": "Nome del modello",
       "type": "Tipo",
@@ -1168,7 +1160,7 @@
       "setDefault": "Imposta come predefinito",
       "delete": "Elimina",
       "openMenu": "Apri il menu",
-      "create": "Crea nuovo layout"
+      "create": "Nuovo layout"
     },
     "loading": "Caricamento dei layout delle fatture",
     "values": {
@@ -1444,7 +1436,6 @@
       "descriptionOptional": "Descrizione (optional)"
     },
     "placeholders": {
-      "amount": "Inserisci l'importo",
       "prepaymentDescription": "Pagamento anticipato per servizi futuri"
     },
     "errors": {
@@ -1474,7 +1465,6 @@
     }
   },
   "hub": {
-    "title": "Fatturazione",
     "tabs": {
       "generate": "Generare",
       "drafts": "Bozze",
@@ -1971,7 +1961,7 @@
         "defaultLabel": "Allegato",
         "title": "Titolo",
         "items": "Elementi",
-        "add": "Aggiungi",
+        "add": "Aggiungi allegato",
         "empty": "Nessun allegato definito."
       },
       "media": {
@@ -3428,10 +3418,10 @@
       "pipeline": {
         "title": "Pipeline di trasformazione",
         "description": "Le operazioni vengono eseguite dall'alto verso il basso.",
-        "addFilter": "+ Filtro",
-        "addSort": "+ Ordinamento",
-        "addGroup": "+ Gruppo",
-        "addAggregate": "+ Aggregazione",
+        "addFilter": "Aggiungi filtro",
+        "addSort": "Aggiungi ordinamento",
+        "addGroup": "Aggiungi gruppo",
+        "addAggregate": "Aggiungi aggregazione",
         "empty": "Aggiungi operazioni per creare la pipeline di trasformazione.",
         "moveUp": "Sposta {{operation}} verso l'alto",
         "moveDown": "Sposta {{operation}} verso il basso",
@@ -3450,13 +3440,13 @@
         "sortKey": "Chiave di ordinamento {{index}}",
         "remove": "Rimuovi",
         "direction": "Direzione",
-        "addSortKey": "+ Chiave di ordinamento",
+        "addSortKey": "Aggiungi chiave di ordinamento",
         "groupField": "Campo di raggruppamento",
         "groupLabel": "Etichetta (facoltativa)",
         "aggregation": "Aggregazione {{index}}",
         "outputId": "ID output",
         "operation": "Operazione",
-        "addAggregation": "+ Aggregazione"
+        "addAggregation": "Aggiungi aggregazione"
       },
       "output": {
         "title": "Anteprima output",
@@ -3566,7 +3556,7 @@
       },
       "columns": {
         "title": "Colonne della tabella",
-        "add": "+ Colonna",
+        "add": "Aggiungi colonna",
         "quickAdd": "Aggiunta rapida:",
         "newColumnHeader": "Nuova colonna",
         "empty": "Nessuna colonna definita. Aggiungi almeno una colonna.",
@@ -3580,13 +3570,13 @@
         "type": "Tipo",
         "width": "Larghezza",
         "stackedLines": "Righe impilate",
-        "addLine": "+ Riga",
+        "addLine": "Aggiungi riga",
         "clearLines": "Riga singola",
         "stackedLinesHint": "Ogni riga non vuota viene visualizzata su una riga propria. Quando tutte le righe sono vuote, viene mostrata la chiave di associazione della colonna indicata sopra.",
         "removeLine": "Rimuovi la riga {{index}}",
         "valueLabels": "Testo dei valori",
-        "addKnownValues": "+ Valori noti",
-        "addValueLabel": "+ Valore",
+        "addKnownValues": "Aggiungi valori noti",
+        "addValueLabel": "Aggiungi valore",
         "valueLabelsHint": "Scegli le parole stampate per un valore, ad esempio true → Incluso. Un’etichetta vuota non stampa nulla.",
         "valueLabelKey": "Valore",
         "valueLabelKeyPlaceholder": "true",
@@ -3690,7 +3680,6 @@
   "documentTemplates": {
     "defaultTypeLabel": "Documento",
     "title": "Layout per {{type}}",
-    "description": "Progetta i layout usati per generare i PDF e le anteprime di {{type}}.",
     "availableLayouts": "Layout disponibili",
     "actions": {
       "newLayout": "Nuovo layout",

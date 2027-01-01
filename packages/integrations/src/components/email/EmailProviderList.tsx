@@ -7,9 +7,9 @@
 
 import React from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
-import { SearchInput } from '@alga-psa/ui/components/SearchInput';
-import CustomSelect from '@alga-psa/ui/components/CustomSelect';
-import { SettingsRow } from '@alga-psa/ui/components/SettingsSection';
+import { selectFilter } from '@alga-psa/ui/components/ListFilters';
+import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
+import { useListController } from '@alga-psa/ui/hooks/useListController';
 import {
   getInboundTicketDefaults,
   pauseEmailProvider,
@@ -65,8 +65,6 @@ export function EmailProviderList({
   const [updatingProviderId, setUpdatingProviderId] = React.useState<string | null>(null);
   const [busyProviderId, setBusyProviderId] = React.useState<string | null>(null);
   const [busyAction, setBusyAction] = React.useState<'test' | 'resync' | 'pause' | 'resume' | null>(null);
-  const [searchTerm, setSearchTerm] = React.useState('');
-  const [providerFilter, setProviderFilter] = React.useState<'all' | 'google' | 'microsoft' | 'imap'>('all');
 
   React.useEffect(() => {
     const loadDefaults = async () => {
@@ -163,15 +161,29 @@ export function EmailProviderList({
     }
   };
 
-  const filteredProviders = providers.filter((provider) => {
-    const matchesFilter = providerFilter === 'all' || provider.providerType === providerFilter;
-    const matchesSearch = !searchTerm
-      || provider.providerName.toLowerCase().includes(searchTerm.toLowerCase())
-      || provider.mailbox.toLowerCase().includes(searchTerm.toLowerCase());
-    return matchesFilter && matchesSearch;
+  const list = useListController({
+    id: 'email-providers',
+    search: { placeholder: t('list.filters.searchPlaceholder', { defaultValue: 'Search providers...' }) },
+    filters: [
+      selectFilter({
+        key: 'provider',
+        name: t('list.filters.providerType', { defaultValue: 'Provider type' }),
+        options: [
+          { value: 'all', label: t('list.filters.allProviders', { defaultValue: 'All providers' }) },
+          { value: 'google', label: t('providerCard.types.google', { defaultValue: 'Gmail' }) },
+          { value: 'microsoft', label: t('providerCard.types.microsoft', { defaultValue: 'Microsoft 365' }) },
+          { value: 'imap', label: t('providerCard.types.imap', { defaultValue: 'IMAP' }) },
+        ],
+        all: 'all',
+      }),
+    ],
+    address: { prefix: 'providers.' },
+    rows: providers,
+    match: (provider, { search, values }) => (values.provider === 'all' || provider.providerType === values.provider)
+      && [provider.providerName, provider.mailbox].some((text) => text.toLowerCase().includes(search.toLowerCase())),
   });
 
-  if (filteredProviders.length === 0) {
+  if (providers.length === 0) {
     return <EmptyProviderPlaceholder onAddClick={onAddClick} />;
   }
 
@@ -179,38 +191,24 @@ export function EmailProviderList({
     <div className="space-y-field">
       <p className="font-medium">{t('list.header.title', {
         defaultValue: 'Email providers ({{count}})',
-        count: filteredProviders.length,
+        count: list.rows.length,
       })}</p>
-      <SettingsRow>
-        <SearchInput
-          id="provider-search"
-          placeholder={t('list.filters.searchPlaceholder', {
-            defaultValue: 'Search providers...',
-          })}
-          value={searchTerm}
-          onChange={(e) => setSearchTerm(e.target.value)}
-          onClear={() => setSearchTerm('')}
-          containerClassName="min-w-[12rem] flex-1 p-0"
-        />
-        <CustomSelect
-          id="provider-filter"
-          value={providerFilter}
-          onValueChange={(v) => setProviderFilter(v as any)}
-          options={[
-            { value: 'all', label: t('list.filters.allProviders', { defaultValue: 'All providers' }) },
-            { value: 'google', label: t('providerCard.types.google', { defaultValue: 'Gmail' }) },
-            { value: 'microsoft', label: t('providerCard.types.microsoft', { defaultValue: 'Microsoft 365' }) },
-            { value: 'imap', label: t('providerCard.types.imap', { defaultValue: 'IMAP' }) },
-          ]}
-        />
-        <Button id="refresh-providers" variant="outline" onClick={onRefresh}>
-          <RefreshCw className="h-4 w-4 mr-2" />
-          {t('list.actions.refresh', { defaultValue: 'Refresh' })}
-        </Button>
-      </SettingsRow>
+      <ListFilterToolbar
+        controller={list}
+        end={(
+          <Button id="refresh-providers" variant="outline" onClick={onRefresh}>
+            <RefreshCw className="h-4 w-4 mr-toolbar" />
+            {t('list.actions.refresh', { defaultValue: 'Refresh' })}
+          </Button>
+        )}
+      />
+
+      {list.rows.length === 0 && (
+        <p className="text-sm text-muted-foreground">{t('common:form.noResults', { defaultValue: 'No results found' })}</p>
+      )}
 
       <div className="grid grid-cols-1 gap-field">
-        {filteredProviders.map((provider) => (
+        {list.rows.map((provider) => (
           <EmailProviderCard
             key={provider.id}
             provider={provider}

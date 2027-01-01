@@ -3,6 +3,7 @@
     "paymentMethods": "Metodi di pagamento e pagamento automatico"
   },
   "invoice": {
+    "bankPaymentPending": "Pagamento bancario in elaborazione",
     "autopayWillCharge": "Verrà addebitato il {{date}} su {{brand}} •••• {{last4}}",
     "algapayApproved": "Pagamento automatico approvato per questa fattura.",
     "algapayApproveFailed": "Impossibile approvare il pagamento automatico. Riprova.",
@@ -91,7 +92,6 @@
       "allTypes": "Tutti i tipi",
       "allStatuses": "Tutti gli stati"
     },
-    "clearFilters": "Rimuovi filtri",
     "columns": {
       "name": "Nome",
       "type": "Tipo",
@@ -102,7 +102,7 @@
     },
     "notAvailable": "N/D",
     "detailsTitle": "Dettagli asset",
-    "createTicket": "Crea ticket",
+    "createTicket": "Aggiungi ticket",
     "createTicketForDevice": "Crea un ticket per questo dispositivo",
     "rowActionsLabel": "Azioni riga",
     "loadFailed": "Impossibile caricare i dispositivi"
@@ -310,7 +310,7 @@
     },
     "quickActions": {
       "title": "Azioni rapide",
-      "createTicket": "Crea ticket",
+      "createTicket": "Nuovo ticket",
       "requestAppointment": "Richiedi appuntamento",
       "viewLatestInvoice": "Visualizza l'ultima fattura",
       "newServiceRequest": "Nuova richiesta di servizio",
@@ -611,6 +611,14 @@
       }
     },
     "billing": {
+      "bankAccount": "Conto bancario statunitense",
+      "bankVerification": {
+        "pending": "Verifica in sospeso",
+        "expired": "Verifica scaduta",
+        "update": "Aggiorna o rinnova l’autorizzazione",
+        "usdOnly": "Il pagamento automatico richiede la fatturazione in USD"
+      },
+      "cardStopped": "Non è possibile effettuare addebiti. Aggiungi di nuovo questa carta o usane un'altra.",
       "loadError": "Impossibile caricare i dati di fatturazione",
       "addPaymentError": "Impossibile aggiungere il metodo di pagamento",
       "removePaymentError": "Impossibile rimuovere il metodo di pagamento",
@@ -629,6 +637,7 @@
         "paysFor": "Paga per {{profile}}"
       },
       "actions": {
+        "addBankAccount": "Aggiungi conto bancario statunitense",
         "setDefault": "Imposta come predefinito",
         "remove": "Rimuovi",
         "addPaymentMethod": "Aggiungi metodo di pagamento",
@@ -640,11 +649,16 @@
         "error": "Non è stato possibile salvare la carta. Riprova."
       },
       "autopay": {
+        "bankConsent": "Autorizzo addebiti bancari ricorrenti per le fatture finalizzate.",
+        "changeBankAccount": "Usa questo conto bancario per il pagamento automatico",
+        "noPaymentMethods": "Aggiungi un metodo di pagamento idoneo per attivare il pagamento automatico.",
         "title": "Metodi di pagamento e pagamento automatico",
         "loading": "Caricamento dei metodi di pagamento…",
         "profileUnavailable": "I metodi di pagamento e le impostazioni del pagamento automatico non sono disponibili per questo profilo di fatturazione.",
         "cardFallback": "Carta",
         "enrolled": "Il pagamento automatico è attivo.",
+        "notCollecting": "Il pagamento automatico non sta incassando: {{method}} richiede una nuova autorizzazione. Aggiungi di nuovo questo metodo di pagamento, quindi sceglilo per il pagamento automatico.",
+        "notCollectingCard": "Il pagamento automatico non sta incassando: non è possibile effettuare addebiti su {{method}}. Aggiungi di nuovo questa carta o usane un'altra, quindi sceglila per il pagamento automatico.",
         "disable": "Disattiva il pagamento automatico",
         "consent": "Autorizzo addebiti ricorrenti su questa carta per le fatture finalizzate.",
         "enable": "Attiva il pagamento automatico",
@@ -665,7 +679,8 @@
         "notPayable": "Questa fattura non può più essere pagata con questo link. Potrebbe essere già pagata o non più disponibile per il pagamento online.",
         "unavailable": "Non è stato possibile aprire la pagina di pagamento. Riprova tra qualche minuto.",
         "viewInPortal": "Visualizza la fattura nel portale clienti",
-        "contactProvider": "Contatta il tuo fornitore di fatturazione per ottenere un nuovo link."
+        "contactProvider": "Contatta il tuo fornitore di fatturazione per ottenere un nuovo link.",
+        "paymentPending": "È già in corso un pagamento bancario per questa fattura."
       },
       "fields": {
         "cardNumber": "Numero carta",
@@ -745,6 +760,11 @@
           "finalizationSummary": "Alla finalizzazione (preavviso di {{days}} g)"
         },
         "loadError": "Impossibile caricare le impostazioni di pagamento AlgaPay."
+      },
+      "bankSetup": {
+        "pending": "Controlla l’e-mail di Stripe per completare la verifica del conto bancario.",
+        "verified": "Conto bancario verificato e salvato.",
+        "unavailable": "Il conto bancario non è disponibile per il pagamento automatico. Verificalo o aggiungi di nuovo un conto bancario."
       }
     }
   },
@@ -952,6 +972,7 @@
       "title": "Gestione utenti",
       "searchUsers": "Cerca utenti",
       "addNewUser": "Aggiungi nuovo utente",
+      "newUser": "Nuovo utente",
       "addUser": "Aggiungi utente",
       "editUser": "Modifica utente",
       "removeUser": "Rimuovi utente",
@@ -1108,6 +1129,7 @@
       "deleteSharedRequestsNote": "I membri non vedono più le rispettive richieste di servizio, a meno che un altro gruppo non le condivida.",
       "deleteAllRequestsNote": "I membri vedono quindi solo le proprie richieste di servizio e quelle dei propri collaboratori, a meno che un altro gruppo non ne condivida altre.",
       "deleteForms": "Moduli di richiesta di servizio proposti a questo gruppo: {{count}}. Il gruppo viene rimosso da essi.",
+      "deleteDefault": "Questo è il gruppo predefinito per i nuovi ticket. In seguito non verranno più condivisi automaticamente con un gruppo.",
       "deleteTickets": "Ticket condivisi con questo gruppo: {{count}}. Il gruppo viene rimosso da essi.",
       "showMembers": "Mostra membri",
       "hideMembers": "Nascondi membri",
@@ -1188,21 +1210,11 @@
     "needsAttention": "Richiede attenzione ({{count}})",
     "lowPriority": "Priorità bassa ({{count}})",
     "filters": {
-      "title": "Filtra notifiche",
-      "description": "Seleziona i criteri per filtrare le attività di notifica.",
-      "statusLabel": "Stato",
-      "unreadOnly": "Solo non lette",
-      "showRead": "Mostra lette",
       "categoryLabel": "Categoria",
       "allCategories": "Tutte le categorie",
-      "categoryPlaceholder": "Seleziona categoria...",
       "dateRangeLabel": "Intervallo date",
       "priorityLabel": "Priorità",
-      "allPriorities": "Tutte le priorità",
-      "priorityPlaceholder": "Seleziona priorità...",
-      "reset": "Reimposta",
-      "cancel": "Annulla",
-      "apply": "Applica filtri"
+      "allPriorities": "Tutte le priorità"
     },
     "card": {
       "unread": "Non letta",
@@ -1425,6 +1437,8 @@
       "invoiceData": "Accesso non autorizzato ai dati della fattura",
       "billingData": "Accesso non autorizzato ai dati di fatturazione",
       "settingsUpdate": "Non ha l’autorizzazione per modificare queste impostazioni.",
+      "settingsRead": "Non ha l’autorizzazione per visualizzare queste impostazioni.",
+      "mspOnly": "Gli avvisi del portale clienti possono essere gestiti solo dagli utenti MSP.",
       "billingSegment": "Accesso non autorizzato a questo segmento di fatturazione",
       "warrantyReport": "Permesso negato: il report sulla scadenza della garanzia non è attivo per il tuo account",
       "auditReport": "Permesso negato: il report sugli audit di sede non è attivo per il tuo account",
@@ -1540,7 +1554,6 @@
       "description": "Che cosa ha trovato un sopralluogo della tua sede, che cosa non ha trovato e che cosa non era previsto.",
       "detailTitle": "Audit di sede",
       "detailSubtitle": "{{location}} — {{date}}",
-      "intro": "Ogni audit elenca i dispositivi trovati in una sede e quelli non trovati.",
       "empty": "Il tuo fornitore non ha ancora condiviso alcun audit di sede con te.",
       "emptyRestricted": "Un audit di sede riguarda tutti i dispositivi di una sede, quindi viene mostrato solo a chi può vedere tutti i tuoi dispositivi. Il tuo accesso è limitato ad alcuni di essi.",
       "truncated": "Vengono mostrati {{count}} dispositivi, prima quelli mancanti e inattesi; i conteggi sopra riguardano l’intero audit.",

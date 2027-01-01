@@ -1,7 +1,6 @@
 {
   "page": {
     "title": "Knowledge base",
-    "subtitle": "Create and manage knowledge base articles",
     "actions": {
       "import": "Import",
       "newArticle": "New article"
@@ -49,11 +48,9 @@
     }
   },
   "list": {
-    "title": "Knowledge base articles",
     "countSummary": "{{count}} article(s)",
     "itemLabel": "articles",
     "empty": "No articles found",
-    "createFirst": "Create your first article",
     "table": {
       "title": "Title",
       "type": "Type",

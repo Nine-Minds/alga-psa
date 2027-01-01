@@ -34,13 +34,9 @@
     "description": "Huvudsida för kontakthantering med sökning, filter, listvy och massåtgärder",
     "heading": "Kontakter",
     "sharedMailbox": "Delad brevlåda",
-    "addContact": "+ Lägg till kontakt",
+    "addContact": "Ny kontakt",
     "actions": "Åtgärder",
     "searchPlaceholder": "Sök bland kontakter, anteckningar och interaktioner",
-    "clientFilter": {
-      "placeholder": "Alla kunder"
-    },
-    "resetFilters": "Återställ",
     "loadFailed": "Det gick inte att läsa in kontakter.",
     "unknownClient": "Okänd kund",
     "noClient": "Ingen kund",
@@ -656,7 +652,6 @@
       "portalInvitation": "Portalinbjudan"
     },
     "filter": {
-      "show": "Visa:",
       "active": "Aktiva kontakter",
       "inactive": "Inaktiva kontakter",
       "all": "Alla kontakter",
@@ -790,12 +785,7 @@
       "addTicket": "Lägg till ärende",
       "empty": "Inga ärenden hittades för den här kontakten",
       "filters": {
-        "allAssignees": "Alla ansvariga",
-        "allPriorities": "Alla prioriteter",
-        "categoryPlaceholder": "Filtrera efter kategori",
-        "reset": "Återställ",
-        "searchPlaceholder": "Sök ärenden…",
-        "statusPlaceholder": "Välj status"
+        "searchPlaceholder": "Sök ärenden…"
       },
       "loadMore": {
         "label": "Ladda fler ärenden",
@@ -860,9 +850,9 @@
       "phone": "Telefon",
       "primaryMeta": "primär",
       "noEmails": "Inga e-postadresser",
-      "addEmail": "Lägg till en e-postadress",
+      "addEmail": "Lägg till e-postadress",
       "noPhones": "Inga telefonnummer",
-      "addPhone": "Lägg till ett telefonnummer"
+      "addPhone": "Lägg till telefonnummer"
     },
     "portalChip": {
       "deactivated": "Portal · inaktiverad",
@@ -890,8 +880,7 @@
     },
     "tickets": {
       "title": "Ärenden",
-      "create": "Skapa ärende",
-      "createFirst": "Skapa ett ärende",
+      "create": "Lägg till ärende",
       "empty": "Inga ärenden ännu",
       "fallbackTitle": "Ärende {{number}}"
     },
@@ -906,7 +895,6 @@
     "documents": {
       "title": "Dokument",
       "add": "Lägg till dokument",
-      "addFirst": "Lägg till ett dokument",
       "empty": "Inga dokument ännu",
       "fallbackTitle": "Dokument",
       "dialogTitle": "Kontaktens dokument"

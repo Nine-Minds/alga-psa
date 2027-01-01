@@ -121,8 +121,8 @@ export default function ContactGroupFormDialog({ clientId, group, boards, onClos
       onClose={onClose}
       title={group ? t('clientDetails.contactGroups.editTitle') : t('clientDetails.contactGroups.createTitle')}
     >
-      <DialogContent className="space-y-4">
-        <div className="space-y-2">
+      <DialogContent className="space-y-field">
+        <div className="space-y-label">
           <Label htmlFor="client-contact-groups-name-input">{t('clientDetails.contactGroups.nameLabel')}</Label>
           <Input
             id="client-contact-groups-name-input"
@@ -132,7 +132,7 @@ export default function ContactGroupFormDialog({ clientId, group, boards, onClos
             required
           />
         </div>
-        <div className="space-y-2">
+        <div className="space-y-label">
           <Label htmlFor="client-contact-groups-description-input">{t('clientDetails.contactGroups.descriptionLabel')}</Label>
           <TextArea
             id="client-contact-groups-description-input"
@@ -144,9 +144,9 @@ export default function ContactGroupFormDialog({ clientId, group, boards, onClos
           />
         </div>
 
-        <section id="client-contact-groups-portal-section" className="space-y-4 border-t border-[rgb(var(--color-border-200))] pt-4">
+        <section id="client-contact-groups-portal-section" className="space-y-field border-t border-[rgb(var(--color-border-200))] pt-field">
           <h4 className="text-sm font-semibold">{t('clientDetails.contactGroups.portalSection')}</h4>
-          <div className="space-y-1">
+          <div className="space-y-fact">
             <Switch
               id="client-contact-groups-limit-portal-switch"
               label={t('clientDetails.contactGroups.limitPortalLabel')}
@@ -169,7 +169,7 @@ export default function ContactGroupFormDialog({ clientId, group, boards, onClos
               <div className="space-y-2">
                 <Label>{t('clientDetails.contactGroups.boardsLabel')}</Label>
                 {selectableBoards.length > 0 ? (
-                  <div className="space-y-2 rounded-lg border p-3 max-h-56 overflow-y-auto">
+                  <div className="space-y-fact rounded-lg border p-tile max-h-56 overflow-y-auto">
                     {selectableBoards.map((board) => (
                       <Checkbox
                         key={board.board_id}
@@ -212,7 +212,7 @@ export default function ContactGroupFormDialog({ clientId, group, boards, onClos
             </>
           )}
 
-          <div className="space-y-1">
+          <div className="space-y-fact">
             <RadioGroup
               id="client-contact-groups-service-request-scope"
               name="client-contact-groups-service-request-scope"

@@ -226,6 +226,27 @@ for (const locale of ['pt', 'de', 'es', 'fr', 'it', 'nl', 'pl', 'sv']) {
   });
 }
 
+for (const [locale, action] of [
+  ['es', /diagnóstico/],
+  ['nl', /Voer een diagnose uit/],
+  ['af', /Voer diagnostiek uit/],
+]) {
+  test(`${locale} Entra preview failure offers diagnostics in the product register`, () => {
+    const pack = JSON.parse(readFileSync(new URL(
+      `../../../server/public/locales/${locale}/msp/integrations.json`, import.meta.url,
+    ), 'utf8'));
+    assert.match(pack.integrations.entra.pilot.errors.preflightFailed, action);
+
+    const { report } = runAudit({
+      locale,
+      namespaceFilter: new Set(['msp/integrations']),
+      writeReport: false,
+    });
+    const key = 'integrations.entra.pilot.errors.preflightFailed';
+    assert.deepEqual(report.namespaces[0].forbiddenViolations.filter((finding) => finding.key === key), []);
+  });
+}
+
 for (const locale of ['pt', 'es', 'fr', 'it']) {
   test(`${locale} duration audit accepts unit symbols but rejects English duration prose`, (t) => {
     const root = mkdtempSync(join(tmpdir(), 'schedule-duration-audit-'));

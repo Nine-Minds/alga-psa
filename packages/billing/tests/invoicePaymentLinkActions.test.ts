@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   allowed: true,
   tenantFilter: vi.fn(),
   delegation: null as null | Record<string, unknown>,
+  processing: null as null | 'card' | 'bank',
 }));
 
 vi.mock('@alga-psa/auth', () => ({
@@ -23,14 +24,20 @@ vi.mock('@alga-psa/db', () => ({
   createTenantKnex: vi.fn(async () => ({ knex: {} })),
   getConnection: vi.fn(async () => ({
     // This CE fixture has a provider bridge but no persisted EE collection tables.
-    raw: vi.fn(async () => ({ rows: [{ exists: false }] })),
+    raw: vi.fn(async (_sql: string, [table]: string[]) => ({
+      rows: [{ exists: mocks.processing !== null && table === 'public.invoice_autopay_attempts' }],
+    })),
   })),
   algapayTables: () => ({ invoiceDelegations: () => ({ where: () => ({ first: async () => mocks.delegation }) }) }),
   tenantDb: (_knex: unknown, tenant: string) => ({
     table: (name: string) => {
       mocks.tenantFilter(tenant, name);
+      const filter: { is_ach?: boolean } = {};
       const query = {
-        where: () => query,
+        where: (next: unknown) => {
+          if (next && typeof next === 'object') Object.assign(filter, next);
+          return query;
+        },
         whereIn: () => query,
         whereRaw: () => query,
         select: () => query,
@@ -38,6 +45,9 @@ vi.mock('@alga-psa/db', () => ({
         as: () => query,
         first: async () => {
           if (name === 'algapay_invoice_delegations as d') return mocks.delegation;
+          if (name === 'invoice_autopay_attempts') {
+            return (filter.is_ach ? mocks.processing === 'bank' : mocks.processing) ? { attempt_id: 'attempt-1' } : undefined;
+          }
           return name === 'invoices' ? mocks.invoice : undefined;
         },
       };
@@ -79,6 +89,7 @@ describe('getInvoicePaymentLinkAction', () => {
     mocks.origin = 'https://app.example.test';
     mocks.allowed = true;
     mocks.delegation = null;
+    mocks.processing = null;
     mocks.tenantFilter.mockClear();
     mocks.paymentService = {
       hasEnabledProvider: vi.fn(async () => true),
@@ -115,6 +126,13 @@ describe('getInvoicePaymentLinkAction', () => {
     const result: any = await getInvoicePaymentLinkAction('inv-1');
     expect(result.reason).toBe(reason);
     expect(result.message).toEqual(expect.any(String));
+    expect(result.url).toBeUndefined();
+  });
+
+  it.each([['bank', 'algapay-payment-pending'], ['card', 'link-unavailable']] as const)('withholds the link while a %s charge is processing', async (kind, reason) => {
+    mocks.processing = kind;
+    const result: any = await getInvoicePaymentLinkAction('inv-1');
+    expect(result.reason).toBe(reason);
     expect(result.url).toBeUndefined();
   });
 

@@ -6,7 +6,7 @@ vi.mock('./paymentActions', () => ({
 }));
 vi.mock('@alga-psa/tenancy/lib/portalDomainStatus', () => ({ getPortalDomainStatusForTenant: vi.fn() }));
 const delegation = vi.hoisted(() => ({ row: null as null | Record<string, unknown>, fail: false }));
-const directCollection = vi.hoisted(() => ({ totalPaid: 0, processing: false, hasActiveLink: false }));
+const directCollection = vi.hoisted(() => ({ totalPaid: 0, processing: false, isAch: false, hasActiveLink: false }));
 vi.mock('@alga-psa/db', () => ({
   getConnection: vi.fn(async () => ({ isTransaction: true })),
   tenantDb: vi.fn(() => ({
@@ -49,7 +49,8 @@ vi.mock('@alga-psa/db', () => ({
           if (name.startsWith('invoice_payment_links') && statuses.includes('active') && directCollection.hasActiveLink) {
             return { link_id: 'link-1' };
           }
-          if (name === 'invoice_autopay_attempts' && filter.status === 'processing' && directCollection.processing) {
+          if (name === 'invoice_autopay_attempts' && filter.status === 'processing' && directCollection.processing &&
+              (!filter.is_ach || directCollection.isAch)) {
             return { attempt_id: 'processing-attempt' };
           }
           return undefined;
@@ -112,6 +113,7 @@ beforeEach(() => {
   delegation.fail = false;
   directCollection.totalPaid = 0;
   directCollection.processing = false;
+  directCollection.isAch = false;
   directCollection.hasActiveLink = false;
 });
 
@@ -157,6 +159,14 @@ describe('resolvePayLink', () => {
     directCollection.totalPaid -= 5_000;
     expect(await resolvePayLink(token(), d)).toMatchObject({ kind: 'redirect' });
     expect(d.getCheckoutUrl).toHaveBeenCalledOnce();
+  });
+
+  it.each([true, false])('explains a pending bank debit with alga-pay enabled=%s', async (enabled) => {
+    const d = deps({ isAlgaPayEnabled: vi.fn(async () => enabled) });
+    directCollection.processing = true;
+    directCollection.isAch = true;
+    expect(await resolvePayLink(token(), d)).toEqual({ kind: 'fallback', reason: 'payment_pending', portalUrl: PORTAL });
+    expect(d.getCheckoutUrl).not.toHaveBeenCalled();
   });
 
   it('falls back for offline-payment invoices, missing invoices, and fully credited invoices', async () => {

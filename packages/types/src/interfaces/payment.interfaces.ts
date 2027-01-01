@@ -574,16 +574,27 @@ export interface AutopayOverview {
   }) | null;
   methods: AutopayOverviewMethod[];
   chargeableMethods: AutopayOverviewMethod[];
-  attempts: Array<Pick<IInvoiceAutopayAttempt, 'attempt_id' | 'attempt_number' | 'status' | 'scheduled_for' | 'failure_code' | 'failure_message'>>;
+  /** The billing currency allows adding a US bank account. */
+  bankSetupAvailable?: boolean;
+  attempts: Array<Pick<IInvoiceAutopayAttempt, 'attempt_id' | 'attempt_number' | 'scheduled_for' | 'failure_code' | 'failure_message'> & {
+    /** `returned` is a bank debit that the bank reversed after it was submitted. */
+    status: IInvoiceAutopayAttempt['status'] | 'returned';
+    /** An ACH email delivery needs checking in the provider log before it is resent. */
+    ach_notice_review?: boolean;
+  }>;
 }
 
 interface AutopayOverviewMethod {
   payment_method_id: string;
   brand: string | null;
   last4: string;
-  exp_month: string;
-  exp_year: string;
+  /** Null for bank accounts. */
+  exp_month: string | null;
+  exp_year: string | null;
   status: string;
+  type?: string;
+  bank_name?: string | null;
+  bank_verification_status?: string | null;
 }
 
 export type AutopayOverviewResult = AutopayOverview | { enabled: false; status: 'unavailable' };

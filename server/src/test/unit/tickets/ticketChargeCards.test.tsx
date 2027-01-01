@@ -29,6 +29,7 @@ vi.mock('@alga-psa/tickets/components/ticket/TicketDataSourceContext', () => ({
 }));
 const t = (key: string) => key;
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useOptionalI18n: () => null,
   useTranslation: () => ({ t }),
   useFormatters: () => ({ formatCurrency: (value: number, currency: string) => `${currency} ${value}` }),
 }));
@@ -165,8 +166,8 @@ describe('ticket fixed-fee service card', () => {
     const edit = within(row).getByRole('button', { name: 'chargeEdit.edit' });
     const remove = within(row).getByRole('button', { name: 'fixedFeeServices.remove' });
     expect(edit.parentElement).toBe(remove.parentElement);
-    expect(edit).toHaveClass('h-8', 'w-8', 'p-0');
-    expect(remove).toHaveClass('h-8', 'w-8', 'p-0');
+    expect(edit).toHaveClass('h-control', 'w-control', 'p-0');
+    expect(remove).toHaveClass('h-control', 'w-control', 'p-0');
     expect(screen.getAllByText('USD 50')).toHaveLength(2);
     expect(screen.getAllByText('EUR 10')).toHaveLength(3);
     const billedRow = screen.getByRole('row', { name: /Billed setup/ });
@@ -258,17 +259,22 @@ describe('shared fixed-fee/material edit dialog', () => {
     fireEvent.click(screen.getByRole('button', { name: 'fixedFeeServices.increaseQuantity' }));
     fireEvent.click(screen.getByRole('button', { name: 'actions.saveChanges' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('The entry was already billed');
-    expect(screen.getByLabelText('fixedFeeServices.quantity')).toHaveValue(3);
+    expect(screen.getByLabelText('fixedFeeServices.quantity')).toHaveValue('3');
     expect(onClose).not.toHaveBeenCalled();
   });
 
-  it('rejects fractional and zero quantities before submitting', async () => {
+  it('rejects empty, zero and too large quantities and cuts a typed fraction', async () => {
     const onSave = vi.fn();
     render(<TicketChargeEditDialog id="charge-edit" quantity={1} description="" onClose={vi.fn()} onSave={onSave} />);
-    for (const value of ['0', '1.5', '2147483648']) {
+    for (const value of ['', '0', '2147483648']) {
       fireEvent.change(screen.getByLabelText('fixedFeeServices.quantity'), { target: { value } });
       expect(screen.getByRole('button', { name: 'actions.saveChanges' })).toBeDisabled();
     }
+    for (const value of ['1', '1.', '1.5']) {
+      fireEvent.change(screen.getByLabelText('fixedFeeServices.quantity'), { target: { value } });
+    }
+    fireEvent.blur(screen.getByLabelText('fixedFeeServices.quantity'));
+    expect(screen.getByLabelText('fixedFeeServices.quantity')).toHaveValue('1');
     expect(onSave).not.toHaveBeenCalled();
   });
 });
@@ -296,8 +302,8 @@ describe('ticket material editing controls', () => {
     const remove = within(row).getByRole('button', { name: 'common:actions.remove' });
     expect(edit.parentElement).toBe(remove.parentElement);
     expect(edit.parentElement).toHaveClass('flex', 'items-center', 'gap-1');
-    expect(edit).toHaveClass('h-8', 'w-8', 'p-0');
-    expect(remove).toHaveClass('h-8', 'w-8', 'p-0');
+    expect(edit).toHaveClass('h-control', 'w-control', 'p-0');
+    expect(remove).toHaveClass('h-control', 'w-control', 'p-0');
     expect(edit.id).not.toBe(remove.id);
   });
 

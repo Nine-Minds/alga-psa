@@ -68,7 +68,7 @@
     },
     "quickActions": {
       "title": "Snelle acties",
-      "createTicket": "Ticket aanmaken",
+      "createTicket": "Nieuw ticket",
       "requestAppointment": "Afspraak aanvragen",
       "viewLatestInvoice": "Laatste factuur bekijken",
       "newServiceRequest": "Nieuw serviceverzoek",
@@ -436,6 +436,14 @@
       }
     },
     "billing": {
+      "bankAccount": "Amerikaanse bankrekening",
+      "bankVerification": {
+        "pending": "Verificatie in behandeling",
+        "expired": "Verificatie verlopen",
+        "update": "Machtiging bijwerken of vernieuwen",
+        "usdOnly": "Automatische betaling vereist facturering in USD"
+      },
+      "cardStopped": "Kan niet worden belast. Voeg deze kaart opnieuw toe of gebruik een andere.",
       "loadError": "Factureringsgegevens konden niet worden geladen",
       "addPaymentError": "Betalingsmethode kon niet worden toegevoegd",
       "removePaymentError": "Betalingsmethode kon niet worden verwijderd",
@@ -453,6 +461,7 @@
         "paysFor": "Betaalt voor {{profile}}"
       },
       "actions": {
+        "addBankAccount": "Amerikaanse bankrekening toevoegen",
         "setDefault": "Als standaard instellen",
         "remove": "Verwijderen",
         "addPaymentMethod": "Betaalmethode toevoegen",
@@ -486,11 +495,16 @@
         "error": "We konden de kaart niet opslaan. Probeer het opnieuw."
       },
       "autopay": {
+        "bankConsent": "Ik machtig terugkerende bankincasso's voor definitieve facturen.",
+        "changeBankAccount": "Deze bankrekening gebruiken voor automatische betaling",
+        "noPaymentMethods": "Voeg een geschikte betaalmethode toe om automatische betaling in te schakelen.",
         "title": "Betaalmethoden en automatische betaling",
         "loading": "Betaalmethoden laden…",
         "profileUnavailable": "Betaalmethoden en instellingen voor automatische betaling zijn niet beschikbaar voor dit factuurprofiel.",
         "cardFallback": "Kaart",
         "enrolled": "Automatische betaling is ingeschakeld.",
+        "notCollecting": "Automatische betaling int momenteel niets: {{method}} heeft een nieuwe machtiging nodig. Voeg deze betaalmethode opnieuw toe en kies deze daarna voor automatische betaling.",
+        "notCollectingCard": "Automatische betaling int momenteel niets: {{method}} kan niet worden belast. Voeg deze kaart opnieuw toe of gebruik een andere en kies die daarna voor automatische betaling.",
         "disable": "Automatische betaling uitschakelen",
         "consent": "Ik machtig terugkerende afschrijvingen van deze kaart voor definitieve facturen.",
         "enable": "Automatische betaling inschakelen",
@@ -511,7 +525,8 @@
         "notPayable": "Deze factuur kan niet meer met deze link worden betaald. Mogelijk is ze al betaald of staat online betalen niet meer open.",
         "unavailable": "We konden de betaalpagina nu niet openen. Probeer het over enkele minuten opnieuw.",
         "viewInPortal": "Factuur bekijken in het klantenportaal",
-        "contactProvider": "Neem contact op met uw facturatiepartij voor een nieuwe link."
+        "contactProvider": "Neem contact op met uw facturatiepartij voor een nieuwe link.",
+        "paymentPending": "Er wordt al een bankbetaling voor deze factuur verwerkt."
       },
       "algapay": {
         "cardTitle": "Opgeslagen methoden en automatische betaling · {{profile}}",
@@ -570,6 +585,11 @@
           "finalizationSummary": "Bij definitief maken ({{days}} d vooraankondiging)"
         },
         "loadError": "Kan de AlgaPay-betalingsinstellingen niet laden."
+      },
+      "bankSetup": {
+        "pending": "Controleer de e-mail van Stripe om de verificatie van uw bankrekening te voltooien.",
+        "verified": "Bankrekening geverifieerd en opgeslagen.",
+        "unavailable": "Uw bankrekening is niet beschikbaar voor automatische betaling. Verifieer deze of voeg opnieuw een bankrekening toe."
       }
     }
   },
@@ -777,6 +797,7 @@
       "title": "Gebruikersbeheer",
       "searchUsers": "Gebruikers zoeken",
       "addNewUser": "Nieuwe gebruiker toevoegen",
+      "newUser": "Nieuwe gebruiker",
       "addUser": "Gebruiker toevoegen",
       "editUser": "Gebruiker bewerken",
       "removeUser": "Gebruiker verwijderen",
@@ -922,6 +943,7 @@
       "deleteSharedRequestsNote": "Leden zien elkaars serviceaanvragen niet meer, tenzij een andere groep ze deelt.",
       "deleteAllRequestsNote": "Leden zien dan alleen nog hun eigen serviceaanvragen en die van medewerkers die aan hen rapporteren, tenzij een andere groep meer deelt.",
       "deleteForms": "Serviceaanvraagformulieren voor deze groep: {{count}}. De groep wordt eruit verwijderd.",
+      "deleteDefault": "Dit is de standaardgroep voor nieuwe tickets. Nieuwe tickets worden daarna niet meer automatisch met een groep gedeeld.",
       "deleteTickets": "Tickets gedeeld met deze groep: {{count}}. De groep wordt eruit verwijderd.",
       "showMembers": "Leden tonen",
       "hideMembers": "Leden verbergen",
@@ -1013,21 +1035,11 @@
     "needsAttention": "Vereist aandacht ({{count}})",
     "lowPriority": "Lage prioriteit ({{count}})",
     "filters": {
-      "title": "Notificaties filteren",
-      "description": "Selecteer criteria om notificatieactiviteiten te filteren.",
-      "statusLabel": "Status",
-      "unreadOnly": "Alleen ongelezen",
-      "showRead": "Gelezen tonen",
       "categoryLabel": "Categorie",
       "allCategories": "Alle categorieën",
-      "categoryPlaceholder": "Selecteer een categorie...",
       "dateRangeLabel": "Datumbereik",
       "priorityLabel": "Prioriteit",
-      "allPriorities": "Alle prioriteiten",
-      "priorityPlaceholder": "Selecteer een prioriteit...",
-      "reset": "Opnieuw instellen",
-      "cancel": "Annuleren",
-      "apply": "Filters toepassen"
+      "allPriorities": "Alle prioriteiten"
     },
     "card": {
       "unread": "Ongelezen",
@@ -1077,7 +1089,6 @@
       "allTypes": "Alle types",
       "allStatuses": "Alle statussen"
     },
-    "clearFilters": "Filters wissen",
     "columns": {
       "name": "Naam",
       "type": "Type",
@@ -1088,7 +1099,7 @@
     },
     "notAvailable": "N.v.t.",
     "detailsTitle": "Asset-details",
-    "createTicket": "Ticket aanmaken",
+    "createTicket": "Ticket toevoegen",
     "createTicketForDevice": "Maak een ticket voor dit apparaat",
     "rowActionsLabel": "Rijacties",
     "loadFailed": "Kan apparaten niet laden"
@@ -1410,6 +1421,8 @@
       "invoiceData": "Geen toegang tot factuurgegevens",
       "billingData": "Geen toegang tot facturatiegegevens",
       "settingsUpdate": "U hebt geen rechten om deze instellingen te wijzigen.",
+      "settingsRead": "U hebt geen rechten om deze instellingen te bekijken.",
+      "mspOnly": "Mededelingen in het klantenportaal kunnen alleen door MSP-gebruikers worden beheerd.",
       "billingSegment": "Geen toegang tot dat facturatiesegment",
       "warrantyReport": "Geen toegang: het rapport over het einde van de garantie is niet ingeschakeld voor uw account",
       "auditReport": "Geen toegang: het rapport over controles op locatie is niet ingeschakeld voor uw account",
@@ -1485,6 +1498,7 @@
     "paymentMethods": "Betaalmethoden en automatische betaling"
   },
   "invoice": {
+    "bankPaymentPending": "Bankbetaling wordt verwerkt",
     "autopayWillCharge": "Wordt op {{date}} afgeschreven van {{brand}} •••• {{last4}}",
     "algapayApproved": "Automatische betaling voor deze factuur goedgekeurd.",
     "algapayApproveFailed": "Kan automatische betaling niet goedkeuren. Probeer het opnieuw.",
@@ -1540,7 +1554,6 @@
       "description": "Wat een ronde langs uw locatie heeft aangetroffen, wat niet, en wat daar niet werd verwacht.",
       "detailTitle": "Controle op locatie",
       "detailSubtitle": "{{location}} — {{date}}",
-      "intro": "Elke controle noemt de apparaten die op een locatie zijn aangetroffen, en die niet.",
       "empty": "Uw provider heeft nog geen controle op locatie met u gedeeld.",
       "emptyRestricted": "Een controle op locatie omvat alle apparaten op een locatie en wordt daarom alleen getoond aan mensen die al uw apparaten kunnen zien. Uw toegang is beperkt tot een deel ervan.",
       "truncated": "Er worden {{count}} apparaten weergegeven, ontbrekende en onverwachte eerst; de aantallen hierboven gelden voor de hele controle.",

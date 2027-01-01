@@ -24,6 +24,7 @@ import {
 } from '../lib/billingHelpers';
 import {
   getClientAutopaySettings,
+  getClientBillingProfileCycles,
   getClientBillingProfiles,
   getTenantDefaultPaymentTerms,
 } from './clientBillingProfileActions';
@@ -45,6 +46,7 @@ type PartOf<F extends (...args: any[]) => Promise<any>> = BillingSetupBundlePart
 export interface ClientBillingSetupBundle {
   tenantDefaultPaymentTerms: PartOf<typeof getTenantDefaultPaymentTerms>;
   billingProfiles: PartOf<typeof getClientBillingProfiles>;
+  billingProfileCycles: PartOf<typeof getClientBillingProfileCycles>;
   /** Auto-pay overview keyed by billing_profile_id (entries that failed are absent). */
   autopayByProfileId: Partial<Record<string, AutopayOverviewResult>>;
   clientTaxRates: PartOf<typeof getClientTaxRates>;
@@ -94,6 +96,7 @@ export const getClientBillingSetupBundle = withAuth(async (
   const [
     tenantDefaultPaymentTerms,
     billingProfiles,
+    billingProfileCycles,
     clientTaxRates,
     taxRates,
     taxRegions,
@@ -110,6 +113,7 @@ export const getClientBillingSetupBundle = withAuth(async (
   ] = await Promise.all([
     settle(() => getTenantDefaultPaymentTerms()),
     settle(() => getClientBillingProfiles(clientId, { includeInactive: true })),
+    settle(() => getClientBillingProfileCycles(clientId)),
     settle(() => getClientTaxRates(clientId)),
     settle(() => getTaxRatesAsync()),
     settle(() => getActiveTaxRegionsAsync()),
@@ -141,6 +145,7 @@ export const getClientBillingSetupBundle = withAuth(async (
   return {
     tenantDefaultPaymentTerms,
     billingProfiles,
+    billingProfileCycles,
     autopayByProfileId,
     clientTaxRates,
     taxRates,

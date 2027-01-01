@@ -6,6 +6,7 @@ import { Button } from '@alga-psa/ui/components/Button';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { handleError } from '@alga-psa/ui/lib/errorHandling';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { Code } from '@alga-psa/ui/components/Code';
 
 export interface ServicePrincipalKeyRevealDialogProps {
   /** The plaintext key, shown exactly once. Null/empty keeps the dialog closed. */
@@ -57,7 +58,7 @@ export function ServicePrincipalKeyRevealDialog({ keyValue, rotated, onClose }: 
       title={t('servicePrincipals.keyReveal.title', { defaultValue: 'API key generated' })}
     >
       <DialogContent>
-        <div className="space-y-4">
+        <div className="space-y-block">
           <p className="text-sm text-gray-500">
             {t('servicePrincipals.keyReveal.warning', {
               defaultValue: 'Please copy your API key now. For security reasons, it will not be shown again.',
@@ -70,8 +71,8 @@ export function ServicePrincipalKeyRevealDialog({ keyValue, rotated, onClose }: 
               })}
             </p>
           )}
-          <div className="p-4 bg-gray-50 rounded-md">
-            <code className="text-sm break-all" data-testid="service-principal-key-value">{keyValue}</code>
+          <div className="p-tile bg-gray-50 rounded-md">
+            <Code className="text-sm break-all" data-testid="service-principal-key-value">{keyValue}</Code>
           </div>
           <div className="grid gap-2 sm:grid-cols-3">
             <Button id="service-principal-key-copy" onClick={handleCopy} className="w-full">

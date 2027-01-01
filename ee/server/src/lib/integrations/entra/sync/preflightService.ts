@@ -1,3 +1,4 @@
+import { EntraOperatorError } from '../entraOperatorError';
 import { randomUUID } from 'crypto';
 import type { Knex } from 'knex';
 import { createTenantKnex, runWithTenant } from '@/lib/db';
@@ -1688,14 +1689,14 @@ export async function runEntraPreflight(params: {
   });
 
   if (!context) {
-    throw new Error('No confirmed mapping matches the requested preflight scope.');
+    throw new EntraOperatorError('mapping-missing', 'No confirmed mapping matches the requested preflight scope.');
   }
 
   let snapshot = params.snapshotOverride ?? null;
   if (!snapshot) {
     const connection = await getActiveEntraPartnerConnection(params.tenantId);
     if (!connection?.connection_type) {
-      throw new Error('No active Entra connection exists for this tenant.');
+      throw new EntraOperatorError('connection-missing', 'No active Entra connection exists for this tenant.');
     }
 
     const portalEntitlementGroupIds = Array.from(
@@ -1708,6 +1709,7 @@ export async function runEntraPreflight(params: {
 
     const adapter = getEntraProviderAdapter(connection.connection_type);
     snapshot = await adapter.collectDirectorySnapshot({
+      throwOnUserReadFailure: true,
       tenant: params.tenantId,
       managedTenantId: context.managedTenantId,
       entraTenantId: context.entraTenantId,
@@ -1739,7 +1741,7 @@ export async function runEntraPreflight(params: {
 
   const selectedSlice = selectClientSyncPlanSlice(plan, params.clientId);
   if (!selectedSlice) {
-    throw new Error('No confirmed mapping matches the requested preflight scope.');
+    throw new EntraOperatorError('mapping-missing', 'No confirmed mapping matches the requested preflight scope.');
   }
 
   const fieldSyncConfig = params.fieldSyncConfigOverride ?? context.fieldSyncConfig;

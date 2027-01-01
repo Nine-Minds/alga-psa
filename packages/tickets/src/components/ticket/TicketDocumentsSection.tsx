@@ -108,8 +108,8 @@ const TicketDocumentsSection: React.FC<TicketDocumentsSectionProps> = ({
             : `${styles['card']}`
         }
       >
-        <div className={isBento ? 'p-4' : 'p-6'}>
-          <div className="flex justify-between items-center mb-4">
+        <div className="p-card">
+          <div className="flex justify-between items-center mb-head">
             <h2 className={isBento ? 'text-sm font-semibold text-[rgb(var(--color-text-800))]' : 'text-xl font-bold'}>
               {t('title', 'Documents')}
             </h2>

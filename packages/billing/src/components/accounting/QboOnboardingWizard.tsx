@@ -4,12 +4,17 @@ import React from 'react';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import BackNav from '@alga-psa/ui/components/BackNav';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { dateFromString, dateToString } from '@alga-psa/ui/lib/dateInput';
 import { Label } from '@alga-psa/ui/components/Label';
-import { Switch } from '@alga-psa/ui/components/Switch';
+import {
+  SettingsField,
+  SettingsPart,
+  SettingsRow,
+  SettingsSection,
+  SettingsSwitchField,
+} from '@alga-psa/ui/components/SettingsSection';
 import { useFeatureFlag } from '@alga-psa/ui/hooks';
 import { QboCustomerMappingPanel } from './QboCustomerMappingPanel';
 import { QboItemImportStep } from './QboItemImportStep';
@@ -22,6 +27,7 @@ import {
   getOnboardingWizardState,
   type HistMatch,
 } from '../../actions/qboOnboardingActions';
+import { WizardProgress } from '@alga-psa/ui/components/onboarding/WizardProgress';
 
 // ─── Stepper ──────────────────────────────────────────────────────────────────
 
@@ -41,39 +47,12 @@ function useWizardSteps(): StepKey[] {
 
 type Step = number;
 
-function StepIndicator({ step, current, label }: { step: number; current: Step; label: string }) {
-  const isCompleted = step < current;
-  const isCurrent = step === current;
-  return (
-    <div className="flex items-center gap-2">
-      <div
-        className={[
-          'flex h-7 w-7 items-center justify-center rounded-full text-xs font-semibold',
-          isCompleted ? 'bg-primary text-primary-foreground' : '',
-          isCurrent ? 'ring-2 ring-primary bg-primary/10 text-primary' : '',
-          !isCompleted && !isCurrent ? 'bg-muted text-muted-foreground' : '',
-        ].join(' ')}
-      >
-        {step + 1}
-      </div>
-      <span
-        className={[
-          'text-sm',
-          isCurrent ? 'font-semibold text-foreground' : 'text-muted-foreground',
-        ].join(' ')}
-      >
-        {label}
-      </span>
-    </div>
-  );
-}
-
 // ─── Step 1: Customers ────────────────────────────────────────────────────────
 
 function StepCustomers() {
   const { t } = useTranslation('msp/integrations');
   return (
-    <div id="qbo-wizard-step-0" className="space-y-4">
+    <div id="qbo-wizard-step-0" className="space-y-field">
       <p className="text-sm text-muted-foreground">
         {t('integrations.qbo.onboardingWizard.customers.description', {
           defaultValue: 'Review and link your Alga clients to their QuickBooks counterparts. Exact matches can be accepted in bulk; fuzzy matches need individual confirmation; everything else can be linked manually or created in QuickBooks on demand.',
@@ -173,20 +152,20 @@ function StepHistory() {
   };
 
   return (
-    <div id="qbo-wizard-step-1" className="space-y-4">
+    <div id="qbo-wizard-step-1" className="space-y-field">
       <p className="text-sm text-muted-foreground">
         {t('integrations.qbo.onboardingWizard.history.description', {
           defaultValue: 'Match historical QuickBooks invoices to Alga invoices by document number and total. Matched invoices are linked — not exported — so your books stay clean. Zero matches is a normal outcome if your Alga invoice numbers differ from QuickBooks.',
         })}
       </p>
 
-      <div className="flex items-end gap-3">
-        <div className="flex flex-col gap-1">
-          <Label htmlFor="qbo-history-window-start" className="text-xs">
-            {t('integrations.qbo.onboardingWizard.history.windowStart', {
-              defaultValue: 'History window start (optional)',
-            })}
-          </Label>
+      <SettingsRow>
+        <SettingsField
+          label={t('integrations.qbo.onboardingWizard.history.windowStart', {
+            defaultValue: 'History window start (optional)',
+          })}
+          htmlFor="qbo-history-window-start"
+        >
           <DatePicker
             id="qbo-history-window-start"
             label={t('integrations.qbo.onboardingWizard.history.windowStart', {
@@ -196,11 +175,10 @@ function StepHistory() {
               defaultValue: 'History window start (optional)',
             })}
             clearable
-            className="w-44"
             value={dateFromString(windowStart)}
             onChange={(date) => setWindowStart(dateToString(date))}
           />
-        </div>
+        </SettingsField>
         <Button id="qbo-history-load" type="button" variant="outline" disabled={fetching} onClick={() => void handleFetch()}>
           {fetching ? tCommon('status.loading', { defaultValue: 'Loading...' }) : matches === null ? t('integrations.qbo.onboardingWizard.history.load', {
             defaultValue: 'Load matches',
@@ -208,7 +186,7 @@ function StepHistory() {
             defaultValue: 'Reload',
           })}
         </Button>
-      </div>
+      </SettingsRow>
 
       {fetchError && (
         <Alert variant="destructive">
@@ -217,44 +195,13 @@ function StepHistory() {
       )}
 
       {matches !== null && (
-        <div className="space-y-4">
-          {/* Confident matches */}
-          <div className="rounded-lg border p-4 space-y-3">
-            <div className="flex items-center justify-between">
-              <h4 className="text-sm font-semibold">
-                {t('integrations.qbo.onboardingWizard.history.confidentTitle', {
-                  count: matches.confident.length,
-                  defaultValue: 'Confident matches ({{count}})',
-                })}
-              </h4>
-              {linked !== null ? (
-                <span className="text-xs text-muted-foreground">
-                  {t('integrations.qbo.onboardingWizard.history.linked', {
-                    count: linked,
-                    defaultValue_one: 'Linked {{count}} invoice',
-                    defaultValue_other: 'Linked {{count}} invoices',
-                  })}
-                </span>
-              ) : (
-                matches.confident.length > 0 && (
-                  <Button
-                    id="qbo-history-link-all"
-                    type="button"
-                    size="sm"
-                    disabled={linking}
-                    onClick={() => void handleLinkAll()}
-                  >
-                    {linking ? t('integrations.qbo.onboardingWizard.history.linking', {
-                      defaultValue: 'Linking…',
-                    }) : t('integrations.qbo.onboardingWizard.history.linkAll', {
-                      count: matches.confident.length,
-                      defaultValue: 'Link all {{count}}',
-                    })}
-                  </Button>
-                )
-              )}
-            </div>
-
+        <div className="space-y-block">
+          <SettingsPart
+            title={t('integrations.qbo.onboardingWizard.history.confidentTitle', {
+              count: matches.confident.length,
+              defaultValue: 'Confident matches ({{count}})',
+            })}
+          >
             {matches.confident.length === 0 ? (
               <p className="text-sm text-muted-foreground">
                 {t('integrations.qbo.onboardingWizard.history.noConfident', {
@@ -293,7 +240,7 @@ function StepHistory() {
             )}
 
             {matches.confident.length > 0 && linked === null && (
-              <div className="flex items-center gap-2 pt-1">
+              <div className="flex items-center gap-toolbar pt-1">
                 <Checkbox
                   id="qbo-history-backfill"
                   checked={backfill}
@@ -306,7 +253,35 @@ function StepHistory() {
                 </Label>
               </div>
             )}
-          </div>
+            <SettingsRow>
+              {linked !== null ? (
+                <span className="text-xs text-muted-foreground">
+                  {t('integrations.qbo.onboardingWizard.history.linked', {
+                    count: linked,
+                    defaultValue_one: 'Linked {{count}} invoice',
+                    defaultValue_other: 'Linked {{count}} invoices',
+                  })}
+                </span>
+              ) : (
+                matches.confident.length > 0 && (
+                  <Button
+                    id="qbo-history-link-all"
+                    type="button"
+                    size="sm"
+                    disabled={linking}
+                    onClick={() => void handleLinkAll()}
+                  >
+                    {linking ? t('integrations.qbo.onboardingWizard.history.linking', {
+                      defaultValue: 'Linking…',
+                    }) : t('integrations.qbo.onboardingWizard.history.linkAll', {
+                      count: matches.confident.length,
+                      defaultValue: 'Link all {{count}}',
+                    })}
+                  </Button>
+                )
+              )}
+            </SettingsRow>
+          </SettingsPart>
 
           {/* Backfill result */}
           {backfilling && (
@@ -337,18 +312,15 @@ function StepHistory() {
 
           {/* Review list */}
           {matches.review.length > 0 && (
-            <div className="rounded-lg border p-4 space-y-2">
-              <h4 className="text-sm font-semibold">
-                {t('integrations.qbo.onboardingWizard.history.reviewTitle', {
-                  count: matches.review.length,
-                  defaultValue: 'Needs review ({{count}}) — not auto-linked',
-                })}
-              </h4>
-              <p className="text-xs text-muted-foreground">
-                {t('integrations.qbo.onboardingWizard.history.reviewDescription', {
-                  defaultValue: 'These candidates have ambiguous matches. Review them manually in QuickBooks.',
-                })}
-              </p>
+            <SettingsPart
+              title={t('integrations.qbo.onboardingWizard.history.reviewTitle', {
+                count: matches.review.length,
+                defaultValue: 'Needs review ({{count}}) — not auto-linked',
+              })}
+              help={t('integrations.qbo.onboardingWizard.history.reviewDescription', {
+                defaultValue: 'These candidates have ambiguous matches. Review them manually in QuickBooks.',
+              })}
+            >
               <div className="overflow-x-auto">
                 <table className="w-full text-xs">
                   <thead>
@@ -377,7 +349,7 @@ function StepHistory() {
                   </tbody>
                 </table>
               </div>
-            </div>
+            </SettingsPart>
           )}
         </div>
       )}
@@ -422,7 +394,7 @@ function StepGoLive({ onDone }: StepGoLiveProps) {
   };
 
   return (
-    <div id="qbo-wizard-step-2" className="space-y-4">
+    <div id="qbo-wizard-step-2" className="space-y-field">
       <p className="text-sm text-muted-foreground">
         {t('integrations.qbo.onboardingWizard.goLive.description', {
           defaultValue: 'Set a go-live cutoff date. Only invoices finalized on or after this date will be automatically exported to QuickBooks. Earlier invoices remain manual-only.',
@@ -435,49 +407,36 @@ function StepGoLive({ onDone }: StepGoLiveProps) {
         </Alert>
       )}
 
-      <div className="grid gap-4 sm:grid-cols-2">
-        <div className="space-y-2">
-          <Label htmlFor="qbo-golive-date">
-            {t('integrations.qbo.onboardingWizard.goLive.startDate', { defaultValue: 'Auto-sync start date' })}
-          </Label>
-          <DatePicker
-            id="qbo-golive-date"
-            label={t('integrations.qbo.onboardingWizard.goLive.startDate', { defaultValue: 'Auto-sync start date' })}
-            placeholder={t('integrations.qbo.onboardingWizard.goLive.startDate', {
-              defaultValue: 'Auto-sync start date',
-            })}
-            clearable
-            className="w-full"
-            value={dateFromString(autoSyncStartDate)}
-            onChange={(date) => setAutoSyncStartDate(dateToString(date))}
-          />
-          <p className="text-xs text-muted-foreground">
-            {t('integrations.qbo.onboardingWizard.goLive.startDateHelp', {
-              defaultValue: 'Only invoices finalized on or after this date will auto-export.',
-            })}
-          </p>
-        </div>
+      <SettingsField
+        label={t('integrations.qbo.onboardingWizard.goLive.startDate', { defaultValue: 'Auto-sync start date' })}
+        htmlFor="qbo-golive-date"
+        help={t('integrations.qbo.onboardingWizard.goLive.startDateHelp', {
+          defaultValue: 'Only invoices finalized on or after this date will auto-export.',
+        })}
+      >
+        <DatePicker
+          id="qbo-golive-date"
+          label={t('integrations.qbo.onboardingWizard.goLive.startDate', { defaultValue: 'Auto-sync start date' })}
+          placeholder={t('integrations.qbo.onboardingWizard.goLive.startDate', {
+            defaultValue: 'Auto-sync start date',
+          })}
+          clearable
+          value={dateFromString(autoSyncStartDate)}
+          onChange={(date) => setAutoSyncStartDate(dateToString(date))}
+        />
+      </SettingsField>
 
-        <div className="flex flex-col gap-2 justify-center">
-          <div className="flex items-center justify-between">
-            <Label htmlFor="qbo-golive-autosync" className="text-sm font-medium">
-              {t('integrations.qbo.onboardingWizard.goLive.enableAutoSync', { defaultValue: 'Enable automatic sync' })}
-            </Label>
-            <Switch
-              id="qbo-golive-autosync"
-              checked={enableAutoSync}
-              onCheckedChange={setEnableAutoSync}
-            />
-          </div>
-          <p className="text-xs text-muted-foreground">
-            {t('integrations.qbo.onboardingWizard.goLive.enableAutoSyncHelp', {
-              defaultValue: 'When enabled, invoices, payments, and credits sync with QuickBooks every 15 minutes starting now. Leave off to review settings first — you can turn it on any time from the QuickBooks settings panel.',
-            })}
-          </p>
-        </div>
-      </div>
+      <SettingsSwitchField
+        id="qbo-golive-autosync"
+        label={t('integrations.qbo.onboardingWizard.goLive.enableAutoSync', { defaultValue: 'Enable automatic sync' })}
+        help={t('integrations.qbo.onboardingWizard.goLive.enableAutoSyncHelp', {
+          defaultValue: 'When enabled, invoices, payments, and credits sync with QuickBooks every 15 minutes starting now. Leave off to review settings first — you can turn it on any time from the QuickBooks settings panel.',
+        })}
+        checked={enableAutoSync}
+        onCheckedChange={setEnableAutoSync}
+      />
 
-      <div className="pt-2">
+      <SettingsRow>
         <Button
           id="qbo-wizard-finish"
           type="button"
@@ -488,34 +447,22 @@ function StepGoLive({ onDone }: StepGoLiveProps) {
             defaultValue: 'Complete setup',
           })}
         </Button>
-      </div>
-    </div>
-  );
-}
-
-// ─── Done state ───────────────────────────────────────────────────────────────
-
-function WizardDone({ onRerun }: { onRerun: () => void }) {
-  const { t } = useTranslation('msp/integrations');
-  return (
-    <div className="space-y-4 text-center py-8">
-      <div className="text-4xl">✓</div>
-      <h3 className="text-lg font-semibold">
-        {t('integrations.qbo.onboardingWizard.done.title', { defaultValue: 'Setup complete' })}
-      </h3>
-      <p className="text-sm text-muted-foreground max-w-md mx-auto">
-        {t('integrations.qbo.onboardingWizard.done.description', {
-          defaultValue: 'Your QuickBooks integration is configured. Customer mappings, historical invoice links, and your go-live cutoff are all set.',
-        })}
-      </p>
-      <Button id="qbo-wizard-rerun" type="button" variant="outline" onClick={onRerun}>
-        {t('integrations.qbo.onboardingWizard.done.rerun', { defaultValue: 'Re-run wizard' })}
-      </Button>
+      </SettingsRow>
     </div>
   );
 }
 
 // ─── Main wizard ──────────────────────────────────────────────────────────────
+
+/** The back control stands before the group, as it stands before a page title. */
+function WizardFrame({ back, children }: { back?: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <div className="flex items-start gap-toolbar">
+      {back}
+      <div className="min-w-0 flex-1">{children}</div>
+    </div>
+  );
+}
 
 export function QboOnboardingWizard({ back }: { back?: React.ReactNode }) {
   const { t } = useTranslation('msp/integrations');
@@ -537,77 +484,73 @@ export function QboOnboardingWizard({ back }: { back?: React.ReactNode }) {
 
   if (done) {
     return (
-      <Card id="qbo-onboarding-wizard">
-        <CardContent className="flex items-start gap-3 pt-6">
-          {back}
-          <div className="min-w-0 flex-1">
-            <WizardDone onRerun={() => { setDone(false); setStep(0); }} />
-          </div>
-        </CardContent>
-      </Card>
+      <WizardFrame back={back}>
+        <SettingsSection
+          id="qbo-onboarding-wizard"
+          title={t('integrations.qbo.onboardingWizard.done.title', { defaultValue: 'Setup complete' })}
+          description={t('integrations.qbo.onboardingWizard.done.description', {
+            defaultValue: 'Your QuickBooks integration is configured. Customer mappings, historical invoice links, and your go-live cutoff are all set.',
+          })}
+        >
+          <SettingsRow>
+            <Button id="qbo-wizard-rerun" type="button" variant="outline" onClick={() => { setDone(false); setStep(0); }}>
+              {t('integrations.qbo.onboardingWizard.done.rerun', { defaultValue: 'Re-run wizard' })}
+            </Button>
+          </SettingsRow>
+        </SettingsSection>
+      </WizardFrame>
     );
   }
 
   return (
-    <Card id="qbo-onboarding-wizard">
-      <CardHeader>
-        <div className="flex items-center gap-3">
-          {back}
-          <div className="min-w-0 space-y-1.5">
-            <CardTitle>
-              {t('integrations.qbo.onboardingWizard.title', { defaultValue: 'QuickBooks reconciliation wizard' })}
-            </CardTitle>
-            <CardDescription>
-              {t('integrations.qbo.onboardingWizard.description', {
-                defaultValue: 'Map customers, link historical invoices, and set your go-live cutoff.',
-              })}
-            </CardDescription>
-          </div>
-        </div>
-      </CardHeader>
-
-      <CardContent className="space-y-6">
-        {/* Stepper */}
-        <div className="flex flex-wrap items-center gap-4 border-b pb-4">
-          {steps.map((stepKey, i) => (
-            <React.Fragment key={stepKey}>
-              <StepIndicator step={i} current={currentStep} label={stepLabels[stepKey]} />
-              {i < steps.length - 1 && (
-                <div className="hidden h-px flex-1 bg-border sm:block" />
-              )}
-            </React.Fragment>
-          ))}
-        </div>
+    <WizardFrame back={back}>
+      <SettingsSection
+        id="qbo-onboarding-wizard"
+        // The steps hold tables and a customer list, which need the whole width.
+        wide
+        title={t('integrations.qbo.onboardingWizard.title', { defaultValue: 'QuickBooks reconciliation wizard' })}
+        description={t('integrations.qbo.onboardingWizard.description', {
+          defaultValue: 'Map customers, link historical invoices, and set your go-live cutoff.',
+        })}
+      >
+        <WizardProgress
+          id="qbo-wizard-progress"
+          steps={steps.map((stepKey) => stepLabels[stepKey])}
+          currentStep={currentStep}
+          completedSteps={new Set(steps.map((_, i) => i).filter((i) => i < currentStep))}
+          canNavigateToStep={(i) => i <= currentStep}
+          onStepClick={setStep}
+        />
 
         {/* Step content */}
         {currentKey === 'customers' && <StepCustomers />}
         {currentKey === 'history' && <StepHistory />}
         {currentKey === 'items' && <QboItemImportStep />}
         {currentKey === 'golive' && <StepGoLive onDone={() => setDone(true)} />}
-      </CardContent>
 
-      <CardFooter className="flex items-center justify-between gap-3">
-        <Button
-          id="qbo-wizard-back"
-          type="button"
-          variant="outline"
-          disabled={currentStep === 0}
-          onClick={() => setStep(Math.max(0, currentStep - 1))}
-        >
-          {tCommon('actions.back', { defaultValue: 'Back' })}
-        </Button>
-
-        {currentStep < lastStep ? (
+        <SettingsRow className="justify-between">
           <Button
-            id="qbo-wizard-next"
+            id="qbo-wizard-back"
             type="button"
-            onClick={() => setStep(Math.min(lastStep, currentStep + 1))}
+            variant="outline"
+            disabled={currentStep === 0}
+            onClick={() => setStep(Math.max(0, currentStep - 1))}
           >
-            {tCommon('actions.next', { defaultValue: 'Next' })}
+            {tCommon('actions.back', { defaultValue: 'Back' })}
           </Button>
-        ) : null}
-      </CardFooter>
-    </Card>
+
+          {currentStep < lastStep ? (
+            <Button
+              id="qbo-wizard-next"
+              type="button"
+              onClick={() => setStep(Math.min(lastStep, currentStep + 1))}
+            >
+              {tCommon('actions.next', { defaultValue: 'Next' })}
+            </Button>
+          ) : null}
+        </SettingsRow>
+      </SettingsSection>
+    </WizardFrame>
   );
 }
 
@@ -659,39 +602,35 @@ export function QboOnboardingWizardEntry() {
     );
   }
 
-  if (!state.completedAt) {
-    // Never completed — prominent CTA
-    return (
-      <div className="rounded-lg border bg-primary/5 p-4 flex items-center justify-between gap-4">
-        <div>
-          <p className="text-sm font-medium">
-            {t('integrations.qbo.onboardingWizard.entry.title', { defaultValue: 'Run the reconciliation wizard' })}
-          </p>
-          <p className="text-xs text-muted-foreground">
-            {t('integrations.qbo.onboardingWizard.entry.description', {
-              defaultValue: 'Map customers, link historical invoices, and set your go-live cutoff before your first sync.',
+  // Never completed: the button stands out. Completed: when it was, and a quiet way to run it again.
+  return (
+    <SettingsSection
+      title={t('integrations.qbo.onboardingWizard.title', { defaultValue: 'QuickBooks reconciliation wizard' })}
+      description={t('integrations.qbo.onboardingWizard.entry.description', {
+        defaultValue: 'Map customers, link historical invoices, and set your go-live cutoff before your first sync.',
+      })}
+    >
+      {state.completedAt ? (
+        <>
+          <p className="text-sm text-muted-foreground">
+            {t('integrations.qbo.onboardingWizard.entry.completed', {
+              date: formatDate(state.completedAt),
+              defaultValue: 'Reconciliation wizard completed {{date}}',
             })}
           </p>
-        </div>
-        <Button id="qbo-wizard-entry-run" type="button" onClick={() => setShowWizard(true)}>
-          {t('integrations.qbo.onboardingWizard.entry.run', { defaultValue: 'Run setup wizard' })}
-        </Button>
-      </div>
-    );
-  }
-
-  // Completed — subtle re-run link
-  return (
-    <div className="flex items-center justify-between gap-4 text-sm">
-      <span className="text-muted-foreground">
-        {t('integrations.qbo.onboardingWizard.entry.completed', {
-          date: formatDate(state.completedAt),
-          defaultValue: 'Reconciliation wizard completed {{date}}',
-        })}
-      </span>
-      <Button id="qbo-wizard-entry-rerun" type="button" variant="ghost" size="sm" onClick={() => setShowWizard(true)}>
-        {t('integrations.qbo.onboardingWizard.entry.rerun', { defaultValue: 'Re-run reconciliation wizard' })}
-      </Button>
-    </div>
+          <SettingsRow>
+            <Button id="qbo-wizard-entry-rerun" type="button" variant="outline" onClick={() => setShowWizard(true)}>
+              {t('integrations.qbo.onboardingWizard.entry.rerun', { defaultValue: 'Re-run reconciliation wizard' })}
+            </Button>
+          </SettingsRow>
+        </>
+      ) : (
+        <SettingsRow>
+          <Button id="qbo-wizard-entry-run" type="button" onClick={() => setShowWizard(true)}>
+            {t('integrations.qbo.onboardingWizard.entry.run', { defaultValue: 'Run setup wizard' })}
+          </Button>
+        </SettingsRow>
+      )}
+    </SettingsSection>
   );
 }

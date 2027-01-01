@@ -5,6 +5,8 @@ import toast from 'react-hot-toast';
 import type { TFunction } from 'i18next';
 import { AlertTriangle, CheckCircle2, Eye, RefreshCw, Save, ShieldCheck } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
 import { Badge } from '@alga-psa/ui/components/Badge';
@@ -508,7 +510,7 @@ export default function ContractItemMarketplacePanel({
 
   if (loading) {
     return (
-      <div className="rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-3">
+      <div className="rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-tile">
         <LoadingIndicator
           text={t('marketplaceBinding.loading', {
             defaultValue: 'Loading marketplace binding & pricing controls...',
@@ -541,9 +543,9 @@ export default function ContractItemMarketplacePanel({
   return (
     <div
       id={`contract-marketplace-panel-${idScope}`}
-      className="space-y-4 rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-4"
+      className="space-y-field rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-tile"
     >
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex items-center justify-between gap-toolbar">
         <div>
           <h4 className="text-sm font-semibold text-[rgb(var(--color-text-900))]">
             {t('marketplaceBinding.title', {
@@ -571,7 +573,7 @@ export default function ContractItemMarketplacePanel({
       </div>
 
       {/* Section 1: Quantity Authority Binding */}
-      <div className="space-y-3 rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] p-3">
+      <div className="space-y-head rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] p-tile">
         <div className="flex items-center justify-between">
           <span className="text-xs font-semibold uppercase tracking-wide text-[rgb(var(--color-text-700))]">
             {t('marketplaceBinding.quantitySection.title', { defaultValue: '1. Quantity authority binding' })}
@@ -587,7 +589,7 @@ export default function ContractItemMarketplacePanel({
           )}
         </div>
 
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+        <div className="grid grid-cols-1 gap-field md:grid-cols-3">
           <div>
             <Label htmlFor={`contract-binding-authority-${idScope}`}>
               {t('marketplaceBinding.quantitySection.authority', { defaultValue: 'Quantity authority' })}
@@ -716,13 +718,12 @@ export default function ContractItemMarketplacePanel({
                 defaultValue: 'Stale threshold (hours)',
               })}
             </Label>
-            <Input
+            <NumericInput
               id={`contract-binding-stale-hours-${idScope}`}
-              type="number"
-              min="1"
-              value={staleAfterHours}
-              onChange={(e) => setStaleAfterHours(e.target.value)}
               disabled={disabled || busy}
+              min={1}
+              value={textToNumber(staleAfterHours)}
+              onChange={(value) => setStaleAfterHours(numberToText(value))}
             />
           </div>
 
@@ -771,7 +772,7 @@ export default function ContractItemMarketplacePanel({
       </div>
 
       {/* Section 2: Pricing Policy Controls (Independent of Quantity) */}
-      <div className="space-y-3 rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] p-3">
+      <div className="space-y-field rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] p-tile">
         <div className="flex items-center justify-between">
           <span className="text-xs font-semibold uppercase tracking-wide text-[rgb(var(--color-text-700))]">
             {t('marketplaceBinding.pricingSection.title', {
@@ -783,7 +784,7 @@ export default function ContractItemMarketplacePanel({
           </Badge>
         </div>
 
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+        <div className="grid grid-cols-1 gap-field md:grid-cols-3">
           <div>
             <Label htmlFor={`contract-pricing-mode-${idScope}`}>
               {t('marketplaceBinding.pricingSection.mode', { defaultValue: 'Pricing source' })}
@@ -982,9 +983,9 @@ export default function ContractItemMarketplacePanel({
       </div>
 
       {/* Section 3: First-Eligible-Period Impact Preview & Apply */}
-      <div className="space-y-3 rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] p-3">
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div className="flex flex-wrap items-end gap-3">
+      <div className="space-y-field rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] p-tile">
+        <div className="flex flex-wrap items-end justify-between gap-field">
+          <div className="flex flex-wrap items-end gap-field">
             <div>
               <Label htmlFor={`contract-preview-start-${idScope}`}>
                 {t('marketplaceBinding.previewSection.periodStart', {
@@ -1035,10 +1036,10 @@ export default function ContractItemMarketplacePanel({
         </div>
 
         {preview && (
-          <div id={`contract-marketplace-preview-result-${idScope}`} className="space-y-3 pt-2">
-            <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+          <div id={`contract-marketplace-preview-result-${idScope}`} className="space-y-block pt-2">
+            <div className="grid grid-cols-1 gap-block lg:grid-cols-2">
               {/* Quantity Impact Card */}
-              <div className="min-w-0 space-y-2 overflow-hidden rounded border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-3 text-xs">
+              <div className="min-w-0 space-y-2 overflow-hidden rounded border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-tile text-xs">
                 <div className="flex items-center justify-between">
                   <span className="font-semibold text-[rgb(var(--color-text-900))]">
                     {t('marketplaceBinding.previewSection.quantityHeading', {
@@ -1093,7 +1094,7 @@ export default function ContractItemMarketplacePanel({
                       )}
                     </div>
                     {preview.reconciliation.holdDecision.isHeld && (
-                      <Alert variant="warning" className="mt-2 min-w-0 overflow-hidden">
+                      <Alert variant="warning" className="mt-head min-w-0 overflow-hidden">
                         <AlertDescription className="min-w-0 space-y-1 break-words text-xs">
                           <div className="flex items-center gap-1 font-medium">
                             <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
@@ -1158,7 +1159,7 @@ export default function ContractItemMarketplacePanel({
               </div>
 
               {/* Price Impact Card */}
-              <div className="min-w-0 space-y-2 overflow-hidden rounded border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-3 text-xs">
+              <div className="min-w-0 space-y-2 overflow-hidden rounded border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-tile text-xs">
                 <div className="flex items-center justify-between">
                   <span className="font-semibold text-[rgb(var(--color-text-900))]">
                     {t('marketplaceBinding.previewSection.pricingHeading', {
@@ -1179,7 +1180,7 @@ export default function ContractItemMarketplacePanel({
                   </Badge>
                 </div>
 
-                <div className="space-y-1">
+                <div className="space-y-fact">
                   <div>
                     {t('marketplaceBinding.previewSection.eligiblePeriod', {
                       defaultValue: 'Eligible period:',

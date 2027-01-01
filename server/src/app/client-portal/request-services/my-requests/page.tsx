@@ -1,6 +1,8 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { getServerTranslation } from '@alga-psa/ui/lib/i18n/serverOnly';
+import { Button } from '@alga-psa/ui/components/Button';
+import { ListPage, ListPageHeading } from '@alga-psa/ui/components/ListToolbar';
 import { listMyServiceRequestSubmissionsAction } from './actions';
 import { MyRequestsTable, type MyRequestsTableRow } from './MyRequestsTable';
 
@@ -31,19 +33,18 @@ export default async function MyServiceRequestsPage() {
   }));
 
   return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-semibold">{t('myRequests.title')}</h1>
-        <Link
-          href="/client-portal/request-services"
-          className="text-sm text-[rgb(var(--color-primary-600))] hover:underline"
-        >
-          {t('myRequests.browseServices')}
-        </Link>
-      </div>
+    <ListPage edge="shell">
+      <ListPageHeading
+        title={t('myRequests.title')}
+        actions={
+          <Button id="my-requests-browse-services" variant="outline" asChild>
+            <Link href="/client-portal/request-services">{t('myRequests.browseServices')}</Link>
+          </Button>
+        }
+      />
 
       {rows.length === 0 ? (
-        <p className="rounded border p-4 text-sm text-[rgb(var(--color-text-600))]">
+        <p className="rounded border p-card text-sm text-[rgb(var(--color-text-600))]">
           {t('myRequests.empty')}
         </p>
       ) : (
@@ -69,6 +70,6 @@ export default async function MyServiceRequestsPage() {
           }}
         />
       )}
-    </div>
+    </ListPage>
   );
 }

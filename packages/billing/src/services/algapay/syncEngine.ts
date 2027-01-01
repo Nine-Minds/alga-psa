@@ -1,3 +1,4 @@
+import { prepareAdjustmentAccounting } from '../accountingSync/algapayAccounting';
 import logger from '@alga-psa/core/logger';
 import {
   AlgaPayAuthError,
@@ -426,6 +427,7 @@ export class AlgaPaySyncEngine {
         now,
         limit: batchLimit,
         leaseCutoff,
+        lastWhenTiedOperations: this.registry.listCommandOperationsByCategory('read_reconcile'),
         ...(options.operations ? { operations: options.operations } : {}),
       }),
     );
@@ -762,6 +764,7 @@ export class AlgaPaySyncEngine {
           route,
           store: this.deps.store,
           clock: this.clock,
+          externalReferenceResolver: this.deps.externalReferenceResolver,
         };
         capturedContext = ctx;
         return handler.execute(ctx);
@@ -1361,6 +1364,9 @@ export class AlgaPaySyncEngine {
     const afterCommitCallbacks: Array<() => Promise<void>> = [];
 
     const collectionEnabled = await this.deps.isCollectionEnabled?.(tenant);
+    const accountingConnections = this.deps.store.rootKnex && events.some(event =>
+      event.type === 'refund.succeeded' && this.registry.resolveEventHandler(event.type))
+      ? await prepareAdjustmentAccounting(tenant) : undefined;
     const outcome = await this.deps.store.connectionTransaction(tenant, connectionId, async (tx) => {
       const now = this.clock();
       const nowIso = now.toISOString();
@@ -1442,6 +1448,7 @@ export class AlgaPaySyncEngine {
             clock: this.clock,
             rootKnex: this.deps.store.rootKnex,
             collectionEnabled,
+            accountingConnections,
             externalReferenceResolver: this.deps.externalReferenceResolver,
             onAfterCommit: (callback) => {
               afterCommitCallbacks.push(callback);
@@ -1649,6 +1656,9 @@ export class AlgaPaySyncEngine {
     const afterCommitCallbacks: Array<() => Promise<void>> = [];
 
     const collectionEnabled = await this.deps.isCollectionEnabled?.(tenant);
+    const accountingConnections = this.deps.store.rootKnex && snapshot.reversals.some(reversal =>
+      reversal.kind === 'refund' && reversal.status.trim().toLowerCase() === 'succeeded')
+      ? await prepareAdjustmentAccounting(tenant) : undefined;
     const result = await this.deps.store.connectionTransaction(tenant, connectionId, async (tx) => {
       const now = this.clock();
       const nowIso = now.toISOString();
@@ -1692,6 +1702,7 @@ export class AlgaPaySyncEngine {
           recordDiscrepancy,
           rootKnex: this.deps.store.rootKnex,
           collectionEnabled,
+          accountingConnections,
           externalReferenceResolver: this.deps.externalReferenceResolver,
           onAfterCommit: (callback) => {
             afterCommitCallbacks.push(callback);

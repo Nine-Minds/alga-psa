@@ -127,6 +127,8 @@ describe('InvoicesTab Pay Now controls with AlgaPay enabled', () => {
     mocks.getContexts.mockReturnValueOnce(new Promise((_, reject) => { rejectLookup = reject; }));
     render(<InvoicesTab formatCurrency={String} formatDate={String} />);
     await waitFor(() => expect(document.querySelector('#view-invoice-INV-001-menu-item')).toBeInTheDocument());
+    // Rows render before the lookup effect runs; reject only once it has a consumer.
+    await waitFor(() => expect(mocks.getContexts).toHaveBeenCalledTimes(1));
     expect(screen.queryByText('Pay now')).not.toBeInTheDocument();
     await act(async () => rejectLookup(new Error('Lookup unavailable')));
     expect(screen.queryByText('Pay now')).not.toBeInTheDocument();

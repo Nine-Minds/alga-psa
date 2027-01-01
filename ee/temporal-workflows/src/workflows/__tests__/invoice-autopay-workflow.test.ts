@@ -275,6 +275,24 @@ describe('invoiceAutopayWorkflow', () => {
     } finally { await test.env.teardown(); }
   });
 
+  it('keeps a durable bank debit pending after the card reconciliation window', async () => {
+    let submitted = 0;
+    const test = await setup({
+      executeAutopayAttempt: async () => { submitted += 1; return { status: 'processing' }; },
+      reconcileAutopayAttempt: async ({ noIntentFound }: { noIntentFound?: boolean }) => noIntentFound
+        ? { status: 'processing', durablePending: true } : { status: 'unresolved' },
+    });
+    try {
+      await test.worker.runUntil(async () => {
+        await test.env.client.workflow.execute(invoiceAutopayWorkflow, {
+          args: [input], taskQueue: test.taskQueue, workflowId: 'autopay-bank-debit-still-pending',
+        });
+      });
+      expect(submitted).toBe(1);
+      expect(test.calls.filter(({ name }) => name === 'fallback' || name === 'cancel')).toHaveLength(0);
+    } finally { await test.env.teardown(); }
+  });
+
   it('honours invoice settlement while waiting and bounds workflow history', async () => {
     let prepared!: () => void;
     const ready = new Promise<void>((resolve) => { prepared = resolve; });

@@ -9,6 +9,7 @@ import { isInvoiceLinkEligible } from './invoiceEmailLinkContext';
 import { buildDurablePaymentUrl } from '../lib/payments/invoicePaymentUrls';
 import { getPaymentService } from './paymentActions';
 import { resolveInitialInvoiceEmailBalance } from '../services/algapay/invoiceDeliveryService';
+import { hasProcessingBankDebit } from '../services/directCollectionState';
 import { resolveInvoiceCollectionOwner } from '../services/invoiceCollectionOwner';
 import { isAlgaPayConfigured } from '../services/algapay/connectionConfig';
 import {
@@ -154,7 +155,9 @@ export const getInvoicePaymentLinkAction = withAuth(async (
     }
     // An initialisation/probe failure surfaces as link-unavailable, as before.
     if (resolution.providerError) throw resolution.providerError;
-    if (resolution.reason === 'algapay-collection-conflict') return refuse('link-unavailable');
+    if (resolution.reason === 'algapay-collection-conflict') {
+      return refuse(await hasProcessingBankDebit(knex, tenant, invoice.invoice_id) ? 'algapay-payment-pending' : 'link-unavailable');
+    }
     const paymentService = resolution.paymentService;
     if (resolution.owner !== 'direct' || !paymentService) {
       return refuse('online-payments-off');

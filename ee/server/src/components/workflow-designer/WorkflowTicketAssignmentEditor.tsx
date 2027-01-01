@@ -84,7 +84,7 @@ export const WorkflowTicketAssignmentEditor: React.FC<{
   const isTeam = value.primary?.type === 'team' || value.primary?.type === 'queue';
 
   return (
-    <div className="space-y-3" id={`${idPrefix}-ticket-assignment`}>
+    <div className="space-y-field" id={`${idPrefix}-ticket-assignment`}>
       <div>
         <WorkflowActionInputFixedPicker
           idPrefix={`${idPrefix}-assignee`}

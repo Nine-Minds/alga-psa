@@ -76,6 +76,7 @@ import {
   buildProjectTaskAdditionalAgentAssignedPayload,
 } from '@alga-psa/workflow-streams';
 import { createProjectMutationAuthorizer, createProjectReadAuthorizer } from '../lib/projectReadAuthorization';
+import { isRecordFieldHidden } from '@alga-psa/authorization/recordProjection';
 import { projectFamilyRow, projectFamilyRows } from '../lib/projectFamilyProjection';
 import { assertProjectChildFieldsWritable, isProjectChildFieldRedacted, isProjectFieldRedacted, isWholeProjectRedacted } from '../lib/projectReadProjection';
 import { assertGovernedTaskFieldsWritable, assertTaskAssigneesInActorProjection, assertTaskWriteAllowedOnProject, assertTaskWritePermission } from '../lib/projectTaskWriteAuthorization';
@@ -272,9 +273,13 @@ async function projectDependencyEndpointsForDisplay<T extends Record<string, any
             decisions.set(projectId, decision);
         }
         if (!decision.allowed || isWholeProjectRedacted(decision.redactedFields ?? [])) continue;
-        const hideName = isProjectChildFieldRedacted(decision.redactedFields ?? [], 'project_tasks', 'task_name');
-        const hideWbs = isProjectChildFieldRedacted(decision.redactedFields ?? [], 'project_tasks', 'wbs_code');
-        const hideTaskType = isProjectChildFieldRedacted(decision.redactedFields ?? [], 'project_tasks', 'task_type_key');
+        const redactedFields = decision.redactedFields ?? [];
+        const hidesTaskField = (field: string) =>
+            isRecordFieldHidden('task', field, redactedFields)
+            || isProjectChildFieldRedacted(redactedFields, 'project_tasks', field);
+        const hideName = hidesTaskField('task_name');
+        const hideWbs = hidesTaskField('wbs_code');
+        const hideTaskType = hidesTaskField('task_type_key');
         const nestedField = `${endpoint}_task`;
         const nested = row[nestedField];
         visible.push({

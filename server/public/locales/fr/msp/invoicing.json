@@ -14,7 +14,6 @@
       "selectAllExplanation": "Sélectionnez des groupes parents ou des lignes individuelles pour contrôler la génération de factures.",
       "filterPlaceholder": "Filtrer les lignes prêtes à facturer",
       "dateRange": "Fenêtre de facturation",
-      "search": "Rechercher",
       "groupedPreviewUnavailable": "L'aperçu prend en charge les sélections groupées ; L'option directe \"Générer à partir de l'aperçu\" reste uniquement à sélection unique.",
       "selectionHintCombined": "1 facture si parent sélectionné",
       "selectionHintSeparate": "Sélectionner les éléments individuellement",
@@ -322,12 +321,10 @@
       "notYetDue": "Pas encore dû"
     },
     "filters": {
-      "title": "Filtres",
       "windowOpen": "Fenêtre ouverte",
       "charge": "Type",
       "currency": "Devise",
-      "any": "tout",
-      "clear": "Effacer",
+      "any": "Tout",
       "countSummary": "{{groups}} groupe(s) · {{obligations}} élément(s)"
     },
     "lateTime": {
@@ -682,7 +679,6 @@
     }
   },
   "recurringServicePeriods": {
-    "title": "Périodes de service récurrentes",
     "description": "Examinez les fenêtres de couverture des factures récurrentes pour une ligne de contrat client, déterminez pourquoi le travail est dû ou non et inspectez l'historique de facturation lié aux lignes de détail des factures.",
     "fields": {
       "scheduleSelect": "Choisissez un horaire",
@@ -828,12 +824,9 @@
     }
   },
   "billingCycles": {
-    "title": "Cycles de facturation",
-    "tooltip": "Configurez les calendriers de facturation des clients et prévisualisez les fenêtres de facturation qu'ils créent pour les services récurrents de cadence client.",
-    "description": "Les échéanciers de facturation client définissent des fenêtres de facturation pour les lignes récurrentes facturées selon l'échéancier de facturation client. Les lignes d’anniversaire de contrat peuvent suivre leur propre cadence et ne sont pas présentées ici.",
+    "description": "Les échéanciers de facturation client définissent des fenêtres de facturation pour les lignes récurrentes facturées selon l'échéancier de facturation client. Un profil de facturation peut avoir son propre cycle ; cette liste affiche celui selon lequel le profil par défaut du client est facturé. Les lignes d’anniversaire de contrat peuvent suivre leur propre cadence et ne sont pas présentées ici.",
     "searchPlaceholder": "Rechercher des clients...",
     "dateRange": "Plage de dates du cycle de facturation",
-    "search": "Rechercher",
     "loading": "Chargement des cycles de facturation",
     "errors": {
       "loadFailed": "Échec de la récupération des données. Veuillez réessayer plus tard."
@@ -1150,7 +1143,6 @@
     }
   },
   "templates": {
-    "title": "Mises en page de facture",
     "columns": {
       "templateName": "Nom du modèle",
       "type": "Taper",
@@ -1168,7 +1160,7 @@
       "setDefault": "Définir par défaut",
       "delete": "Supprimer",
       "openMenu": "Ouvrir le menu",
-      "create": "Créer une nouvelle mise en page"
+      "create": "Nouvelle mise en page"
     },
     "loading": "Chargement des modèles de facture",
     "values": {
@@ -1444,7 +1436,6 @@
       "descriptionOptional": "Description (facultative)"
     },
     "placeholders": {
-      "amount": "Entrez le montant",
       "prepaymentDescription": "Prépaiement pour les services futurs"
     },
     "errors": {
@@ -1474,7 +1465,6 @@
     }
   },
   "hub": {
-    "title": "Facturation",
     "tabs": {
       "generate": "Générer",
       "drafts": "Brouillons",
@@ -1971,7 +1961,7 @@
         "defaultLabel": "Pièce jointe",
         "title": "Titre",
         "items": "Éléments",
-        "add": "Ajouter",
+        "add": "Ajouter une pièce jointe",
         "empty": "Aucune pièce jointe définie."
       },
       "media": {
@@ -3428,10 +3418,10 @@
       "pipeline": {
         "title": "Chaîne de transformation",
         "description": "Les opérations s’exécutent de haut en bas.",
-        "addFilter": "+ Filtre",
-        "addSort": "+ Tri",
-        "addGroup": "+ Groupe",
-        "addAggregate": "+ Agrégation",
+        "addFilter": "Ajouter un filtre",
+        "addSort": "Ajouter un tri",
+        "addGroup": "Ajouter un groupe",
+        "addAggregate": "Ajouter une agrégation",
         "empty": "Ajoutez des opérations pour créer la chaîne de transformation.",
         "moveUp": "Déplacer {{operation}} vers le haut",
         "moveDown": "Déplacer {{operation}} vers le bas",
@@ -3450,13 +3440,13 @@
         "sortKey": "Clé de tri {{index}}",
         "remove": "Retirer",
         "direction": "Sens",
-        "addSortKey": "+ Clé de tri",
+        "addSortKey": "Ajouter une clé de tri",
         "groupField": "Champ de regroupement",
         "groupLabel": "Libellé (facultatif)",
         "aggregation": "Agrégation {{index}}",
         "outputId": "ID de sortie",
         "operation": "Opération",
-        "addAggregation": "+ Agrégation"
+        "addAggregation": "Ajouter une agrégation"
       },
       "output": {
         "title": "Aperçu de la sortie",
@@ -3566,7 +3556,7 @@
       },
       "columns": {
         "title": "Colonnes du tableau",
-        "add": "+ Colonne",
+        "add": "Ajouter une colonne",
         "quickAdd": "Ajout rapide :",
         "newColumnHeader": "Nouvelle colonne",
         "empty": "Aucune colonne définie. Ajoutez au moins une colonne.",
@@ -3580,13 +3570,13 @@
         "type": "Type",
         "width": "Largeur",
         "stackedLines": "Lignes empilées",
-        "addLine": "+ Ligne",
+        "addLine": "Ajouter une ligne",
         "clearLines": "Ligne unique",
         "stackedLinesHint": "Chaque ligne non vide s’affiche sur sa propre ligne. Lorsque toutes les lignes sont vides, la clé de liaison de la colonne ci-dessus est affichée.",
         "removeLine": "Retirer la ligne {{index}}",
         "valueLabels": "Libellé des valeurs",
-        "addKnownValues": "+ Valeurs connues",
-        "addValueLabel": "+ Valeur",
+        "addKnownValues": "Ajouter des valeurs connues",
+        "addValueLabel": "Ajouter une valeur",
         "valueLabelsHint": "Choisissez les mots imprimés pour une valeur, par exemple true → Inclus. Un libellé vide n’imprime rien.",
         "valueLabelKey": "Valeur",
         "valueLabelKeyPlaceholder": "true",
@@ -3690,7 +3680,6 @@
   "documentTemplates": {
     "defaultTypeLabel": "Document",
     "title": "Mises en page pour {{type}}",
-    "description": "Concevez les mises en page utilisées pour produire les PDF et aperçus de type « {{type}} ».",
     "availableLayouts": "Mises en page disponibles",
     "actions": {
       "newLayout": "Nouvelle mise en page",

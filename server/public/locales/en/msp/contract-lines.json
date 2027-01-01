@@ -253,7 +253,6 @@
       }
     },
     "common": {
-      "moneyPlaceholder": "0.00",
       "quantity": "Quantity"
     },
     "errors": {
@@ -289,7 +288,6 @@
       "hourlyRateSummary": "{{rate}}/hour",
       "minimumBillableTimeHelp": "e.g., 15 minutes - any time entry less than this will be rounded up",
       "minimumBillableTimeLabel": "Minimum billable time (minutes)",
-      "minutesPlaceholder": "15",
       "recommendBucketLabel": "Recommend bucket of hours",
       "roundUpToNearestHelp": "e.g., 15 minutes - time entries will be rounded up to the nearest interval",
       "roundUpToNearestLabel": "Round up to nearest (minutes)",
@@ -343,10 +341,6 @@
         "overageRatePerUnit": "Overage rate per {{unit}}",
         "totalInBucket": "Total {{units}} in bucket"
       },
-      "placeholders": {
-        "overageRate": "Enter overage rate",
-        "totalHours": "Enter total hours"
-      },
       "tooltips": {
         "allowRollover": "If checked, unused {{units}} from one period can be used in the next.",
         "overageRatePerUnit": "The rate charged for each {{unit}} used beyond the included amount. (e.g., $)",
@@ -383,7 +377,6 @@
         "roundUpToNearest": "Time entries will be rounded up to the nearest specified minute interval (e.g., 15 minutes). Set to 1 or 0 to disable rounding."
       },
       "userTypeRates": {
-        "addNewRateLabel": "Add new rate",
         "heading": "User type specific rates",
         "options": {
           "administrator": "Administrator",
@@ -445,7 +438,6 @@
         "unitOfMeasure": "Unit of measure"
       },
       "placeholders": {
-        "minimumUsage": "0",
         "selectUnit": "Select unit"
       },
       "requiredFieldHint": "Indicates a required field.",
@@ -455,11 +447,18 @@
         "unitOfMeasure": "e.g., GB, User, Device."
       },
       "catalogUnitPrecedence": "The catalog unit takes precedence over this usage-config unit."
+    },
+    "templateServiceForm": {
+      "quantityInvalid": "Enter a quantity of zero or greater.",
+      "blankUnitRate": "Leave the unit rate blank to use the catalog price in the client's currency.",
+      "priceRemovalTitle": "Delete prices in other currencies?",
+      "priceRemovalMessage": "Changing how this service prices deletes its saved prices in: {{currencies}}.",
+      "priceRemovalConfirm": "Delete prices and save"
     }
   },
   "list": {
     "actions": {
-      "addContractLine": "Add contract line"
+      "addContractLine": "New contract line"
     },
     "columns": {
       "actions": "Actions",
@@ -504,7 +503,7 @@
   },
   "overview": {
     "actions": {
-      "addContractLinePreset": "Add contract line preset"
+      "addContractLinePreset": "New contract line preset"
     },
     "columns": {
       "actions": "Actions",
@@ -519,11 +518,9 @@
     "filters": {
       "searchPlaceholder": "Search contract line presets",
       "type": {
-        "allTypes": "All types",
-        "selectTypePlaceholder": "Select type"
+        "allTypes": "All types"
       }
     },
-    "heading": "Contract line presets",
     "loading": "Loading contract line presets",
     "toast": {
       "contractLinePresetDeletedSuccessfully": "Contract line preset deleted successfully"
@@ -590,7 +587,6 @@
         "heading": "Contract line preset basics",
         "minimumBillableTimeHelp": "e.g., 15 minutes - any time entry less than this will be rounded up",
         "minimumBillableTimeLabel": "Minimum billable time (minutes)",
-        "minutesPlaceholder": "e.g., 15",
         "nameLabel": "Contract line preset name *",
         "namePlaceholder": "e.g. Time & materials support",
         "roundUpToNearestHelp": "e.g., 15 minutes - time entries will be rounded up to the nearest interval",
@@ -726,7 +722,6 @@
       },
       "loadingServices": "Loading services...",
       "serviceToAdd": {
-        "enterRatePlaceholder": "Enter rate",
         "metadata": "Service type: {{type}} | Method: {{method}}",
         "noCurrencyPrice": "No {{currency}} price",
         "rateDetail": "Rate: {{symbol}}{{amount}}",
@@ -820,9 +815,10 @@
       "missingField": "Missing required contract line field.",
       "missingFieldNamed": "Missing required contract line field: {{field}}.",
       "advanceTimingNotAllowed": "Advance billing is only available for fixed contract lines. Hourly and usage lines always bill in arrears, after the work happens.",
-      "clientCadenceFrequencyNotAllowed": "This line invoices on the client billing schedule ({{cycle}}), so its rate is charged once per {{cycle}} period and the {{frequency}} frequency would be ignored. Either price the line per {{cycle}} period, or switch it to the contract's own schedule to bill {{frequency}}.",
-      "quoteCadenceFrequencyUnsupported": "{{item}}: The {{frequency}} frequency cannot be billed here: the client's billing schedule is {{cycle}}, and the contract's own schedule supports monthly, quarterly, semi-annually and annual billing frequencies only. Price the line per {{cycle}} period, or change the client's billing schedule.",
-      "clientCadenceFrequencyUnsupported": "The {{frequency}} frequency cannot be billed here: the client's billing schedule is {{cycle}}, and the contract's own schedule supports monthly, quarterly, semi-annually and annual billing frequencies only. Price the line per {{cycle}} period, or change the client's billing schedule.",
+      "bundledServiceRateNotAllowed": "\"{{service}}\" is part of a fixed-fee bundle, so it cannot have its own custom rate. The price of a bundle is set on the contract line. On an existing line, enter it in the service's Unit rate field.",
+      "clientCadenceFrequencyNotAllowed": "This line's billing cycle is {{cycle}}, so its rate is charged once per {{cycle}} period and the {{frequency}} frequency would be ignored. Either price the line per {{cycle}} period, or switch it to the contract's own schedule to bill {{frequency}}.",
+      "quoteCadenceFrequencyUnsupported": "{{item}}: The {{frequency}} frequency cannot be billed here: this line's billing cycle is {{cycle}}, and the contract's own schedule supports monthly, quarterly, semi-annually and annual billing frequencies only. Price the line per {{cycle}} period, or change that billing cycle.",
+      "clientCadenceFrequencyUnsupported": "The {{frequency}} frequency cannot be billed here: this line's billing cycle is {{cycle}}, and the contract's own schedule supports monthly, quarterly, semi-annually and annual billing frequencies only. Price the line per {{cycle}} period, or change that billing cycle.",
       "versionConflict": "This contract line was changed by someone else since you started editing. Reload it and re-apply your edit."
     },
     "templateLine": {
@@ -847,7 +843,12 @@
       "notAllowed": "One of the service values is not allowed. Please review the form and try again.",
       "addedOnce": "A service can only be added once in a contract line edit.",
       "removedOnce": "A service can only be removed once in a contract line edit.",
-      "addedAndRemoved": "The same service cannot be added and removed in one contract line edit."
+      "addedAndRemoved": "The same service cannot be added and removed in one contract line edit.",
+      "unitQuantityInvalid": "Quantity for \"{{service}}\" must be zero or greater.",
+      "unitQuantityNotWhole": "Recurring quantity for \"{{service}}\" must be a whole number.",
+      "unitRateInvalid": "Enter a valid unit rate for \"{{service}}\".",
+      "pricingBasisInvalid": "Choose bundle or recurring unit pricing.",
+      "unitRateZero": "Enter a price above zero for \"{{service}}\", or leave it blank to use the catalog price."
     },
     "configuration": {
       "unavailable": "The selected service configuration is no longer available. Please refresh and try again.",

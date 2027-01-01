@@ -40,6 +40,23 @@ export const STRIPE_CHECKOUT_CREATING = 'checkout_creating';
 export const STRIPE_CHECKOUT_CREATION_STATES = [STRIPE_CHECKOUT_CREATING, 'creating'];
 export const DIRECT_CHECKOUT_CREATING_STATUSES = STRIPE_CHECKOUT_CREATION_STATES;
 
+/** A submitted bank debit takes days to settle, so callers can explain the wait instead of asking for a retry. */
+export async function hasProcessingBankDebit(conn: Knex, tenant: string, invoiceId: string): Promise<boolean> {
+  if (!(await eeTableExists(conn, 'invoice_autopay_attempts'))) return false;
+  return Boolean(await tenantDb(conn, tenant).table('invoice_autopay_attempts')
+    .where({ invoice_id: invoiceId, status: 'processing', is_ach: true }).first('attempt_id'));
+}
+
+/** A reservation Stripe never received does not count: it waits for the credit hold itself. */
+export async function hasSubmittedBankDebit(conn: Knex, tenant: string, invoiceId: string): Promise<boolean> {
+  if (!(await eeTableExists(conn, 'invoice_autopay_attempts'))) return false;
+  return Boolean(await tenantDb(conn, tenant).table('invoice_autopay_attempts')
+    .where({ invoice_id: invoiceId, status: 'processing' })
+    // Read through jsonb: a schema without the bank-debit columns has no debits.
+    .whereRaw("to_jsonb(invoice_autopay_attempts)->>'stripe_submission_started_at' IS NOT NULL")
+    .first('attempt_id'));
+}
+
 /**
  * The one definition of a durable Checkout claim. A link still owns collection
  * while it might collect or its confirmed payment has yet to post. Replaced rows

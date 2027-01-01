@@ -14,7 +14,6 @@
       "selectAllExplanation": "Select parent groups or individual rows to control invoice generation.",
       "filterPlaceholder": "Filter by client",
       "dateRange": "Invoice window",
-      "search": "Apply",
       "groupedPreviewUnavailable": "Preview supports grouped selections; direct \"Generate from preview\" remains single-selection only.",
       "selectionHintCombined": "1 invoice if parent selected",
       "selectionHintSeparate": "Select items individually",
@@ -322,12 +321,10 @@
       "notYetDue": "Not yet due"
     },
     "filters": {
-      "title": "Filters",
       "windowOpen": "Window open",
       "charge": "Charge",
       "currency": "Currency",
-      "any": "any",
-      "clear": "Clear",
+      "any": "Any",
       "countSummary": "{{groups}} group(s) · {{obligations}} line item(s)"
     },
     "lateTime": {
@@ -682,7 +679,6 @@
     }
   },
   "recurringServicePeriods": {
-    "title": "Recurring service periods",
     "description": "Review recurring invoice coverage windows for a client contract line, troubleshoot why work is or is not due, and inspect billed history linked to invoice detail rows.",
     "fields": {
       "scheduleSelect": "Choose a schedule",
@@ -828,12 +824,9 @@
     }
   },
   "billingCycles": {
-    "title": "Billing cycles",
-    "tooltip": "Configure client billing schedules and preview the invoice windows they create for client-cadence recurring services.",
-    "description": "Client billing schedules define invoice windows for recurring lines that invoice on the client billing schedule. Contract-anniversary lines can follow their own cadence and are not previewed here.",
+    "description": "Client billing schedules define invoice windows for recurring lines that invoice on the client billing schedule. A billing profile can set its own cycle; this list shows the one the client's default profile bills on. Contract-anniversary lines can follow their own cadence and are not previewed here.",
     "searchPlaceholder": "Search clients...",
     "dateRange": "Billing cycle date range",
-    "search": "Search",
     "loading": "Loading billing cycles",
     "errors": {
       "loadFailed": "Failed to fetch data. Please try again later."
@@ -1150,7 +1143,6 @@
     }
   },
   "templates": {
-    "title": "Invoice layouts",
     "columns": {
       "templateName": "Template name",
       "type": "Type",
@@ -1168,7 +1160,7 @@
       "setDefault": "Set as default",
       "delete": "Delete",
       "openMenu": "Open menu",
-      "create": "Create new layout"
+      "create": "New layout"
     },
     "loading": "Loading invoice layouts",
     "values": {
@@ -1444,7 +1436,6 @@
       "descriptionOptional": "Description (optional)"
     },
     "placeholders": {
-      "amount": "Enter amount",
       "prepaymentDescription": "Prepayment for future services"
     },
     "errors": {
@@ -1474,7 +1465,6 @@
     }
   },
   "hub": {
-    "title": "Invoicing",
     "tabs": {
       "generate": "Generate",
       "drafts": "Drafts",
@@ -1971,7 +1961,7 @@
         "defaultLabel": "Attachment",
         "title": "Title",
         "items": "Items",
-        "add": "Add",
+        "add": "Add attachment",
         "empty": "No attachments defined."
       },
       "media": {
@@ -3428,10 +3418,10 @@
       "pipeline": {
         "title": "Transform pipeline",
         "description": "Operations run top to bottom.",
-        "addFilter": "+ Filter",
-        "addSort": "+ Sort",
-        "addGroup": "+ Group",
-        "addAggregate": "+ Aggregate",
+        "addFilter": "Add filter",
+        "addSort": "Add sort",
+        "addGroup": "Add group",
+        "addAggregate": "Add aggregate",
         "empty": "Add operations to build the transform pipeline.",
         "moveUp": "Move {{operation}} up",
         "moveDown": "Move {{operation}} down",
@@ -3450,13 +3440,13 @@
         "sortKey": "Sort key {{index}}",
         "remove": "Remove",
         "direction": "Direction",
-        "addSortKey": "+ Sort key",
+        "addSortKey": "Add sort key",
         "groupField": "Group field",
         "groupLabel": "Label (optional)",
         "aggregation": "Aggregation {{index}}",
         "outputId": "Output ID",
         "operation": "Operation",
-        "addAggregation": "+ Aggregation"
+        "addAggregation": "Add aggregation"
       },
       "output": {
         "title": "Output preview",
@@ -3566,7 +3556,7 @@
       },
       "columns": {
         "title": "Table columns",
-        "add": "+ Column",
+        "add": "Add column",
         "quickAdd": "Quick add:",
         "newColumnHeader": "New Column",
         "empty": "No columns defined. Add at least one column.",
@@ -3580,13 +3570,13 @@
         "type": "Type",
         "width": "Width",
         "stackedLines": "Stacked lines",
-        "addLine": "+ Line",
+        "addLine": "Add line",
         "clearLines": "Single line",
         "stackedLinesHint": "Each non-empty line renders on its own row. When all lines are empty the column’s binding key above is shown.",
         "removeLine": "Remove line {{index}}",
         "valueLabels": "Value wording",
-        "addKnownValues": "+ Known values",
-        "addValueLabel": "+ Value",
+        "addKnownValues": "Add known values",
+        "addValueLabel": "Add value",
         "valueLabelsHint": "Choose the words printed for a value, such as true → Included. An empty label prints nothing.",
         "valueLabelKey": "Value",
         "valueLabelKeyPlaceholder": "true",
@@ -3690,7 +3680,6 @@
   "documentTemplates": {
     "defaultTypeLabel": "Document",
     "title": "{{type}} layouts",
-    "description": "Design the layouts used to render {{type}} PDFs and previews.",
     "availableLayouts": "Available layouts",
     "actions": {
       "newLayout": "New layout",

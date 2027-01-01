@@ -111,6 +111,7 @@ vi.mock('../../../../ee/server/src/lib/payments/StripePaymentProvider', async (i
     ...actual,
     createStripePaymentProvider: () => ({
       parseWebhookEvent: StripePaymentProvider.prototype.parseWebhookEvent,
+      mapPaymentIntentStatus: (StripePaymentProvider.prototype as any).mapPaymentIntentStatus,
       providerType: 'stripe',
       getPaymentLinkStatus: stripe.lookup,
       getVerifiedUnusedCheckout: stripe.verifiedUnused,
@@ -877,11 +878,11 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
         const linkId = randomUUID();
         const link = () => db('invoice_payment_links').where({ tenant, link_id: linkId }).first();
         const delegation = () => db('algapay_invoice_delegations').where({ tenant, invoice_id: invoiceId });
-        const directHistory = scenario.includes('unrelated direct charge');
-        if (activeDeliveryHold || afterDirectHandoff || directHistory) {
-          const autopayMigration = await import('../../../../ee/server/migrations/20260926091000_create_autopay_tables.cjs');
-          await autopayMigration.up(db);
-        }
+        // Enterprise payments expects the auto-pay tables and their bank-debit columns, as on any migrated database.
+        const autopayMigration = await import('../../../../ee/server/migrations/20260926091000_create_autopay_tables.cjs');
+        await autopayMigration.up(db);
+        await (await import('../../../../ee/server/migrations/20261228031312_stripe_ach_autopay.cjs')).up(db);
+        await (await import('../../../../ee/server/migrations/20261228035400_recover_stripe_ach_work.cjs')).up(db);
         const seedDirectCard = async (client: string, customer: string) => {
           const [profile] = await db('client_billing_profiles').where({ tenant, client_id: client, is_default: true });
           const profileId = profile?.billing_profile_id ?? randomUUID();
@@ -2236,6 +2237,82 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
       expect(html).not.toContain('$500.00');
       expect(text).not.toContain('$500.00');
     }
+  });
+
+  it('T022 holds the invoice email and the payment request while automatic credit fails, then sends each once for $450', async () => {
+    const tenant = await createTenant(db, 'T022 Failed Credit Hold');
+    const userId = await seedTenantUser(tenant);
+    testRuntime.tenant = tenant;
+    testRuntime.userId = userId;
+    await seedLocalSmtpSender(tenant);
+    const { connectionId, remoteConnectionId } = await connectTenant(tenant, { card: true });
+    const { invoiceId, clientId, invoiceNumber } = await seedDraftInvoice(tenant, {
+      billingEmail: 'failed-credit@example.test',
+      totalAmount: 50_000,
+    });
+    await seedCreditEligibleCharge(tenant, invoiceId, 50_000);
+    await seedCredit(tenant, clientId, 5_000);
+    await db.transaction((trx) => finalizeInvoiceWithKnex(invoiceId, trx, tenant, null));
+
+    const command = () => db('algapay_command_outbox').where({ tenant }).whereRaw("payload->>'invoice_id' = ?", [invoiceId]).first();
+    const allocations = () => db('credit_allocations').where({ tenant, invoice_id: invoiceId });
+    const requests = async () => (
+      await stateView<Array<PaymentRequest & { connection_id: string }>>('payment-requests')
+    ).filter((request) => request.connection_id === remoteConnectionId);
+    const emails = () => testRuntime.sentEmails.filter((email) => email.entityId === invoiceId);
+    const sync = async () => {
+      host.clock.advance(60_001);
+      await makeEngine().runTenantSync(tenant);
+    };
+
+    const job = buildJobData(tenant, userId, [invoiceId], { deliveryMode: 'local' });
+    await db('jobs').insert({
+      tenant, job_id: job.jobServiceId, user_id: userId, type: 'invoice_email', status: 'processing',
+    });
+    testRuntime.useRealJobService = true;
+    const send = () => InvoiceEmailHandler.handle('pg-t022-failed-credit', job);
+
+    await db.raw(`
+      CREATE FUNCTION fail_t022_credit_write() RETURNS trigger LANGUAGE plpgsql AS $$
+      BEGIN RAISE EXCEPTION 'T022 credit write failed'; END; $$;
+      CREATE TRIGGER fail_t022_credit_write BEFORE UPDATE ON credit_tracking
+      FOR EACH ROW WHEN (NEW.remaining_amount < OLD.remaining_amount) EXECUTE FUNCTION fail_t022_credit_write();
+    `);
+    try {
+      for (let attempt = 0; attempt < 2; attempt += 1) {
+        await sync();
+        expect(await requests()).toEqual([]);
+        expect(await command()).toMatchObject({
+          status: 'held_for_credit', last_error_code: 'automatic_credit_resolution_failed',
+        });
+        expect(await allocations()).toEqual([]);
+        await expect(send()).rejects.toThrow(`Delivery for Invoice #${invoiceNumber} is delayed.`);
+        await sync();
+        expect(emails()).toEqual([]);
+        expect(await requests()).toEqual([]);
+      }
+    } finally {
+      await db.raw('DROP TRIGGER fail_t022_credit_write ON credit_tracking');
+      await db.raw('DROP FUNCTION fail_t022_credit_write()');
+    }
+
+    const expectSentOnce = async () => {
+      expect((await allocations()).map((row) => Number(row.amount))).toEqual([5_000]);
+      expect((await requests()).map((request) => request.amount_remaining)).toEqual([45_000]);
+      expect(emails()).toHaveLength(1);
+      const { html, text } = emails()[0].templateProcessor ?? emails()[0];
+      for (const body of [html, text]) {
+        expect(body).toContain('$450.00');
+        expect(body).not.toContain('$500.00');
+      }
+    };
+    await sync();
+    await send();
+    await expectSentOnce();
+
+    await sync();
+    await send();
+    await expectSentOnce();
   });
 
   it('T003 local sender preferred + localized single/batch sends + local feedback reporting (delivered/bounced/delayed) + queued delay gating', async () => {

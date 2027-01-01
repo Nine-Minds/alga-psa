@@ -924,6 +924,8 @@ export async function guardAlgaPayDelegatedInvoiceMutationInTx(
           .orWhereRaw("to_jsonb(invoice_autopay_attempts)->'submission_pending' IS DISTINCT FROM 'null'::jsonb")
           .orWhereRaw("to_jsonb(invoice_autopay_attempts)->'submission_reservation' IS DISTINCT FROM 'null'::jsonb")
           .orWhereNot({ provider_type: 'stripe' }).orWhere({ failure_code: 'stripe_observation_unrecorded' })
+          // A submitted bank debit marks its own column and leaves the card markers empty.
+          .orWhereRaw("to_jsonb(invoice_autopay_attempts)->>'stripe_submission_started_at' IS NOT NULL")
           .modify((evidence) => {
             if (!tables.has_payment_events) return;
             evidence.orWhereExists(tenantDb(trx, tenant).table('payment_webhook_events')

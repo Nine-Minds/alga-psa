@@ -14,7 +14,6 @@
       "selectAllExplanation": "Selecteer bovenliggende groepen of individuele rijen om het genereren van facturen te beheren.",
       "filterPlaceholder": "Filter gereed-voor-factuurrijen",
       "dateRange": "Factuurvenster",
-      "search": "Zoeken",
       "groupedPreviewUnavailable": "Preview ondersteunt gegroepeerde selecties; direct \"Genereren uit voorbeeld\" blijft slechts een enkele selectie.",
       "selectionHintCombined": "1 factuur als ouder is geselecteerd",
       "selectionHintSeparate": "Selecteer artikelen afzonderlijk",
@@ -322,12 +321,10 @@
       "notYetDue": "Nog niet verschuldigd"
     },
     "filters": {
-      "title": "Filters",
       "windowOpen": "Venster open",
       "charge": "Type",
       "currency": "Valuta",
-      "any": "alle",
-      "clear": "Wissen",
+      "any": "Alle",
       "countSummary": "{{groups}} groep(en) · {{obligations}} post(en)"
     },
     "lateTime": {
@@ -401,7 +398,7 @@
       "all": "Regels"
     },
     "actions": {
-      "addCharge": "Voeg kosten toe",
+      "addCharge": "Kosten toevoegen",
       "addDiscount": "Korting toevoegen",
       "generate": "Factuur genereren",
       "processing": "Verwerken...",
@@ -682,7 +679,6 @@
     }
   },
   "recurringServicePeriods": {
-    "title": "Terugkerende serviceperioden",
     "description": "Bekijk de periodieke factuurdekkingsperioden voor een klantcontractregel, los op waarom werk wel of niet moet worden gedaan, en inspecteer de factuurgeschiedenis die is gekoppeld aan factuurdetailrijen.",
     "fields": {
       "scheduleSelect": "Kies een schema",
@@ -828,12 +824,9 @@
     }
   },
   "billingCycles": {
-    "title": "Factureringscycli",
-    "tooltip": "Configureer factureringsschema's voor klanten en bekijk een voorbeeld van de factuurvensters die ze creëren voor terugkerende services op basis van klantfrequentie.",
-    "description": "Factureringsschema's voor klanten definiëren factuurvensters voor terugkerende regels die factureren volgens het factureringsschema van de klant. Contractverjaardagslijnen kunnen hun eigen cadans volgen en worden hier niet weergegeven.",
+    "description": "Factureringsschema's voor klanten definiëren factuurvensters voor terugkerende regels die factureren volgens het factureringsschema van de klant. Een facturatieprofiel kan een eigen cyclus hebben; deze lijst toont de cyclus waarop het standaardprofiel van de klant wordt gefactureerd. Contractverjaardagslijnen kunnen hun eigen cadans volgen en worden hier niet weergegeven.",
     "searchPlaceholder": "Klanten zoeken...",
     "dateRange": "Datumbereik van de factureringscyclus",
-    "search": "Zoeken",
     "loading": "Factureringscycli laden",
     "errors": {
       "loadFailed": "Kan gegevens niet ophalen. Probeer het later opnieuw."
@@ -1150,7 +1143,6 @@
     }
   },
   "templates": {
-    "title": "Factuurlay-outs",
     "columns": {
       "templateName": "Sjabloonnaam",
       "type": "Type",
@@ -1168,7 +1160,7 @@
       "setDefault": "Instellen als standaard",
       "delete": "Verwijderen",
       "openMenu": "Menu openen",
-      "create": "Maak een nieuwe lay-out"
+      "create": "Nieuwe lay-out"
     },
     "loading": "Factuurlay-outs laden",
     "values": {
@@ -1444,7 +1436,6 @@
       "descriptionOptional": "Beschrijving (optional)"
     },
     "placeholders": {
-      "amount": "Voer bedrag in",
       "prepaymentDescription": "Vooruitbetaling voor toekomstige diensten"
     },
     "errors": {
@@ -1474,7 +1465,6 @@
     }
   },
   "hub": {
-    "title": "Facturatie",
     "tabs": {
       "generate": "Genereer",
       "drafts": "Concepten",
@@ -1971,7 +1961,7 @@
         "defaultLabel": "Bijlage",
         "title": "Titel",
         "items": "Items",
-        "add": "Toevoegen",
+        "add": "Bijlage toevoegen",
         "empty": "Geen bijlagen gedefinieerd."
       },
       "media": {
@@ -3428,10 +3418,10 @@
       "pipeline": {
         "title": "Transformatieketen",
         "description": "Bewerkingen worden van boven naar beneden uitgevoerd.",
-        "addFilter": "+ Filter toevoegen",
-        "addSort": "+ Sortering",
-        "addGroup": "+ Groep",
-        "addAggregate": "+ Aggregatie",
+        "addFilter": "Filter toevoegen",
+        "addSort": "Sortering toevoegen",
+        "addGroup": "Groep toevoegen",
+        "addAggregate": "Aggregatie toevoegen",
         "empty": "Voeg bewerkingen toe om de transformatieketen op te bouwen.",
         "moveUp": "{{operation}} omhoog verplaatsen",
         "moveDown": "{{operation}} omlaag verplaatsen",
@@ -3450,13 +3440,13 @@
         "sortKey": "Sorteersleutel {{index}}",
         "remove": "Verwijderen",
         "direction": "Richting",
-        "addSortKey": "+ Sorteersleutel",
+        "addSortKey": "Sorteersleutel toevoegen",
         "groupField": "Groeperingsveld",
         "groupLabel": "Label (optioneel)",
         "aggregation": "Aggregatie {{index}}",
         "outputId": "Uitvoer-ID",
         "operation": "Bewerking",
-        "addAggregation": "+ Aggregatie toevoegen"
+        "addAggregation": "Aggregatie toevoegen"
       },
       "output": {
         "title": "Uitvoervoorbeeld",
@@ -3566,7 +3556,7 @@
       },
       "columns": {
         "title": "Tabelkolommen",
-        "add": "+ Kolom",
+        "add": "Kolom toevoegen",
         "quickAdd": "Snel toevoegen:",
         "newColumnHeader": "Nieuwe kolom",
         "empty": "Er zijn geen kolommen gedefinieerd. Voeg ten minste één kolom toe.",
@@ -3580,13 +3570,13 @@
         "type": "Type",
         "width": "Breedte",
         "stackedLines": "Gestapelde regels",
-        "addLine": "+ Regel",
+        "addLine": "Regel toevoegen",
         "clearLines": "Enkele regel",
         "stackedLinesHint": "Elke niet-lege regel wordt op een eigen rij weergegeven. Wanneer alle regels leeg zijn, wordt de hierboven vermelde bindingssleutel van de kolom weergegeven.",
         "removeLine": "Regel {{index}} verwijderen",
         "valueLabels": "Tekst voor waarden",
-        "addKnownValues": "+ Bekende waarden",
-        "addValueLabel": "+ Waarde",
+        "addKnownValues": "Bekende waarden toevoegen",
+        "addValueLabel": "Waarde toevoegen",
         "valueLabelsHint": "Kies de woorden die voor een waarde worden afgedrukt, bijvoorbeeld true → Inbegrepen. Een leeg label drukt niets af.",
         "valueLabelKey": "Waarde",
         "valueLabelKeyPlaceholder": "true",
@@ -3690,7 +3680,6 @@
   "documentTemplates": {
     "defaultTypeLabel": "Document",
     "title": "Indelingen voor {{type}}",
-    "description": "Ontwerp de indelingen waarmee pdf’s en voorbeelden voor {{type}} worden weergegeven.",
     "availableLayouts": "Beschikbare indelingen",
     "actions": {
       "newLayout": "Nieuwe indeling",

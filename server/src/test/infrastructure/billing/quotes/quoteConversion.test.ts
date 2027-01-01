@@ -26,9 +26,9 @@ vi.mock('@alga-psa/db', async (importOriginal) => {
 import { SharedNumberingService } from '@shared/services/numberingService';
 import { TestContext } from '../../../../../test-utils/testContext';
 import { createTestService, setupClientTaxConfiguration } from '../../../../../test-utils/billingTestHelpers';
-import { recalculateQuoteFinancials } from '../../../../../../packages/billing/src/services/quoteCalculationService';
+import { recalculateQuoteFinancials, resolveQuoteDraftTax } from '../../../../../../packages/billing/src/services/quoteCalculationService';
 import { mapLoadedQuoteToViewModel } from '../../../../../../packages/billing/src/lib/adapters/quoteAdapters';
-import { calculateDraftQuoteTotals, type DraftQuoteItem } from '../../../../../../packages/billing/src/components/billing-dashboard/quotes/quoteLineItemDraft';
+import { toDraftTaxItem, type DraftQuoteItem } from '../../../../../../packages/billing/src/components/billing-dashboard/quotes/quoteLineItemDraft';
 import Quote from '../../../../../../packages/billing/src/models/quote';
 import QuoteItem from '../../../../../../packages/billing/src/models/quoteItem';
 import {
@@ -306,6 +306,68 @@ describe('Quote conversion infrastructure', () => {
       expect(dateOnly(header.due_date)).toBe('2026-03-29');
       expect(header.payment_method).toBe('credit_card');
       expect(header.billing_profile_id).toBe(defaultProfileId);
+    });
+
+    it('(d) dates accepted_at quotes in the tenant local timezone and computes payment-term due_date from that date', async () => {
+      const existingSettings = (await context.db('tenant_settings')
+        .where({ tenant: context.tenantId })
+        .first('settings'))?.settings ?? {};
+      const mergedSettings = {
+        ...(typeof existingSettings === 'string' ? JSON.parse(existingSettings) : existingSettings),
+        timezone: 'Australia/Sydney',
+      };
+      await context.db('tenant_settings')
+        .insert({ tenant: context.tenantId, settings: mergedSettings })
+        .onConflict('tenant')
+        .merge({ settings: mergedSettings });
+
+      await setTerms('clients', { client_id: context.clientId }, {
+        payment_terms: 'net_30',
+      });
+      const { quote } = await createAcceptedQuote(oneTimeItem);
+      await context.db('quotes')
+        .where({ tenant: context.tenantId, quote_id: quote.quote_id })
+        .update({ accepted_at: '2026-10-18T22:00:00.000Z' });
+
+      const result = await context.db.transaction((trx) =>
+        convertQuoteToDraftInvoice(trx, context.tenantId, quote.quote_id, context.userId)
+      );
+
+      const header = await loadHeader(result.invoice.invoice_id);
+      expect(dbDateObjectToDateOnly(header.invoice_date)).toBe('2026-10-19');
+      expect(dbDateObjectToDateOnly(header.due_date)).toBe('2026-11-18');
+    });
+
+    it('(e) preserves quote_date as a calendar date without timezone shifting when accepted_at is absent', async () => {
+      const existingSettings = (await context.db('tenant_settings')
+        .where({ tenant: context.tenantId })
+        .first('settings'))?.settings ?? {};
+      const mergedSettings = {
+        ...(typeof existingSettings === 'string' ? JSON.parse(existingSettings) : existingSettings),
+        timezone: 'Pacific/Honolulu',
+      };
+      await context.db('tenant_settings')
+        .insert({ tenant: context.tenantId, settings: mergedSettings })
+        .onConflict('tenant')
+        .merge({ settings: mergedSettings });
+
+      await setTerms('clients', { client_id: context.clientId }, {
+        payment_terms: 'net_30',
+      });
+      const { quote } = await createAcceptedQuote(oneTimeItem, {
+        quote_date: '2026-10-18T00:00:00.000Z',
+      });
+      await context.db('quotes')
+        .where({ tenant: context.tenantId, quote_id: quote.quote_id })
+        .update({ accepted_at: null });
+
+      const result = await context.db.transaction((trx) =>
+        convertQuoteToDraftInvoice(trx, context.tenantId, quote.quote_id, context.userId)
+      );
+
+      const header = await loadHeader(result.invoice.invoice_id);
+      expect(dbDateObjectToDateOnly(header.invoice_date)).toBe('2026-10-18');
+      expect(dbDateObjectToDateOnly(header.due_date)).toBe('2026-11-17');
     });
   });
 
@@ -1574,10 +1636,17 @@ describe('Quote conversion infrastructure', () => {
       expect(viewModel.tax).toBe(Number(stored.tax));
       expect(viewModel.optional_total).toBe(expectedOptional);
 
-      // 3. Editor draft built from the persisted rows.
-      const draft = calculateDraftQuoteTotals((loaded.quote_items ?? []).map(toDraft));
-      expect(draft.total_amount).toBe(expectedTotal);
-      expect(draft.optional_total).toBe(expectedOptional);
+      // 3. Editor figures: the engine's answer for the draft built from the
+      //    persisted rows (the same server action the editor calls).
+      const draft = await resolveQuoteDraftTax(context.db, context.tenantId, {
+        client_id: loaded.client_id,
+        quote_id: loaded.quote_id,
+        quote_date: loaded.quote_date as string,
+        currency_code: loaded.currency_code,
+        items: (loaded.quote_items ?? []).map((item) => toDraftTaxItem(toDraft(item))),
+      });
+      expect(draft.totals.total_amount).toBe(expectedTotal);
+      expect(draft.totals.optional_total).toBe(expectedOptional);
 
       // 4. Conversion converts exactly the included rows: recurring lines to
       //    the contract at their quoted rates, one-time rows to the invoice.

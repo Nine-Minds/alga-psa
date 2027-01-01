@@ -1,7 +1,6 @@
 {
   "page": {
     "title": "Kunskapsbas",
-    "subtitle": "Skapa och hantera artiklar i kunskapsbasen",
     "actions": {
       "import": "Importera",
       "newArticle": "Ny artikel"
@@ -49,11 +48,9 @@
     }
   },
   "list": {
-    "title": "Artiklar i kunskapsbasen",
     "countSummary": "Artiklar: {{count}}",
     "itemLabel": "artiklar",
     "empty": "Inga artiklar hittades",
-    "createFirst": "Skapa din första artikel",
     "table": {
       "title": "Titel",
       "type": "Typ",

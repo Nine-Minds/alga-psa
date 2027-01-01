@@ -2236,6 +2236,7 @@
       "Alt",
       "America",
       "Android",
+      "App",
       "App Store (iOS)",
       "Asia",
       "Asset",
@@ -2422,7 +2423,8 @@
       "tenant:",
       "Polling",
       "Database",
-      "Afrikaans"
+      "Afrikaans",
+      "Kit: {{kit}}"
     ],
     "caseInsensitive": [
       "account",
