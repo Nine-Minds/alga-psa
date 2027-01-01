@@ -188,14 +188,14 @@ export const AlgaPayInvoiceTimelinePanel: React.FC<AlgaPayInvoiceTimelinePanelPr
     <div
       id="algapay-invoice-timeline-panel"
       data-testid="algapay-invoice-timeline-panel"
-      className="mb-4 space-y-3 rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-3"
+      className="mb-block space-y-field rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-card"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-toolbar">
         <button
           id="algapay-invoice-timeline-toggle"
           type="button"
           onClick={() => setExpanded((prev) => !prev)}
-          className="inline-flex items-center gap-1.5 text-sm font-semibold text-[rgb(var(--color-text-900))]"
+          className="inline-flex items-center gap-label text-sm font-semibold text-[rgb(var(--color-text-900))]"
         >
           {expanded ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
           <span>
@@ -208,7 +208,7 @@ export const AlgaPayInvoiceTimelinePanel: React.FC<AlgaPayInvoiceTimelinePanelPr
           </Badge>
         </button>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-toolbar">
           {view.totalFeesMinor > 0 ? (
             <span
               id="algapay-invoice-fees-total"
@@ -246,7 +246,7 @@ export const AlgaPayInvoiceTimelinePanel: React.FC<AlgaPayInvoiceTimelinePanelPr
       ) : null}
 
       {view.alerts.length > 0 ? (
-        <div id="algapay-invoice-timeline-alerts" className="space-y-2">
+        <div id="algapay-invoice-timeline-alerts" className="space-y-head">
           {view.alerts.map((alert) => (
             <Alert
               key={alert.id}
@@ -267,11 +267,11 @@ export const AlgaPayInvoiceTimelinePanel: React.FC<AlgaPayInvoiceTimelinePanelPr
       ) : null}
 
       {expanded ? (
-        <div className="space-y-3">
+        <div className="space-y-field">
           {view.payouts.length > 0 ? (
             <div
               id="algapay-invoice-payouts-strip"
-              className="flex flex-wrap items-center gap-2 rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] px-3 py-2 text-xs"
+              className="flex flex-wrap items-center gap-toolbar rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] px-3 py-2 text-xs"
             >
               <span className="font-medium text-[rgb(var(--color-text-700))]">
                 {t('invoicePreview.algapay.payoutsLabel', { defaultValue: 'Linked payouts:' })}
@@ -296,15 +296,15 @@ export const AlgaPayInvoiceTimelinePanel: React.FC<AlgaPayInvoiceTimelinePanelPr
 
           <ol
             id="algapay-invoice-timeline-list"
-            className="space-y-2 border-l-2 border-[rgb(var(--color-border-200))] pl-3"
+            className="space-y-head border-l-2 border-[rgb(var(--color-border-200))] pl-3"
           >
             {view.timeline.map((evt) => (
               <li
                 key={evt.eventKey}
                 className="rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] p-2.5 text-xs"
               >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex flex-wrap items-center gap-1.5">
+                <div className="flex flex-wrap items-center justify-between gap-toolbar">
+                  <div className="flex flex-wrap items-center gap-label">
                     <Badge variant={eventBadgeVariant(evt.kind, evt.status)} size="sm">
                       {eventStatusLabel(evt.kind, evt.status)}
                     </Badge>
@@ -317,7 +317,7 @@ export const AlgaPayInvoiceTimelinePanel: React.FC<AlgaPayInvoiceTimelinePanelPr
                       </span>
                     ) : null}
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-toolbar">
                     {evt.amountMinor !== null && evt.currencyCode ? (
                       <span className="font-semibold text-[rgb(var(--color-text-900))]">
                         {formatMinorAmount(evt.amountMinor, evt.currencyCode, locale)}
@@ -329,15 +329,15 @@ export const AlgaPayInvoiceTimelinePanel: React.FC<AlgaPayInvoiceTimelinePanelPr
                   </div>
                 </div>
                 {evt.detail ? (
-                  <p className="mt-1 text-[rgb(var(--color-text-600))]">{evt.detail}</p>
+                  <p className="mt-help text-[rgb(var(--color-text-600))]">{evt.detail}</p>
                 ) : null}
                 {evt.actorName ? (
-                  <p className="mt-0.5 text-[11px] text-[rgb(var(--color-text-500))]">
+                  <p className="mt-title text-[11px] text-[rgb(var(--color-text-500))]">
                     {t('invoicePreview.algapay.byActor', { defaultValue: 'By:' })} {evt.actorName}
                   </p>
                 ) : null}
                 {evt.evidenceDueBy ? (
-                  <p className="mt-0.5 text-[11px] text-[rgb(var(--badge-error-text))]">
+                  <p className="mt-title text-[11px] text-[rgb(var(--badge-error-text))]">
                     {t('invoicePreview.algapay.evidenceDueBy', { defaultValue: 'Evidence due:' })}{' '}
                     {formatAlgaPayTimestamp(evt.evidenceDueBy, locale) ?? evt.evidenceDueBy}
                   </p>

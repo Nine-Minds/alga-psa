@@ -83,7 +83,7 @@ export function isCippTokenError(error: unknown): error is CippTokenError {
 
 export type CippFetch = (
   input: string,
-  init: { method: 'POST'; headers: Record<string, string>; body: string }
+  init: { method: 'POST'; headers: Record<string, string>; body: string; signal: AbortSignal }
 ) => Promise<{
   ok: boolean;
   status: number;
@@ -101,6 +101,7 @@ export interface CippTokenServiceOptions {
 }
 
 export const CIPP_TOKEN_EXPIRY_SKEW_MS = 60_000;
+const TOKEN_REQUEST_TIMEOUT_MS = 20_000;
 const DEFAULT_AUTHORITY = 'https://login.microsoftonline.com';
 const FALLBACK_EXPIRES_IN_SECONDS = 300;
 
@@ -125,11 +126,7 @@ export function cippTokenCacheKey(
   return `${tenant}|${credentials.directoryId}|${fingerprint}`;
 }
 
-const AADSTS_PATTERN = /AADSTS(\d{3,})/i;
-
-function describe(code: string | null, oauthError: string | null): string {
-  return code ?? (oauthError ? `OAuth error ${oauthError}` : 'no error code');
-}
+const AADSTS_PATTERN = /\bAADSTS(\d{3,8})\b/i;
 
 /** Turn Microsoft's token-endpoint failure into an operator-actionable error. */
 export function classifyCippTokenFailure(input: {
@@ -138,8 +135,8 @@ export function classifyCippTokenFailure(input: {
 }): CippTokenError {
   const body = (input.body && typeof input.body === 'object' ? input.body : {}) as Record<string, unknown>;
   const description = typeof body.error_description === 'string' ? body.error_description : '';
-  const oauthError = typeof body.error === 'string' ? body.error : null;
-  const codes = Array.isArray(body.error_codes) ? body.error_codes.map(String) : [];
+  const oauthError = body.error;
+  const codes = Array.isArray(body.error_codes) ? body.error_codes.map(String).filter((code) => /^\d{3,8}$/.test(code)) : [];
   const fromDescription = description.match(AADSTS_PATTERN)?.[1];
   const numeric = fromDescription ?? codes[0] ?? null;
   const aadsts = numeric ? `AADSTS${numeric}` : null;
@@ -203,7 +200,7 @@ export function classifyCippTokenFailure(input: {
   return new CippTokenError(
     'token-mint-failed',
     'other',
-    `Microsoft refused to issue a CIPP API token (${describe(aadsts, oauthError)}${input.httpStatus ? `, HTTP ${input.httpStatus}` : ''}). Check the client ID, client secret and tenant ID against CIPP > Integrations > CIPP-API.`,
+    `Microsoft refused to issue a CIPP API token (${aadsts ?? 'no error code'}${input.httpStatus ? `, HTTP ${input.httpStatus}` : ''}). Check the client ID, client secret and tenant ID against CIPP > Integrations > CIPP-API.`,
     aadsts
   );
 }
@@ -248,6 +245,7 @@ export class CippTokenService {
       scope: `api://${credentials.clientId}/.default`,
     }).toString();
 
+    const signal = AbortSignal.timeout(TOKEN_REQUEST_TIMEOUT_MS);
     let response: Awaited<ReturnType<CippFetch>>;
     let text: string;
     try {
@@ -255,13 +253,16 @@ export class CippTokenService {
         method: 'POST',
         headers: { 'content-type': 'application/x-www-form-urlencoded' },
         body,
+        signal,
       });
       text = await response.text();
     } catch {
       throw new CippTokenError(
         'token-mint-failed',
         'network',
-        'Could not reach Microsoft sign-in to request a CIPP API token. Check outbound connectivity to login.microsoftonline.com; the sync will retry on its next run.'
+        signal.aborted
+          ? 'Microsoft sign-in timed out while requesting a CIPP API token. Try again in a moment.'
+          : 'Could not reach Microsoft sign-in to request a CIPP API token. Check outbound connectivity to login.microsoftonline.com and retry.'
       );
     }
 

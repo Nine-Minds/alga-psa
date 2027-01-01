@@ -9,7 +9,7 @@ import React from 'react';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import i18next from 'i18next';
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 
 const tickets = [
@@ -58,7 +58,10 @@ vi.mock('@alga-psa/tags/components', () => ({ TagManager: () => null }));
 vi.mock('@alga-psa/clients/components/clients/ClientQuickView', () => ({ __esModule: true, default: () => null }));
 vi.mock('@alga-psa/clients/actions/queryActions', () => ({ getClientById: vi.fn() }));
 vi.mock('./MspClientCrossFeatureProvider', () => ({ MspClientCrossFeatureProvider: ({ children }: any) => <>{children}</> }));
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(window.location.search),
+}));
 vi.mock('@alga-psa/tickets/lib', async () => {
   const [columns, statusFilter] = await Promise.all([
     import('@alga-psa/tickets/lib/ticket-columns'),
@@ -83,7 +86,7 @@ vi.mock('@alga-psa/ui/components/UserAvatar', () => ({ __esModule: true, default
 vi.mock('@alga-psa/ui/components/TeamAvatar', () => ({ __esModule: true, default: () => null }));
 vi.mock('@alga-psa/ui/components/EntityChip', () => ({ __esModule: true, default: () => null }));
 vi.mock('@alga-psa/ui/components/settings/general/BoardPicker', () => ({ BoardPicker: () => null }));
-vi.mock('@alga-psa/ui/components/MultiUserPicker', () => ({ __esModule: true, default: () => null }));
+vi.mock('@alga-psa/ui/components/MultiUserAndTeamPicker', () => ({ __esModule: true, default: () => null }));
 vi.mock('@alga-psa/tickets/components/CategoryPicker', () => ({ __esModule: true, default: () => null }));
 vi.mock('@alga-psa/tickets/components/ticket/TicketDetails', () => ({ __esModule: true, default: () => null }));
 vi.mock('../tickets/ticketDetailsInitialProps', () => ({ ticketDetailsInitialProps: () => ({}) }));
@@ -110,6 +113,9 @@ import MspContactTickets from './MspContactTickets';
 
 const locale = (ns: string) =>
   JSON.parse(readFileSync(resolve(__dirname, `../../../../server/public/locales/de/${ns}.json`), 'utf8'));
+
+// A list keeps its filters in the page address, so no test may see those of the one before.
+beforeEach(() => window.history.replaceState(null, '', '/'));
 
 describe('ticket tables on the client and contact pages, in German', () => {
   beforeAll(async () => {

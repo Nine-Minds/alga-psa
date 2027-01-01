@@ -41,41 +41,87 @@ const cases = [
   ['contract', 'semi-annual', 'monthly', 15000],
 ] as const;
 
+type Profile = readonly [id: string, isDefault: 0 | 1, isActive: 0 | 1, separate: 0 | 1, cycle: string | null];
+const quarterlyDefault: Profile = ['default', 1, 1, 0, 'quarterly'];
+const plainDefault: Profile = ['default', 1, 1, 0, null];
+const profileCases: ReadonlyArray<readonly [string, {
+  owner?: string; line?: string; contract?: string; profiles: readonly Profile[]; expected: number;
+}]> = [
+  ['a quarterly default profile', { profiles: [quarterlyDefault], expected: 30000 }],
+  ['a contract-cadence line, which keeps its own frequency', { owner: 'contract', profiles: [quarterlyDefault], expected: 90000 }],
+  ['a line on its own quarterly invoice', {
+    line: 'other', profiles: [plainDefault, ['other', 0, 1, 1, 'quarterly']], expected: 30000,
+  }],
+  ['a contract on its own quarterly invoice', {
+    contract: 'other', profiles: [plainDefault, ['other', 0, 1, 1, 'quarterly']], expected: 30000,
+  }],
+  ['a separate profile without a cycle, which inherits the client', {
+    line: 'other', profiles: [quarterlyDefault, ['other', 0, 1, 1, null]], expected: 90000,
+  }],
+  ['a profile on the default invoice, whose cycle does not count', {
+    line: 'other', profiles: [plainDefault, ['other', 0, 1, 0, 'quarterly']], expected: 90000,
+  }],
+  ['a stored cycle that is no cycle, which inherits the client', {
+    profiles: [['default', 1, 1, 0, 'every now and then']], expected: 90000,
+  }],
+  ['an archived profile, which falls back to the default', {
+    line: 'other', profiles: [quarterlyDefault, ['other', 0, 0, 1, 'annually']], expected: 30000,
+  }],
+];
+
 for (const [report, metricId] of [
   [contractRevenueReport, 'total_monthly_revenue'],
   [contractExpirationReport, 'expiring_contracts_revenue'],
 ] as const) {
   describe(report.id, () => {
-    it.each(cases)('%s cadence: authored %s, client %s yields %i monthly cents', (owner, frequency, cycle, expected) => {
+    const monthlyValue = ({ owner, frequency, cycle, line = null, contract = null, profiles = [] }: {
+      owner: string; frequency: string; cycle: string;
+      line?: string | null; contract?: string | null; profiles?: readonly Profile[];
+    }) => {
       const db = new DatabaseSync(':memory:');
       const conn = knex({ client: 'pg' });
       try {
         db.exec(`
-          CREATE TABLE client_contracts (tenant TEXT, contract_id TEXT, is_active INTEGER, start_date TEXT, end_date TEXT);
+          CREATE TABLE client_contracts (tenant TEXT, contract_id TEXT, is_active INTEGER, start_date TEXT, end_date TEXT, billing_profile_id TEXT);
           CREATE TABLE contracts (tenant TEXT, contract_id TEXT, owner_client_id TEXT);
-          CREATE TABLE contract_lines (tenant TEXT, contract_id TEXT, cadence_owner TEXT, billing_frequency TEXT, custom_rate NUMERIC);
+          CREATE TABLE contract_lines (tenant TEXT, contract_id TEXT, cadence_owner TEXT, billing_frequency TEXT, custom_rate NUMERIC, is_active INTEGER, billing_profile_id TEXT);
           CREATE TABLE clients (tenant TEXT, client_id TEXT, billing_cycle TEXT);
-          INSERT INTO client_contracts VALUES ('tenant-a', 'contract', 1, '2027-01-01', '2027-03-01');
+          CREATE TABLE client_billing_profiles (tenant TEXT, client_id TEXT, billing_profile_id TEXT, is_default INTEGER, is_active INTEGER, bills_separately INTEGER, billing_cycle TEXT);
           INSERT INTO contracts VALUES ('tenant-a', 'contract', 'client');
         `);
         db.prepare('INSERT INTO clients VALUES (?, ?, ?)').run('tenant-a', 'client', cycle);
-        db.prepare('INSERT INTO contract_lines VALUES (?, ?, ?, ?, ?)').run('tenant-a', 'contract', owner, frequency, 90000);
+        db.prepare('INSERT INTO client_contracts VALUES (?, ?, 1, ?, ?, ?)').run('tenant-a', 'contract', '2027-01-01', '2027-03-01', contract);
+        db.prepare('INSERT INTO contract_lines VALUES (?, ?, ?, ?, ?, 1, ?)').run('tenant-a', 'contract', owner, frequency, 90000, line);
+        for (const profile of profiles) {
+          db.prepare("INSERT INTO client_billing_profiles VALUES ('tenant-a', 'client', ?, ?, ?, ?, ?)").run(...profile);
+        }
         // Same ids in a different tenant must neither multiply nor affect revenue.
         db.exec(`INSERT INTO clients VALUES ('tenant-b', 'client', 'annually');
           INSERT INTO contracts VALUES ('tenant-b', 'contract', 'client');
-          INSERT INTO contract_lines VALUES ('tenant-b', 'contract', 'client', 'monthly', 999999);`);
+          INSERT INTO contract_lines VALUES ('tenant-b', 'contract', 'client', 'monthly', 999999, 1, NULL);
+          INSERT INTO client_billing_profiles VALUES ('tenant-b', 'client', 'default', 1, 1, 0, 'annually');
+          -- A removed line of the same contract bills nothing.
+          INSERT INTO contract_lines VALUES ('tenant-a', 'contract', 'client', 'monthly', 50000, 0, NULL);`);
         const metric = report.metrics.find((entry) => entry.id === metricId)!;
         const query = QueryBuilder.build(conn as any, metric.query, {
           tenant: 'tenant-a', today: '2027-02-01', in_90_days: '2027-05-01',
         }).toSQL();
         const sql = query.sql.replace(/DATE '([^']+)'/g, "'$1'");
         const bindings = query.bindings.map((value) => typeof value === 'boolean' ? Number(value) : value);
-        expect(db.prepare(sql).get(...bindings as any[])?.sum).toBe(expected);
-        expect(expected).toBe(normalizeToMonthlyCents(90000, effectiveBillingCadence({ cadence_owner: owner, billing_frequency: frequency }, cycle)));
+        return db.prepare(sql).get(...bindings as any[])?.sum;
       } finally {
         db.close();
         void conn.destroy();
       }
+    };
+
+    it.each(cases)('%s cadence: authored %s, client %s yields %i monthly cents', (owner, frequency, cycle, expected) => {
+      expect(monthlyValue({ owner, frequency, cycle })).toBe(expected);
+      expect(expected).toBe(normalizeToMonthlyCents(90000, effectiveBillingCadence({ cadence_owner: owner, billing_frequency: frequency }, cycle)));
+    });
+
+    it.each(profileCases)('monthly client, %s', (_name, { owner = 'client', line, contract, profiles, expected }) => {
+      expect(monthlyValue({ owner, frequency: 'monthly', cycle: 'monthly', line, contract, profiles })).toBe(expected);
     });
   });
 }

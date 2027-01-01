@@ -1,5 +1,6 @@
 import type { IOnlineMeeting, IOnlineMeetingArtifact, OnlineMeetingStatus } from '@alga-psa/types';
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
+import { isRecordingFetchDue } from '../lib/onlineMeetingRecordingBackoff';
 
 type OnlineMeetingRow = Omit<IOnlineMeeting, 'artifacts'>;
 
@@ -20,6 +21,9 @@ export type UpsertOnlineMeetingArtifactInput = Omit<
   Partial<Pick<IOnlineMeetingArtifact, 'artifact_id' | 'created_at' | 'updated_at'>>;
 
 const PENDING_RECORDING_STATUSES: OnlineMeetingStatus[] = ['scheduled', 'ended', 'recording_pending'];
+
+/** Rows read to find the ones due for a fetch; far above the per-sweep limit. */
+const PENDING_RECORDING_SCAN_LIMIT = 1000;
 
 function withoutUndefined<T extends Record<string, unknown>>(input: T): Partial<T> {
   return Object.fromEntries(
@@ -161,17 +165,28 @@ class OnlineMeetingModel {
     return this.getById(updated.meeting_id, tenantId);
   }
 
-  static async listPendingRecordings(tenantId: string, limit = 100): Promise<IOnlineMeeting[]> {
+  /**
+   * Ended meetings whose next recording fetch is due. Never-fetched and least
+   * recently fetched meetings come first and the backoff filter runs before the
+   * limit, so meetings that keep failing cannot keep newer ones out.
+   */
+  static async listPendingRecordings(
+    tenantId: string,
+    limit = 100,
+    now: Date = new Date(),
+  ): Promise<IOnlineMeeting[]> {
     const { knex: db, tenant: contextTenant } = await createTenantKnex(tenantId);
     const tenant = requireTenant(contextTenant);
 
     const rows = await tenantScopedTable<OnlineMeetingRow>(db, 'online_meetings', tenant)
       .whereIn('status', PENDING_RECORDING_STATUSES)
-      .andWhere('end_time', '<=', new Date())
+      .andWhere('end_time', '<=', now)
+      .orderBy('last_fetch_at', 'asc', 'first')
       .orderBy('end_time', 'asc')
-      .limit(limit);
+      .limit(PENDING_RECORDING_SCAN_LIMIT);
+    const due = rows.filter((row) => isRecordingFetchDue(row as OnlineMeetingRow, now)).slice(0, limit);
 
-    return Promise.all(rows.map(async (row) => withArtifacts(row, await this.listArtifacts(row.meeting_id, tenantId))));
+    return Promise.all(due.map(async (row) => withArtifacts(row, await this.listArtifacts(row.meeting_id, tenantId))));
   }
 
   static async listPendingCleanup(tenantId: string, limit = 100): Promise<IOnlineMeeting[]> {

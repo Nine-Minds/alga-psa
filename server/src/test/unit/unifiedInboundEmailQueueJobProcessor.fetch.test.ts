@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import type { UnifiedInboundEmailQueueJob } from '@alga-psa/shared/interfaces/inbound-email.interfaces';
 import { createHash } from 'node:crypto';
 
@@ -12,6 +12,7 @@ const microsoftResolveFolderIdsMock = vi.fn();
 const gmailConnectMock = vi.fn();
 const gmailListMessagesSinceMock = vi.fn();
 const gmailGetMessageDetailsMock = vi.fn();
+const gmailDownloadMessageSourceMock = vi.fn();
 const simpleParserMock = vi.fn();
 const imapConnectMock = vi.fn();
 const imapGetMailboxLockMock = vi.fn();
@@ -79,6 +80,9 @@ vi.mock('@alga-psa/shared/services/email/providers/GmailAdapter', () => ({
     }
     getMessageDetails(...args: any[]) {
       return gmailGetMessageDetailsMock(...args);
+    }
+    downloadMessageSource(...args: any[]) {
+      return gmailDownloadMessageSourceMock(...args);
     }
   },
 }));
@@ -246,6 +250,7 @@ describe('unified inbound queue processor consume-time provider fetch', () => {
     gmailConnectMock.mockReset();
     gmailListMessagesSinceMock.mockReset();
     gmailGetMessageDetailsMock.mockReset();
+    gmailDownloadMessageSourceMock.mockReset();
     simpleParserMock.mockReset();
     imapConnectMock.mockReset();
     imapOptionsMock.mockReset();
@@ -324,6 +329,15 @@ describe('unified inbound queue processor consume-time provider fetch', () => {
   });
 
   it('T012: Microsoft pointer fetch resolves full email payload before processing', async () => {
+    // email-service runs in production without any web address setting.
+    vi.stubEnv('NODE_ENV', 'production');
+    for (const name of ['PUBLIC_WEBHOOK_BASE_URL', 'APPLICATION_URL', 'NEXT_PUBLIC_BASE_URL', 'NEXTAUTH_URL']) {
+      vi.stubEnv(name, '');
+    }
+    onTestFinished(() => {
+      vi.unstubAllEnvs();
+    });
+
     const { db } = createDbMock({
       microsoftRow: {
         id: 'provider-ms-1',
@@ -685,8 +699,14 @@ describe('unified inbound queue processor consume-time provider fetch', () => {
           threadId: 'gmail-thread-1',
         }),
       }),
-      { collectDiagnostics: true }
+      { collectDiagnostics: true, loadSourceSha256: expect.any(Function) }
     );
+    expect(gmailDownloadMessageSourceMock).not.toHaveBeenCalled();
+    const rawMime = Buffer.from('Message-ID: <actual-rfc-id@example.com>\r\n\r\nBody');
+    gmailDownloadMessageSourceMock.mockResolvedValue(rawMime);
+    const [, { loadSourceSha256 }] = processInboundEmailInAppMock.mock.calls[0];
+    expect(await loadSourceSha256()).toBe(createHash('sha256').update(rawMime).digest('hex'));
+    expect(gmailDownloadMessageSourceMock).toHaveBeenCalledExactlyOnceWith('g-msg-1');
   });
 
   it('T013b: Google history cursor is not advanced when processing fails', async () => {

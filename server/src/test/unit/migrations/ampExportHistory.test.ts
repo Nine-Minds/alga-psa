@@ -24,7 +24,8 @@ beforeEach(() => {
     is_internal boolean, contact_id text, thread_id text, user_id text, parent_comment_id text,
     actor_reference_id text, actor_display_name text, actor_organization_name text,
     publish_state text, scheduled_publish_at text, published_at text, created_at text,
-    updated_at text, deleted_at text);`);
+    updated_at text, deleted_at text);
+    CREATE TABLE comment_threads (tenant text, thread_id text, conversation_id text);`);
 });
 afterEach(async () => fixture.close());
 

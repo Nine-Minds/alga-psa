@@ -5,7 +5,7 @@ import React from 'react';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import i18next from 'i18next';
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { SWRConfig } from 'swr';
@@ -13,12 +13,17 @@ import { SWRConfig } from 'swr';
 const listMaintenanceOccurrences = vi.fn();
 
 const german = vi.hoisted(() => ({ current: { t: (key: string) => key as unknown, i18n: { language: 'de' } } }));
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(window.location.search),
+}));
 vi.mock('../actions/assetTypeRegistryActions', () => ({ getAssetTypes: vi.fn(async () => []) }));
 vi.mock('@alga-psa/ui/lib/i18n/client', async () => {
   const { formatCalendarDateValue, formatDateValue } = await vi.importActual<any>('@alga-psa/ui/lib/i18n/formatDateValue');
   const { countryDateFormat } = await vi.importActual<any>('@alga-psa/core/i18n/countryDateFormat');
   return {
     useTranslation: () => german.current,
+    useOptionalI18n: () => null,
     translate: vi.fn(),
     useFormatters: () => ({
       formatDate: (date: Date | string, options?: Intl.DateTimeFormatOptions) => formatDateValue(date, 'de', options, countryDateFormat('DE')),
@@ -64,6 +69,13 @@ const occurrence = {
 const renderCenter = () =>
   render(<SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}><MaintenanceCommandCenter /></SWRConfig>);
 
+// A list keeps its filters in the page address, so no test may see those of the one before.
+beforeEach(() => window.history.replaceState(null, '', '/'));
+
+// jsdom has neither; the select needs both to open.
+Element.prototype.hasPointerCapture = () => false;
+Element.prototype.scrollIntoView = () => {};
+
 describe('maintenance command center in the reader\'s language', () => {
   beforeAll(async () => {
     await i18next.init({
@@ -107,11 +119,13 @@ describe('maintenance command center in the reader\'s language', () => {
     expect(container.querySelector('#maintenance-mini-month')?.textContent).toContain(month);
 
     const user = userEvent.setup();
-    await user.click(container.querySelector('#maintenance-filters-toggle')!);
-    await user.selectOptions(container.querySelector('#maintenance-asset-type-filter')!, 'network_device');
-    await user.selectOptions(container.querySelector('#maintenance-plan-type-filter')!, 'preventive');
-    await waitFor(() => expect(container.querySelector('#maintenance-chip-asset-type')?.textContent).toBe('Netzwerkgerät ×'));
-    expect(container.querySelector('#maintenance-chip-plan-type')?.textContent).toBe('Vorbeugend ×');
+    const choose = async (filter: string, option: string) => {
+      await user.click(container.querySelector(filter)!);
+      await user.click(await screen.findByRole('option', { name: option }));
+      await waitFor(() => expect(container.querySelector(filter)?.textContent).toBe(option));
+    };
+    await choose('#maintenance-filter-asset-type', 'Netzwerkgerät');
+    await choose('#maintenance-filter-plan-type', 'Vorbeugend');
     expect(container.textContent).not.toMatch(/network_device|preventive/);
   });
 

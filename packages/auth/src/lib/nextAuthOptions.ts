@@ -77,10 +77,15 @@ import { resolveMicrosoftConsumerProfileConfig } from "./microsoftConsumerProfil
  * the offline `license_state` row (essentials/pro) when present, or
  * undefined in SaaS mode so the session falls back to the Stripe plan. Non-fatal
  * on any error (e.g. an un-migrated `license_state`) — returns undefined.
+ *
+ * The tenant only settles an `essentials` result: an expired license issued to
+ * another tenant must not hide Pro while this install's trial is running.
  */
-async function resolveSelfHostEffectiveTier(): Promise<string | undefined> {
+async function resolveSelfHostEffectiveTier(tenant: string): Promise<string | undefined> {
     try {
-        const selfHost = resolveSelfHostTier(await getLicenseStateRow());
+        const row = await getLicenseStateRow();
+        const selfHost = resolveSelfHostTier(row);
+        if (selfHost?.tier === 'essentials') return resolveSelfHostTier(row, tenant)?.tier;
         if (selfHost !== null) return selfHost.tier;
     } catch {
         // Non-fatal — fall through to plan-based resolution.
@@ -103,6 +108,11 @@ function applyPortToVanityUrl(url: URL, portCandidate: string | undefined, proto
     url.port = portCandidate;
 }
 
+/** Sign-in destinations are web pages; the login form navigates to whatever this module returns. */
+function isWebUrl(url: URL): boolean {
+    return url.protocol === 'https:' || url.protocol === 'http:';
+}
+
 export async function isKnownClientPortalHandoffRedirect(url: string, baseUrl: string): Promise<boolean> {
     let target: URL;
     let base: URL;
@@ -113,7 +123,7 @@ export async function isKnownClientPortalHandoffRedirect(url: string, baseUrl: s
         return false;
     }
 
-    if (!target.pathname.startsWith('/auth/client-portal/handoff')) {
+    if (!isWebUrl(target) || !target.pathname.startsWith('/auth/client-portal/handoff')) {
         return false;
     }
 
@@ -545,6 +555,9 @@ async function computeVanityRedirect({
 
     const base = new URL(baseUrl);
     const target = new URL(url, baseUrl);
+    if (!isWebUrl(target)) {
+        return null;
+    }
 
     const userIdCandidate = token.id ?? token.sub;
     if (typeof userIdCandidate !== 'string' || userIdCandidate.length === 0) {
@@ -679,7 +692,7 @@ async function resolveSafeAuthRedirect({
 
         const base = new URL(baseUrl);
         const target = new URL(url, baseUrl);
-        if (target.origin === base.origin) {
+        if (isWebUrl(target) && target.origin === base.origin) {
             return target.toString();
         }
 
@@ -2435,7 +2448,7 @@ export async function buildAuthOptions(context?: BuildAuthOptionsContext): Promi
                         token.trial_end = subInfo.trial_end;
                         token.subscription_status = subInfo.subscription_status;
                         token.solo_pro_trial_end = subInfo.solo_pro_trial_end;
-                        token.effectiveTier = await resolveSelfHostEffectiveTier();
+                        token.effectiveTier = await resolveSelfHostEffectiveTier(extendedUser.tenant);
                         token.last_plan_check = Date.now();
                     } catch (error) {
                         console.error('[auth] Failed to fetch tenant subscription info:', error);
@@ -2598,7 +2611,7 @@ export async function buildAuthOptions(context?: BuildAuthOptionsContext): Promi
                         token.trial_end = subInfo.trial_end;
                         token.subscription_status = subInfo.subscription_status;
                         token.solo_pro_trial_end = subInfo.solo_pro_trial_end;
-                        token.effectiveTier = await resolveSelfHostEffectiveTier();
+                        token.effectiveTier = await resolveSelfHostEffectiveTier(token.tenant as string);
                         token.last_plan_check = now;
                     } catch (error) {
                         console.error('[auth] Failed to refresh tenant subscription info:', error);

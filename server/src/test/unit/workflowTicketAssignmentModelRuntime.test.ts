@@ -562,7 +562,7 @@ describe('workflow ticket assignment model runtime', () => {
     await action.handler(input, createActionContext());
     expect(runtimeState.updateTicketMock).toHaveBeenCalledWith(IDS.ticket,
       expect.objectContaining({ assigned_to: null, assigned_team_id: null }),
-      'tenant-1', expect.anything(), {}, undefined, undefined, expect.any(String));
+      'tenant-1', expect.anything(), { activitySource: 'workflow' }, undefined, undefined, expect.any(String));
     expect(runtimeState.tables.tickets[0]).toMatchObject({ assigned_to: null, assigned_team_id: null });
     expect(runtimeState.tables.ticket_resources).toEqual([]);
     // tickets.assign requires a primary; its nullable assigned_to is an output field.

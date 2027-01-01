@@ -4,6 +4,7 @@ import sharp from 'sharp';
 import path from 'path';
 import fs from 'fs/promises';
 import { getTeamsAppPackageStatus } from '../../../../../lib/actions/integrations/teamsPackageActions';
+import { getTeamsAppPackageIcons } from '../../../../../lib/actions/integrations/teamsBrandingActions';
 import { TEAMS_AVAILABILITY_MESSAGES } from '../../../../../lib/teams/teamsAvailability';
 
 export const dynamic = 'force-dynamic';
@@ -61,6 +62,14 @@ async function buildPlaceholderOutlineIcon(): Promise<Buffer> {
   return sharp(generatePlaceholderIcon(OUTLINE_ICON_SIZE, '#0F766E')).png().toBuffer();
 }
 
+async function buildAlgaIcons(): Promise<{ color: Buffer; outline: Buffer }> {
+  const iconSource = await findIconSource();
+  const [color, outline] = iconSource
+    ? await Promise.all([buildColorIcon(iconSource), buildOutlineIcon(iconSource)])
+    : await Promise.all([buildPlaceholderColorIcon(), buildPlaceholderOutlineIcon()]);
+  return { color, outline };
+}
+
 export async function GET(): Promise<Response> {
   // This route is intended to use the caller's web session via getTeamsAppPackageStatus().
   // If `/api/teams/package/download` is not exempted from the global API-key middleware,
@@ -77,11 +86,7 @@ export async function GET(): Promise<Response> {
 
   const { manifest, fileName } = result.package;
 
-  const iconSource = await findIconSource();
-
-  const [colorIcon, outlineIcon] = iconSource
-    ? await Promise.all([buildColorIcon(iconSource), buildOutlineIcon(iconSource)])
-    : await Promise.all([buildPlaceholderColorIcon(), buildPlaceholderOutlineIcon()]);
+  const { color: colorIcon, outline: outlineIcon } = (await getTeamsAppPackageIcons()) ?? (await buildAlgaIcons());
 
   const manifestJson = JSON.stringify(manifest, null, 2);
 

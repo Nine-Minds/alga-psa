@@ -92,7 +92,8 @@
     "trialDaysRemaining_few": "Prova Pro attiva — {{count}} giorni rimanenti.",
     "trialDaysRemaining_many": "Prova Pro attiva — {{count}} giorni rimanenti.",
     "trialExpiresIn_few": "La prova Pro scade tra {{count}} giorni. Inserisci una chiave di licenza per mantenere le funzionalità Pro.",
-    "trialExpiresIn_many": "La prova Pro scade tra {{count}} giorni. Inserisci una chiave di licenza per mantenere le funzionalità Pro."
+    "trialExpiresIn_many": "La prova Pro scade tra {{count}} giorni. Inserisci una chiave di licenza per mantenere le funzionalità Pro.",
+    "trialWithWrongTenantLicense": "Prova Pro attiva fino al {{date}}. La licenza memorizzata è stata emessa per un’appliance diversa e non subentrerà dopo tale data. Attiva la licenza corretta per mantenere Pro."
   },
   "nav": {
     "dashboard": "Dashboard",
@@ -142,6 +143,7 @@
     "printOptions": "Opzioni di stampa",
     "resetPrintOptions": "Reimposta opzioni di stampa",
     "share": "Condividi",
+    "moreActions": "Altre azioni",
     "done": "Fatto",
     "continue": "Continua",
     "printSelected": "Stampa selezionati ({{count}})",
@@ -739,7 +741,7 @@
     "delete": "Elimina",
     "deletePermanently": "Elimina definitivamente",
     "previewUnavailable": "Anteprima non disponibile",
-    "newDocument": "Nuovo documento",
+    "newDocument": "Aggiungi documento",
     "uploadFile": "Carica file",
     "deleteTitle": "Elimina definitivamente documento",
     "deleteMessage": "Sei sicuro di voler eliminare definitivamente \"{{name}}\" dal sistema?\\n\\nQuesto rimuoverà completamente il file e non sarà più disponibile da nessuna parte. Questa azione non può essere annullata.",
@@ -1071,7 +1073,8 @@
       "edit": "Modifica",
       "upload": "Carica",
       "closePreview": "Chiudi anteprima",
-      "cancel": "Annulla"
+      "cancel": "Annulla",
+      "close": "Chiudi"
     },
     "viewMode": {
       "grid": "Griglia",
@@ -1573,12 +1576,15 @@
     "selected": "Selezionato",
     "selectedOption": "{{label}} selezionato",
     "useCustomValue": "Usa \"{{value}}\"",
-    "addNew": "Aggiungi nuovo"
+    "attention_one": "{{count}} campo da correggere",
+    "attention_many": "{{count}} campi da correggere",
+    "attention_other": "{{count}} campi da correggere",
+    "helpFor": "Aiuto per {{label}}"
   },
   "pickers": {
-    "addNewClient": "Aggiungi nuovo cliente",
+    "addNewClient": "Nuovo cliente",
     "clientsSelectedCount": "{{count}} clienti",
-    "addNewContact": "Aggiungi nuovo contatto",
+    "addNewContact": "Nuovo contatto",
     "loadingUsers": "Caricamento utenti...",
     "errorLoadingUsers": "Errore durante il caricamento degli utenti",
     "searchUsers": "Cerca utenti...",
@@ -1630,7 +1636,7 @@
   "serviceTypeSelect": {
     "placeholder": "Seleziona un tipo di servizio...",
     "newNamePlaceholder": "Nome del nuovo tipo di servizio...",
-    "addNew": "Aggiungi un nuovo tipo di servizio",
+    "addNew": "Nuovo tipo di servizio",
     "deleteTitle": "Elimina tipo di servizio",
     "deleteConfirm": "Vuoi davvero eliminare questo tipo di servizio? L’operazione non può essere annullata.",
     "errors": {
@@ -1644,12 +1650,42 @@
     "selectedCount": "{{count}} selezionati",
     "clearAll": "Cancella tutto"
   },
+  "datePicker": {
+    "clear": "Pulisci",
+    "today": "Oggi",
+    "tomorrow": "Domani",
+    "yesterday": "Ieri",
+    "selectToday": "Seleziona oggi",
+    "openCalendar": "Apri il calendario",
+    "previousMonth": "Mese precedente",
+    "nextMonth": "Mese successivo",
+    "previousYear": "Anno precedente",
+    "nextYear": "Anno successivo",
+    "monthAndYear": "Seleziona mese e anno",
+    "format": {
+      "day": "gg",
+      "month": "mm",
+      "year": "aaaa"
+    }
+  },
+  "dateTimePicker": {
+    "close": "Chiudi",
+    "empty": "vuoto",
+    "footerBoth": "Scegli un giorno per continuare, un orario per salvare e chiudere",
+    "footerDateOnly": "Scegli un giorno per salvare e chiudere",
+    "footerTimeOnly": "Scegli un orario per salvare e chiudere",
+    "invalidDate": "Non è una data; valore mantenuto: {{value}}",
+    "invalidTime": "Non è un orario; valore mantenuto: {{value}}",
+    "unavailableDate": "Questo giorno non può essere scelto; valore mantenuto: {{value}}"
+  },
   "timePicker": {
     "placeholder": "Seleziona un orario",
-    "hour": "Ora",
-    "minute": "Minuto",
-    "period": "Periodo",
-    "open": "Apri il selettore dell'orario"
+    "open": "Apri il selettore dell'orario",
+    "heading": "Ora",
+    "format": {
+      "hour": "hh",
+      "minute": "mm"
+    }
   },
   "timezonePicker": {
     "selectPlaceholder": "Seleziona fuso orario...",
@@ -1725,7 +1761,7 @@
     "teamsTab": {
       "signedInAs": "Connesso come {{name}}",
       "openInFullPsa": "Apri in PSA completo",
-      "iframeTitle": "Pagina {{destination}} in AlgaPSA",
+      "iframeTitle": "Pagina {{destination}} in {{appName}}",
       "fullPsaHint": "Usa «Apri in PSA completo» per più contesto di quanto possa mostrare una scheda Teams.",
       "fallback": {
         "label": "Record richiesto non disponibile:",
@@ -1779,7 +1815,7 @@
       "documentTitle": "Autorizza {{client}}",
       "consentTitle": "Autorizza l'accesso",
       "consentRequest": "<strong>{{client}}</strong> richiede di accedere ad AlgaPSA <em>a tuo nome</em>.",
-      "consentScope": "L'app potrà utilizzare gli strumenti MCP con le tue autorizzazioni in questo spazio di lavoro. Puoi disconnetterla in qualsiasi momento da Impostazioni → MCP.",
+      "consentScope": "L'app potrà utilizzare gli strumenti MCP con le tue autorizzazioni in questo spazio di lavoro. Puoi disconnetterla in qualsiasi momento da Profilo → API e MCP.",
       "approve": "Approva",
       "deny": "Nega"
     },
@@ -1791,7 +1827,7 @@
       "returnLink": "Torna ad AlgaPSA"
     },
     "descriptions": {
-      "emailLogs": "Esamina l'attività delle email in uscita e risolvi i problemi di consegna delle notifiche."
+      "accountManagement": "Gestisci il piano, le licenze, i componenti aggiuntivi e i dati di pagamento."
     }
   },
   "feedback": {
@@ -2005,8 +2041,7 @@
     "skip": "Salta questo elemento",
     "rename": "Importa con un nome diverso",
     "newNamePlaceholder": "Inserisci il nuovo nome",
-    "reorder": "Importa con un ordine diverso",
-    "newOrderPlaceholder": "Inserisci il nuovo ordine"
+    "reorder": "Importa con un ordine diverso"
   },
   "tags": {
     "editTitle": "Modifica tag",
@@ -2072,6 +2107,7 @@
     },
     "actions": {
       "removeTag": "Rimuovi il tag {{tag}}",
+      "addTag": "Aggiungi tag",
       "saving": "..."
     },
     "errors": {
@@ -2146,9 +2182,36 @@
     "mixed": "Parzialmente attivato",
     "empty": "Nessuna categoria di notifiche email disponibile."
   },
+  "listToolbar": {
+    "filters": "Filtri",
+    "removeFilter": "Rimuovi filtro: {{label}}"
+  },
   "listViews": {
+    "columns": {
+      "title": "Colonne",
+      "hidden": "Nascoste",
+      "someHidden": "Alcune colonne sono nascoste",
+      "alwaysShown": "Sempre visibile",
+      "move": "Sposta {{column}}: trascina o usa i tasti freccia su e giù",
+      "moved": "{{column}}, posizione {{position}} di {{total}}"
+    },
+    "density": "Densità",
+    "display": {
+      "title": "Visualizzazione"
+    },
     "defaultView": "Vista predefinita",
-    "unsavedChanges": "Questa vista ha modifiche non salvate",
+    "view": "Vista",
+    "changed": {
+      "view": "Modificata dopo il salvataggio di questa vista",
+      "default": "Diversa dalla vista predefinita"
+    },
+    "defaults": {
+      "board": "Vista predefinita di questa bacheca",
+      "everyone": "Vista predefinita per tutti",
+      "saveBoard": "Salva come vista predefinita di questa bacheca",
+      "saveEveryone": "Salva come vista predefinita per tutti",
+      "resetBoard": "Ripristina per questa bacheca la vista predefinita per tutti"
+    },
     "searchPlaceholder": "Cerca viste",
     "noMatches": "Nessuna vista corrispondente",
     "sections": {
@@ -2158,7 +2221,7 @@
       "sharedEmpty": "Nessuna vista condivisa"
     },
     "labels": {
-      "myDefault": "La mia predefinita",
+      "startView": "La mia vista iniziale",
       "sharedByYou": "Condivisa da te"
     },
     "visibility": {
@@ -2168,8 +2231,8 @@
     "actions": {
       "delete": "Elimina",
       "manage": "Gestisci",
-      "setDefault": "Imposta come mia predefinita",
-      "clearDefault": "Rimuovi la mia predefinita",
+      "setStartView": "Imposta come mia vista iniziale",
+      "clearStartView": "Non usare più come mia vista iniziale",
       "copyLink": "Copia link",
       "saveChangesTo": "Salva modifiche in \"{{name}}\"",
       "saveAsNew": "Salva come nuova vista…",
@@ -2204,8 +2267,8 @@
       "saved": "\"{{name}}\" salvata",
       "updated": "\"{{name}}\" aggiornata",
       "deleted": "Vista eliminata",
-      "defaultSet": "Vista predefinita impostata",
-      "defaultCleared": "Vista predefinita rimossa",
+      "startViewSet": "Vista iniziale impostata",
+      "startViewCleared": "Vista iniziale rimossa",
       "linkCopied": "Link copiato",
       "droppedReferences": "Alcuni elementi di \"{{name}}\" non esistono più e sono stati ignorati: {{fields}}"
     },
@@ -2221,7 +2284,7 @@
       "cannotReadList": "Non hai l'autorizzazione per visualizzare questo elenco.",
       "saveFailed": "Impossibile salvare la vista.",
       "deleteFailed": "Impossibile eliminare la vista.",
-      "defaultFailed": "Impossibile modificare la tua vista predefinita.",
+      "startViewFailed": "Impossibile modificare la tua vista iniziale.",
       "copyFailed": "Impossibile copiare il link."
     },
     "searchNotSavedNote": "Le viste non conservano il testo di ricerca."
@@ -2577,8 +2640,42 @@
       "message": "Messaggio"
     }
   },
+  "csvFile": {
+    "format": {
+      "encoding": "Codifica del testo",
+      "delimiter": "Separatore di colonna",
+      "decimalMark": "Separatore decimale",
+      "comma": "Virgola (,)",
+      "semicolon": "Punto e virgola (;)",
+      "tab": "Tabulazione",
+      "pipe": "Barra verticale (|)",
+      "decimalPoint": "Punto (12.50)",
+      "decimalComma": "Virgola (12,50)",
+      "detected": "{{name}} – rilevato",
+      "help": "Modifica queste impostazioni se le lettere appaiono sbagliate o le colonne non corrispondono.",
+      "sample": "Riga di esempio:"
+    },
+    "unevenRows": {
+      "heading": "Righe con un numero di colonne errato, che verranno escluse: {{rows}}",
+      "none": "Nessuna riga ha tante colonne quante la riga di intestazione, quindi non è possibile importare nulla. Controlla il separatore di colonna o correggi il file.",
+      "more": "…e altre {{rows}}"
+    },
+    "values": {
+      "ambiguousNumber": "{{column}}: \"{{value}}\" può indicare un numero decimale o migliaia, quindi non viene importato. Cambia il separatore decimale o correggi il file.",
+      "unusableAmount": "{{column}}: \"{{value}}\" non è un importo utilizzabile, quindi non viene importato. Controlla il separatore decimale o correggi il file.",
+      "ambiguousDate": "{{column}}: \"{{value}}\" non indica quale numero è il giorno e quale il mese, quindi non viene importato. Scrivi la data come 2026-12-24 o 24.12.2026."
+    },
+    "errors": {
+      "empty": "Questo file è vuoto o non ha righe sotto la riga di intestazione.",
+      "noHeader": "Questo file non ha una riga di intestazione. La prima riga deve contenere i nomi delle colonne.",
+      "columnCount": "La riga {{row}} ha un numero di colonne errato: {{found}} invece di {{expected}}.",
+      "unclosedQuote": "Le virgolette nella riga {{row}} non sono chiuse correttamente.",
+      "encoding": "Impossibile leggere la codifica del testo di questo file. Salvalo come \"CSV UTF-8\" e riprova."
+    }
+  },
   "backTo": {
     "previous": "Indietro",
+    "ticket": "Torna al ticket",
     "tickets": "Torna ai ticket",
     "cannedResponses": "Torna alle risposte predefinite",
     "ticketTemplates": "Torna ai modelli di ticket",
@@ -2587,7 +2684,9 @@
     "boards": "Torna alle bacheche",
     "clients": "Torna ai clienti",
     "contacts": "Torna ai contatti",
+    "contact": "Torna al contatto",
     "assets": "Torna agli asset",
+    "asset": "Torna all’asset",
     "siteAudits": "Torna agli audit di sede",
     "licenses": "Torna alle licenze",
     "projects": "Torna ai progetti",
@@ -2613,6 +2712,8 @@
     "taxRates": "Torna alle aliquote fiscali",
     "quickBooksSettings": "Torna alle impostazioni di QuickBooks",
     "serviceRequests": "Torna alle richieste di servizio",
+    "serviceRequest": "Torna alla richiesta di servizio",
+    "surveyTemplates": "Torna ai modelli di sondaggio",
     "myRequests": "Torna alle mie richieste",
     "knowledgeBase": "Torna alla base di conoscenza",
     "articles": "Torna agli articoli",
@@ -2641,7 +2742,10 @@
     "workflow": "Torna al workflow",
     "workflowEvents": "Torna agli eventi",
     "deadLetter": "Torna ai messaggi non recapitabili",
-    "tasks": "Torna alle attività"
+    "tasks": "Torna alle attività",
+    "accountingIntegrations": "Torna alle integrazioni contabili",
+    "telephonyProviders": "Torna ai fornitori di telefonia",
+    "integrationProviders": "Torna a Google e Microsoft"
   },
   "treeSelect": {
     "includeCategory": "Includi categoria",

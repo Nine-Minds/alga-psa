@@ -192,7 +192,7 @@ describe('Entra shared mapping confirm API & non-collapsing reads (S13 — T003,
     await admin?.destroy().catch(() => undefined);
   }, HOOK_TIMEOUT);
 
-  it('1. Closed-gate default rejects multi-client sibling set atomically while single-client confirm succeeds', async () => {
+  it('1. Closed-gate override rejects multi-client sibling set atomically while single-client and default open-gate multi-client confirm succeed', async () => {
     const { tenantId, userId, clientIds } = await seedTenant('closed-gate', ['Alpha Co', 'Beta Co']);
     const [clientA, clientB] = clientIds;
     const { managedTenantId, entraTenantId } = await seedManagedTenant(tenantId, {
@@ -202,11 +202,12 @@ describe('Entra shared mapping confirm API & non-collapsing reads (S13 — T003,
 
     const before = await snapshotTableState(tenantId, managedTenantId);
 
-    // Default allowSharedDirectoryWrites is false (closed on main)
+    // Explicit closed-gate override (rollback posture) rejects multi-client sibling set atomically
     await expect(
       confirmEntraMappingsWithDb(db, {
         tenant: tenantId,
         userId,
+        allowSharedDirectoryWrites: false,
         mappings: [
           {
             managedTenantId,
@@ -222,7 +223,10 @@ describe('Entra shared mapping confirm API & non-collapsing reads (S13 — T003,
           },
         ],
       })
-    ).rejects.toBeInstanceOf(EntraMappingValidationError);
+    ).rejects.toSatisfy(
+      (err: unknown) =>
+        err instanceof EntraMappingValidationError && err.code === 'SHARED_DIRECTORY_WRITES_DISABLED'
+    );
 
     expect(await snapshotTableState(tenantId, managedTenantId)).toEqual(before);
 
@@ -230,6 +234,7 @@ describe('Entra shared mapping confirm API & non-collapsing reads (S13 — T003,
     const singleResult = await confirmEntraMappingsWithDb(db, {
       tenant: tenantId,
       userId,
+      allowSharedDirectoryWrites: false,
       mappings: [
         {
           managedTenantId,
@@ -260,6 +265,31 @@ describe('Entra shared mapping confirm API & non-collapsing reads (S13 — T003,
       partitionCriteria: null,
       deactivateExcludedContacts: false,
     });
+
+    // Default (omitted allowSharedDirectoryWrites) uses live capability gate and allows multi-client confirm
+    const defaultMultiResult = await confirmEntraMappingsWithDb(db, {
+      tenant: tenantId,
+      userId,
+      mappings: [
+        {
+          mappingId: singleResult.mappings?.[0].mappingId,
+          managedTenantId,
+          clientId: clientA,
+          mappingState: 'mapped',
+          expectedRevision: 1,
+          partitionCriteria: { version: 1, emailDomains: ['alpha.example.test'] },
+          deactivateExcludedContacts: false,
+        },
+        {
+          managedTenantId,
+          clientId: clientB,
+          mappingState: 'mapped',
+          partitionCriteria: { version: 1, emailDomains: ['beta.example.test'] },
+        },
+      ],
+    });
+    expect(defaultMultiResult.confirmedMappings).toBe(2);
+    expect(defaultMultiResult.mappings).toHaveLength(2);
   });
 
   it('2 & 3. Persists 4 sibling clients, preserves explicit false vs null vs true, reads non-collapsing rows + per-client runs, and carries forward omitted settings', async () => {

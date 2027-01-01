@@ -21,12 +21,17 @@ const FIXED_CODES: Readonly<Record<string, string>> = {
   'msp-private-stores-excluded': 'MSP_PRIVATE_STORES',
   'cross-tenant-stores-excluded': 'CROSS_TENANT_STORES',
   'files-not-requested': 'FILES_NOT_REQUESTED',
+  'audit-entries-withheld:security': 'AUDIT_SECURITY_WITHHELD',
+  'audit-entries-withheld:other': 'AUDIT_ENTRIES_NOT_CARRIED',
+  'audit-entries-withheld:details': 'AUDIT_DETAILS_WITHHELD',
+  'invoice-pdfs-rendered': 'INVOICE_PDFS_RENDERED',
 };
 const PREFIX_CODES: ReadonlyArray<readonly [string, string]> = [
   ['unreadable-file:', 'FILE_UNREADABLE'],
   ['private-conversation-file:', 'CONVERSATION_FILE_PRIVATE'],
   ['unlinked-conversation-file:', 'CONVERSATION_FILE_UNLINKED'],
   ['unreadable-conversation-file:', 'CONVERSATION_FILE_UNREADABLE'],
+  ['invoice-pdf-missing:', 'INVOICE_PDF_MISSING'],
 ];
 
 /** The code of an exclusion declared outside the record extractor, by the id its producer gives it. */
@@ -35,10 +40,17 @@ export function exclusionCode(packageRecordId: string): string | undefined {
     ?? PREFIX_CODES.find(([prefix]) => packageRecordId.startsWith(prefix))?.[1];
 }
 
-/** Omissions every complete export has. Nothing of the tenant's own data is missing because of them. */
-const EXPECTED_CODES: ReadonlySet<string> = new Set(['CREDENTIALS', 'PROVIDER_STATE', 'CROSS_TENANT_STORES', 'PRODUCT_ARTIFACTS', 'MANAGED_ROLES']);
+/** The id of a statement an export makes at most once, so a reader does not depend on what it counts. */
+export const fixedStatementId = (code: string): string | undefined => Object.keys(FIXED_CODES).find(id => FIXED_CODES[id] === code);
+
+/**
+ * Omissions a complete export has. Nothing of the tenant's own data is missing because of them: the record
+ * of an invoice without a PDF travels whole, and a stored file that does not travel has a statement of its own.
+ */
+const EXPECTED_CODES: ReadonlySet<string> = new Set(['CREDENTIALS', 'PROVIDER_STATE', 'CROSS_TENANT_STORES', 'PRODUCT_ARTIFACTS', 'MANAGED_ROLES',
+  'AUDIT_SECURITY_WITHHELD', 'AUDIT_ENTRIES_NOT_CARRIED', 'AUDIT_DETAILS_WITHHELD', 'INVOICE_PDFS_RENDERED', 'INVOICE_PDF_MISSING']);
 const FILE_CODES: ReadonlySet<string> = new Set(['FILES_NOT_REQUESTED', 'FILE_UNREADABLE', 'CONVERSATION_FILE_PRIVATE',
-  'CONVERSATION_FILE_UNLINKED', 'CONVERSATION_FILE_UNREADABLE']);
+  'CONVERSATION_FILE_UNLINKED', 'CONVERSATION_FILE_UNREADABLE', 'PROTECTED_FILES_HELD_BACK']);
 const MONEY_CODES: ReadonlySet<string> = new Set(['PRODUCT_CATALOG', 'FINANCIAL_HISTORY_UNSUPPORTED', 'USAGE_HISTORY_UNSUPPORTED',
   'CREDIT_HISTORY_MISSING', 'COMMERCIAL_TIME', 'DOCUMENTS_COMMERCIAL']);
 /** The remaining codes: about money only when the record type they name is. */
@@ -196,20 +208,39 @@ export class TransferGaps {
 }
 
 /**
- * Record types an import writes cancelled, ended or switched off, so that nothing fires because
+ * Record types an import writes cancelled, ended, paused or switched off, so that nothing fires because
  * of it (`apply/workspaceAppliers.ts`). No package declares this: it is what an import does.
  */
 const CHANGED_ON_ARRIVAL = {
   calendar_entries: 'ARRIVES_UNSCHEDULED',
   appointments: 'ARRIVES_CANCELLED',
   meetings: 'ARRIVES_ENDED',
-  checklist_rules: 'ARRIVES_OFF', asset_maintenance_rules: 'ARRIVES_OFF', time_rules: 'ARRIVES_OFF',
+  checklist_rules: 'ARRIVES_OFF', asset_maintenance_rules: 'ARRIVES_OFF', time_rules: 'ARRIVES_OFF', marketplace_renewal_rules: 'ARRIVES_OFF',
   workflow_tasks: 'ARRIVES_AS_HISTORY', workflow_history: 'ARRIVES_AS_HISTORY',
+  audit_entries: 'ARRIVES_AS_AUDIT_HISTORY',
 } as const satisfies Partial<Record<AmpEntityType, string>>;
 
+/**
+ * A package's protected files, which no import restores: their conversation cannot be proven here.
+ * No package declares this either. `names` lists them when the package is at hand.
+ */
+export function heldBackOnArrival(counts: Readonly<Record<string, number | undefined>>, names?: string[]): TransferGap[] {
+  const count = counts.protected_files;
+  return count ? [{ category: 'files' as const, reason: 'deferred', detail: `protected_files: PROTECTED_FILES_HELD_BACK`,
+    code: 'PROTECTED_FILES_HELD_BACK', count, ...(names?.length ? { names } : {}) }] : [];
+}
+
+/** The count, beside those of the record types, of tickets whose service level clock has not finished. They arrive paused. */
+export const UNFINISHED_CLOCKS = 'tickets.unfinished_clocks';
+/** The same tickets in a package. */
+export const hasUnfinishedClock = (ticket: Readonly<Record<string, unknown>>): boolean => ticket.policy_package_record_id != null && ticket.sla_resolution_at == null;
+
+/** Beside the record counts: finalized invoices and credit notes by where their PDF came from. Only an export with files has them. */
+export const INVOICE_PDF_COUNTS = { stored: 'invoices.pdf_stored', rendered_for_export: 'invoices.pdf_rendered', none: 'invoices.pdf_missing' } as const;
+
 export function changedOnArrival(counts: Readonly<Record<string, number | undefined>>): TransferGap[] {
-  return Object.entries(CHANGED_ON_ARRIVAL).flatMap(([entity, code]) => {
-    const count = counts[entity];
+  return [...Object.entries(CHANGED_ON_ARRIVAL), ['tickets', 'ARRIVES_PAUSED']].flatMap(([entity, code]) => {
+    const count = counts[code === 'ARRIVES_PAUSED' ? UNFINISHED_CLOCKS : entity];
     return count ? [{ category: 'changed' as const, reason: 'deferred', detail: `${entity}: ${code}`, code, entity, count }] : [];
   });
 }
@@ -231,7 +262,7 @@ export function exportRestoreVerdict(record: {
 }): ExportRestoreVerdict {
   // Only the AMP package can be imported; a CSV bundle is for reading.
   if (!record.formats.includes('amp')) return { verdict: 'none', reasons: [] };
-  const reasons = sortedGaps([...changedOnArrival(record.rowCounts), ...record.exclusions.flatMap(exclusion => {
+  const reasons = sortedGaps([...changedOnArrival(record.rowCounts), ...heldBackOnArrival(record.rowCounts), ...record.exclusions.flatMap(exclusion => {
     const category = gapCategory(exclusion);
     return category ? [{ ...exclusion, category }] : [];
   })]);

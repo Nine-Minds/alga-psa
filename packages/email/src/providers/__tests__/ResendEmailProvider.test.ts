@@ -24,7 +24,7 @@ function createClientMock() {
   // Explicit arg signatures: vitest 4 types mock.calls from the implementation,
   // and zero-arg implementations make the call tuples unindexable.
   return {
-    post: vi.fn(async (_url: string, _payload?: any) => ({
+    post: vi.fn(async (_url: string, _payload?: any): Promise<{ data: Record<string, unknown> }> => ({
       data: { id: 'resend-msg-1', from: 'a@b.c', to: ['x@y.z'], created_at: '2024-06-01T00:00:00.000Z' }
     })),
     get: vi.fn(async (_url?: string) => ({ data: { data: [] } }))
@@ -67,6 +67,48 @@ describe('ResendEmailProvider payload construction', () => {
       },
       timeout: 30000
     });
+  });
+
+  it.each([[429, true], [408, false]])('sends one POST and classifies HTTP %s in single-attempt mode', async (status, definitelyNotSent) => {
+    const { provider, client } = await initializedProvider();
+    client.post.mockRejectedValue({ response: { status } });
+    await expect(provider.sendEmail(baseMessage({
+      singleAttempt: true, from: { email: 'noreply@alga.test', name: 'Ops, East' },
+    }))).rejects.toMatchObject({ metadata: { definitelyNotSent } });
+    expect(client.post).toHaveBeenCalledOnce();
+    expect(client.post).toHaveBeenCalledWith('/emails', expect.objectContaining({
+      from: '"Ops, East" <noreply@alga.test>',
+    }), { maxRedirects: 0 });
+  });
+
+  it.each([undefined, '', '  ', 123, '../domains'])('keeps a single-attempt response with unusable receipt %j ambiguous', async (id) => {
+    const { provider, client } = await initializedProvider();
+    client.get.mockClear();
+    client.post.mockResolvedValueOnce({ data: { id } });
+
+    const result = await provider.sendEmail(baseMessage({
+      singleAttempt: true, headers: { 'Message-ID': '<issued@example.test>' },
+    }));
+
+    expect(result.success).toBe(false);
+    expect(result.metadata?.definitelyNotSent).not.toBe(true);
+    expect(result.rfcMessageId).toBeUndefined();
+    expect(client.post).toHaveBeenCalledOnce();
+    expect(client.get).not.toHaveBeenCalled();
+  });
+
+  it('preserves a single-attempt wire Message-ID without a receipt', async () => {
+    const { provider, client } = await initializedProvider();
+    client.get.mockClear();
+    client.post.mockResolvedValueOnce({
+      data: { message_id: '<real@resend.example.test>' },
+    });
+
+    expect(await provider.sendEmail(baseMessage({ singleAttempt: true }))).toMatchObject({
+      success: true, rfcMessageId: '<real@resend.example.test>',
+    });
+    expect(client.post).toHaveBeenCalledOnce();
+    expect(client.get).not.toHaveBeenCalled();
   });
 
   it('builds the exact /emails payload for a simple message', async () => {

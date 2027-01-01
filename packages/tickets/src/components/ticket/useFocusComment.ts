@@ -22,10 +22,20 @@ export function useFocusComment(
   useEffect(() => {
     if (!request) return undefined;
     const find = () => hostRef.current?.querySelector(`[id="${request.commentId}"]`);
-    if (!find()) revealRef.current();
-    const timer = window.setTimeout(() => {
-      find()?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    }, 50);
-    return () => window.clearTimeout(timer);
+    let observer: MutationObserver | undefined;
+    const focus = () => {
+      const comment = find() as HTMLElement | null | undefined;
+      if (!comment) return false;
+      observer?.disconnect();
+      if (comment.getAttribute('aria-current') === 'true') comment.focus({ preventScroll: true });
+      comment.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+      return true;
+    };
+    if (focus()) return;
+    // Grid can mount the stream itself after the lane changes or data arrives.
+    observer = new MutationObserver(focus);
+    observer.observe(document.body, { childList: true, subtree: true });
+    revealRef.current();
+    return () => observer?.disconnect();
   }, [request, hostRef]);
 }

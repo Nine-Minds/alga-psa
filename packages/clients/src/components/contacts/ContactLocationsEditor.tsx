@@ -152,9 +152,9 @@ const ContactLocationsEditor: React.FC<ContactLocationsEditorProps> = ({
   ]), [t]);
 
   return (
-    <div id={id} className="space-y-3">
+    <div id={id} className="space-y-field">
       <div>
-        <label className="text-sm font-medium block mb-1">
+        <label className="text-sm font-medium block mb-label">
           {t('contactLocations.workArrangement', { defaultValue: 'Work arrangement' })}
         </label>
         <CustomSelect
@@ -167,7 +167,7 @@ const ContactLocationsEditor: React.FC<ContactLocationsEditorProps> = ({
       </div>
 
       <div>
-        <label className="text-sm font-medium block mb-1">
+        <label className="text-sm font-medium block mb-label">
           {t('contactLocations.locations', { defaultValue: 'Locations' })}
         </label>
         {!clientId ? (
@@ -183,11 +183,11 @@ const ContactLocationsEditor: React.FC<ContactLocationsEditorProps> = ({
             {t('contactLocations.noneForClient', { defaultValue: 'This client has no locations yet.' })}
           </span>
         ) : (
-          <div className="space-y-1">
+          <div className="space-y-fact">
             {allOptions.map((option) => {
               const isSelected = selectedIds.has(option.location_id);
               return (
-                <div key={option.location_id} className="flex items-center gap-2">
+                <div key={option.location_id} className="flex items-center gap-toolbar">
                   <Checkbox
                     id={`${id}-option-${option.location_id}`}
                     label={option.location_name}

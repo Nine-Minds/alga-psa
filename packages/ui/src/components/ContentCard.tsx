@@ -1,8 +1,9 @@
 'use client';
 
 import React, { useState, useEffect, useRef, useContext } from 'react';
-import { ChevronDown, ChevronRight, Plus } from 'lucide-react';
+import { ChevronDown, ChevronRight } from 'lucide-react';
 import { Button } from './Button';
+import { CreateButton } from './CreateButton';
 import styles from '../editor/TicketDetails.module.css';
 import { useTranslation } from '../lib/i18n/client';
 import { useReportBoardSlotEmpty, useBentoBoardSlot, BentoShelfChip } from './bento/BentoTile';
@@ -75,7 +76,7 @@ interface ContentCardProps {
   variant?: ContentCardVariant;
 }
 
-const BENTO_SHELL = 'rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] card-elevated p-4 space-y-3 min-w-0';
+const BENTO_SHELL = 'rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] card-elevated p-tile space-y-field min-w-0';
 const BENTO_HEADER = 'text-sm font-semibold text-[rgb(var(--color-text-800))] flex items-center min-w-0';
 
 interface ContentCardHeaderProps {
@@ -131,7 +132,7 @@ export function ContentCard({
   ) : null;
   const resolvedVariant = variant ?? contextVariant;
   const isBento = resolvedVariant === 'bento';
-  const shellClass = isBento ? BENTO_SHELL : `${styles['card']} p-6 space-y-4`;
+  const shellClass = isBento ? BENTO_SHELL : `${styles['card']} p-card space-y-field`;
   const [isExpanded, setIsExpanded] = useState(defaultExpanded);
   // A collapsible card with nothing in it counts as an empty board section.
   useReportBoardSlotEmpty(collapsible && count === 0);
@@ -163,20 +164,18 @@ export function ContentCard({
         }}
         action={
           addButton ? (
-            <Button
+            <CreateButton
               id={addButton.id}
               variant="ghost"
               size="sm"
-              title={addButton.label || t('actions.add')}
-              aria-label={addButton.label || t('actions.add')}
+              collapse="always"
+              label={addButton.label || t('actions.add')}
               onClick={() => {
                 addButton.onClick();
                 setIsExpanded(true);
                 slot.open();
               }}
-            >
-              <Plus className="w-3.5 h-3.5" />
-            </Button>
+            />
           ) : undefined
         }
       />
@@ -186,7 +185,7 @@ export function ContentCard({
   if (collapsible && title) {
     return (
       <div id={id} className={`${shellClass} ${className}`}>
-        <div className="@container grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
+        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3" data-action-row>
           <Button
             id={`${id || 'content-card'}-toggle`}
             variant="ghost"
@@ -214,22 +213,19 @@ export function ContentCard({
             )}
           </Button>
           {addButton && (
-            <Button
+            <CreateButton
               id={addButton.id}
               variant={isBento ? 'ghost' : 'outline'}
-              size="sm"
-              className="flex-shrink-0 whitespace-nowrap"
-              title={addButton.label || t('actions.add')}
-              aria-label={addButton.label || t('actions.add')}
+              size={isBento ? 'xs' : 'sm'}
+              className={isBento ? '-my-0.5' : undefined}
+              // Bento tiles use the shared icon-only header add affordance.
+              collapse={isBento ? 'always' : 'auto'}
+              label={addButton.label || t('actions.add')}
               onClick={() => {
                 addButton.onClick();
                 if (!isExpanded) setIsExpanded(true);
               }}
-            >
-              <Plus className={`w-4 h-4 flex-shrink-0 ${isBento ? '' : '@sm:mr-1'}`} />
-              {/* Bento tiles use the shared icon-only header add affordance. */}
-              {!isBento ? <span className="hidden @sm:inline">{addButton.label || t('actions.add')}</span> : null}
-            </Button>
+            />
           )}
         </div>
         <ContentCardFooterContext.Provider value={null}>{isExpanded && children}</ContentCardFooterContext.Provider>

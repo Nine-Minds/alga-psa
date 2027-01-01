@@ -89,15 +89,15 @@ export default function StopwatchHeaderIndicator() {
             label,
             clock,
           })}
-          className={`h-9 gap-2 px-2 ${isPaused ? 'text-amber-700' : 'text-emerald-700'}`}
+          className={`gap-toolbar px-2 ${isPaused ? 'text-amber-700' : 'text-emerald-700'}`}
         >
           <Timer className="h-4 w-4" />
-          <span id="stopwatch-header-clock" className="font-mono text-sm">{clock}</span>
+          <span id="stopwatch-header-clock" className="tabular-nums text-sm">{clock}</span>
           <span className="hidden max-w-[10rem] truncate text-xs text-gray-600 xl:inline">{label}</span>
         </Button>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-80">
-        <div className="space-y-3">
+        <div className="space-y-block">
           <div>
             <p className={`text-xs font-medium ${isPaused ? 'text-amber-700' : 'text-emerald-700'}`}>
               {isPaused
@@ -117,8 +117,8 @@ export default function StopwatchHeaderIndicator() {
             )}
             {session.client_name ? <p className="truncate text-xs text-gray-500">{session.client_name}</p> : null}
           </div>
-          <div className="font-mono text-2xl text-gray-900">{clock}</div>
-          <div className="flex flex-wrap gap-2">
+          <div className="tabular-nums text-2xl text-gray-900">{clock}</div>
+          <div className="flex flex-wrap gap-toolbar">
             {isPaused ? (
               <Button id="stopwatch-header-resume" size="sm" variant="soft" onClick={() => { void resume(); }}>
                 <Play className="mr-1 h-4 w-4" />

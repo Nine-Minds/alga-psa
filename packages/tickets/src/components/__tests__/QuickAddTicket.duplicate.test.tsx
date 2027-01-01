@@ -15,6 +15,7 @@ const getTicketStatusesMock = vi.fn();
 const getContactsByClientMock = vi.fn();
 const getClientLocationsMock = vi.fn();
 const getTicketDuplicateSourceMock = vi.fn();
+const listTicketContactGroupOptionsMock = vi.fn();
 const clientSelectSpy = vi.fn();
 const boardSelectSpy = vi.fn();
 const pushMock = vi.fn();
@@ -68,6 +69,7 @@ vi.mock('../../actions/ticketFormActions', () => ({
 }));
 
 vi.mock('../../actions/clientLookupActions', () => ({
+  listTicketContactGroupOptions: (...args: unknown[]) => listTicketContactGroupOptionsMock(...args),
   getContactsByClient: (...args: unknown[]) => getContactsByClientMock(...args),
   getClientLocations: (...args: unknown[]) => getClientLocationsMock(...args),
   getContactEffectiveLocation: vi.fn().mockResolvedValue({ locationId: null, locations: [], workArrangement: null }),
@@ -632,6 +634,7 @@ const makeSource = (overrides: Record<string, unknown> = {}) => ({
   description: 'Laptop, accounts, badge',
   client: { id: 'client-1', name: 'Acme', type: 'company' },
   contact: { id: 'contact-7', name: 'Jane Doe' },
+  contact_group: null,
   location_id: 'loc-1',
   board_id: 'board-1',
   category_id: 'cat-1',
@@ -701,6 +704,8 @@ describe('QuickAddTicket duplicate mode', () => {
     boardSelectSpy.mockReset();
     getTicketDuplicateSourceMock.mockReset();
     getTicketDuplicateSourceMock.mockResolvedValue(makeSource());
+    listTicketContactGroupOptionsMock.mockReset();
+    listTicketContactGroupOptionsMock.mockResolvedValue([]);
     getContactsByClientMock.mockResolvedValue([
       { contact_name_id: 'contact-7', full_name: 'Jane Doe', email: 'jane@example.com', client_id: 'client-1', is_inactive: false },
     ]);
@@ -730,7 +735,7 @@ describe('QuickAddTicket duplicate mode', () => {
     renderDuplicate();
     await waitForDraftSettled();
 
-    expect(screen.getByPlaceholderText('Ticket title *')).toHaveValue('Onboard new employee');
+    expect(screen.getByPlaceholderText('Ticket title')).toHaveValue('Onboard new employee');
     expect(screen.getByDisplayValue('Laptop, accounts, badge')).toBeInTheDocument();
 
     expect(screen.getByTestId('client-picker-value')).toHaveTextContent('client-1');
@@ -854,6 +859,145 @@ describe('QuickAddTicket duplicate mode', () => {
     expect(formData.get('duplicate_copy_checklist')).toBe('false');
   });
 
+  describe('contact group', () => {
+    const GROUPS: Record<string, unknown[]> = {
+      'client-1': [{ group_id: 'group-1', name: 'Approvers', member_count: 3, mailable_count: 3, portal_blocked_count: 0 }],
+      'client-2': [{ group_id: 'group-2', name: 'Night shift', member_count: 2, mailable_count: 2, portal_blocked_count: 0 }],
+    };
+    const groupSelect = () => screen.getByTestId('select-ticket-quick-add-contact-group') as HTMLSelectElement;
+    const submit = async () => {
+      fireEvent.click(document.getElementById('ticket-quick-add-submit-btn') as HTMLElement);
+      await waitFor(() => expect(addTicketMock).toHaveBeenCalled());
+      return submittedFormData();
+    };
+
+    beforeEach(() => {
+      listTicketContactGroupOptionsMock.mockImplementation(async (clientId: string) => GROUPS[clientId]);
+      getTicketDuplicateSourceMock.mockResolvedValue(makeSource({ contact_group: { id: 'group-1', name: 'Approvers' } }));
+    });
+
+    it('copies the group along with the requester, counted for the chosen board', async () => {
+      renderDuplicate();
+      await waitForDraftSettled();
+      expect(groupSelect().value).toBe('group-1');
+      expect(screen.getByTestId('contact-picker-value')).toHaveTextContent('contact-7');
+      expect(listTicketContactGroupOptionsMock).toHaveBeenLastCalledWith('client-1', 'board-1');
+
+      const formData = await submit();
+      expect(formData.get('contact_group_id')).toBe('group-1');
+      expect(formData.get('contact_name_id')).toBe('contact-7');
+    });
+
+    it('can be removed from the copy', async () => {
+      renderDuplicate();
+      await waitForDraftSettled();
+      fireEvent.change(groupSelect(), { target: { value: 'none' } });
+      expect((await submit()).get('contact_group_id')).toBe('none');
+    });
+
+    it('is cleared by another client, whose own groups are offered instead', async () => {
+      renderDuplicate();
+      await waitForDraftSettled();
+      fireEvent.click(screen.getByRole('button', { name: 'Change client' }));
+      await waitFor(() => expect([...groupSelect().options].map((o) => o.value)).toContain('group-2'));
+      expect(groupSelect().value).toBe('none');
+      expect([...groupSelect().options].map((o) => o.value)).not.toContain('group-1');
+    });
+
+    it('is not kept when the dialog is opened again', async () => {
+      getTicketDuplicateSourceMock.mockResolvedValueOnce(makeSource({ contact_group: { id: 'group-1', name: 'Approvers' } }));
+      getTicketDuplicateSourceMock.mockResolvedValue(makeSource());
+      const dialog = (open: boolean) => (
+        <QuickAddTicket open={open} onOpenChange={() => undefined} onTicketAdded={() => undefined} duplicateFromTicketId={SOURCE_ID} />
+      );
+      const { rerender } = render(dialog(true));
+      await waitForDraftSettled();
+      expect(groupSelect().value).toBe('group-1');
+
+      rerender(dialog(false));
+      rerender(dialog(true));
+      await waitFor(() => expect(getTicketDuplicateSourceMock).toHaveBeenCalledTimes(2));
+      await waitForDraftSettled();
+      await waitFor(() => expect(groupSelect().value).toBe('none'));
+    });
+  });
+
+  describe('default contact group', () => {
+    const option = (group_id: string, name: string, is_client_default = false) =>
+      ({ group_id, name, member_count: 1, mailable_count: 1, portal_blocked_count: 0, is_client_default });
+    const GROUPS: Record<string, unknown[]> = {
+      'client-1': [option('group-1', 'Approvers', true), option('group-3', 'Managers')],
+      'client-2': [option('group-2', 'Night shift', true)],
+    };
+    const groupSelect = () => screen.getByTestId('select-ticket-quick-add-contact-group') as HTMLSelectElement;
+    const submit = async () => {
+      fireEvent.click(document.getElementById('ticket-quick-add-submit-btn') as HTMLElement);
+      await waitFor(() => expect(addTicketMock).toHaveBeenCalled());
+      return submittedFormData();
+    };
+    /** A new ticket: a prefilled client, and the fields the form needs to submit. */
+    const renderNew = async () => {
+      render(
+        <QuickAddTicket
+          open={true} onOpenChange={() => undefined} onTicketAdded={() => undefined}
+          prefilledClient={{ id: 'client-1', name: 'Acme' }} prefilledTitle="New ticket"
+        />
+      );
+      await waitFor(() => expect(getTicketFormDataMock).toHaveBeenCalled());
+      await waitFor(() => expect(listTicketContactGroupOptionsMock).toHaveBeenCalled());
+    };
+
+    beforeEach(() => {
+      listTicketContactGroupOptionsMock.mockImplementation(async (clientId: string) => GROUPS[clientId] ?? []);
+    });
+
+    it('is filled in for the client before anybody chooses, and can be changed or removed', async () => {
+      await renderNew();
+      await waitFor(() => expect(groupSelect().value).toBe('group-1'));
+      fireEvent.change(groupSelect(), { target: { value: 'group-3' } });
+      expect(groupSelect().value).toBe('group-3');
+      fireEvent.change(groupSelect(), { target: { value: 'none' } });
+      expect(groupSelect().value).toBe('none');
+    });
+
+    it('a copy of a ticket without a group stays without one, and says so to the server', async () => {
+      renderDuplicate();
+      await waitForDraftSettled();
+      await waitFor(() => expect(groupSelect().value).toBe('none'));
+      expect((await submit()).get('contact_group_id')).toBe('none');
+    });
+
+    it('another client brings its own default, which is sent as shown', async () => {
+      renderDuplicate();
+      await waitForDraftSettled();
+      fireEvent.click(screen.getByRole('button', { name: 'Change client' }));
+      await waitFor(() => expect(groupSelect().value).toBe('group-2'));
+      expect((await submit()).get('contact_group_id')).toBe('group-2');
+    });
+
+    it('a board that does not share takes the default back out, but not a chosen group', async () => {
+      const data = await getTicketFormDataMock();
+      getTicketFormDataMock.mockResolvedValue({ ...data, boards: [{ board_id: 'board-1', board_name: 'HR', use_client_default_contact_group: false }] });
+      renderDuplicate();
+      await waitForDraftSettled();
+      fireEvent.click(screen.getByRole('button', { name: 'Change client' }));
+      await waitFor(() => expect([...groupSelect().options].map((o) => o.value)).toContain('group-2'));
+      expect(groupSelect().value).toBe('none');
+      fireEvent.change(groupSelect(), { target: { value: 'group-2' } });
+      expect(groupSelect().value).toBe('group-2');
+    });
+
+    it('says nothing to the server when no groups are offered, so the server applies the default', async () => {
+      listTicketContactGroupOptionsMock.mockResolvedValue([]);
+      renderDuplicate();
+      await waitForDraftSettled();
+      // The other client's ticket is a new one: nobody has said anything about its group.
+      fireEvent.click(screen.getByRole('button', { name: 'Change client' }));
+      await waitFor(() => expect(listTicketContactGroupOptionsMock).toHaveBeenLastCalledWith('client-2', 'board-1'));
+      expect((await submit()).has('contact_group_id')).toBe(false);
+    });
+  });
+
   it('leaves the client editable and clears nothing else when the client is changed', async () => {
     renderDuplicate();
     await waitForDraftSettled();
@@ -871,7 +1015,7 @@ describe('QuickAddTicket duplicate mode', () => {
 
     expect(getTicketDuplicateSourceMock).not.toHaveBeenCalled();
     expect(screen.queryByTestId('quick-add-ticket-duplicate-pill')).not.toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Quick add ticket' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'New ticket' })).toBeInTheDocument();
   });
 
   it('shows a loader permission error in the Alert and keeps Create validating normally', async () => {
@@ -886,11 +1030,11 @@ describe('QuickAddTicket duplicate mode', () => {
 
     // Nothing was prefilled and no duplicate pill is shown.
     expect(screen.queryByTestId('quick-add-ticket-duplicate-pill')).not.toBeInTheDocument();
-    expect(screen.getByPlaceholderText('Ticket title *')).toHaveValue('');
+    expect(screen.getByPlaceholderText('Ticket title')).toHaveValue('');
 
     // Create still validates as usual (title/board/etc. missing) and does not call addTicket.
     fireEvent.click(document.getElementById('ticket-quick-add-submit-btn') as HTMLElement);
-    await waitFor(() => expect(screen.getAllByText(/title is required/i).length).toBeGreaterThan(0));
+    await waitFor(() => expect(screen.getAllByText(/enter a title/i).length).toBeGreaterThan(0));
     expect(addTicketMock).not.toHaveBeenCalled();
   });
 });

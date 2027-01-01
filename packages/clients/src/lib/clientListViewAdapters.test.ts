@@ -3,8 +3,10 @@ import {
   buildListViewSettingsSchema,
   clientListViewFiltersSchema,
   contactListViewFiltersSchema,
+  normalizeListColumns,
 } from '@alga-psa/list-views';
 import { createClientListViewAdapter, createContactListViewAdapter } from './clientListViewAdapters';
+import { CLIENT_LIST_COLUMNS, CONTACT_LIST_COLUMNS } from './clientListColumns';
 
 describe('client list view adapter', () => {
   const adapter = createClientListViewAdapter({ defaultPageSize: 10, knownTags: new Set(['vip', 'msp']) });
@@ -20,7 +22,7 @@ describe('client list view adapter', () => {
     const captured = adapter.capture(live);
     expect(schema.safeParse(captured).success).toBe(true);
     const applied = adapter.apply(captured, { ...live, filters: {}, pageSize: 10, columnSizing: undefined });
-    expect(applied).toEqual({ ...live, columnVisibility: undefined, columnOrder: undefined });
+    expect(applied).toEqual({ ...live, ...normalizeListColumns(CLIENT_LIST_COLUMNS.columns) });
     expect(adapter.differs(applied, captured)).toBe(false);
     expect(adapter.differs({ ...applied, filters: { ...applied.filters, lifecycle: 'former' } }, captured)).toBe(true);
   });
@@ -29,6 +31,42 @@ describe('client list view adapter', () => {
     expect(adapter.sanitize({ filters: { tags: ['vip', 'gone'] } }).settings.filters).toEqual({ tags: ['vip'] });
     const loading = createClientListViewAdapter({ defaultPageSize: 10 });
     expect(loading.sanitize({ filters: { tags: ['vip', 'gone'] } }).dropped).toEqual([]);
+  });
+
+  it('gives older widths-only views the original layout and keeps the optional columns hidden', () => {
+    const stored = { columns: { sizing: { client_name: 280 } } };
+    const applied = adapter.apply(stored, { filters: {}, sort: { by: 'client_name', direction: 'asc' }, pageSize: 10 });
+    expect(applied.columnOrder).toEqual([
+      'checkbox', 'client_name', 'created_at', 'client_type', 'phone_no', 'address',
+      'account_manager_full_name', 'url', 'tags', 'actions',
+    ]);
+    expect(applied.columnVisibility).toMatchObject({
+      location_email: false, city: false, state_province: false, country_name: false,
+    });
+    expect(applied.columnSizing).toEqual({ client_name: 280 });
+    expect(adapter.differs(applied, stored)).toBe(false);
+  });
+
+  it('restores saved column changes and only flags meaningful visibility and order differences', () => {
+    const stored = {
+      columns: {
+        visibility: { location_email: true, phone_no: false, checkbox: false, actions: false, retired: true },
+        order: ['actions', 'retired', 'phone_no', 'location_email', 'location_email', 'client_name', 'checkbox'],
+      },
+    };
+    const live = adapter.apply(stored, { filters: {}, sort: { by: 'client_name', direction: 'asc' }, pageSize: 10 });
+    expect(live.columnOrder).toEqual([
+      'checkbox', 'location_email', 'client_name', 'created_at', 'client_type',
+      'address', 'account_manager_full_name', 'url', 'tags', 'actions',
+    ]);
+    expect(live.columnVisibility).toMatchObject({ location_email: true, phone_no: false, checkbox: true, actions: true });
+    expect(live.columnVisibility).not.toHaveProperty('retired');
+    expect(adapter.differs(live, stored)).toBe(false);
+    const equivalent = { ...live, columnVisibility: stored.columns.visibility, columnOrder: stored.columns.order };
+    expect(adapter.differs(equivalent, stored)).toBe(false);
+    expect(adapter.capture(equivalent).columns).toEqual(adapter.capture(live).columns);
+    expect(adapter.differs({ ...live, columnOrder: ['client_name', 'location_email'] }, stored)).toBe(true);
+    expect(adapter.differs({ ...live, columnVisibility: { ...live.columnVisibility, city: true } }, stored)).toBe(true);
   });
 });
 
@@ -51,6 +89,26 @@ describe('contact list view adapter', () => {
     const baseline = adapter.apply(null, live);
     expect(baseline.filters).toEqual({ status: 'active' });
     expect(baseline.sort).toEqual({ by: 'full_name', direction: 'asc' });
+    expect(baseline.columnOrder).toEqual([
+      'full_name', 'created_at', 'email', 'default_phone_number', 'primaryLocation', 'client_name', 'tags', 'actions',
+    ]);
+  });
+
+  it('round-trips the Contacts layout and restores defaults when leaving the saved view', () => {
+    const initial = adapter.apply(null, { filters: {}, sort: { by: 'full_name', direction: 'asc' }, pageSize: 10 });
+    const settings = { columns: {
+      visibility: { full_name: false, created_at: false, actions: false },
+      order: ['actions', 'email', 'full_name'],
+    } };
+    const live = adapter.apply(settings, initial);
+    expect(live.columnOrder).toEqual([
+      'email', 'full_name', 'default_phone_number', 'primaryLocation', 'client_name', 'tags', 'actions',
+    ]);
+    expect(live.columnVisibility).toMatchObject({ full_name: true, created_at: false, actions: true });
+    const captured = schema.parse(adapter.capture(live)) as ReturnType<typeof adapter.capture>;
+    expect(adapter.apply(captured, initial)).toEqual(live);
+    expect(adapter.differs(live, settings)).toBe(false);
+    expect(adapter.apply(null, live)).toMatchObject(normalizeListColumns(CONTACT_LIST_COLUMNS.columns));
   });
 
   const A = '11111111-1111-4111-8111-111111111111';
