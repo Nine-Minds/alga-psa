@@ -378,13 +378,8 @@ describe('serialized catalog costs on a migrated database', () => {
     expect(row).toMatchObject({ service_id: productId, service_name: name });
     expect(row).not.toHaveProperty('cost');
     expect(row).not.toHaveProperty('cost_currency');
-    expect(serialize(await billing.getServiceCatalogCostInfo([productId]))).toEqual({
-      canViewCost: false, items: { [productId]: { default_rate: sellingRate } },
-    });
-    const portalPickerRow = findRow(serialize(await projectPicker()).items);
-    expect(portalPickerRow).toMatchObject({ service_id: productId, default_rate: sellingRate });
-    expect(portalPickerRow).not.toHaveProperty('cost');
-    expect(portalPickerRow).not.toHaveProperty('cost_currency');
+    expect(await billing.getServiceCatalogCostInfo([productId])).toHaveProperty('permissionError');
+    expect(await projectPicker()).toEqual({ items: [], totalCount: 0 });
     expect(await ticketPicker()).toEqual({ items: [], totalCount: 0 });
   });
 });

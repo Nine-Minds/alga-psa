@@ -550,6 +550,7 @@
       "invalidEmail": "Inserisci un indirizzo email valido"
     },
     "errors": {
+      "emailExistsPrefix": "Email già esistente:",
       "validationPrefix": "Correggi quanto segue:",
       "emailExists": "Email già esistente: esiste già nel sistema un contatto con questo indirizzo email",
       "invalidReferencePrefix": "Riferimento non valido:",
@@ -924,6 +925,16 @@
   },
   "errors": {
     "contact": {
+      "emailConflict": {
+        "additional": "Questo indirizzo e-mail è già un indirizzo aggiuntivo di {{name}}.",
+        "additionalAtClient": "Questo indirizzo e-mail è già un indirizzo aggiuntivo di {{name}} presso {{client}}.",
+        "additionalInactive": "Questo indirizzo e-mail è già un indirizzo aggiuntivo di {{name}}, un contatto inattivo. Riattiva invece quel contatto.",
+        "additionalInactiveAtClient": "Questo indirizzo e-mail è già un indirizzo aggiuntivo di {{name}} presso {{client}}, un contatto inattivo. Riattiva invece quel contatto.",
+        "inactive": "Questo indirizzo e-mail appartiene già a {{name}}, un contatto inattivo. Riattiva invece quel contatto.",
+        "inactiveAtClient": "Questo indirizzo e-mail appartiene già a {{name}} presso {{client}}, un contatto inattivo. Riattiva invece quel contatto.",
+        "named": "Questo indirizzo e-mail appartiene già a {{name}} presso {{client}}.",
+        "namedNoClient": "Questo indirizzo e-mail appartiene già a {{name}}, un contatto senza cliente."
+      },
       "notFound": "Contatto non trovato",
       "otherClient": "Autorizzazione negata: impossibile gestire i contatti di un altro cliente",
       "notAssociatedWithClient": "Il contatto non è associato a un cliente",

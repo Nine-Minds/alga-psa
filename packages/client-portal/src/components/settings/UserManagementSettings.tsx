@@ -43,6 +43,7 @@ import { createClientUser, getClientPortalRoles, getClientUserRoles } from '../.
 import type { DeletionValidationResult, IUser, IPermission } from '@alga-psa/types';
 import type { IRole as SharedIRole } from '@shared/interfaces/user.interfaces';
 import { useDrawer } from "@alga-psa/ui";
+import { isActionMessageError } from '@alga-psa/ui/lib/errorHandling';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { ColumnDefinition } from '@alga-psa/types';
 import CustomSelect, { SelectOption } from '@alga-psa/ui/components/CustomSelect';
@@ -169,13 +170,19 @@ export function UserManagementSettings() {
 
     try {
       // 1. Create or find contact using the improved function
-      const { contact, isNew } = await createOrFindContactByEmail({
+      const found = await createOrFindContactByEmail({
         email: newUser.email,
         name: `${newUser.firstName} ${newUser.lastName}`,
         clientId,
         phone: '', // Add phone if available in newUser
         title: '' // Add title/role if available in newUser
       });
+      // A returned error is already user-safe (e.g. it names who holds the address when the caller may know).
+      if (isActionMessageError(found)) {
+        setError(found.actionError);
+        return;
+      }
+      const { contact } = found;
 
       // 2. Create user account
       const result = await createClientUser({

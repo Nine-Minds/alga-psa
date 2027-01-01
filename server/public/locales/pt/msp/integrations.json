@@ -752,6 +752,8 @@
           "reviewQueue": "{{count}} identidades aguardam uma decisão.",
           "reviewQueueAtLeast": "Pelo menos {{count}} identidades aguardam uma decisão.",
           "reviewQueueDetail": "Dois ou mais contatos compartilham o mesmo email da Microsoft. Nenhum deles será alterado até você escolher.",
+          "reviewQueueDetailConflict": "O e-mail deles já pertence a um contato de outro cliente, por isso foram ignorados e nada foi associado ou criado. Revise cada um e depois dispense-o.",
+          "reviewQueueDetailMixed": "Algumas compartilham o mesmo email da Microsoft com vários contatos. Outras usam um email que já pertence a um contato de outro cliente. Nenhuma delas será alterada até você escolher.",
           "reviewQueueOne": "{{count}} identidade aguarda uma decisão.",
           "scheduleNotApplied": "A sincronização automática está ativada, mas o agendamento ainda não foi aplicado.",
           "scheduleNotAppliedDetail": "Até lá, nada será executado automaticamente. Salve o agendamento novamente para tentar de novo.",
@@ -988,6 +990,14 @@
       },
       "preflight": {
         "buckets": {
+          "conflict": {
+            "description": "O e-mail já pertence a um contato de outro cliente (ou sem cliente), então a sincronização não o vinculará. Estes vão para a fila de revisão.",
+            "label": "E-mail pertence a outro cliente"
+          },
+          "dismissed": {
+            "description": "O e-mail pertence a um contato de outro cliente e o item de revisão já foi dispensado. A sincronização os ignora e não coloca nada na fila.",
+            "label": "Dispensados antes"
+          },
           "create": {
             "description": "Nenhum contato deste cliente tem o mesmo email, então um novo contato seria criado.",
             "label": "Novos contatos"
@@ -1062,6 +1072,7 @@
           "legacySeatReviewMany": "{{count}} licenças cogerenciadas legadas sem vínculo marcadas para revisão manual (mantidas inalteradas)"
         },
         "outcomes": {
+          "emailOwnedBadge": "E-mail em outro cliente",
           "joins": {
             "label": "Entradas e retornos",
             "description": "Novos contatos criados, contatos existentes vinculados ou contatos inativos reativados neste cliente.",
@@ -1095,6 +1106,10 @@
           "unchanged": {
             "label": "Sem alterações",
             "description": "Já vinculados a este cliente sem alterações sincronizadas."
+          },
+          "dismissed": {
+            "label": "Dispensados antes",
+            "description": "O e-mail pertence a um contato de outro cliente e um operador já dispensou o item de revisão. A sincronização os ignora e não coloca nada na fila."
           },
           "ambiguous": {
             "label": "Precisa de decisão",
@@ -1169,7 +1184,18 @@
         },
         "loading": "Carregando fila…",
         "noEmailIdentity": "Sem identidade de e-mail",
+        "owner": {
+          "additionalNote": "O endereço é um e-mail adicional desse contato.",
+          "at": "Pertence a {{name}} em {{client}}",
+          "hidden": "Pertence a um contato de outro cliente que você não pode visualizar.",
+          "inactiveNote": "Esse contato está inativo.",
+          "noClient": "Pertence a {{name}} (sem cliente)"
+        },
         "queuedAt": "{{identity}} · {{time}} na fila",
+        "reason": {
+          "emailOwnedByOtherClient": "E-mail pertence a outro cliente",
+          "multipleEmailMatches": "Vários contatos correspondem"
+        },
         "scopedToMappedClient": "As opções de contato existentes estão limitadas a este cliente mapeado.",
         "success": {
           "dismissed": "{{identity}} dispensado. Não volta na próxima sincronização.",
@@ -1187,10 +1213,15 @@
           "all": "Todos ({{count}})",
           "conflicts": "Conflitos de titularidade ({{count}})",
           "access": "Acesso pendente ({{count}})",
+          "emailOwned": "E-mail em outro cliente ({{count}})",
           "incomplete": "Reconciliações incompletas ({{count}})",
           "matches": "Correspondências de contato ({{count}})"
         },
         "sections": {
+          "emailOwned": {
+            "description": "A sincronização ignorou estes utilizadores porque o e-mail já pertence a um contato de outro cliente ou sem cliente. Nada foi criado nem associado. Dispense cada item depois de o tratar; um item dispensado não volta.",
+            "title": "E-mail de outro cliente ({{count}})"
+          },
           "ownershipConflicts": {
             "title": "Conflitos de titularidade ({{count}})",
             "description": "Estes usuários corresponderam a mais de uma regra de cliente. A titularidade existente permanece inalterada até que as regras ou grupos sejam atualizados."
@@ -1647,6 +1678,8 @@
             "match": "correspondência"
           },
           "stats": "{{created}} criado, {{linked}} vinculado, {{updated}} atualizado, {{ambiguous}} ambíguo, {{inactivated}} inativado, {{skipped}} ignorado",
+          "summaryConflict": "Ignorados, o e-mail pertence a outro cliente: {{count}}",
+          "summaryDismissed": "Ignorados, já descartados na fila de revisão: {{count}}",
           "summaryFailed": "Contatos com falha: {{count}}",
           "summarySkipped": "Resultados de provisionamento ignorados: {{count}}",
           "tenantHeader": "Tenant: {{tenant}} · {{status}}",

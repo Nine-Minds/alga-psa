@@ -551,7 +551,8 @@
       "invalidReferencePrefix": "Ongeldige verwysing:",
       "systemPrefix": "Stelselfout:",
       "saveFailed": "’n Fout het voorgekom toe die wysigings gestoor is. Probeer weer.",
-      "unexpected": "’n Onverwagte fout het voorgekom. Probeer weer."
+      "unexpected": "’n Onverwagte fout het voorgekom. Probeer weer.",
+      "emailExistsPrefix": "E-pos bestaan reeds:"
     },
     "fields": {
       "fullName": "Volle naam",
@@ -1005,7 +1006,17 @@
       "importLocationNoClient": "{{name}} kan nie ingevoer word nie. As u liggings invoer, moet u ook ’n kliënt in dieselfde ry spesifiseer.",
       "importWorkArrangementInvalid": "Die werkreëling moet “on_site”, “hybrid” of “remote” wees",
       "importEmailLabelRepeated": "Die e-postipe “{{label}}” word meer as een keer in hierdie ry gebruik",
-      "emailInUse": "Hierdie e-posadres is reeds in gebruik."
+      "emailInUse": "Hierdie e-posadres is reeds in gebruik.",
+      "emailConflict": {
+        "additional": "Hierdie e-posadres is reeds ’n bykomende e-posadres van {{name}}.",
+        "additionalAtClient": "Hierdie e-posadres is reeds ’n bykomende e-posadres van {{name}} by {{client}}.",
+        "additionalInactive": "Hierdie e-posadres is reeds ’n bykomende e-posadres van {{name}}, ’n onaktiewe kontak. Heraktiveer daardie kontak eerder.",
+        "additionalInactiveAtClient": "Hierdie e-posadres is reeds ’n bykomende e-posadres van {{name}} by {{client}}, ’n onaktiewe kontak. Heraktiveer daardie kontak eerder.",
+        "inactive": "Hierdie e-posadres behoort reeds aan {{name}}, ’n onaktiewe kontak. Heraktiveer daardie kontak eerder.",
+        "inactiveAtClient": "Hierdie e-posadres behoort reeds aan {{name}} by {{client}}, ’n onaktiewe kontak. Heraktiveer daardie kontak eerder.",
+        "named": "Hierdie e-posadres behoort reeds aan {{name}} by {{client}}.",
+        "namedNoClient": "Hierdie e-posadres behoort reeds aan {{name}}, ’n kontak sonder kliënt."
+      }
     }
   },
   "portal": {

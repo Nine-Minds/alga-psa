@@ -183,6 +183,9 @@ function closeSuppressionAfterPosting(
         : {};
 }
 
+// A fresh array per render would churn everything that depends on the agent list.
+const EMPTY_AVAILABLE_AGENTS: IUserWithRoles[] = [];
+
 const LIVE_UPDATE_REFETCH_DEBOUNCE_MS = 200;
 const LIVE_UPDATE_HIGHLIGHT_MS = 600;
 
@@ -392,7 +395,7 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
     initialUpdatedByUser = null,
     initialBoard = null,
     initialAdditionalAgents = [],
-    initialAvailableAgents = [],
+    initialAvailableAgents: availableAgents = EMPTY_AVAILABLE_AGENTS,
     initialUserMap = {},
     initialContactMap = {},
     liveUserMap,
@@ -514,6 +517,17 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
         (mode: 'soft' | 'reload' = 'soft') => runTicketRefresh(dataSource, mode, router),
         [dataSource, router],
     );
+    // Seat staff, responsibility and effort are server projections for the ticket's client, so the screen
+    // refreshes once per new client, however it learns of the change: own save, live update or re-read.
+    const screenClientIdRef = useRef(initialTicket.client_id);
+    useEffect(() => {
+        screenClientIdRef.current = initialTicket.client_id;
+    }, [initialTicket.client_id]);
+    const refreshScreenForClient = useCallback((clientId: ITicket['client_id']) => {
+        if (clientId === screenClientIdRef.current) return;
+        screenClientIdRef.current = clientId;
+        refreshScreen('soft');
+    }, [refreshScreen]);
     // Capability gates: a section the data source cannot back is absent, never a placeholder.
     const effectiveHideSlaStatus = hideSlaStatus || !capabilities.sla;
     const effectiveHideBilling = hideBilling || !capabilities.billing;
@@ -1304,7 +1318,9 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
 
     const refreshTicketSnapshot = useCallback(async (
         updatedFields: string[] = [],
-        remoteUpdatedBy?: { userId: string | null; displayName: string }
+        remoteUpdatedBy?: { userId: string | null; displayName: string },
+        // The save that led here has already refreshed the screen.
+        screenRefreshed = false
     ) => {
         if (!ticket.ticket_id) {
             return { refreshed: false as const };
@@ -1325,6 +1341,12 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
                 setAdditionalAgents(resources);
             }
             setTicket(latestTicket);
+            // Before the lookups below: the screen already shows the new client, even if one of them fails.
+            if (screenRefreshed) {
+                screenClientIdRef.current = latestTicket.client_id;
+            } else {
+                refreshScreenForClient(latestTicket.client_id);
+            }
             // Resolve who made the latest write. The live-update payload carries the
             // actor's display name; without it keep the name only if it still matches.
             setUpdatedByUser((previous) => {
@@ -1413,6 +1435,7 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
         getContactsByClient,
         getTicketResources,
         isRemoteUpdateAccessError,
+        refreshScreenForClient,
         router,
         ticketsListHref,
         ticket.client_id,
@@ -1621,7 +1644,6 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
     }, [currentUser, session?.user?.id, session?.user?.name, session?.user?.email, conversationUserMap]);
     const conversationContactMap = liveContactMap ?? initialContactMap;
 
-    const [availableAgents, setAvailableAgents] = useState<IUserWithRoles[]>(initialAvailableAgents);
     const [additionalAgents, setAdditionalAgents] = useState<ITicketResource[]>(initialAdditionalAgents);
 
     // The bootstrap's "on my activities list" answer holds for the saved assignment the page loaded
@@ -3294,7 +3316,7 @@ const handleClose = () => {
                     needsAssignmentRefresh(Object.keys(changes))
                     || settlesItilFields(Object.keys(changes), hasItilAssessment)
                 ) {
-                    await refreshTicketSnapshot(Object.keys(changes));
+                    await refreshTicketSnapshot(Object.keys(changes), undefined, true);
                 }
                 onSaved?.();
             }
@@ -3545,6 +3567,7 @@ const handleClose = () => {
             });
             // The client change is durable; notify even if follow-up fetches fail.
             onSaved?.();
+            refreshScreenForClient(newClientId);
             
             const [clientData, contactsData, locationData] = await Promise.all([
                 getClientById(newClientId),
@@ -3559,7 +3582,8 @@ const handleClose = () => {
             setLocations(locationData || []);
             setContactInfo(null); // Reset contact info
             // LEVERAGE: friction ticket-save-echo — the update action returns 'success', not the row it wrote, so fields the server settled must be re-read
-            await refreshTicketSnapshot(['client_id', 'contact_name_id', 'location_id', 'contact_group_id']);
+            // assigned_to: the server can unassign a seat technician when the ticket moves.
+            await refreshTicketSnapshot(['client_id', 'contact_name_id', 'location_id', 'contact_group_id', 'assigned_to']);
 
             setIsChangeClientDialogOpen(false);
             toast.success(t('messages.clientUpdated'));
@@ -4423,6 +4447,8 @@ const handleClose = () => {
     // while `co-managed-seat` is served on the client AND the server sent a state.
     const seatResponsibilityControl = initialSeatResponsibility && ticket.ticket_id ? (
         <SeatResponsibilitySlot
+            // A handoff half-written for one client must not carry over to another.
+            key={ticket.client_id ?? 'none'}
             ticketId={ticket.ticket_id}
             state={initialSeatResponsibility}
             onChange={() => {

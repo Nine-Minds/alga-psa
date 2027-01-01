@@ -552,6 +552,7 @@
       "invalidEmail": "Wpisz prawidłowy adres e-mail"
     },
     "errors": {
+      "emailExistsPrefix": "E-mail już istnieje:",
       "validationPrefix": "Popraw następujące:",
       "emailExists": "E-mail już istnieje: w systemie istnieje już kontakt z tym adresem e-mail",
       "invalidReferencePrefix": "Nieprawidłowe odwołanie:",
@@ -934,6 +935,16 @@
   },
   "errors": {
     "contact": {
+      "emailConflict": {
+        "additional": "Ten adres e-mail jest już dodatkowym adresem e-mail kontaktu {{name}}.",
+        "additionalAtClient": "Ten adres e-mail jest już dodatkowym adresem e-mail kontaktu {{name}} w firmie {{client}}.",
+        "additionalInactive": "Ten adres e-mail jest już dodatkowym adresem e-mail kontaktu {{name}}, nieaktywnego kontaktu. Zamiast tego aktywuj ten kontakt ponownie.",
+        "additionalInactiveAtClient": "Ten adres e-mail jest już dodatkowym adresem e-mail kontaktu {{name}} w firmie {{client}}, nieaktywnego kontaktu. Zamiast tego aktywuj ten kontakt ponownie.",
+        "inactive": "Ten adres e-mail należy już do {{name}}, nieaktywnego kontaktu. Zamiast tego aktywuj ten kontakt ponownie.",
+        "inactiveAtClient": "Ten adres e-mail należy już do {{name}} w firmie {{client}}, nieaktywnego kontaktu. Zamiast tego aktywuj ten kontakt ponownie.",
+        "named": "Ten adres e-mail należy już do {{name}} w firmie {{client}}.",
+        "namedNoClient": "Ten adres e-mail należy już do {{name}}, kontaktu bez klienta."
+      },
       "notFound": "Nie znaleziono kontaktu",
       "otherClient": "Odmowa uprawnień: nie można zarządzać kontaktami innego klienta",
       "notAssociatedWithClient": "Kontakt nie jest powiązany z klientem",

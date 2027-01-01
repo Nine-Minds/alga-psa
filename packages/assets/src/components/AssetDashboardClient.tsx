@@ -124,6 +124,7 @@ import {
   assetListQuery,
   assetListValues,
   DEFAULT_ASSET_PAGE_SIZE,
+  guidParam,
   openAssetList,
   toAssetViewFilters,
   type AssetListValues,
@@ -283,7 +284,8 @@ export default function AssetDashboardClient({ initialAssets, initialQuery, init
         name: t('assetDashboardClient.filters.status', { defaultValue: 'Status' }),
         options: statusFilterOptions.map(({ value }) => ({ value, label: getAssetStatusLabel(value) })),
       }),
-      ...(offersGroups ? [selectFilter({
+      // Client and group read an id only, as the server page does, so a bad link shows the unfiltered list.
+      ...(offersGroups ? [{ ...selectFilter({
         key: 'groupId',
         name: t('assetDashboardClient.table.group', { defaultValue: 'Group' }),
         options: [
@@ -292,7 +294,7 @@ export default function AssetDashboardClient({ initialAssets, initialQuery, init
         ],
         optionsLoadLater: true,
         all: '',
-      })] : []),
+      }), parse: guidParam.parse }] : []),
       selectFilter({
         key: 'ownership',
         name: t('assetForm.fields.ownership', { defaultValue: 'Ownership' }),
@@ -361,7 +363,7 @@ export default function AssetDashboardClient({ initialAssets, initialQuery, init
           { value: 'unmanaged', label: t('assetDashboardClient.filters.rmmManaged.unmanaged', { defaultValue: 'Not managed' }) },
         ],
       }),
-      clientFilter({ key: 'clientId', name: t('assetDashboardClient.filters.client.placeholder', { defaultValue: 'Client' }) }),
+      { ...clientFilter({ key: 'clientId', name: t('assetDashboardClient.filters.client.placeholder', { defaultValue: 'Client' }) }), parse: guidParam.parse },
     ],
     defaultSort: DEFAULT_ASSET_LIST_SORT,
     pageSize: DEFAULT_ASSET_PAGE_SIZE,
@@ -438,7 +440,7 @@ export default function AssetDashboardClient({ initialAssets, initialQuery, init
   }, []);
 
   const openAssetRecordPage = useCallback((assetId: string, options?: { newTab?: boolean }) => {
-    const url = `/msp/assets/${assetId}`;
+    const url = recordHref(`/msp/assets/${assetId}`);
     if (options?.newTab) {
       if (typeof window !== 'undefined') {
         window.open(url, '_blank', 'noopener,noreferrer');
@@ -447,7 +449,7 @@ export default function AssetDashboardClient({ initialAssets, initialQuery, init
     }
 
     if (typeof window === 'undefined') return;
-    window.location.assign(recordHref(url));
+    window.location.assign(url);
   }, [recordHref]);
 
   const handleCommandSelectAsset = useCallback((asset: Asset) => {
@@ -1392,7 +1394,7 @@ export default function AssetDashboardClient({ initialAssets, initialQuery, init
                 id={`edit-asset-${record.asset_id}`}
                 onSelect={() => {
                   if (typeof window !== 'undefined') {
-                    window.location.assign(`/msp/assets/${record.asset_id}/edit`);
+                    window.location.assign(recordHref(`/msp/assets/${record.asset_id}/edit`));
                   }
                 }}
               >
@@ -2138,6 +2140,7 @@ export default function AssetDashboardClient({ initialAssets, initialQuery, init
         isLoading={drawerLoading}
         onClose={handleDrawerClose}
         onTabChange={handleDrawerTabChange}
+        recordHref={recordHref}
       />
 
       {renderQuickAddTicket({
