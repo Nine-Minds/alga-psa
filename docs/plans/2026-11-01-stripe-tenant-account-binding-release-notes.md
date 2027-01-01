@@ -6,7 +6,15 @@ Other changes in behaviour:
 
 - Connecting or disconnecting Stripe, changing payment settings, saving the webhook secret, and retrying webhook setup require permission to update billing.
 - A disconnected connection starts no new charges, setups, or imports. Bank debits that were already submitted continue to settle, using the tenant's saved credentials. Keep those credentials available until the debits settle.
-- A saved bank account is checked against the customer in the tenant's Stripe account before it is enrolled, made the default, or debited, the same way saved cards are.
+- Saved payment methods are checked against the customer in the tenant's Stripe account. Cards and bank accounts are checked at different points:
+
+| When AlgaPSA checks | Saved card | Saved bank account |
+| --- | --- | --- |
+| Setup completes | Yes | Yes. An account awaiting microdeposit verification is accepted before it is attached. |
+| Auto-pay enrollment | Yes | Yes, including its authorization |
+| Stripe import (review, and again before saving or enrolling) | Yes | Yes |
+| Made the default | No | Yes, including its authorization |
+| Before an auto-pay charge or debit | No | Yes, including its authorization |
 
 ## Upgrade note: `STRIPE_PLATFORM_ACCOUNT_ID`
 
@@ -49,8 +57,6 @@ npx tsx scripts/stripe-fallback-continuity-audit.ts
 
 Pass `--out=stripe-continuity-private.json` to write per-tenant exceptions to a new private file. The report counts readable credentials and successful account lookups separately. It checks resolved accounts for platform matches, duplicate assignments, stored binding mismatches, and credential fingerprint drift. It also flags disabled or missing credentials where there are Stripe customer mappings, active cards, enabled auto-pay, or open payment links. Exit code 2 means the report contains payment continuity exceptions. Exit code 1 means the audit failed to run.
 
-4. Check for bank debits that are submitted and not yet settled. A tenant that has no Stripe credentials of its own cannot reconcile such a debit after the upgrade. Let it settle before upgrading, or add the tenant's own credentials for the account that holds the debit. The audit script does not report these.
-
 | Audit result | Rollout action |
 | --- | --- |
 | Missing or unreadable credentials, missing publishable key, or disabled configuration with activity | Review active links, cards, and enrollments. Restore an enabled tenant connection before relying on Stripe payments. |
@@ -59,6 +65,8 @@ Pass `--out=stripe-continuity-private.json` to write per-tenant exceptions to a 
 | Platform or shared account assignment | Assign a dedicated non-platform account to each affected tenant. Review existing customer and saved-card mappings before resuming payments. |
 | Stored account binding or fingerprint mismatch | Restore the approved credentials or reconnect with an authorized key for the bound account. Review the mapping and payment migration before approving a different account. |
 | Successful lookup without a prior binding | Confirm that the account belongs to the tenant and is distinct from the platform. AlgaPSA persists the first-use binding once verification succeeds. |
+
+4. Check for bank debits that are submitted and not yet settled. A tenant that has no Stripe credentials of its own cannot reconcile such a debit after the upgrade. Let it settle before upgrading, or add the tenant's own credentials for the account that holds the debit. The audit script does not report these.
 
 ## Hosted evidence
 

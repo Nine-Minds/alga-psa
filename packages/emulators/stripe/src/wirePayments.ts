@@ -250,6 +250,21 @@ export function wirePayments(router: Router, v1: Router, core: StripeEmulatorCor
       data: [...core.paymentIntents.values()].filter((intent) => !customer || intent.customer === customer) });
   }));
 
+  // Metadata equality is the only search clause emulated. Registered before /:id, which would match "search".
+  v1.get('/payment_intents/search', route((req, res) => {
+    const clause = /^metadata\['([^']+)'\]:'([^']*)'$/.exec(text(req.query.query) ?? '');
+    if (!clause) throw invalidRequest("Only metadata['key']:'value' searches are emulated");
+    const [, key, value] = clause;
+    res.json({ object: 'search_result', url: '/v1/payment_intents/search', has_more: false,
+      data: [...core.paymentIntents.values()].filter((intent) => intent.metadata[key!] === value) });
+  }));
+
+  v1.get('/payment_intents/:id', route((req, res) => {
+    const intent = core.paymentIntents.get(id(req));
+    if (!intent) throw new StripeWireError(404, `No such payment_intent: ${id(req)}`, 'invalid_request_error', 'resource_missing');
+    res.json(intent);
+  }));
+
   v1.post('/payment_intents', route((req, res) => {
     checkFault(core, 'payment_intents.create');
     const account = scope(req);
