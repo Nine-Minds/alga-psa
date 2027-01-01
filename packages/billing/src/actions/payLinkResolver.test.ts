@@ -60,7 +60,7 @@ vi.mock('@alga-psa/db', () => ({
     },
   })),
   algapayTables: vi.fn(() => {
-    const empty = { where: () => empty, whereIn: () => empty, first: async () => undefined };
+    const empty = { where: () => empty, whereIn: () => empty, whereNot: () => empty, first: async () => undefined };
     const readDelegation = {
       forUpdate: () => readDelegation,
       first: async () => {
@@ -72,6 +72,8 @@ vi.mock('@alga-psa/db', () => ({
       invoiceDelegations: () => ({ where: () => readDelegation }),
       attemptReservations: () => empty,
       commandOutbox: () => empty,
+      // No outside-refund review is open in these fixtures.
+      reconciliationDiscrepancies: () => empty,
     };
   }),
 }));

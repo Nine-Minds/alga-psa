@@ -20,6 +20,7 @@ import {
   resolveInvoiceCollectionOwner,
   type InvoiceCollectionOwnerResolution,
 } from '../invoiceCollectionOwner';
+import { hasAlgaPayExternalRefundHold } from './externalRefundHold';
 import {
   createKnexAlgaPayConnectionStore,
   type AlgaPayConnectionReads,
@@ -120,6 +121,8 @@ export interface AlgaPayLiveInvoiceState {
   credit_applied: number;
   total_paid: number;
   balance_due: number;
+  /** A refund made outside Alga is awaiting finance review. */
+  external_refund_hold?: boolean;
 }
 
 export interface AlgapayProfileAuthorizationPatch {
@@ -630,6 +633,7 @@ function syncReadsFor(
         credit_applied: creditApplied,
         total_paid: totalPaid,
         balance_due: balanceDue,
+        external_refund_hold: await hasAlgaPayExternalRefundHold(conn, tenant, invoiceId),
       };
     },
     async resolveExclusiveCollectionOwner(tenant, invoiceId) {

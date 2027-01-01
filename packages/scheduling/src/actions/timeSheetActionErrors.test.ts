@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { timeSheetActionErrorFrom } from './timeSheetActionErrors';
+import { ApproveSubjectDeniedError, SelfApprovalDeniedError } from '../lib/selfApprovalDeniedError';
 import {
   BUCKET_USAGE_ERROR_MESSAGES,
   BucketUsageError,
@@ -20,6 +21,48 @@ describe('timeSheetActionErrorFrom', () => {
     expect(timeSheetActionErrorFrom(new Error('Time sheet is not in an approved state'))).toEqual({
       actionError: 'Only approved time sheets can be reopened.',
       messageKey: 'msp/time-entry:errors.timeSheet.onlyApprovedReopenable',
+    });
+  });
+
+  it('maps self-approval to a localizable permission refusal an approver can act on', () => {
+    expect(timeSheetActionErrorFrom(new Error('Permission denied: Cannot approve your own time submissions'))).toEqual({
+      permissionError: 'Approvers cannot approve their own time submissions.',
+      messageKey: 'msp/time-entry:errors.timeSheet.selfApprovalDenied',
+    });
+  });
+
+  it('maps the typed self-approval refusal to the self-approval message', () => {
+    expect(timeSheetActionErrorFrom(new SelfApprovalDeniedError())).toEqual({
+      permissionError: 'Approvers cannot approve their own time submissions.',
+      messageKey: 'msp/time-entry:errors.timeSheet.selfApprovalDenied',
+    });
+  });
+
+  it('does not show the self-approval message when someone else\'s sheet is refused', () => {
+    const mapped = timeSheetActionErrorFrom(new ApproveSubjectDeniedError('policy said no'));
+    expect(mapped).toEqual({
+      permissionError: "Permission denied: You are not authorized to approve this user's time",
+      messageKey: 'msp/time-entry:errors.timeSheet.approveSubjectDenied',
+    });
+    expect(mapped).not.toMatchObject({ messageKey: 'msp/time-entry:errors.timeSheet.selfApprovalDenied' });
+  });
+
+  it('never matches the self-approval marker inside a non-self refusal', () => {
+    const mapped = timeSheetActionErrorFrom(
+      new ApproveSubjectDeniedError('Permission denied: Cannot approve your own time submissions'),
+    );
+    expect(mapped).toMatchObject({ messageKey: 'msp/time-entry:errors.timeSheet.approveSubjectDenied' });
+  });
+
+  it('says a locked entry is locked, not its open sheet', () => {
+    expect(timeSheetActionErrorFrom(new Error('Validation failed: Time entry is not editable'))).toEqual({
+      actionError: 'This entry was already submitted or approved and has not been sent back for changes, so it cannot be changed.',
+      messageKey: 'msp/time-entry:errors.timeEntry.notEditable',
+    });
+    // A genuinely locked sheet keeps the sheet-level message.
+    expect(timeSheetActionErrorFrom(new Error('Validation failed: Time sheet is not editable'))).toEqual({
+      actionError: 'This time sheet is locked. Choose a draft sheet or a sheet with changes requested.',
+      messageKey: 'msp/time-entry:errors.timeSheet.notEditable',
     });
   });
 

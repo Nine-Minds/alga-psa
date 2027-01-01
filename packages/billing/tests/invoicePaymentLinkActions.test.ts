@@ -28,7 +28,14 @@ vi.mock('@alga-psa/db', () => ({
       rows: [{ exists: mocks.processing !== null && table === 'public.invoice_autopay_attempts' }],
     })),
   })),
-  algapayTables: () => ({ invoiceDelegations: () => ({ where: () => ({ first: async () => mocks.delegation }) }) }),
+  algapayTables: () => ({
+    invoiceDelegations: () => ({ where: () => ({ first: async () => mocks.delegation }) }),
+    // No outside-refund review is open in these fixtures.
+    reconciliationDiscrepancies: () => {
+      const query = { where: () => query, whereNot: () => query, first: async () => undefined };
+      return query;
+    },
+  }),
   tenantDb: (_knex: unknown, tenant: string) => ({
     table: (name: string) => {
       mocks.tenantFilter(tenant, name);

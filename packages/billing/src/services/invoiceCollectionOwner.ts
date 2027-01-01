@@ -34,8 +34,9 @@ import logger from '@alga-psa/core/logger';
 import { isOfflinePaymentMethod } from '@alga-psa/shared/billingClients/paymentPreferences';
 import { getConnection, tenantDb, algapayTables, type AlgapayDelegationCoordinationStateJson, type DirectAutopayEnrollmentBinding } from '@alga-psa/db';
 import { isEnterpriseBuild, loadEnterprisePaymentsModule } from './enterprisePaymentsBridge';
-import { eeTableExists, hasUnreconciledStripeRefund, hasUnresolvedDirectCollection } from './directCollectionState';
 import { computeVerifiedAlgaPayBalance, isAlgaPayPaymentPending, verifyDirectDelegatedCollection } from './algapay/hostedLinkResolver';
+import { hasAlgaPayExternalRefundHold } from './algapay/externalRefundHold';
+import { eeTableExists, hasUnreconciledStripeRefund, hasUnresolvedDirectCollection } from './directCollectionState';
 import { listOutstandingInvoicePaymentLinks } from './accountingSync/invoiceTerminalStatusHandlers';
 
 export type InvoiceCollectionOwner = 'offline' | 'direct' | 'algapay' | 'none';
@@ -381,6 +382,14 @@ export async function resolveInvoiceCollectionOwner(
       return autopay
         ? { owner: 'none', reason: 'algapay-collection-conflict', ...history }
         : { owner: 'algapay', reason: 'delegated', ...history };
+    }
+    // A held external refund leaves AlgaPay as owner, even over a direct pin:
+    // no direct path may take the restored amount, and the hosted path refuses it.
+    if (delegation && await hasAlgaPayExternalRefundHold(await connectionFor(knex), tenantId, invoiceId)) {
+      return {
+        owner: 'algapay', reason: 'delegated',
+        ...(delegation !== 'legacy' && { initialCreditResolved: true as const }),
+      };
     }
     if (delegation === 'collection-pending-after-credit') {
       // Confirmation dispatch rechecks ownership of its own reservation.

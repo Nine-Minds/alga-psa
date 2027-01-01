@@ -123,6 +123,15 @@ vi.mock('@alga-psa/db', () => {
     },
   })),
   algapayTables: vi.fn(() => ({
+    // No outside-refund review is open in these read-seam fixtures.
+    reconciliationDiscrepancies: () => {
+      const query = {
+        where: () => query,
+        whereNot: () => query,
+        first: async () => undefined,
+      };
+      return query;
+    },
     invoiceDelegations: () => {
       const query = {
         where: () => query,

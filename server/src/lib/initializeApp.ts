@@ -19,6 +19,7 @@ import { buildTenantPortalUrl } from '@alga-psa/tenancy/server';
 import { TokenBucketRateLimiter, type BucketConfig } from '@alga-psa/core/rateLimit';
 import { EventEmailRetryQueue } from './notifications/EventEmailRetryQueue';
 import { registerAuthEmailProvider } from '@alga-psa/auth';
+import { registerWorkflowInvoiceTaxCalculator } from '@alga-psa/shared/workflow/runtime/registries/workflowInvoiceTaxRegistry';
 import { broadcastNotification, runPostCreationHooks } from '@alga-psa/notifications';
 import { onQuoteSent } from '@alga-psa/opportunities/lib/quoteLifecycleHooks';
 import { registerWorkflowQuotePublication, registerWorkflowInAppNotificationDispatcher } from '@alga-psa/shared/workflow/runtime';
@@ -223,6 +224,10 @@ export async function initializeApp() {
     registerWorkflowDocumentPreviewGenerator(async (documentId) => {
       const { generatePreviewsForDocument } = await import('@alga-psa/documents/lib/documentPreviewGenerator');
       return generatePreviewsForDocument(documentId);
+    });
+    registerWorkflowInvoiceTaxCalculator(async (knex, tenant, invoiceId) => {
+      const { calculateTaxAfterCommit } = await import('@alga-psa/billing/lib/tax-provider/calculateAfterCommit');
+      await calculateTaxAfterCommit(knex, tenant, invoiceId);
     });
     registerWorkflowInAppNotificationDispatcher(async (notification) => {
       await broadcastNotification(notification).catch((err) => {

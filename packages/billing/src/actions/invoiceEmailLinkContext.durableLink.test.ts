@@ -33,7 +33,14 @@ vi.mock('@alga-psa/db', () => ({
       return query;
     },
   })),
-  algapayTables: () => ({ invoiceDelegations: () => ({ where: () => ({ first: async () => mocks.delegation }) }) }),
+  algapayTables: () => ({
+    invoiceDelegations: () => ({ where: () => ({ first: async () => mocks.delegation }) }),
+    // No outside-refund review is open in these fixtures.
+    reconciliationDiscrepancies: () => {
+      const query = { where: () => query, whereNot: () => query, first: async () => undefined };
+      return query;
+    },
+  }),
 }));
 vi.mock('@alga-psa/core/logger', () => ({
   default: { warn: vi.fn(), error: vi.fn(), info: vi.fn(), debug: vi.fn() },

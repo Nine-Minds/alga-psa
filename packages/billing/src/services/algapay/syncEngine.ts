@@ -756,6 +756,7 @@ export class AlgaPaySyncEngine {
   }> {
     let capturedContext: AlgaPayCommandHandlerContext | null = null;
     try {
+      const collectionEnabled = await this.deps.isCollectionEnabled?.(tenant);
       const runWithContext = async (client: AlgaPayClient, route: ResolvedAlgaPayRoute) => {
         const ctx: AlgaPayCommandHandlerContext = {
           tenant,
@@ -767,6 +768,7 @@ export class AlgaPaySyncEngine {
           referenceConfig: this.deps.config,
           clock: this.clock,
           externalReferenceResolver: this.deps.externalReferenceResolver,
+          collectionEnabled,
         };
         capturedContext = ctx;
         return handler.execute(ctx);
@@ -1174,7 +1176,12 @@ export class AlgaPaySyncEngine {
     discrepancy?: AlgaPaySnapshotDiscrepancyInput,
   ): Promise<void> {
     await this.deps.store.connectionTransaction(tenant, connectionId, async (tx) => {
-      await tx.updateCommand(tenant, connectionId, commandId, patch);
+      const command = await tx.updateCommand(tenant, connectionId, commandId, patch);
+      if (patch.status === 'failed' || patch.status === 'cancelled') {
+        await this.registry.getCommandHandler(command.operation)?.onAbandoned?.(
+          { tenant, connectionId, command, tx, clock: () => this.clock() },
+        );
+      }
       if (delegationId && delegationPatch && Object.keys(delegationPatch).length > 0) {
         await tx.updateDelegationReconciliation(tenant, connectionId, delegationId, delegationPatch);
       }

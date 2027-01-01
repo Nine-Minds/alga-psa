@@ -5,7 +5,11 @@ vi.mock('@alga-psa/core/logger', () => ({
 }));
 const dbMocks = vi.hoisted(() => ({
   tenantDb: vi.fn(),
-  algapayTables: vi.fn(),
+  // No outside-refund review is open unless a test says otherwise.
+  algapayTables: vi.fn((): unknown => {
+    const query = { where: () => query, whereNot: () => query, first: async () => undefined };
+    return { reconciliationDiscrepancies: () => query };
+  }),
   startInvoiceAutopay: vi.fn(async () => undefined),
 }));
 vi.mock('@alga-psa/db', () => ({
@@ -202,6 +206,29 @@ describe('resolveInvoiceCollectionOwner', () => {
   });
 });
 
+describe('outside-refund hold on a delegated invoice', () => {
+  const pinned = () => deps({
+    getDelegationCollectionState: async () => 'legacy',
+    hasDirectMandate: async () => true,
+  });
+
+  it.each(['checkout', 'autopay'] as const)('keeps AlgaPay as owner over a direct pin (%s)', async (purpose) => {
+    const query = { where: () => query, whereNot: () => query, first: async () => ({ discrepancy_id: 'x' }) };
+    dbMocks.algapayTables.mockImplementationOnce(() => ({ reconciliationDiscrepancies: () => query }));
+    const r = await resolve(base, pinned(), { purpose });
+    expect(r).toEqual({ owner: 'algapay', reason: 'delegated' });
+    expect(ownerPermitsDirectAutopay(r)).toBe(false);
+  });
+
+  it.each(['checkout', 'autopay'] as const)('refuses collection when the hold cannot be read (%s)', async (purpose) => {
+    const failure = new Error('refund-hold lookup failed');
+    dbMocks.algapayTables.mockImplementationOnce(() => { throw failure; });
+    const r = await resolve(base, pinned(), { purpose });
+    expect(r).toEqual({ owner: 'none', reason: 'provider-error', providerError: failure });
+    expect(ownerPermitsDirectAutopay(r)).toBe(false);
+  });
+});
+
 describe('existing direct mandate pins a delegated invoice to direct', () => {
   const delegated = (o: Partial<CollectionOwnerDeps> = {}) => deps({ getDelegationCollectionState: async () => 'legacy', ...o });
 
@@ -260,6 +287,14 @@ describe('existing direct mandate pins a delegated invoice to direct', () => {
     beforeEach(() => {
       dbMocks.tenantDb.mockReset();
       dbMocks.algapayTables.mockReset();
+      dbMocks.algapayTables.mockImplementation(() => ({
+        invoiceDelegations: () => ({ where: () => ({ first: async () => ({ delegation_id: 'd1' }) }) }),
+        // No outside-refund review is open in these fixtures.
+        reconciliationDiscrepancies: () => {
+          const query = { where: () => query, whereNot: () => query, first: async () => undefined };
+          return query;
+        },
+      }));
       dbMocks.startInvoiceAutopay.mockClear();
       process.env.EDITION = 'ee';
     });
