@@ -2253,7 +2253,7 @@
       },
       "dialog": {
         "versionTitle": "Nuwe weergawe vir {{name}}",
-        "createTitle": "Skep prysbeleid"
+        "createTitle": "Nuwe prysbeleid"
       },
       "fields": {
         "name": "Beleidnaam",

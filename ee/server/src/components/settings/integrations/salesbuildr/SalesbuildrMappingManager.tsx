@@ -1,5 +1,6 @@
 'use client';
 
+import { FormField } from '@alga-psa/ui/components/FormField';
 import { Form } from '@alga-psa/ui/components/Form';
 import React, { useEffect, useRef, useState } from 'react';
 import type { ColumnDefinition } from '@alga-psa/types';
@@ -367,6 +368,7 @@ function RelinkDialog({ entity, row, busy, describeError, onClose, onSelect }: {
   const [error, setError] = useState<string | null>(null);
 
   async function search() {
+    if (searching || query.trim().length < 2) return;
     setSearching(true);
     setError(null);
     try {
@@ -391,16 +393,16 @@ function RelinkDialog({ entity, row, busy, describeError, onClose, onSelect }: {
       <DialogContent>
         <div className="space-y-block">
           <p className="text-sm text-muted-foreground">{t('integrations.salesbuildr.records.dialog.help')}</p>
-          {error && <Alert variant="destructive" id="salesbuildr-relink-error"><AlertDescription>{error}</AlertDescription></Alert>}
-          <Form onSubmit={(event) => { event.preventDefault(); void search(); }}>
-            <Input
-              id="salesbuildr-relink-query"
-              containerClassName="flex-1"
-              aria-label={t('integrations.salesbuildr.records.dialog.search')}
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-            />
-            <Button id="salesbuildr-relink-search" type="submit" disabled={searching || query.trim().length < 2}>
+          <Form error={error} onSubmit={(event) => { event.preventDefault(); void search(); }}>
+            <FormField label={t('common:form.label.search', 'Search')} required error={query.trim().length < 2 ? t('common:form.missing.twoCharacters') : null}>
+              <Input
+                id="salesbuildr-relink-query"
+                containerClassName="flex-1"
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+              />
+            </FormField>
+            <Button id="salesbuildr-relink-search" type="submit" disabled={searching}>
               {t('integrations.salesbuildr.records.dialog.search')}
             </Button>
           </Form>

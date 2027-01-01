@@ -9,6 +9,7 @@
  * (no enforceable per-item ACL) — the screen disables the affordance.
  */
 
+import { Form } from '@alga-psa/ui/components/Form';
 import { FormField } from '@alga-psa/ui/components/FormField';
 import React, { useEffect, useRef, useState } from 'react';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
@@ -177,7 +178,7 @@ export function CredentialRestrictDialog({
           </Button>
           <Button
             id="credential-restrict-save"
-            onClick={handleSave}
+            type="submit" form="restrict-credentials"
             disabled={isSaving || !detailReady}
           >
             {isSaving
@@ -189,7 +190,7 @@ export function CredentialRestrictDialog({
         </>
       }
     >
-        <div className="space-y-field">
+        <Form id="restrict-credentials" onSubmit={handleSave} error={error && <span id="credential-restrict-error">{error}</span>}>
           {credential.source === 'hudu' ? (
             <Alert id="credential-restrict-hudu-unsupported">
               <AlertDescription>{t('credentials.restrict.huduUnsupported')}</AlertDescription>
@@ -257,12 +258,7 @@ export function CredentialRestrictDialog({
             </>
           )}
 
-          {error && (
-            <Alert id="credential-restrict-error" variant="destructive">
-              <AlertDescription>{error}</AlertDescription>
-            </Alert>
-          )}
-        </div>
+        </Form>
     </Dialog>
   );
 }

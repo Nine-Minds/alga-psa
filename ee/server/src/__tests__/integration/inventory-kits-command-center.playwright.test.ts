@@ -124,7 +124,7 @@ test('Inventory Kits command center end-to-end workflow', async ({ page }) => {
     await expect(page.getByText('No inventory kits yet')).toBeVisible();
 
     await page.locator('#kits-create-kit-button').click();
-    await expect(page.getByRole('dialog', { name: 'Create kit' })).toBeVisible();
+    await expect(page.getByRole('dialog', { name: 'New kit' })).toBeVisible();
     await page.locator('#kit-create-name').fill(kitName);
     await page.locator('#kit-create-sku').fill(kitSku);
     await page.locator('#kit-create-product-type').click();

@@ -2253,7 +2253,7 @@
       },
       "dialog": {
         "versionTitle": "Neue Version für {{name}}",
-        "createTitle": "Preisrichtlinie erstellen"
+        "createTitle": "Neue Preisrichtlinie"
       },
       "fields": {
         "name": "Richtlinienname",

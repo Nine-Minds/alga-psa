@@ -174,7 +174,7 @@ export default function CreateWorkflowFromTicketDialog({
       id="create-workflow-from-ticket-dialog"
       isOpen={open}
       onClose={() => onOpenChange(false)}
-      title={t('createFromTicket.title', { defaultValue: 'Create workflow from ticket' })}
+      title={t('createFromTicket.title', { defaultValue: 'New workflow from ticket' })}
       allowOverflow
       footer={(
         <FormActions
@@ -188,7 +188,7 @@ export default function CreateWorkflowFromTicketDialog({
         />
       )}
     >
-      <Form id="create-workflow-from-ticket-form" onSubmit={handleSubmit}>
+      <Form error={error && <span id="create-workflow-from-ticket-error">{error}</span>} id="create-workflow-from-ticket-form" onSubmit={handleSubmit}>
         <p className="text-sm text-[rgb(var(--color-text-600))]">
           {t('createFromTicket.description', {
             defaultValue:
@@ -197,11 +197,6 @@ export default function CreateWorkflowFromTicketDialog({
           })}
         </p>
 
-        {error && (
-          <Alert id="create-workflow-from-ticket-error" variant="destructive">
-            <AlertDescription>{error}</AlertDescription>
-          </Alert>
-        )}
 
         <FormField label={t('createFromTicket.nameLabel', { defaultValue: 'Workflow name' })} required error={name.trim() ? null : t('createFromTicket.errors.nameRequired', { defaultValue: 'Workflow name is required' })}>
           <Input

@@ -2254,7 +2254,7 @@
       },
       "dialog": {
         "versionTitle": "Nueva versión para {{name}}",
-        "createTitle": "Crear política de precios"
+        "createTitle": "Nueva política de precios"
       },
       "fields": {
         "name": "Nombre de la política",

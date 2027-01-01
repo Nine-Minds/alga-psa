@@ -2253,7 +2253,7 @@
       },
       "dialog": {
         "versionTitle": "Ny version för {{name}}",
-        "createTitle": "Skapa prispolicy"
+        "createTitle": "Ny prispolicy"
       },
       "fields": {
         "name": "Policynamn",

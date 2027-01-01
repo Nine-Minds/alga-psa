@@ -2254,7 +2254,7 @@
       },
       "dialog": {
         "versionTitle": "Nouvelle version pour {{name}}",
-        "createTitle": "Créer une règle de tarification"
+        "createTitle": "Nouvelle politique tarifaire"
       },
       "fields": {
         "name": "Nom de la règle",

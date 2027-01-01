@@ -2253,7 +2253,7 @@
       },
       "dialog": {
         "versionTitle": "Nieuwe versie voor {{name}}",
-        "createTitle": "Prijsbeleid aanmaken"
+        "createTitle": "Nieuw prijsbeleid"
       },
       "fields": {
         "name": "Beleidsnaam",

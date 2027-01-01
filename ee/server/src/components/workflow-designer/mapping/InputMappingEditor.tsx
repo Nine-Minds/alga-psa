@@ -1,5 +1,6 @@
 'use client';
 
+import { FormField } from '@alga-psa/ui/components/FormField';
 import { Form } from '@alga-psa/ui/components/Form';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
 import React, { useState, useMemo, useCallback, useEffect } from 'react';
@@ -1199,13 +1200,15 @@ const FixedValueEditorShell: React.FC<{
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-field">
-            <TextArea
-              id={`${idPrefix}-dialog-textarea`}
-              value={draftValue}
-              onChange={(event) => setDraftValue(event.target.value)}
-              rows={18}
-              disabled={disabled}
-            />
+            <FormField label={t('common:form.label.value', 'Value')}>
+              <TextArea
+                id={`${idPrefix}-dialog-textarea`}
+                value={draftValue}
+                onChange={(event) => setDraftValue(event.target.value)}
+                rows={18}
+                disabled={disabled}
+              />
+            </FormField>
           </div>
           </Form>
         </DialogContent>

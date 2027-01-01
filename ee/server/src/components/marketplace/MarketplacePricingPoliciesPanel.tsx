@@ -505,7 +505,7 @@ export default function MarketplacePricingPoliciesPanel(): React.JSX.Element {
                 defaultValue: 'New version for {{name}}',
                 name: versionTarget?.policy.displayName ?? '',
               })
-            : t('marketplace.policies.dialog.createTitle', { defaultValue: 'Create pricing policy' })
+            : t('marketplace.policies.dialog.createTitle', { defaultValue: 'New pricing policy' })
         }
         footer={dialogFooter}
       >

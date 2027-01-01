@@ -136,8 +136,7 @@ export function SalesbuildrOpportunityConflictDialog({ linkId, name, describeErr
       )}
     >
       <DialogContent>
-        <Form id="salesbuildr-opportunity-conflict-dialog-form" onSubmit={() => void apply()}>
-          {error && <Alert variant="destructive" id="salesbuildr-conflict-error"><AlertDescription>{error}</AlertDescription></Alert>}
+        <Form error={error} id="salesbuildr-opportunity-conflict-dialog-form" onSubmit={() => void apply()}>
           {!view && !error && <p className="py-empty text-center text-sm text-muted-foreground">{t('integrations.salesbuildr.conflict.loading')}</p>}
           {view && (
             <>

@@ -16,12 +16,12 @@
  * // §scope expansion, decision 2).
  */
 
+import { Form } from '@alga-psa/ui/components/Form';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
 import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { Badge } from '@alga-psa/ui/components/Badge';
-import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Link2 } from 'lucide-react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { listCredentials } from '../../lib/actions/credentials/credentialActions';
@@ -108,7 +108,7 @@ export function CredentialLinkDialog({
   };
 
   const body = (
-      <div className="space-y-field">
+      <Form nested error={error && t('credentials.link.loadFailed')} onSubmit={()=>{}}>
         <SearchInput
           id="credential-link-search"
           placeholder={t('credentials.link.searchPlaceholder')}
@@ -119,11 +119,6 @@ export function CredentialLinkDialog({
         />
         {isLoading && (
           <p className="text-sm text-[rgb(var(--color-text-500))]">{t('credentials.screen.loading')}</p>
-        )}
-        {error && (
-          <Alert id="credential-link-error" variant="destructive">
-            <AlertDescription>{t('credentials.link.loadFailed')}</AlertDescription>
-          </Alert>
         )}
         {candidates && visible.length === 0 && (
           <p id="credential-link-empty" className="text-sm text-[rgb(var(--color-text-500))]">
@@ -162,7 +157,7 @@ export function CredentialLinkDialog({
             ))}
           </ul>
         )}
-      </div>
+      </Form>
   );
 
   // Swap-in-place variant: the hosting view provides the heading/back

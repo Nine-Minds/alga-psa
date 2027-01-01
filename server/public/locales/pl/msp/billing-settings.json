@@ -2263,7 +2263,7 @@
       },
       "dialog": {
         "versionTitle": "Nowa wersja dla {{name}}",
-        "createTitle": "Utwórz zasadę cenową"
+        "createTitle": "Nowa polityka cenowa"
       },
       "fields": {
         "name": "Nazwa zasady",

@@ -2253,7 +2253,7 @@
       },
       "dialog": {
         "versionTitle": "New version for {{name}}",
-        "createTitle": "Create pricing policy"
+        "createTitle": "New pricing policy"
       },
       "fields": {
         "name": "Policy name",

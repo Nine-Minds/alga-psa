@@ -385,7 +385,7 @@ export default function LicensePurchaseForm({ className }: LicensePurchaseFormPr
         title={t('subscriptionForm.confirmation.title', { defaultValue: 'Confirm license update' })}
         footer={footer}
       >
-        <Form id="license-purchase-form-form" onSubmit={() => void (processLicenseUpdate)()}>
+        <Form error={error} id="license-purchase-form-form" onSubmit={() => void (processLicenseUpdate)()}>
           <p className="text-sm text-gray-600 mb-block">
             {t('subscriptionForm.confirmation.increaseDescription', {
               defaultValue: 'Review the details of your license increase before confirming.',

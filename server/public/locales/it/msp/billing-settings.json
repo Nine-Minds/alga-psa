@@ -2254,7 +2254,7 @@
       },
       "dialog": {
         "versionTitle": "Nuova versione per {{name}}",
-        "createTitle": "Crea regola di prezzo"
+        "createTitle": "Nuova politica dei prezzi"
       },
       "fields": {
         "name": "Nome regola",
