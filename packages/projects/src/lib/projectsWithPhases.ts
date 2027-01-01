@@ -139,7 +139,7 @@ export async function loadProjectsWithPhases(
       list.push({
         phase_id: phase.phase_id,
         phase_name: phase.phase_name,
-        wbs_code: phase.wbs_code,
+        wbs_code: phase.wbs_code ?? '',
         statuses: phaseStatuses,
       });
       phasesByProject.set(phase.project_id, list);

@@ -97,6 +97,10 @@ vi.mock('@alga-psa/projects/models/project', () => ({ default: {
   getPhases: (trx: any, tenant: string, projectId: string) => trx('project_phases').where({ tenant, project_id: projectId }),
   getProjectStatusMappings: (trx: any, tenant: string) => trx('project_status_mappings').where({ tenant }),
   getProjectStatusMapping: (trx: any, tenant: string, mappingId: string) => trx('project_status_mappings').where({ tenant, project_status_mapping_id: mappingId }).first(),
+  getProjectTaskStatuses: async (...args: unknown[]) => {
+    const actual = await vi.importActual<any>('@alga-psa/projects/models/project');
+    return actual.default.getProjectTaskStatuses(...args);
+  },
   getPhaseById: async (trx: any, tenant: string, phaseId: string) => auth.lookupPhase ? trx('project_phases').where({ tenant, phase_id: phaseId }).first() : null,
 } }));
 vi.mock('@alga-psa/projects/lib/projectReadAuthorization', () => ({

@@ -223,7 +223,7 @@ describe('ordinary project action field redaction', () => {
     const rows = await getProjectsWithPhases();
     expect(rows).toMatchObject([{
       project_id: 'redacted-project',
-      phases: [{ phase_id: 'phase-1', phase_name: 'Project phase', wbs_code: null, statuses: [] }],
+      phases: [{ phase_id: 'phase-1', phase_name: 'Project phase', wbs_code: '', statuses: [] }],
     }]);
   });
 

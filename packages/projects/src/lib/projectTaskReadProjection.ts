@@ -1,3 +1,4 @@
+import { omitHiddenCommercialColumns } from './projectCommercialColumns';
 import type { Knex } from 'knex';
 import type { IProjectTask } from '@alga-psa/types';
 import { projectFamilyFieldNames } from '@alga-psa/types';
@@ -151,5 +152,6 @@ export async function loadAuthorizedProjectTasks(
       priority_color: string | null;
     }>;
   const hiddenFields = [...hidden];
-  return hiddenFields.length ? rows.map((row) => ({ ...row, hidden_fields: hiddenFields })) : rows;
+  const projected = rows.map((row) => omitHiddenCommercialColumns(row, hidden));
+  return hiddenFields.length ? projected.map((row) => ({ ...row, hidden_fields: hiddenFields })) : projected;
 }

@@ -1151,8 +1151,10 @@ describe('project read repair on PostgreSQL', () => {
     expect.soft(await getProjectPhase(phase)).toMatchObject({ wbs_code: field ? null : '1.2' });
     expect.soft(await getProjectMetadata(project)).toMatchObject({ phases: expected });
     expect.soft(await getProjectDetails(project)).toMatchObject({ phases: expected });
+    // The picker list types wbs_code as a string, so a hidden number reads blank there (the reference-list parity contract).
+    const pickerPhases = expected.map(row => expect.objectContaining({ ...row, wbs_code: row.wbs_code ?? '' }));
     expect.soft(await getProjectsWithPhases()).toEqual(expect.arrayContaining([
-      expect.objectContaining({ project_id: project, phases: expected.map(row => expect.objectContaining(row)) }),
+      expect.objectContaining({ project_id: project, phases: pickerPhases }),
     ]));
     expect.soft(await getProjectTreeData(project)).toMatchObject([{
       value: project,

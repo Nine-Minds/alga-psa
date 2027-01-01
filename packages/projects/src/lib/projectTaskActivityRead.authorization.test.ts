@@ -150,7 +150,9 @@ describe('authorized project task activity projection', () => {
     for (const path of [field, `project_tasks.${field}`, `values.${field}`, `fields.values.${field}`]) {
       state.redactedFields = [path];
       const [masked] = await loadAuthorizedProjectTaskActivities(trx, 'tenant-1', reader, identities);
-      expect(masked.task[field], path).toBeNull();
+      // A closed commercial column leaves the record; every other hidden column reads as a masked null.
+      if (field === 'service_id') expect(masked.task, path).not.toHaveProperty(field);
+      else expect(masked.task[field], path).toBeNull();
       if (field === 'phase_id') expect(masked.phaseName).toBeNull();
     }
   });

@@ -1,3 +1,4 @@
+import { omitHiddenCommercialColumns } from './projectCommercialColumns';
 import type { Knex } from 'knex';
 import type { IProjectPhase } from '@alga-psa/types';
 import { projectFamilyFieldNames } from '@alga-psa/types';
@@ -48,7 +49,7 @@ export async function loadAuthorizedProjectPhases(
   if (orderBy === 'order_key' && !hidden.has('order_key')) {
     query.orderByRaw('?? COLLATE "C"', ['order_key']);
   }
-  const phases = await query.orderBy('phase_id') as IProjectPhase[];
+  const phases = (await query.orderBy('phase_id') as IProjectPhase[]).map((phase) => omitHiddenCommercialColumns(phase, hidden));
   if (orderBy === 'wbs_code' && !hidden.has('wbs_code')) {
     phases.sort((a, b) => compareWbsCodes(a.wbs_code ?? '', b.wbs_code ?? ''));
   }
@@ -64,7 +65,8 @@ export async function loadAuthorizedProjectPhase(
   const projection = authorizedProjectPhaseQuery(trx, tenant, redactedFields);
   if (!projection) return null;
   const query = projection.query.where({ phase_id: phaseId });
-  return await query.first<IProjectPhase>() ?? null;
+  const phase = await query.first<IProjectPhase>();
+  return phase ? omitHiddenCommercialColumns(phase, projection.hidden) : null;
 }
 
 /** Load the named phases of one project in a single statement, through the same masked projection. */
@@ -79,5 +81,5 @@ export async function loadAuthorizedProjectPhasesByIds(
   const projection = ids.length ? authorizedProjectPhaseQuery(trx, tenant, redactedFields) : null;
   if (!projection) return new Map();
   const rows = await projection.query.where({ project_id: projectId }).whereIn('project_phases.phase_id', ids) as IProjectPhase[];
-  return new Map(rows.map((phase) => [phase.phase_id, phase]));
+  return new Map(rows.map((phase) => [phase.phase_id, omitHiddenCommercialColumns(phase, projection.hidden)]));
 }
