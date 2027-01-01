@@ -79,13 +79,16 @@ async function resolveAlertContext(knex: Knex, event: NormalizedRmmAlertEvent): 
   let mappingDefaultContactId: string | null = null;
 
   if (event.externalDeviceId) {
-    const mapping = await db.table('tenant_external_entity_mappings')
+    const assetMappings = db.table('tenant_external_entity_mappings')
       .where({
         integration_type: event.provider,
         alga_entity_type: 'asset',
         external_entity_id: event.externalDeviceId,
-      })
-      .first('alga_entity_id');
+      });
+    if (event.assetMappingRealmId !== undefined) {
+      assetMappings.where({ external_realm_id: event.assetMappingRealmId });
+    }
+    const mapping = await assetMappings.first('alga_entity_id');
     if (mapping?.alga_entity_id) {
       const asset = await db.table('assets')
         .where({ asset_id: mapping.alga_entity_id })

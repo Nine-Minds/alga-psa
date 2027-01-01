@@ -263,7 +263,7 @@ describe('vendor REST API (alga-2026-0003114)', () => {
       expect.objectContaining({ service_id: fx.serviceId, service_name: 'Vendor API Product 1', sku: expect.stringMatching(/^VAP-/), unit_cost: 12345 }),
     ]);
 
-    expect((await put(secondId, { unit_cost: 9000, is_preferred: true })).status).toBe(200);
+    expect((await put(secondId, { unit_cost: 9000, cost_currency: 'USD', is_preferred: true })).status).toBe(200);
     const preferred = await table(fx.tenantId, 'vendor_products').where({ service_id: fx.serviceId, is_preferred: true }).select('vendor_id');
     expect(preferred.map((row: any) => row.vendor_id)).toEqual([secondId]);
 
@@ -345,7 +345,7 @@ describe('vendor REST API (alga-2026-0003114)', () => {
       expect(await res.json()).toMatchObject({ data: { vendor_sku: 'KEEP-1', cost_currency: 'EUR', is_preferred: true, lead_time_days: 9 } });
     });
 
-    it('(b) a cost-only PUT on a EUR entry stays EUR when the tenant default is not EUR; a new entry still takes the tenant default', async () => {
+    it('(b) a cost-only PUT on a EUR entry stays EUR when the tenant default is not EUR; a new entry takes the vendor currency over the tenant default', async () => {
       const fx = await seedFixture();
       const { put, row } = await seedEntry(fx, 'GBP', { unit_cost: 1000, cost_currency: 'EUR' });
       expect((await put(fx.serviceId, { unit_cost: 2500 })).status).toBe(200);
@@ -355,10 +355,26 @@ describe('vendor REST API (alga-2026-0003114)', () => {
 
       expect((await put(fx.secondServiceId, { unit_cost: 700 })).status).toBe(200);
       const created = await table(fx.tenantId, 'vendor_products').where({ service_id: fx.secondServiceId }).first();
-      expect(created.cost_currency).toBe('GBP');
+      expect(created.cost_currency).toBe('EUR');
       expect(created.is_preferred).toBe(false);
       expect(created.vendor_sku).toBeNull();
       expect(created.lead_time_days).toBeNull();
+    });
+
+    it('a new entry for a vendor with nothing priced takes the tenant default, and with neither is a 400 on cost_currency', async () => {
+      const fx = await seedFixture();
+      const { vendorId, put } = await seedEntry(fx, 'GBP', { unit_cost: null, cost_currency: 'EUR' });
+      const stored = () => table(fx.tenantId, 'vendor_products').where({ vendor_id: vendorId, service_id: fx.secondServiceId }).first();
+
+      expect((await put(fx.secondServiceId, { unit_cost: 700 })).status).toBe(200);
+      expect((await stored()).cost_currency).toBe('GBP');
+
+      await table(fx.tenantId, 'vendor_products').where({ vendor_id: vendorId, service_id: fx.secondServiceId }).del();
+      await table(fx.tenantId, 'default_billing_settings').del();
+      const refused = await put(fx.secondServiceId, { unit_cost: 700 });
+      expect(refused.status).toBe(400);
+      expect((await refused.json()).error.details).toEqual([expect.objectContaining({ path: ['cost_currency'] })]);
+      expect(await stored()).toBeUndefined();
     });
 
     it('(c) explicit null clears vendor_sku, unit_cost and lead_time_days and leaves currency and preferred alone', async () => {

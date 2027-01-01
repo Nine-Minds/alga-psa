@@ -3344,6 +3344,8 @@
       "subcategory": "Unterkategorie",
       "client": "Kunde",
       "contact": "Kontakt",
+      "location": "Standort",
+      "billingProfile": "Abrechnungsprofil",
       "contactGroup": "Kontaktgruppe",
       "dueDate": "Fälligkeitsdatum",
       "responseState": "Antwortstatus",
@@ -3716,6 +3718,7 @@
     "messages": {
       "aiAuthor": "KI",
       "unknownAuthor": "Unbekannter Benutzer",
+      "filesMissing": "Nicht gespeichert: {{names}}. Bitten Sie den Absender, dies erneut zu senden.",
       "reply": "Antworten",
       "replyingTo": "Antwort an {{name}}",
       "replyParentUnavailable": "Antwort auf eine Nachricht, die nicht mehr verfügbar ist.",

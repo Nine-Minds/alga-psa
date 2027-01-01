@@ -551,7 +551,7 @@ export class PasswordResetService {
       };
 
       // If transaction provided, use it; otherwise create a new one with withTransaction
-      return trx ? cleanup(trx) : withTransaction(knex, cleanup);
+      return await (trx ? cleanup(trx) : withTransaction(knex, cleanup));
 
     } catch (error) {
       console.error('Error cleaning up expired tokens:', error);

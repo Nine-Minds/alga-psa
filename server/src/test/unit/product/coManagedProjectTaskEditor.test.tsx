@@ -23,7 +23,7 @@ vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const snapshot = (revision = 3, name = 'Patch servers') => ({ revision, taskUpdatedAt: '2026-10-01T10:00:00.000Z',
   values: { task_name: name, project_status_mapping_id: 'm1', due_date: '2026-10-20T00:00:00.000Z' },
-  assignee: { kind: 'user' as const, name: 'Quinn Tech' } });
+  isAssigned: true, assignedToMe: false, assignee: { kind: 'user' as const, name: 'Quinn Tech' } });
 const props = { customerTenant: 'c1', relationshipId: 'r1', taskId: 't1', userId: 'u1' };
 
 beforeEach(() => {
@@ -63,6 +63,28 @@ describe('co-managed project task editor', () => {
     expect(screen.queryByText(/changed since you opened it/)).toBeNull();
   });
 
+  it('does not offer assignment on a loaded task whose revision is hidden', async () => {
+    mocks.snapshot.mockResolvedValue({ ...snapshot(), revision: null });
+    render(<CoManagedProjectTaskEditor {...props} />);
+    await screen.findByDisplayValue('Patch servers');
+    expect(screen.queryByRole('button', { name: 'Assign to me' })).toBeNull();
+  });
+
+  it('adopts the conflict projection for assignment before reloading the draft', async () => {
+    mocks.edit.mockResolvedValueOnce({
+      success: false, error: 'CONFLICT', reason: 'revision',
+      snapshot: { ...snapshot(5), isAssigned: null, assignee: null, assignedToMe: null },
+    });
+    render(<CoManagedProjectTaskEditor {...props} />);
+    await screen.findByText('Assigned to Quinn Tech');
+    fireEvent.change(screen.getByDisplayValue('Patch servers'), { target: { value: 'Mine' } });
+    fireEvent.click(document.getElementById('co-managed-task-save')!);
+    await screen.findByText(/changed since you opened it/);
+    expect(screen.getByDisplayValue('Mine')).toBeTruthy();
+    expect(screen.getByText('Assignment unavailable')).toBeTruthy();
+    expect(screen.queryByText('Assigned to Quinn Tech')).toBeNull();
+  });
+
   it.each(['INVALID', 'NOT_FOUND'])('answers %s with one opaque message', async error => {
     mocks.edit.mockResolvedValue({ success: false, error });
     render(<CoManagedProjectTaskEditor {...props} />);
@@ -88,8 +110,33 @@ describe('co-managed project task editor', () => {
     expect(screen.queryByText('Not assigned')).toBeNull();
   });
 
-  it('still shows Not assigned when the snapshot has no assignee', async () => {
-    mocks.snapshot.mockResolvedValue({ ...snapshot(), assignee: null });
+  it('keeps hidden assignment presence neutral through a save and refresh', async () => {
+    const redactedSnapshot = projectCoManagedTaskSnapshot({
+      referenceId: 'reference-1', revision: 3, hasAssignment: true, assigneeKind: 'user',
+      assigneeName: 'Private assignee', taskName: 'Patch servers', projectName: null, organizationName: null, assignedToMe: true,
+    }, { updated_at: snapshot().taskUpdatedAt, task_name: 'Patch servers' }, ['has_assignment', 'assignee_name']);
+    mocks.snapshot.mockResolvedValue(redactedSnapshot);
+    mocks.assign.mockResolvedValue({ success: true, receipt: { referenceId: 'ref', revision: 4, assigneeName: null } });
+    mocks.edit.mockResolvedValue({ success: true, receipt: { revision: 4, taskUpdatedAt: snapshot().taskUpdatedAt } });
+    render(<CoManagedProjectTaskEditor {...props} />);
+
+    const expectNeutral = () => {
+      expect(screen.getByText('Assignment unavailable')).toBeTruthy();
+      expect(screen.queryByText(/Not assigned|Assigned \(name hidden\)|Private assignee/)).toBeNull();
+    };
+    const name = await screen.findByDisplayValue('Patch servers');
+    expectNeutral();
+    fireEvent.change(name, { target: { value: 'Patch all servers' } });
+    fireEvent.click(document.getElementById('co-managed-task-save')!);
+    await screen.findByText('Saved.');
+    expectNeutral();
+    fireEvent.click(screen.getByRole('button', { name: 'Assign to me' }));
+    await waitFor(() => expect(mocks.snapshot).toHaveBeenCalledTimes(2));
+    expectNeutral();
+  });
+
+  it('still shows Not assigned when the snapshot explicitly reports no assignment', async () => {
+    mocks.snapshot.mockResolvedValue({ ...snapshot(), isAssigned: false, assignee: null });
     render(<CoManagedProjectTaskEditor {...props} />);
     await screen.findByText('Not assigned');
     expect(screen.queryByText('Assigned (name hidden)')).toBeNull();
