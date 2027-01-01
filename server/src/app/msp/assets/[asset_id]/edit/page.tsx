@@ -9,6 +9,7 @@ interface AssetEditPageProps {
   params: Promise<{
     asset_id: string;
   }>;
+  searchParams?: Promise<Record<string, string | string[] | undefined>>;
 }
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -20,13 +21,16 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-export default async function AssetEditPage({ params }: AssetEditPageProps) {
+export default async function AssetEditPage({ params, searchParams }: AssetEditPageProps) {
   const resolvedParams = await params;
+  const rawReturnFilters = (await searchParams)?.returnFilters;
+  // Next has decoded the double-encoded value once; AssetForm encodes it once again on the way on.
+  const returnFilters = (Array.isArray(rawReturnFilters) ? rawReturnFilters[0] : rawReturnFilters) || undefined;
   const { t } = await getServerTranslation(undefined, 'msp/assets');
   return (
     <RecordPage>
       <Suspense fallback={<AssetFormSkeleton title={t('assetEdit.pageTitle')} isEdit={true} />}>
-        <AssetFormClient assetId={resolvedParams.asset_id} />
+        <AssetFormClient assetId={resolvedParams.asset_id} returnFilters={returnFilters} />
       </Suspense>
     </RecordPage>
   );

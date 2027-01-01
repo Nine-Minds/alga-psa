@@ -8,14 +8,12 @@ import { publishEvent } from '@alga-psa/event-bus/publishers';
 import type { DeletionValidationResult } from '@alga-psa/types';
 import { IStatus, ItemType, type IUserWithRoles } from '@alga-psa/types';
 import { readableBoardIdsForOptions } from '@alga-psa/shared/lib/boardOptionAccess';
+import { loadStatuses, statusesQuery } from '../../lib/referenceListQueries';
 import { createWorkItemStatusNameFilterValue } from './workItemStatusFilter';
 import { actionError } from '@alga-psa/ui/lib/errorHandling';
 import { statusActionErrorFrom, type StatusActionError } from './statusActionErrors';
 
 type StatusSearchEventType = 'STATUS_CREATED' | 'STATUS_UPDATED' | 'STATUS_DELETED';
-
-const statusesQuery = (trx: Knex | Knex.Transaction, tenant: string) =>
-  tenantDb(trx, tenant).table<IStatus>('statuses');
 
 function statusDeleteErrorMessage(error: unknown): string {
   const message = error instanceof Error ? error.message : typeof error === 'string' ? error : '';
@@ -56,25 +54,7 @@ export const getStatuses = withAuth(async (_user, { tenant }, type?: ItemType, b
     // Get the database connection with tenant
     const {knex: db} = await createTenantKnex();
 
-    return await withTransaction(db, async (trx: Knex.Transaction) => {
-      // Build query
-      const query = statusesQuery(trx, tenant)
-        .select('*')
-        .orderBy('order_number');
-
-      // Add type filter if specified
-      if (type) {
-        query.where({ status_type: type });
-        if (type === ('ticket' as ItemType)) {
-          query.whereNotNull('board_id');
-          if (boardId) {
-            query.andWhere({ board_id: boardId });
-          }
-        }
-      }
-
-      return await query;
-    });
+    return await loadStatuses(db, tenant, type, boardId);
   } catch (error) {
     console.error('Error fetching ticket statuses:', error);
     throw error;

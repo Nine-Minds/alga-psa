@@ -109,6 +109,16 @@ describe('Quote conversion infrastructure', () => {
     await cleanupContext();
   }, 120000);
 
+  /** Lines are only writable in draft, so seed them there and restore the status under test. */
+  async function seedQuoteItem(item: Parameters<typeof QuoteItem.create>[2]) {
+    const quotes = () => context.db('quotes').where({ tenant: context.tenantId, quote_id: item.quote_id });
+    const { status } = await quotes().first('status');
+    await quotes().update({ status: 'draft' });
+    const created = await QuoteItem.create(context.db, context.tenantId, item);
+    await quotes().update({ status });
+    return created;
+  }
+
   async function createAcceptedQuote(itemSpecs: QuoteItemSpec[], overrides: Partial<Record<string, unknown>> = {}) {
     const quote = await Quote.create(context.db, context.tenantId, {
       client_id: context.clientId,
@@ -588,7 +598,7 @@ describe('Quote conversion infrastructure', () => {
       .where({ tenant: context.tenantId, quote_id: quote.quote_id })
       .update({ tax_source: 'external' });
 
-    const discountItem = await QuoteItem.create(context.db, context.tenantId, {
+    const discountItem = await seedQuoteItem({
       quote_id: quote.quote_id,
       description: 'Project implementation discount',
       quantity: 1,
@@ -1342,7 +1352,7 @@ describe('Quote conversion infrastructure', () => {
     // Stack + cap: an item-targeted fixed discount consumes the recurring row,
     // then a whole-quote 10% resolves to the remaining $35 one-time capacity as
     // a $6.00 allocation (10% of the $60 quote base = $6.00).
-    await QuoteItem.create(context.db, context.tenantId, {
+    await seedQuoteItem({
       quote_id: quote.quote_id,
       description: `T213 fixed on recurring ${label}`,
       quantity: 1,
@@ -1355,7 +1365,7 @@ describe('Quote conversion infrastructure', () => {
       is_taxable: false,
       created_by: context.userId,
     } as any);
-    await QuoteItem.create(context.db, context.tenantId, {
+    await seedQuoteItem({
       quote_id: quote.quote_id,
       description: `T213 whole 10% ${label}`,
       quantity: 1,
@@ -1692,7 +1702,7 @@ describe('Quote conversion infrastructure', () => {
       applies_to_item_id?: string | null;
       applies_to_service_id?: string | null;
     }) {
-      return QuoteItem.create(context.db, context.tenantId, {
+      return seedQuoteItem({
         quote_id: quoteId,
         description: spec.description,
         quantity: 1,
@@ -1798,7 +1808,7 @@ describe('Quote conversion infrastructure', () => {
     it('service-targeted discount is split across the lines carrying that service in exact cents', async () => {
       const { quote, items } = await createAcceptedQuote([recurring('Seat licences A', 100000)]);
       // A second recurring row on the SAME catalog service.
-      await QuoteItem.create(context.db, context.tenantId, {
+      await seedQuoteItem({
         quote_id: quote.quote_id, service_id: items[0].service_id, description: 'Seat licences B',
         quantity: 1, unit_price: 20000, is_recurring: true, billing_frequency: 'monthly',
         billing_method: 'fixed', is_taxable: false, created_by: context.userId,

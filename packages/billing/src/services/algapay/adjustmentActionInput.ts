@@ -104,4 +104,21 @@ export const adjustmentSubmissionInput = z.union([
   correction.extend(submissionFields).strict(),
 ]).refine(validLegAmounts);
 
+// Only previews can ask the server to derive the exact selected-line gross.
+export const adjustmentPreviewInput = z.union([
+  adjustmentQuoteInput,
+  correction.omit({ gross: true, cash: true, futureCredit: true }).extend({
+    selection: selection.options[0],
+    cash: positiveMinorUnits.optional(),
+  }).strict().refine(input => (input.mode === 'split') === (input.cash !== undefined)),
+]);
+
+export const adjustmentReceiptInput = z.union([
+  adjustmentDetailInput,
+  adjustmentInvoiceInput.extend({
+    submissionKey: submissionFields.submissionKey,
+    transactionReference: reference.optional(),
+  }).strict(),
+]);
+
 export type AdjustmentSubmission = z.output<typeof adjustmentSubmissionInput>;

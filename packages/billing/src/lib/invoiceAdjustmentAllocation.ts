@@ -361,8 +361,23 @@ export function getInvoiceAdjustmentLineLimits(
   }
 }
 
+/** Use the same aggregate rounding for the editor and final allocation. */
+export function deriveSelectedLineGross(
+  lines: readonly AdjustmentSourceLine[], prior: readonly PriorAdjustmentLine[],
+  currency: string, selection: readonly AdjustmentLineSelection[],
+): number | null {
+  try {
+    const shares = selectLines(selection, readRemainingLines(lines, prior, currency));
+    const amount = Number(sum(shares.map(share => share.gross)));
+    return Number.isSafeInteger(amount) && amount > 0 ? amount : null;
+  } catch (error) {
+    if (!(error instanceof InvalidAdjustment)) throw error;
+    return null;
+  }
+}
+
 function selectLines(
-  selections: readonly AdjustmentLineSelection[], remaining: Map<string, RemainingLine>, gross: bigint,
+  selections: readonly AdjustmentLineSelection[], remaining: Map<string, RemainingLine>,
 ): LineShare[] {
   const seen = new Set<string>();
   const selected = [...selections].sort((a, b) => compareId(a.lineId, b.lineId)).map(selection => {
@@ -390,9 +405,6 @@ function selectLines(
   });
   const shares = roundShares(selected.map(({ line, fraction }) =>
     prorate(line.gross, fraction.numerator, fraction.denominator)));
-  const selectedGross = sum(shares);
-  requireValid(selectedGross === gross, 'totals', 'gross',
-    `The selected lines total ${selectedGross} minor units. Use that gross or change the selection.`);
   return selected.map((share, index) => ({ ...share, gross: shares[index] }));
 }
 
@@ -649,7 +661,10 @@ export function allocateInvoiceAdjustment(input: InvoiceAdjustmentInput): Invoic
     const gross = BigInt(amounts.gross);
     const cash = BigInt(amounts.cash);
     if (selection.kind === 'lines') {
-      const shares = selectLines(selection.lines, remaining, gross);
+      const shares = selectLines(selection.lines, remaining);
+      const selectedGross = sum(shares.map(share => share.gross));
+      requireValid(selectedGross === gross, 'totals', 'gross',
+        `The selected lines total ${selectedGross} minor units. Use that gross or change the selection.`);
       return { kind: 'allocated', amounts, lines: partitionLines(shares, gross, cash) };
     }
     requireValid(selection.kind === 'custom', 'selection', 'kind', 'Select original lines or a custom gross.');
