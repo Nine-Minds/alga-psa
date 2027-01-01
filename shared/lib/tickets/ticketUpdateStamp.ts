@@ -9,7 +9,7 @@ import type { Knex } from 'knex';
  * (response_state, sla_*, escalated*, email_metadata, follow-ups inside an
  * already-stamped transaction).
  */
-// LEVERAGE: pattern ticket-update-stamp — ~30 raw `tickets` writers decide stamping by hand; a single updateTicketRow(trx, tenant, id, patch, actor) writer is the missing layer below.
+// LEVERAGE: pattern ticket-update-stamp — the small writers now share applyTicketPatch (stamp + status clock + timeline entry); the large save paths (UI save, REST save, TicketModel.updateTicket, create/bundle/import) still stamp by hand and call recordTicketUpdateActivity themselves. Folding those into one writer is the remaining layer.
 export function ticketUpdateStamp(knex: Knex | Knex.Transaction, actorUserId: string | null) {
   return { updated_at: knex.fn.now(), updated_by: actorUserId };
 }
