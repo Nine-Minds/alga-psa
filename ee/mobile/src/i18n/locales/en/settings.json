@@ -143,6 +143,7 @@
     "cancelInstructions": "To stop future Apple charges, open Settings > Apple ID > Subscriptions and cancel AlgaPSA.",
     "errors": {
       "failed": "Unable to delete your account. Please try again.",
+      "lastAdmin": "You are the only administrator. Make another user an administrator, then try again.",
       "notSignedIn": "You must be signed in to delete your account."
     }
   }

@@ -228,6 +228,7 @@ export const UNCARRIED_DETAIL_LABELS = {
   document_template: 'document template they were made from',
   shared_audience: 'sharing with the client’s IT (these documents arrive visible to your team only)',
   service_request: 'service request condition',
+  invoice_numbering: 'who assigned the invoice number (a number still waiting for Xero arrives as a normal invoice number, with the provisional number it had)',
   additional_fields: 'additional fields',
 } as const;
 export type UncarriedDetail = keyof typeof UNCARRIED_DETAIL_LABELS;

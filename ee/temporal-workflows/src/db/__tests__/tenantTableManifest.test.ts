@@ -49,6 +49,9 @@ describe('Enterprise tenant lifecycle manifest', () => {
       'marketplace_external_identities',
       'marketplace_sources',
       'marketplace_connections',
+      'algapay_accounting_reconciliations',
+      'algapay_accounting_steps',
+      'algapay_accounting_evidence',
     ];
     for (const table of enterprisePrefix) {
       expect(sharedOrder).not.toContain(table);
@@ -166,6 +169,14 @@ describe('tenant table manifest golden order', () => {
     expect(tenantDeletionOrder(TENANT_TABLE_MANIFEST)).toEqual(literal);
   });
 
+  it('declares each S22 accounting table once, immediately before its parent operation', () => {
+    const order = tenantDeletionOrder(TENANT_TABLE_MANIFEST);
+    const tables = ['algapay_accounting_reconciliations', 'algapay_accounting_steps', 'algapay_accounting_evidence'];
+    expect(order.filter(table => tables.includes(table))).toEqual(tables);
+    const operation = order.indexOf('accounting_sync_operations');
+    expect(order.slice(operation - tables.length, operation)).toEqual(tables);
+  });
+
   it('deletes outbound routes, operations and channels in dependency order', () => {
     const order = tenantDeletionOrder(TENANT_TABLE_MANIFEST);
     const operations = order.indexOf('email_conversation_send_operations');
@@ -181,10 +192,10 @@ describe('tenant table manifest golden order', () => {
     expect(order.indexOf('email_conversation_channels')).toBeGreaterThan(operations);
   });
 
-  it('has 749 unique ordered names, including tenant exports, contact group memberships, invoice evidence snapshots & segments, comment time entry links, report schedules, assignment-scoped recurring-unit revisions, multi-segment recurring-unit adjustments, marketplace workflow occurrences, marketplace renewal window rules, marketplace quantity applications, marketplace reconciliation issues & history, marketplace contract bindings, marketplace pricing publication/review issues, pricing policies, pool allocation, coverage/temporal state, ingestion runtime, catalog mapping & evidence core, catalog price books, call ticket claims, pending Zoom Phone media, board notification rule escalations, KB article client restrictions, the acceptance engine tables, asset checkout settings, the AlgaPay persistence tables, the close-delivery ledger, saved source connections, conversation file tables, tenant payment terms, task description image tables, Entra contact link transitions, Entra legacy co-managed seat reviews, Entra transition pending effects, the Salesbuildr connection and its inbound records, invoice copy recipients and named ticket conversations the tax provider tables and held conversation replies', () => {
+  it('has 752 unique ordered names, including tenant exports, contact group memberships, invoice evidence snapshots & segments, comment time entry links, report schedules, assignment-scoped recurring-unit revisions, multi-segment recurring-unit adjustments, marketplace workflow occurrences, marketplace renewal window rules, marketplace quantity applications, marketplace reconciliation issues & history, marketplace contract bindings, marketplace pricing publication/review issues, pricing policies, pool allocation, coverage/temporal state, ingestion runtime, catalog mapping & evidence core, catalog price books, call ticket claims, pending Zoom Phone media, board notification rule escalations, KB article client restrictions, the acceptance engine tables, asset checkout settings, the AlgaPay persistence tables, the close-delivery ledger, saved source connections, conversation file tables, tenant payment terms, task description image tables, Entra contact link transitions, Entra legacy co-managed seat reviews, Entra transition pending effects, the Salesbuildr connection and its inbound records, invoice copy recipients and named ticket conversations, the tax provider tables and held conversation replies', () => {
     const order = tenantDeletionOrder(TENANT_TABLE_MANIFEST);
-    expect(order).toHaveLength(749);
-    expect(new Set(order).size).toBe(749);
+    expect(order).toHaveLength(752);
+    expect(new Set(order).size).toBe(752);
     expect(order).toContain('conversation_lineage');
     expect(order.indexOf('conversation_lineage')).toBeLessThan(order.indexOf('tickets'));
     expect(order).toContain('conversation_drafts');
