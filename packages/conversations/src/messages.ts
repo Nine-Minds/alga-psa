@@ -13,7 +13,10 @@ import { ConversationError } from './errors';
 import { ConversationFileError } from './files/errors';
 import { getBoundConversationKind, type ConversationKindRegistration } from './kinds';
 import type { ConversationFileRow } from './files/types';
-import { attachInboundMessageFile } from './files/inboundMessageFile';
+import {
+  abandonInboundMessageFiles, attachInboundMessageFile, inboundMissingFilesMetadata, pendingInboundMessageFiles,
+  settleInboundMessageFiles,
+} from './files/inboundMessageFile';
 import { CONVERSATION_FILE_OWNER_TYPE } from './files/owners';
 import { publishConversationFilePublication } from './files/publication';
 import { publishShareFiles } from './shareFiles';
@@ -147,14 +150,18 @@ export function bindInboundConversationPublisher(definition: ConversationKindReg
   return (
     trx: Knex.Transaction, owner: ConversationOwnerRef, conversationId: string,
     input: Pick<PostConversationMessageInput, 'operationId' | 'content'>, sender: string, automated: boolean,
+    files: ReadonlyArray<{ id: string; name: string }> = [],
   ) => writeConversationMessage(trx, null, owner, conversationId, input, null, null,
-    { purpose: 'inbound', registration: definition, sender, automated });
+    { purpose: 'inbound', registration: definition, sender, automated, files });
 }
 
 /** The same edition's trusted writer for the files of a message it published inbound. */
 export function bindInboundConversationFileWriter(definition: ConversationKindRegistration) {
   assertInboundKind(definition);
-  return attachInboundMessageFile;
+  return {
+    attach: attachInboundMessageFile, settle: settleInboundMessageFiles,
+    abandon: abandonInboundMessageFiles, pending: pendingInboundMessageFiles,
+  };
 }
 
 type SharedMessageFiles = { operationId: string; fileIds: readonly string[] };
@@ -163,7 +170,10 @@ type SharedMessageFiles = { operationId: string; fileIds: readonly string[] };
 type ConversationWrite =
   | { purpose: 'post'; review?: ReviewedPublication & { registration: ConversationKindRegistration }; sharedFiles?: SharedMessageFiles }
   | { purpose: 'ai_question' | 'ai_answer' }
-  | { purpose: 'inbound'; registration: ConversationKindRegistration; sender: string; automated: boolean };
+  | {
+    purpose: 'inbound'; registration: ConversationKindRegistration; sender: string; automated: boolean;
+    files: ReadonlyArray<{ id: string; name: string }>;
+  };
 
 /** The direct internal publisher. Its transaction (or savepoint) owns the operation claim,
  * named thread, message, the message's files and workflow intent. Files are copied beforehand with
@@ -298,7 +308,10 @@ async function writeConversationMessage(
       user_id: authorType === 'internal' ? authorId : null, author_type: authorType, note: content, is_internal: true, is_resolution: false,
       publish_state: 'published',
       ...(intent.purpose === 'inbound' ? { metadata: JSON.stringify({
-        email: { from: intent.sender, ...(intent.automated ? { automated: true } : {}) },
+        email: {
+          from: intent.sender, ...(intent.automated ? { automated: true } : {}),
+          ...inboundMissingFilesMetadata(intent.files, now),
+        },
       }) } : {}),
       created_at: now, updated_at: now, published_at: now,
     });

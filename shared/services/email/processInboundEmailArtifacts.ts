@@ -63,6 +63,12 @@ export interface InboundArtifactDestination {
   maxBytes: number;
   /** `skipped` is final. A thrown error leaves the attachment retryable. */
   write(file: { fileName: string; mimeType: string; content: Buffer }): Promise<{ fileId: string } | { skipped: string }>;
+  /** These attachments are stored or refused: nothing is left to say about them. */
+  settle(attachmentIds: string[]): Promise<unknown>;
+  /** No retry is left: tell readers these attachments are missing. */
+  abandon(attachmentIds: string[]): Promise<unknown>;
+  /** The attachment ids still neither stored nor refused. */
+  pending(): Promise<string[]>;
 }
 
 export type ProcessInboundEmailArtifactsInput = ProcessInboundEmailArtifactsOptions & (
@@ -1732,6 +1738,12 @@ export async function processInboundEmailArtifactsBestEffort(
         staffOnly: input.staffOnly,
         maxAttachmentBytes,
       });
+
+      // A duplicate still `processing` or `failed` belongs to a claim that may not finish.
+      if (input.destination && persistResult.success
+        && (!persistResult.duplicate || ['success', 'skipped'].includes(persistResult.processing_status))) {
+        await input.destination.settle([String(attachment.id)]);
+      }
 
       const trailOutcome = buildAttachmentTrailOutcome(attachment, persistResult);
       if (trailOutcome) {

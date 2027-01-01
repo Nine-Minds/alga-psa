@@ -3858,6 +3858,7 @@
     "messages": {
       "aiAuthor": "⟦ȦĪ⟧",
       "unknownAuthor": "⟦Ŭƞķƞȯẇƞ ŭşḗř⟧",
+      "filesMissing": "⟦Ƞȯŧ şȧṽḗḓ: {{names}}. Ȧşķ ŧħḗ şḗƞḓḗř ŧȯ şḗƞḓ īŧ ȧɠȧīƞ.⟧",
       "reply": "⟦Řḗƥŀẏ⟧",
       "replyingTo": "⟦Řḗƥŀẏīƞɠ ŧȯ {{name}}⟧",
       "replyParentUnavailable": "⟦Řḗƥŀẏīƞɠ ŧȯ ȧ ḿḗşşȧɠḗ ŧħȧŧ īş ƞȯ ŀȯƞɠḗř ȧṽȧīŀȧƀŀḗ.⟧",

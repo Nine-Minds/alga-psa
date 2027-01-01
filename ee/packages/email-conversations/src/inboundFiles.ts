@@ -16,7 +16,7 @@ function carriesReplyRouting(mimeType: string, content: Buffer): boolean {
 
 /** Where the files of one accepted reply go: the message its inbound receipt names. */
 export function createInboundArtifactDestination(
-  attach: ReturnType<typeof bindInboundConversationFileWriter>,
+  writer: ReturnType<typeof bindInboundConversationFileWriter>,
 ): NonNullable<TicketConversationInboundMatcher['artifactDestination']> {
   return async ({ tenantId, providerId, messageId }) => {
     if (!isRfc822RoutingId(messageId)) return null;
@@ -33,7 +33,7 @@ export function createInboundArtifactDestination(
       async write(file) {
         if (carriesReplyRouting(file.mimeType, file.content)) return { skipped: 'attachment_contains_reply_routing' };
         try {
-          const result = await attach(db, message, file);
+          const result = await writer.attach(db, message, file);
           return result.status === 'stored' ? { fileId: result.fileId } : { skipped: 'conversation_unavailable' };
         } catch (error) {
           const code = (error as { code?: unknown }).code;
@@ -42,6 +42,9 @@ export function createInboundArtifactDestination(
           throw error;
         }
       },
+      settle: (ids) => writer.settle(db, message, ids),
+      abandon: (ids) => writer.abandon(db, message, ids),
+      pending: () => writer.pending(db, message),
     };
   };
 }

@@ -3860,6 +3860,7 @@
     "messages": {
       "aiAuthor": "IA",
       "unknownAuthor": "Usuário desconhecido",
+      "filesMissing": "Não foi salvo: {{names}}. Peça ao remetente para enviar novamente.",
       "reply": "Responder",
       "replyingTo": "Respondendo a {{name}}",
       "replyParentUnavailable": "Respondendo a uma mensagem que não está mais disponível.",

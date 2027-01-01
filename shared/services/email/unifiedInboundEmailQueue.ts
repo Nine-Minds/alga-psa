@@ -593,11 +593,14 @@ export async function failUnifiedInboundEmailQueueJob(params: {
 export async function deferUnifiedInboundEmailQueueJob(params: {
   claim: ClaimedUnifiedInboundEmailQueueJob;
   delayMs: number;
+  /** Which waits this one counts towards. */
+  counters?: Array<'ticketWaits' | 'fileWaits'>;
 }): Promise<void> {
   const queueConfig = getUnifiedInboundEmailQueueConfig();
   const client = await getRedisClient();
   const { job, originalPayload, consumerId } = params.claim;
-  const deferredJob: UnifiedInboundEmailQueueJob = { ...job, attempt: 0, ticketWaits: (job.ticketWaits ?? 0) + 1 };
+  const deferredJob: UnifiedInboundEmailQueueJob = { ...job, attempt: 0 };
+  for (const counter of params.counters ?? ['ticketWaits']) deferredJob[counter] = (job[counter] ?? 0) + 1;
 
   await client.multi()
     .lRem(queueConfig.processingQueueKey, 1, originalPayload)
@@ -611,6 +614,7 @@ export async function deferUnifiedInboundEmailQueueJob(params: {
     event: 'inbound_email_queue_defer',
     ...getJobLogFields(deferredJob),
     ticketWaits: deferredJob.ticketWaits,
+    fileWaits: deferredJob.fileWaits,
     delayMs: params.delayMs,
     consumerId,
   });

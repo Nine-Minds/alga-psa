@@ -39,7 +39,14 @@ import emailConversationStorageMigration from '../../../migrations/2026122717283
 import { processInboundEmailInApp } from '@alga-psa/shared/services/email/processInboundEmailInApp';
 import { processInboundInbox } from '@alga-psa/shared/services/email/inboundEmailCoreProcessor';
 import { processInboundArtifactJob } from '@alga-psa/shared/services/email/inboundEmailArtifactWorker';
-import { messageFiles } from '@alga-psa/tickets/lib/conversations/conversationView';
+import { messageFiles, viewTicketConversation } from '@alga-psa/tickets/lib/conversations/conversationView';
+import { readTicketConversation } from '@alga-psa/tickets/lib/conversations/ticketConversations';
+import { readTicketConversationActivity } from '@alga-psa/tickets/lib/conversations/ticketConversationActivity';
+import { missingInboundFileNames } from '@alga-psa/conversations/server';
+import { GmailAdapter } from '@alga-psa/shared/services/email/providers/GmailAdapter';
+import { enqueueUnifiedInboundEmailQueueJob, getUnifiedInboundEmailQueueConfig } from '@alga-psa/shared/services/email/unifiedInboundEmailQueue';
+import { UnifiedInboundEmailQueueConsumer } from '@alga-psa/shared/services/email/unifiedInboundEmailQueueConsumer';
+import { processUnifiedInboundEmailQueueJob } from '@alga-psa/shared/services/email/unifiedInboundEmailQueueJobProcessor';
 import { upsertInbox, upsertIngress } from '@alga-psa/shared/services/email/inboundEmailDurableStore';
 import { parseStagedMimeIntoEmailDetails } from '@alga-psa/shared/services/email/inboundEmailSourceStager';
 import { admitTicketConversationInbound } from '@alga-psa/shared/services/email/ticketConversationInboundAdmission';
@@ -2450,6 +2457,8 @@ describe('S25 inbound email conversations', () => {
       expect(outcome('returned.eml')).toBe('attachment_contains_reply_routing');
       expect(outcome('token.txt')).toBe('attachment_contains_reply_routing');
       expect(ledger.some((row) => row.processing_status === 'failed')).toBe(false);
+      // Files refused on purpose are not announced as missing, now or later.
+      expect(first.comment.metadata).toEqual({ email: { from: 'colleague@vendor.example.test' } });
       if (path === 'durable') {
         const rows = await artifacts(f, inboxId);
         expect(rows.every((row) => ['succeeded', 'skipped'].includes(row.status))).toBe(true);
@@ -2465,41 +2474,190 @@ describe('S25 inbound email conversations', () => {
       await expectNoTicketArtifacts(f, 1);
     });
 
-    it('keeps the accepted message through a storage failure and completes when the import runs again', async () => {
-      const f = await world();
-      const msg = await fileReply(f, {
-        references: [f.a.issued],
-        attachments: [
-          { name: 'one.txt', type: 'text/plain', body: 'one' },
-          { name: 'two.txt', type: 'text/plain', body: 'two' },
-        ],
-      });
-      harness.failUploads = 1;
-      let inboxId = '';
-      if (path === 'legacy') {
-        await deliver(f, path, msg);
-      } else {
-        const row = await stage(f, msg);
-        inboxId = row.inbox_id;
-        expect(await dispatch(f, inboxId)).toMatchObject({ outcome: 'conversation_accepted' });
-        const [job] = await artifacts(f, inboxId);
-        await runArtifact(f, inboxId, job.artifact_key);
-      }
-      // The first upload failed; the other file and the message stand.
-      expect((await recorded(f, msg.id)).files.length).toBeLessThan(2);
-      expect(await f.table('comments')).toHaveLength(1);
+    const twoFiles = (f: World) => fileReply(f, {
+      references: [f.a.issued],
+      attachments: [
+        { name: 'one.txt', type: 'text/plain', body: 'one' },
+        { name: 'two.txt', type: 'text/plain', body: 'two' },
+      ],
+    });
 
-      if (path === 'legacy') {
-        // Calls the importer again, past the queue's duplicate check: a repeat announcement
-        // would not get here. This shows only that a second run adds the missing file once.
-        await deliver(f, path, msg);
-      } else {
+    /** What the conversation view and All activity each say is missing from a message. */
+    async function notices(f: World, commentId: string) {
+      const detail = await readTicketConversation(db, f.actor, f.owner as never, f.a.conversationId);
+      const view = await viewTicketConversation(db, f.actor, detail!);
+      const activity = await runWithTenant(f.tenant, () => readTicketConversationActivity(db, f.actor, f.owner as never));
+      const seen = view.messages.find((message) => message.comment_id === commentId)?.missingFiles;
+      expect(activity!.find((entry) => entry.commentId === commentId)?.missingFiles).toEqual(seen);
+      return seen;
+    }
+
+    /**
+     * One reply as the path really retries it. Legacy: the queue consumer and job processor on
+     * Redis, with only the mailbox faked. Durable: the artifact jobs, until none is left to run.
+     */
+    async function retrying(f: World, msg: Awaited<ReturnType<typeof fileReply>>) {
+      if (path === 'durable') {
+        const row = await stage(f, msg);
+        const inboxId = row.inbox_id as string;
+        expect(await dispatch(f, inboxId)).toMatchObject({ outcome: 'conversation_accepted' });
         await drain(f, inboxId);
+        return {
+          inboxId,
+          /** Runs the next try. False when nothing is waiting. */
+          async next() {
+            const waiting = await artifacts(f, inboxId).whereIn('status', ['pending', 'retryable_failed']);
+            if (!waiting.length) return false;
+            await drain(f, inboxId);
+            return true;
+          },
+        };
       }
-      expect((await recorded(f, msg.id)).names).toEqual(['one.txt', 'two.txt']);
+      await f.table('email_providers').where({ id: f.sender.providerId }).update({ provider_type: 'google' });
+      await f.table('google_email_provider_config').insert({
+        tenant: f.tenant, email_provider_id: f.sender.providerId, project_id: 'p', client_id: 'c',
+        client_secret: 's', pubsub_topic_name: 't', pubsub_subscription_name: 's',
+      });
+      vi.spyOn(GmailAdapter.prototype, 'connect').mockResolvedValue(undefined);
+      vi.spyOn(GmailAdapter.prototype, 'getMessageDetails').mockImplementation(async () => ({
+        ...msg.input.emailData, provider: 'google',
+        senderAuth: { ...msg.input.emailData.senderAuth!, provider: 'google' },
+      }));
+      vi.spyOn(GmailAdapter.prototype, 'downloadMessageSource').mockResolvedValue(msg.rawMime);
+      const key = `s26:${randomUUID()}`;
+      for (const name of ['QUEUE', 'PROCESSING_QUEUE', 'INFLIGHT_HASH', 'INFLIGHT_LEASE', 'DLQ', 'DELAYED']) {
+        vi.stubEnv(`UNIFIED_INBOUND_EMAIL_${name}_KEY`, `${key}:${name}`);
+      }
+      const { getInboundEmailRedisClient } = await vi.importActual<
+        typeof import('@alga-psa/shared/services/email/unifiedInboundEmailQueue')
+      >('@alga-psa/shared/services/email/unifiedInboundEmailQueue');
+      const redis = await getInboundEmailRedisClient();
+      const { delayedKey } = getUnifiedInboundEmailQueueConfig();
+      await enqueueUnifiedInboundEmailQueueJob({
+        tenantId: f.tenant, providerId: f.sender.providerId, provider: 'google',
+        pointer: { historyId: '100', emailAddress: f.address, discoveredMessageIds: [msg.id] },
+      });
+      const consumer = new UnifiedInboundEmailQueueConsumer({
+        blockSeconds: 0, handleJob: processUnifiedInboundEmailQueueJob,
+      });
+      let first = true;
+      const next = async () => {
+        if (!first) {
+          const [waiting] = await redis.zRange(delayedKey, 0, -1);
+          if (!waiting) return false;
+          await redis.zAdd(delayedKey, { score: 0, value: waiting });
+        }
+        first = false;
+        expect(await consumer.runOnce()).toBe(true);
+        return true;
+      };
+      await next();
+      return { inboxId: '', next };
+    }
+
+    it('retries through a short storage outage, each file landing once and no notice left behind', async () => {
+      const f = await world();
+      const msg = await twoFiles(f);
+      // Enough to still be short a file after the first try on either path.
+      harness.failUploads = 3;
+      const delivery = await retrying(f, msg);
+      // Still retrying: nothing is said yet.
+      const during = await recorded(f, msg.id);
+      expect(during.files.length).toBeLessThan(2);
+      expect(await notices(f, during.comment.comment_id)).toEqual([]);
+
+      let tries = 0;
+      while (await delivery.next()) expect(++tries).toBeLessThan(10);
+      const done = await recorded(f, msg.id);
+      expect(done.names).toEqual(['one.txt', 'two.txt']);
       expect(harness.objects.size).toBe(2);
+      expect(await f.table('conversation_files')).toHaveLength(2);
+      expect(done.comment.metadata).toEqual({ email: { from: 'colleague@vendor.example.test' } });
+      expect(await notices(f, done.comment.comment_id)).toEqual([]);
+      expect(await f.table('conversation_message_events')).toHaveLength(1);
       await expectNoTicketArtifacts(f, 1);
     });
+
+    it('names the files on the message once every retry has failed, and drops the notice if they arrive', async () => {
+      const f = await world();
+      const msg = await twoFiles(f);
+      harness.failUploads = 1_000;
+      const delivery = await retrying(f, msg);
+      const accepted = await recorded(f, msg.id);
+      const commentId = accepted.comment.comment_id as string;
+      const attention = async () => ({
+        events: await f.table('conversation_message_events').select('comment_id', 'origin', 'position'),
+        notified: await f.table('internal_notifications'),
+        deliveries: await f.table('conversation_notification_deliveries'),
+        conversation: await f.table('conversations').where({ conversation_id: f.a.conversationId }).first('status', 'attention_version'),
+        workflows: harness.publishWorkflow.mock.calls.length,
+      });
+      await vi.waitFor(() => expect(harness.publishWorkflow).toHaveBeenCalled());
+      const before = await attention();
+      // Closed by a technician while the retries run: the notice must not bring it back.
+      await f.table('conversations').where({ conversation_id: f.a.conversationId }).update({ status: 'done' });
+
+      let tries = 1;
+      while (await delivery.next()) {
+        tries += 1;
+        expect(tries).toBeLessThan(10);
+      }
+      expect(tries).toBe(5);
+      expect((await notices(f, commentId))!.sort()).toEqual(['one.txt', 'two.txt']);
+      const after = await recorded(f, msg.id);
+      expect(after.files).toEqual([]);
+      expect(after.comment).toMatchObject({ note: accepted.comment.note, updated_at: accepted.comment.updated_at });
+      expect(await attention()).toEqual({ ...before, conversation: { ...before.conversation, status: 'done' } });
+      expect(await f.table('conversation_message_publications')).toHaveLength(1);
+      await expectNoTicketArtifacts(f, 1);
+
+      // A later delivery finds storage back.
+      harness.failUploads = 0;
+      if (path === 'legacy') await deliver(f, path, msg);
+      else {
+        await artifacts(f, delivery.inboxId).update({ status: 'pending', attempt_count: 0 });
+        await drain(f, delivery.inboxId);
+      }
+      expect((await recorded(f, msg.id)).names).toEqual(['one.txt', 'two.txt']);
+      expect(await notices(f, commentId)).toEqual([]);
+    });
+
+    it('still gives the notice by itself if the retries never run', async () => {
+      const f = await world();
+      const msg = await twoFiles(f);
+      if (path === 'legacy') {
+        harness.failUploads = 2;
+        expect(await processInboundEmailInApp(msg.input, { mayRetryConversationFiles: true }))
+          .toEqual({ ...enabled, filesPending: true });
+      } else {
+        const row = await stage(f, msg);
+        await dispatch(f, row.inbox_id);
+      }
+      const { comment } = await recorded(f, msg.id);
+      expect(await notices(f, comment.comment_id)).toEqual([]);
+      expect(missingInboundFileNames(comment.metadata, new Date(Date.now() + 16 * 60_000))).toEqual(['one.txt', 'two.txt']);
+    });
+
+    if (path === 'durable') {
+      it.each(['the staged source stays unreadable', 'the claim dead-letters the row'])(
+        'gives the notice when %s', async (shape) => {
+          const f = await world();
+          const msg = await twoFiles(f);
+          const row = await stage(f, msg);
+          await dispatch(f, row.inbox_id);
+          const delivery = { inboxId: row.inbox_id as string };
+          if (shape.startsWith('the staged')) {
+            harness.sources.clear();
+            for (let tries = 0; tries < 5; tries += 1) await drain(f, delivery.inboxId);
+          } else {
+            await artifacts(f, delivery.inboxId).update({ status: 'retryable_failed', attempt_count: 5, next_attempt_at: new Date(0) });
+            for (const job of await artifacts(f, delivery.inboxId)) await runArtifact(f, delivery.inboxId, job.artifact_key);
+          }
+          expect((await artifacts(f, delivery.inboxId)).map((job) => job.status)).toEqual(['terminal_failed', 'terminal_failed']);
+          const { comment } = await recorded(f, msg.id);
+          expect((await notices(f, comment.comment_id))!.sort()).toEqual(['one.txt', 'two.txt']);
+        });
+    }
 
     it('holds 20 files and records the rest', async () => {
       const f = await world();
@@ -2553,6 +2711,7 @@ describe('S25 inbound email conversations', () => {
       ['automatic reply', { headers: ['Auto-Submitted: auto-replied'] }],
       ['bounce', { from: 'mailer-daemon@vendor.example.test', headers: ['Return-Path: <>'] }],
       ['delivery report', { from: 'mailer-daemon@vendor.example.test', report: true }],
+      ['automatic reply from a list', { headers: ['List-Id: <v.example.test>', 'Precedence: bulk', 'Auto-Submitted: auto-generated'] }],
     ] as Array<[string, { from?: string; headers?: string[]; report?: boolean }]>)('records an %s without attention or reopening, and an ordinary reply still reopens', async (_kind, shape) => {
       const f = await world();
       await f.table('conversations').where({ conversation_id: f.a.conversationId }).update({ status: 'done' });
@@ -2596,6 +2755,31 @@ describe('S25 inbound email conversations', () => {
       expect(await conversation()).toEqual({ status: 'open' });
       expect(await f.table(correspondents)).toHaveLength(1);
       expect(await f.table('tickets').first()).toEqual(ticketBefore);
+    });
+  });
+
+  describe.each(['legacy', 'durable'] as const)('T023 %s mail that only looks automated', (path) => {
+    it.each([
+      ['List-* headers', ['List-Id: <parts.vendor.example.test>', 'List-Unsubscribe: <mailto:leave@vendor.example.test>']],
+      ['a Precedence header', ['Precedence: bulk']],
+      ['a Precedence auto-reply', ['Precedence: auto_reply']],
+      ['auto-responder markers', ['X-Auto-Response-Suppress: All', 'X-Autoreply: yes', 'X-Autorespond: yes', 'X-Loop: v']],
+      ['Auto-Submitted: no', ['Auto-Submitted: no']],
+    ])('treats a reply with only %s as a person', async (_kind, headers) => {
+      const f = await world();
+      await f.table('conversations').where({ conversation_id: f.a.conversationId }).update({ status: 'done' });
+      // Assigned to the technician, who is who gets told about a reply.
+      await f.table('tickets').update({ assigned_to: f.actor.userId });
+      const msg = await fileReply(f, { references: [f.a.issued], headers });
+      await deliver(f, path, msg);
+      const { comment, receipt } = await recorded(f, msg.id);
+      expect(comment.metadata).toEqual({ email: { from: 'colleague@vendor.example.test' } });
+      expect(receipt.reply_addresses).toEqual(['colleague@vendor.example.test']);
+      expect(await f.table(correspondents)).toHaveLength(1);
+      expect(await f.table('conversation_message_events').select('comment_id', 'origin', 'notification_due_at'))
+        .toEqual([{ comment_id: comment.comment_id, origin: 'external_reply', notification_due_at: expect.any(Date) }]);
+      expect(await f.table('conversations').where({ conversation_id: f.a.conversationId }).first('status'))
+        .toEqual({ status: 'open' });
     });
   });
 
@@ -2784,6 +2968,25 @@ describe('S25 inbound email conversations', () => {
       await deliver(f, 'legacy', msg);
       await f.assertLanded(msg.id);
       await f.assertClosed();
+    });
+
+    it.each(['legacy', 'durable'] as const)('agrees with the conversation about which mail is automated on the %s path', async (path) => {
+      const f = await closedWorld();
+      // Only the raw message still says this is a delivery report.
+      const bounce = await fileReply(f, {
+        references: [f.a.issued], from: 'mailer-daemon@vendor.example.test', report: true,
+      });
+      expect(JSON.stringify(bounce.input.emailData.headers)).not.toContain('multipart/report');
+      await deliver(f, path, bounce);
+      await f.assertLanded(bounce.id);
+      await f.assertClosed();
+      expect(await f.table('conversation_message_events')).toHaveLength(0);
+
+      const listed = await message(f, { token: f.a.token, headers: ['List-Id: <parts.vendor.example.test>', 'Precedence: list'] });
+      await deliver(f, path, listed);
+      await f.assertLanded(listed.id);
+      await f.assertReopened();
+      expect(await f.table('conversation_message_events').select('origin')).toEqual([{ origin: 'external_reply' }]);
     });
 
     it('reopens once for concurrent replies, within one conversation and across two', async () => {

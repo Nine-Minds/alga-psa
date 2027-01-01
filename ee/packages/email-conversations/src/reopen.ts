@@ -1,6 +1,5 @@
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
-import { detectAutomatedInboundMessage } from '@alga-psa/shared/lib/email/automatedMessage';
 import { findInternalUserByEmail } from '@alga-psa/shared/lib/email/internalUserByEmail';
 import {
   applyInboundReplyReopenTransition, classifyInboundReplyAcknowledgement, decideInboundReplyReopen,
@@ -21,12 +20,11 @@ const BOARD_SWITCH = 'inbound_reply_reopen_email_conversations_enabled';
 export async function prepareConversationReplyReopen(
   trx: Knex.Transaction,
   { emailData, tenantId, providerId, mailbox, options }: TicketConversationMatchInput,
-  reply: { ticketId: string; sender: string; text: string },
+  reply: { ticketId: string; sender: string; text: string; automated: boolean },
 ): Promise<(receivingAddress: string) => Promise<void>> {
   const db = tenantDb(trx, tenantId);
-  const { ticketId, sender } = reply;
+  const { ticketId, sender, automated } = reply;
   const subject = emailData.subject?.replace(/tc1:[0-9a-f]{64}/gi, '');
-  const automated = detectAutomatedInboundMessage(emailData).isAutomated;
 
   const readFacts = async (lockTicket: boolean) => {
     const policy = await loadInboundReplyPolicyContext({ tenantId, ticketId, connection: trx, lockTicket });

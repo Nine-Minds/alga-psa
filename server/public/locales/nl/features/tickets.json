@@ -3858,6 +3858,7 @@
     "messages": {
       "aiAuthor": "AI",
       "unknownAuthor": "Onbekende gebruiker",
+      "filesMissing": "Niet opgeslagen: {{names}}. Vraag de afzender om het opnieuw te sturen.",
       "reply": "Beantwoorden",
       "replyingTo": "Antwoord aan {{name}}",
       "replyParentUnavailable": "Antwoord op een bericht dat niet meer beschikbaar is.",

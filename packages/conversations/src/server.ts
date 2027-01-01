@@ -53,3 +53,4 @@ export async function prepareConversationShare(...args: Parameters<typeof import
 }
 export { listConversationShareDetails, getConversationShareOrigin, type ConversationShareDetails, type ConversationShareOrigin } from './shareLineage';
 export { listConversationShareFiles, readReadableTicketDocuments } from './shareFiles';
+export { missingInboundFileNames } from './files/inboundMessageFile';

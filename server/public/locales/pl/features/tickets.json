@@ -3886,6 +3886,7 @@
     "messages": {
       "aiAuthor": "AI",
       "unknownAuthor": "Nieznany użytkownik",
+      "filesMissing": "Nie zapisano: {{names}}. Poproś nadawcę o ponowne wysłanie.",
       "reply": "Odpowiedz",
       "replyingTo": "Odpowiedź do: {{name}}",
       "replyParentUnavailable": "Odpowiedź na wiadomość, która nie jest już dostępna.",

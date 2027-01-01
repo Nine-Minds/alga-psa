@@ -12,7 +12,9 @@
  * Artifact failure never recreates or erases the core ticket/comment.
  */
 
-import type { InboundEmailQueueDisposition, UnifiedInboundEmailQueueJobV2 } from '../../interfaces/inbound-email.interfaces';
+import type {
+  EmailMessageDetails, InboundEmailQueueDisposition, UnifiedInboundEmailQueueJobV2,
+} from '../../interfaces/inbound-email.interfaces';
 import type { InboundV2JobContext } from './unifiedInboundEmailQueueJobProcessorV2';
 import {
   claimArtifact,
@@ -66,6 +68,8 @@ export async function processInboundArtifactJob(
   } else {
     const current = await getArtifact(db, job.tenantId, inboxId, artifactKey);
     if (current && TERMINAL_ARTIFACT_STATUSES.has(current.status)) {
+      // The claim itself can dead-letter a row that is over its attempt cap.
+      if (current.status === 'terminal_failed') await abandonConversationReplyFile(db, current);
       return { disposition: 'ack' };
     }
     if (current?.status === 'processing') {
@@ -114,11 +118,11 @@ export async function processInboundArtifactJob(
       status: 'terminal_failed',
       error: 'inbox_source_unavailable',
     });
+    await abandonConversationReplyFile(db, artifact);
     return { disposition: 'ack' };
   }
 
-  // An accepted conversation reply has no native ticket effects, so its inbox ends `skipped`.
-  const conversationReply = inbox.status === 'skipped' && inbox.outcome_reason === 'conversation_accepted';
+  const conversationReply = isConversationReply(inbox);
 
   if (!conversationReply && (inbox.status !== 'succeeded' || !inbox.ticket_id)) {
     await transitionArtifact(db, {
@@ -294,7 +298,37 @@ async function markArtifactRetryable(
     nextAttemptAt: terminal ? undefined : new Date(Date.now() + boundedBackoffMs(artifact.attempt_count)),
     error,
   });
+  if (terminal) await abandonConversationReplyFile(db, artifact);
   return { terminal };
+}
+
+/**
+ * An accepted conversation reply's file has run out of retries: say so on the
+ * message now. Nothing else reads it, so a failure here only delays the notice,
+ * which the message gives by itself after a while.
+ */
+export async function abandonConversationReplyFile(db: any, artifact: InboundArtifactRecord): Promise<void> {
+  try {
+    const inbox = await getInbox(db, artifact.tenant, artifact.inbox_id);
+    if (!inbox || !isConversationReply(inbox) || !inbox.rfc_message_id) return;
+    const destination = await openTicketConversationArtifactDestination({
+      tenantId: inbox.tenant,
+      providerId: inbox.provider_id,
+      emailData: { id: inbox.rfc_message_id, provider: inbox.provider_type } as EmailMessageDetails,
+    });
+    await destination?.abandon([resolveLegacyAttachmentId(artifact, '')]);
+  } catch (error: any) {
+    console.warn('[InboundEmailArtifacts] could not mark a conversation reply file missing', {
+      tenantId: artifact.tenant,
+      inboxId: artifact.inbox_id,
+      error: error?.message || String(error),
+    });
+  }
+}
+
+/** An accepted conversation reply has no native ticket effects, so its inbox ends `skipped`. */
+function isConversationReply(inbox: { status: string; outcome_reason?: string | null }): boolean {
+  return inbox.status === 'skipped' && inbox.outcome_reason === 'conversation_accepted';
 }
 
 function resolveLegacyAttachmentId(artifact: InboundArtifactRecord, emailId: string): string {

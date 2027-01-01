@@ -2,11 +2,14 @@ import { randomUUID } from 'node:crypto';
 import type { Knex } from 'knex';
 import { tenantDb, withAdminTransaction } from '@alga-psa/db';
 import type { bindInboundConversationPublisher } from '@alga-psa/conversations/server';
-import { detectAutomatedInboundMessage } from '@alga-psa/shared/lib/email/automatedMessage';
+import { detectAutomatedInboundMessage, type AutomatedMessageReason } from '@alga-psa/shared/lib/email/automatedMessage';
 import { allowsInternalSenderAttribution, senderAuthResultsFromEvidence } from '@alga-psa/shared/lib/email/senderAuthVerification';
 import { htmlReplyToPlainText, parseEmailReply } from '@alga-psa/shared/lib/email/replyParser';
+import { listInboundEmailFiles } from '@alga-psa/shared/services/email/inboundEmailArtifactHelpers';
 import { sha256Hex } from '@alga-psa/shared/services/email/inboundEmailIdentity';
-import { isConversationReference, isRfc822RoutingId, type TicketConversationInboundMatcher } from '@alga-psa/shared/services/email/ticketConversationInboundAdmission';
+import {
+  isConversationReference, isRfc822RoutingId, type TicketConversationInboundMatcher, type TicketConversationMatchInput,
+} from '@alga-psa/shared/services/email/ticketConversationInboundAdmission';
 import { prepareConversationReplyReopen } from './reopen';
 import { addEmailConversationCorrespondents, CHANNELS, mailboxAddress, ROUTES } from './storage';
 
@@ -50,6 +53,20 @@ function structuredHeaders(rawMimeBase64: string | undefined): Record<string, st
     if (match) found[match[1].toLowerCase()] ??= match[2].replace(/"/g, '').trim();
   }
   return found;
+}
+
+/** The only signals that make a conversation reply a machine's. Bulk, list and
+ * auto-responder headers alone do not: a person's mail can carry them. */
+const AUTOMATED_REASONS: ReadonlyArray<AutomatedMessageReason | null> = [
+  'auto-submitted', 'null-return-path', 'delivery-status-report',
+];
+
+/** Decided once per reply, for both the conversation and the ticket. The detector
+ * reports the first signal it finds and looks for these before any other. */
+function isAutomatedReply(emailData: TicketConversationMatchInput['emailData']): boolean {
+  return AUTOMATED_REASONS.includes(detectAutomatedInboundMessage({
+    headers: { ...emailData.headers, ...structuredHeaders(emailData.rawMimeBase64) },
+  }).reason);
 }
 
 export function createInboundMatcher(
@@ -117,11 +134,12 @@ export function createInboundMatcher(
       const clean = (text: string) => text.replace(/tc1:[0-9a-f]{64}/gi, '').replace(/\0|\p{Surrogate}/gu, '').trim();
       const body = clean(sanitizedText) || (sanitizedHtml ? clean(await htmlReplyToPlainText(sanitizedHtml)) : '');
       // Unlocked on purpose: any AI call happens here. A missing destination is refused below.
+      const automated = isAutomatedReply(emailData);
       const ticket = await db.table('conversations').where({
         conversation_id: target.conversationId, kind: 'email', owner_type: 'ticket',
       }).first('owner_id');
       const reopen = ticket && await prepareConversationReplyReopen(trx, input,
-        { ticketId: ticket.owner_id, sender: sender.data, text: body });
+        { ticketId: ticket.owner_id, sender: sender.data, text: body, automated });
 
       const channelKey = { conversation_id: target.conversationId, mailbox_id: target.mailboxId };
       const channel = await db.table(CHANNELS).where(channelKey).forUpdate().first('reference_chain', 'revision');
@@ -137,9 +155,6 @@ export function createInboundMatcher(
 
       const now = new Date();
       const operationId = randomUUID();
-      const automated = detectAutomatedInboundMessage({
-        headers: { ...emailData.headers, ...structuredHeaders(emailData.rawMimeBase64) },
-      }).isAutomated;
       // A bounce or auto-reply is nobody to reply-all to: it would add mailer-daemon.
       const addresses = automated ? [] : [...new Set([sender.data, ...[...emailData.to, ...(emailData.cc ?? [])]
         .map(({ email }) => mailboxAddress.safeParse(email))
@@ -160,7 +175,9 @@ export function createInboundMatcher(
         type: 'paragraph', content: text ? [{ type: 'text', text, styles: {} }] : [],
       })));
       await publish(trx, { tenant: tenantId, ownerType: 'ticket', ownerId: destination.owner_id },
-        target.conversationId, { operationId, content }, sender.data, automated);
+        target.conversationId, { operationId, content }, sender.data, automated,
+        // A file name must not carry our reply token into the conversation.
+        listInboundEmailFiles(emailData).map(({ id, name }) => ({ id, name: name.replace(/tc1:[0-9a-f]{64}/gi, '') })));
       await addEmailConversationCorrespondents(trx, tenantId, target.conversationId, addresses);
       await db.table(CHANNELS).where(channelKey).update({
         reference_chain: [...new Set([...channel.reference_chain, `<${messageId}>`])],

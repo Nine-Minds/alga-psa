@@ -661,12 +661,13 @@ describe('processInboundEmailArtifactsBestEffort — inbound upload policy', () 
     const { processInboundEmailArtifactsBestEffort } = await import('../processInboundEmailArtifacts');
     const write = vi.fn(async (file: { fileName: string }) =>
       file.fileName === 'voicemail.wav' ? { fileId: 'file-1' } : { skipped: 'attachment_limit_exceeded' });
+    const settle = vi.fn(async (_ids: string[]) => {});
 
     const result = await processInboundEmailArtifactsBestEffort({
       tenantId: 'tenant-1',
       providerId: 'provider-1',
       scopeLabel: 'reply',
-      destination: { maxBytes: 12, write },
+      destination: { maxBytes: 12, write, settle, abandon: vi.fn(), pending: vi.fn() },
       emailData: buildEmailData({
         body: { text: '', html: '<p><img src="cid:inline-image-1" /></p>' },
         attachments: [
@@ -693,5 +694,7 @@ describe('processInboundEmailArtifactsBestEffort — inbound upload policy', () 
       'voicemail.wav': 'success',
       'large.wav': 'attachment_too_large:13',
     });
+    // Stored or refused, every attachment is accounted for.
+    expect(settle.mock.calls.flatMap(([ids]) => ids)).toEqual(expect.arrayContaining(['attachment-large']));
   });
 });

@@ -441,7 +441,7 @@ describe('unified inbound queue processor consume-time provider fetch', () => {
           rawMimeBase64: rawMimeBuffer.toString('base64'),
         }),
       }),
-      { collectDiagnostics: true }
+      { collectDiagnostics: true, mayRetryConversationFiles: true }
     );
   });
 
@@ -699,7 +699,7 @@ describe('unified inbound queue processor consume-time provider fetch', () => {
           threadId: 'gmail-thread-1',
         }),
       }),
-      { collectDiagnostics: true, loadSourceSha256: expect.any(Function) }
+      { collectDiagnostics: true, loadSourceSha256: expect.any(Function), mayRetryConversationFiles: true }
     );
     expect(gmailDownloadMessageSourceMock).not.toHaveBeenCalled();
     const rawMime = Buffer.from('Message-ID: <actual-rfc-id@example.com>\r\n\r\nBody');
@@ -862,7 +862,7 @@ describe('unified inbound queue processor consume-time provider fetch', () => {
             rawMimeBase64: expect.any(String),
           }),
         }),
-        { collectDiagnostics: true }
+        { collectDiagnostics: true, mayRetryConversationFiles: true }
       );
     } else {
       expect(processInboundEmailInAppMock).not.toHaveBeenCalled();

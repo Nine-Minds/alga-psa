@@ -133,7 +133,9 @@ export class UnifiedInboundEmailQueueConsumer {
         recordQueueJobOutcome({ queue: 'v1', providerType: claim.job.provider, outcome: 'skip' });
       }
       if (resultAsAny?.outcome === 'deferred') {
-        await deferUnifiedInboundEmailQueueJob({ claim, delayMs: resultAsAny.retryAfterMs });
+        await deferUnifiedInboundEmailQueueJob({
+          claim, delayMs: resultAsAny.retryAfterMs, counters: resultAsAny.waits,
+        });
       } else {
         await ackUnifiedInboundEmailQueueJob(claim);
       }
