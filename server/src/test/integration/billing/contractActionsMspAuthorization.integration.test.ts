@@ -361,7 +361,7 @@ describe('MSP contract actions authorization boundary', () => {
   });
 
   it('protects custom line creation and presets before any rows are written', async () => {
-    const { contractId } = await seedContract();
+    const { contractId, lineId } = await seedContract();
     const presets = await import('@alga-psa/billing/actions/contractLinePresetActions');
     const preset = await presets.createContractLinePreset({
       preset_name: 'Protected preset',
@@ -390,7 +390,7 @@ describe('MSP contract actions authorization boundary', () => {
     expect(await snapshot()).toEqual(before);
 
     authState.userType = 'internal';
-    authState.canRead = authState.canUpdate = authState.canDelete = false;
+    await dropToCreateOnly(contractId, lineId);
     expect(await presets.copyPresetToContractLine(contractId, presetId)).toEqual(expect.any(String));
     expect(await presets.createCustomContractLine(contractId, custom)).toEqual(expect.any(String));
     expect(await snapshot()).not.toEqual(before);

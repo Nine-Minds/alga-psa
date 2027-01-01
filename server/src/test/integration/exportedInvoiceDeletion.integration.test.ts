@@ -37,7 +37,7 @@ const auth = vi.hoisted(() => ({
 vi.mock('@alga-psa/auth', async (importOriginal) => ({
   ...await importOriginal<typeof import('@alga-psa/auth')>(),
   withAuth: (action: (...args: unknown[]) => unknown) => (...args: unknown[]) =>
-    action({ user_id: auth.userId, user_type: 'internal' }, { tenant: auth.tenant }, ...args),
+    action({ user_id: auth.userId, user_type: 'internal', tenant: auth.tenant }, { tenant: auth.tenant }, ...args),
 }));
 
 vi.mock('@alga-psa/auth/rbac', async (importOriginal) => ({

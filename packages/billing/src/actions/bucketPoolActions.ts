@@ -239,7 +239,7 @@ export const createBucketPool = withAuth(async (
   return withBucketPoolActionErrors(async () => {
     const { knex } = await createTenantKnex();
     return withTransaction(knex, async (trx) => {
-      await assertContractLineMutationById(trx, user, tenant, contractLineId, 'update', 'live');
+      await assertContractLineMutationById(trx, user, tenant, contractLineId, 'create', 'live');
 
       const bucketId = await createBucketPoolInTransaction(trx, tenant, contractLineId, pool, members);
       const snapshots = await loadPoolSnapshot(trx, tenant, contractLineId);

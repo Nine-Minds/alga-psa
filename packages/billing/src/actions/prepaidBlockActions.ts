@@ -1,6 +1,14 @@
 'use server';
 
-import { assertContractLineMutationById, ContractScopeError, hasMspBillingPermission } from '../lib/billing/contractAuthorization';
+import {
+  assertContractLineMutationById,
+  assertMspBillingPrincipal,
+  assertMspContractBillingPermission,
+  ContractScopeError,
+  hasMspBillingPermission,
+  lockContractLineOwner,
+} from '../lib/billing/contractAuthorization';
+import { assertContractLineClientScope } from '../lib/billing/contractLineClientScope';
 
 import { v4 as uuidv4 } from 'uuid';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
@@ -11,7 +19,9 @@ import {
   type ActionMessageError,
   type ActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
+import type { Knex } from 'knex';
 import type {
+  IUserWithRoles,
   IContractLinePrepaidBlock,
   IContractTemplateLinePrepaidBlock,
   ContractLineBlockIssuanceTriggerKind,
@@ -55,6 +65,28 @@ function prepaidBlockActionErrorFrom(error: unknown): PrepaidBlockActionError | 
 }
 
 /**
+ * Saving a config needs billing:create when the line has none and billing:update
+ * when it has one. The row is looked up under the line lock, on the transaction
+ * that writes it.
+ */
+async function authorizePrepaidBlockUpsert(
+  trx: Knex.Transaction,
+  user: IUserWithRoles,
+  tenant: string,
+  lineId: string,
+  mode: 'live' | 'template',
+): Promise<void> {
+  assertMspBillingPrincipal(user, tenant);
+  const target = await lockContractLineOwner(trx, tenant, lineId, mode);
+  if (target.kind === 'live') await assertContractLineClientScope(trx, tenant, user, lineId);
+  const db = tenantDb(trx, tenant);
+  const existing = target.kind === 'live'
+    ? await db.table('contract_line_prepaid_blocks').where({ contract_line_id: lineId }).first('contract_line_id')
+    : await db.table('contract_template_line_prepaid_blocks').where({ template_line_id: lineId }).first('template_line_id');
+  await assertMspContractBillingPermission(user, tenant, existing ? 'update' : 'create', 'modify contract lines', trx);
+}
+
+/**
  * Create or replace a Hourly line's Prepaid Block config (plan section 7).
  * Validation and the issuance sync live in prepaidBlockConfigService so the
  * custom-line, preset-copy and this action share one path. Risk 1 warnings
@@ -70,7 +102,7 @@ export const upsertContractLinePrepaidBlock = withAuth(async (
   const { knex } = await createTenantKnex();
   try {
     return await withTransaction(knex, async (trx) => {
-      await assertContractLineMutationById(trx, user, tenant, contractLineId, 'update', 'live');
+      await authorizePrepaidBlockUpsert(trx, user, tenant, contractLineId, 'live');
       return upsertContractLinePrepaidBlockInTransaction(trx, tenant, contractLineId, config);
     });
   } catch (error) {
@@ -150,7 +182,7 @@ export const upsertTemplateLinePrepaidBlock = withAuth(async (
   const { knex } = await createTenantKnex();
   try {
     return await withTransaction(knex, async (trx) => {
-      await assertContractLineMutationById(trx, user, tenant, templateLineId, 'update', 'template');
+      await authorizePrepaidBlockUpsert(trx, user, tenant, templateLineId, 'template');
       await upsertTemplateLinePrepaidBlockInTransaction(trx, tenant, templateLineId, config);
       return { saved: true as const };
     });

@@ -271,6 +271,40 @@ describe('contract-line REST authorization', () => {
     await expectAuthorized(handler, fixture, 'service');
   });
 
+  describe.each(['client-contract-lines', 'company-contract-lines'])('unassign with discard through %s', (alias) => {
+    const load = routes[`../../../app/api/v1/${alias}/[id]/route.ts`];
+    const both = ['billing:update', 'billing:delete'];
+
+    async function discard(effective: string[], principal?: string[]) {
+      const handler = (await load()).DELETE as Handler;
+      permissionsForUser.set('effective', new Set(effective));
+      permissionsForUser.set('service', new Set(principal ?? []));
+      serviceCall.mockClear().mockResolvedValue(undefined);
+      const req = new NextRequest(`http://localhost/api/v1/${alias}/${id}?discard_unbilled_periods=true`, { method: 'DELETE' });
+      setRequestContext(req, { ...context, viaPrincipalUserId: principal ? 'service' : undefined });
+      return handler(req, routeContext);
+    }
+
+    it.each([
+      ['an owner with update only', ['billing:update'], undefined, 'delete'],
+      ['an owner with delete only', ['billing:delete'], undefined, 'update'],
+      ['a delegated call whose user lacks delete', ['billing:update'], both, 'delete'],
+      ['a delegated call whose principal lacks delete', both, ['billing:update'], 'delete'],
+    ])('refuses %s', async (_name, effective, principal, missing) => {
+      const response = await discard(effective, principal);
+      expect(response.status).toBe(403);
+      expect(await response.json()).toMatchObject({ error: { message: `Permission denied: Cannot ${missing} billing` } });
+      expect(serviceCall).not.toHaveBeenCalled();
+    });
+
+    it.each([undefined, both])('passes the discard through when every identity holds both grants', async (principal) => {
+      expect((await discard(both, principal)).status).toBe(204);
+      expect(serviceCall).toHaveBeenCalledExactlyOnceWith(
+        'unassignPlanFromClient', id, expect.anything(), { discardUnbilledPeriods: true },
+      );
+    });
+  });
+
   it.each(Object.entries(routes))('enforces the declared permission on all HTTP methods in %s', async (path, load) => {
     const exports = await load();
     const methods = Object.keys(exports).filter((name) => /^(GET|POST|PUT|PATCH|DELETE)$/.test(name));

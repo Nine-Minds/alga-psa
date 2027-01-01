@@ -922,6 +922,10 @@ export class ApiContractLineController {
       if (!query.success) {
         return createErrorResponse('Invalid query parameters', 400, 'VALIDATION_ERROR', query.error.issues);
       }
+      // Giving up unbilled fees is destructive, so it needs delete on top of update.
+      if (query.data.discard_unbilled_periods) {
+        await this.requireBillingPermission(requestContext, 'delete');
+      }
 
       await this.contractLineService.unassignPlanFromClient(params.id, requestContext, {
         discardUnbilledPeriods: query.data.discard_unbilled_periods,

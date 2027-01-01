@@ -40,11 +40,14 @@ vi.mock('@alga-psa/authorization/clientScopeAuthorization', () => ({
 }));
 
 import { DELETE } from '@/app/api/v1/client-contract-lines/[id]/route';
+import { DELETE as COMPANY_DELETE } from '@/app/api/v1/company-contract-lines/[id]/route';
 
-async function remove(id: string, query = '') {
-  const request = new NextRequest(`http://localhost/api/v1/client-contract-lines/${id}${query}`, { method: 'DELETE' });
+const aliases = { 'client-contract-lines': DELETE, 'company-contract-lines': COMPANY_DELETE };
+
+async function remove(id: string, query = '', alias: keyof typeof aliases = 'client-contract-lines') {
+  const request = new NextRequest(`http://localhost/api/v1/${alias}/${id}${query}`, { method: 'DELETE' });
   (request as any).context = { tenant: fx.tenant, userId: uuidv4(), user: { user_id: uuidv4() } };
-  const response = await DELETE(request as any, { params: Promise.resolve({ id }) } as any);
+  const response = await aliases[alias](request as any, { params: Promise.resolve({ id }) } as any);
   return { status: response.status, error: response.status === 204 ? undefined : (await response.json()).error };
 }
 
@@ -214,6 +217,53 @@ describe('DELETE /api/v1/client-contract-lines/{id}', () => {
     access.permission.mockResolvedValue(false);
     expect((await remove(lineId)).status).toBe(403);
     expect(await fx.isActive(lineId)).toBe(true);
+  });
+
+  describe.each(['client-contract-lines', 'company-contract-lines'] as const)('discarding unbilled fees through %s', (alias) => {
+    const grant = (...actions: string[]) =>
+      access.permission.mockImplementation(async (_context, _resource, action) => actions.includes(action as string));
+
+    async function lineWithUnbilledFee() {
+      const { lineId } = await clientLine();
+      const [start, end] = [dayFromToday(-31), dayFromToday(0)];
+      await fx.table('recurring_service_periods').insert({
+        tenant: fx.tenant, schedule_key: `schedule:${lineId}`, period_key: `period:${start}:${end}`,
+        obligation_id: lineId, charge_family: 'fixed', cadence_owner: 'client', due_position: 'arrears',
+        lifecycle_state: 'generated', service_period_start: start, service_period_end: end,
+        invoice_window_start: end, invoice_window_end: dayFromToday(30), provenance_kind: 'generated', source_rule_version: 'v1',
+      });
+      return lineId;
+    }
+
+    const rows = (lineId: string) => Promise.all([
+      fx.table('contract_lines').where({ contract_line_id: lineId }),
+      fx.table('recurring_service_periods').where({ obligation_id: lineId }),
+      fx.table('contract_line_block_issuances').where({ contract_line_id: lineId }),
+    ]);
+
+    it('removes a line with nothing unbilled on billing:update alone', async () => {
+      const { lineId } = await clientLine();
+      grant('update');
+      expect((await remove(lineId, '', alias)).status).toBe(204);
+      expect(await fx.isActive(lineId)).toBe(false);
+    });
+
+    it.each(['update', 'delete'])('answers 403 to billing:%s alone and changes no billing rows', async (action) => {
+      const lineId = await lineWithUnbilledFee();
+      const before = await rows(lineId);
+      grant(action);
+      expect((await remove(lineId, '?discard_unbilled_periods=true', alias)).status).toBe(403);
+      expect(await rows(lineId)).toEqual(before);
+    });
+
+    it('discards with billing:update and billing:delete', async () => {
+      const lineId = await lineWithUnbilledFee();
+      const before = await rows(lineId);
+      grant('update', 'delete');
+      expect((await remove(lineId, '?discard_unbilled_periods=true', alias)).status).toBe(204);
+      expect(await fx.isActive(lineId)).toBe(false);
+      expect((await rows(lineId))[1]).not.toEqual(before[1]);
+    });
   });
 
   it('answers 403 outside the client scope, without naming what blocks the line', async () => {
