@@ -66,17 +66,20 @@ export async function GET(request: NextRequest) {
 
     // Handle OAuth errors
     if (error) {
-      console.error('Microsoft Calendar OAuth error:', error, errorDescription);
-      const redirectFailureKind = classifyMicrosoftOAuthFailure({ error, errorDescription });
+      // The provider's redirect is free text: keep this request's code and state out of it.
+      const safeError = redactSecrets(error, [code, state])!;
+      const safeDescription = redactSecrets(errorDescription ?? '', [code, state])!;
+      console.error('Microsoft Calendar OAuth error:', safeError, safeDescription);
+      const redirectFailureKind = classifyMicrosoftOAuthFailure({ error: safeError, errorDescription: safeDescription });
       if (redirectFailureKind === 'admin_consent_required') {
         console.info('Microsoft Calendar OAuth failure classified as admin consent required', {
           stage: 'authorize',
-          oauthError: error,
+          oauthError: safeError,
         });
       }
       const redirectFailureMessage = redirectFailureKind
         ? describeMicrosoftOAuthFailureForMailboxFlow(redirectFailureKind, {
-            redirectUri: extractRedirectUriFromDescription(errorDescription),
+            redirectUri: extractRedirectUriFromDescription(safeDescription),
           })
         : null;
       if (isPopup) {
@@ -85,11 +88,11 @@ export async function GET(request: NextRequest) {
           provider: 'microsoft',
           resource: 'calendar',
           success: false,
-          error: redirectFailureKind ? MICROSOFT_OAUTH_FAILURE_ERROR_CODES[redirectFailureKind] : error,
-          errorDescription: redirectFailureMessage || errorDescription || ''
+          error: redirectFailureKind ? MICROSOFT_OAUTH_FAILURE_ERROR_CODES[redirectFailureKind] : safeError,
+          errorDescription: redirectFailureMessage || safeDescription
         });
       }
-      return redirectToSettings(false, redirectFailureMessage || errorDescription || error);
+      return redirectToSettings(false, redirectFailureMessage || safeDescription || safeError);
     }
 
     // Validate required parameters

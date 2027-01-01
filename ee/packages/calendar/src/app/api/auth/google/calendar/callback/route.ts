@@ -36,14 +36,17 @@ export async function GET(request: NextRequest) {
 
     // Handle OAuth errors
     if (error) {
-      console.error('Google Calendar OAuth error:', error, errorDescription);
+      // The provider's redirect is free text: keep this request's code and state out of it.
+      const safeError = redactSecrets(error, [code, state]);
+      const safeDescription = redactSecrets(errorDescription ?? '', [code, state]);
+      console.error('Google Calendar OAuth error:', safeError, safeDescription);
       return respondWithPostMessage({
         type: 'oauth-callback',
         provider: 'google',
         resource: 'calendar',
         success: false,
-        error,
-        errorDescription: errorDescription || ''
+        error: safeError,
+        errorDescription: safeDescription
       });
     }
 

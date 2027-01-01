@@ -15,7 +15,9 @@ The Google and Microsoft calendar OAuth callbacks did not tie an authorization t
 - The callback page receives only status, error fields and the provider ID, posted to its own origin. Both provider forms accept messages only from their own popup and origin.
 - Callbacks do not log or display raw exchange and save errors.
 
-The popup helper is `shared/lib/oauth/openerMessaging.ts`, taken unchanged from PR #4647.
+- When the callback page cannot report to a form, it shows the failure reason, HTML-escaped. A provider's error text has the request's code and state redacted before it is logged or shown.
+
+The popup helper is `shared/lib/oauth/openerMessaging.ts`, based on the copy in PR #4647. This branch's copy also shows the failure reason on the callback page, so the two need reconciling.
 
 ## Tests
 
@@ -23,6 +25,8 @@ Route tests for both providers cover a missing session, the wrong user or tenant
 
 ## Compatibility
 
-- Existing connections keep working. There is no migration and no reconnect.
-- Sign-ins in progress during a deployment must be retried.
-- A redirect URI on a different host from the sign-in host is refused. Check redirect URI settings before release.
+Release decision: accepted.
+
+> People must be signed in on the same address the provider returns to. Connected calendars are unaffected. Anyone partway through connecting starts again.
+
+There is no migration.
