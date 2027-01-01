@@ -928,6 +928,8 @@ Run on the final code of this round, without starting the application or switchi
 
 After the My Activities basic-details change: mutation suite 761; user activities 359 passed, 1 skipped, the same two files not loading locally; activities API integration 47; product and coverage contracts 776; release note contract 6; typechecks for server, projects and user activities pass. The new basic-details and priority cases fail without the source change. The figures above for other suites were not rerun.
 
+CI on `57a99e7c39`: 109 passed, 1 skipped, 4 failed. The only failing test is `ticketActions.updateAuthorization.test.ts` U1, which came from `main`; #5336 fixes it there. The other three failures are the second job running that test and two aggregate jobs. This commit starts a new run.
+
 ## Current open items
 
 Remaining follow-ups are tracked on the delivery card for this plan.
