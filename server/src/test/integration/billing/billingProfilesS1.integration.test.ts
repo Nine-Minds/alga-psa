@@ -35,6 +35,7 @@ const assignmentMigration = require(
 // compares the whole public schema before and after the round trip, so a
 // missing entry fails here.
 const rolledBackMigrations = [
+  '20270101160100_enforce_work_item_billing_profile_ownership.cjs',
   '20270101001100_validate_algapay_linked_corrections.cjs',
   '20270101001000_protect_algapay_linked_corrections.cjs',
   '20261230001310_validate_algapay_credit_attempt_lease_pair.cjs',
