@@ -248,6 +248,7 @@ describeDb('seat technicians and portal users: commercial lookups and client bil
     const emptyPage = { items: [], totalCount: 0 };
     return {
       'billing getServiceCatalogCostInfo': { call: async () => (await billing()).getServiceCatalogCostInfo([serviceId]) },
+      'billing getServiceCatalogRatesForCurrency': { call: async () => (await billing()).getServiceCatalogRatesForCurrency([serviceId], 'USD') },
       'billing validateServiceCurrencyPrices': { call: async () => (await billing()).validateServiceCurrencyPrices([serviceId], 'EUR') },
       'billing searchServiceCatalogForPicker': { call: async () => (await billing()).searchServiceCatalogForPicker({}) },
       'projects searchServiceCatalogForPicker': { call: async () => (await projects()).searchServiceCatalogForPicker({}), empty: emptyPage },
@@ -299,7 +300,7 @@ describeDb('seat technicians and portal users: commercial lookups and client bil
     });
   }
 
-  /** Every catalog row carrying cost, as the acting person receives it. */
+  /** Catalog rows that carry both a sell rate and cost fields. */
   const costRows = async () => {
     const points = entryPoints(), lookups = catalogLookups();
     const rows: Record<string, any> = {};
@@ -309,7 +310,6 @@ describeDb('seat technicians and portal users: commercial lookups and client bil
     for (const name of ['billing searchServiceCatalogForPicker', 'projects searchServiceCatalogForPicker', 'tickets searchServiceCatalogForPicker']) {
       rows[name] = (await lookups[name].call()).items?.[0];
     }
-    rows['billing getServiceCatalogCostInfo'] = (await lookups['billing getServiceCatalogCostInfo'].call()).items?.[serviceId];
     return rows;
   };
 
@@ -327,7 +327,13 @@ describeDb('seat technicians and portal users: commercial lookups and client bil
       expect.soft(row?.cost, name).toBeNull();
       expect.soft(row?.cost_currency, name).toBeNull();
     }
-    const prices: any[] = await catalogLookups()['projects getServicePrices'].call();
+    const lookups = catalogLookups();
+    expect(await lookups['billing getServiceCatalogRatesForCurrency'].call()).toEqual({ [serviceId]: 12000 });
+    expect(await lookups['billing getServiceCatalogCostInfo'].call()).toEqual({
+      canViewCost: false,
+      items: { [serviceId]: { cost: null, cost_currency: null } },
+    });
+    const prices: any[] = await lookups['projects getServicePrices'].call();
     expect(prices.map(p => Number(p.rate))).toEqual([12000]);
   });
 
@@ -338,6 +344,12 @@ describeDb('seat technicians and portal users: commercial lookups and client bil
       expect.soft(Number(row?.cost), name).toBe(7000);
       expect.soft(row?.cost_currency, name).toBe('USD');
     }
+    const lookups = catalogLookups();
+    expect(await lookups['billing getServiceCatalogRatesForCurrency'].call()).toEqual({ [serviceId]: 12000 });
+    expect(await lookups['billing getServiceCatalogCostInfo'].call()).toEqual({
+      canViewCost: true,
+      items: { [serviceId]: { cost: 7000, cost_currency: 'USD' } },
+    });
   });
 
   const BILLING_COLUMNS: readonly string[] = CLIENT_BILLING_COLUMNS;
