@@ -345,7 +345,8 @@ describe('HuduContactSyncManager', () => {
         direction: 'two_way',
         layout_ids: [21],
         field_map: { email: 'Email Address', role: 'Title' },
-      })
+      }),
+      undefined,
     );
     await screen.findByText('Contact sync settings saved.');
   });

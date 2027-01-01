@@ -54,7 +54,9 @@ import { runUniFiFullSync } from '../../lib/integrations/unifi/sync/syncEngine';
 import { createUniFiAlertFetcher } from '../../lib/integrations/unifi/alerts/reconciliationFetcher';
 import { GET as getHuduConnectionRoute } from '../../app/api/integrations/hudu/route';
 import { connectHudu, getHuduConnectionStatus, testHuduConnection } from '../../lib/actions/integrations/huduActions';
-import { getHuduCompanyMappings } from '../../lib/actions/integrations/huduMappingActions';
+import { getHuduCompanyMappings, setHuduCompanyMapping } from '../../lib/actions/integrations/huduMappingActions';
+import { setHuduAssetLayoutMap } from '../../lib/actions/integrations/huduLayoutMapActions';
+import { setHuduContactSync } from '../../lib/actions/integrations/huduContactSyncActions';
 import { createHuduClient } from '../../lib/integrations/hudu/huduClient';
 import { connectHuduIntegration, getHuduIntegration, mergeHuduSettings, setHuduSyncRunState, touchHuduIntegrationLastSynced } from '../../lib/integrations/hudu/huduIntegrationRepository';
 import { fetchHuduCompanyAssets } from '../../lib/integrations/hudu/huduDataCore';
@@ -447,6 +449,85 @@ describe('outbound credential lifecycle on migrated Postgres', () => {
     }
   });
 
+  it.each([
+    { outcome: 'success', runReplacement: false },
+    { outcome: 'failure', runReplacement: false },
+    { outcome: 'success', runReplacement: true },
+  ])('keeps replacement sync state after an obsolete $outcome (replacement ran: $runReplacement)', async ({
+    outcome, runReplacement,
+  }) => {
+    vi.stubEnv('HUDU_ALLOW_INSECURE_URL', 'true');
+    const enteredAssets = Promise.withResolvers<void>();
+    const resumeAssets = Promise.withResolvers<void>();
+    const server = httpServer(async (request, response) => {
+      if (request.url?.startsWith('/instance-a/api/v1/assets')) {
+        enteredAssets.resolve();
+        await resumeAssets.promise;
+        if (outcome === 'failure') {
+          response.writeHead(401).end();
+          return;
+        }
+      }
+      response.end(JSON.stringify({ companies: [], assets: [], asset_passwords: [] }));
+    });
+    await new Promise<void>((resolve, reject) => server.listen(0, '127.0.0.1', resolve).once('error', reject));
+    const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    // Separate committed transactions let the replacement and old run use
+    // independent PostgreSQL connections, with real visibility and locking.
+    const tenant = randomUUID();
+    state.tenant = tenant;
+    state.knex.mockResolvedValue(db);
+    const clientId = randomUUID();
+    const runSync = () => runHuduTenantSync(tenant, { importNew: false, actorUserId: randomUUID() });
+    let oldRun: ReturnType<typeof runSync> | undefined;
+    try {
+      await db('tenants').insert({ tenant, client_name: 'Fixture MSP', email: `${tenant}@example.test` });
+      expect(await connectHudu({ baseUrl: origin + '/instance-a', apiKey: originalKey }))
+        .toMatchObject({ success: true });
+      expect(await setHuduCompanyMappingRow(db, tenant, { clientId, huduCompanyId: 7 }))
+        .toMatchObject({ ok: true });
+
+      oldRun = runSync();
+      const oldResult = oldRun.then((summary) => ({ summary }), (error: Error) => ({ error }));
+      await Promise.race([
+        enteredAssets.promise,
+        oldResult.then(() => { throw new Error('Original sync ended before reaching the asset request'); }),
+      ]);
+      expect(await getHuduIntegration(db, tenant)).toMatchObject({ sync_status: 'syncing' });
+
+      expect(await connectHudu({ baseUrl: origin + '/instance-b', apiKey: otherKey }))
+        .toMatchObject({ success: true, data: { instanceChanged: true } });
+      expect(await getHuduIntegration(db, tenant)).toMatchObject({
+        sync_status: 'idle', sync_error: null, last_full_sync_at: null, last_synced_at: null,
+      });
+      expect((await getHuduIntegration(db, tenant))?.settings).not.toHaveProperty('last_sync');
+      if (runReplacement) {
+        await expect(runSync()).resolves.toMatchObject({ clients: 0, errors: [] });
+      }
+      const replacementState = await getHuduIntegration(db, tenant);
+
+      resumeAssets.resolve();
+      const result = await oldResult;
+      expect(await getHuduIntegration(db, tenant)).toEqual(replacementState);
+      expect(result).toEqual({ error: expect.objectContaining({ message: expect.stringMatching(/connection changed/i) }) });
+
+      const fresh = await runSync();
+      expect(await getHuduIntegration(db, tenant)).toMatchObject({
+        sync_status: 'completed', sync_error: null, last_full_sync_at: new Date(fresh.completed_at),
+        last_synced_at: null, settings: { last_sync: fresh },
+      });
+    } finally {
+      resumeAssets.resolve();
+      await oldRun?.catch(() => undefined);
+      clearHuduReferenceCacheForTenant(tenant);
+      await db('tenants').where({ tenant }).delete();
+      await new Promise<void>((resolve) => {
+        server.close(() => resolve());
+        server.closeAllConnections();
+      });
+    }
+  });
+
   it.each(['mapped', 'unmapped'])('blocks Hudu use after a published instance change fails in Postgres, then recovers (%s)', async (mappingState) => {
     vi.stubEnv('HUDU_ALLOW_INSECURE_URL', 'true');
     const received = vi.fn();
@@ -478,12 +559,13 @@ describe('outbound credential lifecycle on migrated Postgres', () => {
       expect(await connectHudu(otherTenantPair)).toMatchObject({ success: true });
       state.tenant = tenant;
       expect(await connectHudu({ baseUrl, apiKey: originalKey })).toMatchObject({ success: true });
+      const originalConnection = (await getHuduIntegration(trx, tenant))!;
       await mergeHuduSettings(trx, tenant, settings);
       await setHuduSyncRunState(trx, tenant, {
         status: 'completed',
         lastFullSyncAt: lastSuccessfulSync,
         summary: lastSummary,
-      });
+      }, originalConnection);
       await touchHuduIntegrationLastSynced(trx, tenant, lastSuccessfulSync);
       for (const id of mappingState === 'mapped' ? [tenant, otherTenant] : [otherTenant]) {
         expect(await setHuduCompanyMappingRow(trx, id, { clientId, huduCompanyId: 7 })).toMatchObject({ ok: true });
@@ -536,6 +618,21 @@ describe('outbound credential lifecycle on migrated Postgres', () => {
         contact_sync: { enabled: true }, autoSync: settings.autoSync, password_access: true,
       });
       expect(await resolveHuduCompanyIdForClient(trx, tenant, clientId)).toBeNull();
+      const originalGeneration = new Date(originalConnection.connected_at!).toISOString();
+      expect(await setHuduCompanyMapping({
+        clientId,
+        huduCompanyId: 7,
+        connectedAt: originalGeneration,
+        metadata: { hudu_company_name: 'Obsolete selection' },
+      })).toMatchObject({ success: false, error: expect.stringMatching(/connection changed/i) });
+      expect(await resolveHuduCompanyIdForClient(trx, tenant, clientId)).toBeNull();
+      for (const write of [
+        () => setHuduAssetLayoutMap({ '7': 'fixture-old-layout' }, originalGeneration),
+        () => setHuduContactSync({ layout_ids: [7] }, originalGeneration),
+      ]) {
+        expect(await write()).toMatchObject({ success: false, error: expect.stringMatching(/connection changed/i) });
+      }
+      expect((await getHuduIntegration(trx, tenant))?.settings).toEqual(row?.settings);
       expect(await resolveHuduCompanyIdForClient(trx, otherTenant, clientId)).toBe('7');
       expect(await resolveHuduCredentials(otherTenant)).toEqual(otherTenantPair);
       expect(getHuduReferenceCacheSize()).toBe(0);

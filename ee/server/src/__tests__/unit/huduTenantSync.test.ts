@@ -99,7 +99,7 @@ beforeEach(() => {
     data: { created: 2, skipped: 1, failed: [] },
   });
   syncCoreMock.mockResolvedValue({ state: 'ok', updated: 1, unchanged: 0, stale: 0, rmmSkipped: 0, syncedAt: 'x' });
-  setSyncRunStateMock.mockResolvedValue(undefined);
+  setSyncRunStateMock.mockResolvedValue(true);
   getIntegrationMock.mockResolvedValue({ tenant: TENANT, settings: {} });
   resolveContactConfigMock.mockResolvedValue(disabledContactConfig);
   resolveKbConfigMock.mockResolvedValue(disabledKbConfig);
@@ -138,13 +138,34 @@ describe('runHuduTenantSync', () => {
     resolveHuduCredentialsMock.mockRejectedValueOnce(error);
 
     await expect(runHuduTenantSync(TENANT, { importNew: true })).rejects.toBe(error);
-    expect(resolveHuduCredentialsMock).toHaveBeenCalledWith(TENANT, knexMock);
+    expect(resolveHuduCredentialsMock).toHaveBeenCalledWith(TENANT, knexMock, expect.any(Object));
     expect(getHuduCompanyMappingRowsMock).not.toHaveBeenCalled();
     expect(resolveContactConfigMock).not.toHaveBeenCalled();
     expect(resolveKbConfigMock).not.toHaveBeenCalled();
     expect(setSyncRunStateMock).toHaveBeenCalledExactlyOnceWith(knexMock, TENANT, {
       status: 'error', error: error.message,
-    });
+    }, expect.any(Object));
+  });
+
+  it('stops before loading mappings when the connection is replaced before the startup write', async () => {
+    const { runHuduTenantSync } = await loadTenantSync();
+    setSyncRunStateMock.mockResolvedValueOnce(false);
+
+    await expect(runHuduTenantSync(TENANT, { importNew: true, actorUserId: 'clicker' }))
+      .rejects.toThrow(/Hudu connection changed/);
+    expect(getHuduCompanyMappingRowsMock).not.toHaveBeenCalled();
+    expect(setSyncRunStateMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not report a thrown phase failure against a replacement connection', async () => {
+    const { runHuduTenantSync } = await loadTenantSync();
+    getHuduCompanyMappingRowsMock.mockRejectedValueOnce(new Error('Fixture error'));
+    setSyncRunStateMock.mockResolvedValueOnce(true).mockResolvedValueOnce(false);
+
+    await expect(runHuduTenantSync(TENANT, { importNew: false, actorUserId: 'clicker' }))
+      .rejects.toThrow(/Hudu connection changed/);
+    expect(setSyncRunStateMock.mock.calls.map((call) => call[2].status)).toEqual(['syncing', 'error']);
+    expect(setSyncRunStateMock.mock.calls[0][3]).toBe(setSyncRunStateMock.mock.calls[1][3]);
   });
 
   it('imports + syncs every mapped client and accumulates the summary', async () => {
@@ -169,7 +190,7 @@ describe('runHuduTenantSync', () => {
     });
 
     // status: syncing first, then completed with the summary + a timestamp
-    expect(setSyncRunStateMock).toHaveBeenCalledWith(knexMock, TENANT, { status: 'syncing' });
+    expect(setSyncRunStateMock).toHaveBeenCalledWith(knexMock, TENANT, { status: 'syncing' }, expect.any(Object));
     const last = setSyncRunStateMock.mock.calls.at(-1)?.[2];
     expect(last).toMatchObject({ status: 'completed', error: null });
     expect(last.lastFullSyncAt).toEqual(expect.any(String));
@@ -525,7 +546,7 @@ describe('runHuduTenantSync: a phase-scoped run never rewrites another phase', (
       phases: { assets: true, contacts: true, kb: false },
     });
     // A full run has nothing to carry forward, so the stored blob is not read.
-    expect(getIntegrationMock).not.toHaveBeenCalled();
+    expect(getIntegrationMock).toHaveBeenCalledExactlyOnceWith(knexMock, TENANT);
     expect(setSyncRunStateMock.mock.calls.at(-1)?.[2].lastFullSyncAt).toEqual(expect.any(String));
   });
 });

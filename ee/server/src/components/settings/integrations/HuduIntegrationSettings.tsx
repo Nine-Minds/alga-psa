@@ -46,6 +46,7 @@ export default function HuduIntegrationSettings() {
   const { toast } = useToast();
 
   const [status, setStatus] = useState<HuduConnectionStatusData | null>(null);
+  const [instanceVersion, setInstanceVersion] = useState(0);
   const [statusLoading, setStatusLoading] = useState(true);
   const [hasError, setHasError] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -244,6 +245,9 @@ export default function HuduIntegrationSettings() {
       }
 
       setHasError(false);
+      if (result.data.instanceChanged) {
+        setInstanceVersion((version) => version + 1);
+      }
       setStatus(result.data);
       setBaseUrl(result.data.baseUrl || payload.baseUrl);
       setApiKey('');
@@ -251,7 +255,7 @@ export default function HuduIntegrationSettings() {
         result.data.instanceChanged
           ? t('integrations.hudu.settings.success.connectedNewInstance', {
               defaultValue:
-                'Connected to Hudu. This is a different Hudu instance, so the asset layout map, the cached client list, the contact layout picks and the last run report were cleared — they named records in the previous instance. Sync directions, policies and the contact field map were kept.',
+                'Connected to Hudu. This is a different Hudu instance, so saved mappings, the asset layout map, the cached company list, selected contact layouts and the last sync report were cleared. Sync directions, policies and the contact field map were kept.',
             })
           : t('integrations.hudu.settings.success.connected', { defaultValue: 'Connected to Hudu.' })
       );
@@ -404,38 +408,23 @@ export default function HuduIntegrationSettings() {
       </CardContent>
     </Card>
 
-    {/* Company mappings - shown when connected (NinjaOne precedent) */}
     {isConnected && (
-      <div className="mt-6">
-        <HuduCompanyMappingManager />
-      </div>
-    )}
-
-    {/* Asset layout -> asset type map (Phase 2 FR11/FR12) - shown when connected */}
-    {isConnected && (
-      <div className="mt-6">
-        <HuduAssetLayoutMapManager />
-      </div>
-    )}
-
-    {/* Contacts <-> Hudu People assets (Phase 3) - shown when connected */}
-    {isConnected && (
-      <div className="mt-6">
-        <HuduContactSyncManager />
-      </div>
-    )}
-
-    {/* Knowledge base <-> Hudu articles (Phase 3) - shown when connected */}
-    {isConnected && (
-      <div className="mt-6">
-        <HuduKbSyncManager />
-      </div>
-    )}
-
-    {/* Tenant-wide import + daily auto-sync - shown when connected */}
-    {isConnected && (
-      <div className="mt-6">
-        <HuduSyncAutomationManager />
+      <div key={instanceVersion} inert={isConnecting || isDisconnecting}>
+        <div className="mt-6">
+          <HuduCompanyMappingManager connectedAt={status?.connectedAt} />
+        </div>
+        <div className="mt-6">
+          <HuduAssetLayoutMapManager connectedAt={status?.connectedAt} />
+        </div>
+        <div className="mt-6">
+          <HuduContactSyncManager connectedAt={status?.connectedAt} />
+        </div>
+        <div className="mt-6">
+          <HuduKbSyncManager />
+        </div>
+        <div className="mt-6">
+          <HuduSyncAutomationManager />
+        </div>
       </div>
     )}
     </>

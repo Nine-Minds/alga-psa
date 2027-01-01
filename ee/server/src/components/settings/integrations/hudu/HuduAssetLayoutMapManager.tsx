@@ -38,7 +38,7 @@ function isLayoutMapFailure<T>(
   return !result.success;
 }
 
-const HuduAssetLayoutMapManager: React.FC = () => {
+const HuduAssetLayoutMapManager: React.FC<{ connectedAt?: string | null }> = ({ connectedAt }) => {
   const { t } = useTranslation('msp/integrations');
 
   const [layouts, setLayouts] = useState<HuduAssetLayoutMapEntry[]>([]);
@@ -141,7 +141,7 @@ const HuduAssetLayoutMapManager: React.FC = () => {
     setError(null);
     setSuccessMessage(null);
     try {
-      const result = await setHuduAssetLayoutMap(selections);
+      const result = await setHuduAssetLayoutMap(selections, connectedAt);
       if (isLayoutMapFailure(result)) {
         setError(
           result.error ||
@@ -266,6 +266,7 @@ const HuduAssetLayoutMapManager: React.FC = () => {
                           />
                           <HuduLayoutCreateTypeButton
                             layoutId={layout.id}
+                            connectedAt={connectedAt}
                             disabled={isSaving}
                             onSuccess={(message) => {
                               setError(null);

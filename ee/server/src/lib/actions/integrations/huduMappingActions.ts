@@ -24,7 +24,7 @@ import { tenantDb } from '@alga-psa/db';
 import type { Knex } from 'knex';
 import { createHuduClient } from '../../integrations/hudu/huduClient';
 import { withCredentialLock } from '../../integrations/credentialPersistence';
-import { HuduCredentialsError, resolveHuduCredentials } from '../../integrations/hudu/secrets';
+import { HuduCredentialsError, resolveHuduCredentials, writeHuduConnectionSettings } from '../../integrations/hudu/secrets';
 import { huduReferenceCacheScope } from '../../integrations/hudu/referenceData';
 import {
   getHuduIntegration,
@@ -74,11 +74,13 @@ export interface SetHuduCompanyMappingActionInput {
   clientId: string;
   huduCompanyId: string | number;
   metadata?: HuduMappingMetadata;
+  connectedAt?: string | null;
 }
 
 export interface ClearHuduCompanyMappingActionInput {
   mappingId?: string;
   huduCompanyId?: string | number;
+  connectedAt?: string | null;
 }
 
 type HuduActionPermission = 'read' | 'update';
@@ -243,11 +245,13 @@ export const setHuduCompanyMapping = withHuduSettingsAccess(
         }
       }
 
-      const result = await setHuduCompanyMappingRow(knex, tenant, {
-        clientId: input.clientId,
-        huduCompanyId: input.huduCompanyId,
-        metadata,
-      });
+      const result = await writeHuduConnectionSettings(knex, tenant, input.connectedAt, (connection) =>
+        setHuduCompanyMappingRow(connection, tenant, {
+          clientId: input.clientId,
+          huduCompanyId: input.huduCompanyId,
+          metadata,
+        })
+      );
 
       if (!result.ok) {
         const failure = result as Extract<HuduMappingWriteResult, { ok: false }>;
@@ -282,7 +286,9 @@ export const clearHuduCompanyMapping = withHuduSettingsAccess(
       }
 
       const { knex } = await createTenantKnex(tenant);
-      const cleared = await clearHuduCompanyMappingRow(knex, tenant, input);
+      const cleared = await writeHuduConnectionSettings(knex, tenant, input.connectedAt, (connection) =>
+        clearHuduCompanyMappingRow(connection, tenant, input)
+      );
 
       if (cleared === 0) {
         return { success: false, error: 'Mapping not found.', code: 'not_found' };

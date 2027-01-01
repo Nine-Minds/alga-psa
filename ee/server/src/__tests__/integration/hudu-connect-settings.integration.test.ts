@@ -22,6 +22,7 @@ import {
   connectHuduIntegration,
   getHuduIntegration,
   setHuduIntegrationActive,
+  setHuduSyncRunState,
   upsertHuduIntegration,
 } from '../../lib/integrations/hudu/huduIntegrationRepository';
 
@@ -139,6 +140,29 @@ describe('hudu connect — keeps the tenant sync settings (DB integration)', () 
     // Read back through the repository, not the returning() projection.
     const stored = await getHuduIntegration(db, tenantId);
     expect(stored?.settings).toEqual({ ...CONFIGURED_SETTINGS, password_access: false });
+  });
+
+  it('retires syncing status on a key rotation while keeping the last completed report', async () => {
+    const connection = (await getHuduIntegration(db, tenantId))!;
+    expect(await setHuduSyncRunState(db, tenantId, { status: 'syncing' }, connection)).toBe(true);
+
+    await connectHuduIntegration(db, tenantId, {
+      baseUrl: connection.base_url!,
+      connectedAt: '2026-12-11T00:00:00.000Z',
+      passwordAccess: true,
+      resetInstanceScopedSettings: false,
+    });
+
+    expect(await setHuduSyncRunState(db, tenantId, {
+      status: 'completed',
+      summary: { items_updated: 100 },
+    }, connection)).toBe(false);
+    expect(await getHuduIntegration(db, tenantId)).toMatchObject({
+      sync_status: 'idle',
+      sync_error: null,
+      last_synced_at: connection.last_synced_at,
+      settings: CONFIGURED_SETTINGS,
+    });
   });
 
   it('disconnect then connect on the same base URL keeps every sync setting', async () => {

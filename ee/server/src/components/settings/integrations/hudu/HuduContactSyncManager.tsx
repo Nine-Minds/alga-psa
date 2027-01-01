@@ -66,7 +66,7 @@ function isFailure<T>(
   return !result.success;
 }
 
-export default function HuduContactSyncManager() {
+export default function HuduContactSyncManager({ connectedAt }: { connectedAt?: string | null }) {
   const { t } = useTranslation('msp/integrations');
 
   const [settings, setSettings] = useState<HuduContactSyncSettings>(DEFAULT_HUDU_CONTACT_SYNC);
@@ -222,7 +222,7 @@ export default function HuduContactSyncManager() {
     startSaving(async () => {
       setError(null);
       setSuccessMessage(null);
-      const result = await setHuduContactSync(settings);
+      const result = await setHuduContactSync(settings, connectedAt);
       if (isFailure(result)) {
         setError(
           result.error ||

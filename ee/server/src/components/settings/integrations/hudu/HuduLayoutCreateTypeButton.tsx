@@ -24,6 +24,7 @@ function isCreateTypeFailure(
 
 interface HuduLayoutCreateTypeButtonProps {
   layoutId: number;
+  connectedAt?: string | null;
   disabled?: boolean;
   onSuccess: (message: string) => void;
   onError: (message: string) => void;
@@ -31,6 +32,7 @@ interface HuduLayoutCreateTypeButtonProps {
 
 const HuduLayoutCreateTypeButton: React.FC<HuduLayoutCreateTypeButtonProps> = ({
   layoutId,
+  connectedAt,
   disabled,
   onSuccess,
   onError,
@@ -42,7 +44,7 @@ const HuduLayoutCreateTypeButton: React.FC<HuduLayoutCreateTypeButtonProps> = ({
     if (isCreating) return;
     setIsCreating(true);
     try {
-      const result = await createAssetTypeFromHuduLayout({ layoutId });
+      const result = await createAssetTypeFromHuduLayout({ layoutId, connectedAt });
       if (isCreateTypeFailure(result)) {
         onError(
           result.code === 'slug_conflict' || result.code === 'reserved_slug'

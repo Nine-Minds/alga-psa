@@ -142,7 +142,7 @@ describe('HuduAssetLayoutMapManager', () => {
     await waitFor(() => {
       expect(setHuduAssetLayoutMapMock).toHaveBeenCalledTimes(1);
     });
-    expect(setHuduAssetLayoutMapMock).toHaveBeenCalledWith({ '7': 'server', '9': 'server' });
+    expect(setHuduAssetLayoutMapMock).toHaveBeenCalledWith({ '7': 'server', '9': 'server' }, undefined);
 
     await screen.findByText('Asset layout map saved.');
   });
@@ -187,7 +187,7 @@ describe('HuduAssetLayoutMapManager', () => {
     await waitFor(() => {
       expect(setHuduAssetLayoutMapMock).toHaveBeenCalledTimes(1);
     });
-    expect(setHuduAssetLayoutMapMock).toHaveBeenCalledWith({ '7': 'excluded', '9': 'server' });
+    expect(setHuduAssetLayoutMapMock).toHaveBeenCalledWith({ '7': 'excluded', '9': 'server' }, undefined);
     await screen.findByText('Asset layout map saved.');
   });
 
@@ -274,7 +274,7 @@ describe('HuduAssetLayoutMapManager', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save layout map' }));
 
     await waitFor(() => {
-      expect(setHuduAssetLayoutMapMock).toHaveBeenCalledWith({ '7': 'firewall_rules', '9': 'server' });
+      expect(setHuduAssetLayoutMapMock).toHaveBeenCalledWith({ '7': 'firewall_rules', '9': 'server' }, undefined);
     });
     await screen.findByText('Asset layout map saved.');
   });
@@ -309,7 +309,7 @@ describe('HuduAssetLayoutMapManager', () => {
     fireEvent.click(button);
 
     await waitFor(() => {
-      expect(createAssetTypeFromHuduLayoutMock).toHaveBeenCalledWith({ layoutId: 7 });
+      expect(createAssetTypeFromHuduLayoutMock).toHaveBeenCalledWith({ layoutId: 7, connectedAt: undefined });
     });
     await screen.findByText('Asset type created and assigned to this layout.');
     // The table reloaded and now reflects the stored assignment.

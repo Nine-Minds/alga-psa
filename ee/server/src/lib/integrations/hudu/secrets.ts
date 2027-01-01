@@ -160,3 +160,23 @@ export async function resolveHuduCredentials(
   const credentials = readEnvironment();
   return checkConnection(credentials, await readConnection());
 }
+
+// Serialize instance-specific settings writes with connection changes.
+// Callers must perform outbound requests before entering this transaction.
+export async function writeHuduConnectionSettings<T>(
+  knex: Knex,
+  tenant: string,
+  connectedAt: string | null | undefined,
+  write: (connection: Knex) => Promise<T>,
+): Promise<T> {
+  if (connectedAt === undefined) return write(knex);
+
+  return withCredentialLock(knex, tenant, async (trx) => {
+    const row = await getHuduIntegration(trx, tenant);
+    const current = row?.connected_at ? new Date(row.connected_at).toISOString() : null;
+    if (!row?.is_active || current !== connectedAt) {
+      throw new HuduCredentialsError('The Hudu connection changed. Reload the connection and retry.');
+    }
+    return write(trx);
+  });
+}

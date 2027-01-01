@@ -2139,7 +2139,7 @@
           "testPassedWithPasswords": "Die Hudu-verbindingstoets was suksesvol. Toegang tot wagwoorde is vir hierdie sleutel geaktiveer.",
           "testPassedNoPasswords": "Die Hudu-verbindingstoets was suksesvol. Toegang tot wagwoorde is nie vir hierdie sleutel geaktiveer nie.",
           "disconnected": "Hudu is ontkoppel.",
-          "connectedNewInstance": "Aan Hudu gekoppel. Dit is ’n ander Hudu-instansie. Die kartering van bate-uitlegte, die kliëntelys in die kasgeheue, die gekose uitlegte vir kontakpersone en die verslag van die laaste uitvoering is uitgevee omdat dit na rekords in die vorige instansie verwys het. Die sinchronisasierigtings, beleide en veldkartering vir kontakpersone is behou."
+          "connectedNewInstance": "Aan Hudu gekoppel. Dit is ’n ander Hudu-instansie. Die gestoorde karterings, die kartering van bate-uitlegte, die kliëntelys in die kasgeheue, die gekose uitlegte vir kontakpersone en die verslag van die laaste uitvoering is uitgevee omdat dit na rekords in die vorige instansie verwys het. Die sinchronisasierigtings, beleide en veldkartering vir kontakpersone is behou."
         },
         "errors": {
           "loadStatus": "Kon nie die Hudu-verbindingstatus laai nie.",

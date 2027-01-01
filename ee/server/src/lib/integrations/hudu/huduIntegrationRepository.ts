@@ -124,6 +124,12 @@ export async function connectHuduIntegration(
     merge.last_full_sync_at = null;
     merge.sync_status = 'idle';
     merge.sync_error = null;
+  } else {
+    // A new credential generation retires any in-flight run. Keep the last
+    // completed report and timestamps when rotating a key on the same instance.
+    merge.sync_status = knex.raw(
+      `case when ${TABLE}.sync_status = 'syncing' then 'idle' else ${TABLE}.sync_status end`
+    );
   }
 
   const db = tenantDb(knex, tenant);
@@ -265,8 +271,9 @@ export interface HuduSyncRunState {
 export async function setHuduSyncRunState(
   knex: Knex,
   tenant: string,
-  state: HuduSyncRunState
-): Promise<void> {
+  state: HuduSyncRunState,
+  connection: Pick<HuduIntegrationRecord, 'connected_at' | 'is_active'>
+): Promise<boolean> {
   const update: Record<string, unknown> = {
     sync_status: state.status,
     updated_at: knex.fn.now(),
@@ -284,5 +291,13 @@ export async function setHuduSyncRunState(
       JSON.stringify({ last_sync: state.summary }),
     ]);
   }
-  await knex(TABLE).where({ tenant }).update(update);
+  // The predicate and the write share one statement. PostgreSQL rechecks
+  // the predicate after waiting for a concurrent connection update.
+  const updated = await tenantDb(knex, tenant).table(TABLE)
+    .where({
+      connected_at: connection.connected_at,
+      is_active: connection.is_active,
+    })
+    .update(update);
+  return updated > 0;
 }

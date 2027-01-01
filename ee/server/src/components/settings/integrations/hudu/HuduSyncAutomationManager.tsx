@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useState, useTransition } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState, useTransition } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
@@ -35,6 +35,12 @@ function isSyncFailure(
 export default function HuduSyncAutomationManager() {
   const { t } = useTranslation('msp/integrations');
   const { toast } = useToast();
+
+  const mounted = useRef(false);
+  useLayoutEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
 
   const [status, setStatus] = useState<HuduConnectionStatusData | null>(null);
   const [isImporting, startImport] = useTransition();
@@ -122,6 +128,7 @@ export default function HuduSyncAutomationManager() {
   const handleImportAll = () => {
     startImport(async () => {
       const result = await importAllHuduClients();
+      if (!mounted.current) return;
       if (isSyncFailure(result)) {
         toast({
           title: t('integrations.hudu.settings.sync.toastErrorTitle', { defaultValue: 'Hudu sync error' }),
@@ -141,6 +148,7 @@ export default function HuduSyncAutomationManager() {
   const handleSyncAll = () => {
     startSync(async () => {
       const result = await syncAllHuduClients();
+      if (!mounted.current) return;
       if (isSyncFailure(result)) {
         toast({
           title: t('integrations.hudu.settings.sync.toastErrorTitle', { defaultValue: 'Hudu sync error' }),
@@ -160,6 +168,7 @@ export default function HuduSyncAutomationManager() {
   const handleToggleAutoSync = (enabled: boolean) => {
     startToggle(async () => {
       const result = await setHuduAutoSync({ enabled });
+      if (!mounted.current) return;
       if (!result.success) {
         toast({
           title: t('integrations.hudu.settings.sync.toastErrorTitle', { defaultValue: 'Hudu sync error' }),
