@@ -10,7 +10,7 @@ import type {
   QuickAddTicketRenderProps,
   TicketFormOptions,
 } from '@alga-psa/clients/context/ClientCrossFeatureContext';
-import { getSlaPolicies } from '@alga-psa/sla/actions/slaActions';
+import { loadClientSlaPolicies } from './loadClientSlaPolicies';
 import { buildCreateTicketHref } from '@alga-psa/tickets/lib/createTicketRoute';
 import {
   getProjectClientQuickView,
@@ -96,7 +96,7 @@ export function MspClientQuickViewProvider({ children }: { children: ReactNode }
       mutateClientQuickViewLocation: mutateProjectClientLocationQuickView,
       renderQuickAddTicket,
       renderSurveySummaryCard: noopRender,
-      getSlaPolicies,
+      getSlaPolicies: loadClientSlaPolicies,
       renderClientCoManagedIntegration,
       // The quick-view never invokes these — stubbed so the editor form options,
       // assets, and ticket-list implementations stay out of the host page's bundle.

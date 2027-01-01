@@ -25,7 +25,7 @@ import { renderQuickAddAssetPicker } from '../tickets/renderQuickAddAssetPicker'
 import { getTicketFormOptions } from '@alga-psa/tickets/actions/optimizedTicketActions';
 import { useTicketDetailsDrawer } from './useTicketDetailsDrawer';
 import { useOpportunityDetailsDrawer } from './useOpportunityDetailsDrawer';
-import { getSlaPolicies } from '@alga-psa/sla/actions/slaActions';
+import { loadClientSlaPolicies } from './loadClientSlaPolicies';
 import { ForceModalContext } from '@alga-psa/ui/components/ModalityContext';
 import { getTeamsMeetingCapability } from '@alga-psa/scheduling/actions/appointmentRequestManagementActions';
 import { scheduleTeamsMeeting as scheduleTeamsMeetingAction } from '@alga-psa/scheduling/actions/onlineMeetingSchedulingActions';
@@ -287,7 +287,7 @@ export function MspClientCrossFeatureProvider({
       getTeamsMeetingCapability,
       scheduleTeamsMeeting,
       refreshMeetingRecordings,
-      getSlaPolicies,
+      getSlaPolicies: loadClientSlaPolicies,
       renderClientCoManagedIntegration: clientCoManagedIntegration,
       renderClientMarketplaceAllocations: clientMarketplaceAllocations,
     }),
@@ -315,7 +315,6 @@ export function MspClientCrossFeatureProvider({
       getTeamsMeetingCapability,
       scheduleTeamsMeeting,
       refreshMeetingRecordings,
-      getSlaPolicies,
       clientCoManagedIntegration,
       clientMarketplaceAllocations,
     ]
