@@ -2,7 +2,7 @@
 
 /* eslint-disable custom-rules/no-feature-to-feature-imports -- Client portal invoices intentionally read the billing feature's auto-pay context for each invoice row. */
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { ColumnDefinition } from '@alga-psa/types';
 import type { InvoiceViewModel } from '@alga-psa/types';
@@ -37,6 +37,8 @@ import { getErrorMessage, handleError, isActionMessageError, isActionPermissionE
 import { getRecurringServicePeriodSummary } from './recurringServicePeriodSummary';
 import { getInvoiceAutopayContexts } from '@alga-psa/billing/actions/paymentActions';
 
+const INVOICE_CONTEXT_BATCH_SIZE = 200;
+
 interface InvoicesTabProps {
   formatCurrency: (amount: number, currencyCode?: string) => string;
   formatDate: (date: string | { toString(): string } | undefined | null) => string;
@@ -54,7 +56,9 @@ const InvoicesTab: React.FC<InvoicesTabProps> = React.memo(({
   const { t } = useTranslation('features/billing');
   const { t: tPortal } = useTranslation('client-portal');
   const { t: tCommon } = useTranslation('common');
-  const { enabled: algaPayEnabled } = useFeatureFlag('alga-pay', { defaultValue: false });
+  const algaPayFlag = useFeatureFlag('alga-pay', { defaultValue: false });
+  const algaPayResolved = algaPayFlag.resolved && !algaPayFlag.error;
+  const algaPayEnabled = algaPayResolved && algaPayFlag.enabled;
   const router = useRouter();
   const searchParams = useSearchParams();
   
@@ -66,11 +70,15 @@ const InvoicesTab: React.FC<InvoicesTabProps> = React.memo(({
   const [selectedInvoice, setSelectedInvoice] = useState<InvoiceViewModel | null>(null);
   const [downloadingInvoices, setDownloadingInvoices] = useState<Set<string>>(new Set());
   const [sendingEmails, setSendingEmails] = useState<Set<string>>(new Set());
-  const [autopayContexts, setAutopayContexts] = useState<Record<string, { scheduledFor: string; brand: string | null; last4: string; status: string }>>({});
-  const [algaPayContexts, setAlgaPayContexts] = useState<Record<string, AlgaPayPortalInvoiceContext>>({});
+  const [autopayContexts, setAutopayContexts] = useState<Record<string, { scheduledFor: string; type?: string; brand: string | null; last4: string; status: string }>>({});
+  const [algaPayContexts, setAlgaPayContexts] = useState<Partial<Record<string, AlgaPayPortalInvoiceContext>>>({});
+  const refreshAlgaPayContexts = useRef<((invoiceIds: string[]) => Promise<void>) | null>(null);
   const [approvingInvoices, setApprovingInvoices] = useState<Set<string>>(new Set());
 
   const selectedInvoiceId = searchParams?.get('invoiceId');
+  const selectedInvoiceAutopay = algaPayEnabled && selectedInvoice && !isVoidedInvoice(selectedInvoice)
+    ? algaPayContexts[selectedInvoice.invoice_id]?.autopay
+    : null;
   const selectedInvoiceServicePeriodSummary = useMemo(() => {
     if (!selectedInvoice) {
       return null;
@@ -123,48 +131,71 @@ const InvoicesTab: React.FC<InvoicesTabProps> = React.memo(({
   }, []);
 
   useEffect(() => {
-    if (!algaPayEnabled || invoices.length === 0) {
-      setAlgaPayContexts({});
-      return;
-    }
-    let active = true;
-    getClientPortalAlgaPayInvoiceContextsAction({
-      invoiceIds: invoices.map((inv) => inv.invoice_id),
-    })
-      .then((result) => {
-        if (!active) return;
-        if (isBillingActionError(result)) {
-          setAlgaPayContexts({});
-          return;
-        }
-        setAlgaPayContexts(result);
-      })
-      .catch(() => {
-        if (active) setAlgaPayContexts({});
+    setAlgaPayContexts({});
+    if (!algaPayEnabled || invoices.length === 0) return;
+
+    const invoiceIds = invoices.map((invoice) => invoice.invoice_id);
+    const pending = new Map<string, symbol>();
+    const refresh = async (ids: string[]) => {
+      const request = Symbol();
+      for (const id of ids) pending.set(id, request);
+      setAlgaPayContexts((previous) => {
+        const next = { ...previous };
+        for (const id of ids) delete next[id];
+        return next;
       });
+
+      for (let offset = 0; offset < ids.length; offset += INVOICE_CONTEXT_BATCH_SIZE) {
+        const batch = ids.slice(offset, offset + INVOICE_CONTEXT_BATCH_SIZE)
+          .filter((id) => pending.get(id) === request);
+        if (batch.length === 0) continue;
+        try {
+          const result = await getClientPortalAlgaPayInvoiceContextsAction({ invoiceIds: batch });
+          if (isBillingActionError(result)) continue;
+          const verified = batch.filter((id) => pending.get(id) === request && result[id]);
+          if (verified.length === 0) continue;
+          setAlgaPayContexts((previous) => {
+            const next = { ...previous };
+            for (const id of verified) {
+              if (pending.get(id) === request) next[id] = result[id];
+            }
+            return next;
+          });
+        } catch {
+          // This batch stays unverified. Keep successful results from other batches.
+        }
+      }
+    };
+    refreshAlgaPayContexts.current = refresh;
+    const refreshAll = () => { void refresh(invoiceIds); };
+    refreshAll();
+    window.addEventListener('focus', refreshAll);
     return () => {
-      active = false;
+      window.removeEventListener('focus', refreshAll);
+      pending.clear();
+      refreshAlgaPayContexts.current = null;
     };
   }, [algaPayEnabled, invoices]);
 
   const handleApproveAlgaPayInvoice = async (invoiceId: string) => {
+    const presented = algaPayContexts[invoiceId];
+    if (!presented?.delegated) return;
     setApprovingInvoices((prev) => new Set(prev).add(invoiceId));
     try {
-      const result = await approveClientPortalAlgaPayInvoiceAction({ invoiceId });
+      const result = await approveClientPortalAlgaPayInvoiceAction({
+        invoiceId,
+        expectedAmountMinor: presented.balanceDueMinor,
+        expectedRevision: presented.revision,
+        expectedCurrencyCode: presented.currencyCode,
+      });
       if (isBillingActionError(result)) {
         toast.error(getErrorMessage(result));
-        return;
-      }
-      toast.success(
-        tPortal('invoice.algapayApproved', {
-          defaultValue: 'Automatic payment approved for this invoice.',
-        }),
-      );
-      const refreshed = await getClientPortalAlgaPayInvoiceContextsAction({
-        invoiceIds: invoices.map((inv) => inv.invoice_id),
-      });
-      if (!isBillingActionError(refreshed)) {
-        setAlgaPayContexts(refreshed);
+      } else {
+        toast.success(
+          tPortal('invoice.algapayApproved', {
+            defaultValue: 'Automatic payment approved for this invoice.',
+          }),
+        );
       }
     } catch (approveErr) {
       handleError(
@@ -174,6 +205,7 @@ const InvoicesTab: React.FC<InvoicesTabProps> = React.memo(({
         }),
       );
     } finally {
+      await refreshAlgaPayContexts.current?.([invoiceId]);
       setApprovingInvoices((prev) => {
         const next = new Set(prev);
         next.delete(invoiceId);
@@ -268,15 +300,32 @@ const InvoicesTab: React.FC<InvoicesTabProps> = React.memo(({
   const isCreditNote = (invoice: InvoiceViewModel): boolean =>
     invoice.invoice_type === 'credit_note' || invoice.total < 0;
 
+  const canShowPayAction = (invoice: InvoiceViewModel) =>
+    algaPayResolved &&
+    !isOfflinePaymentMethod(invoice.payment_method) &&
+    (!algaPayEnabled || algaPayContexts[invoice.invoice_id]?.canPay === true);
+
+  const approvalLabel = (invoiceId: string) => {
+    const context = algaPayContexts[invoiceId];
+    const action = tPortal('invoice.approveAutopayAction', {
+      defaultValue: 'Approve automatic payment',
+    });
+    return context?.delegated
+      ? `${action} (${formatCurrency(context.balanceDueMinor, context.currencyCode)})`
+      : action;
+  };
+
   // Check if invoice can be paid online (finalized, not a credit note, not
   // fully covered, and not issued for payment by check or bank transfer)
   const canPayInvoice = (invoice: InvoiceViewModel): boolean => {
+    if (autopayContexts[invoice.invoice_id]?.status === 'bank_processing') return false;
     // Voided invoices (stored as 'cancelled') are never payable
     if (isVoidedInvoice(invoice)) return false;
+    if (algaPayEnabled) return canShowPayAction(invoice);
     // Must be finalized
     if (!invoice.finalized_at) return false;
     if (isCreditNote(invoice)) return false;
-    if (isOfflinePaymentMethod(invoice.payment_method)) return false;
+    if (!canShowPayAction(invoice)) return false;
     // Check if already paid (total matches credit_applied or has paid status)
     if (invoice.credit_applied >= invoice.total) return false;
     return true;
@@ -287,25 +336,29 @@ const InvoicesTab: React.FC<InvoicesTabProps> = React.memo(({
     {
       title: t('invoice.number'),
       dataIndex: 'invoice_number',
+      kind: 'identifier',
       render: (value, record) => {
         const algaPayAuto = algaPayEnabled && !isVoidedInvoice(record) ? algaPayContexts[record.invoice_id]?.autopay : null;
         return (
-          <span className="inline-flex items-center gap-2">
+          <span className="inline-flex items-center gap-toolbar">
             <span>
               {value}
               {!isVoidedInvoice(record) && autopayContexts[record.invoice_id] && (
-                <span className="block text-xs text-muted-foreground">
-                  {tPortal('invoice.autopayWillCharge', {
+                <span className="block whitespace-normal text-xs text-muted-foreground">
+                  {autopayContexts[record.invoice_id].status === 'bank_processing'
+                    ? tPortal('invoice.bankPaymentPending', { defaultValue: 'Bank payment processing' })
+                    : tPortal('invoice.autopayWillCharge', {
                     date: formatDate(autopayContexts[record.invoice_id].scheduledFor),
                     brand:
                       autopayContexts[record.invoice_id].brand ??
-                      tPortal('account.billing.autopay.cardFallback'),
+                      tPortal(autopayContexts[record.invoice_id].type === 'bank_account'
+                        ? 'account.billing.bankAccount' : 'account.billing.autopay.cardFallback'),
                     last4: autopayContexts[record.invoice_id].last4,
                   })}
                 </span>
               )}
               {!isVoidedInvoice(record) && !autopayContexts[record.invoice_id] && algaPayAuto?.active && (
-                <span className="block text-xs text-muted-foreground">
+                <span className="block whitespace-normal text-xs text-muted-foreground">
                   {algaPayAuto.exceedsCap && !algaPayAuto.capApproved
                     ? tPortal('invoice.algapayCapApprovalNeeded', {
                         cap:
@@ -348,11 +401,15 @@ const InvoicesTab: React.FC<InvoicesTabProps> = React.memo(({
     {
       title: t('invoice.date'),
       dataIndex: 'invoice_date',
+      kind: 'date',
+      keep: 3,
       render: (value) => formatDate(value)
     },
     {
       title: t('invoice.amount'),
       dataIndex: 'total',
+      kind: 'number',
+      keep: 1,
       render: (value, record) => {
         // Convert cents to dollars and handle potential null/undefined
         const amount = typeof value === 'number' ? value : 0;
@@ -362,6 +419,8 @@ const InvoicesTab: React.FC<InvoicesTabProps> = React.memo(({
     {
       title: t('invoice.status'),
       dataIndex: 'finalized_at',
+      kind: 'status',
+      keep: 2,
       render: (_value, record) => {
         const displayStatus = invoiceDisplayStatus(record);
         return (
@@ -378,13 +437,15 @@ const InvoicesTab: React.FC<InvoicesTabProps> = React.memo(({
     {
       title: tCommon('common.actions'),
       dataIndex: 'invoice_id',
+      kind: 'actions',
+      keep: 'always',
       render: (value: string, record: InvoiceViewModel) => (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button
               id={`invoice-${record.invoice_number}-actions-menu`}
               variant="ghost"
-              className="h-8 w-8 p-0"
+              className="h-control w-control p-0"
               onClick={(e) => e.stopPropagation()}
             >
               <span className="sr-only">{tCommon('actions.openMenu', { defaultValue: 'Open menu' })}</span>
@@ -399,7 +460,7 @@ const InvoicesTab: React.FC<InvoicesTabProps> = React.memo(({
               >
                 {t('invoice.voidedNotPayable', 'Voided – not payable')}
               </div>
-            ) : !isOfflinePaymentMethod(record.payment_method) && (
+            ) : canShowPayAction(record) && (
               <DropdownMenuItem
                 id={`pay-invoice-${record.invoice_number}-menu-item`}
                 disabled={!canPayInvoice(record)}
@@ -410,11 +471,11 @@ const InvoicesTab: React.FC<InvoicesTabProps> = React.memo(({
                   }
                 }}
               >
-                <CreditCard className="mr-2 h-4 w-4" />
+                <CreditCard className="mr-toolbar h-4 w-4" />
                 {t('invoice.pay', 'Pay now')}
               </DropdownMenuItem>
             )}
-            {algaPayEnabled &&
+            {algaPayEnabled && !isVoidedInvoice(record) &&
               algaPayContexts[record.invoice_id]?.autopay?.exceedsCap &&
               !algaPayContexts[record.invoice_id]?.autopay?.capApproved && (
                 <DropdownMenuItem
@@ -425,10 +486,8 @@ const InvoicesTab: React.FC<InvoicesTabProps> = React.memo(({
                     void handleApproveAlgaPayInvoice(record.invoice_id);
                   }}
                 >
-                  <CheckCircle2 className="mr-2 h-4 w-4" />
-                  {tPortal('invoice.approveAutopayAction', {
-                    defaultValue: 'Approve automatic payment',
-                  })}
+                  <CheckCircle2 className="mr-toolbar h-4 w-4" />
+                  {approvalLabel(record.invoice_id)}
                 </DropdownMenuItem>
               )}
             <DropdownMenuItem
@@ -438,7 +497,7 @@ const InvoicesTab: React.FC<InvoicesTabProps> = React.memo(({
                 handleInvoiceClick(record);
               }}
             >
-              <Eye className="mr-2 h-4 w-4" />
+              <Eye className="mr-toolbar h-4 w-4" />
               {t('invoice.view')}
             </DropdownMenuItem>
             <DropdownMenuItem
@@ -448,7 +507,7 @@ const InvoicesTab: React.FC<InvoicesTabProps> = React.memo(({
                 handleDownloadPdf(record.invoice_id);
               }}
             >
-              <Download className="mr-2 h-4 w-4" />
+              <Download className="mr-toolbar h-4 w-4" />
               {t('invoice.download')}
             </DropdownMenuItem>
             <DropdownMenuItem
@@ -458,21 +517,21 @@ const InvoicesTab: React.FC<InvoicesTabProps> = React.memo(({
                 handleSendEmail(record.invoice_id);
               }}
             >
-              <Mail className="mr-2 h-4 w-4" />
+              <Mail className="mr-toolbar h-4 w-4" />
               {t('invoice.sendEmail')}
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       )
     }
-  ], [formatDate, formatCurrency, t, autopayContexts, algaPayEnabled, algaPayContexts, approvingInvoices, tPortal]);
+  ], [formatDate, formatCurrency, t, autopayContexts, algaPayResolved, algaPayEnabled, algaPayContexts, approvingInvoices, tPortal]);
 
   // Loading state with skeleton
   if (isLoading) {
     return (
-      <div id="invoices-loading" className="py-4">
-        <div className="space-y-3">
-          <Skeleton className="h-10 w-full" />
+      <div id="invoices-loading">
+        <div className="space-y-block">
+          <Skeleton className="h-control w-full" />
           {[...Array(5)].map((_, i) => (
             <Skeleton key={i} className="h-16 w-full" />
           ))}
@@ -482,11 +541,11 @@ const InvoicesTab: React.FC<InvoicesTabProps> = React.memo(({
   }
 
   return (
-    <div id="invoices-content" className="py-4">
+    <div id="invoices-content">
       {error && (
-        <div className="text-red-500 mb-4">{error}</div>
+        <div className="text-red-500 mb-block">{error}</div>
       )}
-      <div id="invoices-table-container" className="mb-8">
+      <div id="invoices-table-container">
         <DataTable
           id="client-portal-invoices"
           data={invoices}
@@ -502,15 +561,15 @@ const InvoicesTab: React.FC<InvoicesTabProps> = React.memo(({
           onRowClick={handleInvoiceClick}
         />
         {invoices.length === 0 && (
-          <div className="text-center py-10">
+          <div className="p-card text-center">
             <p className="text-gray-500">{t('messages.noInvoices', 'No invoices found')}</p>
           </div>
         )}
       </div>
 
       {selectedInvoice && (
-        <div className="mt-8">
-          <div className="flex items-center justify-between mb-4">
+        <div className="pt-block">
+          <div className="flex items-center justify-between mb-block">
             <h3 className="text-xl font-semibold">
               {t('invoice.details', 'Invoice details')} - {selectedInvoice.invoice_number}
             </h3>
@@ -528,12 +587,12 @@ const InvoicesTab: React.FC<InvoicesTabProps> = React.memo(({
             {/* Invoice Preview using same renderer as MSP portal */}
             <ClientInvoicePreview
               invoiceId={selectedInvoice.invoice_id}
-              className="p-4"
+              className="p-card"
             />
 
             {/* Show credit information if credits were applied */}
             {selectedInvoice.credit_applied > 0 && (
-              <div className="mx-4 mb-4 p-4 bg-primary/10 rounded-md">
+              <div className="mx-card-x mb-block p-card bg-primary/10 rounded-md">
                 <p className="text-primary">
                   {t('invoice.creditAppliedAmount', {
                     amount: formatCurrency(selectedInvoice.credit_applied, selectedInvoice.currencyCode),
@@ -544,11 +603,11 @@ const InvoicesTab: React.FC<InvoicesTabProps> = React.memo(({
             )}
 
             {selectedInvoiceServicePeriodSummary ? (
-              <div className="mx-4 mb-4 rounded-md bg-slate-50 p-4">
+              <div className="mx-card-x mb-block rounded-md bg-slate-50 p-card">
                 <p className="text-sm font-medium text-slate-900">
                   {t('invoice.servicePeriod', 'Service period')}: {selectedInvoiceServicePeriodSummary}
                 </p>
-                <p className="mt-1 text-sm text-slate-600">
+                <p className="mt-label text-sm text-slate-600">
                   {t(
                     'invoice.paymentSummaryServicePeriods',
                     'Payment settles the invoice balance for these recurring service periods. Open the invoice details below for the full line-by-line breakdown.'
@@ -557,58 +616,38 @@ const InvoicesTab: React.FC<InvoicesTabProps> = React.memo(({
               </div>
             ) : null}
 
-            {algaPayEnabled && algaPayContexts[selectedInvoice.invoice_id]?.autopay?.active && (
-              <div className="mx-4 mb-4">
+            {selectedInvoiceAutopay?.active && (
+              <div className="mx-card-x mb-block">
                 <Alert id={`algapay-invoice-notice-${selectedInvoice.invoice_number}`}>
-                  <AlertDescription className="flex flex-wrap items-center justify-between gap-3">
+                  <AlertDescription className="flex flex-wrap items-center justify-between gap-block">
                     <span>
-                      {algaPayContexts[selectedInvoice.invoice_id]?.autopay?.exceedsCap &&
-                      !algaPayContexts[selectedInvoice.invoice_id]?.autopay?.capApproved
+                      {selectedInvoiceAutopay.exceedsCap && !selectedInvoiceAutopay.capApproved
                         ? tPortal('invoice.algapayAboveCapDetail', {
-                            cap:
-                              algaPayContexts[selectedInvoice.invoice_id]?.autopay
-                                ?.maxAmountMinor !== null &&
-                              algaPayContexts[selectedInvoice.invoice_id]?.autopay
-                                ?.maxAmountMinor !== undefined
-                                ? formatCurrency(
-                                    algaPayContexts[selectedInvoice.invoice_id].autopay!
-                                      .maxAmountMinor!,
-                                    selectedInvoice.currencyCode,
-                                  )
-                                : '',
-                            method:
-                              algaPayContexts[selectedInvoice.invoice_id]?.autopay?.maskedLabel ??
-                              '',
+                            cap: selectedInvoiceAutopay.maxAmountMinor !== null
+                              ? formatCurrency(selectedInvoiceAutopay.maxAmountMinor, selectedInvoice.currencyCode)
+                              : '',
+                            method: selectedInvoiceAutopay.maskedLabel ?? '',
                             defaultValue:
                               'This invoice exceeds your auto-pay cap of {{cap}} ({{method}}). Approve automatic payment for this invoice or pay now via the hosted link.',
                           })
                         : tPortal('invoice.algapayScheduledDetail', {
-                            date: algaPayContexts[selectedInvoice.invoice_id]?.autopay
-                              ?.nextAttemptAt
-                              ? formatDate(
-                                  algaPayContexts[selectedInvoice.invoice_id].autopay!
-                                    .nextAttemptAt,
-                                )
+                            date: selectedInvoiceAutopay.nextAttemptAt
+                              ? formatDate(selectedInvoiceAutopay.nextAttemptAt)
                               : '',
-                            method:
-                              algaPayContexts[selectedInvoice.invoice_id]?.autopay?.maskedLabel ??
-                              '',
+                            method: selectedInvoiceAutopay.maskedLabel ?? '',
                             defaultValue:
                               'Scheduled for automatic payment on {{date}} using {{method}}.',
                           })}
                     </span>
-                    {algaPayContexts[selectedInvoice.invoice_id]?.autopay?.exceedsCap &&
-                      !algaPayContexts[selectedInvoice.invoice_id]?.autopay?.capApproved && (
+                    {selectedInvoiceAutopay.exceedsCap && !selectedInvoiceAutopay.capApproved && (
                         <Button
                           id={`approve-algapay-invoice-${selectedInvoice.invoice_number}`}
                           size="sm"
                           disabled={approvingInvoices.has(selectedInvoice.invoice_id)}
                           onClick={() => void handleApproveAlgaPayInvoice(selectedInvoice.invoice_id)}
                         >
-                          <CheckCircle2 className="mr-2 h-4 w-4" />
-                          {tPortal('invoice.approveAutopayAction', {
-                            defaultValue: 'Approve automatic payment',
-                          })}
+                          <CheckCircle2 className="mr-toolbar h-4 w-4" />
+                          {approvalLabel(selectedInvoice.invoice_id)}
                         </Button>
                       )}
                   </AlertDescription>
@@ -617,14 +656,14 @@ const InvoicesTab: React.FC<InvoicesTabProps> = React.memo(({
             )}
 
             {/* Action buttons */}
-            <div className="p-4 border-t bg-gray-50 flex justify-end space-x-3">
+            <div className="p-card border-t bg-gray-50 flex justify-end space-x-toolbar">
               <Button
                 id={`send-email-invoice-${selectedInvoice.invoice_number}`}
                 variant="outline"
                 disabled={sendingEmails.has(selectedInvoice.invoice_id)}
                 onClick={() => handleSendEmail(selectedInvoice.invoice_id)}
               >
-                <Mail className="mr-2 h-4 w-4" />
+                <Mail className="mr-toolbar h-4 w-4" />
                 {sendingEmails.has(selectedInvoice.invoice_id)
                   ? t('invoice.sending', { defaultValue: 'Sending...' })
                   : t('invoice.sendEmail', { defaultValue: 'Send as email' })}
@@ -635,7 +674,7 @@ const InvoicesTab: React.FC<InvoicesTabProps> = React.memo(({
                 disabled={downloadingInvoices.has(selectedInvoice.invoice_id)}
                 onClick={() => handleDownloadPdf(selectedInvoice.invoice_id)}
               >
-                <Download className="mr-2 h-4 w-4" />
+                <Download className="mr-toolbar h-4 w-4" />
                 {downloadingInvoices.has(selectedInvoice.invoice_id)
                   ? t('invoice.preparing', { defaultValue: 'Preparing...' })
                   : t('invoice.download', { defaultValue: 'Download PDF' })}
@@ -644,13 +683,13 @@ const InvoicesTab: React.FC<InvoicesTabProps> = React.memo(({
                 <Badge variant="secondary" id={`voided-invoice-${selectedInvoice.invoice_number}-badge`}>
                   {t('invoice.voidedNotPayable', 'Voided – not payable')}
                 </Badge>
-              ) : !isOfflinePaymentMethod(selectedInvoice.payment_method) && (
+              ) : canShowPayAction(selectedInvoice) && (
                 <Button
                   id={`pay-invoice-${selectedInvoice.invoice_number}`}
                   disabled={!canPayInvoice(selectedInvoice)}
                   onClick={() => handlePayInvoice(selectedInvoice.invoice_id)}
                 >
-                  <CreditCard className="mr-2 h-4 w-4" />
+                  <CreditCard className="mr-toolbar h-4 w-4" />
                   {t('invoice.pay', { defaultValue: 'Pay now' })}
                 </Button>
               )}

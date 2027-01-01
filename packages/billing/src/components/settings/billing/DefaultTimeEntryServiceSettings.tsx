@@ -136,7 +136,6 @@ const DefaultTimeEntryServiceSettings = (): React.JSX.Element => {
         label={t('general.timeEntryService.label', {
           defaultValue: 'Default time-entry service',
         })}
-        className="!w-fit"
         containerClassName="mb-0"
       />
     </SettingsField>

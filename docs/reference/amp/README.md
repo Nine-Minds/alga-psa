@@ -67,7 +67,7 @@ expire an otherwise active migration's lock.
 The AMP UI in Settings > Imports & Exports and the workspace export screen uses
 `msp/settings` and `msp/licensing`, with built-in asset type labels reused from
 `msp/assets`. German, Latin American Spanish, French, Italian, Dutch, Polish,
-Brazilian Portuguese, and Swedish cover the UI labels,
+Brazilian Portuguese, Swedish, and Afrikaans cover the UI labels,
 job and entity progress states, lifecycle steps, all AMP entities, native target
 entity labels, custom field kinds, and run/cancel controls. Identifiers, source
 headers, user-defined names, and downloaded report data remain unchanged.
@@ -111,4 +111,3 @@ rather than replaced with a generic message that would hide useful details:
 Removing these exceptions requires a separate diagnostic contract with stable
 message codes and interpolation fields. This translation sweep does not change
 migration behavior, API payloads, database records, or the native export form.
-Afrikaans is excluded pending its separate native-speaker glossary review.

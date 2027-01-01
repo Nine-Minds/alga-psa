@@ -41,6 +41,32 @@ export interface ServiceRequestExecutionResult {
   errorSummary?: string;
 }
 
+/**
+ * Thrown by a provider that cannot tell yet what happened, typically because an
+ * earlier attempt for the same submission is still in flight. The submission
+ * stays pending and the recovery sweep tries again, within its retry limit.
+ */
+export class ServiceRequestExecutionRetryLaterError extends Error {
+  constructor(
+    message: string,
+    /** What the attempt already produced, stored so staff can find it if retries run out. */
+    readonly references: { createdTicketId?: string; workflowExecutionId?: string } = {}
+  ) {
+    super(message);
+    this.name = 'ServiceRequestExecutionRetryLaterError';
+  }
+}
+
+export interface ServiceRequestRecoveryContext {
+  /** Whatever was stamped on the submission before it was interrupted. */
+  workflowExecutionId: string | null;
+}
+
+/** How an interrupted submission ends when it is not run again. */
+export type ServiceRequestInterruptedOutcome =
+  | { status: 'succeeded' }
+  | { status: 'failed'; errorSummary: string };
+
 export interface ServiceRequestSubmissionDeleteContext {
   tenant: string;
   submissionId: string;
@@ -72,6 +98,11 @@ export interface ServiceRequestExecutionProvider {
   executionMode: ServiceRequestExecutionMode;
   validateConfig(config: Record<string, unknown>): ServiceRequestProviderValidationResult;
   execute(context: ServiceRequestExecutionContext): Promise<ServiceRequestExecutionResult>;
+  /**
+   * For a provider whose side effect recovery must never repeat: says from what was left
+   * behind how an interrupted submission ends. `execute` is then not called again.
+   */
+  settleInterrupted?(context: ServiceRequestRecoveryContext): ServiceRequestInterruptedOutcome;
   /**
    * Refuse to destroy one of this provider's submissions. A provider whose execution left
    * state the submission row is the only in-app record of — a payment still to correlate, an

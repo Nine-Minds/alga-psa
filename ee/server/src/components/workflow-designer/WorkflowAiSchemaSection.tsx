@@ -1,11 +1,13 @@
 'use client';
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { AlertTriangle, Plus, Trash2 } from 'lucide-react';
+import { AlertTriangle, Trash2 } from 'lucide-react';
 
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
+import ViewSwitcher from '@alga-psa/ui/components/ViewSwitcher';
 
 import {
   buildWorkflowAiSimpleSchema,
@@ -24,6 +26,7 @@ import {
 } from '@alga-psa/workflows/authoring';
 import { useWorkflowAiSchemaTypeOptions } from '@alga-psa/workflows/hooks/useWorkflowEnumOptions';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import type { TFunction } from 'i18next';
 
 type WorkflowAiSchemaSectionProps = {
@@ -231,7 +234,7 @@ const FieldEditor: React.FC<{
   );
 
   return (
-    <div className="rounded-md border border-gray-200 bg-white p-3" style={{ marginLeft: depth > 0 ? depth * 16 : 0 }}>
+    <div className="rounded-md border border-gray-200 bg-white p-tile" style={{ marginLeft: depth > 0 ? depth * 16 : 0 }}>
       <div className="flex items-start justify-end">
         <Button
           id={`${stepId}-ai-remove-${field.id}`}
@@ -246,7 +249,7 @@ const FieldEditor: React.FC<{
         </Button>
       </div>
 
-      <div className="mt-2 space-y-3">
+      <div className="mt-head space-y-field">
         <Input
           id={`${stepId}-ai-field-name-${field.id}`}
           label={t('aiSchemaSection.nameLabel', { defaultValue: 'Name' })}
@@ -255,7 +258,7 @@ const FieldEditor: React.FC<{
           onChange={(event) => onUpdate(field.id, (current) => ({ ...current, name: event.target.value }))}
         />
 
-        <label className="flex flex-col gap-1 text-xs font-medium text-gray-700">
+        <label className="flex flex-col gap-label text-xs font-medium text-gray-700">
           <span>{t('aiSchemaSection.answerType', { defaultValue: 'Answer type' })}</span>
           <select
             aria-label={t('aiSchemaSection.answerType', { defaultValue: 'Answer type' })}
@@ -279,7 +282,7 @@ const FieldEditor: React.FC<{
         </label>
 
         {isArray ? (
-          <label className="flex flex-col gap-1 text-xs font-medium text-gray-700">
+          <label className="flex flex-col gap-label text-xs font-medium text-gray-700">
             <span>{t('aiSchemaSection.arrayItems', { defaultValue: 'Array items' })}</span>
             <select
               aria-label={t('aiSchemaSection.arrayItems', { defaultValue: 'Array items' })}
@@ -301,10 +304,10 @@ const FieldEditor: React.FC<{
             </select>
           </label>
         ) : (
-          <label className="flex items-center gap-2 text-xs font-medium text-gray-700">
-            <input
+          <label className="flex items-center gap-toolbar text-xs font-medium text-gray-700">
+            <Checkbox
+              id={`workflow-ai-schema-required-${field.id}`}
               aria-label={t('aiSchemaSection.required', { defaultValue: 'Required' })}
-              type="checkbox"
               checked={Boolean(field.required)}
               disabled={disabled}
               onChange={(event) => onUpdate(field.id, (current) => ({ ...current, required: event.target.checked }))}
@@ -315,10 +318,10 @@ const FieldEditor: React.FC<{
       </div>
 
       {isArray && (
-        <label className="mt-3 flex items-center gap-2 text-xs font-medium text-gray-700">
-          <input
+        <label className="mt-field flex items-center gap-toolbar text-xs font-medium text-gray-700">
+          <Checkbox
+            id={`workflow-ai-schema-required-${field.id}`}
             aria-label={t('aiSchemaSection.required', { defaultValue: 'Required' })}
-            type="checkbox"
             checked={Boolean(field.required)}
             disabled={disabled}
             onChange={(event) => onUpdate(field.id, (current) => ({ ...current, required: event.target.checked }))}
@@ -327,7 +330,7 @@ const FieldEditor: React.FC<{
         </label>
       )}
 
-      <div className="mt-3">
+      <div className="mt-field">
         <TextArea
           id={`${stepId}-ai-field-description-${field.id}`}
           label={t('aiSchemaSection.descriptionLabel', { defaultValue: 'Description' })}
@@ -339,13 +342,13 @@ const FieldEditor: React.FC<{
       </div>
 
       {canHaveChildren && (
-        <div className="mt-3 rounded-md bg-gray-50 p-3">
-          <div className="mb-2 text-xs font-semibold text-gray-700">
+        <div className="mt-field rounded-md bg-gray-50 p-tile">
+          <div className="mb-head text-xs font-semibold text-gray-700">
             {isArray
               ? t('aiSchemaSection.objectItemFields', { defaultValue: 'Object item fields' })
               : t('aiSchemaSection.nestedFields', { defaultValue: 'Nested fields' })}
           </div>
-          <div className="space-y-3">
+          <div className="space-y-field">
             {(field.children ?? []).map((child) => (
               <FieldEditor
                 key={child.id}
@@ -359,18 +362,16 @@ const FieldEditor: React.FC<{
               />
             ))}
           </div>
-          <Button
+          <CreateButton
             id={`${stepId}-ai-add-child-${field.id}`}
             type="button"
             variant="secondary"
             size="sm"
-            className="mt-3"
+            className="mt-field"
             disabled={disabled}
             onClick={() => onAddChild(field.id)}
-          >
-            <Plus className="mr-1 h-3.5 w-3.5" />
-            {t('aiSchemaSection.addNested', { defaultValue: 'Add nested field' })}
-          </Button>
+            label={t('aiSchemaSection.addNested', { defaultValue: 'Add nested field' })}
+          />
         </div>
       )}
     </div>
@@ -491,7 +492,7 @@ export const WorkflowAiSchemaSection: React.FC<WorkflowAiSchemaSectionProps> = (
   };
 
   return (
-    <div className="space-y-3 rounded-md border border-gray-200 bg-white p-4">
+    <div className="space-y-field rounded-md border border-gray-200 bg-white p-tile">
       <div>
         <div className="text-sm font-semibold text-gray-800">
           {t('aiSchemaSection.heading', { defaultValue: 'AI response format' })}
@@ -503,38 +504,34 @@ export const WorkflowAiSchemaSection: React.FC<WorkflowAiSchemaSectionProps> = (
         </div>
       </div>
 
-      <div className="flex gap-2">
-        <Button
-          id={`${stepId}-ai-mode-simple`}
-          type="button"
-          size="sm"
-          variant={mode === 'simple' ? 'default' : 'secondary'}
-          disabled={disabled}
-          onClick={() => handleModeChange('simple')}
-        >
-          {t('aiSchemaSection.modeSimple', { defaultValue: 'Simple' })}
-        </Button>
-        <Button
-          id={`${stepId}-ai-mode-advanced`}
-          type="button"
-          size="sm"
-          variant={mode === 'advanced' ? 'default' : 'secondary'}
-          disabled={disabled}
-          onClick={() => handleModeChange('advanced')}
-        >
-          {t('aiSchemaSection.modeAdvanced', { defaultValue: 'Advanced' })}
-        </Button>
-      </div>
+      <ViewSwitcher<WorkflowAiSchemaMode>
+        currentView={mode}
+        onChange={handleModeChange}
+        options={[
+          {
+            value: 'simple',
+            label: t('aiSchemaSection.modeSimple', { defaultValue: 'Simple' }),
+            id: `${stepId}-ai-mode-simple`,
+            disabled,
+          },
+          {
+            value: 'advanced',
+            label: t('aiSchemaSection.modeAdvanced', { defaultValue: 'Advanced' }),
+            id: `${stepId}-ai-mode-advanced`,
+            disabled,
+          },
+        ]}
+      />
 
       {fallbackMessage && (
-        <div className="rounded-md border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
+        <div className="rounded-md border border-amber-200 bg-amber-50 p-tile text-xs text-amber-800">
           {fallbackMessage}
         </div>
       )}
 
       {mode === 'simple' ? (
-        <div className="space-y-3">
-          <div className="space-y-3">
+        <div className="space-y-field">
+          <div className="space-y-field">
             {simpleFields.map((field) => (
               <FieldEditor
                 key={field.id}
@@ -558,7 +555,7 @@ export const WorkflowAiSchemaSection: React.FC<WorkflowAiSchemaSectionProps> = (
             ))}
           </div>
 
-          <Button
+          <CreateButton
             id={`${stepId}-ai-add-field`}
             type="button"
             variant="secondary"
@@ -568,13 +565,11 @@ export const WorkflowAiSchemaSection: React.FC<WorkflowAiSchemaSectionProps> = (
               ...simpleFields,
               createWorkflowAiSimpleField({ id: makeFieldId() }),
             ])}
-          >
-            <Plus className="mr-1 h-3.5 w-3.5" />
-            {t('aiSchemaSection.addField', { defaultValue: 'Add field' })}
-          </Button>
+            label={t('aiSchemaSection.addField', { defaultValue: 'Add field' })}
+          />
         </div>
       ) : (
-        <div className="space-y-3">
+        <div className="space-y-field">
           <TextArea
             id={`${stepId}-ai-schema-json`}
             label={t('aiSchemaSection.jsonSchemaLabel', { defaultValue: 'JSON Schema' })}
@@ -582,7 +577,7 @@ export const WorkflowAiSchemaSection: React.FC<WorkflowAiSchemaSectionProps> = (
             disabled={disabled}
             onChange={(event) => emitAdvancedMode(event.target.value)}
             rows={16}
-            className="font-mono text-xs"
+            className="font-code text-xs"
           />
           <div className="text-[11px] text-gray-500">
             {t('aiSchemaSection.advancedHelperText', {
@@ -593,12 +588,12 @@ export const WorkflowAiSchemaSection: React.FC<WorkflowAiSchemaSectionProps> = (
       )}
 
       {validationErrors.length > 0 && (
-        <div className="rounded-md border border-destructive/30 bg-destructive/10 p-3 text-xs text-destructive">
-          <div className="mb-1 flex items-center gap-1 font-semibold">
+        <div className="rounded-md border border-destructive/30 bg-destructive/10 p-tile text-xs text-destructive">
+          <div className="mb-label flex items-center gap-1 font-semibold">
             <AlertTriangle className="h-3.5 w-3.5" />
             {t('aiSchemaSection.validationHeading', { defaultValue: 'Schema validation' })}
           </div>
-          <ul className="space-y-1">
+          <ul className="space-y-fact">
             {validationErrors.map((error) => (
               <li key={error}>{error}</li>
             ))}

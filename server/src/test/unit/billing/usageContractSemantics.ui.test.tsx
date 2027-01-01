@@ -292,9 +292,7 @@ describe('usage tracking deep-link prefill', () => {
       withSearch(<UsageTracking initialServices={services} initialClientId={null} initialServiceId={null} />)
     );
 
-    await waitFor(() => {
-      expect(screen.getAllByText('All services').length).toBeGreaterThan(0);
-    });
+    await waitFor(() => expect(document.getElementById('usage-filter-service-id')).toHaveTextContent('Service'));
 
     rerender(
       withSearch(

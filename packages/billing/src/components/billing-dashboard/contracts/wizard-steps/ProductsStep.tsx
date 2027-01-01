@@ -3,8 +3,9 @@
 import { ContractLineFrequencyResolution } from '../ContractLineFrequencyResolution';
 import React, { useMemo } from 'react';
 import { Label } from '@alga-psa/ui/components/Label';
-import { Input } from '@alga-psa/ui/components/Input';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { ReflectionContainer } from '@alga-psa/ui/ui-reflection/ReflectionContainer';
 import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
@@ -15,7 +16,7 @@ import { productUnitMarginCents } from '../../../../lib/productUnitMargin';
 import { ServiceCatalogPicker, ServiceCatalogPickerItem } from '../ServiceCatalogPicker';
 import type { ContractWizardData } from '../ContractWizard';
 import { BillingTimingField } from '../BillingTimingField';
-import { Plus, X, Package } from 'lucide-react';
+import { X, Package } from 'lucide-react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
 interface ProductsStepProps {
@@ -97,9 +98,9 @@ export function ProductsStep({ data, updateData }: ProductsStepProps) {
 
   return (
     <ReflectionContainer id="products-step">
-      <div className="space-y-6">
-        <div className="mb-6">
-          <h3 className="text-lg font-semibold mb-2">{t('wizardProducts.heading', { defaultValue: 'Products' })}</h3>
+      <div className="space-y-field">
+        <div className="mb-block">
+          <h3 className="text-lg font-semibold mb-title">{t('wizardProducts.heading', { defaultValue: 'Products' })}</h3>
           <p className="text-sm text-[rgb(var(--color-text-500))]">
             {t('wizardProducts.description', {
               defaultValue: 'Attach products that will be billed each cycle. Products use the catalog price for the contract currency unless you enter an override.',
@@ -115,8 +116,8 @@ export function ProductsStep({ data, updateData }: ProductsStepProps) {
           </div>
         ) : null}
 
-        <div className="space-y-4">
-          <Label className="flex items-center gap-2">
+        <div className="space-y-field">
+          <Label className="flex items-center gap-toolbar">
             <Package className="h-4 w-4" />
             {t('wizardProducts.labels.products', { defaultValue: 'Products' })}
           </Label>
@@ -139,10 +140,10 @@ export function ProductsStep({ data, updateData }: ProductsStepProps) {
             return (
               <div
                 key={rowKeys[index]}
-                className="flex items-start gap-3 p-4 border border-[rgb(var(--color-border-200))] rounded-md bg-[rgb(var(--color-border-50))]"
+                className="flex items-start gap-field p-tile border border-[rgb(var(--color-border-200))] rounded-md bg-[rgb(var(--color-border-50))]"
               >
-                <div className="flex-1 space-y-3">
-                <div className="space-y-2">
+                <div className="flex-1 space-y-field">
+                <div className="space-y-label">
                   <Label htmlFor={`product-${index}`} className="text-sm">
                     {t('wizardProducts.labels.productItem', {
                       defaultValue: 'Product {{index}}',
@@ -172,24 +173,22 @@ export function ProductsStep({ data, updateData }: ProductsStepProps) {
                     />
                   </div>
 
-                  <div className="flex items-start gap-4 flex-wrap">
-                    <div className="space-y-2">
+                  <div className="flex items-start gap-field flex-wrap">
+                    <div className="space-y-label">
                       <Label htmlFor={`product-quantity-${index}`} className="text-sm">
                         {t('wizardProducts.labels.quantity', { defaultValue: 'Quantity' })}
                       </Label>
-                      <Input
+                      <NumericInput
                         id={`product-quantity-${index}`}
-                        type="number"
-                        value={line.quantity}
-                        onChange={(event) =>
-                          handleQuantityChange(index, Math.max(1, Number(event.target.value) || 1))
-                        }
-                        min="1"
                         className="w-24"
+                        maxDecimals={0}
+                        min={1}
+                        value={line.quantity}
+                        onChange={(quantity) => handleQuantityChange(index, quantity || 1)}
                       />
                     </div>
 
-                    <div className="space-y-2">
+                    <div className="space-y-label">
                       <Label htmlFor={`product-rate-${index}`} className="text-sm">
                         {t('wizardProducts.labels.overrideUnitPriceOptional', {
                           defaultValue: 'Override unit price (optional)',
@@ -270,7 +269,7 @@ export function ProductsStep({ data, updateData }: ProductsStepProps) {
                   variant="ghost"
                   size="sm"
                   onClick={() => handleRemoveProduct(index)}
-                  className="mt-8 text-[rgb(var(--color-destructive))] hover:text-[rgb(var(--color-destructive))] hover:bg-[rgb(var(--color-destructive)/0.1)]"
+                  className="mt-6 text-[rgb(var(--color-destructive))] hover:text-[rgb(var(--color-destructive))] hover:bg-[rgb(var(--color-destructive)/0.1)]"
                 >
                   <X className="h-4 w-4" />
                 </Button>
@@ -278,16 +277,13 @@ export function ProductsStep({ data, updateData }: ProductsStepProps) {
             );
           })}
 
-          <Button
+          <CreateButton
             id="add-product"
             type="button"
             variant="outline"
             onClick={handleAddProduct}
-            className="flex items-center gap-2"
-          >
-            <Plus className="h-4 w-4" />
-            {t('wizardProducts.actions.addProduct', { defaultValue: 'Add product' })}
-          </Button>
+            label={t('wizardProducts.actions.addProduct', { defaultValue: 'Add product' })}
+          />
 
           {data.product_services.length > 0 ? (
             <div className="space-y-2">

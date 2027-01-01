@@ -321,6 +321,61 @@ describe('SLA Notification Service Integration Tests', () => {
       expect(createdNotifications.some(n => n.user_id === escalationManagerId)).toBe(true);
     });
 
+    it('leaves a client user saved as escalation manager out of the recipients', async () => {
+      const clientUserId = await createUser(db, tenantId, {
+        email: `client-manager-${uuidv4().slice(0, 8)}@example.com`,
+        user_type: 'client',
+      });
+      const configId = await createEscalationManager(db, tenantId, boardId, clientUserId, 2);
+      const ticketId = uuidv4();
+      const ticketNumber = `CLIENTMGR-${uuidv4().slice(0, 6)}`;
+      const title = 'Client Manager Exclusion Test';
+
+      try {
+        await insertTicket(db, {
+          tenant: tenantId,
+          ticketId,
+          ticketNumber,
+          title,
+          clientId,
+          contactId,
+          statusId: statusOpenId,
+          priorityId: priorityHighId,
+          boardId,
+          assignedTo: assigneeUserId,
+        });
+        createdNotifications.length = 0;
+
+        await withTransaction(db, async (trx) => {
+          await startSlaForTicket(trx, tenantId, ticketId, clientId, boardId, priorityHighId);
+          const result = await sendSlaNotification(trx, {
+            tenant: tenantId,
+            ticketId,
+            ticketNumber,
+            ticketTitle: title,
+            clientName: 'Notification Test Client',
+            priorityName: 'High',
+            assigneeId: assigneeUserId,
+            boardId,
+            slaPolicyId,
+            thresholdPercent: 75,
+            slaType: 'response',
+            remainingMinutes: 15,
+            dueAt: new Date(Date.now() + 15 * 60000),
+          });
+
+          expect(result.success).toBe(true);
+          expect(result.recipientCount).toBe(3); // Assignee + Board Manager + internal Escalation Manager
+        });
+
+        const notified = createdNotifications.map((n) => n.user_id);
+        expect(notified).toContain(escalationManagerId);
+        expect(notified).not.toContain(clientUserId);
+      } finally {
+        await tenantTable(db, tenantId, 'escalation_managers').where({ config_id: configId }).delete();
+      }
+    });
+
     it('sends breach notification when threshold is 100% or more', async () => {
       const ticketId = uuidv4();
       const ticketNumber = `BREACH-${uuidv4().slice(0, 6)}`;

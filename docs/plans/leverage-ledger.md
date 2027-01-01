@@ -66,7 +66,10 @@ Inline markers are the per-site ledger; `grep -rn "LEVERAGE:"` is the count.
   client paging by default (uncontrolled), exposing the items-per-page selector without requiring
   the parent to hold `pageSize`; keep the controlled props as an opt-in escape hatch for
   server-side paging. Migrate callers, then delete the boilerplate.
-- **Status:** watching (markers placed this pass — detection only, no extraction).
+- **Status:** extracted (2026-12-28). `DataTable` keeps the page and its size unless `currentPage` is
+  given, returns to page 1 when `resetPageKey` or the sort changes, and stays on a page that exists.
+  Every marked site is migrated. `BoardsSettings` and the client tables in `AdminWebhooksSetup` still
+  hold the page, because their table is unmounted while an editor or a log is open.
 
 ---
 
@@ -78,7 +81,9 @@ Inline markers are the per-site ledger; `grep -rn "LEVERAGE:"` is the count.
 - **Where (2 sites, marked):** `UserList.tsx`, `RecentJobsDataTable.tsx`.
 - **Gate:** friction (weighs heavy — direct evidence the layer is wrong); fixing the root cause
   above removes the need for the remount hack entirely.
-- **Status:** watching (resolve together with `datatable-client-paging`).
+- **Status:** extracting. Gone from the marked sites and from `ClientsList.tsx` (2026-12-28), together
+  with `datatable-client-paging`. The same key, never marked, is still in `ClientsImportDialog.tsx`,
+  `ContactsImportDialog.tsx`, `TicketImportDialog.tsx` and `ActivitiesDataTable.tsx`.
 
 ---
 
@@ -87,44 +92,47 @@ Inline markers are the per-site ledger; `grep -rn "LEVERAGE:"` is the count.
 - **What:** Tables with filters re-implement the same list-controller shape with no shared layer:
   filter state, a 300ms debounce on text search, "reset page to 1" on every filter/size/sort
   change, and either a client-side `filteredX` `useMemo` or a server fetch state machine.
-- **Where (strong instances, marked):**
-  - `packages/tickets/src/components/TicketingDashboard.tsx` (**largest instance** — full server list-query: filter state + 500ms search debounce + reset-page + manual fetch + URL sync; added 2026-06-19 during the ticket-list redesign)
-  - `server/src/components/settings/profile/ApiKeysSetup.tsx` (client filter + debounce + reset)
-  - `server/src/components/settings/security/AdminApiKeysSetup.tsx` (near-identical to ApiKeysSetup — the two files are ~95% duplicate components, a separate candidate)
-  - `server/src/app/msp/email-logs/EmailLogsClient.tsx` (server variant: fetch + debounce + reset + manual sort)
+- **Where:** no marked site is left. `packages/tickets/src/components/TicketingDashboard.tsx` was
+  the largest one, added 2026-06-19 during the ticket-list redesign.
 - **Lighter / partial instances (not marked — different/smaller shape):**
-  - `SecretsManagement.tsx` (search-only `filteredSecrets`, no debounce, no page reset)
   - `ServiceRequestsManagementPage.tsx` (`showArchived` toggle → `visibleDefinitions`)
-  - `UserList.tsx` (`selectedClientId` → `visibleUsers`)
-  - `AdminWebhooksSetup.tsx` inbound deliveries (server paging + `inboundDeliveryStatusFilter`)
+- **Full list:** the `ui-list-filter` entries in `eslint-plugin-custom-rules/ui-chrome-baseline.json`
+  (95 controls in 62 files on 2026-12-26, 4 in 2 after the ticket list) and the audit under
+  "List filters" in `docs/plans/2026-12-19-page-chrome-consolidation.md`, which also has the lists the rule cannot see.
 - **Gate:** frequency strong; cost medium (debounce + page-reset coordination is easy to get
   subtly wrong); leverage high. Missing layer, not a wrong one → **extract** a `useListController`
   / `useFilteredTable` hook (filters + paging + sort + debounce + reset, client or server).
 - **Axis-2 (how to land):** bounded-now to promote-to-plan — a hook is additive (callers migrate
   incrementally), but coordinating with the `datatable-client-paging` engine revision argues for a
   single plan.
-- **Status:** watching.
+- **Status:** extracted (2026-12-29). `useListController` with `ListFilterToolbar` is the layer. The
+  settings lists, the entity lists and the ticket list use it. The filters of the documents page and
+  the knowledge base stand in a side pane and wait for a decision
+  (`docs/plans/2026-12-19-page-chrome-consolidation.md`, "Left out, and why").
+- **One exception:** the ticket list takes only the toolbar half of the controller (`address: false`
+  with `kept`). `TicketingDashboardContainer` keeps the page address and the loading, because they
+  carry more than filters: the conditions of saved views and older links (`where`), a step in the
+  browser's history for each board tab, the filters remembered for the user, and a first page that
+  the server sends with the screen.
 
 ---
 
 ## filter-descriptor-table — pattern
 
 - **What:** Within a single filtered list, each filter dimension's three facts — *is it active*,
-  *its human label*, and *how to clear it* — get written once per consumer of that knowledge. In
-  `TicketingDashboard` that's now three copies: the toolbar control's `onValueChange`, the
-  `activeFilterCount` memo, and the `activeFilterChips` memo. Adding the chips this session was the
-  third hand-written copy across ~12 dimensions (board, client, assignee, team, unassigned, status,
-  response, priority, due, sla, category, tags).
-- **Where:** `packages/tickets/src/components/TicketingDashboard.tsx` (marked at `activeFilterChips`).
+  *its human label*, and *how to clear it* — got written once per consumer of that knowledge.
+  `TicketingDashboard` had three copies: the toolbar control's `onValueChange`, the
+  `activeFilterCount` memo, and the `activeFilterChips` memo, across ~12 dimensions (board, client,
+  assignee, team, unassigned, status, response, priority, due, sla, category, tags).
+- **Where:** `packages/tickets/src/components/TicketingDashboard.tsx`. No marker is left.
 - **Gate:** frequency 3 copies × ~12 dimensions; cost medium (every new filter or chip must touch
   all three in sync — drift = a chip that doesn't clear, or a miscount); stability good (filter set
   is stable); leverage real but **local to one component** so far.
-- **Shape if extracted:** one `FILTER_DESCRIPTORS` list of `{ key, isActive(filters), label(filters,
-  lookups), clear() }`; the count, the chips, and (eventually) the controls all derive from it.
-- **Axis-2:** in-pass/bounded-now — self-contained to this component, no API ripple. Worth doing if
-  a 4th consumer of the per-dimension knowledge appears (e.g. a saved-views feature).
-- **Status:** watching (1 component; revisit if it recurs in another filtered list, at which point
-  it converges with `datatable-filter-paging`).
+- **Shape:** one `ListFilter` per filter (`packages/ui/src/components/ListFilters.tsx`). The control,
+  the count, the chips, the clear actions and Reset follow from it.
+- **Status:** extracted (2026-12-29). The ticket list describes its filters in
+  `packages/tickets/src/components/ticketListFilters.tsx`, each with a `read` and a `write` that
+  tie it to `ITicketListFilters`.
 
 ---
 
@@ -271,6 +279,62 @@ Inline markers are the per-site ledger; `grep -rn "LEVERAGE:"` is the count.
 
 ---
 
+## form-field-frame — pattern
+
+- **What:** Every form draws its own label, required star, help and error message: 724 raw `<label>`
+  in 184 files, 439 hand-coloured error texts in 278, 66 typed stars in 33, and 174 English labels
+  that end in "*". An error stands under the field in 66 forms, in a box in 326 and only in a toast
+  in 117.
+- **Missing layer:** one frame around any control. `Input` takes `label`, `required` and `error`;
+  selects, pickers, date fields, text areas and the editor have no frame in common. Nothing owns
+  the section of a form in a dialog, the width that goes with it, or the summary after a failed save.
+- **Where:** the `ui-raw-label`, `ui-error-text`, `ui-required-mark`, `ui-dialog-heading`,
+  `ui-native-date` and `ui-editor-look` entries in
+  `eslint-plugin-custom-rules/ui-chrome-baseline.json` and the `requiredStar` counts in
+  `tools/i18n/chrome-labels-baseline.json`. They record the sites instead of inline
+  `// LEVERAGE:` markers.
+- **Gate:** pattern. Frequency is saturated and the shape is settled
+  (`docs/ui/design_guidelines.md#dialogs-and-forms`).
+- **What the shared pieces must do:**
+  - The frame draws the star in the accent colour before the label, help behind an info icon, and
+    the error under the field when the person leaves it.
+  - A section has the two columns of `SettingsSection`, also in a dialog. A dialog with sections is
+    1,024 px wide. The ordinary and the wide step have names; no dialog has a number.
+  - The box after a failed save is pinned under the dialog's title, or under the heading row of a
+    page. It is in view whatever the scroll position, links to each field, and goes with the last
+    field that is put right. It reads the fields that are on the form at that moment.
+  - The editor's text starts where the text of an `Input` starts, from inside `TextEditor`.
+- **Axis-2 (how to land):** **staged-migration** over cards 2 to 4 of "Dialogs and forms" in
+  `docs/plans/2026-12-19-page-chrome-consolidation.md`: the pieces first, then create and edit
+  dialogs, then page and settings forms.
+- **Status:** landed as `FormField`, `Form`, `FormSection`, `FormRow` and `Dialog width="sections"` in
+  `packages/ui/src/components`, migration under way. Five dialogs use them; cards 3 and 4 move the
+  rest. The counts are now 703 raw labels, 432 error texts, 63 typed stars and 160 texts that end in
+  "*". A shared control finds its frame through `useFormFieldControl`, so a new one has to call it.
+- **Watch:** `TextArea` and a labelled `CustomSelect` keep a 12 px gap underneath outside the frame.
+  It can go when the last form has moved. `ContactGroupSelect` and `BillingProfilePicker` ask
+  `useInForm` whether to draw the frame; that goes with it.
+
+---
+
+## dialog-footer-actions — pattern
+
+- **What:** 351 dialog footers in 278 files place their own buttons. 38 more use
+  `FormActions`. 160 pair Cancel with a named action, 96 with Save or Update, 40 hold only Close.
+- **Missing layer:** `FormActions` owns the order and the labels, but it has no place for extra
+  buttons away from Cancel. Nothing says what a dialog without anything to save looks like, so
+  each one draws a Close button beside the X.
+- **Where:** the `ui-dialog-footer` entries in
+  `eslint-plugin-custom-rules/ui-chrome-baseline.json`.
+- **Gate:** pattern. `form-save-actions` settled the row itself; this is its use in dialogs.
+- **Axis-2 (how to land):** **staged-migration.** Card 2 adds the far-left place, cards 3 and 4 move
+  the footers over. A button with a named action joins when it saves a record. Whether wizards and
+  delete confirmations join is open, see the tracking document.
+- **Status:** `extra` of `FormActions` is the far-left place; five dialogs moved, 346 footers are left.
+  `children`, the old place before Cancel, goes when no screen uses it.
+
+---
+
 ## header-breadcrumb-trail — friction
 
 - **What:** `server/src/components/layout/Header.tsx` renders the breadcrumb trail by hand, while the
@@ -317,5 +381,128 @@ Inline markers are the per-site ledger; `grep -rn "LEVERAGE:"` is the count.
     two looks alive.
 - **Axis-2 (how to land):** **staged-migration.** Shared controls and shells first, for every page
   at once, then each page's own gaps.
-- **Status:** landed in card 1 of the UI tightening series with five screens. What is left is under
-  "Visible mismatches left" in `docs/plans/2026-12-19-page-chrome-consolidation.md`.
+- **Status:** landed in card 1 of the UI tightening series with five screens. 25 settings screens
+  and tabs followed, with `SettingsRow` as the one row for controls that stand beside each other, and
+  the `ui-settings-group` ratchet stops new hand-made groups. The last
+  card moved every other page and overlay, and `ui-page-spacing` and `ui-overlay-spacing` hold what is
+  left. See "Visible mismatches left" in `docs/plans/2026-12-19-page-chrome-consolidation.md`.
+
+---
+
+## list-page-top — pattern
+
+- **What:** About 90 list pages each built their own top: page margin, title, action buttons, filter
+  row. The margin was 12, 24 or 36 px, about 35 lists had no title, and a few had two.
+- **Root cause (wrong layer):** the ticket list had shared pieces (`ListToolbar.tsx`), but nothing
+  owned the frame of a list page or where its buttons go. Each page answered that alone.
+- **Where:** `packages/ui/src/components/ListToolbar.tsx` (`ListPage`, `ListPageHeading`,
+  `ListPageActions`, `ListCardBody`, `ListToolbarSelectAll`),
+  `packages/ui/src/components/PageHeaderActions.tsx`, `SectionPageEdge` in the area layouts.
+- **Gate:** pattern. Frequency is saturated and the rules are settled
+  (`docs/ui/design_guidelines.md#list-pages`).
+- **Decisions:**
+  - The pieces hold no filter logic. Which filters a list has and how they are named belongs to the
+    List filters cards.
+  - The lint rule finds list pages by `<ListPage>`, so there is no list of pages to keep.
+  - `DataTable` is unchanged. A page puts select-all into its checkbox column's title.
+- **Axis-2 (how to land):** **staged-migration**, one area per commit.
+- **Status:** landed for all 90 lists. `ui-list-spacing` holds what is left at a ceiling: mostly
+  dialogs and the inner panels of pages that are part dashboard.
+
+---
+
+## record-page-frame — pattern
+
+- **What:** 44 pages show one record, and each built its own top and columns: six kinds of title row,
+  names between 18 and 24 px, page margins of 0 to 32 px, and four pages
+  had a column grid of their own. Only the ticket showed its name on scroll.
+- **Root cause (wrong layer):** lists had a shared frame and records had none, though a record's first
+  row is a list's heading row with another title.
+- **Where:** `packages/ui/src/components/RecordPage.tsx`, `packages/ui/src/components/bento/BentoBoard.tsx`,
+  `packages/ui/src/components/Breadcrumbs.tsx`.
+- **Gate:** pattern. Frequency is saturated and the rules are settled
+  (`docs/ui/design_guidelines.md#record-pages`).
+- **Decisions:**
+  - `RecordPage.tsx` holds no code of its own. It gives the list pieces the names a record page looks
+    for, so the two heading rows cannot drift apart.
+  - `BentoBoard` has one set of widths. The ticket's `breakpoints` prop is gone: no page picks where
+    its columns start.
+  - The ticket's floating title and its observer were removed, not shared: the top bar already names the
+    record at every scroll position.
+  - `ui-record-spacing` finds the pages by the pieces they render, so there is no list of pages.
+- **Axis-2 (how to land):** **staged-migration**, the most used pages first.
+- **Status:** landed for all 44 pages, listed in
+  `docs/plans/2026-12-19-page-chrome-consolidation.md` ("Record pages").
+
+---
+
+## overlay-frame — friction
+
+- **What:** `Dialog` and `Drawer` each had their own padding, title and close button. A drawer had no
+  title bar, so 29 panels drew a heading by hand, and several pushed their first
+  row aside for the close button.
+- **Root cause (wrong layer):** the frame of an overlay was written twice, and the drawer's half stopped
+  at the panel's edge.
+- **Where:** `packages/ui/src/components/overlayFrame.ts`, read by `Dialog.tsx` and `Drawer.tsx`.
+- **Gate:** friction. The rules are settled (`docs/ui/design_guidelines.md#dialogs-and-drawers`).
+- **Decisions:**
+  - A panel that learns its title only after loading renders `DrawerHeader`, which moves into the bar. No
+    title is passed up through the drawer's open call.
+  - The same panel on a page shows the same component as a plain heading row, so no `isInDrawer` branch
+    is needed for the title.
+  - A form that is a page and a drawer panel (`AssetForm`) draws its record row only on the page. In
+    the drawer its back arrow would lead to the page already open behind it.
+  - The classes stand in a `.ts` file, which Tailwind reads only when `server/tailwind.config.ts` names
+    it. It was missing at first, and the close button stood in the wrong corner.
+  - `GenericDialog` was a third frame, under 12 dialogs. It is deleted, not adapted: `Dialog`
+    does all it did, dragging included.
+  - `DialogFooter` and `DrawerFooter` share one class string for the pinned row. Until then only the
+    `footer` prop pinned it, so about 80 dialogs with a `<form>` or steps drew a row by hand.
+- **Axis-2 (how to land):** the frame at once for every overlay, then the gaps inside, area by area.
+- **Status:** landed.
+
+---
+
+## public-page-frame — pattern
+
+- **What:** Sign-in, accept, pay, quote, share, survey and legal pages each centred their own column, with
+  their own page margin and width.
+- **Root cause (missing layer):** the MSP app and the client portal have a shell that gives the page edge.
+  A page outside both had none.
+- **Where:** `packages/ui/src/components/PublicPage.tsx`, used in 30 files.
+- **Gate:** pattern. The rules are settled (`docs/ui/design_guidelines.md`, "Public pages").
+- **Decisions:**
+  - A page picks a width by what it holds (`form`, `message`, `document`, `text`), not by a number.
+  - `align="top"` is for a page longer than the window. All others stand in the middle.
+  - `className` is for the ground behind the column only.
+- **Axis-2 (how to land):** all public pages at once; they are few and small.
+- **Status:** landed.
+
+---
+
+## settings-tabs-twice — pattern
+
+- **What:** The settings tabs are listed twice: `settingsNavigationSections` in
+  `server/src/config/menuConfig.ts` for the side menu, and `SETTINGS_TABS` in
+  `server/src/components/settings/settingsTabsRegistry.ts` for the page.
+- **Where:** those two files, each with an inline marker.
+- **Gate:** pattern with two sites. The lists have drifted before: a tab of the Enterprise
+  edition was on the page and not in the menu.
+- **Axis-2 (how to land):** one list with the edition, tier and product of each tab, read by both.
+- **Status:** open. The registry now also holds each tab's page title and subtitle.
+
+---
+
+## datatable-fit-no-flex-columns — friction
+
+- **What:** `computeColumnFit` decided which columns stay from accidents: a column called `id`, a
+  declared width, the position. Screens set a width only to keep a column on screen.
+- **Where:** `packages/ui/src/components/dataTableColumnFit.ts`.
+- **Status:** resolved 2026-12-29. Which columns stay is declared with `keep`
+  ([rule](../ui/design_guidelines.md#tables-which-columns-stay)). What a column holds is declared with
+  `kind` ([rule](../ui/design_guidelines.md#tables-column-widths)): the table measures the content
+  once (`useColumnContentWidths`), keeps it inside the limits of the kind (`dataTableColumnKinds.ts`),
+  gives spare room only to text and narrows text before it hides a column. The browser shares nothing
+  any more (`table-layout: fixed`), and the card ends with the table (`useTableCard`,
+  `styles/data-table.css`). The measured widths outlive a remount, so the tables of
+  [[datatable-paging-remount]] keep theirs.

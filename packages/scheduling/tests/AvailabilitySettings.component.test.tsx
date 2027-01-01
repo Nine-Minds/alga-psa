@@ -50,6 +50,7 @@ vi.mock('@alga-psa/ui/lib/errorHandling', () => ({
 }));
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useOptionalI18n: () => null,
   useTranslation: () => ({
     t: (_key: string, opts?: Record<string, unknown> & { defaultValue?: string }) => {
       const template = (opts?.defaultValue as string) ?? _key;
@@ -340,6 +341,43 @@ describe('AvailabilitySettings exception ranges', () => {
       expect(submit).toBeDisabled();
     }
   );
+});
+
+describe('availability exception calendar dates', () => {
+  it.each([
+    ['Australia/Sydney', '2026-12-25', -660],
+    ['America/Los_Angeles', '2026-12-25', 480],
+    ['UTC', '2026-12-25', 0],
+    ['Australia/Sydney', '2027-01-01', -660],
+  ])('saves and displays the day picked in %s as %s', async (timezone, date, offset) => {
+    // Vitest's fork pool runs this file in a child process. Restore TZ even
+    // after failure and check the offset to catch runners that ignore TZ changes.
+    const originalTimezone = process.env.TZ;
+    process.env.TZ = timezone;
+    try {
+      expect(new Date('2026-12-25T12:00:00Z').getTimezoneOffset()).toBe(offset);
+      bootstrap();
+      addAvailabilityExceptionRange.mockResolvedValue({ success: true, data: { added: 1, skipped: 0 } });
+      render(<AvailabilitySettings isOpen onClose={() => {}} />);
+      fireEvent.click(await screen.findByTestId('tab-exceptions'));
+      getAvailabilityExceptions.mockResolvedValue({
+        success: true,
+        data: [{ exception_id: 'exception-1', date, is_available: false }],
+      });
+
+      fireEvent.change(screen.getByTestId('exception-date-range-from'), { target: { value: date } });
+      fireEvent.change(screen.getByTestId('exception-date-range-to'), { target: { value: date } });
+      fireEvent.click(screen.getByTestId('add-exception'));
+
+      expect(addAvailabilityExceptionRange).toHaveBeenCalledWith(
+        expect.objectContaining({ start_date: date, end_date: date }),
+      );
+      expect(await screen.findByText(date)).toBeInTheDocument();
+    } finally {
+      if (originalTimezone === undefined) delete process.env.TZ;
+      else process.env.TZ = originalTimezone;
+    }
+  });
 });
 
 describe('AvailabilitySettings rendered regressions', () => {

@@ -7,6 +7,7 @@ import { Button } from "@alga-psa/ui/components/Button";
 import CustomSelect from "@alga-psa/ui/components/CustomSelect";
 import { Dialog, DialogContent } from "@alga-psa/ui/components/Dialog";
 import { SearchInput } from '@alga-psa/ui/components/SearchInput';
+import { Code } from '@alga-psa/ui/components/Code';
 import { Check, Copy, ExternalLink } from "lucide-react";
 import {
   CLIENT_TICKET_EMAIL_TEMPLATES,
@@ -102,9 +103,9 @@ function VariableRow({
           title={onInsert ? t('notifications.templateVariables.actions.insert') : undefined}
         >
           <div className="flex flex-wrap items-center gap-2">
-            <code className="break-all text-xs font-semibold text-primary-700 dark:text-primary-300">
+            <Code className="break-all text-xs font-semibold text-primary-700 dark:text-primary-300">
               {variable.path}
-            </code>
+            </Code>
             <Badge
               size="sm"
               variant={
@@ -123,7 +124,7 @@ function VariableRow({
             {variable.description}
           </p>
           <p className="mt-1 hidden break-words text-xs text-[rgb(var(--color-text-500))] group-hover:block group-focus-within:block">
-            {t('notifications.templateVariables.example')} <span className="font-mono">{variable.example}</span>
+            {t('notifications.templateVariables.example')} {variable.example}
           </p>
           {appliesTo && (
             <p className="mt-1 text-[11px] text-[rgb(var(--color-text-500))]">
@@ -303,14 +304,14 @@ export function VariableReferenceDialog({
         <p className="text-sm text-[rgb(var(--color-text-600))]">
           {t('notifications.templateVariables.description')}
         </p>
-        <div className="mt-4 grid gap-3 sm:grid-cols-[1fr_14rem]">
+        <div className="mt-block grid gap-block sm:grid-cols-[1fr_14rem]">
           <SearchInput
             id="global-template-variable-search"
             value={search}
             onChange={(event) => setSearch(event.target.value)}
             onClear={() => setSearch('')}
             placeholder={t('notifications.templateVariables.fields.globalSearch.placeholder')}
-            className="w-full h-9 text-sm"
+            className="w-full text-sm"
           />
           <CustomSelect
             id="global-template-variable-category"
@@ -325,7 +326,7 @@ export function VariableReferenceDialog({
             ]}
           />
         </div>
-        <div className="mt-4 max-h-[58vh] overflow-y-auto rounded-lg border border-[rgb(var(--color-border-200))] px-4">
+        <div className="mt-block max-h-[58vh] overflow-y-auto rounded-lg border border-[rgb(var(--color-border-200))] px-tile-x">
           {grouped.map(
             ({ category: rowCategory, variable, templates }, index) => (
               <div
@@ -333,7 +334,7 @@ export function VariableReferenceDialog({
               >
                 {(index === 0 ||
                   grouped[index - 1].category !== rowCategory) && (
-                  <div className="sticky top-0 z-10 -mx-4 border-y border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] px-4 py-2 text-xs font-semibold uppercase tracking-wide text-[rgb(var(--color-text-600))] first:border-t-0">
+                  <div className="sticky top-0 z-10 -mx-4 border-y border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] px-tile-x py-2 text-xs font-semibold uppercase tracking-wide text-[rgb(var(--color-text-600))] first:border-t-0">
                     {t(`notifications.templateVariables.enums.categories.${rowCategory}`)}
                   </div>
                 )}
@@ -347,7 +348,7 @@ export function VariableReferenceDialog({
             ),
           )}
           {grouped.length === 0 && (
-            <p className="py-10 text-center text-sm text-[rgb(var(--color-text-500))]">
+            <p className="py-empty text-center text-sm text-[rgb(var(--color-text-500))]">
               {t('notifications.templateVariables.empty')}
             </p>
           )}

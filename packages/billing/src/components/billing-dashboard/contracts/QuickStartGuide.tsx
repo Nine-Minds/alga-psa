@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { Card } from '@alga-psa/ui/components/Card';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import {
   Coins,
@@ -12,8 +13,7 @@ import {
   Activity,
   CheckCircle,
   PlayCircle,
-  X,
-  ChevronRight
+  X
 } from 'lucide-react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
@@ -31,9 +31,9 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
 
   if (!isExpanded) {
     return (
-      <Card className="p-4 bg-gradient-to-r from-blue-50 to-[rgb(var(--color-primary-50))] border-blue-200">
+      <Card className="p-card bg-gradient-to-r from-blue-50 to-[rgb(var(--color-primary-50))] border-blue-200">
         <div className="flex items-center justify-between">
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-toolbar">
             <PlayCircle className="h-5 w-5 text-blue-600" />
             <span className="font-semibold text-[rgb(var(--color-text-900))]">
               {t('quickStart.title', { defaultValue: 'Quick start guide' })}
@@ -57,9 +57,9 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
   }
 
   return (
-    <Card className="p-6 bg-gradient-to-r from-blue-50 to-[rgb(var(--color-primary-50))] border-blue-200">
-      <div className="flex items-start justify-between mb-4">
-        <div className="flex items-center gap-3">
+    <Card className="p-card bg-gradient-to-r from-blue-50 to-[rgb(var(--color-primary-50))] border-blue-200">
+      <div className="flex items-start justify-between mb-head">
+        <div className="flex items-center gap-toolbar">
           <PlayCircle className="h-6 w-6 text-blue-600" />
           <div>
             <h3 className="text-lg font-semibold text-[rgb(var(--color-text-900))]">
@@ -73,7 +73,7 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
             {t('quickStart.badge.new', { defaultValue: 'New' })}
           </Badge>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-toolbar">
             <Button
               id="quickstart-minimize"
               variant="ghost"
@@ -99,24 +99,24 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
         </div>
       </div>
 
-      <div className="space-y-4">
+      <div className="space-y-field">
         {/* Step 1 */}
-        <div className="flex gap-4">
+        <div className="flex gap-toolbar">
           <div className="flex-shrink-0">
             <div className="w-8 h-8 rounded-full bg-blue-100 flex items-center justify-center">
               <span className="text-blue-700 font-semibold">1</span>
             </div>
           </div>
           <div className="flex-1">
-            <h4 className="font-semibold text-[rgb(var(--color-text-900))] mb-1">
+            <h4 className="font-semibold text-[rgb(var(--color-text-900))] mb-title">
               {t('quickStart.steps.createContract.title', { defaultValue: 'Create a contract' })}
             </h4>
-            <p className="text-sm text-muted-foreground mb-2">
+            <p className="text-sm text-muted-foreground mb-head">
               {t('quickStart.steps.createContract.description', {
                 defaultValue: 'Click "New contract" to start the wizard. Choose a client and name your contract.',
               })}
             </p>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-toolbar">
               <FileText className="h-4 w-4 text-muted-foreground" />
               <span className="text-xs text-muted-foreground">
                 {t('quickStart.steps.createContract.requiredFields', {
@@ -128,44 +128,44 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
         </div>
 
         {/* Step 2 */}
-        <div className="flex gap-4">
+        <div className="flex gap-toolbar">
           <div className="flex-shrink-0">
             <div className="w-8 h-8 rounded-full bg-green-100 flex items-center justify-center">
               <span className="text-green-700 font-semibold">2</span>
             </div>
           </div>
           <div className="flex-1">
-            <h4 className="font-semibold text-[rgb(var(--color-text-900))] mb-1">
+            <h4 className="font-semibold text-[rgb(var(--color-text-900))] mb-title">
               {t('quickStart.steps.configureBilling.title', { defaultValue: 'Configure billing' })}
             </h4>
-            <p className="text-sm text-muted-foreground mb-2">
+            <p className="text-sm text-muted-foreground mb-head">
               {t('quickStart.steps.configureBilling.description', {
                 defaultValue: 'Choose your billing model(s). You can combine multiple types:',
               })}
             </p>
             <div className="space-y-2 ml-2">
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-toolbar">
                 <Coins className="h-4 w-4 text-green-600" />
                 <span className="text-sm text-[rgb(var(--color-text-700))]">
                   <strong>{t('quickStart.billingModels.fixedFee.label', { defaultValue: 'Fixed fee:' })}</strong>{' '}
                   {t('quickStart.billingModels.fixedFee.description', { defaultValue: 'Same price every month' })}
                 </span>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-toolbar">
                 <Clock className="h-4 w-4 text-purple-600" />
                 <span className="text-sm text-[rgb(var(--color-text-700))]">
                   <strong>{t('quickStart.billingModels.hourly.label', { defaultValue: 'Hourly:' })}</strong>{' '}
                   {t('quickStart.billingModels.hourly.description', { defaultValue: 'Bill by time tracked' })}
                 </span>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-toolbar">
                 <Droplet className="h-4 w-4 text-blue-600" />
                 <span className="text-sm text-[rgb(var(--color-text-700))]">
                   <strong>{t('quickStart.billingModels.bucketHours.label', { defaultValue: 'Bucket hours:' })}</strong>{' '}
                   {t('quickStart.billingModels.bucketHours.description', { defaultValue: 'Prepaid hours + overage' })}
                 </span>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-toolbar">
                 <Activity className="h-4 w-4 text-orange-600" />
                 <span className="text-sm text-[rgb(var(--color-text-700))]">
                   <strong>{t('quickStart.billingModels.usageBased.label', { defaultValue: 'Usage-based:' })}</strong>{' '}
@@ -177,22 +177,22 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
         </div>
 
         {/* Step 3 */}
-        <div className="flex gap-4">
+        <div className="flex gap-toolbar">
           <div className="flex-shrink-0">
             <div className="w-8 h-8 rounded-full bg-purple-100 flex items-center justify-center">
               <span className="text-purple-700 font-semibold">3</span>
             </div>
           </div>
           <div className="flex-1">
-            <h4 className="font-semibold text-[rgb(var(--color-text-900))] mb-1">
+            <h4 className="font-semibold text-[rgb(var(--color-text-900))] mb-title">
               {t('quickStart.steps.reviewCreate.title', { defaultValue: 'Review & create' })}
             </h4>
-            <p className="text-sm text-muted-foreground mb-2">
+            <p className="text-sm text-muted-foreground mb-head">
               {t('quickStart.steps.reviewCreate.description', {
                 defaultValue: 'Double-check everything before creating. You can always edit later.',
               })}
             </p>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-toolbar">
               <CheckCircle className="h-4 w-4 text-muted-foreground" />
               <span className="text-xs text-muted-foreground">
                 {t('quickStart.steps.reviewCreate.tip', {
@@ -204,12 +204,12 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
         </div>
 
         {/* Best Practices */}
-        <div className="mt-6 pt-4 border-t border-blue-200">
-          <h4 className="font-semibold text-[rgb(var(--color-text-900))] mb-2 flex items-center gap-2">
+        <div className="mt-block pt-block border-t border-blue-200">
+          <h4 className="font-semibold text-[rgb(var(--color-text-900))] mb-head flex items-center gap-toolbar">
             <CheckCircle className="h-4 w-4 text-blue-600" />
             {t('quickStart.bestPractices.title', { defaultValue: 'Best practices' })}
           </h4>
-          <ul className="space-y-1 ml-6 text-sm text-muted-foreground">
+          <ul className="space-y-fact ml-6 text-sm text-muted-foreground">
             <li className="list-disc">
               {t('quickStart.bestPractices.items.clearNames', {
                 defaultValue: 'Use clear, descriptive contract names (e.g., "Acme Corp - MSP services Q4 2024")',
@@ -235,16 +235,13 @@ export const QuickStartGuide: React.FC<QuickStartGuideProps> = ({
 
         {/* Action Button */}
         {onCreateContract && (
-          <div className="mt-6 pt-4 border-t border-blue-200">
-            <Button
+          <div className="mt-field pt-block border-t border-blue-200">
+            <CreateButton
               id="quickstart-create-contract"
               onClick={onCreateContract}
               className="w-full bg-blue-600 hover:bg-blue-700"
-            >
-              <FileText className="h-4 w-4 mr-2" />
-              {t('quickStart.actions.createFirstContract', { defaultValue: 'Create your first contract' })}
-              <ChevronRight className="h-4 w-4 ml-2" />
-            </Button>
+              label={t('contractsList.actions.createContract', { defaultValue: 'New contract' })}
+            />
           </div>
         )}
       </div>

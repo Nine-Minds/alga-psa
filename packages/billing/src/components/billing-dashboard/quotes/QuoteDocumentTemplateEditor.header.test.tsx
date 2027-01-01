@@ -75,6 +75,7 @@ const i18nStubs = vi.hoisted(() => ({
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
   useFormatters: () => i18nStubs.formatters,
   useTranslation: () => i18nStubs.translation,
+  useOptionalI18n: () => null,
 }));
 
 import QuoteDocumentTemplateEditor from './QuoteDocumentTemplateEditor';
@@ -117,13 +118,15 @@ describe('quote layout editor header row', () => {
     expect(container.textContent).not.toContain('Created:');
   });
 
-  it('puts the header row and the Visual / Code tabs in one card', async () => {
-    const { container } = await renderEditor();
+  it('puts the heading row above the one card that holds the name and the Visual / Code tabs', async () => {
+    await renderEditor();
 
-    // The focus surface wraps the card; the card is still the only one.
-    const card = byId('quote-template-editor-surface').firstElementChild as HTMLElement;
-    expect(card.className).toContain('card-elevated');
-    expect(card.contains(byId('quote-template-editor-back'))).toBe(true);
+    const surface = byId('quote-template-editor-surface');
+    const heading = surface.firstElementChild as HTMLElement;
+    expect(heading.hasAttribute('data-page-header')).toBe(true);
+    expect(heading.contains(byId('quote-template-editor-back'))).toBe(true);
+    expect(surface.querySelectorAll('.card-elevated')).toHaveLength(1);
+    const card = surface.querySelector('.card-elevated') as HTMLElement;
     expect(card.contains(byId('quote-template-name-input'))).toBe(true);
     expect(card.querySelector('[data-automation-id="quote-template-editor-visual-tab"]')).not.toBeNull();
     expect(card.querySelector('[data-automation-id="quote-template-editor-code-tab"]')).not.toBeNull();
@@ -178,7 +181,8 @@ describe('quote layout editor header row', () => {
     await userEvent.type(name, 'Renamed quote layout');
 
     expect(container.textContent).toContain('Edit layout: Renamed quote layout');
-    expect(container.querySelector('h2')!.className).toContain('truncate');
+    // A long name wraps in the shared heading rather than being cut off.
+    expect(container.querySelector('h1')!.className).toContain('break-words');
   });
 
   it('titles a new layout New Quote Layout', async () => {
@@ -188,13 +192,13 @@ describe('quote layout editor header row', () => {
     expect(container.textContent).toContain('New quote layout');
   });
 
-  it('keeps the name input in the header, filled and enabled once loaded', async () => {
+  it('keeps the name input in the card header, filled and enabled once loaded', async () => {
     await renderEditor();
 
     const name = byId<HTMLInputElement>('quote-template-name-input');
     expect(name.value).toBe('Standard quote');
     expect(name.disabled).toBe(false);
-    expect(byId('quote-template-editor-back').parentElement!.contains(name)).toBe(true);
+    expect(name.closest('.p-card-header')).not.toBeNull();
   });
 
   it('clamps the version to whole numbers of at least 1', async () => {
@@ -203,10 +207,11 @@ describe('quote layout editor header row', () => {
     const version = byId<HTMLInputElement>('quote-template-version-input');
     expect(version.value).toBe('3');
 
-    // A number input hands the component whatever was typed; the clamp is what keeps it legal.
-    for (const typed of ['0', '-4', 'abc']) {
+    // The shared number field applies its bounds when it is left, and takes no minus sign here.
+    for (const [typed, kept] of [['0', '1'], ['abc', '1'], ['2.7', '2'], ['-4', '4']]) {
       fireEvent.change(version, { target: { value: typed } });
-      expect(byId<HTMLInputElement>('quote-template-version-input').value).toBe('1');
+      fireEvent.blur(version);
+      expect(version.value).toBe(kept);
     }
   });
 
@@ -281,7 +286,7 @@ describe('quote layout editor header row', () => {
     await waitFor(() => expect(byId('quote-template-editor-error-alert')).not.toBeNull());
     const alert = byId('quote-template-editor-error-alert');
     expect(alert.textContent).toContain('Template is gone');
-    expect(alert.closest('.p-card-header')!.contains(byId('quote-template-editor-back'))).toBe(true);
+    expect(alert.closest('.p-card-header')!.contains(byId('quote-template-name-input'))).toBe(true);
   });
 
   it('pre-fills the name from a standard layout code', async () => {

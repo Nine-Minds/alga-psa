@@ -52,7 +52,8 @@ import {
 } from '@alga-psa/shared/billingClients';
 
 import {
-  loadClientCadenceContractBilledBoundaries,
+  billedHistoryBefore,
+  loadClientCadenceLineRules,
   resolveClientCadenceObligationStart,
 } from '@alga-psa/shared/billingClients/clientCadenceScheduleRegeneration';
 import { assignmentEndExclusive } from '@alga-psa/shared/billingClients/assignmentEndBoundary';
@@ -736,16 +737,21 @@ async function repairScheduleMaterialization(input: {
     throw new Error('The live client-cadence obligation no longer matches the requested schedule timing.');
   }
 
-  const billingSchedule = await getClientBillingCycleAnchor(trx, tenant, context.client_id);
+  const lineRules = await loadClientCadenceLineRules(trx, {
+    tenant,
+    clientId: context.client_id,
+    clientSchedule: await getClientBillingCycleAnchor(trx, tenant, context.client_id),
+  });
+  const billingSchedule = lineRules.scheduleFor(context.contract_line_id);
   // The line's CONTRACT boundary: a line added to an already-billed contract
   // starts after that contract's ledger, while another contract's invoices do
   // not suppress a new contract's first period (same rule as regeneration and
   // gap discovery).
   const billedBoundaryEnd = context.contract_id
-    ? (await loadClientCadenceContractBilledBoundaries(trx, {
-        tenant,
-        clientId: context.client_id,
-      })).get(context.contract_id) ?? null
+    ? lineRules.billedBoundaryFor({
+        contractLineId: context.contract_line_id,
+        contractId: context.contract_id,
+      })
     : null;
   const obligationStart =
     normalizeUtcMidnightDateValue(context.assignment_start_date)
@@ -791,6 +797,7 @@ async function repairScheduleMaterialization(input: {
     sourceRuleVersion,
     sourceRunKey,
     anchorSettings: billingSchedule.anchor,
+    historicalCycles: billedHistoryBefore(regenerationStart, billedBoundaryEnd),
     recordIdFactory: recurringServicePeriodRecordIdFactory,
   });
   const candidateRecords = clipRecurringCandidatesToObligationBounds(

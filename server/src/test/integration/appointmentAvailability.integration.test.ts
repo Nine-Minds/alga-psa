@@ -3,16 +3,23 @@ import type { Knex } from 'knex';
 import { addDays, format } from 'date-fns';
 import { v4 as uuidv4 } from 'uuid';
 import { tenantDb } from '@alga-psa/db';
+import { normalizeDateOnly } from '@alga-psa/types';
+import { formatInTimeZone } from 'date-fns-tz';
 
 import { createTestDbConnection } from '../../../test-utils/dbConfig';
 import type { IUser } from '@alga-psa/types';
 
 let canManageExceptions = true;
-vi.mock('@alga-psa/auth', () => ({
-  withAuth: (action: (user: IUser, context: { tenant: string }, ...args: any[]) => unknown) =>
-    (...args: any[]) => action({ tenant: tenantId } as IUser, { tenant: tenantId }, ...args),
-  hasPermission: vi.fn(async () => canManageExceptions),
-}));
+vi.mock('@alga-psa/auth', () => {
+  const withAuth = (action: (user: IUser, context: { tenant: string }, ...args: any[]) => unknown) =>
+    (...args: any[]) => action({ tenant: tenantId } as IUser, { tenant: tenantId }, ...args);
+  return {
+    withAuth,
+    // The scheduling actions index also loads actions that use optional auth.
+    withOptionalAuth: withAuth,
+    hasPermission: vi.fn(async () => canManageExceptions),
+  };
+});
 
 let db: Knex;
 let tenantId: string;
@@ -59,7 +66,7 @@ vi.mock('server/src/lib/db', async () => {
   return {
     ...actual,
     createTenantKnex: vi.fn(async () => ({ knex: db, tenant: tenantId })),
-    getCurrentTenantId: vi.fn(async () => tenantId ?? null),
+    getCurrentTenantId: vi.fn(() => tenantId ?? null),
     runWithTenant: vi.fn(async (_tenant: string, fn: () => Promise<any>) => fn())
   };
 });
@@ -666,6 +673,110 @@ describe('Appointment Availability Integration Tests', () => {
   });
 
   describe('5. Availability Exceptions', () => {
+    it('blocks only the date saved by the MSP in a Sydney calendar', async () => {
+      const { addAvailabilityException, getAvailabilityExceptions } =
+        await import('@alga-psa/scheduling/actions');
+      const zone = 'Australia/Sydney';
+      const settings = () => tenantTableFor(db, tenantId, 'tenant_settings');
+      const previousSettings = await settings().first('settings');
+
+      vi.stubEnv('TZ', zone);
+      try {
+        await settings().insert({ tenant: tenantId, settings: { timezone: zone } })
+          .onConflict('tenant').merge(['settings']);
+        const { serviceId, userId } = await setupTestData(db, tenantId, { dayOfWeek: 4 });
+        const fridayHoursId = uuidv4();
+        await tenantTableFor(db, tenantId, 'availability_settings').insert({
+          availability_setting_id: fridayHoursId,
+          tenant: tenantId,
+          setting_type: 'user_hours',
+          user_id: userId,
+          day_of_week: 5,
+          start_time: '09:00',
+          end_time: '17:00',
+          is_available: true,
+        });
+        createdIds.availabilitySettingIds.push(fridayHoursId);
+
+        const thursday = getNextWeekday(4);
+        const selected = new Date(thursday.getFullYear(), thursday.getMonth(), thursday.getDate() + 1);
+        const precedingDate = formatInTimeZone(thursday, zone, 'yyyy-MM-dd');
+        const laterDate = formatInTimeZone(selected, zone, 'yyyy-MM-dd');
+        const lookup = (date: string) => getAvailableTimeSlots(tenantId, date, serviceId, 60, userId);
+        const precedingSlots = await lookup(precedingDate);
+        const laterSlots = await lookup(laterDate);
+        expect(precedingSlots.length).toBeGreaterThan(0);
+        expect(laterSlots.length).toBeGreaterThan(0);
+        // Sydney 09:00 is still the preceding UTC date.
+        expect(laterSlots[0].start_time.slice(0, 10)).toBe(precedingDate);
+        expect(await isSlotAvailable(tenantId, laterSlots[0].start_time, 60, userId)).toBe(true);
+
+        const saved = await addAvailabilityException({
+          date: normalizeDateOnly(selected),
+          is_available: false,
+          reason: 'Sydney Friday closure',
+        });
+        if (saved.data) createdIds.exceptionIds.push(saved.data.exception_id);
+        expect(saved).toMatchObject({ success: true, data: { date: laterDate } });
+
+        const stored = await tenantTableFor(db, tenantId, 'availability_exceptions')
+          .where({ exception_id: saved.data!.exception_id })
+          .first(db.raw('date::text as date'));
+        expect(stored?.date).toBe(laterDate);
+
+        const reloaded = await getAvailabilityExceptions(undefined, { from: precedingDate, to: laterDate });
+        expect(reloaded).toMatchObject({
+          success: true,
+          data: [{ exception_id: saved.data!.exception_id, date: laterDate, is_available: false }],
+        });
+        expect(await getAvailableDates(tenantId, serviceId, precedingDate, laterDate, userId)).toEqual([
+          { date: precedingDate, has_availability: true, slot_count: precedingSlots.length },
+          { date: laterDate, has_availability: false, slot_count: 0 },
+        ]);
+        expect(await lookup(laterDate)).toEqual([]);
+        expect(await lookup(precedingDate)).toEqual(precedingSlots);
+        expect(await isSlotAvailable(tenantId, laterSlots[0].start_time, 60, userId)).toBe(false);
+        expect(await isSlotAvailable(tenantId, precedingSlots[0].start_time, 60, userId)).toBe(true);
+      } finally {
+        vi.unstubAllEnvs();
+        if (previousSettings) {
+          await settings().update({ settings: previousSettings.settings });
+        } else {
+          await settings().delete();
+        }
+      }
+    });
+
+    it('returns a stored appointment request date as a calendar string from Sydney', async () => {
+      const { getAppointmentRequests, getAppointmentRequestById } =
+        await import('@alga-psa/scheduling/actions');
+      const { serviceId } = await setupTestData(db, tenantId);
+      const appointment_request_id = uuidv4();
+      const requestTable = () => tenantTableFor(db, tenantId, 'appointment_requests');
+      const requested_date = '2027-01-01';
+
+      vi.stubEnv('TZ', 'Australia/Sydney');
+      try {
+        await requestTable().insert({
+          tenant: tenantId,
+          appointment_request_id,
+          service_id: serviceId,
+          requested_date,
+          requested_time: '09:00',
+          requested_duration: 60,
+          requester_timezone: 'Australia/Sydney',
+        });
+
+        const request = await getAppointmentRequestById(appointment_request_id);
+        expect(request).toMatchObject({ success: true, data: { requested_date } });
+        const list = await getAppointmentRequests({ service_id: serviceId });
+        expect(list).toMatchObject({ success: true, data: [{ appointment_request_id, requested_date }] });
+      } finally {
+        vi.unstubAllEnvs();
+        await requestTable().where({ appointment_request_id }).delete();
+      }
+    });
+
     it('should handle company-wide holidays (all users unavailable)', async () => {
       const { serviceId, userId } = await setupTestData(db, tenantId);
 

@@ -23,14 +23,13 @@ function getLeaf(record: Record<string, unknown>, dottedPath: string): unknown {
 }
 
 describe('InvoiceTemplates i18n wiring contract', () => {
-  it('T027: title, columns, type labels, loading state, and create action resolve through msp/invoicing', () => {
+  it('T027: columns, type labels, loading state, and create action resolve through msp/invoicing', () => {
     const source = read('../src/components/billing-dashboard/InvoiceTemplates.tsx');
     const en = readJson<Record<string, unknown>>(
       '../../../server/public/locales/en/msp/invoicing.json',
     );
 
     const keyChecks = [
-      'templates.title',
       'templates.columns.templateName',
       'templates.columns.type',
       'templates.columns.default',

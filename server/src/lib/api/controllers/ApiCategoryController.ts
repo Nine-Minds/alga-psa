@@ -31,9 +31,7 @@ import {
   CreateTicketCategoryData,
   CategoryType
 } from '../schemas/categorySchemas';
-import { 
-  runWithTenant 
-} from '../../db';
+import { runWithApiContext } from '../middleware/apiWriteOrigin';
 import { 
   getConnection 
 } from '../../db/db';
@@ -114,7 +112,7 @@ export class ApiCategoryController extends ApiBaseController {
         const apiRequest = await this.authenticate(req);
         
         // Run within tenant context
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           // Check permissions
           await this.ensurePermission(apiRequest, 'billing_settings', 'read');
 
@@ -165,7 +163,7 @@ export class ApiCategoryController extends ApiBaseController {
         const apiRequest = await this.authenticate(req);
         
         // Run within tenant context
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           // Check permissions
           await this.ensurePermission(apiRequest, 'billing_settings', 'read');
 
@@ -194,7 +192,7 @@ export class ApiCategoryController extends ApiBaseController {
         const apiRequest = await this.authenticate(req);
         
         // Run within tenant context
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           // Check permissions
           await this.ensurePermission(apiRequest, 'billing_settings', 'create');
 
@@ -230,7 +228,7 @@ export class ApiCategoryController extends ApiBaseController {
         const apiRequest = await this.authenticate(req);
         
         // Run within tenant context
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           // Check permissions
           await this.ensurePermission(apiRequest, 'billing_settings', 'update');
 
@@ -268,7 +266,7 @@ export class ApiCategoryController extends ApiBaseController {
         const apiRequest = await this.authenticate(req);
         
         // Run within tenant context
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           // Check permissions
           await this.ensurePermission(apiRequest, 'billing_settings', 'delete');
 
@@ -297,7 +295,7 @@ export class ApiCategoryController extends ApiBaseController {
         const apiRequest = await this.authenticate(req);
         
         // Run within tenant context
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           // Check permissions
           await this.ensurePermission(apiRequest, 'ticket_settings', 'read');
 
@@ -348,7 +346,7 @@ export class ApiCategoryController extends ApiBaseController {
         const apiRequest = await this.authenticate(req);
         
         // Run within tenant context
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           // Check permissions
           await this.ensurePermission(apiRequest, 'ticket_settings', 'read');
 
@@ -377,7 +375,7 @@ export class ApiCategoryController extends ApiBaseController {
         const apiRequest = await this.authenticate(req);
         
         // Run within tenant context
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           // Check permissions
           await this.ensurePermission(apiRequest, 'ticket_settings', 'create');
 
@@ -413,7 +411,7 @@ export class ApiCategoryController extends ApiBaseController {
         const apiRequest = await this.authenticate(req);
         
         // Run within tenant context
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           // Check permissions
           await this.ensurePermission(apiRequest, 'ticket_settings', 'update');
 
@@ -451,7 +449,7 @@ export class ApiCategoryController extends ApiBaseController {
         const apiRequest = await this.authenticate(req);
         
         // Run within tenant context
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           // Check permissions
           await this.ensurePermission(apiRequest, 'ticket_settings', 'delete');
 
@@ -476,7 +474,7 @@ export class ApiCategoryController extends ApiBaseController {
         const apiRequest = await this.authenticate(req);
         
         // Run within tenant context
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           // Check permissions
           await this.ensurePermission(apiRequest, 'ticket_settings', 'read');
 
@@ -503,7 +501,7 @@ export class ApiCategoryController extends ApiBaseController {
         const apiRequest = await this.authenticate(req);
         
         // Run within tenant context
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           // Check permissions
           await this.ensurePermission(apiRequest, 'ticket_settings', 'update');
 
@@ -547,7 +545,7 @@ export class ApiCategoryController extends ApiBaseController {
         const apiRequest = await this.authenticate(req);
         
         // Run within tenant context
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           // Parse query parameters
           const url = new URL(req.url);
           const query: Record<string, any> = {};
@@ -599,7 +597,7 @@ export class ApiCategoryController extends ApiBaseController {
         const apiRequest = await this.authenticate(req);
         
         // Run within tenant context
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           // Parse query parameters
           const url = new URL(req.url);
           const query: Record<string, any> = {};
@@ -651,7 +649,7 @@ export class ApiCategoryController extends ApiBaseController {
         const apiRequest = await this.authenticate(req);
         
         // Run within tenant context
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        return await runWithApiContext(apiRequest.context!, async () => {
           // Parse and validate request body
           const body = await req.json();
           let validatedData;

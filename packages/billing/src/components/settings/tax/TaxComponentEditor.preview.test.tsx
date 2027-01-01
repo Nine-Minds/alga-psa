@@ -3,10 +3,10 @@ import React from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
 vi.mock('@alga-psa/ui/components/DataTable', () => ({ DataTable: () => null }));
-vi.mock('@alga-psa/ui/components/GenericDialog', () => ({ default: () => null }));
+vi.mock('@alga-psa/ui/components/Dialog', () => ({ Dialog: () => null }));
 vi.mock('@alga-psa/ui/components/Tooltip', () => ({ Tooltip: ({ children }: any) => children }));
 vi.mock('@alga-psa/ui/lib', () => ({ useCurrencyFormat: () => ({ money: (cents: number) => `$${(cents / 100).toFixed(2)}` }) }));
-vi.mock('@alga-psa/ui/lib/i18n/client', () => ({ useTranslation: () => ({ t: (_key: string, values: any) => values.defaultValue.replace(/{{(\w+)}}/g, (_: string, key: string) => values[key]) }) }));
+vi.mock('@alga-psa/ui/lib/i18n/client', () => ({ useTranslation: () => ({ t: (key: string, values?: any) => (values?.defaultValue ?? key).replace(/{{(\w+)}}/g, (_: string, name: string) => values[name]) }) }));
 vi.mock('../../../actions/taxSettingsActions', () => ({
   getTaxComponentsByTaxRate: vi.fn(async () => [
     { tax_component_id: 'c3', name: 'Independent', rate: 3, sequence: 3, is_compound: false },

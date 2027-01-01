@@ -57,6 +57,7 @@ export async function POST(request: NextRequest) {
       }
 
       // Read file content
+      // LEVERAGE: Adopt decodeSpreadsheetBytes from @alga-psa/core/csvFile for automatic encoding detection.
       const arrayBuffer = await file.arrayBuffer();
       csvContent = new TextDecoder('utf-8').decode(arrayBuffer);
     } else if (contentType.includes('application/json')) {

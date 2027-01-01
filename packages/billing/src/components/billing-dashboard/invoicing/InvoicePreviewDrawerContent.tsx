@@ -70,7 +70,7 @@ export default function InvoicePreviewDrawerContent({ invoiceId }: InvoicePrevie
   }
   if (error || !selectedTemplateId) {
     return (
-      <div className="p-4">
+      <div>
         <Alert variant="destructive">
           <AlertDescription>
             {error ?? t('invoicePreview.errors.loadFailed', {
