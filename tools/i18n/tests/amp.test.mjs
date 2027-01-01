@@ -8,7 +8,7 @@ import { collectLeaves, allowlistMatchers, forbiddenMatchers, findForbiddenTerms
 import { pseudoString } from '../lib/pseudo-locale.mjs';
 
 const root = fileURLToPath(new URL('../../../', import.meta.url));
-const locales = ['de', 'es', 'fr', 'it', 'nl', 'pl', 'pt', 'sv'];
+const locales = ['de', 'es', 'fr', 'it', 'nl', 'pl', 'pt', 'sv', 'af'];
 const read = path => JSON.parse(readFileSync(join(root, path), 'utf8'));
 const amp = (locale, namespace) => {
   if (namespace === 'controls') {

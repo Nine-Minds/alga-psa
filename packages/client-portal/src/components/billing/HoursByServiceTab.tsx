@@ -126,7 +126,6 @@ const HoursByServiceTab: React.FC<HoursByServiceTabProps> = React.memo(({
             <DatePicker
               id="hours-start-date"
               label={t('billing.filters.startDate', { defaultValue: 'Start date' })}
-              placeholder={t('billing.filters.startDate', { defaultValue: 'Start date' })}
               clearable
               className="w-full"
               value={dateFromString(dateRange.startDate)}
@@ -145,7 +144,6 @@ const HoursByServiceTab: React.FC<HoursByServiceTabProps> = React.memo(({
             <DatePicker
               id="hours-end-date"
               label={t('billing.filters.endDate', { defaultValue: 'End date' })}
-              placeholder={t('billing.filters.endDate', { defaultValue: 'End date' })}
               clearable
               className="w-full"
               value={dateFromString(dateRange.endDate)}

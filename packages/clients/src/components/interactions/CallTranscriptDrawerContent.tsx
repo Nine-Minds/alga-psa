@@ -43,9 +43,9 @@ export function CallTranscriptDrawerContent({ documentId }: { documentId: string
         </p>
       )}
       {state.status === 'ready' && (
-        <pre id="call-transcript-text" className="whitespace-pre-wrap break-words font-sans text-sm leading-relaxed">
+        <div id="call-transcript-text" className="whitespace-pre-wrap break-words text-sm leading-relaxed">
           {state.text}
-        </pre>
+        </div>
       )}
     </div>
   );

@@ -614,7 +614,7 @@ export default function AccountingExportsTab(): React.JSX.Element {
               <TableBody>
                 {batches.map((batch) => (
                   <TableRow key={batch.batch_id}>
-                    <TableCell className="font-mono text-xs">{batch.batch_id}</TableCell>
+                    <TableCell className="font-identifier text-xs">{batch.batch_id}</TableCell>
                     <TableCell>{adapterLabel(batch.adapter_type)}</TableCell>
                     <TableCell>{getStatusLabel(batch.status)}</TableCell>
                     <TableCell>{formatIso(batch.created_at)}</TableCell>
@@ -777,7 +777,6 @@ export default function AccountingExportsTab(): React.JSX.Element {
                 <DatePicker
                   id="accounting-export-start-date"
                   label={t('accountingExports.createDialog.fields.startDate', { defaultValue: 'Start date' })}
-                  placeholder={t('accountingExports.createDialog.fields.startDate', { defaultValue: 'Start date' })}
                   clearable
                   className="w-full"
                   value={dateFromString(startDate)}
@@ -791,7 +790,6 @@ export default function AccountingExportsTab(): React.JSX.Element {
                 <DatePicker
                   id="accounting-export-end-date"
                   label={t('accountingExports.createDialog.fields.endDate', { defaultValue: 'End date' })}
-                  placeholder={t('accountingExports.createDialog.fields.endDate', { defaultValue: 'End date' })}
                   clearable
                   className="w-full"
                   value={dateFromString(endDate)}
@@ -873,7 +871,7 @@ export default function AccountingExportsTab(): React.JSX.Element {
                   <div className="text-xs text-muted-foreground">
                     {t('accountingExports.detailDialog.fields.batchId', { defaultValue: 'Batch ID' })}
                   </div>
-                  <div className="font-mono text-xs">{selectedBatch.batch_id}</div>
+                  <div className="font-identifier text-xs">{selectedBatch.batch_id}</div>
                 </div>
                 <div>
                   <div className="text-xs text-muted-foreground">
@@ -955,7 +953,7 @@ export default function AccountingExportsTab(): React.JSX.Element {
                     {(selectedDetail?.errors ?? []).map((error) => (
                       <div key={error.error_id} className="text-sm">
                         <div className="flex items-center gap-toolbar">
-                          <span className="font-mono text-xs text-muted-foreground">{error.code}</span>
+                          <span className="font-identifier text-xs text-muted-foreground">{error.code}</span>
                           <span className="text-xs text-muted-foreground">{formatIso(error.created_at)}</span>
                         </div>
                         <div className="whitespace-pre-wrap">{error.message}</div>

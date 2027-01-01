@@ -7,6 +7,7 @@ import DockerExtensionIframe from './DockerExtensionIframe';
 import { getInstallInfo } from '@ee/lib/actions/extensionDomainActions';
 import { buildExtUiSrc } from './lib/extensions/assets/url.shared';
 import { getServerTranslation } from '@alga-psa/ui/lib/i18n/serverOnly';
+import { CodeBlock } from '@alga-psa/ui/components/Code';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -93,7 +94,7 @@ export default async function Page({ params }: { params: PageParams | Promise<Pa
     console.log('[extensions] iframeSrc', { iframeSrc, uiHostMode, runnerBackend });
 
     const debugBanner = (
-      <pre className="text-xs text-gray-500 p-2 bg-gray-50 border border-gray-200 rounded">
+      <CodeBlock>
         docker-mode
         {' '}
         {JSON.stringify(
@@ -106,7 +107,7 @@ export default async function Page({ params }: { params: PageParams | Promise<Pa
           null,
           2,
         )}
-      </pre>
+      </CodeBlock>
     );
 
     return (

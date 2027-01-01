@@ -36,9 +36,14 @@ import {
 const DEFAULT_PAGE_SIZE = 25;
 
 // Conversation reasons stay out of the filter until the feature rolls out.
-const FILTER_REASONS = QUARANTINE_REASONS.filter(
-  (value) => value !== 'reply_to_named_conversation' && value !== 'conversation_reply_unserved',
-);
+const CONVERSATION_REASONS: ReadonlySet<string> = new Set([
+  'reply_to_named_conversation',
+  'conversation_reply_unserved',
+  'conversation_reply_evidence_invalid',
+  'conversation_reply_sender_unauthenticated',
+  'conversation_reply_identity_conflict',
+]);
+const FILTER_REASONS = QUARANTINE_REASONS.filter((value) => !CONVERSATION_REASONS.has(value));
 
 export function InboundQuarantineQueue() {
   const { t } = useTranslation('msp/email-providers');

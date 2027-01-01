@@ -1910,9 +1910,6 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
                         purchase_date: toCalendarDateString(date) ?? ''
                       }));
                     }}
-                    placeholder={t('assetForm.placeholders.selectPurchaseDate', {
-                      defaultValue: 'Select purchase date'
-                    })}
                   />
                 </div>
                 <div>
@@ -1930,9 +1927,6 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
                         warranty_end_date: toCalendarDateString(date) ?? ''
                       }));
                     }}
-                    placeholder={t('assetForm.placeholders.selectWarrantyEndDate', {
-                      defaultValue: 'Select warranty end date'
-                    })}
                   />
                 </div>
               </div>
@@ -2128,7 +2122,7 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
               <ul id="form-field-errors" className="mt-fact list-disc pl-5">
                 {Object.entries(fieldErrors).map(([path, message]) => (
                   <li key={path}>
-                    <span className="font-mono">{path}</span>: {message}
+                    <span className="font-code">{path}</span>: {message}
                   </li>
                 ))}
               </ul>

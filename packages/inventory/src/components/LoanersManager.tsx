@@ -395,10 +395,10 @@ export function LoanersManager({
       render: (_: any, rec: LoanerOutRow) => (
         <div className="leading-tight">
           <div>
-            <span className="font-mono">{rec.serial_number}</span>
+            <span className="font-identifier">{rec.serial_number}</span>
             {rec.sku ? <span className="text-gray-500"> · {rec.sku}</span> : null}
           </div>
-          {rec.mac_address ? <div className="font-mono text-xs text-gray-500">{rec.mac_address}</div> : null}
+          {rec.mac_address ? <div className="font-identifier text-xs text-gray-500">{rec.mac_address}</div> : null}
         </div>
       ),
     },
@@ -651,7 +651,6 @@ export function LoanersManager({
             <DatePicker
               id="loaner-loan-due-at"
               label={t('loaners.fields.dueDate', 'Due date')}
-              placeholder={t('loaners.fields.dueDate', 'Due date')}
               clearable
               className="w-full"
               value={dateFromString(loanDueAt)}
@@ -710,7 +709,6 @@ export function LoanersManager({
             <DatePicker
               id="loaner-extend-due-at"
               label={t('loaners.fields.dueDate', 'Due date')}
-              placeholder={t('loaners.fields.dueDate', 'Due date')}
               clearable
               className="w-full"
               value={dateFromString(extendDueAt)}

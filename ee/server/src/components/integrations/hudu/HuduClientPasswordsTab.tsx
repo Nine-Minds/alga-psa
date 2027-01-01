@@ -15,6 +15,7 @@ import { Badge } from '@alga-psa/ui/components/Badge';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { BookOpen, Copy, ExternalLink, Eye, EyeOff, KeyRound, RefreshCw } from 'lucide-react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { Code } from '@alga-psa/ui/components/Code';
 import {
   getHuduClientContext,
   getHuduCompanyPasswords,
@@ -286,12 +287,12 @@ export function HuduClientPasswordsTab({ clientId }: HuduClientPasswordsTabProps
                         )}
                         {value !== undefined && (
                           <div className="flex items-center gap-toolbar">
-                            <code
+                            <Code boxed
                               id={`hudu-passwords-tab-value-${item.id}`}
-                              className="rounded bg-gray-100 px-2 py-1 font-mono text-sm text-gray-900"
+                              className="text-sm"
                             >
                               {value}
-                            </code>
+                            </Code>
                             <Button
                               id={`hudu-passwords-tab-copy-${item.id}`}
                               variant="ghost"

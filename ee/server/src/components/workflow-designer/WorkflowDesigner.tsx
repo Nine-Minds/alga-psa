@@ -79,6 +79,8 @@ import { DesignerFocusSurface, DesignerFocusToggle } from '@alga-psa/ui/componen
 import { RecordHeading } from '@alga-psa/ui/components/RecordPage';
 import { PageHeaderActionsOutlet, PageHeaderActionsScope } from '@alga-psa/ui/components/PageHeaderActions';
 import { ListPageHeading } from '@alga-psa/ui/components/ListToolbar';
+import { Code, CodeBlock } from '@alga-psa/ui/components/Code';
+import { TimePicker } from '@alga-psa/ui/components/TimePicker';
 import {
   useWorkflowCanvasViewOptions,
   useWorkflowOnErrorOptions,
@@ -4350,7 +4352,7 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                       {payloadSchemaModeDraft === 'pinned' ? t('designer.schemaSettings.modePinned', { defaultValue: 'Pinned' }) : t('designer.schemaSettings.modeInferred', { defaultValue: 'Inferred' })}
                     </div>
                     {effectivePayloadSchemaRef && (
-                      <div className="font-mono break-all">{effectivePayloadSchemaRef}</div>
+                      <div className="font-identifier break-all">{effectivePayloadSchemaRef}</div>
                     )}
                   </div>
                 </div>
@@ -4379,7 +4381,7 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                       {payloadSchemaModeDraft === 'pinned' ? t('designer.schemaSettings.modePinned', { defaultValue: 'Pinned' }) : t('designer.schemaSettings.modeInferred', { defaultValue: 'Inferred' })}
                     </div>
                     {effectivePayloadSchemaRef && (
-                      <div className="font-mono break-all">{effectivePayloadSchemaRef}</div>
+                      <div className="font-identifier break-all">{effectivePayloadSchemaRef}</div>
                     )}
                   </div>
                 </div>
@@ -4722,7 +4724,7 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                                       <div className="flex flex-wrap items-center justify-between gap-toolbar">
                                         <div className="text-[11px] text-gray-600">
                                           <span className="text-gray-500">{t('designer.stepPanel.catalogSchema')}</span>{' '}
-                                          <span className="font-mono break-all">{selectedOption.payload_schema_ref ?? '—'}</span>
+                                          <span className="font-identifier break-all">{selectedOption.payload_schema_ref ?? '—'}</span>
                                         </div>
                                         <div className="flex items-center gap-toolbar">
                                           <Button
@@ -4766,7 +4768,7 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
 
                                 {eventCatalogStatus === 'loaded' && !selectedOption && selectedEventName && (
                                   <div className="rounded border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive">
-                                    {t('designer.trigger.eventNotInCatalogPrefix', { defaultValue: 'Trigger event' })} <span className="font-mono">{selectedEventName}</span> {t('designer.trigger.eventNotInCatalogSuffix', { defaultValue: 'is not present in the event catalog. Publishing and running are disabled until it is fixed.' })}
+                                    {t('designer.trigger.eventNotInCatalogPrefix', { defaultValue: 'Trigger event' })} <span className="font-identifier">{selectedEventName}</span> {t('designer.trigger.eventNotInCatalogSuffix', { defaultValue: 'is not present in the event catalog. Publishing and running are disabled until it is fixed.' })}
                                   </div>
                                 )}
 
@@ -4848,7 +4850,7 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                                   </>)}
                                   <div>
                                     <label htmlFor="workflow-date-local-time" className="mb-label block text-sm font-medium">{t('designer.form.localTime', { defaultValue: 'Local time' })}</label>
-                                    <Input id="workflow-date-local-time" type="time" value={dateTrigger.localTime} disabled={!canManage} onChange={(event) => handleDefinitionChange({ trigger: { ...dateTrigger, localTime: event.target.value } })} />
+                                    <TimePicker id="workflow-date-local-time" value={dateTrigger.localTime} disabled={!canManage} onChange={(localTime) => handleDefinitionChange({ trigger: { ...dateTrigger, localTime } })} />
                                   </div>
                                   <div>
                                     <label htmlFor="workflow-date-timezone" className="mb-label block text-sm font-medium">{t('designer.form.timezoneOptional', { defaultValue: 'Timezone (optional)' })}</label>
@@ -4903,7 +4905,7 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                         <div className="mt-head space-y-fact text-[11px] text-gray-600">
                           <div className="flex flex-wrap items-center gap-toolbar">
                             <span className="text-gray-500">{t('designer.trigger.triggerLabel', { defaultValue: 'Trigger:' })}</span>
-                            <span className="font-mono break-all">{activeDefinition.trigger.eventName}</span>
+                            <span className="font-identifier break-all">{activeDefinition.trigger.eventName}</span>
                           </div>
                           <div className="flex flex-wrap items-center gap-toolbar">
                             <span>{summaryMessage}</span>
@@ -4917,7 +4919,7 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
 
                         {!triggerSourceSchemaRef && (
                           <div className="mt-2 text-xs text-destructive">
-                            {t('designer.trigger.noSourceSchemaPrefix', { defaultValue: 'No source schema available for this event yet. Add' })} <code className="bg-destructive/10 px-1 rounded">payload_schema_ref</code> {t('designer.trigger.noSourceSchemaSuffix', { defaultValue: 'in the event catalog or set an override.' })}
+                            {t('designer.trigger.noSourceSchemaPrefix', { defaultValue: 'No source schema available for this event yet. Add' })} <Code boxed className="bg-destructive/10">payload_schema_ref</Code> {t('designer.trigger.noSourceSchemaSuffix', { defaultValue: 'in the event catalog or set an override.' })}
                           </div>
                         )}
 
@@ -5055,7 +5057,7 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                               {showEditor && (
                                 <div className="mt-block">
                                   <p className="text-xs text-gray-500 mb-block">
-                                    {t('designer.trigger.mapDataFromPrefix', { defaultValue: 'Map data from' })} <code className="bg-gray-100 px-1 rounded">event.payload</code> {t('designer.trigger.mapDataFromSuffix', { defaultValue: 'to workflow input.' })}
+                                    {t('designer.trigger.mapDataFromPrefix', { defaultValue: 'Map data from' })} <Code boxed>event.payload</Code> {t('designer.trigger.mapDataFromSuffix', { defaultValue: 'to workflow input.' })}
                                   </p>
                                   <MappingPanel
                                     value={mapping}
@@ -5095,19 +5097,19 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                         ) : activeDefinition?.trigger?.type === 'date' ? (
                           <>
                             {t('designer.form.inputDataDatePrefix', { defaultValue: 'This workflow receives the payload defined by' })}{' '}
-                            <span className="font-mono">{DATE_TRIGGER_PAYLOAD_SCHEMA_REFS[activeDefinition.trigger.source]}</span>.
+                            <span className="font-identifier">{DATE_TRIGGER_PAYLOAD_SCHEMA_REFS[activeDefinition.trigger.source]}</span>.
                           </>
                         ) : isTimeTrigger(activeDefinition?.trigger) ? (
                           <>
                             {t('designer.form.inputDataTimePrefix', {
                               defaultValue: 'This workflow receives a fixed synthetic clock payload. The contract is pinned to',
                             })}{' '}
-                            <span className="font-mono">{WORKFLOW_CLOCK_PAYLOAD_SCHEMA_REF}</span>.
+                            <span className="font-identifier">{WORKFLOW_CLOCK_PAYLOAD_SCHEMA_REF}</span>.
                           </>
                         ) : (
                           <>
                             {t('designer.form.inputDataManualPrefix', { defaultValue: 'No trigger uses' })}{' '}
-                            <span className="font-mono">{EMPTY_WORKFLOW_PAYLOAD_SCHEMA_REF}</span>{' '}
+                            <span className="font-identifier">{EMPTY_WORKFLOW_PAYLOAD_SCHEMA_REF}</span>{' '}
                             {t('designer.form.inputDataManualSuffix', {
                               defaultValue: 'by default. Change it in Advanced schema settings if this workflow needs a different manual contract.',
                             })}
@@ -5166,7 +5168,7 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                       {inferredSchemaStatus === 'error' && activeDefinition?.trigger?.type === 'event' && (
                         <div className="mt-head rounded border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive">
                           {t('designer.form.schemaLoadErrorPrefix', { defaultValue: 'We could not load schema information for' })}{' '}
-                          <span className="font-mono">{activeDefinition.trigger.eventName}</span>.{' '}
+                          <span className="font-identifier">{activeDefinition.trigger.eventName}</span>.{' '}
                           {t('designer.form.schemaLoadErrorSuffix', { defaultValue: 'Check the event catalog entry.' })}
                         </div>
                       )}
@@ -5181,9 +5183,9 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                           </div>
                           <div className="mt-title opacity-90">
                             {t('designer.form.publishedUsesPrefix', { defaultValue: 'The published version uses' })}{' '}
-                            <span className="font-mono">{activeWorkflowRecord.payload_schema_ref}</span>.{' '}
+                            <span className="font-identifier">{activeWorkflowRecord.payload_schema_ref}</span>.{' '}
                             {t('designer.form.draftResolvesTo', { defaultValue: 'This draft currently resolves to' })}{' '}
-                            <span className="font-mono">{effectivePayloadSchemaRef}</span>.
+                            <span className="font-identifier">{effectivePayloadSchemaRef}</span>.
                           </div>
                           {canManage && (
                             <div className="mt-head">
@@ -5369,7 +5371,7 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                             {effectivePayloadSchemaRef ? (
                               <>
                                 {t('designer.form.inferredSchemaPrefix', { defaultValue: 'Current inferred schema:' })}
-                                <span className="ml-1 font-mono break-all">{effectivePayloadSchemaRef}</span>
+                                <span className="ml-1 font-identifier break-all">{effectivePayloadSchemaRef}</span>
                               </>
                             ) : (
                               t('designer.form.noSchemaInferred', { defaultValue: 'No schema inferred yet.' })
@@ -5515,7 +5517,7 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                 >
                   <div className="mb-block text-[11px] text-gray-600">
                     <span className="text-gray-500">{t('designer.schemaSettings.ref')}</span>{' '}
-                    <span className="font-mono break-all">{effectivePayloadSchemaRef}</span>
+                    <span className="font-identifier break-all">{effectivePayloadSchemaRef}</span>
                     <span className="text-gray-400"> · </span>
                     <span className="text-gray-500">{t('designer.schemaSettings.modeLabel', { defaultValue: 'Mode:' })}</span>{' '}
                     <span className="font-semibold">{payloadSchemaModeDraft === 'pinned' ? t('designer.schemaSettings.modePinned', { defaultValue: 'Pinned' }) : t('designer.schemaSettings.modeInferred', { defaultValue: 'Inferred' })}</span>
@@ -5527,8 +5529,8 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                     <div className="text-xs text-destructive">{t('designer.schemaSettings.loadFailed')}</div>
                   )}
                   {payloadSchemaStatus === 'loaded' && payloadSchema && (
-                    <pre
-                      className="text-[11px] leading-relaxed font-mono whitespace-pre break-words rounded border border-gray-200 bg-gray-50 p-tile"
+                    <CodeBlock
+                      className="text-[11px] leading-relaxed"
                       dangerouslySetInnerHTML={{
                         __html: syntaxHighlightJson(JSON.stringify(payloadSchema, null, 2))
                       }}
@@ -5547,7 +5549,7 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                 >
                   <div className="mb-block text-[11px] text-gray-600">
                     <span className="text-gray-500">{t('designer.schemaSettings.ref')}</span>{' '}
-                    <span className="font-mono break-all">{triggerSchemaModalRef}</span>
+                    <span className="font-identifier break-all">{triggerSchemaModalRef}</span>
                   </div>
                   {triggerSchemaModalStatus === 'loading' && (
                     <div className="text-xs text-gray-500">{t('designer.schemaSettings.loadingSchema', { defaultValue: 'Loading schema…' })}</div>
@@ -5556,8 +5558,8 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                     <div className="text-xs text-destructive">{t('designer.schemaSettings.loadFailed')}</div>
                   )}
                   {triggerSchemaModalStatus === 'loaded' && triggerSchemaModalSchema && (
-                    <pre
-                      className="text-[11px] leading-relaxed font-mono whitespace-pre break-words rounded border border-gray-200 bg-gray-50 p-tile"
+                    <CodeBlock
+                      className="text-[11px] leading-relaxed"
                       dangerouslySetInnerHTML={{
                         __html: syntaxHighlightJson(JSON.stringify(triggerSchemaModalSchema, null, 2))
                       }}
@@ -5589,8 +5591,8 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                           ? t('designer.schemaSettings.publishedSnapshotMissing', { defaultValue: 'Published schema snapshot missing; showing current schema registry output.' })
                           : t('designer.schemaSettings.publishedSnapshot', { defaultValue: 'Published schema snapshot.' })}
                       </div>
-                      <pre
-                        className="text-[11px] leading-relaxed font-mono whitespace-pre break-words rounded border border-gray-200 bg-gray-50 p-tile"
+                      <CodeBlock
+                        className="text-[11px] leading-relaxed"
                         dangerouslySetInnerHTML={{
                           __html: syntaxHighlightJson(JSON.stringify(publishedContractModalSchema, null, 2))
                         }}
@@ -7333,7 +7335,7 @@ export const StepConfigPanel: React.FC<{
               <ul className="text-xs text-destructive space-y-fact">
                 {expressionErrors.map((validation, i) => (
                   <li key={`${validation.diagnostic.code ?? 'error'}-${validation.field}-${i}`}>
-                    <code className="bg-destructive/15 px-1 rounded">{validation.field}</code>: {validation.diagnostic.message}
+                    <Code boxed className="bg-destructive/15">{validation.field}</Code>: {validation.diagnostic.message}
                   </li>
                   ))}
               </ul>
@@ -7348,7 +7350,7 @@ export const StepConfigPanel: React.FC<{
               <ul className="text-xs text-warning-foreground space-y-fact">
                 {expressionWarnings.map((validation, i) => (
                   <li key={`${validation.diagnostic.code ?? 'warning'}-${validation.field}-${i}`}>
-                    <code className="bg-warning/15 px-1 rounded">{validation.field}</code>: {validation.diagnostic.message}
+                    <Code boxed className="bg-warning/15">{validation.field}</Code>: {validation.diagnostic.message}
                   </li>
                   ))}
               </ul>
@@ -7363,7 +7365,7 @@ export const StepConfigPanel: React.FC<{
               <ul className="text-xs text-muted-foreground space-y-fact">
                 {expressionInfo.map((validation, i) => (
                   <li key={`${validation.diagnostic.code ?? 'info'}-${validation.field}-${i}`}>
-                    <code className="bg-muted/40 px-1 rounded">{validation.field}</code>: {validation.diagnostic.message}
+                    <Code boxed>{validation.field}</Code>: {validation.diagnostic.message}
                   </li>
                 ))}
               </ul>
@@ -8753,11 +8755,11 @@ const SchemaFieldRow: React.FC<{
 
         {/* §16.4 - Type with tooltip for constraints */}
         <span
-          className={`${typeColor} font-mono relative ${hasConstraints || field.defaultValue !== undefined ? 'cursor-help underline decoration-dotted' : ''}`}
+          className={`${typeColor} relative ${hasConstraints || field.defaultValue !== undefined ? 'cursor-help underline decoration-dotted' : ''}`}
           onMouseEnter={() => setShowTooltip(true)}
           onMouseLeave={() => setShowTooltip(false)}
         >
-          {field.type}
+          <Code>{field.type}</Code>
           {showTooltip && constraintLines.length > 0 && (
             <div className="absolute left-0 top-full mt-1 z-50 bg-gray-900 text-white text-[10px] px-2 py-1.5 rounded shadow-lg whitespace-nowrap">
               {constraintLines.map((line, i) => (

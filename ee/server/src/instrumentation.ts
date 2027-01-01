@@ -15,8 +15,8 @@ export async function register() {
       console.error('Failed to register the billing catalog context loader:', error);
     }
 
-    const { registerEmailConversationKind } = await import('@enterprise/lib/conversations/registerEmailConversationKind');
-    registerEmailConversationKind();
+    const { registerEmailConversationInboundRuntime } = await import('@enterprise/lib/conversations/registerEmailConversationKind');
+    registerEmailConversationInboundRuntime();
 
     // Entra co-managed contact-authority admission guard (S11): registers read-only authority
     // checks into @alga-psa/co-managed before server actions can admit seat invitations.

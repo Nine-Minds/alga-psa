@@ -202,7 +202,7 @@ export default function DocumentFilters({
                 updated_at_start: date ? date.toISOString().split('T')[0] : ''
               })
             }
-            placeholder={t('documents.filters.startDatePlaceholder', 'Select start date')}
+            label={t('documents.filters.updatedStartLabel', 'Updated date start')}
             className="w-full"
           />
         </div>
@@ -219,7 +219,7 @@ export default function DocumentFilters({
                 updated_at_end: date ? date.toISOString().split('T')[0] : ''
               })
             }
-            placeholder={t('documents.filters.endDatePlaceholder', 'Select end date')}
+            label={t('documents.filters.updatedEndLabel', 'Updated date end')}
             className="w-full"
           />
         </div>

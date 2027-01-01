@@ -648,7 +648,6 @@ export function ClientBillingSchedule(props: {
               <DatePicker
                 id="client-billing-anchor-reference-date"
                 label={t('clientBillingSchedule.firstCycleStartDate', { defaultValue: 'First cycle start date (UTC)' })}
-                placeholder={t('clientBillingSchedule.firstCycleStartDate', { defaultValue: 'First cycle start date (UTC)' })}
                 clearable
                 className="w-full"
                 value={dateFromString(anchorDraft.referenceDate ?? '')}
@@ -688,7 +687,6 @@ export function ClientBillingSchedule(props: {
             <DatePicker
               id="client-billing-history-start-date"
               label={t('clientBillingSchedule.historyStartDate', { defaultValue: 'Billing history start date (optional)' })}
-              placeholder={t('clientBillingSchedule.historyStartDate', { defaultValue: 'Billing history start date (optional)' })}
               clearable
               className="w-full"
               value={dateFromString(billingHistoryStartDate ?? '')}
@@ -739,7 +737,7 @@ export function ClientBillingSchedule(props: {
             {preview ? (
               <div className="space-y-fact text-sm text-gray-700">
                 {preview.map((p, idx) => (
-                  <div key={idx} className="font-mono">
+                  <div key={idx} data-automation-id="client-billing-preview-period" className="tabular-nums">
                     {p.periodStartDate.slice(0, 10)} → {p.periodEndDate.slice(0, 10)}
                   </div>
                 ))}
