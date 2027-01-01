@@ -11,7 +11,7 @@ import {
   isMspPrincipalUserType,
 } from '@alga-psa/types';
 import { revalidatePath } from 'next/cache';
-import { assertClientPortalContactAvailable, lockClientPortalMutations, addUserRoles, assertSeatTechnicianWrite, assertUserRoleFloor, createTenantKnex, isSeatTechnicianGuardError, isUserRoleFloorError, isUserRoleFloorRejected, recordTicketAssigneeChange, resolveInitialPortalRoleId, setUserRoles, tenantDb, UserRoleFloorError, type UserRoleFloorViolation } from '@alga-psa/db';
+import { assertClientPortalContactAvailable, authorizeRoleAssignment, lockClientPortalMutations, addUserRoles, assertSeatTechnicianWrite, assertUserRoleFloor, createTenantKnex, isSeatTechnicianGuardError, isUserRoleFloorError, isUserRoleFloorRejected, recordTicketAssigneeChange, resolveInitialPortalRoleId, setUserRoles, tenantDb, UserRoleFloorError, type UserRoleFloorViolation } from '@alga-psa/db';
 import { getAdminConnection } from '@alga-psa/db/admin';
 import { withAdminTransaction, withTransaction } from '@alga-psa/db';
 import { Knex } from 'knex';
@@ -592,6 +592,14 @@ export const addUser = withAuth(async (
           code: 'ROLE_CLIENT_NOT_ALLOWED_FOR_MSP',
           error: 'Cannot assign client portal role to MSP user',
         };
+      }
+
+      // Shared role-assignment policy: the creator may only grant a role they could assign to
+      // an existing user (security_settings:update, or a delegated subset of their own access).
+      // Every caller here is a signed-in user; the no-actor flows do not come through this action.
+      const roleDecision = await authorizeRoleAssignment(trx, tenant, { userId: user.user_id }, [userData.roleId]);
+      if (!roleDecision.allowed) {
+        throwPermissionError('create user', 'You cannot assign a role with more access than you hold');
       }
 
       // Check if email already exists globally for this user_type. Internal

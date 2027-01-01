@@ -61,6 +61,8 @@ class NotFoundError extends Error {
   readonly statusCode = 404;
   readonly code = 'NOT_FOUND';
 }
+const SYSTEM_USER_ID = '00000000-0000-0000-0000-000000000000';
+
 class ForbiddenError extends Error {
   readonly name = 'ForbiddenError';
   readonly statusCode = 403;
@@ -401,6 +403,24 @@ export class UserService extends BaseService<IUser> {
 
         if (roles.length !== data.role_ids.length) {
           throw new Error('One or more invalid role IDs provided');
+        }
+
+        // Shared role-assignment policy (mechanism D) on the context-aware subject (mechanism E):
+        // the effective user and the act-as principal must each be allowed to grant these roles.
+        // Explicit carve-outs for flows with no human actor: the system context, and invitation
+        // acceptance (the invitation itself fixed the role, and the invitee holds no permissions yet).
+        const skipRoleAuthorization =
+          context.userId === SYSTEM_USER_ID || admissionOptions.invitationToken !== undefined;
+        if (!skipRoleAuthorization) {
+          const decision = await authorizeRoleAssignment(
+            trx,
+            context.tenant,
+            { userId: context.userId, viaPrincipalUserId: context.viaPrincipalUserId ?? null },
+            data.role_ids,
+          );
+          if (!decision.allowed) {
+            throw new ForbiddenError('Permission denied: Cannot assign a role with more access than the caller holds');
+          }
         }
 
         // A role has to belong to the portal the new user lives in; existing
@@ -938,7 +958,7 @@ export class UserService extends BaseService<IUser> {
       // Shared role-assignment policy (mechanism D) on the context-aware subject (mechanism E):
       // the effective user and the act-as principal must each be allowed. Only roles the target
       // does not already hold are new grants. The system context is internal and bypasses it.
-      if (context.userId !== '00000000-0000-0000-0000-000000000000') {
+      if (context.userId !== SYSTEM_USER_ID) {
         const heldRoleIds: string[] = await tenantDb(trx, context.tenant)
           .table('user_roles')
           .where({ user_id: userId })

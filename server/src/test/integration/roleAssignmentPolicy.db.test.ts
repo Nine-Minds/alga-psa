@@ -55,6 +55,8 @@ describeDb('role-assignment policy', () => {
     });
     await db.schema.createTable('roles', (t) => {
       t.text('tenant'); t.text('role_id'); t.text('role_name'); t.text('description'); t.boolean('client'); t.boolean('msp');
+      // The last-admin floor identifies the MSP Admin role by this key; the managed-role guard reads managed_by.
+      t.text('system_role_key'); t.text('managed_by');
       t.primary(['tenant', 'role_id']);
     });
     await db.schema.createTable('permissions', (t) => {

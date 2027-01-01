@@ -67,6 +67,13 @@ vi.mock('../lib/internalUserLicenseGuard', async (importOriginal) => ({
   },
 }));
 
+// Role authorization has its own DB-backed suite (userCreateRoleAuthorization.db.test.ts); the
+// fake transaction here has no role or permission tables for the real policy to read.
+vi.mock('@alga-psa/db', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@alga-psa/db')>()),
+  authorizeRoleAssignment: async () => ({ allowed: true }),
+}));
+
 // UserService pulls verifyAuthenticator from the auth package, whose index
 // reaches next-auth; stub the one export it uses rather than loading that
 // chain, as the rest of this package's suite does.
