@@ -2,6 +2,7 @@
 
 import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
+import { authorizeProjectRecordAccess } from '@alga-psa/authorization/projectReadAuthorization';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import type {
   IProjectBillingCapUsage,
@@ -131,6 +132,24 @@ async function requireProject(
     throw new Error('Project not found');
   }
   return project;
+}
+
+/** A project the user cannot open is refused exactly like a missing one. */
+async function requireReadableProject(
+  connection: DbConnection,
+  tenant: string,
+  user: IUserWithRoles,
+  projectId: string,
+): Promise<{ client_id: string }> {
+  try {
+    const project = await authorizeProjectRecordAccess(connection, tenant, user, projectId, 'read');
+    return { client_id: project.client_id };
+  } catch (error) {
+    if (error instanceof Error && error.message === 'Permission denied: Cannot access project') {
+      throw new Error('Project not found');
+    }
+    throw error;
+  }
 }
 
 async function readClientDefaultCurrency(
@@ -505,7 +524,7 @@ export const getProjectBillingOverview = withAuth(withProjectBillingActionErrors
 ): Promise<ProjectBillingOverview> => {
   await assertBillingReadPermission(user);
   const { knex } = await createTenantKnex();
-  const project = await requireProject(knex, tenant, projectId);
+  const project = await requireReadableProject(knex, tenant, user, projectId);
   const config = await ProjectBillingConfig.getByProject(projectId, knex);
   const economicsPromise = getProjectEconomics(knex, tenant, projectId, config);
   // Reading the overview must survive a client whose currency cannot be

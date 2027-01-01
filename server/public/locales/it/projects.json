@@ -82,7 +82,8 @@
     "material": {
       "referenceMissing": "Il progetto, il cliente, il prodotto o l’unità di magazzino selezionato non è più valido. Aggiornare la pagina e riprovare.",
       "missingField": "Manca un campo obbligatorio del materiale.",
-      "missingFieldNamed": "Manca un campo obbligatorio del materiale: {{field}}."
+      "missingFieldNamed": "Manca un campo obbligatorio del materiale: {{field}}.",
+      "serialUnitNeedsInventory": "Questo prodotto è tracciato tramite numero di serie. Per aggiungerlo serve il permesso di lettura dell’inventario, per poter scegliere un’unità."
     },
     "statusUpdate": {
       "noRecipient": "Nessun indirizzo email configurato per il contatto cliente di questo progetto.",

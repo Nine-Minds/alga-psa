@@ -29,6 +29,10 @@ vi.mock('@alga-psa/auth/rbac', () => ({
   hasPermission: vi.fn(async (_user: unknown, resource: string, action: string) =>
     testState.permissions.has(`${resource}:${action}`)),
 }));
+vi.mock('@alga-psa/authorization/rbac', () => ({
+  hasPermission: vi.fn(async (_user: unknown, resource: string, action: string) =>
+    testState.permissions.has(`${resource}:${action}`)),
+}));
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 vi.mock('@alga-psa/event-bus/publishers', () => ({ publishEvent: vi.fn(), publishWorkflowEvent: vi.fn(async () => undefined) }));
 
@@ -48,6 +52,7 @@ import {
   releaseAllProjectStaging,
   reserveProjectStaging,
   stageProjectStagingLines,
+  undoProjectStagingInstall,
 } from './stagingActions';
 import {
   createInventoryTestTenant,
@@ -404,6 +409,27 @@ describe('staging actions: install, availability and client-item gates (repair r
     testState.permissions = new Set(ALL);
     const ok: any = await installProjectStagingLines(projectId, [line.staging_line_id]);
     expect(ok[0]).toMatchObject({ ok: true });
+  });
+
+  it('denies undo on a hidden owning project and restores inventory only on an authorized undo', async () => {
+    const projectId = await makeProject(CLIENT_B);
+    const serviceId = await makeProduct(5);
+    const [line]: any = await reserveProjectStaging({ project_id: projectId, service_id: serviceId, quantity: 2, currency_code: 'USD' });
+    const install: any = await installProjectStagingLines(projectId, [line.staging_line_id]);
+    expect(install[0]).toMatchObject({ ok: true });
+    const level = () => trx()('stock_levels').where({ tenant: TENANT, service_id: serviceId, location_id: LOCATION }).first();
+    const before = await level();
+    const initialUser = testState.user;
+    testState.user = { ...initialUser, user_id: RESTRICTED };
+    expect(isActionMessageError(await undoProjectStagingInstall(projectId, line.staging_line_id))).toBe(true);
+    expect(await level()).toEqual(before);
+    expect(await count('project_materials', { project_id: projectId })).toBe(1);
+    expect(await count('stock_movements', { service_id: serviceId })).toBe(1);
+
+    testState.user = initialUser;
+    expect(await undoProjectStagingInstall(projectId, line.staging_line_id)).toMatchObject({ status: 'staged' });
+    expect(await count('project_materials', { project_id: projectId })).toBe(0);
+    expect(Number((await level()).quantity_on_hand)).toBe(5);
   });
 
   it('availability needs inventory:read', async () => {

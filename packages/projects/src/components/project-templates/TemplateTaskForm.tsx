@@ -41,7 +41,7 @@ import {
 import { DependencyType } from '@alga-psa/types';
 import { IUserWithRoles } from '@alga-psa/types';
 import { ITaskType } from '@alga-psa/types';
-import { IService } from '@alga-psa/types';
+import type { CatalogChoice } from '@alga-psa/authorization/catalogQuery';
 import { getServices } from '@alga-psa/projects/actions/serviceCatalogActions';
 import { useTranslation } from 'react-i18next';
 import checklistDnd from '../ChecklistDragDrop.module.css';
@@ -149,7 +149,7 @@ export function TemplateTaskForm({
   const [additionalAgents, setAdditionalAgents] = useState<string[]>([]);
   const [statusMappingId, setStatusMappingId] = useState('');
   const [serviceId, setServiceId] = useState('');
-  const [availableServices, setAvailableServices] = useState<IService[]>([]);
+  const [availableServices, setAvailableServices] = useState<CatalogChoice[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 

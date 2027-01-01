@@ -32,6 +32,7 @@ const state = vi.hoisted(() => ({
   db: null as any,
   tenant: '',
   userId: '',
+  userType: 'client',
   contactId: '',
   events: [] as any[],
   jobs: [] as any[],
@@ -56,7 +57,7 @@ vi.mock('@alga-psa/auth', async (original) => ({
         {
           user_id: state.userId,
           tenant: state.tenant,
-          user_type: 'client',
+          user_type: state.userType,
           contact_id: state.contactId,
           roles: [],
         },
@@ -64,9 +65,13 @@ vi.mock('@alga-psa/auth', async (original) => ({
         ...args
       ),
 }));
-// The catalog picker requires an internal user with service/billing read. This suite drives it
-// with the shared portal-style principal above and only asserts price resolution, so grant the
-// commercial read here rather than weakening the guard itself (covered by pickerAuthz tests).
+// The catalog picker requires an internal user with service/billing read. The picker case switches
+// the shared principal to internal and only asserts price resolution, so grant the read here
+// (the guard itself is covered by pickerAuthz tests).
+vi.mock('@alga-psa/authorization/rbac', async (original) => ({
+  ...(await original<any>()),
+  hasPermission: async (_user: unknown, resource: string, action: string) => resource === 'service' && action === 'read',
+}));
 vi.mock('@alga-psa/auth/lib/commercialAccess', async (original) => ({
   ...(await original<any>()),
   hasCommercialReadPermission: async () => true,
@@ -221,6 +226,7 @@ describe('quote lifecycle operational paths', () => {
     state.events.length = 0;
     state.jobs.length = 0;
     state.sub = null;
+    state.userType = 'client';
     requests.length = 0;
   });
   afterAll(async () => {
@@ -346,6 +352,7 @@ describe('quote lifecycle operational paths', () => {
   });
 
   it('uses one current picker rate through ordinary quote creation and keeps a retired rate unresolved', async () => {
+    state.userType = 'internal';
     const serviceType = await db('service_types').where({ tenant }).first();
     const typeId = serviceType?.id ?? randomUUID();
     if (!serviceType) {

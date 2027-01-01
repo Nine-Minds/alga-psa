@@ -563,7 +563,6 @@ export const buildQuoteItemWritePayload = (item: DraftQuoteItem, appliesToItemId
   tax_region: item.tax_region ?? null,
   tax_rate: item.tax_rate ?? null,
   location_id: item.location_id ?? null,
-  ...(item.cost_hidden ? {} : { cost: item.cost ?? null, cost_currency: item.cost_currency ?? null }),
   // Explicit product-description write: only for lines the user edited or
   // refreshed. Leaving the key out always means "no change".
   ...(item.catalog_description_dirty
@@ -583,9 +582,10 @@ export const templateLineReference = (item: DraftQuoteItem) =>
 
 /**
  * Rows left over from a template that is no longer selected become ordinary new
- * rows. One with a hidden value cannot: there is no value to create it from.
+ * rows. One with a hidden price cannot: there is no value to create it from.
+ * A hidden cost is no obstacle, because the server takes cost from the catalog.
  */
 export const detachTemplateRows = (items: DraftQuoteItem[]): DraftQuoteItem[] =>
   items
-    .filter((item) => !item.price_hidden && !item.cost_hidden)
+    .filter((item) => !item.price_hidden)
     .map(({ from_template: _from, template_item_id: _id, ...item }) => item);

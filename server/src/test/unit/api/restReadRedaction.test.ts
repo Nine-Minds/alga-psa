@@ -120,7 +120,8 @@ vi.mock('@alga-psa/db', async (importOriginal) => {
           select: async () => name === 'documents'
             ? documentIds.map((document_id) => ({ document_id }))
             : name === 'statuses' ? state.statuses : state.clients,
-          first: async () => null,
+          forUpdate: () => chain,
+          first: async () => name === 'tickets' ? state.tickets[0] ?? null : null,
         };
         return chain;
       },
@@ -2837,13 +2838,19 @@ describe('ticket mutation response projection boundaries', () => {
 
   it('projects joined material values and suppresses a hidden created material', async () => {
     const c = new ApiTicketController();
-    (c as any).ticketService.addTicketMaterial = vi.fn(async () => ({
-      ticket_material_id: P2,
-      ticket_id: P1,
-      service_id: P3,
-      service_name: 'Private product',
-      rate: 4938,
-    }));
+    // The service runs the controller's record authorization inside its insert transaction.
+    (c as any).ticketService.addTicketMaterial = vi.fn(
+      async (_id: string, _data: unknown, _context: unknown, authorize: (trx: unknown) => Promise<void>) => {
+        await authorize({});
+        return {
+          ticket_material_id: P2,
+          ticket_id: P1,
+          service_id: P3,
+          service_name: 'Private product',
+          rate: 4938,
+        };
+      }
+    );
     const invoke = () =>
       c.addMaterial()(
         ticketMutationRequest('/materials', { service_id: P3, quantity: 1, rate: 4938, currency_code: 'USD' })

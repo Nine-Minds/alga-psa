@@ -1,5 +1,7 @@
 'use client';
 
+import type { MaterialStockUnitChoice } from '@alga-psa/inventory/lib';
+
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useSWRConfig } from 'swr';
 import { matchEntityAssetsCacheKeys } from '@alga-psa/core/assetCacheKeys';
@@ -23,7 +25,7 @@ import { ReflectionContainer } from '@alga-psa/ui/ui-reflection/ReflectionContai
 import { ContentCard } from '@alga-psa/ui/components';
 import AsyncSearchableSelect, { type SelectOption } from '@alga-psa/ui/components/AsyncSearchableSelect';
 import { useCurrencyFormat } from '@alga-psa/ui/lib';
-import type { ITicketMaterial, IServicePrice, IStockUnit } from '@alga-psa/types';
+import type { ITicketMaterial, IServicePrice } from '@alga-psa/types';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { isStockConflictResult, type StockConflictResult } from '@alga-psa/inventory/lib/stockConflict';
@@ -108,7 +110,7 @@ export default function TicketMaterialsCard({
   const [description, setDescription] = useState<string>('');
   const [isLoadingPrices, setIsLoadingPrices] = useState(false);
   // Serialized stock unit picker (only shown when the product has in-stock units)
-  const [availableUnits, setAvailableUnits] = useState<IStockUnit[]>([]);
+  const [availableUnits, setAvailableUnits] = useState<MaterialStockUnitChoice[]>([]);
   const [selectedUnitId, setSelectedUnitId] = useState<string>('');
   // Per-location on-hand for the selected tracked product (F013), advisory only.
   const [availability, setAvailability] = useState<ProductAvailability | null>(null);
@@ -304,7 +306,6 @@ export default function TicketMaterialsCard({
     try {
       const result = await addTicketMaterial({
         ticket_id: ticketId,
-        client_id: clientId,
         service_id: selectedProductId,
         quantity: serializedProduct ? 1 : quantity,
         rate: selectedPrice.rate,
