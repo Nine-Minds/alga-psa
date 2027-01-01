@@ -382,6 +382,7 @@ describe('QboSimulator — journal entries, payment relinking and the closing da
     expect([invoice.Balance, payment.TotalAmt]).toEqual([75, 500]);
 
     await sim.client.deleteJournalEntry(created.Id, created.SyncToken);
+    expect(await sim.client.read('JournalEntry', created.Id)).toBeNull();
     expect(payment.Line).toHaveLength(1);
     await sim.client.update('Payment', { Id: payment.Id, SyncToken: payment.SyncToken, Line: [
       { Amount: 500, LinkedTxn: [{ TxnId: invoice.Id, TxnType: 'Invoice' }] }

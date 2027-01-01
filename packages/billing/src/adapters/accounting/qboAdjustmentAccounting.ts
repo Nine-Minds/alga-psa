@@ -412,6 +412,13 @@ export function createQboAdjustmentAccounting(tenantId: string, targetRealm: str
         PrivateNote: `AlgaPay repayment refund for invoice ${invoice?.invoice_number ?? ''} ` +
           `(Alga ${source.source.invoiceId}, QuickBooks ${plan.sale.Id}). ${marker(request.reference)}`,
       }, requestId(request));
+      // A repeated requestid replays the original response, even for an entry a
+      // person has since deleted. Leave that deletion for review: no relink, and
+      // no replacement under another requestid. A failed read throws, so the
+      // entry stays unjudged until a later cycle.
+      if (!await read('JournalEntry', entry.Id)) {
+        throw new AppError('QBO_REPAYMENT_ENTRY_REMOVED', 'The QuickBooks repayment entry was removed');
+      }
     }
 
     // Re-read: an overlapping worker may have relinked since the checks.

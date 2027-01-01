@@ -643,4 +643,6 @@ it('serves journal entries on the wire: create, dated query, closed books and de
   expect((await query(dated)).JournalEntry).toEqual([expect.objectContaining({ Id: entry.Id })]);
   await post('/journalentry?operation=delete', { Id: entry.Id, SyncToken: entry.SyncToken });
   expect(await query(dated)).toEqual({});
+  const gone = await fetch(api(`/journalentry/${entry.Id}`), { headers });
+  expect([gone.status, ((await gone.json()) as any).Fault.Error[0].code]).toEqual([400, '610']);
 });

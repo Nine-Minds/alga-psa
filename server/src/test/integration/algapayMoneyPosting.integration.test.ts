@@ -4234,6 +4234,102 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
     expect(await f.localBooks()).toEqual(before);
   }, 60_000);
 
+  /** A repayment whose entry QuickBooks accepted and whose relink it then refused. */
+  async function strandedRepayment() {
+    const f = await qboAdjustmentFixture({ mode: 'repayment' });
+    const updates = vi.spyOn(f.sim.client, 'update').mockRejectedValue(new Error('Business Validation Error'));
+    await f.run();
+    expect(await f.state(f.cash)).toMatchObject({ state: 'review', reason: 'accounting_lookup_absent' });
+    const [entry, ...others] = f.sim.entities('JournalEntry');
+    expect(others).toEqual([]);
+    expect(f.balance('Invoice', f.sale.Id)).toBe(0);
+    return { f, entry, updates };
+  }
+
+  /** A person applies the original payment to a correcting entry in QuickBooks. */
+  const applyPayment = (f: QboFixture, entryId: string) => f.sim.client.update('Payment', {
+    Id: f.settlement.Id, SyncToken: f.settlement.SyncToken, Line: [
+      { Amount: 425, LinkedTxn: [{ TxnId: f.sale.Id, TxnType: 'Invoice' }] },
+      { Amount: 75, LinkedTxn: [{ TxnId: entryId, TxnType: 'JournalEntry' }] },
+    ],
+  });
+
+  it('S24 finishes a rejected relink with the same entry once QuickBooks accepts it', async () => {
+    const { f, entry, updates } = await strandedRepayment();
+    updates.mockRestore();
+    await f.run();
+    expect(await f.state(f.cash)).toMatchObject({ state: 'synced', evidence: { differences: [] } });
+    expect(expectOneCorrection(f, 75).Id).toBe(entry.Id);
+    expect(f.written('JournalEntry')).toHaveLength(1);
+  }, 30_000);
+
+  it('S24 reaches synced when finance applies the payment to a stranded entry', async () => {
+    const { f, entry, updates } = await strandedRepayment();
+    updates.mockRestore();
+    await applyPayment(f, entry.Id);
+    await f.run();
+    expect(await f.state(f.cash)).toMatchObject({ state: 'synced', evidence: { differences: [] } });
+    expect(expectOneCorrection(f, 75).Id).toBe(entry.Id);
+    expect(f.written('JournalEntry')).toHaveLength(1);
+    expect(await pendingTasks(f.tenant)).toEqual([]);
+  }, 30_000);
+
+  it('S24 leaves a deleted stranded entry for finance to replace by hand', async () => {
+    const { f, entry, updates } = await strandedRepayment();
+    await f.sim.client.deleteJournalEntry(entry.Id, entry.SyncToken);
+    updates.mockClear();
+    updates.mockRestore();
+    const relinks = vi.spyOn(f.sim.client, 'update');
+    const payment = structuredClone(f.settlement);
+    const live = () => f.sim.entities('JournalEntry').filter(row => !row.deleted);
+    for (let cycle = 0; cycle < 3; cycle++) {
+      await f.run();
+      expect(await f.state(f.cash)).toMatchObject({ state: 'review', reason: 'accounting_lookup_absent' });
+    }
+    expect(relinks).not.toHaveBeenCalled();
+    expect(live()).toEqual([]);
+    expect(f.settlement).toEqual(payment);
+    expect(f.balance('Invoice', f.sale.Id)).toBe(0);
+    // Any repeated create carries the original requestid, so QuickBooks replays it.
+    expect(new Set(f.written('JournalEntry').map(call => call[2])).size).toBe(1);
+
+    const { Id: _id, SyncToken: _token, DocNumber: _number, deleted: _deleted, ...byHand } = structuredClone(entry);
+    const replacement = await f.sim.client.create('JournalEntry', byHand);
+    await applyPayment(f, replacement.Id);
+    expect(await closeAdjustmentReconciliation({
+      scope: f.scope, operation: f.cash, provider: f.provider, reader: readAdjustmentAccountingConnections,
+      revision: (await f.state(f.cash) as { revision: string }).revision,
+      reason: 'Entered by finance', reference: replacement.Id, operator: f.user.user_id,
+      authorize: async () => true, admission: async () => true,
+    })).toBe(true);
+    await f.run();
+    expect(await f.state(f.cash)).toMatchObject({ state: 'manually_reconciled', evidence: { differences: [] } });
+    expect(live()).toEqual([replacement]);
+    expect(f.balance('Invoice', f.sale.Id)).toBe(75);
+    expect(await pendingTasks(f.tenant)).toEqual([]);
+  }, 60_000);
+
+  it('S24 does not relink while a created entry cannot be read back', async () => {
+    const f = await qboAdjustmentFixture({ mode: 'repayment' });
+    const updates = vi.spyOn(f.sim.client, 'update');
+    const read = f.sim.client.read.bind(f.sim.client);
+    let failed = false;
+    vi.spyOn(f.sim.client, 'read').mockImplementation(async (type, id) => {
+      if (type === 'JournalEntry' && !failed) {
+        failed = true;
+        throw new Error('timeout');
+      }
+      return read(type, id);
+    });
+    await f.run();
+    expect(await f.state(f.cash)).toMatchObject({ state: 'review', reason: 'accounting_lookup_absent' });
+    expect(updates).not.toHaveBeenCalled();
+    await f.run();
+    expect(await f.state(f.cash)).toMatchObject({ state: 'synced' });
+    expectOneCorrection(f, 75);
+    expect(f.written('JournalEntry')).toHaveLength(1);
+  }, 30_000);
+
   it('S24 produces one correction from overlapping cycles and overlapping writes', async () => {
     const f = await qboAdjustmentFixture({ mode: 'repayment' });
     const write = f.provider.write.bind(f.provider);

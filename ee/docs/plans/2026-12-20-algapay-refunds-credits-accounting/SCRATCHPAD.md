@@ -81,6 +81,7 @@ F078 and T027 stay false: no QBO sandbox credentials or connected company were a
 
 - Both writes are one `correction` step, recorded as the JournalEntry. An entry without its relink reads as absent, so the next write finds it (by `[alga-ref:…]` in `PrivateNote`) and only relinks. JournalEntry has no `CustomerRef` filter: entries are queried from 31 days before the refund date, plus those the payment links.
 - The entry uses a deterministic `requestid`; the relink's SyncToken stops an overlapping worker.
+- A repeated `requestid` replays the original response, so a created entry is read back before the relink. If it is gone, nothing is relinked and no replacement is created. A failed read leaves the step for a later cycle.
 - Verified corrections (marker of a repayment operation for this payment, the two-line shape, the confirmed amount) count toward `sourcePaymentMinor`, and let the payment importer absorb AlgaPay's own relink. Any other edit is imported as before, which for a linked payment raises `linked_adjustment_payment`.
 - Repayments queued together on one invoice can sit in review until the last one is delivered, then converge.
 - JournalEntry is not in the change-data-capture list. Edits to the entry are found by re-verification each cycle.
@@ -96,7 +97,10 @@ F078 and T027 stay false: no QBO sandbox credentials or connected company were a
 
 An entry that is missing, unapplied, of another amount or shape, or without the marker is rejected. Deleting or unapplying it later reopens the item.
 
-If a refusal or a rejected relink leaves an automatically written JournalEntry unapplied, the customer's receivable and the clearing account already show it: finance must apply it (step 3) or delete it. The review reason after a rejected relink is `accounting_lookup_absent`, and each cycle retries.
+A refusal or a rejected relink can leave an automatically written JournalEntry unapplied. The customer's receivable and the clearing account already show it. The review reason after a rejected relink is `accounting_lookup_absent`, and each cycle retries the relink. Finance has two choices:
+
+- **Apply the payment to that entry** (step 3). The next cycle finishes the item as `synced`.
+- **Delete the entry.** This removes its effect from the books, but AlgaPay does not then succeed on a retry: the item stays in review and no replacement is written. Finance must enter the correction by hand with the procedure above. A hand-entered entry left unapplied is relinked by the next cycle if QuickBooks allows it.
 
 Confirm in a sandbox before setting F078 or T027:
 
@@ -106,4 +110,6 @@ Confirm in a sandbox before setting F078 or T027:
 - JournalEntry accepts the clearing account types, needs no tax fields on non-US companies, and `TxnDate` is queryable
 - deleting or voiding an applied JournalEntry releases the payment
 - `ARAccountRef` on Payment reads, and `requestid` replay on JournalEntry
+- what `requestid` replay returns after the created entry has been deleted, and how long Intuit keeps a `requestid`: if a repeated create writes a new entry instead of replaying, a deleted entry would be written again
+- reading a deleted JournalEntry answers fault 610 (`QboClientService.read` returns null)
 - whether `AutoApplyCredit` moves any credit when the invoice reopens

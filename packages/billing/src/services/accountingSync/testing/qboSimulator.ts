@@ -188,7 +188,11 @@ export class QboSimulator {
         this.requests.set(requestId, structuredClone(created));
         return created as any;
       },
-      read: async (entityType, id) => (this.getStore(entityType).get(id) as any) ?? null,
+      // Intuit answers a deleted record with fault 610, which QboClientService.read reports as null.
+      read: async (entityType, id) => {
+        const entity = this.getStore(entityType).get(id);
+        return (entity && !entity.deleted ? entity : null) as any;
+      },
       update: async (entityType, data) => this.updateEntity(entityType, data) as any,
       query: async (selectQuery) => this.runQuery(selectQuery) as any,
       fetchChanges: async (since) => this.fetchChanges(since),
