@@ -1856,7 +1856,24 @@
     },
     "yourCompanyName": "Nazwa Twojej firmy",
     "brandingPreviewMode": "Tryb motywu podglądu marki",
-    "brandingUpdated": "Ustawienia marki zaktualizowane"
+    "brandingUpdated": "Ustawienia marki zaktualizowane",
+    "notices": {
+      "severity": {
+        "info": "Informacja",
+        "warning": "Ostrzeżenie",
+        "critical": "Krytyczne"
+      },
+      "status": {
+        "live": "Aktywne",
+        "scheduled": "Zaplanowane",
+        "expired": "Wygasłe"
+      },
+      "audience": {
+        "all": "Wszyscy klienci",
+        "clients": "Wybrani klienci",
+        "tags": "Klienci z tagami"
+      }
+    }
   },
   "appearance": {
     "title": "Motyw",

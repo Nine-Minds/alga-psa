@@ -1621,5 +1621,16 @@
       "periodUsageNote": "O consumo refere-se ao período selecionado. As franquias usam a configuração atual do contrato; as horas restantes são calculadas no final do período.",
       "completionHistoryNote": "As conclusões são contadas a partir das alterações de status registradas. Projetos antigos sem histórico são excluídos da contagem de conclusões."
     }
+  },
+  "notices": {
+    "dismiss": "Dispensar aviso",
+    "showMore": "+{{remaining}} mais",
+    "showFewer": "Mostrar menos",
+    "defaultLinkLabel": "Saiba mais",
+    "severity": {
+      "info": "Informação",
+      "warning": "Aviso",
+      "critical": "Crítico"
+    }
   }
 }

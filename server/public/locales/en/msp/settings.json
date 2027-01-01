@@ -1850,7 +1850,24 @@
     },
     "yourCompanyName": "Your company name",
     "brandingPreviewMode": "Branding preview theme mode",
-    "brandingUpdated": "Branding settings updated"
+    "brandingUpdated": "Branding settings updated",
+    "notices": {
+      "severity": {
+        "info": "Information",
+        "warning": "Warning",
+        "critical": "Critical"
+      },
+      "status": {
+        "live": "Live",
+        "scheduled": "Scheduled",
+        "expired": "Expired"
+      },
+      "audience": {
+        "all": "All clients",
+        "clients": "Specific clients",
+        "tags": "Clients with tags"
+      }
+    }
   },
   "appearance": {
     "title": "Theme",

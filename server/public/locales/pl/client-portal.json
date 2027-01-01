@@ -1625,5 +1625,16 @@
       "periodUsageNote": "Zużycie dotyczy wybranego okresu. Limity wynikają z bieżącej konfiguracji umowy; pozostałe godziny są obliczane na koniec okresu.",
       "completionHistoryNote": "Ukończenia są liczone na podstawie zarejestrowanych zmian statusu. Starsze projekty bez historii nie są uwzględniane w liczbie ukończonych projektów."
     }
+  },
+  "notices": {
+    "dismiss": "Zamknij powiadomienie",
+    "showMore": "+{{remaining}} więcej",
+    "showFewer": "Pokaż mniej",
+    "defaultLinkLabel": "Dowiedz się więcej",
+    "severity": {
+      "info": "Informacja",
+      "warning": "Ostrzeżenie",
+      "critical": "Krytyczne"
+    }
   }
 }

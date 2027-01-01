@@ -1621,5 +1621,16 @@
       "periodUsageNote": "Verbruik is vir die gekose tydperk. Toekennings gebruik die huidige kontrakopstelling; oorblywende ure word aan die einde van die tydperk bereken.",
       "completionHistoryNote": "Voltooiings is op aangetekende statusveranderings gebaseer. Ouer projekte sonder geskiedenis word van die voltooiingstelling uitgesluit."
     }
+  },
+  "notices": {
+    "dismiss": "Maak kennisgewing toe",
+    "showMore": "+{{remaining}} meer",
+    "showFewer": "Wys minder",
+    "defaultLinkLabel": "Lees meer",
+    "severity": {
+      "info": "Inligting",
+      "warning": "Waarskuwing",
+      "critical": "Krities"
+    }
   }
 }

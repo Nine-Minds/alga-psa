@@ -1850,7 +1850,24 @@
     },
     "yourCompanyName": "⟦Ẏȯŭř ƈȯḿƥȧƞẏ ƞȧḿḗ⟧",
     "brandingPreviewMode": "⟦Ɓřȧƞḓīƞɠ ƥřḗṽīḗẇ ŧħḗḿḗ ḿȯḓḗ⟧",
-    "brandingUpdated": "⟦Ɓřȧƞḓīƞɠ şḗŧŧīƞɠş ŭƥḓȧŧḗḓ⟧"
+    "brandingUpdated": "⟦Ɓřȧƞḓīƞɠ şḗŧŧīƞɠş ŭƥḓȧŧḗḓ⟧",
+    "notices": {
+      "severity": {
+        "info": "⟦Īƞƒȯřḿȧŧīȯƞ⟧",
+        "warning": "⟦Ẇȧřƞīƞɠ⟧",
+        "critical": "⟦Ƈřīŧīƈȧŀ⟧"
+      },
+      "status": {
+        "live": "⟦Ŀīṽḗ⟧",
+        "scheduled": "⟦Şƈħḗḓŭŀḗḓ⟧",
+        "expired": "⟦Ḗẋƥīřḗḓ⟧"
+      },
+      "audience": {
+        "all": "⟦Ȧŀŀ ƈŀīḗƞŧş⟧",
+        "clients": "⟦Şƥḗƈīƒīƈ ƈŀīḗƞŧş⟧",
+        "tags": "⟦Ƈŀīḗƞŧş ẇīŧħ ŧȧɠş⟧"
+      }
+    }
   },
   "appearance": {
     "title": "⟦Ŧħḗḿḗ⟧",

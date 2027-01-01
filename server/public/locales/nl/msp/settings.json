@@ -1850,7 +1850,24 @@
     },
     "yourCompanyName": "Naam van uw bedrijf",
     "brandingPreviewMode": "Branding-voorbeeldthemamodus",
-    "brandingUpdated": "Branding-instellingen bijgewerkt"
+    "brandingUpdated": "Branding-instellingen bijgewerkt",
+    "notices": {
+      "severity": {
+        "info": "Informatie",
+        "warning": "Waarschuwing",
+        "critical": "Kritiek"
+      },
+      "status": {
+        "live": "Actief",
+        "scheduled": "Gepland",
+        "expired": "Verlopen"
+      },
+      "audience": {
+        "all": "Alle klanten",
+        "clients": "Specifieke klanten",
+        "tags": "Klanten met tags"
+      }
+    }
   },
   "appearance": {
     "title": "Thema",

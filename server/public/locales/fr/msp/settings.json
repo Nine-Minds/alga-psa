@@ -1850,7 +1850,24 @@
     },
     "yourCompanyName": "Nom de votre entreprise",
     "brandingPreviewMode": "Mode de thème d'aperçu de la marque",
-    "brandingUpdated": "Paramètres de marque mis à jour"
+    "brandingUpdated": "Paramètres de marque mis à jour",
+    "notices": {
+      "severity": {
+        "info": "Information",
+        "warning": "Avertissement",
+        "critical": "Critique"
+      },
+      "status": {
+        "live": "Actif",
+        "scheduled": "Planifié",
+        "expired": "Expiré"
+      },
+      "audience": {
+        "all": "Tous les clients",
+        "clients": "Clients spécifiques",
+        "tags": "Clients avec étiquettes"
+      }
+    }
   },
   "appearance": {
     "title": "Thème",

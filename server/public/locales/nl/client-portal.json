@@ -1621,5 +1621,16 @@
       "periodUsageNote": "Het verbruik betreft de geselecteerde periode. Tegoeden zijn gebaseerd op de huidige contractconfiguratie; resterende uren worden berekend aan het einde van de periode.",
       "completionHistoryNote": "Voltooiingen zijn gebaseerd op vastgelegde statuswijzigingen. Oudere projecten zonder historie worden niet meegeteld als voltooid."
     }
+  },
+  "notices": {
+    "dismiss": "Melding sluiten",
+    "showMore": "+{{remaining}} meer",
+    "showFewer": "Minder tonen",
+    "defaultLinkLabel": "Meer informatie",
+    "severity": {
+      "info": "Informatie",
+      "warning": "Waarschuwing",
+      "critical": "Kritiek"
+    }
   }
 }
