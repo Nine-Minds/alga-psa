@@ -168,7 +168,8 @@ describe('MyRequestDetailPage', () => {
     getLinkedTicket.mockResolvedValue({ ticket: { ticket_id: 'hidden-ticket' }, can_view_ticket_link: false });
     render(await MyRequestDetailPage({ params: Promise.resolve({ submissionId: 'hidden-request' }) }));
     expect(screen.getByText('Requested by Casey Client')).toBeInTheDocument();
-    expect(screen.getByText('Waiting for review')).toBeInTheDocument();
+    // The record header and the status section both badge the current status.
+    expect(screen.getAllByText('Waiting for review')).toHaveLength(2);
     expect(screen.getByText(/Last updated/)).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Conversation' })).toBeInTheDocument();
     expect(screen.getByText('#3688')).toBeInTheDocument();
