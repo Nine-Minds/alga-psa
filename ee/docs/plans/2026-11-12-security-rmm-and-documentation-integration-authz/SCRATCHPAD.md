@@ -278,3 +278,10 @@ The source-pinned offline EE build exited 0 after generating 78 static pages and
 - `rmm:execute_command` description and the permission reference no longer say Datto only. `20270101123521_refresh_rmm_execute_command_description.cjs` updates existing rows only; default grants are unchanged (open question 1 stands).
 - Results: asset RMM authorization DB suite 33/33 and permission catalog sync 10/10 on a throwaway Postgres; catalog unit tests 118/118; integrations settings components 253/253; Tactical server units 52/52; EE RMM units 21/21; server (14 GiB) and EE (12 GiB) typechecks, `test:i18n` and `lint:migrations` pass.
 - The first EE typecheck failed with TS2307 on `@alga-psa/ee-email-conversations`: this checkout's `node_modules` had no link for that workspace package. It passed with a temporary link, since removed.
+
+## 2027-01-01 — merge of main and repair round
+
+- Merged `origin/main` at `c03d825596`. Preview and merge run the client scope check, then the RMM check, on the web and REST paths.
+- The description migration is now `20270101123521_refresh_rmm_execute_command_description.cjs`; content unchanged.
+- Caller search of the merged tree found no new callers of the organization move, device sync, asset RMM access or client merge functions, so no new guards were needed.
+- Release note: `docs/plans/2027-01-01-rmm-and-documentation-integration-access-release-notes.md`.
