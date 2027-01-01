@@ -114,13 +114,13 @@ describe('a requester from another client (integration)', () => {
     expect(await traces(ticket_id)).toHaveLength(1);
   });
 
-  it('refuses the MSP update path with the same error instead of failing at commit', async () => {
+  it('refuses the MSP update path at the destination gate instead of failing at commit', async () => {
     const { ticket_id } = await create({ contact_id: f.contactId }, 'refuse');
     const { updateTicketInTransaction } = await import('@alga-psa/tickets/actions/optimizedTicketActions');
     const user = { user_id: f.userId, tenant: f.tenant, user_type: 'internal', roles: [] } as any;
     await expect(db.transaction((trx) => updateTicketInTransaction(
       trx, user, f.tenant, ticket_id, { contact_name_id: f.foreignContactId },
-    ))).rejects.toThrow('The selected contact does not belong to the ticket client');
+    ))).rejects.toThrow('Invalid contact: Contact does not belong to the selected client');
     expect(await stored(ticket_id)).toMatchObject({ contact_name_id: f.contactId });
   });
 });

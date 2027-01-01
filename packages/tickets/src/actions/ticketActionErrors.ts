@@ -78,7 +78,9 @@ const EXPECTED_TICKET_MESSAGE_PREFIXES = [
   'Changing the board requires selecting a status for the destination board',
   'Child ticket not found',
   'Invalid asset:',
+  'Invalid billing profile',
   'Invalid category combination',
+  'Invalid contact',
   'Invalid ticket create payload:',
   'Invalid watcher:',
   'Invalid destination status',
@@ -181,6 +183,12 @@ export function ticketActionErrorFrom(error: unknown): TicketActionError | null 
       'The selected contact does not belong to the ticket client',
       'features/tickets:errors.action.contactClientMismatch',
     );
+  }
+
+  // The destination gate refuses a foreign requester first; it is the same refusal.
+  const refused = error as { name?: unknown; field?: unknown; message?: string } | null;
+  if (refused?.name === 'TicketDestinationOwnershipError' && refused.field === 'contact_name_id') {
+    return actionError(refused.message!, 'features/tickets:errors.action.contactClientMismatch');
   }
 
   if (error instanceof TicketBundleAssignmentLockedError) {

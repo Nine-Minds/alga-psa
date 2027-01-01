@@ -3495,6 +3495,8 @@
       "subcategory": "subcategory",
       "client": "client",
       "contact": "contact",
+      "location": "location",
+      "billingProfile": "billing profile",
       "contactGroup": "contact group",
       "dueDate": "due date",
       "responseState": "response state",

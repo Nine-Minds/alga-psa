@@ -124,6 +124,10 @@ function fieldLabel(field: string, t: TimelineT): string {
       return t('activityTimeline.fields.client', { defaultValue: 'client' });
     case 'contact_name_id':
       return t('activityTimeline.fields.contact', { defaultValue: 'contact' });
+    case 'location_id':
+      return t('activityTimeline.fields.location', { defaultValue: 'location' });
+    case 'billing_profile_id':
+      return t('activityTimeline.fields.billingProfile', { defaultValue: 'billing profile' });
     case 'contact_group_id':
       return t('activityTimeline.fields.contactGroup', { defaultValue: 'contact group' });
     case 'due_date':
