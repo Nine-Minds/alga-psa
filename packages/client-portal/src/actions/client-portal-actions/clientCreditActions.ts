@@ -17,6 +17,7 @@ import { isPortalAlgaPayEnabled } from '@alga-psa/billing/lib/portalInvoiceScope
 import {
   getClientCreditEventPage,
   getClientCreditOverview,
+  hasScopedRefundRecords,
   loadClientCreditScope,
   type ClientCreditScope,
 } from '@alga-psa/billing/lib/clientCreditView';
@@ -89,7 +90,10 @@ export const getClientRefundCreditHistory = withAuth(async (
   });
 });
 
-/** Refund and credit records of one invoice, as their source or as their consumer. */
+/**
+ * Refund and credit records of one invoice, as their source or as their
+ * consumer. Empty unless a refund record exists in the contact's scope.
+ */
 export const getClientInvoiceCreditHistory = withAuth(async (
   user,
   { tenant },
@@ -103,6 +107,10 @@ export const getClientInvoiceCreditHistory = withAuth(async (
       .whereNot('status', 'draft');
     restrictToInvoiceScope(invoice, scope, 'billing_profile_id');
     if (!await invoice.first('invoice_id')) return invoiceNotFound();
+    // The invoice section belongs to refunds: without any in scope it stays empty.
+    if (!await hasScopedRefundRecords(trx, tenant, scope)) {
+      return { events: [], total: 0, page: parsed.data.page, pageSize: parsed.data.pageSize };
+    }
     return getClientCreditEventPage(trx, tenant, scope,
       parsed.data as { invoiceId: string; page: number; pageSize: number });
   });

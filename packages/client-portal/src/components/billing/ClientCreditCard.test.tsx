@@ -187,7 +187,8 @@ describe('InvoiceCreditHistory', () => {
     expect(mocks.invoiceHistory).toHaveBeenCalledWith({ invoiceId: 'i1', page: 1, pageSize: 10 });
   });
 
-  it('renders nothing when there are no records', async () => {
+  // The server answers with an empty page when no refund record is in scope.
+  it('renders nothing when there are no refund records', async () => {
     mocks.invoiceHistory.mockResolvedValue({ events: [], total: 0, page: 1, pageSize: 10 });
     const { container } = render(<InvoiceCreditHistory invoiceId="i1" {...formatters} />);
     await waitFor(() => expect(mocks.invoiceHistory).toHaveBeenCalled());

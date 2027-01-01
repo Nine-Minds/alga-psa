@@ -183,6 +183,15 @@ function scopedAdjustments(query: Knex.QueryBuilder, scope: ClientCreditScope, i
   return query;
 }
 
+/**
+ * Whether any refund record exists on a permitted profile. Refund sections are
+ * shown only then, so a sibling profile's refunds never reveal themselves.
+ */
+export async function hasScopedRefundRecords(conn: Conn, tenant: string, scope: ClientCreditScope): Promise<boolean> {
+  const query = tenantDb(conn, tenant).table('algapay_adjustments as a');
+  return Boolean(await scopedAdjustments(query, scope).first('a.adjustment_id'));
+}
+
 async function creditsSourcedFrom(conn: Conn, tenant: string, scope: ClientCreditScope, invoiceId: string) {
   const db = tenantDb(conn, tenant);
   const ordinary = db.table('credit_tracking as ct')
@@ -556,8 +565,7 @@ export async function getClientCreditOverview(
   const policy = await resolveCreditDrawdownPolicy(conn, tenant, scope.clientId);
   const balances = await creditBalances(conn, tenant, scope);
 
-  const any = db.table('algapay_adjustments as a');
-  const hasRefundRecords = Boolean(await scopedAdjustments(any, scope).first('a.adjustment_id'));
+  const hasRefundRecords = await hasScopedRefundRecords(conn, tenant, scope);
 
   let repaymentsDue: ClientRepaymentDue[] = [];
   if (hasRefundRecords) {

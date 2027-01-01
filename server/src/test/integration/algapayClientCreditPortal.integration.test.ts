@@ -104,6 +104,9 @@ interface World {
   restricted: any;
   unrestricted: any;
   refunds: Record<string, { invoiceId: string; adjustmentId: string }>;
+  connectionId: string;
+  mappingId: string;
+  roleId: string;
   consumer: string;
   ordinaryCreditInvoice: string;
   documents: Record<'head' | 'branch' | 'branchCopy' | 'unrelated', { documentId: string; fileId: string }>;
@@ -399,8 +402,39 @@ async function buildWorld(): Promise<World> {
 
   return {
     tenant, clientId, actor, profiles, restricted, unrestricted, refunds, consumer, ordinaryCreditInvoice,
+    connectionId, mappingId: base.mappingId, roleId,
     documents: { head: headDoc, branch: branchDoc, branchCopy, unrelated },
   };
+}
+
+/**
+ * A further client with no refund records on its default profile: ordinary
+ * credit issued against one invoice there and applied to another.
+ */
+async function createOrdinaryCreditClient() {
+  const [client] = await table('clients').insert({
+    tenant: context.tenant, client_name: `Ordinary credit ${randomUUID().slice(0, 8)}`,
+    billing_cycle: 'monthly', default_currency_code: 'CAD',
+  }).returning('client_id');
+  const clientId = client.client_id as string;
+  const [head, branch] = await table('client_billing_profiles').insert([
+    { tenant: context.tenant, client_id: clientId, name: 'Head office', is_default: true },
+    { tenant: context.tenant, client_id: clientId, name: 'Branch', is_default: false },
+  ]).returning('billing_profile_id');
+  const profiles = { head: head.billing_profile_id as string, branch: branch.billing_profile_id as string };
+  const restricted = await createPortalUser(clientId, 'Restricted contact', world.roleId);
+  const unrestricted = await createPortalUser(clientId, 'Unrestricted contact', world.roleId);
+  await table('client_portal_user_billing_profiles').insert({
+    tenant: context.tenant, user_id: restricted.user_id, billing_profile_id: profiles.head,
+  });
+
+  const source = (await insertInvoice(clientId, profiles.head, 'CAD', 700)).invoiceId;
+  await addOrdinaryCredit(clientId, profiles.head, 'CAD', 700, 'Goodwill credit', source);
+  const consumer = (await insertInvoice(clientId, profiles.head, 'CAD', 700)).invoiceId;
+  await runWithTenant(context.tenant, () => applyCreditToInvoiceInternal(
+    context.tenant, { user_id: world.actor } as any, clientId, consumer, 700, { systemPolicy: true },
+  ));
+  return { clientId, profiles, restricted, unrestricted, invoices: [source, consumer] };
 }
 
 const as = (user: any) => { context.user = user; };
@@ -547,6 +581,40 @@ describe('portal refunds and credit, scoped to permitted billing profiles', () =
     }
   });
 
+  it('shows no invoice section for ordinary credit when no refund record is in scope', async () => {
+    const other = await createOrdinaryCreditClient();
+    for (const user of [other.restricted, other.unrestricted]) {
+      as(user);
+      // The ordinary credit events exist; only the refund gate hides them.
+      expect((await allHistory(50)).events.map((event) => event.kind).sort())
+        .toEqual(['credit_applied', 'credit_issued']);
+      expect(ok(await getClientRefundCreditOverview()).hasRefundRecords).toBe(false);
+      for (const invoiceId of other.invoices) {
+        expect(ok(await getClientInvoiceCreditHistory({ invoiceId }))).toMatchObject({ events: [], total: 0 });
+      }
+    }
+  });
+
+  it('does not reveal a sibling profile’s refund records through the invoice section', async () => {
+    const other = await createOrdinaryCreditClient();
+    await createRefund(
+      { ...world, clientId: other.clientId, profiles: other.profiles },
+      { profile: 'branch', currency: 'CAD', mode: 'refund', cash: 500 },
+    );
+
+    as(other.restricted);
+    expect(ok(await getClientRefundCreditOverview()).hasRefundRecords).toBe(false);
+    for (const invoiceId of other.invoices) {
+      expect(ok(await getClientInvoiceCreditHistory({ invoiceId }))).toMatchObject({ events: [], total: 0 });
+    }
+
+    // A contact who may see the refund gets the section, ordinary events included.
+    as(other.unrestricted);
+    const [, consumer] = other.invoices;
+    expect(ok(await getClientInvoiceCreditHistory({ invoiceId: consumer })).events.map((event) => event.kind))
+      .toEqual(['credit_applied']);
+  });
+
   it('scopes the existing invoice and credit actions for a restricted contact', async () => {
     as(world.unrestricted);
     const everything = await invoiceIdsOf();
@@ -674,6 +742,10 @@ describe('portal refunds and credit, scoped to permitted billing profiles', () =
           await getClientInvoiceLineItems(invoiceId),
           await getClientInvoiceCreditHistory({ invoiceId, pageSize: 50 }),
         );
+        const preview = ok(await getClientInvoicePreview(invoiceId));
+        // A refusal would hold no private text either.
+        expect(preview.invoice.invoice_id).toBe(invoiceId);
+        results.push(preview);
       }
       expect(JSON.stringify(results)).not.toContain('PRIVATE-');
     }

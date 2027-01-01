@@ -9,7 +9,10 @@ import ClientCreditEventList, { type CreditFormatters } from './ClientCreditEven
 
 const PAGE_SIZE = 10;
 
-/** Refund and credit records related to one invoice. Renders nothing when there are none. */
+/**
+ * Refund and credit records related to one invoice. Renders nothing when there
+ * are none, which the server also reports when no refund record is in scope.
+ */
 export default function InvoiceCreditHistory({
   invoiceId,
   className,
