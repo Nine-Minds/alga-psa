@@ -3760,6 +3760,15 @@
       "aiAuthor": "AI",
       "unknownAuthor": "Okänd användare",
       "filesMissing": "Inte sparad: {{names}}. Be avsändaren att skicka igen.",
+      "filesRefused": {
+        "title": "Filer som inte godkändes:",
+        "tooLarge": "{{name}}: filen är för stor.",
+        "tooMany": "{{name}}: svaret innehöll för många filer.",
+        "type": "{{name}}: den här filtypen är inte tillåten.",
+        "security": "{{name}}: kunde inte behållas av säkerhetsskäl.",
+        "invalid": "{{name}}: filnamnet eller filtypen är ogiltig."
+      },
+      "unnamedFile": "Namnlös fil",
       "reply": "Svara",
       "replyingTo": "Svar till {{name}}",
       "replyParentUnavailable": "Svar på ett meddelande som inte längre är tillgängligt.",

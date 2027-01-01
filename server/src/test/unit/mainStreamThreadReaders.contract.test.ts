@@ -253,17 +253,17 @@ const CONVERSATION_AWARE_READERS: Allowance[] = [
   },
   {
     file: 'packages/conversations/src/files/inboundMessageFile.ts',
-    scope: 'editMissingFiles',
+    scope: 'editInboundFileLists',
     reads: 1,
     guards: 0,
-    reason: 'Writer side: rewrites the missing-file list of the inbound message named by its own publication receipt. Returns only attachment ids.',
+    reason: 'Writer side: rewrites the missing and refused file lists of the inbound message named by its own publication receipt. Returns only attachment ids.',
   },
   {
     file: 'packages/tickets/src/lib/conversations/conversationView.ts',
     scope: 'viewTicketConversation',
     reads: 1,
     guards: 0,
-    reason: 'Reads metadata of the messages a conversation read already authorized for this actor, to name files that could not be saved.',
+    reason: 'Reads metadata of the messages a conversation read already authorized for this actor, to name files that could not be saved or were refused.',
   },
   {
     file: 'packages/conversations/src/messages.ts',

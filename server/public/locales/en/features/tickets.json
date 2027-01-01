@@ -3910,6 +3910,15 @@
       "aiAuthor": "AI",
       "unknownAuthor": "Unknown user",
       "filesMissing": "Not saved: {{names}}. Ask the sender to send it again.",
+      "filesRefused": {
+        "title": "Files not accepted:",
+        "tooLarge": "{{name}}: the file is too large.",
+        "tooMany": "{{name}}: the reply had too many files.",
+        "type": "{{name}}: this file type is not allowed.",
+        "security": "{{name}}: could not be kept for security reasons.",
+        "invalid": "{{name}}: the file name or type is not valid."
+      },
+      "unnamedFile": "Unnamed file",
       "reply": "Reply",
       "replyingTo": "Replying to {{name}}",
       "replyParentUnavailable": "Replying to a message that is no longer available.",
