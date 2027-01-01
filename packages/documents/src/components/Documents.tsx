@@ -188,8 +188,6 @@ const Documents = ({
   const [collabConnectionStatus, setCollabConnectionStatus] = useState<CollabConnectionStatus>('connecting');
   const [isFallbackMode, setIsFallbackMode] = useState(false);
   const collabStatusRef = useRef<CollabConnectionStatus>('connecting');
-  // Whether the live editor of the current edit session ever connected.
-  const hasCollabConnectedRef = useRef(false);
   const fallbackEditorRef = useRef<Editor | null>(null);
   const fallbackControllerRef = useRef<DocumentEditorController | null>(null);
   const collabEditorRef = useRef<CollaborativeEditorHandle | null>(null);
@@ -309,14 +307,12 @@ const Documents = ({
 
   const handleCollabConnectionStatusChange = useCallback((status: CollabConnectionStatus) => {
     collabStatusRef.current = status;
-    if (status === 'connected') hasCollabConnectedRef.current = true;
     setCollabConnectionStatus(status);
   }, []);
 
   useEffect(() => {
     if (!isEditingDocument || !selectedDocument) {
       setIsFallbackMode(false);
-      hasCollabConnectedRef.current = false;
       return;
     }
 
@@ -325,16 +321,15 @@ const Documents = ({
     collabStatusRef.current = 'connecting';
 
     const timeout = setTimeout(() => {
-      // A drop after connecting is not a reason to swap editors: the typed text is in the live one.
-      if (!hasCollabConnectedRef.current) {
+      // A synced editor stays through a drop: the typed text is in it. 'connected'
+      // alone proves nothing, as a refusal is reported that way first.
+      if (collabStatusRef.current !== 'connected' && collabEditorRef.current?.hasSynced() !== true) {
         setIsFallbackMode(true);
       }
     }, 3000);
 
     return () => {
       clearTimeout(timeout);
-      // Cleared here, before the next session's editor can report its connection.
-      hasCollabConnectedRef.current = false;
     };
   }, [isEditingDocument, selectedDocument?.document_id]);
 
@@ -1145,15 +1140,19 @@ const Documents = ({
         }
       }
 
+      const isOffline = () => handle?.hasSynced() === true && collabStatusRef.current !== 'connected';
+      // Typed while a request of this Save was in flight, with no way left to send it.
+      const holdsUnsentText = () => savesBody && isOffline() && handle?.hasUnsavedEdits() === true;
+
       const result = await syncCollabSnapshot(selectedDocument.document_id);
-      // With no connection the editor's copy may be older than the stored one,
-      // so it is only written when it holds edits of this user's.
-      const isOffline = handle?.hasSynced() && collabStatusRef.current !== 'connected';
-      if (!result.success && savesBody && isOffline && handle?.hasUnsavedEdits()) {
+      // Even a successful snapshot lacks what never reached the server.
+      if (holdsUnsentText()) {
         notSynced();
         return;
       }
-      if (!result.success && savesBody && !isOffline) {
+      // With no connection the editor's copy may be older than the stored one,
+      // and it holds no edits of this user's, so only the name is saved.
+      if (!result.success && savesBody && !isOffline()) {
         // Fallback: save content directly from the client-side editor
         const editorJson = collabEditorRef.current?.getJSON();
         if (editorJson) {
@@ -1181,6 +1180,12 @@ const Documents = ({
           setDrawerError(getErrorMessage(updateResult));
           return;
         }
+      }
+
+      // Showing the saved document unmounts the editor.
+      if (holdsUnsentText()) {
+        notSynced();
+        return;
       }
 
       await showSavedDocument(selectedDocument, finalName);

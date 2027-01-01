@@ -122,7 +122,8 @@ vi.mock('./CollaborativeEditor', () => ({
       props.editorRef.current = {
         getJSON: () => ({ type: 'doc', content: [] }),
         loadedCleanly: () => true,
-        hasSynced: () => true,
+        // A room that never reported a connection cannot have synced.
+        hasSynced: () => mockCollabStatus !== null,
         hasUnsavedEdits: () => false,
       };
     }, [props.editorRef]);

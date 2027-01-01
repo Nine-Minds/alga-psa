@@ -143,7 +143,8 @@ vi.mock('./CollaborativeEditor', () => ({
         props.editorRef.current = {
           getJSON: () => (mockLoadedCleanly ? mockCollab.json : null),
           loadedCleanly: () => mockLoadedCleanly,
-          hasSynced: () => mockCollab.synced,
+          // A room that never reported a connection cannot have synced.
+          hasSynced: () => mockCollabStatus !== null && mockCollab.synced,
           hasUnsavedEdits: () => mockCollab.unsaved,
           waitForSync: mockCollab.waitForSync,
         };
@@ -993,6 +994,61 @@ describe('Documents drawer', () => {
 
       expect(screen.queryByTestId('confirmation-dialog')).not.toBeInTheDocument();
       expect(screen.queryByTestId('collab-editor')).not.toBeInTheDocument();
+    });
+
+    it('a connection that drops before ever syncing falls back after 3 seconds', async () => {
+      vi.useFakeTimers();
+      // A refusal: 'connected' on the first message, then 'disconnected'.
+      mockCollab.synced = false;
+      await openExisting();
+      await emit('disconnected');
+      await act(async () => { await vi.advanceTimersByTimeAsync(3000); });
+
+      expect(screen.getByTestId('fallback-editor')).toBeInTheDocument();
+      expect(screen.queryByTestId('collab-editor')).not.toBeInTheDocument();
+    });
+
+    it('a connection still waiting for its first sync at 3 seconds keeps the live editor', async () => {
+      vi.useFakeTimers();
+      mockCollab.synced = false;
+      await openExisting();
+      await act(async () => { await vi.advanceTimersByTimeAsync(3000); });
+
+      expect(screen.getByTestId('collab-editor')).toBeInTheDocument();
+    });
+
+    /** The user types and the connection drops while a request of the Save is in flight. */
+    const dropWhileTyping = () => {
+      mockCollab.unsaved = true;
+      mockCollab.emit('reconnecting');
+    };
+
+    it('text typed as the connection drops during the snapshot is not closed over', async () => {
+      await openExisting();
+      vi.mocked(syncCollabSnapshot).mockImplementation(async () => {
+        dropWhileTyping();
+        return { success: true };
+      });
+      rename();
+      await click('Save changes');
+
+      expect(screen.getByTestId('collab-editor')).toBeInTheDocument();
+      expect(screen.getByText(notSynced)).toBeInTheDocument();
+      expect(updateDocument).not.toHaveBeenCalled();
+    });
+
+    it('text typed as the connection drops during the rename is not closed over', async () => {
+      await openExisting();
+      vi.mocked(updateDocument).mockImplementationOnce(async () => {
+        dropWhileTyping();
+        return {} as any;
+      });
+      rename();
+      await click('Save changes');
+
+      expect(updateDocument).toHaveBeenCalledExactlyOnceWith('doc-1', { document_name: 'Renamed' });
+      expect(screen.getByTestId('collab-editor')).toBeInTheDocument();
+      expect(screen.getByText(notSynced)).toBeInTheDocument();
     });
 
     it('a drop within the first 3 seconds, after connecting, keeps the live editor', async () => {
