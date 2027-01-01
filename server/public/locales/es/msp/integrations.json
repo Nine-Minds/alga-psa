@@ -28,6 +28,7 @@
         "status": {
           "ignored": "Ignorado",
           "mapped": "Asignado",
+          "connectionLost": "La conexión se perdió o se agotó el tiempo de espera antes de confirmar esta fila. Espere un minuto y vuelva a guardar. Las filas ya guardadas aparecerán como asignadas.",
           "noResult": "No se devolvió ningún resultado para esta fila.",
           "pending": "Pendiente",
           "saved": "Guardado",
@@ -752,6 +753,8 @@
           "reviewQueue": "{{count}} identidades esperan una decisión.",
           "reviewQueueAtLeast": "Al menos {{count}} identidades esperan una decisión.",
           "reviewQueueDetail": "Dos o más contactos comparten un correo de Microsoft, así que no les pasa nada hasta que usted elija.",
+          "reviewQueueDetailConflict": "Su correo ya pertenece a un contacto de otro cliente, así que se omitieron y no se vinculó ni creó nada. Revise cada uno y luego descártelo.",
+          "reviewQueueDetailMixed": "Algunas comparten un correo de Microsoft con varios contactos. Otras usan un correo que ya pertenece a un contacto de otro cliente. No se hará nada con ellas hasta que usted decida.",
           "reviewQueueOne": "{{count}} identidad espera una decisión.",
           "scheduleNotApplied": "La sincronización automática está activada, pero la programación nunca se aplicó.",
           "scheduleNotAppliedDetail": "Hasta entonces no se ejecutará nada solo. Guarde la programación de nuevo para reintentarlo.",
@@ -988,6 +991,14 @@
       },
       "preflight": {
         "buckets": {
+          "conflict": {
+            "description": "El correo ya pertenece a un contacto de otro cliente (o sin cliente), por lo que la sincronización no lo vinculará. Estos pasan a la cola de revisión.",
+            "label": "El correo pertenece a otro cliente"
+          },
+          "dismissed": {
+            "description": "El correo pertenece a un contacto de otro cliente y el elemento de revisión ya se descartó. La sincronización los omite y no pone nada en cola.",
+            "label": "Descartados antes"
+          },
           "create": {
             "description": "Ningún contacto de este cliente coincide con el correo, así que se crearía uno.",
             "label": "Contactos nuevos"
@@ -1062,6 +1073,7 @@
           "legacySeatReviewMany": "{{count}} plazas co-gestionadas heredadas sin vínculo marcadas para revisión manual (sin cambios)"
         },
         "outcomes": {
+          "emailOwnedBadge": "Correo en otro cliente",
           "joins": {
             "label": "Altas y retornos",
             "description": "Nuevos contactos creados, contactos existentes vinculados o contactos inactivos reactivados en este cliente.",
@@ -1095,6 +1107,10 @@
           "unchanged": {
             "label": "Sin cambios",
             "description": "Ya vinculados a este cliente sin cambios sincronizados."
+          },
+          "dismissed": {
+            "label": "Descartados antes",
+            "description": "El correo pertenece a un contacto de otro cliente y un operador ya descartó el elemento de revisión. La sincronización los omite y no pone nada en cola."
           },
           "ambiguous": {
             "label": "Requiere decisión",
@@ -1169,7 +1185,18 @@
         },
         "loading": "Cargando cola…",
         "noEmailIdentity": "Sin identidad de correo",
+        "owner": {
+          "additionalNote": "La dirección es un correo adicional de ese contacto.",
+          "at": "Pertenece a {{name}} en {{client}}",
+          "hidden": "Pertenece a un contacto de otro cliente que no puede ver.",
+          "inactiveNote": "Ese contacto está inactivo.",
+          "noClient": "Pertenece a {{name}} (sin cliente)"
+        },
         "queuedAt": "{{identity}} · en cola {{time}}",
+        "reason": {
+          "emailOwnedByOtherClient": "El correo pertenece a otro cliente",
+          "multipleEmailMatches": "Varios contactos coinciden"
+        },
         "scopedToMappedClient": "Las opciones de contacto existente están limitadas a este cliente asignado.",
         "success": {
           "dismissed": "{{identity}} descartado. No volverá en la próxima sincronización.",
@@ -1187,10 +1214,15 @@
           "all": "Todos ({{count}})",
           "conflicts": "Conflictos de propiedad ({{count}})",
           "access": "Acceso pendiente ({{count}})",
+          "emailOwned": "Correo en otro cliente ({{count}})",
           "incomplete": "Conciliaciones incompletas ({{count}})",
           "matches": "Coincidencias de contacto ({{count}})"
         },
         "sections": {
+          "emailOwned": {
+            "description": "La sincronización omitió a estos usuarios porque su correo ya pertenece a un contacto de otro cliente o sin cliente. No se creó ni vinculó nada. Descarte cada elemento cuando lo haya resuelto; un elemento descartado no vuelve a aparecer.",
+            "title": "Correo de otro cliente ({{count}})"
+          },
           "ownershipConflicts": {
             "title": "Conflictos de propiedad ({{count}})",
             "description": "Estos usuarios coincidieron con reglas de más de un cliente. La propiedad existente se mantiene sin cambios hasta actualizar las reglas o pertenencias."
@@ -1647,6 +1679,8 @@
             "match": "coincidencia"
           },
           "stats": "creados {{created}}, vinculados {{linked}}, actualizados {{updated}}, ambiguos {{ambiguous}}, inactivados {{inactivated}}, omitidos {{skipped}}",
+          "summaryConflict": "Omitidos, el correo pertenece a otro cliente: {{count}}",
+          "summaryDismissed": "Omitidos, ya descartados en la cola de revisión: {{count}}",
           "summaryFailed": "Contactos con errores: {{count}}",
           "summarySkipped": "Resultados de aprovisionamiento omitidos: {{count}}",
           "tenantHeader": "Inquilino {{tenant}} · {{status}}",
@@ -3356,7 +3390,8 @@
           "organizations": "{{count}} organizaciones",
           "devices": "{{count}} dispositivos",
           "activeAlerts": "{{count}} alertas activas",
-          "lastSynced": "Última sincronización: {{time}}"
+          "lastSynced": "Última sincronización: {{time}}",
+          "webhookSetupRequired": "La configuración del webhook está incompleta, por lo que no se reciben actualizaciones en tiempo real de NinjaOne. Vuelva a conectar para repararlo. Se conservan las credenciales de API guardadas y las asignaciones de organizaciones."
         },
         "setup": {
           "title": "Instrucciones de configuración",
@@ -3400,7 +3435,8 @@
           "syncDevices": "Sincronizar dispositivos",
           "disconnecting": "Desconectando...",
           "disconnect": "Desconectar",
-          "connect": "Conectar con NinjaOne"
+          "connect": "Conectar con NinjaOne",
+          "reconnect": "Volver a conectar"
         },
         "disconnectModal": {
           "title": "Desconectar NinjaOne",
@@ -3424,7 +3460,10 @@
           "disconnect": "No se pudo desconectar NinjaOne.",
           "disconnectUnexpected": "Se produjo un error inesperado al desconectar.",
           "orgSyncFailed": "No se pudo sincronizar la organización.",
-          "deviceSyncFailed": "No se pudo sincronizar el dispositivo."
+          "deviceSyncFailed": "No se pudo sincronizar el dispositivo.",
+          "reconnectUnknownRegion": "La URL de instancia de NinjaOne guardada no corresponde a ninguna región conocida, por lo que no se puede iniciar la reconexión. Desconecte y vuelva a conectar.",
+          "webhookNotSystemAdministrator": "NinjaOne está conectado, pero la configuración del webhook falló porque solo un administrador del sistema de NinjaOne puede configurar webhooks. Un administrador del sistema de NinjaOne debe volver a conectar.",
+          "webhookRegistration": "NinjaOne está conectado, pero la configuración del webhook falló. Vuelva a conectar para intentarlo de nuevo."
         },
         "compliance": {
           "actions": {

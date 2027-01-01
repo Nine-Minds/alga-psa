@@ -13,7 +13,8 @@ export type VendorCoreErrorCode =
   | 'duplicate_name'
   | 'has_open_purchase_orders'
   | 'vendor_and_product_required'
-  | 'unit_cost_invalid';
+  | 'unit_cost_invalid'
+  | 'cost_currency_required';
 
 export class VendorCoreError extends Error {
   readonly name = 'VendorCoreError';

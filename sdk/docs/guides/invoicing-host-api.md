@@ -47,7 +47,7 @@ interface ManualInvoiceItemInput {
 interface CreateManualInvoiceInput {
   clientId: string; // UUID (required)
   items: ManualInvoiceItemInput[]; // min 1
-  invoiceDate?: string; // YYYY-MM-DD (defaults to "today")
+  invoiceDate?: string; // YYYY-MM-DD (defaults to today in the tenant's timezone, or UTC if none is set)
   dueDate?: string;     // YYYY-MM-DD (defaults to invoiceDate)
   poNumber?: string | null;
 }

@@ -43,6 +43,19 @@ export function AlgaPayAdjustmentReceipt({ receipt, locale }: { receipt: Adjustm
                   {' · '}{money(effect.amount)}
                 </dd>
               ))}
+              {leg.repaymentWait && (
+                <dd>
+                  <Alert variant={leg.repaymentWait.needsAttention ? 'warning' : 'info'}>
+                    <AlertDescription>
+                      {t(`payments.adjustments.repaymentWait.${leg.repaymentWait.reason}`, {
+                        amount: money(leg.repaymentWait.amountMinor),
+                      })}
+                      {' '}
+                      {label(leg.repaymentWait.needsAttention ? 'repaymentWait.actionRequired' : 'repaymentWait.noAction')}
+                    </AlertDescription>
+                  </Alert>
+                </dd>
+              )}
               {leg.attempts.at(-1)?.failureCode && <dd>{label(`failure.${leg.attempts.at(-1)?.failureCode}`)}</dd>}
             </div>
           );

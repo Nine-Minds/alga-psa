@@ -62,6 +62,7 @@
     "moveDocumentFailed": "Dokument konnte nicht verschoben werden",
     "createFailed": "Dokument konnte nicht erstellt werden",
     "saveFailed": "Dokument konnte nicht gespeichert werden",
+    "contentNotSyncedYet": "Ihre letzten Änderungen sind noch nicht gespeichert. Versuchen Sie es erneut, sobald die Verbindung wiederhergestellt ist.",
     "loadContentFailed": "Dokumentinhalt konnte nicht geladen werden",
     "downloadFailed": "Dokument konnte nicht heruntergeladen werden",
     "bulkDeleteFailed": "Einige Dokumente konnten nicht gelöscht werden",

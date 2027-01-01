@@ -15,8 +15,9 @@ export interface ISecretProvider {
    * @param name - The name of the secret to retrieve.
    * @returns A promise that resolves with the secret value as a string,
    *          or undefined if the secret is not found or cannot be accessed.
+   *          Strict reads propagate access errors instead, so that undefined means absent.
    */
-  getAppSecret(name: string): Promise<string | undefined>;
+  getAppSecret(name: string, options?: { strict?: boolean }): Promise<string | undefined>;
 
   /**
    * Retrieves a tenant-specific secret.

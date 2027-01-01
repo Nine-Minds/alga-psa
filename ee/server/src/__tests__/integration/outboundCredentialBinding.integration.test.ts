@@ -26,7 +26,8 @@ vi.mock('@alga-psa/core/secrets', () => ({
 vi.mock('@alga-psa/db/admin', () => ({ getAdminConnection: state.knex }));
 vi.mock('@/lib/db', () => ({ createTenantKnex: async () => ({ knex: await state.knex(), tenant: state.tenant }) }));
 vi.mock('@alga-psa/auth', () => ({
-  withAuth: (callback: Function) => (...args: unknown[]) => callback({}, { tenant: state.tenant }, ...args),
+  withAuth: (callback: Function) => (...args: unknown[]) =>
+    callback({ user_id: '79b69f1c-6478-4e26-992f-deaff7845448', user_type: 'internal' }, { tenant: state.tenant }, ...args),
   hasPermission: async () => true,
 }));
 vi.mock('server/src/lib/db', () => ({ createTenantKnex: async () => ({ knex: await state.knex(), tenant: state.tenant }) }));

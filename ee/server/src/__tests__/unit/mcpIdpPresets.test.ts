@@ -1,33 +1,48 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import * as idpNetwork from '@ee/lib/mcp/idpNetwork';
 import { discoverOidc, _clearOidcCache } from '@ee/lib/mcp/oidcDiscovery';
 import { resolveIdpFromPreset, microsoftDiscoveryUrl } from '@ee/lib/mcp/idpPresets';
 
-/**
- * MCP agent-IdP presets + OIDC discovery (easy-path Tiers 1, F002/F003/F004).
- *
- * Per the lean/80-20 test strategy these are the high-value live tests: they
- * exercise OIDC discovery against the REAL Google + Microsoft well-known docs
- * (T001/T002), the preset resolution that builds on it (T003), and the custom
- * regression that must keep working unchanged (T009). They are network-bound by
- * design — the whole point is that discovery derives JWKS without hand entry.
- */
+const googleDiscovery = 'https://accounts.google.com/.well-known/openid-configuration';
+const microsoftDiscovery = 'https://login.microsoftonline.com/common/v2.0/.well-known/openid-configuration';
+const documents = new Map([
+  [googleDiscovery, {
+    issuer: 'https://accounts.google.com',
+    jwks_uri: 'https://www.googleapis.com/oauth2/v3/certs',
+  }],
+  [microsoftDiscovery, {
+    issuer: 'https://login.microsoftonline.com/{tenantid}/v2.0',
+    jwks_uri: 'https://login.microsoftonline.com/common/discovery/v2.0/keys',
+  }],
+]);
 
 beforeEach(() => {
   _clearOidcCache();
+  vi.spyOn(idpNetwork, 'fetchIdpDocument').mockImplementation(async (url) => {
+    const document = documents.get(String(url));
+    if (!document) throw new Error('Discovery endpoint unavailable');
+    return Response.json(document);
+  });
 });
 
-describe('OIDC discovery (live)', () => {
+afterEach(() => {
+  vi.restoreAllMocks();
+  _clearOidcCache();
+});
+
+describe('OIDC discovery', () => {
   // T001
-  it('resolves the real Google well-known to issuer + jwks_uri', async () => {
-    const cfg = await discoverOidc('https://accounts.google.com/.well-known/openid-configuration');
+  it('resolves the Google well-known to issuer + jwks_uri', async () => {
+    const cfg = await discoverOidc(googleDiscovery);
     expect(cfg.issuer).toBe('https://accounts.google.com');
     expect(cfg.jwksUri).toMatch(/^https:\/\//);
     expect(cfg.jwksUri).toContain('googleapis.com');
   });
 
   // T002
-  it('resolves the real Microsoft v2.0 well-known (common) to a v2.0 issuer + jwks_uri', async () => {
-    const cfg = await discoverOidc(microsoftDiscoveryUrl('common'));
+  it('resolves the Microsoft v2.0 well-known (common) to a v2.0 issuer + jwks_uri', async () => {
+    expect(microsoftDiscoveryUrl('common')).toBe(microsoftDiscovery);
+    const cfg = await discoverOidc(microsoftDiscovery);
     // The `common` authority returns a templated issuer; concrete-tenant tokens
     // carry the resolved {tenantid}. Either way it is a login.microsoftonline.com
     // v2.0 issuer.
@@ -37,24 +52,25 @@ describe('OIDC discovery (live)', () => {
   });
 
   it('caches by discovery URL (second call returns the same object)', async () => {
-    const a = await discoverOidc('https://accounts.google.com/.well-known/openid-configuration');
-    const b = await discoverOidc('https://accounts.google.com/.well-known/openid-configuration');
-    expect(b).toBe(a); // identity, not just deep-equal -> served from cache
+    const a = await discoverOidc(googleDiscovery);
+    const b = await discoverOidc(googleDiscovery);
+    expect(b).toBe(a);
+    expect(idpNetwork.fetchIdpDocument).toHaveBeenCalledTimes(1);
   });
 
   it('throws a clear error when the discovery doc is unreachable', async () => {
     await expect(
       discoverOidc('https://accounts.google.com/.well-known/does-not-exist'),
-    ).rejects.toThrow(/OIDC discovery/);
+    ).rejects.toThrow(/OIDC discovery.*Discovery endpoint unavailable/);
   });
 });
 
-describe('provider preset resolution (live)', () => {
+describe('provider preset resolution', () => {
   // T003 (google)
   it('google preset -> fixed issuer + discovered JWKS + default subject_claim sub', async () => {
     const r = await resolveIdpFromPreset('google');
     expect(r.issuer).toBe('https://accounts.google.com');
-    expect(r.jwksUri).toMatch(/^https:\/\//);
+    expect(r.jwksUri).toBe(documents.get(googleDiscovery)?.jwks_uri);
     expect(r.subjectClaim).toBe('sub');
   });
 
@@ -62,7 +78,7 @@ describe('provider preset resolution (live)', () => {
   it('microsoft preset + tenant id -> v2.0 issuer + discovered JWKS + default subject_claim azp', async () => {
     const r = await resolveIdpFromPreset('microsoft', { entraTenantId: 'common' });
     expect(r.issuer).toMatch(/^https:\/\/login\.microsoftonline\.com\/.+\/v2\.0$/);
-    expect(r.jwksUri).toMatch(/^https:\/\//);
+    expect(r.jwksUri).toBe(documents.get(microsoftDiscovery)?.jwks_uri);
     expect(r.subjectClaim).toBe('azp');
   });
 
@@ -84,6 +100,7 @@ describe('custom IdP (regression — Phase-2 parity)', () => {
       jwksUri: 'https://login.example.com/tenant/jwks',
       subjectClaim: 'client_id',
     });
+    expect(idpNetwork.fetchIdpDocument).not.toHaveBeenCalled();
     expect(r).toEqual({
       issuer: 'https://login.example.com/tenant',
       jwksUri: 'https://login.example.com/tenant/jwks',

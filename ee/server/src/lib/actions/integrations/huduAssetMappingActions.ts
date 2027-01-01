@@ -14,6 +14,7 @@
 
 import logger from '@alga-psa/core/logger';
 import { withAuth, hasPermission } from '@alga-psa/auth';
+import { createAssetReadContext, isAssetActionAllowed } from '@alga-psa/authorization/assetReadAuthorization';
 import type { IUserWithRoles } from '@alga-psa/types';
 import { TIER_FEATURES } from '@alga-psa/types';
 import { assertTierAccess } from 'server/src/lib/tier-gating/assertTierAccess';
@@ -238,7 +239,7 @@ export const getHuduAssetMappings = withHuduAssetAccess(
 export const setHuduAssetMapping = withHuduAssetAccess(
   'update',
   async (
-    _user,
+    user,
     { tenant },
     input: SetHuduAssetMappingActionInput
   ): Promise<HuduAssetMappingActionResult<{ mapping_id: string }>> => {
@@ -251,6 +252,15 @@ export const setHuduAssetMapping = withHuduAssetAccess(
 
       const result = await writeHuduConnectionSettings(knex, tenant, input.instanceId, async (trx, connection) => {
         await assertMappedCompany(trx, tenant, input);
+        const asset = await tenantDb(trx, tenant).table('assets')
+          .where({ asset_id: input.assetId, client_id: input.clientId })
+          .forUpdate()
+          .first('asset_id', 'client_id');
+        const context = asset ? await createAssetReadContext(trx, tenant, user) : null;
+        if (!asset || !context || !await isAssetActionAllowed(trx, tenant, context, asset, 'update')) {
+          return { ok: false as const, code: 'not_found' as const, message: 'Asset not found for this client.' };
+        }
+
         let metadata = input.metadata;
         if (!metadata?.hudu_asset_name) {
           const cached = getCachedHuduList<HuduAsset>(

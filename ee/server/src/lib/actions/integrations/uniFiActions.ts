@@ -1,7 +1,13 @@
 'use server';
 
+import type { Knex } from 'knex';
 import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
+import {
+  createAssetReadContext,
+  isAssetActionAllowed,
+  isAssetClientActionAllowed,
+} from '@alga-psa/authorization/assetReadAuthorization';
 import { tenantDb } from '@alga-psa/db';
 import { TIER_FEATURES } from '@alga-psa/types';
 import { createTenantKnex } from '@/lib/db';
@@ -610,6 +616,40 @@ export const triggerUniFiFullSync = withAdvancedAssetsAccess(async (user, { tena
   }
 });
 
+/**
+ * A single-device sync writes one asset, so it needs record-level update access
+ * to that asset, or to the site's mapped client when no asset exists yet.
+ */
+async function canSyncUniFiDevice(
+  knex: Knex,
+  tenant: string,
+  user: any,
+  args: { integrationId: string; scopeKey: string; deviceId: string },
+): Promise<boolean> {
+  const db = tenantDb(knex, tenant);
+  const context = await createAssetReadContext(knex, tenant, user);
+  const mapping = await db
+    .table('tenant_external_entity_mappings')
+    .where({
+      integration_type: PROVIDER,
+      alga_entity_type: 'asset',
+      external_entity_id: args.deviceId,
+      external_realm_id: args.scopeKey,
+    })
+    .first('alga_entity_id');
+  const asset = mapping
+    ? await db.table('assets').where({ asset_id: mapping.alga_entity_id }).first('asset_id', 'client_id')
+    : null;
+  if (asset) return isAssetActionAllowed(knex, tenant, context, asset, 'update');
+
+  const site = await db
+    .table('rmm_organization_mappings')
+    .where({ integration_id: args.integrationId, external_organization_id: args.scopeKey })
+    .first('client_id');
+  // An unmapped site has no client to protect; the sync itself skips it.
+  return !site?.client_id || isAssetClientActionAllowed(knex, tenant, context, site.client_id, 'update');
+}
+
 export const syncUniFiSingleDevice = withAdvancedAssetsAccess(
   async (user, { tenant }, scopeKey: string, deviceId: string) => {
     const permitted = await hasPermission(user as any, 'system_settings', 'update');
@@ -622,6 +662,7 @@ export const syncUniFiSingleDevice = withAdvancedAssetsAccess(
       }
       const mode = resolveMode(parseSettings(integration.settings));
       const args = { tenant, integrationId: integration.integration_id, scopeKey, deviceId };
+      if (!await canSyncUniFiDevice(knex, tenant, user, args)) return { success: false, error: 'Forbidden' };
 
       if (unifiTransportOverride() === 'direct') {
         const client = await createUniFiClient(tenant, mode);

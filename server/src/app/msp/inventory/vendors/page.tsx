@@ -1,4 +1,4 @@
-import { getInventoryTenantCurrency, listVendors } from '@alga-psa/inventory/actions';
+import { getConfiguredInventoryTenantCurrency, listVendors } from '@alga-psa/inventory/actions';
 import { VendorsManager } from '@alga-psa/inventory/components';
 import { getSession } from '@alga-psa/auth';
 import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
@@ -28,7 +28,7 @@ export default async function VendorsPage() {
   }
 
   let initialVendors: IVendor[] = [];
-  let defaultCurrencyCode = 'USD';
+  let defaultCurrencyCode: string | null = null;
   try {
     const result = await listVendors({});
     if (isActionMessageError(result) || isActionPermissionError(result)) {
@@ -40,7 +40,7 @@ export default async function VendorsPage() {
     console.error('Failed to load vendors:', error);
   }
   try {
-    defaultCurrencyCode = await getInventoryTenantCurrency();
+    defaultCurrencyCode = await getConfiguredInventoryTenantCurrency();
   } catch (error) {
     console.error('Failed to load inventory default currency:', error);
   }

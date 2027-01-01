@@ -441,7 +441,7 @@ describe('unified inbound queue processor consume-time provider fetch', () => {
           rawMimeBase64: rawMimeBuffer.toString('base64'),
         }),
       }),
-      { collectDiagnostics: true }
+      { collectDiagnostics: true, mayRetryConversationFiles: true }
     );
   });
 
@@ -699,7 +699,7 @@ describe('unified inbound queue processor consume-time provider fetch', () => {
           threadId: 'gmail-thread-1',
         }),
       }),
-      { collectDiagnostics: true, loadSourceSha256: expect.any(Function) }
+      { collectDiagnostics: true, loadSourceSha256: expect.any(Function), mayRetryConversationFiles: true }
     );
     expect(gmailDownloadMessageSourceMock).not.toHaveBeenCalled();
     const rawMime = Buffer.from('Message-ID: <actual-rfc-id@example.com>\r\n\r\nBody');
@@ -707,6 +707,37 @@ describe('unified inbound queue processor consume-time provider fetch', () => {
     const [, { loadSourceSha256 }] = processInboundEmailInAppMock.mock.calls[0];
     expect(await loadSourceSha256()).toBe(createHash('sha256').update(rawMime).digest('hex'));
     expect(gmailDownloadMessageSourceMock).toHaveBeenCalledExactlyOnceWith('g-msg-1');
+  });
+
+  it('names every Gmail message still waiting when one waits for files and another for a ticket', async () => {
+    const { db } = createDbMock({
+      googleProviderRow: { id: 'provider-google-wait', tenant: 'tenant-1', is_active: true, mailbox: 'support@example.com' },
+      googleConfigRow: { email_provider_id: 'provider-google-wait', history_id: '90' },
+    });
+    getAdminConnectionMock.mockResolvedValue(db);
+    gmailListMessagesSinceMock.mockResolvedValue(['files', 'ticket', 'done']);
+    gmailGetMessageDetailsMock.mockImplementation(async (id: string) => ({
+      id, provider: 'google', providerId: 'provider-google-wait', tenant: 'tenant-1',
+      receivedAt: new Date().toISOString(), from: { email: 'a@example.com' }, to: [], subject: id, body: { text: id },
+    }));
+    processInboundEmailInAppMock.mockImplementation(async ({ emailData }: any) => ({
+      files: { outcome: 'conversation_accepted', filesPending: true },
+      ticket: { outcome: 'skipped', reason: 'self_notification', ticketMayFollow: true },
+      done: { outcome: 'created', ticketId: 'ticket-1' },
+    } as Record<string, unknown>)[emailData.id]);
+    const job: UnifiedInboundEmailQueueJob = {
+      jobId: 'job-google-wait', schemaVersion: 1, tenantId: 'tenant-1', providerId: 'provider-google-wait',
+      provider: 'google', pointer: { historyId: '100', emailAddress: 'support@example.com' },
+      enqueuedAt: new Date().toISOString(), attempt: 0, maxAttempts: 5,
+    };
+
+    const { processUnifiedInboundEmailQueueJob } = await import(
+      '@alga-psa/shared/services/email/unifiedInboundEmailQueueJobProcessor'
+    );
+    const result = await processUnifiedInboundEmailQueueJob(job);
+
+    expect(result).toMatchObject({ outcome: 'deferred', retryMessageIds: ['files', 'ticket'] });
+    expect([...result.waits!].sort()).toEqual(['fileWaits', 'ticketWaits']);
   });
 
   it('T013b: Google history cursor is not advanced when processing fails', async () => {
@@ -862,7 +893,7 @@ describe('unified inbound queue processor consume-time provider fetch', () => {
             rawMimeBase64: expect.any(String),
           }),
         }),
-        { collectDiagnostics: true }
+        { collectDiagnostics: true, mayRetryConversationFiles: true }
       );
     } else {
       expect(processInboundEmailInAppMock).not.toHaveBeenCalled();

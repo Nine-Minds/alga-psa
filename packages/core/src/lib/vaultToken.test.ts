@@ -66,6 +66,7 @@ describe('VaultSecretProvider with VAULT_TOKEN_FILE', () => {
     server = createServer((request, response) => {
       tokens.push(request.headers['x-vault-token']);
       response.setHeader('content-type', 'application/json');
+      // KV v2 reads carry the version, which a later write compare-and-sets against.
       response.end(JSON.stringify({ data: { data: { key: 'value' }, metadata: { version: 1 } } }));
     });
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));

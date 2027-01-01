@@ -25,11 +25,15 @@ const hasPermissionMock = vi.fn();
 const assertTierAccessMock = vi.fn();
 
 const createTenantKnexMock = vi.fn();
+const createAssetReadContextMock = vi.fn();
+const isAssetActionAllowedMock = vi.fn();
 let assetsRows: Array<{ asset_id: string; asset_name: string; serial_number: string | null }> = [];
 const knexCallableMock = vi.fn((_table: string) => {
   const qb: Record<string, unknown> = {};
   qb.where = vi.fn(() => qb);
   qb.select = vi.fn(async () => assetsRows);
+  qb.forUpdate = vi.fn(() => qb);
+  qb.first = vi.fn(async () => ({ asset_id: ASSET_1, client_id: CLIENT_1 }));
   return qb;
 });
 
@@ -48,6 +52,11 @@ vi.mock('@alga-psa/auth', () => ({
     (...args: unknown[]) =>
       handler(internalUser, { tenant: TENANT }, ...args),
   hasPermission: hasPermissionMock,
+}));
+
+vi.mock('@alga-psa/authorization/assetReadAuthorization', () => ({
+  createAssetReadContext: createAssetReadContextMock,
+  isAssetActionAllowed: isAssetActionAllowedMock,
 }));
 
 vi.mock('server/src/lib/tier-gating/assertTierAccess', () => ({
@@ -137,6 +146,8 @@ beforeEach(() => {
   assetsRows = [];
 
   hasPermissionMock.mockResolvedValue(true);
+  createAssetReadContextMock.mockResolvedValue({});
+  isAssetActionAllowedMock.mockResolvedValue(true);
   assertTierAccessMock.mockResolvedValue(undefined);
 
   createTenantKnexMock.mockResolvedValue({ knex: knexCallableMock, tenant: TENANT });
@@ -331,6 +342,20 @@ describe('F213 action wrappers: setHuduAssetMapping / clearHuduAssetMapping', ()
       huduCompanyId: HUDU_COMPANY_ID,
       metadata: { hudu_asset_name: 'EC-WS-001', asset_layout_id: 7, primary_serial: 'SN-EC-1001' },
     });
+  });
+
+  it('conceals an asset denied by record-level update authorization and writes no mapping', async () => {
+    isAssetActionAllowedMock.mockResolvedValue(false);
+    const { setHuduAssetMapping } = await importActions();
+
+    await expect(setHuduAssetMapping({ ...origin, assetId: ASSET_1, huduAssetId: 1 })).resolves.toEqual({
+      success: false, code: 'not_found', error: 'Asset not found for this client.',
+    });
+    expect(createAssetReadContextMock).toHaveBeenCalledWith(knexCallableMock, TENANT, internalUser);
+    expect(isAssetActionAllowedMock).toHaveBeenCalledWith(
+      knexCallableMock, TENANT, {}, { asset_id: ASSET_1, client_id: CLIENT_1 }, 'update'
+    );
+    expect(setHuduAssetMappingRowMock).not.toHaveBeenCalled();
   });
 
   it('enriches missing metadata from the Phase 1 assets cache before writing', async () => {
