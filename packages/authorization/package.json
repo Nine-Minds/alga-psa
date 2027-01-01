@@ -70,6 +70,10 @@
       "import": "./dist/slaCorrectionAuthorization.js",
       "types": "./src/slaCorrectionAuthorization.ts"
     },
+    "./rest/*": {
+      "import": "./dist/rest/*.js",
+      "types": "./src/rest/*.ts"
+    },
     "./rbac": {
       "import": "./dist/rbac.js",
       "types": "./src/rbac.ts"
