@@ -7,6 +7,8 @@
  * §19.1 - Type Compatibility System
  */
 
+import type { TFunction } from 'i18next';
+
 /**
  * Type compatibility levels
  */
@@ -79,16 +81,16 @@ export function getCompatibilityClasses(compatibility: TypeCompatibility) {
 /**
  * Get human-readable label for accessibility
  */
-export function getCompatibilityLabel(compatibility: TypeCompatibility): string {
+export function getCompatibilityLabel(compatibility: TypeCompatibility, t: TFunction): string {
   switch (compatibility) {
     case TypeCompatibility.EXACT:
-      return 'Exact match';
+      return t('inputMappingEditor.compatibility.exact', { defaultValue: 'Exact match' });
     case TypeCompatibility.COERCIBLE:
-      return 'Can be converted';
+      return t('inputMappingEditor.compatibility.coercible', { defaultValue: 'Can be converted' });
     case TypeCompatibility.INCOMPATIBLE:
-      return 'Incompatible types';
+      return t('inputMappingEditor.compatibility.incompatible', { defaultValue: 'Incompatible types' });
     case TypeCompatibility.UNKNOWN:
-      return 'Unknown compatibility';
+      return t('inputMappingEditor.compatibility.unknown', { defaultValue: 'Unknown compatibility' });
   }
 }
 

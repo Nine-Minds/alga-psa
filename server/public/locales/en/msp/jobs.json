@@ -16,7 +16,7 @@
   },
   "recentTable": {
     "columns": {
-      "jobName": "Job Name",
+      "jobName": "Job name",
       "runner": "Runner",
       "status": "Status",
       "duration": "Duration",
@@ -36,11 +36,11 @@
     },
     "externalId": "ID: {{id}}...",
     "print": {
-      "title": "Recent Jobs",
+      "title": "Recent jobs",
       "subtitle": "{{count}} jobs",
       "noJobs": "No jobs to print",
       "columns": {
-        "jobName": "Job Name",
+        "jobName": "Job name",
         "runner": "Runner",
         "status": "Status",
         "duration": "Duration",
@@ -55,9 +55,9 @@
   },
   "metrics": {
     "labels": {
-      "totalJobs": "Total Jobs",
-      "totalJobsPgBoss": "Total Jobs (PG Boss)",
-      "totalJobsTemporal": "Total Jobs (Temporal)",
+      "totalJobs": "Total jobs",
+      "totalJobsPgBoss": "Total jobs (PG Boss)",
+      "totalJobsTemporal": "Total jobs (Temporal)",
       "completed": "Completed",
       "failed": "Failed",
       "pending": "Pending",
@@ -72,7 +72,7 @@
   },
   "historyTable": {
     "columns": {
-      "jobName": "Job Name",
+      "jobName": "Job name",
       "status": "Status",
       "created": "Created",
       "started": "Started",
@@ -83,20 +83,20 @@
     "loading": "Loading job details...",
     "labels": {
       "created": "Created:",
-      "jobData": "Job Data"
+      "jobData": "Job data"
     }
   },
   "drawer": {
-    "title": "Job Details",
+    "title": "Job details",
     "jobId": "ID: {{id}}",
     "sections": {
-      "progress": "Job Progress",
-      "metrics": "Job Metrics",
-      "history": "Job History"
+      "progress": "Job progress",
+      "metrics": "Job metrics",
+      "history": "Job history"
     }
   },
   "stepHistory": {
-    "title": "Job Steps",
+    "title": "Job steps",
     "labels": {
       "processed": "Processed:",
       "retries": "Retries:"
@@ -107,7 +107,7 @@
     "printOptions": "Print options"
   },
   "clearHistory": {
-    "button": "Clear History",
+    "button": "Clear history",
     "dialog": {
       "title": "Clear job history",
       "warning": "This permanently removes job history from this list and can't be undone. It doesn't stop or cancel jobs that are still running.",
@@ -115,7 +115,7 @@
       "daysError": "Enter a whole number of days (1 or more).",
       "cancel": "Cancel",
       "clearing": "Clearing…",
-      "confirm": "Clear History"
+      "confirm": "Clear history"
     },
     "scope": {
       "finished": {
@@ -138,8 +138,8 @@
     }
   },
   "page": {
-    "heading": "Job Monitoring",
-    "recentJobs": "Recent Jobs"
+    "heading": "Job monitoring",
+    "recentJobs": "Recent jobs"
   },
   "errors": {
     "job": {

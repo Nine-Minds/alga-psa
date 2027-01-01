@@ -1,9 +1,9 @@
 import React from 'react';
-import Link from 'next/link';
 import ExtensionIframe from '@product/extensions/ee/ExtensionIframe';
 import DockerExtensionIframe from '@product/extensions/ee/DockerExtensionIframe';
 import { getInstallInfo } from '@ee/lib/actions/extensionDomainActions';
 import { buildExtUiSrc } from 'server/src/lib/extensions/assets/url.shared';
+import BackNav from '@alga-psa/ui/components/BackNav';
 import { getServerTranslation } from '@alga-psa/ui/lib/i18n/serverOnly';
 import type { Metadata } from 'next';
 
@@ -36,14 +36,14 @@ export default async function ExtensionPage({ params }: { params: PageParams | P
   }
 
   if (error) {
-    return <div className="p-6 text-red-600">{error}</div>;
+    return <div className="text-red-600">{error}</div>;
   }
 
   if (!info) {
     return (
-      <div className="p-6 space-y-2">
+      <div className="flex items-center gap-block">
+        <BackNav href="/client-portal/dashboard" backTo="dashboard" />
         <div className="text-gray-800 font-medium">{t('clientPortal.notFoundTitle')}</div>
-        <Link href="/client-portal/dashboard" className="text-primary-600 hover:underline text-sm">{t('clientPortal.backToDashboard')}</Link>
       </div>
     );
   }
@@ -52,7 +52,7 @@ export default async function ExtensionPage({ params }: { params: PageParams | P
   if (runnerBackend === 'docker') {
     if (!info.content_hash) {
       return (
-        <div className="p-6 space-y-2">
+        <div className="space-y-fact">
           <div className="text-gray-800 font-medium">{t('clientPortal.bundleUnavailableTitle')}</div>
           <div className="text-gray-600 text-sm">{t('clientPortal.bundleUnavailableDescription')}</div>
         </div>
@@ -80,7 +80,7 @@ export default async function ExtensionPage({ params }: { params: PageParams | P
   // Knative backend mode
   if (!info.runner_domain) {
     return (
-      <div className="p-6 space-y-2">
+      <div className="space-y-fact">
         <div className="text-gray-800 font-medium">{t('clientPortal.runtimeDomainUnavailableTitle')}</div>
         <div className="text-gray-600 text-sm">{t('clientPortal.runtimeDomainUnavailableDescription')}</div>
       </div>
@@ -89,7 +89,11 @@ export default async function ExtensionPage({ params }: { params: PageParams | P
 
   return (
     <div className="flex-1 w-full flex flex-col min-h-0">
-      <ExtensionIframe domain={info.runner_domain} extensionId={id} />
+      <ExtensionIframe
+        domain={info.runner_domain}
+        domainRoot={process.env.EXT_DOMAIN_ROOT ?? ''}
+        extensionId={id}
+      />
     </div>
   );
 }

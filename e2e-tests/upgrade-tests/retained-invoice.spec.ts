@@ -20,14 +20,14 @@ test('upgraded billing sources generate a correctly priced invoice without consu
     const otherUsage = await db('usage_tracking').where({ tenant: other.tenant }).orderBy('usage_id');
     await signIn(page, { email: actor.email, password: process.env.E2E_USER_PASSWORD! });
     await page.goto('/msp/billing?tab=invoicing&subtab=generate');
-    await page.locator('#filter-clients-input').fill(client.client_name);
+    await page.locator('#automatic-invoices-search').fill(client.client_name);
     const due = page.locator('[data-automation-id="automatic-invoices-table"]').getByRole('row')
       .filter({ hasText: client.client_name }).filter({ hasText: 'Aug 2026' })
       .filter({ has: page.locator('input[type="checkbox"][id^="select-"]:not([id^="select-child-"])') });
     await expect(due).toHaveCount(1);
     await due.getByRole('checkbox').check();
     await page.locator('#preview-selected-button').click();
-    const preview = page.getByRole('dialog', { name: 'Invoice Preview', exact: true });
+    const preview = page.getByRole('dialog', { name: 'Invoice preview', exact: true });
     // Retained source: four regular hours at $150, one overtime hour at $225,
     // one usage unit at $50, then ten percent tax.
     await expect(preview).toContainText('$962.50');

@@ -85,6 +85,7 @@ const ASSET_FIND_MAX_CANDIDATE_SCAN = 5_000;
  */
 const ASSET_FIND_MAX_SCAN_PAGE = 500;
 
+// See also tickets.find_linked_entities (the ticket -> linked assets/entities direction).
 export function registerAssetActions(): void {
   registerAssetMaintenanceActions();
   const registry = getActionRegistryV2();
@@ -272,7 +273,7 @@ export function registerAssetActions(): void {
     sideEffectful: false,
     idempotency: { mode: 'engineProvided' },
     ui: {
-      label: 'Find Assets',
+      label: 'Find assets',
       category: 'Business Operations',
       description: 'Select the devices matching a condition — pending patches, failed patches, agent status, stale check-in, reboot age, warranty, disk utilisation or antivirus status.',
     },

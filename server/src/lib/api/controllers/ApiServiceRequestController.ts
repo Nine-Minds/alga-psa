@@ -128,7 +128,7 @@ export class ApiServiceRequestController extends ApiBaseController {
 
       const { knex } = await createTenantKnex();
       try {
-        const result = await withTransaction(knex, async (trx) => {
+        const recorded = await withTransaction(knex, async (trx) => {
           await requireContactInReadScope(trx, tenant, apiRequest.context.user as unknown as IUserWithRoles, body.contactId);
           const requester = await resolveRequesterForMspSubmission(trx, tenant, body.clientId, body.contactId, userId);
           return submitOnBehalfOfMsp({
@@ -138,8 +138,13 @@ export class ApiServiceRequestController extends ApiBaseController {
             requester,
             payload: body.payload,
             clientSubmissionKey: body.clientSubmissionKey ?? null,
+            // Run after commit, on the plain connection (workflow launch is visible to other connections).
+            deferExecution: true,
           });
         });
+        const result = recorded.runDeferredExecution
+          ? await recorded.runDeferredExecution(knex)
+          : recorded;
         return createSuccessResponse(
           {
             submissionId: result.submissionId,

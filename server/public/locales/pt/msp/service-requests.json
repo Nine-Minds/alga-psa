@@ -1,10 +1,8 @@
 {
   "management": {
     "title": "Solicitações de serviço",
-    "description": "Gerencie definições de solicitação de serviço de rascunho, publicadas e arquivadas.",
-    "showArchived": "Mostrar arquivado",
     "showArchivedWithCount": "Mostrar arquivado ({{count}})",
-    "createBlank": "Criar em branco",
+    "createBlank": "Nova solicitação de serviço",
     "startFromExample": "Comece do exemplo",
     "loading": "Carregando solicitações de serviço…",
     "columns": {
@@ -30,7 +28,6 @@
     "templateOption": "{{templateName}} ({{providerDisplayName}})"
   },
   "editor": {
-    "backNav": "Voltar para solicitações de serviço",
     "loading": "Carregando editor de definição…",
     "notFound": "Definição de solicitação de serviço não encontrada.",
     "currentState": "Estado atual: {{state}}",
@@ -53,7 +50,7 @@
     "preview": {
       "title": "Visualização",
       "badge": "Visualização ao vivo",
-      "cardSubheading": "Ficha de Catálogo",
+      "cardSubheading": "Ficha de catálogo",
       "formSubheading": "Formulário de solicitação"
     },
     "linkage": {
@@ -105,7 +102,9 @@
         "text": "Instruções",
         "callout": "Nota em destaque",
         "divider": "Separador",
-        "rating": "Avaliação"
+        "lookup": "Pesquisa",
+        "rating": "Avaliação",
+        "equipment": "Equipamento"
       },
       "visibility": {
         "title": "Mostrar quando…",
@@ -136,7 +135,7 @@
           "at-most": "é no máximo",
           "at-least": "é no mínimo"
         },
-        "advancedJson": "Avançado (JSON)",
+        "advancedJson": "Editar como JSON",
         "advancedJsonHelp": "A configuração salva completa, incluindo os padrões de contexto. As regras de visibilidade são mais fáceis de alterar com “Mostrar quando…” em cada campo. Edições não salvas aqui são descartadas se uma regra for alterada lá."
       },
       "openBuilder": "Abrir o editor de formulário",
@@ -148,7 +147,7 @@
     },
     "execution": {
       "title": "Execução",
-      "executionProvider": "Provedor de Execução",
+      "executionProvider": "Provedor de execução",
       "formBehaviorProvider": "Provedor de comportamento de formulário",
       "visibilityProvider": "Provedor de visibilidade",
       "providerDisplay": "{{displayName}} ({{executionMode}})",
@@ -163,21 +162,21 @@
         "category": "Categoria",
         "categoryPlaceholder": "Selecione a categoria",
         "priority": "Prioridade",
-        "priorityPlaceholder": "Selecione Prioridade",
+        "priorityPlaceholder": "Selecione prioridade",
         "impact": "Impacto",
-        "impactPlaceholder": "Selecione Impacto",
+        "impactPlaceholder": "Selecione impacto",
         "urgency": "Urgência",
-        "urgencyPlaceholder": "Selecione Urgência",
+        "urgencyPlaceholder": "Selecione urgência",
         "priorityCalculated": "Prioridade (calculada)",
         "selectImpactAndUrgency": "Selecione impacto e urgência",
-        "priorityFormula": "{{label}} (Impacto {{impact}} x Urgência {{urgency}})",
+        "priorityFormula": "{{label}} (impacto {{impact}} x urgência {{urgency}})",
         "ticketSubject": "Assunto do ticket",
         "ticketSubjectHelp": "As respostas são preenchidas quando a solicitação é enviada. Deixe em branco para usar a primeira resposta.",
         "insertField": "Inserir campo",
         "noInsertableFields": "Este formulário ainda não tem campos para inserir.",
         "unknownFields": "Campo desconhecido: {{fields}}",
         "unknownFieldsBlocked": "Corrija os campos desconhecidos no assunto do ticket ou no prefixo da descrição antes de salvar.",
-        "descriptionPrefix": "Descrição Prefixo",
+        "descriptionPrefix": "Descrição prefixo",
         "save": "Salvar roteamento de tickets"
       },
       "storeOnly": {
@@ -193,14 +192,53 @@
         "save": "Salvar configurações de fluxo de trabalho"
       },
       "advanced": {
-        "title": "Comportamento avançado do formulário",
+        "title": "Mostrar ou ocultar campos (avançado)",
         "config": "Configuração de comportamento do formulário (objeto JSON)",
-        "save": "Salvar configuração de comportamento do formulário"
+        "save": "Salvar configuração de comportamento do formulário",
+        "help": {
+          "whatItIs": "Este painel salva a visibilidade dos campos e os valores pré-preenchidos como JSON. «Mostrar quando…» em cada campo é a forma habitual de configurar a visibilidade. Use este painel para edições em massa e para contextDefaults, que não têm outro editor.",
+          "ruleShapeTitle": "Regras de visibilidade",
+          "ruleShape": "Cada entrada de visibilityRules tem estas propriedades. value só é necessário para os operadores equals e not-equals.",
+          "ruleAll": "Todas as condições de um campo precisam ser cumpridas. As condições são combinadas apenas com AND.",
+          "ruleNone": "Um campo sem condições é sempre mostrado.",
+          "ruleSource": "source é uma chave de campo, ou um de context.requesterUserId, context.clientId e context.contactId.",
+          "ruleEarlier": "Um campo usado como source deve aparecer no formulário antes do campo que ele controla. Um campo posterior é aceito, mas não é suportado e pode não se comportar como esperado, porque os campos são avaliados de cima para baixo.",
+          "ruleHidden": "Um campo oculto conta como vazio. Se você ocultar um campo de controle, os campos que dependem dele também são avaliados com um valor vazio, portanto são ocultados ou mostrados de acordo com esse resultado.",
+          "ruleHiddenAnswers": "As respostas dos campos ocultos, incluindo os valores pré-preenchidos, não são enviadas com a solicitação.",
+          "operatorsTitle": "Operadores",
+          "operatorsIntro": "operator precisa ser um dos seguintes:",
+          "contextTitle": "Valores pré-preenchidos (contextDefaults)",
+          "contextIntro": "contextDefaults associa uma chave de campo ao valor inicial desse campo. Estes marcadores são substituídos por dados do usuário do cliente que abre o formulário:",
+          "placeholders": {
+            "clientId": "o cliente do usuário solicitante",
+            "contactId": "o contato do usuário solicitante (vazio se não existir)",
+            "requesterUserId": "o usuário solicitante"
+          },
+          "timingTitle": "Quando se aplica",
+          "timing": "Os valores pré-preenchidos são preenchidos quando o cliente abre o formulário. As condições são verificadas no navegador enquanto o cliente preenche o formulário e novamente ao enviar.",
+          "editionTitle": "Disponibilidade",
+          "edition": "Este painel requer o provedor de comportamento de formulário avançado do Enterprise.",
+          "examplesTitle": "Exemplos",
+          "examples": {
+            "showWhen": {
+              "title": "Mostrar «Tell us more» apenas quando «Reason» for igual a «Other»"
+            },
+            "hideWhen": {
+              "title": "Ocultar «Company» quando «I am the end user» estiver marcado"
+            },
+            "clientScoped": {
+              "title": "Mostrar «Site code» apenas para um cliente e pré-preencher «Client reference» com o ID do cliente",
+              "note": "Substitua o ID de cliente do exemplo pelo ID do seu cliente. Abra o cliente no portal MSP e copie o ID do endereço, /msp/clients/<ID do cliente>. O valor pré-preenchido é um ID, e o cliente pode vê-lo e editá-lo no formulário."
+            }
+          },
+          "copy": "Copiar",
+          "copied": "Exemplo copiado",
+          "copyFailed": "Não foi possível copiar o exemplo"
+        }
       },
       "visibility": {
-        "title": "Configuração de visibilidade",
-        "config": "Configuração de visibilidade (objeto JSON)",
-        "save": "Salvar configuração de visibilidade",
+        "title": "Quem pode ver este formulário",
+        "description": "Controla quais usuários do cliente podem abrir esta solicitação. Não mostra nem oculta respostas dentro do formulário.",
         "audience": {
           "removedReferences": "As seleções de público indisponíveis foram removidas. Revise e salve o público.",
           "reference_client_id": "Cliente",
@@ -234,10 +272,10 @@
           "noClients": "Ainda não há clientes selecionados.",
           "selectedClients": "Clientes selecionados",
           "removeClient": "Remover {{name}}",
-          "groupsOf": "Grupos de usuários de {{name}}",
+          "groupsOf": "Grupos de contatos de {{name}}",
           "groupLabel": "{{group}} ({{client}})",
           "loadingGroups": "A carregar grupos...",
-          "noGroups": "Este cliente não tem grupos de usuários.",
+          "noGroups": "Este cliente não tem grupos de contatos.",
           "groupsHelp": "Cada cliente corresponde a todos os seus usuários ou apenas aos membros dos grupos selecionados. Um grupo só concede acesso aos membros do seu próprio cliente. Um cliente não pode estar definido para todos os usuários e ter também grupos selecionados.",
           "emptyWarning": "Ninguém pode ver este formulário até adicionar um público.",
           "save": "Guardar público-alvo",
@@ -246,23 +284,23 @@
         }
       },
       "fields": {
-        "executionProvider": "Provedor de Execução",
+        "executionProvider": "Provedor de execução",
         "executionConfig": "Configuração de execução",
         "formBehaviorProvider": "Provedor de comportamento de formulário",
         "visibilityProvider": "Provedor de visibilidade"
       },
       "itilImpact": {
         "1": "1 - Alto (função comercial crítica afetada)",
-        "2": "2 - Médio-Alto (Função importante afetada)",
+        "2": "2 - Médio-alto (função importante afetada)",
         "3": "3 - Médio (função menor afetada)",
-        "4": "4 - Médio-Baixo (Impacto mínimo)",
+        "4": "4 - Médio-baixo (impacto mínimo)",
         "5": "5 - Baixo (sem impacto nos negócios)"
       },
       "itilUrgency": {
         "1": "1 - Alto (o trabalho não pode continuar)",
-        "2": "2 - Médio-Alto (Trabalho gravemente prejudicado)",
+        "2": "2 - Médio-alto (trabalho gravemente prejudicado)",
         "3": "3 - Médio (O trabalho continua com limitações)",
-        "4": "4 - Médio-Baixo (pequeno inconveniente)",
+        "4": "4 - Médio-baixo (pequeno inconveniente)",
         "5": "5 - Baixo (O trabalho continua normalmente)"
       }
     },
@@ -292,8 +330,17 @@
       "title": "Envios",
       "empty": "Ainda não há envios para esta definição.",
       "viewDetail": "Ver detalhes",
+      "cancel": "Cancelar solicitação",
+      "delete": "Excluir",
       "detailTitle": "Detalhes do envio",
       "submissionId": "ID de envio",
+      "status": "Status",
+      "statuses": {
+        "pending": "Pendente",
+        "succeeded": "Concluído",
+        "failed": "Com falha",
+        "cancelled": "Cancelado"
+      },
       "requesterUser": "Usuário solicitante",
       "client": "Cliente",
       "contact": "Contato",
@@ -308,10 +355,20 @@
       "historyTitle": "Histórico",
       "historyEmpty": "Nenhum histórico registrado para este envio.",
       "historyActor": "por {{actor}}",
+      "deleteDialog": {
+        "title": "Excluir envio",
+        "message": "“{{name}}” será removido permanentemente, junto com seus anexos e suas execuções de mapeamento. A pessoa solicitante deixará de vê-lo. Esta ação não pode ser desfeita.",
+        "confirm": "Excluir envio"
+      },
+      "deleteBlockedReasons": {
+        "licenseOrderCheckoutInFlight": "Esta solicitação tem um pagamento do Stripe em andamento e precisa ser mantida para que o pagamento possa ser vinculado a ela. Em vez disso, cancele a solicitação.",
+        "licenseOrderLicenseIssued": "Esta solicitação contém os dados da licença emitida e precisa ser mantida. Em vez disso, cancele a solicitação."
+      },
       "historyOperations": {
         "service_request_submission_created": "Envio criado",
         "service_request_submission_execution_succeeded": "Execução bem-sucedida",
         "service_request_submission_execution_failed": "Falha na execução",
+        "service_request_submission_cancelled": "Envio cancelado",
         "service_request_submission_mapping_applied": "Mapeamento de respostas aplicado",
         "service_request_submission_mapping_field_applied": "Campo mapeado atualizado",
         "service_request_submission_mapping_field_failed": "Falha no campo mapeado"
@@ -320,11 +377,11 @@
         "title": "Mapeamento de respostas",
         "description": "Aplique o mapeamento de respostas publicado para atualizar a conta e os seus ativos a partir desta submissão. A resposta original nunca é alterada.",
         "noPublishedMapping": "Não há mapeamento de respostas publicado para esta definição. Publique um na secção «Mapeamento de respostas» acima.",
-        "preview": "Pré-visualizar",
-        "previewing": "A pré-visualizar…",
+        "preview": "Simulação",
+        "previewing": "Simulando…",
         "apply": "Aplicar mapeamento",
         "applying": "A aplicar…",
-        "previewTitle": "Pré-visualização (sem alterações gravadas) · mapeamento v{{version}}",
+        "previewTitle": "Simulação (sem alterações gravadas) · mapeamento v{{version}}",
         "resultsTitle": "Execuções aplicadas",
         "noRuns": "Ainda não foi aplicado nenhum mapeamento a esta submissão.",
         "runLabel": "Execução {{date}} · {{status}}",
@@ -359,7 +416,11 @@
           "failed": "Falhou",
           "no_op": "Sem alterações"
         }
-      }
+      },
+      "answersTitle": "Respostas enviadas",
+      "noResponse": "Sem resposta",
+      "unnamedAttachment": "Anexo",
+      "lookupUnavailable": "(não está mais disponível)"
     },
     "answerMapping": {
       "title": "Mapeamento de respostas",
@@ -440,7 +501,7 @@
         "saveFailed": "Não foi possível guardar a regra",
         "removeFailed": "Não foi possível remover a regra",
         "publishFailed": "Não foi possível publicar o mapeamento",
-        "previewFailed": "Não foi possível pré-visualizar o mapeamento",
+        "previewFailed": "Não foi possível simular o mapeamento",
         "applyFailed": "Não foi possível aplicar o mapeamento",
         "applied": "Mapeamento de respostas aplicado"
       }
@@ -448,7 +509,7 @@
     "delete": "Excluir"
   },
   "icons": {
-    "file-text": "Solicitação Geral",
+    "file-text": "Solicitação geral",
     "user-plus": "Novo usuário",
     "user-minus": "Desativação",
     "shield-check": "Segurança",
@@ -489,7 +550,9 @@
       "formBehaviorConfigUpdated": "Configuração de comportamento do formulário atualizada",
       "visibilityConfigUpdated": "Configuração de visibilidade atualizada",
       "audienceUpdated": "Público-alvo atualizado",
-      "definitionDeleted": "Formulário de solicitação de serviço excluído"
+      "definitionDeleted": "Formulário de solicitação de serviço excluído",
+      "submissionCancelled": "Envio cancelado",
+      "submissionDeleted": "Envio excluído"
     },
     "error": {
       "loadFailed": "Falha ao carregar solicitações de serviço",
@@ -510,11 +573,11 @@
       "workflowConfigurationInvalid": "JSON de configuração de fluxo de trabalho inválida",
       "formBehaviorNotObject": "A configuração do comportamento do formulário deve ser um objeto JSON",
       "formBehaviorInvalid": "Comportamento de formulário inválido JSON",
-      "visibilityNotObject": "A configuração de visibilidade precisa ser um objeto JSON",
-      "visibilityInvalid": "Visibilidade JSON inválida",
       "saveAllPartial": "Algumas seções não puderam ser salvas: {{sections}}",
       "audienceSaveFailed": "Falha ao atualizar o público-alvo",
-      "deleteFailed": "Falha ao excluir o formulário de solicitação de serviço"
+      "deleteFailed": "Falha ao excluir o formulário de solicitação de serviço",
+      "submissionCancelFailed": "Falha ao cancelar o envio",
+      "submissionDeleteFailed": "Falha ao excluir o envio"
     }
   },
   "designer": {
@@ -535,7 +598,8 @@
         "choices": "Escolhas",
         "datesAndNumbers": "Datas e números",
         "files": "Arquivos",
-        "layout": "Layout"
+        "layout": "Layout",
+        "data": "Dados"
       }
     },
     "saveStatus": {
@@ -576,7 +640,8 @@
       "validationChip": "A resposta é verificada",
       "datePlaceholder": "Escolha uma data",
       "emptyHint": "Ainda não há nada aqui. Adicione a primeira pergunta na aba Adicionar, à esquerda.",
-      "showTemplates": "Mostrar modelos"
+      "showTemplates": "Mostrar modelos",
+      "unsupportedField": "Esta pergunta não está disponível."
     },
     "outline": {
       "empty": "Ainda não há nada no formulário.",
@@ -652,8 +717,14 @@
       "divider": {
         "description": "Uma linha entre elementos"
       },
+      "lookup": {
+        "description": "Uma pessoa escolhida em uma lista de registros"
+      },
       "rating": {
         "description": "Uma nota em uma escala, em emojis, estrelas ou números"
+      },
+      "equipment": {
+        "description": "Um dos ativos ou produtos solicitáveis do cliente"
       }
     },
     "inspector": {
@@ -684,7 +755,7 @@
       "choiceLabel": "Opção {{index}}",
       "newChoice": "Opção {{index}}",
       "removeChoice": "Remover esta opção",
-      "addChoice": "Adicionar uma opção",
+      "addChoice": "Adicionar opção",
       "checkTheAnswer": "Verificar a resposta",
       "checkHelp": {
         "default": "Deixe um campo vazio para ignorar essa verificação.",
@@ -724,7 +795,7 @@
         "at-most": "no máximo",
         "at-least": "no mínimo"
       },
-      "addVisibilityRule": "Adicionar uma condição",
+      "addVisibilityRule": "Adicionar condição",
       "formSettings": {
         "title": "Todo o formulário",
         "description": "Como o formulário aparece e o que acontece depois do envio.",
@@ -758,6 +829,21 @@
       "renameBreaksTemplates": "O assunto ou a descrição do ticket ainda faz referência a «{{key}}». Atualize-o na página do pedido.",
       "renameKeyEmpty": "A chave de resposta não pode estar vazia. A chave anterior continua em uso.",
       "renameKeyTaken": "Outra pergunta já usa a chave de resposta «{{key}}». A chave anterior continua em uso.",
+      "lookup": {
+        "title": "Pesquisa",
+        "help": "As opções são as pessoas cadastradas, definidas para cada solicitante ao abrir o formulário.",
+        "entity": "Pesquisar",
+        "entities": {
+          "contact": "Contato",
+          "user": "Usuário MSP"
+        },
+        "scope": "As opções vêm de",
+        "scopes": {
+          "requester-client": "Cliente do solicitante",
+          "tenant": "Todo o espaço de trabalho"
+        }
+      },
+      "unsupportedType": "Tipo de campo não suportado \"{{type}}\". Remova este campo e adicione-o novamente antes de publicar.",
       "rating": {
         "title": "Avaliação",
         "description": "A escala usada para responder a esta pergunta. Seus símbolos e textos também aparecem no e-mail de convite.",
@@ -814,7 +900,8 @@
         "minDate": "Escolha {{minDate}} ou depois.",
         "maxDate": "Escolha {{maxDate}} ou antes.",
         "minSelected": "Escolha pelo menos {{minSelected}}.",
-        "maxSelected": "Escolha no máximo {{maxSelected}}."
+        "maxSelected": "Escolha no máximo {{maxSelected}}.",
+        "equipment": "Este item já não está disponível para pedido."
       }
     },
     "templates": {
@@ -933,6 +1020,10 @@
     "noAccess": {
       "title": "Você não pode enviar solicitações de serviço",
       "description": "Enviar uma solicitação em nome de um contato do cliente exige permissão para criar tickets e para visualizar clientes e contatos. Peça a um administrador para conceder o acesso."
-    }
+    },
+    "failedTitle": "Solicitação salva, mas o processamento falhou",
+    "failedBody": "A solicitação foi salva, mas o processamento falhou. Consulte os detalhes do envio da solicitação para ver o motivo.",
+    "pendingTitle": "Solicitação salva",
+    "pendingBody": "A solicitação foi salva e ainda está sendo processada."
   }
 }

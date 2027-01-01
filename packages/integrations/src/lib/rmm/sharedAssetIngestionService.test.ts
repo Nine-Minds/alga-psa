@@ -10,6 +10,9 @@ vi.mock('@alga-psa/db', () => ({
     table: (table: string) => conn(table).where({ tenant }),
     unscoped: (table: string) => conn(table),
   }),
+  registerAfterCommit: vi.fn(),
+  withTransaction: async (conn: any, cb: (trx: any) => Promise<any>) =>
+    typeof conn?.transaction === 'function' ? conn.transaction(cb) : cb(conn),
 }));
 
 type DbState = {

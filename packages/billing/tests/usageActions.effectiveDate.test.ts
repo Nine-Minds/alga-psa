@@ -44,6 +44,8 @@ function createUsageDbStub(options?: { existing?: UsageRecord }) {
   const calls = {
     inserts: [] as UsageRecord[],
     updates: [] as UsageRecord[],
+    read: vi.fn(async () => options?.existing),
+    delete: vi.fn(async () => 1),
   };
 
   const db: any = (table: string) => {
@@ -55,7 +57,8 @@ function createUsageDbStub(options?: { existing?: UsageRecord }) {
           state.where = criteria;
           return builder;
         },
-        first: async () => options?.existing,
+        first: calls.read,
+        delete: calls.delete,
         insert(payload: UsageRecord) {
           calls.inserts.push(payload);
           const record = {
@@ -95,7 +98,7 @@ function createUsageDbStub(options?: { existing?: UsageRecord }) {
     throw new Error(`Unexpected table ${table}`);
   };
 
-  db.raw = async () => ({});
+  db.raw = vi.fn(async () => ({}));
   db.transaction = async (callback: (trx: any) => Promise<any>) => callback(db);
 
   return { db, calls };
@@ -104,6 +107,22 @@ function createUsageDbStub(options?: { existing?: UsageRecord }) {
 describe('usage actions effective-date contract resolution', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+  });
+
+  it('locks billing before reading, reversing and deleting usage', async () => {
+    const { db, calls } = createUsageDbStub({
+      existing: { client_id: 'client-1', service_id: 'service-1', quantity: 3, usage_date: '2026-12-15' },
+    });
+    createTenantKnexMock.mockResolvedValue({ knex: db });
+    const { deleteUsageRecord } = await import('../src/actions/usageActions');
+
+    await (deleteUsageRecord as any)({ user_id: 'user-1' }, { tenant: 'tenant-1' }, 'usage-1');
+
+    expect(db.raw).toHaveBeenCalledWith(expect.stringContaining('pg_advisory_xact_lock'), ['tenant-1']);
+    expect(db.raw).toHaveBeenCalledWith(expect.stringContaining('billing_semantics_locks'), ['tenant-1']);
+    expect(db.raw.mock.invocationCallOrder[1]).toBeLessThan(calls.read.mock.invocationCallOrder[0]);
+    expect(calls.read).toHaveBeenCalledBefore(vi.mocked(adjustQuantityDraw));
+    expect(vi.mocked(adjustQuantityDraw)).toHaveBeenCalledBefore(calls.delete);
   });
 
   it('returns a translation key when bucket history prevents a usage write', async () => {

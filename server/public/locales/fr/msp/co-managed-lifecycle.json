@@ -62,7 +62,6 @@
     "retentionFailed": "Pièce jointe non conservée : {{reason}}",
     "title": "Archive IT cogérée",
     "description": "Un historique en lecture seule des relations de cogestion terminées : ce qui a été partagé avec chaque client, conservé après la fin de l'accès.",
-    "backToOverview": "IT cogérée",
     "backToList": "Toutes les archives",
     "opening": "Ouverture…",
     "loadingMore": "Chargement…",

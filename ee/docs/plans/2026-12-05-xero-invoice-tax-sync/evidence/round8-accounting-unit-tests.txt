@@ -1,0 +1,58 @@
+# Accounting unit tests (server vitest: src/test/unit/accounting + packages/billing/src/services/accountingSync, non-DB)
+ ✓ |node| src/test/unit/accounting/xeroInvoiceMapping.test.ts (13 tests) 33ms 72 MB heap used
+ ✓ |node| src/test/unit/accounting/delegatedFixedPlanTaxExport.test.ts (32 tests) 910ms 64 MB heap used
+ ✓ |node| ../packages/billing/src/services/accountingSync/customerApplier.test.ts (4 tests) 17ms 14 MB heap used
+ ✓ |node| ../packages/billing/src/services/accountingSync/invoiceVoidApplier.test.ts (6 tests) 19ms 15 MB heap used
+ ✓ |node| ../packages/billing/src/services/accountingSync/creditApplicationApplier.test.ts (12 tests) 45ms 77 MB heap used
+ ✓ |node| ../packages/billing/src/services/accountingSync/invoiceTerminalStatusHandlers.coldstart.test.ts (4 tests) 1629ms 73 MB heap used
+ ✓ |node| ../packages/billing/src/services/accountingSync/computeBalanceDue.test.ts (5 tests) 12ms 104 MB heap used
+ ✓ |node| ../packages/billing/src/services/accountingSync/onboarding/historicalInvoiceMatcher.test.ts (6 tests) 16ms 83 MB heap used
+ ✓ |node| src/test/unit/accounting/contractPurchaseOrderSupport.accountingExports.test.ts (4 tests) 9ms 188 MB heap used
+ ✓ |node| src/test/unit/accounting/quickBooksOnlineAdapter.spec.ts (38 tests) 68ms 70 MB heap used
+ ✓ |node| ../packages/billing/src/services/accountingSync/testing/qboProviderOperations.currency.test.ts (2 tests) 18ms 81 MB heap used
+ ✓ |node| ../packages/billing/src/services/accountingSync/invoiceTerminalStatusHandlers.ceNoop.test.ts (2 tests) 1536ms 65 MB heap used
+ ✓ |node| src/test/unit/accounting/accountingAdapterCapabilities.spec.ts (1 test) 7ms 70 MB heap used
+ ✓ |node| ../packages/billing/src/services/accountingSync/customerContracts.qboCredits.test.ts (7 tests) 30ms 72 MB heap used
+ ✓ |node| ../packages/billing/src/services/accountingSync/paymentApplier.test.ts (16 tests) 38ms 70 MB heap used
+ ✓ |node| ../packages/billing/src/services/accountingSync/normalizedInbound.test.ts (6 tests) 16ms 65 MB heap used
+ ✓ |node| src/test/unit/accounting/externalTaxConsumers.servicePeriods.test.ts (2 tests) 13ms 59 MB heap used
+ ✓ |node| ../packages/billing/src/services/accountingSync/testing/qboSimulator.test.ts (22 tests) 33ms 75 MB heap used
+ ✓ |node| ../packages/billing/src/services/accountingSync/syncProducers.test.ts (46 tests) 57ms 73 MB heap used
+ ✓ |node| src/test/unit/accounting/xeroAdapter.spec.ts (16 tests) 52ms 72 MB heap used
+ ✓ |node| ../packages/billing/src/services/accountingSync/exportReadiness.test.ts (10 tests) 17ms 15 MB heap used
+ ✓ |node| ../packages/billing/src/services/accountingSync/connectedAccountingIntegration.failClosed.test.ts (7 tests) 12ms 14 MB heap used
+ ✓ |node| ../packages/billing/src/services/accountingSync/providerCapabilityGating.test.ts (4 tests) 19ms 66 MB heap used
+ ✓ |node| ../packages/billing/src/services/accountingSync/externalVoidApplier.test.ts (8 tests) 24ms 19 MB heap used
+ ✓ |node| ../packages/billing/src/services/accountingSync/testing/qboProviderOperations.scenarios.test.ts (3 tests) 15ms 41 MB heap used
+ ✓ |node| ../packages/billing/src/services/accountingSync/realmScopedOperations.test.ts (10 tests) 33ms 77 MB heap used
+ ✓ |node| ../packages/billing/src/services/accountingSync/accountingSyncApplierHardening.test.ts (9 tests) 39ms 78 MB heap used
+ ✓ |node| ../packages/billing/src/services/accountingSync/qboItemImportService.test.ts (10 tests) 59ms 70 MB heap used
+ ✓ |node| ../packages/billing/src/services/accountingSync/accountingSyncCycleService.test.ts (38 tests) 78ms 185 MB heap used
+ ✓ |node| src/test/unit/accounting/xeroClientService.spec.ts (11 tests) 27ms 66 MB heap used
+ ✓ |node| ../packages/billing/src/services/accountingSync/invoiceExportGuards.test.ts (4 tests) 17ms 13 MB heap used
+ ✓ |node| ../packages/billing/src/services/accountingSync/paymentPushApplier.test.ts (10 tests) 33ms 70 MB heap used
+ ✓ |node| src/test/unit/accounting/accountingExportValidation.servicePeriodProjection.test.ts (3 tests) 23ms 207 MB heap used
+ ✓ |node| ../packages/billing/src/services/accountingSync/accountingSyncSettings.test.ts (5 tests) 11ms 78 MB heap used
+ ✓ |node| ../packages/billing/src/services/accountingSync/driftDetector.test.ts (11 tests) 23ms 67 MB heap used
+ ✓ |node| ../packages/billing/src/services/accountingSync/customerContracts.qboExportSafety.test.ts (7 tests) 24ms 73 MB heap used
+ ✓ |node| ../packages/billing/src/services/accountingSync/onboarding/nameMatcher.test.ts (15 tests) 18ms 14 MB heap used
+ ✓ |node| src/test/unit/accounting/accountingExportServicePeriods.test.ts (8 tests) 20ms 14 MB heap used
+ ✓ |node| src/test/unit/accounting/exportRecipientEmails.spec.ts (3 tests) 11ms 64 MB heap used
+ ✓ |node| ../packages/billing/src/services/accountingSync/connectedAccountingIntegration.xeroSelection.test.ts (5 tests) 11ms 66 MB heap used
+ ✓ |node| src/test/unit/accounting/accountingExportService.replay.servicePeriods.test.ts (1 test) 13ms 203 MB heap used
+ ✓ |node| src/test/unit/accounting/accountingExportService.partialDelivery.test.ts (9 tests) 29ms 206 MB heap used
+ ✓ |node| ../packages/billing/src/services/accountingSync/testing/qboSimulator.scenarios.test.ts (6 tests) 38ms 88 MB heap used
+ ✓ |node| ../packages/billing/src/services/accountingSync/qboItemResolver.test.ts (17 tests) 24ms 74 MB heap used
+ ✓ |node| src/test/unit/accounting/accountingExportInvoiceSelector.servicePeriods.test.ts (2 tests) 23ms 202 MB heap used
+ ✓ |node| ../packages/billing/src/services/accountingSync/xeroRealmIdentity.test.ts (5 tests) 9ms 13 MB heap used
+ ✓ |node| ../packages/billing/src/services/accountingSync/syncOperationsRepository.listErrored.test.ts (2 tests) 8ms 14 MB heap used
+# The six *.db.test.ts files cannot reach the default port 5472 (dead on this VM); rerun on 5432:
+ ✓ |node| ../packages/billing/src/services/accountingSync/xeroHistoricalMapping.db.test.ts (8 tests) 74733ms 165 MB heap used
+ ✓ |node| ../packages/billing/src/services/accountingSync/accountingExportConnectionSelection.db.test.ts (10 tests) 71742ms 105 MB heap used
+ ✓ |node| ../packages/billing/src/services/accountingSync/qboItemTargetLock.db.test.ts (3 tests) 68959ms 58 MB heap used
+ ✓ |node| ../packages/billing/src/services/accountingSync/syncMappingRealm.db.test.ts (13 tests) 69543ms 67 MB heap used
+ ✓ |node| ../packages/billing/src/services/accountingSync/syncCycleRepository.db.test.ts (2 tests) 69112ms 61 MB heap used
+ ✓ |node| ../packages/billing/src/services/accountingSync/xeroPaymentReconciliation.db.test.ts (6 tests) 69414ms 108 MB heap used
+ Test Files  6 passed (6)
+      Tests  42 passed (42)
+# Totals: non-DB 467 passed (47 files); DB 42 passed (6 files)

@@ -12,6 +12,6 @@ export function getContractLineBillingTimingLabel(
   billingTiming: Parameters<typeof resolveEffectiveBillingTiming>[1],
 ): string {
   return resolveEffectiveBillingTiming(contractLineType, billingTiming) === 'advance'
-    ? t('billing.timing.advance', { defaultValue: 'In Advance' })
-    : t('billing.timing.arrears', { defaultValue: 'In Arrears' });
+    ? t('billing.timing.advance', { defaultValue: 'In advance' })
+    : t('billing.timing.arrears', { defaultValue: 'In arrears' });
 }

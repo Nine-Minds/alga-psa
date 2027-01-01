@@ -24,7 +24,7 @@ describe('recurring invoice history naming', () => {
     expect(actionsSource).toContain('ARRAY[]::uuid[]) as assignment_contract_ids');
     expect(actionsSource).not.toContain('ARRAY[]::text[]) as assignment_contract_ids');
     expect(automaticInvoicesSource).toContain('getRecurringInvoiceHistoryPaginated');
-    expect(automaticInvoicesSource).toContain('Recurring Invoice History');
+    expect(automaticInvoicesSource).toContain('Recurring invoice history');
     expect(automaticInvoicesSource).not.toContain('Already Invoiced');
     expect(automaticInvoicesSource).not.toContain('Reverse Billing Cycle');
   });

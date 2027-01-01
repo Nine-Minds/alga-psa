@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { verifyLicense, clearLicenseVerifyCache } from './verify-license';
+import { signTestLicense } from './__test-fixtures__/sign-license';
 
 /**
  * Fixture tokens signed with the committed v1-test keypair.
@@ -45,6 +46,12 @@ describe('verifyLicense', () => {
     expect(result.valid).toBe(false);
     if (result.valid) return;
     expect(result.reason).toBe('expired');
+  });
+
+  it('names the tenant an expired token was issued to', () => {
+    expect(verifyLicense(signTestLicense({ aud: 'tenant-a', exp: 1000 })))
+      .toEqual({ valid: false, reason: 'expired', expiredAt: 1000, aud: 'tenant-a' });
+    expect(verifyLicense(signTestLicense({ exp: 1000 }))).toEqual({ valid: false, reason: 'expired', expiredAt: 1000 });
   });
 
   // T003: tampered payload (payload modified, original signature)

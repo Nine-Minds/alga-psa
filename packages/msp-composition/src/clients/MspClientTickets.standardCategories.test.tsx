@@ -9,7 +9,7 @@
  * reading "Unknown Category".
  */
 import React from 'react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import type { ITicketCategory } from '@alga-psa/types';
 
@@ -62,7 +62,10 @@ vi.mock('@alga-psa/tags/actions/tagActionErrors', () => ({ isTagActionError: () 
 vi.mock('@alga-psa/tags/hooks', () => ({ useTagPermissions: () => ({ canAddExisting: false, canCreateNew: false }) }));
 vi.mock('@alga-psa/tags/components', () => ({ TagManager: () => null }));
 
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(window.location.search),
+}));
 
 // The tickets lib barrel re-exports server-coupled modules that drag the auth package (and
 // next-auth) into a browser test. The tab needs two of its pieces, so load just those two — the
@@ -123,7 +126,7 @@ vi.mock('@alga-psa/ui/components/DataTable', () => ({
 }));
 
 vi.mock('@alga-psa/ui/components/settings/general/BoardPicker', () => ({ BoardPicker: () => null }));
-vi.mock('@alga-psa/ui/components/MultiUserPicker', () => ({ __esModule: true, default: () => null }));
+vi.mock('@alga-psa/ui/components/MultiUserAndTeamPicker', () => ({ __esModule: true, default: () => null }));
 vi.mock('@alga-psa/tickets/components/ticket/TicketDetails', () => ({ __esModule: true, default: () => null }));
 vi.mock('../tickets/ticketDetailsInitialProps', () => ({ ticketDetailsInitialProps: () => ({}) }));
 
@@ -160,6 +163,9 @@ function renderTab(aliases?: Record<string, string>) {
   );
 }
 
+// A list keeps its filters in the page address, so no test may see those of the one before.
+beforeEach(() => window.history.replaceState(null, '', '/'));
+
 describe('client profile ticket tab, standard categories across ITIL boards', () => {
   afterEach(() => cleanup());
 
@@ -184,7 +190,7 @@ describe('client profile ticket tab, standard categories across ITIL boards', ()
       return found;
     });
     expect(row.textContent).toContain('Hardware');
-    expect(row.textContent).not.toContain('Unknown Category');
+    expect(row.textContent).not.toContain('Unknown category');
 
     expect(screen.getByTestId('row-ticket-on-board-one').textContent).toContain('Hardware');
   });
@@ -197,6 +203,6 @@ describe('client profile ticket tab, standard categories across ITIL boards', ()
       if (!found.textContent?.trim()) throw new Error('row not rendered');
       return found;
     });
-    expect(row.textContent).toContain('Unknown Category');
+    expect(row.textContent).toContain('Unknown category');
   });
 });

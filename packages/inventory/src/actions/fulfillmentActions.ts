@@ -28,7 +28,8 @@ import {
   recordStockMovement,
   timestampPayload,
 } from '../lib';
-import { createAndLinkDeliveredAsset, PendingAssetLink } from '../lib/assetLink';
+import { createAndLinkDeliveredAsset, DeliveredAssetWarning, PendingAssetLink } from '../lib/assetLink';
+import { releaseClaimedUnits, releaseCounter } from '../lib/allocation';
 import { assertFulfillableSo } from '../lib/salesOrderState';
 
 async function requireSoPerm(user: any, action: 'create' | 'read' | 'update' | 'delete'): Promise<void> {
@@ -317,7 +318,8 @@ export const fulfillSalesOrderLine = withAuth(
       const settings = (await trx('product_inventory_settings')
         .where({ tenant, service_id: serviceId })
         .first()) as IProductInventorySettings | undefined;
-      if (!settings) throw new Error('Inventory is not enabled for this product');
+      // Non-stock: no settings row, or track_stock is not true (services, untracked products).
+      const nonStock = !settings || settings.track_stock !== true;
 
       const svc = await trx('service_catalog')
         .where({ tenant, service_id: serviceId })
@@ -335,8 +337,30 @@ export const fulfillSalesOrderLine = withAuth(
       const pendingStockLowSignals: Awaited<ReturnType<typeof collectStockLowSignalAfterConsume>>[] = [];
       let fulfilledQty = 0;
       let reservedDrain = 0;
+      const staleReleasedUnits: Array<{ unit_id: string; service_id: string }> = [];
 
-      if (settings.is_serialized) {
+      if (!settings || nonStock) {
+        // -- Non-stock path: quantity only; no movement, no stock_units writes --
+        const qty = input?.quantity ?? remaining;
+        if (!qty || qty <= 0) throw new Error('quantity is required to fulfill a non-serialized line');
+        if (qty > remaining) throw new Error('Fulfillment would exceed the ordered quantity; nothing was fulfilled');
+        if (input?.location_id) throw new Error('Non-stock lines do not take a source location');
+        if ((input?.unit_ids ?? []).filter(Boolean).length > 0) throw new Error('Non-stock lines do not take serial units');
+
+        // Release any stale claim (track_stock may have been switched off after allocation),
+        // exactly as releaseAllocations does: units, then quantity_reserved at reserved_location_id.
+        const released = await releaseClaimedUnits(trx, tenant, 'so_line', [soLineId]);
+        for (const u of released) staleReleasedUnits.push({ unit_id: u.unit_id, service_id: u.service_id });
+        const staleReserved = Number(line.quantity_reserved ?? 0);
+        if (staleReserved > 0 && line.reserved_location_id) {
+          await releaseCounter(trx, tenant, serviceId, line.reserved_location_id, isHard ? 'held_quantity' : 'reserved_quantity', staleReserved);
+        }
+        await trx('sales_order_lines')
+          .where({ tenant, so_line_id: soLineId })
+          .update({ reserved_location_id: null });
+        reservedDrain = staleReserved;
+        fulfilledQty = qty;
+      } else if (settings.is_serialized) {
         // -- Serialized path -------------------------------------------------
         const explicit = (input?.unit_ids ?? []).filter(Boolean);
         const requestedQty = explicit.length > 0 ? explicit.length : input?.quantity ?? remaining;
@@ -514,10 +538,11 @@ export const fulfillSalesOrderLine = withAuth(
         so_line_id: soLineId,
         so_id: so.so_id,
         service_id: serviceId,
-        is_serialized: settings.is_serialized,
+        is_serialized: nonStock ? false : Boolean(settings?.is_serialized),
         quantity_fulfilled: fulfilledQty,
         line_quantity_fulfilled: lineQuantityFulfilled,
         unit_ids: deliveredUnitIds,
+        staleReleasedUnits,
         so_status: soStatus,
         warnings,
         pendingAssets,
@@ -544,7 +569,7 @@ export const fulfillSalesOrderLine = withAuth(
         } catch (e) {
           console.warn('Asset creation failed after delivery succeeded:', e);
           core.warnings.push(
-            `Asset creation failed for unit ${p.unit.serial_number ?? p.unit.unit_id}. The delivery succeeded; create and link the asset manually.`,
+            e instanceof DeliveredAssetWarning ? e.message : `Asset creation failed for unit ${p.unit.serial_number ?? p.unit.unit_id}. The delivery succeeded; create and link the asset manually.`,
           );
         }
       }
@@ -562,7 +587,17 @@ export const fulfillSalesOrderLine = withAuth(
           changed_fields: ['status', 'client_id', 'delivered_at', 'location_id'],
         }));
       }
+      for (const unit of core.staleReleasedUnits) {
+        await publishInventoryEvent('INVENTORY_STOCK_UNIT_UPDATED', timestampPayload({
+          tenant,
+          unit_id: unit.unit_id,
+          service_id: unit.service_id,
+          user_id: user.user_id,
+          changed_fields: ['status', 'allocated_so_line_id'],
+        }));
+      }
       const {
+        staleReleasedUnits: _staleReleasedUnits,
         pendingAssets: _pending,
         pendingStockLowSignals: _pendingStockLowSignals,
         so_fulfilled_event: _soFulfilledEvent,

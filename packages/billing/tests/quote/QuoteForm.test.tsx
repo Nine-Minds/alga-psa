@@ -5,6 +5,11 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const toastMock = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), back: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
+}));
+
 vi.mock('react-hot-toast', () => ({ toast: toastMock }));
 
 const senderActions = vi.hoisted(() => ({ list: vi.fn(async () => ({ senders: [], effectiveSenderId: null, effectiveSenderAddress: 'provider@example.test', allowOverride: false })) }));
@@ -17,6 +22,7 @@ const actions = vi.hoisted(() => ({
   convertQuoteToInvoice: vi.fn(),
   convertQuoteToSalesOrder: vi.fn(),
   createQuote: vi.fn(),
+  calculateQuoteDraftTax: vi.fn(),
   createQuoteFromTemplate: vi.fn(),
   createQuoteRevision: vi.fn(),
   downloadQuotePdf: vi.fn(),
@@ -30,6 +36,7 @@ const actions = vi.hoisted(() => ({
   requestQuoteApprovalChanges: vi.fn(),
   resendQuote: vi.fn(),
   sendQuote: vi.fn(),
+  saveQuoteWithItems: vi.fn(),
   sendQuoteReminder: vi.fn(),
   submitQuoteForApproval: vi.fn(),
   updateQuote: vi.fn(),
@@ -65,7 +72,7 @@ vi.mock('@alga-psa/billing/actions/billingSettingsActions', () => ({
 }));
 
 vi.mock('@alga-psa/ui/lib/errorHandling', () => ({
-  isActionMessageError: (value: any) => Boolean(value && value.messageKey),
+  isActionMessageError: (value: any) => Boolean(value && (value.messageKey || typeof value.actionError === 'string')),
   isActionPermissionError: (value: any) => Boolean(value && value.permissionError),
   getErrorMessage: (value: any) =>
     (value && (value.permissionError || value.message)) || 'error',
@@ -98,10 +105,6 @@ vi.mock('@alga-psa/ui/context', () => ({
   }),
 }));
 
-vi.mock('@radix-ui/themes', () => ({
-  Card: ({ children }: any) => React.createElement('div', null, children),
-  Box: ({ children }: any) => React.createElement('div', null, children),
-}));
 
 vi.mock('@alga-psa/ui/components/Button', () => ({
   Button: ({ children, id, onClick, disabled }: any) =>
@@ -157,7 +160,7 @@ vi.mock('@alga-psa/ui/components/DatePicker', () => ({ DatePicker: () => null })
 vi.mock('@alga-psa/ui/components/LoadingIndicator', () => ({ default: () => null }));
 
 vi.mock('@alga-psa/ui/components/Alert', () => ({
-  Alert: ({ children }: any) => React.createElement('div', null, children),
+  Alert: ({ children, id }: any) => React.createElement('div', { id }, children),
   AlertTitle: ({ children }: any) => React.createElement('div', null, children),
   AlertDescription: ({ children }: any) => React.createElement('div', null, children),
 }));
@@ -165,8 +168,8 @@ vi.mock('@alga-psa/ui/components/Alert', () => ({
 vi.mock('@alga-psa/ui/components/DropdownMenu', () => ({
   DropdownMenu: ({ children }: any) => React.createElement('div', null, children),
   DropdownMenuContent: ({ children }: any) => React.createElement('div', null, children),
-  DropdownMenuItem: ({ children, id, onClick }: any) =>
-    React.createElement('button', { type: 'button', id, onClick }, children),
+  DropdownMenuItem: ({ children, id, onSelect }: any) =>
+    React.createElement('button', { type: 'button', id, onClick: onSelect }, children),
   DropdownMenuTrigger: ({ children }: any) => React.createElement('div', null, children),
 }));
 
@@ -224,7 +227,9 @@ vi.mock('@alga-psa/ui/components/ConfirmationDialog', () => ({
   ConfirmationDialog: ({ id, isOpen }: any) =>
     (isOpen ? React.createElement('div', { id }) : null),
 }));
-vi.mock('../../src/components/billing-dashboard/quotes/quoteLineItemDraft', () => ({
+vi.mock('../../src/components/billing-dashboard/quotes/quoteLineItemDraft', async (importOriginal) => ({
+  // Payload building and template seeding stay real.
+  ...(await importOriginal<typeof import('../../src/components/billing-dashboard/quotes/quoteLineItemDraft')>()),
   buildDraftLocalId: () => `local-${Math.random().toString(36).slice(2, 10)}`,
   createDraftQuoteItemFromQuoteItem: (item: any) => ({
     local_id: item.quote_item_id,
@@ -240,15 +245,10 @@ vi.mock('../../src/components/billing-dashboard/quotes/quoteLineItemDraft', () =
     is_taxable: item.is_taxable ?? true,
     location_id: null,
   }),
-  calculateDraftQuoteTotals: () => ({
-    subtotal: 0,
-    discount_total: 0,
-    tax: 0,
-    total_amount: 0,
-    optional_subtotal: 0,
-    optional_tax: 0,
-    optional_total: 0,
-  }),
+  draftBaseItemId: (item: any) => item.quote_item_id ?? item.local_id,
+  draftTaxRowKey: (item: any) => item.quote_item_id ?? item.local_id,
+  toDraftTaxItem: (item: any) => ({ id: item.quote_item_id ?? item.local_id, quantity: item.quantity, unit_price: item.unit_price }),
+  calculateDraftNetTotals: () => ({ subtotal: 0, discount_total: 0, optional_subtotal: 0 }),
   calculateDraftMonthlyRecurringNet: () => 0,
   calculateDraftCadenceSummary: () => [],
   formatDraftQuoteMoney: (value: number) => `$${(Number(value ?? 0) / 100).toFixed(2)}`,
@@ -272,6 +272,8 @@ const template = {
       description: 'Managed Endpoint',
       quantity: 3,
       unit_price: 1200,
+      cost: null,
+      cost_currency: null,
       is_recurring: true,
       is_taxable: true,
       is_optional: false,
@@ -282,6 +284,8 @@ const template = {
       description: 'Onboarding',
       quantity: 1,
       unit_price: 5000,
+      cost: null,
+      cost_currency: null,
       is_recurring: false,
       is_taxable: true,
       is_optional: false,
@@ -331,6 +335,7 @@ describe('QuoteForm template instantiation', () => {
     actions.updateQuote.mockResolvedValue({ quote_id: 'quote-1' });
     actions.addQuoteItem.mockResolvedValue({ quote_item_id: 'qi-new' });
     actions.updateQuoteItem.mockResolvedValue({ quote_item_id: 'qi-new' });
+    actions.saveQuoteWithItems.mockResolvedValue({ quote_id: 'quote-1', quote_items: [] });
   });
 
   afterEach(() => {
@@ -349,17 +354,51 @@ describe('QuoteForm template instantiation', () => {
     });
     const view = renderForm({ quoteId: 'quote-1' });
     fireEvent.click((await screen.findAllByText('Convert to…'))[0]);
-    fireEvent.click(await screen.findByText('Create Draft Invoice'));
+    fireEvent.click(await screen.findByText('Create draft invoice'));
     await waitFor(() => expect(toastMock.success).toHaveBeenCalled());
-    expect(screen.getByRole('link', { name: 'Open Converted Invoice' }).getAttribute('href'))
+    expect(screen.getByRole('link', { name: 'Open converted invoice' }).getAttribute('href'))
       .toBe('/msp/billing?tab=invoicing&subtab=drafts&invoiceId=invoice-1');
     expect(screen.queryByText('Convert to…')).toBeNull();
 
     view.unmount();
     actions.getQuote.mockResolvedValue(convertedQuote);
     renderForm({ quoteId: 'quote-1' });
-    await screen.findByRole('link', { name: 'Open Converted Invoice' });
+    await screen.findByRole('link', { name: 'Open converted invoice' });
     expect(screen.queryByText('Convert to…')).toBeNull();
+  });
+
+  // Absent and null both mean the user cannot read the amount; 0 is an amount.
+  it.each([
+    ['absent', {}, {}, {}],
+    ['null', { total_price: null }, { amount: null, percentage: null, discount_type: null }, { contract_monthly_total: null }],
+    ['a visible 0', { total_price: 0 }, { amount: 0, percentage: null, discount_type: 'fixed' }, { contract_monthly_total: 0 }],
+  ])('shows conversion preview amounts that are %s', async (kind, lineMoney, discountMoney, totalMoney) => {
+    const line = (quote_item_id: string) => ({ quote_item_id, description: quote_item_id, quantity: 1, ...lineMoney });
+    actions.getQuote.mockResolvedValue({ ...editQuote, status: 'accepted', quote_items: [template.quote_items[1]] });
+    actions.getQuoteConversionPreview.mockResolvedValue({
+      sales_order_items: [line('order-line')], contract_items: [line('contract-line')], invoice_items: [line('invoice-line')],
+      excluded_items: [], existing_sales_order: null,
+      contract_discounts: [{
+        quote_item_id: 'discount', line_quote_item_id: 'contract-line', description: 'Carried', line_description: 'contract-line',
+        ...discountMoney,
+      }],
+      ...totalMoney,
+    });
+    renderForm({ quoteId: 'quote-1' });
+    fireEvent.click((await screen.findAllByText('Convert to…'))[0]);
+
+    const discounts = await screen.findByTestId('quote-conversion-contract-discounts');
+    const amount = kind === 'a visible 0' ? '$0.00' : 'Hidden';
+    for (const id of ['order-line', 'contract-line', 'invoice-line']) {
+      const card = screen.getAllByText(id, { selector: 'div.font-medium' })[0].parentElement!;
+      expect(card.textContent).toContain(`Qty 1 · ${amount}`);
+    }
+    expect(discounts.textContent).toContain(kind === 'a visible 0' ? '• -$0.00' : '• Hidden');
+    expect(discounts.textContent).not.toContain('undefined');
+    expect(screen.getByTestId('quote-conversion-contract-monthly-total').textContent)
+      .toBe(`Monthly total after discounts: ${amount}`);
+    const dialogText = discounts.closest('section')!.parentElement!.textContent;
+    if (kind !== 'a visible 0') expect(dialogText).not.toContain('$0.00');
   });
 
   it('shows conversion errors while retaining the conversion dialog for retry', async () => {
@@ -370,10 +409,10 @@ describe('QuoteForm template instantiation', () => {
     actions.convertQuoteToInvoice.mockRejectedValue(new Error('Invoice creation failed'));
     renderForm({ quoteId: 'quote-1' });
     fireEvent.click((await screen.findAllByText('Convert to…'))[0]);
-    fireEvent.click(await screen.findByText('Create Draft Invoice'));
+    fireEvent.click(await screen.findByText('Create draft invoice'));
     await waitFor(() => expect(toastMock.error).toHaveBeenCalledWith('Invoice creation failed'));
-    expect(screen.getByText('Create Draft Invoice').hasAttribute('disabled')).toBe(false);
-    expect(screen.queryByRole('link', { name: 'Open Converted Invoice' })).toBeNull();
+    expect(screen.getByText('Create draft invoice').hasAttribute('disabled')).toBe(false);
+    expect(screen.queryByRole('link', { name: 'Open converted invoice' })).toBeNull();
   });
 
   it('T002: deep link prefills terms, notes, description, PO number, currency and line items', async () => {
@@ -409,6 +448,17 @@ describe('QuoteForm template instantiation', () => {
       po_number: 'PO-123',
       currency_code: 'EUR',
     });
+  });
+
+  it('keeps "No image" of a template line and makes no choice for the other lines', async () => {
+    const [plain, other] = template.quote_items;
+    actions.getQuote.mockResolvedValue({ ...template, quote_items: [{ ...plain, image_hidden: true }, other] });
+    renderForm({ initialContext: { clientId: 'client-1', sourceTemplateId: 'tmpl-1' } });
+    await waitFor(() => expect(lineItemsEditorMock.current?.items).toHaveLength(2));
+    fireEvent.click(document.getElementById('quote-form-save') as HTMLButtonElement);
+    await waitFor(() => expect(actions.createQuoteFromTemplate).toHaveBeenCalledTimes(1));
+    const [, payload] = actions.createQuoteFromTemplate.mock.calls[0];
+    expect(payload.items.map((item: any) => item.image_choice)).toEqual(['none', undefined]);
   });
 
   it('T003: deep-linked create routes through createQuoteFromTemplate without re-persisting line items', async () => {
@@ -450,13 +500,13 @@ describe('QuoteForm template instantiation', () => {
     await waitFor(() =>
       expect(screen.getByText('Title is required unless creating from template')).toBeTruthy(),
     );
-    expect(actions.updateQuote).not.toHaveBeenCalled();
+    expect(actions.saveQuoteWithItems).not.toHaveBeenCalled();
 
     fireEvent.change(titleInput, { target: { value: 'Edited title' } });
     fireEvent.click(document.getElementById('quote-form-save') as HTMLButtonElement);
 
-    await waitFor(() => expect(actions.updateQuote).toHaveBeenCalledTimes(1));
-    const [, payload] = actions.updateQuote.mock.calls[0];
+    await waitFor(() => expect(actions.saveQuoteWithItems).toHaveBeenCalledTimes(1));
+    const [, { quote: payload }] = actions.saveQuoteWithItems.mock.calls[0];
     expect(payload).toMatchObject({ title: 'Edited title', template_id: 'layout-9' });
     expect(payload).not.toHaveProperty('source_template_id');
   });
@@ -498,7 +548,7 @@ describe('QuoteForm template instantiation', () => {
     expect(payload.title).toBe('Opportunity Title');
   });
 
-  it('T007: the "+ From template" picker still prefills after the rename', async () => {
+  it('T007: the "Create from template" picker still prefills after the rename', async () => {
     actions.getQuote.mockResolvedValue(template);
     renderForm({ initialContext: { clientId: 'client-1' } });
 
@@ -715,7 +765,7 @@ describe('QuoteForm quote status change callback', () => {
     fireEvent.click(document.getElementById('quote-form-send') as HTMLButtonElement);
     const senderSelect = await screen.findByLabelText('From') as HTMLSelectElement;
     expect(senderSelect.value).toBe('__default__');
-    expect(screen.getByRole('option', { name: 'Use default (provider@example.test)' })).not.toBeNull();
+    expect(screen.getByRole('option', { name: 'Use default sender (provider@example.test)' })).not.toBeNull();
     await waitFor(() => expect(document.getElementById('quote-form-send-confirm')).not.toBeNull());
     fireEvent.click(document.getElementById('quote-form-send-confirm') as HTMLButtonElement);
 
@@ -817,5 +867,151 @@ describe('QuoteForm quote status change callback', () => {
 
     await waitFor(() => expect(screen.getByText('Resend exploded')).toBeTruthy());
     expect(onQuoteStatusChanged).not.toHaveBeenCalled();
+  });
+});
+describe('QuoteForm engine-sourced totals (alga-2026-0003321)', () => {
+  // QTX-CAP-1: region QTX-CAP at 10% capped at $25, lines $1,000 and $100. The
+  // stale persisted tax_rate on the rows is 10, so any client-side rate x amount
+  // arithmetic would show Tax $110 / Total $1,210. The engine says $35 / $1,135.
+  const capQuote = {
+    ...editQuote,
+    currency_code: 'USD',
+    quote_items: [
+      { quote_item_id: 'cap-1', description: 'Managed service', quantity: 1, unit_price: 100000, tax_rate: 10, is_taxable: true },
+      { quote_item_id: 'cap-2', description: 'Add-on', quantity: 1, unit_price: 10000, tax_rate: 10, is_taxable: true },
+    ],
+  };
+  const engineResult = {
+    rows: {},
+    totals: {
+      subtotal: 110000, discount_total: 0, tax: 3500, total_amount: 113500,
+      optional_subtotal: 0, optional_tax: 0, optional_total: 0,
+    },
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    lineItemsEditorMock.current = null;
+    actions.listQuotes.mockResolvedValue({ data: [] });
+    getQuoteDocumentTemplatesMock.mockResolvedValue([]);
+    actions.getQuoteApprovalSettings.mockResolvedValue({ approvalRequired: false });
+    getDefaultBillingSettingsMock.mockResolvedValue({ defaultCurrencyCode: 'USD' });
+    clientCatalog.current = [];
+    getActiveLocationsMock.mockResolvedValue([]);
+    getContactsMock.mockResolvedValue([]);
+    actions.getQuote.mockResolvedValue(capQuote);
+  });
+
+  afterEach(() => {
+    cleanup();
+  });
+
+  it('shows the engine total, never a value computed in the browser, and asks with the quote currency', async () => {
+    const pending = createDeferred<typeof engineResult>();
+    actions.calculateQuoteDraftTax.mockReturnValue(pending.promise);
+
+    renderForm({ quoteId: 'quote-1' });
+    await screen.findByLabelText('Title');
+
+    // Request in flight, nothing returned yet: a placeholder, not a computed figure.
+    await waitFor(() => expect(actions.calculateQuoteDraftTax).toHaveBeenCalled(), { timeout: 3000 });
+    expect(document.getElementById('quote-form-sidebar-total')?.textContent).toBe('—');
+    expect(document.body.textContent).not.toContain('$1210.00');
+
+    pending.resolve(engineResult);
+    await waitFor(() => expect(document.getElementById('quote-form-sidebar-total')?.textContent).toBe('$1135.00'));
+    expect(document.body.textContent).toContain('$35.00');
+    expect(document.body.textContent).not.toContain('$1210.00');
+    expect(document.body.textContent).not.toContain('$110.00');
+
+    const request = actions.calculateQuoteDraftTax.mock.calls.at(-1)![0];
+    expect(request.currency_code).toBe('USD');
+    expect(request.quote_id).toBe('quote-1');
+    expect(request.items.map((item: any) => item.id)).toEqual(['cap-1', 'cap-2']);
+  });
+  it.each([
+    ['a rejected call', () => actions.calculateQuoteDraftTax.mockRejectedValue(new Error('boom'))],
+    ['a permission error', () => actions.calculateQuoteDraftTax.mockResolvedValue({ permissionError: 'Permission denied' })],
+    ['a message error', () => actions.calculateQuoteDraftTax.mockResolvedValue({ actionError: 'nope' })],
+  ])('tells the user the totals are not current after %s, never showing the old figures', async (_label, arrange) => {
+    actions.calculateQuoteDraftTax.mockResolvedValueOnce(engineResult);
+    renderForm({ quoteId: 'quote-1' });
+    await screen.findByLabelText('Title');
+    await waitFor(() => expect(document.getElementById('quote-form-sidebar-total')?.textContent).toBe('$1135.00'), { timeout: 3000 });
+    expect(document.getElementById('quote-form-sidebar-total-error')).toBeNull();
+
+    // Next engine call fails (the edit that triggers it is simulated by the line-items editor stub).
+    arrange();
+    await act(async () => {
+      (lineItemsEditorMock.current as any)?.onChange?.([
+        ...capQuote.quote_items.map((q) => ({ ...q, local_id: q.quote_item_id })),
+        { local_id: 'new', description: 'x', quantity: 1, unit_price: 5, is_taxable: true },
+      ]);
+    });
+
+    await waitFor(() => expect(document.getElementById('quote-form-sidebar-total-error')).not.toBeNull(), { timeout: 3000 });
+    expect(document.getElementById('quote-form-sidebar-total-error')?.textContent).toContain('could not be calculated');
+    expect(document.body.textContent).toContain('could not be calculated and are hidden');
+    expect(document.getElementById('quote-form-sidebar-total')?.textContent).toBe('—');
+  });
+
+  it('hides every engine-backed figure after a failed call: optional total, discount sign, badges and note', async () => {
+    const richResult = {
+      rows: {
+        'cap-1': { taxAmount: 0, taxPercentage: 0, taxRegion: 'QTX-CAP', taxUnresolved: true },
+        'cap-2': { taxAmount: 3500, taxPercentage: 10, taxRegion: 'QTX-CAP', taxUnresolved: false },
+      },
+      totals: {
+        subtotal: 110000, discount_total: 4200, tax: 3500, total_amount: 109300,
+        optional_subtotal: 7700, optional_tax: 0, optional_total: 7700,
+      },
+    };
+    const rowsOf = () => (lineItemsEditorMock.current as any)?.rowTaxById as Record<string, any> | null | undefined;
+    const hasUnresolvedRows = () => Object.values(rowsOf() ?? {}).some((row: any) => row.taxUnresolved);
+
+    actions.calculateQuoteDraftTax.mockResolvedValueOnce(richResult);
+    renderForm({ quoteId: 'quote-1' });
+    await screen.findByLabelText('Title');
+    await waitFor(() => expect(document.getElementById('quote-form-sidebar-total')?.textContent).toBe('$1093.00'), { timeout: 3000 });
+
+    expect(document.body.textContent).toContain('Optional if selected');
+    expect(document.body.textContent).toContain('$77.00');
+    expect(document.body.textContent).toContain('−$42.00');
+    expect(document.getElementById('quote-tax-unresolved-note')).not.toBeNull();
+    expect(hasUnresolvedRows()).toBe(true);
+
+    actions.calculateQuoteDraftTax.mockRejectedValue(new Error('boom'));
+    const edit = async (extra: string) => {
+      await act(async () => {
+        (lineItemsEditorMock.current as any)?.onChange?.([
+          ...capQuote.quote_items.map((q) => ({ ...q, local_id: q.quote_item_id })),
+          { local_id: extra, description: 'x', quantity: 1, unit_price: 5, is_taxable: true },
+        ]);
+      });
+    };
+    await edit('new-1');
+    await waitFor(() => expect(document.getElementById('quote-form-sidebar-total-error')).not.toBeNull(), { timeout: 3000 });
+
+    const text = document.body.textContent ?? '';
+    expect(text).not.toContain('$77.00');
+    expect(text).not.toContain('Optional if selected');
+    expect(text).not.toContain('−—');
+    expect(text).not.toContain('−$42.00');
+    expect(document.getElementById('quote-tax-unresolved-note')).toBeNull();
+    expect(hasUnresolvedRows()).toBe(false);
+    expect(text).toContain('Tax and totals could not be calculated and are hidden until the next successful update');
+    expect(text).not.toContain('may be out of date');
+    const discountRow = Array.from(document.querySelectorAll('dt'))
+      .find((dt) => dt.textContent === 'Discounts')?.parentElement;
+    expect(discountRow?.querySelector('dd')?.textContent).toBe('—');
+
+    // A following successful call brings the figures back.
+    actions.calculateQuoteDraftTax.mockResolvedValue(richResult);
+    await edit('new-2');
+    await waitFor(() => expect(document.getElementById('quote-form-sidebar-total-error')).toBeNull(), { timeout: 3000 });
+    await waitFor(() => expect(document.body.textContent).toContain('−$42.00'));
+    expect(document.body.textContent).toContain('$77.00');
+    expect(document.getElementById('quote-tax-unresolved-note')).not.toBeNull();
+    expect(hasUnresolvedRows()).toBe(true);
   });
 });

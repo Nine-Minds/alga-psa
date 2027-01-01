@@ -213,6 +213,21 @@ test('redeemClaimCode surfaces structured workflow errors despite a nonzero exit
   assert.match(response.error, /Invalid claim code/);
 });
 
+test('redeemClaimCode words the refusals that need another code', async () => {
+  for (const [code, message] of [
+    ['install_code_not_activation', /install code, not an activation code/],
+    ['tenant_mismatch', /different account/],
+    ['superseded_claim_code', /newest code/],
+    ['a_newer_code', /readable text from the worker/],
+  ]) {
+    const kube = fakeKube({ run: () => ({ ok: false, code: 1, stdout: JSON.stringify({ ok: false, code, error: 'readable text from the worker' }), stderr: '' }) });
+    const response = await redeemClaimCode({ claimCode: 'ABCDEFGH', kube });
+    assert.equal(response.status, 400);
+    assert.match(response.error, message);
+    assert.equal(kube.calls.some((c) => c[1].includes('patch secret')), false);
+  }
+});
+
 test('redeemClaimCode maps an exec failure with no structured output to 503', async () => {
   const kube = fakeKube({ run: (args) => args.includes('appliance-redeem-claim-code')
     ? { ok: false, code: 1, stdout: '', stderr: 'error: unable to upgrade connection' }

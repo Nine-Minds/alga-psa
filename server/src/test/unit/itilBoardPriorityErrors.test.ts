@@ -36,7 +36,7 @@ beforeEach(async () => {
       is_default integer, is_inactive integer, category_type text, priority_type text, default_priority_id text,
       default_assigned_to text, default_assigned_team_id text, manager_user_id text, sla_policy_id text,
       inbound_reply_reopen_enabled integer, inbound_reply_reopen_cutoff_hours integer, inbound_reply_reopen_status_id text,
-      inbound_reply_ai_ack_suppression_enabled integer, client_portal_visible integer, is_pinned integer, enable_live_ticket_timer integer);
+      inbound_reply_ai_ack_suppression_enabled integer, client_portal_visible integer, use_client_default_contact_group integer, is_pinned integer, enable_live_ticket_timer integer);
     CREATE TABLE priorities (tenant text, priority_id text, priority_name text, item_type text, is_from_itil_standard integer, itil_priority_level integer, order_number integer, color text, created_by text, created_at text, updated_at text);
     CREATE TABLE standard_categories (id text, category_name text, parent_category_uuid text, display_order integer, is_itil_standard integer);
     CREATE TABLE categories (tenant text, category_id text, category_name text, parent_category text, board_id text, standard_category_id text, is_from_itil_standard integer, display_order integer, created_by text, created_at text);

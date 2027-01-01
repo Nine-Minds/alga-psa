@@ -4,7 +4,7 @@
 import fs from 'fs';
 import path from 'path';
 import React from 'react';
-import { render, screen, cleanup, waitFor, fireEvent } from '@testing-library/react';
+import { render, screen, cleanup, waitFor, fireEvent, within } from '@testing-library/react';
 import { vi, describe, it, expect, beforeEach, afterEach } from 'vitest';
 
 const readEnBundle = (namespace: string) =>
@@ -148,7 +148,8 @@ describe('GeneralSettings default client confirmation', () => {
     await waitFor(() => expect(radioFor('client-2')).toBeTruthy());
     expect(radioFor('client-1').checked).toBe(true);
     expect(screen.getByText(enSettings.general.clients.help)).toBeTruthy();
-    expect(screen.getByText(enSettings.general.clients.yourCompanyBadge)).toBeTruthy();
+    const defaultRow = screen.getByRole('row', { name: /Acme MSP/ });
+    expect(within(defaultRow).getByText(enSettings.general.clients.yourCompanyBadge)).toBeTruthy();
     expect(
       screen.getByText(translate('general.clients.currentDefault', { name: 'Acme MSP' }))
     ).toBeTruthy();

@@ -16,6 +16,7 @@ export {
 } from './registries/moduleAvailabilityRegistry';
 export { registerWorkflowEmailProvider, getWorkflowEmailProvider, resetWorkflowEmailProvider } from './registries/workflowEmailRegistry';
 export type { WorkflowEmailProvider } from './registries/workflowEmailRegistry';
+export { registerWorkflowDocumentPreviewGenerator } from './registries/workflowDocumentPreviewRegistry';
 export {
   registerWorkflowInAppNotificationDispatcher,
   getWorkflowInAppNotificationDispatcher,
@@ -97,3 +98,5 @@ export {
   type WorkflowStepQuotaLimitSource,
   type WorkflowStepQuotaPeriodSource
 } from './services/workflowStepQuotaService';
+
+export { registerWorkflowQuotePublication } from './registries/workflowQuotePublication';

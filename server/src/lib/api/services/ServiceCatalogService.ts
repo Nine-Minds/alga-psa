@@ -1,17 +1,22 @@
+import { catalogCostPolicyForApi } from './catalogCostPolicy';
 import type { IService } from '@/interfaces/billing.interfaces';
 import { BaseService, ServiceContext, ListResult, tenantDb, withTransaction } from '@alga-psa/db';
 import { resolveCatalogUnitForCreate, resolveCatalogUnitForUpdate } from '@alga-psa/shared/billingClients/tenantUnitsOfMeasure';
+import { onlyPublishedPriceBookRows } from '@alga-psa/billing/lib/catalog/priceBooks';
 import { splitServicePricesByEffectiveDate } from '@alga-psa/billing/models/service';
 import { resolveCatalogTaxRateIdForCreate } from '@alga-psa/shared/billingClients/defaultTaxRate';
+import { deleteServiceWithValidation } from '@alga-psa/shared/billingClients';
 import {
   isServiceCatalogPricingError,
   writeServiceCatalogPricing,
   type ScheduledServicePriceInput,
   type ServicePriceInput,
 } from '@alga-psa/billing/lib/catalog/serviceCatalogPricing';
+import { createServiceCore, ServiceCatalogCoreError } from '@alga-psa/billing/lib/catalog/serviceCatalogCore';
+import { activateDuePriceBookItems } from '@alga-psa/billing/lib/catalog/priceBooks';
 import { publishEvent } from '@alga-psa/event-bus/publishers';
 import { ListOptions } from '../controllers/types';
-import { NotFoundError, ValidationError } from '../middleware/apiMiddleware';
+import { ConflictError, NotFoundError, ValidationError } from '../middleware/apiMiddleware';
 
 type SortField = 'service_name' | 'billing_method' | 'default_rate';
 
@@ -96,6 +101,7 @@ export class ServiceCatalogService extends BaseService<IService> {
     const { knex } = await this.getKnex();
     const tenant = context.tenant;
     const db = tenantDb(knex, tenant);
+    await activateDuePriceBookItems(knex, tenant);
 
     const page = options.page ?? 1;
     const limit = options.limit ?? 25;
@@ -205,7 +211,7 @@ export class ServiceCatalogService extends BaseService<IService> {
     // Fetch prices for returned services
     const serviceIds = servicesData.map((s: any) => s.service_id);
     const allPrices = serviceIds.length > 0
-      ? await db.table('service_prices')
+      ? await onlyPublishedPriceBookRows(db.table('service_prices'), 'service_prices')
           .whereIn('service_id', serviceIds)
           .select('*')
           .orderBy([{ column: 'display_order' }, { column: 'currency_code' }])
@@ -223,11 +229,12 @@ export class ServiceCatalogService extends BaseService<IService> {
     // future-dated rows are returned separately as `scheduled_prices` so a
     // consumer reading `prices[0]` cannot take an increase that has not
     // started yet.
+    const costPolicy = await catalogCostPolicyForApi(context, knex);
     const data = servicesData.map((service: any) => {
       const { current, scheduled } = splitServicePricesByEffectiveDate(
         pricesByService[service.service_id] || [],
       );
-      return { ...service, prices: current, scheduled_prices: scheduled };
+      return costPolicy.project({ ...service, prices: current, scheduled_prices: scheduled });
     });
 
     return { data, total };
@@ -237,6 +244,7 @@ export class ServiceCatalogService extends BaseService<IService> {
     const { knex } = await this.getKnex();
     const tenant = context.tenant;
     const db = tenantDb(knex, tenant);
+    await activateDuePriceBookItems(knex, tenant);
 
     const service = await db.tenantJoin(db.table('service_catalog as sc'), 'service_types as st', 'sc.custom_service_type_id', 'st.id', { type: 'left' })
       .where('sc.service_id', id)
@@ -250,92 +258,36 @@ export class ServiceCatalogService extends BaseService<IService> {
 
     if (!service) return null;
 
-    const prices = await db.table('service_prices')
+    const prices = await onlyPublishedPriceBookRows(db.table('service_prices'), 'service_prices')
       .where('service_id', id)
       .select('*')
       .orderBy([{ column: 'display_order' }, { column: 'currency_code' }]);
 
     const { current, scheduled } = splitServicePricesByEffectiveDate(prices);
-    return { ...service, prices: current, scheduled_prices: scheduled } as IService;
+    const costPolicy = await catalogCostPolicyForApi(context, knex);
+    return costPolicy.project({ ...service, prices: current, scheduled_prices: scheduled } as IService);
   }
 
   async create(data: Partial<IService>, context: ServiceContext): Promise<IService> {
     const { knex } = await this.getKnex();
     const tenant = context.tenant;
 
-    const { custom_service_type_id } = data;
-
     const rawData = data as any;
-    const {
-      currency_code,
-      prices,
-      scheduled_prices: scheduledPrices,
-      ...serviceInput
-    } = rawData as {
+    const { currency_code, ...serviceInput } = rawData as {
       currency_code?: unknown;
-      prices?: ServicePriceInput[];
-      scheduled_prices?: ScheduledServicePriceInput[];
       [key: string]: any;
     };
     rejectTopLevelCurrencyCode(currency_code);
-    // default_rate is the mirror of the primary price; derive it from prices[0]
-    // so a create that only sends prices does not need to repeat the rate.
-    if (serviceInput.default_rate === undefined && prices && prices.length > 0) {
-      serviceInput.default_rate = prices[0].rate;
-    }
 
-    // Resolve inherited defaults and units in the transaction, holding the
-    // documented rate/region locks until the catalog row is persisted.
     // Publication happens only after commit so search consumers can read it.
     const createdResult = await withTransaction(knex, async (trx) => {
-      if (custom_service_type_id) {
-        const serviceType = await tenantDb(trx, tenant).table('service_types')
-          .where('id', custom_service_type_id)
-          .first();
-        if (!serviceType) {
-          throw new ValidationError(`ServiceType ID '${custom_service_type_id}' not found for tenant '${tenant}'.`);
-        }
+      try {
+        return await createServiceCore(trx, tenant, serviceInput);
+      } catch (error) {
+        if (error instanceof ServiceCatalogCoreError) throw new ValidationError(error.message);
+        if (isServiceCatalogPricingError(error)) throw new ValidationError(error.message, { issues: error.issues });
+        throw error;
       }
-
-      const serviceData = {
-        category_id: serviceInput.category_id ?? null,
-        ...serviceInput,
-        ...(await resolveCatalogUnitForCreate(trx, tenant, serviceInput)),
-        tenant,
-        default_rate: typeof serviceInput.default_rate === 'string'
-          ? parseFloat(serviceInput.default_rate) || 0
-          : serviceInput.default_rate,
-        // Omitted inherits the tenant default; explicit null stays non-taxable.
-        tax_rate_id: await resolveCatalogTaxRateIdForCreate(
-          trx,
-          tenant,
-          serviceInput.tax_rate_id,
-          undefined,
-          { lock: true },
-        ),
-      };
-
-      const [created] = await tenantDb(trx, tenant).table('service_catalog')
-        .insert(serviceData)
-        .returning('*');
-
-      if (prices !== undefined || scheduledPrices !== undefined) {
-        await writePricing(trx, tenant, created.service_id, {
-          current: prices,
-          scheduled: scheduledPrices,
-          defaultRate: serviceInput.default_rate === undefined ? undefined : Number(serviceInput.default_rate),
-        });
-      }
-
-      return {
-        serviceId: created.service_id,
-        itemKind: created.item_kind,
-        changedFields: [
-          ...Object.keys(serviceData),
-          ...(prices !== undefined ? ['prices'] : []),
-          ...(scheduledPrices !== undefined ? ['scheduled_prices'] : []),
-        ],
-      };
     });
 
     await publishServiceCatalogSearchEvent('SERVICE_CATALOG_CREATED', tenant, createdResult.serviceId, {
@@ -418,18 +370,19 @@ export class ServiceCatalogService extends BaseService<IService> {
     const { knex } = await this.getKnex();
     const tenant = context.tenant;
 
-    const existing = await tenantDb(knex, tenant).table('service_catalog')
-      .where('service_id', id)
-      .select('item_kind')
-      .first();
-
-    await tenantDb(knex, tenant).table('service_catalog')
-      .where('service_id', id)
-      .delete();
+    const result = await deleteServiceWithValidation(knex, tenant, id, context.userId);
+    if (result.code === 'NOT_FOUND') {
+      throw new NotFoundError('Service not found');
+    }
+    if (!result.deleted) {
+      throw new ConflictError(result.message ?? 'Cannot delete service', {
+        dependencies: result.dependencies.filter((dependency) => dependency.blocking !== false),
+      });
+    }
 
     await publishServiceCatalogSearchEvent('SERVICE_CATALOG_DELETED', tenant, id, {
       userId: context.userId,
-      itemKind: existing?.item_kind,
+      itemKind: result.itemKind,
     });
   }
 

@@ -78,6 +78,17 @@ describe('describeOccurrenceReason', () => {
     expect(text).toContain('"number":"T-0042"');
   });
 
+  it('localizes the no_matching_assets code', () => {
+    expect(describeOccurrenceReason('no_matching_assets', t)).toContain('recurring.history.reasons.noMatchingAssets');
+  });
+
+  it('localizes a stored rule that no longer reads, keeping the detail the generator recorded', () => {
+    const text = describeOccurrenceReason('invalid_asset_rule: pending_patches_at_least: Expected number', t);
+    expect(text).toContain('recurring.history.reasons.invalidAssetRule');
+    expect(text).toContain('pending_patches_at_least: Expected number');
+    expect(text).not.toContain('invalid_asset_rule:');
+  });
+
   it('shows free text as stored', () => {
     expect(describeOccurrenceReason('Board was deleted', t)).toBe('Board was deleted');
   });

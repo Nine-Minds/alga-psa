@@ -118,12 +118,15 @@ class QueryBuilder {
 
   select(...columns: Array<unknown>): QueryBuilder {
     // Only `count(*) filter (where ...) as alias` raw aggregates are understood (see aggregateRaw).
+    // Other raw columns (e.g. the page query's toast_on_arrival subselect) are not evaluated by the mock.
     const raws = columns.filter((column): column is { sql: string; bindings: unknown[] } =>
-      typeof column === 'object' && column !== null && 'sql' in column);
+      typeof column === 'object' && column !== null && 'sql' in column
+      && /filter \(where /.test((column as { sql: string }).sql));
     if (raws.length) {
       this.rawSelects = raws;
       return this;
     }
+    columns = columns.filter((column) => typeof column === 'string');
     this.selectedColumns = columns as string[];
     return this;
   }
@@ -391,11 +394,18 @@ function createMockDb(initialData: Row[] | Record<string, Row[]> = []): MockDb {
   return { tables, sequences };
 }
 
+const rawSqlCalls: string[] = [];
+
 function createMockTransaction(db: MockDb): MockTransaction {
   const trx = ((table: string) => new QueryBuilder(db, table)) as unknown as MockTransaction;
   (trx as any).raw = (sql: string, bindings: unknown[] = []) => ({ sql, bindings });
   trx.fn = {
     now: () => new Date().toISOString()
+  };
+  const raw = (trx as any).raw as (sql: string, bindings?: unknown[]) => { sql: string; bindings: unknown[] };
+  (trx as any).raw = (sql: string, bindings: unknown[] = []) => {
+    rawSqlCalls.push(sql);
+    return raw(sql, bindings);
   };
   return trx;
 }
@@ -917,6 +927,20 @@ describe('internalNotificationActions data access', () => {
   });
 
   describe('getNotificationsAction', () => {
+    it('resolves toast_on_arrival from the subtype in the same query via the global template/subtype catalog', async () => {
+      rawSqlCalls.length = 0;
+      currentDb = createMockDb([buildNotification({ internal_notification_id: NOTIFICATION_UUID_1 })]);
+
+      await getNotificationsAction({ tenant: 'tenant-1', user_id: 'user-1' });
+
+      const sql = rawSqlCalls.find((s) => s.includes('toast_on_arrival'));
+      expect(sql).toBeDefined();
+      expect(sql).toContain('internal_notification_templates');
+      expect(sql).toContain('internal_notification_subtypes');
+      expect(sql).toContain('int_tpl.name = internal_notifications.template_name');
+      expect(sql).toContain('AS toast_on_arrival');
+    });
+
     it('returns notifications sorted by created_at descending and excludes soft-deleted entries', async () => {
       currentDb = createMockDb([
         buildNotification({

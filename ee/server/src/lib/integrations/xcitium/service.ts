@@ -1,4 +1,4 @@
-import { createTenantKnex, tenantDb } from '@alga-psa/db';
+import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { getSecretProviderInstance } from '@alga-psa/core/secrets';
 import { ingestNormalizedRmmDeviceSnapshot } from '@alga-psa/shared/rmm/sharedAssetIngestionService';
 import { applyRmmSignedInUserAssignment } from '@alga-psa/shared/rmm/autoAssignFromSignedInUser';
@@ -138,7 +138,7 @@ export async function syncXcitiumDeviceBatch(
       }
     }
   }));
-  return knex.transaction(async trx => {
+  return withTransaction(knex, async trx => {
     const scoped = tenantDb(trx, tenant);
     const current = await scoped.table('rmm_organization_mappings')
       .where({ integration_id: integration.integration_id, mapping_id: mappingId }).forUpdate().first();

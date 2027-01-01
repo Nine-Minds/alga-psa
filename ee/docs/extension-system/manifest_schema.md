@@ -17,7 +17,7 @@ Manifest v2 defines signed, content-addressed bundles executed out-of-process an
 ```ts
 interface ManifestV2 {
   name: string;                 // reverse‑domain ID, e.g., "com.acme.reports"
-  publisher: string;            // organization name
+  publisher?: string;           // label, e.g. your organization name; default 'local-dev'
   version: string;              // semver
   runtime: 'wasm-js@1';         // componentize-js output (see @alga-psa/extension-runtime)
   capabilities?: string[];      // e.g., ["http.fetch","storage.kv","secrets.get"]
@@ -78,7 +78,8 @@ interface ManifestV2 {
 
 ## Validation Rules
 
-- name: reverse‑domain, lowercase alphanumeric, dots, hyphens; unique per registry
+- name: reverse‑domain, lowercase alphanumeric, dots, hyphens; unique per publisher within the publishing tenant
+- publisher: optional label, stored as `local-dev` when omitted. It does not identify a tenant: an entry belongs to the tenant that publishes it. Keep it the same between versions; see [Entry Ownership](registry_implementation.md#entry-ownership)
 - version: semver
 - runtime: currently `wasm-js@1` (componentized handlers)
 - api.endpoints: optional; when present use unique method+path pairs; paths must start with `/`; currently advisory (not enforced by gateway)

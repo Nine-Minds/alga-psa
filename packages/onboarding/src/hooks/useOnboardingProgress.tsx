@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef } from 'react';
 import useSWR from 'swr';
-import { usePostHog } from 'posthog-js/react';
+import { usePostHogClient } from '@alga-psa/ui/context/PostHogClientContext';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { STEP_DEFINITIONS, type StepDefinition } from '@alga-psa/onboarding/lib';
 import {
@@ -48,7 +48,7 @@ const fetchOnboardingProgress = async (): Promise<OnboardingProgressResponse> =>
 
 export function useOnboardingProgress(options?: UseOnboardingProgressOptions): UseOnboardingProgressResult {
   const { t } = useTranslation('msp/dashboard');
-  const posthog = usePostHog();
+  const posthog = usePostHogClient();
   const previousStatuses = useRef<Record<OnboardingStepId, OnboardingStepStatus>>({
     identity_sso: 'not_started',
     client_portal_domain: 'not_started',

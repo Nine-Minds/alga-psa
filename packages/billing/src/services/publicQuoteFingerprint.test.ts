@@ -36,4 +36,17 @@ describe('fingerprintPublicQuoteView', () => {
   it('refuses non-plain objects instead of hashing them as {}', () => {
     expect(() => fingerprintPublicQuoteView(mk({ weird: new Map([[1, 2]]) }))).toThrow(/non-plain/);
   });
+
+  it('counts pictures only when a line has one', () => {
+    const plain = fingerprintPublicQuoteView(mk());
+    expect(fingerprintPublicQuoteView(mk(), new Map())).toBe(plain);
+    const pictured = fingerprintPublicQuoteView(mk(), new Map([['item-0', 'file-1']]));
+    expect(pictured).not.toBe(plain);
+    expect(fingerprintPublicQuoteView(mk(), new Map([['item-0', 'file-2']]))).not.toBe(pictured);
+  });
+
+  it('gives a quote without pictures the hash it had before pictures existed', () => {
+    // Computed with the function as it was; signatures already collected are bound to it.
+    expect(fingerprintPublicQuoteView(mk())).toBe('e8ee8e0b851533f23622d744dcb4ede7b8ac1aa355eeb2ed35d055d521a666f1');
+  });
 });

@@ -1,6 +1,6 @@
 'use client';
 
-import { createContext, createElement, useCallback, useContext, type ReactNode } from 'react';
+import { createContext, createElement, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import type { TicketNotificationSuppressionValue } from '../components/ticket/TicketNotificationSuppressionControl';
 
 /**
@@ -39,16 +39,41 @@ export function computeNotificationSuppressionDefault(
  */
 const DontNotifyCustomerDefaultContext = createContext(false);
 
+function isPromiseLike<T>(value: unknown): value is PromiseLike<T> {
+  return typeof value === 'object' && value !== null && typeof (value as PromiseLike<unknown>).then === 'function';
+}
+
 export function TicketNotificationDefaultsProvider({
   dontNotifyCustomer,
   children,
 }: {
-  dontNotifyCustomer: boolean;
+  dontNotifyCustomer: boolean | PromiseLike<boolean>;
   children: ReactNode;
 }) {
+  const isAsync = isPromiseLike<boolean>(dontNotifyCustomer);
+  const [resolved, setResolved] = useState<boolean>(isAsync ? false : dontNotifyCustomer === true);
+
+  useEffect(() => {
+    if (!isAsync) {
+      setResolved(dontNotifyCustomer === true);
+      return;
+    }
+    let cancelled = false;
+    void Promise.resolve(dontNotifyCustomer)
+      .then((value) => {
+        if (!cancelled) setResolved(value === true);
+      })
+      .catch(() => {
+        if (!cancelled) setResolved(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [dontNotifyCustomer, isAsync]);
+
   return createElement(
     DontNotifyCustomerDefaultContext.Provider,
-    { value: dontNotifyCustomer === true },
+    { value: isAsync ? resolved : dontNotifyCustomer === true },
     children,
   );
 }

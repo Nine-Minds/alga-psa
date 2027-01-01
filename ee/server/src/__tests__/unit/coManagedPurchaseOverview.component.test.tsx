@@ -99,7 +99,7 @@ describe('purchase-only co-managed overview', () => {
     expect(setup).toHaveAttribute('href', '/msp/clients/pilot-client?tab=co-managed');
     expect(setup).toHaveClass('inline-flex', 'border');
     expect(refresh).toHaveClass('border');
-    expect(setup.parentElement).toHaveClass('flex', 'flex-wrap', 'gap-3');
+    expect(setup.parentElement).toHaveClass('flex', 'flex-wrap', 'gap-toolbar');
     expect(setup.parentElement).toContainElement(keep);
     expect(setup.parentElement).toContainElement(refresh);
   });
@@ -174,9 +174,20 @@ describe('purchase-only co-managed overview', () => {
         .mockResolvedValueOnce({ rejected: true, errorCode: 'EMAIL_IN_USE' });
       renderOnMspRoute(<CoManagedSeatTrial clientId="pilot-client" />, '/msp/clients/pilot-client');
       fireEvent.click(await screen.findByRole('button', { name: /cancel/i }));
-      expect(await screen.findByRole('alert')).toHaveTextContent('not eligible for a Seat trial');
+      expect(await screen.findByRole('alert')).toHaveTextContent('not eligible for a seat trial');
       fireEvent.click(screen.getByRole('button', { name: /cancel/i }));
       await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('already belongs to a user account'));
+    });
+
+    it('tells an unverified billing customer that retrying will not help, with a support link', async () => {
+      mocks.offer.mockResolvedValue({ price: { unitAmount: 1149, currency: 'EUR' }, intake: false, canStart: false, canPurchase: true,
+        clientId: 'pilot-client', pilot: { trialId: 'pilot', status: 'active', pendingPurchase: null } });
+      mocks.reviewSeat.mockResolvedValue({ rejected: true, errorCode: 'billing_customer_unverified' });
+      renderOnMspRoute(<CoManagedSeatTrial clientId="pilot-client" />, '/msp/clients/pilot-client');
+      fireEvent.click(await screen.findByRole('button', { name: 'Keep this seat' }));
+      expect(await screen.findByRole('alert')).toHaveTextContent('Trying again will not help');
+      expect(screen.getByRole('link', { name: 'Contact Nine Minds support' })).toHaveAttribute('id', 'client-seat-trial-billing-support-link');
+      expect(screen.getByRole('alert')).not.toHaveTextContent('Could not complete this action');
     });
 
     it('keeps the generic message for an error nobody named', async () => {

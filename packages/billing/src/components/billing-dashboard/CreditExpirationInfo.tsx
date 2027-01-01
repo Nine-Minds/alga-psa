@@ -86,9 +86,9 @@ const CreditExpirationInfo: React.FC<CreditExpirationInfoProps> = ({ creditAppli
   }
 
   return (
-    <Card className="mt-4">
+    <Card className="mt-block">
       <CardHeader>
-        <CardTitle>{t('expiration.appliedCredits', { defaultValue: 'Applied Credits' })}</CardTitle>
+        <CardTitle>{t('expiration.appliedCredits', { defaultValue: 'Applied credits' })}</CardTitle>
         <CardDescription>
           {t('expiration.creditsAppliedToInvoice', {
             amount: money(creditApplied, currencyCode),
@@ -109,16 +109,16 @@ const CreditExpirationInfo: React.FC<CreditExpirationInfoProps> = ({ creditAppli
             {t('expiration.noDetails', { defaultValue: 'No credit details available' })}
           </div>
         ) : (
-          <div className="space-y-4">
+          <div className="space-y-block">
             {creditDetails.map((credit) => (
-              <div key={credit.credit_id} className="border p-3 rounded-md">
-                <div className="flex justify-between mb-1">
+              <div key={credit.credit_id} className="border p-tile rounded-md">
+                <div className="flex justify-between mb-fact">
                   <span className="font-medium">
-                    {t('expiration.creditAmount', { defaultValue: 'Credit Amount:' })}
+                    {t('expiration.creditAmount', { defaultValue: 'Credit amount:' })}
                   </span>
                   <span>{money(credit.amount, credit.currency_code || currencyCode)}</span>
                 </div>
-                <div className="flex justify-between mb-1">
+                <div className="flex justify-between mb-fact">
                   <span className="font-medium">
                     {t('expiration.created', { defaultValue: 'Created:' })}
                   </span>
@@ -132,7 +132,7 @@ const CreditExpirationInfo: React.FC<CreditExpirationInfoProps> = ({ creditAppli
                     {credit.expiration_date
                       ? (
                         <>
-                          <span className="mr-2">
+                          <span className="mr-toolbar">
                             {new Date(credit.expiration_date).toLocaleDateString()}
                           </span>
                           <CreditExpirationBadge

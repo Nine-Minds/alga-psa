@@ -14,11 +14,12 @@
  *   - a thread that finds no ceiling in effect refuses the work,
  *   - the entry is findable from the working directory a host actually has.
  */
-import { mkdtemp, readFile, rm, stat } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { getHeapStatistics, setFlagsFromString } from 'node:v8';
 import { Worker } from 'node:worker_threads';
+import ExcelJS from 'exceljs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   ConversionWorkerError,
@@ -26,6 +27,10 @@ import {
   hostHeapFlagMb,
   runConversionTask,
 } from '@alga-psa/jobs/lib/migrations/conversionWorker';
+import { inferSpreadsheetMappingFromHeaders } from '@alga-psa/migration-connectors/csv';
+import { MAX_SPREADSHEET_INSPECT_BYTES } from '@/lib/migrations/spreadsheetInspection';
+import { AmpSqliteReader } from '@alga-psa/migration-sdk';
+import type { AmpEntityType } from '@alga-psa/migration-spec';
 import { generateConnectWiseExport } from '../../../../../packages/migration-connectors/scripts/benchmarkConversion';
 
 /** Enough rows that conversion takes long enough to watch, and no more. */
@@ -73,6 +78,133 @@ describe('migration conversion in a worker thread', () => {
     expect(source).toMatch(/import type \{ Worker \} from 'node:worker_threads'/);
     expect(source).not.toMatch(/^import \{[^}]*\bWorker\b[^}]*\} from 'node:worker_threads'/m);
     expect(source).toContain("process.getBuiltinModule('node:worker_threads')");
+  });
+
+  it('says which row of a CSV file has the wrong number of columns', async () => {
+    const inputPath = join(directory, 'clients.csv');
+    await writeFile(inputPath, Buffer.from('Name;Stadt\nMüller GmbH;Köln\nGroß AG\n', 'latin1'));
+    const error: unknown = await runConversionTask({
+      kind: 'spreadsheet', inputPath, outputPath: join(directory, 'clients.amp'), workDir: directory,
+      namespace: 'csv-test', entityType: 'organizations', sourceSystem: 'csv-upload',
+    }).catch((caught) => caught);
+    expect(error).toBeInstanceOf(ConversionWorkerError);
+    expect(error).toMatchObject({
+      code: 'csv_column_count',
+      diagnostics: [{ code: 'csv_column_count', file: 'clients.csv', row: 3, found: 1, expected: 2 }],
+    });
+  }, 60_000);
+
+  it('transports spreadsheet row findings across the worker boundary', async () => {
+    const inputPath = join(directory, 'bounded-contacts.csv');
+    await writeFile(inputPath, 'First Name,Last Name,Email\nAnna,Weber\n');
+    await expect(runConversionTask({
+      kind: 'spreadsheet', inputPath, outputPath: join(directory, 'bounded-contacts.amp'),
+      workDir: directory, namespace: 'bounded', entityType: 'contacts', sourceSystem: 'csv-upload',
+    })).rejects.toMatchObject({
+      message: 'CSV row 2 has 2 columns; expected 3.',
+      code: 'csv_column_count',
+      diagnostics: [{ code: 'csv_column_count', row: 2, expected: 3, found: 2 }],
+      diagnosticCount: 1,
+    });
+  }, 60_000);
+
+  it('classifies a late ragged row when the file exceeds the inspection limit', async () => {
+    const inputPath = join(directory, 'over-inspection-limit.csv');
+    const padding = Buffer.from(' '.repeat(1022) + '\r\n');
+    const rows = MAX_SPREADSHEET_INSPECT_BYTES / padding.length;
+    await writeFile(inputPath, (async function* () {
+      yield 'Name;Email\r\nAda;ada@example.com\r\n';
+      for (let row = 0; row < rows; row++) yield padding;
+      yield 'Missing email\r\n';
+    })());
+    expect((await stat(inputPath)).size).toBeGreaterThan(MAX_SPREADSHEET_INSPECT_BYTES);
+    await expect(runConversionTask({
+      kind: 'spreadsheet', inputPath, outputPath: join(directory, 'over-inspection-limit.amp'),
+      workDir: directory, namespace: 'bounded', entityType: 'contacts', sourceSystem: 'csv-upload',
+      mapping: { Name: 'full_name', Email: 'email' },
+    })).rejects.toMatchObject({
+      code: 'csv_column_count',
+      diagnostics: [{ code: 'csv_column_count', row: rows + 3, expected: 2, found: 1 }],
+    });
+  }, 60_000);
+
+  it.each([
+    ['broken.xlsx', 'not a workbook', 'spreadsheet_unreadable_workbook'],
+    ['empty.xlsx', null, 'spreadsheet_no_worksheet'],
+    ['unsupported.csv', 'Name\x1fEmail\nAda\x1fada@example.com\n', 'spreadsheet_undetectable_delimiter'],
+    ['separator-only.csv', ';;\n;;\n', 'csv_no_header'],
+    ['malformed-unicode.csv', Buffer.concat([Buffer.from('\uFEFFName;Email\nAda;ada@example.com\n'), Buffer.from([0xc3])]), 'csv_encoding'],
+  ] as const)('classifies %s during background preparation', async (name, content, code) => {
+    const inputPath = join(directory, name);
+    if (content === null) await new ExcelJS.Workbook().xlsx.writeFile(inputPath);
+    else await writeFile(inputPath, content);
+    await expect(runConversionTask({
+      kind: 'spreadsheet', inputPath, outputPath: join(directory, `${name}.amp`), workDir: directory,
+      namespace: 'spreadsheet-format', entityType: 'contacts', sourceSystem: 'csv-upload',
+    })).rejects.toMatchObject({
+      code, diagnosticCount: 1,
+      diagnostics: [{ code, file: name }],
+    });
+  }, 60_000);
+
+  describe('column mapping of a spreadsheet', () => {
+    /** Runs one spreadsheet through the thread and reads back what it wrote. */
+    async function convertRows(name: string, contents: string, entityType: string, mapping?: Record<string, string>) {
+      const workDir = directory;
+      // The notes name the source file, so two runs to compare read it from one path.
+      const inputPath = join(workDir, name);
+      const outputPath = join(await mkdtemp(join(workDir, 'mapping-')), 'out.amp');
+      await writeFile(inputPath, Buffer.from(contents, 'latin1'));
+      const result = await runConversionTask({
+        kind: 'spreadsheet', inputPath, outputPath, workDir, namespace: 'mapping-test', entityType,
+        sourceSystem: 'csv-upload', defaultCurrency: 'EUR', ...(mapping ? { mapping } : {}),
+      });
+      expect(result.validation?.valid).toBe(true);
+      const reader = new AmpSqliteReader(outputPath);
+      try {
+        return {
+          rows: reader.allRows(entityType as AmpEntityType),
+          extraFields: reader.allRows('custom_field_values'),
+          rowCounts: result.validation?.rowCounts,
+          notes: result.conversionDiagnostics,
+          noteCount: result.conversionDiagnosticCount,
+        };
+      } finally {
+        reader.close();
+      }
+    }
+
+    it('uses the mapping the user confirmed when no column name is known', async () => {
+      const file = 'Spalte 1;Spalte 2;Spalte 3\nRouter;12,50;EUR\n';
+      await expect(convertRows('preise.csv', file, 'products')).rejects.toMatchObject({ code: 'spreadsheet_unrecognized' });
+
+      const mapping = { 'Spalte 1': 'name', 'Spalte 2': 'price_minor', 'Spalte 3': 'price_currency' };
+      const { rows } = await convertRows('preise.csv', file, 'products', mapping);
+      expect(rows).toEqual([expect.objectContaining({ name: 'Router', price_minor: 1250, price_currency: 'EUR' })]);
+    }, 60_000);
+
+    it.each([
+      {
+        entityType: 'products',
+        // The last row has no name and the third an unusable price, so that notes are compared too.
+        file: 'SKU,Name,Price,Cost,Currency\nR-1,Router,12.50,9.99,EUR\nR-2,Switch,1250.00,,USD\nR-3,Lamp,on request,1,EUR\nR-4,,5,1,EUR\n',
+        names: ['Router', 'Switch', 'Lamp'],
+      },
+      {
+        entityType: 'contacts',
+        file: 'First Name,Last Name,Email,Phone,Company\nAnna,Weber,anna@example.com,123,Adler\nBen,Koch,,456,Adler\n',
+        names: ['Anna'],
+      },
+    ] as const)('gives the same $entityType with the proposed mapping as with none', async ({ entityType, file, names }) => {
+      const mapping = inferSpreadsheetMappingFromHeaders(file.split('\n')[0].split(','), entityType);
+      expect(Object.keys(mapping)).toEqual(file.split('\n')[0].split(','));
+
+      const byHeaders = await convertRows('known.csv', file, entityType);
+      const byMapping = await convertRows('known.csv', file, entityType, mapping);
+      expect(byMapping).toEqual(byHeaders);
+      expect(byHeaders.rows.map((row) => row.name ?? row.first_name)).toEqual(names);
+      expect(byHeaders.noteCount).toBeGreaterThan(0);
+    }, 60_000);
   });
 
   it('finds its entry from this working directory and can load the connectors there', async () => {
@@ -187,5 +319,56 @@ describe('migration conversion in a worker thread', () => {
     expect(failure).toBeInstanceOf(ConversionWorkerError);
     expect((failure as ConversionWorkerError).code).toBe('memory_limit');
     expect((failure as ConversionWorkerError).message).toMatch(/--max-old-space-size/);
+  }, 60_000);
+
+  it('converts a HaloPSA directory in the worker thread', async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'amp-thread-halopsa-'));
+    try {
+      const result = await runConversionTask({
+        kind: 'connector', connector: 'halopsa-rest', namespace: 'test:halopsa-worker', defaultCurrency: 'USD',
+        inputDir: join(__dirname, '../../../../../packages/migration-connectors/fixtures/halopsa'),
+        outputPath: join(directory, 'halopsa.amp'),
+      });
+      expect(result.validation?.valid).toBe(true);
+      expect(result.validation?.manifest?.source_system).toBe('halopsa');
+      expect(result.validation?.rowCounts).toMatchObject({ organizations: 2, tickets: 3, time_entries: 3, contracts: 2 });
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  }, 60_000);
+
+  it('converts a Snipe-IT feed directory in the worker thread with defaultCurrency', async () => {
+    const snipeDir = await mkdtemp(join(tmpdir(), 'amp-thread-snipeit-'));
+    try {
+      await writeFile(join(snipeDir, 'companies.json'), JSON.stringify({ rows: [{ id: 1, name: 'Acme Co' }] }));
+      await writeFile(join(snipeDir, 'hardware.json'), JSON.stringify({
+        rows: [
+          {
+            id: 10,
+            name: 'Worker Laptop',
+            asset_tag: 'TAG-W10',
+            serial: 'SN-W10',
+            company: { id: 1, name: 'Acme Co' },
+            category: { id: 2, name: 'Laptop' },
+            purchase_cost: '750.00',
+          },
+        ],
+      }));
+      const outputPath = join(snipeDir, 'snipeit.amp');
+      const result = await runConversionTask({
+        kind: 'connector',
+        connector: 'snipeit',
+        inputDir: snipeDir,
+        outputPath,
+        namespace: 'test:snipeit-worker',
+        defaultCurrency: 'EUR',
+      });
+      expect(result.validation?.valid).toBe(true);
+      expect(result.validation?.manifest?.source_system).toBe('snipe-it');
+      expect(result.validation?.rowCounts?.assets).toBe(1);
+      expect((await stat(outputPath)).size).toBeGreaterThan(0);
+    } finally {
+      await rm(snipeDir, { recursive: true, force: true });
+    }
   }, 60_000);
 });

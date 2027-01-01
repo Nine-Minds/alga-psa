@@ -34,11 +34,11 @@ describe('PurchaseOrderSummaryBanner', () => {
       />
     );
 
-    expect(screen.getByText('PO Number')).toBeInTheDocument();
+    expect(screen.getByText('PO number')).toBeInTheDocument();
     expect(screen.getByText('PO-123')).toBeInTheDocument();
-    expect(screen.getByText('PO Authorized')).toBeInTheDocument();
-    expect(screen.getByText('PO Consumed (Finalized)')).toBeInTheDocument();
-    expect(screen.getByText('PO Remaining')).toBeInTheDocument();
+    expect(screen.getByText('PO authorized')).toBeInTheDocument();
+    expect(screen.getByText('PO consumed (finalized)')).toBeInTheDocument();
+    expect(screen.getByText('PO remaining')).toBeInTheDocument();
 
     expect(screen.getByText('$100.00')).toBeInTheDocument();
     expect(screen.getByText('$40.00')).toBeInTheDocument();

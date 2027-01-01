@@ -409,6 +409,30 @@ describe('T205/F205: setHuduAssetLayoutMap persists without clobbering sibling s
     });
   });
 
+  it('keeps the assignment of a layout the card never listed', async () => {
+    // The card posts one entry per layout it rendered. A layout missing from
+    // that list (added after the page loaded, or — before listAssetLayouts
+    // paginated — anything past the 25th) must not lose its assignment: that
+    // turns an excluded or contact-designated layout back into an imported one.
+    getHuduIntegrationMock.mockResolvedValue({
+      tenant: TENANT,
+      settings: { asset_layout_type_map: { '7': 'workstation', '31': '__contacts__', '33': 'excluded' } },
+    });
+    const { setHuduAssetLayoutMap } = await importActions();
+
+    const result = await setHuduAssetLayoutMap({ '7': 'server', '9': 'printer' });
+
+    expect(result).toEqual({
+      success: true,
+      data: { map: { '7': 'server', '9': 'printer', '31': '__contacts__', '33': 'excluded' } },
+    });
+    expect(upsertHuduIntegrationMock).toHaveBeenCalledWith(knexCallableMock, TENANT, {
+      settings: {
+        asset_layout_type_map: { '7': 'server', '9': 'printer', '31': '__contacts__', '33': 'excluded' },
+      },
+    });
+  });
+
   it("T318: persists slug-shaped custom assignments and coerces junk to 'unknown'", async () => {
     const { setHuduAssetLayoutMap } = await importActions();
 

@@ -27,7 +27,7 @@ let clientId: string;
 // The action is withAuth-wrapped and gated on the portal user's contact/permission; those gates are
 // not under test, so stub them and point the connection at the real test DB.
 vi.mock('@alga-psa/auth', () => ({
-  withAuth: (fn: any) => (...args: any[]) => fn({ user_id: 'portal-user', user_type: 'client' }, { tenant }, ...args),
+  withAuth: (fn: any) => (...args: any[]) => fn({ user_id: uuidv4(), user_type: 'client' }, { tenant }, ...args),
   getSession: vi.fn(async () => ({ user: { id: 'portal-user' } })),
 }));
 vi.mock('../src/actions/client-portal-actions/clientBillingPermissions', () => ({

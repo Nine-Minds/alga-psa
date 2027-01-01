@@ -61,9 +61,9 @@ vi.mock("../../../ui/components/SectionHeader", () => ({
 
 vi.mock("../../../api/documents", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../../api/documents")>()),
-  getTicketDocuments: (...args: unknown[]) => getTicketDocumentsMock(...args),
-  uploadTicketDocument: (...args: unknown[]) => uploadTicketDocumentMock(...args),
-  deleteTicketDocument: (...args: unknown[]) => deleteTicketDocumentMock(...args),
+  listDocuments: (...args: unknown[]) => getTicketDocumentsMock(...args),
+  uploadDocument: (...args: unknown[]) => uploadTicketDocumentMock(...args),
+  deleteDocument: (...args: unknown[]) => deleteTicketDocumentMock(...args),
 }));
 
 const mockFileUri = "file:///cache/test-file";
@@ -109,15 +109,16 @@ async function flushAsyncWork() {
   });
 }
 
-function renderSection(): ReactTestRenderer {
+function renderSection(props: Partial<React.ComponentProps<typeof DocumentsSection>> = {}): ReactTestRenderer {
   let renderer: ReactTestRenderer | null = null;
   act(() => {
     renderer = create(
       React.createElement(DocumentsSection, {
         client: { request: vi.fn() },
         apiKey: "api-key-1",
-        ticketId: "ticket-1",
+        documentsPath: "/api/v1/tickets/ticket-1/documents",
         baseUrl: "https://example.com",
+        ...props,
       }),
     );
   });
@@ -185,6 +186,26 @@ describe("DocumentsSection", () => {
     expect(textContent).toContain("report.pdf");
     expect(textContent.some((value) => value.includes("PDF"))).toBe(true);
     expect(renderer.root.findByType(MockBadge).props.label).toBe("1");
+  });
+
+  it("serves task photos from the task's routes and omits the controls a caller turns off", async () => {
+    getTicketDocumentsMock.mockResolvedValue({ ok: true, data: { data: [imageDoc] } });
+    const documentsPath = "/api/v1/projects/tasks/task-1/documents";
+    const renderer = renderSection({ documentsPath, canAttach: false, canDelete: false });
+    await flushAsyncWork();
+
+    expect(getTicketDocumentsMock).toHaveBeenCalledWith(expect.anything(), { apiKey: "api-key-1", documentsPath });
+    expect(renderer.root.findByProps({ testID: "document-thumbnail-doc-img" }).props.source.uri)
+      .toBe(`https://example.com${documentsPath}/doc-img/thumbnail`);
+    expect(renderer.root.findAllByProps({ accessibilityLabel: "documents.attach" })).toHaveLength(0);
+    expect(renderer.root.findAllByProps({ accessibilityLabel: "documents.delete" })).toHaveLength(0);
+  });
+
+  it.each([[404, true], [403, true], [500, false]])("on a %s list response with hideIfUnavailable, hidden is %s", async (status, hidden) => {
+    getTicketDocumentsMock.mockResolvedValue({ ok: false, status, error: { kind: "http", message: "x" } });
+    const renderer = renderSection({ hideIfUnavailable: true });
+    await flushAsyncWork();
+    expect(renderer.toJSON() === null).toBe(hidden);
   });
 
   it("shows the empty state when no documents are attached", async () => {
@@ -384,7 +405,7 @@ describe("DocumentsSection", () => {
     expect(uploadTicketDocumentMock).toHaveBeenCalledWith(
       expect.anything(),
       expect.objectContaining({
-        ticketId: "ticket-1",
+        documentsPath: "/api/v1/tickets/ticket-1/documents",
         file: expect.objectContaining({
           uri: "file:///tmp/invoice.pdf",
           name: "invoice.pdf",
@@ -530,7 +551,7 @@ describe("DocumentsSection", () => {
       expect.anything(),
       expect.objectContaining({
         apiKey: "api-key-1",
-        ticketId: "ticket-1",
+        documentsPath: "/api/v1/tickets/ticket-1/documents",
         documentId: "doc-1",
       }),
     );
@@ -653,7 +674,7 @@ describe("DocumentsSection", () => {
       allowsMultipleSelection: true,
       mediaTypes: ["images"],
     }));
-    expect(uploadOrder).toEqual(["a.jpg", "b.png", expect.stringMatching(/^ticket-photo-\d+-3\.jpg$/)]);
+    expect(uploadOrder).toEqual(["a.jpg", "b.png", expect.stringMatching(/^photo-\d+-3\.jpg$/)]);
     expect(uploadTicketDocumentMock).toHaveBeenNthCalledWith(3, expect.anything(), expect.objectContaining({
       file: expect.objectContaining({ uri: "file:///tmp/c.heic", mimeType: "image/jpeg" }),
     }));

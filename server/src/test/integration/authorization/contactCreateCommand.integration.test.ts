@@ -13,6 +13,7 @@ import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
 import { runWithTenant } from '@alga-psa/db';
 import { createTestDbConnection } from '../../../../test-utils/dbConfig';
+import { importContactRows } from '../../../../test-utils/recordsImportHarness';
 import { createTenant, createUser } from '../../../../test-utils/testDataFactory';
 import {
   createAuthorizationBundle,
@@ -57,10 +58,9 @@ vi.mock('@alga-psa/event-bus/publishers', async (importOriginal) => ({
 import {
   addContact,
   createClientContact,
-  importContactsFromCSV,
 } from '../../../../../packages/clients/src/actions/contact-actions/contactActions';
 
-const OUT_OF_SCOPE = /Permission denied/i;
+const OUT_OF_SCOPE = /Permission denied|do not have permission/i;
 
 describe('T001: one contact create command behind addContact, createClientContact and the CSV import', () => {
   let db: Knex;
@@ -96,7 +96,7 @@ describe('T001: one contact create command behind addContact, createClientContac
     createClientContact: (email: string, clientId?: string) =>
       outcome(() => run(() => createClientContact({ clientId: clientId as string, fullName: `Via client ${email}`, email }))),
     csvImport: (email: string, clientId?: string) =>
-      outcome(() => run(() => importContactsFromCSV([{ full_name: `Via csv ${email}`, email, client_id: clientId ?? null } as any], false))),
+      outcome(() => run(() => importContactRows(db, { tenant: ref.tenant, userId: ref.user.user_id }, [{ full_name: `Via csv ${email}`, email, client_id: clientId ?? null }]))),
   };
 
   beforeAll(async () => {
@@ -195,7 +195,7 @@ describe('T001: one contact create command behind addContact, createClientContac
         const result = await outcome(() => run(() => {
           if (name === 'addContact') return addContact({ full_name: `P ${name}`, email: withClient, client_id: ids.plainClient } as any);
           if (name === 'createClientContact') return createClientContact({ clientId: ids.plainClient, fullName: `P ${name}`, email: withClient });
-          return importContactsFromCSV([{ full_name: `P ${name}`, email: withClient, client_id: ids.plainClient } as any], false);
+          return importContactRows(db, { tenant: plainTenant, userId: ref.user.user_id }, [{ full_name: `P ${name}`, email: withClient, client_id: ids.plainClient }]);
         }, plainTenant));
         expect(result.ok, `${name}: ${result.message}`).toBe(true);
         expect(await rows(withClient, plainTenant)).toBe(1);
@@ -205,6 +205,68 @@ describe('T001: one contact create command behind addContact, createClientContac
       const result = await outcome(() => run(() => addContact({ full_name: 'No client', email: clientless } as any), plainTenant));
       expect(result.ok, result.message).toBe(true);
       expect(await rows(clientless, plainTenant)).toBe(1);
+    });
+  });
+
+  describe('createClientContact with setAsClientDefault (client creation flows)', () => {
+    const newClient = async (properties?: Record<string, unknown>) => {
+      const clientId = uuidv4();
+      await db('clients').insert({
+        tenant: plainTenant,
+        client_id: clientId,
+        client_name: `Default ${clientId.slice(0, 8)} ${mark}`,
+        billing_cycle: 'monthly',
+        is_tax_exempt: false,
+        ...(properties ? { properties: JSON.stringify(properties) } : {}),
+      });
+      return clientId;
+    };
+    const clientProperties = async (clientId: string) =>
+      (await db('clients').where({ tenant: plainTenant, client_id: clientId }).first('properties'))?.properties ?? {};
+    const createDefault = (clientId: string, email: string) =>
+      run(() => createClientContact({ clientId, fullName: `Default ${email}`, email, setAsClientDefault: true }), plainTenant);
+
+    it('makes the first contact the client default', async () => {
+      actAs(ids.plainUser, plainTenant);
+      const clientId = await newClient({ note: 'kept' });
+      const email = `default-first-${mark}@example.com`;
+      const contact = await createDefault(clientId, email);
+
+      expect(await clientProperties(clientId)).toMatchObject({
+        note: 'kept',
+        primary_contact_id: contact.contact_name_id,
+        primary_contact_name: `Default ${email}`,
+      });
+    });
+
+    it('keeps a default the client already has', async () => {
+      actAs(ids.plainUser, plainTenant);
+      const existingDefault = uuidv4();
+      const clientId = await newClient({ primary_contact_id: existingDefault, primary_contact_name: 'Already set' });
+      await createDefault(clientId, `default-kept-${mark}@example.com`);
+
+      expect(await clientProperties(clientId)).toMatchObject({
+        primary_contact_id: existingDefault,
+        primary_contact_name: 'Already set',
+      });
+    });
+
+    it('refuses without client update permission, writing neither the contact nor the default', async () => {
+      actAs(ids.plainUser, plainTenant);
+      const clientId = await newClient();
+      const email = `default-denied-${mark}@example.com`;
+      const { hasPermission } = await import('@alga-psa/auth');
+      vi.mocked(hasPermission).mockImplementation(async (_user: any, resource: string, action: string) =>
+        !(resource === 'client' && action === 'update'));
+      try {
+        const result = await outcome(() => createDefault(clientId, email));
+        expect(result.ok).toBe(false);
+        expect(result.message).toMatch(/Permission denied/i);
+      } finally {
+        vi.mocked(hasPermission).mockImplementation(async () => true);
+      }
+      expect(await rows(email, plainTenant)).toBe(0);
+      expect(await clientProperties(clientId)).not.toHaveProperty('primary_contact_id');
     });
   });
 });

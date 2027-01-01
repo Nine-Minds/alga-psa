@@ -6,6 +6,9 @@ x-hardening: &hardening
     - no-new-privileges:${ALGA_NO_NEW_PRIVILEGES:-true}
 
 x-provider-environment: &provider-environment
+  # PostHog cannot resolve on the internal network. Each lookup stalls for
+  # seconds and holds up the Postgres and Redis lookups queued behind it.
+  ALGA_USAGE_STATS: 'false'
   # Only the owned GreenMail host may use a private IMAP address in this stack.
   EMAIL_PROVIDER_IMAP_PRIVATE_TARGET_ALLOWLIST: imap-test-server
   # The login base is used for both browser authorization and server token

@@ -3,9 +3,7 @@
     "back": "Tillbaka",
     "cancel": "Avbryt",
     "delete": "Radera",
-    "edit": "Redigera",
-    "save": "Spara",
-    "saveChanges": "Spara ändringar"
+    "edit": "Redigera"
   },
   "opportunities": {
     "board": {
@@ -77,10 +75,9 @@
       "manageDocuments": "Lägg till eller hantera dokument",
       "noDocuments": "Inga dokument ännu. Bifoga offertförfrågan, anteckningar om omfattningen eller undertecknade handlingar här.",
       "viewAllDocuments": "Visa alla {{count}}",
-      "backToList": "Tillbaka till affärsmöjligheter",
       "confidence": "Din sannolikhetsbedömning",
       "confidenceNote": "Sannolikheten bedöms av den ansvariga. Stadiet grundas på underlag. De visas sida vid sida och slås aldrig ihop.",
-      "createQuote": "Skapa offert",
+      "createQuote": "Lägg till offert",
       "draftFollowUp": "Skriv utkast till uppföljning",
       "due": "klart senast {{date}}",
       "expectedClose": "Förväntat avslut",
@@ -207,6 +204,7 @@
       "title": "Genomgång av säljpipeline"
     },
     "new": "Ny affärsmöjlighet",
+    "add": "Lägg till affärsmöjlighet",
     "onePager": {
       "average": "Månadsgenomsnitt",
       "billed": "Fakturerat",
@@ -367,8 +365,7 @@
       "won": "Vunnen"
     },
     "steps": {
-      "add": "Lägg till ett steg",
-      "addHere": "Lägg till ett steg här",
+      "add": "Lägg till steg",
       "addTitle": "Lägg till ett steg",
       "applyTemplate_one": "Lägg till {{count}} föreslaget steg",
       "applyTemplate_other": "Lägg till {{count}} föreslagna steg",
@@ -586,7 +583,6 @@
       "sourcesLoading": "Läser in källor…",
       "addSource": "Lägg till en källa",
       "noSourcesAvailable": "Inga fler interaktioner eller dokument på den här affären",
-      "save": "Spara",
       "editEvidence": "Redigera underlag",
       "addEvidence": "Lägg till underlag"
     }

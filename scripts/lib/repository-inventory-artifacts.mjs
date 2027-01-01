@@ -14,6 +14,7 @@ export function vitestInventoryArtifacts(revision) {
       .map(suite => [suite, `${suite}-${revision}`, 'Workspace maintainers', 'Existing workspace CI runtime']),
     ...[1, 2, 3].map(n => [`enterprise-unit-${n}`, `enterprise-unit-shard-${n}`, 'Enterprise maintainers', 'Node/jsdom']),
     ...[1, 2, 3, 4].map(n => [`integration-${n}`, `server-integration-shard-${n}`, 'CI and domain maintainers', 'PostgreSQL/Redis']),
+    ['citus-runtime', 'citus-runtime', 'Citus maintainers', 'Citus/PostgreSQL'],
     ...[1, 2, 3].map(n => [`infrastructure-${n}`, `infrastructure-shard-${n}`, 'Platform maintainers', 'PostgreSQL/Redis']),
     ['workspace-db', 'workspace-db-evidence', 'Workspace maintainers', 'PostgreSQL/Redis'],
     ['api-e2e', 'fresh-install-api-community', 'API maintainers', 'Built application/PostgreSQL'],
@@ -38,9 +39,21 @@ export function readVitestInventoryArtifact({ input, root, revision, descriptor 
     ? { before: read('source-before.json'), after: read('source-after.json') }
     : read('evidence.json').source;
   requireInventorySource(source, revision);
-  return readRunnerCollection({ runner: descriptor.runner, owner: descriptor.owner, runtime: descriptor.runtime,
+  const executed = readRunnerCollection({ runner: descriptor.runner, owner: descriptor.owner, runtime: descriptor.runtime,
     mandatory: true, status: 'passed', format: 'vitest', sourceRoot: root,
     collectionFile: path.join(directory, 'collected.json'), casesFile: path.join(directory, 'collected-tests.json') }, directory);
+  // Vitest's files-only collection proves discoverability across the whole
+  // lane. Case registration and execution apply only to the required subset.
+  if (descriptor.runner !== 'server-unit') return executed;
+  const selection = read('evidence.json').selection;
+  if (selection?.mode !== 'impact') return executed;
+  const inventory = readRunnerCollection({ runner: descriptor.runner, format: 'file-list', sourceRoot: root,
+    collectionFile: path.join(directory, 'collected-all.json') }, directory);
+  const files = new Set(inventory.files);
+  if (files.size !== selection.inventorySize || executed.files.some(file => !files.has(file))) {
+    throw new Error('Server unit execution outside discovered inventory');
+  }
+  return { ...executed, files: inventory.files };
 }
 
 export function verifyRepositoryInventory({ root, revision, input, candidates, manualRunners, exclusions, delegations = [], now = new Date() }) {

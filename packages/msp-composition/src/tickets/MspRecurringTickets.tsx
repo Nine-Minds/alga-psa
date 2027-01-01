@@ -9,6 +9,7 @@ import {
 import { RecurringTicketsPage } from '@alga-psa/tickets/components/recurring/RecurringTicketsPage';
 import { RecurringTicketEditor } from '@alga-psa/tickets/components/recurring/RecurringTicketEditor';
 import { RecurringTicketsClientSection } from '@alga-psa/tickets/components/recurring/RecurringTicketsClientSection';
+import { RecurringAssetTypePicker } from './RecurringAssetTypePicker';
 
 /**
  * The features the tickets package cannot import. Assets are a PSA-only surface, so AlgaDesk gets
@@ -16,7 +17,10 @@ import { RecurringTicketsClientSection } from '@alga-psa/tickets/components/recu
  */
 export function buildRecurringTicketsCrossFeature(isAlgaDeskMode: boolean): RecurringTicketsCrossFeature {
   if (isAlgaDeskMode) return {};
-  return { renderAssetPicker: (props) => <ClientAssetMultiSelect {...props} /> };
+  return {
+    renderAssetPicker: (props) => <ClientAssetMultiSelect {...props} />,
+    renderAssetTypePicker: (props) => <RecurringAssetTypePicker {...props} />,
+  };
 }
 
 function MspRecurringTicketsProvider({ isAlgaDeskMode, children }: { isAlgaDeskMode: boolean; children: ReactNode }) {

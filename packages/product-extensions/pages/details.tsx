@@ -1,25 +1,29 @@
 import React from 'react';
+import type { Metadata } from 'next';
 import { getServerTranslation } from '@alga-psa/ui/lib/i18n/serverOnly';
+import { SettingsPageFrame } from '@alga-psa/ui/components/SettingsPageFrame';
 
 // Stub page for extension details - implement in EE
 export default async function ExtensionDetailsPage() {
   const { t } = await getServerTranslation(undefined, 'msp/extensions');
 
   return (
-    <div className="p-6">
-      <h1 className="text-2xl font-semibold text-gray-900">
-        {t('detailsPage.title', { defaultValue: 'Extension Details' })}
-      </h1>
-      <p className="text-gray-600 mt-2">
-        {t('detailsPage.description', {
-          defaultValue: 'Extension details are available in Pro.'
-        })}
-      </p>
-    </div>
+    <SettingsPageFrame
+      title={t('detailsPage.title', { defaultValue: 'Extension details' })}
+      subtitle={t('detailsPage.description', {
+        defaultValue: 'Extension details are available in Pro.'
+      })}
+    >
+      {null}
+    </SettingsPageFrame>
   );
 }
 
-export const metadata = {
-  title: 'Extension Details',
-  description: 'View extension details',
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getServerTranslation(undefined, 'msp/extensions');
+
+  return {
+    title: t('detailsPage.metadata.title', { defaultValue: 'Extension details' }),
+    description: t('detailsPage.metadata.description', { defaultValue: 'View extension details' }),
+  };
+}

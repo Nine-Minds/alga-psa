@@ -23,8 +23,11 @@ function getLeaf(record: Record<string, unknown>, dottedPath: string): unknown {
   }, record);
 }
 
+// Keys with an explicit namespace (`common:…`) live in another file.
 function getTranslationKeys(source: string): string[] {
-  return Array.from(new Set(Array.from(source.matchAll(/(?:^|[^\w])t\(\s*(['"])([^'"]+)\1/g), (match) => match[2])));
+  return Array.from(new Set(Array.from(source.matchAll(/(?:^|[^\w])t\(\s*(['"])([^'"]+)\1/g), (match) => match[2]))).filter(
+    (key) => !key.includes(':')
+  );
 }
 
 // Source files mix quote styles (the prettier rewrite moved some components to

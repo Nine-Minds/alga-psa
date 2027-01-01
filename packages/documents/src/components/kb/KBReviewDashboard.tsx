@@ -6,7 +6,12 @@ import Spinner from '@alga-psa/ui/components/Spinner';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { toast } from 'react-hot-toast';
-import { handleError } from '@alga-psa/ui/lib/errorHandling';
+import {
+  getErrorMessage,
+  handleError,
+  isActionMessageError,
+  isActionPermissionError,
+} from '@alga-psa/ui/lib/errorHandling';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
   Clock,
@@ -45,15 +50,19 @@ export default function KBReviewDashboard({
     try {
       // Load articles in review
       const reviewResult = await getArticles(1, 50, { status: 'review' });
-      if (!('code' in reviewResult)) {
-        setArticlesInReview((reviewResult as { articles: IKBArticleWithDocument[] }).articles);
+      if (isActionPermissionError(reviewResult) || isActionMessageError(reviewResult)) {
+        toast.error(getErrorMessage(reviewResult));
+        return;
       }
+      setArticlesInReview(reviewResult.articles);
 
       // Load stale articles (past review due date)
       const staleResult = await getStaleArticles();
-      if (!('code' in staleResult)) {
-        setStaleArticles(staleResult as IKBArticleWithDocument[]);
+      if (isActionPermissionError(staleResult) || isActionMessageError(staleResult)) {
+        toast.error(getErrorMessage(staleResult));
+        return;
       }
+      setStaleArticles(staleResult);
     } catch (error) {
       handleError(error, tRef.current('reviewDashboard.feedback.loadError', { defaultValue: 'Failed to load review data' }));
     } finally {
@@ -76,19 +85,19 @@ export default function KBReviewDashboard({
   const hasReviewWork = articlesInReview.length > 0 || staleArticles.length > 0;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-block">
       {/* Summary Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-block">
         <Card>
-          <CardContent className="pt-6">
-            <div className="flex items-center gap-4">
+          <CardContent className="pt-card-y">
+            <div className="flex items-center gap-block">
               <div className="p-3 rounded-full bg-yellow-100 dark:bg-yellow-900/40">
                 <Clock className="w-6 h-6 text-yellow-600 dark:text-yellow-400" />
               </div>
               <div>
                 <p className="text-2xl font-bold">{articlesInReview.length}</p>
                 <p className="text-sm text-muted-foreground">
-                  {t('reviewDashboard.summary.awaitingReview', { defaultValue: 'Awaiting Review' })}
+                  {t('reviewDashboard.summary.awaitingReview', { defaultValue: 'Awaiting review' })}
                 </p>
               </div>
             </div>
@@ -96,15 +105,15 @@ export default function KBReviewDashboard({
         </Card>
 
         <Card>
-          <CardContent className="pt-6">
-            <div className="flex items-center gap-4">
+          <CardContent className="pt-card-y">
+            <div className="flex items-center gap-block">
               <div className="p-3 rounded-full bg-orange-100 dark:bg-orange-900/40">
                 <AlertCircle className="w-6 h-6 text-orange-600 dark:text-orange-400" />
               </div>
               <div>
                 <p className="text-2xl font-bold">{staleArticles.length}</p>
                 <p className="text-sm text-muted-foreground">
-                  {t('reviewDashboard.summary.overdueReviews', { defaultValue: 'Overdue Reviews' })}
+                  {t('reviewDashboard.summary.overdueReviews', { defaultValue: 'Overdue reviews' })}
                 </p>
               </div>
             </div>
@@ -114,8 +123,8 @@ export default function KBReviewDashboard({
 
       {!hasReviewWork && (
         <Card>
-          <CardContent className="py-12 text-center">
-            <CheckCircle className="w-12 h-12 mx-auto mb-4 text-green-500 opacity-75" />
+          <CardContent className="p-empty text-center">
+            <CheckCircle className="w-12 h-12 mx-auto mb-head text-green-500 opacity-75" />
             <p className="text-muted-foreground">
               {t('reviewDashboard.empty', { defaultValue: 'All caught up! No articles need review.' })}
             </p>
@@ -127,20 +136,20 @@ export default function KBReviewDashboard({
       {articlesInReview.length > 0 && (
         <Card>
           <CardHeader>
-            <CardTitle className="flex items-center gap-2">
+            <CardTitle className="flex items-center gap-toolbar">
               <Clock className="w-5 h-5 text-yellow-500" />
-              {t('reviewDashboard.sections.awaitingReview', { defaultValue: 'Articles Awaiting Review' })}
+              {t('reviewDashboard.sections.awaitingReview', { defaultValue: 'Articles awaiting review' })}
               <Badge variant="secondary">{articlesInReview.length}</Badge>
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="space-y-3">
+            <div className="space-y-block">
               {articlesInReview.map((article) => (
                 <div
                   key={article.article_id}
-                  className="flex items-center justify-between p-3 rounded-lg border border-gray-200 dark:border-[rgb(var(--color-border-200))] hover:bg-gray-50 dark:hover:bg-[rgb(var(--color-border-100))]"
+                  className="flex items-center justify-between p-tile rounded-lg border border-gray-200 dark:border-[rgb(var(--color-border-200))] hover:bg-gray-50 dark:hover:bg-[rgb(var(--color-border-100))]"
                 >
-                  <div className="flex items-center gap-3">
+                  <div className="flex items-center gap-toolbar">
                     <BookOpen className="w-4 h-4 text-gray-400" />
                     <div>
                       <p className="font-medium">{article.document_name || article.slug}</p>
@@ -149,7 +158,7 @@ export default function KBReviewDashboard({
                       </p>
                     </div>
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-toolbar">
                     {onEditArticle && (
                       <Button id={`kb-review-edit-${article.article_id}`} variant="ghost" size="sm" onClick={() => onEditArticle(article)}>
                         <Eye className="w-4 h-4 mr-1" />
@@ -174,20 +183,20 @@ export default function KBReviewDashboard({
       {staleArticles.length > 0 && (
         <Card>
           <CardHeader>
-            <CardTitle className="flex items-center gap-2">
+            <CardTitle className="flex items-center gap-toolbar">
               <AlertCircle className="w-5 h-5 text-orange-500" />
-              {t('reviewDashboard.sections.overdue', { defaultValue: 'Overdue for Review' })}
+              {t('reviewDashboard.sections.overdue', { defaultValue: 'Overdue for review' })}
               <Badge variant="error">{staleArticles.length}</Badge>
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="space-y-3">
+            <div className="space-y-block">
               {staleArticles.map((article) => (
                 <div
                   key={article.article_id}
-                  className="flex items-center justify-between p-3 rounded-lg border border-orange-200 dark:border-orange-900/40 bg-orange-50 dark:bg-orange-900/10"
+                  className="flex items-center justify-between p-tile rounded-lg border border-orange-200 dark:border-orange-900/40 bg-orange-50 dark:bg-orange-900/10"
                 >
-                  <div className="flex items-center gap-3">
+                  <div className="flex items-center gap-toolbar">
                     <AlertCircle className="w-4 h-4 text-orange-500" />
                     <div>
                       <p className="font-medium">{article.document_name || article.slug}</p>
@@ -198,11 +207,11 @@ export default function KBReviewDashboard({
                       </p>
                     </div>
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-toolbar">
                     {onEditArticle && (
                       <Button id={`kb-stale-edit-${article.article_id}`} variant="outline" size="sm" onClick={() => onEditArticle(article)}>
                         <Eye className="w-4 h-4 mr-1" />
-                        {t('reviewDashboard.actions.reviewNow', { defaultValue: 'Review Now' })}
+                        {t('reviewDashboard.actions.reviewNow', { defaultValue: 'Review now' })}
                       </Button>
                     )}
                   </div>

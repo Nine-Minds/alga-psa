@@ -1,24 +1,23 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React from 'react';
 import { Input } from './Input';
 import { useOptionalI18n } from '../lib/i18n/client';
 import { LOCALE_CONFIG } from '../lib/i18n/config';
-import { currencyFractionDigits } from '@alga-psa/core';
+import { currencyFractionDigits } from '@alga-psa/core/formatters';
 import { useCurrencyFormat } from '../lib/currency/useCurrencyFormat';
+import { useNumberText } from '../lib/useNumberText';
 
-interface CurrencyInputProps {
-  id?: string;
-  label?: string;
-  value?: number;
+type CurrencyInputProps = Omit<React.ComponentProps<typeof Input>, 'value' | 'onChange' | 'type' | 'min' | 'max' | 'step' | 'leadingAdornment'> & {
+  value?: number | null;
+  /** `undefined` while the field is empty. */
   onChange?: (value: number | undefined) => void;
+  /** The tenant's currency unless set. */
   currencyCode?: string;
-  disabled?: boolean;
-  required?: boolean;
-  placeholder?: string;
-  className?: string;
-  containerClassName?: string;
-}
+  /** Applied when the field is left; from 0 up, a minus sign is not accepted. */
+  min?: number;
+  max?: number;
+};
 
 export function getNumberSeparators(locale: string): { group: string; decimal: string } {
   const parts = new Intl.NumberFormat(locale).formatToParts(12345.6);
@@ -28,11 +27,11 @@ export function getNumberSeparators(locale: string): { group: string; decimal: s
   };
 }
 
-export function formatCurrencyValue(value: number, locale: string, currencyCode: string = 'USD'): string {
+export function formatCurrencyValue(value: number, locale: string, currencyCode: string = 'USD', maxDecimals = 0): string {
   const fractionDigits = currencyFractionDigits(currencyCode, locale);
   return new Intl.NumberFormat(locale, {
     minimumFractionDigits: fractionDigits,
-    maximumFractionDigits: fractionDigits,
+    maximumFractionDigits: Math.max(fractionDigits, maxDecimals),
   }).format(value);
 }
 
@@ -55,73 +54,55 @@ export function parseCurrencyValue(raw: string, locale: string): number {
   return parseFloat(normalized);
 }
 
+/**
+ * The shared money field. Rules: docs/ui/design_guidelines.md#number-fields.
+ */
 export function CurrencyInput({
-  id,
-  label,
   value,
   onChange,
-  currencyCode = 'USD',
-  disabled = false,
-  required,
+  currencyCode: currencyOverride,
+  min,
+  max,
   placeholder,
   className = '',
-  containerClassName,
+  onBlur,
+  onKeyDown,
+  ...props
 }: CurrencyInputProps) {
   const i18n = useOptionalI18n();
   const locale = i18n?.locale ?? LOCALE_CONFIG.defaultLocale;
-  const { symbol } = useCurrencyFormat();
-  const [displayValue, setDisplayValue] = useState('');
-
-  // Only sync from `value` when the change is external. While the user types,
-  // the parent echoes back what we just parsed, and reformatting here would
-  // rewrite the text mid-keystroke ("1" → "1.00"). Blur does the formatting.
-  useEffect(() => {
-    const parsed = parseCurrencyValue(displayValue, locale);
-    if (value === undefined || value === null || isNaN(value)) {
-      if (displayValue !== '' && !isNaN(parsed)) {
-        setDisplayValue('');
-      }
-      return;
-    }
-    if (parsed !== value) {
-      setDisplayValue(formatCurrencyValue(value, locale, currencyCode));
-    }
-  }, [currencyCode, value, locale]);
-
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const raw = e.target.value;
-    setDisplayValue(raw);
-
-    const numeric = parseCurrencyValue(raw, locale);
-    if (raw === '' || isNaN(numeric)) {
-      onChange?.(undefined);
-    } else {
-      onChange?.(numeric);
-    }
-  };
-
-  const handleBlur = () => {
-    const numeric = parseCurrencyValue(displayValue, locale);
-    if (!isNaN(numeric)) {
-      setDisplayValue(formatCurrencyValue(numeric, locale, currencyCode));
-    } else {
-      setDisplayValue('');
-    }
-  };
+  const { symbol, currencyCode: tenantCurrency } = useCurrencyFormat();
+  const currencyCode = currencyOverride || tenantCurrency;
+  const { text, edit, commit } = useNumberText({
+    value,
+    onChange,
+    parse: (raw) => parseCurrencyValue(raw, locale),
+    // Some screens store every currency in hundredths: show ¥12.50 as it is, not as ¥13.
+    format: (amount) => formatCurrencyValue(amount, locale, currencyCode, 2),
+    sanitize: min !== undefined && min >= 0 ? (raw) => raw.replace(/-/g, '') : undefined,
+    min,
+    max,
+  });
 
   return (
     <Input
-      id={id}
-      label={label}
+      {...props}
+      data-number-field=""
       type="text"
-      value={displayValue}
-      onChange={handleChange}
-      onBlur={handleBlur}
-      placeholder={placeholder ?? formatCurrencyValue(0, locale, currencyCode)}
-      disabled={disabled}
-      required={required}
+      inputMode="decimal"
       className={className}
-      containerClassName={containerClassName}
+      placeholder={placeholder ?? formatCurrencyValue(0, locale, currencyCode)}
+      value={text}
+      onChange={(event) => edit(event.target.value)}
+      onBlur={(event) => {
+        commit();
+        onBlur?.(event);
+      }}
+      onKeyDown={(event) => {
+        // Enter submits a form without leaving the field.
+        if (event.key === 'Enter') commit();
+        onKeyDown?.(event);
+      }}
       leadingAdornment={symbol(currencyCode)}
     />
   );

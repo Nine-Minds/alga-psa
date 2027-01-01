@@ -18,7 +18,7 @@
     "serviceLabel": "Service",
     "preselectedServiceNotice": "Deze service is al voor u geselecteerd — ga verder met het kiezen van een datum.",
     "serviceReadOnlyLabel": "Geselecteerde service",
-    "ticketLabel": "Koppelen aan bestaand ticket (Optioneel)",
+    "ticketLabel": "Koppelen aan bestaand ticket (optioneel)",
     "selectTicket": "Selecteer een ticket",
     "noTicket": "Geen ticket",
     "ticketHint": "Koppel deze afspraak optioneel aan een bestaand supportticket",
@@ -125,7 +125,8 @@
     "teamsMeeting": "Teams-vergadering",
     "joinTeamsMeeting": "Deelnemen aan Teams-vergadering",
     "downloadRecording": "Opname downloaden",
-    "viewTranscript": "Transcriptie bekijken"
+    "viewTranscript": "Transcriptie bekijken",
+    "approvedBy": "Goedgekeurd: {{date}} door {{name}}"
   },
   "cancel": {
     "title": "Afspraak annuleren",
@@ -158,7 +159,8 @@
     "nextMonth": "Volgende maand",
     "cellWithCount": "{{date}}, {{count}} afspraken",
     "moreAria": "Toon nog {{count}} op {{date}}",
-    "requestOnDate": "Afspraak aanvragen op {{date}}"
+    "requestOnDate": "Afspraak aanvragen op {{date}}",
+    "eventAtTime": "{{name}} om {{time}}"
   },
-  "backToAppointments": "Terug naar afspraken"
+  "notAvailable": "n.v.t."
 }

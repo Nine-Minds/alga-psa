@@ -32,6 +32,7 @@ import { Card } from '@alga-psa/ui/components/Card';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { Code } from '@alga-psa/ui/components/Code';
 import type { Step, IfBlock, ForEachBlock, TryCatchBlock, NodeStep } from '@alga-psa/workflows/runtime';
 import { formatTimeWaitDuration } from '../timeWaitDuration';
 import { WorkflowConditionSummary } from '../WorkflowConditionBuilder';
@@ -199,7 +200,7 @@ export const PipelineStart: React.FC<{
       <div className="flex items-center justify-center w-8 h-8 rounded-full bg-green-500/15 border-2 border-green-500">
         <Play className="h-4 w-4 text-green-600 ml-0.5" />
       </div>
-      <div className="text-xs text-gray-500 mt-1">
+      <div className="text-xs text-gray-500 mt-fact">
         {t('pipeline.start', { defaultValue: 'Start' })}
       </div>
       {onInsert && !disabled && (
@@ -321,7 +322,7 @@ export const EmptyPipeline: React.FC<{
   } ${canAdd ? 'hover:border-primary-400 cursor-pointer' : ''}`;
   const content = (
     <>
-      <div className={`${isActive ? 'text-primary-500' : 'text-gray-400'} ${compact ? 'mb-1' : 'mb-3'}`}>
+      <div className={`${isActive ? 'text-primary-500' : 'text-gray-400'} ${compact ? 'mb-1' : 'mb-block'}`}>
         <Plus className={compact ? 'h-4 w-4' : 'h-8 w-8'} />
       </div>
       <p className={`text-center ${compact ? 'text-xs' : 'text-sm'} ${isActive ? 'text-primary-700 dark:text-primary-300' : 'text-gray-500'}`}>
@@ -377,9 +378,9 @@ export const StepCardSummary: React.FC<{
     );
     return (
       <div className="space-y-0.5">
-        <div className="flex items-center gap-2 flex-wrap">
+        <div className="flex items-center gap-toolbar flex-wrap">
           {config?.actionId && (
-            <span className="text-xs text-gray-600 font-mono bg-gray-100 px-1.5 py-0.5 rounded">
+            <span className="text-xs text-gray-600 font-identifier bg-gray-100 px-1.5 py-0.5 rounded">
               {config.actionId}
             </span>
           )}
@@ -408,9 +409,10 @@ export const StepCardSummary: React.FC<{
   if (step.type === 'control.forEach') {
     const forStep = step as ForEachBlock;
     return (
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-toolbar">
         <span className="text-xs text-gray-500">
-          iterate as <code className="font-mono bg-gray-100 px-1 rounded">{forStep.itemVar || 'item'}</code>
+          {t('pipeline.summary.iterateAs', { defaultValue: 'iterate as' })}{' '}
+          <Code boxed>{forStep.itemVar || 'item'}</Code>
         </span>
       </div>
     );
@@ -421,7 +423,10 @@ export const StepCardSummary: React.FC<{
     return (
       <span className="text-xs text-gray-500">
         {tryStep.captureErrorAs && (
-          <>catch as <code className="font-mono bg-gray-100 px-1 rounded">{tryStep.captureErrorAs}</code></>
+          <>
+            {t('pipeline.summary.catchAs', { defaultValue: 'catch as' })}{' '}
+            <Code boxed>{tryStep.captureErrorAs}</Code>
+          </>
         )}
       </span>
     );
@@ -431,7 +436,7 @@ export const StepCardSummary: React.FC<{
     const config = (step as NodeStep).config as { state?: string } | undefined;
     return config?.state ? (
       <span className="text-xs text-gray-500">
-        → <code className="font-mono bg-gray-100 px-1 rounded">{config.state}</code>
+        → <Code boxed>{config.state}</Code>
       </span>
     ) : null;
   }
@@ -440,10 +445,10 @@ export const StepCardSummary: React.FC<{
     const config = (step as NodeStep).config as { eventName?: string; filters?: unknown[]; timeoutMs?: number } | undefined;
     const filterCount = Array.isArray(config?.filters) ? config!.filters!.length : 0;
     return (
-      <div className="flex items-center gap-2 flex-wrap text-xs text-gray-500">
-        {config?.eventName && <span className="font-mono">{config.eventName}</span>}
-        {filterCount > 0 && <Badge variant="outline" className="text-[10px]">filters: {filterCount}</Badge>}
-        {typeof config?.timeoutMs === 'number' && <Badge variant="outline" className="text-[10px]">timeout: {config.timeoutMs}ms</Badge>}
+      <div className="flex items-center gap-toolbar flex-wrap text-xs text-gray-500">
+        {config?.eventName && <span className="font-identifier">{config.eventName}</span>}
+        {filterCount > 0 && <Badge variant="outline" className="text-[10px]">{t('pipeline.summary.filters', { total: filterCount, defaultValue: 'filters: {{total}}' })}</Badge>}
+        {typeof config?.timeoutMs === 'number' && <Badge variant="outline" className="text-[10px]">{t('pipeline.summary.timeout', { ms: config.timeoutMs, defaultValue: 'timeout: {{ms}}ms' })}</Badge>}
       </div>
     );
   }
@@ -451,10 +456,10 @@ export const StepCardSummary: React.FC<{
   if (step.type === 'time.wait') {
     const config = (step as NodeStep).config as { mode?: string; durationMs?: number } | undefined;
     if (config?.mode === 'duration' && typeof config.durationMs === 'number') {
-      return <span className="text-xs text-gray-500">for {formatTimeWaitDuration(config.durationMs)}</span>;
+      return <span className="text-xs text-gray-500">{t('pipeline.summary.waitFor', { duration: formatTimeWaitDuration(config.durationMs), defaultValue: 'for {{duration}}' })}</span>;
     }
     if (config?.mode === 'until') {
-      return <span className="text-xs text-gray-500">until expression</span>;
+      return <span className="text-xs text-gray-500">{t('pipeline.summary.untilExpression', { defaultValue: 'until expression' })}</span>;
     }
     return null;
   }
@@ -502,7 +507,7 @@ export const CollapsibleBlock: React.FC<{
       <button
         type="button"
         onClick={() => setIsExpanded(!isExpanded)}
-        className="flex items-center gap-2 mb-2 hover:bg-gray-50 rounded px-1 py-0.5 -ml-1"
+        className="flex items-center gap-toolbar mb-head hover:bg-gray-50 rounded px-1 py-0.5 -ml-1"
       >
         {isExpanded ? (
           <ChevronDown className="h-3 w-3 text-gray-400" />

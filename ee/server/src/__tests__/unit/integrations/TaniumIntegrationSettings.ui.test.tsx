@@ -93,13 +93,13 @@ describe('TaniumIntegrationSettings UI flow', () => {
     fireEvent.change(screen.getByPlaceholderText('Paste Tanium API token'), {
       target: { value: 'token-123' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Save Configuration' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save configuration' }));
     await waitFor(() => expect(actions.saveTaniumConfiguration).toHaveBeenCalled());
 
-    fireEvent.click(screen.getByRole('button', { name: 'Test Connection' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Test connection' }));
     await waitFor(() => expect(actions.testTaniumConnection).toHaveBeenCalled());
 
-    fireEvent.click(screen.getByRole('button', { name: 'Discover Scopes' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Discover scopes' }));
     await waitFor(() => expect(actions.syncTaniumScopes).toHaveBeenCalled());
   });
 });

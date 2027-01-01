@@ -1,3 +1,4 @@
+import { QUOTE_LINK_REVOCATION_STATUSES } from './quoteStatusTransitions';
 import {
   CorePayloadSchemas,
   buildWorkflowPayload,
@@ -11,6 +12,8 @@ import type {
 } from '@alga-psa/types';
 import { registerAfterCommit, tenantDb, withTransaction } from '@alga-psa/db';
 import { v5 as uuidv5 } from 'uuid';
+import type { Knex } from 'knex';
+import { fixQuoteLineImages, QUOTE_IMAGES_LEFT_OUT_ACTIVITY } from './quoteLineImages';
 
 const QUOTE_EVENT_NAMESPACE = '725f0a11-0ab1-5c65-a8c0-b8a5362fa91c';
 
@@ -178,6 +181,13 @@ export type QuoteActor = Exclude<WorkflowActor, { actorType: 'COLLABORATOR' }>;
 export interface QuoteLifecycleOptions {
   actor?: QuoteActor;
   acceptedOnBehalf?: boolean;
+  /** Who accepted, when it is not the acting user (an order placed in an outside quoting tool). */
+  acceptedByName?: string | null;
+  /**
+   * The quote was ordered outside AlgaPSA and is being recorded as already accepted. With `system`,
+   * the only way from draft to accepted: no sent state, so nothing is emailed and nothing waits on the client.
+   */
+  externalOrder?: boolean;
   activity?: Pick<IQuoteActivity, 'activity_type' | 'metadata'>;
   system?: boolean;
   details?: {
@@ -190,14 +200,29 @@ export interface QuoteLifecycleOptions {
   workflowLineage?: string[];
 }
 
+/** A refusal whose message is safe to return without a quote read decision. */
+export class QuoteLifecycleCommandError extends Error {
+  constructor(message = 'Invalid quote status transition') {
+    super(message);
+    this.name = 'QuoteLifecycleCommandError';
+  }
+}
+
 export function assertQuoteLifecycleTransition(
   before: IQuote,
   to: QuoteStatus,
   options: QuoteLifecycleOptions = {}
 ): void {
   if (before.is_template)
-    throw new Error('Quote templates do not participate in status transitions');
+    throw new QuoteLifecycleCommandError('Quote templates do not participate in status transitions');
   if (before.status === to) return;
+  if (
+    options.system &&
+    options.externalOrder &&
+    before.status === 'draft' &&
+    to === 'accepted'
+  )
+    return;
   if (
     options.system &&
     before.status === 'converted' &&
@@ -216,11 +241,9 @@ export function assertQuoteLifecycleTransition(
     return;
   if (
     !before.status ||
-    !QUOTE_ALLOWED_STATUS_TRANSITIONS[before.status].includes(to)
+    !QUOTE_ALLOWED_STATUS_TRANSITIONS[before.status]?.includes(to)
   ) {
-    throw new Error(
-      `Invalid quote status transition from ${before.status} to ${to}`
-    );
+    throw new QuoteLifecycleCommandError();
   }
 }
 
@@ -228,6 +251,26 @@ function iso(value: string | Date | undefined | null): string {
   return value instanceof Date
     ? value.toISOString()
     : value || new Date().toISOString();
+}
+
+async function fixQuoteImages(
+  trx: import('knex').Knex.Transaction,
+  tenant: string,
+  quoteId: string,
+  performedBy: string | null | undefined
+): Promise<void> {
+  const leftOut = await fixQuoteLineImages(trx, tenant, quoteId);
+  if (leftOut.length === 0) return;
+  await tenantDb(trx, tenant)
+    .table('quote_activities')
+    .insert({
+      tenant,
+      quote_id: quoteId,
+      activity_type: QUOTE_IMAGES_LEFT_OUT_ACTIVITY,
+      description: `No picture was ready for: ${leftOut.join(', ')}`,
+      performed_by: performedBy ?? null,
+      metadata: { lines: leftOut },
+    });
 }
 
 /** Capture the committed transition's payload inside the transaction, after financial recalculation. */
@@ -247,8 +290,17 @@ export async function recordQuoteLifecycleTransition(
       after.status ?? null,
       options
     );
-  if (!eventType || after.is_template) return;
+  if (after.is_template) return;
   const db = tenantDb(trx, tenant);
+  if (before.status !== after.status && QUOTE_LINK_REVOCATION_STATUSES.has(after.status ?? '')) {
+    await db.table('quote_access_links').where({ quote_id: after.quote_id }).whereNull('revoked_at')
+      .update({ revoked_at: trx.fn.now(), revoked_reason: after.status === 'superseded' ? 'superseded' : 'cancelled' });
+  }
+  if (!eventType) return;
+  // Every way to send or accept a quote (screen, REST, workflow, ordered-quote import) passes here.
+  if (eventType === 'QUOTE_SENT' || eventType === 'QUOTE_ACCEPTED') {
+    await fixQuoteImages(trx, tenant, after.quote_id, activity.performed_by);
+  }
   const actor =
     options.actor ??
     (activity.performed_by
@@ -316,14 +368,14 @@ export async function recordQuoteLifecycleTransition(
           is_selected: true,
         })
         .select('quote_item_id');
-      let acceptedByName = after.accepted_by_name ?? null;
-      if (!acceptedByName && actor.actorType === 'CONTACT') {
+      let acceptedByName = options.acceptedByName ?? after.accepted_by_name ?? null;
+      if (!acceptedByName && !options.externalOrder && actor.actorType === 'CONTACT') {
         const contact = await db
           .table('contacts')
           .where({ contact_name_id: actor.actorContactId })
           .first('full_name');
         acceptedByName = contact?.full_name ?? null;
-      } else if (!acceptedByName && actor.actorType === 'USER') {
+      } else if (!acceptedByName && !options.externalOrder && actor.actorType === 'USER') {
         const user = await db
           .table('users')
           .where({ user_id: actor.actorUserId })
@@ -443,6 +495,51 @@ export async function recordQuoteLifecycleTransition(
     activityId: activity.activity_id,
     occurredAt,
     actor,
+  });
+}
+
+function getTodayStartUTC(): Date {
+  const now = new Date();
+  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+}
+
+/** Expire an overdue sent quote with its link disposition, activity and lifecycle event. */
+export async function expireQuoteIfNeeded(
+  knexOrTrx: Knex | Knex.Transaction,
+  tenant: string,
+  quote: IQuote | null
+): Promise<IQuote | null> {
+  if (quote?.status !== 'sent' || !quote.valid_until) return quote;
+  const today = getTodayStartUTC();
+  if (!(new Date(quote.valid_until) < today)) return quote;
+
+  return withTransaction(knexOrTrx, async (trx) => {
+    const db = tenantDb(trx, tenant);
+    const [expiredQuote] = await db.table<IQuote>('quotes')
+      .where({ quote_id: quote.quote_id, status: 'sent' })
+      .where('valid_until', '<', today.toISOString())
+      .update({
+        status: 'expired',
+        expired_at: trx.fn.now(),
+        updated_at: trx.fn.now()
+      })
+      .returning('*');
+
+    if (!expiredQuote) {
+      return (await db.table<IQuote>('quotes').where({ quote_id: quote.quote_id }).first()) ?? null;
+    }
+
+    const [activity] = await db.table<IQuoteActivity>('quote_activities').insert({
+      tenant,
+      quote_id: quote.quote_id,
+      activity_type: 'expired',
+      description: 'Quote automatically expired on access',
+      performed_by: null,
+      metadata: { previous_status: quote.status },
+    }).returning('*');
+
+    await recordQuoteLifecycleTransition(trx, tenant, quote, expiredQuote, activity, { actor: { actorType: 'SYSTEM' } });
+    return expiredQuote;
   });
 }
 

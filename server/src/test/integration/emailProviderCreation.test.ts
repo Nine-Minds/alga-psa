@@ -9,33 +9,35 @@
 
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import process from 'node:process';
-import { Readable } from 'node:stream';
 import { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
-import { request as outboundRequest } from 'undici';
+import axios from 'axios';
 import { ImapFlow } from 'imapflow';
 import { NextRequest } from 'next/server';
 import { getSecretProviderInstance } from '@alga-psa/core/secrets';
 import { getImapOauthSecretNames } from '@alga-psa/shared/services/email/imapOutboundTarget';
 import { tenantDb } from '@alga-psa/db';
 import { createTestDbConnection } from '../../../test-utils/dbConfig';
+import { createUser } from '../../../test-utils/testDataFactory';
 import { createEmailProvider, testEmailProviderConnection, updateEmailProvider } from '@alga-psa/integrations/actions/email-actions/emailProviderActions';
+
+const outboundRequest = axios.post;
 
 // This suite exercises persistence with a real database. Authorization is
 // covered behaviorally in the action unit suite, so grant the action boundary
 // here rather than depending on the test fixture user's roles.
 vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: vi.fn(async () => true) }));
+// The IMAP OAuth route's shared mutation gate imports the source alias rather
+// than the package entrypoint used by the email actions above.
+vi.mock('@/lib/auth/rbac', () => ({ hasPermission: vi.fn(async () => true) }));
 vi.mock('@alga-psa/user-composition/actions', () => ({
-  getCurrentUser: async () => ({ user_id: 'admin-1', tenant: testTenant, user_type: 'internal' }),
+  getCurrentUser: async () => ({ user_id: oauthTestUserId, tenant: testTenant, user_type: 'internal' }),
 }));
 vi.mock('@/lib/productAccess', () => ({
   assertTenantProductAccess: async () => {},
   isProductAccessError: () => false,
 }));
-vi.mock('undici', async (importOriginal) => ({
-  ...await importOriginal<typeof import('undici')>(),
-  request: vi.fn(),
-}));
+vi.mock('axios', () => ({ default: { post: vi.fn() } }));
 // Keep URL validation real while resolving fixture-only DNS names without
 // depending on public DNS. HTTP and IMAP transports remain mocked below.
 // Core safeFetch uses dns.promises; the shared IMAP policy imports the
@@ -65,6 +67,7 @@ vi.mock('imapflow', () => ({ ImapFlow: vi.fn() }));
 
 let testDb: Knex;
 let testTenant: string;
+let oauthTestUserId: string;
 let microsoftProfileId: string;
 let microsoftProfileSecretRef: string;
 let microsoftProfileSecretEnvKey: string;
@@ -123,11 +126,7 @@ function googleConfig(overrides: Record<string, unknown> = {}) {
 }
 
 function tokenResponse(tokens: Record<string, unknown>) {
-  return {
-    statusCode: 200,
-    headers: { 'content-type': 'application/json' },
-    body: Readable.from([Buffer.from(JSON.stringify(tokens))]),
-  } as Awaited<ReturnType<typeof outboundRequest>>;
+  return { status: 200, data: tokens } as any;
 }
 
 describe('Email Provider Creation', () => {
@@ -144,6 +143,7 @@ describe('Email Provider Creation', () => {
       created_at: new Date(),
       updated_at: new Date()
     });
+    oauthTestUserId = await createUser(testDb, testTenant, { username: 'email-provider-oauth-admin' });
 
     microsoftProfileId = uuidv4();
     microsoftProfileSecretRef = `microsoft_profile_${microsoftProfileId}_client_secret`;
@@ -186,6 +186,8 @@ describe('Email Provider Creation', () => {
     await tenantTable('google_email_provider_config').delete();
     await tenantTable('microsoft_email_provider_config').delete();
     await tenantTable('imap_oauth_states').delete();
+    await tenantTable('email_oauth_grants').delete();
+    await tenantTable('users').where({ user_id: oauthTestUserId }).delete();
     await tenantTable('email_providers').delete();
     await tenantTable('microsoft_profile_consumer_bindings').delete();
     await tenantTable('microsoft_profiles').delete();
@@ -522,6 +524,7 @@ describe('Email Provider Creation', () => {
       expect(created).toHaveProperty('provider.id');
       const providerId = created.provider.id;
       const secretProvider = await getSecretProviderInstance();
+      const originalSigningKey = process.env.OAUTH_STATE_SIGNING_KEY;
       const names = [0, 1].flatMap((version) => [issuerA, issuerB].map((endpoint) =>
         getImapOauthSecretNames({ id: providerId, oauth_token_url: endpoint, oauth_credentials_secret_version: version })
       ));
@@ -534,6 +537,9 @@ describe('Email Provider Creation', () => {
       };
 
       try {
+        // OAuth state signing is required by the public route. Keep this
+        // database integration independent of the runner's deployment env.
+        process.env.OAUTH_STATE_SIGNING_KEY = 'email-provider-integration-test-signing-key';
         for (const key of environmentKeys) process.env[key] = 'old-fallback-credential';
         const getSecretSpy = vi.spyOn(secretProvider, 'getTenantSecret');
         try {
@@ -570,13 +576,20 @@ describe('Email Provider Creation', () => {
             expect(initiated.status).toBe(200);
             const { state, authUrl } = await initiated.json();
             expect(new URL(authUrl).searchParams.get('state')).toBe(state);
+            const grant = await tenantTable<any>('email_oauth_grants')
+              .where({ tenant: testTenant, provider_id: providerId })
+              .orderBy('created_at', 'desc')
+              .first();
+            const statePayload = JSON.parse(Buffer.from(state.split('.')[0], 'base64url').toString('utf8'));
+            expect(grant.id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i);
+            expect(grant.nonce).toBe(statePayload.nonce);
             const persistedStates = await tenantTable<any>('imap_oauth_states').select('*');
             expect(persistedStates).toHaveLength(1);
-            expect(persistedStates[0].state).toMatchObject({ tenant: testTenant, providerId, userId: 'admin-1' });
+            expect(persistedStates[0].state).toMatchObject({ tenant: testTenant, providerId, userId: oauthTestUserId });
             getSecretSpy.mockClear();
             vi.mocked(outboundRequest).mockClear();
             vi.mocked(outboundRequest).mockImplementation(async (_url, options) => {
-              if (new URLSearchParams(options?.body as string).get('client_secret') !== clientSecret) {
+              if (new URLSearchParams(options as URLSearchParams).get('client_secret') !== clientSecret) {
                 throw new Error('invalid_client: client secret required');
               }
               return tokenResponse({ access_token: 'fresh-access', refresh_token: refreshToken, expires_in: 3600 });
@@ -590,11 +603,7 @@ describe('Email Provider Creation', () => {
             expect(await rejected.json()).toEqual({ error: 'OAuth state expired or already used' });
             expect(getSecretSpy).not.toHaveBeenCalled();
             expect(vi.mocked(outboundRequest)).toHaveBeenCalledTimes(1);
-            expect(vi.mocked(outboundRequest)).toHaveBeenCalledWith(new URL(endpoint), expect.objectContaining({
-              method: 'POST',
-              dispatcher: expect.anything(),
-              headers: expect.objectContaining({ 'content-type': 'application/x-www-form-urlencoded' }),
-            }));
+            expect(vi.mocked(outboundRequest)).toHaveBeenCalledWith(endpoint, expect.any(URLSearchParams), expect.objectContaining({ maxRedirects: 0, proxy: false, lookup: expect.any(Function), headers: expect.objectContaining({ 'Content-Type': 'application/x-www-form-urlencoded' }) }));
             expect(await tenantTable('imap_oauth_states').select('*')).toHaveLength(0);
             const authorized = await tenantTable<any>('imap_email_provider_config').where({ email_provider_id: providerId }).first();
             expect(authorized.oauth_credentials_token_url).toBe(endpoint);
@@ -606,6 +615,8 @@ describe('Email Provider Creation', () => {
           getSecretSpy.mockRestore();
         }
       } finally {
+        if (originalSigningKey === undefined) delete process.env.OAUTH_STATE_SIGNING_KEY;
+        else process.env.OAUTH_STATE_SIGNING_KEY = originalSigningKey;
         for (const key of environmentKeys) delete process.env[key];
         await Promise.all(secretNames.map((name) => secretProvider.deleteTenantSecret(testTenant, name)));
       }
@@ -696,8 +707,9 @@ describe('Email Provider Creation', () => {
       expect(created).toHaveProperty('provider.id');
       const providerId = created.provider.id;
       const secretProvider = await getSecretProviderInstance();
-      const scoped = getImapOauthSecretNames({ id: providerId, oauth_token_url: endpoint, oauth_credentials_secret_version: 1 });
-      const pending = getImapOauthSecretNames({ id: providerId, oauth_token_url: endpoint, oauth_credentials_secret_version: 0 });
+      const before = await tenantTable<any>('imap_email_provider_config').where({ email_provider_id: providerId }).first();
+      const scoped = getImapOauthSecretNames({ ...before, id: providerId });
+      let pending = scoped;
       try {
         if (storage === 'in tenant secrets') {
           await tenantTable('imap_email_provider_config').where({ email_provider_id: providerId })
@@ -710,6 +722,8 @@ describe('Email Provider Creation', () => {
         expect(updated.reconnectRequired).toBe(true);
         expect(updated.provider.imapConfig).not.toHaveProperty('oauth_client_secret');
         const row = await tenantTable<any>('imap_email_provider_config').where({ email_provider_id: providerId }).first();
+        pending = getImapOauthSecretNames({ ...row, id: providerId });
+        expect(row.credential_generation).not.toBe(before.credential_generation);
         expect(row.oauth_client_secret).toBe('replacement-client-secret');
         expect(row.oauth_credentials_token_url).toBeNull();
         expect(row.oauth_credentials_secret_version).toBe(0);
@@ -744,7 +758,7 @@ describe('Email Provider Creation', () => {
       const providerId = created.provider.id;
       const secretProvider = await getSecretProviderInstance();
       const legacy = getImapOauthSecretNames({ id: providerId, oauth_token_url: endpoint, oauth_credentials_secret_version: 0 });
-      const scoped = getImapOauthSecretNames({ id: providerId, oauth_token_url: endpoint, oauth_credentials_secret_version: 1 });
+      let scoped = getImapOauthSecretNames({ id: providerId, oauth_token_url: endpoint, oauth_credentials_secret_version: 1 });
 
       await secretProvider.setTenantSecret(testTenant, legacy.clientSecret, 'legacy-secret-store-client');
       await secretProvider.setTenantSecret(testTenant, legacy.refreshToken, 'legacy-secret-store-refresh');
@@ -753,6 +767,7 @@ describe('Email Provider Creation', () => {
       await tenantTable('imap_email_provider_config').where({ email_provider_id: providerId }).update({
         oauth_credentials_token_url: endpoint,
         oauth_credentials_secret_version: 0,
+        credential_generation: null,
         oauth_client_secret: null,
         refresh_token: null,
       });
@@ -762,6 +777,9 @@ describe('Email Provider Creation', () => {
         imapConfig: { ...original.imapConfig, oauth_client_secret: 'legacy-secret-store-client', refresh_token: undefined, access_token: undefined },
       } as any, true);
 
+      const saved = await tenantTable<any>('imap_email_provider_config').where({ email_provider_id: providerId }).first();
+      expect(saved.credential_generation).toBeTruthy();
+      scoped = getImapOauthSecretNames({ ...saved, id: providerId });
       expect(await secretProvider.getTenantSecret(testTenant, scoped.clientSecret)).toBe('legacy-secret-store-client');
       expect(await secretProvider.getTenantSecret(testTenant, scoped.refreshToken)).toBe('legacy-secret-store-refresh');
       const migrated = await tenantTable<any>('imap_email_provider_config').where({ email_provider_id: providerId }).first();
@@ -836,7 +854,7 @@ describe('Email Provider Creation', () => {
         const reauthorized = await testEmailProviderConnection(providerId);
         expect(reauthorized).toMatchObject({ success: false, errorCode: 'connection_failed' });
         expect(vi.mocked(outboundRequest)).toHaveBeenCalledTimes(1);
-        const tokenBody = new URLSearchParams(vi.mocked(outboundRequest).mock.calls[0][1]?.body as string);
+        const tokenBody = new URLSearchParams(vi.mocked(outboundRequest).mock.calls[0][1] as URLSearchParams);
         expect(tokenBody.get('refresh_token')).toBe('new-refresh-token');
         expect(tokenBody.get('client_secret')).toBe('new-client-secret');
       } finally {
@@ -935,7 +953,7 @@ describe('Email Provider Creation', () => {
         mailbox: 'paused-private@example.test',
         isActive: true,
         imapConfig: {
-          host: '127.0.0.1', port: 993, secure: true, auth_type: 'password',
+          host: '93.184.216.34', port: 993, secure: true, auth_type: 'password',
           username: 'paused-private@example.test',
         },
       };
@@ -947,9 +965,10 @@ describe('Email Provider Creation', () => {
         inbound_pause_reason: 'auth_failure',
       });
 
-      const updated = await updateEmailProvider(providerId, data as any, true);
+      const updated = await updateEmailProvider(providerId, { ...data, imapConfig: { ...data.imapConfig, host: '127.0.0.1' } } as any, true);
 
-      expect(updated.setupError).toMatch(/blocked private address/);
+      expect(updated.actionError).toMatch(/IMAP destination is not allowed/);
+      expect((await tenantTable<any>('imap_email_provider_config').where({ email_provider_id: providerId }).first()).host).toBe('93.184.216.34');
       expect(vi.mocked(ImapFlow)).not.toHaveBeenCalled();
       expect(vi.mocked(outboundRequest)).not.toHaveBeenCalled();
     });

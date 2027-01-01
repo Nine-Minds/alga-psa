@@ -13,8 +13,6 @@
       "reactivate": "Reativar",
       "remove": "Remover",
       "retry": "Tentar novamente",
-      "save": "Salvar",
-      "saving": "Salvando...",
       "search": "Procurar",
       "select": "Selecione",
       "update": "Atualizar",
@@ -36,10 +34,9 @@
     "description": "Página principal de gerenciamento de contatos com pesquisa, filtros, visualização de lista e ações em massa",
     "heading": "Contatos",
     "sharedMailbox": "Caixa de correio partilhada",
-    "addContact": "+ Adicionar contato",
+    "addContact": "Novo contato",
     "actions": "Ações",
     "searchPlaceholder": "Pesquise contatos, notas e interações",
-    "resetFilters": "Reiniciar",
     "loadFailed": "Não foi possível carregar os contatos.",
     "unknownClient": "Cliente desconhecido",
     "noClient": "Nenhum cliente",
@@ -97,11 +94,9 @@
   "contactDetails": {
     "title": "Detalhes de contato",
     "description": "Visualização de detalhes do contato com guias, edição em linha, acesso ao portal, tags e notas",
-    "backToContacts": "Voltar para Contatos",
     "inactiveBadge": "inativo",
     "actions": {
-      "goToContact": "Vá para contato",
-      "saveChanges": "Salvar alterações"
+      "goToContact": "Vá para contato"
     },
     "tabs": {
       "details": "Detalhes",
@@ -198,8 +193,7 @@
       "nameRequired": "O nome é obrigatório",
       "emailRequired": "O e-mail é obrigatório",
       "invalidEmail": "Formato de e-mail inválido",
-      "processingCsv": "Erro ao processar dados CSV",
-      "importFailed": "Falha na importação"
+      "processingCsv": "Erro ao processar dados CSV"
     },
     "importOptions": {
       "updateExisting": {
@@ -212,20 +206,16 @@
       }
     },
     "results": {
-      "title": "Importar resultados",
       "downloadFailedRecords": "Baixar registros com falha"
     },
     "table": {
       "status": "Status",
       "name": "Nome",
       "email": "E-mail",
-      "message": "Mensagem",
       "exists": "Existe",
       "issues": "Problemas"
     },
     "tooltips": {
-      "importSuccessful": "Importação bem-sucedida",
-      "importFailed": "Falha na importação",
       "validReady": "Válido - Pronto para importar",
       "invalidHasErrors": "Inválido - contém erros"
     },
@@ -259,15 +249,6 @@
       "totalRecords": "Registros totais:",
       "valid": "Válido:",
       "invalid": "Inválido:"
-    },
-    "importing": {
-      "title": "Importando Contatos",
-      "processing": "Processamento: {{current}} de {{total}}",
-      "currentItem": "Processando atualmente: {{item}}"
-    },
-    "complete": {
-      "title": "Importação concluída",
-      "successMessage": "Contatos {{count}} importados com sucesso"
     },
     "confirmUpdate": {
       "title": "Atualizar contatos existentes",
@@ -314,11 +295,20 @@
       "customTypeSearchPlaceholder": "Pesquise ou insira um tipo de email personalizado...",
       "customTypeEmpty": "Nenhum tipo de email personalizado correspondente.",
       "customTypeUseValue": "Usar \"{{value}}\""
+    },
+    "validation": {
+      "enterEmail": "Insira um endereço de e-mail.",
+      "enterValidEmail": "Insira um endereço de e-mail válido.",
+      "enterCustomLabel": "Insira um rótulo de e-mail personalizado.",
+      "useTypePicker": "Use o seletor de tipo padrão para este rótulo.",
+      "matchesPrimary": "O e-mail adicional não pode ser igual ao e-mail principal.",
+      "duplicate": "Os endereços de e-mail adicionais devem ser únicos.",
+      "labeledMessage": "{{label}}: {{message}}"
     }
   },
   "contactPhoneNumbersEditor": {
     "title": "Números de telefone",
-    "description": "Editor de número de telefone com gerenciamento de tipos, validação, padrões e suporte a extensões",
+    "description": "Adicione um ou mais números de telefone e escolha exatamente um padrão.",
     "actions": {
       "addPhone": "Adicionar telefone"
     },
@@ -369,7 +359,7 @@
     "boardCount_one": "Quadro {{count}}",
     "boardCount_other": "Quadros {{count}}",
     "title": "Acesso ao portal",
-    "description": "Gerenciamento de acesso ao portal do cliente para um contato, incluindo convites e atualizações de funções",
+    "description": "Gerencie o acesso ao portal do cliente e as permissões deste contato",
     "loadingDescription": "Carregando informações do portal...",
     "information": "Os e-mails de convite serão enviados do sistema de e-mail da sua organização. As respostas irão para o endereço de e-mail do local padrão do seu cliente.",
     "activeAccess": "Acesso ao portal ativo",
@@ -381,7 +371,7 @@
       "description": "Atribua este contato a um cliente para gerenciar o acesso ao portal."
     },
     "portalAdmin": {
-      "label": "Administrador do Portal",
+      "label": "Administrador do portal",
       "helper": "Os convites usam a função administrador do cliente quando esta opção está ativada e usuário do cliente quando está desativada. O registro e o aprovisionamento usam a função atribuída."
     },
     "roles": {
@@ -468,7 +458,7 @@
         "contactInactive": "Este contato está inativo. Reative o contato antes de convidá-lo para o portal do cliente.",
         "userExistsForContact": "Já existe uma conta de usuário para este contato. Use a redefinição de senha em vez de enviar um convite.",
         "portalUserAlreadyExists": "Este endereço de e-mail já pertence a outra conta de usuário nesta organização.",
-        "noDefaultClient": "Nenhum cliente padrão configurado para este locatário. Defina um cliente padrão nas Configurações Gerais.",
+        "noDefaultClient": "Nenhum cliente padrão configurado para este locatário. Defina um cliente padrão nas Configurações gerais.",
         "noDefaultLocation": "O cliente padrão deve ter um local padrão configurado para enviar convites do portal.",
         "noLocationEmail": "A localização padrão do cliente deve ter um email de contato configurado.",
         "noBaseUrl": "O URL base não está configurado para convites do portal.",
@@ -585,7 +575,7 @@
       "reportsTo": "Reporta a:",
       "reportsToPlaceholder": "Sem gestor",
       "reportsToClear": "Limpar",
-      "reportsToHelp": "Deve ser alguém do mesmo cliente. Usado para a visibilidade no portal (“minha equipe”) de tickets, dispositivos e projetos."
+      "reportsToHelp": "Deve ser alguém do mesmo cliente. No portal, essa pessoa pode ver as solicitações de serviço de todos que se reportam a ela, direta ou indiretamente, incluindo as respostas. Isso se aplica mesmo sem um grupo de contatos. Também usado para a visibilidade no portal (“minha equipe”) de tickets, dispositivos e projetos."
     },
     "loading": {
       "destinations": "Carregando destinos..."
@@ -662,7 +652,6 @@
       "portalInvitation": "Convite para o portal"
     },
     "filter": {
-      "show": "Mostrar:",
       "active": "Contatos ativos",
       "inactive": "Contatos inativos",
       "all": "Todos os contatos",
@@ -677,7 +666,7 @@
     "actions": {
       "openMenu": "Abrir menu",
       "quickView": "Visualização rápida",
-      "addNewContact": "Adicionar novo contato",
+      "addNewContact": "Adicionar contato",
       "selectAll": "Selecionar todos os contatos",
       "selectContact": "Selecionar {{name}}",
       "inviteSelected": "Convidar para o portal ({{selected}})",
@@ -706,7 +695,7 @@
     "loading": "Verificando quem pode ser convidado...",
     "inviteCount": "{{total}} contatos serão convidados para o portal do cliente.",
     "skipCount": "{{total}} serão ignorados:",
-    "visibilityNote": "Cada convite concede o acesso que o contato já possui: {{grouped}} estão limitados a um grupo de visibilidade do portal e {{full}} recebem acesso completo aos dados de portal do seu cliente.",
+    "visibilityNote": "Cada convite concede o acesso que o contato já possui: {{grouped}} estão limitados por um grupo de contatos e {{full}} veem todos os tickets, dispositivos e projetos do seu cliente. As solicitações de serviço ficam limitadas às próprias e às de seus subordinados, a menos que um grupo de contatos compartilhe mais.",
     "skipReasons": {
       "alreadyHasPortalAccess": "já tem acesso ao portal",
       "missingEmail": "sem endereço de e-mail utilizável",
@@ -773,7 +762,7 @@
     "title": "Notas e informações rápidas",
     "description": "Painel de notas em rich text com exibição de notas herdadas e ações para salvar/repetir",
     "legacy": {
-      "initialNote": "Nota Inicial"
+      "initialNote": "Nota inicial"
     },
     "errors": {
       "loadTitle": "As notas não foram carregadas",
@@ -796,12 +785,7 @@
       "addTicket": "Adicionar ticket",
       "empty": "Nenhum ticket encontrado para este contato",
       "filters": {
-        "allAssignees": "Todos os responsáveis",
-        "allPriorities": "Todas as prioridades",
-        "categoryPlaceholder": "Filtrar por categoria",
-        "reset": "Reiniciar",
-        "searchPlaceholder": "Pesquisar tickets...",
-        "statusPlaceholder": "Selecione o status"
+        "searchPlaceholder": "Pesquisar tickets..."
       },
       "loadMore": {
         "label": "Carregar mais tickets",
@@ -866,9 +850,9 @@
       "phone": "Telefone",
       "primaryMeta": "principal",
       "noEmails": "Nenhum endereço de email",
-      "addEmail": "Adicionar um email",
+      "addEmail": "Adicionar email",
       "noPhones": "Nenhum número de telefone",
-      "addPhone": "Adicionar um número de telefone"
+      "addPhone": "Adicionar número de telefone"
     },
     "portalChip": {
       "deactivated": "Portal · desativado",
@@ -896,8 +880,7 @@
     },
     "tickets": {
       "title": "Tickets",
-      "create": "Criar ticket",
-      "createFirst": "Criar um ticket",
+      "create": "Adicionar ticket",
       "empty": "Nenhum ticket ainda",
       "fallbackTitle": "Ticket {{number}}"
     },
@@ -912,7 +895,6 @@
     "documents": {
       "title": "Documentos",
       "add": "Adicionar documento",
-      "addFirst": "Adicionar um documento",
       "empty": "Nenhum documento ainda",
       "fallbackTitle": "Documento",
       "dialogTitle": "Documentos do contato"
@@ -954,11 +936,11 @@
       "invalidDataFields": "Dados de contato inválidos. Verifique todos os campos e tente novamente.",
       "bulkEmailExists": "Um ou mais contatos já têm este endereço de e-mail",
       "invalidReference": "Referência inválida nos dados de atualização",
-      "visibilityMissingField": "Falta um campo obrigatório do grupo de visibilidade.",
-      "visibilityMissingFieldNamed": "Falta um campo obrigatório do grupo de visibilidade: {{field}}.",
-      "visibilityReferenceInvalid": "O contato, o grupo de visibilidade ou o quadro selecionados não são mais válidos. Atualize a página e tente novamente.",
-      "visibilityDuplicate": "Já existe um grupo de visibilidade com estes dados para este cliente.",
-      "visibilityInvalidData": "Dados de grupo de visibilidade inválidos. Verifique os dados do grupo e os quadros selecionados.",
+      "visibilityMissingField": "Falta um campo obrigatório do grupo de contatos.",
+      "visibilityMissingFieldNamed": "Falta um campo obrigatório do grupo de contatos: {{field}}.",
+      "visibilityReferenceInvalid": "O contato, o grupo de contatos ou o quadro selecionados não são mais válidos. Atualize a página e tente novamente.",
+      "visibilityDuplicate": "Já existe um grupo de contatos com estes dados para este cliente.",
+      "visibilityInvalidData": "Dados de grupo de contatos inválidos. Verifique os dados do grupo e os quadros selecionados.",
       "groupNameRequired": "O nome do grupo é obrigatório",
       "readPermission": "Permissão negada: não é possível ler contatos",
       "idRequired": "O ID do contato é obrigatório",
@@ -985,13 +967,12 @@
       "validEmailsRequired": "Nenhum endereço de email válido fornecido",
       "checkEmailsFailed": "Ocorreu um erro inesperado ao verificar emails existentes",
       "portalAdminRequired": "É necessário acesso de administrador do portal do cliente",
-      "assignedGroupInvalid": "O grupo de visibilidade atribuído é inválido para este contato",
-      "groupNotFound": "Grupo de visibilidade não encontrado",
+      "assignedGroupInvalid": "O grupo de contatos atribuído é inválido para este contato",
+      "groupNotFound": "Grupo de contatos não encontrado",
       "boardsInvalid": "Um ou mais quadros são inválidos para este tenant",
-      "groupCreateFailed": "A criação do grupo de visibilidade foi concluída sem retornar um ID de grupo",
-      "groupInUse": "Não é possível excluir o grupo de visibilidade enquanto estiver atribuído a contatos",
       "importEmailInvalid": "Formato de email inválido para o contato: {{name}}",
       "importClientMissing": "Cliente não encontrado para o contato: {{name}}",
+      "importClientAmbiguous": "Vários clientes se chamam {{name}} com maiúsculas e minúsculas diferentes",
       "invalidEmailValue": "Formato de email inválido: {{email}}",
       "invalidData": "Dados de contato inválidos",
       "phoneExtensionInvalid": "Telefone {{index}}: Insira um ramal válido",
@@ -1016,6 +997,7 @@
         "readContacts": "Não é possível ler contatos",
         "deleteContacts": "Não é possível excluir contatos",
         "createContacts": "Não é possível criar contatos",
+        "setClientDefaultContact": "Não é possível definir o contato padrão do cliente",
         "updateContacts": "Não é possível atualizar contatos",
         "managePhoneTypes": "Não é possível gerenciar tipos de telefone",
         "updateClientUsers": "Você não tem permissão para atualizar usuários de clientes",
@@ -1025,57 +1007,32 @@
       "locationClientMismatch": "Essa localização pertence a outro cliente.",
       "importLocationUnknown": "Não é possível importar {{name}}: a localização \"{{location}}\" não existe para esse cliente",
       "importLocationNoClient": "Não é possível importar {{name}}: as localizações exigem um cliente na mesma linha",
+      "importWorkArrangementInvalid": "O regime de trabalho deve ser \"on_site\", \"hybrid\" ou \"remote\"",
+      "importEmailLabelRepeated": "O tipo de email \"{{label}}\" aparece mais de uma vez nesta linha",
       "emailInUse": "Este endereço de e-mail já está em uso."
     }
   },
   "portal": {
     "visibilityGroups": {
-      "scopeLabel": "Visibilidade dos tickets",
-      "scopeClient": "Todos os tickets deste cliente",
-      "scopeContact": "Apenas os seus próprios tickets",
-      "scopeClientDescription": "Os membros veem todos os tickets deste cliente nos quadros selecionados.",
-      "scopeContactDescription": "Os membros veem os tickets em que são o contato, os tickets das pessoas que se reportam a eles e os tickets que acompanham. Os administradores do cliente sempre veem tudo nos quadros selecionados, incluindo tickets sem contato.",
-      "assignmentHelp": "Atribua um grupo para limitar os quadros e o que esta pessoa vê de tickets, dispositivos e projetos, ou mantenha o acesso completo ao cliente.",
-      "assetScopeLabel": "Visibilidade dos dispositivos",
-      "assetScopeClient": "Todos os dispositivos deste cliente",
-      "assetScopeContact": "Somente os próprios dispositivos",
-      "assetScopeClientDescription": "Os membros veem todos os dispositivos deste cliente, incluindo os não atribuídos.",
-      "assetScopeContactDescription": "Os membros veem somente os dispositivos atribuídos a eles ou às pessoas que se reportam a eles. Os dispositivos não atribuídos ficam ocultos. Os administradores do cliente sempre veem tudo.",
-      "projectScopeLabel": "Visibilidade dos projetos",
-      "projectScopeClient": "Todos os projetos deste cliente",
-      "projectScopeContact": "Somente os próprios projetos",
-      "projectScopeClientDescription": "Os membros veem todos os projetos deste cliente.",
-      "projectScopeContactDescription": "Os membros veem somente os projetos cujo contato são eles próprios ou alguém que se reporta a eles. Os projetos sem contato ficam ocultos. Os administradores do cliente sempre veem tudo.",
-      "scopeSummary": "Tickets: {{tickets}} · Dispositivos: {{devices}} · Projetos: {{projects}}",
-      "scopeSummaryAll": "Todos",
-      "scopeSummaryOwn": "Próprios",
+      "assignmentHelp": "Um grupo pode limitar quais quadros, tickets, dispositivos e projetos esta pessoa vê no portal do cliente e pode compartilhar solicitações de serviço com ela.",
       "managerScopeNote_one": "A visão dele também inclui os registros de {{count}} pessoa que se reporta a ele.",
       "managerScopeNote_other": "A visão dele também inclui os registros de {{count}} pessoas que se reportam a ele.",
       "managerScopeNote_few": "A visão dele também inclui os registros de {{count}} pessoas que se reportam a ele.",
       "managerScopeNote_many": "A visão dele também inclui os registros de {{count}} de pessoas que se reportam a ele.",
-      "assignmentLabel": "Grupo de visibilidade de tickets",
-      "assignmentPlaceholder": "Selecione a atribuição de visibilidade",
-      "assignmentUpdated": "Atribuição de visibilidade do contato atualizada",
-      "assignFailed": "Falha ao atribuir grupo de visibilidade",
-      "manageLabel": "Grupos de visibilidade do cliente",
-      "manageHelp": "Crie ou edite grupos de quadros e atribua esses grupos aos contatos.",
-      "nameLabel": "Nome do grupo",
-      "nameRequired": "O nome do grupo de visibilidade é obrigatório",
-      "descriptionLabel": "Descrição",
-      "descriptionPlaceholder": "Descrição opcional",
-      "boardsLabel": "Quadros",
-      "noBoards": "Nenhum quadro disponível",
-      "createGroup": "Criar grupo",
-      "updateGroup": "Atualizar grupo",
-      "created": "Grupo de visibilidade criado",
-      "updated": "Grupo de visibilidade atualizado",
-      "deleted": "Grupo de visibilidade excluído",
-      "deleteConfirm": "Excluir este grupo de visibilidade?",
-      "deleteFailed": "Falha ao excluir grupo de visibilidade",
-      "saveFailed": "Falha ao salvar grupo de visibilidade",
-      "loadFailed": "Falha ao carregar grupo de visibilidade para edição",
-      "empty": "Nenhum grupo de visibilidade ainda",
-      "fullAccess": "Acesso completo"
+      "assignmentLabel": "Grupos de contatos",
+      "assignmentUpdated": "Grupos de contatos atualizados",
+      "assignFailed": "Falha ao alterar os grupos de contatos",
+      "scopeSummaryGroup": "Do grupo e da equipe",
+      "serviceRequestSummary": "Solicitações de serviço: {{serviceRequests}}",
+      "serviceRequestSummaryClient": "Toda a empresa",
+      "serviceRequestSummaryContact": "Próprias e da equipe",
+      "notLimited": "sem limite",
+      "manageLink": "Gerenciar os grupos de contatos deste cliente",
+      "assignmentRules": "Cada grupo que limita concede seus próprios quadros com sua própria visibilidade dos tickets, e os grupos se somam. Sem nenhum, esta pessoa vê todos os tickets, dispositivos e projetos deste cliente. As solicitações de serviço ficam limitadas às próprias e às de seus subordinados, a menos que um grupo compartilhe mais.",
+      "noGroups": "Este cliente ainda não tem grupos de contatos.",
+      "scopeSummary": "Tickets: {{tickets}} · Dispositivos: {{devices}} · Projetos: {{projects}} · Solicitações de serviço: {{serviceRequests}}",
+      "scopeSummaryAll": "Todos",
+      "scopeSummaryOwn": "Próprios"
     }
   },
   "messages": {
@@ -1120,7 +1077,8 @@
     "clientChange": {
       "title": "Alterar cliente?",
       "message": "Isso remove {{count}} vínculo(s) de localização. As localizações pertencem a um cliente, portanto não podem acompanhar o contato.",
-      "confirm": "Alterar cliente"
+      "confirm": "Alterar cliente",
+      "groupsMessage": "Isso remove o contato dos seus grupos de contatos: {{groups}}. Os grupos de contatos pertencem a um cliente, portanto não podem acompanhar o contato."
     }
   }
 }

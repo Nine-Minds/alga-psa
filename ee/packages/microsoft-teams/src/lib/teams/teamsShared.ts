@@ -18,6 +18,7 @@ export const TEAMS_NOTIFICATION_CATEGORIES = [
   'approval_request',
   'escalation',
   'sla_risk',
+  'new_ticket',
 ] as const;
 export type TeamsNotificationCategory = typeof TEAMS_NOTIFICATION_CATEGORIES[number];
 
@@ -30,3 +31,6 @@ export const TEAMS_ALLOWED_ACTIONS = [
   'change_status',
 ] as const;
 export type TeamsAllowedAction = typeof TEAMS_ALLOWED_ACTIONS[number];
+
+export const TEAMS_NOTIFICATION_CHANNEL_MODES = ['activity_feed', 'bot_dm', 'both'] as const;
+export type TeamsNotificationChannelMode = typeof TEAMS_NOTIFICATION_CHANNEL_MODES[number];

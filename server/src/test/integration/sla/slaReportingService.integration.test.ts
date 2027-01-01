@@ -117,6 +117,10 @@ vi.mock('@alga-psa/auth', () => ({
   }),
 }));
 
+vi.mock('@alga-psa/auth/rbac', () => ({
+  hasPermission: vi.fn(async () => true),
+}));
+
 // Import SLA reporting actions after mocks
 let getSlaComplianceRate: typeof import('@alga-psa/sla/actions').getSlaComplianceRate;
 let getBreachRateByPriority: typeof import('@alga-psa/sla/actions').getBreachRateByPriority;

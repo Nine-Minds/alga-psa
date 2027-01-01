@@ -51,6 +51,7 @@ vi.mock('@alga-psa/db', () => {
   });
   return {
     createTenantKnex: vi.fn().mockResolvedValue({ tenant: 'tenant-1', knex: knexStub }),
+    runWithTenant: (_tenant: string, fn: () => unknown) => fn(),
     tenantDb: (conn: any, _tenant: string) => ({
       table: (t: string) => conn(t),
       unscoped: (t: string) => conn(t),

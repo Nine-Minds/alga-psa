@@ -1,11 +1,13 @@
 'use server'
 
+import { catalogCostPolicyForUser, resolveCatalogCostPolicy } from '@alga-psa/auth/lib/catalogCostPolicy';
 import { revalidatePath } from 'next/cache'
 import Service, { parseServiceReadRows } from '../models/service';
 import type { IService, IServiceType, IServicePrice, DeletionValidationResult } from '@alga-psa/types';
 import { withTransaction } from '@alga-psa/db';
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
 import { Knex } from 'knex';
+import { normalizeCatalogDescription } from '../lib/quoteItemCatalogDescription';
 import { ServiceTypeModel } from '../models/serviceType'; // Import ServiceTypeModel
 import { withAuth } from '@alga-psa/auth';
 import { withSerializableAuth } from './serializableAuth';
@@ -20,18 +22,31 @@ import {
 } from '@alga-psa/ui/lib/errorHandling';
 import type { ActionMessageError, ActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { normalizeGtin } from '@alga-psa/core';
-import { deleteEntityWithValidation } from '@alga-psa/core/server';
+import { getDeletionConfig, validateDeletion } from '@alga-psa/core/server';
+import { canAccessCatalogDeletionDependencies, deleteServiceWithValidation } from '@alga-psa/shared/billingClients';
 import { resolveCatalogTaxRateIdForCreate } from '@alga-psa/shared/billingClients/defaultTaxRate';
 import {
   InvalidDefaultTaxRateError,
   InvalidTaxRateSelectionError,
 } from '@alga-psa/shared/billingClients/defaultTaxRate';
+import { findProductImages } from '@alga-psa/shared/lib/productDocuments';
+import { resolveDocumentReadScope } from '@alga-psa/shared/lib/documentAuthorization';
 import { publishEvent } from '@alga-psa/event-bus/publishers';
 import {
   isServiceCatalogPricingError,
   writeServiceCatalogPricing,
+  previewRemovedCurrentPrices,
+  todayCalendarDate,
+  type RemovedPricesPreview,
 } from '../lib/catalog/serviceCatalogPricing';
 import { lockTenantBilling } from '../lib/billing/billingMutationLock';
+import { activateDuePriceBookItems, onlyPublishedPriceBookRows } from '../lib/catalog/priceBooks';
+import {
+  latestEffectivePriceRowsIncludingRetiredByCurrency,
+  priceBookCreatedCatalogItemIds,
+  primaryCurrencyFromEffectiveRows,
+} from '../lib/catalog/publishedPriceBookRows';
+import { getEffectiveTenantDefaultCurrency } from '../lib/catalog/tenantDefaultCurrency';
 
 type ServiceCatalogSearchEventType =
   | 'SERVICE_CATALOG_CREATED'
@@ -39,14 +54,6 @@ type ServiceCatalogSearchEventType =
   | 'SERVICE_CATALOG_DELETED';
 
 export type ServiceActionError = ActionMessageError | ActionPermissionError;
-
-function isServiceActionError(value: unknown): value is ServiceActionError {
-  return Boolean(
-    value &&
-      typeof value === 'object' &&
-      ('actionError' in value || 'permissionError' in value)
-  );
-}
 
 function serviceActionErrorFrom(error: unknown): ServiceActionError | null {
   if (error && typeof error === 'object') {
@@ -129,16 +136,6 @@ function serviceActionErrorFrom(error: unknown): ServiceActionError | null {
   return null;
 }
 
-function buildHasCurrencyPricesSubquery(
-  facade: ReturnType<typeof tenantDb>,
-): Knex.QueryBuilder {
-  const subquery = facade.subquery('service_prices as sp2')
-    .select('sp2.service_id')
-    .whereRaw('?? = ??', ['sp2.service_id', 'sc.service_id']);
-
-  return facade.tenantWhereColumn(subquery, 'sp2.tenant', 'sc.tenant');
-}
-
 async function publishServiceCatalogSearchEvent(
   eventType: ServiceCatalogSearchEventType,
   tenant: string,
@@ -200,6 +197,8 @@ export interface CatalogPickerSearchOptions {
   billing_methods?: Array<'fixed' | 'hourly' | 'usage'>;
   /** When provided, includes the currency-specific rate from service_prices (if available). */
   currency_code?: string;
+  /** Adds `image_document_id` to products that have a picture the caller may read. */
+  include_images?: boolean;
 }
 
 export type CatalogPickerItem = Pick<
@@ -215,13 +214,21 @@ export type CatalogPickerItem = Pick<
   cost?: number | null;
   /** ISO 4217 currency code for the cost field. */
   cost_currency?: string | null;
+  /** Document whose thumbnail shows the product; only with `include_images`. */
+  image_document_id?: string | null;
 };
 
 export const searchServiceCatalogForPicker = withAuth(async (
   user,
   { tenant },
   options: CatalogPickerSearchOptions = {}
-): Promise<{ items: CatalogPickerItem[]; totalCount: number }> => {
+): Promise<{ items: CatalogPickerItem[]; totalCount: number } | ServiceActionError> => {
+  if (!await hasCommercialReadPermission(user)) {
+    return permissionError(COMMERCIAL_READ_DENIED_MESSAGE);
+  }
+  const costPolicy = await catalogCostPolicyForUser(user);
+  const canReadImages = options.include_images === true && await hasPermission(user, 'document', 'read');
+
   const { knex: db } = await createTenantKnex();
 
   const page = options.page ?? 1;
@@ -231,6 +238,7 @@ export const searchServiceCatalogForPicker = withAuth(async (
   const searchTerm = options.search?.trim() ? `%${options.search.trim()}%` : null;
 
   return withTransaction(db, async (trx: Knex.Transaction) => {
+    await activateDuePriceBookItems(trx, tenant);
     const facade = tenantDb(trx, tenant);
     const base = facade.table('service_catalog as sc');
 
@@ -283,30 +291,71 @@ export const searchServiceCatalogForPicker = withAuth(async (
         'sc.cost_currency as cost_currency'
       );
 
-    if (options.currency_code) {
-      const currencyCode = options.currency_code;
-      query
-        .modify((builder) => {
-          facade.tenantJoin(builder, 'service_prices as sp', 'sp.service_id', 'sc.service_id', {
-            type: 'left',
-            on(join) {
-              join.andOn('sp.currency_code', trx.raw('?', [currencyCode]));
-            }
-          });
-        })
-        .select(trx.raw('CAST(sp.rate AS FLOAT) as currency_rate'))
-        .select({
-          has_currency_prices: trx.raw('EXISTS ?', [buildHasCurrencyPricesSubquery(facade)]),
-        });
-    }
-
     const rows = await query
       .orderBy('sc.service_name', 'asc')
       .limit(limit)
       .offset(offset);
 
+    const productIds = canReadImages
+      ? rows.filter((row) => row.item_kind === 'product').map((row) => row.service_id)
+      : [];
+    if (productIds.length > 0) {
+      const readScope = await resolveDocumentReadScope(trx, tenant, user);
+      const images = await findProductImages(trx, tenant, productIds, (query) => readScope?.apply(query, 'documents'));
+      for (const row of rows) row.image_document_id = images.get(row.service_id)?.document_id ?? null;
+    }
+
+    if (!options.currency_code || rows.length === 0) {
+      return { items: rows.map(costPolicy.project), totalCount };
+    }
+
+    // Pricebook rows are effective-dated, while the catalog contains all
+    // future schedules in the same table. Resolve a single current row per
+    // currency before shaping picker items so each selected product exactly
+    // matches QuoteItem.create's quote-currency lookup and retirement rules.
+    const currencyCode = options.currency_code.trim().toUpperCase();
+    const today = todayCalendarDate();
+    const serviceIds = rows.map((row) => row.service_id);
+    const [tenantCurrency, currencyPriceIds, effectivePriceRows, importedItemIds] = await Promise.all([
+      getEffectiveTenantDefaultCurrency(trx, tenant),
+      facade.table('service_prices')
+        .whereIn('service_id', serviceIds)
+        .modify((builder) => onlyPublishedPriceBookRows(builder, 'service_prices'))
+        .distinct('service_id')
+        .select('service_id'),
+      facade.table('service_prices')
+        .whereIn('service_id', serviceIds)
+        .where('effective_date', '<=', today)
+        .modify((builder) => onlyPublishedPriceBookRows(builder, 'service_prices'))
+        .select('service_id', 'currency_code', 'rate', 'effective_date', 'display_order', 'is_retired'),
+      priceBookCreatedCatalogItemIds(trx, tenant, serviceIds),
+    ]);
+    const hasCurrencyPrices = new Set(currencyPriceIds.map((row: any) => String(row.service_id)));
+    const latestByCurrency = latestEffectivePriceRowsIncludingRetiredByCurrency(effectivePriceRows as any[], today);
+    const items = rows.map((item) => {
+      const exact = latestByCurrency.get(`${item.service_id}|${currencyCode}`) as
+        { rate: number | string; is_retired?: boolean | null } | undefined;
+      const primaryCurrency = primaryCurrencyFromEffectiveRows(latestByCurrency.values(), item.service_id);
+      let currencyRate: number | null = exact && !exact.is_retired ? Number(exact.rate) : null;
+
+      // The untagged legacy mirror is applicable only in tenant currency and
+      // only when no effective primary row assigns it to another currency.
+      if (!exact && currencyCode === tenantCurrency
+        && (!primaryCurrency || primaryCurrency === currencyCode)
+        && !importedItemIds.has(String(item.service_id))
+        && item.default_rate != null) {
+        currencyRate = Number(item.default_rate);
+      }
+
+      return {
+        ...item,
+        currency_rate: currencyRate,
+        has_currency_prices: hasCurrencyPrices.has(item.service_id),
+      };
+    });
+
     return {
-      items: rows,
+      items: items.map(costPolicy.project),
       totalCount,
     };
   });
@@ -324,7 +373,10 @@ export const getServiceCatalogRatesForCurrency = withAuth(async (
   { tenant },
   serviceIds: string[],
   currencyCode: string
-): Promise<Record<string, number | null>> => {
+): Promise<Record<string, number | null> | ActionPermissionError> => {
+  if (!await hasCommercialReadPermission(user)) {
+    return permissionError(COMMERCIAL_READ_DENIED_MESSAGE);
+  }
   const uniqueServiceIds = Array.from(new Set(serviceIds.filter(Boolean)));
   const result: Record<string, number | null> = Object.fromEntries(
     uniqueServiceIds.map((serviceId) => [serviceId, null])
@@ -374,9 +426,9 @@ export const getServiceCatalogCostInfo = withAuth(async (
   serviceIds: string[]
 ): Promise<ProductCatalogCostInfoResult> => {
   const uniqueServiceIds = Array.from(new Set(serviceIds.filter(Boolean)));
-  const canViewCost = await hasPermission(user, 'service', 'update');
+  const costPolicy = await catalogCostPolicyForUser(user);
   if (uniqueServiceIds.length === 0) {
-    return { canViewCost, items: {} };
+    return { canViewCost: costPolicy.canViewCost, items: {} };
   }
 
   const { knex: db } = await createTenantKnex();
@@ -393,13 +445,50 @@ export const getServiceCatalogCostInfo = withAuth(async (
 
     const items: Record<string, ProductCatalogCostInfo> = {};
     for (const row of rows) {
-      items[row.service_id] = {
+      items[row.service_id] = costPolicy.project({
         default_rate: row.default_rate != null ? Math.round(row.default_rate) : null,
-        cost: canViewCost && row.cost != null ? Math.round(row.cost) : null,
-        cost_currency: canViewCost ? row.cost_currency ?? null : null,
-      };
+        cost: row.cost != null ? Math.round(row.cost) : null,
+        cost_currency: row.cost_currency ?? null,
+      });
     }
-    return { canViewCost, items };
+    return { canViewCost: costPolicy.canViewCost, items };
+  });
+});
+
+/**
+ * Current catalog description per product, normalised with the same rule the
+ * quote model uses to capture it (trimmed, empty becomes null). Backs the quote
+ * editor's "Use current product description" action; the editor then saves the
+ * text through the normal line write. A missing key means the product no longer
+ * exists. Gated like reading the quote it serves ('billing','read'): whoever may
+ * read a quote may read its lines' current product text.
+ */
+export const getServiceCatalogDescriptions = withAuth(async (
+  user,
+  { tenant },
+  serviceIds: string[]
+): Promise<Record<string, string | null> | ActionPermissionError> => {
+  if (user.user_type === 'client' || !await hasPermission(user, 'billing', 'read')) {
+    return permissionError('Permission denied: Cannot read quotes', 'msp/quotes:errors.permissions.read');
+  }
+
+  const uniqueServiceIds = Array.from(new Set(serviceIds.filter(Boolean)));
+  if (uniqueServiceIds.length === 0) {
+    return {};
+  }
+
+  const { knex: db } = await createTenantKnex();
+  return withTransaction(db, async (trx: Knex.Transaction) => {
+    const rows = await tenantDb(trx, tenant)
+      .table('service_catalog')
+      .whereIn('service_id', uniqueServiceIds)
+      .select('service_id', 'description') as Array<{ service_id: string; description: string | null }>;
+
+    const result: Record<string, string | null> = {};
+    for (const row of rows) {
+      result[row.service_id] = normalizeCatalogDescription(row.description);
+    }
+    return result;
   });
 });
 
@@ -413,9 +502,11 @@ export const getServices = withAuth(async (
     if (!await hasCommercialReadPermission(user)) {
         return permissionError(COMMERCIAL_READ_DENIED_MESSAGE);
     }
+    const costPolicy = await catalogCostPolicyForUser(user);
     try {
         const { knex: db } = await createTenantKnex();
         return withTransaction(db, async (trx: Knex.Transaction) => {
+        await activateDuePriceBookItems(trx, tenant);
 
         // Calculate pagination offset
         const offset = (page - 1) * pageSize;
@@ -581,7 +672,7 @@ export const getServices = withAuth(async (
 
             // Return paginated response
             return {
-                services: validatedServices,
+                services: validatedServices.map(costPolicy.project),
                 totalCount,
                 page,
                 pageSize
@@ -599,12 +690,17 @@ export const getServices = withAuth(async (
 export const getServicesRecoverable = withSerializableAuth(getServices);
 
 export const getServiceById = withAuth(async (user, { tenant }, serviceId: string): Promise<IService | null | ServiceActionError> => {
+    if (!await hasCommercialReadPermission(user)) {
+        return permissionError(COMMERCIAL_READ_DENIED_MESSAGE);
+    }
+    const costPolicy = await catalogCostPolicyForUser(user);
     const { knex: db } = await createTenantKnex();
     try {
-        return await withTransaction(db, async (trx: Knex.Transaction) => {
-            const service = await Service.getById(trx, serviceId)
-            return service
+        const service = await withTransaction(db, async (trx: Knex.Transaction) => {
+            await activateDuePriceBookItems(trx, tenant);
+            return Service.getById(trx, serviceId);
         });
+        return service ? costPolicy.project(service) : service;
     } catch (error) {
         const expected = serviceActionErrorFrom(error);
         if (expected) return expected;
@@ -754,12 +850,13 @@ export const createService = withAuth(async (
     }
 
     try {
+        const costPolicy = await catalogCostPolicyForUser(user);
         console.log('[serviceActions] createService called with data:', serviceData);
         const { knex: db } = await createTenantKnex();
         return await withTransaction(db, async (trx: Knex.Transaction) => {
             const service = await insertCatalogServiceInTransaction(trx, user.user_id, tenant, serviceData);
             safeRevalidate('/msp/billing'); // Revalidate the billing page
-            return service;
+            return costPolicy.project(service);
         });
     } catch (error) {
         console.error('[serviceActions] Error creating service:', error);
@@ -788,6 +885,7 @@ export const createServiceWithPricing = withAuth(async (
     }
 
     try {
+        const costPolicy = await catalogCostPolicyForUser(user);
         const { knex: db } = await createTenantKnex();
         return await withTransaction(db, async (trx: Knex.Transaction) => {
             const created = await insertCatalogServiceInTransaction(trx, user.user_id, tenant, serviceData);
@@ -799,7 +897,7 @@ export const createServiceWithPricing = withAuth(async (
             }
             const complete = await Service.getById(trx, created.service_id);
             safeRevalidate('/msp/billing');
-            return (complete ?? created) as IService;
+            return costPolicy.project(complete ?? created);
         });
     } catch (error) {
         if (isServiceCatalogPricingError(error)) {
@@ -825,6 +923,7 @@ export const updateService = withAuth(async (
       return permissionError('Permission denied: Cannot update services/products', 'msp/service-catalog:errors.permissions.updateServices');
     }
 
+    const costPolicy = await resolveCatalogCostPolicy(user, async () => canUpdate);
     const { knex: db } = await createTenantKnex();
     try {
         return await withTransaction(db, async (trx: Knex.Transaction) => {
@@ -847,7 +946,7 @@ export const updateService = withAuth(async (
                 changedFields: Object.keys(normalizedServiceData),
             });
 
-            return updatedService as IService;
+            return costPolicy.project(updatedService as IService);
         });
     } catch (error) {
         console.error(`Error updating service with id ${serviceId}:`, error);
@@ -868,21 +967,16 @@ export const deleteService = withAuth(async (
 
     try {
         const { knex } = await createTenantKnex();
-        const existing = await tenantDb(knex, tenant).table('service_catalog')
-            .where({ service_id: serviceId })
-            .select('item_kind')
-            .first();
-
-        const result = await deleteEntityWithValidation('service', serviceId, knex, tenant, async (trx) => {
-            await Service.delete(trx, serviceId);
+        if (!await canAccessCatalogDeletionDependencies(knex, tenant, _user)) {
+            return permissionError('Permission denied: Cannot delete services', 'msp/service-catalog:errors.permissions.deleteServices');
+        }
+        const { itemKind, ...result } = await deleteServiceWithValidation(knex, tenant, serviceId, _user.user_id);
+        if (result.deleted === true) {
             safeRevalidate('/msp/billing');
             safeRevalidate('/msp/settings/billing');
-        });
-
-        if (result.deleted === true) {
             await publishServiceCatalogSearchEvent('SERVICE_CATALOG_DELETED', tenant, serviceId, {
                 userId: _user.user_id,
-                itemKind: existing?.item_kind,
+                itemKind,
             });
         }
 
@@ -917,135 +1011,28 @@ export interface ProductAssociationCheck {
  * Check if a product/service can be permanently deleted.
  * Returns information about any associations that would block deletion.
  */
-export const checkProductCanBeDeleted = withAuth(async (user, { tenant }, serviceId: string): Promise<ProductAssociationCheck | ServiceActionError> => {
+export const checkProductCanBeDeleted = withAuth(async (_user, { tenant }, serviceId: string): Promise<ProductAssociationCheck | ServiceActionError> => {
+    if (!await hasPermission(_user, 'service', 'delete')) {
+        return permissionError('Permission denied: Cannot delete services/products', 'msp/service-catalog:errors.permissions.deleteServicesProducts');
+    }
     const { knex: db } = await createTenantKnex();
+    if (!await canAccessCatalogDeletionDependencies(db, tenant, _user)) {
+        return permissionError('Permission denied: Cannot delete services/products', 'msp/service-catalog:errors.permissions.deleteServicesProducts');
+    }
 
     try {
-        return await withTransaction(db, async (trx: Knex.Transaction) => {
-            const associations: ProductAssociationCheck['associations'] = [];
-
-            // Check invoice_items
-            const db = tenantDb(trx, tenant);
-
-            const invoiceItemsResult = await db.table('invoice_items')
-                .where({ service_id: serviceId })
-                .count('* as count')
-                .first();
-            const invoiceItemsCount = parseInt(String(invoiceItemsResult?.count ?? 0));
-            if (invoiceItemsCount > 0) {
-                associations.push({
-                    type: 'invoice_items',
-                    count: invoiceItemsCount,
-                    description: `Used in ${invoiceItemsCount} invoice line item(s)`
-                });
-            }
-
-            // Check time_entries
-            const timeEntriesResult = await db.table('time_entries')
-                .where({ service_id: serviceId })
-                .count('* as count')
-                .first();
-            const timeEntriesCount = parseInt(String(timeEntriesResult?.count ?? 0));
-            if (timeEntriesCount > 0) {
-                associations.push({
-                    type: 'time_entries',
-                    count: timeEntriesCount,
-                    description: `Associated with ${timeEntriesCount} time entr${timeEntriesCount === 1 ? 'y' : 'ies'}`
-                });
-            }
-
-            // Check ticket_materials
-            const ticketMaterialsResult = await db.table('ticket_materials')
-                .where({ service_id: serviceId })
-                .count('* as count')
-                .first();
-            const ticketMaterialsCount = parseInt(String(ticketMaterialsResult?.count ?? 0));
-            if (ticketMaterialsCount > 0) {
-                associations.push({
-                    type: 'ticket_materials',
-                    count: ticketMaterialsCount,
-                    description: `Used in ${ticketMaterialsCount} ticket material(s)`
-                });
-            }
-
-            // Check project_materials
-            const projectMaterialsResult = await db.table('project_materials')
-                .where({ service_id: serviceId })
-                .count('* as count')
-                .first();
-            const projectMaterialsCount = parseInt(String(projectMaterialsResult?.count ?? 0));
-            if (projectMaterialsCount > 0) {
-                associations.push({
-                    type: 'project_materials',
-                    count: projectMaterialsCount,
-                    description: `Used in ${projectMaterialsCount} project material(s)`
-                });
-            }
-
-            // Check contract_line_services
-            const contractLineServicesResult = await db.table('contract_line_services')
-                .where({ service_id: serviceId })
-                .count('* as count')
-                .first();
-            const contractLineServicesCount = parseInt(String(contractLineServicesResult?.count ?? 0));
-            if (contractLineServicesCount > 0) {
-                associations.push({
-                    type: 'contract_line_services',
-                    count: contractLineServicesCount,
-                    description: `Used in ${contractLineServicesCount} contract line(s)`
-                });
-            }
-
-            // Check contract_line_service_configuration
-            const contractLineServiceConfigResult = await db.table('contract_line_service_configuration')
-                .where({ service_id: serviceId })
-                .count('* as count')
-                .first();
-            const contractLineServiceConfigCount = parseInt(String(contractLineServiceConfigResult?.count ?? 0));
-            if (contractLineServiceConfigCount > 0) {
-                associations.push({
-                    type: 'contract_line_service_configuration',
-                    count: contractLineServiceConfigCount,
-                    description: `Configured in ${contractLineServiceConfigCount} contract line(s)`
-                });
-            }
-
-            // Check bucket_usage
-            const bucketUsageResult = await db.table('bucket_usage')
-                .where({ service_catalog_id: serviceId })
-                .count('* as count')
-                .first();
-            const bucketUsageCount = parseInt(String(bucketUsageResult?.count ?? 0));
-            if (bucketUsageCount > 0) {
-                associations.push({
-                    type: 'bucket_usage',
-                    count: bucketUsageCount,
-                    description: `Has ${bucketUsageCount} usage record(s)`
-                });
-            }
-
-            // Check inventory stock (levels / units / movements) — block deletion if any exist.
-            const stockLevelsCount = parseInt(String((await trx('stock_levels')
-                .where({ service_id: serviceId, tenant }).count('* as count').first())?.count ?? 0));
-            if (stockLevelsCount > 0) {
-                associations.push({ type: 'stock_levels', count: stockLevelsCount, description: `Has stock balances at ${stockLevelsCount} location(s)` });
-            }
-            const stockUnitsCount = parseInt(String((await trx('stock_units')
-                .where({ service_id: serviceId, tenant }).count('* as count').first())?.count ?? 0));
-            if (stockUnitsCount > 0) {
-                associations.push({ type: 'stock_units', count: stockUnitsCount, description: `Has ${stockUnitsCount} serialized unit(s)` });
-            }
-            const stockMovementsCount = parseInt(String((await trx('stock_movements')
-                .where({ service_id: serviceId, tenant }).count('* as count').first())?.count ?? 0));
-            if (stockMovementsCount > 0) {
-                associations.push({ type: 'stock_movements', count: stockMovementsCount, description: `Has ${stockMovementsCount} stock movement(s)` });
-            }
-
-            return {
-                canDelete: associations.length === 0,
-                associations
-            };
-        });
+        const config = getDeletionConfig('service')!;
+        const validation = await withTransaction(db, (trx) => validateDeletion(trx, config, serviceId, tenant));
+        return {
+            canDelete: validation.canDelete,
+            associations: validation.dependencies
+                .filter((dependency) => dependency.blocking !== false)
+                .map(({ type, count, label, description }) => ({
+                    type,
+                    count,
+                    description: description ?? `${count} ${label}`,
+                })),
+        };
     } catch (error) {
         const expected = serviceActionErrorFrom(error);
         if (expected) return expected;
@@ -1071,86 +1058,45 @@ export const deleteProductPermanently = withAuth(async (
     const { knex: db } = await createTenantKnex();
 
     try {
-        return await withTransaction(db, async (trx: Knex.Transaction): Promise<void | ActionMessageError> => {
-            await lockTenantBilling(trx, tenant);
-            // Re-check associations within the transaction to prevent race conditions
-            const check = await checkProductCanBeDeleted(serviceId);
-            if (isServiceActionError(check)) {
-                return check;
-            }
-            if (!check.canDelete) {
-                const reasons = check.associations.map(a => a.description).join(', ');
-                return actionError(`Cannot delete product: ${reasons}`, 'msp/service-catalog:errors.product.cannotDelete', { reasons });
-            }
+        if (!await canAccessCatalogDeletionDependencies(db, tenant, user)) {
+            return permissionError('Permission denied: Cannot delete services/products', 'msp/service-catalog:errors.permissions.deleteServicesProducts');
+        }
+        const result = await deleteServiceWithValidation(db, tenant, serviceId, user.user_id);
+        if (result.code === 'NOT_FOUND') {
+            return actionError('Product not found', 'msp/service-catalog:errors.product.notFound');
+        }
+        if (!result.deleted) {
+            const reasons = result.dependencies
+                .filter((dependency) => dependency.blocking !== false)
+                .map(({ count, label, description }) => description ?? `${count} ${label}`)
+                .join(', ');
+            return actionError(`Cannot delete product: ${reasons}`, 'msp/service-catalog:errors.product.cannotDelete', { reasons });
+        }
 
-            // Delete related records that are safe to remove (pricing, config records)
-            // These have CASCADE on delete but we do it explicitly for clarity
-            const db = tenantDb(trx, tenant);
-            await db.table('service_prices')
-                .where({ service_id: serviceId })
-                .del();
-
-            await tenantDb(trx, tenant).table('service_rate_tiers')
-                .where({ service_id: serviceId })
-                .del();
-
-            // Clear nullable references
-            await db.table('project_tasks')
-                .where({ service_id: serviceId })
-                .update({ service_id: null });
-
-            await db.table('project_template_tasks')
-                .where({ service_id: serviceId })
-                .update({ service_id: null });
-
-            await db.table('project_phases')
-                .where({ service_id: serviceId })
-                .update({ service_id: null });
-
-            await db.table('projects')
-                .where({ service_id: serviceId })
-                .update({ service_id: null });
-
-            await db.table('invoice_charge_details')
-                .where({ service_id: serviceId })
-                .update({ service_id: null });
-
-            // Delete the product
-            const deletedCount = await db.table('service_catalog')
-                .where({ service_id: serviceId })
-                .del();
-
-            if (deletedCount === 0) {
-                return actionError('Product not found', 'msp/service-catalog:errors.product.notFound');
-            }
-
-            await publishServiceCatalogSearchEvent('SERVICE_CATALOG_DELETED', tenant, serviceId, {
-                userId: user.user_id,
-            });
-
-            safeRevalidate('/msp/billing');
-            safeRevalidate('/msp/settings/billing');
+        await publishServiceCatalogSearchEvent('SERVICE_CATALOG_DELETED', tenant, serviceId, {
+            userId: user.user_id,
         });
+        safeRevalidate('/msp/billing');
+        safeRevalidate('/msp/settings/billing');
     } catch (error) {
         console.error(`Error permanently deleting product ${serviceId}:`, error);
         const expected = serviceActionErrorFrom(error);
         if (expected) return expected;
-        if (error instanceof Error && (
-            error.message.startsWith('Cannot delete product:') ||
-            error.message === 'Product not found'
-        )) {
-            return actionError(error.message);
-        }
         throw error;
     }
 });
 
 export const getServicesByCategory = withAuth(async (user, { tenant }, categoryId: string): Promise<IService[] | ServiceActionError> => {
+    if (!await hasCommercialReadPermission(user)) {
+        return permissionError(COMMERCIAL_READ_DENIED_MESSAGE);
+    }
+    const costPolicy = await catalogCostPolicyForUser(user);
     const { knex: db } = await createTenantKnex();
     try {
         return await withTransaction(db, async (trx: Knex.Transaction) => {
+            await activateDuePriceBookItems(trx, tenant);
             const services = await Service.getByCategoryId(trx, categoryId)
-            return services
+            return services.map(costPolicy.project);
         });
     } catch (error) {
         const expected = serviceActionErrorFrom(error);
@@ -1447,6 +1393,9 @@ export const deleteServiceTypeInline = withAuth(async (
  * Get all prices for a service
  */
 export const getServicePrices = withAuth(async (user, { tenant }, serviceId: string): Promise<IServicePrice[] | ServiceActionError> => {
+  if (!await hasCommercialReadPermission(user)) {
+    return permissionError(COMMERCIAL_READ_DENIED_MESSAGE);
+  }
   const { knex: db } = await createTenantKnex();
   try {
     return await withTransaction(db, async (trx: Knex.Transaction) => {
@@ -1464,6 +1413,9 @@ export const getServicePrices = withAuth(async (user, { tenant }, serviceId: str
  * Get a specific price for a service in a given currency
  */
 export const getServicePrice = withAuth(async (user, { tenant }, serviceId: string, currencyCode: string): Promise<IServicePrice | null | ServiceActionError> => {
+  if (!await hasCommercialReadPermission(user)) {
+    return permissionError(COMMERCIAL_READ_DENIED_MESSAGE);
+  }
   const { knex: db } = await createTenantKnex();
   try {
     return await withTransaction(db, async (trx: Knex.Transaction) => {
@@ -1534,6 +1486,7 @@ export const updateServicePricing = withAuth(async (
     return permissionError('Permission denied: Cannot update services/products', 'msp/service-catalog:errors.permissions.updateServices');
   }
 
+  const costPolicy = await resolveCatalogCostPolicy(user, async () => canUpdate);
   const { knex: db } = await createTenantKnex();
   try {
     return await withTransaction(db, async (trx: Knex.Transaction) => {
@@ -1580,7 +1533,7 @@ export const updateServicePricing = withAuth(async (
       safeRevalidate('/msp/billing');
       safeRevalidate('/msp/settings/billing');
 
-      return { service: updatedService as IService, prices: updatedPrices };
+      return { service: costPolicy.project(updatedService as IService), prices: updatedPrices };
     });
   } catch (error) {
     if (isServiceCatalogPricingError(error)) {
@@ -1637,4 +1590,23 @@ export const validateServiceCurrencyPrices = withAuth(async (
     console.error(`Error validating currency prices for services:`, error);
     throw error;
   }
+});
+
+/**
+ * Read-only companion of `updateServicePricing`: how many historical prices (and
+ * which price books) saving this price list would delete. The service form asks
+ * before saving a list that drops a currency.
+ */
+export const previewServicePriceRemoval = withAuth(async (
+  user,
+  { tenant },
+  serviceId: string,
+  keptCurrencies: string[],
+): Promise<RemovedPricesPreview | ServiceActionError | ActionPermissionError> => {
+  if (!(await hasPermission(user, 'service', 'update'))) {
+    return permissionError('Permission denied: Cannot update services/products', 'msp/service-catalog:errors.permissions.updateServices');
+  }
+  const { knex: db } = await createTenantKnex();
+  return withTransaction(db, (trx: Knex.Transaction) =>
+    previewRemovedCurrentPrices(trx, tenant, serviceId, keptCurrencies));
 });

@@ -13,7 +13,6 @@ const findTagsByEntityIdsMock = vi.fn();
 const bulkApplyTagsToEntitiesMock = vi.fn();
 const getTagsByEntitiesMock = vi.fn();
 const authorizeTicketRecordAccessMock = vi.fn();
-const authorizeTicketRecordAccessConcealedMock = vi.fn();
 const assignTeamToTicketMock = vi.fn();
 const removeTeamFromTicketMock = vi.fn();
 
@@ -25,6 +24,10 @@ const securityState = vi.hoisted(() => ({
   authorizationOrder: [] as string[],
   deniedTicketId: null as string | null,
 }));
+
+beforeEach(() => {
+  securityState.user = { user_id: 'internal-user-1', user_type: 'internal', tenant: 'tenant-1' };
+});
 
 const getDefaultStatusIdMock = vi.fn();
 const validateStatusBelongsToBoardMock = vi.fn();
@@ -104,7 +107,6 @@ vi.mock('@alga-psa/tags/models/tagMapping', () => ({
 
 vi.mock('../lib/ticketRecordAuthorization', () => ({
   authorizeTicketRecordAccess: (...args: any[]) => authorizeTicketRecordAccessMock(...args),
-  authorizeTicketRecordAccessConcealed: (...args: any[]) => authorizeTicketRecordAccessConcealedMock(...args),
 }));
 
 vi.mock('@alga-psa/tags/actions/tagActionErrors', () => ({
@@ -255,8 +257,6 @@ describe('ticketActions moveTicketsToBoard', () => {
         throw new Error('Permission denied: Cannot access ticket');
       }
     });
-    authorizeTicketRecordAccessConcealedMock.mockReset();
-    authorizeTicketRecordAccessConcealedMock.mockImplementation(async () => undefined);
     bulkApplyTagsToEntitiesMock.mockReset();
     bulkApplyTagsToEntitiesMock.mockImplementation(async (_trx: any, _tenant: string, _type: string, applications: any[]) => {
       securityState.authorizationOrder.push('apply-tags');
@@ -663,9 +663,6 @@ describe('ticketActions ticket action authorization regressions', () => {
       securityState.authorizationOrder.push(`authorize:${input.ticketId}`);
       if (input.ticketId === securityState.deniedTicketId) throw new Error('Permission denied: Cannot access ticket');
     });
-    authorizeTicketRecordAccessConcealedMock.mockReset().mockImplementation(async (input: any) => {
-      if (input.ticketId === securityState.deniedTicketId) throw new Error('Permission denied: Cannot access ticket');
-    });
     bulkApplyTagsToEntitiesMock.mockReset().mockImplementation(async (_trx: any, _tenant: string, _type: string, applications: any[]) => {
       securityState.authorizationOrder.push('apply-tags');
       for (const application of applications) {
@@ -808,7 +805,7 @@ describe('ticketActions ticket action authorization regressions', () => {
     const result = await getTicketAppointmentRequests('ticket-hidden');
 
     expect(result).toEqual({ success: false, error: 'Permission denied: Cannot access ticket' });
-    expect(authorizeTicketRecordAccessConcealedMock).toHaveBeenCalledWith(expect.objectContaining({
+    expect(authorizeTicketRecordAccessMock).toHaveBeenCalledWith(expect.objectContaining({
       tenant: 'tenant-1',
       ticketId: 'ticket-hidden',
       action: 'read',
@@ -818,6 +815,18 @@ describe('ticketActions ticket action authorization regressions', () => {
     expect(JSON.stringify(result)).not.toContain('appointment-secret');
   });
 
+  it.each(['internal', 'client'])('conceals missing appointment tickets for %s users before querying appointments', async (userType) => {
+    securityState.user = { user_id: 'user-1', user_type: userType, tenant: 'tenant-1' };
+    authorizeTicketRecordAccessMock.mockRejectedValueOnce(new Error('Ticket not found'));
+    securityState.appointmentRows = [{ appointment_request_id: 'appointment-secret' }];
+    const { getTicketAppointmentRequests } = await import('./ticketActions');
+
+    expect(await getTicketAppointmentRequests('missing-ticket')).toEqual({
+      success: false, error: 'Permission denied: Cannot access ticket',
+    });
+    expect(securityState.appointmentQueryCount).toBe(0);
+  });
+
   it('returns appointment requests for an authorized ticket', async () => {
     securityState.appointmentRows = [{ appointment_request_id: 'appointment-1', service_name: 'Onsite visit' }];
     const { getTicketAppointmentRequests } = await import('./ticketActions');
@@ -825,7 +834,7 @@ describe('ticketActions ticket action authorization regressions', () => {
     const result = await getTicketAppointmentRequests('ticket-visible');
 
     expect(result).toEqual({ success: true, data: securityState.appointmentRows });
-    expect(authorizeTicketRecordAccessConcealedMock).toHaveBeenCalledWith(expect.objectContaining({
+    expect(authorizeTicketRecordAccessMock).toHaveBeenCalledWith(expect.objectContaining({
       tenant: 'tenant-1',
       ticketId: 'ticket-visible',
       action: 'read',

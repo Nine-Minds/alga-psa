@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 // The boundary logic is pure; keep the heavy ticket/asset UI (and their server actions) out of the test.
 vi.mock('@alga-psa/assets/components/ClientAssetMultiSelect', () => ({ ClientAssetMultiSelect: () => null }));
+vi.mock('../RecurringAssetTypePicker', () => ({ RecurringAssetTypePicker: () => null }));
 vi.mock('@alga-psa/tickets/components/recurring/RecurringTicketsPage', () => ({ RecurringTicketsPage: () => null }));
 vi.mock('@alga-psa/tickets/components/recurring/RecurringTicketEditor', () => ({ RecurringTicketEditor: () => null }));
 vi.mock('@alga-psa/tickets/components/recurring/RecurringTicketsClientSection', () => ({ RecurringTicketsClientSection: () => null }));
@@ -11,12 +12,16 @@ vi.mock('@alga-psa/tickets/components/recurring/RecurringTicketsClientSection', 
 import { buildRecurringTicketsCrossFeature } from '../MspRecurringTickets';
 
 describe('recurring tickets product boundary (assets are PSA-only)', () => {
-  it('supplies the asset picker for PSA', () => {
-    expect(buildRecurringTicketsCrossFeature(false).renderAssetPicker).toBeTypeOf('function');
+  it('supplies the asset picker and the asset-type picker for PSA', () => {
+    const psa = buildRecurringTicketsCrossFeature(false);
+    expect(psa.renderAssetPicker).toBeTypeOf('function');
+    expect(psa.renderAssetTypePicker).toBeTypeOf('function');
   });
 
-  it('supplies no asset picker for AlgaDesk', () => {
-    expect(buildRecurringTicketsCrossFeature(true).renderAssetPicker).toBeUndefined();
+  it('supplies no asset seams for AlgaDesk', () => {
+    const algaDesk = buildRecurringTicketsCrossFeature(true);
+    expect(algaDesk.renderAssetPicker).toBeUndefined();
+    expect(algaDesk.renderAssetTypePicker).toBeUndefined();
   });
 
   it('wires the AlgaDesk client provider to the AlgaDesk composition', () => {

@@ -21,7 +21,7 @@ const notFoundMock = vi.fn(() => {
 const hubMock = vi.fn(() => null);
 
 vi.mock('next/navigation', () => ({ notFound: notFoundMock, redirect: vi.fn() }));
-vi.mock('@alga-psa/auth', () => ({ getCurrentUser: getCurrentUserMock }));
+vi.mock('@alga-psa/auth', () => ({ getCurrentUser: getCurrentUserMock, getSession: async () => ({ user: {} }) }));
 vi.mock('@alga-psa/db', () => ({ createTenantKnex: vi.fn(async () => ({ knex: {} })) }));
 vi.mock('@/lib/productAccess', () => ({ getCurrentTenantProduct: getCurrentTenantProductMock }));
 vi.mock('@alga-psa/reporting/catalog/resolveReportSubject', () => ({
@@ -34,6 +34,10 @@ vi.mock('@alga-psa/ui/lib/i18n/serverOnly', () => ({
   }),
 }));
 
+vi.mock('@/lib/serverProductRouteGuard', () => ({ enforceServerProductRoute: async () => null }));
+vi.mock('@alga-psa/inventory/components', () => ({ InventoryValueReport: () => null }));
+const InventoryPage = (await import('../../app/msp/inventory/value/page')).default;
+const { canShowInventoryValue } = await import('../../lib/actions/inventoryValueNavigation');
 const ReportPage = (await import('../../app/msp/reports/[reportId]/page')).default;
 const { generateMetadata } = await import('../../app/msp/reports/[reportId]/page');
 
@@ -44,6 +48,7 @@ function subject(overrides: Partial<ReportAccessSubject> = {}): ReportAccessSubj
     tier: 'pro',
     grantedPermissions: new Set([
       'reports:read',
+      'client:read',
       'ticket:read',
       'billing:read',
       'inventory:read',
@@ -86,7 +91,7 @@ describe('/msp/reports/[reportId] refusals', () => {
   it('404s every report for a client-portal session, whatever permissions it holds', async () => {
     resolveSubjectMock.mockResolvedValue(subject({ userType: 'client', clientScopeNarrowed: true }));
 
-    for (const reportId of ['ticket-workload', 'sla', 'profitability', 'inventory-margin']) {
+    for (const reportId of ['ticket-workload', 'sla', 'profitability', 'inventory-margin', 'client-service-summary']) {
       await expect(render(reportId)).rejects.toBe(NOT_FOUND);
     }
   });
@@ -131,6 +136,71 @@ describe('/msp/reports/[reportId] refusals', () => {
     expect(resolveSubjectMock).not.toHaveBeenCalled();
   });
 
+  /**
+   * The three paired-permission reports, which have no page of their own under /msp/reports: this route
+   * is the only way in, so every refusal their data actions make has to be made here too.
+   */
+  describe('AR aging, SLA breach rate and inventory value', () => {
+    it('mounts each one for a viewer holding both of its permissions', async () => {
+      for (const reportId of ['ar-aging', 'sla-breach', 'inventory-value']) {
+        expect((await render(reportId)).props.selectedReportId).toBe(reportId);
+      }
+    });
+
+    it('404s each one when either half of its permission pair is missing', async () => {
+      const pairs = [
+        ['ar-aging', 'billing:read'],
+        ['sla-breach', 'ticket:read'],
+        ['inventory-value', 'inventory:read'],
+      ] as const;
+
+      for (const [reportId, domainPermission] of pairs) {
+        // Domain permission without reports:read.
+        resolveSubjectMock.mockResolvedValue(subject({ grantedPermissions: new Set([domainPermission]) }));
+        await expect(render(reportId), reportId).rejects.toBe(NOT_FOUND);
+
+        // reports:read without the domain permission.
+        resolveSubjectMock.mockResolvedValue(subject({ grantedPermissions: new Set(['reports:read']) }));
+        await expect(render(reportId), reportId).rejects.toBe(NOT_FOUND);
+      }
+    });
+
+    it('refuses all three on Essentials, including the standalone inventory page and sidebar', async () => {
+      resolveSubjectMock.mockResolvedValue(subject({ tier: 'essentials' }));
+
+      await expect(render('ar-aging')).rejects.toBe(NOT_FOUND);
+      await expect(render('sla-breach')).rejects.toBe(NOT_FOUND);
+      await expect(render('inventory-value')).rejects.toBe(NOT_FOUND);
+      await expect(InventoryPage()).rejects.toBe(NOT_FOUND);
+      expect(await canShowInventoryValue()).toBe(false);
+      resolveSubjectMock.mockResolvedValue(subject({ tier: 'solo' }));
+      expect(await canShowInventoryValue()).toBe(true);
+      expect(await InventoryPage()).toBeTruthy();
+      expect((await render('inventory-value')).props.selectedReportId).toBe('inventory-value');
+    });
+
+    it('404s all three for a portal session holding every permission', async () => {
+      resolveSubjectMock.mockResolvedValue(subject({ userType: 'client' }));
+
+      for (const reportId of ['ar-aging', 'sla-breach', 'inventory-value']) {
+        await expect(render(reportId), reportId).rejects.toBe(NOT_FOUND);
+      }
+    });
+
+    it('404s inventory value for a client-restricted viewer but still opens the other two', async () => {
+      resolveSubjectMock.mockResolvedValue(subject({ clientScopeNarrowed: true }));
+
+      await expect(render('inventory-value')).rejects.toBe(NOT_FOUND);
+      expect(await canShowInventoryValue()).toBe(false);
+      resolveSubjectMock.mockResolvedValue(subject({ grantedPermissions: new Set(['inventory:read']) }));
+      expect(await canShowInventoryValue()).toBe(false);
+      resolveSubjectMock.mockResolvedValue(subject({ clientScopeNarrowed: true }));
+      // Receivables and tickets are client-owned, so these narrow to the viewer's clients instead.
+      expect((await render('ar-aging')).props.selectedReportId).toBe('ar-aging');
+      expect((await render('sla-breach')).props.selectedReportId).toBe('sla-breach');
+    });
+  });
+
   it('does not name an inaccessible report in the tab title', async () => {
     resolveSubjectMock.mockResolvedValue(subject({ grantedPermissions: new Set(['reports:read']) }));
 
@@ -142,4 +212,32 @@ describe('/msp/reports/[reportId] refusals', () => {
     expect(metadata.title).toBe('Reports');
     expect(String(metadata.title)).not.toContain('Profitability');
   });
+});
+
+ it('opens the service summary with its client and window deep link', async () => {
+   const element = await ReportPage({ params: Promise.resolve({ reportId: 'client-service-summary' }),
+     searchParams: Promise.resolve({ clientId: '11111111-1111-4111-8111-111111111111', days: '90' }) });
+   expect(element.props).toMatchObject({ initialClientId: '11111111-1111-4111-8111-111111111111', initialRangeDays: 90 });
+ });
+ it('refuses the service summary without client read or below Pro', async () => {
+   resolveSubjectMock.mockResolvedValue(subject({ grantedPermissions: new Set(['reports:read']) }));
+   await expect(render('client-service-summary')).rejects.toBe(NOT_FOUND);
+   resolveSubjectMock.mockResolvedValue(subject({ tier: 'solo' }));
+   await expect(render('client-service-summary')).rejects.toBe(NOT_FOUND);
+ });
+
+it('validates scheduled context before passing it into the live hub', async () => {
+  const context = { clientId: '11111111-1111-4111-8111-111111111111', filters: { compare: true } };
+  const page = (raw: string) => ReportPage({ params: Promise.resolve({ reportId: 'spend-by-billing-profile' }), searchParams: Promise.resolve({ context: raw }) });
+  expect((await page(JSON.stringify(context))).props.initialContext).toEqual(context);
+  expect((await page(JSON.stringify({ ...context, filters: { compare: 'invalid' } }))).props.initialContext).toBeUndefined();
+});
+
+it.each(['America/New_York', 'Invalid/Region'])('validates the scheduled link timezone %s', async timeZone => {
+  const range = { from: '2026-03-01', to: '2026-03-31' };
+  const element = await ReportPage({
+    params: Promise.resolve({ reportId: 'inventory-write-offs' }),
+    searchParams: Promise.resolve({ ...range, timeZone }),
+  });
+  expect(element.props.initialRange).toEqual(timeZone === 'Invalid/Region' ? range : { ...range, timeZone });
 });

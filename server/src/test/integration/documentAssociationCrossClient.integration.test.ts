@@ -1,7 +1,9 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
+import { DEFAULT_CLIENT_PORTAL_CONFIG } from '@alga-psa/types';
 import { tenantDb } from '@alga-psa/db';
+import { setContactGroups } from '../../../test-utils/contactGroups';
 import { createTestDbConnection } from '../../../test-utils/dbConfig';
 import { createTenant, createClient, createUser } from '../../../test-utils/testDataFactory';
 import { createMockUser, setMockUser, setupCommonMocks } from '../../../test-utils/testMocks';
@@ -108,6 +110,7 @@ async function seedProjectTask(clientId: string, taskName: string): Promise<stri
   await table('projects').insert({
     tenant: tenantId, project_id: projectId, client_id: clientId, project_name: `Project ${taskName}`,
     wbs_code: `wbs-${projectId}`, project_number: `P-${projectId.slice(0, 8)}`, status: statusId, is_inactive: false,
+    client_portal_config: { ...DEFAULT_CLIENT_PORTAL_CONFIG, show_tasks: true },
   });
   const mappingId = uuidv4();
   await table('project_status_mappings').insert({
@@ -229,7 +232,7 @@ describe('document association cross-client authorization', () => {
     ]);
     await table('client_portal_visibility_groups').insert({ tenant: tenantId, group_id: visibilityGroupId, client_id: clientAId, name: 'Association ticket board scope' });
     await table('client_portal_visibility_group_boards').insert({ tenant: tenantId, group_id: visibilityGroupId, board_id: visibleBoardId });
-    await table('contacts').where({ contact_name_id: clientAContactId }).update({ portal_visibility_group_id: visibilityGroupId });
+    await setContactGroups(db, tenantId, clientAContactId, visibilityGroupId);
     const makeTicket = async (title: string, boardId: string) => {
       const ticketId = uuidv4();
       await table('tickets').insert({
@@ -685,7 +688,7 @@ describe('document association cross-client authorization', () => {
     const clientUser = createMockUser('client', {
       user_id: clientAUserId, tenant: tenantId, clientId: clientAId, contact_id: clientAContactId,
     });
-    const grants = new Set(['document:read', 'document:create', 'project:update', 'project_task:update']);
+    const grants = new Set(['document:read', 'document:create', 'project:read', 'project:update', 'project_task:update']);
     setMockUser(clientUser, [...grants]);
     setupCommonMocks({
       tenantId, userId: clientAUserId, user: clientUser,
@@ -873,7 +876,7 @@ describe('document association cross-client authorization', () => {
     const clientUser = createMockUser('client', {
       user_id: clientAUserId, tenant: tenantId, clientId: clientAId, contact_id: clientAContactId,
     });
-    const grants = new Set(['document:read', 'document:create', 'document:update', 'project:update', 'project_task:update']);
+    const grants = new Set(['document:read', 'document:create', 'document:update', 'project:read', 'project:update', 'project_task:update']);
     setMockUser(clientUser, [...grants]);
     setupCommonMocks({
       tenantId, userId: clientAUserId, user: clientUser,

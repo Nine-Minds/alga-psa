@@ -15,7 +15,7 @@ import { DatePickerField } from "../../../ui/components/DatePickerField";
 import { TimePickerField } from "../../../ui/components/TimePickerField";
 import { EntityPickerModal, type EntityPickerItem } from "../../../ui/components/EntityPickerModal";
 import { SecondaryButton } from "./SecondaryButton";
-import { serverErrorMessage } from "../opportunityErrors";
+import { interactionErrorMessage, serverErrorMessage } from "../opportunityErrors";
 import { combineDateTimeIso } from "../opportunityFormat";
 
 export function LogInteractionModal({
@@ -178,7 +178,7 @@ export function LogInteractionModal({
     });
     setSubmitting(false);
     if (!result.ok) {
-      setError(serverErrorMessage(result.error, t("errors.generic", "Something went wrong. Please try again.")));
+      setError(interactionErrorMessage(result.error, t));
       return;
     }
     showToast({

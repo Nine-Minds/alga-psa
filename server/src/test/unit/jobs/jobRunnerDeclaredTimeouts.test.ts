@@ -53,6 +53,14 @@ describe('declared job timeouts', () => {
     expect(start.mock.calls[0][1]).toMatchObject({ workflowExecutionTimeout: `${FOUR_HOURS_MS}ms` });
   });
 
+  it('uses the native apply retry budget only for Temporal', async () => {
+    const { runner, start } = temporalRunner();
+    await runner.registerHandler({ name: 'migration_apply', handler: async () => {},
+      timeoutMs: 60 * 60 * 1000, workflowExecutionTimeoutMs: 13 * 60 * 60 * 1000 });
+    await runner.scheduleJob('migration_apply', { tenantId: 'tenant-1' });
+    expect(start.mock.calls[0][1]).toMatchObject({ workflowExecutionTimeout: `${13 * 60 * 60 * 1000}ms` });
+  });
+
   it('leaves every shorter job on the hour it had before', async () => {
     const { runner, start } = temporalRunner();
     await runner.registerHandler({ name: 'invoice_zip', handler: async () => {}, timeoutMs: 10 * 60 * 1000 });
@@ -60,6 +68,24 @@ describe('declared job timeouts', () => {
     await runner.scheduleJob('invoice_zip', { tenantId: 'tenant-1' });
 
     expect(start.mock.calls[0][1]).toMatchObject({ workflowExecutionTimeout: `${60 * 60 * 1000}ms` });
+  });
+});
+
+describe('pg-boss execution', () => {
+  it('runs a handler as the system, whoever scheduled the job', async () => {
+    const { PgBossJobRunner } = await import('@/lib/jobs/runners/PgBossJobRunner');
+    const { getWriteOrigin, runWithWriteOrigin } = await import('@alga-psa/db/writeOrigin');
+    const work = vi.fn(async (..._args: any[]) => undefined);
+    const runner = new (PgBossJobRunner as any)(
+      { createQueue: vi.fn(async () => undefined), work },
+      { updateJobStatus: vi.fn(async () => undefined) },
+      {},
+    );
+    let seen: unknown;
+    await runWithWriteOrigin({ kind: 'ui' }, () => runner.registerHandler({ name: 'croquet', handler: async () => { seen = getWriteOrigin(); } }));
+    const worker = work.mock.calls[0].at(-1) as (jobs: unknown[]) => Promise<void>;
+    await runWithWriteOrigin({ kind: 'ui' }, () => worker([{ id: 'job-1', name: 'croquet', data: { tenantId: 'tenant-1' } }]));
+    expect(seen).toEqual({ kind: 'system' });
   });
 });
 
@@ -77,6 +103,8 @@ describe('pg-boss expiry', () => {
     );
     runner.handlers.set('migration_prepare', { name: 'migration_prepare', handler: async () => {}, timeoutMs: FOUR_HOURS_MS });
     runner.handlers.set('invoice_zip', { name: 'invoice_zip', handler: async () => {}, timeoutMs: 10 * 60 * 1000 });
+    runner.handlers.set('migration_apply', { name: 'migration_apply', handler: async () => {},
+      timeoutMs: 60 * 60 * 1000, workflowExecutionTimeoutMs: 13 * 60 * 60 * 1000 });
     runner.createJobRecord = async () => ({ jobId: 'job-1' });
     runner.updateJobExternalId = async () => undefined;
 
@@ -85,5 +113,8 @@ describe('pg-boss expiry', () => {
 
     await runner.scheduleJob('invoice_zip', { tenantId: 'tenant-1' });
     expect(send.mock.calls[1][2]).toEqual({});
+
+    await runner.scheduleJob('migration_apply', { tenantId: 'tenant-1' });
+    expect(send.mock.calls[2][2]).toEqual({ expireInSeconds: 3600 });
   });
 });

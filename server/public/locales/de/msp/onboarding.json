@@ -9,8 +9,6 @@
       "invite": "Einladen",
       "next": "Weiter",
       "retry": "Erneut versuchen",
-      "save": "Speichern",
-      "saving": "Wird gespeichert...",
       "skip": "Überspringen",
       "submit": "Absenden"
     },
@@ -61,7 +59,6 @@
     },
     "actions": {
       "finish": "Einrichtung abschließen",
-      "saving": "Wird gespeichert...",
       "completing": "Wird abgeschlossen..."
     },
     "shell": {
@@ -140,7 +137,7 @@
       "actions": {
         "manage": "Diensttypen verwalten",
         "import": "Aus Standard importieren",
-        "add": "Neu hinzufügen",
+        "add": "Servicetyp hinzufügen",
         "confirmAdd": "Diensttyp hinzufügen"
       },
       "noteLabel": "Hinweis:",
@@ -396,6 +393,17 @@
     },
     "footer": {
       "note": "Alle Felder auf dieser Seite sind erforderlich, um fortzufahren."
+    },
+    "validation": {
+      "email": {
+        "required": "Die E-Mail-Adresse ist erforderlich",
+        "spacesOnly": "Die E-Mail-Adresse darf nicht nur aus Leerzeichen bestehen",
+        "noEmoji": "Die E-Mail-Adresse darf keine Emojis enthalten",
+        "invalid": "Bitte geben Sie eine gültige E-Mail-Adresse ein",
+        "permanentBusiness": "Bitte verwenden Sie eine dauerhafte geschäftliche E-Mail-Adresse",
+        "business": "Bitte geben Sie eine gültige geschäftliche E-Mail-Adresse ein",
+        "domain": "Bitte geben Sie eine gültige E-Mail-Domain ein"
+      }
     }
   },
   "teamMembersStep": {
@@ -442,8 +450,6 @@
       "createdBadge": "Erstellt",
       "invitedBadge": "Eingeladen",
       "actions": {
-        "saving": "Wird gespeichert...",
-        "save": "Speichern",
         "sending": "Wird gesendet...",
         "sendInvite": "Einladung senden"
       }
@@ -485,7 +491,7 @@
     },
     "actions": {
       "saveCurrentFirst": "Zuerst aktuelles Teammitglied speichern",
-      "addAnother": "Weiteres Teammitglied hinzufügen"
+      "addAnother": "Teammitglied hinzufügen"
     },
     "unsaved": {
       "title": "Ungespeichertes Teammitglied",
@@ -526,7 +532,7 @@
       "tip": "Klicken Sie auf den Stern in der Spalte „Standard“, um zu ändern, welches Board der Standard ist.",
       "actions": {
         "import": "Aus Standard importieren",
-        "add": "Neues Board hinzufügen",
+        "add": "Board hinzufügen",
         "confirmAdd": "Board hinzufügen"
       },
       "addForm": {
@@ -612,7 +618,7 @@
       "description": "Kategorien helfen, Tickets nach Art des Problems oder der Anfrage zu organisieren. Sie können übergeordnete Kategorien mit Unterkategorien für eine bessere Organisation erstellen. Beispiele sind technischer Support (mit Unterkategorien wie Hardware, Software, Netzwerk) oder Serviceanfragen.",
       "actions": {
         "import": "Aus Standard importieren",
-        "add": "Neue Kategorie hinzufügen",
+        "add": "Kategorie hinzufügen",
         "confirmAdd": "Kategorie hinzufügen"
       },
       "addForm": {
@@ -680,7 +686,7 @@
       "noBoardWarning": "Erstellen oder importieren Sie zuerst ein Board, bevor Sie Status konfigurieren. Jedes Board benötigt einen eigenen offenen Standardstatus.",
       "actions": {
         "import": "Aus Standard importieren",
-        "add": "Neuen Status hinzufügen",
+        "add": "Status hinzufügen",
         "confirmAdd": "Status hinzufügen"
       },
       "addForm": {
@@ -755,7 +761,7 @@
       "description": "Prioritäten helfen dabei, die Dringlichkeit von Tickets und Service-Level-Agreements (SLAs) festzulegen. Jede Priorität hat eine Farbe zur schnellen visuellen Identifikation. Typische Prioritäten sind Kritisch (rot), Hoch (orange), Mittel (blau) und Niedrig (grün).",
       "actions": {
         "import": "Aus Standard importieren",
-        "add": "Neue Priorität hinzufügen",
+        "add": "Priorität hinzufügen",
         "confirmAdd": "Priorität hinzufügen"
       },
       "addForm": {

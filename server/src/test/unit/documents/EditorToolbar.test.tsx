@@ -80,8 +80,8 @@ describe('EditorToolbar', () => {
 
     fireEvent.click(getByTitle('Heading 1'));
     fireEvent.click(getByTitle('Heading 2'));
-    fireEvent.click(getByTitle('Bullet List'));
-    fireEvent.click(getByTitle('Ordered List'));
+    fireEvent.click(getByTitle('Bullet list'));
+    fireEvent.click(getByTitle('Ordered list'));
     fireEvent.click(getByTitle('Quote'));
 
     expect(chain.toggleHeading).toHaveBeenCalledWith({ level: 1 });

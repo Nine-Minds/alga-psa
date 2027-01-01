@@ -15,7 +15,7 @@ import { join, resolve } from 'node:path';
 import ExcelJS from 'exceljs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
-  MSP_MANAGER_FEEDS,
+  MSP_MANAGER_REQUIRED_FEEDS,
   MSP_MANAGER_WORKBOOK_FILE,
   MspManagerUploadError,
   validateMspManagerFiles,
@@ -28,7 +28,7 @@ const FIXTURES = resolve(__dirname, '../../../../../packages/migration-connector
 async function writeWorkbook(directory: string, options: { omit?: string[] } = {}): Promise<void> {
   await mkdir(directory, { recursive: true });
   const workbook = new ExcelJS.Workbook();
-  for (const [index, feed] of MSP_MANAGER_FEEDS.entries()) {
+  for (const [index, feed] of MSP_MANAGER_REQUIRED_FEEDS.entries()) {
     if (options.omit?.includes(feed)) continue;
     const payload = JSON.parse(await readFile(join(FIXTURES, `${feed}.json`), 'utf8')) as { value: Array<Record<string, unknown>> };
     const headers = [...new Set(payload.value.flatMap((row) => Object.keys(row)))];

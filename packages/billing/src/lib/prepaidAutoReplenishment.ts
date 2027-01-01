@@ -1,9 +1,13 @@
 import type { Knex } from 'knex';
 import { SharedNumberingService } from '@alga-psa/shared/services/numberingService';
-import { tenantDb } from '@alga-psa/db';
+import { resolveTenantToday, tenantDb } from '@alga-psa/db';
 import { createPrepaymentInvoiceInternal } from '../actions/creditActions';
-import { createHourBlockPurchaseInvoiceInternal } from '../actions/hourBlockActions';
+import { createHourBlockPurchaseInvoiceInternal } from '../services/hourBlockPurchaseInvoice';
 import { createPrepaidBlockFollowOnInvoice } from '../services/prepaidBlockFollowOnInvoice';
+// Re-exported for existing callers (@alga-psa/billing/lib/prepaidAutoReplenishment). They live in
+// their own module so the Xero adapter can use them without importing this file's invoice-creation
+// graph (creditActions -> invoiceGeneration -> PDF renderer), which the temporal-worker build cannot compile.
+export { enqueueReplenishmentInvoiceEmail, issueReplenishmentAwaitingInvoiceNumber } from './prepaidReplenishmentEmail';
 
 export type PrepaidReplenishmentSubject = 'credit' | 'bucket' | 'prepaid_block';
 
@@ -142,6 +146,7 @@ export async function createPrepaidReplenishmentInvoice(
     .where({ service_id: serviceId })
     .first();
   if (!service) throw new Error('Bucket replenishment service not found');
+  const invoiceDate = (await resolveTenantToday(trx, input.tenant)).toString();
   const created = await createHourBlockPurchaseInvoiceInternal({
     trx,
     tenant: input.tenant,
@@ -152,7 +157,8 @@ export async function createPrepaidReplenishmentInvoice(
     client,
     service,
     currencyCode: input.currencyCode,
-    dueDate: new Date().toISOString(),
+    invoiceDate,
+    dueDate: invoiceDate,
     taxSource: 'internal',
     invoiceNumber,
     createdBy: null,
@@ -165,3 +171,4 @@ export async function createPrepaidReplenishmentInvoice(
   });
   return { invoiceId: created.invoiceId, invoiceNumber };
 }
+

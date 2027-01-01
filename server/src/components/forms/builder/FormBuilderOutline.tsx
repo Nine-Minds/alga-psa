@@ -128,14 +128,14 @@ export function FormBuilderOutline({
 
   if (elements.length === 0) {
     return (
-      <p className="px-3 py-3 text-xs text-[rgb(var(--color-text-600))]">
+      <p className="p-tile text-xs text-[rgb(var(--color-text-600))]">
         {t('formBuilder.outline.empty')}
       </p>
     );
   }
 
   return (
-    <div id="service-request-form-outline" className="space-y-3 px-2 py-3">
+    <div id="service-request-form-outline" className="space-y-block px-2 py-tile-y">
       {groups.map((group, groupIndex) => (
         <div key={group.section?.key ?? `group-${groupIndex}`} className="space-y-0.5">
           {group.section ? (

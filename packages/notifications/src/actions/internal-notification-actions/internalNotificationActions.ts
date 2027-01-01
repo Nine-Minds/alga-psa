@@ -321,7 +321,25 @@ export const getNotificationsAction = withAuth(async (
     // filtered request asks one aggregate for the filtered total, the unread badge and the unread-high badge
     // (the latter so the bell can render high-only without another round trip). The badges ignore the
     // request filters; only the total honours them.
+    // `toast_on_arrival` comes from the notification's subtype (template name ->
+    // template -> subtype). Templates and subtypes are global catalogs, so the
+    // scalar subselect needs no tenant predicate; it runs inside this one page-sized
+    // query rather than as a lookup per row. Templates for one name share a subtype
+    // across languages, so LIMIT 1 is safe.
     const notifications = await query
+      .select(
+        'internal_notifications.*',
+        trx.raw(
+          `COALESCE((
+            SELECT ins.toast_on_arrival
+            FROM internal_notification_templates int_tpl
+            JOIN internal_notification_subtypes ins
+              ON ins.internal_notification_subtype_id = int_tpl.subtype_id
+            WHERE int_tpl.name = internal_notifications.template_name
+            LIMIT 1
+          ), false) AS toast_on_arrival`
+        )
+      )
       .orderBy('created_at', 'desc')
       .limit(limit)
       .offset(offset);

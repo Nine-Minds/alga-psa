@@ -3,7 +3,7 @@ import { tenantDb } from '@alga-psa/db';
 import { getCurrentUser } from '@alga-psa/user-composition/actions';
 import { createTenantKnex } from '@/lib/db';
 import { assertTenantProductAccess, isProductAccessError, toProductAccessDeniedResponse } from '@/lib/productAccess';
-import { requireOutboundEmailAdmin } from '@alga-psa/integrations/actions/email-actions/mspOutboundEmailAccess';
+import { assertProviderMutationAuthority, ProviderMutationForbiddenError } from '@/lib/email/providerMutationAuthority';
 
 export async function POST(request: NextRequest) {
   try {
@@ -15,10 +15,7 @@ export async function POST(request: NextRequest) {
     if (tenant !== user.tenant) {
       return NextResponse.json({ error: 'Tenant mismatch' }, { status: 403 });
     }
-    const access = await requireOutboundEmailAdmin(user, knex);
-    if (!access.allowed) {
-      return NextResponse.json({ error: access.message }, { status: 403 });
-    }
+    await assertProviderMutationAuthority(user, knex);
     await assertTenantProductAccess({
       tenantId: user.tenant,
       userId: user.user_id,
@@ -65,6 +62,9 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ success: true });
   } catch (error: any) {
+    if (error instanceof ProviderMutationForbiddenError) {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    }
     if (isProductAccessError(error)) {
       return toProductAccessDeniedResponse(error);
     }

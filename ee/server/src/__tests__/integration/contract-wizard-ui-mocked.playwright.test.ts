@@ -53,7 +53,7 @@ test.describe('Contract Wizard UI (Simplified)', () => {
 
       // Wait for dialog to open
       await expect(
-        page.getByRole('heading', { name: 'Contract Basics' }).first()
+        page.getByRole('heading', { name: 'Contract basics' }).first()
       ).toBeVisible({ timeout: 10000 });
       await waitForUIState(page);
 
@@ -101,7 +101,7 @@ test.describe('Contract Wizard UI (Simplified)', () => {
 
       // === STEP 2: Fixed Fee Services (Skip for now) ===
       await expect(
-        page.getByRole('heading', { name: 'Fixed Fee Services' }).first()
+        page.getByRole('heading', { name: 'Fixed fee services' }).first()
       ).toBeVisible({ timeout: 5000 });
       console.log('Step 2: Skipping Fixed Fee Services');
 
@@ -109,7 +109,7 @@ test.describe('Contract Wizard UI (Simplified)', () => {
 
       // === STEP 3: Hourly Services (Skip) ===
       await expect(
-        page.getByRole('heading', { name: 'Hourly Services' }).first()
+        page.getByRole('heading', { name: 'Hourly services' }).first()
       ).toBeVisible({ timeout: 5000 });
       console.log('Step 3: Skipping Hourly Services');
 
@@ -117,7 +117,7 @@ test.describe('Contract Wizard UI (Simplified)', () => {
 
       // === STEP 4: Bucket Hours (Skip) ===
       await expect(
-        page.getByRole('heading', { name: 'Bucket Hours' }).first()
+        page.getByRole('heading', { name: 'Bucket hours' }).first()
       ).toBeVisible({ timeout: 5000 });
       console.log('Step 4: Skipping Bucket Hours');
 
@@ -125,7 +125,7 @@ test.describe('Contract Wizard UI (Simplified)', () => {
 
       // === STEP 5: Usage-Based Services (Skip) ===
       await expect(
-        page.getByRole('heading', { name: 'Usage-Based Services' }).first()
+        page.getByRole('heading', { name: 'Usage-based services' }).first()
       ).toBeVisible({ timeout: 5000 });
       console.log('Step 5: Skipping Usage-Based Services');
 
@@ -133,7 +133,7 @@ test.describe('Contract Wizard UI (Simplified)', () => {
 
       // === STEP 6: Review & Create ===
       await expect(
-        page.getByRole('heading', { name: 'Review & Create' }).first()
+        page.getByRole('heading', { name: 'Review & create' }).first()
       ).toBeVisible({ timeout: 5000 });
       console.log('Step 6: Review & Create');
 
@@ -180,7 +180,7 @@ test.describe('Contract Wizard UI (Simplified)', () => {
       await page.click('[data-automation-id="wizard-contract-button"]');
 
       await expect(
-        page.getByRole('heading', { name: 'Contract Basics' }).first()
+        page.getByRole('heading', { name: 'Contract basics' }).first()
       ).toBeVisible({ timeout: 10000 });
 
       // Check __UI_STATE__ is populated

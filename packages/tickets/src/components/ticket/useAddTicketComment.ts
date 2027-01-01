@@ -3,7 +3,7 @@
 import { useCallback } from 'react';
 import { useSession } from 'next-auth/react';
 import { toast } from 'react-hot-toast';
-import type { IComment } from '@alga-psa/types';
+import type { IComment, TicketCommentTimeEntryInput } from '@alga-psa/types';
 import {
   getErrorMessage,
   handleError,
@@ -33,6 +33,8 @@ export interface TicketCommentStatusAfterPosting {
   propagateToChildren?: boolean;
 }
 
+export type OnPreparedDraftPublished = (commentId: string) => void;
+
 /**
  * The composer's publish seam, as the ticket screen sees it. Resolves to `true`
  * only when the server confirmed the write; an unconfirmed publish is reported
@@ -48,6 +50,8 @@ export type AddTicketCommentHandler = (
   audienceId?: ComposerAudience | null,
   statusAfterPosting?: TicketCommentStatusAfterPosting,
   notificationSuppression?: TicketNotificationSuppressionValue,
+  timeEntry?: TicketCommentTimeEntryInput,
+  onPreparedDraftPublished?: OnPreparedDraftPublished,
 ) => Promise<boolean>;
 
 const isReturnedActionError = (value: unknown): value is ActionMessageError | ActionPermissionError =>
@@ -55,9 +59,9 @@ const isReturnedActionError = (value: unknown): value is ActionMessageError | Ac
 
 /**
  * The one implementation of "post a comment, optionally with a status after
- * posting". Every screen that renders the ticket view goes through this hook —
+ * posting and the time it took". Every screen that renders the ticket view goes through this hook —
  * the ticket page via `TicketDetailsContainer`, every drawer host via
- * `TicketDetails`' own default — so the comment and the status it carries are
+ * `TicketDetails`' own default — so the comment and what it carries are
  * always written by the same single server call, on one transaction.
  *
  * Deliberately one call and not two: the comment email renders the ticket's
@@ -89,6 +93,8 @@ export function useAddTicketComment({
     audienceId,
     statusAfterPosting,
     notificationSuppression,
+    timeEntry,
+    onPreparedDraftPublished,
   ) => {
     if (!session?.user) {
       toast.error(t('errors.authRequiredComment', 'You must be logged in to add comments'));
@@ -109,11 +115,15 @@ export function useAddTicketComment({
         // LEVERAGE: friction comment-audience-seam — the seam types this param as the native audience, but a shared-ticket source accepts `shared_it` too.
         (audienceId ?? undefined) as Parameters<typeof addTicketCommentWithCacheForCurrentUser>[8],
         statusAfterPosting,
+        ...(timeEntry ? [timeEntry] as const : []),
       );
       if (isReturnedActionError(newComment)) {
         throw newComment;
       }
 
+      if (!schedule && newComment.comment_id && newComment.publish_state !== 'scheduled') {
+        onPreparedDraftPublished?.(newComment.comment_id);
+      }
       onCommentAdded?.(newComment);
       toast.success(t('messages.commentAdded', 'Comment added successfully'));
       return true;

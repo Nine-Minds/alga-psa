@@ -2,16 +2,19 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { CalendarClock, Clock3, MoreVertical, Pause, Pencil, Play, Plus, Trash2 } from 'lucide-react';
+import { CalendarClock, Clock3, MoreVertical, Pause, Pencil, Play, Trash2 } from 'lucide-react';
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import { ReflectionContainer } from '@alga-psa/ui/ui-reflection/ReflectionContainer';
-import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Badge, type BadgeVariant } from '@alga-psa/ui/components/Badge';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
-import { SearchInput } from '@alga-psa/ui/components/SearchInput';
-import CustomSelect, { type SelectOption } from '@alga-psa/ui/components/CustomSelect';
+import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
+import { selectFilter } from '@alga-psa/ui/components/ListFilters';
 import { DeleteEntityDialog } from '@alga-psa/ui';
+import { useListController } from '@alga-psa/ui/hooks/useListController';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { ListCard, ListCardBody, ListPage, ListToolbarSurface } from '@alga-psa/ui/components/ListToolbar';
+import { PageHeaderActions } from '@alga-psa/ui/components/PageHeaderActions';
 import type { ColumnDefinition, DeletionValidationResult } from '@alga-psa/types';
 import type { WorkflowScheduleStateRecord } from '@alga-psa/workflows/persistence';
 import {
@@ -41,8 +44,6 @@ type WorkflowScheduleListItem = WorkflowScheduleStateRecord & {
   calendar_resolution_error?: string | null;
 };
 
-type StatusFilter = 'all' | 'enabled' | 'paused' | 'failed' | 'completed' | 'disabled';
-type TriggerFilter = 'all' | 'schedule' | 'recurring';
 export type WorkflowSchedulesActions = WorkflowScheduleDialogActions & {
   deleteWorkflowScheduleAction: typeof deleteWorkflowScheduleActionDefault;
   listWorkflowSchedulesAction: typeof listWorkflowSchedulesActionDefault;
@@ -53,11 +54,6 @@ export type WorkflowSchedulesActions = WorkflowScheduleDialogActions & {
 type SchedulesProps = {
   scheduleActions?: WorkflowSchedulesActions;
 };
-
-const SCHEDULE_SEARCH_PARAM = 'scheduleSearch';
-const SCHEDULE_STATUS_PARAM = 'scheduleStatus';
-const SCHEDULE_TRIGGER_PARAM = 'scheduleTrigger';
-const SCHEDULE_WORKFLOW_PARAM = 'scheduleWorkflowId';
 
 const getScheduleStatusVariant = (schedule: WorkflowScheduleListItem): BadgeVariant => {
   if (!schedule.enabled || schedule.status === 'paused') return 'warning';
@@ -154,24 +150,11 @@ export default function Schedules({
 }: SchedulesProps) {
   const { t } = useTranslation('msp/workflows');
   const { formatDate, formatRelativeTime } = useFormatters();
-  const router = useRouter();
-  const searchParams = useSearchParams();
-  const didUnmount = useRef(false);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [workflowOptions, setWorkflowOptions] = useState<WorkflowOption[]>([]);
   const [schedules, setSchedules] = useState<WorkflowScheduleListItem[]>([]);
   const [refreshKey, setRefreshKey] = useState(0);
-  const [searchTerm, setSearchTerm] = useState(searchParams.get(SCHEDULE_SEARCH_PARAM) || '');
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>(
-    (searchParams.get(SCHEDULE_STATUS_PARAM) as StatusFilter) || 'all'
-  );
-  const [triggerFilter, setTriggerFilter] = useState<TriggerFilter>(
-    (searchParams.get(SCHEDULE_TRIGGER_PARAM) as TriggerFilter) || 'all'
-  );
-  const [workflowFilter, setWorkflowFilter] = useState(searchParams.get(SCHEDULE_WORKFLOW_PARAM) || '');
-  const [currentPage, setCurrentPage] = useState(1);
-  const pageSize = 20;
   const [dialogMode, setDialogMode] = useState<'create' | 'edit'>('create');
   const [activeScheduleId, setActiveScheduleId] = useState<string | null>(null);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
@@ -179,17 +162,50 @@ export default function Schedules({
   const [scheduleToDelete, setScheduleToDelete] = useState<WorkflowScheduleListItem | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
 
-  const updateUrlParams = (params: Record<string, string | null>) => {
-    const nextParams = new URLSearchParams(searchParams?.toString() || '');
-    Object.entries(params).forEach(([key, value]) => {
-      if (value && value !== 'all' && value !== '') {
-        nextParams.set(key, value);
-      } else {
-        nextParams.delete(key);
-      }
-    });
-    router.replace(`/msp/workflow-control?${nextParams.toString()}`, { scroll: false });
-  };
+  // The sections of the control panel share one address, so the names say whose filters these are.
+  const list = useListController({
+    id: 'schedules',
+    search: { placeholder: t('schedules.filters.searchPlaceholder', { defaultValue: 'Search schedules...' }) },
+    filters: [
+      selectFilter({
+        key: 'scheduleWorkflowId',
+        name: t('schedules.table.columns.workflow', { defaultValue: 'Workflow' }),
+        all: 'all',
+        options: [
+          { value: 'all', label: t('schedules.filters.allWorkflows', { defaultValue: 'All workflows' }) },
+          ...workflowOptions.map((workflow) => ({ value: workflow.workflow_id, label: workflow.name })),
+        ],
+        optionsLoadLater: true,
+      }),
+      selectFilter({
+        key: 'scheduleTrigger',
+        name: t('schedules.table.columns.triggerType', { defaultValue: 'Trigger type' }),
+        all: 'all',
+        options: [
+          { value: 'all', label: t('schedules.filters.allTriggers', { defaultValue: 'All triggers' }) },
+          { value: 'schedule', label: t('schedules.triggerType.schedule', { defaultValue: 'One-time' }) },
+          { value: 'recurring', label: t('schedules.triggerType.recurring', { defaultValue: 'Recurring' }) },
+        ],
+      }),
+      selectFilter({
+        key: 'scheduleStatus',
+        name: t('schedules.table.columns.status', { defaultValue: 'Status' }),
+        all: 'all',
+        options: [
+          { value: 'all', label: t('schedules.filters.allStatuses', { defaultValue: 'All statuses' }) },
+          { value: 'enabled', label: t('schedules.status.enabled', { defaultValue: 'Enabled' }) },
+          { value: 'paused', label: t('schedules.status.paused', { defaultValue: 'Paused' }) },
+          { value: 'failed', label: t('schedules.status.failed', { defaultValue: 'Failed' }) },
+          { value: 'completed', label: t('schedules.status.completed', { defaultValue: 'Completed' }) },
+          { value: 'disabled', label: t('schedules.status.disabled', { defaultValue: 'Disabled' }) },
+        ],
+      }),
+    ],
+    pageSize: 20,
+    address: { searchKey: 'scheduleSearch' },
+  });
+  const { search, values: { scheduleWorkflowId, scheduleTrigger, scheduleStatus } } = list.query;
+  const workflowId = scheduleWorkflowId === 'all' ? undefined : scheduleWorkflowId;
 
   useEffect(() => {
     let cancelled = false;
@@ -219,29 +235,29 @@ export default function Schedules({
   }, []);
 
   useEffect(() => {
-    didUnmount.current = false;
+    let cancelled = false;
     const run = async () => {
       setIsLoading(true);
       setError(null);
       try {
         const result = await scheduleActions.listWorkflowSchedulesAction({
-          workflowId: workflowFilter || undefined,
-          status: statusFilter,
-          triggerType: triggerFilter,
-          search: searchTerm || undefined
+          workflowId,
+          status: scheduleStatus,
+          triggerType: scheduleTrigger,
+          search: search || undefined
         });
-        if (didUnmount.current) return;
+        if (cancelled) return;
         setSchedules(((result as { items?: WorkflowScheduleListItem[] } | null)?.items ?? []) as WorkflowScheduleListItem[]);
       } catch (loadError) {
         console.error('Failed to load workflow schedules', loadError);
-        if (!didUnmount.current) {
+        if (!cancelled) {
           setError(loadError instanceof Error ? loadError.message : t('schedules.errors.loadFailed', {
             defaultValue: 'Failed to load schedules.',
           }));
           setSchedules([]);
         }
       } finally {
-        if (!didUnmount.current) {
+        if (!cancelled) {
           setIsLoading(false);
         }
       }
@@ -249,9 +265,9 @@ export default function Schedules({
 
     void run();
     return () => {
-      didUnmount.current = true;
+      cancelled = true;
     };
-  }, [refreshKey, scheduleActions, searchTerm, statusFilter, t, triggerFilter, workflowFilter]);
+  }, [refreshKey, scheduleActions, search, scheduleStatus, t, scheduleTrigger, workflowId]);
 
   const handlePauseResume = async (schedule: WorkflowScheduleListItem) => {
     try {
@@ -269,47 +285,13 @@ export default function Schedules({
     }
   };
 
-  useEffect(() => {
-    setCurrentPage(1);
-  }, [searchTerm, statusFilter, triggerFilter, workflowFilter]);
-
-  const pagedSchedules = useMemo(() => {
-    const start = (currentPage - 1) * pageSize;
-    return schedules.slice(start, start + pageSize);
-  }, [currentPage, schedules]);
-
-  const workflowFilterOptions = useMemo<SelectOption[]>(
-    () => [
-      { value: 'all', label: t('schedules.filters.allWorkflows', { defaultValue: 'All workflows' }) },
-      ...workflowOptions.map((workflow) => ({
-        value: workflow.workflow_id,
-        label: workflow.name
-      }))
-    ],
-    [t, workflowOptions]
-  );
-
-  const statusOptions: SelectOption[] = [
-    { value: 'all', label: t('schedules.filters.allStatuses', { defaultValue: 'All statuses' }) },
-    { value: 'enabled', label: t('schedules.status.enabled', { defaultValue: 'Enabled' }) },
-    { value: 'paused', label: t('schedules.status.paused', { defaultValue: 'Paused' }) },
-    { value: 'failed', label: t('schedules.status.failed', { defaultValue: 'Failed' }) },
-    { value: 'completed', label: t('schedules.status.completed', { defaultValue: 'Completed' }) },
-    { value: 'disabled', label: t('schedules.status.disabled', { defaultValue: 'Disabled' }) }
-  ];
-
-  const triggerOptions: SelectOption[] = [
-    { value: 'all', label: t('schedules.filters.allTriggers', { defaultValue: 'All triggers' }) },
-    { value: 'schedule', label: t('schedules.triggerType.schedule', { defaultValue: 'One-time' }) },
-    { value: 'recurring', label: t('schedules.triggerType.recurring', { defaultValue: 'Recurring' }) }
-  ];
-
   const columns: ColumnDefinition<WorkflowScheduleListItem>[] = [
     {
       title: t('schedules.table.columns.schedule', { defaultValue: 'Schedule' }),
       dataIndex: 'name',
+      kind: 'name',
       render: (_value, record) => (
-        <div className="flex flex-col gap-1">
+        <div className="flex flex-col gap-fact">
           <div className="font-medium text-[rgb(var(--color-text-900))]">{record.name}</div>
           <div className="text-xs text-[rgb(var(--color-text-500))]">
             {t('schedules.table.workflowVersion', {
@@ -323,6 +305,8 @@ export default function Schedules({
     {
       title: t('schedules.table.columns.workflow', { defaultValue: 'Workflow' }),
       dataIndex: 'workflow_name',
+      kind: 'text',
+      keep: 3,
       render: (_value, record) => (
         <span className="text-sm text-[rgb(var(--color-text-700))]">
           {record.workflow_name ?? t('schedules.states.unknownWorkflow', { defaultValue: 'Unknown workflow' })}
@@ -330,10 +314,12 @@ export default function Schedules({
       )
     },
     {
-      title: t('schedules.table.columns.triggerType', { defaultValue: 'Trigger Type' }),
+      title: t('schedules.table.columns.triggerType', { defaultValue: 'Trigger type' }),
       dataIndex: 'trigger_type',
+      kind: 'status',
+      keep: 4,
       render: (_value, record) => (
-        <div className="flex items-center gap-2 text-sm text-[rgb(var(--color-text-700))]">
+        <div className="flex items-center gap-toolbar text-sm text-[rgb(var(--color-text-700))]">
           {record.trigger_type === 'schedule' ? (
             <CalendarClock className="h-4 w-4 text-[rgb(var(--color-primary-500))]" />
           ) : (
@@ -348,10 +334,12 @@ export default function Schedules({
       )
     },
     {
-      title: t('schedules.table.columns.nextFire', { defaultValue: 'Next Fire / Run At' }),
+      title: t('schedules.table.columns.nextFire', { defaultValue: 'Next fire / run at' }),
       dataIndex: 'next_fire_at',
+      kind: 'date',
+      keep: 2,
       render: (_value, record) => (
-        <div className="flex flex-col gap-1 text-sm text-[rgb(var(--color-text-700))]">
+        <div className="flex flex-col gap-fact text-sm text-[rgb(var(--color-text-700))]">
           <span>{getNextFireDisplayText(record, formatDate, t)}</span>
           {record.trigger_type === 'recurring' && record.cron ? (
             <span className="text-xs text-[rgb(var(--color-text-500))]">
@@ -367,8 +355,10 @@ export default function Schedules({
       )
     },
     {
-      title: t('schedules.table.columns.lastFire', { defaultValue: 'Last Fire' }),
+      title: t('schedules.table.columns.lastFire', { defaultValue: 'Last fire' }),
       dataIndex: 'last_fire_at',
+      kind: 'date',
+      keep: 5,
       render: (_value, record) => (
         <span className="text-sm text-[rgb(var(--color-text-700))]">
           {formatRelativeTimestamp(record.last_fire_at, formatRelativeTime, t)}
@@ -378,15 +368,19 @@ export default function Schedules({
     {
       title: t('schedules.table.columns.status', { defaultValue: 'Status' }),
       dataIndex: 'status',
+      kind: 'status',
+      keep: 1,
       render: (_value, record) => (
         <Badge variant={getScheduleStatusVariant(record)}>{getScheduleStatusLabel(record, t)}</Badge>
       )
     },
     {
-      title: t('schedules.table.columns.lastError', { defaultValue: 'Last Error' }),
+      title: t('schedules.table.columns.lastError', { defaultValue: 'Last error' }),
       dataIndex: 'last_error',
+      kind: 'longText',
+      keep: 6,
       render: (_value, record) => (
-        <div className="max-w-[280px] text-sm text-[rgb(var(--color-text-600))]">
+        <div className="text-sm text-[rgb(var(--color-text-600))]">
           {record.last_error ? (
             <span className="line-clamp-2">{record.last_error}</span>
           ) : (
@@ -400,7 +394,8 @@ export default function Schedules({
     {
       title: t('schedules.table.columns.actions', { defaultValue: 'Actions' }),
       dataIndex: 'id',
-      width: '72px',
+      keep: 'always',
+      kind: 'actions',
       render: (_value, record) => (
         <div className="flex items-center justify-end" onClick={(event) => event.stopPropagation()}>
           <DropdownMenu.Root>
@@ -422,7 +417,7 @@ export default function Schedules({
                 align="end"
               >
                 <DropdownMenu.Item
-                  className="flex cursor-pointer items-center gap-2 px-3 py-2 text-sm text-[rgb(var(--color-text-700))] outline-none hover:bg-[rgb(var(--color-border-50))]"
+                  className="flex cursor-pointer items-center gap-toolbar px-3 py-2 text-sm text-[rgb(var(--color-text-700))] outline-none hover:bg-[rgb(var(--color-border-50))]"
                   onSelect={() => {
                     openEditDialog(record.id);
                   }}
@@ -431,7 +426,7 @@ export default function Schedules({
                   {t('schedules.actions.edit', { defaultValue: 'Edit' })}
                 </DropdownMenu.Item>
                 <DropdownMenu.Item
-                  className="flex cursor-pointer items-center gap-2 px-3 py-2 text-sm text-[rgb(var(--color-text-700))] outline-none hover:bg-[rgb(var(--color-border-50))]"
+                  className="flex cursor-pointer items-center gap-toolbar px-3 py-2 text-sm text-[rgb(var(--color-text-700))] outline-none hover:bg-[rgb(var(--color-border-50))]"
                   onSelect={() => void handlePauseResume(record)}
                 >
                   {record.enabled && record.status !== 'paused' ? (
@@ -448,7 +443,7 @@ export default function Schedules({
                 </DropdownMenu.Item>
                 <DropdownMenu.Separator className="my-1 h-px bg-[rgb(var(--color-border-200))]" />
                 <DropdownMenu.Item
-                  className="flex cursor-pointer items-center gap-2 px-3 py-2 text-sm text-[rgb(var(--color-destructive))] outline-none hover:bg-destructive/10"
+                  className="flex cursor-pointer items-center gap-toolbar px-3 py-2 text-sm text-[rgb(var(--color-destructive))] outline-none hover:bg-destructive/10"
                   onSelect={() => {
                     setScheduleToDelete(record);
                     setIsDeleteDialogOpen(true);
@@ -505,126 +500,71 @@ export default function Schedules({
     }
   };
 
-  if (isLoading) {
-    return (
-      <ReflectionContainer
-        id="workflow-schedules-loading"
-        label={t('schedules.states.loadingReflection', { defaultValue: 'Workflow Schedules Loading' })}
-      >
-        <div className="py-8 text-sm text-[rgb(var(--color-text-500))]">
-          {t('schedules.states.loading', { defaultValue: 'Loading schedules…' })}
-        </div>
-      </ReflectionContainer>
-    );
-  }
-
   return (
     <ReflectionContainer
       id="workflow-schedules"
-      label={t('schedules.heading.reflectionLabel', { defaultValue: 'Workflow Schedules' })}
+      label={t('schedules.heading.reflectionLabel', { defaultValue: 'Workflow schedules' })}
       className="h-full min-h-0"
     >
-      <div className="flex h-full min-h-0 flex-col">
-        <div className="mb-4 flex items-center justify-between gap-3">
-          <div>
-            <h2 className="text-lg font-semibold text-[rgb(var(--color-text-900))]">
-              {t('schedules.heading.title', { defaultValue: 'Schedules' })}
-            </h2>
-            <p className="text-sm text-[rgb(var(--color-text-500))]">
-              {t('schedules.heading.description', {
-                defaultValue: 'Manage reusable workflow schedules and their saved payloads.',
-              })}
-            </p>
-          </div>
-          <Button id="create-schedule-btn" onClick={openCreateDialog}>
-            <Plus className="mr-2 h-4 w-4" />
-            {t('schedules.actions.new', { defaultValue: 'New Schedule' })}
-          </Button>
-        </div>
+      <ListPage className="h-full min-h-0">
+        <PageHeaderActions>
+          <CreateButton id="create-schedule-btn" onClick={openCreateDialog} label={t('schedules.actions.new', { defaultValue: 'New schedule' })} />
+        </PageHeaderActions>
 
-        <div className="mb-4 grid grid-cols-1 gap-3 md:grid-cols-[minmax(0,1fr)_220px_180px_180px]">
-          <SearchInput
-            value={searchTerm}
-            onChange={(event) => {
-              setSearchTerm(event.target.value);
-              updateUrlParams({ [SCHEDULE_SEARCH_PARAM]: event.target.value });
-            }}
-            placeholder={t('schedules.filters.searchPlaceholder', { defaultValue: 'Search schedules...' })}
-            className="w-full"
-          />
-          <CustomSelect
-            id="schedules-filter-workflow"
-            value={workflowFilter || 'all'}
-            onValueChange={(value) => {
-              const nextValue = value === 'all' ? '' : value;
-              setWorkflowFilter(nextValue);
-              updateUrlParams({ [SCHEDULE_WORKFLOW_PARAM]: nextValue });
-            }}
-            options={workflowFilterOptions}
-          />
-          <CustomSelect
-            id="schedules-filter-trigger"
-            value={triggerFilter}
-            onValueChange={(value) => {
-              setTriggerFilter(value as TriggerFilter);
-              updateUrlParams({ [SCHEDULE_TRIGGER_PARAM]: value });
-            }}
-            options={triggerOptions}
-          />
-          <CustomSelect
-            id="schedules-filter-status"
-            value={statusFilter}
-            onValueChange={(value) => {
-              setStatusFilter(value as StatusFilter);
-              updateUrlParams({ [SCHEDULE_STATUS_PARAM]: value });
-            }}
-            options={statusOptions}
-          />
-        </div>
-
-        {error && (
-          <div className="mb-4 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
-            {error}
-          </div>
-        )}
-
-        {schedules.length === 0 ? (
-          <div className="flex flex-1 items-center justify-center rounded-lg border border-[rgb(var(--color-border-200))] bg-white p-8 text-center">
-            <div className="max-w-md space-y-2">
-              <div className="text-lg font-semibold text-[rgb(var(--color-text-900))]">
-                {t('schedules.states.empty', { defaultValue: 'No schedules found' })}
+        <ListCard className="flex min-h-0 flex-col">
+          <ListToolbarSurface>
+            <ListFilterToolbar controller={list} />
+          </ListToolbarSurface>
+          <ListCardBody className="flex min-h-0 flex-col">
+            {error && (
+              <div className="rounded-lg border border-destructive/30 bg-destructive/10 p-tile text-sm text-destructive">
+                {error}
               </div>
-              <div className="text-sm text-[rgb(var(--color-text-500))]">
-                {t('schedules.states.emptyDescription', {
-                  defaultValue: 'Create a one-time or recurring schedule to run a published workflow with saved input data.',
-                })}
+            )}
+
+            {isLoading ? (
+              <ReflectionContainer
+                id="workflow-schedules-loading"
+                label={t('schedules.states.loadingReflection', { defaultValue: 'Workflow schedules loading' })}
+              >
+                <div className="text-sm text-[rgb(var(--color-text-500))]">
+                  {t('schedules.states.loading', { defaultValue: 'Loading schedules…' })}
+                </div>
+              </ReflectionContainer>
+            ) : schedules.length === 0 ? (
+              <div className="flex items-center justify-center p-card text-center">
+                <div className="max-w-md space-y-label">
+                  <div className="text-lg font-semibold text-[rgb(var(--color-text-900))]">
+                    {t('schedules.states.empty', { defaultValue: 'No schedules found' })}
+                  </div>
+                  <div className="text-sm text-[rgb(var(--color-text-500))]">
+                    {t('schedules.states.emptyDescription', {
+                      defaultValue: 'Create a one-time or recurring schedule to run a published workflow with saved input data.',
+                    })}
+                  </div>
+                </div>
               </div>
-            </div>
-          </div>
-        ) : (
-          <div className="min-h-0 flex-1 overflow-hidden rounded-lg border border-[rgb(var(--color-border-200))] bg-white">
-            <div className="h-full min-h-0 overflow-y-auto">
-              <DataTable
-                id="workflow-schedules-table"
-                data={pagedSchedules}
-                columns={columns}
-                pagination={true}
-                currentPage={currentPage}
-                onPageChange={setCurrentPage}
-                pageSize={pageSize}
-                totalItems={schedules.length}
-                onRowClick={(record) => openEditDialog(record.id)}
-              />
-            </div>
-          </div>
-        )}
-      </div>
+            ) : (
+              <div className="min-h-0 overflow-y-auto">
+                <DataTable
+                  id="workflow-schedules-table"
+                  data={schedules}
+                  columns={columns}
+                  pagination={true}
+                  {...list.paging}
+                  onRowClick={(record) => openEditDialog(record.id)}
+                />
+              </div>
+            )}
+          </ListCardBody>
+        </ListCard>
+      </ListPage>
 
       <WorkflowScheduleDialog
         isOpen={isDialogOpen}
         mode={dialogMode}
         scheduleId={activeScheduleId}
-        initialWorkflowId={workflowFilter || undefined}
+        initialWorkflowId={workflowId}
         scheduleActions={scheduleActions}
         onClose={() => setIsDialogOpen(false)}
         onSaved={() => setRefreshKey((value) => value + 1)}

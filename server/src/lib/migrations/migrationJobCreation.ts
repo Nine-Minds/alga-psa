@@ -20,19 +20,30 @@ import { UPLOAD_SESSION_TABLE } from '@alga-psa/documents/lib/documentUploadSess
 import { getJobRunner } from '@/lib/jobs/JobRunnerFactory';
 import { initializeJobRunner } from '@/lib/jobs/initializeJobRunner';
 import { validateConnectWiseFiles } from '@alga-psa/jobs/lib/migrations/connectWiseUpload';
-import { MAX_CONVERTIBLE_SOURCE_BYTES } from '@alga-psa/jobs/lib/migrations/conversionThresholds';
-import { MIGRATION_PREPARE_JOB } from '@alga-psa/jobs/lib/migrations/migrationJobNames';
+import { validateHaloPsaFiles } from '@alga-psa/jobs/lib/migrations/haloPsaUpload';
+import { SNIPEIT_EXPORT_FILES, validateSnipeItFiles } from '@alga-psa/jobs/lib/migrations/snipeItUpload';
+import { isHeldForTenantImport, TenantImportActiveError, unlessHeld } from '@alga-psa/jobs/lib/migrations/tenantHold';
+import { MIGRATION_PREPARE_JOB, MIGRATION_PULL_JOB } from '@alga-psa/jobs/lib/migrations/migrationJobNames';
+import { loadPullConnectionRow } from '@alga-psa/jobs/lib/migrations/pullConnections';
+import { getPuller } from '@alga-psa/migration-sources';
+import { requestedPullOptions } from './pullJobControl';
+import { prepareSourceConnection, saveSourceConnection } from './sourceConnections';
 import {
   MspManagerUploadError,
   mspManagerImportNamespace,
   validateMspManagerFiles,
   type FeedUpload,
 } from '@alga-psa/jobs/lib/migrations/mspManagerUpload';
+import { validateSpreadsheetMapping } from '@alga-psa/migration-connectors/spreadsheetMapping';
+import { isSpreadsheetEntityType, type SpreadsheetEntityType } from './spreadsheetInspection';
+import { saveMigrationMappingProfile } from './migrationActions';
 import {
-  MIGRATION_SPREADSHEET_ENTITY_TYPES,
-  isMigrationSourceType,
-  type MigrationSourceType,
-} from './types';
+  AUTOMATIC_SPREADSHEET_PROFILE_NAME,
+  mappingForSpreadsheetProfile,
+  spreadsheetHeaderSignature,
+  type SpreadsheetProfileHeaders,
+} from './spreadsheetMappingProfiles';
+import { isMigrationSourceType, type MigrationSourceType } from './types';
 
 export interface CreateMigrationJobInput {
   /** File ids from completed migration-source uploads. */
@@ -42,11 +53,26 @@ export interface CreateMigrationJobInput {
   sourceAccountKey: unknown;
   /** Required for `generic`: what the spreadsheet's rows are. */
   entityType: unknown;
+  /** Only for `generic`: source column -> field, as the user confirmed it. Without one the column names decide. */
+  columnMapping?: unknown;
+  /** Complete ordered headers from inspection, including columns the user did not map. */
+  spreadsheetHeaders?: unknown;
+  /** Physical labels from inspection, before suffixing, including blank positions. */
+  spreadsheetSourceHeaders?: unknown;
+  /** A new connection to save and pull from (FR20). Never with `fileIds`. */
+  connection?: unknown;
+  /** A connection already saved for this tenant. Never with `fileIds`. */
+  connectionId?: unknown;
+  /** Name for a new connection, shown in the saved-connections list. */
+  connectionName?: unknown;
+  /** The pull options the operator chose up front; the review step can change them. */
+  pullOptions?: unknown;
+  excludeRecordTypes?: unknown;
 }
 
 export interface CreatedMigrationJob {
   migrationJobId: string;
-  state: 'uploaded';
+  state: 'uploaded' | 'connecting';
 }
 
 /** One uploaded source file, as the database knows it. */
@@ -62,6 +88,8 @@ const SOURCE_DISPLAY_NAMES: Record<MigrationSourceType, string | null> = {
   generic: null,
   'mspmanager-odata': 'MSP-Manager',
   'connectwise-psa-csv': 'ConnectWise-PSA',
+  snipeit: 'Snipe-IT',
+  'halopsa-rest': 'HaloPSA',
 };
 
 /**
@@ -91,8 +119,14 @@ export async function resolveMigrationSourceFiles(
   return fileIds.map((fileId) => byId.get(fileId)!);
 }
 
+/**
+ * The most source files one job accepts: the largest feed set any connector produces
+ * (a full Snipe-IT pull is 18 JSON feeds). Each source type then checks its own set.
+ */
+const MAX_SOURCE_FILES = Math.max(16, SNIPEIT_EXPORT_FILES.length);
+
 function requireFileIds(input: unknown): string[] {
-  if (!Array.isArray(input) || input.length === 0 || input.length > 16) {
+  if (!Array.isArray(input) || input.length === 0 || input.length > MAX_SOURCE_FILES) {
     throw new MspManagerUploadError('AMP_SPREADSHEET_INVALID');
   }
   const ids = input.map((value) => (typeof value === 'string' && UUID_RE.test(value) ? value : null));
@@ -101,30 +135,23 @@ function requireFileIds(input: unknown): string[] {
   return ids as string[];
 }
 
-/**
- * The file-set rules for this source.
- *
- * Each file was already bounded by the storage upload limit when its session
- * was created. What that limit does not bound is conversion, which holds its
- * rows in memory: a selection the converter could not finish is refused here
- * with its own code, so the operator reads a size reason rather than watching
- * the job fail with `memory_limit` a quarter of an hour later. An `.amp`
- * package is not converted and keeps the storage limit alone.
- */
-function validateFileSet(sourceType: MigrationSourceType, files: SourceFile[], entityType: unknown): void {
-  if (sourceType !== 'amp') {
-    const total = files.reduce((sum, file) => sum + file.size, 0);
-    if (total > MAX_CONVERTIBLE_SOURCE_BYTES) throw new MspManagerUploadError('AMP_CONVERSION_SIZE_EXCEEDED');
-  }
-  // The connectors' own file-set rules carry no combined cap: each file was
-  // bounded on upload, and the conversion bound above is the one that matters.
-  const bounds = { maxTotalBytes: null } as const;
+/** File-set rules; storage policy already bounded each uploaded source. */
+function validateFileSet(sourceType: MigrationSourceType, files: SourceFile[], entityType: unknown, excludeRecordTypes: string[]): void {
+  const bounds = { maxTotalBytes: null, excludeRecordTypes } as const;
   if (sourceType === 'connectwise-psa-csv') {
     validateConnectWiseFiles(files.map(({ name, size }) => ({ name, size })), bounds);
     return;
   }
   if (sourceType === 'mspmanager-odata') {
     validateMspManagerFiles(files.map(({ name, size }) => ({ name, size })), bounds);
+    return;
+  }
+  if (sourceType === 'snipeit') {
+    validateSnipeItFiles(files.map(({ name, size }) => ({ name, size })), bounds);
+    return;
+  }
+  if (sourceType === 'halopsa-rest') {
+    validateHaloPsaFiles(files.map(({ name, size }) => ({ name, size })), bounds);
     return;
   }
   if (files.length !== 1) throw new MspManagerUploadError('AMP_SPREADSHEET_INVALID');
@@ -134,9 +161,50 @@ function validateFileSet(sourceType: MigrationSourceType, files: SourceFile[], e
     return;
   }
   if (!/\.(csv|xlsx)$/.test(name)) throw new MspManagerUploadError('AMP_SPREADSHEET_INVALID');
-  if (!(MIGRATION_SPREADSHEET_ENTITY_TYPES as readonly unknown[]).includes(entityType)) {
-    throw new MspManagerUploadError('AMP_SPREADSHEET_INVALID');
+  if (!isSpreadsheetEntityType(entityType)) throw new MspManagerUploadError('AMP_SPREADSHEET_INVALID');
+}
+
+/** Far above the columns any record type has fields for, and the length of any real column name. */
+const MAX_MAPPED_COLUMNS = 500;
+const MAX_COLUMN_NAME_LENGTH = 2000;
+
+/** The confirmed mapping, checked against the fields of the record type; null when the request has none. */
+function requireColumnMapping(sourceType: MigrationSourceType, input: CreateMigrationJobInput): Record<string, string> | null {
+  const mapping = input.columnMapping;
+  if (mapping === undefined) return null;
+  const invalid = () => new MspManagerUploadError('AMP_SPREADSHEET_MAPPING_INVALID');
+  if (sourceType !== 'generic' || !mapping || typeof mapping !== 'object' || Array.isArray(mapping)) throw invalid();
+  const entries = Object.entries(mapping);
+  if (entries.length > MAX_MAPPED_COLUMNS
+    || !entries.every(([header, target]) => header && header.length <= MAX_COLUMN_NAME_LENGTH && typeof target === 'string')) {
+    throw invalid();
   }
+  const { invalidTargets, missingRequired } = validateSpreadsheetMapping(input.entityType as SpreadsheetEntityType, mapping as Record<string, string>);
+  if (invalidTargets.length > 0 || missingRequired.allOf.length > 0 || missingRequired.anyOf.length > 0) throw invalid();
+  return mapping as Record<string, string>;
+}
+
+function confirmedSpreadsheetHeaders(
+  headers: unknown,
+  sourceHeaders: unknown,
+  mapping: Record<string, string> | null,
+): SpreadsheetProfileHeaders | undefined {
+  if (!mapping || (headers === undefined && sourceHeaders === undefined)) return undefined;
+  const invalid = () => new MspManagerUploadError('AMP_SPREADSHEET_MAPPING_INVALID');
+  if (!Array.isArray(headers) || headers.length === 0
+    || !headers.every((header) => typeof header === 'string' && header.trim())) throw invalid();
+
+  const displayHeaders = new Set(headers);
+  if (displayHeaders.size !== headers.length || !Object.keys(mapping).every((header) => displayHeaders.has(header))) {
+    throw invalid();
+  }
+  // Older clients can confirm an import without the original labels, but
+  // display keys alone do not provide a safe identity for a saved profile.
+  if (sourceHeaders === undefined) return undefined;
+  if (!Array.isArray(sourceHeaders)
+    || !sourceHeaders.every((header) => typeof header === 'string')
+    || sourceHeaders.filter((header) => header.trim()).length !== headers.length) throw invalid();
+  return { headers, sourceHeaders };
 }
 
 export async function createMigrationJob(
@@ -147,11 +215,35 @@ export async function createMigrationJob(
 ): Promise<CreatedMigrationJob> {
   if (!isMigrationSourceType(input.sourceType)) throw new MspManagerUploadError('AMP_SPREADSHEET_INVALID');
   const sourceType = input.sourceType;
+  // Every other background job of the tenant waits until that import is confirmed.
+  if (await isHeldForTenantImport(knex, tenant)) throw new TenantImportActiveError();
+  // A job starts from files or from a connection, never both (FR20): the two
+  // answer the same question — where the records come from — and a request
+  // carrying both has no defensible interpretation.
+  if (input.connection !== undefined || input.connectionId !== undefined) {
+    if (input.columnMapping !== undefined) throw new MspManagerUploadError('AMP_SPREADSHEET_MAPPING_INVALID');
+    if (input.fileIds !== undefined && input.fileIds !== null) {
+      throw new MspManagerUploadError('AMP_PULL_CONNECTION_WITH_FILES');
+    }
+    return createPullJob(knex, tenant, userId, sourceType, input);
+  }
   const fileIds = requireFileIds(input.fileIds);
   const files = await resolveMigrationSourceFiles(knex, tenant, fileIds);
-  validateFileSet(sourceType, files, input.entityType);
+  const rawTypes = input.excludeRecordTypes === undefined
+    ? (input.pullOptions as { excludeRecordTypes?: unknown } | null)?.excludeRecordTypes
+    : input.excludeRecordTypes;
+  if (rawTypes !== undefined && !getPuller(sourceType)) throw new MspManagerUploadError('AMP_PULL_OPTION_UNSUPPORTED');
+  const excludeRecordTypes = rawTypes === undefined ? []
+    : requestedPullOptions(sourceType, { excludeRecordTypes: rawTypes }).excludeRecordTypes;
+  validateFileSet(sourceType, files, input.entityType, excludeRecordTypes);
+  const columnMapping = requireColumnMapping(sourceType, input);
+  const headers = confirmedSpreadsheetHeaders(input.spreadsheetHeaders, input.spreadsheetSourceHeaders, columnMapping);
 
-  const sourceExport = sourceType === 'mspmanager-odata' || sourceType === 'connectwise-psa-csv';
+  const sourceExport =
+    sourceType === 'mspmanager-odata' ||
+    sourceType === 'connectwise-psa-csv' ||
+    sourceType === 'snipeit' ||
+    sourceType === 'halopsa-rest';
   // Validated here rather than at conversion time, so an unusable account key is
   // refused while the operator is still looking at the dialog. Throws
   // AMP_MSP_ACCOUNT_INVALID.
@@ -168,7 +260,7 @@ export async function createMigrationJob(
   await initializeJobRunner();
   const runner = await getJobRunner();
 
-  const [inserted] = await tenantDb(knex, tenant).table('migration_jobs').insert({
+  const [inserted] = await unlessHeld(knex, tenant, async (trx) => tenantDb(trx, tenant).table('migration_jobs').insert({
     tenant,
     owner_user_id: userId,
     source_file_ids: JSON.stringify(files.map((file) => file.fileId)),
@@ -178,9 +270,11 @@ export async function createMigrationJob(
     source_file_name: SOURCE_DISPLAY_NAMES[sourceType] ?? files[0].name,
     source_type: sourceType,
     source_account_key: accountKey,
+    ...(excludeRecordTypes.length ? { pull_options: JSON.stringify({ excludeRecordTypes }) } : {}),
     entity_type: sourceType === 'generic' ? (input.entityType as string) : null,
+    ...(columnMapping ? { column_mapping: JSON.stringify(columnMapping) } : {}),
     state: 'uploaded',
-  }).returning('migration_job_id');
+  }).returning('migration_job_id'));
   const migrationJobId = inserted.migration_job_id ?? inserted;
 
   // Preparation is the background job's work (FR8). A scheduling failure is
@@ -201,5 +295,111 @@ export async function createMigrationJob(
     throw error;
   }
 
+  if (headers && columnMapping) {
+    try {
+      await saveMigrationMappingProfile({
+        entityType: input.entityType as SpreadsheetEntityType,
+        sourceSignature: spreadsheetHeaderSignature(headers.sourceHeaders),
+        name: AUTOMATIC_SPREADSHEET_PROFILE_NAME,
+        mapping: mappingForSpreadsheetProfile(headers, columnMapping),
+      });
+    } catch (error) {
+      // The job is already scheduled. Reporting a failed start here would invite a duplicate import.
+      logger.error('[migrations] could not remember spreadsheet mapping', { tenant, migrationJobId, error });
+    }
+  }
   return { migrationJobId, state: 'uploaded' };
+}
+
+/**
+ * A job that will fetch its own source files.
+ *
+ * The web server's whole part in a pull is here: validate the connection
+ * against the puller's descriptors, save it if it is new, write a row in
+ * `connecting`, and schedule `migration_pull`. It opens no connection to the
+ * source — that happens in the pull runner, which in Enterprise is the Temporal
+ * worker (NFR2) — and it writes no credential anywhere but the secret provider.
+ */
+async function createPullJob(
+  knex: Knex,
+  tenant: string,
+  userId: string,
+  sourceType: MigrationSourceType,
+  input: CreateMigrationJobInput,
+): Promise<CreatedMigrationJob> {
+  const puller = getPuller(sourceType);
+  if (!puller) throw new MspManagerUploadError('AMP_PULL_SOURCE_UNSUPPORTED');
+
+  // Checked before the row exists, so an option this source cannot apply is
+  // refused while the operator is still looking at the dialog.
+  const raw = input.pullOptions ?? {};
+  if (typeof raw !== 'object' || Array.isArray(raw) || ('excludeBoards' in raw && raw.excludeBoards === null)) {
+    throw new MspManagerUploadError('AMP_PULL_OPTION_UNSUPPORTED');
+  }
+  const pullOptions = requestedPullOptions(sourceType, {
+    ...raw,
+    ...(input.excludeRecordTypes !== undefined ? { excludeRecordTypes: input.excludeRecordTypes } : {}),
+  });
+
+  let connectionId: string;
+  if (typeof input.connectionId === 'string' && input.connectionId.length > 0) {
+    if (!UUID_RE.test(input.connectionId)) throw new MspManagerUploadError('AMP_PULL_CONNECTION_UNKNOWN');
+    const row = await loadPullConnectionRow(knex, tenant, input.connectionId);
+    // A connection from another source would authenticate against the wrong
+    // API with the wrong fields, so the mismatch is refused rather than coerced.
+    if (!row || row.source_type !== sourceType) throw new MspManagerUploadError('AMP_PULL_CONNECTION_UNKNOWN');
+    connectionId = input.connectionId;
+  } else {
+    const prepared = prepareSourceConnection({
+      sourceType,
+      name: input.connectionName,
+      connection: input.connection,
+    });
+    ({ connectionId } = await saveSourceConnection(knex, tenant, userId, prepared));
+  }
+
+  const accountKey = typeof input.sourceAccountKey === 'string' && input.sourceAccountKey.trim().length > 0
+    ? input.sourceAccountKey.trim()
+    : 'default';
+  // Throws AMP_MSP_ACCOUNT_INVALID; **Pull again** reuses the previous key so
+  // the import ledger recognises what it already brought across (FR30).
+  mspManagerImportNamespace(tenant, accountKey);
+
+  await initializeJobRunner();
+  const runner = await getJobRunner();
+
+  const [inserted] = await unlessHeld(knex, tenant, async (trx) => tenantDb(trx, tenant).table('migration_jobs').insert({
+    tenant,
+    owner_user_id: userId,
+    source_file_ids: JSON.stringify([]),
+    source_file_id: null,
+    source_file_name: SOURCE_DISPLAY_NAMES[sourceType] ?? sourceType,
+    source_type: sourceType,
+    source_account_key: accountKey,
+    entity_type: null,
+    source_origin: 'pull',
+    source_connection_id: connectionId,
+    pull_options: JSON.stringify(pullOptions),
+    state: 'connecting',
+  }).returning('migration_job_id'));
+  const migrationJobId = inserted.migration_job_id ?? inserted;
+
+  try {
+    // Ids only: the payload is Temporal workflow input, which is retained in
+    // history and readable by whoever operates the cluster (FR15/FR18).
+    await runner.scheduleJob(MIGRATION_PULL_JOB, {
+      tenantId: tenant,
+      userId,
+      migrationJobId,
+      metadata: { user_id: userId, migrationJobId },
+    });
+  } catch (error) {
+    logger.error('[migrations] could not schedule a pull', { tenant, migrationJobId, error });
+    await tenantDb(knex, tenant).table('migration_jobs')
+      .where({ migration_job_id: migrationJobId, state: 'connecting' })
+      .update({ state: 'failed', failure_code: 'scheduling_failed', error: 'The pull could not be scheduled', updated_at: knex.fn.now() });
+    throw error;
+  }
+
+  return { migrationJobId, state: 'connecting' };
 }

@@ -6,6 +6,7 @@ import { BUNDLE_RULE_RESOURCE_TYPE_CATALOG } from '@alga-psa/authorization/bundl
 import {
   Program,
   allSourceFiles,
+  canContainEntries,
   createAnalyzer,
   findEntries,
   reachesAny,
@@ -103,16 +104,16 @@ export const COVERED_TABLES: ReadonlyMap<string, string> = new Map(
  * checks: they decide which client, never whether the caller may do the thing, so a portal action that
  * only calls them is still pinned by the permission-coverage contract.
  * Verified by grep: each name is defined once, in `packages/billing/src/lib/clientPortalAccess.ts`,
- * `packages/client-portal/src/lib/clientAuth.ts` and `packages/authorization/src/portal/visibility.server.ts`.
+ * `packages/client-portal/src/lib/clientAuth.ts` (getAuthenticatedClientId and getClientIdFromPortalSession) and `packages/authorization/src/portal/visibility.server.ts`.
  */
 // LEVERAGE: pattern portal-own-client-helper — five local copies of session-contact -> client derivation (getClientIdFromUser in client-portal/account.ts, getClientPortalUserClientId in billing/invoiceQueries.ts and clients/authHelpers.ts, ...) cannot be recognised by name; one shared helper would let this set name it
 export const CLIENT_PORTAL_OWN_CLIENT_SCOPE: ReadonlySet<string> = new Set([
-  'getClientIdFromPortalUser', 'getAuthenticatedClientId', 'getClientContactVisibilityContext',
+  'getClientIdFromPortalUser', 'getAuthenticatedClientId', 'getClientContactVisibilityContext', 'getClientIdFromPortalSession',
 ]);
 
 /**
  * Every name below was checked against the tree: each is defined only in the authorization package, the
- * slice's own read-authorization module, the S18 REST kernel adapter, or the REST asset read guard, so a bare-name match cannot hit an
+ * slice's own read-authorization module, the conversation engine, the S18 REST kernel adapter, or the REST asset read guard, so a bare-name match cannot hit an
  * unrelated function. The method names `authorizeResource` and `authorizeMutation` are defined only on the
  * kernel (`packages/authorization/src/kernel/{contracts,engine,providers/builtinProvider}.ts`).
  */
@@ -121,6 +122,8 @@ export const AUTHORIZATION_ENTRY_POINTS: ReadonlySet<string> = new Set([
   'createTicketReadScope', 'createTicketReadScopeFromRules', 'narrowTicketQueryToReadable', 'narrowTicketsToReadable',
   'readableTicketIds', 'authorizeTicketRecordAccess', 'authorizeTicketRecordAccessConcealed', 'createTicketAuthorizationContext',
   'applyTicketReadAuthorizationSql',
+  // The conversation engine delegates record authorization to the owner provider, then applies audience visibility.
+  'resolveConversationAccess',
   // projects
   'createProjectReadAuthorizer', 'createProjectReadDecider', 'createProjectActionDecider', 'assertProjectReadAllowed', 'assertProjectReadAllowedById',
   // assets
@@ -129,6 +132,8 @@ export const AUTHORIZATION_ENTRY_POINTS: ReadonlySet<string> = new Set([
   'filterReadableAssets', 'projectReadableAssets', 'loadReadableAssetById', 'assertAssetAccess',
   // documents
   'authorizeAndRedactDocuments', 'authorizeAndRedactDocumentsForAction', 'resolveDocumentReadScope',
+  // quotes: the shared authorizer the server actions, REST and workflow doors decide through
+  'createQuoteActionAuthorizer',
   // clients, contacts, interactions, time entries, schedule entries
   'createClientScopeContext', 'resolveClientReadScope', 'resolveInteractionReadScope', 'resolveTimeEntryReadScope',
   'createScheduleEntryReadScope', 'unreadableScheduleEntryIds', 'isScheduleEntryReadable', 'canReadScheduleEntry',
@@ -172,6 +177,10 @@ export const NAMED_PERMISSION_GATES: ReadonlySet<string> = new Set([
   'assertProjectCreateAllowed', 'assertManualProductAccess', 'assertProductApiAccess', 'assertInternalReadAccess',
   'assertPsaOnlyTenantAccess', 'assertAccess', 'assertTierAccess', 'assertCanActOnBehalf', 'assertCanApproveSubject',
   'withPermission', 'withAuthorizedAssetGroup',
+  // Checks service:update before permitting catalog cost fields in the response.
+  'catalogCostPolicyForUser',
+  // Decides whether the session is an authenticated client-portal user (isClientUserType), refusing internal/MSP users; portal own-client actions have no RBAC permission every portal role holds.
+  'canAccessClientPortal',
 ]);
 
 export function isPermissionCheck(name: string): boolean {
@@ -197,12 +206,12 @@ export const COMMERCIAL_TABLES: ReadonlySet<string> = new Set([
   // service catalog and prices
   'service_catalog', 'service_catalog_mode_defaults', 'service_prices', 'service_rate_tiers',
   // contracts and contract lines
-  'contracts', 'client_contracts', 'contract_pricing_schedules', 'contract_discount_assignments', 'contract_recurring_unit_adjustments',
+  'contracts', 'client_contracts', 'contract_pricing_schedules', 'contract_discount_assignments', 'contract_recurring_unit_adjustments', 'contract_recurring_unit_adjustment_segments',
   'contract_lines', 'contract_line_services', 'contract_line_service_defaults', 'contract_line_service_configuration',
   'contract_line_service_fixed_config', 'contract_line_service_hourly_config', 'contract_line_service_hourly_configs',
   'contract_line_service_usage_config', 'contract_line_service_bucket_config', 'contract_line_service_rate_tiers',
   'contract_line_buckets', 'contract_line_bucket_services', 'contract_line_prepaid_blocks', 'contract_line_block_issuances',
-  'contract_line_discounts', 'contract_line_unit_pricing_revisions', 'contract_line_unit_pricing_revision_history',
+  'contract_line_discounts', 'contract_line_unit_pricing_revisions', 'contract_assignment_unit_pricing_revisions', 'contract_line_unit_pricing_revision_history',
   'contract_line_presets', 'contract_line_preset_services', 'contract_line_preset_fixed_config', 'contract_line_preset_prepaid_blocks',
   // contract templates
   'contract_templates', 'contract_template_lines', 'contract_template_line_defaults', 'contract_template_line_services',
@@ -248,10 +257,19 @@ export const OPAQUE_PATH = /(^|\/)(packages\/(auth|authorization|db)|shared\/(db
  *   `properties.defaultLocale`, then `tenant_settings` — one column of one row, by an id the caller
  *   already holds, and the only thing it can return is a locale string. Every server action that words
  *   a message is otherwise charged with a `clients` read it never makes.
+ *
+ *   `server/src/lib/service-requests/submissionFileReclamation.ts` — file reclamation: after a
+ *   submission is deleted, `removeUnreferencedSubmissionFiles` decides whether the storage object an
+ *   attachment pointed at is still referenced anywhere else (another submission's attachment, a
+ *   `documents` row, a sibling `external_files` row, any FK into `external_files`) before asking the
+ *   storage provider to delete it. Its `documents` read answers only that referential-integrity
+ *   question; it never returns a document's data, and the caller sees only whether the file was
+ *   reclaimed.
  */
 export const OPAQUE_FILES: ReadonlySet<string> = new Set([
   'packages/ui/src/lib/i18n/serverOnly.ts',
   'shared/lib/notificationAudience.ts',
+  'server/src/lib/service-requests/submissionFileReclamation.ts',
 ]);
 
 export const isOpaqueFile = (file: string): boolean => {
@@ -261,6 +279,11 @@ export const isOpaqueFile = (file: string): boolean => {
 
 export interface Analysis { analyzed: AnalyzedEntry[]; analyzer: Analyzer }
 
+// These public database helpers moved out of a server-action module so workers
+// can load them. Audit their bodies directly: db remains opaque to callers, but
+// moving an unchecked read into a library must not erase its recorded S20 gap.
+const AUDITED_LIBRARY_FILES = new Set(['packages/db/src/lib/getUserWithRolesCore.ts']);
+
 /** Entries sorted by file, then export, so every list and message is in one stable order. */
 export function analyzeFiles(program: Program, files: string[]): Analysis {
   const analyzer = createAnalyzer({
@@ -269,7 +292,11 @@ export function analyzeFiles(program: Program, files: string[]): Analysis {
     opaqueFile: isOpaqueFile,
   });
   const entries: Entry[] = [];
-  for (const file of files) entries.push(...findEntries(program.source(file), relativeToRepository(file)));
+  for (const file of files) {
+    const relative = relativeToRepository(file);
+    const includeLibraryExports = AUDITED_LIBRARY_FILES.has(relative);
+    if (canContainEntries(program, file, includeLibraryExports)) entries.push(...findEntries(program.source(file), relative, includeLibraryExports));
+  }
   const analyzed = withoutControllerDelegates(entries, analyzer)
     .sort((a, b) => (a.file < b.file ? -1 : a.file > b.file ? 1 : a.export < b.export ? -1 : a.export > b.export ? 1 : 0))
     .map((entry) => ({ entry, summary: analyzer.summarize(entry.unit) }));
@@ -291,7 +318,7 @@ export function readCoverageViolations(analyzed: AnalyzedEntry[]): AnalyzedEntry
 
 /** Permission coverage: touches a tenant table and reaches no permission check. */
 export function permissionCoverageViolations(analyzed: AnalyzedEntry[]): AnalyzedEntry[] {
-  return analyzed.filter(({ entry, summary }) => entry.kind === 'server-action' && summary.touches.size > 0 && !reachesAny(summary, new Set(), isPermissionCheck));
+  return analyzed.filter(({ entry, summary }) => (entry.kind === 'server-action' || entry.kind === 'library-function') && summary.touches.size > 0 && !reachesAny(summary, new Set(), isPermissionCheck));
 }
 
 // ---------------------------------------------------------------------------------------------

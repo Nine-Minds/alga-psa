@@ -99,6 +99,11 @@ vi.mock('@alga-psa/db/admin', () => ({
   getAdminConnection: async () => testDb,
 }));
 
+// The generic email OAuth initiate route now uses the shared mutation gate.
+// This suite exercises its provider behavior, so supply the internal-user
+// permission boundary without coupling it to a seeded role graph.
+vi.mock('@/lib/auth/rbac', () => ({ hasPermission: async () => true }));
+
 vi.mock('@alga-psa/core/secrets', () => ({
   getSecret: async (_name: string, envVar?: string, fallback = '') =>
     (envVar ? process.env[envVar] : undefined) ?? fallback,
@@ -476,7 +481,7 @@ describe('Microsoft email OAuth callback route (DB-backed behavioral)', () => {
       });
 
       const response = await runWithApiKeyUser(
-        { user_id: sessionUserId, tenant: testTenant },
+        { user_id: sessionUserId, tenant: testTenant, user_type: 'internal' },
         () => initiatePost(request)
       );
 
@@ -498,7 +503,7 @@ describe('Microsoft email OAuth callback route (DB-backed behavioral)', () => {
       });
 
       const response = await runWithApiKeyUser(
-        { user_id: sessionUserId, tenant: testTenant },
+        { user_id: sessionUserId, tenant: testTenant, user_type: 'internal' },
         () => initiatePost(request)
       );
       tenantSecrets.delete(`${testTenant}:google_client_id`);

@@ -14,6 +14,7 @@ import { applyBoardDefaultWatchers } from '@alga-psa/shared/lib/tickets/boardDef
 import { TicketWatcherService } from '@alga-psa/shared/services/tickets/ticketWatcherService';
 import { prepareTicketCreateFields } from '@alga-psa/shared/lib/tickets/boardFieldRules';
 import { recordBoardFieldFallback } from '@alga-psa/shared/lib/tickets/boardFieldFallbackTrace';
+import { recordTicketContactGroupChange, resolveTicketContactGroupForCreate } from '@alga-psa/shared/lib/tickets/ticketContactGroup';
 
 export interface CreateHuntressTicketParams {
   clientId: string;
@@ -62,6 +63,11 @@ export async function createHuntressTicket(
     clientId: params.clientId,
     mappingDefaultContactId: params.defaultContactId,
   });
+  // Nobody chooses a group for an incident, so the client's default applies.
+  const contactGroupId = await resolveTicketContactGroupForCreate(trx, tenantId, {
+    clientId: params.clientId,
+    boardId: params.boardId,
+  });
   const now = new Date().toISOString();
 
   // R6: an incident never loses its ticket. The configured priority is used when it fits the board,
@@ -88,6 +94,7 @@ export async function createHuntressTicket(
       title: params.title,
       client_id: params.clientId,
       contact_name_id: contactId,
+      contact_group_id: contactGroupId,
       status_id: defaultStatus.status_id,
       priority_id: fields.priority_id,
       board_id: params.boardId,
@@ -121,8 +128,10 @@ export async function createHuntressTicket(
       subcategory_id: fields.subcategory_id,
     },
   });
+  await recordTicketContactGroupChange(trx, tenantId, { ticketId: ticket.ticket_id, from: null, to: contactGroupId });
 
   if (params.assetId) {
+    // LEVERAGE: pattern asset-ticket-association — hand-rolled copy of shared/services/assets/assetTicketAssociation.ts (not idempotent)
     // asset_associations.created_by is NOT NULL with an FK to users, so a
     // system-created link is attributed to the tenant's earliest user.
     const auditUser = await db.table('users')

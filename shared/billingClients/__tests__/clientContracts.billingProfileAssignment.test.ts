@@ -2,6 +2,11 @@ import { describe, expect, it, vi, type Mock } from 'vitest';
 
 type PayloadMock = Mock<(payload: Record<string, unknown>) => void>;
 
+// Rebuilding the periods is covered against a real database (billingProfilesInvoiceWorkflow).
+vi.mock('../billingProfileCadenceSync', () => ({
+  withProfileCadenceSync: (_trx: unknown, _tenant: string, _clientId: string, write: () => unknown) => write(),
+}));
+
 import { createClientContractAssignment, updateClientContractAssignment } from '../clientContracts';
 
 /**
@@ -157,7 +162,11 @@ function createUpdateMockTransaction(
     return query;
   };
 
-  return ((table: string) => makeQuery(table.split(/\s+as\s+/i)[0].trim())) as any;
+  return Object.assign(
+    (table: string) => makeQuery(table.split(/\s+as\s+/i)[0].trim()),
+    // withTransaction reuses a connection that is already a transaction.
+    { commit: vi.fn(), rollback: vi.fn() },
+  ) as any;
 }
 
 describe('updateClientContractAssignment billing profile', () => {

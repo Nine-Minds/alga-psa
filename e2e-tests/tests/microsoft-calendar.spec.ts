@@ -16,7 +16,7 @@ if (process.env.E2E_EDITION !== 'enterprise') {
     await page.goto(profileURL);
     await expect(page.getByRole('tab', { name: 'Profile', exact: true })).toBeVisible();
     await expect(page.getByRole('tab', { name: 'Calendar', exact: true })).toHaveCount(0);
-    await expect(page.locator('#add-outlook-calendar-button-empty')).toHaveCount(0);
+    await expect(page.locator('#add-outlook-calendar-button')).toHaveCount(0);
   });
 } else {
   for (const fault of [
@@ -49,8 +49,8 @@ if (process.env.E2E_EDITION !== 'enterprise') {
           .where({ ...scope, consumer_type: 'calendar' }).first())?.profile_id).toBe(app.profile_id);
 
         await page.goto(profileURL);
-        await page.locator('#add-outlook-calendar-button-empty').click();
-        const providerDialog = page.getByRole('dialog', { name: 'Add Microsoft Calendar Provider', exact: true });
+        await page.locator('#add-outlook-calendar-button').click();
+        const providerDialog = page.getByRole('dialog', { name: 'Add Microsoft calendar provider', exact: true });
         await providerDialog.locator('#microsoft-provider-name-input').fill(providerName);
         const popupPromise = page.waitForEvent('popup');
         await providerDialog.locator('#microsoft-authorize-button').click();
@@ -81,7 +81,7 @@ if (process.env.E2E_EDITION !== 'enterprise') {
         // Click the measured viewport point. locator.click on the entire day
         // column scrolls that tall element again and invalidates slot coordinates.
         await page.mouse.click(slotBounds.x + slotBounds.width / 2, slotBounds.y + slotBounds.height / 2);
-        const newEntryDialog = page.getByRole('dialog', { name: 'New Entry', exact: true });
+        const newEntryDialog = page.getByRole('dialog', { name: 'New entry', exact: true });
         await newEntryDialog.locator('#title').fill(outboundTitle);
         await newEntryDialog.locator('#save-entry-btn').click();
         await expect(newEntryDialog).toBeHidden();
@@ -100,7 +100,7 @@ if (process.env.E2E_EDITION !== 'enterprise') {
         const outboundEvent = page.locator('.rbc-event').filter({ hasText: outboundTitle });
         await expect(outboundEvent).toHaveCount(1);
         await outboundEvent.getByText(outboundTitle, { exact: true }).click();
-        await page.getByRole('dialog', { name: 'Edit Entry', exact: true }).locator('#delete-entry-btn').click();
+        await page.getByRole('dialog', { name: 'Edit entry', exact: true }).locator('#delete-entry-btn').click();
         await page.locator(`#delete-entry-${outboundEntry.entry_id}-confirm`).click();
         await expect.poll(async () => (await database('schedule_entries').where({ ...scope, entry_id: outboundEntry.entry_id })).length,
           { timeout: 60000 }).toBe(0);
@@ -159,7 +159,7 @@ if (process.env.E2E_EDITION !== 'enterprise') {
           status: fault.status, body: { error: { code: fault.code, message: `Synthetic calendar ${fault.name}` } } });
         const editedTitle = `@alga Rescheduled visit ${actors.runId}`;
         await calendarEvent(title).getByText(title, { exact: true }).click();
-        const editDialog = page.getByRole('dialog', { name: 'Edit Entry', exact: true });
+        const editDialog = page.getByRole('dialog', { name: 'Edit entry', exact: true });
         if (allDay) {
           for (const field of ['scheduled_start', 'scheduled_end']) {
             const time = editDialog.locator(`#${field}`).locator('xpath=ancestor::div[contains(@class,"dtf-fields")][1]')

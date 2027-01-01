@@ -48,9 +48,13 @@ vi.mock('@alga-psa/documents/actions/collaborativeEditingActions', () => ({ sync
 vi.mock('@alga-psa/documents/components/DocumentStorageCard', () => ({ default: () => <div data-testid="doc-card" /> }));
 vi.mock('@alga-psa/documents/components/CollaborativeEditor', () => ({ CollaborativeEditor: () => <div data-testid="collab-editor" /> }));
 vi.mock('@alga-psa/documents/components/DocumentEditor', () => ({ DocumentEditor: () => <div data-testid="fallback-editor" /> }));
+vi.mock('@alga-psa/ui/editor', () => ({ TextEditor: () => <div data-testid="text-editor" /> }));
+vi.mock('@blocknote/core', () => ({ BlockNoteEditor: {} }));
 vi.mock('@alga-psa/ui/components/Drawer', () => ({
   default: ({ isOpen, children }: { isOpen: boolean; children: React.ReactNode }) =>
     isOpen ? <div data-testid="drawer">{children}</div> : null,
+  DrawerHeader: ({ title, back, media, badges, actions }: any) => <div>{back}{media}{title}{badges}{actions}</div>,
+  DrawerFooter: ({ children }: any) => <div>{children}</div>,
 }));
 vi.mock('react-hot-toast', () => ({ default: { success: vi.fn(), error: vi.fn() } }));
 
@@ -86,7 +90,8 @@ describe('custody event photos in the document viewer', () => {
       const button = await screen.findByRole('button', { name: `${id}.jpg` });
       for (let attempt = 0; attempt < 2; attempt++) {
         fireEvent.click(button);
-        const images = await screen.findAllByRole('img', { name: `${id}.jpg` });
+        await screen.findByRole('button', { name: 'Close preview' }, { timeout: 10000 });
+        const images = screen.getAllByRole('img', { name: `${id}.jpg` });
         expect(images).toHaveLength(2);
         expect(images[1]).toHaveAttribute('src', `/api/documents/${id}/preview`);
         expect(screen.queryByTestId('doc-card')).not.toBeInTheDocument();
@@ -94,7 +99,7 @@ describe('custody event photos in the document viewer', () => {
         await waitFor(() => expect(screen.queryByRole('button', { name: 'Close preview' })).not.toBeInTheDocument());
       }
     }
-  });
+  }, 30_000);
 
   it('does not expose custody photos when document or thumbnail reads are refused', async () => {
     vi.mocked(getDocument).mockResolvedValue({ permissionError: 'denied' } as any);

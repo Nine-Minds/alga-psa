@@ -4,9 +4,12 @@ import type { AmpDiagnostic } from '@alga-psa/migration-sdk';
 export class AmpConnectorValidationError extends Error {
   readonly diagnostics: AmpDiagnostic[];
 
-  constructor(message: string, diagnostics: AmpDiagnostic[]) {
+  readonly diagnosticCount: number;
+
+  constructor(message: string, diagnostics: AmpDiagnostic[], diagnosticCount = diagnostics.length) {
     super(message);
     this.diagnostics = diagnostics;
+    this.diagnosticCount = diagnosticCount;
     this.name = 'AmpConnectorValidationError';
   }
 }

@@ -1,8 +1,8 @@
 'use client';
 
 import { useState } from 'react';
-import { Dialog } from '@alga-psa/ui/components/Dialog';
-import { Button } from '@alga-psa/ui/components/Button';
+import { Dialog, DialogFooter } from '@alga-psa/ui/components/Dialog';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
   OpportunityValueFields,
@@ -48,7 +48,7 @@ export function EditValuesDialog({
       onClose={onClose}
       title={t('opportunities.valuesDialog.title', 'Estimated value')}
     >
-      <div className="space-y-4 pt-1">
+      <div className="space-y-field">
         <p className="text-[13px] text-[rgb(var(--color-text-500))]">
           {t(
             'opportunities.valuesDialog.note',
@@ -62,14 +62,16 @@ export function EditValuesDialog({
           amounts={amounts}
           onAmountsChange={setAmounts}
         />
-        <div className="flex justify-end gap-2 pt-1">
-          <Button id="opportunity-values-cancel" variant="ghost" size="sm" onClick={onClose} disabled={saving}>
-            {t('common.cancel', 'Cancel')}
-          </Button>
-          <Button id="opportunity-values-save" size="sm" onClick={submit} disabled={saving}>
-            {t('common.saveChanges', 'Save changes')}
-          </Button>
-        </div>
+        <DialogFooter>
+          <FormActions
+            id="opportunity-values"
+            mode="edit"
+            isSaving={saving}
+            onCancel={onClose}
+            onSave={submit}
+            size="sm"
+          />
+        </DialogFooter>
       </div>
     </Dialog>
   );

@@ -288,6 +288,17 @@ describe('conditionFieldRootsForEntities', () => {
     expect(both.has('ticket_number')).toBe(true);
   });
 
+  it('accepts the fields of the ticket transition events', () => {
+    const roots = conditionFieldRootsForEntities(['ticket']);
+    for (const field of [
+      'previous_priority_id', 'previous_priority_name', 'new_priority_id', 'new_priority_name',
+      'previous_assigned_to', 'previous_assigned_to_name',
+      'sla_policy_id', 'sla_policy_name', 'sla_stage', 'sla_target_at', 'sla_breached_at', 'sla_overdue_seconds',
+    ]) {
+      expect(roots.has(field), field).toBe(true);
+    }
+  });
+
   it('excludes payload sections hydrated after the filter runs', () => {
     const roots = conditionFieldRootsForEntities(['ticket', 'project']);
     for (const field of ['comments', 'phases', 'task_counts']) {

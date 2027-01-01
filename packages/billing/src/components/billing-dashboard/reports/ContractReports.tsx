@@ -1,8 +1,10 @@
 'use client';
 
+import { buildContractReportsCsv } from '../../../lib/ContractReportsCsv';
+export { buildContractReportsCsv } from '../../../lib/ContractReportsCsv';
+
 import React, { useState, useEffect, useMemo } from 'react';
 import { useCurrencyFormat } from '@alga-psa/ui/lib';
-import { csvFilename, type CsvDocument } from '@alga-psa/ui/lib/csv';
 import { useRegisterReportCsv } from '@alga-psa/ui/lib/reportCsv';
 import { Card } from '@alga-psa/ui/components/Card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@alga-psa/ui/components/Tabs';
@@ -221,16 +223,21 @@ const ContractReports: React.FC<HostedReportProps> = ({ hostedRange }) => {
     {
       title: t('contractReports.table.contract', { defaultValue: 'Contract' }),
       dataIndex: 'contract_name',
+      kind: 'name',
       render: (value: string) => <span className="font-medium">{value}</span>
     },
     {
       title: t('contractReports.table.client', { defaultValue: 'Client' }),
       dataIndex: 'client_name',
+      kind: 'person',
+      keep: 1,
       render: (value, record) => <ClientNameCell clientName={value as string | null | undefined} clientId={record.client_id} logoUrl={record.logoUrl ?? null} />
     },
     {
-      title: t('contractReports.table.monthlyRecurring', { defaultValue: 'Monthly Recurring' }),
+      title: t('contractReports.table.monthlyRecurring', { defaultValue: 'Monthly recurring' }),
       dataIndex: 'monthly_recurring',
+      kind: 'status',
+      keep: 2,
       // Usage revenue is variable (billed from recorded usage), so it is
       // labeled instead of misstated as part of a fixed recurring amount. A
       // pure-usage contract shows "Variable usage", never a fixed zero.
@@ -250,13 +257,17 @@ const ContractReports: React.FC<HostedReportProps> = ({ hostedRange }) => {
       )
     },
     {
-      title: t('contractReports.table.totalBilledYtd', { defaultValue: 'Total Billed (YTD)' }),
+      title: t('contractReports.table.totalBilledYtd', { defaultValue: 'Total billed (YTD)' }),
       dataIndex: 'total_billed_ytd',
+      kind: 'number',
+      keep: 3,
       render: (value: number, record) => formatCents(value, record.currency_code)
     },
     {
       title: t('contractReports.table.status', { defaultValue: 'Status' }),
       dataIndex: 'status',
+      kind: 'status',
+      keep: 4,
       render: (value: string) => (
         <Badge
           variant={
@@ -276,21 +287,28 @@ const ContractReports: React.FC<HostedReportProps> = ({ hostedRange }) => {
     {
       title: t('contractReports.table.contract', { defaultValue: 'Contract' }),
       dataIndex: 'contract_name',
+      kind: 'name',
       render: (value: string) => <span className="font-medium">{value}</span>
     },
     {
       title: t('contractReports.table.client', { defaultValue: 'Client' }),
       dataIndex: 'client_name',
+      kind: 'person',
+      keep: 1,
       render: (value, record) => <ClientNameCell clientName={value as string | null | undefined} clientId={record.client_id} logoUrl={record.logoUrl ?? null} />
     },
     {
-      title: t('contractReports.table.endDate', { defaultValue: 'End Date' }),
+      title: t('contractReports.table.endDate', { defaultValue: 'End date' }),
       dataIndex: 'end_date',
+      kind: 'date',
+      keep: 2,
       render: (value: string) => formatDate(value)
     },
     {
-      title: t('contractReports.table.daysUntilExpiration', { defaultValue: 'Days Until Expiration' }),
+      title: t('contractReports.table.daysUntilExpiration', { defaultValue: 'Days until expiration' }),
       dataIndex: 'days_until_expiration',
+      kind: 'number',
+      keep: 3,
       render: (value: number) => (
         <span className={value <= 30 ? 'text-red-600 font-semibold' : value <= 60 ? 'text-amber-600' : ''}>
           {value} {t('units.days', { defaultValue: 'days' })}
@@ -298,8 +316,10 @@ const ContractReports: React.FC<HostedReportProps> = ({ hostedRange }) => {
       )
     },
     {
-      title: t('contractReports.table.monthlyValue', { defaultValue: 'Monthly Value' }),
+      title: t('contractReports.table.monthlyValue', { defaultValue: 'Monthly value' }),
       dataIndex: 'monthly_value',
+      kind: 'status',
+      keep: 4,
       render: (value: number, record) => (
         record.has_variable_usage && value === 0 ? (
           <span className="text-muted-foreground">{variableUsageOnlyLabel}</span>
@@ -316,8 +336,10 @@ const ContractReports: React.FC<HostedReportProps> = ({ hostedRange }) => {
       )
     },
     {
-      title: t('contractReports.table.autoRenew', { defaultValue: 'Auto-Renew' }),
+      title: t('contractReports.table.autoRenew', { defaultValue: 'Auto-renew' }),
       dataIndex: 'auto_renew',
+      kind: 'status',
+      keep: 5,
       render: (value: boolean) => (
         <Badge variant="secondary" className={value ? 'border-green-300 text-green-800' : 'border-[rgb(var(--color-border-300))] text-muted-foreground'}>
           {yesNoLabel(value, t)}
@@ -388,8 +410,8 @@ const ContractReports: React.FC<HostedReportProps> = ({ hostedRange }) => {
   // when it holds prepaid blocks.
   const bucketUsageColumnOptions = useMemo(() => [
     { id: 'service_name', titleKey: 'contractReports.table.service', fallback: 'Service', defaultVisible: hasBlockRows },
-    { id: 'total_hours', titleKey: 'contractReports.table.totalHours', fallback: 'Total Hours', defaultVisible: true },
-    { id: 'used_hours', titleKey: 'contractReports.table.usedHours', fallback: 'Used Hours', defaultVisible: true },
+    { id: 'total_hours', titleKey: 'contractReports.table.totalHours', fallback: 'Total hours', defaultVisible: true },
+    { id: 'used_hours', titleKey: 'contractReports.table.usedHours', fallback: 'Used hours', defaultVisible: true },
     { id: 'remaining_hours', titleKey: 'contractReports.table.remaining', fallback: 'Remaining', defaultVisible: true },
     { id: 'utilization_percentage', titleKey: 'contractReports.table.utilization', fallback: 'Utilization', defaultVisible: true },
     { id: 'overage_hours', titleKey: 'contractReports.table.overage', fallback: 'Overage', defaultVisible: hasPoolRows },
@@ -437,11 +459,14 @@ const ContractReports: React.FC<HostedReportProps> = ({ hostedRange }) => {
     {
       title: t('contractReports.table.client', { defaultValue: 'Client' }),
       dataIndex: 'client_name',
+      kind: 'name',
       render: (value, record) => <ClientNameCell clientName={value as string | null | undefined} clientId={record.client_id} logoUrl={record.logoUrl ?? null} />
     },
     {
       title: t('contractReports.table.contract', { defaultValue: 'Contract' }),
       dataIndex: 'contract_name',
+      kind: 'text',
+      keep: 2,
       render: (value: string | null, record) => record.row_kind === 'block' && !value
         ? <span className="text-muted-foreground">{t('contractReports.table.adhocBlock', { defaultValue: 'Ad-hoc' })}</span>
         : value
@@ -451,23 +476,31 @@ const ContractReports: React.FC<HostedReportProps> = ({ hostedRange }) => {
     {
       title: t('contractReports.table.service', { defaultValue: 'Service' }),
       dataIndex: 'service_name',
+      kind: 'text',
+      keep: 1,
       render: (value: string | undefined, record) => record.row_kind === 'block' && value
         ? <span className="font-medium">{value}</span>
         : dash
     },
     {
-      title: t('contractReports.table.totalHours', { defaultValue: 'Total Hours' }),
+      title: t('contractReports.table.totalHours', { defaultValue: 'Total hours' }),
       dataIndex: 'total_hours',
+      kind: 'number',
+      keep: 5,
       render: (value: number) => `${value} ${t('units.hoursShort', { defaultValue: 'hrs' })}`
     },
     {
-      title: t('contractReports.table.usedHours', { defaultValue: 'Used Hours' }),
+      title: t('contractReports.table.usedHours', { defaultValue: 'Used hours' }),
       dataIndex: 'used_hours',
+      kind: 'number',
+      keep: 4,
       render: (value: number) => `${value} ${t('units.hoursShort', { defaultValue: 'hrs' })}`
     },
     {
       title: t('contractReports.table.remaining', { defaultValue: 'Remaining' }),
       dataIndex: 'remaining_hours',
+      kind: 'number',
+      keep: 3,
       render: (value: number) => (
         <span className={value === 0 ? 'text-red-600 font-semibold' : ''}>
           {value} {t('units.hoursShort', { defaultValue: 'hrs' })}
@@ -477,9 +510,11 @@ const ContractReports: React.FC<HostedReportProps> = ({ hostedRange }) => {
     {
       title: t('contractReports.table.utilization', { defaultValue: 'Utilization' }),
       dataIndex: 'utilization_percentage',
+      kind: 'status',
+      keep: 6,
       render: (value: number) => (
-        <div className="flex items-center gap-2">
-          <div className="flex-1 bg-[rgb(var(--color-border-200))] rounded-full h-2 max-w-[100px]">
+        <div className="flex items-center gap-toolbar">
+          <div className="flex-1 bg-[rgb(var(--color-border-200))] rounded-full h-2 min-w-12">
             <div
               className={`h-2 rounded-full ${value > 100 ? 'bg-destructive' : value > 80 ? 'bg-warning' : 'bg-success'}`}
               style={{ width: `${Math.min(value, 100)}%` }}
@@ -494,6 +529,8 @@ const ContractReports: React.FC<HostedReportProps> = ({ hostedRange }) => {
     {
       title: t('contractReports.table.overage', { defaultValue: 'Overage' }),
       dataIndex: 'overage_hours',
+      kind: 'number',
+      keep: 7,
       render: (value: number | undefined) => value == null ? dash : (
         <span className={value > 0 ? 'text-red-600 font-semibold' : 'text-muted-foreground'}>
           {value > 0
@@ -505,6 +542,8 @@ const ContractReports: React.FC<HostedReportProps> = ({ hostedRange }) => {
     {
       title: t('contractReports.table.hourlyRate', { defaultValue: 'Rate / hr' }),
       dataIndex: 'hourly_rate',
+      kind: 'number',
+      keep: 10,
       render: (value: number | undefined, record) => record.row_kind === 'block' && value != null
         ? formatBlockMinor(value, record.currency_code)
         : dash
@@ -512,6 +551,8 @@ const ContractReports: React.FC<HostedReportProps> = ({ hostedRange }) => {
     {
       title: t('contractReports.table.remainingValue', { defaultValue: 'Remaining value' }),
       dataIndex: 'remaining_value',
+      kind: 'number',
+      keep: 9,
       render: (value: number | undefined, record) => record.row_kind === 'block' && value != null
         ? formatBlockMinor(value, record.currency_code)
         : dash
@@ -519,11 +560,15 @@ const ContractReports: React.FC<HostedReportProps> = ({ hostedRange }) => {
     {
       title: t('contractReports.table.validFrom', { defaultValue: 'Valid from' }),
       dataIndex: 'valid_from',
+      kind: 'date',
+      keep: 12,
       render: (value: string | null | undefined, record) => record.row_kind !== 'block' || !value ? dash : formatDate(value)
     },
     {
       title: t('contractReports.table.expirationDate', { defaultValue: 'Expires' }),
       dataIndex: 'expiration_date',
+      kind: 'date',
+      keep: 8,
       render: (value: string | null | undefined, record) => record.row_kind !== 'block'
         ? dash
         : value
@@ -533,6 +578,8 @@ const ContractReports: React.FC<HostedReportProps> = ({ hostedRange }) => {
     {
       title: t('contractReports.table.status', { defaultValue: 'Status' }),
       dataIndex: 'status',
+      kind: 'status',
+      keep: 11,
       render: (value: string | undefined, record) => record.row_kind === 'block' && value ? blockStatusBadge(value) : dash
     }
   ];
@@ -544,36 +591,36 @@ const ContractReports: React.FC<HostedReportProps> = ({ hostedRange }) => {
     { key: 'client', header: t('contractReports.table.client', { defaultValue: 'Client' }), render: (row) => row.client_name },
     {
       key: 'mrr',
-      header: t('contractReports.table.monthlyRecurring', { defaultValue: 'Monthly Recurring' }),
+      header: t('contractReports.table.monthlyRecurring', { defaultValue: 'Monthly recurring' }),
       render: (row) => (row.has_variable_usage
         ? (row.monthly_recurring === 0
           ? variableUsageOnlyLabel
           : `${formatCents(row.monthly_recurring, row.currency_code)} ${t('contractReports.table.plusVariableUsage', { defaultValue: '+ variable usage' })}`)
         : formatCents(row.monthly_recurring, row.currency_code)),
     },
-    { key: 'ytd', header: t('contractReports.table.totalBilledYtd', { defaultValue: 'Total Billed (YTD)' }), render: (row) => formatCents(row.total_billed_ytd, row.currency_code) },
+    { key: 'ytd', header: t('contractReports.table.totalBilledYtd', { defaultValue: 'Total billed (YTD)' }), render: (row) => formatCents(row.total_billed_ytd, row.currency_code) },
     { key: 'status', header: t('contractReports.table.status', { defaultValue: 'Status' }), render: (row) => statusLabel(row.status, t) },
   ];
 
   const expirationPrintColumns: PrintableTableColumn<ContractExpiration>[] = [
     { key: 'contract', header: t('contractReports.table.contract', { defaultValue: 'Contract' }), render: (row) => row.contract_name },
     { key: 'client', header: t('contractReports.table.client', { defaultValue: 'Client' }), render: (row) => row.client_name },
-    { key: 'endDate', header: t('contractReports.table.endDate', { defaultValue: 'End Date' }), render: (row) => formatDate(row.end_date) },
+    { key: 'endDate', header: t('contractReports.table.endDate', { defaultValue: 'End date' }), render: (row) => formatDate(row.end_date) },
     {
       key: 'daysUntil',
-      header: t('contractReports.table.daysUntilExpiration', { defaultValue: 'Days Until Expiration' }),
+      header: t('contractReports.table.daysUntilExpiration', { defaultValue: 'Days until expiration' }),
       render: (row) => `${row.days_until_expiration} ${t('units.days', { defaultValue: 'days' })}`,
     },
     {
       key: 'monthlyValue',
-      header: t('contractReports.table.monthlyValue', { defaultValue: 'Monthly Value' }),
+      header: t('contractReports.table.monthlyValue', { defaultValue: 'Monthly value' }),
       render: (row) => (row.has_variable_usage
         ? (row.monthly_value === 0
           ? variableUsageOnlyLabel
           : `${formatCents(row.monthly_value, row.currency_code)} ${t('contractReports.table.plusVariableUsage', { defaultValue: '+ variable usage' })}`)
         : formatCents(row.monthly_value, row.currency_code)),
     },
-    { key: 'autoRenew', header: t('contractReports.table.autoRenew', { defaultValue: 'Auto-Renew' }), render: (row) => yesNoLabel(row.auto_renew, t) },
+    { key: 'autoRenew', header: t('contractReports.table.autoRenew', { defaultValue: 'Auto-renew' }), render: (row) => yesNoLabel(row.auto_renew, t) },
   ];
 
   // Keys match the screen table's column ids so one visibility map drives both.
@@ -581,8 +628,8 @@ const ContractReports: React.FC<HostedReportProps> = ({ hostedRange }) => {
     { key: 'client_name', header: t('contractReports.table.client', { defaultValue: 'Client' }), render: (row) => row.client_name },
     { key: 'contract_name', header: t('contractReports.table.contract', { defaultValue: 'Contract' }), render: (row) => row.contract_name ?? (row.row_kind === 'block' ? t('contractReports.table.adhocBlock', { defaultValue: 'Ad-hoc' }) : t('units.dash', { defaultValue: '—' })) },
     { key: 'service_name', header: t('contractReports.table.service', { defaultValue: 'Service' }), render: (row) => row.row_kind === 'block' ? (row.service_name ?? t('units.dash', { defaultValue: '—' })) : t('units.dash', { defaultValue: '—' }) },
-    { key: 'total_hours', header: t('contractReports.table.totalHours', { defaultValue: 'Total Hours' }), render: (row) => `${row.total_hours} ${t('units.hoursShort', { defaultValue: 'hrs' })}` },
-    { key: 'used_hours', header: t('contractReports.table.usedHours', { defaultValue: 'Used Hours' }), render: (row) => `${row.used_hours} ${t('units.hoursShort', { defaultValue: 'hrs' })}` },
+    { key: 'total_hours', header: t('contractReports.table.totalHours', { defaultValue: 'Total hours' }), render: (row) => `${row.total_hours} ${t('units.hoursShort', { defaultValue: 'hrs' })}` },
+    { key: 'used_hours', header: t('contractReports.table.usedHours', { defaultValue: 'Used hours' }), render: (row) => `${row.used_hours} ${t('units.hoursShort', { defaultValue: 'hrs' })}` },
     { key: 'remaining_hours', header: t('contractReports.table.remaining', { defaultValue: 'Remaining' }), render: (row) => `${row.remaining_hours} ${t('units.hoursShort', { defaultValue: 'hrs' })}` },
     { key: 'utilization_percentage', header: t('contractReports.table.utilization', { defaultValue: 'Utilization' }), render: (row) => `${row.utilization_percentage}${t('units.percent', { defaultValue: '%' })}` },
     {
@@ -605,9 +652,9 @@ const ContractReports: React.FC<HostedReportProps> = ({ hostedRange }) => {
 
   const printSummaryMetrics = [
     { label: t('contractReports.summary.totalMRR.title', { defaultValue: 'Fixed MRR' }), value: currencyAmountsLabel(summary?.fixedMrrByCurrency) },
-    { label: t('contractReports.summary.ytdRevenue.title', { defaultValue: 'YTD Revenue' }), value: currencyAmountsLabel(summary?.ytdRevenueByCurrency) },
-    { label: t('contractReports.summary.activeContracts.title', { defaultValue: 'Active Contracts' }), value: summary?.activeContractCount ?? 0 },
-    { label: t('contractReports.summary.renewalDecisions.title', { defaultValue: 'Renewal Decisions Due' }), value: summary?.atRiskDecisionCount ?? 0 },
+    { label: t('contractReports.summary.ytdRevenue.title', { defaultValue: 'YTD revenue' }), value: currencyAmountsLabel(summary?.ytdRevenueByCurrency) },
+    { label: t('contractReports.summary.activeContracts.title', { defaultValue: 'Active contracts' }), value: summary?.activeContractCount ?? 0 },
+    { label: t('contractReports.summary.renewalDecisions.title', { defaultValue: 'Renewal decisions due' }), value: summary?.atRiskDecisionCount ?? 0 },
   ];
 
   // Plain function, not a component: keeps the print markup out of the render tree's identity.
@@ -622,15 +669,15 @@ const ContractReports: React.FC<HostedReportProps> = ({ hostedRange }) => {
   // Show loading state
   if (isLoading) {
     return (
-      <div className="space-y-6">
+      <div className="space-y-block">
         <div className="space-y-2">
           <Skeleton className="h-7 w-56" />
           <Skeleton className="h-4 w-72" />
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-block">
           {Array.from({ length: 4 }).map((_, index) => (
-            <Card key={`summary-skeleton-${index}`} className="p-4">
+            <Card key={`summary-skeleton-${index}`} className="p-card">
               <div className="space-y-2">
                 <Skeleton className="h-4 w-32" />
                 <Skeleton className="h-6 w-24" />
@@ -640,23 +687,23 @@ const ContractReports: React.FC<HostedReportProps> = ({ hostedRange }) => {
           ))}
         </div>
 
-        <Card className="p-6">
-          <div className="flex items-center gap-2 mb-4">
+        <Card className="p-card">
+          <div className="flex items-center gap-toolbar mb-head">
             <Skeleton className="h-5 w-5 rounded-full" />
             <Skeleton className="h-5 w-48" />
           </div>
 
-          <div className="mb-4">
+          <div className="mb-block">
             <Skeleton className="h-4 w-64" />
           </div>
 
-          <div className="flex gap-2 mb-4">
+          <div className="flex gap-toolbar mb-head">
             {Array.from({ length: 4 }).map((_, index) => (
               <Skeleton key={`tab-pill-${index}`} className="h-8 w-28 rounded-full" />
             ))}
           </div>
 
-          <div className="space-y-3">
+          <div className="space-y-block">
             {Array.from({ length: 6 }).map((_, index) => (
               <Skeleton key={`table-row-${index}`} className="h-4 w-full rounded" />
             ))}
@@ -671,11 +718,11 @@ const ContractReports: React.FC<HostedReportProps> = ({ hostedRange }) => {
   // cases where only it is refused.
   if (noAccess) {
     return (
-      <div className="space-y-6">
+      <div className="space-y-block">
         {hosted ? null : (
         <div>
-          <h2 className="text-2xl font-bold mb-2">
-            {t('contractReports.title', { defaultValue: 'Contract Reports' })}
+          <h2 className="text-2xl font-bold mb-title">
+            {t('contractReports.title', { defaultValue: 'Contract reports' })}
           </h2>
           <p className="text-muted-foreground text-sm">
             {t('contractReports.description', {
@@ -695,11 +742,11 @@ const ContractReports: React.FC<HostedReportProps> = ({ hostedRange }) => {
   // Show error state
   if (error) {
     return (
-      <div className="space-y-6">
+      <div className="space-y-block">
         {hosted ? null : (
         <div>
-          <h2 className="text-2xl font-bold mb-2">
-            {t('contractReports.title', { defaultValue: 'Contract Reports' })}
+          <h2 className="text-2xl font-bold mb-title">
+            {t('contractReports.title', { defaultValue: 'Contract reports' })}
           </h2>
           <p className="text-muted-foreground text-sm">
             {t('contractReports.description', {
@@ -711,8 +758,8 @@ const ContractReports: React.FC<HostedReportProps> = ({ hostedRange }) => {
 
         <Alert variant="destructive">
           <AlertDescription>
-            <p className="font-semibold mb-1">
-              {t('contractReports.errors.loadingTitle', { defaultValue: 'Error Loading Reports' })}
+            <p className="font-semibold mb-title">
+              {t('contractReports.errors.loadingTitle', { defaultValue: 'Error loading reports' })}
             </p>
             <p>{error}</p>
           </AlertDescription>
@@ -722,12 +769,12 @@ const ContractReports: React.FC<HostedReportProps> = ({ hostedRange }) => {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-block">
       {hosted ? null : (
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+      <div className="flex flex-col gap-toolbar sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <h2 className="text-2xl font-bold mb-2">
-            {t('contractReports.title', { defaultValue: 'Contract Reports' })}
+          <h2 className="text-2xl font-bold mb-title">
+            {t('contractReports.title', { defaultValue: 'Contract reports' })}
           </h2>
           <p className="text-muted-foreground text-sm">
             {t('contractReports.description', {
@@ -743,9 +790,9 @@ const ContractReports: React.FC<HostedReportProps> = ({ hostedRange }) => {
       )}
 
       {/* Summary Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
-        <Card className="p-4">
-          <div className="flex items-center gap-2 mb-2">
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-block">
+        <Card className="p-card">
+          <div className="flex items-center gap-toolbar mb-head">
             <Coins className="h-5 w-5 text-green-600" />
             <h3 className="font-semibold">
               {t('contractReports.summary.totalMRR.title', { defaultValue: 'Fixed MRR' })}
@@ -764,11 +811,11 @@ const ContractReports: React.FC<HostedReportProps> = ({ hostedRange }) => {
               {currencyAmountsLabel(summary?.fixedMrrByCurrency)}
             </p>
           )}
-          <p className="text-xs text-muted-foreground mt-1">
-            {t('contractReports.summary.totalMRR.subtitle', { defaultValue: 'Fixed Monthly Recurring Revenue of active contracts' })}
+          <p className="text-xs text-muted-foreground mt-title">
+            {t('contractReports.summary.totalMRR.subtitle', { defaultValue: 'Fixed monthly recurring revenue of active contracts' })}
           </p>
           {(summary?.variableUsageContractCount ?? 0) > 0 && (
-            <p className="text-xs text-muted-foreground mt-1" data-testid="mrr-variable-usage-note">
+            <p className="text-xs text-muted-foreground mt-fact" data-testid="mrr-variable-usage-note">
               {t('contractReports.summary.totalMRR.variableUsageNote', {
                 count: summary?.variableUsageContractCount ?? 0,
                 defaultValue: '{{count}} active contracts also bill variable usage (not included)',
@@ -777,11 +824,11 @@ const ContractReports: React.FC<HostedReportProps> = ({ hostedRange }) => {
           )}
         </Card>
 
-        <Card className="p-4">
-          <div className="flex items-center gap-2 mb-2">
+        <Card className="p-card">
+          <div className="flex items-center gap-toolbar mb-head">
             <TrendingUp className="h-5 w-5 text-blue-600" />
             <h3 className="font-semibold">
-              {t('contractReports.summary.ytdRevenue.title', { defaultValue: 'YTD Revenue' })}
+              {t('contractReports.summary.ytdRevenue.title', { defaultValue: 'YTD revenue' })}
             </h3>
           </div>
           {(summary?.ytdRevenueByCurrency?.length ?? 0) > 1 ? (
@@ -797,33 +844,33 @@ const ContractReports: React.FC<HostedReportProps> = ({ hostedRange }) => {
               {currencyAmountsLabel(summary?.ytdRevenueByCurrency)}
             </p>
           )}
-          <p className="text-xs text-muted-foreground mt-1">
-            {t('contractReports.summary.ytdRevenue.subtitle', { defaultValue: 'Year to Date by billed service period' })}
+          <p className="text-xs text-muted-foreground mt-title">
+            {t('contractReports.summary.ytdRevenue.subtitle', { defaultValue: 'Year to date by billed service period' })}
           </p>
         </Card>
 
-        <Card className="p-4">
-          <div className="flex items-center gap-2 mb-2">
+        <Card className="p-card">
+          <div className="flex items-center gap-toolbar mb-head">
             <Building2 className="h-5 w-5 text-purple-600" />
             <h3 className="font-semibold">
-              {t('contractReports.summary.activeContracts.title', { defaultValue: 'Active Contracts' })}
+              {t('contractReports.summary.activeContracts.title', { defaultValue: 'Active contracts' })}
             </h3>
           </div>
           <p className="text-2xl font-bold text-purple-600">{summary?.activeContractCount ?? 0}</p>
-          <p className="text-xs text-muted-foreground mt-1">
+          <p className="text-xs text-muted-foreground mt-title">
             {t('contractReports.summary.activeContracts.subtitle', { defaultValue: 'Active assignments' })}
           </p>
         </Card>
 
-        <Card className="p-4">
-          <div className="flex items-center gap-2 mb-2">
+        <Card className="p-card">
+          <div className="flex items-center gap-toolbar mb-head">
             <AlertCircle className="h-5 w-5 text-amber-600" />
             <h3 className="font-semibold">
-              {t('contractReports.summary.renewalDecisions.title', { defaultValue: 'Renewal Decisions Due' })}
+              {t('contractReports.summary.renewalDecisions.title', { defaultValue: 'Renewal decisions due' })}
             </h3>
           </div>
           <p className="text-2xl font-bold text-amber-600">{summary?.atRiskDecisionCount ?? 0}</p>
-          <p className="text-xs text-muted-foreground mt-1">
+          <p className="text-xs text-muted-foreground mt-title">
             {t('contractReports.summary.renewalDecisions.subtitle', { defaultValue: 'Decision due dates in the next 90 days' })}
           </p>
         </Card>
@@ -832,27 +879,27 @@ const ContractReports: React.FC<HostedReportProps> = ({ hostedRange }) => {
       {/* Report Tabs */}
       <Tabs value={activeReport} onValueChange={setActiveReport}>
         <TabsList>
-          <TabsTrigger value="revenue">{t('contractReports.tabs.revenue', { defaultValue: 'Contract Revenue' })}</TabsTrigger>
+          <TabsTrigger value="revenue">{t('contractReports.tabs.revenue', { defaultValue: 'Contract revenue' })}</TabsTrigger>
           <TabsTrigger value="expiration">{t('contractReports.tabs.expiration', { defaultValue: 'Expiration' })}</TabsTrigger>
-          <TabsTrigger value="bucket-usage">{t('contractReports.tabs.bucketUsage', { defaultValue: 'Bucket Hours' })}</TabsTrigger>
+          <TabsTrigger value="bucket-usage">{t('contractReports.tabs.bucketUsage', { defaultValue: 'Bucket hours' })}</TabsTrigger>
           <TabsTrigger value="profitability">{t('contractReports.tabs.profitability', { defaultValue: 'Profitability' })}</TabsTrigger>
         </TabsList>
 
-        <TabsContent value="revenue" className="mt-4">
-          <Card className="p-6">
-            <div className="flex items-center gap-2 mb-4">
+        <TabsContent value="revenue" className="mt-block">
+          <Card className="p-card">
+            <div className="flex items-center gap-toolbar mb-head">
               <Coins className="h-5 w-5 text-green-600" />
               <h3 className="text-lg font-semibold">
-                {t('contractReports.sections.revenue.title', { defaultValue: 'Contract Revenue Report' })}
+                {t('contractReports.sections.revenue.title', { defaultValue: 'Contract revenue report' })}
               </h3>
             </div>
-            <p className="text-sm text-muted-foreground mb-4">
+            <p className="text-sm text-muted-foreground mb-block">
               {t('contractReports.sections.revenue.description', {
                 defaultValue: 'Overview of monthly recurring revenue and year-to-date billed service periods by contract.',
               })}
             </p>
             {revenueData.length === 0 ? (
-              <p className="text-sm text-muted-foreground py-8 text-center">
+              <p className="text-sm text-muted-foreground py-empty text-center">
                 {t('contractReports.sections.revenue.empty', { defaultValue: 'No contract revenue data available' })}
               </p>
             ) : (
@@ -870,7 +917,7 @@ const ContractReports: React.FC<HostedReportProps> = ({ hostedRange }) => {
           </Card>
           {printRoot(
             'contract-revenue-print',
-            t('contractReports.sections.revenue.title', { defaultValue: 'Contract Revenue Report' }),
+            t('contractReports.sections.revenue.title', { defaultValue: 'Contract revenue report' }),
             t('contractReports.sections.revenue.description', {
               defaultValue: 'Overview of monthly recurring revenue and year-to-date billed service periods by contract.',
             }),
@@ -883,23 +930,23 @@ const ContractReports: React.FC<HostedReportProps> = ({ hostedRange }) => {
           )}
         </TabsContent>
 
-        <TabsContent value="expiration" className="mt-4">
-          <Card className="p-6">
-            <div className="flex items-center gap-2 mb-4">
+        <TabsContent value="expiration" className="mt-block">
+          <Card className="p-card">
+            <div className="flex items-center gap-toolbar mb-head">
               <Calendar className="h-5 w-5 text-amber-600" />
               <h3 className="text-lg font-semibold">
                 {t('contractReports.sections.expiration.title', {
-                  defaultValue: 'Contract Expiration and Renewal Decisions',
+                  defaultValue: 'Contract expiration and renewal decisions',
                 })}
               </h3>
             </div>
-            <p className="text-sm text-muted-foreground mb-4">
+            <p className="text-sm text-muted-foreground mb-block">
               {t('contractReports.sections.expiration.description', {
                 defaultValue: 'Track upcoming contract expirations and renewal decision due dates.',
               })}
             </p>
             {expirationData.length === 0 ? (
-              <p className="text-sm text-muted-foreground py-8 text-center">
+              <p className="text-sm text-muted-foreground py-empty text-center">
                 {t('contractReports.sections.expiration.empty', {
                   defaultValue: 'No upcoming contract expirations or renewal decisions in the near term',
                 })}
@@ -919,7 +966,7 @@ const ContractReports: React.FC<HostedReportProps> = ({ hostedRange }) => {
           </Card>
           {printRoot(
             'contract-expiration-print',
-            t('contractReports.sections.expiration.title', { defaultValue: 'Contract Expiration and Renewal Decisions' }),
+            t('contractReports.sections.expiration.title', { defaultValue: 'Contract expiration and renewal decisions' }),
             t('contractReports.sections.expiration.description', {
               defaultValue: 'Track upcoming contract expirations and renewal decision due dates.',
             }),
@@ -934,14 +981,14 @@ const ContractReports: React.FC<HostedReportProps> = ({ hostedRange }) => {
           )}
         </TabsContent>
 
-        <TabsContent value="bucket-usage" className="mt-4">
-          <Card className="p-6">
-            <div className="flex items-center gap-2 mb-4">
+        <TabsContent value="bucket-usage" className="mt-block">
+          <Card className="p-card">
+            <div className="flex items-center gap-toolbar mb-head" data-action-row>
               <Clock className="h-5 w-5 text-blue-600" />
               <h3 className="text-lg font-semibold">
-                {t('contractReports.sections.bucketUsage.title', { defaultValue: 'Bucket Hours Utilization' })}
+                {t('contractReports.sections.bucketUsage.title', { defaultValue: 'Bucket hours utilization' })}
               </h3>
-              <div className="ml-auto flex items-center gap-2">
+              <div className="ml-auto flex items-center gap-toolbar">
                 <CustomSelect
                   id="bucket-usage-status-filter"
                   value={bucketUsageStatusFilter}
@@ -958,7 +1005,7 @@ const ContractReports: React.FC<HostedReportProps> = ({ hostedRange }) => {
                     <Button
                       id="bucket-usage-columns-trigger"
                       variant="outline"
-                      className="flex items-center gap-1.5 h-[38px]"
+                      className="flex items-center gap-1.5"
                     >
                       <Settings2 className="h-4 w-4" />
                       {t('contractReports.columnsMenu.label', { defaultValue: 'Columns' })}
@@ -974,7 +1021,7 @@ const ContractReports: React.FC<HostedReportProps> = ({ hostedRange }) => {
                       {bucketUsageColumnOptions.map((option) => {
                         const checked = bucketUsageVisibility[option.id] !== false;
                         return (
-                          <div key={option.id} className="flex items-center gap-2 px-3 py-1.5 text-sm">
+                          <div key={option.id} className="flex items-center gap-toolbar px-3 py-1.5 text-sm">
                             <Checkbox
                               id={`bucket-usage-column-toggle-${option.id}`}
                               checked={checked}
@@ -997,7 +1044,7 @@ const ContractReports: React.FC<HostedReportProps> = ({ hostedRange }) => {
                           type="button"
                           id="bucket-usage-columns-reset"
                           onClick={() => setUserColumnVisibility({})}
-                          className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-[rgb(var(--color-border-50))]"
+                          className="flex w-full items-center gap-toolbar px-3 py-2 text-left text-sm hover:bg-[rgb(var(--color-border-50))]"
                         >
                           <RotateCcw className="h-3.5 w-3.5 shrink-0" />
                           {t('contractReports.columnsMenu.reset', { defaultValue: 'Reset to default columns' })}
@@ -1008,13 +1055,13 @@ const ContractReports: React.FC<HostedReportProps> = ({ hostedRange }) => {
                 </DropdownMenu>
               </div>
             </div>
-            <p className="text-sm text-muted-foreground mb-4">
+            <p className="text-sm text-muted-foreground mb-block">
               {t('contractReports.sections.bucketUsage.description', {
                 defaultValue: 'Monitor bucket hours usage and identify overage situations. Prepaid hour blocks (contract-issued and ad-hoc) are listed with their burn-down.',
               })}
             </p>
             {visibleBucketUsageRows.length === 0 ? (
-              <p className="text-sm text-muted-foreground py-8 text-center">
+              <p className="text-sm text-muted-foreground py-empty text-center">
                 {t('contractReports.sections.bucketUsage.empty', { defaultValue: 'No bucket-based contracts found' })}
               </p>
             ) : (
@@ -1033,7 +1080,7 @@ const ContractReports: React.FC<HostedReportProps> = ({ hostedRange }) => {
           </Card>
           {printRoot(
             'bucket-usage-print',
-            t('contractReports.sections.bucketUsage.title', { defaultValue: 'Bucket Hours Utilization' }),
+            t('contractReports.sections.bucketUsage.title', { defaultValue: 'Bucket hours utilization' }),
             t('contractReports.sections.bucketUsage.description', {
               defaultValue: 'Monitor bucket hours usage and identify overage situations. Prepaid hour blocks (contract-issued and ad-hoc) are listed with their burn-down.',
             }),
@@ -1046,129 +1093,12 @@ const ContractReports: React.FC<HostedReportProps> = ({ hostedRange }) => {
           )}
         </TabsContent>
 
-        <TabsContent value="profitability" className="mt-4">
+        <TabsContent value="profitability" className="mt-block">
           <ProfitabilityReport />
         </TabsContent>
       </Tabs>
     </div>
   );
 };
-
-/** Every contract table the screen shows, each as its own block in one file. */
-export function buildContractReportsCsv(
-  data: {
-    revenueData: ContractRevenue[];
-    expirationData: ContractExpiration[];
-    bucketUsageData: BucketUsage[];
-    hourBlockUsageData: HourBlockUsage[];
-    summary: ContractReportSummary;
-  },
-  t: (key: string, options?: Record<string, unknown>) => string,
-): CsvDocument {
-  return {
-    filename: csvFilename(['contract-reports']),
-    sections: [
-      {
-        title: t('reportsPage.reportCatalog.contractReports.title', { defaultValue: 'Contract Reports' }),
-        headers: [
-          t('reportsPage.table.metric', { defaultValue: 'Metric' }),
-          t('reportsPage.table.value', { defaultValue: 'Value' }),
-        ],
-        rows: [
-          [
-            t('contractReports.summary.activeContracts.title', { defaultValue: 'Active Contracts' }),
-            data.summary.activeContractCount,
-          ],
-          [
-            t('contractReports.summary.renewalDecisions.title', { defaultValue: 'Renewal Decisions Due' }),
-            data.summary.atRiskDecisionCount,
-          ],
-          ...data.summary.fixedMrrByCurrency.map((amount) => [
-            `${t('contractReports.summary.totalMRR.title', { defaultValue: 'Fixed MRR' })} (${amount.currencyCode})`,
-            amount.totalCents / 100,
-          ]),
-          ...data.summary.ytdRevenueByCurrency.map((amount) => [
-            `${t('contractReports.summary.ytdRevenue.title', { defaultValue: 'YTD Revenue' })} (${amount.currencyCode})`,
-            amount.totalCents / 100,
-          ]),
-        ],
-      },
-      {
-        title: t('contractReports.tabs.revenue', { defaultValue: 'Contract Revenue' }),
-        headers: [
-          t('reportsPage.table.contract', { defaultValue: 'Contract' }),
-          t('reportsPage.table.client', { defaultValue: 'Client' }),
-          t('reportsPage.table.currency', { defaultValue: 'Currency' }),
-          t('reportsPage.table.monthlyRecurring', { defaultValue: 'Monthly recurring' }),
-          t('reportsPage.table.billedYtd', { defaultValue: 'Billed YTD' }),
-          t('reportsPage.table.status', { defaultValue: 'Status' }),
-        ],
-        rows: data.revenueData.map((row) => [
-          row.contract_name,
-          row.client_name,
-          row.currency_code,
-          row.monthly_recurring / 100,
-          row.total_billed_ytd / 100,
-          row.status,
-        ]),
-      },
-      {
-        title: t('contractReports.tabs.expiration', { defaultValue: 'Expiration' }),
-        headers: [
-          t('reportsPage.table.contract', { defaultValue: 'Contract' }),
-          t('reportsPage.table.client', { defaultValue: 'Client' }),
-          t('reportsPage.table.endDate', { defaultValue: 'End date' }),
-          t('reportsPage.table.daysUntil', { defaultValue: 'Days until' }),
-          t('reportsPage.table.currency', { defaultValue: 'Currency' }),
-          t('reportsPage.table.monthlyValue', { defaultValue: 'Monthly value' }),
-        ],
-        rows: data.expirationData.map((row) => [
-          row.contract_name,
-          row.client_name,
-          row.end_date,
-          row.days_until_expiration,
-          row.currency_code,
-          row.monthly_value / 100,
-        ]),
-      },
-      {
-        title: t('contractReports.tabs.bucketUsage', { defaultValue: 'Bucket Hours' }),
-        headers: [
-          t('reportsPage.table.contract', { defaultValue: 'Contract' }),
-          t('reportsPage.table.client', { defaultValue: 'Client' }),
-          t('reportsPage.table.totalHours', { defaultValue: 'Total hours' }),
-          t('reportsPage.table.usedHours', { defaultValue: 'Used hours' }),
-          t('reportsPage.table.remainingHours', { defaultValue: 'Remaining hours' }),
-          t('reportsPage.table.utilization', { defaultValue: 'Utilization' }),
-          t('reportsPage.table.overageHours', { defaultValue: 'Overage hours' }),
-        ],
-        rows: data.bucketUsageData.map((row) => [
-          row.contract_name,
-          row.client_name,
-          row.total_hours,
-          row.used_hours,
-          row.remaining_hours,
-          row.utilization_percentage,
-          row.overage_hours,
-        ]),
-      },
-      {
-        title: t('reportsPage.sections.hourBlockUsage', { defaultValue: 'Hour block usage' }),
-        headers: [
-          t('reportsPage.table.client', { defaultValue: 'Client' }),
-          t('reportsPage.table.totalHours', { defaultValue: 'Total hours' }),
-          t('reportsPage.table.usedHours', { defaultValue: 'Used hours' }),
-          t('reportsPage.table.remainingHours', { defaultValue: 'Remaining hours' }),
-        ],
-        rows: data.hourBlockUsageData.map((row) => [
-          row.client_name,
-          row.total_hours,
-          row.used_hours,
-          row.remaining_hours,
-        ]),
-      },
-    ],
-  };
-}
 
 export default ContractReports;

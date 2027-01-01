@@ -26,7 +26,10 @@ vi.mock('./stockLowSignal', () => ({
   collectStockLowSignalAfterConsume: vi.fn(),
 }));
 vi.mock('./tenantCurrency', () => ({ resolveTenantCurrency: vi.fn() }));
-vi.mock('./assetLink', () => ({ createAndLinkDeliveredAsset: (...args: any[]) => h.createAsset(...args) }));
+vi.mock('./assetLink', () => ({
+  createAndLinkDeliveredAsset: (...args: any[]) => h.createAsset(...args),
+  DeliveredAssetWarning: class DeliveredAssetWarning extends Error {},
+}));
 
 import type { Knex } from 'knex';
 import { withTransaction } from '@alga-psa/db';
@@ -142,6 +145,10 @@ describe('addMaterial post-commit effects', () => {
       createdBy: 'user-1',
       // No per-delivery override was given, so the product default applies downstream.
       assetOwnership: null,
+      // A ticket material (not a staging install) deploys through the checkout engine as a delivery (S44).
+      checkoutSource: 'delivery',
+      // Stamped on the deployment checkout so an undo of this material can find it.
+      materialId: 'material-1',
     });
     expect(root.rootProbeCount).toBe(1);
     expect(h.publishInventoryEvent).toHaveBeenCalledExactlyOnceWith('INVENTORY_STOCK_LOW', pendingStockLow);
@@ -158,5 +165,29 @@ describe('addMaterial post-commit effects', () => {
 
     expect(h.createAsset).not.toHaveBeenCalled();
     expect(h.publishInventoryEvent).not.toHaveBeenCalled();
+  });
+
+  it('records a DeliveredAssetWarning message in the assetWarnings sink once the outer transaction commits', async () => {
+    const { DeliveredAssetWarning } = await import('./assetLink');
+    h.createAsset.mockRejectedValueOnce(new DeliveredAssetWarning('Serial belongs to a different client.'));
+    const root = makeRootConnection();
+    const assetWarnings: string[] = [];
+    await withTransaction(root, async (outerTrx: Knex.Transaction) => {
+      await addMaterial(outerTrx as Knex, TENANT, input, 'user-1', { assetWarnings });
+      expect(assetWarnings).toEqual([]);
+    });
+    expect(assetWarnings).toEqual(['Serial belongs to a different client.']);
+  });
+
+  it('records a generic manual-link message for any other asset-link failure', async () => {
+    h.createAsset.mockRejectedValueOnce(new Error('db down'));
+    const root = makeRootConnection();
+    const assetWarnings: string[] = [];
+    await withTransaction(root, async (outerTrx: Knex.Transaction) => {
+      await addMaterial(outerTrx as Knex, TENANT, input, 'user-1', { assetWarnings });
+    });
+    expect(assetWarnings).toEqual([
+      'Asset creation failed for unit SERIAL-1; the delivery succeeded; create and link the asset manually.',
+    ]);
   });
 });

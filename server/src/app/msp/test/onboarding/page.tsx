@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Card } from '@alga-psa/ui/components/Card';
+import { CodeBlock } from '@alga-psa/ui/components/Code';
 import { OnboardingWizard } from '@alga-psa/onboarding/components';
 
 export default function OnboardingTestPage() {
@@ -63,11 +64,9 @@ export default function OnboardingTestPage() {
       {completedData && (
         <Card className="p-6">
           <h2 className="text-lg font-semibold mb-4">Completed Data</h2>
-          <div className="bg-gray-100 p-4 rounded overflow-auto max-h-96">
-            <pre className="text-sm">
-              {JSON.stringify(completedData, null, 2)}
-            </pre>
-          </div>
+          <CodeBlock className="max-h-96 text-sm">
+            {JSON.stringify(completedData, null, 2)}
+          </CodeBlock>
         </Card>
       )}
 

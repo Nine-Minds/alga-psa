@@ -23,6 +23,7 @@ import {
   type TeamsAdaptiveCardShowCardAction,
 } from '@alga-psa/ee-microsoft-teams/lib/teams/bot/teamsAdaptiveCards';
 import { computeTeamsDeliveryIdempotencyKey } from '@alga-psa/ee-microsoft-teams/lib/notifications/teamsDeliveryRecorder';
+import { sendTeamsTestChannelCardImpl } from '@alga-psa/ee-microsoft-teams/lib/actions/integrations/teamsDiagnosticsActions';
 import * as eeSeam from '../../../../ee/server/src/lib/notifications/chatChannelProviders';
 
 import { createTestDbConnection } from '../../../test-utils/dbConfig';
@@ -246,6 +247,7 @@ describe('T013: MicrosoftTeamsChatChannelProvider & proactive channel ticket car
     const techRole = await createRoleWithPermissions(db, tenant, 'Tech Role', [
       ['ticket', 'read'],
       ['ticket', 'update'],
+      ['system_settings', 'update'],
     ]);
 
     techAlphaId = await createUser(db, tenant, {
@@ -769,5 +771,120 @@ describe('T013: MicrosoftTeamsChatChannelProvider & proactive channel ticket car
       status: 'skipped',
       error_code: 'integration_inactive',
     });
+  });
+
+  it('T012/F026: sendTeamsTestChannelCardImpl runs end-to-end through MicrosoftTeamsChatChannelProvider with the nil UUID without DB or card errors', async () => {
+    await upsertTeamsChannelConversationReference({
+      tenantId: tenant,
+      activity: {
+        serviceUrl: SERVICE_URL,
+        channelId: 'msteams',
+        conversation: { id: CHANNEL_TRIAGE_ID, conversationType: 'channel' },
+        channelData: {
+          tenant: { id: 'aad-tenant-1' },
+          team: { id: '19:team-sd@thread.tacv2', name: 'Service Desk' },
+          channel: { id: CHANNEL_TRIAGE_ID, name: 'Customer Triage' },
+        },
+      },
+    });
+
+    const adminUser = {
+      user_id: techAlphaId,
+      user_type: 'internal',
+      tenant,
+      roles: [],
+    };
+
+    fetchMock
+      .mockResolvedValueOnce(tokenResponse('token-t012-test-card'))
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            id: `${CHANNEL_TRIAGE_ID};messageid=1733742222222`,
+            activityId: '1733742222222',
+          }),
+          {
+            status: 201,
+            headers: {
+              'Content-Type': 'application/json',
+              'request-id': 'req-t012-1',
+            },
+          }
+        )
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            id: `${CHANNEL_TRIAGE_ID};messageid=1733743333333`,
+            activityId: '1733743333333',
+          }),
+          {
+            status: 201,
+            headers: {
+              'Content-Type': 'application/json',
+              'request-id': 'req-t012-2',
+            },
+          }
+        )
+      );
+
+    const first = await runWithTenant(tenant, () =>
+      sendTeamsTestChannelCardImpl(
+        adminUser,
+        { tenant },
+        {
+          channelId: CHANNEL_TRIAGE_ID,
+          containerId: '19:team-sd@thread.tacv2',
+          displayName: 'Service Desk / Customer Triage',
+        }
+      )
+    );
+    expect(first).toEqual({
+      status: 'sent',
+      detail: 'Teams test ticket card sent to Service Desk / Customer Triage.',
+      providerMessageId: '1733742222222',
+    });
+
+    const sentBody = JSON.parse(String((fetchMock.mock.calls[1][1] as RequestInit).body));
+    const cardAttachment = sentBody.activity.attachments[0];
+    expect(cardAttachment.contentType).toBe(TEAMS_ADAPTIVE_CARD_CONTENT_TYPE);
+    expect(cardAttachment.content.version).toBe('1.5');
+    expect(cardAttachment.content.body[1].text).toBe('TEST-0001 — AlgaPSA Teams channel test card');
+    // Nil UUID has no DB ticket context, so Assign/Change Status pickers (which require choices) are cleanly omitted
+    expect(cardAttachment.content.actions.map((a: any) => a.title)).toEqual([
+      'Claim & Acknowledge',
+      'Add Note / Reply',
+      'Open in AlgaPSA',
+    ]);
+    expect(cardAttachment.content.actions[2]).toEqual({
+      type: 'Action.OpenUrl',
+      title: 'Open in AlgaPSA',
+      url: 'https://psa.t013.example.test/msp/tickets/00000000-0000-0000-0000-000000000000',
+    });
+
+    // Second test card uses a unique dedupeKey so it is not skipped as a duplicate
+    const second = await runWithTenant(tenant, () =>
+      sendTeamsTestChannelCardImpl(
+        adminUser,
+        { tenant },
+        {
+          channelId: CHANNEL_TRIAGE_ID,
+          displayName: 'Service Desk / Customer Triage',
+        }
+      )
+    );
+    expect(second).toEqual({
+      status: 'sent',
+      detail: 'Teams test ticket card sent to Service Desk / Customer Triage.',
+      providerMessageId: '1733743333333',
+    });
+
+    const rows = await scoped
+      .table('teams_notification_deliveries')
+      .where({ destination_type: 'channel', destination_id: CHANNEL_TRIAGE_ID })
+      .orderBy('created_at', 'asc');
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toMatchObject({ status: 'delivered', provider_message_id: '1733742222222' });
+    expect(rows[1]).toMatchObject({ status: 'delivered', provider_message_id: '1733743333333' });
   });
 });

@@ -192,7 +192,7 @@ export function createCoManagedSharedTicketDataSource(summary: CoManagedSharedWo
   // LEVERAGE: friction shared-ticket-readonly — `readOnly` conflates "no field edits" with "no composer/reply"; an editable shared screen has to unfreeze fields one by one.
   const editable = (edit?.editableFields ?? []) as readonly string[];
   const screen = {
-    readOnly: !edit && !writable, backHref,
+    readOnly: !edit && !writable, backHref, backTo: 'customerTickets' as const,
     liveConversationAuthors: Boolean(conversation),
     ...(edit || writable ? { frozenFields: TICKET_SCREEN_FIELDS.filter(field => !editable.includes(field)) } : {}),
     refresh: () => { if (typeof window !== 'undefined') window.location.reload(); },
@@ -214,7 +214,7 @@ export function createCoManagedSharedTicketDataSource(summary: CoManagedSharedWo
     // Without a conversation: no comments, and nothing to react to.
     comments: group('comments', { findCommentsByTicketId: none, findCommentById: nothing, getCommentsReactionsBatch: async () => ({ reactions: {}, userNames: {} }), ...conversationReads }),
     people: group('people', { findUserById: nothing, getAllUsers: none, getAllActiveContacts: none, getContactByContactNameId: nothing,
-      getContactsByClient: none, getClientById: nothing, getClientLocations: none, getClientBillingProfiles: none }),
+      getContactsByClient: none, getClientById: nothing, getClientLocations: none, getClientBillingProfiles: none, listTicketContactGroupOptions: none }),
     resources: group('resources', { getTicketResources: none, getTeamById: nothing, getTeams: none }),
     options: group('options', { getTicketStatuses: none, getAllPriorities: none, getTicketCategories: none, getTicketCategoriesByBoard: none }),
     bundles: group('bundles'),

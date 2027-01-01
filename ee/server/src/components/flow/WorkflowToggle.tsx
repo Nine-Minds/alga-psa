@@ -2,6 +2,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import { Switch } from '@alga-psa/ui/components/Switch';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import styles from './WorkflowToggle.module.css';
 import Popup from './Popup';
@@ -41,22 +42,19 @@ const WorkflowToggle: React.FC<WorkflowToggleProps> = ({ workflowId, isEnabled }
 
   return (
     <>
-      <label className={styles.switch}>
-        <input
-          type="checkbox"
-          checked={isEnabled}
-          onChange={handleToggleClick}
-          disabled={isToggling}
-        />
-        <span className={styles.slider}></span>
-      </label>
+      <Switch
+        id={`workflow-toggle-${workflowId}`}
+        checked={isEnabled}
+        onCheckedChange={handleToggleClick}
+        disabled={isToggling}
+      />
       <Popup 
         isOpen={isPopupOpen} 
         onClose={() => setIsPopupOpen(false)} 
         title={
           isEnabled
-            ? t('toggle.disableTitle', { defaultValue: 'Disable Workflow' })
-            : t('toggle.enableTitle', { defaultValue: 'Enable Workflow' })
+            ? t('toggle.disableTitle', { defaultValue: 'Disable workflow' })
+            : t('toggle.enableTitle', { defaultValue: 'Enable workflow' })
         }
       >
         {/* Whole sentences per branch rather than an interpolated verb: the verb

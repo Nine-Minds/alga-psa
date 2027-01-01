@@ -3,6 +3,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const hoisted = vi.hoisted(() => ({
   inserts: [] as Array<Record<string, unknown>>,
   updates: [] as Array<Record<string, unknown>>,
+  whereFilters: [] as Array<Record<string, unknown>>,
+  whereNullCols: [] as string[],
   existing: null as null | { run_tenant_id: string },
 }));
 
@@ -10,7 +12,14 @@ vi.mock('@alga-psa/db', () => ({
   tenantDb: () => ({
     table: () => {
       const chain: any = {
-        where: () => chain,
+        where: (filter: Record<string, unknown>) => {
+          hoisted.whereFilters.push(filter);
+          return chain;
+        },
+        whereNull: (col: string) => {
+          hoisted.whereNullCols.push(col);
+          return chain;
+        },
         first: async () => hoisted.existing,
         update: async (row: Record<string, unknown>) => { hoisted.updates.push(row); },
         insert: async (row: Record<string, unknown>) => { hoisted.inserts.push(row); },
@@ -66,6 +75,8 @@ describe('recordSyncTenantResultWithDb per-user issues', () => {
   beforeEach(() => {
     hoisted.inserts.length = 0;
     hoisted.updates.length = 0;
+    hoisted.whereFilters.length = 0;
+    hoisted.whereNullCols.length = 0;
     hoisted.existing = null;
   });
 
@@ -127,5 +138,37 @@ describe('recordSyncTenantResultWithDb per-user issues', () => {
 
     expect(hoisted.inserts[0].failed_count).toBe(0);
     expect((hoisted.inserts[0].user_issues as { bindings: string[] }).bindings[0]).toBe('[]');
+  });
+
+  it('S6: scopes existing run-tenant lookup by client_id so sibling clients in one managed directory never overwrite each other', async () => {
+    const { recordSyncTenantResultWithDb } = await import('../entra-sync-activities');
+    await recordSyncTenantResultWithDb(knex, {
+      tenantId: 'tenant-1',
+      runId: 'run-1',
+      result: { ...baseResult, managedTenantId: 'managed-shared', clientId: 'client-a' },
+    } as any);
+    await recordSyncTenantResultWithDb(knex, {
+      tenantId: 'tenant-1',
+      runId: 'run-1',
+      result: { ...baseResult, managedTenantId: 'managed-shared', clientId: 'client-b' },
+    } as any);
+    await recordSyncTenantResultWithDb(knex, {
+      tenantId: 'tenant-1',
+      runId: 'run-1',
+      result: { ...baseResult, managedTenantId: 'managed-shared', clientId: null },
+    } as any);
+
+    expect(hoisted.whereFilters).toContainEqual({
+      run_id: 'run-1',
+      managed_tenant_id: 'managed-shared',
+      client_id: 'client-a',
+    });
+    expect(hoisted.whereFilters).toContainEqual({
+      run_id: 'run-1',
+      managed_tenant_id: 'managed-shared',
+      client_id: 'client-b',
+    });
+    expect(hoisted.whereNullCols).toContain('client_id');
+    expect(hoisted.inserts).toHaveLength(3);
   });
 });

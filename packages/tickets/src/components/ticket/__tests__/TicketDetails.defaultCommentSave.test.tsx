@@ -14,7 +14,7 @@
 
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import TicketDetails from '../TicketDetails';
 import { entryLayoutBootstrap } from './entryLayoutBootstrap';
 
@@ -29,6 +29,9 @@ const previewBundlePropagationMock = vi.fn();
 const findBoardByIdMock = vi.fn();
 const getTicketByIdMock = vi.fn();
 const fetchBundleChildrenMock = vi.fn();
+const refreshStopwatchMock = vi.fn(async () => undefined);
+let renderCommentTimeLogMock: (() => null) | null = () => null;
+const getCurrentUserPermissionsMock = vi.fn(async () => [] as string[]);
 let conversationProps: any;
 let ticketInfoProps: any;
 
@@ -42,8 +45,19 @@ vi.mock('next-auth/react', () => ({
   useSession: () => ({ data: { user: { id: 'user-1' } } }),
 }));
 
+const warningToast = vi.hoisted(() => vi.fn());
+const served = vi.hoisted(() => ({ enabled: false }));
+
+vi.mock('@alga-psa/ui/hooks/useCapability', () => ({
+  useCapability: () => ({ enabled: served.enabled, admitted: false, resolved: true }),
+}));
+
+vi.mock('../../../actions/ticketConversationActions', () => ({
+  listTicketConversations: vi.fn().mockResolvedValue([]),
+}));
+
 vi.mock('react-hot-toast', () => ({
-  toast: { success: vi.fn(), error: vi.fn() },
+  toast: Object.assign(warningToast, { success: vi.fn(), error: vi.fn() }),
 }));
 
 vi.mock('@alga-psa/core', () => ({
@@ -72,9 +86,11 @@ vi.mock('@alga-psa/ui', () => ({
 }));
 
 vi.mock('@alga-psa/ui/context', () => ({
+  useStopwatch: () => ({ session: null, refresh: refreshStopwatchMock }),
   useSchedulingCallbacks: () => ({
     launchTimeEntry: vi.fn(),
     launchScheduleEntry: vi.fn(),
+    renderCommentTimeLog: renderCommentTimeLogMock,
     fetchTimeEntriesForTicket: vi.fn(),
     deleteTimeEntry: vi.fn(),
   }),
@@ -113,6 +129,8 @@ vi.mock('@alga-psa/ui/components/Dialog', () => ({
 vi.mock('@alga-psa/ui/components/Drawer', () => ({
   __esModule: true,
   default: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
+  DrawerHeader: ({ title, back, media, badges, actions }: any) => <div>{back}{media}{title}{badges}{actions}</div>,
+  DrawerFooter: ({ children }: any) => <div>{children}</div>,
 }));
 
 vi.mock('@alga-psa/ui/components/Input', () => ({
@@ -135,6 +153,10 @@ vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
   }),
   useTranslation: () => ({
     t: (key: string, fallback?: string | Record<string, unknown>) => {
+      if (key === 'navigator.openEmailWarning' && typeof fallback === 'object') {
+        const count = fallback.count;
+        return count === 1 ? '1 email conversation is still open.' : `${count} email conversations are still open.`;
+      }
       if (fallback && typeof fallback === 'object') {
         const value = (fallback as Record<string, unknown>).defaultValue;
         return typeof value === 'string' ? value : key;
@@ -173,7 +195,7 @@ vi.mock('../../../actions/close-rules/closeRuleActions', () => ({
 vi.mock('@alga-psa/user-composition/actions', () => ({
   findUserById: vi.fn().mockResolvedValue(null),
   getCurrentUser: vi.fn().mockResolvedValue(null),
-  getCurrentUserPermissions: vi.fn().mockResolvedValue([]),
+  getCurrentUserPermissions: () => getCurrentUserPermissionsMock(),
   searchUsersForMentions: vi.fn().mockResolvedValue([]),
 }));
 
@@ -342,6 +364,8 @@ describe('TicketDetails default comment save (hosts that supply no handler)', ()
 
   afterEach(() => {
     cleanup();
+    served.enabled = false;
+    vi.unstubAllGlobals();
   });
 
   async function submit(
@@ -357,6 +381,21 @@ describe('TicketDetails default comment save (hosts that supply no handler)', ()
     });
     return result;
   }
+
+  it('reports only a confirmed native publication ID to the prepared draft callback', async () => {
+    const onPreparedDraftPublished = vi.fn();
+    addTicketCommentForCurrentUserMock.mockRejectedValueOnce(new Error('rejected before publication'));
+    await act(async () => { renderAsDrawerHost(); });
+    await act(async () => { conversationProps.onNewCommentContentChange(commentBlocks); });
+    const submitPrepared = () => conversationProps.onAddNewComment(
+      false, false, null, undefined, null, undefined, undefined, undefined, onPreparedDraftPublished,
+    );
+    await act(async () => { expect(await submitPrepared()).toBe(false); });
+    expect(onPreparedDraftPublished).not.toHaveBeenCalled();
+    await act(async () => { expect(await submitPrepared()).toBe(true); });
+    expect(onPreparedDraftPublished).toHaveBeenCalledExactlyOnceWith('comment-1');
+    expect(addTicketCommentForCurrentUserMock).toHaveBeenCalledTimes(2);
+  });
 
   it('offers the status-after-posting picker on a host that supplies no handler', async () => {
     await act(async () => { renderAsDrawerHost(); });
@@ -416,13 +455,128 @@ describe('TicketDetails default comment save (hosts that supply no handler)', ()
     expect(updateTicketWithCacheMock).not.toHaveBeenCalled();
   });
 
-  it('posts a plain comment with no status rider when nothing was picked', async () => {
+  describe('time logged with the comment', () => {
+    const time = { durationMinutes: 15, serviceId: 'service-1', stopwatchSessionId: 'session-1' };
+
+    async function submitWithTime(isResolution: boolean, statusId: string | null, schedule: any = null) {
+      getCurrentUserPermissionsMock.mockResolvedValue(['time_entry:create']);
+      await act(async () => { renderAsDrawerHost(); });
+      await act(async () => { conversationProps.onNewCommentContentChange(commentBlocks); });
+      let result: boolean | undefined;
+      await act(async () => {
+        result = await conversationProps.onAddNewComment(false, isResolution, statusId, undefined, schedule, undefined, undefined, time);
+      });
+      return result;
+    }
+
+    it('offers it from the permission a drawer host has to fetch, and passes it in the one call', async () => {
+      expect(await submitWithTime(false, 'status-waiting')).toBe(true);
+      expect(conversationProps.canLogTimeWithComment).toBe(true);
+      expect(addTicketCommentForCurrentUserMock).toHaveBeenCalledTimes(1);
+      const call = addTicketCommentForCurrentUserMock.mock.calls[0];
+      expect(call[9]).toMatchObject({ statusId: 'status-waiting' });
+      expect(call[10]).toEqual(time);
+      expect(refreshStopwatchMock).toHaveBeenCalled();
+    });
+
+    it('suggests the time on screen, and starts over only once it was logged', async () => {
+      sessionStorage.clear();
+      vi.useFakeTimers({ now: new Date(2026, 11, 10, 12, 0), toFake: ['Date'] });
+      try {
+        getCurrentUserPermissionsMock.mockResolvedValue(['time_entry:create']);
+        await act(async () => { renderAsDrawerHost(); });
+        await act(async () => { conversationProps.onNewCommentContentChange(commentBlocks); });
+        vi.setSystemTime(new Date(2026, 11, 10, 12, 20));
+        expect(conversationProps.getSuggestedMinutes()).toBe(20);
+
+        const post = (timeEntry?: typeof time) => act(async () => {
+          await conversationProps.onAddNewComment(false, false, null, undefined, null, undefined, undefined, timeEntry);
+        });
+        addTicketCommentForCurrentUserMock.mockRejectedValueOnce(new Error('No time period'));
+        await post(time);
+        expect(conversationProps.getSuggestedMinutes()).toBe(20);
+        await post(time);
+        expect(conversationProps.getSuggestedMinutes()).toBe(1);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('is not offered without time_entry:create', async () => {
+      getCurrentUserPermissionsMock.mockResolvedValue(['ticket:update']);
+      await act(async () => { renderAsDrawerHost(); });
+      expect(conversationProps.canLogTimeWithComment).toBe(false);
+    });
+
+    // Drawers get no seat capabilities, and a seat technician does hold time_entry:create: scheduling
+    // withholding its fields is what keeps the control away from them.
+    it('is neither offered nor sent when scheduling supplies no fields for this viewer', async () => {
+      renderCommentTimeLogMock = null;
+      try {
+        expect(await submitWithTime(false, null)).toBe(true);
+        expect(conversationProps.canLogTimeWithComment).toBe(false);
+        expect(addTicketCommentForCurrentUserMock.mock.calls[0][10]).toBeUndefined();
+      } finally {
+        renderCommentTimeLogMock = () => null;
+      }
+    });
+
+    it('is dropped from a scheduled comment', async () => {
+      await submitWithTime(false, null, { publishAt: '2099-01-01T00:00:00.000Z', timeZone: 'UTC' });
+      expect(addTicketCommentForCurrentUserMock.mock.calls[0][10]).toBeUndefined();
+    });
+
+    it('tells the close check the time is coming, and an override still logs it', async () => {
+      checkTicketClosureMock.mockResolvedValue({
+        wouldClose: true, allowed: false, canOverride: true,
+        failures: [{ rule: 'checklist_incomplete', message: 'Checklist incomplete' }],
+      });
+      addTicketCommentWithCacheMock.mockResolvedValue({ comment_id: 'comment-1' });
+
+      expect(await submitWithTime(true, 'status-closed')).toBe(false);
+      expect(checkTicketClosureMock).toHaveBeenCalledWith('ticket-1', 'status-closed', null, { resolutionComment: true, timeEntry: true });
+      expect(addTicketCommentForCurrentUserMock).not.toHaveBeenCalled();
+
+      await act(async () => { fireEvent.click(screen.getByText('Close anyway')); });
+      await waitFor(() => expect(addTicketCommentWithCacheMock).toHaveBeenCalledTimes(1));
+      expect(addTicketCommentWithCacheMock.mock.calls[0][9]).toMatchObject({ statusId: 'status-closed', overrideCloseRules: true });
+      expect(addTicketCommentWithCacheMock.mock.calls[0][10]).toEqual(time);
+    });
+  });
+
+  it.each([0, 2, 'unresolved'] as const)('keeps status-after-posting independent of advisory count %s', async (count) => {
+    served.enabled = true;
+    const fetchCount = vi.fn(async () => count === 'unresolved'
+      ? new Promise<Response>(() => {})
+      : Response.json({ count }));
+    vi.stubGlobal('fetch', fetchCount);
+    await act(async () => { renderAsDrawerHost(); });
+    expect(fetchCount).not.toHaveBeenCalled();
+    await act(async () => { conversationProps.onNewCommentContentChange(commentBlocks); });
+    await act(async () => {
+      expect(await conversationProps.onAddNewComment(false, true, 'status-closed')).toBe(true);
+    });
+    expect(fetchCount).toHaveBeenCalledExactlyOnceWith(
+      '/api/tickets/ticket-1/open-email-conversations', expect.objectContaining({ cache: 'no-store' }),
+    );
+    expect(addTicketCommentForCurrentUserMock.mock.calls[0][9]).toMatchObject({ statusId: 'status-closed' });
+    if (count === 2) expect(warningToast).toHaveBeenCalledExactlyOnceWith('2 email conversations are still open.', expect.any(Object));
+    else expect(warningToast).not.toHaveBeenCalled();
+  });
+
+  it('posts a plain comment with no status rider or warning lookup when nothing was picked', async () => {
+    served.enabled = true;
+    const fetchCount = vi.fn();
+    vi.stubGlobal('fetch', fetchCount);
     expect(await submit(false, null)).toBe(true);
+    expect(fetchCount).not.toHaveBeenCalled();
     expect(addTicketCommentForCurrentUserMock).toHaveBeenCalledTimes(1);
     expect(addTicketCommentForCurrentUserMock.mock.calls[0][9]).toBeUndefined();
     expect(createCommentMock).not.toHaveBeenCalled();
   });
 
+  // The composer's own resolve-and-close: one write, so the close event can name the resolution
+  // it was written with and the Ticket Closed email carries that comment's files and copies.
   it.each([false, true])('preserves close pairing and suppression without custom save handlers (internal=%s)', async (isInternal) => {
     const suppression = { suppressContactNotifications: true, suppressInternalNotifications: true };
     checkTicketClosureMock.mockResolvedValue({ wouldClose: true, allowed: true, failures: [], canOverride: false });
@@ -437,11 +591,99 @@ describe('TicketDetails default comment save (hosts that supply no handler)', ()
     expect(call[2]).toBe(isInternal);
     expect(call[3]).toBe(true); // isResolution
     expect(call[4]).toBe(true); // closesTicket: the close email carries the resolution
-    expect(call[9]).toBeUndefined(); // retain the existing separate close flow
-    expect(checkTicketClosureMock).toHaveBeenCalledWith('ticket-1', 'status-closed');
-    expect(updateTicketMock).toHaveBeenCalledExactlyOnceWith('ticket-1', { status_id: 'status-closed' }, suppression);
+    // The close rides on this same write, carrying the suppression the checkboxes chose: the
+    // comment email is the suppressed one here, so the close email is what they govern.
+    expect(call[9]).toEqual({
+      statusId: 'status-closed',
+      suppressContactNotifications: true,
+      suppressInternalNotifications: true,
+      propagateToChildren: undefined,
+    });
+    // The gate is told the resolution rides along, or a board that requires one would block it.
+    expect(checkTicketClosureMock).toHaveBeenCalledWith('ticket-1', 'status-closed', null, { resolutionComment: true });
+    expect(updateTicketMock).not.toHaveBeenCalled();
     expect(updateTicketWithCacheMock).not.toHaveBeenCalled();
     expect(createCommentMock).not.toHaveBeenCalled();
+  });
+
+  it('leaves the agent notification alone when only the customer is silenced', async () => {
+    checkTicketClosureMock.mockResolvedValue({ wouldClose: true, allowed: true, failures: [], canOverride: false });
+    await act(async () => { renderAsDrawerHost(); });
+    await act(async () => { conversationProps.onNewCommentContentChange(commentBlocks); });
+    await act(async () => {
+      await conversationProps.onAddNewComment(false, true, 'status-closed', {
+        suppressContactNotifications: true,
+        suppressInternalNotifications: false,
+      });
+    });
+
+    expect(addTicketCommentForCurrentUserMock.mock.calls[0][9]).toMatchObject({
+      suppressContactNotifications: true,
+      suppressInternalNotifications: false,
+    });
+  });
+
+  // Blocked close rules: nothing is written, so no resolution is left behind that nobody was
+  // sent, and the draft stays in the composer for the override to publish.
+  it('writes nothing and keeps the draft when close rules block the composer close', async () => {
+    checkTicketClosureMock.mockResolvedValue({
+      wouldClose: true,
+      allowed: false,
+      failures: [{ rule: 'checklist_incomplete', message: 'Checklist incomplete' }],
+      canOverride: true,
+    });
+    await act(async () => { renderAsDrawerHost(); });
+    await act(async () => { conversationProps.onNewCommentContentChange(commentBlocks); });
+    await act(async () => {
+      expect(await conversationProps.onAddNewComment(false, true, 'status-closed')).toBe(false);
+    });
+
+    expect(addTicketCommentForCurrentUserMock).not.toHaveBeenCalled();
+    expect(updateTicketMock).not.toHaveBeenCalled();
+    expect(updateTicketWithCacheMock).not.toHaveBeenCalled();
+    // The override is offered instead (the mocked Dialog drops its id, so the button stands in).
+    await waitFor(() => {
+      expect(document.getElementById('ticket-details-close-blocked-close-anyway')).not.toBeNull();
+    });
+  });
+
+  // "Close anyway" re-submits the resolution with the close, so the override still produces one
+  // write whose event names the comment the close email carries.
+  it('publishes the composer resolution with the close when the rules are overridden', async () => {
+    checkTicketClosureMock.mockResolvedValue({
+      wouldClose: true,
+      allowed: false,
+      failures: [{ rule: 'checklist_incomplete', message: 'Checklist incomplete' }],
+      canOverride: true,
+    });
+    await act(async () => { renderAsDrawerHost(); });
+    await act(async () => { conversationProps.onNewCommentContentChange(commentBlocks); });
+    await act(async () => {
+      await conversationProps.onAddNewComment(false, true, 'status-closed', {
+        suppressContactNotifications: true,
+        suppressInternalNotifications: true,
+      });
+    });
+
+    const closeAnyway = await waitFor(() => {
+      const button = document.getElementById('ticket-details-close-blocked-close-anyway');
+      if (!button) throw new Error('close override not rendered');
+      return button;
+    });
+    addTicketCommentWithCacheMock.mockResolvedValue({ comment_id: 'comment-2', note: '[]' });
+    await act(async () => { fireEvent.click(closeAnyway); });
+
+    expect(addTicketCommentWithCacheMock).toHaveBeenCalledTimes(1);
+    const call = addTicketCommentWithCacheMock.mock.calls[0];
+    expect(call[3]).toBe(true); // isResolution
+    expect(call[4]).toBe(true); // closesTicket
+    expect(call[9]).toMatchObject({
+      statusId: 'status-closed',
+      overrideCloseRules: true,
+      suppressContactNotifications: true,
+      suppressInternalNotifications: true,
+    });
+    expect(updateTicketWithCacheMock).not.toHaveBeenCalled();
   });
 
   it.each([true, false])('refreshes canonical closure and bundle state after a drawer reopen (propagate=%s)', async (propagate) => {

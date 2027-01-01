@@ -77,6 +77,8 @@ export interface InternalNotification {
   read_at: string | null;
   deleted_at: string | null;
   delivery_status: InternalNotificationDeliveryStatus;
+  /** Resolved from the subtype by the list action; true = web toasts it when it arrives live. */
+  toast_on_arrival?: boolean;
   delivery_attempts: number;
   last_delivery_attempt: string | null;
   delivery_error: string | null;

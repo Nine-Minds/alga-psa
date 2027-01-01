@@ -130,7 +130,7 @@ export default function KBCategoryTree({
   const tree = buildTree(categories);
 
   return (
-    <div className={`space-y-1 ${className}`}>
+    <div className={`space-y-fact ${className}`}>
       {showAllOption && (
         <div
           className={`flex items-center gap-1 py-1.5 px-2 rounded cursor-pointer transition-colors ${
@@ -143,7 +143,7 @@ export default function KBCategoryTree({
           <span className="w-4" />
           <Folder className="w-4 h-4 text-gray-400" />
           <span className={`text-sm ${selectedCategoryId === null ? 'font-medium' : ''}`}>
-            {t('categoryTree.allCategories', { defaultValue: 'All Categories' })}
+            {t('categoryTree.allCategories', { defaultValue: 'All categories' })}
           </span>
         </div>
       )}
@@ -159,7 +159,7 @@ export default function KBCategoryTree({
       ))}
 
       {categories.length === 0 && (
-        <p className="text-sm text-muted-foreground text-center py-4">
+        <p className="text-sm text-muted-foreground text-center py-empty">
           {t('categoryTree.empty', { defaultValue: 'No categories defined' })}
         </p>
       )}
