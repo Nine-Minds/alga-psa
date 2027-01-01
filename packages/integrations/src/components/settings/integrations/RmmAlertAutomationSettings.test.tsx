@@ -45,7 +45,7 @@ vi.mock('../../../actions/integrations/rmmAlertRuleActions', () => ({
 // The real hooks hand back stable references; the component's load effect depends on that.
 vi.mock('@alga-psa/ui/lib/i18n/client', () => {
   const t = (key: string) => key;
-  return { useTranslation: () => ({ t }) };
+  return { useTranslation: () => ({ t }), useOptionalI18n: () => null };
 });
 vi.mock('@alga-psa/ui/hooks/use-toast', () => ({ useToast: () => ({ toast: vi.fn() }) }));
 vi.mock('@alga-psa/ui/components/ClientPicker', () => ({ ClientPicker: () => null }));
