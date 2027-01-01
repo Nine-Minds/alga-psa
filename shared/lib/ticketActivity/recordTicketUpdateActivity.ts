@@ -43,6 +43,11 @@ export interface RecordTicketUpdateActivityInput extends TicketActivityContext {
    * the two status lookups the event type would otherwise need (the UI save keeps its query budget).
    */
   statusClosure?: StatusClosure;
+  /**
+   * Extra changes folded into the same single entry (for example the placement a client change
+   * cleared or replaced). Never writes an entry on its own: only merged when a curated field changed.
+   */
+  extraChanges?: TicketActivityChanges;
 }
 
 /** Closed flags of a status change's old and new statuses; null when unknown. */
@@ -110,8 +115,9 @@ export async function recordTicketUpdateActivity(
   trx: Knex | Knex.Transaction,
   input: RecordTicketUpdateActivityInput,
 ): Promise<string | null> {
-  const changes = await buildCuratedTicketDiffWithLabels(trx, input.tenant, input.before, input.patch);
-  if (!hasCuratedChanges(changes)) return null;
+  const curated = await buildCuratedTicketDiffWithLabels(trx, input.tenant, input.before, input.patch);
+  if (!hasCuratedChanges(curated)) return null;
+  const changes = input.extraChanges ? { ...curated, ...input.extraChanges } : curated;
 
   const eventType = await pickTicketUpdateEventType(trx, input.tenant, changes, input.patch, input.statusClosure);
   return writeTicketActivity(trx, {

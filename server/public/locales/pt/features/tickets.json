@@ -3516,6 +3516,8 @@
       "subcategory": "subcategoria",
       "client": "cliente",
       "contact": "contato",
+      "location": "local",
+      "billingProfile": "perfil de faturamento",
       "contactGroup": "grupo de contatos",
       "dueDate": "data de vencimento",
       "responseState": "estado de resposta",

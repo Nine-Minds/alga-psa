@@ -3550,7 +3550,7 @@ const handleClose = () => {
 
     const handleClientChange = async (newClientId: string) => {
         try {
-            await runWithPendingLiveFields(['client_id', 'contact_name_id', 'location_id', 'contact_group_id'], async () => {
+            await runWithPendingLiveFields(['client_id', 'contact_name_id', 'location_id', 'billing_profile_id', 'contact_group_id'], async () => {
                 const result = await updateTicket(ticket.ticket_id!, {
                     client_id: newClientId,
                     contact_name_id: null, // Reset contact when client changes
@@ -3581,7 +3581,7 @@ const handleClose = () => {
             setContactInfo(null); // Reset contact info
             // LEVERAGE: friction ticket-save-echo — the update action returns 'success', not the row it wrote, so fields the server settled must be re-read
             // assigned_to: the server can unassign a seat technician when the ticket moves.
-            await refreshTicketSnapshot(['client_id', 'contact_name_id', 'location_id', 'contact_group_id', 'assigned_to']);
+            await refreshTicketSnapshot(['client_id', 'contact_name_id', 'location_id', 'billing_profile_id', 'contact_group_id', 'assigned_to']);
 
             setIsChangeClientDialogOpen(false);
             toast.success(t('messages.clientUpdated'));

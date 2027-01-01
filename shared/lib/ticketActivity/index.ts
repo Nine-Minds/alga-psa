@@ -41,6 +41,7 @@ export type { ApplyTicketPatchInput, ApplyTicketPatchResult } from './applyTicke
 export {
   buildCuratedTicketDiff,
   buildCuratedTicketDiffWithLabels,
+  buildClientChangeDiff,
   hasCuratedChanges,
   changedPatchColumns,
 } from './curatedTicketDiff';

@@ -62,6 +62,7 @@ export interface LabelResolutionMap {
   contact?: Map<string, string>;
   location?: Map<string, string>;
   ticket?: Map<string, string>;
+  billingProfile?: Map<string, string>;
   contactGroup?: Map<string, string>;
 }
 
@@ -96,6 +97,12 @@ function labelFor(map: Map<string, string> | undefined, id: unknown): string | n
   if (typeof id !== 'string') return null;
   return map.get(id) ?? null;
 }
+
+/**
+ * Placement columns that are not curated on their own (an edit of just these adds no timeline row), but that a client
+ * change records, so the row shows everything the move cleared or replaced.
+ */
+const CLIENT_CHANGE_FIELDS = ['location_id', 'billing_profile_id'] as const;
 
 /**
  * Build a structured curated diff between current and proposed ticket state.
@@ -195,6 +202,20 @@ export function buildCuratedTicketDiff(
     changes[field] = entry;
   }
 
+  if (changes.client_id) {
+    for (const field of CLIENT_CHANGE_FIELDS) {
+      const oldValue = current[field] ?? null;
+      if (update[field] === undefined || isDeepEqual(oldValue, update[field])) continue;
+      const names = field === 'location_id' ? labels?.location : labels?.billingProfile;
+      changes[field] = {
+        old: oldValue,
+        new: update[field],
+        oldLabel: labelFor(names, oldValue),
+        newLabel: labelFor(names, update[field]),
+      };
+    }
+  }
+
   return changes;
 }
 
@@ -291,7 +312,7 @@ export async function buildCuratedTicketDiffWithLabels(
 
   const labels: LabelResolutionMap = {};
 
-  const collect = (field: CuratedTicketField): string[] => {
+  const collect = (field: CuratedTicketField | (typeof CLIENT_CHANGE_FIELDS)[number]): string[] => {
     const entry = naked[field];
     if (!entry) return [];
     const ids: string[] = [];
@@ -305,17 +326,18 @@ export async function buildCuratedTicketDiffWithLabels(
     idColumn: string,
     labelColumn: string,
     ids: string[],
+    fallbackColumn?: string,
   ): Promise<Map<string, string>> => {
     if (ids.length === 0) return new Map();
     try {
       const rows = await tenantDb(knex as Knex | Knex.Transaction, tenant)
         .table<T>(table)
         .whereIn(idColumn, ids)
-        .select(idColumn, labelColumn);
+        .select(idColumn, labelColumn, ...(fallbackColumn ? [fallbackColumn] : []));
       const map = new Map<string, string>();
       for (const row of rows as T[]) {
         const id = row[idColumn];
-        const label = row[labelColumn];
+        const label = row[labelColumn] || (fallbackColumn ? row[fallbackColumn] : null);
         if (typeof id === 'string' && typeof label === 'string') {
           map.set(id, label);
         }
@@ -330,7 +352,7 @@ export async function buildCuratedTicketDiffWithLabels(
     }
   };
 
-  const [statuses, priorities, users, teams, boards, categories, clients, contacts, locations, tickets, contactGroups] = await Promise.all([
+  const [statuses, priorities, users, teams, boards, categories, clients, contacts, locations, tickets, billingProfiles, contactGroups] = await Promise.all([
     tryResolve('statuses', 'status_id', 'name', collect('status_id')),
     tryResolve('priorities', 'priority_id', 'priority_name', collect('priority_id')),
     tryResolve('users', 'user_id', 'first_name', [
@@ -348,6 +370,7 @@ export async function buildCuratedTicketDiffWithLabels(
     resolveLocationLabels(knex, tenant, collect('location_id')),
     // A bundle master reads as its ticket number, never its ID.
     tryResolve('tickets', 'ticket_id', 'ticket_number', collect('master_ticket_id')),
+    tryResolve('client_billing_profiles', 'billing_profile_id', 'name', collect('billing_profile_id')),
     tryResolve('client_portal_visibility_groups', 'group_id', 'name', collect('contact_group_id')),
   ]);
 
@@ -361,7 +384,26 @@ export async function buildCuratedTicketDiffWithLabels(
   labels.contact = contacts;
   labels.location = locations;
   labels.ticket = tickets;
+  labels.billingProfile = billingProfiles;
   labels.contactGroup = contactGroups;
 
   return buildCuratedTicketDiff(current, update, labels);
+}
+
+/**
+ * The client, contact, location and billing profile changes of a write that moves a ticket to another client, for a
+ * writer that builds the rest of its activity diff itself. Empty, and no statement, when the client is unchanged.
+ */
+export async function buildClientChangeDiff(
+  knex: Knex | Knex.Transaction,
+  tenant: string,
+  current: TicketLike,
+  update: TicketLike,
+): Promise<TicketActivityChanges> {
+  if (update.client_id === undefined || update.client_id === current.client_id) return {};
+  const placement: TicketLike = {};
+  for (const field of ['client_id', 'contact_name_id', ...CLIENT_CHANGE_FIELDS]) {
+    if (update[field] !== undefined) placement[field] = update[field];
+  }
+  return buildCuratedTicketDiffWithLabels(knex, tenant, current, placement);
 }

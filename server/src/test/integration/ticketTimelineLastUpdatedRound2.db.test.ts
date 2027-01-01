@@ -813,3 +813,26 @@ describe('merge of main: promotion through both promoteBundleMaster callers, one
     }, HOOK_TIMEOUT);
   });
 });
+
+describe('merge of main: a UI save that moves the client records one entry with curated fields and the placement change', () => {
+  it('updateTicket with a client move, location and billing profile: one entry at updated_at carrying title and placement', async () => {
+    const ticketId = await insertTicket(db, fixture);
+    const newClient = await insertClient('Placement client');
+    const locationId = randomUUID();
+    await db('client_locations').insert({ tenant: tenant(), location_id: locationId, client_id: newClient, location_name: 'Annex',
+      address_line1: '3 Pine Rd', city: 'Springfield', country_code: 'US', country_name: 'United States' });
+    const profile = randomUUID();
+    await db('client_billing_profiles').insert({ tenant: tenant(), billing_profile_id: profile, client_id: newClient, name: 'Annex billing', is_default: true });
+    await db('ticket_audit_logs').where({ tenant: tenant(), ticket_id: ticketId }).del();
+
+    await updateTicketAction(ticketId, {
+      title: `Placement ${randomUUID().slice(0, 6)}`, client_id: newClient, location_id: locationId, billing_profile_id: profile,
+    } as any);
+
+    const row = await expectOneEntryAtStamp(ticketId);
+    expect(row.changes.title).toBeDefined();
+    expect(row.changes.client_id).toMatchObject({ new: newClient });
+    expect(row.changes.location_id).toMatchObject({ new: locationId, newLabel: 'Annex' });
+    expect(row.changes.billing_profile_id).toMatchObject({ new: profile, newLabel: 'Annex billing' });
+  }, HOOK_TIMEOUT);
+});

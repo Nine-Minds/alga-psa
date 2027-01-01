@@ -3366,6 +3366,8 @@
       "subcategory": "Unterkategorie",
       "client": "Kunde",
       "contact": "Kontakt",
+      "location": "Standort",
+      "billingProfile": "Abrechnungsprofil",
       "contactGroup": "Kontaktgruppe",
       "dueDate": "Fälligkeitsdatum",
       "responseState": "Antwortstatus",
