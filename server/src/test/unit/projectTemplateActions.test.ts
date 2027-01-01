@@ -854,7 +854,8 @@ describe('Project Template Actions', () => {
         }
       ]);
 
-      knexStub.queries.task_checklist_items.insert.mockResolvedValue([{}]);
+      knexStub.queries.project_tasks.select.mockResolvedValue([{ task_id: 'task-1', phase_id: 'phase-1' }]);
+      knexStub.queries.task_checklist_items.insert.mockImplementation((rows: unknown[]) => ({ returning: async () => rows }));
       knexStub.queries.project_template_status_mappings.orderBy.mockResolvedValue([]);
       knexStub.queries.project_templates.update.mockResolvedValue([{}]);
 
@@ -863,14 +864,14 @@ describe('Project Template Actions', () => {
         client_id: 'client-123'
       });
 
-      expect(knexStub.queries.task_checklist_items.insert).toHaveBeenCalledWith(
+      expect(knexStub.queries.task_checklist_items.insert).toHaveBeenCalledWith([
         expect.objectContaining({
           task_id: 'task-1',
           item_name: 'Checklist Item 1',
           order_number: 1,
           completed: false
         })
-      );
+      ]);
     });
 
     it('should replace default status mappings with template mappings', async () => {
@@ -1720,6 +1721,7 @@ function createKnexStub() {
         limit: vi.fn().mockReturnThis(),
         orderBy: vi.fn().mockReturnThis(),
         orderByRaw: vi.fn().mockReturnThis(),
+        forUpdate: vi.fn().mockReturnThis(),
         select: vi.fn().mockResolvedValue([]),
         pluck: vi.fn().mockResolvedValue([]),
         count: vi.fn().mockReturnThis(),

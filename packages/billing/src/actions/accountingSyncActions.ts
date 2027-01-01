@@ -701,7 +701,8 @@ export const getErroredSyncOperations = withAuth(async (
   selection: AccountingIntegrationSelection = {}
 ): Promise<ErroredSyncOperationRow[]> => {
   assertEnterpriseEdition();
-  await checkCatalogReadAccess(user);
+  // Rows carry document numbers, provider error text and batch ids: export data, not catalog data.
+  await checkExportsExecuteAccess(user);
   const { knex } = await createTenantKnex();
 
   const target = await resolveSyncTarget(knex, tenant, selection);

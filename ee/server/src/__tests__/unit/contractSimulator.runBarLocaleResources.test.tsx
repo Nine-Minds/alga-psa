@@ -63,7 +63,7 @@ vi.mock("@alga-psa/billing/actions/contractSimulationActions", () => ({
 }));
 
 vi.mock("@alga-psa/billing/actions/invoiceTemplates", () => ({
-  getInvoiceTemplates: vi.fn(async () => []),
+  getClientInvoiceTemplate: vi.fn(async () => null),
 }));
 
 vi.mock("@alga-psa/ui/components/Button", () => ({
@@ -113,20 +113,20 @@ const scenario = {
 // keeps this test in lockstep with scripts/generate-pseudo-locales.cjs instead
 // of hardcoding the yy padding-dot count, which drifts whenever the English
 // copy length changes.
-const EN_HORIZON_OPTION = "{{count}} client billing periods";
-const EN_LAST_RUN = "Simulation current · {{count}} client billing periods";
+const EN_HORIZON_OPTION = "{{count}} billing periods";
+const EN_LAST_RUN = "Simulation current · {{count}} billing periods";
 const pseudo = (source: string, locale: "xx" | "yy") =>
   pseudoString(source, locale).replaceAll("{{count}}", "6");
 
 const resources = [
-  [de, "6 Kundenabrechnungszeiträume", "Simulation aktuell · 6 Kundenabrechnungszeiträume"],
-  [en, "6 client billing periods", "Simulation current · 6 client billing periods"],
-  [es, "6 períodos de facturación del cliente", "Simulación al día · 6 períodos de facturación del cliente"],
-  [fr, "6 périodes de facturation du client", "Simulation à jour · 6 périodes de facturation du client"],
-  [itLocale, "6 periodi di fatturazione del cliente", "Simulazione aggiornata · 6 periodi di fatturazione del cliente"],
-  [nl, "6 factureringsperioden van de klant", "Simulatie actueel · 6 factureringsperioden van de klant"],
-  [pl, "6 okresów rozliczeniowych klienta", "Symulacja aktualna · 6 okresów rozliczeniowych klienta"],
-  [pt, "6 períodos de faturamento do cliente", "Simulação atualizada · 6 períodos de faturamento do cliente"],
+  [de, "6 Abrechnungszeiträume", "Simulation aktuell · 6 Abrechnungszeiträume"],
+  [en, "6 billing periods", "Simulation current · 6 billing periods"],
+  [es, "6 períodos de facturación", "Simulación al día · 6 períodos de facturación"],
+  [fr, "6 périodes de facturation", "Simulation à jour · 6 périodes de facturation"],
+  [itLocale, "6 periodi di fatturazione", "Simulazione aggiornata · 6 periodi di fatturazione"],
+  [nl, "6 factureringsperioden", "Simulatie actueel · 6 factureringsperioden"],
+  [pl, "6 okresów rozliczeniowych", "Symulacja aktualna · 6 okresów rozliczeniowych"],
+  [pt, "6 períodos de faturamento", "Simulação atualizada · 6 períodos de faturamento"],
   [xx, pseudo(EN_HORIZON_OPTION, "xx"), pseudo(EN_LAST_RUN, "xx")],
   [yy, pseudo(EN_HORIZON_OPTION, "yy"), pseudo(EN_LAST_RUN, "yy")],
 ] as const;
@@ -145,7 +145,7 @@ describe("contract simulator run-bar locale resources", () => {
 
       expect(screen.getByRole("option", { name: horizonOption })).toBeInTheDocument();
       await act(async () => {
-        fireEvent.click(screen.getByRole("button"));
+        fireEvent.click(document.getElementById("simulate-scenario-button")!);
       });
       expect(await screen.findByText(lastRun)).toBeInTheDocument();
       unmount();

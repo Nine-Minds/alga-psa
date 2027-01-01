@@ -127,8 +127,7 @@
         "placeholder": "smtp.example.com"
       },
       "port": {
-        "label": "Port",
-        "placeholder": "587"
+        "label": "Port"
       },
       "username": {
         "label": "Benutzername",
@@ -321,7 +320,7 @@
       "description": "Konfigurieren Sie Standardwerte für Tickets, die durch E-Mail-Verarbeitung erstellt werden"
     },
     "actions": {
-      "addDefaults": "Standardwerte hinzufügen"
+      "addDefaults": "Neue Standardwerte"
     },
     "form": {
       "editTitle": "Ticket-Standardwerte bearbeiten",
@@ -354,6 +353,7 @@
     },
     "help": {
       "title": "So funktioniert es",
+      "description": "Wann diese Standardwerte für ein Ticket gelten.",
       "items": {
         "providerReference": "• Jeder E-Mail-Anbieter kann auf eine Ticket-Standardwertkonfiguration verweisen",
         "requiredValues": "• Wenn eine E-Mail ein Ticket erstellt, liefern diese Standardwerte die erforderlichen Feldwerte",
@@ -383,7 +383,8 @@
       "clientPortfolio": "Datensätze für das Kundenportfolio des Principals",
       "selectedClients": "Datensätze in ausgewählten Kundenbereichen",
       "sameTeam": "Datensätze im Besitz desselben Teams",
-      "selectedBoards": "Datensätze in ausgewählten Boards"
+      "selectedBoards": "Datensätze in ausgewählten Boards",
+      "sameVisibilityGroup": "Datensätze für Kontakte, die mindestens eine Kontaktgruppe mit der betrachtenden Person teilen"
     },
     "constraintSummaries": {
       "notSelfApprover": "verhindert Selbstgenehmigung",
@@ -402,7 +403,6 @@
       "description": "Die erweiterte Verwaltung von Autorisierungspaketen ist in der Pro-Stufe verfügbar. Führen Sie ein Upgrade durch, um wiederverwendbare Beschränkungspakete zu verwalten."
     },
     "hero": {
-      "badge": "Pro-Arbeitsbereich",
       "title": "Autorisierungspakete",
       "subtitle": "Verwalten Sie die Pro-Zugriffsbeschränkung mit Entwurfsrevisionen, zugewiesenen Geltungsbereichen und sicherer Simulation von einer Kontrollzentrale aus.",
       "newBundle": "Neues Paket",
@@ -428,7 +428,6 @@
       }
     },
     "library": {
-      "eyebrow": "Bibliothek",
       "title": "Bibliothek der Autorisierungspakete",
       "description": "Durchsuchen Sie den Paketstatus, verwalten Sie Lebenszyklusänderungen und öffnen Sie einen fokussierten Arbeitsbereich für jeweils ein Paket.",
       "searchPlaceholder": "Pakete nach Name oder Beschreibung suchen",
@@ -647,6 +646,7 @@
         "unsupportedAction": "Der Simulator unterstützt Prüfungen für Lesen, Erstellen, Aktualisieren, Löschen und Genehmigen. Wählen Sie eine dieser Aktionen und versuchen Sie es erneut.",
         "unsupportedResource": "Dieser Datensatztyp ist im Simulator noch nicht verfügbar. Wählen Sie einen unterstützten Datensatztyp aus und versuchen Sie es erneut.",
         "clientTicketNotSupported": "Ticketprüfungen für Client-Benutzer sind im Simulator noch nicht verfügbar, da die Sichtbarkeit von Ticket-Boards nicht enthalten ist. Versuchen Sie es mit einem internen Benutzer oder überprüfen Sie den Client-Ticket-Zugriff in der App.",
+        "serviceRequestNotSupported": "Prüfungen für Serviceanfragen sind im Simulator noch nicht verfügbar, da Kontaktgruppen und Berichtslinien nicht berücksichtigt werden. Überprüfen Sie den Zugriff im Kundenportal.",
         "syntheticRecordRequired": "Für diesen Datensatztyp gibt es keine gespeicherten Datensätze zur Auswahl. Verwenden Sie ein synthetisches Datensatzszenario und versuchen Sie es erneut."
       },
       "saveBaseline": "Die Einstellung „geschlossen“ konnte nicht geändert werden."
@@ -662,13 +662,15 @@
       "client": "Kunden",
       "contact": "Kontakte",
       "interaction": "Interaktionen",
-      "schedule_entry": "Terminplaneinträge"
+      "schedule_entry": "Terminplaneinträge",
+      "service_request_submission": "Serviceanfragen"
     },
     "actions": {
       "read": "Lesen",
       "create": "Erstellen",
       "update": "Aktualisieren",
       "delete": "Löschen",
+      "create_task": "Aufgabe erstellen",
       "approve": "Genehmigen"
     },
     "portfolio": {
@@ -701,10 +703,8 @@
       "startDate": "Startdatum",
       "endDate": "Enddatum",
       "status": "Status",
-      "recipient": "Empfänger",
-      "recipientPlaceholder": "E-Mail suchen…",
-      "ticket": "Ticket",
-      "ticketPlaceholder": "Ticket-Nr.…",
+      "recipientPlaceholder": "Nach Empfänger suchen…",
+      "ticket": "Ticketnummer",
       "statusOptions": {
         "all": "Alle",
         "sent": "Gesendet",

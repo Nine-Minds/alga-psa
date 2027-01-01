@@ -24,8 +24,19 @@
     "noBoards": "Geen borden gevonden. Maak eerst een bord om escalatiebeheerders in te stellen.",
     "refresh": "Vernieuwen"
   },
-  "page": {
-    "title": "Beheerdersinstellingen"
+  "headings": {
+    "appearance": "Weergave-instellingen",
+    "clientPortal": "Instellingen voor het klantenportaal",
+    "language": "Taalinstellingen",
+    "tags": "Labelinstellingen",
+    "projects": "Projectinstellingen",
+    "assets": "Assetinstellingen",
+    "opportunities": "Instellingen voor verkoopkansen"
+  },
+  "headingDescriptions": {
+    "projects": "Configureer projectnummering, project- en taakstatussen en taakprioriteiten",
+    "assets": "Configureer assettypen, statussen, nummering en koppelingen voor toegang op afstand",
+    "opportunities": "Configureer fasen en stappen, herinneringen voor opvolging, suggesties en nummering van verkoopkansen"
   },
   "tabs": {
     "general": "Algemeen",
@@ -67,7 +78,8 @@
     "description": "Beheer uw organisatienaam en kies welke klantregistratie uw eigen bedrijf vertegenwoordigt. De gegevens van die klant verschijnen op facturen, offertes en communicatie naar klanten.",
     "fields": {
       "organizationName": {
-        "label": "Organisatienaam"
+        "label": "Organisatienaam",
+        "help": "De naam van uw organisatie in AlgaPSA: uw team ziet deze bij het inloggen en uw klanten zien deze in e-mails, zoals enquêteverzoeken."
       },
       "defaultTimezone": {
         "label": "Standaard tijdzone",
@@ -202,8 +214,7 @@
     "filter": {
       "all": "Alle gebruikers",
       "active": "Actieve gebruikers",
-      "inactive": "Inactieve gebruikers",
-      "selectStatus": "Status selecteren"
+      "inactive": "Inactieve gebruikers"
     },
     "tabs": {
       "list": "Lijst",
@@ -212,8 +223,8 @@
       "structureDescription": "Visualiseer en beheer de organisatorische rapportagehiërarchie."
     },
     "actions": {
-      "createNewUser": "Nieuwe gebruiker aanmaken",
-      "createNewClientUser": "Nieuwe klantgebruiker aanmaken",
+      "createNewUser": "Nieuwe gebruiker",
+      "createNewClientUser": "Nieuwe klantgebruiker",
       "copyPortalLink": "Portaalinloglink kopiëren",
       "copying": "Kopiëren...",
       "createUser": "Gebruiker aanmaken",
@@ -416,7 +427,6 @@
       },
       "weeklyCapacity": {
         "label": "Wekelijkse capaciteit (uren)",
-        "placeholder": "bijv. 40",
         "help": "Alleen gebruikt als hierboven geen werktijden zijn ingesteld."
       },
       "lastLogin": "Laatste aanmelding",
@@ -477,7 +487,7 @@
     "emptyState": "Selecteer een team om leden te beheren",
     "list": {
       "title": "Teams",
-      "addNewTeam": "Nieuw team toevoegen",
+      "addNewTeam": "Nieuw team",
       "createTeam": "Team aanmaken",
       "cancel": "Annuleren",
       "delete": "Verwijderen",
@@ -544,6 +554,7 @@
   },
   "ticketing": {
     "title": "Ticketinstellingen",
+    "description": "Configureer weergave en nummering van tickets, borden, prioriteiten, categorieën, checklistsjablonen en koppelingen met externe systemen",
     "tabs": {
       "display": "Weergave",
       "ticketNumbering": "Ticketnummering",
@@ -568,7 +579,6 @@
         },
         "initialValue": {
           "label": "Beginwaarde",
-          "placeholder": "Waarde invoeren",
           "help": "Stel het startnummer voor de reeks in. Dit kan slechts eenmaal worden ingesteld."
         },
         "lastUsedNumber": {
@@ -659,7 +669,7 @@
         "hiddenFromPortal": "Verborgen in portaal"
       },
       "actions": {
-        "addBoard": "Bord toevoegen",
+        "addBoard": "Nieuw bord",
         "importStandard": "Importeren vanuit standaardborden",
         "edit": "Bewerken",
         "delete": "Verwijderen",
@@ -685,7 +695,6 @@
         },
         "displayOrder": {
           "label": "Weergavevolgorde",
-          "placeholder": "Voer de weergavevolgorde in",
           "help": "Bepaalt de volgorde waarin borden in de lijst verschijnen"
         },
         "inactive": "Markeer als inactief",
@@ -742,6 +751,8 @@
           "portalSelectable": "Gebruikers van het klantenportaal kunnen deze status selecteren"
         },
         "inboundReplyReopen": {
+          "emailConversationsLabel": "Heropeningsbeleid toepassen op e-mailgesprekken",
+          "emailConversationsHelp": "Geldt alleen als gesloten tickets bij inkomende antwoorden worden heropend.",
           "enabledLabel": "Gesloten tickets heropenen bij inkomende antwoorden",
           "enabledHelp": "Van toepassing op antwoorden in threads die overeenkomen met reeds gesloten tickets op dit bord.",
           "cutoffHoursLabel": "Heropeningsgrens (uren)",
@@ -758,7 +769,11 @@
         },
         "clientPortalVisible": {
           "label": "Zichtbaar in klantportaal",
-          "help": "Indien uitgeschakeld zijn dit bord en de bijbehorende tickets verborgen voor alle gebruikers van het klantportaal, ongeacht zichtbaarheidsgroepen."
+          "help": "Indien uitgeschakeld zijn dit bord en de bijbehorende tickets verborgen voor alle gebruikers van het klantportaal, ongeacht contactgroepen."
+        },
+        "clientDefaultContactGroup": {
+          "label": "Nieuwe tickets delen met de standaardcontactgroep van de klant",
+          "help": "Indien uitgeschakeld worden nieuwe tickets op dit bord niet gedeeld met de standaardcontactgroep van de klant. Een groep die op het ticket is gekozen, geldt altijd."
         },
         "defaultBoard": {
           "label": "Standaardbord voor tickets uit klantportaal",
@@ -934,7 +949,7 @@
         "requiredFieldsLabel": "Verplichte velden bij sluiting",
         "requiredFieldsHelp": "Deze ticketvelden moeten zijn ingevuld voordat het ticket gesloten kan worden.",
         "autoCloseLabel": "Automatisch-sluitenregels",
-        "autoCloseHelp": "Sluit tickets automatisch die zonder activiteit in een status staan. Optioneel wordt er een waarschuwingsmail naar de contactpersoon gestuurd vóór sluiting.",
+        "autoCloseHelp": "Sluit tickets automatisch die zonder activiteit in een status staan. Optioneel wordt er een waarschuwingsmail naar de contactpersoon en de contactgroep van het ticket gestuurd vóór sluiting.",
         "addAutoCloseRule": "Regel toevoegen",
         "triggerStatusLabel": "Wanneer ticket de status heeft",
         "triggerStatusPlaceholder": "Status selecteren",
@@ -1056,10 +1071,10 @@
         "pinLabel": "Vastzetten op het ticketscherm",
         "pinHelp": "Vastgezette borden krijgen een vast tabblad op het ticketscherm. Niet-vastgezette borden blijven bereikbaar via \"Alle tickets\" en het bordfilter.",
         "savedView": "Opgeslagen weergave",
-        "inheritsTenant": "Neemt de tenantstandaarden over",
+        "inheritsTenant": "Standaard voor iedereen",
         "openBoard": "Dit bord openen",
-        "resetToTenant": "Terugzetten naar de tenantstandaard",
-        "arrangeNote": "Stel de weergave van dit bord op het bord zelf in en sla deze op via het menu \"Weergave\".",
+        "resetToTenant": "Dit bord terugzetten naar de standaard voor iedereen",
+        "arrangeNote": "Stel de weergave van dit bord op het bord zelf in, open daar de weergaveknop en kies \"Opslaan als standaard van dit bord\".",
         "preview": "Voorbeeld",
         "summary": {
           "openOnly": "Alleen openstaand",
@@ -1132,7 +1147,6 @@
         "projectTask": "Projecttaakprioriteiten"
       },
       "alert": {
-        "header": "Prioriteitsbeheer:",
         "description": "Maak aangepaste prioriteiten voor uw organisatie of importeer vanuit standaardsjablonen.",
         "itilNote": "ITIL-standaardprioriteiten kunnen niet worden bewerkt of verwijderd.",
         "itilRemovableNote": "ITIL-standaardprioriteiten kunnen niet worden bewerkt, maar ze kunnen worden verwijderd nu geen enkel bord ITIL-prioriteiten gebruikt.",
@@ -1152,7 +1166,7 @@
         "projectTask": "Projecttaak"
       },
       "actions": {
-        "addPriority": "Prioriteit toevoegen",
+        "addPriority": "Nieuwe prioriteit",
         "importStandard": "Importeren vanuit standaardprioriteiten",
         "openMenu": "Menu openen",
         "edit": "Bewerken",
@@ -1223,7 +1237,7 @@
         "inactive": "Inactief"
       },
       "actions": {
-        "addTemplate": "Sjabloon toevoegen",
+        "addTemplate": "Nieuw sjabloon",
         "edit": "Bewerken",
         "delete": "Verwijderen",
         "cancel": "Annuleren",
@@ -1336,9 +1350,7 @@
         "unknownClient": "Onbekende klant"
       },
       "filter": {
-        "client": "Klant",
-        "allClients": "Alle klanten",
-        "clear": "Filter wissen"
+        "client": "Klant"
       },
       "predicate": {
         "fields": {
@@ -1433,12 +1445,14 @@
   },
   "interactions": {
     "title": "Interactie-instellingen",
+    "description": "Configureer de typen en statussen die uw team gebruikt bij het vastleggen van interacties met klanten",
     "tabs": {
       "types": "Interactietypen",
       "statuses": "Interactiestatussen"
     },
     "types": {
       "title": "Interactietypen",
+      "description": "De soorten klantcontact die uw team kan vastleggen, zoals gesprekken, e-mails en vergaderingen.",
       "loading": "Interactietypen laden...",
       "table": {
         "name": "Naam",
@@ -1446,7 +1460,7 @@
         "actions": "Acties"
       },
       "actions": {
-        "addType": "Interactietype toevoegen",
+        "addType": "Nieuw interactietype",
         "importStandard": "Importeren vanuit standaard interactietypen",
         "edit": "Bewerken",
         "delete": "Verwijderen",
@@ -1491,7 +1505,7 @@
     },
     "statuses": {
       "title": "Interactiestatussen",
-      "alert": "Interactiestatussen: Volg de status van klantinteracties zoals gesprekken, e-mails en vergaderingen.",
+      "description": "Volg de status van klantinteracties zoals gesprekken, e-mails en vergaderingen.",
       "table": {
         "name": "Naam",
         "status": "Status",
@@ -1504,7 +1518,7 @@
         "openHelp": "Interacties met deze status blijven open"
       },
       "actions": {
-        "addStatus": "Status toevoegen",
+        "addStatus": "Nieuwe status",
         "importStandard": "Importeren vanuit standaard",
         "edit": "Bewerken",
         "delete": "Verwijderen"
@@ -1545,8 +1559,7 @@
           "placeholder": "bijv. 'Klant onboarding-gesprek', 'Verkoopdemo', 'Projectevaluatie'"
         },
         "displayOrder": {
-          "label": "Weergavevolgorde:",
-          "placeholder": "bijv. 1, 2, 3..."
+          "label": "Weergavevolgorde:"
         },
         "icon": {
           "label": "Kies een pictogram:"
@@ -1581,12 +1594,7 @@
       "appointmentsEnabled": "Afspraken zijn nu beschikbaar in het klantenportaal",
       "appointmentsDisabled": "Afspraken zijn nu verborgen in het klantenportaal",
       "updateFailed": "De functies van het klantenportaal konden niet worden bijgewerkt",
-      "invitationValidityLabel": "Geldigheid van de uitnodiging",
       "invitationValidityHelp": "Hoe lang een uitnodigingslink voor het klantenportaal bruikbaar blijft. Geldt voor uitnodigingen die vanaf nu worden verzonden; al verzonden uitnodigingen houden de periode waarmee ze zijn verzonden. Bij opnieuw verzenden krijgt een uitnodiging weer de volledige periode.",
-      "invitationValidityOption_one": "{{count}} dag",
-      "invitationValidityOption_other": "{{count}} dagen",
-      "invitationValidityUpdated_one": "Nieuwe uitnodigingen blijven {{count}} dag geldig",
-      "invitationValidityUpdated_other": "Nieuwe uitnodigingen blijven {{count}} dagen geldig",
       "reportsLabel": "Rapporten",
       "reportsHelp": "Toont klanten een sectie Rapporten met de geselecteerde rapporten.",
       "reportsPermissionHint": "Een portaalrol heeft daarnaast de permissie voor elk rapport nodig (Beveiliging → Permissies, weergave Klantportaal). Voor uren en vooruitbetaald saldo is ook facturatietoegang nodig.",
@@ -2119,8 +2127,7 @@
       },
       "description": "Elk gebeurtenistype heeft een standaardsjabloon dat kan worden aangepast. U kunt het standaardsjabloon gebruiken of een aangepaste versie maken.",
       "filter": {
-        "languages": "Talen",
-        "reset": "Resetten"
+        "languages": "Talen"
       },
       "test": {
         "sentTo": "Test-e-mail verzonden naar {{recipient}}",
@@ -2424,7 +2431,7 @@
       "title": "Instellingen voor factuurperioden",
       "description": "Configureer de factuurperioden",
       "loading": "Instellingen voor factuurperioden laden...",
-      "addNew": "Nieuwe periode-instelling toevoegen",
+      "addNew": "Nieuwe periode-instelling",
       "help": {
         "title": "Uitleg over periode-instellingen",
         "intro": "U kunt meerdere actieve instellingen definiëren om complexe facturatiecycli te maken. De einddag is de laatste dag die tot de periode behoort.",
@@ -2513,7 +2520,7 @@
       "title": "Perioden",
       "description": "Perioden voor tijdregistratie bekijken en beheren",
       "loading": "Perioden laden...",
-      "create": "Nieuwe periode maken",
+      "create": "Nieuwe periode",
       "openMenu": "Menu openen",
       "columns": {
         "startDate": "Startdatum",
@@ -2564,7 +2571,7 @@
       "title": "Geheimen",
       "description": "Beheer geheimen voor gebruik in workflows. Geheimen zijn versleuteld en kunnen worden gerefereerd met { $secret: \"SECRET_NAME\" }",
       "search": "Geheimen zoeken...",
-      "createSecret": "Geheim aanmaken",
+      "createSecret": "Nieuw geheim",
       "table": {
         "name": "Naam",
         "description": "Beschrijving",
@@ -2580,20 +2587,22 @@
       }
     },
     "dialog": {
-      "createTitle": "Geheim aanmaken",
+      "createTitle": "Nieuw geheim",
       "editTitle": "Geheim bewerken",
       "deleteTitle": "Geheim verwijderen",
       "fields": {
         "name": {
-          "label": "Naam *",
+          "label": "Naam",
           "placeholder": "MY_API_KEY",
           "help": "Gebruik alleen hoofdletters, cijfers en underscores"
         },
         "value": {
-          "label": "Waarde *",
+          "label": "Waarde",
           "placeholder": "Geheime waarde invoeren",
           "editPlaceholder": "Nieuwe waarde invoeren om bij te werken",
-          "editHelp": "Laat leeg om de huidige waarde te behouden"
+          "editHelp": "Laat leeg om de huidige waarde te behouden",
+          "show": "Waarde tonen",
+          "hide": "Waarde verbergen"
         },
         "description": {
           "label": "Beschrijving",
@@ -2610,8 +2619,6 @@
       },
       "actions": {
         "cancel": "Annuleren",
-        "create": "Geheim aanmaken",
-        "update": "Geheim bijwerken",
         "delete": "Geheim verwijderen",
         "deleting": "Verwijderen..."
       }
@@ -2626,15 +2633,15 @@
         "loadFailed": "Kan geheimen niet laden",
         "deleteFailed": "Kan geheim niet verwijderen",
         "saveFailed": "Kan geheim niet opslaan",
-        "nameRequired": "Geheime naam is vereist",
-        "valueRequired": "Geheime waarde is vereist",
-        "noChanges": "Geen wijzigingen om op te slaan",
-        "fixValidation": "Corrigeer de validatiefouten"
+        "nameRequired": "Voer een naam voor het geheim in.",
+        "valueRequired": "Voer een waarde voor het geheim in.",
+        "noChanges": "Er is niets gewijzigd. Voer een nieuwe waarde of beschrijving in, of annuleer."
       },
       "permissionDenied": "U hebt geen toestemming om geheimen te bekijken."
     }
   },
   "importExport": {
+    "heading": "Import- en exportinstellingen",
     "title": "Import & export werkruimte",
     "description": "Configureer imports en exports van de gegevens van deze tenant vanuit één centraal punt.",
     "history": {
@@ -2711,6 +2718,7 @@
         "description": "Exporteer de records en bestanden van deze werkruimte als AMP-pakket, CSV-ZIP of beide. Downloads verlopen na zeven dagen. Geheimen zijn uitgesloten. Neem voor een verhuizing naar een nieuwe werkruimte de bestanden mee en upload het AMP {{version}}-pakket daar onder Instellingen > Importeren/exporteren.",
         "activeExplanation": "Er loopt één export tegelijk. Wacht tot de huidige klaar is of annuleer die.",
         "progress": "{{entity}} · {{rows}} records · {{files}} bestanden",
+        "progressPdfs": "Factuur-pdf’s maken: {{done}} van {{total}}",
         "empty": {
           "title": "Nog geen exports",
           "amp": "AMP is een gevalideerd archief van records en bestanden. Een beheerder kan een AMP {{version}}-pakket met bestanden in een nieuwe werkruimte importeren. De export vermeldt wat zou achterblijven.",
@@ -2749,7 +2757,7 @@
       },
       "dialog": {
         "title": "Nieuwe export",
-        "scope": "Deze export bevat de hele klantenportefeuille van deze tenant: klanten, contacten, tickets met hun opmerkingen, assets, projecten, documenten, kennisartikelen, contracten, facturen, offertes en factureerbare tijd. Inloggegevens, sessies, verbindingen met andere systemen, logboeken en persoonlijke weergavevoorkeuren worden nooit meegenomen. Alle andere weggelaten bedrijfsrecords of gegevens staan vermeld bij de voltooide export.",
+        "scope": "Deze export bevat de hele klantenportefeuille van deze tenant: klanten, contacten, tickets met hun opmerkingen, assets, projecten, documenten, kennisartikelen, contracten, facturen, offertes, factureerbare tijd en het auditlogboek met vastgelegde wijzigingen. Inloggegevens, sessies, verbindingen met andere systemen, technische logboeken en persoonlijke weergavevoorkeuren worden nooit meegenomen, en auditvermeldingen over inloggegevens, wachtwoorden en aanmelden ook niet. Alle andere weggelaten bedrijfsrecords of gegevens staan vermeld bij de voltooide export.",
         "estimateTotals": "{{records}} records · {{files}} bestanden · {{bytes}}",
         "estimateMore": "en {{types}} andere recordtypen",
         "recordsOnlyOffer": "Exporteer alleen records en de export past. De bestanden worden als uitsluiting vermeld, zodat niets stil verdwijnt.",
@@ -2758,11 +2766,14 @@
         "formatHelp": "Kies AMP {{version}} met bestanden om de gegevens in een nieuwe werkruimte te importeren. CSV levert één spreadsheet per recordtype en kan niet opnieuw worden geïmporteerd.",
         "includeFilesLabel": "Bestanden meenemen",
         "includeFilesHelp": "De inhoud van documenten en bijlagen reist mee met de records. Zet dit uit voor een export met alleen records.",
+        "invoicePdfs": "Definitieve facturen en creditnota’s zonder pdf waarvan kan worden bevestigd dat die is uitgereikt: {{number}}. De export maakt voor elk een pdf en markeert die als gemaakt voor de export. Dat kost extra tijd.",
         "start": "Export starten",
         "starting": "Starten…"
       },
       "detail": {
         "title": "Export van {{started}}",
+        "about": "Over deze export",
+        "aboutDescription": "Wie de export heeft gestart, wat erin zit en hoelang de bestanden kunnen worden gedownload.",
         "startedBy": "Gestart door {{name}}",
         "formats": "Formaten: {{formats}}",
         "withFiles": "met bestanden",
@@ -2770,10 +2781,24 @@
         "expires": "Downloads verlopen op {{expires}}",
         "expired": "De artefacten van deze export zijn verwijderd; de vastlegging van wat is geëxporteerd blijft bewaard.",
         "artifacts": "Artefacten",
+        "artifactsDescription": "De bestanden die deze export heeft gemaakt. Aan de SHA-256-waarde ziet u of een gedownload bestand compleet en ongewijzigd is.",
         "counts": "Geëxporteerde records",
+        "countsDescription": "Hoeveel records van elk type de export bevat.",
         "exclusions": "Weggelaten uit deze export",
+        "exclusionsDescription": "Wat de export niet bevat, en waarom.",
         "downloads": "Downloadgeschiedenis",
+        "downloadsDescription": "Wie bestanden van deze export heeft gedownload, en wanneer.",
         "noDownloads": "Niemand heeft deze export al gedownload."
+      },
+      "invoicePdfs": {
+        "title": "Pdf’s van definitieve facturen en creditnota’s",
+        "description": "Waar de pdf van elke definitieve factuur en creditnota in deze export vandaan komt.",
+        "stored": "De pdf die bij de factuur is opgeslagen, ongewijzigd",
+        "rendered": "Op {{date}} gemaakt voor deze export, omdat van geen opgeslagen pdf kon worden bevestigd dat die is uitgereikt. De pdf kan afwijken van wat de klant heeft ontvangen, en de bestandsnaam vermeldt dat.",
+        "missing": "Geen pdf: van geen opgeslagen pdf kon worden bevestigd dat die is uitgereikt, en er kon er geen worden gemaakt. Voer de export opnieuw uit om het nog eens te proberen.",
+        "missingList": "Zonder pdf",
+        "showAll": "Alle {{number}} tonen",
+        "showFirst": "Alleen de eerste {{number}} tonen"
       },
       "exclusionReasons": {
         "secret": "Geheimen, nooit geëxporteerd",
@@ -2793,6 +2818,7 @@
         "CONVERSATION_FILE_PRIVATE": "Een gespreksbijlage die privé is voor de beherende MSP is weggelaten.",
         "CONVERSATION_FILE_UNLINKED": "Een gespreksbijlage waarvan het bericht niet in deze export zit, is weggelaten.",
         "CONVERSATION_FILE_UNREADABLE": "Een gespreksbijlage kon niet worden gelezen of overschreed een groottelimiet.",
+        "PROTECTED_FILES_HELD_BACK": "{{count}} bestand(en) uit benoemde ticketgesprekken: het pakket bevat ze, en een import houdt ze achter omdat de gesprekken niet meegaan.",
         "DOMAIN_NOT_PROVISIONED": "{{entity}}: deze installatie heeft dit recordtype niet.",
         "FINANCIAL_HISTORY_UNSUPPORTED": "{{entity}}: het formaat bevat deze factureringsrecords niet. Ze blijven in de geëxporteerde werkruimte.",
         "FIELDS_NOT_PROVISIONED": "{{entity}}: deze installatie slaat sommige gegevens van dit recordtype niet op; die zijn weggelaten.",
@@ -2812,18 +2838,42 @@
         "REFERENCE_CLEARED": "{{entity}}: de koppeling met ‘{{target}}’ is gewist omdat het doel niet in deze export zit. De records zelf reizen mee.",
         "RECORDS_NOT_CARRIED": "{{entity}}: geen onderdeel van deze export. Deze records blijven in de geëxporteerde werkruimte.",
         "DETAILS_NOT_CARRIED": "{{entity}}: de records gaan mee zonder deze gegevens: {{fields}}.",
+        "PART_NOT_CARRIED": "{{entity}} ({{count}}): dit blijft in de geëxporteerde werkruimte: {{fields}}.",
         "ARRIVES_UNSCHEDULED": "{{entity}} ({{count}}): komen geannuleerd aan, en terugkerende items herhalen zich niet meer.",
         "ARRIVES_CANCELLED": "{{entity}} ({{count}}): komen geannuleerd aan.",
         "ARRIVES_ENDED": "{{entity}} ({{count}}): komen als beëindigd aan; deelnemen is niet meer mogelijk.",
         "ARRIVES_OFF": "{{entity}} ({{count}}): komen uitgeschakeld aan.",
+        "ARRIVES_PAUSED": "{{entity}} ({{count}}): hun SLA-klok komt gepauzeerd aan.",
         "ARRIVES_AS_HISTORY": "{{entity}} ({{count}}): worden alleen in het auditlogboek bewaard en verschijnen niet als taken.",
+        "ARRIVES_AS_AUDIT_HISTORY": "{{entity}} ({{count}}): worden bewaard als geschiedenis van de geëxporteerde werkruimte, niet als wijzigingen in deze werkruimte.",
+        "AUDIT_SECURITY_WITHHELD": "Vermeldingen in het auditlogboek die om veiligheidsredenen zijn weggelaten en nooit worden geëxporteerd ({{count}}): {{fields}}.",
+        "AUDIT_ENTRIES_NOT_CARRIED": "Vermeldingen in het auditlogboek die in de geëxporteerde werkruimte blijven ({{count}}): {{fields}}.",
+        "AUDIT_DETAILS_WITHHELD": "Vermeldingen in het auditlogboek die zonder een deel van hun details meegaan ({{count}}): technische verwijzingen, vervangen factuurregels en velden met een naam die op een geheim wijst, blijven achter.",
+        "INVOICE_PDFS_RENDERED": "Definitieve facturen en creditnota’s zonder opgeslagen pdf waarvan kon worden bevestigd dat die is uitgereikt ({{count}}): de export bevat er een die ervoor is gemaakt en die kan afwijken van wat de klant heeft ontvangen.",
+        "INVOICE_PDF_MISSING": "Een definitieve factuur of creditnota gaat zonder pdf mee: van geen opgeslagen pdf kon worden bevestigd dat die is uitgereikt, en er kon er geen worden gemaakt.",
         "unknown": "Dit pakket meldt een uitsluiting die deze versie niet beschrijft: {{detail}}",
         "BILLING_DETAILS_NOT_CARRIED": "{{entity}}: de records gaan mee, maar sommige factureringsgegevens ervan niet. Die gegevens blijven in de geëxporteerde werkruimte.",
         "FOLDER_OWNER_UNAVAILABLE": "{{count}} documentmap(pen) van records die zijn verwijderd of niet in deze export zitten, zijn weggelaten."
       },
+      "withheldAuditGroups": {
+        "credential_vault": "toegang tot en wijzigingen in de kluis met inloggegevens",
+        "sign_in": "wachtwoorden, aanmelden en mobiele apparaten",
+        "connection_secrets": "sleutels, mailboxen en verbindingen met andere systemen",
+        "agent_subscriptions": "gebeurtenisabonnementen van AI-agents",
+        "payment_accounts": "betaalmethoden en accounts bij betaalproviders",
+        "source_downloads": "downloads van importbestanden",
+        "workflow_log": "inrichting en uitvoeringslogboek van workflows, behalve wijzigingen in klanten en omgezette offertes",
+        "service_requests": "verwerking van serviceaanvragen",
+        "board_notifications": "meldingsregels van borden",
+        "portal_invitations": "opschonen van verlopen portaaluitnodigingen",
+        "accounting_reads": "opzoekingen in het boekhoudsysteem",
+        "shared_work": "werk dat met een andere organisatie is gedeeld",
+        "other": "andere bewerkingen"
+      },
       "uncarriedAreas": {
         "contract_pricing": "Contractbundels, blokschema’s en eenheidsprijzen",
         "marketplace_pricing": "Marketplace-prijsregels en hoeveelheidskoppelingen van contracten",
+        "marketplace_quantity_updates": "Logboek van hoeveelheidswijzigingen uit marketplace-abonnementen",
         "discounts": "Kortingen",
         "contract_templates": "Contractsjablonen en voorinstellingen",
         "materials": "Ticket- en projectmaterialen",
@@ -2843,12 +2893,13 @@
         "ticket_followers": "Volgers, koppelingen en bundels van tickets",
         "comment_time": "Koppelingen tussen ticketopmerkingen en tijdsvermeldingen",
         "ticket_conversations": "Benoemde ticketgesprekken",
+        "ticket_conversation_files": "Bestanden in benoemde ticketgesprekken",
         "board_rules": "Regels voor sluiten, melden en escaleren van tickets",
         "canned_responses": "Standaardantwoorden",
         "surveys": "Enquêtes en antwoorden",
         "service_requests": "Serviceaanvraagformulieren en inzendingen",
         "client_relationships": "Contactlocaties, ontvangers van factuurkopieën, accountportefeuilles en klantaliassen",
-        "portal_content": "Zichtbaarheidsgroepen en mededelingen van het klantportaal",
+        "portal_content": "Contactgroepen en mededelingen van het klantportaal",
         "asset_tracking": "Toewijzingen, uitleningen, groepen en controles van assets",
         "software_licenses": "Softwarelicenties",
         "custom_fields": "Definities van aangepaste velden",
@@ -2858,7 +2909,10 @@
         "assistant_chats": "Gesprekken met de AI-assistent",
         "saved_views": "Aangepaste rapporten en opgeslagen weergaven",
         "report_schedules": "Geplande rapporten",
+        "report_runs": "Logboek van eerdere rapportuitvoeringen",
+        "tax_provider_records": "Gegevens van de externe dienst voor belastingberekening",
         "email_setup": "E-mailsjablonen en regels voor inkomende e-mail",
+        "email_senders": "E-mailafzenderadressen en hun routering",
         "notification_settings": "Meldingsinstellingen",
         "document_templates": "Documentsjablonen",
         "access_policies": "Toegangsbeleid en goedkeuringsniveaus",
@@ -2871,6 +2925,14 @@
         "marketplace_renewals": "Regels voor marketplace-verlengingstermijnen",
         "webhooks": "Webhooks",
         "price_list_drafts": "Prijzen in onafgemaakte imports van prijsboeken"
+      },
+      "stayBehindReasons": {
+        "webhooks": "Ze bevatten ondertekeningsgeheimen, die een werkruimte nooit verlaten.",
+        "extensions": "Een extensie wordt in elke werkruimte apart geïnstalleerd en de gegevens horen bij die installatie.",
+        "monitoring_alerts": "Waarschuwingen en hun regels horen bij een bewakingsverbinding, die in elke werkruimte opnieuw wordt gemaakt. Onderhoudsvensters dempen alleen deze waarschuwingen.",
+        "email_senders": "Een adres wordt voor één werkruimte geverifieerd en de routering hangt af van de geverifieerde adressen.",
+        "report_runs": "Het legt alleen eerdere uitvoeringen vast.",
+        "tax_provider_records": "Ze beschrijven documenten in het account van de bron bij de dienst. Als ze elders worden herhaald, kunnen die documenten worden vastgelegd of ongeldig gemaakt."
       },
       "uncarriedDetails": {
         "notes": "notities",
@@ -2896,10 +2958,12 @@
         "settings": "weergave-instellingen en standaardwaarden",
         "conditions": "voorwaarden",
         "opportunity": "gekoppelde verkoopkans",
+        "invoice_numbering": "wie het factuurnummer heeft toegekend (een nummer dat nog op Xero wacht, komt aan als gewoon factuurnummer, met het voorlopige nummer dat het had)",
         "additional_fields": "aanvullende velden",
         "billing_layout": "gekozen indeling",
         "contract_template": "oorspronkelijk contractsjabloon",
         "refund_origin": "koppeling met de online terugbetaling",
+        "tax_provider": "gegevens van de externe dienst voor belastingberekening",
         "prepaid_origin": "koppeling met de aankoop van vooruitbetaalde uren",
         "pricing_snapshot": "opgeslagen prijsberekening",
         "adjustment_source": "koppeling met de aangepaste regel",
@@ -2908,8 +2972,23 @@
         "line_images": "afbeeldingen",
         "catalog_information": "gegevens over fabrikant, leverancier, barcode en licentie",
         "record_links": "enkele koppelingen met andere records",
+        "unmatched_prices": "bedragen die met niets in hun sjabloon overeenkomen",
+        "signed_content": "onbeschadigde ondertekende offerte-inhoud",
         "work_link": "koppeling met de interactie, afspraakaanvraag of verkoopkansstap waar ze bij horen",
-        "check_out": "koppeling met de uitgifte of bewaring van het asset"
+        "check_out": "koppeling met de uitgifte of bewaring van het asset",
+        "asset_holder": "wie ze heeft",
+        "inbound_defaults": "standaardwaarden voor inkomende tickets",
+        "contact_group_sharing": "de keuze om nieuwe tickets niet te delen met de standaardcontactgroep van de klant (deze borden komen aan met delen ingeschakeld)",
+        "calendar": "agenda waarin ze staan",
+        "document_template": "documentsjabloon waarmee ze zijn gemaakt",
+        "shared_audience": "het delen met de IT van de klant (deze documenten komen aan als alleen zichtbaar voor uw team)",
+        "service_request": "serviceaanvraagvoorwaarde",
+        "provider_offer_costs": "kosten die handmatig of uit een bestand zijn ingevoerd voor aanbiedingen van een verbonden provider",
+        "provider_cost_calculations": "prijzen die zijn berekend met de kosten van een verbonden provider",
+        "subscription_quantity_links": "koppelingen die hun hoeveelheid uit een abonnement van de provider halen, en hun problemen",
+        "open_marketplace_issues": "problemen die nog openstaan",
+        "draft_invoice_evidence": "gegevens van facturen die niet definitief zijn",
+        "provider_renewal_rules": "regels voor één verbinding, abonnement of aanbieding van een provider"
       },
       "limits": {
         "packageBytes": "De bestanden van deze tenant zijn samen {{actual}} bytes, meer dan de {{value}} bytes die één pakket mag bevatten.",
@@ -2948,6 +3027,7 @@
       },
       "restore": {
         "title": "Importeren in een andere werkruimte",
+        "description": "Of deze export opnieuw kan worden geïmporteerd en wat er niet terugkomt.",
         "noneText": "Deze export heeft geen AMP-pakket en kan dus niet opnieuw worden geïmporteerd. Voer daarvoor een export met een AMP-pakket uit.",
         "fullText": "Een beheerder kan het AMP-pakket in een nieuwe werkruimte importeren en krijgt alles terug, behalve inloggegevens en verbindingen.",
         "partialText": "Een beheerder kan het AMP-pakket in een nieuwe werkruimte importeren, maar niet alles komt terug zoals het was. Behoud deze werkruimte zolang u haar nodig hebt.",
@@ -2964,7 +3044,6 @@
       "customFields": {
         "required": "verplicht",
         "title": "Velden voor {{name}}",
-        "mapping": "Koppeling van aangepaste velden",
         "description": "Koppel bewaarde CSV-kolommen aan velden van dit assettype.",
         "empty": "Er zijn geen aangepaste kolommen bewaard voor dit assettype.",
         "samples_one": "{{sample}} · {{count}} gegevensrij",
@@ -2999,6 +3078,12 @@
         "sizeMismatch": "De upload is niet voltooid. Probeer het opnieuw.",
         "noRecognizedHeaders": "Geen van de kolommen in dat spreadsheet werd herkend. Controleer de kopregel en probeer het opnieuw.",
         "storageRejected": "De server heeft deze upload geweigerd. Vraag uw beheerder de bestandstypeconfiguratie van de opslag te controleren.",
+        "spreadsheetRowWidth": "Rij {{row}} heeft {{actual}} kolommen, maar de koprij heeft er {{expected}}. Controleer of er een scheidingsteken ontbreekt of te veel staat.",
+        "spreadsheetMalformedQuotes": "Controleer de aanhalingstekens in rij {{row}}. Gebruik twee aanhalingstekens om binnen een veld tussen aanhalingstekens één aanhalingsteken op te nemen.",
+        "spreadsheetNoHeader": "Het spreadsheet heeft geen koprij. Zet de kolomnamen in de eerste rij.",
+        "spreadsheetUndetectableDelimiter": "Het kolomscheidingsteken kon niet worden bepaald. Sla het bestand op met komma’s, puntkomma’s of tabs tussen de kolommen.",
+        "spreadsheetUnreadableWorkbook": "De werkmap kon niet worden geopend. Sla een nieuwe, onbeveiligde XLSX-kopie op en upload die opnieuw.",
+        "spreadsheetNoWorksheet": "De werkmap bevat geen werkblad. Voeg een werkblad toe met de kolomnamen in de eerste rij.",
         "spreadsheetFailed": "Het spreadsheet kon niet worden geïmporteerd. Probeer het opnieuw.",
         "uploadFailed": "Het pakket kon niet worden geüpload. Probeer het opnieuw.",
         "unknown": "De upload is mislukt. Probeer het opnieuw.",
@@ -3057,7 +3142,13 @@
         "snipeItPullFailed": "Kon geen gegevens ophalen uit Snipe-IT. Controleer de basis-URL, verbinding en het API-token.",
         "recordTypeInvalid": "Kies recordtypen die voor deze bron beschikbaar zijn.",
         "recordTypeRequired": "Een vereist recordtype kan niet worden uitgesloten.",
-        "tenantImportActive": "Een volledige import in deze werkruimte is nog niet klaar. Open deze onder Instellingen > Importeren/exporteren > Imports om hem te hervatten of te bevestigen, en start daarna een andere import."
+        "tenantImportActive": "Een volledige import in deze werkruimte is nog niet klaar. Open deze onder Instellingen > Importeren/exporteren > Imports om hem te hervatten of te bevestigen, en start daarna een andere import.",
+        "csvEmpty": "Dit bestand is leeg of heeft geen rijen onder de koprij.",
+        "csvNoHeader": "Dit bestand heeft geen koprij. De eerste rij moet de kolomnamen bevatten.",
+        "csvColumnCount": "Rij {{row}} heeft een verkeerd aantal kolommen: {{found}} in plaats van {{expected}}.",
+        "csvUnclosedQuote": "Een aanhalingsteken in rij {{row}} is niet goed gesloten.",
+        "csvEncoding": "De tekstcodering van dit bestand kon niet worden gelezen. Sla het op als \"CSV UTF-8\" en probeer het opnieuw.",
+        "spreadsheetMappingInvalid": "De kolommen konden niet aan velden worden gekoppeld. Controleer of elk verplicht veld een kolom heeft en upload het bestand opnieuw."
       },
       "carried": {
         "title": "Behouden geschiedenis",
@@ -3293,7 +3384,124 @@
           "ticketComments": "Ticketopmerkingen"
         },
         "productsHint": "Prijzen en kosten worden gelezen als decimale bedragen (bijvoorbeeld 1,299.50) met de valutakolom indien aanwezig, anders met de tenantvaluta. Negatieve, niet-numerieke of te nauwkeurige bedragen worden verwijderd en gemeld; de rij wordt toch geïmporteerd. Producten worden op SKU gekoppeld aan bestaande producten; rijen van de leveranciersprijslijst verwijzen via SKU naar een product en maken de leverancier aan of koppelen die op naam.",
-        "headersHint": "Standaardkolomkoppen worden automatisch herkend. Andere kolommen kunnen tijdens de configuratie aan aangepaste velden van assettypen worden gekoppeld. Voor contacten worden gangbare schrijfwijzen geaccepteerd, zoals Name, First Name, Last Name, E-mail, Phone, Title en Client; oude assetkolomkoppen zoals Asset Name, Asset Type en Serial Number blijven in het AMP-proces behouden."
+        "headersHint": "Gangbare Engelse en Duitse kolomnamen worden automatisch herkend. In de volgende stap controleert u aan welk veld elke kolom is gekoppeld. Kolommen zonder veld blijven behouden als extra velden; voor assets kunt u ze tijdens de configuratie aan aangepaste velden van assettypen koppelen.",
+        "mapping": {
+          "title": "Kolommen aan velden koppelen",
+          "help": "Controleer aan welk veld elke kolom is gekoppeld. Kolommen zonder veld blijven behouden als extra velden.",
+          "required": "Kies voor elk verplicht veld een kolom voordat u het bestand uploadt. Nog nodig: {{fields}}.",
+          "oneOf": "een van deze: {{fields}}",
+          "sourceColumn": "Kolom in bestand",
+          "sampleValues": "Voorbeeldwaarden",
+          "mapsTo": "Wordt gekoppeld aan",
+          "savedProposal": "Opgeslagen toewijzing",
+          "resetAutomatic": "Automatische toewijzing herstellen",
+          "extraField": "Behouden als extra veld",
+          "links": "Een spreadsheet bevat maar één type record, dus deze koppelingen kunnen niet worden gevonden: {{fields}}. Een import met waarden in zo’n kolom wordt geweigerd.",
+          "shared": "Meerdere kolommen zijn aan hetzelfde veld gekoppeld: {{fields}}. Elk record houdt maar één van hun waarden.",
+          "amounts": "Zo worden de eerste bedragen gelezen:",
+          "amountAmbiguous": "niet geïmporteerd, omdat het een decimaal getal of duizendtallen kan zijn",
+          "amountNoCurrency": "niet geïmporteerd, omdat de valuta ontbreekt of onbekend is",
+          "amountUnusable": "niet geïmporteerd, omdat het geen bruikbaar bedrag is",
+          "minorUnits": "Bedragen worden gelezen als decimale bedragen, niet als centen, ook in deze kolommen: {{columns}}.",
+          "priceZero": "Een nieuw product waarvan de prijs niet kan worden gelezen, wordt opgeslagen met een prijs van 0.",
+          "tooLarge": "De kolommen van bestanden groter dan {{megabytes}} MB kunnen hier niet worden gecontroleerd. Kolommen met bekende namen worden automatisch gekoppeld; de andere blijven behouden als extra velden.",
+          "reading": "Kolommen worden gelezen…"
+        },
+        "fields": {
+          "source_record_id": "ID in het bronsysteem",
+          "created_at": "Aangemaakt op",
+          "updated_at": "Laatst gewijzigd op",
+          "closed_at": "Gesloten op",
+          "name": "Naam",
+          "website": "Website",
+          "phone": "Telefoon",
+          "address_line1": "Adresregel 1",
+          "address_line2": "Adresregel 2",
+          "city": "Plaats",
+          "region": "Provincie / regio",
+          "postal_code": "Postcode",
+          "country_code": "Landcode",
+          "full_name": "Volledige naam",
+          "client_name": "Klantnaam",
+          "client_since": "Klant sinds",
+          "first_name": "Voornaam",
+          "last_name": "Achternaam",
+          "email": "E-mail",
+          "job_title": "Functie",
+          "title": "Titel",
+          "description": "Beschrijving",
+          "status_name": "Status",
+          "priority_name": "Prioriteit",
+          "category_name": "Categorie",
+          "source_ticket_number": "Ticketnummer in het bronsysteem",
+          "body": "Tekst van de opmerking",
+          "author_name": "Naam van de auteur",
+          "author_organization": "Organisatie van de auteur",
+          "is_internal": "Interne opmerking (yes/no)",
+          "publication_state": "Publicatiestatus (draft, scheduled, published, cancelled)",
+          "scheduled_at": "Gepland voor",
+          "published_at": "Gepubliceerd op",
+          "asset_type_name": "Assettype",
+          "asset_tag": "Asset-tag",
+          "tag": "Asset-tag (ouder formaat)",
+          "status": "Status",
+          "serial_number": "Serienummer",
+          "manufacturer": "Fabrikant",
+          "model": "Model",
+          "purchase_date": "Aankoopdatum",
+          "warranty_ends_on": "Einddatum garantie",
+          "assignee_external_identifier": "Toegewezen persoon (bron-ID)",
+          "sku": "SKU",
+          "unit_of_measure": "Maateenheid",
+          "price_minor": "Prijs (bedrag)",
+          "price_currency": "Prijsvaluta",
+          "cost_minor": "Kosten (bedrag)",
+          "cost_currency": "Kostenvaluta",
+          "is_active": "Actief (yes/no)",
+          "vendor_name": "Naam van de leverancier",
+          "product_sku": "Product-SKU",
+          "vendor_sku": "Leveranciers-SKU",
+          "unit_cost_minor": "Kosten per eenheid (bedrag)",
+          "lead_time_days": "Levertijd (dagen)",
+          "is_preferred": "Voorkeursleverancier (yes/no)",
+          "asset_prefix": "Assetvoorvoegsel",
+          "merged_at": "Samengevoegd op",
+          "address_line3": "Adresregel 3",
+          "fax_extension": "Faxtoestelnummer",
+          "phone_extension": "Telefoontoestelnummer",
+          "work_arrangement": "Werkvorm",
+          "client_admin": "Klantbeheerder (ja/nee)",
+          "email_kind": "Type e-mail",
+          "due_at": "Vervaldatum",
+          "itil_impact": "ITIL-impact",
+          "itil_urgency": "ITIL-urgentie",
+          "itil_priority_level": "ITIL-prioriteitsniveau",
+          "escalated_at": "Geëscaleerd op",
+          "escalation_level": "Escalatieniveau",
+          "response_state": "Reactiestatus",
+          "state_changed_at": "Status gewijzigd op",
+          "sla_started_at": "SLA gestart op",
+          "sla_response_due_at": "Vervaldatum SLA-reactie",
+          "sla_response_at": "SLA-reactie op",
+          "sla_response_met": "SLA-reactie gehaald (ja/nee)",
+          "sla_resolution_due_at": "Vervaldatum SLA-oplossing",
+          "sla_resolution_at": "SLA opgelost op",
+          "sla_resolution_met": "SLA-oplossing gehaald (ja/nee)",
+          "sla_paused_at": "SLA gepauzeerd op",
+          "sla_total_pause_minutes": "Totale SLA-pauze (minuten)",
+          "purchase_cost_minor": "Aankoopkosten (bedrag)",
+          "purchase_cost_currency": "Aankoopvaluta",
+          "order_number": "Ordernummer",
+          "last_audited_at": "Laatst gecontroleerd op",
+          "audit_result": "Controleresultaat",
+          "location_text": "Locatie (vrije tekst)",
+          "merged_into_link": "Samengevoegd in (bron-ID)",
+          "manager_link": "Leidinggevende (bron-ID)",
+          "organization_link": "Klant (bron-ID)",
+          "ticket_link": "Ticket (bron-ID)",
+          "parent_link": "Antwoord op opmerking (bron-ID)",
+          "other_link": "Koppeling met een ander record: {{column}}"
+        }
       },
       "configure": {
         "products": {
@@ -3330,9 +3538,6 @@
           "description": "Elke prioriteitsnaam in het pakket moet aan een prioriteit in deze tenant worden gekoppeld.",
           "empty": "De tickets in het pakket bevatten geen prioriteitsnamen."
         },
-        "assets": {
-          "title": "Assets"
-        },
         "assetTypeMapping": {
           "title": "Koppeling van assettypen",
           "description": "Elke assettypenaam in het pakket moet aan een assettype in deze tenant worden gekoppeld.",
@@ -3364,7 +3569,6 @@
         },
         "checkouts": {
           "title": "Uitgiftes (MSP-medewerkers)",
-          "userMappingTitle": "MSP-gebruikerskoppeling",
           "userMappingDescription": "Bevestig welke actieve MSP-gebruiker elke medewerkersuitgifte heeft (indien mogelijk automatisch gekoppeld op e-mail).",
           "userMappingEmpty": "Geen MSP-medewerkers in de klaargezette uitgiftes."
         }
@@ -3419,7 +3623,13 @@
         "findings": "Wat de validatie heeft gevonden",
         "failureDetails": "Details van de fout",
         "conversionNotes": "Wat de conversie heeft overgeslagen of gewijzigd",
-        "conversionNotesMore": "{{notes}} andere worden niet weergegeven."
+        "conversionNotesMore": "{{notes}} andere worden niet weergegeven.",
+        "steps": "Migratiestappen",
+        "stepsDescription": "Elke stap gaat open als de vorige klaar is. Selecteer een open stap om ernaartoe te gaan.",
+        "failed": "Voorbereiding mislukt",
+        "failedDescription": "De bron kon niet worden voorbereid voor de import. Er is niets geïmporteerd.",
+        "rejected": "Pakket geweigerd",
+        "rejectedDescription": "Bij de inspectie zijn problemen in dit pakket gevonden."
       },
       "connectWise": {
         "instructions": "Selecteer alle zes ConnectWise CSV-exports tegelijk: companies.csv, sites.csv, contacts.csv, service_tickets.csv, ticket_notes.csv, configurations.csv. Gebruik de gedocumenteerde kolomkoppen. Ticketdatums, oorspronkelijke nummers, reactiedatums, contactverwijzingen en zichtbaarheid blijven behouden. Optionele bestanden zijn products.csv, agreements.csv, time_entries.csv, attachments.csv.",
@@ -3504,7 +3714,11 @@
         "textTruncated": "De tekst in {{column}} was langer dan de import toestaat en is ingekort.",
         "rowIds": "Bron-ID’s ontbraken voor {{count}} rijen. Rijnummers zijn gebruikt; laat de export ongewijzigd.",
         "tooLarge": "Een waarde overschreed de toegestane grootte en is weggelaten.",
-        "excludedReference": "De koppelingen in {{column}} zijn verwijderd omdat het doeltype is uitgesloten. Betrokken rijen: {{count}}."
+        "excludedReference": "De koppelingen in {{column}} zijn verwijderd omdat het doeltype is uitgesloten. Betrokken rijen: {{count}}.",
+        "ambiguousValue": "De waarde in {{column}} kan een decimaal getal of duizendtallen betekenen. De waarde is weggelaten.",
+        "encodingAssumed": "Het CSV-bestand is gelezen met de vermoedelijke codering {{encoding}}.",
+        "fileFormat": "Zo is het CSV-bestand gelezen: tekstcodering {{encoding}}, kolomscheidingsteken {{delimiter}}, decimaalteken {{decimalMark}}",
+        "tab": "tabteken"
       },
       "entities": {
         "organizations": "Organisaties",
@@ -3650,6 +3864,7 @@
         "package_diagnostics": "Pakketnotities",
         "attachments": "Bijlagen",
         "exclusions": "Uitsluitingen",
+        "protected_files": "Bestanden uit benoemde gesprekken",
         "billing_profiles": "Factureringsprofielen",
         "invoice_payments": "Factuurbetalingen",
         "financial_transactions": "Financiële transacties",
@@ -3734,7 +3949,51 @@
         "tax_composites": "Onderdelen van samengestelde belastingtarieven",
         "external_tax_imports": "Geïmporteerde externe belastingrecords",
         "billing_profile_contacts": "Contactpersonen van factureringsprofielen",
-        "portal_billing_profile_access": "Portaaltoegang tot factureringsprofielen"
+        "portal_billing_profile_access": "Portaaltoegang tot factureringsprofielen",
+        "tags": "Labels",
+        "tag_links": "Records met labels",
+        "tag_display_rules": "Weergaveregels voor labels",
+        "tag_references": "Instellingen die een label gebruiken",
+        "invoice_custom_fields": "Aangepaste factuurvelden",
+        "attribute_definitions": "Kenmerkdefinities",
+        "contract_templates": "Contractsjablonen",
+        "contract_template_lines": "Regels van contractsjablonen",
+        "contract_template_line_terms": "Factureringsvoorwaarden van sjabloonregels",
+        "contract_template_line_services": "Diensten van de sjabloonregel",
+        "contract_template_service_configs": "Dienstconfiguratie van het contractsjabloon",
+        "contract_template_service_fixed_configs": "Instellingen voor vaste bedragen van sjabloondiensten",
+        "contract_template_service_hourly_configs": "Uurinstellingen van sjabloondiensten",
+        "contract_template_service_usage_configs": "Verbruiksinstellingen van sjabloondiensten",
+        "contract_template_service_bucket_configs": "Inbegrepen uren van sjabloondiensten",
+        "contract_template_line_fixed_configs": "Instellingen voor vaste bedragen van sjabloonregels",
+        "contract_template_buckets": "Urenbundels van contractsjablonen",
+        "contract_template_bucket_services": "Diensten die urenbundels van sjablonen gebruiken",
+        "contract_template_prepaid_blocks": "Prepaid blokken van contractsjablonen",
+        "contract_template_service_defaults": "Standaardwaarden voor diensten van het contractsjabloon",
+        "contract_template_legacy_services": "Diensten van oudere contractsjablonen",
+        "contract_template_price_schedules": "Prijsschema's voor contractsjablonen",
+        "contract_template_price_sets": "Andere valuta's van contractsjablonen",
+        "contract_template_prices": "Prijzen van contractsjablonen in andere valuta's",
+        "contract_template_discount_copies": "Standaardkortingen die al aan contracten zijn toegevoegd",
+        "contract_line_presets": "Voorinstellingen voor contractregels",
+        "contract_line_preset_services": "Diensten van voorinstellingen voor contractregels",
+        "contract_line_preset_fixed_configs": "Instellingen voor vaste bedragen van voorinstellingen voor contractregels",
+        "contract_line_preset_prepaid_blocks": "Prepaid blokken van voorinstellingen voor contractregels",
+        "marketplace_supplier_offers": "Marketplace-leveranciersaanbiedingen",
+        "marketplace_offer_costs": "Kosten van marketplace-leveranciersaanbiedingen",
+        "marketplace_pricing_policies": "Marketplace-prijsbeleid",
+        "marketplace_pricing_policy_versions": "Versies van marketplace-prijsbeleid",
+        "marketplace_pricing_assignments": "Marketplace-prijsregels van producten en contracten",
+        "marketplace_pricing_decisions": "Marketplace-prijsberekeningen",
+        "marketplace_pricing_publications": "Gepubliceerde marketplace-prijzen",
+        "marketplace_quantity_links": "Marketplace-hoeveelheidskoppelingen van contracten",
+        "marketplace_pricing_review_issues": "Problemen met marketplace-prijzen",
+        "marketplace_reconciliation_issues": "Problemen met marketplace-facturering",
+        "marketplace_reconciliation_issue_events": "Geschiedenis van problemen met marketplace-facturering",
+        "marketplace_invoice_evidence": "Marketplace-kosten en -marges van facturen",
+        "marketplace_invoice_evidence_segments": "Marketplace-kosten- en margeregels van facturen",
+        "marketplace_renewal_rules": "Regels voor marketplace-verlengingstermijnen",
+        "audit_entries": "Vermeldingen in het auditlogboek"
       },
       "states": {
         "uploaded": "Geüpload",
@@ -3772,8 +4031,7 @@
         "comment": "Opmerking",
         "asset": "Asset",
         "product": "Product",
-        "vendor": "Leverancier",
-        "audit_logs": "Auditlogboeken"
+        "vendor": "Leverancier"
       },
       "diagnostics": {
         "CONFIG_TICKETS_MISSING": "Er staan tickets klaar, maar er is geen ticketconfiguratie opgegeven (bord, status- en prioriteitskoppelingen, klant die als standaardaanvrager is ingesteld).",
@@ -3793,10 +4051,16 @@
         "ASSET_CUSTOM_FIELD_REQUIRED_MISSING": "Assetrecords zonder verplichte aangepaste velden: {{count}}. Vul deze velden in bij het bewerken van de assets.",
         "CATALOG_PRICES_DEFERRED": "Download de prijzen en importeer ze via de prijslijsten om de ingangsdatum te controleren. Deze migratie slaat prijswijzigingen over.",
         "ATTACHMENT_FILES_EXCLUDED": "Ticketbijlagen zijn niet beschikbaar. Download de lijst met uitsluitingen voor bestandsnamen, groottes en tickets.",
+        "PROTECTED_FILES_HELD_BACK": "Bestanden uit benoemde ticketgesprekken worden achtergehouden. De gesprekken maken geen deel uit van het pakket, dus worden ze niet geïmporteerd.",
         "AMP_23_REQUIRED": "Voor deze tabel is AMP 2.3.0 of hoger vereist.",
         "AMP_27_REQUIRED": "Voor deze tabel is AMP 2.7.0 of hoger vereist.",
         "AMP_28_REQUIRED": "Voor deze tabel is AMP 2.8.0 of hoger vereist.",
         "AMP_29_REQUIRED": "Voor deze tabel is AMP 2.9.0 of hoger vereist.",
+        "AMP_210_REQUIRED": "Voor deze tabel is AMP 2.10.0 of hoger vereist.",
+        "AMP_211_REQUIRED": "Voor deze tabel is AMP 2.11.0 of hoger vereist.",
+        "AMP_212_REQUIRED": "Voor deze tabel is AMP 2.12.0 of hoger vereist.",
+        "AMP_213_REQUIRED": "Voor deze tabel is AMP 2.13.0 of hoger vereist.",
+        "AMP_214_REQUIRED": "Voor deze tabel is AMP 2.14.0 of hoger vereist.",
         "CONTRACT_DATE_INVALID": "Gebruik geldige contractdatums in de indeling YYYY-MM-DD.",
         "CONTRACT_DATE_ORDER": "De einddatum van het contract ligt vóór de begindatum.",
         "TIME_ENTRY_DURATION_INVALID": "De duur van de tijdsvermelding moet een geheel aantal minuten tussen 0 en 2147483647 zijn.",
@@ -3808,7 +4072,8 @@
         "AMP_UNKNOWN_TABLE": "AMP herkent de tabel ‘{{table}}’ niet.",
         "RECONCILIATION_CONFLICT": "Records met afstemmingsconflicten ({{entity}}): {{count}}. Los deze hieronder op voordat u toepast.",
         "ASSET_TAG_CONFLICT": "Records met conflicterende asset-tags ({{entity}}): {{count}}. Los deze hieronder op voordat u toepast.",
-        "BILLING_CARRIED_NOT_APPLIED": "Facturatierecords die als referentie worden meegenomen en niet aangemaakt: {{count}}. Dit is een gedeeltelijke import, geen volledige tenantoverdracht. Houd de broninstallatie beschikbaar; gebruik een bestemming die herstel van facturatie ondersteunt voordat u de tenant overdraagt."
+        "BILLING_CARRIED_NOT_APPLIED": "Facturatierecords die als referentie worden meegenomen en niet aangemaakt: {{count}}. Dit is een gedeeltelijke import, geen volledige tenantoverdracht. Houd de broninstallatie beschikbaar; gebruik een bestemming die herstel van facturatie ondersteunt voordat u de tenant overdraagt.",
+        "DETAILS_CARRIED_NOT_APPLIED": "Records met details die alleen een volledige import van de werkruimte overneemt ({{entity}}): {{count}}. De records worden zonder deze details geïmporteerd, bijvoorbeeld zonder vervaldatums, notities of SLA-tijden."
       },
       "failures": {
         "memoryLimit": "Deze import had meer geheugen nodig dan één conversie mag gebruiken. Splits de export in kleinere bestanden en probeer het opnieuw.",
@@ -3821,6 +4086,9 @@
         "packageTooLarge": "Het geconverteerde pakket is groter dan deze installatie accepteert. Splits de export in kleinere imports.",
         "sourceUnreadable": "Een van de geüploade bestanden kon niet worden gelezen. Exporteer het opnieuw en probeer het nog eens.",
         "sourceMissing": "De geüploade bestanden zijn niet meer beschikbaar. Upload ze opnieuw.",
+        "spreadsheetUnreadableWorkbook": "De werkmap kon niet worden geopend. Sla een nieuwe, onbeveiligde XLSX-kopie op en upload die opnieuw.",
+        "spreadsheetNoWorksheet": "De werkmap bevat geen werkblad. Voeg een werkblad toe met de kolomnamen in de eerste rij.",
+        "spreadsheetUndetectableDelimiter": "Het kolomscheidingsteken kon niet worden bepaald. Sla het bestand op met komma’s, puntkomma’s of tabs tussen de kolommen.",
         "spreadsheetUnrecognized": "Geen van de kolommen in dat spreadsheet is herkend. Controleer de koprij en upload het opnieuw.",
         "unsupportedFormat": "Dit pakket gebruikt een ouder AMP-formaat (een los SQLite-bestand, AMP 1.x) dat niet meer wordt ondersteund. Exporteer het opnieuw als AMP 2-pakket.",
         "noImportableRecords": "Deze import bevatte geen records die konden worden voorbereid.",
@@ -3839,7 +4107,12 @@
         "sourcePullFailed": "Het ophalen kon niet worden afgerond. Probeer het opnieuw: het gaat verder waar het gebleven was.",
         "sourcePullIncomplete": "Een deel van de gekopieerde gegevens was niet meer te vinden en is daarom niet geïmporteerd. Probeer het opnieuw om alles vanaf het begin te kopiëren.",
         "pullProxyUnavailable": "Deze installatie stuurt migratieverkeer via een proxy die niet bereikbaar was. Vraag uw beheer om deze te controleren; het bronsysteem is niet de oorzaak.",
-        "pullProxyRefused": "De uitgaande proxy van deze installatie heeft de verbinding geweigerd. Vraag uw beheer om de inloggegevens en toegestane bestemmingen te controleren; de inloggegevens van de bron zijn niet geweigerd."
+        "pullProxyRefused": "De uitgaande proxy van deze installatie heeft de verbinding geweigerd. Vraag uw beheer om de inloggegevens en toegestane bestemmingen te controleren; de inloggegevens van de bron zijn niet geweigerd.",
+        "csvEmpty": "Dit bestand is leeg of heeft geen rijen onder de koprij.",
+        "csvNoHeader": "Dit bestand heeft geen koprij. De eerste rij moet de kolomnamen bevatten.",
+        "csvColumnCount": "Rij {{row}} heeft een verkeerd aantal kolommen: {{found}} in plaats van {{expected}}.",
+        "csvUnclosedQuote": "Een aanhalingsteken in rij {{row}} is niet goed gesloten.",
+        "csvEncoding": "De tekstcodering van dit bestand kon niet worden gelezen. Sla het op als \"CSV UTF-8\" en probeer het opnieuw."
       },
       "pull": {
         "dialogTitle": "Een migratie starten",
@@ -3939,7 +4212,8 @@
           "changed": "De aantallen hierboven horen bij de vorige keuze. Werk ze bij om te zien wat deze keuze zou overhalen.",
           "since": "Records gewijzigd op of na {{date}}",
           "sinceNone": "Alle datums",
-          "excluded": "Weggelaten borden: {{count}}"
+          "excluded": "Weggelaten borden: {{count}}",
+          "title": "Wat te kopiëren"
         },
         "limit": {
           "entity": "{{feed}}: {{selected}} records geselecteerd, en één import kan er {{limit}} converteren.",
@@ -4112,8 +4386,10 @@
           "title": "Records hier die de import vervangt of wijzigt",
           "text": "Een werkruimte kan maar één product met dezelfde SKU of barcode hebben, en één leverancier of voorraadlocatie met dezelfde naam. Een record dat het record uit het pakket wordt, neemt alle velden daarvan over, ook de lege.",
           "products": "Producten: {{number}}. Ook hun prijzen, leveranciersprijzen, voorraadinstellingen en onderdelen van kits worden vervangen.",
+          "pricing": "Producten die ook de marketplace-prijzen van het pakket overnemen: {{number}}. Hun eigen prijsregels worden uitgeschakeld en hun eigen leveranciersaanbiedingen ontkoppeld.",
           "vendors": "Leveranciers: {{number}}. Hun contactgegevens, betalingsvoorwaarden, rekeningnummer en notities worden vervangen.",
           "locations": "Voorraadlocaties: {{number}}. Hun type, adres en toewijzing worden vervangen, en ook of ze actief of de standaard zijn.",
+          "offers": "Marketplace-leveranciersaanbiedingen: {{number}}. Het pakket bevat dezelfde aanbiedingen, dus deze nemen de waarden, het product en de kosten daarvan over. Andere kosten die hier zijn ingevoerd, tellen niet meer mee. Een aanbieding uit een prijslijst kan niet blijven zoals die is.",
           "byName": "‘{{here}}’ wordt ‘{{incoming}}’",
           "bySku": "‘{{here}}’ wordt ‘{{incoming}}’ (zelfde SKU: {{value}})",
           "byBarcode": "‘{{here}}’ wordt ‘{{incoming}}’ (zelfde barcode: {{value}})",
@@ -4128,6 +4404,7 @@
         "noUndo": "Een import kan niet ongedaan worden gemaakt. Als de import stopt, hervat u deze en wordt niets dubbel geïmporteerd.",
         "hold": "Vanaf de start totdat u het resultaat bevestigt, verstuurt deze werkruimte geen e-mails en voert ze geen geplande taken, API-sleutels of webhooks uit. Iedereen die is aangemeld ziet een melding.",
         "ownCompany": "Het bedrijf dat eigenaar is van de geëxporteerde werkruimte komt aan als gewone klant. Uw eigen bedrijfsrecord blijft.",
+        "reminders": "Zodra u de import bevestigt, kunnen deze actieve workflows van deze werkruimte iets doen met geïmporteerde records, bijvoorbeeld op de vervaldag van een ticket: {{names}}. Pauzeer ze eerst als u dat niet wilt.",
         "accept": "Ik heb gelezen wat niet ongewijzigd meekomt en accepteer dat. De import blijft gemarkeerd als gedeeltelijk."
       },
       "running": "De records worden geïmporteerd. U kunt deze pagina verlaten; de import gaat door. Maak of wijzig geen records totdat de import is bevestigd.",
@@ -4174,7 +4451,7 @@
       },
       "gaps": {
         "money": "Facturering en geld: controleer dit voordat u de volgende factuur verstuurt",
-        "changed": "Komt geannuleerd of uitgeschakeld aan: stel dit opnieuw in voordat iemand erop vertrouwt",
+        "changed": "Komt geannuleerd, gepauzeerd of uitgeschakeld aan: stel dit opnieuw in voordat iemand erop vertrouwt",
         "files": "Bestanden",
         "records": "Overige records en gegevens",
         "unknown": "Ook door het pakket vermeld, in eigen bewoordingen"
@@ -4214,16 +4491,37 @@
         "usage": "Verbruikstotalen: {{recorded}} nog niet gefactureerd, {{billed}} gefactureerd.",
         "discounts": "Kortingen: {{number}}."
       },
+      "contractTemplates": {
+        "title": "Contractsjablonen en voorinstellingen",
+        "templates": "Contractsjablonen: {{total}} ({{published}} gepubliceerd, {{draft}} concept, {{archived}} gearchiveerd).",
+        "presets": "Voorinstellingen voor contractregels: {{number}}.",
+        "contracts": "Klantcontracten die zijn gekoppeld aan het sjabloon waarvan ze zijn gemaakt: {{number}}.",
+        "currencies": "Andere valuta's van sjablonen waarin, net als in de geëxporteerde werkruimte, een bedrag ontbreekt dat een nieuw contract nodig heeft: {{number}}. Vul de prijzen in het sjabloon aan voordat u die valuta gebruikt.",
+        "discounts": "Standaardkortingen voor een regel of dienst die in de geëxporteerde werkruimte is verwijderd: {{number}}. Corrigeer ze in het sjabloon voordat u er een contract van maakt."
+      },
+      "marketplacePricing": {
+        "title": "Marketplace-prijzen",
+        "policies": "Prijsbeleid: {{active}} actief, {{archived}} gearchiveerd.",
+        "assignments": "Prijsregels van producten en contracten: {{on}} actief, {{held}} wachten op een provider.",
+        "quantityLinks": "Hoeveelheidskoppelingen van contracten: {{on}} actief, {{held}} wachten op een provider.",
+        "waitsFor": "Regels die op een provider wachten, zijn uitgeschakeld aangekomen, omdat ze de aanbiedingen of abonnementen ervan nodig hebben: {{names}}. Stel, nadat u de provider hier hebt verbonden, de aanbieding of het abonnement opnieuw in op het product of contractitem.",
+        "history": "Prijsberekeningen: {{calculations}}. Gepubliceerde prijzen: {{publications}}. Facturen met hun kosten en marges: {{invoices}}.",
+        "disagreements": "Marketplace-records die elkaar in de geëxporteerde werkruimte tegenspraken: {{number}}. Ze zijn ongewijzigd gekopieerd."
+      },
       "adjustments": {
         "title": "Aangepast aan deze werkruimte",
         "clients": "Klanten van wie de naam hier al bestaat, zijn geïmporteerd met “(imported)” erachter: {{names}}.",
         "emails": "E-mailadressen die een ander contact hier al gebruikt, zijn bij het geïmporteerde contact weggelaten: {{names}}.",
         "access": "Rechten en roltoewijzingen die hier niet gelden of een bestaand account zouden hebben gewijzigd, zijn niet overgenomen: {{number}}.",
         "tickets": "Tickets waarvan het nummer hier al in gebruik is, hebben een vrij nummer gekregen: {{names}}.",
+        "projects": "Projecten waarvan het nummer hier al in gebruik is, hebben een vrij nummer gekregen: {{names}}.",
+        "assetPrefixes": "Assetvoorvoegsels die een andere klant hier al gebruikt, zijn bij de geïmporteerde klant weggelaten: {{names}}.",
         "folders": "Documentmappen waarvan het record niet in het pakket zit, zijn weggelaten ({{number}}): {{names}}.",
         "workflowVersions": "Versies van workflows die hier al bestaan, zijn weggelaten, omdat de workflows hier hun eigen versies houden: {{number}}.",
         "costRates": "Tarieven voor arbeidskosten van mensen die hier al eigen tarieven hebben, zijn weggelaten: {{number}}.",
-        "timeSheets": "Urenstaten die hier al waren, houden hun eigen status, die afwijkt van die in het pakket: {{names}}."
+        "timeSheets": "Urenstaten die hier al waren, houden hun eigen status, die afwijkt van die in het pakket: {{names}}.",
+        "productPricing": "Producten die hier al waren, nemen de marketplace-prijzen van het pakket over. Hun eigen prijsregels zijn uitgeschakeld en hun eigen leveranciersaanbiedingen ontkoppeld: {{names}}.",
+        "offerCosts": "Leveranciersaanbiedingen die hier al waren, nemen de kosten van het pakket over. Andere kosten die hier zijn ingevoerd, tellen niet meer mee: {{names}}."
       },
       "next": {
         "title": "Volgende stappen",
@@ -4234,7 +4532,8 @@
         "workflows": "Controleer de geïmporteerde workflows en hervat de workflows die u nodig hebt",
         "billing": "Controleer de facturering en schakel daarna automatisch factureren voor elke klant weer in",
         "schedule": "Plan komende agenda-items, afspraken en vergaderingen opnieuw",
-        "rules": "Schakel de controlelijst-, assetonderhouds- en tijdperioderegels in die u nodig hebt"
+        "rules": "Schakel de controlelijst-, assetonderhouds- en tijdperioderegels in die u nodig hebt",
+        "clocks": "Controleer de tickets waarvan de SLA-klok gepauzeerd is aangekomen ({{number}}). Een klok loopt weer wanneer het ticket een status krijgt die de SLA niet pauzeert, of wanneer het ticket niet meer op de klant wacht, zolang niets anders de klok gepauzeerd houdt"
       },
       "banner": {
         "message": "Hier worden gegevens uit een andere werkruimte geïmporteerd. Maak of wijzig geen records totdat een beheerder de import heeft bevestigd. E-mails, geplande taken, API-sleutels en webhooks staan uit.",
@@ -4254,6 +4553,7 @@
         "TRANSFER_PERIOD_INVOICE": "Terugkerende factureringsperioden en de bijbehorende facturen komen niet overeen. Corrigeer ze in de geëxporteerde werkruimte en exporteer opnieuw.",
         "TRANSFER_PERIOD_UNSUPPORTED": "Een terugkerende factureringsperiode heeft een vorm die deze versie niet kan lezen. Werk beide installaties bij naar dezelfde versie en exporteer opnieuw.",
         "TRANSFER_USAGE_QUANTITY": "Een verbruiksrecord heeft geen geldige hoeveelheid. Corrigeer dit in de geëxporteerde werkruimte en exporteer opnieuw.",
+        "TRANSFER_SNAPSHOT_INVALID": "Een ondertekende offerteregistratie komt niet overeen met wat is ondertekend. Upload de export precies zoals die is gemaakt. Blijft het mislukken, dan is de registratie in de geëxporteerde werkruimte beschadigd.",
         "TRANSFER_CREDIT_HISTORY": "Tegoeden en de facturen waarmee ze zijn verrekend, kloppen niet met elkaar. Corrigeer de tegoedgeschiedenis in de geëxporteerde werkruimte en exporteer opnieuw.",
         "TRANSFER_PRICING_MISSING": "Prijzen van services in een contract ontbreken in het pakket of zijn beschadigd. Exporteer de werkruimte opnieuw.",
         "TRANSFER_OWNER_MISSING": "{{entity}}: sommige records hebben geen klant, en hier heeft elk record er een nodig. Wijs ze in de geëxporteerde werkruimte aan een klant toe en exporteer opnieuw.",
@@ -4287,7 +4587,9 @@
         "confirm": "Wacht op uw bevestiging",
         "partial": "Gedeeltelijk geïmporteerd",
         "complete": "Geïmporteerd"
-      }
+      },
+      "title": "Import van de werkruimte",
+      "description": "Lees wat er wel en niet meekomt, start de import en bevestig daarna het resultaat."
     }
   },
   "email": {
@@ -4319,6 +4621,7 @@
     "upgradeDescription": "Beleidsbeheer is een Pro-functie. Voer een upgrade uit voor toegang tot geavanceerde beleidsinstellingen.",
     "bundleLibrary": {
       "title": "Bibliotheek met autorisatiebundels",
+      "description": "Een bundel beperkt waartoe rollen, teams, gebruikers en API-sleutels toegang hebben, boven op hun rechten.",
       "upgradeDescription": "Geavanceerd beheer van autorisatiebundels is beschikbaar in Pro. Upgrade om beperkende bundels voor rollen, teams, gebruikers en API-sleutels te configureren.",
       "protectionsDescription": "Ingebouwde autorisatiebeveiligingen blijven actief, ook wanneer configureerbare geavanceerde opties niet beschikbaar zijn in deze editie of dit abonnement."
     },
@@ -4350,7 +4653,7 @@
       "required": "Een rol moet toegang hebben tot ten minste één portaal"
     },
     "actions": {
-      "addRole": "Rol toevoegen",
+      "addRole": "Nieuwe rol",
       "createRole": "Rol maken"
     },
     "createDialog": {
@@ -4490,12 +4793,10 @@
       "body": "Wanneer ingeschakeld, kunnen nieuw toegevoegde MSP-gebruikers zich aanmelden met Google of Microsoft via hun zakelijk e-mailadres. Ze hoeven hun account niet handmatig te koppelen.",
       "clientBody": "Wanneer dit is ingeschakeld, worden overeenkomende gebruikers van het klantenportaal bij het aanmelden automatisch aan hun SSO-identiteit gekoppeld.",
       "clientTitle": "Gebruikers van klantenportaal automatisch koppelen",
-      "clientToggleLabel": "Automatisch koppelen van klantgebruikers in- of uitschakelen",
       "description": "Schakel dit in om elk nieuw personeelsaccount direct te voorzien van uw zakelijke SSO-provider, zodat ze nooit een wachtwoordgebaseerde aanmelding nodig hebben.",
       "disabledInfo": "Schakel dit in om nieuw en bestaand personeel de “SSO koppelen”-flow over te laten slaan wanneer hun e-mailadres al overeenkomt met een geconfigureerde provider. We registreren nog steeds elke automatische koppeling.",
       "internalBody": "Wanneer dit is ingeschakeld, worden overeenkomende MSP-/interne gebruikers bij het aanmelden automatisch aan hun SSO-identiteit gekoppeld.",
       "internalTitle": "Interne gebruikers automatisch koppelen",
-      "internalToggleLabel": "Automatisch koppelen van interne gebruikers in- of uitschakelen",
       "title": "SSO automatisch instellen voor nieuwe interne gebruikers",
       "toggleLabel": "Automatische SSO-matching in-/uitschakelen"
     },
@@ -4519,7 +4820,6 @@
       "unlinkSelected": "Koppeling van geselecteerde gebruikers verwijderen",
       "actionPlaceholder": "Selecteer SSO-bulkactie",
       "actionDescription": "Koppelen voegt de provider toe aan elke geselecteerde gebruiker. Ontkoppelen verwijdert de provider zodat de gebruiker terugkeert naar wachtwoord/TOTP-aanmelding totdat hij opnieuw koppelt.",
-      "searchLabel": "Interne gebruikers zoeken",
       "searchPlaceholder": "Zoek op e-mail of naam",
       "noneSelected": "Nog geen gebruikers geselecteerd.",
       "selected_one": "{{count}} gebruiker geselecteerd.",
@@ -4596,26 +4896,25 @@
     },
     "clientPortalProvisioning": {
       "deactivateBody": "Wanneer dit is ingeschakeld, worden gebruikers die via Entra-inrichting worden beheerd gedeactiveerd zodra hun recht op de toegangsgroep wordt verwijderd.",
-      "deactivateLabel": "Deactivering bij verwijdering van rechten in- of uitschakelen",
       "deactivateTitle": "Door Entra beheerde gebruikers deactiveren bij verwijdering van rechten",
       "defaultRoleBody": "Wordt in de ingebouwde modus gebruikt voor nieuw ingerichte gebruikers van het klantenportaal wanneer een klanttoewijzing de rol niet overschrijft.",
-      "defaultRoleLabel": "Standaardrol voor het klantenportaal van de MSP-werkruimte",
       "defaultRoleTitle": "Standaardrol voor het klantenportaal van de MSP-werkruimte",
       "modeBody": "Kies of toegang tot het klantenportaal via Entra-synchronisatie is uitgeschakeld, door de ingebouwde inrichting wordt afgehandeld of aan workflows wordt gedelegeerd.",
       "modeBuiltIn": "Ingebouwd",
       "modeDisabled": "Uitgeschakeld",
-      "modeLabel": "Entra-inrichtingsmodus voor het klantenportaal",
       "modeTitle": "Entra-inrichtingsmodus voor het klantenportaal",
       "modeWorkflowManaged": "Door workflow beheerd",
       "workflowManagedInfo": "De door workflow beheerde modus publiceert alleen Entra-toegangsgebeurtenissen. De geselecteerde workflow is verantwoordelijk voor de inrichting van gebruikers van het klantenportaal, roltoewijzing, uitnodigingen en levenscycluswijzigingen."
     },
     "proFeature": {
       "title": "Bulktoewijzing voor single sign-on",
+      "sectionDescription": "Koppel veel gebruikers in één keer aan aanmelden met Google of Microsoft.",
       "description": "Deze functie is beschikbaar in Pro. Upgrade om SSO-toewijzingen voor Google Workspace en Microsoft 365 rechtstreeks vanaf de pagina met beveiligingsinstellingen te beheren."
     }
   },
   "profile": {
     "pageTitle": "Uw profiel",
+    "pageDescription": "Beheer uw persoonlijke gegevens, aanmeldopties en meldingen.",
     "tabs": {
       "profile": "Profiel",
       "security": "Beveiliging",
@@ -4799,7 +5098,7 @@
       },
       "salesbuildr": {
         "name": "Salesbuildr",
-        "description": "Houd bedrijven, contacten, producten en voorraad in Salesbuildr actueel vanuit AlgaPSA."
+        "description": "Stuur bedrijven, contacten, producten en voorraad naar Salesbuildr, importeer bestellingen en houd verkoopkansen aan beide kanten gelijk."
       },
       "marketplace": {
         "name": "Marketplace-integraties",
@@ -4884,6 +5183,7 @@
           "link": "Koppeling",
           "product": "Product"
         },
+        "description": "Wat een bron per uitvoering heeft gelezen: klaargezette pagina’s, afgewezen rijen en waarnemingen, en de contracten waarop dit van invloed is.",
         "loading": "Uitvoeringsgeschiedenis, klaargezette pagina’s en waarnemingen laden...",
         "noObservations": "Nog geen waarnemingen opgeslagen voor deze bron.",
         "noRuns": "Nog geen opname-uitvoeringen vastgelegd voor deze bron.",
@@ -5021,7 +5321,8 @@
         "stale": "Verouderd",
         "removed": "Verwijderd"
       }
-    }
+    },
+    "heading": "Integratie-instellingen"
   },
   "orgChart": {
     "emptyState": "Geen gebruikers beschikbaar.",
@@ -5052,9 +5353,7 @@
     },
     "filters": {
       "allResources": "Alle resources",
-      "allRoles": "Alle rollen",
-      "selectRole": "Selecteer een rol",
-      "filterByResource": "Filteren op resource"
+      "allRoles": "Alle rollen"
     },
     "columns": {
       "resource": "Resource",
@@ -5217,10 +5516,6 @@
       "retry": "Opnieuw proberen"
     },
     "policyForm": {
-      "actions": {
-        "cancel": "Annuleren",
-        "create": "SLA-beleid maken"
-      },
       "basics": {
         "assignBoards": "Aan borden toewijzen",
         "assignClients": "Aan klanten toewijzen",
@@ -5235,7 +5530,8 @@
         "searchBoards": "Borden zoeken...",
         "searchClients": "Klanten zoeken...",
         "setAsDefault": "Instellen als standaardbeleid",
-        "title": "Basisgegevens"
+        "title": "Basisgegevens",
+        "groupDescription": "Geef het beleid een naam, kies de uren waarin de tijd telt en selecteer de borden en klanten die het gebruiken."
       },
       "errors": {
         "loadFailed": "Gegevens konden niet worden geladen",
@@ -5264,7 +5560,6 @@
         "level1": "Niveau 1 (%)",
         "level2": "Niveau 2 (%)",
         "level3": "Niveau 3 (%)",
-        "minutesPlaceholder": "Minuten",
         "minutesUnit": "minuten",
         "noTarget": "Geen doel",
         "notConfigured": "Niet geconfigureerd",
@@ -5331,7 +5626,7 @@
         "openMenu": "Menu openen",
         "setDefault": "Als standaard instellen"
       },
-      "addPolicy": "SLA-beleid toevoegen",
+      "addPolicy": "Nieuw SLA-beleid",
       "columns": {
         "actions": "Acties",
         "description": "Beschrijving",
@@ -5359,7 +5654,7 @@
         "usageTickets_many": "{{count}} tickets"
       },
       "description": "Beheer SLA-beleidsregels die doelen voor reactie- en oplossingstijden vastleggen",
-      "empty": "Geen SLA-beleid gevonden. Klik op \"SLA-beleid toevoegen\" om het eerste beleid te maken.",
+      "empty": "Geen SLA-beleid gevonden. Klik op \"Nieuw SLA-beleid\" om het eerste beleid te maken.",
       "errors": {
         "deleteFailed": "SLA-beleid kon niet worden verwijderd. Probeer het opnieuw.",
         "loadFailed": "SLA-beleid kon niet worden geladen. Probeer het opnieuw.",
@@ -5433,8 +5728,7 @@
         "update": "Bijwerken",
         "adding": "Toevoegen...",
         "createDefault": "Standaardschema aanmaken",
-        "createCustom": "Aangepast schema aanmaken",
-        "addSchedule": "Schema toevoegen",
+        "addSchedule": "Nieuw schema",
         "addHoliday": "Feestdag toevoegen"
       },
       "fields": {
@@ -5512,7 +5806,7 @@
         "searchPlaceholder": "Assettypen zoeken…"
       },
       "actions": {
-        "addType": "Assettype toevoegen",
+        "addType": "Nieuw assettype",
         "edit": "Bewerken",
         "delete": "Verwijderen",
         "cancel": "Annuleren",
@@ -5672,7 +5966,7 @@
         "hide": "Handmatige invoer verbergen"
       },
       "actions": {
-        "add": "Agent toevoegen",
+        "add": "Nieuwe agent",
         "change": "Wijzigen",
         "connectWith": "Verbinden met {{provider}}",
         "openMenu": "Agentacties openen",
@@ -5738,13 +6032,19 @@
       "empty": "Geen verbonden clients.",
       "meta": "{{host}} · verbonden op {{date}}",
       "disconnect": "Verbinding verbreken",
+      "serverUrl": {
+        "label": "MCP-serveradres",
+        "help": "Voeg dit adres toe in uw AI-app om deze te verbinden.",
+        "copied": "Adres gekopieerd",
+        "copyFailed": "Het adres kon niet worden gekopieerd."
+      },
       "errors": {
         "load": "Kan verbindingen niet laden.",
         "disconnect": "Kan de verbinding niet verbreken."
       },
       "dialog": {
         "title": "Verbinding met client verbreken",
-        "message": "Wilt u de verbinding met \"{{name}}\" verbreken? De client verliest onmiddellijk de toegang en moet opnieuw worden geautoriseerd om weer verbinding te maken.",
+        "message": "‘{{name}}’ loskoppelen? De toegang wordt direct ingetrokken en de gebeurtenisabonnementen van de client worden verwijderd. U moet de client opnieuw autoriseren om weer verbinding te maken.",
         "confirm": "Verbinding verbreken",
         "cancel": "Annuleren"
       }
@@ -6383,6 +6683,7 @@
       "title": "Assetnummering",
       "description": "Eén tenantbrede reeks wordt opgemaakt met het voorvoegsel van elke klant. Voorbeelden en afdrukken wijzen geen nummers toe. Uitgegeven nummers die worden verlaten, laten gaten achter en worden nooit hergebruikt.",
       "clientPrefixes": "Klantvoorvoegsels",
+      "clientPrefixesHelp": "Het voorvoegsel aan het begin van nieuwe assetnummers van een klant. Klanten zonder voorvoegsel krijgen nummers zonder klantvoorvoegsel.",
       "prefixSaved": "Klantvoorvoegsel opgeslagen",
       "uniquenessEnabled": "Unieke assetlabels zijn geactiveerd",
       "legacyAudit": "Controle van bestaande labels",

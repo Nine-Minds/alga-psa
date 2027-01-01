@@ -12,6 +12,7 @@ export const AUTHORIZATION_TEMPLATE_CATALOG: ReadonlySet<RelationshipTemplateKey
   'same_team',
   'selected_boards',
   'contact_visibility',
+  'same_visibility_group',
 ]);
 
 /**
@@ -75,6 +76,7 @@ export const BUNDLE_RULE_RESOURCE_TYPES = [
   'contact',
   'interaction',
   'schedule_entry',
+  'service_request_submission',
 ] as const;
 
 export type BundleRuleResourceType = (typeof BUNDLE_RULE_RESOURCE_TYPES)[number];
@@ -83,3 +85,13 @@ export const BUNDLE_RULE_RESOURCE_TYPE_CATALOG: ReadonlySet<string> = new Set<st
 
 /** Actions a bundle rule can name. `approve` applies to approvable resources only. */
 export const BUNDLE_RULE_ACTIONS = ['read', 'create', 'update', 'delete', 'approve'] as const;
+
+export type BundleRuleAction = (typeof BUNDLE_RULE_ACTIONS)[number] | 'create_task';
+
+export function bundleRuleActionsForResource(resourceType: string): readonly BundleRuleAction[] {
+  return resourceType === 'project' ? [...BUNDLE_RULE_ACTIONS, 'create_task'] : BUNDLE_RULE_ACTIONS;
+}
+
+export function isBundleRuleAction(resourceType: string, action: string): action is BundleRuleAction {
+  return bundleRuleActionsForResource(resourceType).some((candidate) => candidate === action);
+}

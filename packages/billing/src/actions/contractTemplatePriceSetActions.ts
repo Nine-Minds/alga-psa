@@ -11,6 +11,7 @@ import {
   deleteTemplatePriceSet,
   listTemplateCurrencies,
   resolveTemplateAmounts,
+  TemplateUnitRateZeroError,
   writeTemplatePriceSet,
   type TemplateAmountSlot,
 } from '@alga-psa/shared/billingClients/templateAmounts';
@@ -53,6 +54,10 @@ const templateNotFound = () =>
 function errorFrom(error: unknown): ContractTemplatePriceSetActionError | null {
   if (!(error instanceof Error)) return null;
   if (error.message.startsWith('Permission denied')) return permissionError(error.message);
+  // Before the text matching below: the message carries a service name.
+  if (error instanceof TemplateUnitRateZeroError) {
+    return actionError(error.message, 'msp/contracts:templateDetail.pricing.unitRateZero', { service: error.serviceName });
+  }
   if (error.message.includes('not found')) return templateNotFound();
   if (
     error.message.includes("template's base currency") ||
@@ -119,7 +124,7 @@ export const saveContractTemplatePriceSet = withAuth(async (
   { tenant },
   templateId: string,
   currency: string,
-  amounts: Record<string, number>,
+  amounts: Record<string, number | null>,
 ): Promise<{ success: true } | ContractTemplatePriceSetActionError> => {
   if (!(await hasPermission(user, 'billing', 'update'))) {
     return permissionError('Permission denied: Cannot edit template pricing');

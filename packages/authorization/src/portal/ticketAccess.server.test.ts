@@ -5,15 +5,23 @@ const state = vi.hoisted(() => ({
   ticket: null as any,
   visibility: null as any,
   visibilityError: false,
+  submissionScope: vi.fn(),
+  submissionRows: vi.fn(),
   bundleCalls: [] as any[],
   resolvedRules: [] as any[],
   resolveBundleRules: async (..._args: any[]) => [] as any[],
 }));
 
 vi.mock('@alga-psa/db', () => ({
-  tenantDb: () => ({ table: (name: string) => ({ where: () => ({
-    first: async () => (name === 'users' ? state.user : state.ticket),
+  tenantDb: () => ({ table: (name: string) => ({ where: (filters: { is_inactive?: boolean }) => ({
+    first: async () => (name === 'users'
+      ? state.user?.is_inactive === true && filters.is_inactive === false ? undefined : state.user
+      : state.ticket),
   }) }) }),
+}));
+vi.mock('../serviceRequestReadAuthorization', () => ({
+  createServiceRequestReadScope: state.submissionScope,
+  selectReadableServiceRequests: state.submissionRows,
 }));
 vi.mock('./visibility.server', () => ({
   getClientContactVisibilityContext: async () => { if (state.visibilityError) throw new Error('boom'); return state.visibility; },
@@ -48,6 +56,8 @@ beforeEach(() => {
   state.bundleCalls = [];
   state.resolvedRules = [];
   state.resolveBundleRules = async () => [];
+  state.submissionScope.mockReset().mockResolvedValue({ subject: { tenant: 't', userId: 'u1', userType: 'client' } });
+  state.submissionRows.mockReset().mockResolvedValue([]);
 });
 
 describe('ticketAccess.server', () => {
@@ -65,6 +75,15 @@ describe('ticketAccess.server', () => {
     state.visibility = { ...scope, watchGrant: true };
     expect(await canWriteTicket({} as any, 't', 'u1', 't1')).toBe(true);
   });
+  it('client: the ticket\'s contact group admits a member to read and write, on an allowed board only', async () => {
+    state.ticket = { ...ticket, contact_group_id: 'g1' };
+    expect(await canReadTicket({} as any, 't', 'u1', 't1')).toBe(false);
+    state.visibility = { ...scope, visibilityGroupIds: ['g1'] };
+    expect(await canReadTicket({} as any, 't', 'u1', 't1')).toBe(true);
+    expect(await canWriteTicket({} as any, 't', 'u1', 't1')).toBe(true);
+    state.visibility = { ...scope, visibilityGroupIds: ['g1'], visibleBoardIds: ['b2'] };
+    expect(await canReadTicket({} as any, 't', 'u1', 't1')).toBe(false);
+  });
   it('client: client scope, other client, no contact and unresolved context', async () => {
     state.visibility = { ...scope, effectiveTicketScope: 'client' };
     expect(await canReadTicket({} as any, 't', 'u1', 't1')).toBe(true);
@@ -75,6 +94,33 @@ describe('ticketAccess.server', () => {
     state.user = { ...state.user, contact_id: 'c1' }; state.visibilityError = true;
     expect(await canReadTicket({} as any, 't', 'u1', 't1')).toBe(false);
   });
+  it('consults readable linked submissions only for an opted-in client on the ticket client', async () => {
+    const options = { allowServiceRequestSubmissionLink: true };
+    state.submissionRows.mockResolvedValue([{ created_ticket_id: 'other' }, { created_ticket_id: 't1' }]);
+    expect(await canReadTicket({} as any, 't', 'u1', 't1')).toBe(false);
+    expect(state.submissionScope).not.toHaveBeenCalled();
+    expect(await canReadTicket({} as any, 't', 'u1', 't1', options)).toBe(true);
+    expect(await canWriteTicket({} as any, 't', 'u1', 't1', options)).toBe(true);
+
+    state.ticket = { ...ticket, client_id: 'different-client' };
+    expect(await canReadTicket({} as any, 't', 'u1', 't1', options)).toBe(false);
+    state.ticket = ticket;
+    state.user = { ...state.user, is_inactive: true };
+    expect(await canWriteTicket({} as any, 't', 'u1', 't1', options)).toBe(false);
+    expect(state.submissionScope).toHaveBeenCalledTimes(2);
+  });
+
+  it('fails closed when submission authorization is unavailable or withholds the link', async () => {
+    const options = { allowServiceRequestSubmissionLink: true };
+    state.submissionScope.mockRejectedValueOnce(new Error('lookup failed')).mockResolvedValueOnce({ subject: null });
+    expect(await canReadTicket({} as any, 't', 'u1', 't1', options)).toBe(false);
+    expect(await canWriteTicket({} as any, 't', 'u1', 't1', options)).toBe(false);
+    expect(state.submissionRows).not.toHaveBeenCalled();
+
+    state.submissionRows.mockResolvedValue([{ submission_id: 'submission' }]);
+    expect(await canReadTicket({} as any, 't', 'u1', 't1', options)).toBe(false);
+  });
+
   it('internal: evaluates read and update against bundle scope', async () => {
     state.user = { user_id: 'u1', user_type: 'internal' };
     expect(await canReadTicket({} as any, 't', 'u1', 't1')).toBe(true);
@@ -92,6 +138,8 @@ describe('ticketAccess.server', () => {
   it('allows an unrestricted internal user when bundle resolution succeeds with no rules', async () => {
     state.user = { user_id: 'u1', user_type: 'internal' };
     state.resolveBundleRules = async () => [];
+  state.submissionScope.mockReset().mockResolvedValue({ subject: { tenant: 't', userId: 'u1', userType: 'client' } });
+  state.submissionRows.mockReset().mockResolvedValue([]);
 
     expect(await canReadTicket({} as any, 't', 'u1', 't1')).toBe(true);
     expect(await canWriteTicket({} as any, 't', 'u1', 't1')).toBe(true);

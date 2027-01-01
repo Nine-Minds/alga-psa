@@ -4,18 +4,21 @@ import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { Knex } from 'knex';
 import { withAuth, hasPermission } from '@alga-psa/auth';
 import { isEnterprise } from '@alga-psa/core/features';
-import { IUser } from '@alga-psa/types';
+import { IUser, normalizeDateOnly } from '@alga-psa/types';
 import { v4 as uuidv4 } from 'uuid';
 import {
   availabilitySettingSchema,
   availabilityExceptionSchema,
+  availabilityExceptionRangeSchema,
   availabilityUserHoursWeekSchema,
   AvailabilitySettingInput,
   AvailabilityExceptionInput,
+  AvailabilityExceptionRangeInput,
   AvailabilitySettingFilters,
   AvailabilityUserHoursWeekInput
 } from '../schemas/appointmentSchemas';
 import { normalizeAvailabilityTime } from '../lib/availabilityUserHours';
+import { getExceptionDateRange, MAX_AVAILABILITY_EXCEPTION_DAYS } from '../lib/availabilityExceptionDates';
 
 export interface IAvailabilitySetting {
   availability_setting_id: string;
@@ -47,6 +50,13 @@ export interface IAvailabilityException {
   reason?: string;
   created_at: Date;
   updated_at: Date;
+}
+
+function normalizeAvailabilityException(
+  row: Omit<IAvailabilityException, 'date'> & { date: string | Date }
+): IAvailabilityException {
+  // pg may return DATE as local midnight. Normalize before crossing the server boundary.
+  return { ...row, date: normalizeDateOnly(row.date) };
 }
 
 export interface AvailabilitySettingsResult<T> {
@@ -667,6 +677,17 @@ export const deleteAvailabilitySetting = withAuth(async (
   }
 });
 
+function lockExceptionScope(trx: Knex.Transaction, tenant: string, userId?: string | null) {
+  return trx.raw('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', [
+    `availability-exceptions:${tenant.toLowerCase()}:${userId?.toLowerCase() ?? 'company-wide'}`,
+  ]);
+}
+
+function exceptionScope(trx: Knex.Transaction, tenant: string, userId?: string | null) {
+  const query = tenantDb(trx, tenant).table('availability_exceptions');
+  return userId ? query.where({ user_id: userId }) : query.whereNull('user_id');
+}
+
 /**
  * Add an availability exception (holiday, time off, etc.)
  */
@@ -691,20 +712,10 @@ export const addAvailabilityException = withAuth(async (
       const scopedDb = tenantDb(trx, tenant);
       const now = new Date();
 
-      // Check if exception already exists for this user/date
-      let query = scopedDb.table('availability_exceptions')
-        .where({
-          tenant,
-          date: validatedData.date
-        });
-
-      if (validatedData.user_id) {
-        query = query.where({ user_id: validatedData.user_id });
-      } else {
-        query = query.whereNull('user_id');
-      }
-
-      const existing = await query.first();
+      await lockExceptionScope(trx, tenant, validatedData.user_id);
+      const existing = await exceptionScope(trx, tenant, validatedData.user_id)
+        .where({ date: validatedData.date })
+        .first();
 
       if (existing) {
         // Update existing exception
@@ -724,9 +735,9 @@ export const addAvailabilityException = withAuth(async (
             exception_id: existing.exception_id,
             tenant
           })
-          .first();
+          .first('*', trx.raw("to_char(date, 'YYYY-MM-DD') as date"));
 
-        return updated as IAvailabilityException;
+        return normalizeAvailabilityException(updated);
       }
 
       // Create new exception
@@ -746,9 +757,9 @@ export const addAvailabilityException = withAuth(async (
           exception_id: exceptionId,
           tenant
         })
-        .first();
+        .first('*', trx.raw("to_char(date, 'YYYY-MM-DD') as date"));
 
-      return created as IAvailabilityException;
+      return normalizeAvailabilityException(created);
     });
 
     return { success: true, data: exception };
@@ -756,6 +767,68 @@ export const addAvailabilityException = withAuth(async (
     console.error('Error adding availability exception:', error);
     const message = availabilityActionErrorMessage(error, 'Failed to add availability exception');
     return { success: false, error: message };
+  }
+});
+
+/**
+ * Add missing dates in an inclusive range, preserving existing exceptions for the same scope.
+ */
+export const addAvailabilityExceptionRange = withAuth(async (
+  user,
+  { tenant },
+  data: AvailabilityExceptionRangeInput
+): Promise<AvailabilitySettingsResult<{ added: number; skipped: number }>> => {
+  try {
+    const parsed = availabilityExceptionRangeSchema.safeParse(data);
+    if (!parsed.success) {
+      return { success: false, error: 'Availability exception range contains invalid fields' };
+    }
+
+    const { start_date, end_date, user_id, is_available, reason } = parsed.data;
+    const range = getExceptionDateRange(start_date, end_date);
+    if (!range) {
+      return {
+        success: false,
+        error: `Select an inclusive date range of 1 to ${MAX_AVAILABILITY_EXCEPTION_DAYS} days`,
+      };
+    }
+
+    const { knex: db } = await createTenantKnex();
+    if (!await hasPermission(user, 'system_settings', 'update', db)) {
+      return { success: false, error: 'Insufficient permissions to manage availability exceptions' };
+    }
+
+    return await withTransaction(db, async (trx: Knex.Transaction) => {
+      const scopedDb = tenantDb(trx, tenant);
+      if (user_id && !await scopedDb.table('users').where({ user_id, user_type: 'internal' }).first('user_id')) {
+        return { success: false, error: 'Select an internal user in this tenant' };
+      }
+
+      await lockExceptionScope(trx, tenant, user_id);
+      const existing = await exceptionScope(trx, tenant, user_id)
+        .whereBetween('date', [start_date, end_date])
+        .select(trx.raw("to_char(date, 'YYYY-MM-DD') as date"));
+      const existingDates = new Set(existing.map((row) => row.date));
+      const missingDates = Array.from({ length: range.days }, (_, offset) =>
+        range.start.add({ days: offset }).toString()
+      ).filter((date) => !existingDates.has(date));
+
+      if (missingDates.length > 0) {
+        await scopedDb.table('availability_exceptions').insert(missingDates.map((date) => ({
+          exception_id: uuidv4(),
+          tenant,
+          user_id: user_id ?? null,
+          date,
+          is_available,
+          reason,
+        })));
+      }
+
+      return { success: true, data: { added: missingDates.length, skipped: range.days - missingDates.length } };
+    });
+  } catch (error) {
+    console.error('Error adding availability exception range:', error);
+    return { success: false, error: 'Failed to add availability exceptions' };
   }
 });
 
@@ -780,7 +853,10 @@ export const getAvailabilityExceptions = withAuth(async (
     const exceptions = await withTransaction(db, async (trx: Knex.Transaction) => {
       const scopedDb = tenantDb(trx, tenant);
       let query = scopedDb.table('availability_exceptions')
-        .orderBy('date', 'asc');
+        .select('*', trx.raw("to_char(date, 'YYYY-MM-DD') as date"))
+        .orderBy('availability_exceptions.date', 'asc')
+        .orderBy('user_id', 'asc', 'first')
+        .orderBy('exception_id', 'asc');
 
       if (userId) {
         query = query.where({ user_id: userId });
@@ -793,7 +869,7 @@ export const getAvailabilityExceptions = withAuth(async (
       return await query;
     });
 
-    return { success: true, data: exceptions as IAvailabilityException[] };
+    return { success: true, data: exceptions.map(normalizeAvailabilityException) };
   } catch (error) {
     console.error('Error fetching availability exceptions:', error);
     const message = availabilityActionErrorMessage(error, 'Failed to fetch availability exceptions');
@@ -831,6 +907,7 @@ export const deleteAvailabilityException = withAuth(async (
         throw new Error('Availability exception not found');
       }
 
+      await lockExceptionScope(trx, tenant, exception.user_id);
       await scopedDb.table('availability_exceptions')
         .where({
           exception_id: exceptionId,

@@ -176,14 +176,14 @@
       "teamsMeetingGenerated": "Microsoft Teams-vergadering geskep"
     },
     "filters": {
-      "statusLabel": "Filtreer volgens status",
       "statusOptions": {
         "all": "Alles",
         "pending": "Hangende",
         "approved": "Goedgekeur",
         "declined": "Afgewys",
         "cancelled": "Gekanselleer"
-      }
+      },
+      "status": "Status"
     },
     "fallbacks": {
       "invalidDateTime": "Ongeldige datum/tyd"
@@ -372,8 +372,7 @@
           "placeholder": "Laat leeg om die diens se verstekwaarde te gebruik"
         },
         "bufferAfter": {
-          "label": "Buffertyd tussen afsprake (minute)",
-          "placeholder": "15"
+          "label": "Buffertyd tussen afsprake (minute)"
         },
         "defaultApprover": {
           "label": "Goedkeurders",
@@ -511,6 +510,10 @@
     "exceptions": {
       "form": {
         "title": "Voeg uitsondering by",
+        "rangeTitle": "Voeg uitsonderings by",
+        "dateRange": {
+          "label": "Datumreeks"
+        },
         "date": {
           "label": "Kies datum"
         },
@@ -519,6 +522,7 @@
           "placeholder": "Kies gebruiker"
         },
         "isAvailable": {
+          "rangeLabel": "Op hierdie datums beskikbaar",
           "label": "Beskikbaar op hierdie dag"
         },
         "reason": {
@@ -527,9 +531,12 @@
         }
       },
       "common": {
+        "unknownUser": "Onbekende gebruiker",
         "companyWide": "Hele onderneming"
       },
       "actions": {
+        "addingRange": "Voeg uitsonderings by…",
+        "addRange": "Voeg uitsonderings by",
         "add": "Voeg uitsondering by"
       },
       "list": {
@@ -541,6 +548,10 @@
         }
       },
       "feedback": {
+        "addRangeError": "Kon nie uitsonderings byvoeg nie",
+        "invalidRange": "Kies ’n datumreeks van 1 tot {{maxDays}} dae.",
+        "rangeResult": "Datums bygevoeg: {{added}}. Datums oorgeslaan: {{skipped}}.",
+        "refreshError": "Kon nie bestaande uitsonderings herlaai nie",
         "selectDateError": "Kies ’n datum.",
         "addSuccess": "Uitsondering bygevoeg",
         "addError": "Die uitsondering kon nie bygevoeg word nie.",

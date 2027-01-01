@@ -16,7 +16,7 @@ import {
   BentoRowList,
   BentoRowMeta,
   BentoTile,
-  BentoTileEmpty,
+  BentoTileEmpty, BentoTileEmptyAction,
 } from '@alga-psa/ui/components/bento';
 import TicketDocumentsSection from './../TicketDocumentsSection';
 import { documentViewUrl, type DocumentViewUrlResolverInput } from '../../../lib/documentViewUrl';
@@ -77,7 +77,7 @@ function DocumentRow({
         {...(doc.file_id
           ? { href: documentViewUrl(doc, resolveDocumentViewUrl), target: '_blank', rel: 'noreferrer' }
           : { type: 'button' as const, onClick: () => onView(doc) })}
-        className="group flex items-center gap-2 min-w-0 text-sm w-full text-left"
+        className="group flex items-center gap-toolbar min-w-0 text-sm w-full text-left"
         title={doc.document_name}
       >
         <BentoMicroBadge>{documentExtension(doc)}</BentoMicroBadge>
@@ -146,14 +146,11 @@ export function DocumentsTile({
         {documents.length === 0 ? (
           <div>
             <BentoTileEmpty id={`${id}-empty`}>{t('bento.tiles.noDocuments', 'No documents yet')}</BentoTileEmpty>
-            {!readOnly && <button
-              id={`${id}-add-link`}
-              type="button"
-              onClick={() => setIsManagerOpen(true)}
-              className="inline-flex items-center gap-1 text-xs font-medium text-[rgb(var(--color-primary-600))] hover:underline mt-1"
-            >
-              <Plus className="h-3 w-3" /> {t('bento.tiles.addDocument', 'Add a document')}
-            </button>}
+            {!readOnly && (
+              <BentoTileEmptyAction id={`${id}-add-link`} onClick={() => setIsManagerOpen(true)}>
+                {t('bento.tiles.addDocument', 'Add document')}
+              </BentoTileEmptyAction>
+            )}
           </div>
         ) : (
           <div>
@@ -191,6 +188,7 @@ export function DocumentsTile({
         entityType: 'ticket',
         documentToOpen: viewingDocument,
         drawerOnly: true,
+        readOnly,
         onDocumentClosed: () => setViewingDocument(null),
         onDocumentCreated,
       })}

@@ -14,7 +14,6 @@
       "selectAllExplanation": "Kies hoofgroepe of individuele rye om te bepaal watter fakture gegenereer word.",
       "filterPlaceholder": "Filtreer volgens kliënt",
       "dateRange": "Faktureringsvenster",
-      "search": "Pas toe",
       "groupedPreviewUnavailable": "U kan ’n voorskou van gegroepeerde keuses sien. “Genereer uit voorskou” werk slegs vir een keuse op ’n slag.",
       "selectionHintCombined": "1 faktuur as die hoofgroep gekies is",
       "selectionHintSeparate": "Kies items afsonderlik",
@@ -322,12 +321,10 @@
       "notYetDue": "Nog nie faktureerbaar nie"
     },
     "filters": {
-      "title": "Filters",
       "windowOpen": "Venster oop",
       "charge": "Heffing",
       "currency": "Geldeenheid",
       "any": "Enige",
-      "clear": "Vee uit",
       "countSummary": "Groepe: {{groups}} · Reëlitems: {{obligations}}"
     },
     "lateTime": {
@@ -344,6 +341,15 @@
       },
       "nextInvoice": "Word op die volgende faktuur ingesluit",
       "outsideLookback": "Buite die terugbliktydperk — nie gefaktureer nie"
+    },
+    "inactiveLineWork": {
+      "title": "Nie gefaktureer nie: werk op onaktiewe kontrakreëls",
+      "description": "Hierdie goedgekeurde tyd en verbruik is nooit gefaktureer nie, en die kontrakreël is verwyder of gedeaktiveer. Geen faktuur sal dit insluit terwyl die reël onaktief is nie.",
+      "columns": {
+        "contractLine": "Kontrakreël",
+        "quantity": "Hoeveelheid"
+      },
+      "hours": "{{hours}} u."
     },
     "billingProfile": {
       "label": "Faktureringsprofiel — {{client}}, faktuur {{index}}",
@@ -432,6 +438,7 @@
       "INVALID_QUANTITY": "Die hoeveelheid moet groter as nul wees.",
       "priceRequired": "Hierdie item het geen katalogusprys nie. Voer ’n tarief in voordat u stoor.",
       "NO_TAX_RATE": "Geen aktiewe belastingtarief is vir {{region}} op {{date}} gevind nie.",
+      "INVALID_DEFAULT_TAX_RATE": "Die verstek belastingkoers kan nie op hierdie kliënt toegepas word nie. Gaan die verstek koers en die kliënt se belastinginstellings na en probeer weer.",
       "DISCOUNT_TARGET_NOT_FOUND": "Diens {{serviceId}} kon nie vir hierdie afslag gevind word nie.",
       "INVALID_PAYMENT_TERM": "Hierdie betalingsvoorwaarde is nie beskikbaar nie. Verfris die bladsy en kies ’n aktiewe voorwaarde.",
       "INVOICE_NUMBER_CONFLICT": "Hierdie faktuurnommer is reeds in gebruik.",
@@ -581,6 +588,7 @@
       "bulkFinalizeFailed": "Die gekose fakture kon nie gefinaliseer word nie. Probeer weer.",
       "pdfFailed": "Die PDF kon nie gegenereer word nie. Probeer weer.",
       "reverseFailed": "Die gekose konsepfakture kon nie omgekeer word nie. Probeer weer.",
+      "reverseInvoiceFailed": "Kon {{invoiceNumber}} nie omkeer nie. {{reason}}",
       "bulkFinalizePendingTax_one": "{{count}} faktuur is oorgeslaan omdat die eksterne belasting nog ingevoer moet word. Voer die belasting uit u rekeningkundige stelsel in of skakel die faktuur oor na interne belasting. Finaliseer dit dan afsonderlik.",
       "bulkFinalizePendingTax_other": "{{count}} fakture is oorgeslaan omdat die eksterne belasting nog ingevoer moet word. Voer die belasting uit u rekeningkundige stelsel in of skakel die fakture oor na interne belasting. Finaliseer hulle dan afsonderlik.",
       "bulkFinalizeSkipped_one": "{{count}} faktuur kon nie gefinaliseer word nie en is oorgeslaan.",
@@ -673,7 +681,6 @@
     }
   },
   "recurringServicePeriods": {
-    "title": "Herhalende dienstydperke",
     "description": "Gaan die tydperke na wat herhalende fakture vir ’n kliëntkontrakreël dek. Bepaal waarom werk nou gefaktureer kan word of nog moet wag, en ondersoek die faktureringsgeskiedenis wat aan die faktuur se detailrye gekoppel is.",
     "fields": {
       "scheduleSelect": "Kies ’n skedule",
@@ -768,6 +775,8 @@
       "integrity_repair": "Herstel om data-integriteit te verseker",
       "invoice_linkage_repair": "Herstel nadat die faktuurkoppeling reggestel is",
       "admin_correction": "Administratief reggestel",
+      "contract_line_inactive": "Kontrakreël was onaktief",
+      "contract_line_fee_discarded": "Fooi laat vaar toe die kontrakreël verwyder is",
       "initial_materialization": "Volgens die bron se frekwensie gegenereer",
       "backfill_materialization": "Gegenereer toe ontbrekende rekords aangevul is",
       "hourly_usage_arrears_repair": "Na agterna-fakturering verskuif (uurlikse en verbruiksreëls word agterna gefaktureer)",
@@ -817,12 +826,9 @@
     }
   },
   "billingCycles": {
-    "title": "Faktureringsiklusse",
-    "tooltip": "Stel elke kliënt se faktureringskedule op. Bekyk dan die faktureringsvensters vir herhalende dienste wat dié skedule volg.",
-    "description": "Die kliënt se faktureringskedule bepaal die faktureringsvensters vir herhalende reëls wat volgens dié skedule gefaktureer word. Reëls wat die kontrak se begindatum volg, kan hul eie frekwensie hê en verskyn nie in hierdie voorskou nie.",
+    "description": "Die kliënt se faktureringskedule bepaal die faktureringsvensters vir herhalende reëls wat volgens dié skedule gefaktureer word. ’n Faktureringsprofiel kan sy eie siklus stel; hierdie lys wys die siklus waarvolgens die kliënt se verstekprofiel gefaktureer word. Reëls wat die kontrak se begindatum volg, kan hul eie frekwensie hê en verskyn nie in hierdie voorskou nie.",
     "searchPlaceholder": "Soek kliënte…",
     "dateRange": "Datumreeks van faktureringsiklus",
-    "search": "Soek",
     "loading": "Faktureringsiklusse word gelaai",
     "errors": {
       "loadFailed": "Die data kon nie verkry word nie. Probeer later weer."
@@ -989,6 +995,7 @@
         "invoice-voided": "Hierdie faktuur is nietig verklaar en het dus geen betalingskakel nie.",
         "invoice-paid": "Hierdie faktuur is reeds betaal en het dus geen betalingskakel nie.",
         "invoice-not-finalized": "Hierdie faktuur is nog nie gefinaliseer nie en het dus geen betalingskakel nie.",
+        "invoice-number-pending": "Hierdie faktuur wag nog vir sy faktuurnommer van Xero. Voer dit na Xero uit voordat u 'n betalingskakel deel.",
         "credit-note": "Geen bedrag is op ’n kredietnota betaalbaar nie. Dit het dus geen betalingskakel nie.",
         "nothing-due": "Hierdie faktuur het geen uitstaande saldo nie en dus ook geen betalingskakel nie.",
         "offline-payment-method": "Die betaalmetode vir hierdie faktuur maak nie vir aanlyn betaling voorsiening nie. Daar is dus geen betalingskakel nie.",
@@ -1094,6 +1101,20 @@
         "return": "Terugstuurfooi",
         "dispute": "Dispuutfooi",
         "payout": "Uitbetalingsfooi"
+      },
+      "repaymentWait": {
+        "queued": "'n Terugbetaling van {{amount}} wag. Alga het dit in die tou geplaas en sal dit binnekort stuur.",
+        "closing_request": "'n Terugbetaling van {{amount}} wag. Alga sluit die ou betaalversoek en sal die terugbetaling stuur sodra AlgaPay bevestig dat dit gesluit is.",
+        "active_payment": "'n Terugbetaling van {{amount}} wag. 'n Betaling op die ou versoek is nog aan die gang. Alga sal die versoek sluit en die terugbetaling stuur wanneer daardie betaling klaar is.",
+        "request_mismatch": "'n Terugbetaling van {{amount}} wag. Die betaalversoek in AlgaPay stem nie met hierdie faktuur ooreen nie, dus is die terugbetaling nie gestuur nie. Gaan die versoek in AlgaPay na.",
+        "close_not_permitted": "'n Terugbetaling van {{amount}} wag. Alga mag nie die ou betaalversoek sluit nie. Magtig die AlgaPay-verbinding weer met toestemmings vir betaalversoeke.",
+        "connection_unavailable": "'n Terugbetaling van {{amount}} wag. AlgaPay kan nie deur hierdie verbinding bereik word nie. Gaan die AlgaPay-verbinding na as dit voortduur.",
+        "refund_failed": "'n Terugbetaling van {{amount}} het misluk. Probeer die terugbetaling weer, of stel invordering van die onveranderde saldo vry.",
+        "needs_review": "'n Terugbetaling van {{amount}} is teruggehou en sal nie vanself voortgaan nie. Hersien die betaling voordat jy verder optree.",
+        "actionRequired": "Personeeloptrede word vereis.",
+        "noAction": "Geen optrede is nodig nie.",
+        "since": "Wag sedert {{date}}.",
+        "nextCheck": "Volgende kontrole {{date}}."
       }
     },
     "acceptTaxDialog": {
@@ -1139,7 +1160,6 @@
     }
   },
   "templates": {
-    "title": "Faktuuruitlegte",
     "columns": {
       "templateName": "Sjabloonnaam",
       "type": "Tipe",
@@ -1157,7 +1177,7 @@
       "setDefault": "Stel as verstek in",
       "delete": "Skrap",
       "openMenu": "Maak kieslys oop",
-      "create": "Skep nuwe uitleg"
+      "create": "Nuwe uitleg"
     },
     "loading": "Faktuuruitlegte word gelaai",
     "values": {
@@ -1316,7 +1336,9 @@
       "notConfigured": "Geen e-posadres is vir hierdie kliënt ingestel nie.",
       "billingProfile": "Faktureringsprofiel",
       "billingProfileNamed": "Faktureringsprofiel: {{name}}",
-      "billingProfileDefault": "die kliënt se verstekprofiel"
+      "billingProfileDefault": "die kliënt se verstekprofiel",
+      "onlyCopies_one": "Geen hoofontvanger nie. {{count}} persoon is ingestel om ’n afskrif te kry, maar die faktuur het eers ’n kontakpersoon of e-posadres vir rekeningadministrasie nodig.",
+      "onlyCopies_other": "Geen hoofontvanger nie. {{count}} mense is ingestel om afskrifte te kry, maar die faktuur het eers ’n kontakpersoon of e-posadres vir rekeningadministrasie nodig."
     },
     "fields": {
       "due": "Uiterste betaaldatum",
@@ -1431,7 +1453,6 @@
       "descriptionOptional": "Beskrywing (opsioneel)"
     },
     "placeholders": {
-      "amount": "Voer bedrag in",
       "prepaymentDescription": "Vooruitbetaling vir toekomstige dienste"
     },
     "errors": {
@@ -1461,7 +1482,6 @@
     }
   },
   "hub": {
-    "title": "Fakturering",
     "tabs": {
       "generate": "Genereer",
       "drafts": "Konsepte",
@@ -1484,7 +1504,8 @@
       "viewInQuickBooks": "Bekyk in QuickBooks",
       "viewInXero": "Bekyk in Xero",
       "xeroNumberPrefix": "Xero-nr."
-    }
+    },
+    "numberPending": "Nommer wag op Xero"
   },
   "templateManager": {
     "title": "Faktuursjabloonbestuurder",
@@ -1958,7 +1979,7 @@
         "defaultLabel": "Aanhegsel",
         "title": "Titel",
         "items": "Items",
-        "add": "Voeg by",
+        "add": "Voeg aanhegsel by",
         "empty": "Geen aanhegsels gedefinieer nie."
       },
       "media": {
@@ -2042,6 +2063,44 @@
           "running": "Aan die gang",
           "success": "Sukses",
           "error": "Fout"
+        },
+        "scenarios": {
+          "sample-simple-services": {
+            "label": "Eenvoudige dienste",
+            "description": "Klein dienstefaktuur met eenvoudige arbeids- en moniteringsitems."
+          },
+          "sample-mixed-recurring": {
+            "label": "Gemeng: herhalend + eenmalig",
+            "description": "Faktuur met sowel herhalende dienste as eenmalige projekheffings."
+          },
+          "sample-discount-credit": {
+            "label": "Afslag + krediet",
+            "description": "Faktuur met afslag- en kredietaanpassings."
+          },
+          "sample-ticket-time-detail": {
+            "label": "Tydbesonderhede per ondersteuningskaartjie",
+            "description": "Gefaktureerde tyd wat per ondersteuningskaartjie gegroepeer is, insluitend ’n ondersteuningskaartjie met verskillende tariewe, asook tyd vir projektake."
+          },
+          "sample-high-line-count": {
+            "label": "Baie reëlitems",
+            "description": "Groot faktuur om te kontroleer hoe digte tabelle en totale vertoon word."
+          },
+          "sample-managed-services-bundles": {
+            "label": "Bondels vir bestuurde dienste",
+            "description": "Vaste bondels met komponentrye: aantal gebruikersplekke, verandering (+/-) teenoor die vorige tydperk en ’n gemengde bondel met pryse per gebruikersplek en ’n verdeelde bondelprys."
+          },
+          "sample-simple-quote": {
+            "label": "Eenvoudige kwotasie",
+            "description": "Klein dienstekwotasie met eenvoudige herhalende items."
+          },
+          "sample-phased-quote": {
+            "label": "Gefaseerde projek",
+            "description": "Kwotasie vir ’n projek met verskeie fases, opsionele byvoegings en afslag."
+          },
+          "sample-large-quote": {
+            "label": "Groot onderneming",
+            "description": "Kwotasie met baie reëlitems vir implementering in ’n groot onderneming."
+          }
         }
       },
       "tabs": {
@@ -3126,6 +3185,10 @@
       "label_ticketDescriptionRichText": {
         "label": "Geformateerde beskrywing van ondersteuningskaartjie",
         "description": "Gestruktureerde beskrywing van die ondersteuningskaartjie vir geformateerde tekselemente op volbladwerkvelle vir kliënte."
+      },
+      "label_ownershipNote": {
+        "label": "Eienaarskapnota",
+        "description": "Datapad: {{path}}"
       }
     },
     "canvas": {
@@ -3377,10 +3440,10 @@
       "pipeline": {
         "title": "Transformasiepyplyn",
         "description": "Bewerkings word van bo na onder uitgevoer.",
-        "addFilter": "+ Filtreer",
-        "addSort": "+ Sorteer",
-        "addGroup": "+ Groepeer",
-        "addAggregate": "+ Aggregeer",
+        "addFilter": "Voeg filter by",
+        "addSort": "Voeg sortering by",
+        "addGroup": "Voeg groep by",
+        "addAggregate": "Voeg aggregasie by",
         "empty": "Voeg bewerkings by om die transformasiepyplyn te bou.",
         "moveUp": "Skuif {{operation}} op",
         "moveDown": "Skuif {{operation}} af",
@@ -3399,13 +3462,13 @@
         "sortKey": "Sorteersleutel {{index}}",
         "remove": "Verwyder",
         "direction": "Rigting",
-        "addSortKey": "+ Sorteersleutel",
+        "addSortKey": "Voeg sorteersleutel by",
         "groupField": "Groeperingsveld",
         "groupLabel": "Etiket (opsioneel)",
         "aggregation": "Aggregasie {{index}}",
         "outputId": "Uitvoer-ID",
         "operation": "Bewerking",
-        "addAggregation": "+ Aggregasie"
+        "addAggregation": "Voeg aggregasie by"
       },
       "output": {
         "title": "Uitvoervoorskou",
@@ -3515,7 +3578,7 @@
       },
       "columns": {
         "title": "Tabelkolomme",
-        "add": "+ Kolom",
+        "add": "Voeg kolom by",
         "quickAdd": "Voeg vinnig by:",
         "newColumnHeader": "Nuwe kolom",
         "empty": "Geen kolomme is gedefinieer nie. Voeg minstens een kolom by.",
@@ -3529,13 +3592,13 @@
         "type": "Tipe",
         "width": "Breedte",
         "stackedLines": "Reëls onder mekaar",
-        "addLine": "+ Reël",
+        "addLine": "Voeg reël by",
         "clearLines": "Een reël",
         "stackedLinesHint": "Elke reël met inhoud verskyn in sy eie ry. As al die reëls leeg is, word die kolom se bindingsleutel hierbo vertoon.",
         "removeLine": "Verwyder reël {{index}}",
         "valueLabels": "Bewoording van waardes",
-        "addKnownValues": "+ Bekende waardes",
-        "addValueLabel": "+ Waarde",
+        "addKnownValues": "Voeg bekende waardes by",
+        "addValueLabel": "Voeg waarde by",
         "valueLabelsHint": "Kies die woorde wat vir ’n waarde gedruk word, byvoorbeeld true → Ingesluit. As die etiket leeg is, word niks gedruk nie.",
         "valueLabelKey": "Waarde",
         "valueLabelKeyPlaceholder": "true",
@@ -3639,7 +3702,6 @@
   "documentTemplates": {
     "defaultTypeLabel": "Dokument",
     "title": "Uitlegte vir {{type}}",
-    "description": "Ontwerp die uitlegte vir PDF’s en voorskoue van die tipe {{type}}.",
     "availableLayouts": "Beskikbare uitlegte",
     "actions": {
       "newLayout": "Nuwe uitleg",
@@ -3783,6 +3845,9 @@
       "unfinalizeFailed": "Die faktuur kon weens ’n onverwagte datafout nie heropen word nie. Verfris en probeer weer.",
       "paidOrCancelled": "’n Betaalde of gekanselleerde faktuur kan nie gewysig word nie.",
       "syncedVoidInstead": "Hierdie faktuur is met ’n rekeningkundige stelsel gesinchroniseer. Verklaar dit nietig in plaas daarvan om dit te skrap.",
+      "syncedCannotReopen": "Hierdie faktuur is met ’n rekeningkundige stelsel gesinchroniseer en kan nie heropen word nie. Verklaar dit nietig en reik dit weer uit, of reik ’n kredietnota vir die verskil uit.",
+      "syncedAdjustmentsLocked": "Hierdie faktuur is met ’n rekeningkundige stelsel gesinchroniseer en aanpassings is gesluit. Verklaar dit nietig en reik dit weer uit, of reik ’n kredietnota vir die verskil uit.",
+      "syncedTaxSourceLocked": "Hierdie faktuur is met ’n rekeningkundige stelsel gesinchroniseer en die belastingbron kan nie verander word nie. Verklaar dit nietig en reik dit weer uit.",
       "invalidValue": "Een van die gekose faktuurwaardes is ongeldig. Verfris en probeer weer.",
       "referenceMissing": "Die gekose faktuur, kliënt, kontrak of faktureringsrekord bestaan nie meer nie. Verfris en probeer weer.",
       "duplicate": "Daar bestaan reeds ’n faktuur wat hiermee bots. Verfris en probeer weer.",
@@ -3790,7 +3855,8 @@
       "missingFieldNamed": "’n Verpligte faktuurveld ontbreek: {{field}}.",
       "billingProfileUnavailable": "Die gekose faktureringsprofiel is nie vir hierdie kliënt beskikbaar nie.",
       "deleteNotDraft": "Slegs konsepfakture kan geskrap word. Verklaar die faktuur eerder nietig.",
-      "deleteHasPayments": "Fakture met aangetekende betalings kan nie geskrap word nie."
+      "deleteHasPayments": "Fakture met aangetekende betalings kan nie geskrap word nie.",
+      "linkedAdjustmentSource": "Hierdie faktuur het 'n AlgaPay-terugbetaling of -terugsending op rekord. Dit kan nie oopgemaak of uitgevee word nie."
     },
     "billingCycle": {
       "notFoundRefresh": "Die faktureringsiklus is nie gevind nie. Dit is dalk bygewerk of geskrap. Verfris en probeer weer.",
@@ -3800,6 +3866,7 @@
       "selectInvoicesPdf": "Kies minstens een faktuur om PDF’s te genereer.",
       "selectInvoicesEmail": "Kies minstens een faktuur om per e-pos te stuur.",
       "selectInvoices": "Kies minstens een faktuur.",
+      "invoiceNumberPending": "Hierdie faktuur wag op sy fakturanommer van Xero. Voer dit na Xero uit, of wag vir die volgende sinchronisasie, voordat u dit stuur.",
       "emailNotConfigured": "E-pos is nie opgestel nie. Stel e-pos onder “Instellings” op voordat u fakture stuur.",
       "schedulePdfFailed": "Die generering van fakture in PDF-formaat kon nie begin nie. Probeer weer.",
       "scheduleEmailFailed": "Die versending van fakture per e-pos kon nie begin nie. Probeer weer.",
@@ -3837,7 +3904,10 @@
       "paymentsRecordedMixed": "Keer die betalings op hierdie faktuur ({{sources}}) om voordat u dit nietig verklaar.",
       "creditNoteCreditApplied": "Krediet uit hierdie kredietnota is reeds toegepas. Maak die toepassing van die krediet ongedaan voordat u die kredietnota nietig verklaar.",
       "activeAttemptReservation": "’n AlgaPay-invorderingspoging is vir hierdie faktuur aan die gang. Wag totdat die poging voltooi en gerekonsilieer is voordat u die faktuur nietig verklaar.",
-      "remoteAlreadySettled": "Hierdie faktuur is reeds in AlgaPay vereffen. Rekonsilieer die betaling voordat u die faktuur nietig verklaar."
+      "remoteAlreadySettled": "Hierdie faktuur is reeds in AlgaPay vereffen. Rekonsilieer die betaling voordat u die faktuur nietig verklaar.",
+      "linkedRefundNote": "Hierdie kredietnota teken 'n AlgaPay-terugbetalingsregstelling aan. Dit kan nie nietig verklaar, uitgevee, oopgemaak of verander word nie.",
+      "linkedAdjustmentSource": "Hierdie faktuur het 'n AlgaPay-terugbetalingsregstelling wat geboek is of nog aan die gang is. Om dit nietig te verklaar, sou die terugbetaling twee keer tel.",
+      "algaPayCreditInAccounting": "Hierdie faktuur het AlgaPay-krediet gebruik wat in u rekeningkundige stelsel aangeteken is, of kan wees, en kan dus nie slegs in AlgaPSA nietig verklaar word nie. Verklaar dit eerder in albei stelsels nietig: gebruik die gewone nietigverklaring, wat die krediet in die rekeningkunde teruggee. As u rekeningkundige stelsel Xero is, verklaar die faktuur daarna self in Xero nietig nadat die krediet teruggegee is."
     },
     "reversePayment": {
       "permissionDenied": "Toegang geweier. U het toestemming vir faktuurbetalings nodig om betalings om te keer.",

@@ -23,11 +23,12 @@ import {
   cloneTemplateLinePrepaidBlock,
   snapshotContractLinePrepaidBlockToTemplateLine,
 } from '@alga-psa/shared/billingClients/templateClone';
+import { assertBundledServiceRatesAreBilled } from '@alga-psa/shared/billingClients/bundledServiceRateRule';
 import {
   resolveCopiedClientCadenceFrequency,
   type DivergentFrequencyResolution,
 } from '@alga-psa/shared/billingClients/clientCadenceFrequencyRule';
-import { getOwnerClientBillingCycleForContract } from '@alga-psa/shared/billingClients/clientCadenceLineFrequency';
+import { getContractLineBillingCycle } from '@alga-psa/shared/billingClients/clientCadenceLineFrequency';
 import {
   assertLiveLineMatchesTemplateCurrency,
   nonNegativeCentsOrNull,
@@ -79,6 +80,8 @@ export type {
 };
 
 export type DetailedContractLine = IContractLineMapping & {
+  /** False once the line was removed from its contract. Template lines carry no such state. */
+  is_active?: boolean;
   contract_line_name?: string;
   contract_line_type?: string;
   description?: string | null;
@@ -236,6 +239,7 @@ export async function fetchDetailedContractLines(
       'cl.billing_cycle_alignment',
       'cl.minimum_billable_time',
       'cl.round_up_to_nearest',
+      'cl.is_active',
     ])
     .orderBy('cl.display_order', 'asc');
 
@@ -246,6 +250,8 @@ export async function fetchDetailedContractLines(
           custom_rate: row.custom_rate ?? null,
         }),
       ),
+      // Only an explicit false is a removal; the column is nullable.
+      is_active: row.is_active !== false,
       contract_line_name: row.contract_line_name,
       contract_line_type: row.contract_line_type,
       description: row.description ?? null,
@@ -1592,6 +1598,8 @@ async function cloneContractLineServiceRows(
     }, now);
   }
 
+  await assertBundledServiceRatesAreBilled(trx, tenant, params.targetContractLineId);
+
   return configIdMap;
 }
 
@@ -2066,7 +2074,9 @@ export async function addContractLine(
   contractId: string,
   contractLineId: string,
   customRate?: number,
-  divergentFrequencyResolution?: DivergentFrequencyResolution
+  divergentFrequencyResolution?: DivergentFrequencyResolution,
+  /** The profile the caller puts the new line on; it decides the cycle the rate is compared with. */
+  billingProfileId?: string | null
 ): Promise<IContractLineMapping> {
   const template = await isTemplateContract(trx, tenant, contractId);
 
@@ -2103,7 +2113,7 @@ export async function addContractLine(
     {
       customRate,
       currencyCode: contractRow?.currency_code ?? undefined,
-      clientBillingCycle: await getOwnerClientBillingCycleForContract(trx, tenant, contractId),
+      clientBillingCycle: await getContractLineBillingCycle(trx, tenant, contractId, { billingProfileId }),
       divergentFrequencyResolution,
     },
   );
@@ -2240,7 +2250,7 @@ export async function updateContractLine(
     lineType: existingLine?.contract_line_type ?? null,
     billingFrequency: payload.billing_frequency,
     fallbackBillingFrequency: existingLine?.billing_frequency,
-    clientBillingCycle: await getOwnerClientBillingCycleForContract(knex, tenant, contractId),
+    clientBillingCycle: await getContractLineBillingCycle(knex, tenant, contractId, { contractLineId }),
     cadenceOwner: payload.cadence_owner,
     fallbackCadenceOwner: existingLine?.cadence_owner ?? DEFAULT_RECURRING_AUTHORING_CADENCE_OWNER,
     billingTiming: payload.billing_timing,

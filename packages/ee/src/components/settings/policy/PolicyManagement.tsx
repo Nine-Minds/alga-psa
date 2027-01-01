@@ -1,19 +1,22 @@
 'use client';
 
+import { SettingsSection } from '@alga-psa/ui/components/SettingsSection';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
 export default function PolicyManagement() {
   const { t } = useTranslation('msp/settings');
 
   return (
-    <div className="space-y-4 rounded-lg border border-dashed border-muted-foreground/40 p-6 text-sm text-muted-foreground">
-      <p className="font-semibold text-foreground">{t('policyManagement.bundleLibrary.title')}</p>
-      <p>
+    <SettingsSection
+      title={t('policyManagement.bundleLibrary.title')}
+      description={t('policyManagement.bundleLibrary.description')}
+    >
+      <p className="text-sm text-muted-foreground">
         {t('policyManagement.bundleLibrary.upgradeDescription')}
       </p>
-      <p>
+      <p className="text-sm text-muted-foreground">
         {t('policyManagement.bundleLibrary.protectionsDescription')}
       </p>
-    </div>
+    </SettingsSection>
   );
 }

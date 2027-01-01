@@ -4,6 +4,7 @@ const mocks = vi.hoisted(() => ({ update: vi.fn(), first: vi.fn() }));
 
 vi.mock('@alga-psa/auth', () => ({
   withAuth: (fn: any) => (...args: any[]) => fn({ user_id: 'u1' }, { tenant: 't1' }, ...args),
+  hasPermission: vi.fn(async () => true),
 }));
 vi.mock('@/lib/db', () => ({ createTenantKnex: vi.fn(async () => ({ knex: { fn: { now: vi.fn() }, raw: vi.fn() }, tenant: 't1' })) }));
 vi.mock('@alga-psa/db', () => ({

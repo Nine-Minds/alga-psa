@@ -1,3 +1,4 @@
+import { mainStreamCommentSql } from '@alga-psa/shared/lib/commentAudience';
 import type { Knex } from 'knex';
 import { withAdminTransaction, tenantDb } from '@alga-psa/db';
 import { claimDelivery, finishDelivery, flagStaleSendingDeliveries, CO_MANAGED_LEDGER } from '@alga-psa/shared/lib/deliveryLedger';
@@ -14,7 +15,7 @@ import { projectTaskAudience } from './projectTaskAudience';
 import { ROUTING_IN_APP_KIND, ROUTING_EMAIL_KIND, type CoManagedRoutingPayload } from './routingOutbox';
 import { isCoManagedSharedWorkError, withCoManagedMailCredential } from './sharedWorkIdentity';
 // LEVERAGE: friction customer-ticket-read-authorizer — only the per-record tickets authorizer evaluates bundle/contact-visibility narrowing, but it is shaped for a server action (throws, wants a full IUserWithRoles); we wrap it in try/catch and feed it a raw users row.
-import { authorizeTicketRecordAccess } from '@alga-psa/tickets/lib/ticketRecordAuthorization';
+import { authorizeTicketRecordAccessDecision } from '@alga-psa/authorization/ticketRecordAuthorization';
 import { hasPermission } from '@alga-psa/authorization/rbac';
 import type { IUserWithRoles } from '@alga-psa/types';
 
@@ -38,16 +39,16 @@ type CustomerUserRow = { user_id: string; email: string | null; is_inactive: boo
  * as ticketActions.ts does. `hasPermission` needs user_id/user_type/tenant, all present on the raw users row.
  */
 async function customerRecipientPermitted(trx: Knex.Transaction, tenant: string, ticketId: string, user: CustomerUserRow | undefined, ticketRow: Record<string, any>) {
-  if (!user || user.is_inactive) return false;
-  if (ticketRow.assigned_to !== user.user_id) return false;
-  if (!(await hasPermission({ user_id: user.user_id, user_type: user.user_type as any, tenant }, 'ticket', 'read', trx))) return false;
+  if (!user || user.is_inactive) return { permitted: false, redactedFields: null };
+  if (ticketRow.assigned_to !== user.user_id) return { permitted: false, redactedFields: null };
+  if (!(await hasPermission({ user_id: user.user_id, user_type: user.user_type as any, tenant }, 'ticket', 'read', trx))) return { permitted: false, redactedFields: null };
   try {
-    await authorizeTicketRecordAccess({ trx, tenant, user: user as unknown as IUserWithRoles, ticketId, action: 'read', ticketRow: ticketRow as any });
-    return true;
+    const { decision } = await authorizeTicketRecordAccessDecision({ trx, tenant, user: user as unknown as IUserWithRoles, ticketId, action: 'read', ticketRow: ticketRow as any });
+    return { permitted: true, redactedFields: decision.redactedFields ?? null };
   } catch (error) {
     // Relies on the documented messages in ticketRecordAuthorization.ts ('Ticket not found' / 'Permission denied: ...');
     // anything else (DB errors etc.) is rethrown so the row stays pending and is retried.
-    if (error instanceof Error && /^(Permission denied|Ticket not found)/.test(error.message)) return false;
+    if (error instanceof Error && /^(Permission denied|Ticket not found)/.test(error.message)) return { permitted: false, redactedFields: null };
     throw error;
   }
 }
@@ -65,7 +66,8 @@ async function loadSharedTicket(trx: Knex.Transaction, tenant: string, ticketId:
 }
 
 async function threadForComment(trx: Knex.Transaction, tenant: string, commentId: string) {
-  const comment = await tenantDb(trx, tenant).table('comments').where({ comment_id: commentId }).first('thread_id', 'is_internal');
+  const comment = await tenantDb(trx, tenant).table('comments').where({ comment_id: commentId })
+    .whereRaw('?', [mainStreamCommentSql(trx, 'comments')]).first('thread_id', 'is_internal');
   if (!comment) return null;
   const thread = comment.thread_id ? await tenantDb(trx, tenant).table('comment_threads').where({ thread_id: comment.thread_id }).first('collaboration_audience', 'is_internal') : null;
   return { threadId: (comment.thread_id as string | null) ?? null, audience: resolveCommentAudience(thread ?? { is_internal: comment.is_internal }) };
@@ -133,7 +135,7 @@ export function createCoManagedDeliveryProvider(): CoManagedDeliveryProvider {
           const ticket = tickets.get(payload.ticketId);
           const sponsorSide = row.recipient_kind === 'msp_user' || row.recipient_kind === 'team';
           let allowed = !!ticket;
-          let redactedFields: readonly string[] = [];
+          let redactedFields: readonly string[] | null = null;
           if (allowed && sponsorSide) {
             try {
               const user = sponsorUsers.get(`${payload.sponsorTenant}:${payload.principalId}`);
@@ -157,7 +159,9 @@ export function createCoManagedDeliveryProvider(): CoManagedDeliveryProvider {
           if (allowed && !sponsorSide) {
             // Customer side: never trust the captured snapshot. Re-resolve against the CURRENT user and ticket.
             const user = customerUsers.get(payload.principalId);
-            allowed = await customerRecipientPermitted(trx, tenant, payload.ticketId, user, ticket as Record<string, any>);
+            const access = await customerRecipientPermitted(trx, tenant, payload.ticketId, user, ticket as Record<string, any>);
+            allowed = access.permitted;
+            redactedFields = access.redactedFields;
             if (allowed && user) {
               principalId = user.user_id;
               if (row.delivery_kind === ROUTING_EMAIL_KIND) {
@@ -167,9 +171,9 @@ export function createCoManagedDeliveryProvider(): CoManagedDeliveryProvider {
             }
           }
           out.push({ tenant, deliveryKind: row.delivery_kind, sourceId: row.source_id, event: payload.event,
-            recipient: { kind: row.recipient_kind, principalId, email, ...(sponsorSide ? { redactedFields } : {}) }, ledgerRecipient: row.recipient,
+            recipient: { kind: row.recipient_kind, principalId, email, redactedFields }, ledgerRecipient: row.recipient,
             recipientTenant: sponsorSide ? payload.sponsorTenant : tenant, ticketId: payload.ticketId,
-            ticketNumber: ticket?.ticket_number ?? '', ticketTitle: ticket?.title ?? '', actorName: payload.actorName, actorOrganization: payload.actorOrganization, allowed });
+            ticketNumber: ticket?.ticket_number ?? '', ticketTitle: ticket?.title ?? '', actorName: payload.actorName, actorOrganization: payload.actorOrganization, allowed: allowed && Array.isArray(redactedFields) });
         }
         return out;
       });

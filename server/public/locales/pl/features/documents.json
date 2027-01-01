@@ -16,7 +16,8 @@
     "visibleInPortal": "Widoczny w portalu klienta",
     "hiddenFromPortal": "Ukryty w portalu klienta",
     "folderPathPlaceholder": "{{folder}} lub {{nested}}",
-    "unsaved": "niezapisane"
+    "unsaved": "niezapisane",
+    "addFolder": "Dodaj folder"
   },
   "title": "Dokumenty",
   "noDocuments": "Brak dołączonych dokumentów",
@@ -30,7 +31,7 @@
   "downloadToPlay": "Pobierz do odtworzenia",
   "delete": "Usuń",
   "previewUnavailable": "Podgląd niedostępny",
-  "newDocument": "Nowy dokument",
+  "newDocument": "Dodaj dokument",
   "uploadFile": "Prześlij plik",
   "deleteTitle": "Usuń dokument",
   "deleteMessage": "Czy na pewno chcesz usunąć \"{{name}}\"? Tej operacji nie można cofnąć.",
@@ -63,6 +64,7 @@
     "moveDocumentFailed": "Nie udało się przenieść dokumentu",
     "createFailed": "Nie udało się utworzyć dokumentu",
     "saveFailed": "Nie udało się zapisać dokumentu",
+    "contentNotSyncedYet": "Ostatnie zmiany nie zostały jeszcze zapisane. Spróbuj ponownie po przywróceniu połączenia.",
     "loadContentFailed": "Nie udało się wczytać treści dokumentu",
     "downloadFailed": "Nie udało się pobrać dokumentu",
     "bulkDeleteFailed": "Nie udało się usunąć części dokumentów",
@@ -281,9 +283,9 @@
     "no": "Nie",
     "feedbackThanks": "Dziękujemy za opinię!",
     "feedbackError": "Nie udało się przesłać opinii",
-    "filterByTags": "Filtruj po tagach...",
     "showCategories": "Pokaż kategorie",
-    "collapseCategories": "Zwiń kategorie"
+    "collapseCategories": "Zwiń kategorie",
+    "tags": "Tagi"
   },
   "visibility": {
     "cascadeTitle": "Zaktualizuj widoczność dokumentów",
@@ -344,7 +346,8 @@
     "edit": "Edytuj",
     "upload": "Prześlij",
     "closePreview": "Zamknij podgląd",
-    "cancel": "Anuluj"
+    "cancel": "Anuluj",
+    "close": "Zamknij"
   },
   "card": {
     "noDate": "Brak daty",
@@ -363,6 +366,7 @@
     "connection": {
       "connected": "Połączono",
       "connecting": "Łączenie",
+      "reconnecting": "Ponowne łączenie",
       "disconnected": "Rozłączono",
       "restoreFailed": "Nie udało się przywrócić wspólnej edycji. Sprawdź połączenie i dostęp do dokumentu, a następnie wczytaj edytor ponownie."
     },
@@ -391,6 +395,11 @@
       "notAnImage": "Do edytora można wstawiać tylko pliki obrazów",
       "noSession": "Zaloguj się ponownie, aby przesyłać obrazy"
     }
+  },
+  "viewer": {
+    "empty": "Ten dokument jest pusty.",
+    "degraded": "Niektórych części tego dokumentu nie można wyświetlić. Pokazano tekst, który udało się odczytać.",
+    "unreadable": "Nie można wyświetlić tego dokumentu. Tekst, który udało się odczytać, znajduje się poniżej."
   },
   "form": {
     "errorsHeading": "Popraw następujące błędy:",
@@ -452,7 +461,7 @@
     "limitDownloads": "Ogranicz liczbę pobrań",
     "maxDownloadsPlaceholder": "Maks. liczba pobrań",
     "create": "Utwórz link",
-    "createNew": "Utwórz nowy link do udostępniania"
+    "createNew": "Dodaj link do udostępniania"
   },
   "skeleton": {
     "cardLabel": "Szkielet karty dokumentu"

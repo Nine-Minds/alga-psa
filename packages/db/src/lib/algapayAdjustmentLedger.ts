@@ -32,6 +32,8 @@ export interface AlgapayAdjustmentRow extends AdjustmentAmounts {
   currency_code: string;
   mode: AlgapayAdjustmentMode;
   reason: string;
+  staff_notes?: string | null;
+  client_safe_text?: string | null;
   actor_user_id: string;
   cash_minor: MinorUnits;
   credit_minor: MinorUnits;
@@ -87,6 +89,8 @@ export interface AlgapayAdjustmentAttemptRow extends FulfillmentRecord {
   outcome_evidence: Record<string, unknown> | null;
   /** Safe machine code. Provider messages belong outside the ledger. */
   failure_code: string | null;
+  lease_token: string | null;
+  lease_expires_at: Date | null;
 }
 
 export interface AlgapayAdjustmentEffectRow {
@@ -102,6 +106,8 @@ export interface AlgapayAdjustmentEffectRow {
   credit_note_invoice_id: string | null;
   credit_tracking_id: string | null;
   credit_allocation_id: string | null;
+  /** Set only on consumed_adjustment effects; null on rows from older writers. */
+  consumed_credit_note_invoice_id?: string | null;
   amount_minor: MinorUnits;
   posted_at: Date;
 }
@@ -209,11 +215,12 @@ export function algapayAdjustmentTables(conn: Knex | Knex.Transaction, tenant: s
   function fulfillmentTable<Row extends FulfillmentRecord, Fields extends keyof Row>(table: string) {
     return {
       ...ledgerTable<Row>(table),
-      async lockOne(match: Partial<Row>) {
+      async lockOne(match: Partial<Row>, options: { skipLocked?: boolean } = {}) {
         if (!conn.isTransaction) {
           throw new Error('AlgaPay fulfillment locks require an open transaction');
         }
-        return db.table<Row>(table).where(match).forUpdate().first();
+        const query = db.table<Row>(table).where(match).forUpdate();
+        return (options.skipLocked ? query.skipLocked() : query).first();
       },
       async update(match: Partial<Row>, patch: Partial<Pick<Row, Fields>>) {
         if (Object.hasOwn(patch, 'tenant')) {
@@ -225,7 +232,10 @@ export function algapayAdjustmentTables(conn: Knex | Knex.Transaction, tenant: s
   }
 
   type StateFields = 'state' | 'updated_at' | 'resolved_at';
-  type AttemptFields = StateFields | 'command_id' | 'remote_ref' | 'outcome_evidence' | 'failure_code';
+  type AttemptFields = StateFields | 'command_id' | 'remote_ref' | 'outcome_evidence' | 'failure_code'
+    | 'lease_token' | 'lease_expires_at';
+
+  const attempts = fulfillmentTable<AlgapayAdjustmentAttemptRow, AttemptFields>(ALGAPAY_ADJUSTMENT_TABLES.attempts);
 
   return {
     tenant: db.tenant,
@@ -234,7 +244,19 @@ export function algapayAdjustmentTables(conn: Knex | Knex.Transaction, tenant: s
     componentAllocations: () =>
       componentTable<AlgapayAdjustmentComponentAllocationRow>(ALGAPAY_ADJUSTMENT_TABLES.componentAllocations),
     legs: () => fulfillmentTable<AlgapayAdjustmentLegRow, StateFields>(ALGAPAY_ADJUSTMENT_TABLES.legs),
-    attempts: () => fulfillmentTable<AlgapayAdjustmentAttemptRow, AttemptFields>(ALGAPAY_ADJUSTMENT_TABLES.attempts),
+    attempts: () => ({
+      ...attempts,
+      async latest(adjustmentId: string, legId: string) {
+        return db.table<AlgapayAdjustmentAttemptRow>(ALGAPAY_ADJUSTMENT_TABLES.attempts)
+          .where({ adjustment_id: adjustmentId, leg_id: legId }).orderBy('attempt_number', 'desc').first();
+      },
+      async claimableCreditWork(limit: number) {
+        return db.table<AlgapayAdjustmentAttemptRow>(ALGAPAY_ADJUSTMENT_TABLES.attempts)
+          .whereNull('command_id').whereIn('state', ['reserved', 'processing'])
+          .andWhere(query => query.whereNull('lease_expires_at').orWhere('lease_expires_at', '<=', conn.fn.now()))
+          .orderBy(['updated_at', 'attempt_id']).limit(limit);
+      },
+    }),
     effects: effectsTable,
     creditOrigins: () => ledgerTable<AlgapayRefundCreditOriginRow>(ALGAPAY_ADJUSTMENT_TABLES.creditOrigins),
   };

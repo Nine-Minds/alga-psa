@@ -25,7 +25,6 @@
     "runReport": "Kör rapport",
     "running": "Körs…",
     "saveFailed": "Det gick inte att spara",
-    "search": "Sök",
     "status": "Status",
     "to": "Till",
     "today": "Idag",
@@ -712,6 +711,7 @@
     },
     "vendorProducts": {
       "costNonNegative": "Leverantörskostnaden måste vara noll eller större.",
+      "currencyRequired": "Välj en valuta för den här prislisteposten.",
       "duplicate": "Det här leverantörserbjudandet finns redan. Uppdatera och redigera det befintliga erbjudandet.",
       "recordInvalid": "Den valda leverantören eller produkten är inte längre giltig. Ladda om sidan och försök igen.",
       "vendorAndProductRequired": "Välj både en leverantör och en produkt innan du sparar erbjudandet."
@@ -925,7 +925,8 @@
     "actions": {
       "addComponent": "Lägg till komponent",
       "createKit": "Skapa paket",
-      "createSalesOrder": "Skapa försäljningsorder",
+      "newKit": "Nytt paket",
+      "createSalesOrder": "Ny försäljningsorder",
       "productSettings": "Öppna produktinställningar",
       "updateQuantity": "Uppdatera antal",
       "viewSalesOrders": "Visa försäljningsorder"
@@ -1092,8 +1093,6 @@
       "overdueSuffix": " · försenade: {{n}}"
     },
     "filter": {
-      "label": "Visa",
-      "all": "Alla låneenheter",
       "overdue": "Endast försenade"
     },
     "empty": {
@@ -1122,6 +1121,7 @@
   },
   "locations": {
     "addLocation": "Lägg till plats",
+    "newLocation": "Ny plats",
     "addressLabel": "Adress (valfri)",
     "assignedPlaceholder": "Vem tillhör platsen?",
     "cityPlaceholder": "Ort",
@@ -1271,6 +1271,7 @@
       "submit": "Skicka in"
     },
     "addPurchaseOrder": "Lägg till inköpsorder",
+    "newPurchaseOrder": "Ny inköpsorder",
     "allVendors": "Alla leverantörer",
     "amountOnOrder": "{{amount}} beställt",
     "mixedCurrencyOnOrder": "{{count}} utestående inköpsorder i flera valutor",
@@ -1419,9 +1420,6 @@
       "repaired": "Reparerad"
     },
     "ageAtVendor": "{{days}} d hos leverantören",
-    "filters": {
-      "statusActive": "Visar returärenden med status {{status}}."
-    },
     "detail": {
       "title": "RMA {{id}}",
       "reference": "RMA-referens",
@@ -1560,7 +1558,7 @@
       "confirmShipment": "Bekräfta leverans",
       "confirming": "Bekräftar…",
       "createBackorderPo": "Skapa inköpsorderutkast för restnoterade rader",
-      "createDropShipPo": "Skapa inköpsorder för direktleverans",
+      "createDropShipPo": "Lägg till inköpsorder för direktleverans",
       "createPo": "Skapa inköpsorder",
       "creating": "Skapar…",
       "document": "Dokument",
@@ -1578,6 +1576,7 @@
       "printLabel": "Skriv ut etikett"
     },
     "addSalesOrder": "Lägg till försäljningsorder",
+    "newSalesOrder": "Ny försäljningsorder",
     "allocationMode": {
       "hard": "Exklusiv",
       "soft": "Preliminär"
@@ -1676,8 +1675,8 @@
       "unitPriceIn": "Enhetspris ({{currency}})"
     },
     "filters": {
-      "kitUsageActive": "Visar försäljningsorder med {{kit}}.",
-      "invoiceableActive": "Visar försäljningsorder med levererade, ofakturerade poster."
+      "invoiceable": "Levererat, ej fakturerat",
+      "kit": "Kit: {{kit}}"
     },
     "fromQuote": "Från offert",
     "fulfillDialog": {
@@ -2047,7 +2046,7 @@
       "open": "Öppna",
       "void": "Makulera"
     },
-    "addBill": "Lägg till leverantörsfaktura",
+    "addBill": "Ny leverantörsfaktura",
     "allStatuses": "Alla statusar",
     "billCreated": "Leverantörsfakturan har skapats (utkast).",
     "billLoadError": "Det gick inte att läsa in leverantörsfakturan.",
@@ -2145,6 +2144,7 @@
   },
   "vendors": {
     "addVendor": "Lägg till leverantör",
+    "newVendor": "Ny leverantör",
     "columns": {
       "contact": "Kontakt",
       "email": "E-post",

@@ -4,6 +4,7 @@ import { EmailMessageDetails, EmailProviderConfig } from '../../../interfaces/in
 import { resolveGoogleMailboxOAuthClient, toActionableGoogleRefreshError } from './googleMailboxOAuthClient';
 import * as google from 'googleapis/build/src/apis/gmail/index.js';
 import { OAuth2Client } from 'google-auth-library';
+import { simpleParser } from 'mailparser';
 import { getAdminConnection } from '@alga-psa/db/admin';
 import { tenantDb } from '@alga-psa/db';
 import { parseEmailAddress, parseEmailAddressList } from '../../../lib/email/addressUtils';
@@ -166,7 +167,11 @@ export class GmailAdapter extends BaseEmailAdapter {
         
         this.log('info', 'Successfully persisted refreshed OAuth tokens to database');
       } catch (dbError: any) {
-        this.log('error', `Failed to persist credentials to database: ${dbError.message}`, dbError);
+        // Query errors can embed the bound values in message and stack, so log only these fields.
+        this.log('error', 'Failed to persist credentials to database', {
+          name: dbError?.name,
+          code: dbError?.code,
+        });
         // Don't throw here - we still have the tokens in memory, so the current operation can continue
         // But log the error so we know there's a persistence issue
       }
@@ -264,7 +269,6 @@ This indicates a problem with the OAuth token saving process.`;
         requestBody: watchBody
       });
 
-      console.log('✅ Gmail watch response:', response.data);
       this.log('info', 'Gmail watch configured', { labelFilters: uniqueFilters, effectiveLabelIds });
 
       // Store the history ID for tracking changes in provider config
@@ -415,9 +419,9 @@ This indicates a problem with the OAuth token saving process.`;
    * List Gmail message IDs added since a given historyId
    */
   async listMessagesSince(startHistoryId: string): Promise<string[]> {
+    const messageIds: string[] = [];
     try {
       await this.ensureValidToken();
-      const messageIds: string[] = [];
 
       let pageToken: string | undefined = undefined;
       let lastHistoryId = startHistoryId;
@@ -456,8 +460,6 @@ This indicates a problem with the OAuth token saving process.`;
         }
         this.config.provider_config.history_id = newHistoryId;
       } while (pageToken);
-
-      return this.keepMessagesInMonitoredLabels(Array.from(new Set(messageIds)));
     } catch (error) {
       const gmailNotFound = this.isHistoryIdNotFoundError(error);
       if (gmailNotFound) {
@@ -476,6 +478,7 @@ This indicates a problem with the OAuth token saving process.`;
       }
       throw this.handleError(error, 'listMessagesSince');
     }
+    return this.keepMessagesInMonitoredLabels(Array.from(new Set(messageIds)));
   }
 
   /**
@@ -658,6 +661,7 @@ This indicates a problem with the OAuth token saving process.`;
       // Extract body content
       let bodyContent = '';
       let htmlContent = '';
+      let textDerivedFromHtml = false;
       
       const extractBody = (parts: any[]): void => {
         for (const part of parts) {
@@ -674,7 +678,16 @@ This indicates a problem with the OAuth token saving process.`;
       if (message.data.payload?.parts) {
         extractBody(message.data.payload.parts);
       } else if (message.data.payload?.body?.data) {
-        bodyContent = Buffer.from(message.data.payload.body.data, 'base64').toString();
+        const content = Buffer.from(message.data.payload.body.data, 'base64').toString();
+        if (message.data.payload.mimeType === 'text/html') {
+          // Inbound rules match on text. Derive it with the parser the IMAP and Microsoft paths use.
+          const parsed = await simpleParser(Buffer.from(`Content-Type: text/html; charset=utf-8\r\n\r\n${content}`));
+          htmlContent = content;
+          bodyContent = parsed.text || '';
+          textDerivedFromHtml = true;
+        } else {
+          bodyContent = content;
+        }
       }
 
       // Extract attachments
@@ -741,7 +754,8 @@ This indicates a problem with the OAuth token saving process.`;
         subject: repairUtf8Mojibake(getHeader('Subject') || ''),
         body: {
           text: bodyContent,
-          html: htmlContent
+          html: htmlContent,
+          ...(textDerivedFromHtml ? { textDerivedFromHtml: true as const } : {}),
         },
         attachments: attachments.map(att => ({
           id: att.attachmentId,

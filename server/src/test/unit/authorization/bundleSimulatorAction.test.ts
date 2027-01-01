@@ -122,7 +122,11 @@ function pickColumns(row: Row | undefined, columns: string[]): Row | undefined {
   const picked: Row = {};
   for (const column of columns) {
     const [source, alias] = column.split(/\s+as\s+/i);
-    picked[alias ?? stripPrefix(source)] = row[stripPrefix(source)];
+    if (stripPrefix(source) === '*') {
+      Object.assign(picked, row);
+    } else {
+      picked[alias ?? stripPrefix(source)] = row[stripPrefix(source)];
+    }
   }
   return picked;
 }
@@ -582,8 +586,40 @@ describe('runAuthorizationBundleSimulationAction', () => {
       ok: false,
       error: expect.objectContaining({
         code: 'unsupported_simulation_action',
-        message: expect.stringContaining('supports only Read, Create, Update, Delete and Approve checks'),
+        message: expect.stringContaining('unavailable for the selected simulator resource'),
       }),
+    });
+  });
+
+  it.each([
+    ['client', { ownerUserId: null, clientId: 'client-1' }],
+    ['client', undefined],
+    ['internal', { ownerUserId: null, clientId: 'client-1' }],
+    ['internal', undefined],
+  ] as const)('refuses service requests for a %s principal (synthetic record: %o)', async (userType, syntheticRecord) => {
+    dbMocks.createTenantKnex.mockResolvedValue({
+      knex: buildKnexMock({
+        principal: { user_id: principalUserId, user_type: userType, client_id: userType === 'client' ? 'client-1' : null },
+        principalOptions: [],
+        ticket: {},
+        bundle: { published_revision_id: revisionContext.publishedRevisionId },
+      }),
+      tenant: authContext.tenant,
+    });
+
+    // A decision here would always be "Denied": the portal's group context and permission rule are not simulated.
+    await expect(runAuthorizationBundleSimulationAction({
+      bundleId: 'bundle-1',
+      principalUserId,
+      resourceType: 'service_request_submission',
+      action: 'read',
+      syntheticRecord,
+    })).resolves.toEqual({
+      ok: false,
+      error: {
+        code: 'unsupported_service_request_simulation',
+        message: expect.stringContaining('Service request checks are not available in the simulator yet'),
+      },
     });
   });
 

@@ -8,17 +8,17 @@
 
 import type { NextRequest } from 'next/server';
 import { createAdHocActivityForApi } from '@alga-psa/user-activities/server/activity-actions';
-import { runWithTenant } from '@/lib/db';
 import { createSuccessResponse, handleApiError } from '@/lib/api/middleware/apiMiddleware';
 import { createAdHocActivitySchema } from '@/lib/api/schemas/activitySchemas';
-import { resolveActivityAuthContext, classifyActivityError } from '../utils';
+import { resolveActivityAuthContext, runWithActivityAuth, classifyActivityError } from '../utils';
 
 export async function POST(req: NextRequest) {
   try {
-    const { tenant, user } = await resolveActivityAuthContext(req);
+    const auth = await resolveActivityAuthContext(req);
+    const { tenant, user } = auth;
     const body = createAdHocActivitySchema.parse(await req.json().catch(() => ({})));
 
-    const created = await runWithTenant(tenant, () =>
+    const created = await runWithActivityAuth(auth, () =>
       createAdHocActivityForApi(user, tenant, {
         title: body.title,
         notes: body.notes,

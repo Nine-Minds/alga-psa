@@ -42,13 +42,15 @@
   "myRequests": {
     "title": "Meine Anfragen",
     "browseServices": "Services durchsuchen",
-    "empty": "Sie haben noch keine Serviceanfragen eingereicht.",
+    "empty": "Keine Serviceanfragen zur Anzeige.",
+    "unnamedRequest": "Unbenannte Anfrage",
     "columns": {
       "request": "Anfrage",
       "submitted": "Eingereicht",
       "status": "Status",
       "details": "Details",
-      "ticket": "Ticket"
+      "ticket": "Ticket",
+      "lastUpdated": "Zuletzt aktualisiert"
     },
     "view": "Anzeigen",
     "unknownDate": "Unbekannt",
@@ -58,7 +60,8 @@
       "failed": "Fehlgeschlagen",
       "cancelled": "Abgebrochen"
     },
-    "noTicket": "Kein Ticket"
+    "noTicket": "Kein Ticket",
+    "unknownTicketStatus": "Status nicht verfügbar"
   },
   "submissionDetail": {
     "statusSection": "Status",
@@ -78,7 +81,16 @@
       "service_request_submission_cancelled": "Anfrage abgebrochen"
     },
     "unnamedAttachment": "Anhang",
-    "lookupUnavailable": "(nicht mehr verfügbar)"
+    "lookupUnavailable": "(nicht mehr verfügbar)",
+    "requester": "Angefragt von {{name}}",
+    "lastUpdated": "Zuletzt aktualisiert am {{date}}",
+    "conversationTitle": "Unterhaltung",
+    "conversationEmpty": "Noch keine Neuigkeiten.",
+    "conversationUnavailable": "Die Unterhaltung zu dieser Anfrage ist nicht verfügbar.",
+    "replyEmpty": "Geben Sie eine Antwort ein.",
+    "replyFailed": "Ihre Antwort konnte nicht gesendet werden.",
+    "refreshFailed": "Die Unterhaltung konnte nicht aktualisiert werden.",
+    "conversationAttachments": "Anhänge der Unterhaltung"
   },
   "recent": {
     "title": "Ihre letzten Anfragen",
@@ -91,7 +103,13 @@
     "title": "Ihre Anfragen"
   },
   "submittedBanner": {
-    "summary": "{{requestName}}, eingereicht am {{date}}"
+    "summary": "{{requestName}}, eingereicht am {{date}}",
+    "failedTitle": "Anfrage erhalten, aber nicht verarbeitet",
+    "failedBody": "Ihre Anfrage wurde empfangen und gespeichert, konnte aber nicht automatisch verarbeitet werden. Bitte senden Sie sie nicht erneut ab. Wenden Sie sich an Ihren Dienstleister.",
+    "pendingTitle": "Anfrage erhalten",
+    "pendingBody": "Ihre Anfrage wurde empfangen und wird noch verarbeitet.",
+    "cancelledTitle": "Anfrage storniert",
+    "cancelledBody": "Diese Anfrage wurde storniert und wird nicht bearbeitet. Wenden Sie sich bei Fragen an Ihren Dienstleister."
   },
   "ticketReference": {
     "label": "Ticket",

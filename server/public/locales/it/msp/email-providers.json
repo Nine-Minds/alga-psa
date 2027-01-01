@@ -33,6 +33,7 @@
     },
     "setup": {
       "title": "Istruzioni per l'installazione",
+      "description": "Cosa preparare in Microsoft o Google prima di aggiungere qui una casella di posta.",
       "microsoft": {
         "title": "Installazione di Microsoft 365",
         "ownApp": "Usa l'app Microsoft: registrala in Azure AD (Microsoft Entra ID), autorizza le autorizzazioni di posta e collegala alla tua cassetta di posta Microsoft 365.",
@@ -62,7 +63,8 @@
     },
     "filters": {
       "searchPlaceholder": "Cerca provider...",
-      "allProviders": "Tutti i fornitori"
+      "allProviders": "Tutti i fornitori",
+      "providerType": "Tipo di provider"
     },
     "actions": {
       "refresh": "Aggiorna"
@@ -70,48 +72,26 @@
   },
   "selector": {
     "header": {
-      "title": "Scegli il tuo provider di posta elettronica",
-      "description": "Seleziona il servizio di posta elettronica che desideri utilizzare per l'elaborazione della posta elettronica in entrata. Puoi configurare più provider di posta elettronica per account."
+      "title": "Scegli il tuo provider di posta elettronica"
     },
     "cards": {
       "google": {
         "title": "Gmail",
-        "description": "Integrazione Google Workspace/Gmail",
-        "features": {
-          "accounts": "✓ Account Gmail e Google Workspace",
-          "filtering": "✓ Filtraggio e-mail basato su etichette",
-          "processing": "✓ Elaborazione della posta elettronica in tempo reale",
-          "authentication": "✓ Autenticazione OAuth automatica"
-        },
-        "action": "Configura Gmail"
+        "description": "Integrazione Google Workspace/Gmail"
       },
       "microsoft": {
         "title": "Microsoft 365",
-        "description": "Integrazione con Microsoft 365/Outlook",
-        "features": {
-          "accounts": "✓ Account Microsoft 365 e Outlook",
-          "filtering": "✓ Filtraggio e-mail basato su cartelle",
-          "processing": "✓ Elaborazione della posta elettronica in tempo reale",
-          "authentication": "✓ Integrazione OAuth di Azure AD"
-        },
-        "action": "Configura Microsoft 365"
+        "description": "Integrazione con Microsoft 365/Outlook"
       },
       "imap": {
         "title": "IMAP",
-        "description": "Integrazione server IMAP personalizzata",
-        "features": {
-          "accounts": "✓ Qualsiasi casella di posta compatibile con IMAP",
-          "filtering": "✓ Filtraggio e-mail basato su cartelle",
-          "authentication": "✓ Autenticazione OAuth2 o password",
-          "listener": "✓ Ascoltatore IDLE in tempo reale"
-        },
-        "action": "Configura IMAP"
+        "description": "Integrazione server IMAP personalizzata"
       }
     },
+    "help": "Scegli il provider già utilizzato dalla tua organizzazione. Se utilizzi Google Workspace, scegli Gmail; se utilizzi Microsoft 365, scegli Microsoft 365. Puoi modificare questa impostazione in un secondo momento rimuovendo e riconfigurando il tuo provider di posta elettronica.",
     "actions": {
-      "cancel": "Annulla"
-    },
-    "help": "Scegli il provider già utilizzato dalla tua organizzazione. Se utilizzi Google Workspace, scegli Gmail; se utilizzi Microsoft 365, scegli Microsoft 365. Puoi modificare questa impostazione in un secondo momento rimuovendo e riconfigurando il tuo provider di posta elettronica."
+      "setUp": "Configura"
+    }
   },
   "wizard": {
     "title": {
@@ -277,7 +257,8 @@
     },
     "microsoft": {
       "hostedOauth": {
-        "sectionTitle": "Connetti Microsoft 365"
+        "sectionTitle": "Connetti Microsoft 365",
+        "sectionDescription": "Accedi con Microsoft per dare ad AlgaPSA l'accesso a questa casella di posta."
       },
       "validation": {
         "providerNameRequired": "Il nome della configurazione è obbligatorio",
@@ -886,6 +867,7 @@
         "saved": "Casella di invio aggiornata."
       },
       "diagnosticsButton": "Esegui diagnostica email in uscita",
+      "diagnosticsDescription": "Verifica passo dopo passo le impostazioni in uscita salvate. Puoi anche inviare un messaggio di prova.",
       "saveSettings": "Salva impostazioni in uscita",
       "discardChanges": "Scarta modifiche",
       "unsaved": "Modifiche non salvate",
@@ -981,7 +963,7 @@
   },
   "inboundRules": {
     "actions": {
-      "addRule": "Aggiungi regola",
+      "addRule": "Nuova regola",
       "aiClassify": "Classifica con IA",
       "aiClassifyUpsell": "Richiede il componente aggiuntivo AI Assistant",
       "extractAssign": "Assegna cliente dal testo estratto",
@@ -1075,7 +1057,8 @@
         "order": "• Le regole vengono eseguite dall'alto verso il basso sulle nuove email in entrata; si applica la prima regola corrispondente.",
         "replies": "• Le risposte ai ticket esistenti diventano sempre commenti — le regole non le toccano mai."
       },
-      "title": "Come funziona"
+      "title": "Come funziona",
+      "description": "Cosa fanno le regole con un'email e cosa lasciano invariato."
     },
     "loading": "Caricamento regole in entrata...",
     "menu": {
@@ -1217,8 +1200,7 @@
       "allMailboxes": "Tutte le caselle",
       "allReasons": "Tutti i motivi",
       "allStatuses": "Tutti gli stati",
-      "ticket": "Filtrato su un ticket",
-      "clearTicket": "Mostra tutti i ticket"
+      "ticket": "Filtrato su un ticket"
     },
     "status": {
       "open": "Aperto",
@@ -1238,6 +1220,11 @@
       "unauthorized_thread_header_sender": "Il mittente non è nel ticket",
       "reply_outside_sender_audience": "Risposta fuori dal pubblico della notifica",
       "reply_to_named_conversation": "Risposta a una conversazione denominata",
+      "conversation_reply_unserved": "Elaborazione delle risposte alle conversazioni non disponibile",
+      "conversation_reply_evidence_invalid": "Impossibile associare in modo sicuro la risposta a una conversazione",
+      "conversation_reply_sender_unauthenticated": "Mittente della risposta a una conversazione non autenticato",
+      "conversation_reply_identity_conflict": "La risposta a una conversazione è in conflitto con un messaggio già accettato",
+      "conversation_reply_follow_up_unavailable": "Ticket di follow-up non disponibile",
       "co_managed_token_refused": "Link di risposta di co-gestione rifiutato",
       "co_managed_token_unserved": "Thread di co-gestione non accettato qui",
       "co_managed_sender_unauthenticated": "Mittente di co-gestione non verificato"

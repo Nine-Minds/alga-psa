@@ -6,7 +6,7 @@ import { isEnterprise } from '@alga-psa/core';
 import { deleteEntityWithValidation } from '@alga-psa/core/server';
 import { getActionRegistryV2 } from '../../registries/actionRegistry';
 import { withWorkflowPicker, withWorkflowNotFoundPolicy, withWorkflowRequireOneOf } from '@alga-psa/event-schemas';
-import { ContactModel, clearContactLinksBeforeDelete } from '../../../../models/contactModel';
+import { ContactModel, clearContactGroupForClientChange, clearContactLinksBeforeDelete } from '../../../../models/contactModel';
 import {
   INVOICE_COPY_RECIPIENTS_TABLE,
   removeInvoiceCopyRecipientsForContact,
@@ -19,7 +19,7 @@ import type {
 import { buildContactArchivedPayload, buildContactCreatedPayload, buildContactUpdatedPayload } from '../../../streams/domainEventBuilders/contactEventBuilders';
 import type { BuiltWorkflowPayload, WorkflowCatalogEventType } from '@alga-psa/event-schemas';
 import { buildInteractionLoggedPayload, buildNoteCreatedPayload } from '../../../streams/domainEventBuilders/crmInteractionNoteEventBuilders';
-import { ticketUpdateStamp } from '../../../../lib/tickets/ticketUpdateStamp';
+import { applyTicketPatch, TICKET_ACTIVITY_ACTOR, TICKET_ACTIVITY_SOURCE } from '../../../../lib/ticketActivity';
 import {
   uuidSchema,
   isoDateTimeSchema,
@@ -1053,7 +1053,8 @@ export function registerContactActions(): void {
             input.contact_id,
             updatePayload as any,
             tx.tenantId,
-            tx.trx
+            tx.trx,
+            { actorUserId: tx.actorUserId, source: 'workflow' }
           ) as unknown as Record<string, any>;
         } catch (error) {
           rethrowContactModelError(ctx, error);
@@ -1507,9 +1508,14 @@ export function registerContactActions(): void {
         }
 
         const previousContactId = ticket.contact_name_id ?? null;
-        await tenantScopedTable(tx, 'tickets')
-          .where({ ticket_id: input.ticket_id })
-          .update({ contact_name_id: input.contact_id, ...ticketUpdateStamp(tx.trx, tx.actorUserId) });
+        await applyTicketPatch(tx.trx, {
+          tenant: tx.tenantId,
+          ticketId: input.ticket_id,
+          patch: { contact_name_id: input.contact_id },
+          actor: { actorType: TICKET_ACTIVITY_ACTOR.WORKFLOW, userId: tx.actorUserId ?? null },
+          source: TICKET_ACTIVITY_SOURCE.WORKFLOW,
+          stampUserId: tx.actorUserId ?? null,
+        });
 
         const after = await ensureTicketExists(ctx, tx, input.ticket_id);
 
@@ -1840,6 +1846,13 @@ export function registerContactActions(): void {
         let after = before;
         const noop = previousClientId === input.client_id;
         if (!noop) {
+          await clearContactGroupForClientChange(tx.trx, tx.tenantId, {
+            contactId: input.contact_id,
+            previousClientId,
+            nextClientId: input.client_id,
+            actorUserId: tx.actorUserId,
+            source: 'workflow',
+          });
           await tenantScopedTable(tx, 'contacts')
             .where({ contact_name_id: input.contact_id })
             .update({ client_id: input.client_id, updated_at: new Date().toISOString() });
@@ -1929,6 +1942,13 @@ export function registerContactActions(): void {
         const noop = previousClientId === input.target_client_id;
 
         if (!noop) {
+          await clearContactGroupForClientChange(tx.trx, tx.tenantId, {
+            contactId: input.contact_id,
+            previousClientId,
+            nextClientId: input.target_client_id,
+            actorUserId: tx.actorUserId,
+            source: 'workflow',
+          });
           await tenantScopedTable(tx, 'contacts')
             .where({ contact_name_id: input.contact_id })
             .update({ client_id: input.target_client_id, updated_at: new Date().toISOString() });

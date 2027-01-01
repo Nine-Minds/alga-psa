@@ -2,8 +2,19 @@
 
 import { assertPaymentTermAssignment, InvalidPaymentTermError } from '@alga-psa/shared/billingClients/paymentTermValidation';
 import { lockTenantBilling } from '@alga-psa/shared/billingClients/billingMutationLock';
-import { removeInvoiceCopyRecipientsForClient } from '@alga-psa/shared/billingClients/invoiceCopyRecipients';
-import { CLIENT_BILLING_PERMISSION, canReadClientBilling, omitClientBillingColumns, projectClientForSubject, projectClientsForSubject } from '@alga-psa/auth/lib/clientBillingProjection';
+import {
+  normalizeBillingCurrencyCode,
+  syncSystemManagedDefaultContractCurrency,
+  SystemManagedDefaultContractCurrencyConflictError,
+} from '@alga-psa/shared/billingClients/defaultContract';
+import {
+  InvoiceCopyRecipientError,
+  removeInvoiceCopyRecipientsForClient,
+  replaceInvoiceCopyRecipients,
+  type InvoiceCopyRecipientInput,
+} from '@alga-psa/shared/billingClients/invoiceCopyRecipients';
+import { copyRecipientErrorFrom } from '../lib/invoiceCopyRecipientErrors';
+import { CLIENT_BILLING_PERMISSION, canReadClientBilling, canWriteClientBilling, partitionClientBillingWrite, omitClientBillingColumns, projectClientForSubject, projectClientsForSubject } from '@alga-psa/auth/lib/clientBillingProjection';
 import { trackContactUpdates } from '@alga-psa/shared/lib/contacts/contactEvents';
 import { deactivateClientScopedChecklistTemplates } from '@alga-psa/shared/lib/ticketChecklists';
 import { deactivateClientScopedTicketTemplates } from '@alga-psa/shared/lib/ticketTemplates';
@@ -95,6 +106,9 @@ function updateClientExpectedErrorFrom(error: unknown, clientName?: string | nul
   if (error instanceof InvalidPaymentTermError) return actionError(error.message, 'msp/clients:errors.billingProfile.invalidPaymentTerms');
   if (error instanceof ClientSeatArrangementError) {
     return actionError(error.message, error.i18nKey);
+  }
+  if (error instanceof SystemManagedDefaultContractCurrencyConflictError) {
+    return actionError(error.message);
   }
   if (error instanceof Error) {
     if (error.message.includes('Permission denied')) {
@@ -286,7 +300,17 @@ async function cleanupEntraReferencesBeforeClientDelete(
   }
 }
 
-export const updateClient = withAuth(async (user, { tenant }, clientId: string, updateData: Partial<Omit<IClient, 'account_manager_full_name'>>): Promise<IClient | ClientUpdateActionError> => {
+/**
+ * Changing a billing column, or supplying `options.invoiceCopyRecipients`, needs `billing:update`.
+ * The list replaces the client's "Also send invoices to" list in the same transaction as the client row.
+ */
+export const updateClient = withAuth(async (
+  user,
+  { tenant },
+  clientId: string,
+  updateData: Partial<Omit<IClient, 'account_manager_full_name'>>,
+  options?: { invoiceCopyRecipients?: InvoiceCopyRecipientInput[] },
+): Promise<IClient | ClientUpdateActionError> => {
   try {
     await assertMspOrClientPortalOwnClientPermission(
       user,
@@ -308,6 +332,11 @@ export const updateClient = withAuth(async (user, { tenant }, clientId: string, 
     : updateData;
 
   let permittedUpdateData = sanitizedUpdateData;
+
+  const invoiceCopyRecipients = options?.invoiceCopyRecipients;
+  if (isClientPortalUpdate && invoiceCopyRecipients !== undefined) {
+    return permissionError('Permission denied: Cannot update client billing settings. Please contact your administrator if you need additional access.');
+  }
 
   const { knex: db } = await createTenantKnex();
 
@@ -337,6 +366,19 @@ export const updateClient = withAuth(async (user, { tenant }, clientId: string, 
       }
       permittedUpdateData = structural.data;
 
+      // Values equal to the stored ones are not changes, so a full-record round-trip still saves.
+      // Refuse the whole save rather than dropping fields.
+      const { changedBillingFields } = partitionClientBillingWrite(
+        permittedUpdateData as Record<string, unknown>,
+        currentClient
+      );
+      if (
+        (changedBillingFields.length > 0 || invoiceCopyRecipients !== undefined) &&
+        !(await canWriteClientBilling(user, trx))
+      ) {
+        throw new Error('Permission denied: Cannot update client billing settings. Please contact your administrator if you need additional access.');
+      }
+
       // Preserve partial property updates and only synchronize website copies
       // when url or properties.website was explicitly provided.
       Object.assign(updateObject, mergeClientWebsiteUpdate(
@@ -355,22 +397,17 @@ export const updateClient = withAuth(async (user, { tenant }, clientId: string, 
         // Exclude properties, url, tax_region, account_manager_id, logoUrl (computed field), location fields, and partition keys (tenant, client_id)
         const excludedFields = ['properties', 'url', 'tax_region', 'account_manager_id', 'logoUrl', 'logoWideUrl', 'tenant', 'client_id', 'phone', 'email', 'address', 'location_email', 'location_phone', 'location_phone_extension', 'location_country_code', 'location_address', 'address_line1', 'address_line2', 'city', 'state_province', 'postal_code', 'country_name'];
         if (!excludedFields.includes(key) && clientColumns.has(key)) {
+          if (key === 'default_currency_code') {
+            // clients.default_currency_code is NOT NULL; ignore blank/null values and normalize non-empty codes.
+            if (typeof value === 'string' && value.trim().length > 0) {
+              updateObject[key] = normalizeBillingCurrencyCode(value);
+            }
+            return;
+          }
           // Always include the field in the update, setting null for undefined/empty values
           updateObject[key] = (value === undefined || value === '') ? null : value;
         }
       });
-
-      // Explicitly set fields to null if they're not in updateData but should be cleared.
-      // Absence only means "cleared" for a subject who was shown these columns: a subject without billing
-      // permission reads the client without them (clientBillingProjection), so saving that row back must
-      // leave them untouched.
-      const billingColumnsWereVisible = !isClientPortalUpdate && await canReadClientBilling(user, trx);
-      if (billingColumnsWereVisible && !permittedUpdateData.hasOwnProperty('billing_contact_id')) {
-        updateObject.billing_contact_id = null;
-      }
-      if (billingColumnsWereVisible && !permittedUpdateData.hasOwnProperty('billing_email')) {
-        updateObject.billing_email = null;
-      }
 
       if (permittedUpdateData.hasOwnProperty('account_manager_id')) {
           updateObject.account_manager_id = permittedUpdateData.account_manager_id === '' ? null : permittedUpdateData.account_manager_id;
@@ -394,6 +431,19 @@ export const updateClient = withAuth(async (user, { tenant }, clientId: string, 
       await assertPaymentTermAssignment(trx, tenant, updateObject.payment_terms, currentClient.payment_terms);
       await assertClientPatchKeepsSeatArrangement(trx, tenant, clientId, updateObject);
 
+      const previousCurrencyCode = normalizeBillingCurrencyCode(currentClient.default_currency_code);
+      const nextCurrencyCode = typeof updateObject.default_currency_code === 'string'
+        ? updateObject.default_currency_code
+        : previousCurrencyCode;
+      if (nextCurrencyCode !== previousCurrencyCode) {
+        await syncSystemManagedDefaultContractCurrency(trx, {
+          tenant,
+          clientId,
+          targetCurrencyCode: nextCurrencyCode,
+          onBlocked: 'throw',
+        });
+      }
+
       const [updatedClient] = await tenantScopedTable(trx, 'clients', tenant)
         .where({ client_id: clientId })
         .update(updateObject)
@@ -401,6 +451,18 @@ export const updateClient = withAuth(async (user, { tenant }, clientId: string, 
 
       if (!updatedClient) {
         throw new Error('Client update completed without returning the updated record.');
+      }
+
+      if (invoiceCopyRecipients !== undefined) {
+        const scope = await createClientScopeContext(trx, tenant, user as IUserWithRoles);
+        if (!(await scope.permits('client', clientId))) {
+          throw new InvoiceCopyRecipientError('client_not_found', 'Client not found.');
+        }
+        await replaceInvoiceCopyRecipients(trx, tenant, {
+          clientId,
+          rows: invoiceCopyRecipients,
+          actorUserId: user.user_id,
+        });
       }
 
       return {
@@ -544,13 +606,14 @@ export const updateClient = withAuth(async (user, { tenant }, clientId: string, 
 
     console.log('Updated client data:', updatedClientWithLogo);
     // Client-portal updates return the portal user's own client unchanged; MSP callers get the billing projection.
-    return isClientPortalUpdate ? updatedClientWithLogo : projectClientForSubject(user, updatedClientWithLogo, db);
+    return isClientPortalUpdate ? updatedClientWithLogo : await projectClientForSubject(user, updatedClientWithLogo, db);
   } catch (error) {
     console.error('Error updating client:', error);
     if (error instanceof ClientStructuralError) {
       return actionError(error.message);
     }
-    const expected = updateClientExpectedErrorFrom(error, permittedUpdateData.client_name);
+    const expected = (error instanceof InvoiceCopyRecipientError ? copyRecipientErrorFrom(error) : null)
+      ?? updateClientExpectedErrorFrom(error, permittedUpdateData.client_name);
     if (expected) return expected;
     throw error;
   }

@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { retainBuiltinResolverSubject } from '@alga-psa/authorization/subject';
 import { CO_MANAGED_SEAT_RESOLVER_ID } from '@alga-psa/co-managed/seatAuthority';
 import type { Knex } from 'knex';
@@ -13,13 +13,21 @@ import { isContentAudienceVisible, type ContentAudienceReader } from '@alga-psa/
 import { registerCapabilityParticipation, serves } from '@alga-psa/core/capability';
 import { clearCapabilityCache, resetCapabilityRegistry } from '@alga-psa/core/capability/testing';
 import { coManagedParticipants } from '@alga-psa/co-managed/capability';
+import { createTicketReadScope, readableTicketIds } from '@alga-psa/authorization/ticketReadAuthorization';
 import { canReadCommentAttachment, filterReadableCommentAttachments } from '@alga-psa/shared/lib/ticketCommentAttachments';
 import { buildUnifiedTicketTimeline, readTicketActivity, writeTicketActivity } from '@alga-psa/shared/lib/ticketActivity';
 import { ticketCommentIndexer } from '@alga-psa/search/indexers/ticket_comment';
 import { upsertSearchDoc } from '@alga-psa/search/upsert';
-import { resolveSearchAclPrincipal, verifyResultVisibility, type SearchAclPrincipal } from '@alga-psa/search/acl';
+import { prepareSearchVisibility, registerSearchVisibilityVerifier, resolveSearchAclPrincipal, verifyResultVisibility, type SearchAclPrincipal } from '@alga-psa/search/acl';
+import * as ticketReadAuthorization from '@alga-psa/authorization/ticketReadAuthorization';
+import { createAuthorizationBundle, createBundleAssignment, publishBundleRevision, upsertBundleRule } from '@alga-psa/authorization/bundles/service';
 import { runSearchQuery } from '@alga-psa/search/query';
+import { runAppSearch, runAppTypeahead } from '@alga-psa/search/runAppSearch';
 import { createTestDbConnection } from '../../../test-utils/dbConfig';
+import { createCloseRulesFixture, createSecondaryTenant, insertTicket } from './helpers/closeRulesFixture';
+import { createUser } from '../../../test-utils/testDataFactory';
+import { loadTicketCandidates, TICKET_RELEVANCE } from '../../../../ee/server/src/services/smartSearch/entities/ticket';
+import { scoreBatch } from '../../../../ee/server/src/services/smartSearch/scoreBatch';
 import Comment from '../../../../packages/tickets/src/models/comment';
 
 /**
@@ -94,7 +102,9 @@ describe('comment audience in attachments, activity and search (integration)', (
     const user = typeof reader === 'string' ? { user_id: reader, user_type: 'internal', tenant } : reader;
     const principal = await runWithTenant(tenant, () => resolveSearchAclPrincipal(knex, user as any, { mode: 'all' }));
     // The audience is the subject here, not RBAC: both readers hold ticket:read.
-    return { ...principal, permissions: [...new Set([...principal.permissions, 'ticket:read'])] };
+    const acl = { ...principal, permissions: [...new Set([...principal.permissions, 'ticket:read'])] };
+    await runWithTenant(tenant, () => prepareSearchVisibility(knex, acl, { ...user, roles: [] } as any, ['ticket_comment']));
+    return acl;
   }
 
   const searchHits = (acl: SearchAclPrincipal) => runSearchQuery({ knex, tenant, query: TERM, allowedTypes: ['ticket_comment'] as any, acl, limit: 50 });
@@ -417,6 +427,174 @@ describe('comment audience in attachments, activity and search (integration)', (
     });
   });
 
+  /**
+   * A requester comment made private, deleted or unpublished after it was indexed keeps a row that
+   * still says requester. The public search functions must drop it from hits, groups, totals and
+   * cursors alike, or the counts tell a seat technician which words the hidden note holds.
+   */
+  describe('search counts and typeahead for a comment hidden after it was indexed', () => {
+    const roleId = randomUUID();
+    let permissionId: string;
+    /** True when this block wrote the tenant's ticket:read permission and must remove it. */
+    let permissionAdded = false;
+    // Queries also match by prefix: neither word may be a prefix of the other or of TERM.
+    const WORD = `zebrafinch${randomUUID().slice(0, 8)}`;
+    const ABSENT_WORD = `marmotledger${randomUUID().slice(0, 8)}`;
+    const visibleToSeat = () => [sharedNote, requesterComment];
+
+    beforeAll(async () => {
+      const existing = await t('permissions').where({ resource: 'ticket', action: 'read', msp: true }).first('permission_id');
+      permissionId = existing?.permission_id ?? randomUUID();
+      if (!existing) {
+        await t('permissions').insert({ tenant, permission_id: permissionId, resource: 'ticket', action: 'read', msp: true, client: false });
+        permissionAdded = true;
+      }
+      await t('roles').insert({ tenant, role_id: roleId, role_name: `Comment search reader ${roleId}`, msp: true, client: false });
+      await t('role_permissions').insert({ tenant, role_id: roleId, permission_id: permissionId });
+      for (const userId of [mspUser, seatUser]) await t('user_roles').insert({ tenant, user_id: userId, role_id: roleId });
+    });
+
+    afterAll(async () => {
+      if (!tenant) return;
+      await t('user_roles').where({ role_id: roleId }).delete();
+      await t('role_permissions').where({ role_id: roleId }).delete();
+      await t('roles').where({ role_id: roleId }).delete();
+      if (permissionAdded) await t('permissions').where({ permission_id: permissionId }).delete();
+    });
+
+    /** Full search and typeahead as the app runs them: permissions and visibility come from the database. */
+    async function search(userId: string, query: string) {
+      const user = { ...await t('users').where({ user_id: userId }).first(), roles: [] };
+      const input = { query, types: ['ticket_comment' as const] };
+      return runWithTenant(tenant, async () => ({
+        full: await runAppSearch(knex, tenant, user, { ...input, limit: 10 }),
+        typeahead: await runAppTypeahead(knex, tenant, user, input),
+      }));
+    }
+
+    async function expectFound(userId: string, query: string, ids: string[]) {
+      for (const result of Object.values(await search(userId, query))) {
+        expect(sorted(result.results.map(row => row.id))).toEqual(sorted(ids));
+        expect(result.groups.ticket_comment).toBe(ids.length);
+        expect(result.totalCount).toBe(ids.length);
+        expect(result.nextCursor).toBeUndefined();
+      }
+    }
+
+    const indexRow = (commentId: string) => knex('app_search_index')
+      .where({ tenant, object_type: 'ticket_comment', object_id: commentId }).first();
+
+    /** A newest, indexed requester comment holding TERM and WORD, removed again afterwards. */
+    async function withIndexedComment(run: (commentId: string, threadId: string) => Promise<void>) {
+      const body = `${TERM} ${WORD}`;
+      const commentId = await comment({ is_internal: false, note: body, markdown_content: body });
+      const { thread_id: threadId } = await t('comments').where({ comment_id: commentId }).first('thread_id');
+      try {
+        await upsertSearchDoc(knex, (await ticketCommentIndexer.loadOne(knex, tenant, commentId))!);
+        await run(commentId, threadId);
+      } finally {
+        await knex('app_search_index').where({ tenant, object_type: 'ticket_comment', object_id: commentId }).delete();
+        await t('comment_threads').where({ thread_id: threadId }).delete().catch(() => undefined);
+        await t('comments').where({ comment_id: commentId }).delete();
+        await t('comment_threads').where({ thread_id: threadId }).delete();
+      }
+    }
+
+    /** Changes the live rows only, checks the index did not follow, and puts the rows back. */
+    async function whileHidden(commentId: string, threadId: string, hide: () => Promise<unknown>, run: () => Promise<void>) {
+      const before = await indexRow(commentId);
+      expect(before).toMatchObject({ is_internal_only: false, metadata: { audience: 'requester' } });
+      const liveComment = await t('comments').where({ comment_id: commentId }).first('is_internal', 'deleted_at', 'publish_state');
+      const liveThread = await t('comment_threads').where({ thread_id: threadId }).first('is_internal', 'collaboration_audience');
+      try {
+        await hide();
+        expect(await indexRow(commentId)).toEqual(before);
+        await run();
+      } finally {
+        await t('comments').where({ comment_id: commentId }).update(liveComment);
+        await t('comment_threads').where({ thread_id: threadId }).update(liveThread);
+      }
+      expect(await indexRow(commentId)).toEqual(before);
+    }
+
+    const makePrivate = (commentId: string, threadId: string) => async () => {
+      await t('comments').where({ comment_id: commentId }).update({ is_internal: true });
+      await t('comment_threads').where({ thread_id: threadId }).update({ is_internal: true, collaboration_audience: 'organization_private' });
+    };
+
+    /** The seat technician learns nothing of the hidden comment, and still counts the other two. */
+    async function expectNoTraceForSeat() {
+      const hidden = await search(seatUser, WORD);
+      for (const result of Object.values(hidden)) {
+        expect(result.results).toEqual([]);
+        expect(result.groups.ticket_comment).toBe(0);
+        expect(result.totalCount).toBe(0);
+        expect(result.nextCursor).toBeUndefined();
+      }
+      // No oracle: a word in the hidden comment answers exactly as a word found nowhere.
+      expect(hidden).toEqual(await search(seatUser, ABSENT_WORD));
+      await expectFound(seatUser, TERM, visibleToSeat());
+    }
+
+    it('baseline: the seat technician is counted exactly the shared and requester comments', async () => {
+      await expectFound(seatUser, TERM, visibleToSeat());
+    });
+
+    it('a comment made private without reindexing leaves no hit, count or cursor', async () => {
+      await withIndexedComment(async (commentId, threadId) => {
+        await expectFound(seatUser, WORD, [commentId]);
+        await whileHidden(commentId, threadId, makePrivate(commentId, threadId), async () => {
+          await expectNoTraceForSeat();
+          await expectFound(mspUser, WORD, [commentId]);
+        });
+        // Requester-visible again: the same index row is a hit and a count again.
+        await expectFound(seatUser, WORD, [commentId]);
+        await expectFound(seatUser, TERM, [...visibleToSeat(), commentId]);
+      });
+    });
+
+    it('cursors return each visible comment once, with stable totals and no empty page', async () => {
+      await withIndexedComment(async (commentId, threadId) => {
+        await whileHidden(commentId, threadId, makePrivate(commentId, threadId), async () => {
+          // The hidden comment is the newest, so it would take the first page's only slot.
+          const newest = await knex('app_search_index').where({ tenant, object_type: 'ticket_comment' })
+            .whereIn('object_id', [...mine(), commentId]).orderBy('source_updated_at', 'desc').first('object_id');
+          expect(newest.object_id).toBe(commentId);
+
+          const user = { ...await t('users').where({ user_id: seatUser }).first(), roles: [] };
+          const seen: string[] = [];
+          let cursor: string | undefined;
+          let pages = 0;
+          do {
+            const page = await runWithTenant(tenant, () => runAppSearch(knex, tenant, user,
+              { query: TERM, types: ['ticket_comment'], limit: 1, sort: 'recent', cursor }));
+            expect(page.results).toHaveLength(1);
+            expect(page.groups.ticket_comment).toBe(2);
+            expect(page.totalCount).toBe(2);
+            seen.push(page.results[0].id);
+            cursor = page.nextCursor;
+          } while (cursor && ++pages < 5);
+          expect(cursor).toBeUndefined();
+          expect(sorted(seen)).toEqual(sorted(visibleToSeat()));
+        });
+      });
+    });
+
+    it.each<[string, Record<string, unknown>]>([
+      ['deleted', { deleted_at: new Date() }],
+      ['returned to scheduled', { publish_state: 'scheduled' }],
+    ])('a comment %s without reindexing leaves no hit, count or cursor, for staff either', async (_state, change) => {
+      await withIndexedComment(async (commentId, threadId) => {
+        await expectFound(seatUser, WORD, [commentId]);
+        await whileHidden(commentId, threadId, () => t('comments').where({ comment_id: commentId }).update(change), async () => {
+          await expectNoTraceForSeat();
+          await expectFound(mspUser, WORD, []);
+        });
+        await expectFound(seatUser, WORD, [commentId]);
+      });
+    });
+  });
+
   describe('who is read as staff', () => {
     /** Every statement `run` sends, as SQL text. */
     /**
@@ -461,10 +639,13 @@ describe('comment audience in attachments, activity and search (integration)', (
       privateActivityEvents: 11, searchHits: sorted(mine()),
     });
     /**
-     * A revoked technician reads comments and search as staff do (the audience reader), but stays in
-     * the seat authority class, which grants nothing: no ticket access, so no attachment bytes.
+     * A revoked technician reads comments as staff do (the audience reader), but stays in the seat
+     * authority class, which grants nothing: no ticket access, so no attachment bytes and no search
+     * rows. Search applies the ticket read policy; the audience alone does not admit a comment.
      */
-    const revokedSeatSurfaces = () => ({ ...staffSurfaces(), privateAttachmentReadable: false, sharedAttachmentReadable: false });
+    const revokedSeatSurfaces = () => ({ ...staffSurfaces(), privateAttachmentReadable: false, sharedAttachmentReadable: false, searchHits: [] });
+    const readableTicketsOf = async (userId: string) => runWithTenant(tenant, async () =>
+      readableTicketIds(knex, await createTicketReadScope(knex, tenant, { user_id: userId, user_type: 'internal', tenant, roles: [] } as any), [ticketId]));
     /** The seat technician, named by id and by loaded row, reads only its audiences on every surface. */
     const seatReadsOnlyItsAudiences = async () => {
       expect(await surfaces(seatUser)).toEqual(seatSurfaces());
@@ -524,6 +705,7 @@ describe('comment audience in attachments, activity and search (integration)', (
       try {
         // The gate reads the tenant before its first entitlement row and caches the negative.
         expect((await serves('co-managed', tenant)).reasons.served).toBe('not-participating');
+        expect(await readableTicketsOf(seatUser)).toEqual(new Set());
         expect(await surfaces(await loaded(seatUser))).toEqual(revokedSeatSurfaces());
 
         await t('co_managed_entitlements').insert(entitlement);
@@ -617,6 +799,351 @@ describe('comment audience in attachments, activity and search (integration)', (
         await seatReadsOnlyItsAudiences();
       });
     });
+  });
+
+  /**
+   * alga-2026-0003767: smart search reads comment text from the index and sends it to an external
+   * scorer, so the live comment has to admit the row. Nothing here reindexes after a change unless
+   * it says so: that is the lost or late reindex the check exists for. These cases use their own
+   * tickets, so the exact comment sets asserted on the shared ticket are untouched.
+   */
+  describe('ticket smart search checks the live comment', () => {
+    let smartTicket: string;
+    let otherTicket: string;
+    let portalUser: string;
+    const contactId = randomUUID();
+    const roleIds: string[] = [];
+    /** Permission rows this block had to add; seeded rows are used as they are. */
+    const permissionIds: string[] = [];
+    const created: string[] = [];
+
+    async function grantTicketRead(userIds: string[], portal: boolean) {
+      const roleId = randomUUID();
+      const audience = { msp: !portal, client: portal };
+      let permissionId: string | undefined = (await t('permissions').where({ resource: 'ticket', action: 'read', ...(portal ? { client: true } : { msp: true }) }).first('permission_id'))?.permission_id;
+      if (!permissionId) {
+        permissionId = randomUUID();
+        await t('permissions').insert({ tenant, permission_id: permissionId, resource: 'ticket', action: 'read', ...audience });
+        permissionIds.push(permissionId);
+      }
+      await t('roles').insert({ tenant, role_id: roleId, role_name: `Smart search ${roleId}`, ...audience });
+      await t('role_permissions').insert({ tenant, role_id: roleId, permission_id: permissionId });
+      for (const userId of userIds) await t('user_roles').insert({ tenant, user_id: userId, role_id: roleId });
+      roleIds.push(roleId);
+    }
+
+    async function newTicket() {
+      const base = await t('tickets').where({ ticket_id: ticketId }).first('board_id', 'status_id', 'priority_id', 'contact_name_id');
+      return insertTicket(knex, {
+        tenantId: tenant, userId: mspUser, clientId, boardId: base.board_id, openStatusId: base.status_id,
+        priorityId: base.priority_id, contactId: base.contact_name_id,
+      } as any);
+    }
+
+    async function index(commentId: string) {
+      const doc = await ticketCommentIndexer.loadOne(knex, tenant, commentId);
+      expect(doc).not.toBeNull();
+      await upsertSearchDoc(knex, doc!);
+    }
+
+    const AUDIENCES = {
+      requester: { is_internal: false },
+      shared_it: { is_internal: true, collaboration_audience: 'shared_it' },
+      private: { is_internal: true },
+    } as const;
+
+    /** An indexed comment whose text is a marker of its own. */
+    async function indexed(audience: keyof typeof AUDIENCES, onTicket = smartTicket) {
+      const marker = `marker${randomUUID().replace(/-/g, '')}`;
+      const id = await comment({ ticket_id: onTicket, ...AUDIENCES[audience], note: marker, markdown_content: marker });
+      created.push(id);
+      await index(id);
+      return { id, marker };
+    }
+
+    const indexRow = (commentId: string) => t('app_search_index').where({ object_type: 'ticket_comment', object_id: commentId });
+    const threadOf = async (commentId: string) => (await t('comments').where({ comment_id: commentId }).first('thread_id')).thread_id as string;
+
+    async function makePrivate(commentId: string) {
+      await t('comment_threads').where({ thread_id: await threadOf(commentId) }).update({ is_internal: true, collaboration_audience: 'organization_private' });
+      await t('comments').where({ comment_id: commentId }).update({ is_internal: true });
+    }
+
+    /** Candidates as the smart search runner loads them, with the statements it sent. */
+    async function load(userId: string, ticketIds = [smartTicket], readerTenant = tenant) {
+      const user = await t('users').where({ user_id: userId }).first();
+      if (user.user_type === 'client') user.clientId = clientId;
+      const queries: Array<{ sql: string; bindings: unknown[] }> = [];
+      const candidates = await runWithTenant(readerTenant, () => knex.transaction((trx) => {
+        trx.on('query', (query: { sql: string; bindings: unknown[] }) => queries.push(query));
+        return loadTicketCandidates(trx, readerTenant, user, ticketIds, new Map(ticketIds.map(id => [id, []])));
+      }));
+      return { candidates, queries, text: JSON.stringify(candidates) };
+    }
+
+    const commentText = (candidates: Awaited<ReturnType<typeof load>>['candidates']) =>
+      candidates.flatMap(candidate => (candidate.state.comments as Array<{ text: string }>).map(c => c.text));
+
+    /** The requests the scorer receives for these candidates. */
+    async function score(candidates: Awaited<ReturnType<typeof load>>['candidates']) {
+      const requests: unknown[] = [];
+      await scoreBatch({
+        systemOne: async (request: any) => {
+          requests.push(request);
+          return { model: 'fake', answers: Object.fromEntries(Object.keys(request.questions).map(ref => [ref, { type: 'noul', noul: 0.5 }])) };
+        },
+      } as any, TICKET_RELEVANCE, 'marker', candidates, new AbortController().signal);
+      return requests;
+    }
+
+    beforeAll(async () => {
+      smartTicket = await newTicket();
+      otherTicket = await newTicket();
+      await grantTicketRead([mspUser, seatUser], false);
+      await t('contacts').insert({ tenant, contact_name_id: contactId, full_name: 'Smart search requester', client_id: clientId, email: `smart-${contactId}@example.com` });
+      portalUser = await createUser(knex, tenant, { user_type: 'client', contact_id: contactId });
+      await grantTicketRead([portalUser], true);
+    }, 120_000);
+
+    afterEach(async () => {
+      for (const id of created.splice(0)) {
+        await indexRow(id).delete();
+        const found = await t('comments').where({ comment_id: id }).first('thread_id');
+        if (!found) continue;
+        await t('comment_threads').where({ thread_id: found.thread_id }).delete().catch(() => undefined);
+        await t('comments').where({ comment_id: id }).delete().catch(() => undefined);
+        await t('comment_threads').where({ thread_id: found.thread_id }).delete().catch(() => undefined);
+      }
+    });
+
+    afterAll(async () => {
+      for (const roleId of roleIds) {
+        await t('user_roles').where({ role_id: roleId }).delete();
+        await t('role_permissions').where({ role_id: roleId }).delete();
+        await t('roles').where({ role_id: roleId }).delete();
+      }
+      await t('permissions').whereIn('permission_id', permissionIds).delete();
+      if (portalUser) await t('users').where({ user_id: portalUser }).delete().catch(() => undefined);
+      await t('contacts').where({ contact_name_id: contactId }).delete().catch(() => undefined);
+      await t('tickets').whereIn('ticket_id', [smartTicket, otherTicket].filter(Boolean)).delete().catch(() => undefined);
+    });
+
+    it('text of a comment made private after indexing neither reaches the scorer nor the candidate', async () => {
+      const { id, marker } = await indexed('requester');
+      expect((await load(seatUser)).text).toContain(marker);
+
+      await makePrivate(id);
+      const stale = await indexRow(id).first('body', 'metadata');
+      expect(stale.body).toContain(marker);
+      expect(stale.metadata.audience).toBe('requester');
+
+      const { candidates, text } = await load(seatUser);
+      const requests = await score(candidates);
+      expect(requests).toHaveLength(1);
+      expect(candidates.map(c => c.id)).toEqual([smartTicket]);
+      expect.soft(text).not.toContain(marker);
+      expect.soft(JSON.stringify(requests)).not.toContain(marker);
+    });
+
+    it('sends no comment moved into a named conversation after indexing, to any reader', async () => {
+      const moved = await indexed('requester');
+      const kept = await indexed('requester');
+      // Moved after indexing: the indexer refuses a comment already in a named conversation.
+      const conversationId = randomUUID();
+      await t('conversations').insert({
+        tenant, conversation_id: conversationId, owner_type: 'ticket', owner_id: smartTicket, name: 'Vendor case',
+        kind: 'internal', audience: 'organization_private', created_by: mspUser, creation_operation_id: randomUUID(),
+      });
+      const threadId = await threadOf(moved.id);
+      try {
+        await t('comment_threads').where({ thread_id: threadId }).update({ conversation_id: conversationId });
+        expect((await indexRow(moved.id).first('body')).body).toContain(moved.marker);
+
+        for (const reader of [mspUser, seatUser, portalUser]) {
+          const { candidates, text } = await load(reader);
+          const requests = await score(candidates);
+          expect(requests).toHaveLength(1);
+          expect(JSON.stringify(requests)).toContain(kept.marker);
+          expect.soft(text).not.toContain(moved.marker);
+          expect.soft(JSON.stringify(requests)).not.toContain(moved.marker);
+        }
+      } finally {
+        // The thread references the conversation; afterEach removes both comments.
+        await t('comment_threads').where({ thread_id: threadId }).update({ conversation_id: null });
+        await t('conversations').where({ conversation_id: conversationId }).delete();
+      }
+    });
+
+    it('sends unchanged requester and shared IT comments to a seat technician', async () => {
+      const requester = await indexed('requester');
+      const shared = await indexed('shared_it');
+      const { text } = await load(seatUser);
+      expect(text).toContain(requester.marker);
+      expect(text).toContain(shared.marker);
+    });
+
+    it('still sends a comment made private to MSP staff', async () => {
+      const { id, marker } = await indexed('requester');
+      await makePrivate(id);
+      expect((await load(mspUser)).text).toContain(marker);
+    });
+
+    it('does not send a private comment to a seat technician, even when the index row says requester', async () => {
+      const { id, marker } = await indexed('private');
+      expect((await load(seatUser)).text).not.toContain(marker);
+      await indexRow(id).update({ is_internal_only: false, metadata: knex.raw(`metadata || '{"audience":"requester"}'::jsonb`) });
+      expect((await load(seatUser)).text).not.toContain(marker);
+      expect((await load(mspUser)).text).toContain(marker);
+    });
+
+    it.each([
+      ['deleted', { deleted_at: new Date() }],
+      ['unpublished', { publish_state: 'scheduled' }],
+    ])('does not send a comment %s after indexing to any reader', async (_name, change) => {
+      const changed = await indexed('requester');
+      const kept = await indexed('requester');
+      await t('comments').where({ comment_id: changed.id }).update(change);
+      for (const reader of [mspUser, seatUser, portalUser]) {
+        const { text } = await load(reader);
+        expect(text).not.toContain(changed.marker);
+        expect(text).toContain(kept.marker);
+      }
+    });
+
+    it('sends a moved comment under neither ticket until it is reindexed', async () => {
+      const { id, marker } = await indexed('requester');
+      const threadId = await threadOf(id);
+      await t('comment_threads').where({ thread_id: threadId }).update({ ticket_id: otherTicket });
+      await t('comments').where({ comment_id: id }).update({ ticket_id: otherTicket });
+      for (const reader of [mspUser, seatUser]) expect((await load(reader, [smartTicket, otherTicket])).text).not.toContain(marker);
+
+      await index(id);
+      const { candidates } = await load(seatUser, [smartTicket, otherTicket]);
+      expect(commentText(candidates.filter(c => c.id === otherTicket))).toEqual([marker]);
+      expect(commentText(candidates.filter(c => c.id === smartTicket))).toEqual([]);
+    });
+
+    it('sends no comment to a seat user whose arrangement has ended', async () => {
+      await indexed('requester');
+      await indexed('shared_it');
+      await t('co_managed_seat_arrangements').where({ arrangement_id: arrangementId }).update({ state: 'ended', ended_at: new Date() });
+      try {
+        const { candidates } = await load(seatUser);
+        expect(candidates).toHaveLength(1);
+        expect(commentText(candidates)).toEqual([]);
+      } finally {
+        await t('co_managed_seat_arrangements').where({ arrangement_id: arrangementId }).update({ state: 'active', ended_at: null });
+      }
+    });
+
+    it('sends a portal requester their requester comments and no internal or shared IT comment', async () => {
+      const requester = await indexed('requester');
+      const internal = await indexed('private');
+      const shared = await indexed('shared_it');
+      const madePrivate = await indexed('requester');
+      await makePrivate(madePrivate.id);
+      const { candidates } = await load(portalUser);
+      expect(commentText(candidates)).toEqual([requester.marker]);
+      for (const hidden of [internal, shared, madePrivate]) expect(JSON.stringify(candidates)).not.toContain(hidden.marker);
+    });
+
+    it('does not let 40 newer hidden rows use up the limit of an older visible one', async () => {
+      const visible = await indexed('requester');
+      await indexRow(visible.id).update({ source_updated_at: new Date('2000-01-01T00:00:00Z') });
+      for (let n = 0; n < 40; n++) {
+        const hidden = await indexed('requester');
+        await t('comments').where({ comment_id: hidden.id }).update({ deleted_at: new Date() });
+      }
+      expect(commentText((await load(seatUser)).candidates)).toEqual([visible.marker]);
+    }, 120_000);
+
+    it('admits the same comments under a policy SQL cannot express, evaluating only the chunk tickets', async () => {
+      const requester = await indexed('requester');
+      const shared = await indexed('shared_it');
+      const hidden = await indexed('private');
+      const bundle = await createAuthorizationBundle(knex, { tenant, name: `Smart search ${randomUUID()}`, actorUserId: mspUser });
+      const target = { tenant, bundleId: bundle.bundleId, revisionId: bundle.revisionId, actorUserId: mspUser };
+      await upsertBundleRule(knex, { ...target, resourceType: 'ticket', action: 'read', templateKey: 'selected_clients', config: { selectedClientIds: [clientId] } });
+      await t('authorization_bundle_rules').where({ revision_id: bundle.revisionId }).update({ constraint_key: 'future_ticket_visibility' });
+      await publishBundleRevision(knex as any, target);
+      await createBundleAssignment(knex, { tenant, bundleId: bundle.bundleId, targetType: 'user', targetId: seatUser, actorUserId: mspUser });
+      try {
+        const { candidates, queries, text } = await load(seatUser);
+        expect(commentText(candidates).sort()).toEqual([requester.marker, shared.marker].sort());
+        expect(text).not.toContain(hidden.marker);
+        // The per-row fallback loads its authorization rows with DISTINCT ON; it must see the chunk only.
+        const evaluated = queries.filter(query => /distinct on \("t"\."ticket_id"\)/.test(query.sql));
+        expect(evaluated.length).toBeGreaterThan(0);
+        for (const query of evaluated) {
+          expect(query.bindings).toContain(smartTicket);
+          expect(query.bindings).not.toContain(otherTicket);
+          expect(query.sql).toMatch(/"t"\."ticket_id" in \(/);
+        }
+      } finally {
+        await t('authorization_bundle_assignments').where({ bundle_id: bundle.bundleId }).delete();
+        await t('authorization_bundles').where({ bundle_id: bundle.bundleId }).update({ published_revision_id: null });
+        await t('authorization_bundle_rules').where({ bundle_id: bundle.bundleId }).delete();
+        await t('authorization_bundle_revisions').where({ bundle_id: bundle.bundleId }).delete();
+        await t('authorization_bundles').where({ bundle_id: bundle.bundleId }).delete();
+      }
+    });
+
+    it('sends ticket fields and no comment text when policy resolution throws', async () => {
+      const { marker } = await indexed('requester');
+      const resolver = vi.spyOn(ticketReadAuthorization, 'createTicketReadScope').mockRejectedValue(new Error('resolver unavailable'));
+      try {
+        const { candidates, text } = await load(seatUser);
+        expect(resolver).toHaveBeenCalled();
+        expect(candidates.map(c => c.id)).toEqual([smartTicket]);
+        expect(candidates[0].state.title).toBeTruthy();
+        expect(text).not.toContain(marker);
+      } finally {
+        resolver.mockRestore();
+      }
+    });
+
+    it('sends ticket fields and no comment text when a custom comment verifier is registered', async () => {
+      const { marker } = await indexed('requester');
+      const restore = registerSearchVisibilityVerifier('ticket_comment', async () => true);
+      try {
+        const { candidates, text } = await load(mspUser);
+        expect(candidates.map(c => c.id)).toEqual([smartTicket]);
+        expect(text).not.toContain(marker);
+      } finally {
+        restore();
+      }
+      expect((await load(mspUser)).text).toContain(marker);
+    });
+
+    it('does not admit a comment that exists only in another tenant under the same id', async () => {
+      const { id, marker } = await indexed('requester');
+      const foreign = await createSecondaryTenant(knex);
+      const fixture = await createCloseRulesFixture(knex, foreign.tenantId, foreign.userId);
+      const foreignTicket = await insertTicket(knex, fixture);
+      const threadId = await threadOf(id);
+      const live = await t('comments').where({ comment_id: id }).first();
+      const thread = await t('comment_threads').where({ thread_id: threadId }).first();
+      const theirs = (table: string) => tenantDb(knex, foreign.tenantId).table(table);
+      await theirs('comment_threads').insert({ ...thread, tenant: foreign.tenantId, ticket_id: foreignTicket, created_by: foreign.userId });
+      await theirs('comments').insert({ ...live, tenant: foreign.tenantId, ticket_id: foreignTicket, user_id: foreign.userId });
+      try {
+        await t('comments').where({ comment_id: id }).update({ deleted_at: new Date() });
+        expect((await load(mspUser)).text).not.toContain(marker);
+      } finally {
+        await theirs('comments').where({ comment_id: id }).delete();
+        await theirs('comment_threads').where({ thread_id: threadId }).delete();
+      }
+    });
+  });
+
+  it('ordinary search with live source visibility returns the same comments', async () => {
+    for (const [userId, expected] of [[mspUser, mine()], [seatUser, [sharedNote, requesterComment]]] as const) {
+      const user = await t('users').where({ user_id: userId }).first();
+      const acl = await searchPrincipal(userId);
+      await runWithTenant(tenant, () => prepareSearchVisibility(knex, acl, user, ['ticket_comment'] as any));
+      expect(acl.fallbackTypes).toEqual([]);
+      expect(sorted((await searchHits(acl)).map(h => h.id))).toEqual(sorted(expected));
+    }
   });
 
   it('the in-statement reader agrees with the resolver and the TypeScript predicate on every row', async () => {

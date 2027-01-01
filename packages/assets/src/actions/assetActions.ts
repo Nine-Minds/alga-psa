@@ -86,7 +86,7 @@ import { orderEntityAssetIds, type EntityAssociationRow } from '../lib/entityAss
 import { applyAssetListFilters, applyAssetTypeFilter, joinAssetListRelations, selectedAssetTypes } from '../lib/assetListFilters';
 import { localizeActionError, withAuth, hasPermission } from '@alga-psa/auth';
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
-import { TicketModel } from '@alga-psa/shared/models/ticketModel';
+import { assignTicketToUser, authorizeTicketUpdate } from '@alga-psa/shared/services/tickets/ticketAssigneeCore';
 import { resolveEffectiveTimeZone } from '@alga-psa/db';
 import { Knex } from 'knex';
 import { withTransaction } from '@alga-psa/db';
@@ -1498,9 +1498,6 @@ export async function deleteAssetRecord(
             await tenantScopedTable(trx as Knex.Transaction, 'ticket_entity_links', tenantId)
                 .where({ entity_type: 'asset', entity_id: asset_id })
                 .delete();
-            await tenantScopedTable(trx as Knex.Transaction, 'tenant_external_entity_mappings', tenantId)
-                .where({ alga_entity_type: 'asset', alga_entity_id: asset_id })
-                .delete();
             await tenantScopedTable(trx as Knex.Transaction, 'external_entity_mappings', tenantId)
                 .where({ asset_id })
                 .delete();
@@ -1574,7 +1571,7 @@ export const deleteAsset = withAuth(async (
         throw new Error('Permission denied: Cannot delete assets');
     }
 
-    return deleteAssetRecord(knex, tenant, user.user_id, asset_id, opts, {
+    return await deleteAssetRecord(knex, tenant, user.user_id, asset_id, opts, {
         authorize: async (trx, tenantId) => {
             await createAuthorizedAssetContextForUser(trx as Knex.Transaction, tenantId, user as AssetAuthUser, asset_id, 'delete');
         },
@@ -2492,10 +2489,12 @@ export const getMaintenanceAggregates = withAuth(async (user, { tenant }): Promi
 /** Stamp the ticket created through the composition-layer QuickAddTicket. The row lock makes retries idempotent. */
 export const createOccurrenceTicket = withAuth(async (user, { tenant }, occurrence_id: string, ticket_id: string): Promise<AssetMaintenanceOccurrence | AssetActionError> => {
     const { knex } = await createTenantKnex();
-    if (!await hasPermission(user, 'asset', 'update', knex) || !await hasPermission(user, 'ticket', 'read', knex)) return expectedAssetActionError(new Error('Permission denied: Cannot create maintenance ticket'))!;
+    if (!await hasPermission(user, 'asset', 'update', knex) || !await hasPermission(user, 'ticket', 'read', knex) || !await hasPermission(user, 'ticket', 'update', knex)) return expectedAssetActionError(new Error('Permission denied: Cannot create maintenance ticket'))!;
     try {
         const occurrence = await withTransaction(knex, async (trx) => {
             const current = await getOccurrenceForMutation(trx, tenant, user as AssetAuthUser, occurrence_id);
+            // The link operation is session-free: authorizing the supplied ticket is this caller's job.
+            await authorizeTicketUpdate(trx, { tenant, user: user as any, ticketId: ticket_id });
             return linkMaintenanceOccurrenceTicket(trx, tenant, user.user_id, current.occurrence_id, ticket_id);
         });
         return asOccurrence(occurrence);
@@ -2562,13 +2561,9 @@ export const setOccurrenceTicketAssignee = withAuth(async (user, { tenant }, occ
             if (!occurrence) throw new Error('Maintenance occurrence not found');
             await createAuthorizedAssetUpdateContextForUser(trx, tenant, user as AssetAuthUser, occurrence.asset_id);
             if (!occurrence.ticket_id) throw new Error('Occurrence has no linked ticket to assign');
-            // Preserve the row lock previously acquired by prepareTicketAssigneeChange.
-            await tenantScopedTable(trx, 'tickets', tenant).where({ ticket_id: occurrence.ticket_id }).forUpdate().first('ticket_id');
-            // Re-key additional agents with the principal and retain the team/lead invariant.
-            await TicketModel.updateTicket(occurrence.ticket_id, {
-                assigned_to: assignee_user_id,
-                updated_by: user.user_id,
-            }, tenant, trx);
+            await assignTicketToUser(trx, {
+                tenant, user: user as any, ticketId: occurrence.ticket_id, assigneeUserId: assignee_user_id,
+            });
         });
         revalidatePath('/msp/assets/maintenance');
     } catch (error) { const expected = expectedAssetActionError(error); if (expected) return expected; throw error; }
@@ -3437,7 +3432,24 @@ export const createAssetAssociation = withAuth(async (user, { tenant }, data: Cr
         const validatedData = validateData(createAssetAssociationSchema, data);
 
         return await persistAssetAssociation(knex, tenant, user, validatedData, async (trx) => {
-            await createAuthorizedAssetContextForUser(trx, tenant, user as AssetAuthUser, validatedData.asset_id, 'update');
+            const { context, asset } = await createAuthorizedAssetContextForUser(trx, tenant, user as AssetAuthUser, validatedData.asset_id, 'update');
+            if (validatedData.entity_type === 'ticket') {
+                // The same rule as every other ticket asset link: an internal user, record-level read of the asset
+                // (unreadable answers 'Asset not found') and the asset's client equal to the ticket's client.
+                if (user.user_type !== 'internal') {
+                    throw new Error('Permission denied: Cannot create asset associations');
+                }
+                await assertAssetReadAllowedById(trx, tenant, context, validatedData.asset_id);
+                const ticket = await tenantScopedTable(trx, 'tickets', tenant)
+                    .where({ ticket_id: validatedData.entity_id })
+                    .first('client_id');
+                if (!ticket) {
+                    throw new Error('Ticket not found');
+                }
+                if (!ticket.client_id || !asset.client_id || ticket.client_id !== asset.client_id) {
+                    throw new Error('Asset does not belong to the ticket\'s client');
+                }
+            }
         });
     } catch (error) {
         console.error('Error creating asset association:', error);
@@ -3500,6 +3512,12 @@ export const linkAssetToTicket = withAuth(async (
     }
 });
 
+/**
+ * Removes one asset association. `asset:delete` removes any, decided on the asset. Without it, an internal user may
+ * still unlink an asset from a ticket they work: `ticket:update`, the record-level update decision on that ticket and
+ * the record-level read of the asset, as `linkAssetToTicket` decides the link. Ticket staff need this to move a
+ * ticket to another client, which is refused while the old client's assets are linked.
+ */
 export const removeAssetAssociation = withAuth(async (
     user,
     { tenant },
@@ -3509,23 +3527,35 @@ export const removeAssetAssociation = withAuth(async (
 ): Promise<void | AssetActionError> => {
     const { knex } = await createTenantKnex();
 
-    // Check permission for asset deletion
-    if (!await hasPermission(user, 'asset', 'delete')) {
-        return expectedAssetActionError(new Error('Permission denied: Cannot remove asset associations'))!;
-    }
-
     try {
-        await withTransaction(knex, async (trx: Knex.Transaction) => {
-            await createAuthorizedAssetContextForUser(trx, tenant, user as AssetAuthUser, asset_id, 'delete');
+        const announce = await withTransaction(knex, async (trx: Knex.Transaction) => {
+            const mayDeleteAssets = await hasPermission(user, 'asset', 'delete', trx);
+            if (mayDeleteAssets) {
+                await createAuthorizedAssetContextForUser(trx, tenant, user as AssetAuthUser, asset_id, 'delete');
+            } else {
+                if (entity_type !== 'ticket' || user.user_type !== 'internal'
+                    || !await hasPermission(user, 'asset', 'read', trx)
+                    || !await hasPermission(user, 'ticket', 'update', trx)) {
+                    throw new Error('Permission denied: Cannot remove asset associations');
+                }
+                // Asset first, so an asset the subject cannot see answers 'Asset not found' whatever the ticket is.
+                await assertAssetReadAllowedById(trx, tenant, await createAssetReadAuthorizationContext(trx, tenant, user as AssetAuthUser), asset_id);
+                await authorizeTicketRecordAccessConcealed({
+                    trx, tenant, user: user as any, ticketId: entity_id, action: 'update', conceal: 'all',
+                });
+            }
 
-            await tenantScopedTable(trx, 'asset_associations', tenant)
+            const removed = await tenantScopedTable(trx, 'asset_associations', tenant)
                 .where({
                     asset_id,
                     entity_id,
                     entity_type
                 })
                 .delete();
+            // Without `asset:delete`, a link that was not there announces nothing.
+            return mayDeleteAssets || removed > 0;
         });
+        if (!announce) return;
 
         const occurredAt = new Date().toISOString();
         await publishWorkflowEvent({

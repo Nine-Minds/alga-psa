@@ -155,7 +155,7 @@ function LayoutShell({
             />
           }
         />
-        <main className="flex-1 w-full px-6 py-6 flex flex-col min-h-0">
+        <main className="flex-1 w-full px-page-edge pt-page-top pb-page-edge flex flex-col min-h-0">
           {children}
         </main>
       </div>

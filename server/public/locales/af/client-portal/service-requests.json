@@ -42,13 +42,15 @@
   "myRequests": {
     "title": "My versoeke",
     "browseServices": "Blaai deur dienste",
-    "empty": "U het nog geen diensversoeke ingedien nie.",
+    "empty": "Geen diensversoeke om te wys nie.",
+    "unnamedRequest": "Naamlose versoek",
     "columns": {
       "request": "Versoek",
       "submitted": "Ingedien",
       "status": "Status",
       "details": "Besonderhede",
-      "ticket": "Ondersteuningskaartjie"
+      "ticket": "Ondersteuningskaartjie",
+      "lastUpdated": "Laas bygewerk"
     },
     "view": "Bekyk",
     "unknownDate": "Onbekend",
@@ -58,7 +60,8 @@
       "failed": "Misluk",
       "cancelled": "Gekanselleer"
     },
-    "noTicket": "Geen ondersteuningskaartjie"
+    "noTicket": "Geen ondersteuningskaartjie",
+    "unknownTicketStatus": "Status nie beskikbaar nie"
   },
   "submissionDetail": {
     "statusSection": "Status",
@@ -78,7 +81,16 @@
       "service_request_submission_cancelled": "Versoek gekanselleer"
     },
     "unnamedAttachment": "Aanhegsel",
-    "lookupUnavailable": "(nie meer beskikbaar nie)"
+    "lookupUnavailable": "(nie meer beskikbaar nie)",
+    "requester": "Aangevra deur {{name}}",
+    "lastUpdated": "Laas bygewerk {{date}}",
+    "conversationTitle": "Gesprek",
+    "conversationEmpty": "Nog geen opdaterings nie.",
+    "conversationUnavailable": "Hierdie versoek se gesprek is nie beskikbaar nie.",
+    "replyEmpty": "Voer ’n antwoord in.",
+    "replyFailed": "Kon nie u antwoord plaas nie.",
+    "refreshFailed": "Kon nie die gesprek verfris nie.",
+    "conversationAttachments": "Gespreksaanhegsels"
   },
   "recent": {
     "title": "U onlangse versoeke",
@@ -91,7 +103,13 @@
     "title": "U versoeke"
   },
   "submittedBanner": {
-    "summary": "{{requestName}}, op {{date}} ingedien"
+    "summary": "{{requestName}}, op {{date}} ingedien",
+    "failedTitle": "Versoek ontvang, maar nie verwerk nie",
+    "failedBody": "U versoek is ontvang en gestoor, maar kon nie outomaties verwerk word nie. Moenie dit weer indien nie. Kontak u diensverskaffer.",
+    "pendingTitle": "Versoek ontvang",
+    "pendingBody": "U versoek is ontvang en word steeds verwerk.",
+    "cancelledTitle": "Versoek gekanselleer",
+    "cancelledBody": "Hierdie versoek is gekanselleer en word nie verwerk nie. Kontak u diensverskaffer as u vrae het."
   },
   "ticketReference": {
     "label": "Ondersteuningskaartjie",

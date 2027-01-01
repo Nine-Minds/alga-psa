@@ -67,12 +67,12 @@ vi.mock('@alga-psa/ui/lib/i18n/serverOnly', () => ({
             common.catalog[key] ?? options.defaultValue ?? key
         : t,
   })),
-  formatDate: (date: Date) => date.toISOString(),
 }));
 
 vi.mock(
   'server/src/app/client-portal/request-services/my-requests/actions',
   () => ({
+    getMyServiceRequestLinkedTicketAction: async () => null,
     getMyServiceRequestSubmissionDetailAction: (...args: unknown[]) =>
       getMyServiceRequestSubmissionDetailActionMock(...args),
   })
@@ -165,7 +165,8 @@ describe('/client-portal/request-services/my-requests/[submissionId]', () => {
 
     await renderDetailPage();
 
-    expect(screen.getByText(t('myRequests.statuses.failed'))).toBeInTheDocument();
+    // Beside the title and in the status section.
+    expect(screen.getAllByText(t('myRequests.statuses.failed'))).toHaveLength(2);
     expect(screen.getAllByText('report.pdf').length).toBeGreaterThan(0);
     expect(screen.getAllByText(t('submissionDetail.unnamedAttachment')).length).toBeGreaterThan(0);
     expect(

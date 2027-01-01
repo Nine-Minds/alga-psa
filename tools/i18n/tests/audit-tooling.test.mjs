@@ -211,7 +211,7 @@ for (const locale of ['pt', 'it']) {
   });
 }
 
-for (const locale of ['pt', 'de', 'es', 'fr', 'it', 'nl', 'pl', 'sv']) {
+for (const locale of ['pt', 'de', 'es', 'fr', 'it', 'nl', 'pl', 'sv', 'af']) {
   test(`${locale} RMM alert predicate editor copy passes the locale quality audit`, () => {
     const { report } = runAudit({
       locale,
@@ -223,6 +223,27 @@ for (const locale of ['pt', 'de', 'es', 'fr', 'it', 'nl', 'pl', 'sv']) {
     assert.deepEqual(result.structuralErrors, []);
     assert.deepEqual(result.untranslated, []);
     assert.deepEqual(result.forbiddenViolations, []);
+  });
+}
+
+for (const [locale, action] of [
+  ['es', /diagnóstico/],
+  ['nl', /Voer een diagnose uit/],
+  ['af', /Voer diagnostiek uit/],
+]) {
+  test(`${locale} Entra preview failure offers diagnostics in the product register`, () => {
+    const pack = JSON.parse(readFileSync(new URL(
+      `../../../server/public/locales/${locale}/msp/integrations.json`, import.meta.url,
+    ), 'utf8'));
+    assert.match(pack.integrations.entra.pilot.errors.preflightFailed, action);
+
+    const { report } = runAudit({
+      locale,
+      namespaceFilter: new Set(['msp/integrations']),
+      writeReport: false,
+    });
+    const key = 'integrations.entra.pilot.errors.preflightFailed';
+    assert.deepEqual(report.namespaces[0].forbiddenViolations.filter((finding) => finding.key === key), []);
   });
 }
 

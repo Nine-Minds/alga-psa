@@ -127,8 +127,7 @@
         "placeholder": "smtp.example.com"
       },
       "port": {
-        "label": "Port",
-        "placeholder": "587"
+        "label": "Port"
       },
       "username": {
         "label": "Nazwa użytkownika",
@@ -321,7 +320,7 @@
       "description": "Skonfiguruj domyślne wartości dla zgłoszeń tworzonych z przetwarzania wiadomości e-mail"
     },
     "actions": {
-      "addDefaults": "Dodaj domyślne wartości"
+      "addDefaults": "Nowe domyślne wartości"
     },
     "form": {
       "editTitle": "Edytuj domyślne wartości zgłoszenia",
@@ -354,6 +353,7 @@
     },
     "help": {
       "title": "Jak to działa",
+      "description": "Kiedy te wartości domyślne dotyczą zgłoszenia.",
       "items": {
         "providerReference": "• Każdy dostawca poczty może odwoływać się do jednej konfiguracji domyślnych wartości zgłoszeń",
         "requiredValues": "• Gdy wiadomość e-mail tworzy zgłoszenie, te domyślne wartości dostarczają wymagane pola",
@@ -383,7 +383,8 @@
       "clientPortfolio": "rekordy dla portfolio klientów użytkownika",
       "selectedClients": "rekordy w wybranych zakresach klientów",
       "sameTeam": "rekordy należące do tego samego zespołu",
-      "selectedBoards": "rekordy na wybranych tablicach"
+      "selectedBoards": "rekordy na wybranych tablicach",
+      "sameVisibilityGroup": "rekordy kontaktów, które należą do wspólnej grupy kontaktów z osobą przeglądającą"
     },
     "constraintSummaries": {
       "notSelfApprover": "blokuje samozatwierdzenie",
@@ -402,7 +403,6 @@
       "description": "Zaawansowane zarządzanie pakietami autoryzacji jest dostępne w warstwie Pro. Zaktualizuj, aby zarządzać ponownie używalnymi pakietami zawężania."
     },
     "hero": {
-      "badge": "Obszar roboczy Pro",
       "title": "Pakiety autoryzacji",
       "subtitle": "Zarządzaj Pro zawężaniem dostępu z wersjami roboczymi, przypisaniami z zakresem i bezpieczną symulacją z jednego centrum sterowania.",
       "newBundle": "Nowy pakiet",
@@ -428,7 +428,6 @@
       }
     },
     "library": {
-      "eyebrow": "Biblioteka",
       "title": "Biblioteka pakietów autoryzacji",
       "description": "Przeglądaj status pakietu, zarządzaj zmianami cyklu życia i otwieraj dedykowany obszar roboczy dla jednego pakietu na raz.",
       "searchPlaceholder": "Szukaj pakietów według nazwy lub opisu",
@@ -647,6 +646,7 @@
         "unsupportedAction": "Symulator obsługuje sprawdzanie działań Odczyt, Tworzenie, Aktualizacja, Usuwanie i Zatwierdzanie. Wybierz jedno z nich i spróbuj ponownie.",
         "unsupportedResource": "Ten typ rekordu nie jest jeszcze dostępny w symulatorze. Wybierz obsługiwany typ rekordu i spróbuj ponownie.",
         "clientTicketNotSupported": "Sprawdzenia zgłoszeń dla użytkowników klienta nie są jeszcze dostępne w symulatorze, ponieważ widoczność tablicy zgłoszeń nie jest uwzględniona. Spróbuj z użytkownikiem wewnętrznym lub zweryfikuj dostęp klienta do zgłoszeń w aplikacji.",
+        "serviceRequestNotSupported": "Sprawdzenia wniosków o usługi nie są jeszcze dostępne w symulatorze, ponieważ grupy kontaktów i zależności służbowe nie są uwzględniane. Zweryfikuj dostęp w portalu klienta.",
         "syntheticRecordRequired": "Ten typ rekordu nie ma zapisanych rekordów do wyboru. Użyj scenariusza rekordu syntetycznego i spróbuj ponownie."
       },
       "saveBaseline": "Nie udało się zmienić ustawienia pakietu zamkniętego."
@@ -662,13 +662,15 @@
       "client": "Klienci",
       "contact": "Kontakty",
       "interaction": "Interakcje",
-      "schedule_entry": "Wpisy harmonogramu"
+      "schedule_entry": "Wpisy harmonogramu",
+      "service_request_submission": "Wnioski o usługi"
     },
     "actions": {
       "read": "Odczyt",
       "create": "Tworzenie",
       "update": "Aktualizacja",
       "delete": "Usuwanie",
+      "create_task": "Tworzenie zadania",
       "approve": "Zatwierdzanie"
     },
     "portfolio": {
@@ -701,10 +703,8 @@
       "startDate": "Data początkowa",
       "endDate": "Data końcowa",
       "status": "Status",
-      "recipient": "Odbiorca",
-      "recipientPlaceholder": "Szukaj email…",
-      "ticket": "Zgłoszenie",
-      "ticketPlaceholder": "Nr zgłoszenia…",
+      "recipientPlaceholder": "Szukaj po odbiorcy…",
+      "ticket": "Numer zgłoszenia",
       "statusOptions": {
         "all": "Wszystkie",
         "sent": "Wysłane",

@@ -16,7 +16,7 @@ import { SEARCH_OBJECT_TYPES, type IUserWithRoles } from '@alga-psa/types';
 
 import { ApiBaseController } from './ApiBaseController';
 import { ApiSearchService } from '../services/ApiSearchService';
-import { runWithTenant } from '../../db';
+import { runWithApiContext } from '../middleware/apiWriteOrigin';
 import { getConnection } from '../../db/db';
 import { createSuccessResponse, handleApiError } from '../middleware/apiMiddleware';
 import { runAppSearch } from '@alga-psa/search/runAppSearch';
@@ -57,7 +57,7 @@ export class ApiSearchController extends ApiBaseController {
     return async (req: NextRequest): Promise<NextResponse> => {
       try {
         const apiRequest = await this.authenticate(req);
-        return await runWithTenant(apiRequest.context.tenant, async () => {
+        return await runWithApiContext(apiRequest.context, async () => {
           const input = this.validateQuery(apiRequest, searchApiQuerySchema);
           const knex = await getConnection(apiRequest.context.tenant);
           const result = await runAppSearch(

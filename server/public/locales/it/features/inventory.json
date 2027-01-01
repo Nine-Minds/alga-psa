@@ -25,7 +25,6 @@
     "runReport": "Esegui report",
     "running": "Esecuzione…",
     "saveFailed": "Salvataggio non riuscito",
-    "search": "Cerca",
     "status": "Stato",
     "to": "A",
     "today": "Oggi",
@@ -712,6 +711,7 @@
     },
     "vendorProducts": {
       "costNonNegative": "Il costo del fornitore non può essere negativo.",
+      "currencyRequired": "Scegli una valuta per questa voce del listino prezzi.",
       "duplicate": "Questa offerta del fornitore esiste già. Aggiorna la pagina e modifica l'offerta esistente.",
       "recordInvalid": "Il fornitore o il prodotto selezionati non sono più validi. Aggiorna la pagina e riprova.",
       "vendorAndProductRequired": "Scegli sia un fornitore sia un prodotto prima di salvare l'offerta."
@@ -925,7 +925,8 @@
     "actions": {
       "addComponent": "Aggiungi componente",
       "createKit": "Crea kit",
-      "createSalesOrder": "Crea ordine di vendita",
+      "newKit": "Nuovo kit",
+      "createSalesOrder": "Nuovo ordine di vendita",
       "productSettings": "Apri impostazioni prodotto",
       "updateQuantity": "Aggiorna quantità",
       "viewSalesOrders": "Visualizza ordini di vendita"
@@ -1092,8 +1093,6 @@
       "overdueSuffix": " · {{n}} scaduti"
     },
     "filter": {
-      "label": "Mostra",
-      "all": "Tutte le unità in prestito",
       "overdue": "Solo scadute"
     },
     "empty": {
@@ -1122,6 +1121,7 @@
   },
   "locations": {
     "addLocation": "Aggiungi ubicazione",
+    "newLocation": "Nuova ubicazione",
     "addressLabel": "Indirizzo (opzionale)",
     "assignedPlaceholder": "Di chi è questa ubicazione?",
     "cityPlaceholder": "Città",
@@ -1271,6 +1271,7 @@
       "submit": "Invia"
     },
     "addPurchaseOrder": "Aggiungi ordine di acquisto",
+    "newPurchaseOrder": "Nuovo ordine di acquisto",
     "allVendors": "Tutti i fornitori",
     "amountOnOrder": "{{amount}} in ordine",
     "mixedCurrencyOnOrder": "{{count}} ordini di acquisto in ordine in più valute",
@@ -1419,9 +1420,6 @@
       "repaired": "Riparato"
     },
     "ageAtVendor": "{{days}}g presso il fornitore",
-    "filters": {
-      "statusActive": "Visualizzazione dei casi RMA con stato {{status}}."
-    },
     "detail": {
       "title": "RMA {{id}}",
       "reference": "Riferimento RMA",
@@ -1560,7 +1558,7 @@
       "confirmShipment": "Conferma spedizione",
       "confirming": "Conferma…",
       "createBackorderPo": "Crea bozza di PO per arretrato",
-      "createDropShipPo": "Crea PO drop-ship",
+      "createDropShipPo": "Aggiungi PO drop-ship",
       "createPo": "Crea PO",
       "creating": "Creazione…",
       "document": "Documento",
@@ -1578,6 +1576,7 @@
       "printLabel": "Stampa etichetta"
     },
     "addSalesOrder": "Aggiungi ordine di vendita",
+    "newSalesOrder": "Nuovo ordine di vendita",
     "allocationMode": {
       "hard": "Rigida",
       "soft": "Flessibile"
@@ -1676,8 +1675,8 @@
       "unitPriceIn": "Prezzo unitario ({{currency}})"
     },
     "filters": {
-      "kitUsageActive": "Visualizzazione degli ordini di vendita che usano {{kit}}.",
-      "invoiceableActive": "Visualizzazione degli ordini di vendita con articoli evasi e non fatturati."
+      "invoiceable": "Evaso, non fatturato",
+      "kit": "Kit: {{kit}}"
     },
     "fromQuote": "Da preventivo",
     "fulfillDialog": {
@@ -2047,7 +2046,7 @@
       "open": "Apri",
       "void": "Annulla"
     },
-    "addBill": "Aggiungi fattura",
+    "addBill": "Nuova fattura",
     "allStatuses": "Tutti gli stati",
     "billCreated": "Fattura creata (bozza).",
     "billLoadError": "Impossibile caricare la fattura.",
@@ -2145,6 +2144,7 @@
   },
   "vendors": {
     "addVendor": "Aggiungi fornitore",
+    "newVendor": "Nuovo fornitore",
     "columns": {
       "contact": "Contatto",
       "email": "Email",

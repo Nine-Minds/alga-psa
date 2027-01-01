@@ -1,15 +1,14 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Plus } from 'lucide-react';
 import type { VariantProps } from 'class-variance-authority';
 import type { IDisplayTag, ITag } from '@alga-psa/types';
 
 import { AsyncSearchableSelect, type SelectOption } from './AsyncSearchableSelect';
 import CustomSelect from './CustomSelect';
-import { Button, buttonVariants } from './Button';
+import { buttonVariants } from './Button';
+import { CreateButton } from './CreateButton';
 import ClientAvatar from './ClientAvatar';
-import type { EntityAvatarProps } from './EntityAvatar';
 import { EntityTagBadges } from './EntityChip';
 import { TagFilter } from './tags/TagFilter';
 import { useClientTags } from '../context/ClientTagsContext';
@@ -76,8 +75,6 @@ interface AsyncClientPickerBaseProps {
   modal?: boolean;
   /** Trigger sizes itself to its content instead of filling the row. */
   fitContent?: boolean;
-  /** Avatar size on the trigger. */
-  size?: EntityAvatarProps['size'];
   triggerVariant?: ButtonVariant;
   triggerSize?: ButtonSize;
   triggerButtonClassName?: string;
@@ -262,7 +259,6 @@ export const AsyncClientPicker: React.FC<AsyncClientPickerProps & AutomationProp
   placeholder: placeholderProp,
   modal = true,
   fitContent = false,
-  size = 'sm',
   triggerVariant = 'outline',
   triggerSize,
   triggerButtonClassName = '',
@@ -402,7 +398,7 @@ export const AsyncClientPicker: React.FC<AsyncClientPickerProps & AutomationProp
             clientId={selected.client_id}
             clientName={selected.client_name}
             logoUrl={selected.logoUrl ?? null}
-            size={size === 'xs' ? 'xs' : 'sm'}
+            size="xs"
           />
         ) : undefined
       }
@@ -435,22 +431,20 @@ export const AsyncClientPicker: React.FC<AsyncClientPickerProps & AutomationProp
               <>
                 {(!isMulti || selectedIds.length > 0) && extraFooter}
                 {onAddNew && (
-                  <Button
+                  <CreateButton
                     id="client-picker-add-new-btn"
                     type="button"
                     variant="ghost"
                     size="sm"
-                    className="w-full justify-start gap-2 rounded-none text-primary"
+                    className="w-full justify-start rounded-none text-primary"
                     onClick={(e) => {
                       e.preventDefault();
                       e.stopPropagation();
                       close();
                       onAddNew();
                     }}
-                  >
-                    <Plus className="h-4 w-4" />
-                    {t('pickers.addNewClient', { defaultValue: 'Add new client' })}
-                  </Button>
+                    label={t('pickers.addNewClient', { defaultValue: 'New client' })}
+                  />
                 )}
               </>
             )

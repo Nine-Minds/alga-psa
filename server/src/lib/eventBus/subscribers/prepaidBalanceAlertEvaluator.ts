@@ -305,6 +305,7 @@ async function resolveCurrentBucketSubjects(
   query
     .where('cc.client_id', clientId)
     .andWhere('cc.is_active', true)
+    .andWhere('cl.is_active', true)
     .andWhere('bu.period_start', '<=', todayISO)
     .andWhere('bu.period_end', '>=', todayISO);
 
@@ -622,6 +623,7 @@ async function resolvePrepaidBlockSubjects(
       join.andOn('cfg.contract_line_id', '=', blockOwnerAtDate(trx, tenantId, todayISO, 'contract_line_id'));
     },
   });
+  db.tenantJoin(query, 'contract_lines as cl', 'cl.contract_line_id', 'cfg.contract_line_id');
   db.tenantJoin(query, 'client_contracts as cc', 'cc.tenant', 'hb.tenant', {
     on(join) {
       join.andOn('cc.client_contract_id', '=', blockOwnerAtDate(trx, tenantId, todayISO, 'client_contract_id'));
@@ -633,6 +635,7 @@ async function resolvePrepaidBlockSubjects(
     .whereNotNull('hb.contract_line_id')
     .andWhere((qb) => qb.whereNull('hb.expiration_date').orWhere('hb.expiration_date', '>=', todayISO))
     .andWhere('cc.is_active', true)
+    .andWhere('cl.is_active', true)
     .andWhere((qb) => qb.whereNull('cc.start_date').orWhere('cc.start_date', '<=', todayISO))
     .andWhere((qb) => qb.whereNull('cc.end_date').orWhere('cc.end_date', '>=', todayISO))
     .orderBy('hb.purchased_at', 'desc')

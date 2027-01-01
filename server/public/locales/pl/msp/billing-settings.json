@@ -227,8 +227,7 @@
   "tax": {
     "defaultRate": {
       "title": "Domyślna stawka podatku",
-      "tooltip": "Wybierz stawkę dziedziczoną przez nowych klientów, produkty i usługi.",
-      "description": "Ustaw stawkę dla nowych klientów i pozycji katalogu. Istniejące rekordy nie ulegną zmianie.",
+      "description": "Wybierz stawkę dziedziczoną przez nowych klientów, produkty i usługi. Istniejące rekordy nie ulegną zmianie.",
       "loading": "Wczytywanie domyślnej stawki...",
       "empty": "Utwórz aktywną stawkę przed wyborem domyślnej.",
       "invalid": "Skonfigurowana stawka nie jest już aktywna lub prawidłowa. Wybierz inną.",
@@ -239,9 +238,6 @@
         "none": "Brak domyślnej stawki organizacji"
       },
       "help": "Bez stawki domyślnej nowe pozycje katalogu pozostają nieopodatkowane, a klienci używają najstarszej aktywnej stawki, jeśli istnieje.",
-      "actions": {
-        "save": "Zapisz domyślną"
-      },
       "toast": {
         "saved": "Zapisano domyślną stawkę."
       },
@@ -280,8 +276,7 @@
     },
     "source": {
       "title": "Źródło obliczenia podatku",
-      "tooltip": "Wybierz, czy podatki są obliczane przez AlgaPSA, czy przekazywane do Twojego zewnętrznego systemu księgowego",
-      "description": "Skonfiguruj sposób obliczania kwot podatku dla faktur.",
+      "description": "Wybierz, czy podatki na fakturach oblicza AlgaPSA, czy Twój zewnętrzny system księgowy.",
       "fields": {
         "defaultMethod": {
           "label": "Domyślna metoda obliczania podatku"
@@ -308,10 +303,6 @@
         "warning": "Ważne: faktury dla klientów korzystających z podatku zewnętrznego nie mogą zostać sfinalizowane, dopóki ich podatek nie zostanie zaimportowany z powrotem z systemu księgowego. Wymaga to połączonej integracji księgowej (QuickBooks lub Xero) oraz wcześniejszego wyeksportowania faktury do niej. Bez tego faktury te pozostaną zablokowane w stanie Wersja robocza — przełącz pojedynczą fakturę z powrotem na podatek wewnętrzny, aby sfinalizować ją w Alga."
       },
       "loading": "Ładowanie ustawień...",
-      "actions": {
-        "cancel": "Anuluj",
-        "save": "Zapisz ustawienia"
-      },
       "toast": {
         "saved": "Ustawienia źródła podatku zostały zapisane pomyślnie."
       },
@@ -322,6 +313,7 @@
     },
     "regions": {
       "title": "Regiony i stawki podatkowe",
+      "description": "Miejsca, w których naliczasz podatek, oraz stawki obowiązujące w każdym z nich.",
       "loading": "Ładowanie regionów...",
       "fields": {
         "code": {
@@ -342,7 +334,7 @@
         "editTitle": "Edytuj region podatkowy"
       },
       "actions": {
-        "add": "Dodaj region podatkowy",
+        "add": "Nowy region podatkowy",
         "edit": "Redagować",
         "activate": "Aktywować",
         "deactivate": "Dezaktywować"
@@ -422,7 +414,7 @@
     },
     "thresholds": {
       "title": "Progresywne progi podatkowe",
-      "tooltip": "Zdefiniuj progresywne progi podatkowe, w przypadku których różne stawki mają zastosowanie do różnych części kwoty. Każdy nawias dotyczy tylko kwoty mieszczącej się w jego zakresie.",
+      "help": "Zdefiniuj progresywne progi podatkowe, w przypadku których różne stawki mają zastosowanie do różnych części kwoty. Każdy nawias dotyczy tylko kwoty mieszczącej się w jego zakresie.",
       "loading": "Ładowanie nawiasów...",
       "empty": "Nie określono progów podatkowych. Dodaj nawiasy, aby zastosować opodatkowanie progresywne.",
       "noLimit": "Bez limitu",
@@ -437,7 +429,7 @@
       "issueOverlap": "Nakładanie się nawiasów w {{at}}",
       "preview": {
         "title": "Podgląd obliczeń",
-        "amount": "Kwota:",
+        "amount": "Kwota",
         "taxable": "{{amount}} podlegający opodatkowaniu = {{tax}}",
         "totalTax": "Całkowity podatek:",
         "effective": "Efektywne: {{rate}}%"
@@ -449,16 +441,13 @@
       },
       "fields": {
         "minAmount": {
-          "label": "Minimalna kwota *",
-          "placeholder": "np. 0"
+          "label": "Minimalna kwota *"
         },
         "maxAmount": {
-          "label": "Maksymalna kwota (pozostaw puste, aby nie było limitu)",
-          "placeholder": "np. 10000 lub pusty"
+          "label": "Maksymalna kwota (pozostaw puste, aby nie było limitu)"
         },
         "rate": {
-          "label": "Wskaźnik (%) *",
-          "placeholder": "np. 10"
+          "label": "Wskaźnik (%) *"
         }
       },
       "actions": {
@@ -492,7 +481,7 @@
     },
     "components": {
       "title": "Składniki podatku",
-      "tooltip": "Komponenty są stosowane w kolejności. Składniki złożone obliczają podatek od kwoty bazowej powiększonej o poprzednie podatki.",
+      "help": "Komponenty są stosowane w kolejności. Składniki złożone obliczają podatek od kwoty bazowej powiększonej o poprzednie podatki.",
       "loading": "Ładowanie komponentów...",
       "empty": "Nie zdefiniowano składników podatku. Dodaj składniki, aby utworzyć podatek złożony.",
       "preview": {
@@ -512,12 +501,10 @@
           "placeholder": "np. podatek federalny, podatek stanowy"
         },
         "rate": {
-          "label": "Wskaźnik (%) *",
-          "placeholder": "np. 10"
+          "label": "Wskaźnik (%) *"
         },
         "sequence": {
-          "label": "Sekwencja *",
-          "placeholder": "np. 1"
+          "label": "Sekwencja *"
         },
         "compound": {
           "label": "Podatek złożony",
@@ -567,7 +554,7 @@
     "holidays": {
       "title": "Wakacje podatkowe",
       "titleWithName": "Wakacje podatkowe dla {{name}}",
-      "tooltip": "Wakacje podatkowe to okresy przejściowe, w których podatek ten nie jest stosowany. Używaj ich do promocji, zwolnień sezonowych lub nałożonych przez rząd wakacji podatkowych.",
+      "help": "Wakacje podatkowe to okresy przejściowe, w których podatek ten nie jest stosowany. Używaj ich do promocji, zwolnień sezonowych lub nałożonych przez rząd wakacji podatkowych.",
       "loading": "Ładowanie wakacji...",
       "empty": "Nie zdefiniowano wakacji podatkowych. Dodaj święta, aby tymczasowo zwolnić ten podatek w określonych okresach.",
       "summary": {
@@ -668,7 +655,6 @@
     "loading": "Ładowanie ustawień płatności..."
   },
   "serviceCategories": {
-    "title": "Kategorie usług",
     "description": "Opcjonalne grupy produktów. Kategorie odpowiadają za kolumnę i filtr Kategoria na karcie Produkty i różnią się od Typów usług, które są wymagane i używane w raportach i ewidencji czasu pracy.",
     "dialog": {
       "addTitle": "Dodaj kategorię usługi",
@@ -686,12 +672,11 @@
       },
       "displayOrder": {
         "label": "Kolejność wyświetlania",
-        "placeholder": "Wprowadź kolejność wyświetlania",
         "help": "Kontroluje kolejność wyświetlania kategorii usług w menu rozwijanych na platformie. Najpierw pojawiają się niższe liczby."
       }
     },
     "actions": {
-      "add": "Dodaj kategorię usługi",
+      "add": "Nowa kategoria usługi",
       "importFromStandard": "Importuj z kategorii standardowych",
       "create": "Tworzyć",
       "update": "Aktualizacja"
@@ -733,8 +718,6 @@
     }
   },
   "serviceTypes": {
-    "title": "Niestandardowe typy usług",
-    "description": "Zarządzaj niestandardowymi typami usług w swojej organizacji.",
     "loading": "Ładowanie typów usług...",
     "dialog": {
       "addTitle": "Dodaj niestandardowy typ usługi",
@@ -756,13 +739,12 @@
       },
       "displayOrder": {
         "label": "Kolejność wyświetlania *",
-        "placeholder": "np. 1, 2, 3...",
         "help": "Kontroluje kolejność, w jakiej typy usług pojawiają się w menu rozwijanych na platformie. Najpierw pojawiają się niższe liczby.",
         "usedOrders": "Wykorzystane zamówienia: {{orders}}"
       }
     },
     "actions": {
-      "add": "Dodaj typ niestandardowy",
+      "add": "Nowy rodzaj usługi",
       "importFromStandard": "Importuj ze standardowych typów usług",
       "close": "Zamknąć"
     },
@@ -814,9 +796,7 @@
     },
     "filters": {
       "allServiceTypes": "Wszystkie rodzaje usług",
-      "serviceTypePlaceholder": "Filtruj według typu usługi...",
       "allBillingMethods": "Wszystkie metody rozliczeń",
-      "billingMethodPlaceholder": "Filtruj według metody rozliczeń...",
       "searchPlaceholder": "Szukaj usług według nazwy, SKU lub opisu..."
     },
     "fields": {
@@ -841,8 +821,7 @@
         "primaryRateHelp": "Pierwsza waluta to kurs podstawowy.",
         "multiCurrencyHelp": "Dodaj ceny w wielu walutach. Pierwsza waluta to kurs podstawowy.",
         "placeholders": {
-          "currency": "Waluta",
-          "rate": "0,00"
+          "currency": "Waluta"
         },
         "rateType": {
           "monthly": "Miesięczny",
@@ -866,12 +845,10 @@
         "placeholder": "SKU"
       },
       "inventoryCount": {
-        "label": "Liczba zapasów",
-        "placeholder": "Liczba zapasów"
+        "label": "Liczba zapasów"
       },
       "seatLimit": {
-        "label": "Limit miejsc",
-        "placeholder": "Limit miejsc"
+        "label": "Limit miejsc"
       },
       "licenseTerm": {
         "label": "Okres licencji",
@@ -881,7 +858,7 @@
     "actions": {
       "edit": "Redagować",
       "delete": "Usuwać",
-      "addCurrency": "+ Dodaj walutę",
+      "addCurrency": "Dodaj walutę",
       "remove": "Usunąć",
       "cancel": "Anuluj"
     },
@@ -948,11 +925,10 @@
     }
   },
   "products": {
-    "title": "Produkty",
     "loading": "Ładowanie produktów",
     "thisProduct": "ten produkt",
     "actions": {
-      "add": "Dodaj produkt",
+      "add": "Nowy produkt",
       "search": "Szukaj",
       "edit": "Redagować",
       "restore": "Przywrócić",
@@ -995,7 +971,7 @@
       "inactive": "Nieaktywny",
       "allCategories": "Wszystkie kategorie",
       "allTypes": "Wszystkie typy",
-      "loading": "Załadunek..."
+      "status": "Status"
     },
     "table": {
       "product": "Produkt",
@@ -1032,8 +1008,8 @@
       "title": "Dodaj nową usługę"
     },
     "actions": {
-      "trigger": "Dodaj usługę",
-      "addCurrency": "+ Dodaj walutę",
+      "trigger": "Nowa usługa",
+      "addCurrency": "Dodaj walutę",
       "remove": "Usunąć",
       "cancel": "Anuluj",
       "save": "Zapisz usługę"
@@ -1059,8 +1035,7 @@
         "label": "Ceny *",
         "help": "Dodaj ceny w wielu walutach. Pierwsza waluta to kurs podstawowy.",
         "placeholders": {
-          "currency": "Waluta",
-          "rate": "0,00"
+          "currency": "Waluta"
         },
         "rateType": {
           "monthly": "Miesięczny",
@@ -1087,12 +1062,10 @@
         "placeholder": "SKU"
       },
       "inventoryCount": {
-        "label": "Liczba zapasów",
-        "placeholder": "Liczba zapasów"
+        "label": "Liczba zapasów"
       },
       "seatLimit": {
-        "label": "Limit miejsc",
-        "placeholder": "Limit miejsc"
+        "label": "Limit miejsc"
       },
       "licenseTerm": {
         "label": "Okres licencji",
@@ -1123,7 +1096,7 @@
       "editTitle": "Edytuj produkt"
     },
     "actions": {
-      "addCurrency": "+ Dodaj walutę",
+      "addCurrency": "Dodaj walutę",
       "remove": "Usunąć",
       "cancel": "Anuluj",
       "create": "Tworzyć"
@@ -1156,8 +1129,7 @@
         "label": "Producent"
       },
       "cost": {
-        "label": "Koszt",
-        "placeholder": "0,00"
+        "label": "Koszt"
       },
       "billingMethod": {
         "label": "Metoda rozliczeniowa"
@@ -1169,8 +1141,7 @@
           "rate": "Wskaźnik"
         },
         "placeholders": {
-          "currency": "Waluta",
-          "rate": "0,00"
+          "currency": "Waluta"
         }
       },
       "taxRate": {
@@ -1500,8 +1471,7 @@
       },
       "initialValue": {
         "label": "Wartość początkowa",
-        "help": "Ustaw numer początkowy sekwencji. Można to ustawić tylko raz.",
-        "placeholder": "Wprowadź wartość"
+        "help": "Ustaw numer początkowy sekwencji. Można to ustawić tylko raz."
       },
       "lastUsedNumber": {
         "label": "Ostatnio użyty numer",
@@ -1535,67 +1505,56 @@
   "payment": {
     "import": {
       "title": "Importuj istniejących klientów Stripe",
-      "description": "Przenieś klientów Stripe i zapisane karty z innego systemu. Import nigdy nie zapisuje klienta do automatycznych płatności; potwierdzasz to dla każdego wiersza.",
+      "methodDescription": "Przenieś klientów Stripe i zapisane metody płatności z innego systemu. Potwierdź włączenie automatycznych płatności dla każdego klienta, który autoryzował płatności cykliczne.",
       "open": "Rozpocznij import",
-      "preview": "Podgląd",
       "execute": "Importuj",
       "reset": "Zacznij od nowa",
       "default": "domyślna",
       "done": "Import zakończony",
-      "attest": "Klient autoryzował cykliczne obciążenia tej karty",
+      "doneWithFailures": "Import zakończony z błędami. Powodzenie: {{succeeded}}. Niepowodzenie: {{failed}}.",
+      "noneImported": "Import nie powiódł się. Nie zaimportowano żadnych klientów. Niepowodzenie: {{failed}}.",
+      "methodAttest": "Klient autoryzował płatności cykliczne tą metodą płatności",
       "alreadyEnrolled": "Już zapisano",
       "scaRisk": "Ryzyko SCA: brak dowodu, że karta została zapisana do użycia bez obecności klienta",
-      "cardsImported": "Zaimportowane karty: {{count}}",
+      "methodsImported_one": "Zaimportowano {{count}} metodę płatności",
+      "methodsImported_few": "Zaimportowano {{count}} metody płatności",
+      "methodsImported_many": "Zaimportowano {{count}} metod płatności",
+      "methodsImported_other": "Zaimportowano {{count}} metody płatności",
+      "bankAccount": "Konto bankowe w USA",
+      "bankUsdOnly": "Domyślny wybór i automatyczne płatności wymagają rozliczeń w USD.",
       "csv": {
-        "label": "Wiersze (klient, profil rozliczeniowy, identyfikator klienta Stripe)",
-        "upload": "Prześlij CSV"
-      },
-      "assisted": {
-        "run": "Dopasuj według e-maila, potem nazwy",
-        "summary": "Zaproponowano: {{matched}}, niejednoznacznych: {{ambiguous}} (nie zaproponowano){{truncated}}",
-        "truncated": "; lista skrócona",
-        "ambiguousTitle": "Niejednoznaczne dopasowania (nie zaproponowano)",
-        "addRow": "Dodaj jako wiersz",
-        "matchedBy": "Dopasowano według: {{by}}",
-        "by": {
-          "email": "e-mail",
-          "name": "nazwa"
-        },
-        "ambiguousReasons": {
-          "multiple-profiles": "Pasuje do wielu profili rozliczeniowych",
-          "multiple-customers": "Pasuje do wielu klientów Stripe"
-        }
+        "label": "Lub uzupełnij wybory z pliku (klient, profil rozliczeniowy, identyfikator klienta Stripe)",
+        "upload": "Prześlij CSV",
+        "fill": "Uzupełnij z pliku"
       },
       "errors": {
-        "preview": "Podgląd nie powiódł się",
         "noRows": "Dodaj co najmniej jeden wiersz",
-        "match": "Dopasowanie nie powiodło się",
-        "execute": "Import nie powiódł się"
+        "execute": "Import nie powiódł się",
+        "list": "Nie udało się pobrać listy klientów Stripe",
+        "read": "Nie udało się odczytać tego klienta ze Stripe"
       },
       "table": {
         "customer": "Klient Stripe",
-        "plan": "Planowana akcja",
-        "cards": "Karty",
-        "enroll": "Zapisz do automatycznych płatności",
-        "clientProfile": "Klient / profil rozliczeniowy",
-        "include": "Uwzględnij"
+        "methods": "Zapisane metody płatności",
+        "enroll": "Automatyczne płatności",
+        "importTo": "Importuj do",
+        "status": "Status"
       },
-      "actions": {
-        "adopt": "Przejmij",
-        "already-imported": "Już zaimportowano",
-        "conflict": "Konflikt",
-        "skip": "Pomiń"
+      "methodActions": {
+        "import": "zostanie zaimportowana",
+        "already-imported": "już zaimportowana",
+        "conflict": "nie zostanie zaimportowana",
+        "skip": "nie zostanie zaimportowana"
       },
-      "cardActions": {
-        "import": "Importuj",
-        "already-imported": "Już zaimportowano",
-        "conflict": "Konflikt",
-        "skip": "Pomiń"
-      },
-      "cardReasons": {
+      "methodReasons": {
         "unsupported-method": "nieobsługiwana metoda",
         "expired-card": "karta wygasła",
-        "card-claimed-elsewhere": "karta należy do innego klienta"
+        "method-claimed-elsewhere": "należy do innego klienta lub profilu rozliczeniowego",
+        "bank-not-attached": "konto bankowe nie jest przypisane do tego klienta Stripe",
+        "bank-verification-pending": "weryfikacja w toku. Poproś klienta o dokończenie weryfikacji w Stripe",
+        "bank-verification-unproven": "nie udało się potwierdzić weryfikacji. Poproś klienta o zweryfikowanie konta bankowego",
+        "bank-mandate-unusable": "brak użytecznej autoryzacji obciążeń cyklicznych. Poproś klienta o autoryzowanie konta bankowego",
+        "bank-authorization-update-required": "autoryzacja wymaga aktualizacji. Poproś klienta o ponowne autoryzowanie konta bankowego"
       },
       "reasons": {
         "invalid-customer-id": "Nieprawidłowy identyfikator klienta Stripe",
@@ -1608,27 +1567,102 @@
         "duplicate-customer-in-input": "Ten sam klient Stripe występuje w więcej niż jednym wierszu",
         "duplicate-profile-in-input": "Ten sam profil rozliczeniowy występuje z więcej niż jednym klientem Stripe",
         "customer-claimed-by-other": "Klient Stripe jest już przypisany do innego klienta lub profilu rozliczeniowego",
+        "customer-import-in-progress": "Ktoś inny właśnie importuje tego klienta Stripe. Spróbuj ponownie za chwilę.",
         "customer-metadata-owned-by-other": "Metadane klienta Stripe wskazują inną organizację, klienta lub profil rozliczeniowy",
-        "profile-mapped-to-other-customer": "Ten profil rozliczeniowy używa już innego klienta Stripe"
+        "profile-mapped-to-other-customer": "Ten profil rozliczeniowy używa już innego klienta Stripe",
+        "client-not-found": "Nie znaleziono klienta",
+        "client-inactive": "Klient jest nieaktywny. Aktywuj go ponownie lub wybierz innego",
+        "duplicate-profile-name-in-input": "Ta sama nazwa nowego profilu jest użyta w innym wierszu",
+        "client-name-required": "Wpisz nazwę klienta",
+        "client-name-taken": "Klient o tej nazwie już istnieje. Połącz z nim lub zmień nazwę",
+        "client-name-inactive": "Nieaktywny klient ma tę nazwę. Aktywuj go ponownie lub zmień nazwę",
+        "profile-name-required": "Wpisz nazwę profilu rozliczeniowego",
+        "profile-name-taken": "Ten klient ma już profil rozliczeniowy o tej nazwie",
+        "invalid-billing-email": "E-mail do rozliczeń nie jest prawidłowym adresem",
+        "shared-client-email-invalid": "E-mail do rozliczeń wspólnego klienta jest nieprawidłowy",
+        "permission-create-client": "Nie masz uprawnień do tworzenia klientów",
+        "permission-create-profile": "Nie masz uprawnień do tworzenia profili rozliczeniowych"
       },
       "warnings": {
-        "no-cards": "Klient nie ma metod płatności",
+        "no-payment-methods": "Klient nie ma metod płatności",
         "customer-currency-mismatch": "Waluta klienta Stripe różni się od waluty rozliczeniowej",
-        "no-importable-card": "Żadna karta nie może zostać zaimportowana"
+        "no-importable-method": "Żadna metoda płatności nie kwalifikuje się do importu",
+        "no-billing-email": "Nie znaleziono adresu e-mail do rozliczeń. Linki do płatności nie będą działać, dopóki go nie dodasz."
       },
       "resultStatus": {
         "imported": "Zaimportowano",
         "unchanged": "Nic do zrobienia",
-        "skipped": "Pominięto",
-        "conflict": "Konflikt",
-        "failed": "Niepowodzenie"
+        "skipped": "Nie zaimportowano",
+        "failed": "Niepowodzenie",
+        "changed": "Nie zaimportowano: zmieniło się od czasu przeglądu"
       },
       "enrollment": {
         "enrolled": "zapisano do automatycznych płatności",
         "not-eligible": "nie kwalifikuje się do zapisu",
         "already-enrolled": "już zapisano",
         "failed": "zapis nie powiódł się"
-      }
+      },
+      "listing": "Pobieranie listy klientów Stripe…",
+      "retry": "Spróbuj ponownie",
+      "progress": "Odczytano klientów: {{done}} z {{total}}",
+      "truncated": "Wyświetlanych jest tylko pierwszych {{count}} klientów Stripe. Pozostałych dodaj za pomocą pliku.",
+      "fromFile": "Z Twojego pliku: {{line}}",
+      "alsoOn": "Także w: {{names}}",
+      "fixOn": "Popraw w: {{names}}",
+      "createdClient": "Utworzono klienta {{name}}",
+      "createdProfile": "Utworzono profil rozliczeniowy {{name}}",
+      "disabled": {
+        "importing": "Importowanie…",
+        "reading": "Metody płatności są jeszcze odczytywane ze Stripe.",
+        "nothing": "Nie ma nic do zaimportowania.",
+        "needsChoice_one": "Żaden wiersz nie jest gotowy. {{count}} wiersz wymaga jeszcze wyboru.",
+        "needsChoice_few": "Żaden wiersz nie jest gotowy. {{count}} wiersze wymagają jeszcze wyboru.",
+        "needsChoice_many": "Żaden wiersz nie jest gotowy. {{count}} wierszy wymaga jeszcze wyboru.",
+        "needsChoice_other": "Żaden wiersz nie jest gotowy. {{count}} wiersza wymaga jeszcze wyboru."
+      },
+      "choice": {
+        "placeholder": "Wybierz…",
+        "link": "Połącz z klientem",
+        "create": "Utwórz klienta",
+        "skip": "Nie importuj",
+        "keep": "Pozostaw połączenie",
+        "update": "Zaktualizuj ze Stripe",
+        "defaultProfile": "(domyślny)",
+        "profileTaken": "używa innego klienta Stripe",
+        "profileChosen": "wybrany dla {{name}}",
+        "suggested": "Sugerowane:",
+        "chooseProfile": "Wybierz profil rozliczeniowy",
+        "newProfile": "Nowy profil rozliczeniowy…",
+        "profileName": "Nazwa profilu rozliczeniowego",
+        "clientName": "Nazwa klienta",
+        "billingEmail": "E-mail do rozliczeń",
+        "sharedEmail": "E-mail do rozliczeń wspólnego klienta: {{email}}",
+        "sharedWith": "Jeden nowy klient, wspólny z: {{names}}",
+        "linkExisting": "Połącz z {{name}}"
+      },
+      "status": {
+        "needsChoice": "Wymaga wyboru",
+        "ready": "Gotowy",
+        "blocked": "Nie można zaimportować",
+        "linked": "Już połączony",
+        "notImporting": "Nie będzie importowany",
+        "reading": "Odczytywanie ze Stripe…",
+        "readFailed": "Nie można zaimportować",
+        "all": "Wszystkie"
+      },
+      "candidates": {
+        "multiple-clients": "Pasuje do kilku klientów",
+        "multiple-profiles": "Pasuje do kilku profili rozliczeniowych",
+        "multiple-customers": "Do tego profilu rozliczeniowego pasuje kilku klientów Stripe",
+        "profile-taken": "Pasujący profil rozliczeniowy używa już innego klienta Stripe",
+        "client-inactive": "Pasujący klient jest nieaktywny",
+        "no-profile": "Pasujący klient nie ma jeszcze profilu rozliczeniowego",
+        "none": "Brak pasującego klienta"
+      },
+      "readyCount_one": "Zostanie zaimportowany {{count}} wiersz",
+      "readyCount_few": "Zostaną zaimportowane {{count}} wiersze",
+      "readyCount_many": "Zostanie zaimportowanych {{count}} wierszy",
+      "readyCount_other": "Zostanie zaimportowanych {{count}} wiersza"
     },
     "messages": {
       "loadConfigFailed": "Nie udało się załadować konfiguracji płatności",
@@ -1675,9 +1709,6 @@
       "paymentLinkExpiration": {
         "label": "Wygaśnięcie linku płatności",
         "description": "Jak długo działa link do płatności w e-mailach z fakturą (od 1 godziny do 30 dni). Każde kliknięcie otwiera nową, bezpieczną płatność, dopóki faktura jest nieopłacona."
-      },
-      "actions": {
-        "save": "Zapisz ustawienia"
       },
       "autopay": {
         "label": "Zezwalaj na płatność automatyczną",
@@ -1779,7 +1810,7 @@
     },
     "actions": {
       "setDefault": "Ustaw domyślną",
-      "addRate": "Dodaj stawkę",
+      "addRate": "Nowa stawka kosztu",
       "addUserRate": "Dodaj stawkę użytkownika",
       "edit": "Edytuj",
       "delete": "Usuń",
@@ -1812,7 +1843,8 @@
       "ended": "Zakończona"
     },
     "sections": {
-      "userRates": "Stawki użytkowników"
+      "userRates": "Stawki użytkowników",
+      "userRatesDescription": "Indywidualna stawka użytkownika jest używana zamiast stawki domyślnej tenanta."
     }
   },
   "priceChangeRollout": {

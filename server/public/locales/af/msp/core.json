@@ -522,6 +522,7 @@
       "importExport": "Invoer/uitvoer",
       "email": "E-pos",
       "integrations": "Integrasies",
+      "mcpServer": "MCP-bediener",
       "extensions": "Uitbreidings",
       "experimentalFeatures": "Eksperimentele funksies",
       "profile": "Profiel",
@@ -702,7 +703,8 @@
       },
       "rmm": {
         "syncError": "{{providerName}} het ’n sinchronisasiefout aangemeld. Toestel- en waarskuwingsdata is moontlik verouderd.",
-        "reconnectRequired": "Koppel {{providerName}} weer. Die aanmeldbesonderhede kan nie meer verfris word nie."
+        "reconnectRequired": "Koppel {{providerName}} weer. Die aanmeldbesonderhede kan nie meer verfris word nie.",
+        "webhookSetupRequired": "{{providerName}} se webhook-opstelling is onvolledig, dus word intydse toestel- en waarskuwingsopdaterings nie ontvang nie. Koppel weer om dit reg te stel."
       },
       "accounting": {
         "reconnectRequired": "Koppel {{providerName}} weer om sinchronisasie van rekeningkundige data te hervat.",
@@ -765,6 +767,7 @@
     "emptyBroadenQuery": "Probeer ’n meer algemene soekterm.",
     "emptyRemoveFilter": "Probeer om die tipefilter te verwyder.",
     "error": "Die soektog het misluk. Probeer weer.",
+    "unnamedRequest": "Naamlose versoek",
     "filters": {
       "all": "Alles",
       "client": "Kliënte",
@@ -912,7 +915,7 @@
       "openContact": "Bekyk kontakpersoon",
       "openClient": "Bekyk kliënt",
       "newTicket": "Nuwe ondersteuningskaartjie",
-      "createContact": "Skep kontakpersoon",
+      "createContact": "Nuwe kontakpersoon",
       "dismiss": "Maak toe",
       "answer": "Beantwoord",
       "answerFailed": "Die PBX kon nie die oproep beantwoord nie.",

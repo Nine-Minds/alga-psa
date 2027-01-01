@@ -25,7 +25,16 @@ import { createTenantKnex } from '@/lib/db';
 import { auditLog } from '@/lib/logging/auditLog';
 import { publishWorkflowEvent } from 'server/src/lib/eventBus/publishers';
 import { assertTierAccess } from 'server/src/lib/tier-gating/assertTierAccess';
+import {
+  isOperationClosed,
+  isRmmAssetAccessible,
+  OPERATION_CLOSED_MESSAGE,
+} from '@alga-psa/integrations/lib/rmm/assetRmmApi';
 import { createNinjaOneClient, disconnectNinjaOne } from '../../integrations/ninjaone';
+import {
+  isNinjaOneWebhookSetupRequired,
+  safeParseSettings,
+} from '@alga-psa/integrations/lib/rmm/rmmIntegrationStatus';
 import { removeNinjaOneWebhook } from '../../integrations/ninjaone/webhooks/webhookRegistration';
 import { cancelNinjaOneProactiveRefresh } from '../../integrations/ninjaone/proactiveRefresh';
 import type { SyncOptions } from '../../integrations/ninjaone/sync/syncEngine';
@@ -206,6 +215,10 @@ function ninjaOneActionErrorMessage(error: unknown, fallback: string): string {
 
   if (message === 'Asset not found') {
     return 'Asset not found. It may have been deleted or moved.';
+  }
+
+  if (message === 'Permission denied: Cannot update assets') {
+    return 'You do not have permission to perform this NinjaOne action.';
   }
 
   if (message === 'Asset is not managed by NinjaOne') {
@@ -396,11 +409,17 @@ export const getNinjaOneConnectionStatus = withAdvancedAssetsAccess(async (user,
       ?.settings?.tokenLifecycle?.status;
     const reconnectRequired = tokenLifecycleStatus === 'reconnect_required';
 
+    const rawSettings: unknown = integration.settings;
+    const settings = (typeof rawSettings === 'string' ? safeParseSettings(rawSettings) : rawSettings) ?? {};
+    const webhookSetupRequired =
+      integration.is_active && isNinjaOneWebhookSetupRequired(settings as Record<string, unknown>);
+
     return {
       provider: 'ninjaone',
       is_connected: hasCredentials && integration.is_active,
       is_active: integration.is_active,
       reconnect_required: reconnectRequired,
+      webhook_setup_required: webhookSetupRequired,
       instance_url: integration.instance_url || undefined,
       connected_at: integration.connected_at || undefined,
       last_sync_at: integration.last_sync_at || undefined,
@@ -1027,10 +1046,14 @@ export const getNinjaOneRemoteAccessUrl = withAdvancedAssetsAccess(async (user, 
   error?: string;
 }> => {
   try {
-    // Check permission
+    // A remote session changes the device's state, so it needs update as well as read
     const canView = await hasPermission(user, 'asset', 'read');
-    if (!canView) {
+    const canUpdate = await hasPermission(user, 'asset', 'update');
+    if (!canView || !canUpdate) {
       throw new Error('Insufficient permissions to access remote tools');
+    }
+    if (await isOperationClosed(user, tenant, 'remote_access')) {
+      return { success: false, error: OPERATION_CLOSED_MESSAGE };
     }
 
     const { knex } = await createTenantKnex();
@@ -1041,7 +1064,7 @@ export const getNinjaOneRemoteAccessUrl = withAdvancedAssetsAccess(async (user, 
       .where('asset_id', assetId)
       .first();
 
-    if (!asset) {
+    if (!asset || !(await isRmmAssetAccessible(user, tenant, asset, 'update'))) {
       throw new Error('Asset not found');
     }
 

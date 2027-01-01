@@ -40,9 +40,9 @@ describe('language filter wiring', () => {
   it('prefills from the tenant default without changing how the filter behaves', () => {
     expect(templatesSource).toContain('getTenantLocaleSettingsAction()');
     expect(templatesSource).toContain('localeSettings?.defaultLocale');
-    expect(templatesSource).toContain('!languageFilterTouched.current');
-    expect(templatesSource).toContain('languageFilterTouched.current = true;');
+    // The list opens with that language, and only while the address does not say otherwise.
+    expect(templatesSource).toContain('preset: { values: { languages: openingLanguages } }');
     // Clearing still means "show all", exactly as before.
-    expect(templatesSource).toContain('setSelectedLanguages(new Set());');
+    expect(templatesSource).toContain('languages.length > 0 && !languages.includes(activeTemplate.language_code)');
   });
 });

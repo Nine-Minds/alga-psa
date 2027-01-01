@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import { Label } from '@alga-psa/ui/components/Label';
-import { Input } from '@alga-psa/ui/components/Input';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Button } from '@alga-psa/ui/components/Button';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { X, Package, Activity, BarChart3, Sparkles } from 'lucide-react';
@@ -104,7 +104,7 @@ export function TemplateServicePreviewSection({
       <Alert variant="info">
         <ServiceIcon className="h-4 w-4" />
         <AlertDescription>
-          <h4 className="text-sm font-semibold mb-3">
+          <h4 className="text-sm font-semibold mb-head">
             {t('templatePreview.selectedHeading', {
               type: getServiceTypeLabel(),
               count: services.length,
@@ -112,14 +112,14 @@ export function TemplateServicePreviewSection({
             })}
           </h4>
 
-          <div className="space-y-2">
+          <div className="space-y-field">
             {services.map((service) => (
               <div
                 key={service.id}
-                className="flex items-center gap-3 p-3 bg-[rgb(var(--color-card))] border border-[rgb(var(--color-border-200))] rounded-md"
+                className="flex items-center gap-toolbar p-tile bg-[rgb(var(--color-card))] border border-[rgb(var(--color-border-200))] rounded-md"
               >
                 <div className="flex-1">
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-toolbar">
                     <span className="text-sm font-medium text-[rgb(var(--color-text-900))]">
                       {service.name}
                     </span>
@@ -138,24 +138,19 @@ export function TemplateServicePreviewSection({
                 </div>
 
                 {onQuantityChange && service.quantity !== undefined && (
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-toolbar">
                     <Label htmlFor={`preview-quantity-${service.id}`} className="text-xs text-[rgb(var(--color-text-500))]">
                       {t('templatePreview.labels.qty', { defaultValue: 'Qty:' })}
                     </Label>
-                    <Input
+                    <NumericInput
                       id={`preview-quantity-${service.id}`}
-                      type="number"
-                      min={service.recurringUnits ? '0' : '1'}
+                      className="w-20 text-sm"
+                      maxDecimals={0}
+                      min={service.recurringUnits ? 0 : 1}
                       value={service.quantity}
-                      onChange={(e) =>
-                        onQuantityChange(
-                          service.id,
-                          service.recurringUnits
-                            ? Math.max(0, Math.floor(Number(e.target.value) || 0))
-                            : Math.max(1, Number(e.target.value) || 1)
-                        )
+                      onChange={(quantity) =>
+                        onQuantityChange(service.id, service.recurringUnits ? quantity ?? 0 : quantity || 1)
                       }
-                      className="w-20 h-8 text-sm"
                     />
                   </div>
                 )}

@@ -42,13 +42,15 @@
   "myRequests": {
     "title": "Minhas solicitações",
     "browseServices": "Navegar pelos serviços",
-    "empty": "Você ainda não enviou nenhuma solicitação de serviço.",
+    "empty": "Nenhuma solicitação de serviço para exibir.",
+    "unnamedRequest": "Solicitação sem nome",
     "columns": {
       "request": "Solicitação",
       "submitted": "Enviado",
       "status": "Status",
       "details": "Detalhes",
-      "ticket": "Ticket"
+      "ticket": "Ticket",
+      "lastUpdated": "Última atualização"
     },
     "view": "Visualizar",
     "unknownDate": "Desconhecido",
@@ -58,7 +60,8 @@
       "failed": "Fracassado",
       "cancelled": "Cancelada"
     },
-    "noTicket": "Sem ticket"
+    "noTicket": "Sem ticket",
+    "unknownTicketStatus": "Estado indisponível"
   },
   "submissionDetail": {
     "statusSection": "Status",
@@ -78,7 +81,16 @@
       "service_request_submission_cancelled": "Solicitação cancelada"
     },
     "unnamedAttachment": "Anexo",
-    "lookupUnavailable": "(não está mais disponível)"
+    "lookupUnavailable": "(não está mais disponível)",
+    "requester": "Solicitado por {{name}}",
+    "lastUpdated": "Última atualização em {{date}}",
+    "conversationTitle": "Conversa",
+    "conversationEmpty": "Ainda não há atualizações.",
+    "conversationUnavailable": "A conversa desta solicitação está indisponível.",
+    "replyEmpty": "Digite uma resposta.",
+    "replyFailed": "Não foi possível publicar sua resposta.",
+    "refreshFailed": "Não foi possível atualizar a conversa.",
+    "conversationAttachments": "Anexos da conversa"
   },
   "recent": {
     "title": "Suas solicitações recentes",
@@ -91,7 +103,13 @@
     "title": "Suas solicitações"
   },
   "submittedBanner": {
-    "summary": "{{requestName}}, enviada em {{date}}"
+    "summary": "{{requestName}}, enviada em {{date}}",
+    "failedTitle": "Solicitação recebida, mas não processada",
+    "failedBody": "Sua solicitação foi recebida e salva, mas não pôde ser processada automaticamente. Não a envie novamente. Entre em contato com seu provedor de serviços.",
+    "pendingTitle": "Solicitação recebida",
+    "pendingBody": "Sua solicitação foi recebida e ainda está sendo processada.",
+    "cancelledTitle": "Solicitação cancelada",
+    "cancelledBody": "Esta solicitação foi cancelada e não está sendo processada. Entre em contato com seu provedor de serviços se tiver dúvidas."
   },
   "ticketReference": {
     "label": "Ticket",

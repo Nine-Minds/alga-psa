@@ -1,8 +1,10 @@
 'use client';
 
-import React, { useState, useEffect, useCallback } from 'react';
-import { Dialog } from '@alga-psa/ui/components/Dialog';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { Dialog, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
 import { Input } from '@alga-psa/ui/components/Input';
 import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
 import { Badge } from '@alga-psa/ui/components/Badge';
@@ -20,6 +22,7 @@ import {
 import { toast } from 'react-hot-toast';
 import type { IVendor, IVendorProduct } from '@alga-psa/types';
 import { listVendorProducts, upsertVendorProduct, deleteVendorProduct, listInventoryProducts } from '../actions';
+import { pickVendorCurrency } from '../lib/vendorCurrency';
 
 type OfferRow = IVendorProduct & { service_name: string | null; sku: string | null; vendor_name: string | null };
 
@@ -27,19 +30,22 @@ interface OfferForm {
   service_id: string;
   vendor_sku: string;
   unit_cost: string; // major units, converted to integer minor units on save
-  cost_currency: string;
+  cost_currency: string; // only what the user picked; '' follows the price list rule
   lead_time_days: string;
   is_preferred: boolean;
 }
 
-const emptyOffer = (currencyCode: string): OfferForm => ({
+const EMPTY_OFFER: OfferForm = {
   service_id: '',
   vendor_sku: '',
   unit_cost: '',
-  cost_currency: currencyCode,
+  cost_currency: '',
   lead_time_days: '',
   is_preferred: false,
-});
+};
+
+/** ISO 4217 "no currency": keeps the cost field from showing a symbol nobody chose. */
+const NO_CURRENCY = 'XXX';
 
 /**
  * Per-vendor price list (F054): the distributor's part numbers and contract costs.
@@ -49,37 +55,62 @@ const emptyOffer = (currencyCode: string): OfferForm => ({
 export function VendorPriceList({
   vendor,
   onClose,
-  defaultCurrencyCode = 'USD',
+  defaultCurrencyCode = null,
 }: {
   vendor: IVendor | null;
   onClose: () => void;
-  defaultCurrencyCode?: string;
+  /** The tenant's configured currency; null when none is configured. */
+  defaultCurrencyCode?: string | null;
 }) {
   const { t } = useTranslation('features/inventory');
   const { money, fractionDigits } = useCurrencyFormat();
-  const [offers, setOffers] = useState<OfferRow[]>([]);
+  // null until this vendor's price list has loaded (still loading, or it failed).
+  const [priceList, setPriceList] = useState<{ vendorId: string; offers: OfferRow[] } | null>(null);
   const [products, setProducts] = useState<Array<{ service_id: string; service_name: string | null; sku: string | null }>>([]);
-  const [form, setForm] = useState<OfferForm>(emptyOffer(defaultCurrencyCode));
+  const [form, setForm] = useState<OfferForm>(EMPTY_OFFER);
   const [saving, setSaving] = useState(false);
+
+  const vendorId = vendor?.vendor_id;
+  const currentVendorId = useRef(vendorId);
+  currentVendorId.current = vendorId;
+
+  const loaded = priceList !== null && priceList.vendorId === vendorId;
+  const offers = loaded ? priceList.offers : [];
+  // Same order as the server: the user's pick, this product's entry, the vendor's
+  // currency, the tenant's. Without the price list there is nothing safe to assume.
+  const currency = form.cost_currency || (loaded
+    ? offers.find((o) => o.service_id === form.service_id)?.cost_currency
+      ?? pickVendorCurrency(offers)
+      ?? defaultCurrencyCode
+      ?? ''
+    : '');
 
   const load = useCallback(async () => {
     if (!vendor) return;
     try {
       const result = await listVendorProducts({ vendor_id: vendor.vendor_id });
+      // A slow answer for a vendor the dialog has left must not replace this one's.
+      if (currentVendorId.current !== vendor.vendor_id) return;
       if (isActionMessageError(result) || isActionPermissionError(result)) {
-        setOffers([]);
+        setPriceList(null);
         toast.error(getErrorMessage(result));
         return;
       }
-      setOffers(result);
+      setPriceList({ vendorId: vendor.vendor_id, offers: result });
     } catch (e: any) {
+      if (currentVendorId.current !== vendor.vendor_id) return;
+      setPriceList(null);
       toast.error(e?.message || t('vendorPriceList.loadError', "Couldn't load the price list."));
     }
   }, [vendor, t]);
 
+  // Keyed on the vendor alone, so a reload never discards what the user entered.
   useEffect(() => {
-    setForm(emptyOffer(defaultCurrencyCode));
-    setOffers([]);
+    setForm(EMPTY_OFFER);
+    setPriceList(null);
+  }, [vendorId]);
+
+  useEffect(() => {
     load();
     if (vendor) {
       listInventoryProducts()
@@ -93,12 +124,16 @@ export function VendorPriceList({
         })
         .catch(() => setProducts([]));
     }
-  }, [defaultCurrencyCode, vendor, load]);
+  }, [vendor, load]);
 
   const save = async () => {
     if (!vendor) return;
     if (!form.service_id) {
       toast.error(t('vendorPriceList.pickProduct', 'Pick a product.'));
+      return;
+    }
+    if (!currency) {
+      toast.error(t('errors.vendorProducts.currencyRequired', 'Choose a currency for this price list entry.'));
       return;
     }
     const dollars = form.unit_cost.trim() === '' ? null : Number(form.unit_cost);
@@ -113,8 +148,8 @@ export function VendorPriceList({
         vendor_id: vendor.vendor_id,
         service_id: form.service_id,
         vendor_sku: form.vendor_sku.trim() || null,
-        unit_cost: dollars == null ? null : toMinorUnits(dollars, undefined, form.cost_currency),
-        cost_currency: form.cost_currency || defaultCurrencyCode,
+        unit_cost: dollars == null ? null : toMinorUnits(dollars, undefined, currency),
+        cost_currency: currency,
         lead_time_days: leadDays,
         is_preferred: form.is_preferred,
       });
@@ -123,7 +158,7 @@ export function VendorPriceList({
         return;
       }
       toast.success(t('vendorPriceList.offerSaved', 'Offer saved.'));
-      setForm(emptyOffer(defaultCurrencyCode));
+      setForm(EMPTY_OFFER);
       await load();
     } catch (e: any) {
       toast.error(e?.message || t('vendorPriceList.saveError', "Couldn't save the offer."));
@@ -148,13 +183,13 @@ export function VendorPriceList({
   };
 
   const startEdit = (offer: OfferRow) => {
-    const currency = offer.cost_currency ?? defaultCurrencyCode;
-    const digits = fractionDigits(currency);
+    const digits = fractionDigits(offer.cost_currency);
     setForm({
       service_id: offer.service_id,
       vendor_sku: offer.vendor_sku ?? '',
       unit_cost: offer.unit_cost != null ? (Number(offer.unit_cost) / Math.pow(10, digits)).toFixed(digits) : '',
-      cost_currency: currency,
+      // Editing reloads the whole form; the entry's own currency applies again.
+      cost_currency: '',
       lead_time_days: offer.lead_time_days != null ? String(offer.lead_time_days) : '',
       is_preferred: Boolean(offer.is_preferred),
     });
@@ -168,43 +203,43 @@ export function VendorPriceList({
       id="vendor-price-list-dialog"
       className="max-w-3xl"
     >
-      <div className="space-y-4 p-1">
+      <div className="space-y-field">
         {offers.length === 0 ? (
           <p className="text-sm text-gray-500">{t('vendorPriceList.emptyState', "No offers yet — add the vendor's part numbers and contract costs below.")}</p>
         ) : (
           <table className="w-full text-sm" id="vendor-price-list-table">
             <thead>
               <tr className="text-left text-gray-500 border-b">
-                <th className="py-2 pr-2 font-medium">{t('vendorPriceList.columns.product', 'Product')}</th>
-                <th className="py-2 px-2 font-medium">{t('vendorPriceList.columns.vendorSku', 'Vendor SKU')}</th>
-                <th className="py-2 px-2 font-medium text-right">{t('vendorPriceList.columns.cost', 'Cost')}</th>
-                <th className="py-2 px-2 font-medium text-right">{t('vendorPriceList.columns.leadTime', 'Lead time')}</th>
-                <th className="py-2 px-2" />
-                <th className="py-2 pl-2" />
+                <th className="py-list-row pr-2 font-medium">{t('vendorPriceList.columns.product', 'Product')}</th>
+                <th className="py-list-row px-2 font-medium">{t('vendorPriceList.columns.vendorSku', 'Vendor SKU')}</th>
+                <th className="py-list-row px-2 font-medium text-right">{t('vendorPriceList.columns.cost', 'Cost')}</th>
+                <th className="py-list-row px-2 font-medium text-right">{t('vendorPriceList.columns.leadTime', 'Lead time')}</th>
+                <th className="py-list-row px-2" />
+                <th className="py-list-row pl-2" />
               </tr>
             </thead>
             <tbody>
               {offers.map((o) => (
                 <tr key={o.service_id} className="border-b last:border-0">
-                  <td className="py-2 pr-2">
+                  <td className="py-list-row pr-2">
                     <span className="font-medium">{o.service_name || o.service_id}</span>
                     {o.sku && <span className="ml-2 text-xs text-gray-500">{o.sku}</span>}
                   </td>
-                  <td className="py-2 px-2 font-mono text-xs">{o.vendor_sku || t('common.emptyValue', '—')}</td>
-                  <td className="py-2 px-2 text-right tabular-nums">
-                    {o.unit_cost != null ? money(Number(o.unit_cost), o.cost_currency ?? defaultCurrencyCode) : t('common.emptyValue', '—')}
+                  <td className="py-list-row px-2 font-identifier text-xs">{o.vendor_sku || t('common.emptyValue', '—')}</td>
+                  <td className="py-list-row px-2 text-right tabular-nums">
+                    {o.unit_cost != null ? money(Number(o.unit_cost), o.cost_currency) : t('common.emptyValue', '—')}
                   </td>
-                  <td className="py-2 px-2 text-right tabular-nums">
+                  <td className="py-list-row px-2 text-right tabular-nums">
                     {o.lead_time_days != null ? t('vendorPriceList.leadTimeDays', '{{days}}d', { days: o.lead_time_days }) : t('common.emptyValue', '—')}
                   </td>
-                  <td className="py-2 px-2">
+                  <td className="py-list-row px-2">
                     {o.is_preferred && (
                       <Badge variant="success" size="sm">
                         {t('vendorPriceList.preferred', 'Preferred')}
                       </Badge>
                     )}
                   </td>
-                  <td className="py-2 pl-2 text-right whitespace-nowrap space-x-2">
+                  <td className="py-list-row pl-2 text-right whitespace-nowrap space-x-toolbar">
                     <Button
                       id={`vendor-offer-edit-${o.service_id}`}
                       variant="ghost"
@@ -228,7 +263,7 @@ export function VendorPriceList({
           </table>
         )}
 
-        <div className="border rounded p-3 space-y-3">
+        <div className="border rounded p-tile space-y-field">
           <CustomSelect
             id="vendor-offer-product"
             label={t('vendorPriceList.fields.product', 'Product')}
@@ -240,7 +275,7 @@ export function VendorPriceList({
               label: `${p.service_name || t('vendorPriceList.unnamedProduct', 'Unnamed product')}${p.sku ? ` — ${p.sku}` : ''}`,
             }))}
           />
-          <div className="grid grid-cols-4 gap-2">
+          <div className="grid grid-cols-4 gap-field">
             <Input
               id="vendor-offer-sku"
               label={t('vendorPriceList.fields.vendorSku', 'Vendor SKU')}
@@ -250,22 +285,22 @@ export function VendorPriceList({
             <CurrencyInput
               id="vendor-offer-cost"
               label={t('vendorPriceList.fields.cost', 'Cost')}
-              currencyCode={form.cost_currency}
+              currencyCode={currency || NO_CURRENCY}
               value={form.unit_cost ? Number(form.unit_cost) : undefined}
               onChange={(value) => setForm({ ...form, unit_cost: value == null ? '' : String(value) })}
             />
             <CurrencyPicker
               id="vendor-offer-currency"
               label={t('vendorPriceList.fields.currency', 'Currency')}
-              value={form.cost_currency}
+              value={currency}
               onValueChange={(value) => setForm({ ...form, cost_currency: value })}
             />
-            <Input
+            <NumericInput
               id="vendor-offer-lead-time"
               label={t('vendorPriceList.fields.leadTime', 'Lead time (days)')}
-              type="number"
-              value={form.lead_time_days}
-              onChange={(e) => setForm({ ...form, lead_time_days: e.target.value })}
+              maxDecimals={0}
+              value={textToNumber(form.lead_time_days)}
+              onChange={(value) => setForm({ ...form, lead_time_days: numberToText(value) })}
             />
           </div>
           <Checkbox
@@ -281,11 +316,11 @@ export function VendorPriceList({
           </div>
         </div>
 
-        <div className="flex justify-end">
+        <DialogFooter>
           <Button id="vendor-price-list-close" variant="outline" onClick={onClose}>
             {t('common.close', 'Close')}
           </Button>
-        </div>
+        </DialogFooter>
       </div>
     </Dialog>
   );

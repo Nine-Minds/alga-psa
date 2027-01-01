@@ -171,6 +171,7 @@
       "importExport": "Import/eksport",
       "email": "E-mail",
       "integrations": "Integracje",
+      "mcpServer": "Serwer MCP",
       "extensions": "Rozszerzenia",
       "experimentalFeatures": "Funkcje eksperymentalne",
       "profile": "Profil",
@@ -351,7 +352,8 @@
       },
       "rmm": {
         "syncError": "{{providerName}} zgłosił błąd synchronizacji, więc dane urządzeń i alertów mogą być nieaktualne.",
-        "reconnectRequired": "{{providerName}} wymaga ponownego połączenia — jego danych logowania nie można już odświeżyć."
+        "reconnectRequired": "{{providerName}} wymaga ponownego połączenia — jego danych logowania nie można już odświeżyć.",
+        "webhookSetupRequired": "Konfiguracja webhooka {{providerName}} jest niekompletna, więc aktualizacje urządzeń i alertów w czasie rzeczywistym nie są odbierane. Połącz ponownie, aby to naprawić."
       },
       "accounting": {
         "reconnectRequired": "{{providerName}} wymaga ponownego połączenia, zanim synchronizacja księgowa będzie mogła znów działać.",
@@ -414,6 +416,7 @@
     "emptyBroadenQuery": "Spróbuj użyć bardziej ogólnego zapytania.",
     "emptyRemoveFilter": "Spróbuj usunąć filtr typu.",
     "error": "Wyszukiwanie nie powiodło się. Spróbuj ponownie.",
+    "unnamedRequest": "Zgłoszenie bez nazwy",
     "filters": {
       "all": "Wszystko",
       "client": "Klienci",
@@ -912,7 +915,7 @@
       "openContact": "Otwórz kontakt",
       "openClient": "Otwórz klienta",
       "newTicket": "Nowe zgłoszenie",
-      "createContact": "Utwórz kontakt",
+      "createContact": "Nowy kontakt",
       "dismiss": "Zamknij",
       "answer": "Odbierz",
       "answerFailed": "Centrala nie mogła odebrać połączenia",
