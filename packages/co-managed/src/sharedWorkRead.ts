@@ -2,7 +2,7 @@ import type { Knex } from 'knex';
 import { tenantDb, withTransaction } from '@alga-psa/db';
 import { lockCoManagedLocalAuthentication } from './localAuthentication';
 import { evaluateCoManagedAccess, type CoManagedVisibilityMode } from './policy';
-import { coManagedEditFieldPaths, isCoManagedTaskResourceHidden } from './sharedWorkProjection';
+import { coManagedFieldAliases, isCoManagedTaskResourceHidden, maskCoManagedSnapshot, type CoManagedFieldDescriptor } from './sharedWorkProjection';
 import { isCoManagedReadFieldHidden } from './sharedWorkRedaction';
 import { withCoManagedSharedWork, CoManagedSharedWorkError, loadCoManagedHomeFacts, loadCoManagedLifecycleFacts,
   loadCoManagedStaffRoles, type CoManagedSessionActor, type CoManagedSharedResource, type CoManagedSharedWorkContext } from './sharedWork';
@@ -10,6 +10,8 @@ import { withCoManagedCustomerTicket } from './customerWork';
 import { isCoManagedUuid } from './sharedWorkIdentity';
 import { coManagedDisplayName } from './actorReferences';
 import { CO_MANAGED_ORGANIZATION_NAME_ALIASES } from './sharedWorkProjection';
+import { CO_MANAGED_PHASE_COLUMNS as phaseColumns, CO_MANAGED_PROJECT_COLUMNS as projectColumns,
+  CO_MANAGED_TASK_COLUMNS as taskColumns, CO_MANAGED_STATUS_MAPPING_COLUMNS as statusColumns, coManagedProjectFamilyMask } from './projectFieldMask';
 
 export interface CoManagedDisplayReference {
   tenant: string;
@@ -21,10 +23,15 @@ export type CoManagedSummaryValue = string | number | boolean | CoManagedDisplay
 export interface CoManagedSharedWorkSummary {
   resource: CoManagedSharedResource;
   revision: number;
+  customerName?: string | null;
   /** Allowlisted metadata only. A key is ABSENT when the source is empty or redacted; never a placeholder null. */
   fields: Record<string, CoManagedSummaryValue>;
 }
-export type CoManagedSummaryCandidate = { value: CoManagedSummaryValue | null; sources: string[] };
+export type CoManagedSummaryCandidate = { value: CoManagedSummaryValue | null; sources: readonly string[] };
+
+function candidate(value: CoManagedSummaryValue | null, ...descriptors: CoManagedFieldDescriptor[]): CoManagedSummaryCandidate {
+  return { value, sources: descriptors.flatMap(coManagedFieldAliases) };
+}
 
 /** Redact derived values together with their source fields: a hidden `status_id` also removes `status`
  * (the qualified display reference carrying `status.name`) and `is_closed`. A nested redaction omits the
@@ -41,11 +48,13 @@ export function visibleCoManagedFields(candidates: Record<string, CoManagedSumma
 }
 const text = (value: unknown): string | null => value == null ? null : String(value);
 /** Organization display values are projected at the response boundary just like summary fields. */
-// LEVERAGE: pattern co-managed-org-name-projection — each response envelope calls this by hand (ticket list
-// here, ticket screen in ticketCollaboration.ts). A single projection boundary would make the third and later
-// envelopes impossible to forget; ticketConversation.ts:68 is the next one that would move onto it.
 export function visibleCoManagedOrganizationName(value: unknown, redactions: readonly string[]): string {
-  return isCoManagedReadFieldHidden(redactions, CO_MANAGED_ORGANIZATION_NAME_ALIASES) ? '' : text(value) ?? '';
+  return maskCoManagedSnapshot(redactions, { organizationName: text(value) }, { organizationName: CO_MANAGED_ORGANIZATION_NAME_ALIASES }).organizationName ?? '';
+}
+export async function readCoManagedTicketOrganizationName(trx: Knex.Transaction, tenant: string, redactions: readonly string[]): Promise<string> {
+  if (isCoManagedReadFieldHidden(redactions, CO_MANAGED_ORGANIZATION_NAME_ALIASES)) return '';
+  const row = await tenantDb(trx, tenant).table('tenants').first('client_name');
+  return visibleCoManagedOrganizationName(row?.client_name, redactions);
 }
 const date = (value: unknown): string | null => value == null ? null : value instanceof Date ? value.toISOString() : String(value);
 function reference(tenant: string, kind: CoManagedDisplayReference['kind'], id: unknown, name: unknown): CoManagedDisplayReference | null {
@@ -118,14 +127,14 @@ export async function readCoManagedSummaryCandidates(trx: Knex.Transaction, reso
       'statuses.is_closed', 'projects.start_date', 'projects.end_date', 'projects.created_at', 'projects.updated_at');
     if (!row) throw new CoManagedSharedWorkError();
     return {
-      project_number: { value: text(row.project_number), sources: ['projects.project_number'] },
-      project_name: { value: text(row.project_name), sources: ['projects.project_name'] },
-      status: { value: reference(resource.tenant, 'status', row.status, row.status_name), sources: ['status_id', 'status_name', 'projects.status', 'statuses'] },
-      is_closed: { value: row.is_closed == null ? null : Boolean(row.is_closed), sources: ['status', 'status_id', 'projects.status', 'statuses'] },
-      start_date: { value: date(row.start_date), sources: ['projects.start_date'] },
-      end_date: { value: date(row.end_date), sources: ['projects.end_date'] },
-      created_at: { value: date(row.created_at), sources: ['projects.created_at'] },
-      updated_at: { value: date(row.updated_at), sources: ['projects.updated_at'] },
+      project_number: candidate(text(row.project_number), projectColumns.project_number),
+      project_name: candidate(text(row.project_name), projectColumns.project_name),
+      status: candidate(reference(resource.tenant, 'status', row.status, row.status_name), projectColumns.status_name),
+      is_closed: candidate(row.is_closed == null ? null : Boolean(row.is_closed), projectColumns.is_closed),
+      start_date: candidate(date(row.start_date), projectColumns.start_date),
+      end_date: candidate(date(row.end_date), projectColumns.end_date),
+      created_at: candidate(date(row.created_at), projectColumns.created_at),
+      updated_at: candidate(date(row.updated_at), projectColumns.updated_at),
     };
   }
   const query = owner.table('project_tasks').where('project_tasks.task_id', resource.id);
@@ -138,29 +147,34 @@ export async function readCoManagedSummaryCandidates(trx: Knex.Transaction, reso
   owner.tenantJoin(query, 'statuses as s', 'psm.status_id', 's.status_id', { type: 'left' });
   owner.tenantJoin(query, 'standard_statuses as ss', 'psm.standard_status_id', 'ss.standard_status_id', { type: 'left' });
   const row = await query.first('project_tasks.task_name', 'project_tasks.wbs_code', 'project_tasks.due_date',
-    'project_tasks.created_at', 'project_tasks.updated_at', 'psm.project_status_mapping_id',
+    'project_tasks.created_at', 'project_tasks.updated_at', 'psm.project_status_mapping_id', 'psm.phase_id as mapping_phase_id',
     'projects.project_id', 'projects.project_name', 'project_phases.phase_id', 'project_phases.phase_name',
     trx.raw('COALESCE(psm.custom_name, s.name, ss.name) as status_name'),
     trx.raw('CASE WHEN psm.project_status_mapping_id IS NULL THEN NULL ELSE COALESCE(s.is_closed, ss.is_closed, false) END as is_closed'));
   if (!row) throw new CoManagedSharedWorkError();
+  const statusSources = row.mapping_phase_id == null ? [] : [statusColumns.phase_id];
   return {
-    task_name: { value: text(row.task_name), sources: coManagedEditFieldPaths('task_name') },
-    wbs_code: { value: text(row.wbs_code), sources: coManagedEditFieldPaths('wbs_code') },
-    project: { value: reference(resource.tenant, 'project', row.project_id, row.project_name), sources: ['project_id', 'project_name', 'projects'] },
-    phase: { value: reference(resource.tenant, 'project_phase', row.phase_id, row.phase_name), sources: ['phase_id', 'phase_name', 'project_phases'] },
-    status: { value: reference(resource.tenant, 'project_status_mapping', row.project_status_mapping_id, row.status_name),
-      sources: coManagedEditFieldPaths('project_status_mapping_id') },
-    is_closed: { value: row.is_closed == null ? null : Boolean(row.is_closed), sources: coManagedEditFieldPaths('project_status_mapping_id') },
-    due_date: { value: date(row.due_date), sources: coManagedEditFieldPaths('due_date') },
-    created_at: { value: date(row.created_at), sources: coManagedEditFieldPaths('created_at') },
-    updated_at: { value: date(row.updated_at), sources: coManagedEditFieldPaths('updated_at') },
+    task_name: candidate(text(row.task_name), taskColumns.task_name),
+    wbs_code: candidate(text(row.wbs_code), taskColumns.wbs_code),
+    project: candidate(reference(resource.tenant, 'project', row.project_id, row.project_name), projectColumns.project_id, projectColumns.project_name),
+    phase: candidate(reference(resource.tenant, 'project_phase', row.phase_id, row.phase_name), taskColumns.phase_id, phaseColumns.phase_name),
+    status: candidate(reference(resource.tenant, 'project_status_mapping', row.project_status_mapping_id, row.status_name), taskColumns.status_name, ...statusSources),
+    is_closed: candidate(row.is_closed == null ? null : Boolean(row.is_closed), taskColumns.is_closed, ...statusSources),
+    due_date: candidate(date(row.due_date), taskColumns.due_date),
+    created_at: candidate(date(row.created_at), taskColumns.created_at),
+    updated_at: candidate(date(row.updated_at), taskColumns.updated_at),
   };
 }
 
 async function readSummary(context: CoManagedSharedWorkContext): Promise<CoManagedSharedWorkSummary> {
   const { trx, resource, revision, redactedFields } = context;
-  if (resource.kind === 'project_task' && isCoManagedTaskResourceHidden(redactedFields)) throw new CoManagedSharedWorkError();
-  return { resource, revision, fields: visibleCoManagedFields(await readCoManagedSummaryCandidates(trx, resource), redactedFields) };
+  if (resource.kind === 'project_task' && (isCoManagedTaskResourceHidden(redactedFields) ||
+      isCoManagedReadFieldHidden(redactedFields, coManagedFieldAliases(taskColumns.task_id)))) throw new CoManagedSharedWorkError();
+  if (resource.kind === 'project' && coManagedProjectFamilyMask(redactedFields, 'project').dropRow) throw new CoManagedSharedWorkError();
+  const fields = visibleCoManagedFields(await readCoManagedSummaryCandidates(trx, resource), redactedFields);
+  return { resource, revision, fields,
+    ...(resource.kind === 'ticket' ? { customerName: (await readCoManagedTicketOrganizationName(trx, resource.tenant, redactedFields)) || null } : {}),
+  };
 }
 
 /** Authorized read of one shared work item. A denial in ANY matrix layer is the same opaque error (404). */
@@ -283,9 +297,8 @@ export async function listCoManagedCustomerTickets(db: Knex, actor: CoManagedSes
       if (!boards.length && !explicit.size) continue;
       const scopeByBoard = new Map<string, { canCollaborate: boolean }>(boards.map((b: any) => [b.board_id, { canCollaborate: b.can_collaborate }]));
       const boardIds = boards.map((b: any) => b.board_id), explicitIds = [...explicit.keys()];
-      const customer = await tenantDb(trx, customerTenant).table('tenants').first('client_name');
-      const redactions = home.redactedFields.concat(lifecycle.relationship.redacted_fields ?? []);
-      const customerName = visibleCoManagedOrganizationName(customer?.client_name, redactions);
+      const redactions = home.readRedactedFields.concat(lifecycle.relationship.redacted_fields ?? []);
+      const customerName = await readCoManagedTicketOrganizationName(trx, customerTenant, redactions);
       sources.push({
         fetch: async (after, limit) => {
           const query = ticketQuery(trx, customerTenant).where(scoped => scoped.whereIn('tickets.board_id', boardIds).orWhereIn('tickets.ticket_id', explicitIds)).forShare('tickets');
