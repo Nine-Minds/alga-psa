@@ -7,6 +7,7 @@
 import { markInvoiceTaxPending } from '@alga-psa/shared/billingClients/taxProvider/invoiceTaxPending';
 import { remarkProviderInvoiceTax } from '@alga-psa/billing/lib/tax-provider/remarkInvoiceTax';
 import { resolveTaxProviderStamp } from '@alga-psa/shared/billingClients/taxProvider/resolveEffectiveTaxProvider';
+import { resolveInitialInvoiceTaxSource } from '@alga-psa/shared/billingClients/taxSettings';
 import { Knex } from 'knex';
 import { Temporal } from '@js-temporal/polyfill';
 import { v4 as uuidv4 } from 'uuid';
@@ -797,7 +798,8 @@ export class InvoiceService extends BaseService<IInvoice> {
 
     const { knex } = await this.getKnex();
     const deferredEvents: DeferredEvent[] = [];
-    const taxProviderStamp = await resolveTaxProviderStamp(knex, context.tenant, data.client_id);
+    const taxSource = await resolveInitialInvoiceTaxSource(knex, context.tenant, data.client_id);
+    const taxProviderStamp = await resolveTaxProviderStamp(knex, context.tenant, data.client_id, taxSource);
     
     const invoiceId = await withTransaction(knex, async (trx) => {
       // Generate invoice number
@@ -854,7 +856,7 @@ export class InvoiceService extends BaseService<IInvoice> {
 
       // Insert invoice
       const [invoice] = await tenantDb(trx, context.tenant).table('invoices')
-        .insert({ ...invoiceData, ...taxProviderStamp })
+        .insert({ ...invoiceData, tax_source: taxSource, ...taxProviderStamp })
         .returning('*');
 
       // Create line items if provided
@@ -2700,7 +2702,8 @@ export class InvoiceService extends BaseService<IInvoice> {
     const sessionLike = { user: { id: context.userId } } as { user: { id: string } };
 
     let createdInvoice: InvoiceViewModel | null = null;
-    const taxProviderStamp = await resolveTaxProviderStamp(knex, tenant, data.clientId);
+    const taxSource = await resolveInitialInvoiceTaxSource(knex, tenant, data.clientId);
+    const taxProviderStamp = await resolveTaxProviderStamp(knex, tenant, data.clientId, taxSource);
 
     try {
       await withTransaction(knex, async (trx) => {
@@ -2734,6 +2737,7 @@ export class InvoiceService extends BaseService<IInvoice> {
 
         await tenantDb(trx, tenant).table('invoices').insert({
           ...taxProviderStamp,
+          tax_source: taxSource,
           invoice_id: invoiceId,
           tenant,
           client_id: data.clientId,

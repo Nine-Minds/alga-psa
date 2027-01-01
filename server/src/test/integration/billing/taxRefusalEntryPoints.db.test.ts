@@ -153,11 +153,11 @@ describe('REST create when the default tax rate cannot be used (DB-backed)', () 
     .insert({ tenant, client_id: clientId, tax_rate_id: taxRateId, is_default: true });
 
   /** POST /api/v1/invoices with one $100.00 taxable line and no region. */
-  function createRest(clientId: string) {
+  function createRest(clientId: string, item: Record<string, unknown> = {}) {
     const service = new InvoiceService();
     vi.spyOn(service as any, 'assertInvoicePermission').mockResolvedValue(undefined);
     return runWithTenant(tenant, () => service.create(
-      { client_id: clientId, items: [{ description: 'Work', quantity: 1, unit_price: 10000 }] } as any,
+      { client_id: clientId, items: [{ description: 'Work', quantity: 1, unit_price: 10000, ...item }] } as any,
       { tenant, userId, user: { user_id: userId } } as any,
     ));
   }
@@ -402,6 +402,137 @@ describe('REST create when the default tax rate cannot be used (DB-backed)', () 
         expect(await savedInvoices(clientId)).toEqual([]);
         expect(await db('contracts').where({ tenant, owner_client_id: clientId })).toEqual([]);
       });
+    });
+  });
+
+  describe('the tax source of invoices created through the API and extension host', () => {
+    // A catalog line cannot be region-less, so the manual-style paths reach the
+    // default through a service rated at it: its region has no other rate.
+    async function addService(taxRateId: string): Promise<string> {
+      const id = uuidv4();
+      const { custom_service_type_id } = await db('service_catalog').where({ tenant, service_id: serviceId }).first();
+      await db('service_catalog').insert({
+        tenant, service_id: id, service_name: `Rated ${id.slice(0, 8)}`, custom_service_type_id,
+        billing_method: 'fixed', default_rate: 10000, tax_rate_id: taxRateId,
+      });
+      return id;
+    }
+
+    function createRestManual(clientId: string, ratedServiceId: string) {
+      const service = new InvoiceService();
+      vi.spyOn(service as any, 'validatePermissions').mockResolvedValue(undefined);
+      return runWithTenant(tenant, () => service.generateManualInvoice(
+        { clientId, items: [{ service_id: ratedServiceId, quantity: 1, rate: 10000, description: 'Work' }] } as any,
+        { tenant, userId, user: { user_id: userId } } as any,
+      ));
+    }
+
+    const createByExtension = (clientId: string, ratedServiceId: string) => runWithTenant(tenant, () => createManualInvoice(
+      { tenantId: tenant, installId: uuidv4(), versionId: uuidv4(), registryId: uuidv4() },
+      { clientId, items: [{ serviceId: ratedServiceId, quantity: 1, rate: 10000, description: 'Work' }] },
+    ));
+
+    type Rate = Awaited<ReturnType<typeof addRate>>;
+    const PATHS = [
+      {
+        path: 'POST /api/v1/invoices',
+        create: (clientId: string, _rate: Rate) => createRest(clientId),
+        createInRegion: (clientId: string, rate: Rate) => createRest(clientId, { tax_region: rate.regionCode }),
+        expectRefused: (attempt: Promise<unknown>, rate: Rate) => expect(attempt).rejects.toMatchObject({
+          statusCode: 422, details: { code: 'INVALID_DEFAULT_TAX_RATE', rate: rate.label },
+        }),
+        namesDefaultOnClient: false,
+      },
+      {
+        path: 'POST /api/v1/invoices/manual',
+        create: async (clientId: string, rate: Rate) => createRestManual(clientId, await addService(rate.taxRateId)),
+        createInRegion: async (clientId: string, rate: Rate) => createRestManual(clientId, await addService(rate.taxRateId)),
+        expectRefused: (attempt: Promise<unknown>, rate: Rate) => expect(attempt).rejects.toMatchObject({
+          statusCode: 422, details: { code: 'NO_TAX_RATE', rate: rate.label },
+        }),
+        namesDefaultOnClient: true,
+      },
+      {
+        path: 'the extension host API',
+        create: async (clientId: string, rate: Rate) => createByExtension(clientId, await addService(rate.taxRateId)),
+        createInRegion: async (clientId: string, rate: Rate) => createByExtension(clientId, await addService(rate.taxRateId)),
+        expectRefused: async (attempt: Promise<unknown>, rate: Rate) => expect(await attempt).toMatchObject({
+          success: false, error: expect.stringContaining(rate.label),
+        }),
+        namesDefaultOnClient: true,
+      },
+    ];
+
+    async function clientWithDefault(rate: Rate, onClient: boolean): Promise<string> {
+      await setTenantDefault(rate.taxRateId);
+      const clientId = await seedClient();
+      await addSettingsRow(clientId);
+      if (onClient) await setClientDefault(clientId, rate.taxRateId);
+      return clientId;
+    }
+
+    const useExternalTax = (clientId: string) => db('client_tax_settings')
+      .where({ tenant, client_id: clientId }).update({ tax_source_override: 'external' });
+    const useTaxProvider = () => db('tenant_settings').where({ tenant }).update({ default_tax_provider: 'fake' });
+
+    async function expectSavedWithoutAlgaTax(clientId: string, stamp: Record<string, unknown>) {
+      const invoices = await savedInvoices(clientId);
+      expect(invoices).toMatchObject([stamp]);
+      expect(Number(invoices[0].tax)).toBe(0);
+      const charges = await db('invoice_charges').where({ tenant, invoice_id: invoices[0].invoice_id });
+      expect(charges.map((charge: any) => [Number(charge.net_amount), Number(charge.tax_amount)])).toEqual([[10000, 0]]);
+    }
+
+    describe.each(PATHS)('through $path', ({ create, createInRegion, expectRefused, namesDefaultOnClient }) => {
+      it.each([
+        ['an external-tax client', [useExternalTax], { tax_source: 'pending_external', tax_provider: null }],
+        ['a tax-provider client', [useTaxProvider], { tax_source: 'internal', tax_provider: 'fake' }],
+        ['external tax over a tax provider', [useExternalTax, useTaxProvider],
+          { tax_source: 'pending_external', tax_provider: null }],
+      ])('saves %s with no Alga tax although the default rate has ended', async (_client, arrange, stamp) => {
+        const rate = await addRate({ end_date: ENDED });
+        const clientId = await clientWithDefault(rate, namesDefaultOnClient);
+        for (const step of arrange) await step(clientId);
+
+        await create(clientId, rate);
+
+        await expectSavedWithoutAlgaTax(clientId, stamp);
+      });
+
+      it('charges an external-tax client no Alga tax for a line with a valid region and rate', async () => {
+        const rate = await addRate();
+        const clientId = await clientWithDefault(rate, namesDefaultOnClient);
+        await useExternalTax(clientId);
+
+        await createInRegion(clientId, rate);
+
+        await expectSavedWithoutAlgaTax(clientId, { tax_source: 'pending_external', tax_provider: null });
+      });
+
+      it('refuses a client on Alga tax, names the rate and saves nothing', async () => {
+        const rate = await addRate({ end_date: ENDED });
+        const clientId = await clientWithDefault(rate, namesDefaultOnClient);
+
+        await expectRefused(Promise.resolve(create(clientId, rate)), rate);
+
+        expect(await savedInvoices(clientId)).toEqual([]);
+      });
+    });
+
+    it('will not finalize an API invoice that is waiting for external tax', async () => {
+      const rate = await addRate();
+      const clientId = await clientWithDefault(rate, false);
+      await useExternalTax(clientId);
+      await createRest(clientId);
+      const [{ invoice_id }] = await savedInvoices(clientId);
+      const service = new InvoiceService();
+      vi.spyOn(service as any, 'validatePermissions').mockResolvedValue(undefined);
+
+      await expect(runWithTenant(tenant, () => service.finalizeInvoice(
+        { invoice_id }, { tenant, userId, user: { user_id: userId } } as any,
+      ))).rejects.toMatchObject({ statusCode: 409, message: expect.stringContaining('pending external tax') });
+
+      expect(await savedInvoices(clientId)).toMatchObject([{ status: 'draft', finalized_at: null }]);
     });
   });
 

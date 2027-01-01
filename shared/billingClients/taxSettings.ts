@@ -119,6 +119,20 @@ export async function getEffectiveTaxSourceForClient(
   };
 }
 
+/**
+ * The `tax_source` a new invoice starts with: `pending_external` when the
+ * accounting system calculates the client's tax, else `internal`. The session-free
+ * form of `getInitialInvoiceTaxSource`, for API and extension callers.
+ */
+export async function resolveInitialInvoiceTaxSource(
+  knexOrTrx: Knex | Knex.Transaction,
+  tenant: string,
+  clientId: string
+): Promise<'internal' | 'pending_external'> {
+  const { taxSource } = await getEffectiveTaxSourceForClient(knexOrTrx, tenant, clientId);
+  return taxSource === 'external' ? 'pending_external' : 'internal';
+}
+
 export async function canClientOverrideTaxSource(
   knexOrTrx: Knex | Knex.Transaction,
   tenant: string

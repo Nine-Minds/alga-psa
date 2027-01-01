@@ -7,6 +7,7 @@
  */
 
 import { resolveTaxProviderStamp } from '@alga-psa/shared/billingClients/taxProvider/resolveEffectiveTaxProvider';
+import { resolveInitialInvoiceTaxSource } from '@alga-psa/shared/billingClients/taxSettings'
 import { resolveTenantToday, tenantDb } from '@alga-psa/db'
 import type { Knex } from 'knex'
 import { v4 as uuidv4 } from 'uuid'
@@ -82,7 +83,8 @@ export async function createManualInvoice(
     const invoiceId = uuidv4()
 
     const invoiceNumber = await numberingService.getNextNumber('INVOICE')
-    const taxProviderStamp = await resolveTaxProviderStamp(knex, ctx.tenantId, input.clientId)
+    const taxSource = await resolveInitialInvoiceTaxSource(knex, ctx.tenantId, input.clientId)
+    const taxProviderStamp = await resolveTaxProviderStamp(knex, ctx.tenantId, input.clientId, taxSource)
 
     const result = await knex.transaction(async (trx) => {
       const db = tenantDb(trx, ctx.tenantId)
@@ -96,6 +98,7 @@ export async function createManualInvoice(
 
       await db.table('invoices').insert({
         ...taxProviderStamp,
+        tax_source: taxSource,
         invoice_id: invoiceId,
         tenant: ctx.tenantId,
         client_id: input.clientId,
