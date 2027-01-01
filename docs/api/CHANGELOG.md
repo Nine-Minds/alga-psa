@@ -2,6 +2,12 @@
 
 Notable, externally visible changes to the Alga PSA REST API, newest first.
 
+## 2027-01-01 — A client's currency change carries over to its default contract
+
+**Affected endpoints:** `PUT /api/v1/clients/{id}`
+
+Changing `default_currency_code` now also changes the currency of the client's system-managed default contract. The request returns `409` with the reason, and saves nothing, when the client has an active or scheduled contract in another currency, or when the default contract has contract lines, unbilled charges or ticket materials, or invoices that are not voided.
+
 ## 2027-01-01 — An invoice whose tax cannot be worked out is refused
 
 **Affected endpoints:** `POST /api/v1/invoices`, `PUT /api/v1/invoices/{id}`, `POST /api/v1/invoices/manual`
