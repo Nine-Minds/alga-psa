@@ -542,7 +542,6 @@
       "invalidAssetRole": "Escolha uma função de ativo válida."
     },
     "purchaseOrders": {
-    "newDialogTitle": "Novo pedido de compra",
       "cancelledCannotEdit": "Este pedido de compra está cancelado e não pode ser editado.",
       "cancelledCannotReceive": "Este pedido de compra está cancelado e não pode receber estoque.",
       "currencyRequired": "Selecione uma moeda antes de criar o pedido de compra.",
@@ -629,7 +628,6 @@
       "vendorSystemTemplateInvalid": "O modelo de link desse sistema não pode ser usado para um caso de fornecedor."
     },
     "salesOrders": {
-    "newDialogTitle": "Novo pedido de venda",
       "clientRequired": "Selecione um cliente antes de criar o pedido de venda.",
       "conflict": "Esta atualização do pedido de venda está em conflito com um registro existente. Atualize a página e tente novamente.",
       "currencyRequired": "Selecione uma moeda antes de criar o pedido de venda.",
@@ -718,7 +716,6 @@
       "vendorAndProductRequired": "Escolha um fornecedor e um produto antes de salvar a oferta."
     },
     "vendors": {
-    "newDialogTitle": "Novo fornecedor",
       "duplicateName": "Já existe um fornecedor chamado \"{{name}}\"",
       "hasOpenPurchaseOrders": "Não é possível desativar um fornecedor com pedidos de compra em aberto",
       "nameRequired": "O nome do fornecedor é obrigatório",
@@ -1265,6 +1262,7 @@
     "titleWithPo": "Custo de importação — {{poNumber}}"
   },
   "purchaseOrders": {
+    "newDialogTitle": "Novo pedido de compra",
     "actions": {
       "addItem": "Adicionar item",
       "create": "Criar",
@@ -1556,6 +1554,7 @@
     }
   },
   "salesOrders": {
+    "newDialogTitle": "Novo pedido de venda",
     "actions": {
       "addLine": "Adicionar linha",
       "confirmShipment": "Confirmar envio",
@@ -2146,6 +2145,7 @@
     "unnamedProduct": "Produto sem nome"
   },
   "vendors": {
+    "newDialogTitle": "Novo fornecedor",
     "addVendor": "Adicionar fornecedor",
     "newVendor": "Novo fornecedor",
     "columns": {

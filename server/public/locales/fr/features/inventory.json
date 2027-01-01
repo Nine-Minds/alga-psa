@@ -542,7 +542,6 @@
       "invalidAssetRole": "Choisissez un rôle d’actif valide."
     },
     "purchaseOrders": {
-    "newDialogTitle": "Nouveau bon de commande",
       "cancelledCannotEdit": "Ce bon de commande est annulé et ne peut pas être modifié.",
       "cancelledCannotReceive": "Ce bon de commande est annulé et ne peut pas recevoir de stock.",
       "currencyRequired": "Sélectionnez une devise avant de créer le bon de commande.",
@@ -629,7 +628,6 @@
       "vendorSystemTemplateInvalid": "Le modèle de lien de ce système ne peut pas être utilisé pour un dossier fournisseur."
     },
     "salesOrders": {
-    "newDialogTitle": "Nouvelle commande client",
       "clientRequired": "Sélectionnez un client avant de créer la commande client.",
       "conflict": "Cette mise à jour de la commande client est en conflit avec un enregistrement existant. Veuillez actualiser la page et réessayer.",
       "currencyRequired": "Sélectionnez une devise avant de créer la commande client.",
@@ -718,7 +716,6 @@
       "vendorAndProductRequired": "Choisissez à la fois un fournisseur et un produit avant d'enregistrer l'offre."
     },
     "vendors": {
-    "newDialogTitle": "Nouveau fournisseur",
       "duplicateName": "Un fournisseur nommé « {{name}} » existe déjà",
       "hasOpenPurchaseOrders": "Impossible de désactiver un fournisseur ayant des bons de commande ouverts",
       "nameRequired": "Le nom du fournisseur est obligatoire",
@@ -1265,6 +1262,7 @@
     "titleWithPo": "Coût de revient — {{poNumber}}"
   },
   "purchaseOrders": {
+    "newDialogTitle": "Nouveau bon de commande",
     "actions": {
       "addItem": "Ajouter un article",
       "create": "Créer",
@@ -1556,6 +1554,7 @@
     }
   },
   "salesOrders": {
+    "newDialogTitle": "Nouvelle commande client",
     "actions": {
       "addLine": "Ajouter une ligne",
       "confirmShipment": "Confirmer l'expédition",
@@ -2146,6 +2145,7 @@
     "unnamedProduct": "Produit sans nom"
   },
   "vendors": {
+    "newDialogTitle": "Nouveau fournisseur",
     "addVendor": "Ajouter un fournisseur",
     "newVendor": "Nouveau fournisseur",
     "columns": {

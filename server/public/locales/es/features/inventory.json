@@ -542,7 +542,6 @@
       "invalidAssetRole": "Elija un rol de activo válido."
     },
     "purchaseOrders": {
-    "newDialogTitle": "Nueva orden de compra",
       "cancelledCannotEdit": "Esta orden de compra está cancelada y no se puede editar.",
       "cancelledCannotReceive": "Esta orden de compra está cancelada y no puede recibir existencias.",
       "currencyRequired": "Seleccione una moneda antes de crear la orden de compra.",
@@ -629,7 +628,6 @@
       "vendorSystemTemplateInvalid": "La plantilla de enlace de ese sistema no se puede usar para un caso de proveedor."
     },
     "salesOrders": {
-    "newDialogTitle": "Nuevo pedido de venta",
       "clientRequired": "Seleccione un cliente antes de crear la orden de venta.",
       "conflict": "Esta actualización de la orden de venta entra en conflicto con un registro existente. Actualice la página e inténtelo de nuevo.",
       "currencyRequired": "Seleccione una moneda antes de crear la orden de venta.",
@@ -718,7 +716,6 @@
       "vendorAndProductRequired": "Elija tanto un proveedor como un producto antes de guardar la oferta."
     },
     "vendors": {
-    "newDialogTitle": "Nuevo proveedor",
       "duplicateName": "Ya existe un proveedor llamado «{{name}}»",
       "hasOpenPurchaseOrders": "No se puede desactivar un proveedor con órdenes de compra abiertas",
       "nameRequired": "El nombre del proveedor es obligatorio",
@@ -1265,6 +1262,7 @@
     "titleWithPo": "Costo de importación — {{poNumber}}"
   },
   "purchaseOrders": {
+    "newDialogTitle": "Nueva orden de compra",
     "actions": {
       "addItem": "Agregar artículo",
       "create": "Crear",
@@ -1556,6 +1554,7 @@
     }
   },
   "salesOrders": {
+    "newDialogTitle": "Nuevo pedido de venta",
     "actions": {
       "addLine": "Agregar línea",
       "confirmShipment": "Confirmar envío",
@@ -2146,6 +2145,7 @@
     "unnamedProduct": "Producto sin nombre"
   },
   "vendors": {
+    "newDialogTitle": "Nuevo proveedor",
     "addVendor": "Añadir proveedor",
     "newVendor": "Nuevo proveedor",
     "columns": {

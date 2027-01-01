@@ -542,7 +542,6 @@
       "invalidAssetRole": "Choose a valid asset role."
     },
     "purchaseOrders": {
-    "newDialogTitle": "New purchase order",
       "cancelledCannotEdit": "This purchase order is cancelled and cannot be edited.",
       "cancelledCannotReceive": "This purchase order is cancelled and cannot receive stock.",
       "currencyRequired": "Select a currency before creating the purchase order.",
@@ -629,7 +628,6 @@
       "vendorSystemTemplateInvalid": "That system's link template can't be used for a vendor case."
     },
     "salesOrders": {
-    "newDialogTitle": "New sales order",
       "clientRequired": "Select a client before creating the sales order.",
       "conflict": "This sales order update conflicts with an existing record. Please refresh and try again.",
       "currencyRequired": "Select a currency before creating the sales order.",
@@ -718,7 +716,6 @@
       "vendorAndProductRequired": "Choose both a vendor and a product before saving the offer."
     },
     "vendors": {
-    "newDialogTitle": "New vendor",
       "duplicateName": "A vendor named \"{{name}}\" already exists",
       "hasOpenPurchaseOrders": "Cannot deactivate a vendor with open purchase orders",
       "nameRequired": "Vendor name is required",
@@ -1265,6 +1262,7 @@
     "titleWithPo": "Landed cost — {{poNumber}}"
   },
   "purchaseOrders": {
+    "newDialogTitle": "New purchase order",
     "actions": {
       "addItem": "Add item",
       "create": "Create",
@@ -1556,6 +1554,7 @@
     }
   },
   "salesOrders": {
+    "newDialogTitle": "New sales order",
     "actions": {
       "addLine": "Add line",
       "confirmShipment": "Confirm shipment",
@@ -2146,6 +2145,7 @@
     "unnamedProduct": "Unnamed product"
   },
   "vendors": {
+    "newDialogTitle": "New vendor",
     "addVendor": "Add vendor",
     "newVendor": "New vendor",
     "columns": {

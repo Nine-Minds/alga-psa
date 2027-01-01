@@ -542,7 +542,6 @@
       "invalidAssetRole": "⟦Ƈħȯȯşḗ ȧ ṽȧŀīḓ ȧşşḗŧ řȯŀḗ.⟧"
     },
     "purchaseOrders": {
-      "newDialogTitle": "⟦Ƞḗẇ ƥŭřƈħȧşḗ ȯřḓḗř⟧",
       "cancelledCannotEdit": "⟦Ŧħīş ƥŭřƈħȧşḗ ȯřḓḗř īş ƈȧƞƈḗŀŀḗḓ ȧƞḓ ƈȧƞƞȯŧ ƀḗ ḗḓīŧḗḓ.⟧",
       "cancelledCannotReceive": "⟦Ŧħīş ƥŭřƈħȧşḗ ȯřḓḗř īş ƈȧƞƈḗŀŀḗḓ ȧƞḓ ƈȧƞƞȯŧ řḗƈḗīṽḗ şŧȯƈķ.⟧",
       "currencyRequired": "⟦Şḗŀḗƈŧ ȧ ƈŭřřḗƞƈẏ ƀḗƒȯřḗ ƈřḗȧŧīƞɠ ŧħḗ ƥŭřƈħȧşḗ ȯřḓḗř.⟧",
@@ -629,7 +628,6 @@
       "vendorSystemTemplateInvalid": "⟦Ŧħȧŧ şẏşŧḗḿ'ş ŀīƞķ ŧḗḿƥŀȧŧḗ ƈȧƞ'ŧ ƀḗ ŭşḗḓ ƒȯř ȧ ṽḗƞḓȯř ƈȧşḗ.⟧"
     },
     "salesOrders": {
-      "newDialogTitle": "⟦Ƞḗẇ şȧŀḗş ȯřḓḗř⟧",
       "clientRequired": "⟦Şḗŀḗƈŧ ȧ ƈŀīḗƞŧ ƀḗƒȯřḗ ƈřḗȧŧīƞɠ ŧħḗ şȧŀḗş ȯřḓḗř.⟧",
       "conflict": "⟦Ŧħīş şȧŀḗş ȯřḓḗř ŭƥḓȧŧḗ ƈȯƞƒŀīƈŧş ẇīŧħ ȧƞ ḗẋīşŧīƞɠ řḗƈȯřḓ. Ƥŀḗȧşḗ řḗƒřḗşħ ȧƞḓ ŧřẏ ȧɠȧīƞ.⟧",
       "currencyRequired": "⟦Şḗŀḗƈŧ ȧ ƈŭřřḗƞƈẏ ƀḗƒȯřḗ ƈřḗȧŧīƞɠ ŧħḗ şȧŀḗş ȯřḓḗř.⟧",
@@ -718,7 +716,6 @@
       "vendorAndProductRequired": "⟦Ƈħȯȯşḗ ƀȯŧħ ȧ ṽḗƞḓȯř ȧƞḓ ȧ ƥřȯḓŭƈŧ ƀḗƒȯřḗ şȧṽīƞɠ ŧħḗ ȯƒƒḗř.⟧"
     },
     "vendors": {
-      "newDialogTitle": "⟦Ƞḗẇ ṽḗƞḓȯř⟧",
       "duplicateName": "⟦Ȧ ṽḗƞḓȯř ƞȧḿḗḓ \"{{name}}\" ȧŀřḗȧḓẏ ḗẋīşŧş⟧",
       "hasOpenPurchaseOrders": "⟦Ƈȧƞƞȯŧ ḓḗȧƈŧīṽȧŧḗ ȧ ṽḗƞḓȯř ẇīŧħ ȯƥḗƞ ƥŭřƈħȧşḗ ȯřḓḗřş⟧",
       "nameRequired": "⟦Ṽḗƞḓȯř ƞȧḿḗ īş řḗʠŭīřḗḓ⟧",
@@ -1265,6 +1262,7 @@
     "titleWithPo": "⟦Ŀȧƞḓḗḓ ƈȯşŧ — {{poNumber}}⟧"
   },
   "purchaseOrders": {
+    "newDialogTitle": "⟦Ƞḗẇ ƥŭřƈħȧşḗ ȯřḓḗř⟧",
     "actions": {
       "addItem": "⟦Ȧḓḓ īŧḗḿ⟧",
       "create": "⟦Ƈřḗȧŧḗ⟧",
@@ -1556,6 +1554,7 @@
     }
   },
   "salesOrders": {
+    "newDialogTitle": "⟦Ƞḗẇ şȧŀḗş ȯřḓḗř⟧",
     "actions": {
       "addLine": "⟦Ȧḓḓ ŀīƞḗ⟧",
       "confirmShipment": "⟦Ƈȯƞƒīřḿ şħīƥḿḗƞŧ⟧",
@@ -2146,6 +2145,7 @@
     "unnamedProduct": "⟦Ŭƞƞȧḿḗḓ ƥřȯḓŭƈŧ⟧"
   },
   "vendors": {
+    "newDialogTitle": "⟦Ƞḗẇ ṽḗƞḓȯř⟧",
     "addVendor": "⟦Ȧḓḓ ṽḗƞḓȯř⟧",
     "newVendor": "⟦Ƞḗẇ ṽḗƞḓȯř⟧",
     "columns": {

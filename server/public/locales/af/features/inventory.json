@@ -542,7 +542,6 @@
       "serializedUnitsExist": "Hierdie produk het eenhede met reeksnommers. Skuif die eenhede, stel dit uit diens of verwyder dit voordat u reeksnommernasporing deaktiveer."
     },
     "purchaseOrders": {
-    "newDialogTitle": "Nuwe aankoopbestelling",
       "cancelledCannotEdit": "Hierdie aankoopbestelling is gekanselleer en kan nie gewysig word nie.",
       "cancelledCannotReceive": "Hierdie aankoopbestelling is gekanselleer. Geen voorraad kan daarteen ontvang word nie.",
       "currencyRequired": "Kies ’n geldeenheid voordat u die aankoopbestelling skep.",
@@ -629,7 +628,6 @@
       "vendorSystemTemplateInvalid": "Die stelsel se skakelsjabloon kan nie vir ’n verskaffersaak gebruik word nie."
     },
     "salesOrders": {
-    "newDialogTitle": "Nuwe verkoopsbestelling",
       "clientRequired": "Kies ’n kliënt voordat u die verkoopsbestelling skep.",
       "conflict": "Hierdie wysiging aan die verkoopsbestelling bots met ’n bestaande rekord. Verfris en probeer weer.",
       "currencyRequired": "Kies ’n geldeenheid voordat u die verkoopsbestelling skep.",
@@ -737,7 +735,6 @@
       "vendorAndProductRequired": "Kies ’n verskaffer en ’n produk voordat u die aanbod stoor."
     },
     "vendors": {
-    "newDialogTitle": "Nuwe verskaffer",
       "duplicateName": "’n Verskaffer met die naam “{{name}}” bestaan reeds.",
       "hasOpenPurchaseOrders": "’n Verskaffer met oop aankoopbestellings kan nie gedeaktiveer word nie.",
       "nameRequired": "Die verskaffer se naam word vereis.",
@@ -1265,6 +1262,7 @@
     "titleWithPo": "Aanlandingskoste — {{poNumber}}"
   },
   "purchaseOrders": {
+    "newDialogTitle": "Nuwe aankoopbestelling",
     "actions": {
       "addItem": "Voeg item by",
       "create": "Skep",
@@ -1556,6 +1554,7 @@
     }
   },
   "salesOrders": {
+    "newDialogTitle": "Nuwe verkoopsbestelling",
     "actions": {
       "addLine": "Voeg reël by",
       "confirmShipment": "Bevestig versending",
@@ -2196,6 +2195,7 @@
     "unnamedProduct": "Produk sonder naam"
   },
   "vendors": {
+    "newDialogTitle": "Nuwe verskaffer",
     "addVendor": "Voeg verskaffer by",
     "newVendor": "Nuwe verskaffer",
     "columns": {

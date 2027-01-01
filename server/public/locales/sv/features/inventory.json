@@ -542,7 +542,6 @@
       "invalidAssetRole": "Välj en giltig tillgångsroll."
     },
     "purchaseOrders": {
-    "newDialogTitle": "Ny inköpsorder",
       "cancelledCannotEdit": "Inköpsordern är annullerad och kan inte redigeras.",
       "cancelledCannotReceive": "Inköpsordern är annullerad och kan inte ta emot varor.",
       "currencyRequired": "Välj en valuta innan du skapar inköpsordern.",
@@ -629,7 +628,6 @@
       "vendorSystemTemplateInvalid": "Det systemets länkmall kan inte användas för ett leverantörsärende."
     },
     "salesOrders": {
-    "newDialogTitle": "Ny försäljningsorder",
       "clientRequired": "Välj en kund innan du skapar försäljningsordern.",
       "conflict": "Den här uppdateringen av försäljningsordern står i konflikt med en befintlig post. Ladda om sidan och försök igen.",
       "currencyRequired": "Välj en valuta innan du skapar försäljningsordern.",
@@ -718,7 +716,6 @@
       "vendorAndProductRequired": "Välj både en leverantör och en produkt innan du sparar erbjudandet."
     },
     "vendors": {
-    "newDialogTitle": "Ny leverantör",
       "duplicateName": "En leverantör med namnet ”{{name}}” finns redan",
       "hasOpenPurchaseOrders": "Det går inte att inaktivera en leverantör med öppna inköpsorder",
       "nameRequired": "Leverantörsnamn krävs",
@@ -1265,6 +1262,7 @@
     "titleWithPo": "Inköpsomkostnader – {{poNumber}}"
   },
   "purchaseOrders": {
+    "newDialogTitle": "Ny inköpsorder",
     "actions": {
       "addItem": "Lägg till rad",
       "create": "Skapa",
@@ -1556,6 +1554,7 @@
     }
   },
   "salesOrders": {
+    "newDialogTitle": "Ny försäljningsorder",
     "actions": {
       "addLine": "Lägg till rad",
       "confirmShipment": "Bekräfta leverans",
@@ -2146,6 +2145,7 @@
     "unnamedProduct": "Namnlös produkt"
   },
   "vendors": {
+    "newDialogTitle": "Ny leverantör",
     "addVendor": "Lägg till leverantör",
     "newVendor": "Ny leverantör",
     "columns": {

@@ -542,7 +542,6 @@
       "invalidAssetRole": "Scegli un ruolo asset valido."
     },
     "purchaseOrders": {
-    "newDialogTitle": "Nuovo ordine di acquisto",
       "cancelledCannotEdit": "Questo ordine di acquisto è annullato e non può essere modificato.",
       "cancelledCannotReceive": "Questo ordine di acquisto è annullato e non può ricevere giacenza.",
       "currencyRequired": "Seleziona una valuta prima di creare l'ordine di acquisto.",
@@ -629,7 +628,6 @@
       "vendorSystemTemplateInvalid": "Il modello di collegamento di quel sistema non può essere usato per una pratica del fornitore."
     },
     "salesOrders": {
-    "newDialogTitle": "Nuovo ordine di vendita",
       "clientRequired": "Seleziona un cliente prima di creare l'ordine di vendita.",
       "conflict": "Questo aggiornamento dell'ordine di vendita è in conflitto con un record esistente. Aggiorna la pagina e riprova.",
       "currencyRequired": "Seleziona una valuta prima di creare l'ordine di vendita.",
@@ -718,7 +716,6 @@
       "vendorAndProductRequired": "Scegli sia un fornitore sia un prodotto prima di salvare l'offerta."
     },
     "vendors": {
-    "newDialogTitle": "Nuovo fornitore",
       "duplicateName": "Esiste già un fornitore denominato «{{name}}»",
       "hasOpenPurchaseOrders": "Non è possibile disattivare un fornitore con ordini di acquisto aperti",
       "nameRequired": "Il nome del fornitore è obbligatorio",
@@ -1265,6 +1262,7 @@
     "titleWithPo": "Costo accessorio — {{poNumber}}"
   },
   "purchaseOrders": {
+    "newDialogTitle": "Nuovo ordine di acquisto",
     "actions": {
       "addItem": "Aggiungi articolo",
       "create": "Crea",
@@ -1556,6 +1554,7 @@
     }
   },
   "salesOrders": {
+    "newDialogTitle": "Nuovo ordine di vendita",
     "actions": {
       "addLine": "Aggiungi riga",
       "confirmShipment": "Conferma spedizione",
@@ -2146,6 +2145,7 @@
     "unnamedProduct": "Prodotto senza nome"
   },
   "vendors": {
+    "newDialogTitle": "Nuovo fornitore",
     "addVendor": "Aggiungi fornitore",
     "newVendor": "Nuovo fornitore",
     "columns": {

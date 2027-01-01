@@ -542,7 +542,6 @@
       "invalidAssetRole": "Wybierz prawidłową rolę zasobu."
     },
     "purchaseOrders": {
-    "newDialogTitle": "Nowe zamówienie zakupu",
       "cancelledCannotEdit": "To zamówienie zakupu jest anulowane i nie można go edytować.",
       "cancelledCannotReceive": "To zamówienie zakupu jest anulowane i nie może przyjąć zapasu.",
       "currencyRequired": "Wybierz walutę przed utworzeniem zamówienia zakupu.",
@@ -629,7 +628,6 @@
       "vendorSystemTemplateInvalid": "Szablonu linku tego systemu nie można użyć dla sprawy dostawcy."
     },
     "salesOrders": {
-    "newDialogTitle": "Nowe zamówienie sprzedaży",
       "clientRequired": "Wybierz klienta przed utworzeniem zamówienia sprzedaży.",
       "conflict": "Ta aktualizacja zamówienia sprzedaży koliduje z istniejącym rekordem. Odśwież stronę i spróbuj ponownie.",
       "currencyRequired": "Wybierz walutę przed utworzeniem zamówienia sprzedaży.",
@@ -718,7 +716,6 @@
       "vendorAndProductRequired": "Wybierz zarówno dostawcę, jak i produkt przed zapisaniem oferty."
     },
     "vendors": {
-    "newDialogTitle": "Nowy dostawca",
       "duplicateName": "Dostawca o nazwie „{{name}}” już istnieje",
       "hasOpenPurchaseOrders": "Nie można dezaktywować dostawcy z otwartymi zamówieniami zakupu",
       "nameRequired": "Nazwa dostawcy jest wymagana",
@@ -1265,6 +1262,7 @@
     "titleWithPo": "Koszt nabycia — {{poNumber}}"
   },
   "purchaseOrders": {
+    "newDialogTitle": "Nowe zamówienie zakupu",
     "actions": {
       "addItem": "Dodaj pozycję",
       "create": "Utwórz",
@@ -1556,6 +1554,7 @@
     }
   },
   "salesOrders": {
+    "newDialogTitle": "Nowe zamówienie sprzedaży",
     "actions": {
       "addLine": "Dodaj linię",
       "confirmShipment": "Potwierdź wysyłkę",
@@ -2146,6 +2145,7 @@
     "unnamedProduct": "Produkt bez nazwy"
   },
   "vendors": {
+    "newDialogTitle": "Nowy dostawca",
     "addVendor": "Dodaj dostawcę",
     "newVendor": "Nowy dostawca",
     "columns": {

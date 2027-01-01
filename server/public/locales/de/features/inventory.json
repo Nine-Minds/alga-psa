@@ -542,7 +542,6 @@
       "invalidAssetRole": "Wählen Sie eine gültige Asset-Rolle."
     },
     "purchaseOrders": {
-    "newDialogTitle": "Neue Bestellung",
       "cancelledCannotEdit": "Diese Bestellung ist storniert und kann nicht bearbeitet werden.",
       "cancelledCannotReceive": "Diese Bestellung ist storniert und kann keinen Bestand vereinnahmen.",
       "currencyRequired": "Wählen Sie eine Währung aus, bevor Sie die Bestellung anlegen.",
@@ -629,7 +628,6 @@
       "vendorSystemTemplateInvalid": "Die Link-Vorlage dieses Systems kann nicht für einen Lieferantenvorgang verwendet werden."
     },
     "salesOrders": {
-    "newDialogTitle": "Neuer Kundenauftrag",
       "clientRequired": "Wählen Sie einen Kunden aus, bevor Sie den Kundenauftrag anlegen.",
       "conflict": "Diese Kundenauftragsaktualisierung steht im Konflikt mit einem vorhandenen Datensatz. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
       "currencyRequired": "Wählen Sie eine Währung aus, bevor Sie den Kundenauftrag anlegen.",
@@ -718,7 +716,6 @@
       "vendorAndProductRequired": "Wählen Sie sowohl einen Lieferanten als auch ein Produkt aus, bevor Sie das Angebot speichern."
     },
     "vendors": {
-    "newDialogTitle": "Neuer Lieferant",
       "duplicateName": "Ein Lieferant mit dem Namen „{{name}}“ existiert bereits",
       "hasOpenPurchaseOrders": "Ein Lieferant mit offenen Bestellungen kann nicht deaktiviert werden",
       "nameRequired": "Der Name des Lieferanten ist erforderlich",
@@ -1265,6 +1262,7 @@
     "titleWithPo": "Einstandskosten — {{poNumber}}"
   },
   "purchaseOrders": {
+    "newDialogTitle": "Neue Bestellung",
     "actions": {
       "addItem": "Artikel hinzufügen",
       "create": "Erstellen",
@@ -1556,6 +1554,7 @@
     }
   },
   "salesOrders": {
+    "newDialogTitle": "Neuer Kundenauftrag",
     "actions": {
       "addLine": "Position hinzufügen",
       "confirmShipment": "Versand bestätigen",
@@ -2146,6 +2145,7 @@
     "unnamedProduct": "Unbenanntes Produkt"
   },
   "vendors": {
+    "newDialogTitle": "Neuer Lieferant",
     "addVendor": "Lieferant hinzufügen",
     "newVendor": "Neuer Lieferant",
     "columns": {

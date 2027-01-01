@@ -53,3 +53,19 @@ describe('StockLocationsManager i18n & client_site support', () => {
     expect(stripped).toMatch(/client_site:\s*t\(\s*['"]locations\.type\.clientSite['"]/);
   });
 });
+
+describe('Inventory creation dialog titles', () => {
+  it.each(locales)('%s resolves the title in the same section as each editor', (locale) => {
+    const pack = JSON.parse(fs.readFileSync(path.join(localesDir, locale, 'features/inventory.json'), 'utf8'));
+    for (const [name, title] of Object.entries({
+      locations: 'New location',
+      purchaseOrders: 'New purchase order',
+      salesOrders: 'New sales order',
+      vendors: 'New vendor',
+    })) {
+      const translated = lookup(pack, name + '.newDialogTitle');
+      expect(translated).toEqual(expect.stringMatching(/\S/));
+      if (locale === 'en') expect(translated).toBe(title);
+    }
+  });
+});
