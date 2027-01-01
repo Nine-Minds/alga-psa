@@ -521,7 +521,7 @@ class XeroAdjustmentProvider implements AdjustmentAccountingProvider {
     const restoration = step.step === 'credit_restoration';
     const application = restoration ? step.prerequisiteIds.application : saved?.remoteId;
     const [, noteId, allocationId] = APPLICATION_ID.exec(application ?? '') ?? [];
-    if (!saved || !allocationId || noteId !== step.prerequisiteIds.creditNote) return;
+    if (!saved || !application || !allocationId || noteId !== step.prerequisiteIds.creditNote) return;
     const note = await xero.getCreditNote(noteId);
     if (!note || !noteIsLive(note)) return;
     const allocation = liveAllocations(note).find(item => item.AllocationID === allocationId);
@@ -530,7 +530,7 @@ class XeroAdjustmentProvider implements AdjustmentAccountingProvider {
     }
     if (steps.some(other => other.step === 'credit_restoration' && other.effectId === step.effectId)) {
       return allocation ? undefined
-        : { record: { remoteId: application!, entityType: 'Payment', version: `deleted:${allocationId}` } };
+        : { record: { remoteId: application, entityType: 'Payment', version: `deleted:${allocationId}` } };
     }
     return allocation && step.amountMinor !== undefined &&
       allocationMatches(allocation, step.prerequisiteIds.invoice, step.amountMinor, currency)
