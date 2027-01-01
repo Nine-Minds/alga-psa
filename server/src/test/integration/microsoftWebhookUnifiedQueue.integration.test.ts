@@ -7,7 +7,6 @@ const withTransactionMock = vi.fn();
 const tryConsumeMock = vi.fn();
 
 const trxMock = vi.fn();
-const trxRawMock = vi.fn((expression: string) => expression);
 const providerQueryMock = {
   join: vi.fn(function join() {
     return this;
@@ -48,8 +47,13 @@ vi.mock('@alga-psa/db/admin', () => ({
   getAdminConnection: (...args: any[]) => getAdminConnectionMock(...args),
 }));
 
-vi.mock('@alga-psa/core/rateLimit', () => ({
-  TokenBucketRateLimiter: { getInstance: () => ({ tryConsume: tryConsumeMock }) },
+vi.mock('@alga-psa/core/rateLimit', async (original) => ({
+  ...(await original<typeof import('@alga-psa/core/rateLimit')>()),
+  limitPublicIngress: async (request: Request, namespace: string) => {
+    const { getTrustedClientIp } = await original<typeof import('@alga-psa/core/rateLimit')>();
+    const result = await tryConsumeMock(namespace, 'global', getTrustedClientIp(request.headers));
+    return result.allowed ? null : Math.ceil(result.retryAfterMs / 1000);
+  },
 }));
 
 // Keep the real tenantDb facade (the handler's tenant scoping runs against the
@@ -70,7 +74,6 @@ describe('Microsoft unified inbound pointer queue ingress', () => {
     tryConsumeMock.mockReset();
     tryConsumeMock.mockResolvedValue({ allowed: true, remaining: 99 });
     trxMock.mockReset();
-    trxRawMock.mockClear();
     providerQueryMock.join.mockClear();
     providerQueryMock.where.mockClear();
     providerQueryMock.andWhere.mockClear();
@@ -108,12 +111,54 @@ describe('Microsoft unified inbound pointer queue ingress', () => {
       }
       throw new Error(`Unexpected table in test transaction: ${table}`);
     });
-    (trxMock as any).raw = trxRawMock;
 
     getAdminConnectionMock.mockResolvedValue({});
     withTransactionMock.mockImplementation(async (_conn: unknown, callback: (trx: any) => Promise<void>) => {
       await callback(trxMock);
     });
+  });
+
+  const malformedBatchBodies = ['', 'invalid', 'null', '[]', 'false', '{}', '{"value":{}}', '{"value":[null]}',
+    JSON.stringify({ value: [{ subscriptionId: 's', clientState: 'c', resource: '/users/u', changeType: 'created' }] }),
+    JSON.stringify({ value: Array(101).fill({ subscriptionId: 's', clientState: 'c', resource: '/messages/m', changeType: 'created' }) }),
+  ];
+  it('T011 accepts a valid multi-notification batch using both supported message identifiers', async () => {
+    const { handleMicrosoftWebhookPost } = await import('@alga-psa/integrations/webhooks/email/handlers/microsoftWebhookHandler');
+    const notification = { subscriptionId: 'sub-ms-1', clientState: 'expected-client-state', changeType: 'created' };
+    const request = new NextRequest('https://example.test/webhook', {
+      method: 'POST',
+      body: JSON.stringify({ value: [
+        { ...notification, resource: '/users/u/messages/first' },
+        { ...notification, resource: '/users/u/messages/second', resourceData: { id: 'second' } },
+      ] }),
+    });
+    const response = await handleMicrosoftWebhookPost(request);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ unifiedQueuedCount: 2, messageIds: ['first', 'second'] });
+    expect(withTransactionMock).toHaveBeenCalledTimes(2);
+  });
+  it.each(malformedBatchBodies)('T011/T031 refuses malformed batches before DB work (%s)', async (body) => {
+    const { handleMicrosoftWebhookPost } = await import('@alga-psa/integrations/webhooks/email/handlers/microsoftWebhookHandler');
+    const request = new NextRequest('https://example.test/webhook', { method: 'POST', body });
+    expect((await handleMicrosoftWebhookPost(request)).status).toBe(400);
+    expect(withTransactionMock).not.toHaveBeenCalled();
+    expect(getAdminConnectionMock).not.toHaveBeenCalled();
+  });
+
+  it('T011/T031 bounds oversized deliveries and maintains the validation handshake', async () => {
+    const { handleMicrosoftWebhookPost } = await import('@alga-psa/integrations/webhooks/email/handlers/microsoftWebhookHandler');
+    for (const headers of [{ 'content-length': String(256 * 1024 + 1) }, undefined]) {
+      const request = new NextRequest('https://example.test/webhook', {
+        method: 'POST', headers, body: 'z'.repeat(256 * 1024 + 1),
+      });
+      expect((await handleMicrosoftWebhookPost(request)).status).toBe(413);
+    }
+    const response = await handleMicrosoftWebhookPost(new NextRequest('https://example.test/webhook?validationToken=fixture', {
+      method: 'POST',
+    }));
+    expect(response.status).toBe(200);
+    expect(await response.text()).toBe('fixture');
+    expect(getAdminConnectionMock).not.toHaveBeenCalled();
   });
 
   it('T001: Microsoft ingress enqueues a pointer-only unified queue payload with required identifiers', async () => {
@@ -221,8 +266,7 @@ describe('Microsoft unified inbound pointer queue ingress', () => {
       return response;
     });
 
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    expect(enqueueUnifiedInboundEmailQueueJobMock).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() => expect(enqueueUnifiedInboundEmailQueueJobMock).toHaveBeenCalledTimes(1));
     expect(settled).toBe(false);
 
     resolveEnqueue({ job: { jobId: 'job-ms-gated' }, queueDepth: 2 });
@@ -305,6 +349,8 @@ describe('Microsoft unified inbound pointer queue ingress', () => {
     const response = await handleMicrosoftWebhookPost(request);
     expect(response.status).toBe(401);
     expect(enqueueUnifiedInboundEmailQueueJobMock).not.toHaveBeenCalled();
+    expect(tenantsQueryMock.first).not.toHaveBeenCalled();
+    expect(updateQueryMock.update).not.toHaveBeenCalled();
   });
 
   it('rejects a notification with no stored clientState and emits a security event', async () => {
@@ -319,7 +365,7 @@ describe('Microsoft unified inbound pointer queue ingress', () => {
     try {
       const response = await handleMicrosoftWebhookPost(new NextRequest('http://localhost/api/email/webhooks/microsoft', {
         method: 'POST', headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ value: [{ subscriptionId: 'sub-ms-1', clientState: 'forged', resource: '/messages/msg-1', resourceData: { id: 'msg-1' } }] }),
+        body: JSON.stringify({ value: [{ subscriptionId: 'sub-ms-1', clientState: 'forged', changeType: 'created', resource: '/messages/msg-1', resourceData: { id: 'msg-1' } }] }),
       }));
       expect(response.status).toBe(401);
       expect(enqueueUnifiedInboundEmailQueueJobMock).not.toHaveBeenCalled();
@@ -343,7 +389,24 @@ describe('Microsoft unified inbound pointer queue ingress', () => {
     }));
     expect(response.status).toBe(429);
     expect(response.headers.get('retry-after')).toBe('2');
-    expect(tryConsumeMock).toHaveBeenCalledWith('email-webhook-inbound', 'global', '203.0.113.7');
+    expect(tryConsumeMock).toHaveBeenCalledWith('email-webhook-inbound', 'global', '10.0.0.1');
+  });
+
+  it('T010 rotating earlier forwarded entries does not create new rate buckets', async () => {
+    const { handleMicrosoftWebhookPost } = await import('@alga-psa/integrations/webhooks/email/handlers/microsoftWebhookHandler');
+    const seen = new Set<string>();
+    tryConsumeMock.mockImplementation(async (_namespace, _scope, ip) => {
+      if (seen.has(ip)) return { allowed: false, retryAfterMs: 1000 };
+      seen.add(ip);
+      return { allowed: true };
+    });
+    const send = (prefix: string) => handleMicrosoftWebhookPost(new NextRequest('https://example.test/webhook', {
+      method: 'POST', headers: { 'x-forwarded-for': `${prefix}, 192.0.2.75` }, body: '{"value":[]}',
+    }));
+    expect((await send('203.0.113.4')).status).toBe(200);
+    expect((await send('203.0.113.5')).status).toBe(429);
+    expect(seen.size).toBe(1);
+    expect(getAdminConnectionMock).not.toHaveBeenCalled();
   });
 
   it.each([

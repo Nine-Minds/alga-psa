@@ -167,6 +167,7 @@ export async function GET(req: NextRequest) {
     // Log the request for monitoring
     console.log('License usage query', {
       tenantId,
+      // LEVERAGE: pattern trusted-client-ip
       requestIp: req.headers.get('x-forwarded-for') || req.headers.get('x-real-ip') || 'unknown',
       timestamp: new Date().toISOString()
     });

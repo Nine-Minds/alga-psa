@@ -1,10 +1,9 @@
 import { extractEmailDomain } from './addressUtils';
-import { parseAuthenticationResults, stripComments, unfoldHeader } from './authResultsChain';
+import { parseAuthenticationResults, splitAuthenticationResultClauses, stripComments, unfoldHeader } from './authResultsChain';
 import type { AuthServBlock, SenderAuthResults } from './authResultsChain';
 import {
   GOOGLE_TRUSTED_AUTHSERV_IDS,
-  MICROSOFT_TRUSTED_AUTHSERV_IDS,
-  MICROSOFT_TRUSTS_OMITTED_AUTHSERV_ID,
+  microsoftReceiverAuthservIds,
 } from './trustedAuthservIds';
 import type { SenderAuthEvidence, UnifiedInboundEmailProvider } from '../../interfaces/inbound-email.interfaces';
 
@@ -59,11 +58,12 @@ export function extractAuthenticationResultsInWireOrder(parsed: any): string[] {
 }
 
 /**
- * Evidence for a parsed MIME message under the provider's trust rules: Google and Microsoft
- * use their fixed authserv-ids; IMAP trusts only what the mailbox configured (empty = nothing).
+ * Evidence for provider-fetched MIME. Gmail has a fixed receiver. Microsoft
+ * and IMAP require configuration for the receiving inbox.
  */
 export function buildSenderAuthEvidenceFromParsedMime(input: {
   provider: UnifiedInboundEmailProvider;
+  providerId?: string;
   parsed: any;
   fromEmail: string | null | undefined;
   imapTrustedAuthservIds?: ReadonlyArray<string>;
@@ -71,8 +71,7 @@ export function buildSenderAuthEvidenceFromParsedMime(input: {
   const base = { provider: input.provider, fromEmail: input.fromEmail,
     authenticationResults: extractAuthenticationResultsInWireOrder(input.parsed) };
   if (input.provider === 'microsoft') {
-    return buildSenderAuthEvidence({ ...base, trustedAuthservIds: MICROSOFT_TRUSTED_AUTHSERV_IDS,
-      trustOmittedAuthservId: MICROSOFT_TRUSTS_OMITTED_AUTHSERV_ID });
+    return buildSenderAuthEvidence({ ...base, trustedAuthservIds: microsoftReceiverAuthservIds(input.providerId) });
   }
   if (input.provider === 'google') {
     return buildSenderAuthEvidence({ ...base, trustedAuthservIds: GOOGLE_TRUSTED_AUTHSERV_IDS });
@@ -87,8 +86,6 @@ export interface BuildSenderAuthEvidenceInput {
   fromEmail: string | null | undefined;
   /** authserv-ids this ingestion path vouches for (compared exactly, case-insensitively). */
   trustedAuthservIds: ReadonlyArray<string>;
-  /** Exchange Online stamps its header without an authserv-id; only Microsoft sets this. */
-  trustOmittedAuthservId?: boolean;
 }
 
 /**
@@ -98,15 +95,35 @@ export interface BuildSenderAuthEvidenceInput {
  */
 export function buildSenderAuthEvidence(input: BuildSenderAuthEvidenceInput): SenderAuthEvidence {
   const fromDomain = extractEmailDomain(input.fromEmail ?? '')?.toLowerCase() ?? null;
-  const topmost = (input.authenticationResults ?? []).find(
-    (value): value is string => typeof value === 'string' && value.trim().length > 0
-  );
-  const authservId = topmost ? extractAuthservId(topmost) : null;
+  const assertions = (input.authenticationResults ?? []).map((value) => ({
+    value,
+    authservId: extractAuthservId(value),
+    results: verifySenderAuthentication([value], input.fromEmail),
+  }));
+  const first = assertions[0];
+  const value = first?.value ? unfoldHeader(first.value) : '';
+  const topmost = value && !/[\r\n]/.test(value) ? value : null;
+  const authservId = first?.authservId ?? null;
   const trustedIds = input.trustedAuthservIds.map((id) => id.trim().toLowerCase()).filter(Boolean);
-  const idTrusted = authservId === null
-    ? Boolean(input.trustOmittedAuthservId)
-    : trustedIds.includes(authservId);
-  const results = topmost && idTrusted && fromDomain ? verifySenderAuthentication([topmost], input.fromEmail) : null;
+  const idTrusted = Boolean(topmost && authservId && trustedIds.includes(authservId));
+  const results = idTrusted ? first.results : null;
+  const source = !idTrusted ? 'none' : {
+    google: 'gmail-mx', microsoft: 'graph-receiver', imap: 'imap-trusted-authserv',
+  }[input.provider] as SenderAuthEvidence['source'];
+  // A positive auth result must be in the receiver's own block. Envelope From,
+  // Graph's sender property, and standalone Exchange organization headers are
+  // insufficient to identify the authenticated principal.
+  const authClaims = input.provider === 'microsoft' && idTrusted && topmost
+    ? splitAuthenticationResultClauses(stripComments(topmost)).filter(part => /^\s*auth\s*=/i.test(part))
+    : [];
+  const attestation = authClaims.length === 1 ? authClaims[0].match(
+    /^\s*auth\s*=\s*pass\s+smtp\.auth=([^\s;"@]+@[^\s;"@]+)\s+policy\.auth-mechanism=(mailbox|smtp-auth)\s*$/i,
+  ) : null;
+  const email = attestation?.[1]?.toLowerCase();
+  const mechanism = attestation?.[2]?.toLowerCase();
+  const microsoftPrincipal = email && (mechanism === 'mailbox' || mechanism === 'smtp-auth')
+    ? { email, mechanism } as SenderAuthEvidence['microsoftPrincipal']
+    : undefined;
   // The block's own `arc=` verdict is only meaningful when this path vouches for the block
   // that wrote it (trusted-gateway `mta-arc-pass` mode); never stamped from an untrusted block.
   const arc = topmost && idTrusted && fromDomain
@@ -115,6 +132,9 @@ export function buildSenderAuthEvidence(input: BuildSenderAuthEvidenceInput): Se
   return {
     provider: input.provider,
     authservId,
+    source,
+    assertions,
+    microsoftPrincipal,
     trusted: Boolean(topmost && idTrusted && results),
     fromDomain,
     results: topmost && idTrusted ? results : null,
@@ -174,23 +194,20 @@ export function allowsInternalSenderAttribution(results: SenderAuthResults | nul
   return Boolean(results?.aligned.dmarc || (results?.aligned.spf && results?.aligned.dkim));
 }
 
-/**
- * Exchange Online stamps `X-MS-Exchange-Organization-AuthAs: Internal` on mail that
- * was authenticated inside the receiving Microsoft 365 organization, and strips every
- * `X-MS-Exchange-Organization-*` header from mail arriving from outside it. Such mail
- * carries no Authentication-Results header (SPF/DKIM are never evaluated for
- * intra-tenant delivery), so it would otherwise fail both the contact gate and the
- * internal-user gate closed — the latter silently quarantining an MSP technician who
- * mails their own helpdesk mailbox about an existing ticket.
- * Only trust this for Microsoft providers: other MTAs do not strip the header.
- */
 export function isMicrosoftIntraOrgSender(
-  provider: string | null | undefined,
-  headers: Record<string, string> | null | undefined
+  evidence: SenderAuthEvidence | null | undefined,
+  fromEmail: string | null | undefined,
 ): boolean {
-  if (provider !== 'microsoft' || !headers) return false;
-  const authAs = Object.entries(headers).find(
-    ([name]) => name.toLowerCase() === 'x-ms-exchange-organization-authas'
-  )?.[1];
-  return typeof authAs === 'string' && authAs.trim().toLowerCase() === 'internal';
+  if (evidence?.provider !== 'microsoft' || evidence.source !== 'graph-receiver') return false;
+  const principal = evidence.microsoftPrincipal;
+  if (!principal || principal.email !== fromEmail?.trim().toLowerCase()) return false;
+  if (principal.mechanism !== 'mailbox' && principal.mechanism !== 'smtp-auth') return false;
+  const first = evidence.assertions?.[0]?.value;
+  if (!first || splitAuthenticationResultClauses(stripComments(unfoldHeader(first))).some(
+    part => /^\s*(?:spf|dkim|dmarc|auth|compauth)\s*=\s*(?:fail|softfail|softpass|temperror|permerror)\b/i.test(part)
+  )) return false;
+  const results = evidence.results;
+  return !results || ![results.spf, results.dkim, results.dmarc].some(
+    verdict => verdict === 'fail' || verdict === 'temperror' || verdict === 'permerror'
+  );
 }

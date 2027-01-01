@@ -1,3 +1,4 @@
+import { NextRequest } from 'next/server';
 /**
  * alga-2026-0002820 (4/6): accept / reject through an email-link token.
  * Real Postgres, real QuoteAccessLinks.mint, real decideQuote. Only onQuoteAccepted is spied
@@ -21,6 +22,14 @@ vi.mock('@alga-psa/core/secrets', () => ({
     getSecret: vi.fn(async (_key: string, envVar?: string, fallback?: string) =>
       (envVar && process.env[envVar]) || fallback || ''),
   },
+}));
+
+vi.mock('@alga-psa/core/rateLimit', async original => ({
+  ...(await original<typeof import('@alga-psa/core/rateLimit')>()),
+  limitPublicIngress: async () => null,
+}));
+vi.mock('@/lib/jobs/handlers/finalizeLinkAcceptedQuoteHandler', () => ({
+  enqueueLinkAcceptanceFinalization: vi.fn(),
 }));
 
 const onQuoteAcceptedSpy = vi.fn();
@@ -155,6 +164,19 @@ describe('submitQuoteLinkDecision (alga-2026-0002820 4/6)', () => {
   });
   afterAll(async () => {
     if (db) await db.destroy();
+  });
+
+  it('T024 persists the trusted proxy address and not the caller chain', async () => {
+    const fixture = await setup();
+    const { POST } = await import('@/app/api/quote/[token]/decision/route');
+    const input = await acceptInput({ quoteFingerprint: await fingerprintOf(fixture) });
+    const request = new NextRequest('https://example.test/decision', {
+      method: 'POST',
+      headers: { 'x-forwarded-for': '203.0.113.9, 192.0.2.15' },
+      body: JSON.stringify({ ...input, signerName: input.signer.name, signerTitle: input.signer.title }),
+    });
+    expect((await POST(request, { params: Promise.resolve({ token: fixture.token }) })).status).toBe(200);
+    expect(await decisionRows(fixture.tenantId, fixture.quoteId).first()).toMatchObject({ ip: '192.0.2.15' });
   });
 
   it('1. accept: quote accepted, full audit row, optional deselection applied, hook once', async () => {

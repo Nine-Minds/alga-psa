@@ -23,7 +23,10 @@ describe('Gmail mailbox paths never read Alga env Google client (F003)', () => {
 
   it('every GmailAdapter copy resolves credentials through the shared resolver', () => {
     for (const rel of MAILBOX_PATH_FILES.filter((f) => f.endsWith('GmailAdapter.ts'))) {
-      expect(fs.readFileSync(path.join(root, rel), 'utf8')).toContain('resolveGoogleMailboxOAuthClient');
+      const source = fs.readFileSync(path.join(root, rel), 'utf8');
+      expect(source).toContain(rel.startsWith('shared/')
+        ? 'resolveGoogleMailboxOAuthClient'
+        : 'export { GmailAdapter } from');
     }
   });
 

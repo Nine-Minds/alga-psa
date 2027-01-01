@@ -272,9 +272,16 @@ async function stageIngressSources(
 
   const v1Job = buildV1JobFromIngress(ingress);
   let emailData: any;
+  let providerMessageIdOverride: string | undefined;
   if (providerType === 'microsoft') {
     const { fetchMicrosoftMessageForPointer } = await import('./unifiedInboundEmailQueueJobProcessor');
-    emailData = await fetchMicrosoftMessageForPointer(v1Job);
+    const messageId = pointer.providerMessageId ?? pointer.messageId;
+    // The fetcher's emailData.id can be the MIME Message-ID. Preserve the Graph ID from the pointer.
+    providerMessageIdOverride = typeof messageId === 'string' ? messageId : undefined;
+    emailData = await fetchMicrosoftMessageForPointer({
+      ...v1Job,
+      pointer: { ...pointer, messageId },
+    });
   } else if (providerType === 'imap') {
     const { fetchImapMessageForPointer } = await import('./unifiedInboundEmailQueueJobProcessor');
     emailData = await fetchImapMessageForPointer(v1Job);
@@ -290,7 +297,7 @@ async function stageIngressSources(
     throw new Error('provider_fetch_returned_no_raw_mime');
   }
 
-  const inboxId = await persistStagedInbox(db, ingress, emailData, rawMime);
+  const inboxId = await persistStagedInbox(db, ingress, emailData, rawMime, { providerMessageIdOverride });
   // The provider cursor only advances after THIS message's source is durably
   // staged (mirroring stageGoogleSources). A maintenance-reconcile Microsoft
   // message moves `last_reconciliation_at` to its received time only once the

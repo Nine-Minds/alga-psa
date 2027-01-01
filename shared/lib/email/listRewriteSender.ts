@@ -1,7 +1,8 @@
+import type { InboundSenderAuthEvidence } from '../../interfaces/inbound-email.interfaces';
+import { verifySenderAuthentication } from './senderAuthVerification';
 import {
   parseEmailAddress,
   parseEmailAddressList,
-  extractEmailDomain,
   type ParsedEmailAddress,
 } from './addressUtils';
 
@@ -23,12 +24,12 @@ import {
  * but still breaks SPF/DKIM alignment for it (the relay re-signs and uses its
  * own bounce address). Google Groups records the author it saw in
  * `X-Original-Sender`; when that equals `From:` and the receiving MX vouches for
- * the author domain (typically via its `arc=pass (... dkdomain=author)` verdict),
+ * the author domain (via aligned authentication),
  * the message is resolved as a verified relay with `via: 'preserved-from'` so the
  * sender-auth gate does not discard the author's contact match.
  *
  * Safety: the recovered sender is only trusted when the receiving MX's
- * `Authentication-Results` (or `ARC-Authentication-Results`) show DKIM/DMARC/SPF
+ * `Authentication-Results` show DKIM/DMARC/SPF
  * passing in alignment with the recovered domain. This prevents a spammer who
  * runs their own list software from injecting an arbitrary `X-Original-Sender`.
  * For direct (non-list) mail no list markers are present and we return null, so
@@ -43,60 +44,11 @@ export interface ListRewriteResolution {
   via: 'x-original-from' | 'x-original-sender' | 'reply-to' | 'preserved-from';
 }
 
-/**
- * Two domains are considered aligned when they are equal or one is a subdomain
- * of the other (relaxed DMARC-style alignment).
- */
-function domainsAligned(a: string | null, b: string | null): boolean {
-  if (!a || !b) {
-    return false;
-  }
-  if (a === b) {
-    return true;
-  }
-  return a.endsWith(`.${b}`) || b.endsWith(`.${a}`);
-}
-
-/**
- * Scan Authentication-Results / ARC-Authentication-Results for a passing
- * mechanism whose domain aligns with `candidateDomain`. The header is added by
- * the receiving MX, so the values reflect the *original* message's auth as
- * evaluated at delivery — exactly what we need to trust the recovered sender.
- */
-function authResultsTrustDomain(headers: HeaderBag, candidateDomain: string | null): boolean {
-  if (!candidateDomain) {
-    return false;
-  }
-
-  const combined = [headers['authentication-results'], headers['arc-authentication-results']]
-    .filter(Boolean)
-    .join('; ')
-    .toLowerCase();
-
-  if (!combined) {
-    return false;
-  }
-
-  const domainMatchers: RegExp[] = [
-    // dkim=pass ... header.i=@domain | header.d=domain | dkdomain=domain
-    /dkim=pass[^;]*?(?:header\.i=@?|header\.d=|dkdomain=)([a-z0-9.-]+)/g,
-    // dmarc=pass ... header.from=domain | fromdomain=domain
-    /dmarc=pass[^;]*?(?:header\.from=|fromdomain=)([a-z0-9.-]+)/g,
-    // spf=pass ... smtp.mailfrom=local@domain | spfdomain=domain
-    /spf=pass[^;]*?(?:smtp\.mailfrom=[^@;\s]*@|spfdomain=)([a-z0-9.-]+)/g,
-  ];
-
-  for (const matcher of domainMatchers) {
-    let match: RegExpExecArray | null;
-    while ((match = matcher.exec(combined)) !== null) {
-      const authDomain = (match[1] || '').replace(/[.>,;\s]+$/, '');
-      if (domainsAligned(candidateDomain, authDomain)) {
-        return true;
-      }
-    }
-  }
-
-  return false;
+function authResultsTrustSender(evidence: InboundSenderAuthEvidence | undefined, candidate: string): boolean {
+  const first = evidence?.assertions?.[0];
+  if (!evidence?.trusted || !evidence.source || evidence.source === 'none' || !first) return false;
+  const results = verifySenderAuthentication([first.value], candidate);
+  return Boolean(results && (results.aligned.spf || results.aligned.dkim || results.aligned.dmarc));
 }
 
 /**
@@ -131,7 +83,8 @@ function resolveListAddress(headers: HeaderBag, fromEmail: string | null): strin
  */
 export function computeListRewriteSender(
   headers: HeaderBag,
-  from: ParsedEmailAddress | null
+  from: ParsedEmailAddress | null,
+  evidence?: InboundSenderAuthEvidence,
 ): ListRewriteResolution | null {
   const fromEmail = from?.email ?? null;
   const listAddress = resolveListAddress(headers, fromEmail);
@@ -151,7 +104,7 @@ export function computeListRewriteSender(
     if (!recorded || !from) {
       return null;
     }
-    if (!authResultsTrustDomain(headers, extractEmailDomain(fromEmail))) {
+    if (!authResultsTrustSender(evidence, fromEmail)) {
       return null;
     }
     return { sender: from, listAddress, via: 'preserved-from' };
@@ -184,7 +137,7 @@ export function computeListRewriteSender(
     // Trust anchor: the recovered sender's domain must pass DKIM/DMARC/SPF per
     // the receiving MX's Authentication-Results. This rejects forged
     // X-Original-Sender values from third-party / spam list servers.
-    if (!authResultsTrustDomain(headers, extractEmailDomain(parsed.email))) {
+    if (!authResultsTrustSender(evidence, parsed.email)) {
       return null;
     }
 

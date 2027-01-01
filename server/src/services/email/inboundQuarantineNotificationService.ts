@@ -30,7 +30,11 @@ export const INBOUND_QUARANTINE_QUEUE_PATH = '/msp/settings/email/quarantine';
 
 const REASON_DESCRIPTIONS: Record<QuarantineReason, string> = {
   unauthorized_thread_header_sender:
-    'the sender is not a contact, watcher or recipient on the ticket it replied to',
+    'the sender could not be authenticated or lacks current access to the ticket',
+  unauthorized_reply_token_sender:
+    'the sender could not be authenticated or lacks current access to the ticket linked in the reply',
+  imap_sender_unauthenticated:
+    'the receiving mail server did not supply trusted sender authentication',
   reply_outside_sender_audience:
     'the reply answered a notification that was restricted to a narrower audience than the sender belongs to',
   reply_to_named_conversation:

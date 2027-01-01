@@ -150,7 +150,14 @@ export async function parseStagedMimeIntoEmailDetails(params: {
   // stripped from wire data, repeated headers newline-joined preserving wire
   // order, and a trusted list-rewrite From recovery. See
   // shared/lib/email/inboundHeaderBag.ts for the full rationale.
-  const resolved = resolveInboundHeaders(parsed);
+  const senderAuth = buildSenderAuthEvidenceFromParsedMime({
+    provider: params.providerType,
+    providerId: params.providerId,
+    parsed,
+    fromEmail: parsed?.from?.value?.[0]?.address,
+    imapTrustedAuthservIds: params.imapTrustedAuthservIds,
+  });
+  const resolved = resolveInboundHeaders(parsed, senderAuth);
   if (resolved.listRewrite) {
     console.info('[InboundEmailSourceStager] Recovered original sender from list rewrite', {
       tenant: params.tenant,
@@ -210,13 +217,8 @@ export async function parseStagedMimeIntoEmailDetails(params: {
       : [],
     ...replyIdentity,
     rawMimeBase64: params.rawMime.toString('base64'),
-    // Sender-auth evidence stamped here, at ingestion; the raw headers below are diagnostics.
-    senderAuth: buildSenderAuthEvidenceFromParsedMime({
-      provider: params.providerType,
-      parsed,
-      fromEmail: resolved.from.email,
-      imapTrustedAuthservIds: params.imapTrustedAuthservIds,
-    }),
+    senderAuth,
+    verifiedListRewrite: resolved.listRewrite ? { senderEmail: resolved.listRewrite.sender.email } : undefined,
     mailboxOrigin: params.mailboxOrigin,
     headers: resolved.headers,
   };

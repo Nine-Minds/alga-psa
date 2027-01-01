@@ -1,3 +1,4 @@
+import { buildSenderAuthEvidence } from '../senderAuthVerification';
 import { simpleParser } from 'mailparser';
 import { describe, expect, it } from 'vitest';
 import { buildImapMailboxOriginEvidence, isMailboxOriginProven, readMailboxOriginEvidence } from '../mailboxOrigin';
@@ -10,7 +11,8 @@ async function parse(extraHeaders: string[] = []) {
   ].join('\r\n')));
 }
 
-const provenByImap = (mailboxOrigin: any) => isMailboxOriginProven({ provider: 'imap', headers: {}, mailboxOrigin });
+const provenByImap = (mailboxOrigin: ReturnType<typeof buildImapMailboxOriginEvidence>) =>
+  isMailboxOriginProven({ provider: 'imap', from: { email: 'tech@example.com' }, mailboxOrigin });
 
 describe('buildImapMailboxOriginEvidence', () => {
   it('proves a Gmail sent copy, including one submitted over SMTP', async () => {
@@ -45,17 +47,23 @@ describe('buildImapMailboxOriginEvidence', () => {
 });
 
 describe('isMailboxOriginProven', () => {
-  const internal = { 'x-ms-exchange-organization-authas': 'Internal' };
+  const from = { email: 'tech@example.com' };
+  const senderAuth = buildSenderAuthEvidence({
+    provider: 'microsoft', fromEmail: from.email, trustedAuthservIds: ['mx.microsoft.com'],
+    authenticationResults: ['mx.microsoft.com; auth=pass smtp.auth=tech@example.com policy.auth-mechanism=mailbox'],
+  });
 
-  it('trusts the Exchange intra-org stamp for Microsoft only', () => {
-    expect(isMailboxOriginProven({ provider: 'microsoft', headers: internal })).toBe(true);
-    expect(isMailboxOriginProven({ provider: 'microsoft', headers: { 'x-ms-exchange-organization-authas': 'Anonymous' } })).toBe(false);
-    expect(isMailboxOriginProven({ provider: 'imap', headers: internal })).toBe(false);
-    expect(isMailboxOriginProven({ provider: 'google', headers: internal, mailboxOrigin: { sentLabel: true, inboundDeliveryTrace: false } })).toBe(false);
+  it('requires receiver-attested mailbox identity for Exchange mail', () => {
+    expect(isMailboxOriginProven({ provider: 'microsoft', from })).toBe(false);
+    expect(isMailboxOriginProven({ provider: 'microsoft', from, senderAuth })).toBe(true);
+    expect(isMailboxOriginProven({ provider: 'microsoft', from: { email: 'other@example.com' }, senderAuth })).toBe(false);
+    expect(isMailboxOriginProven({ provider: 'google', from, senderAuth })).toBe(false);
   });
 
   it('refuses a From recovered from a mailing-list rewrite', () => {
-    expect(isMailboxOriginProven({ provider: 'microsoft', headers: { ...internal, 'x-resolved-original-sender': 'tech@example.com' } })).toBe(false);
+    expect(isMailboxOriginProven({
+      provider: 'microsoft', from, senderAuth, verifiedListRewrite: { senderEmail: from.email },
+    })).toBe(false);
   });
 });
 

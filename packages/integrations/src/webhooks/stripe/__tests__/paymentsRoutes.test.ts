@@ -1,3 +1,5 @@
+import { getSecretProviderInstance } from '@alga-psa/core/secrets';
+import { NextRequest } from 'next/server';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import Stripe from 'stripe';
 import type { WebhookProcessingResult } from '@alga-psa/types';
@@ -15,6 +17,12 @@ const processWebhookEvent = vi.fn(async (): Promise<WebhookProcessingResult> => 
 const createdFor: string[] = [];
 const migrate = vi.fn(async (_t: string) => {});
 
+const ingressLimit = vi.fn(async (_request: Request, _namespace: string): Promise<number | null> => null);
+vi.mock('@alga-psa/core/rateLimit', async (original) => ({
+  ...(await original<typeof import('@alga-psa/core/rateLimit')>()),
+  limitPublicIngress: (request: Request, namespace: string) => ingressLimit(request, namespace),
+}));
+
 vi.mock('@alga-psa/core/logger', () => ({
   default: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
 }));
@@ -30,6 +38,11 @@ vi.mock('../paymentsTenants', () => ({
 }));
 vi.mock('@alga-psa/db', () => ({ tenantDb: vi.fn() }));
 vi.mock('@enterprise/lib/payments', () => ({
+  getLegacyStripeKeyring: () => ({ keys: [
+    ...Array.from(enabled, tenantId => ({ tenantId, source: 'tenant', secret: SECRETS[tenantId] })),
+    { tenantId: null, source: 'platform', secret: PLATFORM },
+  ] }),
+
   PaymentService: { create: async (t: string) => { createdFor.push(t); return { processWebhookEvent }; } },
   migrateStripeWebhookEndpointOnDemand: (t: string) => migrate(t),
   createStripePaymentProvider: () => ({ parseWebhookEvent: (p: string) => JSON.parse(p) }),
@@ -43,7 +56,9 @@ function body(metadata: Record<string, string> = {}, type = 'payment_intent.succ
 }
 function req(raw: string, secret: string | null, header?: string): any {
   const sig = header ?? (secret ? Stripe.webhooks.generateTestHeaderString({ payload: raw, secret }) : null);
-  return { text: async () => raw, headers: { get: (n: string) => (n.toLowerCase() === 'stripe-signature' ? sig : null) } };
+  return new NextRequest('https://example.test/api/webhooks/stripe/payments', {
+    method: 'POST', body: raw, headers: sig ? { 'stripe-signature': sig } : {},
+  });
 }
 const tenantCtx = (t: string) => ({ params: Promise.resolve({ tenantId: t }) });
 
@@ -57,6 +72,35 @@ describe('Stripe payments webhook routes', () => {
     enabled.clear(); enabled.add(A); enabled.add(B);
   });
   afterEach(() => { if (prev === undefined) delete process.env.NEXT_PUBLIC_EDITION; else process.env.NEXT_PUBLIC_EDITION = prev; });
+
+  it('T012 checks a well-shaped invalid signature without calling the secret provider', async () => {
+    vi.mocked(getSecretProviderInstance).mockClear();
+    const result = await legacyPOST(req(body(), 'unrecognized-fixture'));
+    expect(result.status).toBe(401);
+    expect(getSecretProviderInstance).not.toHaveBeenCalled();
+    expect(processWebhookEvent).not.toHaveBeenCalled();
+  });
+
+  it('T012 rejects oversized and rate-limited deliveries before examining keys', async () => {
+    const oversize = await legacyPOST(req('x'.repeat(256 * 1024 + 1), SECRETS[A]));
+    expect(oversize.status).toBe(413);
+    ingressLimit.mockResolvedValueOnce(3);
+    const blocked = await legacyPOST(req(body(), SECRETS[A]));
+    expect(blocked.status).toBe(429);
+    expect(blocked.headers.get('retry-after')).toBe('3');
+  });
+
+  it('T032 retirement disables the legacy path before rate limiting or key work', async () => {
+    vi.stubEnv('STRIPE_LEGACY_PAYMENTS_RETIRED', 'true');
+    try {
+      ingressLimit.mockClear();
+      expect((await legacyPOST(req(body(), SECRETS[A]))).status).toBe(410);
+      expect(ingressLimit).not.toHaveBeenCalled();
+      expect((await tenantPOST(req(body(), SECRETS[A]), tenantCtx(A))).status).toBe(200);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
 
   it('untagged event signed by A is dispatched to A on the tenant route', async () => {
     const raw = body();

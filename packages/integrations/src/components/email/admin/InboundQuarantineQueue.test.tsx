@@ -164,6 +164,8 @@ describe('InboundQuarantineQueue', () => {
     expect(Array.from(options, (option) => option.getAttribute('data-value'))).toEqual([
       'all',
       'unauthorized_thread_header_sender',
+      'unauthorized_reply_token_sender',
+      'imap_sender_unauthenticated',
       'reply_outside_sender_audience',
       'co_managed_token_refused',
       'co_managed_token_unserved',

@@ -25,6 +25,7 @@ export async function GET(
   }
 
   // Get client info for logging
+  // LEVERAGE: pattern trusted-client-ip
   const ipAddress = request.headers.get('x-forwarded-for') ||
                     request.headers.get('x-real-ip') ||
                     'unknown';

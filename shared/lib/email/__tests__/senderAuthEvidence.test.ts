@@ -7,7 +7,7 @@ import {
 } from '../senderAuthVerification';
 import {
   GOOGLE_TRUSTED_AUTHSERV_IDS,
-  MICROSOFT_TRUSTED_AUTHSERV_IDS,
+  MICROSOFT_RECEIVER_AUTHSERV_IDS,
 } from '../trustedAuthservIds';
 
 const GOOD = 'mx.google.com; dmarc=pass header.from=tenant.example; spf=pass smtp.mailfrom=tenant.example';
@@ -70,11 +70,10 @@ describe('buildSenderAuthEvidence', () => {
     expect(evidence.trusted).toBe(true);
   });
 
-  it('only trusts the omitted-id form when the provider opts in', () => {
+  it('refuses unnamed Microsoft assertions', () => {
     const header = 'spf=pass smtp.mailfrom=tenant.example; dmarc=pass header.from=tenant.example';
-    const base = { provider: 'microsoft' as const, authenticationResults: [header], fromEmail: 'tech@tenant.example', trustedAuthservIds: MICROSOFT_TRUSTED_AUTHSERV_IDS };
+    const base = { provider: 'microsoft' as const, authenticationResults: [header], fromEmail: 'tech@tenant.example', trustedAuthservIds: MICROSOFT_RECEIVER_AUTHSERV_IDS };
     expect(buildSenderAuthEvidence(base).trusted).toBe(false);
-    expect(buildSenderAuthEvidence({ ...base, trustOmittedAuthservId: true }).trusted).toBe(true);
   });
 
   it('is stale-proof: evidence evaluated for another From domain yields no results', () => {

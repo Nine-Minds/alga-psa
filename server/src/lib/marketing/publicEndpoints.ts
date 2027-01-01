@@ -1,3 +1,4 @@
+import { getTrustedClientIp } from '@alga-psa/core/rateLimit';
 import { NextRequest } from 'next/server';
 import type { Knex } from 'knex';
 import { getConnection } from '@/lib/db/db';
@@ -51,18 +52,7 @@ export async function resolvePublicMarketingTenant(
   }
 }
 
-/**
- * Get the client IP for rate-limiting. Only the rightmost x-forwarded-for
- * entry is used: it was appended by the trusted proxy hop in front of this
- * server (Next itself stamps it for direct connections). Earlier entries —
- * and x-real-ip / cf-connecting-ip — are client-controlled, and trusting
- * them would let an attacker mint a fresh rate-limit bucket per request.
- */
+/** Client address for rate limiting under the trusted ingress contract. */
 export function getClientIp(req: NextRequest): string {
-  const forwarded = req.headers.get('x-forwarded-for');
-  if (forwarded) {
-    const hops = forwarded.split(',').map((part) => part.trim()).filter(Boolean);
-    if (hops.length > 0) return hops[hops.length - 1];
-  }
-  return 'unknown';
+  return getTrustedClientIp(req.headers);
 }

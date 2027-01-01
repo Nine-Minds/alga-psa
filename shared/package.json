@@ -37,6 +37,7 @@
     "./core/portalDomainSurface.js": "./dist/core/portalDomainSurface.js",
     "./db": "./dist/db/index.js",
     "./db/admin.js": "./dist/db/admin.js",
+    "./services/email/providers/GmailAdapter": "./dist/services/email/providers/GmailAdapter.js",
     "./services/diagnostics": "./dist/services/diagnostics/index.js",
     "./services/diagnostics/index.js": "./dist/services/diagnostics/index.js",
     "./events/publisher.js": "./dist/events/publisher.js",

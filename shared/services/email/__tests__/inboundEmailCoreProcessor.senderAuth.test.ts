@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { senderAuthResultsFromEvidence } from '../../../lib/email/senderAuthVerification';
 
 /**
@@ -84,6 +84,7 @@ async function runInbox() {
 }
 
 describe('processInboundInbox sender-auth wiring', () => {
+  afterEach(() => vi.unstubAllEnvs());
   beforeEach(() => {
     state.provider = 'imap';
     state.rawMime = mime([PASS]);
@@ -150,6 +151,7 @@ describe('processInboundInbox sender-auth wiring', () => {
   });
 
   it.each(['google', 'microsoft'] as const)('%s: no trusted-id lookup and no contact DKIM', async (provider) => {
+    vi.stubEnv('INBOUND_MICROSOFT_TRUSTED_RECEIVER_PROVIDER_IDS', 'p1');
     state.provider = provider;
     state.rawMime = mime([provider === 'google' ? 'mx.google.com; dmarc=pass header.from=tenant.example' : 'mx.microsoft.com; dmarc=pass header.from=tenant.example']);
     await runInbox();

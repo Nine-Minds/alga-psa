@@ -1,5 +1,11 @@
 'use server';
 
+import { scrubDeliveryCredentials, scrubDeliveryResponse, type DeliveryAuthConfig } from '@/lib/inboundWebhooks/headerFilter';
+
+import {
+  buildSecretName, buildSecretVaultPath, generateWebhookSecret, getSecretNameFromVaultPath,
+} from '@/lib/inboundWebhooks/secrets';
+
 import crypto from 'node:crypto';
 import type { Knex } from 'knex';
 
@@ -74,6 +80,9 @@ interface InboundWebhookDeliveryRow {
   request_method: string;
   request_path: string;
   request_headers: Record<string, string | string[]>;
+  request_credentials_scrubbed: boolean;
+  request_signature_aliases_scrubbed?: boolean;
+  request_signature_headers?: string[] | null;
   request_body: unknown | null;
   source_ip: string | null;
   user_agent: string | null;
@@ -267,8 +276,8 @@ function mapInboundWebhook(row: InboundWebhookRow): InboundWebhookConfig {
   };
 }
 
-function mapInboundDelivery(row: InboundWebhookDeliveryRow): InboundWebhookDelivery {
-  return {
+function mapInboundDelivery(row: InboundWebhookDeliveryRow, webhook?: DeliveryAuthConfig): InboundWebhookDelivery {
+  return scrubDeliveryResponse({
     tenant: row.tenant,
     deliveryId: row.delivery_id,
     inboundWebhookId: row.inbound_webhook_id,
@@ -291,7 +300,8 @@ function mapInboundDelivery(row: InboundWebhookDeliveryRow): InboundWebhookDeliv
     replayedFrom: row.replayed_from,
     createdAt: new Date(row.created_at).toISOString(),
     updatedAt: new Date(row.updated_at).toISOString(),
-  };
+  }, webhook, row.request_credentials_scrubbed === true ? 'scrubbed' : 'legacy',
+  row.request_signature_headers, row.request_signature_aliases_scrubbed === true);
 }
 
 function mapWebhookRowToDispatchWebhook(row: InboundWebhookRow) {
@@ -302,22 +312,6 @@ function mapWebhookRowToDispatchWebhook(row: InboundWebhookRow) {
     handler_type: row.handler_type,
     handler_config: row.handler_config ?? {},
   };
-}
-
-function buildSecretName(inboundWebhookId: string, kind: string): string {
-  return `inbound_webhook_${inboundWebhookId}_${kind}`;
-}
-
-function buildSecretVaultPath(secretName: string): string {
-  return `inbound-webhooks/${secretName}`;
-}
-
-function getSecretNameFromVaultPath(vaultPath: string): string {
-  return vaultPath.split('/').filter(Boolean).at(-1) ?? vaultPath;
-}
-
-function generateWebhookSecret(): string {
-  return crypto.randomBytes(32).toString('base64url');
 }
 
 async function writeTenantSecret(tenant: string, vaultPath: string, value: string): Promise<void> {
@@ -359,18 +353,29 @@ async function buildStoredAuthConfig(args: {
   const existingAuthConfig = existing?.auth_config ?? {};
   const existingAuthType = existing?.auth_type;
 
+  // On edits the locked row owns the reference. An older form can still carry
+  // the vault path that was active before remediation.
+  const resolveVaultPath = (current: string, submitted: string | undefined, kind: string) =>
+    current || (!existing && submitted) ||
+    buildSecretVaultPath(buildSecretName(inboundWebhookId, existing ? crypto.randomUUID() : kind));
+
+  const preservesPendingRotation = async (pending: unknown, current: string, replacement: string | null) => {
+    if (pending !== true || !current) return false;
+    if (!replacement) return true;
+    const provider = await getSecretProviderInstance();
+    return (await provider.getTenantSecret(tenant, getSecretNameFromVaultPath(current))) === replacement;
+  };
+
   switch (input.auth_config.type) {
     case 'hmac_sha256': {
       const existingVaultPath =
         existingAuthType === 'hmac_sha256'
           ? String(existingAuthConfig.secret_vault_path ?? existingAuthConfig.secretVaultPath ?? '')
           : '';
-      const secretVaultPath =
-        input.auth_config.secret_vault_path ||
-        existingVaultPath ||
-        buildSecretVaultPath(buildSecretName(inboundWebhookId, 'hmac_secret'));
+      const secretVaultPath = resolveVaultPath(existingVaultPath, input.auth_config.secret_vault_path, 'hmac_secret');
       const secret = input.auth_config.secret ?? (!existingVaultPath ? generateWebhookSecret() : null);
 
+      const pending = await preservesPendingRotation(existingAuthConfig.hmac_exposure_confirmed, existingVaultPath, secret);
       if (secret) {
         await writeTenantSecret(tenant, secretVaultPath, secret);
       }
@@ -380,6 +385,7 @@ async function buildStoredAuthConfig(args: {
           type: 'hmac_sha256',
           signature_header: input.auth_config.signature_header,
           secret_vault_path: secretVaultPath,
+          ...(pending ? { hmac_exposure_confirmed: true } : {}),
         },
         oneTimeSecret: secret,
       };
@@ -389,10 +395,7 @@ async function buildStoredAuthConfig(args: {
         existingAuthType === 'bearer'
           ? String(existingAuthConfig.token_vault_path ?? existingAuthConfig.tokenVaultPath ?? '')
           : '';
-      const tokenVaultPath =
-        input.auth_config.token_vault_path ||
-        existingVaultPath ||
-        buildSecretVaultPath(buildSecretName(inboundWebhookId, 'bearer_token'));
+      const tokenVaultPath = resolveVaultPath(existingVaultPath, input.auth_config.token_vault_path, 'bearer_token');
       const token = input.auth_config.token ?? (!existingVaultPath ? generateWebhookSecret() : null);
 
       if (token) {
@@ -420,12 +423,10 @@ async function buildStoredAuthConfig(args: {
         existingAuthType === 'path_token'
           ? String(existingAuthConfig.token_vault_path ?? existingAuthConfig.tokenVaultPath ?? '')
           : '';
-      const tokenVaultPath =
-        input.auth_config.token_vault_path ||
-        existingVaultPath ||
-        buildSecretVaultPath(buildSecretName(inboundWebhookId, 'path_token'));
+      const tokenVaultPath = resolveVaultPath(existingVaultPath, input.auth_config.token_vault_path, 'path_token');
       const token = input.auth_config.token ?? (!existingVaultPath ? generateWebhookSecret() : null);
 
+      const pending = await preservesPendingRotation(existingAuthConfig.credential_rotation_required, existingVaultPath, token);
       if (token) {
         await writeTenantSecret(tenant, tokenVaultPath, token);
       }
@@ -435,6 +436,7 @@ async function buildStoredAuthConfig(args: {
           type: 'path_token',
           query_param: input.auth_config.query_param,
           token_vault_path: tokenVaultPath,
+          ...(pending ? { credential_rotation_required: true } : {}),
         },
         oneTimeSecret: token,
       };
@@ -631,87 +633,90 @@ export const upsertInboundWebhook = withAuth(
       }
     }
 
-    const db = tenantDb(knex, tenant);
-    const existing = parsed.inbound_webhook_id
-      ? await db.table<InboundWebhookRow>('inbound_webhooks')
-          .where({ inbound_webhook_id: parsed.inbound_webhook_id })
-          .first()
-      : null;
+    return knex.transaction(async trx => {
+      const db = tenantDb(trx, tenant);
+      const existing = parsed.inbound_webhook_id
+        ? await db.table<InboundWebhookRow>('inbound_webhooks')
+            .where({ inbound_webhook_id: parsed.inbound_webhook_id })
+            .forUpdate()
+            .first()
+        : null;
 
-    if (parsed.inbound_webhook_id && !existing) {
-      return actionError('Inbound webhook not found.', 'msp/profile:errors.inboundWebhooks.notFound');
-    }
+      if (parsed.inbound_webhook_id && !existing) {
+        return actionError('Inbound webhook not found.', 'msp/profile:errors.inboundWebhooks.notFound');
+      }
 
-    // Create is refused by the schema; an existing webhook keeps a slug reserved after it was made.
-    if (existing && existing.slug !== parsed.slug && isReservedInboundWebhookIntegrationType(parsed.slug)) {
-      return actionError(RESERVED_SLUG_ISSUE.message, RESERVED_SLUG_ISSUE.params.messageKey);
-    }
+      // Create is refused by the schema; an existing webhook keeps a slug reserved after it was made.
+      if (existing && existing.slug !== parsed.slug && isReservedInboundWebhookIntegrationType(parsed.slug)) {
+        return actionError(RESERVED_SLUG_ISSUE.message, RESERVED_SLUG_ISSUE.params.messageKey);
+      }
 
-    const slugCollision = await db.table<InboundWebhookRow>('inbound_webhooks')
-      .where({ slug: parsed.slug })
-      .modify((query) => {
-        if (parsed.inbound_webhook_id) {
-          query.andWhereNot('inbound_webhook_id', parsed.inbound_webhook_id);
-        }
-      })
-      .first('inbound_webhook_id');
+      const slugCollision = await db.table<InboundWebhookRow>('inbound_webhooks')
+        .where({ slug: parsed.slug })
+        .modify((query) => {
+          if (parsed.inbound_webhook_id) {
+            query.andWhereNot('inbound_webhook_id', parsed.inbound_webhook_id);
+          }
+        })
+        .first('inbound_webhook_id');
 
-    if (slugCollision) {
-      return actionError(
-        `Inbound webhook slug "${parsed.slug}" already exists.`,
-        'msp/profile:errors.inboundWebhooks.duplicateSlug',
-        { slug: parsed.slug },
-      );
-    }
+      if (slugCollision) {
+        return actionError(
+          `Inbound webhook slug "${parsed.slug}" already exists.`,
+          'msp/profile:errors.inboundWebhooks.duplicateSlug',
+          { slug: parsed.slug },
+        );
+      }
 
-    const inboundWebhookId = parsed.inbound_webhook_id ?? crypto.randomUUID();
-    const { authConfig, oneTimeSecret } = await buildStoredAuthConfig({
-      tenant,
-      inboundWebhookId,
-      input: parsed,
-      existing,
+      const inboundWebhookId = parsed.inbound_webhook_id ?? crypto.randomUUID();
+      const { authConfig, oneTimeSecret } = await buildStoredAuthConfig({
+        tenant,
+        inboundWebhookId,
+        input: parsed,
+        existing,
+      });
+      const handlerConfig = buildStoredHandlerConfig(parsed);
+
+      const rowPayload = {
+        name: parsed.name,
+        slug: parsed.slug,
+        description: parsed.description ?? null,
+        auth_type: parsed.auth_type,
+        auth_config: authConfig,
+        idempotency_source: parsed.idempotency_source ?? null,
+        idempotency_window_seconds: parsed.idempotency_window_seconds,
+        handler_type: parsed.handler_type,
+        handler_config: handlerConfig,
+        is_active: parsed.is_active,
+        rate_limit_per_minute: parsed.rate_limit_per_minute,
+        updated_at: trx.fn.now(),
+      };
+
+      const [row] = parsed.inbound_webhook_id
+        ? await db.table<InboundWebhookRow>('inbound_webhooks')
+            .where({ inbound_webhook_id: inboundWebhookId })
+            .update(rowPayload)
+            .returning('*')
+        : await db.table<InboundWebhookRow>('inbound_webhooks')
+            .insert({
+              tenant,
+              inbound_webhook_id: inboundWebhookId,
+              ...rowPayload,
+              created_by: user.user_id,
+              created_at: trx.fn.now(),
+            })
+            .returning('*');
+
+      const mapped = safeMapInboundWebhook(row);
+      if ('actionError' in mapped) {
+        return mapped as InboundWebhookServerActionError;
+      }
+
+      return {
+        webhook: mapped,
+        secret: oneTimeSecret,
+      };
     });
-    const handlerConfig = buildStoredHandlerConfig(parsed);
-
-    const rowPayload = {
-      name: parsed.name,
-      slug: parsed.slug,
-      description: parsed.description ?? null,
-      auth_type: parsed.auth_type,
-      auth_config: authConfig,
-      idempotency_source: parsed.idempotency_source ?? null,
-      idempotency_window_seconds: parsed.idempotency_window_seconds,
-      handler_type: parsed.handler_type,
-      handler_config: handlerConfig,
-      is_active: parsed.is_active,
-      rate_limit_per_minute: parsed.rate_limit_per_minute,
-      updated_at: knex.fn.now(),
-    };
-
-    const [row] = parsed.inbound_webhook_id
-      ? await db.table<InboundWebhookRow>('inbound_webhooks')
-          .where({ inbound_webhook_id: inboundWebhookId })
-          .update(rowPayload)
-          .returning('*')
-      : await db.table<InboundWebhookRow>('inbound_webhooks')
-          .insert({
-            tenant,
-            inbound_webhook_id: inboundWebhookId,
-            ...rowPayload,
-            created_by: user.user_id,
-            created_at: knex.fn.now(),
-          })
-          .returning('*');
-
-    const mapped = safeMapInboundWebhook(row);
-    if ('actionError' in mapped) {
-      return mapped as InboundWebhookServerActionError;
-    }
-
-    return {
-      webhook: mapped,
-      secret: oneTimeSecret,
-    };
   },
 );
 
@@ -765,68 +770,73 @@ export const rotateInboundWebhookSecret = withAuth(
       return permissionFailure;
     }
 
-    const db = tenantDb(knex, tenant);
-    const existing = await db.table<InboundWebhookRow>('inbound_webhooks')
-      .where({ inbound_webhook_id: inboundWebhookId })
-      .first();
+    return knex.transaction(async trx => {
+      const db = tenantDb(trx, tenant);
+      const existing = await db.table<InboundWebhookRow>('inbound_webhooks')
+        .where({ inbound_webhook_id: inboundWebhookId })
+        .forUpdate()
+        .first();
 
-    if (!existing) {
-      return actionError('Inbound webhook not found.', 'msp/profile:errors.inboundWebhooks.notFound');
-    }
+      if (!existing) {
+        return actionError('Inbound webhook not found.', 'msp/profile:errors.inboundWebhooks.notFound');
+      }
 
-    if (existing.auth_type === 'ip_allowlist') {
-      return actionError('IP allowlist inbound webhooks do not have a secret to rotate.', 'msp/profile:errors.inboundWebhooks.noSecretToRotate');
-    }
+      if (existing.auth_type === 'ip_allowlist') {
+        return actionError('IP allowlist inbound webhooks do not have a secret to rotate.', 'msp/profile:errors.inboundWebhooks.noSecretToRotate');
+      }
 
-    const authConfig = { ...(existing.auth_config ?? {}) };
-    const secret = generateWebhookSecret();
-    let vaultPath: string;
+      const authConfig = { ...(existing.auth_config ?? {}) };
+      const secret = generateWebhookSecret();
+      let vaultPath: string;
 
-    if (existing.auth_type === 'hmac_sha256') {
-      vaultPath =
-        String(authConfig.secret_vault_path ?? authConfig.secretVaultPath ?? '') ||
-        buildSecretVaultPath(buildSecretName(inboundWebhookId, 'hmac_secret'));
-      authConfig.type = 'hmac_sha256';
-      authConfig.secret_vault_path = vaultPath;
-    } else if (existing.auth_type === 'bearer') {
-      vaultPath =
-        String(authConfig.token_vault_path ?? authConfig.tokenVaultPath ?? '') ||
-        buildSecretVaultPath(buildSecretName(inboundWebhookId, 'bearer_token'));
-      authConfig.type = 'bearer';
-      authConfig.token_vault_path = vaultPath;
-    } else if (existing.auth_type === 'path_token') {
-      vaultPath =
-        String(authConfig.token_vault_path ?? authConfig.tokenVaultPath ?? '') ||
-        buildSecretVaultPath(buildSecretName(inboundWebhookId, 'path_token'));
-      authConfig.type = 'path_token';
-      authConfig.token_vault_path = vaultPath;
-    } else {
-      return actionError(
-        `Unsupported inbound webhook auth type: ${existing.auth_type}.`,
-        'msp/profile:errors.inboundWebhooks.unsupportedAuthType',
-        { authType: String(existing.auth_type) },
-      );
-    }
+      if (existing.auth_type === 'hmac_sha256') {
+        vaultPath =
+          String(authConfig.secret_vault_path ?? authConfig.secretVaultPath ?? '') ||
+          buildSecretVaultPath(buildSecretName(inboundWebhookId, 'hmac_secret'));
+        authConfig.type = 'hmac_sha256';
+        authConfig.secret_vault_path = vaultPath;
+      } else if (existing.auth_type === 'bearer') {
+        vaultPath =
+          String(authConfig.token_vault_path ?? authConfig.tokenVaultPath ?? '') ||
+          buildSecretVaultPath(buildSecretName(inboundWebhookId, 'bearer_token'));
+        authConfig.type = 'bearer';
+        authConfig.token_vault_path = vaultPath;
+      } else if (existing.auth_type === 'path_token') {
+        vaultPath =
+          String(authConfig.token_vault_path ?? authConfig.tokenVaultPath ?? '') ||
+          buildSecretVaultPath(buildSecretName(inboundWebhookId, 'path_token'));
+        authConfig.type = 'path_token';
+        authConfig.token_vault_path = vaultPath;
+      } else {
+        return actionError(
+          `Unsupported inbound webhook auth type: ${existing.auth_type}.`,
+          'msp/profile:errors.inboundWebhooks.unsupportedAuthType',
+          { authType: String(existing.auth_type) },
+        );
+      }
 
-    await writeTenantSecret(tenant, vaultPath, secret);
+      await writeTenantSecret(tenant, vaultPath, secret);
+      delete authConfig.credential_rotation_required;
+      delete authConfig.hmac_exposure_confirmed;
 
-    const [row] = await db.table<InboundWebhookRow>('inbound_webhooks')
-      .where({ inbound_webhook_id: inboundWebhookId })
-      .update({
-        auth_config: authConfig,
-        updated_at: knex.fn.now(),
-      })
-      .returning('*');
+      const [row] = await db.table<InboundWebhookRow>('inbound_webhooks')
+        .where({ inbound_webhook_id: inboundWebhookId })
+        .update({
+          auth_config: authConfig,
+          updated_at: trx.fn.now(),
+        })
+        .returning('*');
 
-    const mapped = safeMapInboundWebhook(row);
-    if ('actionError' in mapped) {
-      return mapped as InboundWebhookServerActionError;
-    }
+      const mapped = safeMapInboundWebhook(row);
+      if ('actionError' in mapped) {
+        return mapped as InboundWebhookServerActionError;
+      }
 
-    return {
-      webhook: mapped,
-      secret,
-    };
+      return {
+        webhook: mapped,
+        secret,
+      };
+    });
   },
 );
 
@@ -915,7 +925,7 @@ export const listInboundDeliveries = withAuth(
       .offset((safePage - 1) * safeLimit);
 
     return {
-      data: rows.map(mapInboundDelivery),
+      data: await mapDeliveryRows(knex, tenant, rows),
       page: safePage,
       limit: safeLimit,
       total: Number(totalRow?.count ?? 0),
@@ -940,7 +950,7 @@ export const getInboundDelivery = withAuth(
       .where({ delivery_id: deliveryId })
       .first();
 
-    return row ? mapInboundDelivery(row) : null;
+    return row ? (await mapDeliveryRows(knex, tenant, [row]))[0] : null;
   },
 );
 
@@ -1004,6 +1014,19 @@ export const clearSamplePayload = withAuth(
   },
 );
 
+async function mapDeliveryRows(
+  knex: Knex,
+  tenant: string,
+  rows: InboundWebhookDeliveryRow[],
+): Promise<InboundWebhookDelivery[]> {
+  const ids = [...new Set(rows.flatMap(row => row.inbound_webhook_id ? [row.inbound_webhook_id] : []))];
+  const configs = ids.length ? await tenantDb(knex, tenant).table<InboundWebhookRow>('inbound_webhooks')
+    .whereIn('inbound_webhook_id', ids)
+    .select('inbound_webhook_id', 'auth_type', 'auth_config') : [];
+  const byId = new Map(configs.map(config => [config.inbound_webhook_id, config]));
+  return rows.map(row => mapInboundDelivery(row, byId.get(row.inbound_webhook_id ?? '')));
+}
+
 async function fetchInboundDeliveryById(
   knex: Awaited<ReturnType<typeof createTenantKnex>>['knex'],
   tenant: string,
@@ -1017,7 +1040,7 @@ async function fetchInboundDeliveryById(
     throw new Error('Inbound delivery not found');
   }
 
-  return mapInboundDelivery(row);
+  return (await mapDeliveryRows(knex, tenant, [row]))[0];
 }
 
 async function dispatchAndRecordOutcome(args: {
@@ -1109,16 +1132,18 @@ export const replayInboundDelivery = withAuth(
       return actionError('Inbound webhook not found or inactive.', 'msp/profile:errors.inboundWebhooks.notFoundOrInactive');
     }
 
+    const scrubbed = mapInboundDelivery(original, webhook);
     const { deliveryId: replayDeliveryId } = await createInboundDelivery(knex, {
       tenant,
       inboundWebhookId: webhook.inbound_webhook_id,
-      idempotencyKey: original.idempotency_key,
+      idempotencyKey: scrubbed.idempotencyKey,
       requestMethod: original.request_method,
-      requestPath: original.request_path,
-      requestHeaders: original.request_headers,
+      webhook,
+      requestPath: scrubbed.requestPath,
+      requestHeaders: scrubbed.requestHeaders,
       requestBody: original.request_body,
       sourceIp: original.source_ip,
-      userAgent: original.user_agent,
+      userAgent: scrubbed.userAgent,
       authStatus: 'verified',
       isReplay: true,
       replayedFrom: original.delivery_id,
@@ -1128,9 +1153,9 @@ export const replayInboundDelivery = withAuth(
       knex,
       webhook,
       deliveryId: replayDeliveryId,
-      idempotencyKey: original.idempotency_key,
+      idempotencyKey: scrubbed.idempotencyKey,
       body: original.request_body,
-      headers: original.request_headers,
+      headers: scrubbed.requestHeaders,
       startedAt,
     });
 
@@ -1170,6 +1195,7 @@ export const sendInboundWebhookTest = withAuth(
       requestMethod: 'POST',
       requestPath: `/api/inbound/test/${webhook.slug}`,
       requestHeaders: headers,
+      webhook,
       requestBody: input.body ?? null,
       authStatus: 'verified',
     });
@@ -1180,10 +1206,21 @@ export const sendInboundWebhookTest = withAuth(
       deliveryId,
       idempotencyKey: null,
       body: input.body ?? null,
-      headers,
+      headers: scrubDeliveryCredentials('', headers, webhook).requestHeaders,
       startedAt,
     });
 
     return fetchInboundDeliveryById(knex, tenant, deliveryId);
+  },
+);
+
+export const rotateExposedInboundWebhookSecret = withAuth(
+  async (user, { tenant }, inboundWebhookId: string) => {
+    const { knex } = await createTenantKnex(tenant);
+    const permissionFailure = await getInboundWebhookPermissionError(user, 'update', knex);
+    if (permissionFailure) return permissionFailure;
+    const { rotateExposedInboundWebhookCredential } = await import('@/lib/inboundWebhooks/credentialRotation');
+    const secret = await rotateExposedInboundWebhookCredential(knex, tenant, inboundWebhookId, user.user_id);
+    return { secret };
   },
 );

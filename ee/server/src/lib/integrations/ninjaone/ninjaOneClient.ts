@@ -212,7 +212,7 @@ export class NinjaOneClient {
         if (error.response?.data) {
           logger.error('[NinjaOneClient] API error:', {
             status: error.response.status,
-            error: error.response.data,
+            ...(error.config?.url === '/webhook' ? {} : { error: error.response.data }),
             url: originalRequest.url,
           });
         }

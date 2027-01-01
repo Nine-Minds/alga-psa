@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { simpleParser } from 'mailparser';
 
 import { INBOUND_MIME_PARSE_OPTIONS } from '../inboundMimeParseOptions';
@@ -8,7 +8,8 @@ import { resolveInboundHeaders } from '../../../lib/email/inboundHeaderBag';
 import {
   allowsContactSenderAttribution,
   isMicrosoftIntraOrgSender,
-  verifySenderAuthentication,
+  senderAuthResultsFromEvidence,
+  buildSenderAuthEvidenceFromParsedMime,
 } from '../../../lib/email/senderAuthVerification';
 
 // One inline PNG referenced once from the HTML body, plus a voicemail .wav.
@@ -121,6 +122,7 @@ async function stage(rawMime: Buffer, providerType: 'imap' | 'microsoft' = 'imap
     providerId: 'provider-1',
     providerType,
     rawMime,
+    imapTrustedAuthservIds: ['mx.example-mta.com'],
     mailbox: 'INBOX',
     uidValidity: '1',
     uid: 7,
@@ -153,6 +155,7 @@ const listMime = () =>
 const msMime = () =>
   mime([
     'X-MS-Exchange-Organization-AuthAs: Internal',
+    'Authentication-Results: mx.microsoft.com; auth=pass smtp.auth=tech@msp.example policy.auth-mechanism=mailbox',
     'From: Tech <tech@msp.example>',
     'To: support@msp.example',
     'Subject: internal',
@@ -160,16 +163,16 @@ const msMime = () =>
   ]);
 
 describe('V2 stager propagates the MIME header bag', () => {
-  it('T1: both Authentication-Results blocks arrive newline-joined in wire order and sender auth evaluates', async () => {
+  afterEach(() => vi.unstubAllEnvs());
+  it('T1: both Authentication-Results blocks are retained in ordered typed evidence', async () => {
     const emailData = await stage(directMime());
-    const joined = emailData.headers?.['authentication-results'];
-    expect(joined).toBeDefined();
-    const blocks = String(joined).split('\n');
+    expect(emailData.headers).not.toHaveProperty('authentication-results');
+    const blocks = emailData.senderAuth?.assertions?.map(assertion => assertion.value);
     expect(blocks).toHaveLength(2);
-    expect(blocks[0]).toContain('header.from=sender.example');
-    expect(blocks[1]).toContain('header.from=evil.example');
+    expect(blocks?.[0]).toContain('header.from=sender.example');
+    expect(blocks?.[1]).toContain('header.from=evil.example');
 
-    const auth = verifySenderAuthentication(joined, emailData.from.email);
+    const auth = senderAuthResultsFromEvidence(emailData.senderAuth, emailData.from.email);
     expect(auth).not.toBeNull();
     expect(auth?.aligned.dkim).toBe(true);
     expect(allowsContactSenderAttribution(auth)).toBe(true);
@@ -204,14 +207,20 @@ describe('V2 stager propagates the MIME header bag', () => {
   it('T4: V2 output deep-equals resolveInboundHeaders over the same parse (V1 parity)', async () => {
     for (const raw of [directMime(), listMime(), msMime()]) {
       const emailData = await stage(raw);
-      const resolved = resolveInboundHeaders(await simpleParser(raw, INBOUND_MIME_PARSE_OPTIONS));
+      const parsed = await simpleParser(raw, INBOUND_MIME_PARSE_OPTIONS);
+      const evidence = buildSenderAuthEvidenceFromParsedMime({
+        provider: 'imap', parsed, fromEmail: parsed.from?.value[0]?.address,
+        imapTrustedAuthservIds: ['mx.example-mta.com'],
+      });
+      const resolved = resolveInboundHeaders(parsed, evidence);
       expect(emailData.headers).toEqual(resolved.headers);
       expect(emailData.from).toEqual(resolved.from);
     }
   });
 
-  it('T5: Microsoft intra-org mail is recognised on V2 output', async () => {
+  it.each([false, true])('T5: Microsoft V2 attestation requires a configured inbox (%s)', async configured => {
+    vi.stubEnv('INBOUND_MICROSOFT_TRUSTED_RECEIVER_PROVIDER_IDS', configured ? 'provider-1' : 'different-provider');
     const emailData = await stage(msMime(), 'microsoft');
-    expect(isMicrosoftIntraOrgSender('microsoft', emailData.headers)).toBe(true);
+    expect(isMicrosoftIntraOrgSender(emailData.senderAuth, emailData.from.email)).toBe(configured);
   });
 });

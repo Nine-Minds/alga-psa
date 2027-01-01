@@ -30,11 +30,12 @@ export async function prepareConversationReplyReopen(
   const readFacts = async (connection: Knex.Transaction) => {
     const db = tenantDb(connection, tenantId);
     const policy = await loadInboundReplyPolicyContext({ tenantId, ticketId, connection });
-    if (!policy) return null;
-    const board = await db.table('boards').where({ board_id: policy.boardId }).first(BOARD_SWITCH);
+    const boardId = policy?.boardId;
+    if (!policy || !boardId) return null;
+    const board = await db.table('boards').where({ board_id: boardId }).first(BOARD_SWITCH);
     const internalUser = await findInternalUserByEmail(db, sender);
     return {
-      policy, sideEnabled: Boolean(board?.[BOARD_SWITCH]), receivedAt: emailData.receivedAt, automated,
+      policy, boardId, sideEnabled: Boolean(board?.[BOARD_SWITCH]), receivedAt: emailData.receivedAt, automated,
       senderIsInternal: Boolean(internalUser), internalUserId: internalUser?.user_id as string | undefined,
     };
   };
@@ -44,7 +45,7 @@ export async function prepareConversationReplyReopen(
   const preview = ownReply ? null : await readFacts(trx);
   const acknowledgement = preview && screenInboundReplyReopen(preview) === 'needs_acknowledgement_check'
     ? await classifyInboundReplyAcknowledgement({
-      tenantId, boardId: preview.policy.boardId, ticketId, subject, text: reply.text,
+      tenantId, boardId: preview.boardId, ticketId, subject, text: reply.text,
     })
     : undefined;
 
@@ -53,7 +54,7 @@ export async function prepareConversationReplyReopen(
     const facts = await readFacts(connection);
     if (!facts) return;
     if (screenInboundReplyReopen(facts) === 'needs_acknowledgement_check'
-      && (!acknowledgement || facts.policy.boardId !== preview?.policy.boardId)) {
+      && (!acknowledgement || facts.boardId !== preview?.boardId)) {
       // The policy changed since the preview. Retry so the AI call still happens outside locks.
       throw new Error('Email conversation acknowledgment policy changed');
     }
@@ -69,7 +70,7 @@ export async function prepareConversationReplyReopen(
     if (!target) {
       // Unlike native mail with no status at all, the reply is kept: a retry cannot repair the board.
       console.warn('email conversations: ticket left closed; board has no usable open status', {
-        tenantId, providerId, ticketId, boardId: facts.policy.boardId,
+        tenantId, providerId, ticketId, boardId: facts.boardId,
       });
       return;
     }

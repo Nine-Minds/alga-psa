@@ -1,3 +1,4 @@
+import { NextRequest } from 'next/server';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import Stripe from 'stripe';
 
@@ -10,6 +11,14 @@ const PLATFORM = 'whsec_platform';
 let submissionRow: { tenant: string; client_id: string; execution_status?: string } | undefined;
 const tablesTouched: Array<{ tenant: string; name: string }> = [];
 const startApplianceLicenseIssuance = vi.fn(async () => {});
+
+vi.mock('@enterprise/lib/payments', () => ({
+  getLegacyStripeKeyring: () => ({ keys: [{ tenantId: null, source: 'platform', secret: PLATFORM }] }),
+}));
+vi.mock('@alga-psa/core/rateLimit', async (original) => ({
+  ...(await original<typeof import('@alga-psa/core/rateLimit')>()),
+  limitPublicIngress: async () => null,
+}));
 
 vi.mock('@alga-psa/core/logger', () => ({
   default: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
@@ -80,10 +89,9 @@ function licenseEvent(metadata: Record<string, string>) {
 
 function req(raw: string): any {
   const sig = Stripe.webhooks.generateTestHeaderString({ payload: raw, secret: PLATFORM });
-  return {
-    text: async () => raw,
-    headers: { get: (name: string) => (name.toLowerCase() === 'stripe-signature' ? sig : null) },
-  };
+  return new NextRequest('https://example.test/api/webhooks/stripe/payments', {
+    method: 'POST', body: raw, headers: { 'stripe-signature': sig },
+  });
 }
 
 describe('license order webhook tenant discovery', () => {

@@ -380,6 +380,7 @@ describe('email thread outbound/inbound round trip', () => {
     mocks.findContactByEmail.mockResolvedValue({
       contact_id: 'contact-t044',
       user_type: 'client',
+      is_inactive: false,
       client_id: clientId,
     });
 
@@ -506,7 +507,7 @@ describe('email thread outbound/inbound round trip', () => {
       inbound_reply_reopen_enabled: false, inbound_reply_reopen_cutoff_hours: 168,
       inbound_reply_reopen_status_id: null, inbound_reply_ai_ack_suppression_enabled: false,
     });
-    mocks.findContactByEmail.mockResolvedValue({ contact_id: 'contact-t005', user_type: 'client', client_id: clientId });
+    mocks.findContactByEmail.mockResolvedValue({ contact_id: 'contact-t005', user_type: 'client', is_inactive: false, client_id: clientId });
     const { processInboundEmailInApp } = await import('@alga-psa/shared/services/email/processInboundEmailInApp');
     return processInboundEmailInApp({
       tenantId,
@@ -690,6 +691,14 @@ describe('email thread outbound/inbound round trip', () => {
     });
     mocks.findEmailProviderMailboxAddress.mockResolvedValue(mailboxB);
     mocks.findTicketByReplyToken.mockResolvedValueOnce({ ticketId: 'ticket-iso-b' });
+    dbState.tickets.set('ticket-iso-b', { ticket_id: 'ticket-iso-b', client_id: 'client-iso-b' });
+    mocks.findContactByEmail.mockResolvedValue({
+      contact_id: 'contact-iso-b',
+      user_type: 'client',
+      is_inactive: false,
+      client_id: 'client-iso-b',
+      email: mailboxA,
+    });
 
     const { processInboundEmailInApp } = await import(
       '@alga-psa/shared/services/email/processInboundEmailInApp'
@@ -735,9 +744,11 @@ describe('email thread outbound/inbound round trip', () => {
     });
     mocks.findEmailProviderMailboxAddress.mockResolvedValue(mailboxA);
     mocks.findTicketByReplyToken.mockResolvedValueOnce({ ticketId: 'ticket-genuine' });
+    dbState.tickets.set('ticket-genuine', { ticket_id: 'ticket-genuine', client_id: 'client-genuine' });
     mocks.findContactByEmail.mockResolvedValueOnce({
       contact_id: 'contact-genuine',
       user_type: 'client',
+      is_inactive: false,
       client_id: 'client-genuine',
       email: customer,
     });

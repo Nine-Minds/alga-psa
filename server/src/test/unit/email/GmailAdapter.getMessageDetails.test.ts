@@ -1,3 +1,4 @@
+import { GmailAdapter as IntegrationGmailAdapter } from '../../../../../packages/integrations/src/services/email/providers/GmailAdapter';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { GmailAdapter } from '../../../services/email/providers/GmailAdapter';
 import { GmailAdapter as SharedGmailAdapter } from '@alga-psa/shared/services/email/providers/GmailAdapter';
@@ -67,6 +68,27 @@ describe('GmailAdapter.getMessageDetails reply identity', () => {
     expect(messageGetMock).toHaveBeenCalledTimes(1);
     expect(details.headers).not.toHaveProperty('x-resolved-original-sender');
     expect(details.headers).not.toHaveProperty('X-List-Address');
+  });
+
+  it.each([
+    ['mx.google.com', 'gmail-mx'],
+    ['incorrect.example.test', 'none'],
+  ])('T014/T035 keeps ordered assertions and uses only the first (%s)', async (firstId, source) => {
+    expect(GmailAdapter).toBe(SharedGmailAdapter);
+    expect(IntegrationGmailAdapter).toBe(SharedGmailAdapter);
+    const adapter = new GmailAdapter(providerConfig);
+    messageGetMock.mockResolvedValueOnce({
+      data: { id: 'g-1', labelIds: ['INBOX'], payload: { headers: [
+        { name: 'From', value: 'Sender <sender@example.com>' },
+        { name: 'Authentication-Results', value: `${firstId}; dkim=fail; spf=fail` },
+        { name: 'authentication-results', value: 'mx.google.com; dkim=pass header.d=example.com' },
+      ] } },
+    });
+    const result = await adapter.getMessageDetails('g-1');
+    expect(result.senderAuth).toMatchObject({ source, authservId: firstId });
+    expect(result.senderAuth?.assertions?.map(item => item.authservId)).toEqual([firstId, 'mx.google.com']);
+    expect(result.senderAuth?.results?.dkim ?? null).toBe(source === 'none' ? null : 'fail');
+    expect(result.headers).not.toHaveProperty('authentication-results');
   });
 
   it('still carries the Gmail threadId when there are no reply headers', async () => {

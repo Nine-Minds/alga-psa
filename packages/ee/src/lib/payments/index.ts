@@ -121,3 +121,5 @@ export class AutopayService {
 
 /** CE no-op: on-demand Stripe webhook endpoint migration is Enterprise-only. */
 export async function migrateStripeWebhookEndpointOnDemand(_tenantId: string): Promise<void> {}
+
+export async function startLegacyStripeKeyring(): Promise<void> {}

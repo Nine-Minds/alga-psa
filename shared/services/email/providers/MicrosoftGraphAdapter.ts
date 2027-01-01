@@ -1,3 +1,6 @@
+import { buildProviderHeaderBag } from '../../../lib/email/inboundHeaderBag';
+import { buildSenderAuthEvidence } from '../../../lib/email/senderAuthVerification';
+import { microsoftReceiverAuthservIds } from '../../../lib/email/trustedAuthservIds';
 import { resolveMicrosoftOAuthAuthority } from '../microsoftAuthority';
 import axios, { AxiosInstance, AxiosResponse } from 'axios';
 import { randomBytes, randomUUID } from 'crypto';
@@ -1135,15 +1138,15 @@ export class MicrosoftGraphAdapter extends BaseEmailAdapter {
           conversationId: message.conversationId,
         }),
         tenant: this.config.tenant,
-        headers: message.internetMessageHeaders?.reduce((acc: any, header: any) => {
-          const headerName = String(header?.name || '');
-          const normalizedHeaderName = headerName.toLowerCase();
-          if (normalizedHeaderName.startsWith('x-resolved-') || normalizedHeaderName.startsWith('x-list-')) {
-            return acc;
-          }
-          acc[headerName] = header.value;
-          return acc;
-        }, {}),
+        senderAuth: buildSenderAuthEvidence({
+          provider: 'microsoft',
+          authenticationResults: (message.internetMessageHeaders ?? [])
+            .filter((header: { name?: string }) => header.name?.toLowerCase() === 'authentication-results')
+            .map((header: { value?: string }) => header.value ?? ''),
+          fromEmail: message.from?.emailAddress?.address,
+          trustedAuthservIds: microsoftReceiverAuthservIds(this.config.id),
+        }),
+        headers: buildProviderHeaderBag(message.internetMessageHeaders ?? []),
         messageSize: message.bodyPreview?.length,
         importance: message.importance,
         sensitivity: message.sensitivity,

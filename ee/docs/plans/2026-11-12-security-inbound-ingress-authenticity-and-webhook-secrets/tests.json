@@ -1,0 +1,355 @@
+[
+  {
+    "id": "T001",
+    "description": "Unit: trusted client-IP resolver returns the rightmost non-empty X-Forwarded-For hop, ignores a forged leftmost entry, X-Real-IP, CF-Connecting-IP and malformed values, and returns the unknown sentinel when no valid hop exists; getClientIp in publicEndpoints and the SCIM source-address helper delegate to it; includes the spoofed X-Real-IP-only case (no usable X-Forwarded-For) yielding the unknown sentinel",
+    "implemented": true,
+    "featureIds": [
+      "F017",
+      "F040",
+      "F007"
+    ]
+  },
+  {
+    "id": "T002",
+    "description": "Unit: bounded body reader rejects a declared Content-Length over the cap and a chunked body that streams past the cap without buffering the remainder (413), and accepts a body at the cap",
+    "implemented": true,
+    "featureIds": [
+      "F018",
+      "F019",
+      "F039"
+    ]
+  },
+  {
+    "id": "T003",
+    "description": "Behavior: inbound webhook with ip_allowlist auth rejects a request carrying X-Forwarded-For: <allowlisted-IP>, <real-IP> when the real (rightmost) IP is not allowlisted, and accepts when the rightmost hop is allowlisted; replaces the existing leftmost-hop expectation (T035); additionally a request with no usable X-Forwarded-For and a spoofed X-Real-IP equal to an allowlisted address is rejected at the inbound-webhook level (no fallback to X-Real-IP)",
+    "implemented": true,
+    "featureIds": [
+      "F007",
+      "F017"
+    ]
+  },
+  {
+    "id": "T004",
+    "description": "Behavior: inbound webhook request over the body cap is rejected with 413 before auth work and creates no body-bearing delivery record",
+    "implemented": true,
+    "featureIds": [
+      "F019",
+      "F018"
+    ]
+  },
+  {
+    "id": "T005",
+    "description": "DB-backed integration: a path_token webhook delivery (verified and rejected-auth and unknown-webhook cases) persists a request_path with the configured query parameter removed/replaced, and the stored row never contains the secret value (query the real inbound_webhook_deliveries table)",
+    "implemented": true,
+    "featureIds": [
+      "F008",
+      "F002",
+      "F023"
+    ]
+  },
+  {
+    "id": "T006",
+    "description": "DB-backed integration: an hmac webhook with a custom signature_header persists request_headers without that header and without the default X-Alga-Signature; non-secret headers are retained; the scrubber is driven by the resolved webhook config rather than the static list",
+    "implemented": true,
+    "featureIds": [
+      "F002",
+      "F023"
+    ]
+  },
+  {
+    "id": "T007",
+    "description": "Behavior: delivery list/detail actions called by a user holding only inbound_webhook:read return no path-token value or signature header even for a legacy-shaped row seeded with the credential (read-side scrub)",
+    "implemented": true,
+    "featureIds": [
+      "F016",
+      "F024"
+    ]
+  },
+  {
+    "id": "T008",
+    "description": "DB-backed integration: the scrub migration run against seeded legacy deliveries (token in query string, signature header in headers, across two tenants) removes credentials, leaves unrelated data intact, is idempotent on re-run, and does not touch other tenants' rows",
+    "implemented": true,
+    "featureIds": [
+      "F025",
+      "F002",
+      "F016"
+    ]
+  },
+  {
+    "id": "T009",
+    "description": "Behavior: replaying a scrubbed delivery still dispatches the stored body, creates a replay delivery record, and does not require or leak the removed credential",
+    "implemented": true,
+    "featureIds": [
+      "F026",
+      "F023"
+    ]
+  },
+  {
+    "id": "T010",
+    "description": "Behavior: Microsoft email webhook rate limiter keys on the trusted proxy hop: rotating a forged leftmost X-Forwarded-For value per request does not mint new buckets and the limiter returns 429 after the threshold",
+    "implemented": true,
+    "featureIds": [
+      "F006",
+      "F017",
+      "F018"
+    ]
+  },
+  {
+    "id": "T011",
+    "description": "Behavior: Microsoft email webhook rejects an oversized body (declared and streamed), a non-object payload, a missing/non-array value, and an array above the notification cap with 4xx and starts no database transaction; a valid within-cap batch and the validationToken handshake still succeed",
+    "implemented": true,
+    "featureIds": [
+      "F006",
+      "F018",
+      "F020"
+    ]
+  },
+  {
+    "id": "T012",
+    "description": "Behavior: legacy Stripe webhook with an invalid or garbage stripe-signature performs zero per-tenant secret-provider calls and zero tenant-enumeration queries (spy on secret provider and listEnabledStripeTenants), returns 401 quickly, and is body-size and rate limited",
+    "implemented": true,
+    "featureIds": [
+      "F001",
+      "F022",
+      "F018"
+    ]
+  },
+  {
+    "id": "T013",
+    "description": "Behavior: legacy Stripe webhook with a valid signature from a tenant endpoint secret still verifies via the cached keyring and dispatches to the right tenant; keyring refresh is single-flight under concurrent requests and invalidated when payment config or secret changes; per-tenant route unchanged",
+    "implemented": true,
+    "featureIds": [
+      "F001",
+      "F021"
+    ]
+  },
+  {
+    "id": "T014",
+    "description": "Behavior: Gmail adapter getMessageDetails given an ordered header list with a genuine mx.google.com Authentication-Results followed by an attacker-added duplicate returns typed evidence from the first assertion only (spf/dkim fail), preserves both headers in order, and an attacker assertion with a different authserv-id is never accepted",
+    "implemented": true,
+    "featureIds": [
+      "F005",
+      "F027",
+      "F030"
+    ]
+  },
+  {
+    "id": "T015",
+    "description": "Behavior: Microsoft Graph adapter and generic IMAP raw-MIME path with duplicate or forged Authentication-Results/ARC headers produce no trusted evidence (IMAP without a configured trusted authserv-id fails closed) and do not authorize contact or internal attribution; and the cm2/co-managed admission path (co-managed deliveryProvider requester-token reply) driven with a forged raw Authentication-Results header and no typed evidence: contactAttributionTrusted is false and the reply is not admitted",
+    "implemented": true,
+    "featureIds": [
+      "F012",
+      "F027",
+      "F028",
+      "F029"
+    ]
+  },
+  {
+    "id": "T016",
+    "description": "Behavior: forged ARC-Authentication-Results dkim=pass plus X-Original-Sender: victim with real Authentication-Results dkim=fail/spf=fail resolves no list-rewrite sender (reproduces the observed {sender: victim} case as a failing-before regression); a legitimately verified list rewrite still recovers the author for contact attribution only",
+    "implemented": true,
+    "featureIds": [
+      "F003",
+      "F031",
+      "F027"
+    ]
+  },
+  {
+    "id": "T017",
+    "description": "Behavior: Microsoft provider message with X-MS-Exchange-Organization-AuthAs: Internal but a connector AuthMechanism, a contradictory Authentication-Results fail, or From not matching the authenticated principal leaves the internal identity unresolved; a genuine mailbox-authenticated internal message from the same user still attributes",
+    "implemented": true,
+    "featureIds": [
+      "F004",
+      "F032"
+    ]
+  },
+  {
+    "id": "T018",
+    "description": "Behavior: thread-header reply from a From equal to an active watcher or one-off Cc/Bcc address with failing/absent sender authentication is quarantined and creates no comment, reopen, attachment or watcher effect; the same sender with aligned authentication is admitted",
+    "implemented": true,
+    "featureIds": [
+      "F013",
+      "F033",
+      "F035"
+    ]
+  },
+  {
+    "id": "T019",
+    "description": "DB-backed integration: thread-header reply from a resolved internal user lacking current ticket read/update permission (and one who is deactivated) is quarantined with a SECURITY_EVENT and no comment row is written; a user with permission is admitted; reply-token and thread-header paths yield the same decision for the same sender; co-managed-served ticket: an internal user denied by the co-managed authorizer (while passing a generic tenant permission check) is quarantined on the thread-header path with no comment row, the same decision as cm2 admission, and one allowed by the co-managed authorizer is admitted",
+    "implemented": true,
+    "featureIds": [
+      "F012",
+      "F013",
+      "F033",
+      "F034"
+    ]
+  },
+  {
+    "id": "T020",
+    "description": "Behavior: NinjaOne lookup normalization returns the same webhook secret for a JSONB object and a JSON string, and returns no secret for null, empty, malformed JSON, array, and non-string secret values",
+    "implemented": true,
+    "featureIds": [
+      "F009",
+      "F014",
+      "F036"
+    ]
+  },
+  {
+    "id": "T021",
+    "description": "Behavior: NinjaOne route with a mapped organizationId and (a) JSONB-object settings, (b) JSON-string settings, (c) no/empty/invalid secret: no auth, wrong custom secret and wrong HMAC all return 401/refusal with zero handleNinjaOneWebhook, publishEvent, ticket/alert or asset calls",
+    "implemented": true,
+    "featureIds": [
+      "F010",
+      "F014",
+      "F009",
+      "F036"
+    ]
+  },
+  {
+    "id": "T022",
+    "description": "Behavior: NinjaOne route with correct custom-header secret, and with a valid HMAC over the raw body, still processes for both settings forms; an invalid HMAC does not; unmapped, tier-denied and suspended-tenant requests keep their existing no-processing responses; unmapped vs mapped responses are indistinguishable to an unauthenticated caller",
+    "implemented": true,
+    "featureIds": [
+      "F011",
+      "F038",
+      "F010"
+    ]
+  },
+  {
+    "id": "T023",
+    "description": "DB-backed integration: NinjaOne remediation backfill/rotation against seeded rmm_integrations rows (JSONB settings with and without a secret) generates a secret only where none is recoverable, leaves valid secrets untouched, and is idempotent; re-registration of the NinjaOne webhook with the custom auth header (mocked NinjaOne client) is invoked exactly for integrations whose secret was generated/rotated and is not invoked for integrations with valid existing secrets or on an idempotent re-run",
+    "implemented": true,
+    "featureIds": [
+      "F037",
+      "F014"
+    ]
+  },
+  {
+    "id": "T024",
+    "description": "Behavior: quote decision route records the rightmost-hop IP in quote_decisions for a request with a forged leftmost X-Forwarded-For, and varying the forged header does not bypass the per-IP limiter or reach the tenant-discovery lookup; an oversized quote-decision body is rejected with 413 before any tenant-discovery lookup or database work (shared ingress guard)",
+    "implemented": true,
+    "featureIds": [
+      "F015",
+      "F017",
+      "F039"
+    ]
+  },
+  {
+    "id": "T025",
+    "description": "Behavior: quote decision route with an oversized body (declared Content-Length and streamed) returns 413 before tenant discovery or any database call (spy on tenant-discovery lookup and knex)",
+    "implemented": true,
+    "featureIds": [
+      "F039",
+      "F018"
+    ]
+  },
+  {
+    "id": "T026",
+    "description": "Behavior: cm2/co-managed email admission with a forged raw Authentication-Results: dkim=pass/spf=pass header, a cm2 requester token for a victim contact and no typed provider evidence leaves contactAttributionTrusted false and the reply is not admitted (no comment, reopen, attachment or watcher effect)",
+    "implemented": true,
+    "featureIds": [
+      "F012",
+      "F013",
+      "F033"
+    ]
+  },
+  {
+    "id": "T027",
+    "description": "Behavior: co-managed-served ticket thread-header reply from an internal user denied by the co-managed authorizer is quarantined with a SECURITY_EVENT and no comment row, matching the cm2 admission decision; an internal user allowed by both authorizers is admitted",
+    "implemented": true,
+    "featureIds": [
+      "F034",
+      "F013"
+    ]
+  },
+  {
+    "id": "T028",
+    "description": "Behavior: NinjaOne remediation re-registers the webhook with the custom auth header via a mocked NinjaOne client only for integrations whose secret was generated or rotated; integrations with a valid existing secret trigger no re-registration; a second run is a no-op",
+    "implemented": true,
+    "featureIds": [
+      "F037",
+      "F014"
+    ]
+  },
+  {
+    "id": "T029",
+    "description": "Behavior: inbound webhook with ip_allowlist auth and a spoofed X-Real-IP matching the allowlist but no usable X-Forwarded-For is rejected (401/refusal) with no dispatch",
+    "implemented": true,
+    "featureIds": [
+      "F007",
+      "F017"
+    ]
+  },
+  {
+    "id": "T030",
+    "description": "DB-backed integration: path-token rotation routine regenerates the token for path_token webhooks across two tenants, the old token is rejected by the real request processor (401, no dispatch) and the new token authenticates; second run with nothing flagged is a no-op; only a user with inbound_webhook update permission can invoke the admin action and the new token is returned once and never appears in later list/detail responses",
+    "implemented": true,
+    "featureIds": [
+      "F041",
+      "F025",
+      "F002",
+      "F008",
+      "F016"
+    ]
+  },
+  {
+    "id": "T031",
+    "description": "Behavior: Microsoft email webhook with an empty body, a non-JSON body, and a JSON array/string/number body returns 4xx (not 200) and starts no database transaction; the validationToken handshake still returns 200 with the token echoed",
+    "implemented": true,
+    "featureIds": [
+      "F042",
+      "F006",
+      "F020"
+    ]
+  },
+  {
+    "id": "T032",
+    "description": "Behavior: with the legacy Stripe retirement switch on, the legacy route returns 410 and spies show zero keyring, secret-provider, tenant-enumeration and database calls; the readiness check lists a seeded unmigrated tenant and is empty once the tenant's endpoint has migrated; the per-tenant route is unaffected",
+    "implemented": true,
+    "featureIds": [
+      "F043",
+      "F001",
+      "F021"
+    ]
+  },
+  {
+    "id": "T033",
+    "description": "Behavior: thread-header reply whose From equals a tenant contact, with no contactSenderTrusted (absent or failing typed evidence, no cm2 token), is quarantined with a SECURITY_EVENT and creates no comment, reopen or attachment attributed to that contact; the same sender with aligned SPF or DKIM evidence is admitted",
+    "implemented": true,
+    "featureIds": [
+      "F044",
+      "F013",
+      "F033"
+    ]
+  },
+  {
+    "id": "T034",
+    "description": "Unit: the header bag built for computeListRewriteSender from a message carrying wire Authentication-Results and ARC-Authentication-Results (plus ARC-Seal/ARC-Message-Signature) contains none of them; reserved x-resolved-* and x-list-* sender-supplied headers are still stripped; a forged ARC dkim=pass cannot change the recovered sender",
+    "implemented": true,
+    "featureIds": [
+      "F045",
+      "F003",
+      "F031"
+    ]
+  },
+  {
+    "id": "T035",
+    "description": "Behavior: Gmail getMessageDetails where the first Authentication-Results has authserv-id other than mx.google.com and a later header claims mx.google.com pass yields evidence none (the later header is not consulted); the same assertion table runs against each Gmail adapter copy that remains importable, or a test asserts removed/re-exported copies resolve to the shared adapter",
+    "implemented": true,
+    "featureIds": [
+      "F046",
+      "F005",
+      "F030"
+    ]
+  },
+  {
+    "id": "T036",
+    "description": "Behavior: generic IMAP raw message with a trusted receiving authserv-id configured and a matching first Authentication-Results (dkim=pass aligned to From) yields trusted evidence and contact attribution; the same message with a different authserv-id, a forged second header only, or no configured authserv-id yields evidence none and no attribution",
+    "implemented": true,
+    "featureIds": [
+      "F047",
+      "F012",
+      "F029"
+    ]
+  }
+]

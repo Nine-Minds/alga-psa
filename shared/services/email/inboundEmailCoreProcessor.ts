@@ -227,6 +227,8 @@ export async function processInboundInbox(
       tenantId: inbox.tenant,
       providerId: inbox.provider_id,
       rawMime,
+      senderEmail: parsed.emailData.verifiedListRewrite ? undefined : parsed.emailData.from.email,
+      senderAuth: parsed.emailData.senderAuth,
     });
   } catch (error: any) {
     const message = error?.message || String(error);

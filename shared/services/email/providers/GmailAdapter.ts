@@ -1,3 +1,5 @@
+import { describeProviderConfigForLog } from '../emailLogRedaction';
+import { buildProviderHeaderBag } from '../../../lib/email/inboundHeaderBag';
 import axios, { AxiosInstance } from 'axios';
 import { BaseEmailAdapter, type AdapterConnectionTestResult } from './base/BaseEmailAdapter';
 import { EmailMessageDetails, EmailProviderConfig } from '../../../interfaces/inbound-email.interfaces';
@@ -225,6 +227,8 @@ export class GmailAdapter extends BaseEmailAdapter {
       if (!projectId) {
         throw new Error('Google Cloud project ID not configured');
       }
+
+      this.log('info', 'Registering Gmail watch', describeProviderConfigForLog(vendorConfig));
 
       // Check if user has completed OAuth authorization
       if (!vendorConfig.access_token || !vendorConfig.refresh_token) {
@@ -776,26 +780,8 @@ This indicates a problem with the OAuth token saving process.`;
           fromEmail: parsedFrom?.email || fromEmail.trim(),
           trustedAuthservIds: GOOGLE_TRUSTED_AUTHSERV_IDS,
         }),
-        // Diagnostics only: nothing may derive a trust decision from these raw values.
-        // Duplicate names are kept in wire order (joined by newline) instead of letting
-        // the last occurrence overwrite earlier ones.
-        headers: headers.reduce((acc: Record<string, string>, header: any) => {
-          const headerName = String(header?.name || '');
-          const normalizedHeaderName = headerName.toLowerCase();
-          // These names are trusted processor metadata, not provider headers.
-          // Gmail has no verified list-rewrite branch, so it must never forward
-          // raw values in either reserved namespace.
-          if (normalizedHeaderName.startsWith('x-resolved-') || normalizedHeaderName.startsWith('x-list-')) {
-            return acc;
-          }
-          const existingName = Object.keys(acc).find((name) => name.toLowerCase() === normalizedHeaderName);
-          if (existingName === undefined) {
-            acc[headerName] = String(header.value ?? '');
-          } else {
-            acc[existingName] = `${acc[existingName]}\n${String(header.value ?? '')}`;
-          }
-          return acc;
-        }, {})
+        headers: buildProviderHeaderBag(headers),
+
       };
     } catch (error) {
       throw this.handleError(error, 'getMessageDetails');

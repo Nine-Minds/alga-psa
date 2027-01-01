@@ -12,6 +12,8 @@
  */
 export const QUARANTINE_REASONS = [
   'unauthorized_thread_header_sender',
+  'unauthorized_reply_token_sender',
+  'imap_sender_unauthenticated',
   'reply_outside_sender_audience',
   'reply_to_named_conversation',
   'conversation_reply_unserved',

@@ -134,6 +134,9 @@ export interface CoManagedDeliveryProvider {
   /** Claim a ledger row; true = this caller owns the send. */
   claim(tenant: string, kind: string, sourceId: string, recipient: DeliveryRecipient): Promise<boolean>;
   finish(tenant: string, kind: string, sourceId: string, recipient: DeliveryRecipient, state: 'sent' | 'failed' | 'sending', outcome?: { error?: string; code?: string }): Promise<void>;
+  authorizeInboundInternalReply?(trx: unknown, input: {
+    tenant: string; ticketId: string; userId: string; operationId: string;
+  }): Promise<boolean>;
   /** Inbound reply-token admission for a `cm2:`/`cm1:` token (metadata from email_reply_tokens) and the verified sender. */
   admitReplyToken(tenant: string, token: string, metadata: unknown, sender: InboundSender): Promise<InboundAdmission>;
 }

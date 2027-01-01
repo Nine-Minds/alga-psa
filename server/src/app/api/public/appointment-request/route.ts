@@ -34,6 +34,7 @@ const appointmentRequestLimiter = new RateLimiterMemory({
  */
 function getClientIp(req: NextRequest): string {
   // Check various headers for IP address (handling proxies)
+  // LEVERAGE: pattern trusted-client-ip
   const forwarded = req.headers.get('x-forwarded-for');
   const realIp = req.headers.get('x-real-ip');
   const cfConnectingIp = req.headers.get('cf-connecting-ip');

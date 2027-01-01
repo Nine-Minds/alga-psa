@@ -163,6 +163,7 @@ const WITHHELD: ReadonlyArray<{ group: WithheldAuditGroup; tables?: readonly str
   { group: 'sign_in', operations: /^(?:PASSWORD_RESET|LOGIN_POLICY_REFUSED|auth_\w+)$/ },
   { group: 'connection_secrets', tables: ['imap_email_provider_config', 'email_providers', 'provider_disconnect_records', 'document_fetch_hosts', 'mcp_oauth_grants'] },
   { group: 'connection_secrets', operations: /^(?:scim_token_\w+|accounting_credentials_saved|REMOTE_ACCESS_INITIATED)$/ },
+  { group: 'connection_secrets', tables: ['inbound_webhooks'], operations: /^rotate_exposed_inbound_webhook_credential$/ },
   { group: 'agent_subscriptions', operations: /^mcp_events\./ },
   { group: 'payment_accounts', tables: ['payment_methods', 'stripe_customers'] },
   { group: 'source_downloads', operations: /^amp_migration_source_downloaded$/ },

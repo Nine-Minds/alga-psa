@@ -286,7 +286,7 @@ describe('processInboundEmailInApp auto-create contact', () => {
   });
 
   it('does not create a contact when the sender already matches a contact', async () => {
-    findContactByEmailMock.mockResolvedValue({ contact_id: 'known-contact', client_id: 'default-client-id', email: 'client@example.com', name: 'Client User' });
+    findContactByEmailMock.mockResolvedValue({ is_inactive: false, contact_id: 'known-contact', client_id: 'default-client-id', email: 'client@example.com', name: 'Client User' });
     const { processInboundEmailInApp } = await import('../processInboundEmailInApp');
     await processInboundEmailInApp({ tenantId: 'tenant-1', providerId: 'provider-1', emailData: buildEmailData() });
     expect(createContactForInboundSenderMock).not.toHaveBeenCalled();

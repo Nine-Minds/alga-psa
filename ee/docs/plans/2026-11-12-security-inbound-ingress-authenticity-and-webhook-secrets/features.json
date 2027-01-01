@@ -1,0 +1,737 @@
+[
+  {
+    "id": "F001",
+    "description": "Legacy Stripe payments webhook route authenticates a request without any per-tenant secret-backend or database fan-out: tenant-secret discovery is removed from the request path and an invalid request costs O(1) bounded work; retirement of the legacy route is a tracked deliverable (F043) and the keyring (F021) is explicitly transitional",
+    "implemented": true,
+    "prdRefs": [
+      "Area A: Stripe legacy webhook",
+      "Shared mechanism 2: public ingress guard"
+    ],
+    "fingerprint": "packages/integrations/src/webhooks/stripe/payments.ts#handlePaymentsWebhookDelivery",
+    "sourceCardId": "dd1879d9-3bf5-503d-9efb-0909fce9f4c1",
+    "category": "dos",
+    "severity": "critical",
+    "location": "packages/integrations/src/webhooks/stripe/payments.ts:164-189 (handlePaymentsWebhookDelivery); paymentsSignature.ts resolveSignatureCandidates (Promise.all over every enabled tenant); paymentsTenants.ts listEnabledStripeTenants",
+    "suggestedFix": "Remove tenant-secret discovery from the request path. Retire the legacy route after migration; during the transition, maintain a bounded, versioned, single-flight cached keyring refreshed when payment configuration or secrets change, and enforce a strict request-body limit and rate limit on the legacy endpoint. Invalid requests must not trigger per-tenant secret-backend calls.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F002",
+    "description": "Delivery persistence redacts authentication material using the resolved webhook configuration before insert: the configured path-token query parameter and the actual configured HMAC signature header (not a static header list) are never stored, and previously stored values are scrubbed with affected path tokens rotated",
+    "implemented": true,
+    "prdRefs": [
+      "Area B: Inbound webhook delivery history",
+      "Shared mechanism 3: delivery credential scrubber"
+    ],
+    "fingerprint": "server/src/lib/inboundWebhooks/deliveryPersistence.ts#createInboundDelivery",
+    "sourceCardId": "ca1005e6-251f-5ca0-99bf-6793efd5b6d5",
+    "category": "secrets",
+    "severity": "high",
+    "location": "server/src/lib/inboundWebhooks/deliveryPersistence.ts:28-36 (createInboundDelivery); headerFilter.ts:1-27 (static SENSITIVE_HEADER_NAMES); authVerifier.ts:37-51 (HMAC header), 86-97 (path token query param)",
+    "suggestedFix": "Redact authentication material using the resolved webhook configuration before persistence: remove the configured path-token query parameter and the actual configured HMAC signature header, not merely a static header list. Do not expose previously stored authentication material through delivery APIs; scrub existing records and rotate affected path tokens.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F003",
+    "description": "List-rewrite sender recovery no longer treats wire-supplied ARC-Authentication-Results (or any raw Authentication-Results) as independent authentication evidence: it consumes receiver-validated typed sender-auth evidence, or a fully validated ARC chain bound to a trusted topmost receiver verdict; the header bag passed downstream drops or ignores wire Authentication-Results and ARC-Authentication-Results rather than forwarding them as evidence (F045)",
+    "implemented": true,
+    "prdRefs": [
+      "Area C: Inbound email sender authenticity",
+      "Shared mechanism 1: typed sender-authentication evidence"
+    ],
+    "fingerprint": "shared/lib/email/listRewriteSender.ts#computeListRewriteSender",
+    "sourceCardId": "c2e06c68-8745-591d-8cee-51bb707dd7ea",
+    "category": "authz",
+    "severity": "critical",
+    "location": "shared/lib/email/listRewriteSender.ts:77-103 (authResultsTrustDomain / computeListRewriteSender); unifiedInboundEmailQueueJobProcessor.ts:355-383; processInboundEmailInApp.ts:964-972, 1052-1084, 1938-1955, 1419-1439, 1660-1668",
+    "suggestedFix": "Do not use wire-supplied ARC-Authentication-Results as independent authentication evidence. Pass a receiver-validated sender-auth result into list-rewrite resolution out-of-band, or cryptographically validate the complete ARC chain and bind the accepted ARC-AAR set to a trusted topmost receiver verdict before considering its domains. Strip or ignore unverified ARC/authentication metadata when constructing the downstream header bag.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F004",
+    "description": "Microsoft Exchange AuthAs: Internal is no longer sufficient identity-binding evidence: internal-user attribution on Microsoft connectors requires Microsoft-specific attestation that distinguishes mailbox/SMTP-authenticated submissions from connector-promoted Internal mail and ties the authenticated sender to From; connector mechanisms and contradictory authentication results leave the internal identity unresolved",
+    "implemented": true,
+    "prdRefs": [
+      "Area C: Inbound email sender authenticity",
+      "Shared mechanism 1: typed sender-authentication evidence"
+    ],
+    "fingerprint": "shared/lib/email/senderAuthVerification.ts#isMicrosoftIntraOrgSender",
+    "sourceCardId": "3c6ce5b2-5081-5f4f-9835-309ea8711a5f",
+    "category": "authz",
+    "severity": "medium",
+    "location": "shared/lib/email/senderAuthVerification.ts:128-136 (isMicrosoftIntraOrgSender); processInboundEmailInApp.ts:969-972, 1063-1067 (isTrustedIntraOrgSender OR-condition)",
+    "suggestedFix": "Do not use AuthAs alone as identity-binding evidence. Introduce Microsoft-specific attestation that distinguishes mailbox/SMTP-authenticated submissions from connector-promoted Internal mail and proves the authenticated sender corresponds to From; reject connector authentication mechanisms and any contradictory authentication result, otherwise leave the internal identity unresolved.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F005",
+    "description": "Gmail adapter preserves repeated provider headers in wire order and surfaces sender authentication as typed provider evidence: only the first provider-returned Authentication-Results with authserv-id mx.google.com is accepted; later or raw transit assertions never authorize identity attribution; if the first Authentication-Results has an authserv-id other than mx.google.com the result is no trusted evidence (later headers are never consulted as a fallback) (F046)",
+    "implemented": true,
+    "prdRefs": [
+      "Area C: Inbound email sender authenticity",
+      "Shared mechanism 1: typed sender-authentication evidence"
+    ],
+    "fingerprint": "shared/services/email/providers/GmailAdapter.ts#getMessageDetails",
+    "sourceCardId": "d7c7ebaa-23b7-515b-a2ba-a1ca5c4dd62f",
+    "category": "authz",
+    "severity": "critical",
+    "location": "shared/services/email/providers/GmailAdapter.ts:742-753 (headers.reduce overwrites earlier duplicate); ordered header list at :639-653; sibling copies server/src/services/email/providers/GmailAdapter.ts and packages/integrations/src/services/email/providers/GmailAdapter.ts; consumed at processInboundEmailInApp.ts:964-967, 1060-1064, 1434-1438, 1660-1668",
+    "suggestedFix": "Preserve repeated provider headers in wire order and pass sender authentication as typed provider evidence rather than through the generic header record. For Gmail, accept only the first provider-returned Authentication-Results assertion and require its authserv-id to be `mx.google.com`; raw or later transit assertions must never authorize identity attribution.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F006",
+    "description": "Microsoft email webhook POST derives the client address only from the trusted proxy hop, enforces declared and streamed actual-byte limits before buffering, validates payload shape and caps notification count before any database work, and rejects (does not acknowledge) oversized or malformed requests; an empty body, an unparseable (non-JSON) body and a JSON body that is not an object are rejected with 4xx rather than acknowledged with 200 (F042); only the validationToken handshake returns 200 without a notification array",
+    "implemented": true,
+    "prdRefs": [
+      "Area D: Public webhook ingress",
+      "Shared mechanism 2: public ingress guard",
+      "Shared mechanism 4: trusted client IP"
+    ],
+    "fingerprint": "packages/integrations/src/webhooks/email/handlers/microsoftWebhookHandler.ts#handleMicrosoftWebhookPost",
+    "sourceCardId": "fd05b08a-749b-5dfe-a5f9-2c5c6c1852a8",
+    "category": "dos",
+    "severity": "critical",
+    "location": "packages/integrations/src/webhooks/email/handlers/microsoftWebhookHandler.ts:20-31 (requestIp leftmost XFF), 110-120 (request.text() unbounded), 140-179 (unbounded value[] processed sequentially with per-element transaction)",
+    "suggestedFix": "Apply a shared ingress guard that derives the client address only from the trusted proxy hop, enforces both declared and streamed actual-byte limits before buffering, validates the payload shape, and caps the notification count before starting database work. Reject oversized or malformed requests instead of acknowledging them.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F007",
+    "description": "Inbound webhook IP-allowlist authentication derives the source address exclusively from trusted proxy metadata: rightmost non-empty X-Forwarded-For hop, no fallback to client-controlled X-Real-IP, using the shared trusted-proxy resolver",
+    "implemented": true,
+    "prdRefs": [
+      "Area D: Public webhook ingress",
+      "Shared mechanism 4: trusted client IP"
+    ],
+    "fingerprint": "server/src/lib/inboundWebhooks/requestProcessor.ts#getSourceIp",
+    "sourceCardId": "36a51eeb-87f1-51de-8508-76174fee3d5d",
+    "category": "authz",
+    "severity": "critical",
+    "location": "server/src/lib/inboundWebhooks/requestProcessor.ts:348-351 (getSourceIp: leftmost XFF then x-real-ip); authVerifier.ts:70-83 (verifyIpAllowlist); existing test server/src/test/unit/inboundWebhooks/requestProcessor.test.ts T035 encodes the vulnerable leftmost behavior and must be rewritten",
+    "suggestedFix": "Derive the source address exclusively from trusted proxy metadata. Under the documented deployment model, select the rightmost non-empty X-Forwarded-For hop and do not fall back to client-controlled X-Real-IP; centralize this logic with the existing trusted-proxy implementation.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F008",
+    "description": "Inbound webhook request processing removes or replaces the configured path-token query parameter in the persisted request path before any delivery record is created (including rejected-auth and no-webhook records), and existing delivery values are redacted with exposed tokens rotated",
+    "implemented": true,
+    "prdRefs": [
+      "Area B: Inbound webhook delivery history",
+      "Shared mechanism 3: delivery credential scrubber"
+    ],
+    "fingerprint": "server/src/lib/inboundWebhooks/requestProcessor.ts#processInboundWebhookRequest",
+    "sourceCardId": "36a51eeb-87f1-51de-8508-76174fee3d5d",
+    "category": "secrets",
+    "severity": "high",
+    "location": "server/src/lib/inboundWebhooks/requestProcessor.ts:37-40 / 59-62 (requestPath = pathname + url.search, passed to every createInboundDelivery call); deliveryPersistence.ts:28-47; test expecting ?token=path-secret in requestProcessor.test.ts must be changed",
+    "suggestedFix": "Before any delivery record is created, remove or replace the configured path-token query parameter in the persisted request path. Redact existing delivery values and rotate tokens that may already have been disclosed.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F009",
+    "description": "NinjaOne webhook integration lookup normalizes rmm_integrations.settings from either an already-decoded JSONB object or a JSON string, validates the result is a plain object and that the webhook secret is a string, and treats malformed settings as having no valid secret (never as authentication disabled)",
+    "implemented": true,
+    "prdRefs": [
+      "Area E: NinjaOne webhook authentication",
+      "Shared mechanism 5: fail-closed webhook secret normalization"
+    ],
+    "fingerprint": null,
+    "sourceCardId": "a95475ad-fbb5-4393-92e5-04aa8b2297da",
+    "category": "authz",
+    "severity": "critical",
+    "location": "ee/server/src/lib/integrations/ninjaone/webhooks/webhookHandler.ts:168-184 (JSON.parse(result.settings) on a JSONB object throws, catch assigns {}); rmm_integrations.settings is JSONB (server/migrations/20251124000001_create_rmm_integration_tables.cjs:30)",
+    "suggestedFix": "Normalize settings from either an already-decoded object or a JSON string. Validate the resulting object and secret type. Malformed settings must not enable unauthenticated processing. Acceptance: behavioral tests exercise actual lookup normalization for JSONB objects and JSON strings; missing, empty, malformed, or invalid-type secret/settings values never bypass authentication.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F010",
+    "description": "NinjaOne webhook route fails closed when the mapped integration has no valid configured secret, and authentication (custom header or HMAC over the raw body) succeeds before any event publication, ticket/alert creation, device mutation, or workflow dispatch; missing and wrong authentication are rejected for both settings forms with zero processing calls",
+    "implemented": true,
+    "prdRefs": [
+      "Area E: NinjaOne webhook authentication",
+      "Shared mechanism 5: fail-closed webhook secret normalization"
+    ],
+    "fingerprint": null,
+    "sourceCardId": "a95475ad-fbb5-4393-92e5-04aa8b2297da",
+    "category": "authz",
+    "severity": "critical",
+    "location": "ee/server/src/app/api/webhooks/ninjaone/route.ts:91-124 (authentication only inside if (webhookSecret)); server/src/middleware.ts:178 exempts the endpoint from API-key auth; handler publishes RMM_WEBHOOK_RECEIVED then processing",
+    "suggestedFix": "Fail closed when the mapped integration has no valid configured secret. Authentication must succeed before any event publication, ticket/alert creation, device mutation, or workflow dispatch. Preserve successful custom-header and HMAC authentication with a valid secret. Missing and wrong authentication are rejected for both settings forms, with zero processing calls or side effects.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F011",
+    "description": "NinjaOne webhook behavior that must not regress is preserved and covered by behavioral tests: correct custom-header authentication and a valid HMAC over the raw body still allow processing, invalid signatures do not, and unmapped, tier-denied and suspended-tenant requests keep their existing no-processing responses",
+    "implemented": true,
+    "prdRefs": [
+      "Area E: NinjaOne webhook authentication",
+      "Acceptance Criteria"
+    ],
+    "fingerprint": null,
+    "sourceCardId": "a95475ad-fbb5-4393-92e5-04aa8b2297da",
+    "category": "authz",
+    "severity": "critical",
+    "location": "ee/server/src/app/api/webhooks/ninjaone/route.ts:63-150; ee/server/src/lib/integrations/ninjaone/webhooks/webhookHandler.ts handleNinjaOneWebhook (suspended tenant ack)",
+    "suggestedFix": "Preserve successful custom-header and HMAC authentication with a valid secret. Existing unmapped, tier-denied, and suspended-tenant no-processing behavior is preserved. Use behavioral tests, not assertions about source strings or import presence.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F012",
+    "description": "Inbound email sender authentication is represented as typed provider evidence populated only by trusted provider adapters (ordered duplicate assertions preserved, provider-specific receiving authserv-id validated) and generic IMAP fails closed for contact and internal attribution unless a trusted receiving authserv-id is explicitly established; raw Authentication-Results in the wire header record is never authoritative; positive case: a provider with an explicitly configured trusted IMAP authserv-id still yields trusted evidence for a matching first assertion (F047)",
+    "implemented": true,
+    "prdRefs": [
+      "Area C: Inbound email sender authenticity",
+      "Shared mechanism 1: typed sender-authentication evidence"
+    ],
+    "fingerprint": "shared/services/email/processInboundEmailInApp.ts#processInboundEmailInApp",
+    "sourceCardId": "8327bdd5-b37c-5fa2-b9f1-a60380f921c1",
+    "category": "authz",
+    "severity": "critical",
+    "location": "shared/services/email/processInboundEmailInApp.ts:963-972 (authenticationResultsHeader read from emailData.headers); unifiedInboundEmailQueueJobProcessor.ts:359-377, 753-768 (raw MIME Authentication-Results copied into headers, duplicates joined with newline); senderAuthVerification.ts:63-115; contactAttributionTrusted at processInboundEmailInApp.ts:1785-1815; co-managed admission packages/co-managed/src/deliveryProvider.ts:247-261",
+    "suggestedFix": "Represent sender authentication as typed provider evidence rather than raw message headers. Populate it only in trusted provider adapters, preserve ordered duplicate assertions, validate the provider-specific receiving authserv-id, and fail closed for generic IMAP unless a trusted receiving authserv-id is explicitly established.",
+    "verifyFirst": true
+  },
+  {
+    "id": "F013",
+    "description": "Thread-header (and reply-token) matches pass through one admission boundary before any mutation: trusted sender attribution is required for contacts, watchers and one-off Cc/Bcc recipients, current active identity is resolved, and internal users must hold live ticket read and update authorization via the same tenant/co-managed authorizers used by cm2 admission; the contact case is pinned explicitly: a thread-header match whose From is a tenant contact is not attributed to that contact without contactSenderTrusted (F044)",
+    "implemented": true,
+    "prdRefs": [
+      "Area C: Inbound email sender authenticity",
+      "Shared mechanism 6: single admission boundary"
+    ],
+    "fingerprint": "shared/services/email/processInboundEmailInApp.ts#handleThreadedReply",
+    "sourceCardId": "8327bdd5-b37c-5fa2-b9f1-a60380f921c1",
+    "category": "authz",
+    "severity": "critical",
+    "location": "shared/services/email/processInboundEmailInApp.ts:1391-1444 (sender gate accepts raw From equal to active watcher or one-off recipient without contactSenderTrusted; accepts any resolved internal user without current ticket permission), 1633-1673 (comment via admin helper), 1549-1589 (reopen), 1680-1704 (attachment/watcher effects), 1901-1955 (thread-header fallback); shared/lib/tickets/commentEmailRecipients.ts:140-173",
+    "suggestedFix": "Route reply-token and thread-header matches through one admission boundary before mutation. Require trusted sender attribution for contacts, watchers, and one-off recipients, resolve current active identity, and require live ticket read and update authorization for internal users using the same tenant/co-managed authorizers as cm2 admission.",
+    "verifyFirst": true
+  },
+  {
+    "id": "F014",
+    "description": "NinjaOne webhook integration lookup treats settings as unknown (uses a plain object directly, parses only strings), the route fails closed whenever no nonempty webhook secret can be recovered and then requires the correct custom header or a valid HMAC before any processing, and affected active integrations have secrets backfilled or rotated and webhooks re-registered",
+    "implemented": true,
+    "prdRefs": [
+      "Area E: NinjaOne webhook authentication",
+      "Shared mechanism 5: fail-closed webhook secret normalization"
+    ],
+    "fingerprint": "ee/server/src/lib/integrations/ninjaone/webhooks/webhookHandler.ts#findIntegrationForWebhook",
+    "sourceCardId": "5489e21a-1fe9-5621-8578-c27d8b1d0400",
+    "category": "authz",
+    "severity": "critical",
+    "location": "ee/server/src/lib/integrations/ninjaone/webhooks/webhookHandler.ts:138-185 (settings typed string|null, JSON.parse then {} on throw); ee/server/src/app/api/webhooks/ninjaone/route.ts:91-136, 63-75, 146-150 (mapped vs unmapped responses enable organization-id enumeration); consequences at webhookHandler.ts:339-345, 457-465, 631-653, 675-741",
+    "suggestedFix": "Treat `settings` as unknown, use it directly when it is a plain object, and parse only strings. Make the route fail closed whenever no nonempty webhook secret can be recovered, then require either the correct custom header or a valid HMAC before any processing. Backfill or rotate secrets and re-register webhooks for affected active integrations.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F015",
+    "description": "Signed-quote decision route records the client IP from the shared deployment-aware resolver (trusted proxy hop only, validated address, no fallback to client-set forwarding headers) for both the audit value persisted in quote_decisions / rendered in the signed PDF and the IP rate limiter key",
+    "implemented": true,
+    "prdRefs": [
+      "Area D: Public webhook ingress",
+      "Shared mechanism 4: trusted client IP"
+    ],
+    "fingerprint": "server/src/app/api/quote/[token]/decision/route.ts#clientIp",
+    "sourceCardId": "207cc019-ee1a-57ae-a354-c77ba0fb4af5",
+    "category": "other",
+    "severity": "medium",
+    "location": "server/src/app/api/quote/[token]/decision/route.ts:18-21, 51 (clientIp leftmost XFF then x-real-ip); persisted at packages/billing/src/services/quoteDecisionService.ts:381-407, loaded at packages/billing/src/lib/quoteAcceptance.ts:41-69, rendered 174-193; limiter keyed per token and per IP at packages/billing/src/services/quoteAccessLinks.ts:143-168, 205-240",
+    "suggestedFix": "Use one deployment-aware client-IP resolver for auditing and rate limiting that trusts only proxy-added hops (rightmost under the repository's current proxy contract) and validates the resulting address. Do not fall back to client-set forwarding headers unless the edge is configured to overwrite them.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F016",
+    "description": "Delivery list and detail actions never return reusable path-token credentials or HMAC authenticators: mapInboundDelivery returns only scrubbed request paths/headers, credential scrubbing is centralized for all delivery records, and existing stored paths are migrated or redacted with exposed path-token credentials rotated",
+    "implemented": true,
+    "prdRefs": [
+      "Area B: Inbound webhook delivery history",
+      "Shared mechanism 3: delivery credential scrubber"
+    ],
+    "fingerprint": "server/src/lib/actions/inboundWebhookActions.ts#mapInboundDelivery",
+    "sourceCardId": "de480932-0b3f-5b80-aeb6-146efac4af22",
+    "category": "secrets",
+    "severity": "high",
+    "location": "server/src/lib/actions/inboundWebhookActions.ts:267-277 (mapInboundDelivery returns request_path/request_headers/request_body); list/detail guarded only by inbound_webhook:read at 456-468, 859-870, 917-935; replay reuses stored values at 1094-1110",
+    "suggestedFix": "Redact the configured path-token query parameter before constructing or persisting request paths, and centralize URL/header credential scrubbing for all delivery records. Migrate or redact existing stored paths and rotate path-token credentials that may already have been exposed.",
+    "verifyFirst": false
+  },
+  {
+    "id": "F017",
+    "description": "Shared trusted client-IP resolver in a package importable from server, packages/integrations, packages/billing and ee (rightmost non-empty X-Forwarded-For hop, validates IPv4/IPv6 shape, returns null/unknown rather than falling back to X-Real-IP, CF-Connecting-IP or leftmost entries); the existing getClientIp in server/src/lib/marketing/publicEndpoints.ts and the SCIM getSourceAddress delegate to it",
+    "implemented": true,
+    "prdRefs": [
+      "Shared mechanism 4: trusted client IP"
+    ],
+    "fingerprint": null,
+    "sourceCardId": null,
+    "category": null,
+    "severity": null,
+    "location": null,
+    "suggestedFix": null,
+    "verifyFirst": false
+  },
+  {
+    "id": "F018",
+    "description": "Shared public-ingress guard: bounded request-body reader enforcing the declared Content-Length and a streamed actual-byte cap before buffering (413 on exceed), reusable by the Microsoft email webhook, the legacy Stripe webhook and the inbound webhook processor, built on the existing TokenBucketRateLimiter keyed by the trusted client IP",
+    "implemented": true,
+    "prdRefs": [
+      "Shared mechanism 2: public ingress guard"
+    ],
+    "fingerprint": null,
+    "sourceCardId": null,
+    "category": null,
+    "severity": null,
+    "location": null,
+    "suggestedFix": null,
+    "verifyFirst": false
+  },
+  {
+    "id": "F019",
+    "description": "Inbound webhook request bodies are read through the bounded reader before authentication work or delivery persistence so oversized unauthenticated bodies are rejected with 413 without being fully buffered",
+    "implemented": true,
+    "prdRefs": [
+      "Area D: Public webhook ingress",
+      "Shared mechanism 2: public ingress guard"
+    ],
+    "fingerprint": null,
+    "sourceCardId": null,
+    "category": null,
+    "severity": null,
+    "location": null,
+    "suggestedFix": null,
+    "verifyFirst": false
+  },
+  {
+    "id": "F020",
+    "description": "Microsoft email webhook payload shape validation: reject non-object payloads, a missing or non-array value, and arrays above a fixed notification cap with 4xx before any transaction starts; the Microsoft validation-token handshake and legitimate batched notifications within the cap still work",
+    "implemented": true,
+    "prdRefs": [
+      "Area D: Public webhook ingress"
+    ],
+    "fingerprint": null,
+    "sourceCardId": null,
+    "category": null,
+    "severity": null,
+    "location": null,
+    "suggestedFix": null,
+    "verifyFirst": false
+  },
+  {
+    "id": "F021",
+    "description": "Legacy Stripe webhook route retains a bounded cached keyring of tenant endpoint secrets (versioned, single-flight refresh, invalidated when payment configuration or secrets change) so a verified legacy delivery still resolves to the right tenant and the per-tenant route is unaffected",
+    "implemented": true,
+    "prdRefs": [
+      "Area A: Stripe legacy webhook"
+    ],
+    "fingerprint": null,
+    "sourceCardId": null,
+    "category": null,
+    "severity": null,
+    "location": null,
+    "suggestedFix": null,
+    "verifyFirst": false
+  },
+  {
+    "id": "F022",
+    "description": "Legacy Stripe webhook route enforces the shared body-size cap and trusted-IP rate limit before any signature or keyring work, and an invalid signature triggers no per-tenant secret-backend call",
+    "implemented": true,
+    "prdRefs": [
+      "Area A: Stripe legacy webhook",
+      "Shared mechanism 2: public ingress guard"
+    ],
+    "fingerprint": null,
+    "sourceCardId": null,
+    "category": null,
+    "severity": null,
+    "location": null,
+    "suggestedFix": null,
+    "verifyFirst": false
+  },
+  {
+    "id": "F023",
+    "description": "Config-aware delivery credential scrubber (single helper): given the resolved webhook auth config it strips the configured path-token query parameter from request paths and the configured HMAC signature header (plus the static sensitive header list) from request headers, applied at every createInboundDelivery call site including rejected-auth, no-webhook, replay and test sends",
+    "implemented": true,
+    "prdRefs": [
+      "Shared mechanism 3: delivery credential scrubber"
+    ],
+    "fingerprint": null,
+    "sourceCardId": null,
+    "category": null,
+    "severity": null,
+    "location": null,
+    "suggestedFix": null,
+    "verifyFirst": false
+  },
+  {
+    "id": "F024",
+    "description": "Delivery read path defends in depth: mapInboundDelivery and the REST delivery routes re-scrub request_path/request_headers on read so rows written before the fix, or by a future writer, cannot leak credentials to inbound_webhook:read holders",
+    "implemented": true,
+    "prdRefs": [
+      "Area B: Inbound webhook delivery history"
+    ],
+    "fingerprint": null,
+    "sourceCardId": null,
+    "category": null,
+    "severity": null,
+    "location": null,
+    "suggestedFix": null,
+    "verifyFirst": false
+  },
+  {
+    "id": "F025",
+    "description": "Data migration (Citus-safe, tenant-scoped, idempotent) scrubs path-token query values and HMAC signature header values from existing inbound_webhook_deliveries rows, ; rotation of exposed path-token credentials is implemented by F041 (not left as a runbook-only step), and the operator runbook documents running it",
+    "implemented": true,
+    "prdRefs": [
+      "Area B: Inbound webhook delivery history",
+      "Rollout / Migration"
+    ],
+    "fingerprint": null,
+    "sourceCardId": null,
+    "category": null,
+    "severity": null,
+    "location": null,
+    "suggestedFix": null,
+    "verifyFirst": false
+  },
+  {
+    "id": "F026",
+    "description": "Replay of a scrubbed delivery keeps working: replay dispatches the stored body with scrubbed headers/path and does not depend on the removed credential material (replay does not re-authenticate)",
+    "implemented": true,
+    "prdRefs": [
+      "Area B: Inbound webhook delivery history",
+      "Risks"
+    ],
+    "fingerprint": null,
+    "sourceCardId": null,
+    "category": null,
+    "severity": null,
+    "location": null,
+    "suggestedFix": null,
+    "verifyFirst": false
+  },
+  {
+    "id": "F027",
+    "description": "Typed InboundSenderAuthEvidence contract (provider, ordered assertions with authserv-id, derived per-mechanism aligned results, attestation source) added to the inbound email data model and consumed by processInboundEmailInApp in place of reading Authentication-Results from emailData.headers",
+    "implemented": true,
+    "prdRefs": [
+      "Shared mechanism 1: typed sender-authentication evidence"
+    ],
+    "fingerprint": null,
+    "sourceCardId": null,
+    "category": null,
+    "severity": null,
+    "location": null,
+    "suggestedFix": null,
+    "verifyFirst": false
+  },
+  {
+    "id": "F028",
+    "description": "Microsoft Graph adapter has the same duplicate-header collapse as Gmail (internetMessageHeaders reduce keeps the last duplicate): preserve wire order and populate typed evidence from the receiver-stamped Authentication-Results only (extra finding class, not in a source card; confirm and close with evidence)",
+    "implemented": true,
+    "prdRefs": [
+      "Area C: Inbound email sender authenticity"
+    ],
+    "fingerprint": null,
+    "sourceCardId": null,
+    "category": null,
+    "severity": null,
+    "location": null,
+    "suggestedFix": null,
+    "verifyFirst": true
+  },
+  {
+    "id": "F029",
+    "description": "Generic IMAP / raw-MIME ingestion (unifiedInboundEmailQueueJobProcessor) stops copying wire Authentication-Results and ARC headers into the trusted evidence path: evidence is populated only when a trusted receiving authserv-id is configured for the provider, otherwise contact and internal attribution fail closed; the x-resolved-* / x-list-* reserved-name stripping is kept",
+    "implemented": true,
+    "prdRefs": [
+      "Area C: Inbound email sender authenticity",
+      "Shared mechanism 1: typed sender-authentication evidence"
+    ],
+    "fingerprint": null,
+    "sourceCardId": null,
+    "category": null,
+    "severity": null,
+    "location": null,
+    "suggestedFix": null,
+    "verifyFirst": true
+  },
+  {
+    "id": "F030",
+    "description": "Other copies of the Gmail adapter (server/src/services/email/providers/GmailAdapter.ts and packages/integrations/src/services/email/providers/GmailAdapter.ts) are either removed, made to re-export the shared adapter, or receive the identical header-order and evidence fix so no live code path keeps the duplicate-overwrite behavior; every Gmail adapter copy that remains importable is covered by the same behavioral test, and any copy that is removed or turned into a re-export is verified by a test that the re-export is the shared adapter (F046)",
+    "implemented": true,
+    "prdRefs": [
+      "Area C: Inbound email sender authenticity"
+    ],
+    "fingerprint": null,
+    "sourceCardId": null,
+    "category": null,
+    "severity": null,
+    "location": null,
+    "suggestedFix": null,
+    "verifyFirst": true
+  },
+  {
+    "id": "F031",
+    "description": "Verified list-rewrite sender (isVerifiedListRewrite) grants contact attribution only, never internal identity, and only when computed from typed evidence; a forged ARC header with real dkim/spf failing yields no recovered sender (regression for the observed forged X-Original-Sender case)",
+    "implemented": true,
+    "prdRefs": [
+      "Area C: Inbound email sender authenticity"
+    ],
+    "fingerprint": null,
+    "sourceCardId": null,
+    "category": null,
+    "severity": null,
+    "location": null,
+    "suggestedFix": null,
+    "verifyFirst": false
+  },
+  {
+    "id": "F032",
+    "description": "Microsoft-specific attestation for internal sender attribution documented and implemented: define which Graph/Exchange signals (AuthAs, AuthMechanism, absence/contradiction of Authentication-Results, authenticated principal equals From) are accepted, with an explicit unresolved outcome (quarantine/log) when attestation is incomplete",
+    "implemented": true,
+    "prdRefs": [
+      "Area C: Inbound email sender authenticity"
+    ],
+    "fingerprint": null,
+    "sourceCardId": null,
+    "category": null,
+    "severity": null,
+    "location": null,
+    "suggestedFix": null,
+    "verifyFirst": false
+  },
+  {
+    "id": "F033",
+    "description": "Reply-token and thread-header paths share one sender-admission function in processInboundEmailInApp that is called before any ticket mutation (comment, reopen, attachments, watcher upsert) and returns a typed admit/quarantine decision with a SECURITY_EVENT log on refusal",
+    "implemented": true,
+    "prdRefs": [
+      "Shared mechanism 6: single admission boundary"
+    ],
+    "fingerprint": null,
+    "sourceCardId": null,
+    "category": null,
+    "severity": null,
+    "location": null,
+    "suggestedFix": null,
+    "verifyFirst": false
+  },
+  {
+    "id": "F034",
+    "description": "Internal-user admission on thread-header matches checks live ticket read and update authorization (tenant authorizer, plus co-managed authorizer where served) and current active user status before writing a comment as that user",
+    "implemented": true,
+    "prdRefs": [
+      "Shared mechanism 6: single admission boundary"
+    ],
+    "fingerprint": null,
+    "sourceCardId": null,
+    "category": null,
+    "severity": null,
+    "location": null,
+    "suggestedFix": null,
+    "verifyFirst": true
+  },
+  {
+    "id": "F035",
+    "description": "Watcher and one-off Cc/Bcc recipient admission requires contactSenderTrusted (aligned SPF or DKIM via typed evidence) in addition to the address match; an unauthenticated From equal to a watcher address is quarantined",
+    "implemented": true,
+    "prdRefs": [
+      "Shared mechanism 6: single admission boundary"
+    ],
+    "fingerprint": null,
+    "sourceCardId": null,
+    "category": null,
+    "severity": null,
+    "location": null,
+    "suggestedFix": null,
+    "verifyFirst": false
+  },
+  {
+    "id": "F036",
+    "description": "NinjaOne webhook secret recovery helper (single function) normalizes settings (object | JSON string | null | malformed) and returns a nonempty string secret or null; used by both findIntegrationForWebhook and the route so the two cannot diverge",
+    "implemented": true,
+    "prdRefs": [
+      "Shared mechanism 5: fail-closed webhook secret normalization"
+    ],
+    "fingerprint": null,
+    "sourceCardId": null,
+    "category": null,
+    "severity": null,
+    "location": null,
+    "suggestedFix": null,
+    "verifyFirst": false
+  },
+  {
+    "id": "F037",
+    "description": "NinjaOne operational remediation for affected active integrations: a one-time backfill/rotate step that generates a webhook secret where none is recoverable and re-registers the NinjaOne webhook with the custom auth header, with an operator runbook entry in SCRATCHPAD/PRD",
+    "implemented": true,
+    "prdRefs": [
+      "Area E: NinjaOne webhook authentication",
+      "Rollout / Migration"
+    ],
+    "fingerprint": null,
+    "sourceCardId": null,
+    "category": null,
+    "severity": null,
+    "location": null,
+    "suggestedFix": null,
+    "verifyFirst": false
+  },
+  {
+    "id": "F038",
+    "description": "NinjaOne route response for unmapped organizations no longer lets an unauthenticated caller distinguish mapped from unmapped organization IDs (decide, document and test: uniform response before authentication, or authentication before lookup disclosure)",
+    "implemented": true,
+    "prdRefs": [
+      "Area E: NinjaOne webhook authentication"
+    ],
+    "fingerprint": null,
+    "sourceCardId": null,
+    "category": null,
+    "severity": null,
+    "location": null,
+    "suggestedFix": null,
+    "verifyFirst": true
+  },
+  {
+    "id": "F039",
+    "description": "Quote decision body parsing is bounded by the shared ingress guard and the IP limiter in quoteAccessLinks keys on the trusted address so varying a spoofed forwarding header cannot mint fresh limiter buckets or reach the tenant-discovery lookup",
+    "implemented": true,
+    "prdRefs": [
+      "Area D: Public webhook ingress",
+      "Shared mechanism 4: trusted client IP"
+    ],
+    "fingerprint": null,
+    "sourceCardId": null,
+    "category": null,
+    "severity": null,
+    "location": null,
+    "suggestedFix": null,
+    "verifyFirst": false
+  },
+  {
+    "id": "F040",
+    "description": "LEVERAGE markers placed at remaining leftmost-X-Forwarded-For call sites outside this plan's scope (auth SSO discover/resolve, mobile auth, share links, public appointment request, licence-count, forcedTwoFactorEnrollment, platformReports audit, ext-bundles, v1/auth/verify) so a follow-up can migrate them to the shared resolver",
+    "implemented": true,
+    "prdRefs": [
+      "Non-goals",
+      "Shared mechanism 4: trusted client IP"
+    ],
+    "fingerprint": null,
+    "sourceCardId": null,
+    "category": null,
+    "severity": null,
+    "location": null,
+    "suggestedFix": null,
+    "verifyFirst": false
+  },
+  {
+    "id": "F041",
+    "description": "Exposed path-token credential rotation/invalidation: a tenant-scoped, idempotent rotation routine (reusing any existing webhook secret regeneration helper) regenerates the path-token secret for every inbound webhook with auth_type path_token whose deliveries were scrubbed by the F025 migration, immediately invalidates the old token (requests carrying it are rejected with the normal auth failure), returns/exposes the new token only once to a user with inbound_webhook update permission, and records an audit entry; HMAC signature header values are replayable only with the same body, so HMAC secrets are rotated by the same routine only when the webhook is flagged exposed. Delivered as an admin action plus an operator-run bulk invocation tied to the scrub migration rollout",
+    "implemented": true,
+    "prdRefs": [
+      "Area B: Inbound webhook delivery history",
+      "Shared mechanism 3: delivery credential scrubber",
+      "Rollout / Migration"
+    ],
+    "fingerprint": null,
+    "sourceCardId": "ca1005e6-251f-5ca0-99bf-6793efd5b6d5",
+    "category": null,
+    "severity": null,
+    "location": null,
+    "suggestedFix": null,
+    "verifyFirst": false
+  },
+  {
+    "id": "F042",
+    "description": "Microsoft email webhook rejects malformed bodies instead of acknowledging them: an empty body, an unparseable (non-JSON) body, and a parsed body that is not a plain object each return 4xx before any transaction starts; the validationToken handshake is the only path that returns 200 without a notifications array",
+    "implemented": true,
+    "prdRefs": [
+      "Area D: Public webhook ingress",
+      "Shared mechanism 2: public ingress guard"
+    ],
+    "fingerprint": null,
+    "sourceCardId": "fd05b08a-749b-5dfe-a5f9-2c5c6c1852a8",
+    "category": null,
+    "severity": null,
+    "location": null,
+    "suggestedFix": null,
+    "verifyFirst": false
+  },
+  {
+    "id": "F043",
+    "description": "Legacy Stripe payments webhook retirement is a tracked deliverable, not optional: a retirement switch makes the legacy route return 410 Gone with zero keyring, secret-backend or database work, and a readiness check lists tenants whose Stripe endpoint has not yet migrated to the per-tenant route; the keyring (F021) is removed together with the route once the readiness check is empty",
+    "implemented": true,
+    "prdRefs": [
+      "Area A: Stripe legacy webhook",
+      "Rollout / Migration"
+    ],
+    "fingerprint": null,
+    "sourceCardId": "dd1879d9-3bf5-503d-9efb-0909fce9f4c1",
+    "category": null,
+    "severity": null,
+    "location": null,
+    "suggestedFix": null,
+    "verifyFirst": false
+  },
+  {
+    "id": "F044",
+    "description": "Thread-header admission for a tenant contact: a thread-header match whose From address equals a tenant contact is not attributed to that contact (no comment authored as the contact, no reopen, no attachments) unless contactSenderTrusted is true from typed evidence; absent or failing authentication quarantines with a SECURITY_EVENT",
+    "implemented": true,
+    "prdRefs": [
+      "Shared mechanism 6: single admission boundary"
+    ],
+    "fingerprint": null,
+    "sourceCardId": "8327bdd5-b37c-5fa2-b9f1-a60380f921c1",
+    "category": null,
+    "severity": null,
+    "location": null,
+    "suggestedFix": null,
+    "verifyFirst": false
+  },
+  {
+    "id": "F045",
+    "description": "Downstream header bag hygiene for list-rewrite recovery: extractHeaderBag / the bag passed to computeListRewriteSender drops wire Authentication-Results and ARC-Authentication-Results (and ARC-Seal / ARC-Message-Signature) so no downstream consumer can read them as evidence; the reserved x-resolved-* and x-list-* stripping is retained",
+    "implemented": true,
+    "prdRefs": [
+      "Shared mechanism 1: typed sender-authentication evidence"
+    ],
+    "fingerprint": null,
+    "sourceCardId": "c2e06c68-8745-591d-8cee-51bb707dd7ea",
+    "category": null,
+    "severity": null,
+    "location": null,
+    "suggestedFix": null,
+    "verifyFirst": false
+  },
+  {
+    "id": "F046",
+    "description": "Gmail evidence rules and adapter copies: when the first provider-returned Authentication-Results has an authserv-id other than mx.google.com the adapter emits evidence source none (it does not skip to a later header); the same behavior is asserted against every Gmail adapter copy still importable (shared, server/src/services, packages/integrations/src/services), or the copies are removed/re-exported and a test asserts the re-export resolves to the shared adapter",
+    "implemented": true,
+    "prdRefs": [
+      "Area C: Inbound email sender authenticity"
+    ],
+    "fingerprint": null,
+    "sourceCardId": "d7c7ebaa-23b7-515b-a2ba-a1ca5c4dd62f",
+    "category": null,
+    "severity": null,
+    "location": null,
+    "suggestedFix": null,
+    "verifyFirst": false
+  },
+  {
+    "id": "F047",
+    "description": "Generic IMAP positive path: with a trusted receiving authserv-id explicitly configured for the provider, a raw message whose first Authentication-Results carries that authserv-id yields trusted typed evidence (attestation source imap-trusted-authserv) enabling aligned contact attribution; a different authserv-id or no configuration yields evidence none",
+    "implemented": true,
+    "prdRefs": [
+      "Area C: Inbound email sender authenticity",
+      "Shared mechanism 1: typed sender-authentication evidence"
+    ],
+    "fingerprint": null,
+    "sourceCardId": null,
+    "category": null,
+    "severity": null,
+    "location": null,
+    "suggestedFix": null,
+    "verifyFirst": false
+  }
+]

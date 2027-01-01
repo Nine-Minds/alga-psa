@@ -1,17 +1,18 @@
 import { NextRequest, NextResponse } from 'next/server';
 import Stripe from 'stripe';
+import { IngressBodyTooLarge, limitPublicIngress, readBoundedBody } from '@alga-psa/core/rateLimit';
 import logger from '@alga-psa/core/logger';
 import { getSecretProviderInstance } from '@alga-psa/core/secrets';
 import { tenantDb } from '@alga-psa/db';
 import type { WebhookProcessingResult } from '@alga-psa/types';
 import {
   extractTenantId,
-  peekTenantId,
   resolveSignatureCandidates,
   verifyStripeSignature,
   type WebhookSecretSource,
+  type WebhookSecretCandidate,
 } from './paymentsSignature';
-import { isStripeTenantEnabled, listEnabledStripeTenants } from './paymentsTenants';
+import { isStripeTenantEnabled } from './paymentsTenants';
 
 // One shared dynamic import for the dispatch path and the background migration trigger.
 let enterprisePaymentsModule: Promise<any> | null = null;
@@ -75,8 +76,7 @@ function scheduleEndpointMigration(tenantId: string): void {
  * /api/webhooks/stripe/payments/[tenantId]; this route stays live through migration.
  *
  * Security:
- * - Verifies the Stripe signature against the hint tenant's secret, then every
- *   enabled tenant's endpoint secret, then the platform secret.
+ * - Verifies the Stripe signature against a bounded, in-memory keyring.
  *   See paymentsSignature.ts and handlePaymentsWebhookDelivery.
  * - Uses payment_webhook_events table for idempotency
  *
@@ -88,10 +88,13 @@ function scheduleEndpointMigration(tenantId: string): void {
  *   provider (Vault in hosted environments).
  */
 
-async function hasPlatformWebhookSecret(): Promise<boolean> {
-  const secretProvider = await getSecretProviderInstance();
-  const candidates = await resolveSignatureCandidates(secretProvider, {});
-  return candidates.length > 0;
+function legacyRetired(): boolean {
+  return process.env.STRIPE_LEGACY_PAYMENTS_RETIRED === 'true';
+}
+
+async function readLegacyKeyring(): Promise<{ keys: WebhookSecretCandidate[]; tenantKeysUnavailable?: boolean } | undefined> {
+  const payments = await importEnterprisePayments();
+  return payments.getLegacyStripeKeyring();
 }
 
 type DeliveryRoute = 'legacy' | 'tenant';
@@ -153,6 +156,10 @@ export async function handlePaymentsWebhookDelivery(
     );
   }
 
+  if (route === 'legacy' && legacyRetired()) {
+    return NextResponse.json({ error: 'Legacy webhook retired' }, { status: 410 });
+  }
+
   let eventId: string | null = null;
   let eventType: string | null = null;
   try {
@@ -161,20 +168,33 @@ export async function handlePaymentsWebhookDelivery(
       return NextResponse.json({ error: 'Not found' }, { status: 404 });
     }
 
-    const body = await req.text();
+    let body: string | Buffer;
+    if (route === 'legacy') {
+      const retryAfter = await limitPublicIngress(req, 'stripe-legacy-payments');
+      if (retryAfter !== null) {
+        return NextResponse.json({ error: 'Rate limited' }, {
+          status: 429, headers: { 'retry-after': String(retryAfter) },
+        });
+      }
+      body = await readBoundedBody(req, 256 * 1024);
+    } else {
+      body = await req.text();
+    }
     const signature = req.headers.get('stripe-signature');
     if (!signature) {
       logDelivery({ route, tenantId: tenantIdFromRoute ?? null, secretSource: null, outcome: 'missing_signature' }, 'warn');
       return NextResponse.json({ error: 'Missing stripe-signature header' }, { status: 400 });
     }
 
-    const secretProvider = await getSecretProviderInstance();
-    const candidates = await resolveSignatureCandidates(
-      secretProvider,
-      route === 'tenant'
-        ? { tenantIdFromRoute }
-        : { payloadTenantHint: peekTenantId(body), enabledTenantIds: await listEnabledStripeTenants() }
-    );
+    if (route === 'legacy' && (signature.length > 1024 ||
+        !/(?:^|,)t=\d{1,16}(?:,|$)/.test(signature) ||
+        !/(?:^|,)v1=[a-f0-9]{64}(?:,|$)/i.test(signature))) {
+      return NextResponse.json({ error: 'Invalid signature' }, { status: 401 });
+    }
+    const keyring = route === 'legacy' ? await readLegacyKeyring() : undefined;
+    const candidates = route === 'legacy'
+      ? keyring?.keys ?? []
+      : await resolveSignatureCandidates(await getSecretProviderInstance(), { tenantIdFromRoute });
 
     if (candidates.length === 0) {
       if (route === 'tenant') {
@@ -188,6 +208,9 @@ export async function handlePaymentsWebhookDelivery(
 
     const result = verifyStripeSignature(body, signature, candidates);
     if (result.kind === 'invalid') {
+      if (keyring?.tenantKeysUnavailable) {
+        return NextResponse.json({ error: 'Webhook configuration error' }, { status: 503 });
+      }
       logDelivery({ route, tenantId: tenantIdFromRoute ?? null, secretSource: null, outcome: 'invalid_signature' }, 'error');
       return NextResponse.json({ error: 'Invalid signature' }, { status: 401 });
     }
@@ -241,7 +264,7 @@ export async function handlePaymentsWebhookDelivery(
       }
     }
 
-    const processed = await processStripePaymentWebhookPayload(dispatchTenantId, body);
+    const processed = await processStripePaymentWebhookPayload(dispatchTenantId, body.toString());
     const processingTimeMs = Date.now() - startTime;
     if (processed.success) {
       logDelivery({ route, tenantId: dispatchTenantId, secretSource, outcome: 'dispatched', eventId, eventType });
@@ -269,6 +292,7 @@ export async function handlePaymentsWebhookDelivery(
     // Preserve acknowledgement for the other failure paths.
     return NextResponse.json({ received: true, processed: false, error: 'Processing failed (logged)' });
   } catch (error) {
+    if (error instanceof IngressBodyTooLarge) return NextResponse.json({ error: 'Payload too large' }, { status: 413 });
     logger.error('[Stripe Payment Webhook] Unexpected error:', {
       error: error instanceof Error ? error.message : String(error),
       stack: error instanceof Error ? error.stack : undefined,
@@ -434,9 +458,11 @@ export async function GET(req: NextRequest) {
     });
   }
 
+  if (legacyRetired()) return NextResponse.json({ error: 'Legacy webhook retired' }, { status: 410 });
+
   let webhookSecretStatus = 'missing';
   try {
-    webhookSecretStatus = (await hasPlatformWebhookSecret()) ? 'configured' : 'missing';
+    webhookSecretStatus = (await readLegacyKeyring())?.keys.some((key) => key.source === 'platform') ? 'configured' : 'missing';
   } catch {
     webhookSecretStatus = 'missing';
   }

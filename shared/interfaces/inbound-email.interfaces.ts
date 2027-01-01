@@ -169,7 +169,14 @@ export interface SenderAuthResults {
  * `results` is populated only when `trusted`; consumers must treat anything else as
  * "no authentication evidence" and fail closed.
  */
-export interface SenderAuthEvidence {
+export interface InboundSenderAuthEvidence {
+  source?: 'gmail-mx' | 'graph-receiver' | 'imap-trusted-authserv' | 'none';
+  assertions?: ReadonlyArray<{
+    authservId: string | null;
+    value: string;
+    results: SenderAuthResults | null;
+  }>;
+  microsoftPrincipal?: { email: string; mechanism: 'mailbox' | 'smtp-auth' };
   provider: UnifiedInboundEmailProvider;
   /** authserv-id of the topmost block, lower-cased; null when the block has none. */
   authservId: string | null;
@@ -189,6 +196,8 @@ export interface SenderAuthEvidence {
    */
   contactDkim?: ContactDkimEvidence;
 }
+
+export type SenderAuthEvidence = InboundSenderAuthEvidence;
 
 /** Result of `verifyContactDkim`; computed from raw MIME bytes only, never from header text. */
 export interface ContactDkimEvidence {
@@ -213,7 +222,9 @@ export interface MailboxOriginEvidence {
 
 export interface EmailMessageDetails extends EmailMessage {
   /** Provider-stamped sender authentication; absent means unauthenticated. */
-  senderAuth?: SenderAuthEvidence;
+  senderAuth?: InboundSenderAuthEvidence;
+  /** Set only by an adapter after evidence-backed list-rewrite recovery. */
+  verifiedListRewrite?: { senderEmail: string };
   /** Absent means there is no proof that the mailbox itself sent the message. */
   mailboxOrigin?: MailboxOriginEvidence;
   /** Provider-assigned identity, kept separate from the RFC 5322 display id. */

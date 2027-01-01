@@ -18,7 +18,7 @@ import { withTenantAdminTransaction } from './tenantAdminTransaction';
 
 export type InboundReplyReopenPolicyContext = {
   ticketId: string;
-  boardId: string;
+  boardId: string | null;
   statusId: string | null;
   statusIsClosed: boolean;
   ticketIsClosed: boolean;
@@ -126,7 +126,7 @@ export async function loadInboundReplyPolicyContext(params: {
     if (params.lockTicket) ticketQuery.forNoKeyUpdate();
     const ticket = await ticketQuery.first();
 
-    if (!ticket?.ticket_id || !ticket?.board_id) {
+    if (!ticket?.ticket_id) {
       return null;
     }
 
@@ -139,17 +139,17 @@ export async function loadInboundReplyPolicyContext(params: {
           .first()
       : null;
 
-    const board = await db.table('boards')
-      .select(
-        'inbound_reply_reopen_enabled',
-        'inbound_reply_reopen_cutoff_hours',
-        'inbound_reply_reopen_status_id',
-        'inbound_reply_ai_ack_suppression_enabled',
-      )
-      .where({
-        board_id: ticket.board_id,
-      })
-      .first();
+    const board = ticket.board_id
+      ? await db.table('boards')
+          .select(
+            'inbound_reply_reopen_enabled',
+            'inbound_reply_reopen_cutoff_hours',
+            'inbound_reply_reopen_status_id',
+            'inbound_reply_ai_ack_suppression_enabled',
+          )
+          .where({ board_id: ticket.board_id })
+          .first()
+      : null;
 
     const statusIsClosed = Boolean(status?.is_closed);
     const ticketIsClosed = ticket.is_closed === null || ticket.is_closed === undefined
@@ -158,7 +158,7 @@ export async function loadInboundReplyPolicyContext(params: {
 
     return {
       ticketId: ticket.ticket_id,
-      boardId: ticket.board_id,
+      boardId: ticket.board_id ?? null,
       statusId: ticket.status_id ?? null,
       statusIsClosed,
       ticketIsClosed,
@@ -178,7 +178,7 @@ export async function loadInboundReplyPolicyContext(params: {
 export function screenInboundReplyReopen(facts: InboundReplyReopenFacts): InboundReplyReopenScreening {
   const { policy } = facts;
   if (!policy.ticketIsClosed) return 'ticket_open';
-  if (!policy.inboundReplyReopenEnabled) return 'reopen_disabled';
+  if (!policy.boardId || !policy.inboundReplyReopenEnabled) return 'reopen_disabled';
   if (!facts.sideEnabled) return 'side_disabled';
   if (isClosedTicketBeyondReopenCutoff({
     closedAt: policy.closedAt,
@@ -252,12 +252,14 @@ export async function decideInboundReplyReopen(params: InboundReplyReopenFacts &
   const { tenantId, ticketId, policy } = params;
   const screening = screenInboundReplyReopen(params);
   if (screening !== 'eligible' && screening !== 'needs_acknowledgement_check') return { result: screening };
+  const boardId = policy.boardId;
+  if (!boardId) return { result: 'reopen_disabled' };
 
   let acknowledgement: InboundReplyAckDeciderResult | undefined;
   if (screening === 'needs_acknowledgement_check') {
     acknowledgement = params.acknowledgement ?? await classifyInboundReplyAcknowledgement({
       tenantId,
-      boardId: policy.boardId,
+      boardId,
       ticketId,
       subject: params.reply.subject,
       text: params.reply.text,
@@ -274,7 +276,7 @@ export async function decideInboundReplyReopen(params: InboundReplyReopenFacts &
 
   const target = await resolveBoardReopenStatusTarget({
     tenantId,
-    boardId: policy.boardId,
+    boardId,
     explicitStatusId: policy.inboundReplyReopenStatusId,
     connection: params.connection,
   });

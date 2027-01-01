@@ -7,6 +7,7 @@ import { enforceMobileOttIssueLimit } from '@/lib/security/mobileAuthRateLimitin
 import { validateMobileRedirectUri } from '@/lib/mobileAuth/redirectUri';
 
 function getClientIp(req: NextRequest): string | null {
+  // LEVERAGE: pattern trusted-client-ip
   const forwarded = req.headers.get('x-forwarded-for');
   if (forwarded) {
     const first = forwarded.split(',')[0]?.trim();

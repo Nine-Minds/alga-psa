@@ -130,6 +130,7 @@ function expectAdmitted(result: any) {
 
 describe('sender-auth header provenance', () => {
   beforeEach(() => {
+    vi.stubEnv('INBOUND_MICROSOFT_TRUSTED_RECEIVER_PROVIDER_IDS', 'p1');
     vi.clearAllMocks(); writes.length = 0; servesMock.mockResolvedValue({ served: true });
     coManagedDeliverySeam.reset(); coManagedInboundCommentSeam.reset();
     coManagedDeliverySeam.register(() => ({ admitReplyToken: admitSpy } as any));
@@ -143,12 +144,16 @@ describe('sender-auth header provenance', () => {
     createCommentFromEmailMock.mockResolvedValue('native-comment');
     findContactByEmailMock.mockResolvedValue(null);
   });
-  afterEach(() => { coManagedDeliverySeam.reset(); coManagedInboundCommentSeam.reset(); });
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    coManagedDeliverySeam.reset();
+    coManagedInboundCommentSeam.reset();
+  });
 
   describe('Gmail', () => {
     it('keeps duplicate Authentication-Results headers in wire order at the adapter boundary', async () => {
       const details = await gmailMessage([GOOGLE_TOP_FAIL, FORGED]);
-      expect(details.headers!['Authentication-Results'].split('\n')).toEqual([GOOGLE_TOP_FAIL, FORGED]);
+      expect(details.senderAuth?.assertions?.map(assertion => assertion.value)).toEqual([GOOGLE_TOP_FAIL, FORGED]);
       expect(details.senderAuth).toMatchObject({ provider: 'google', authservId: 'mx.google.com', trusted: true });
       expect(details.senderAuth!.results).toMatchObject({ dmarc: 'fail' });
     });
@@ -184,7 +189,7 @@ describe('sender-auth header provenance', () => {
       expectQuarantined(await run(await mimeMessage('microsoft', [FORGED, 'mx.microsoft.com; dmarc=pass header.from=tenant.example'])));
     });
     it('admits a trusted Microsoft authserv-id on the topmost block', async () => {
-      expectAdmitted(await run(await mimeMessage('microsoft', ['mx.microsoft.com 1; dmarc=pass header.from=tenant.example', FORGED])));
+      expectAdmitted(await run(await mimeMessage('microsoft', ['mx.microsoft.com 1; dmarc=pass header.from=tenant.example; auth=pass smtp.auth=tech@tenant.example policy.auth-mechanism=mailbox', FORGED])));
     });
   });
 

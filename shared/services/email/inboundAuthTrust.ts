@@ -4,12 +4,18 @@
  * The seal is verified here, where the raw RFC822 bytes are at hand (every
  * ingest path carries them as `rawMimeBase64`, staged by inboundEmailSourceStager
  * or fetched through EmailProviderAdapter.downloadRawMessage), and only the
- * verdict travels into processInboundEmailInApp. Verification does DNS key
- * lookups, so it runs only for inboxes whose mode is `arc-sealed`.
+ * verified contact address travels into processInboundEmailInApp. Verification
+ * does DNS key lookups and runs only for inboxes configured to use ARC.
  */
 import type { Knex } from 'knex';
+import { simpleParser } from 'mailparser';
+import { normalizeEmailAddress } from '../../lib/email/addressUtils';
+import { trustedAuthBlocksFromEvidence } from '../../lib/email/senderAuthVerification';
+import type { InboundSenderAuthEvidence } from '../../interfaces/inbound-email.interfaces';
 import {
   DEFAULT_INBOUND_AUTH_TRUST,
+  evaluateContactAttribution,
+  parseArcAuthenticationResults,
   normalizeInboundAuthTrust,
   type ArcSealVerdict,
   type InboundAuthTrustPolicy,
@@ -20,6 +26,7 @@ export type DnsResolver = (name: string, rrtype: string) => Promise<any>;
 export interface ResolvedInboundAuthTrust {
   policy: InboundAuthTrustPolicy;
   arcSeal: ArcSealVerdict;
+  verifiedContactEmail?: string;
 }
 
 export const NO_ARC_SEAL: ArcSealVerdict = { cv: 'none', sealingAuthservId: null };
@@ -84,7 +91,7 @@ export async function verifyArcSeal(
 }
 
 /**
- * Resolves the policy for an inbox and, only when it opted into `arc-sealed`,
+ * Resolves the policy for an inbox and, only when it opted into ARC verification,
  * verifies the seal of the raw message. Without raw bytes the verdict is
  * `cv: 'none'` (not trusted).
  */
@@ -93,14 +100,49 @@ export async function resolveInboundAuthTrust(params: {
   providerId: string;
   rawMime?: Buffer | null;
   rawMimeBase64?: string | null;
+  senderEmail?: string;
+  senderAuth?: InboundSenderAuthEvidence;
   resolver?: DnsResolver;
   db?: Knex | Knex.Transaction;
 }): Promise<ResolvedInboundAuthTrust> {
   const policy = await loadInboundAuthTrustPolicy(params.tenantId, params.providerId, params.db);
-  if (policy.mode !== 'arc-sealed') return { policy, arcSeal: { ...NO_ARC_SEAL } };
+  if (policy.mode === 'off') return { policy, arcSeal: { ...NO_ARC_SEAL } };
+
+  const senderEmail = normalizeEmailAddress(params.senderEmail);
+  const blocks = trustedAuthBlocksFromEvidence(params.senderAuth, senderEmail);
+  if (policy.mode === 'mta-arc-pass' && blocks[0]?.arc !== 'pass') {
+    return { policy, arcSeal: { ...NO_ARC_SEAL } };
+  }
 
   const rawMime = params.rawMime
     ?? (params.rawMimeBase64 ? Buffer.from(params.rawMimeBase64, 'base64') : null);
   if (!rawMime || rawMime.length === 0) return { policy, arcSeal: { ...NO_ARC_SEAL } };
-  return { policy, arcSeal: await verifyArcSeal(rawMime, { resolver: params.resolver }) };
+  const arcSeal = await verifyArcSeal(rawMime, { resolver: params.resolver });
+  const result: ResolvedInboundAuthTrust = { policy, arcSeal };
+  if (!senderEmail || arcSeal.cv !== 'pass') return result;
+
+  // Inspect ARC assertions only after the seal over the original bytes has
+  // been verified. Parse just the header section and never forward it.
+  const maxHeaders = 64 * 1024;
+  const prefix = rawMime.subarray(0, maxHeaders);
+  const crlf = prefix.indexOf('\r\n\r\n');
+  const lf = prefix.indexOf('\n\n');
+  if (crlf === -1 && lf === -1) return result;
+  const end = Math.min(crlf === -1 ? Infinity : crlf + 4, lf === -1 ? Infinity : lf + 2);
+  const { headerLines } = await simpleParser(prefix.subarray(0, end));
+  const arcValues = (name: string) => headerLines
+    .filter(({ key }: { key: string }) => key === name)
+    .map(({ line }: { line: string }) => line.slice(line.indexOf(':') + 1).trim());
+  const arcSets = parseArcAuthenticationResults({
+    authenticationResults: arcValues('arc-authentication-results'),
+    seal: arcValues('arc-seal'),
+  }, senderEmail);
+  const decision = evaluateContactAttribution({
+    blocks,
+    arcSets,
+    policy,
+    arcSeal,
+  });
+  if (decision.trusted) result.verifiedContactEmail = senderEmail;
+  return result;
 }

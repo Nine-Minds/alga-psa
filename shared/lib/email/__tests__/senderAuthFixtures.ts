@@ -8,7 +8,7 @@ function authenticationResultsHeaderValue(headers: Record<string, string> | unde
 /**
  * Test fixture standing in for ingestion: stamps trusted `senderAuth` evidence from a
  * fixture's raw Authentication-Results header, trusting whatever authserv-id the header
- * names (or the omitted-id form). Production code never does this: real ingestion paths
+ * names. Production ingestion paths
  * trust only provider-owned authserv-ids (see trustedAuthservIds.ts).
  * Returns the message unchanged when it has no header or already carries `senderAuth`.
  */
@@ -27,7 +27,6 @@ export function stampSenderAuth<T extends Partial<EmailMessageDetails>>(emailDat
       authenticationResults: values,
       fromEmail: emailData.from?.email,
       trustedAuthservIds: authservId ? [authservId] : [],
-      trustOmittedAuthservId: authservId === null,
     }),
   };
 }

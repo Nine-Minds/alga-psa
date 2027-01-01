@@ -80,9 +80,8 @@ import {
 import { normalizeTrustedAuthservIds } from '../../../lib/email/trustedAuthservIds';
 
 /**
- * IMAP contact-only DKIM fallback. With no trusted authserv-id configured, a routine contact
- * reply carrying a valid, From-aligned DKIM signature (verified by us over the raw MIME)
- * keeps being credited. The evidence can never produce internal-user attribution.
+ * Independently verified DKIM can support contact attribution inside the
+ * configured IMAP receiver boundary. It cannot establish an internal identity.
  */
 const SIGNER = 'tenant.example';
 const { publicKey, privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
@@ -127,11 +126,10 @@ async function run(details: any) {
     { collectDiagnostics: true }
   ) as Promise<any>;
 }
-const creditedContactId = () => (createCommentFromEmailMock.mock.calls[0]?.[0] as any)?.contact_id;
-/** The reply is still processed (a comment is written) but is not attributed to the contact. */
-function expectProcessedWithoutContactCredit() {
-  expect(createCommentFromEmailMock).toHaveBeenCalledTimes(1);
-  expect(creditedContactId()).toBeUndefined();
+async function expectUntrustedReplyQuarantine(details: unknown) {
+  const result = await run(details);
+  expect(result).toMatchObject({ outcome: 'quarantined', reason: 'unauthorized_reply_token_sender' });
+  expect(createCommentFromEmailMock).not.toHaveBeenCalled();
 }
 
 describe('IMAP contact-only DKIM fallback', () => {
@@ -151,11 +149,10 @@ describe('IMAP contact-only DKIM fallback', () => {
   });
   afterEach(() => { coManagedDeliverySeam.reset(); coManagedInboundCommentSeam.reset(); });
 
-  it('1. no trusted ids + valid aligned signature => contact credited', async () => {
+  it('1. no trusted receiver + valid aligned signature => quarantined', async () => {
     const details = await imapMessage(await signedMime());
     expect(details.senderAuth).toMatchObject({ trusted: false, results: null, contactDkim: { verified: true, signingDomain: 'tenant.example', aligned: true } });
-    await run(details);
-    expect(creditedContactId()).toBe('c1');
+    await expectUntrustedReplyQuarantine(details);
   });
 
   it('1b. a subdomain signer aligned to the From domain also credits', async () => {
@@ -178,18 +175,15 @@ describe('IMAP contact-only DKIM fallback', () => {
 
   it('2b. an internal-user match gets no internal identity from DKIM on the plain reply path either', async () => {
     findContactByEmailMock.mockResolvedValue(internalUser);
-    await run(await imapMessage(await signedMime()));
-    const call = createCommentFromEmailMock.mock.calls[0]?.[0] as any;
-    expect(call?.author_type).not.toBe('internal');
-    expect(call?.author_id).toBeUndefined();
+    await expectUntrustedReplyQuarantine(await imapMessage(await signedMime()));
+    expect(writes).toHaveLength(0);
   });
 
   it('3. forged Authentication-Results and no valid signature => no contact credit, no internal credit', async () => {
     const raw = await signedMime({ unsigned: true, arHeaders: [FORGED] });
     const details = await imapMessage(raw);
     expect(details.senderAuth).toMatchObject({ trusted: false, contactDkim: { verified: false, aligned: false } });
-    await run(details);
-    expectProcessedWithoutContactCredit();
+    await expectUntrustedReplyQuarantine(details);
     findContactByEmailMock.mockResolvedValue(internalUser);
     parsed.tokens = { conversationToken: 'cm2:abc' };
     vi.clearAllMocks();
@@ -205,8 +199,7 @@ describe('IMAP contact-only DKIM fallback', () => {
   it('4. valid signature not aligned to the From domain => no contact credit', async () => {
     const details = await imapMessage(await signedMime({ signDomain: 'other.example' }));
     expect(details.senderAuth!.contactDkim).toMatchObject({ verified: true, signingDomain: 'other.example', aligned: false });
-    await run(details);
-    expectProcessedWithoutContactCredit();
+    await expectUntrustedReplyQuarantine(details);
   });
 
   it('5. body tampered after signing => not verified', async () => {
@@ -214,8 +207,7 @@ describe('IMAP contact-only DKIM fallback', () => {
     const tampered = Buffer.from(raw.toString().replace('the reply', 'the repLy'));
     const details = await imapMessage(tampered);
     expect(details.senderAuth!.contactDkim).toEqual({ verified: false, signingDomain: null, aligned: false });
-    await run(details);
-    expectProcessedWithoutContactCredit();
+    await expectUntrustedReplyQuarantine(details);
   });
 
   it('5b. signed header tampered after signing (From swapped) => not verified', async () => {

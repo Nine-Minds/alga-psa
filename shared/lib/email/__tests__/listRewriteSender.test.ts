@@ -1,6 +1,8 @@
+import { buildSenderAuthEvidence } from '../senderAuthVerification';
+import type { ParsedEmailAddress } from '../addressUtils';
 import { describe, expect, it } from 'vitest';
 import {
-  computeListRewriteSender,
+  computeListRewriteSender as resolveFromEvidence,
   type HeaderBag,
 } from '../listRewriteSender';
 
@@ -19,6 +21,15 @@ function groupHeaders(overrides: Partial<HeaderBag> = {}): HeaderBag {
     'authentication-results': AUTHOR_AUTH,
     ...overrides,
   };
+}
+
+function computeListRewriteSender(headers: HeaderBag, from: ParsedEmailAddress) {
+  const { ['authentication-results']: authenticationResults, ...metadata } = headers;
+  const evidence = buildSenderAuthEvidence({
+    provider: 'imap', fromEmail: from.email, trustedAuthservIds: ['mx.example-mta.com'],
+    authenticationResults: authenticationResults ? [authenticationResults] : [],
+  });
+  return resolveFromEvidence(metadata, from, evidence);
 }
 
 describe('computeListRewriteSender', () => {
@@ -101,21 +112,19 @@ describe('computeListRewriteSender', () => {
     expect(result).toBeNull();
   });
 
-  it('accepts subdomain-aligned auth domains', () => {
+  it('requires a signed subdomain when the recovered author is on a subdomain', () => {
     const headers = groupHeaders({
       'x-original-sender': 'user@mail.vendor.example',
       'reply-to': 'user@mail.vendor.example',
     });
     const result = computeListRewriteSender(headers, { email: 'support@lists.example.com' });
-    expect(result?.sender.email).toBe('user@mail.vendor.example');
+    expect(result).toBeNull();
   });
 });
 
 describe('computeListRewriteSender (preserved-From relay)', () => {
   // Google Groups delivering mail from an author whose domain does not enforce
-  // DMARC: From is kept, but the final MX's SPF/DKIM verdicts belong to the
-  // relay (bounce address + re-signature). Only the arc=pass annotation and the
-  // earlier ARC block vouch for the author domain.
+  // DMARC. An aligned result from the receiver still binds the preserved From.
   const RELAY_AUTH =
     'mx.example-mta.com; dkim=pass header.i=@lists-example-com.gappssmtp.example header.s=sel1 header.b=ZzYyXx; ' +
     'arc=pass (i=3 spf=pass spfdomain=vendor.example dkim=pass dkdomain=vendor.example); ' +
@@ -128,12 +137,12 @@ describe('computeListRewriteSender (preserved-From relay)', () => {
       'mailing-list': 'list support@lists.example.com; contact support+owners@lists.example.com',
       'precedence': 'list',
       'x-original-sender': 'jane.doe@vendor.example',
-      'authentication-results': RELAY_AUTH,
+      'authentication-results': AUTHOR_AUTH,
       ...overrides,
     };
   }
 
-  it('resolves the preserved author when the relay recorded them and the MX vouches via ARC', () => {
+  it('resolves the preserved author when the relay recorded them and the receiver has an aligned verdict', () => {
     const result = computeListRewriteSender(preservedHeaders({ sender: 'support@lists.example.com' }), {
       email: 'jane.doe@vendor.example',
       name: 'Jane Doe',

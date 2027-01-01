@@ -97,6 +97,12 @@ function makeLogsBuilder(rowFor: (forms: string[]) => Record<string, unknown> | 
   return builder;
 }
 
+vi.mock('@alga-psa/authorization/rbac', () => ({ hasPermission: async () => true }));
+vi.mock('@alga-psa/authorization/ticketRecordAuthorization', async original => ({
+  ...(await original<typeof import('@alga-psa/authorization/ticketRecordAuthorization')>()),
+  authorizeTicketRecordAccess: async () => ({}),
+}));
+
 vi.mock('@alga-psa/db', () => ({
   withAdminTransaction: (callback: (trx: any) => Promise<any>) =>
     withAdminTransactionMock(callback),
@@ -176,6 +182,7 @@ describe('processInboundEmailInApp threaded inbound routing', () => {
       client_id: 'client-1',
       email: 'client@example.com',
       matched_email: 'client@example.com',
+      is_inactive: false,
       user_type: 'client',
     });
     findInboundEmailDomainMappingMock.mockResolvedValue(null);
@@ -413,7 +420,7 @@ describe('processInboundEmailInApp threaded inbound routing', () => {
   // existing ticket carries no Authentication-Results (intra-tenant Exchange delivery),
   // so the internal-user gate used to drop the identity and the thread-header gate then
   // quarantined the message with no ticket, comment, or UI trace.
-  it('applies a Microsoft intra-org internal reply to the threaded ticket without a security event', async () => {
+  it('T017 quarantines an internal reply based only on the raw Exchange AuthAs header', async () => {
     parseEmailReplyBodyMock.mockResolvedValue({
       sanitizedText: 'Forwarding the customer chain', sanitizedHtml: undefined, confidence: 0.95,
       strategy: 'plain', appliedHeuristics: [], warnings: [], tokens: {},
@@ -468,21 +475,10 @@ describe('processInboundEmailInApp threaded inbound routing', () => {
       }, { collectDiagnostics: true });
 
       expect(result).toMatchObject({
-        outcome: 'replied', matchedBy: 'thread_headers', ticketId: 'ticket-intraorg', commentId: 'comment-1',
+        outcome: 'quarantined', matchedBy: 'thread_headers', ticketId: 'ticket-intraorg',
       });
-      expect(result.diagnostics?.threading.matchedBy).toBe('thread_headers');
-      expect(result.diagnostics?.threading.failureReason ?? null).toBeNull();
-      expect(createCommentFromEmailMock).toHaveBeenCalledWith(
-        expect.objectContaining({
-          ticket_id: 'ticket-intraorg',
-          author_type: 'internal',
-          author_id: 'internal-user-1',
-        }),
-        'tenant-1'
-      );
-      const warnings = warnSpy.mock.calls.map((call) => String(call[0]));
-      expect(warnings).not.toContain('SECURITY_EVENT inbound_email_internal_sender_auth_failed');
-      expect(warnings).not.toContain('security_event: inbound_thread_header_sender_quarantined');
+      expect(createCommentFromEmailMock).not.toHaveBeenCalled();
+      expect(warnSpy.mock.calls.some(call => String(call[0]).startsWith('SECURITY_EVENT'))).toBe(true);
     } finally {
       warnSpy.mockRestore();
     }
@@ -820,7 +816,9 @@ describe('processInboundEmailInApp threaded inbound routing', () => {
     let commentsQueryCount = 0;
     withAdminTransactionMock.mockImplementation(async (callback: (trx: any) => Promise<any>) => {
       const trx = vi.fn((table: string) => {
-        if (table === 'tickets as t' || table === 'comments as c' || table === 'tickets') {
+        if (table === 'tickets') return makeQueryBuilder({ ticket_id: 'ticket-token-precedence', board_id: 'board', client_id: 'client-1' });
+        if (table === 'boards' || table === 'statuses') return makeQueryBuilder({});
+        if (table === 'tickets as t' || table === 'comments as c') {
           return makeQueryBuilder(undefined);
         }
 
@@ -937,6 +935,8 @@ describe('processInboundEmailInApp threaded inbound routing', () => {
           if (table === 'statuses') return makeQueryBuilder({ is_closed: false });
           if (table === 'boards') return makeQueryBuilder({});
 
+          if (table === 'tenants') return makeQueryBuilder({ product_code: 'psa' });
+          if (table === 'users') return makeQueryBuilder({ user_id: 'internal-user-1', user_type: 'internal' });
           let criteria: Record<string, any> = {};
           const builder: any = {
             select: vi.fn().mockReturnThis(),
@@ -1158,6 +1158,7 @@ describe('processInboundEmailInApp threaded inbound routing', () => {
 
     it('an internal-user sender replying to the internal thread stays in it', async () => {
       findContactByEmailMock.mockResolvedValue({
+        is_inactive: false,
         contact_id: undefined,
         user_id: 'internal-user-1',
         client_id: undefined,
@@ -1172,7 +1173,10 @@ describe('processInboundEmailInApp threaded inbound routing', () => {
         latestByThread: { 'thread-internal': 'internal-latest', 'thread-public': 'public-latest' },
       });
 
-      await run(productionHeaders);
+      await run({
+        ...productionHeaders,
+        headers: { 'authentication-results': 'mx.google.com; dmarc=pass header.from=example.com' },
+      });
 
       const call = createCommentFromEmailMock.mock.calls[0][0];
       expect(call.author_type).toBe('internal');

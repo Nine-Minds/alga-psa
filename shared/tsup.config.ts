@@ -39,6 +39,7 @@ export default defineConfig({
     'services/email/imapCredentialSecrets': 'services/email/imapCredentialSecrets.ts',
     'services/email/microsoftGraphDiagnostics': 'services/email/microsoftGraphDiagnostics.ts',
     'services/net/outboundAddressPolicy': 'services/net/outboundAddressPolicy.ts',
+    'services/email/providers/GmailAdapter': 'services/email/providers/GmailAdapter.ts',
     'services/email/providers/MicrosoftGraphAdapter': 'services/email/providers/MicrosoftGraphAdapter.ts',
     'services/diagnostics/index': 'services/diagnostics/index.ts',
     'services/assets/assetTicketAssociation': 'services/assets/assetTicketAssociation.ts',

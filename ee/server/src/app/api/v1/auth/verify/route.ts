@@ -119,6 +119,7 @@ async function verifyTenantCredentials(email: string, password: string) {
 
 export const POST = withNmStoreApiKey(async (req: NextRequest) => {
   const startTime = Date.now();
+  // LEVERAGE: pattern trusted-client-ip
   const clientIp = req.headers.get('x-forwarded-for') || (req as { ip?: string }).ip || 'unknown';
   
   // Use observability.timeOperation for automatic tracing, metrics, and logging

@@ -14,6 +14,7 @@
  */
 export function getClientIp(request: Request): string {
   // Check X-Forwarded-For (most common proxy header)
+  // LEVERAGE: pattern trusted-client-ip
   const forwarded = request.headers.get('x-forwarded-for');
   if (forwarded) {
     // X-Forwarded-For can contain multiple IPs: "client, proxy1, proxy2"

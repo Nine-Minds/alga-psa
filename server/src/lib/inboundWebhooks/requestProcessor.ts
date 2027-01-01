@@ -1,3 +1,4 @@
+import { getTrustedClientIp, UNKNOWN_CLIENT_IP, IngressBodyTooLarge, limitPublicIngress, readBoundedBody } from '@alga-psa/core/rateLimit';
 import { NextRequest, NextResponse } from 'next/server';
 import {
   EvaluationBudgetExceededError,
@@ -10,6 +11,7 @@ import { isTenantSuspended } from '@alga-psa/db';
 import { getConnection } from '@/lib/db/db';
 import { runWithTenant } from '@/lib/db';
 
+import { scrubDeliveryCredentials, scrubDeliveryIdempotencyKey } from './headerFilter';
 import { verifyInboundWebhookAuth } from './authVerifier';
 import { lookupInboundWebhookBySlug } from './configLookup';
 import { createInboundDelivery, updateInboundDeliveryOutcome } from './deliveryPersistence';
@@ -46,6 +48,19 @@ function busyResponse(error: EvaluationBusyError, deliveryId?: string): NextResp
 
 export async function processInboundWebhookRequest(input: ProcessInboundWebhookRequestInput): Promise<NextResponse> {
   const { request, tenantSlug, webhookSlug } = input;
+  const retryAfter = await limitPublicIngress(request, 'inbound-webhook-ingress');
+  if (retryAfter !== null) {
+    return NextResponse.json({ error: 'rate_limited' }, {
+      status: 429, headers: { 'retry-after': String(retryAfter) },
+    });
+  }
+  let rawBody: Buffer;
+  try {
+    rawBody = await readBoundedBody(request, 1024 * 1024);
+  } catch (error) {
+    if (!(error instanceof IngressBodyTooLarge)) throw error;
+    return NextResponse.json({ error: 'payload_too_large' }, { status: 413 });
+  }
   const startedAt = Date.now();
   const { resolveInboundWebhookTenantSlug } = await import('./tenantResolver');
   const tenant = await resolveInboundWebhookTenantSlug(tenantSlug);
@@ -56,19 +71,22 @@ export async function processInboundWebhookRequest(input: ProcessInboundWebhookR
   return runWithTenant(tenant, async () => {
     const knex = await getConnection(tenant);
     const webhook = await lookupInboundWebhookBySlug(knex, tenant, webhookSlug);
-    const rawBody = await request.text();
     const url = new URL(request.url);
-    const sourceIp = getSourceIp(request);
-    const userAgent = request.headers.get('user-agent');
-    const requestPath = `${url.pathname}${url.search}`;
+    const address = getTrustedClientIp(request.headers);
+    const sourceIp = address === UNKNOWN_CLIENT_IP ? null : address;
+    const deliveryRequest = {
+      webhook,
+      ...scrubDeliveryCredentials(`${url.pathname}${url.search}`, request.headers, webhook),
+    };
+    const safeHeaders = deliveryRequest.requestHeaders;
+    const userAgent = typeof safeHeaders['user-agent'] === 'string' ? safeHeaders['user-agent'] : null;
 
     if (!webhook || !webhook.is_active) {
       await createInboundDelivery(knex, {
         tenant,
         inboundWebhookId: webhook?.inbound_webhook_id ?? null,
         requestMethod: request.method,
-        requestPath,
-        requestHeaders: request.headers,
+        ...deliveryRequest,
         sourceIp,
         userAgent,
         authStatus: 'rejected_no_auth',
@@ -94,8 +112,7 @@ export async function processInboundWebhookRequest(input: ProcessInboundWebhookR
         tenant,
         inboundWebhookId: webhook.inbound_webhook_id,
         requestMethod: request.method,
-        requestPath,
-        requestHeaders: request.headers,
+        ...deliveryRequest,
         sourceIp,
         userAgent,
         authStatus: auth.authStatus,
@@ -108,18 +125,17 @@ export async function processInboundWebhookRequest(input: ProcessInboundWebhookR
 
     let body: unknown;
     try {
-      body = rawBody ? JSON.parse(rawBody) : null;
+      body = rawBody.byteLength ? JSON.parse(rawBody.toString('utf8')) : null;
     } catch {
       const { deliveryId } = await createInboundDelivery(knex, {
         tenant,
         inboundWebhookId: webhook.inbound_webhook_id,
         requestMethod: request.method,
-        requestPath,
-        requestHeaders: request.headers,
+        ...deliveryRequest,
         // request_body is a jsonb column. The raw body wasn't valid JSON, so persist
         // the original text wrapped as a JSON object so PG accepts it without
         // discarding the diagnostic content.
-        requestBody: { raw: rawBody, error: 'invalid_json' },
+        requestBody: { raw: rawBody.toString('utf8'), error: 'invalid_json' },
         sourceIp,
         userAgent,
         authStatus: 'verified',
@@ -145,8 +161,7 @@ export async function processInboundWebhookRequest(input: ProcessInboundWebhookR
         tenant,
         inboundWebhookId: webhook.inbound_webhook_id,
         requestMethod: request.method,
-        requestPath,
-        requestHeaders: request.headers,
+        ...deliveryRequest,
         requestBody: body,
         sourceIp,
         userAgent,
@@ -183,9 +198,10 @@ export async function processInboundWebhookRequest(input: ProcessInboundWebhookR
       try {
         idempotencyKey = await extractInboundWebhookIdempotencyKey({
           source: mapIdempotencySource(webhook.idempotency_source),
-          headers: request.headers,
+          headers: safeHeaders,
           body,
         });
+        idempotencyKey = scrubDeliveryIdempotencyKey(idempotencyKey, request.headers, webhook);
       } catch (error) {
         if (error instanceof EvaluationBusyError) return busyResponse(error);
         if (error instanceof EvaluationBudgetExceededError) {
@@ -194,8 +210,7 @@ export async function processInboundWebhookRequest(input: ProcessInboundWebhookR
             tenant,
             inboundWebhookId: webhook.inbound_webhook_id,
             requestMethod: request.method,
-            requestPath,
-            requestHeaders: request.headers,
+            ...deliveryRequest,
             requestBody: body,
             sourceIp,
             userAgent,
@@ -231,8 +246,7 @@ export async function processInboundWebhookRequest(input: ProcessInboundWebhookR
           inboundWebhookId: webhook.inbound_webhook_id,
           idempotencyKey,
           requestMethod: request.method,
-          requestPath,
-          requestHeaders: request.headers,
+          ...deliveryRequest,
           requestBody: body,
           sourceIp,
           userAgent,
@@ -258,8 +272,7 @@ export async function processInboundWebhookRequest(input: ProcessInboundWebhookR
         inboundWebhookId: webhook.inbound_webhook_id,
         idempotencyKey,
         requestMethod: request.method,
-        requestPath,
-        requestHeaders: request.headers,
+        ...deliveryRequest,
         requestBody: body,
         sourceIp,
         userAgent,
@@ -279,7 +292,7 @@ export async function processInboundWebhookRequest(input: ProcessInboundWebhookR
           deliveryId,
           idempotencyKey,
           body,
-          headers: headersToRecord(request.headers),
+          headers: safeHeaders,
         });
         const responseBody = { delivery_id: deliveryId };
         await updateInboundDeliveryOutcome(knex, {
@@ -336,10 +349,6 @@ export async function processInboundWebhookRequest(input: ProcessInboundWebhookR
   });
 }
 
-function headersToRecord(headers: Headers): Record<string, string | string[]> {
-  return Object.fromEntries(headers.entries());
-}
-
 function mapIdempotencySource(source: Record<string, unknown> | null): InboundWebhookIdempotencySource | null {
   if (!source || (source.type !== 'header' && source.type !== 'jsonata')) {
     return null;
@@ -349,9 +358,4 @@ function mapIdempotencySource(source: Record<string, unknown> | null): InboundWe
     type: source.type,
     value: String(source.value ?? ''),
   };
-}
-
-function getSourceIp(request: NextRequest): string | null {
-  const forwardedFor = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim();
-  return forwardedFor || request.headers.get('x-real-ip') || null;
 }

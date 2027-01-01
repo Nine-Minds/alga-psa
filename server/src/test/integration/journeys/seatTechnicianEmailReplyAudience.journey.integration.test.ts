@@ -1,6 +1,12 @@
 import { beforeAll, afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { retainBuiltinResolverSubject } from '@alga-psa/authorization/subject';
+import { admitCoManagedSeatRole, runAsCoManagedSeatLifecycle } from '@alga-psa/co-managed/seatRole';
 import { CO_MANAGED_SEAT_RESOLVER_ID } from '@alga-psa/co-managed/seatAuthority';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { clearCachedStorageConfig } from '@alga-psa/storage/config/storage';
+import { StorageProviderFactory } from '@alga-psa/storage/StorageProviderFactory';
 import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
 
@@ -10,6 +16,7 @@ import smtpSink, { type CapturedEmail } from '@alga-psa/emulator-smtp-sink';
 import { TenantEmailService } from '@alga-psa/email';
 import { changeThreadAudience, commentAudienceSql } from '@alga-psa/shared/lib/commentAudience';
 import { createTestDbConnection } from '../../../../test-utils/dbConfig';
+import type { EmailMessageDetails } from '@alga-psa/shared/interfaces/inbound-email.interfaces';
 import { stampSenderAuth } from '@alga-psa/shared/lib/email/__tests__/senderAuthFixtures';
 
 // S33 (T043): a seat technician answers a ticket notification by email.
@@ -29,6 +36,7 @@ let tenantId: string;
 
 let mailHost: EmulatorHost;
 let mailControlUrl: string;
+let artifactDir: string | undefined;
 let originalEmailSettings: Record<string, unknown> | undefined;
 
 function tenantTable<Row extends object = Record<string, unknown>>(
@@ -70,7 +78,6 @@ vi.mock('@alga-psa/db', async () => {
     createTenantKnex: vi.fn(async () => ({ knex: db, tenant: tenantId })),
     getConnection: vi.fn(async () => db),
     requireTenantId: vi.fn(async () => tenantId),
-    runWithTenant: vi.fn(async (_tenant: string, fn: () => Promise<any>) => fn()),
   };
 });
 
@@ -148,6 +155,11 @@ describe('journey: a seat technician replies by email to a ticket notification',
 
   beforeAll(async () => {
     process.env.APP_ENV = process.env.APP_ENV || 'test';
+    artifactDir = await mkdtemp(join(tmpdir(), 'seat-reply-artifacts-'));
+    vi.stubEnv('STORAGE_DEFAULT_PROVIDER', 'local');
+    vi.stubEnv('STORAGE_LOCAL_BASE_PATH', artifactDir);
+    clearCachedStorageConfig();
+    StorageProviderFactory.clearProvider();
     db = await createTestDbConnection();
     await db.migrate.latest();
     (globalThis as any).__algaWriteAdmissionState = undefined;
@@ -240,10 +252,22 @@ describe('journey: a seat technician replies by email to a ticket notification',
       await t('co_managed_seat_arrangements').where({ arrangement_id: arrangementId }).delete();
     }
     await db?.destroy();
+    StorageProviderFactory.clearProvider();
+    clearCachedStorageConfig();
+    vi.unstubAllEnvs();
+    if (artifactDir) await rm(artifactDir, { recursive: true, force: true });
   }, HOOK_TIMEOUT);
+
+  let seatRoleId: string;
 
   beforeEach(async () => {
     await mailHost.reset('smtp-sink');
+    await db.transaction(async (trx) => {
+      seatRoleId = await admitCoManagedSeatRole(trx, tenantId);
+      await runAsCoManagedSeatLifecycle(() => tenantDb(trx, tenantId).table('user_roles')
+        .insert({ tenant: tenantId, user_id: seatUserId, role_id: seatRoleId })
+        .onConflict(['tenant', 'user_id', 'role_id']).ignore());
+    });
     await t('co_managed_seat_board_scopes').where({ arrangement_id: arrangementId }).delete();
     await t('co_managed_seat_board_scopes').insert({ tenant: tenantId, arrangement_id: arrangementId, board_id: boardId, can_create: false });
   });
@@ -303,26 +327,38 @@ describe('journey: a seat technician replies by email to a ticket notification',
     ticket: { ticketId: string; ticketNumber: string; title: string },
     notification: Awaited<ReturnType<typeof notificationTo>>,
     text: string,
-    from = seatEmail,
+    { includeToken = true, trustedSender = true, attachments = [] as EmailMessageDetails['attachments'] } = {},
   ) {
     if (!notification.message?.messageId || !notification.replyToken) throw new Error('The technician received no notification to reply to');
+    const from = seatEmail;
     const domain = from.split('@')[1];
+    const id = `<seat-reply-${uuidv4().slice(0, 8)}@${domain}>`;
+    const subject = `Re: [Ticket #${ticket.ticketNumber}] ${ticket.title}`;
+    const resultHeader = `mx.google.com; dkim=pass header.d=${domain}; spf=pass smtp.mailfrom=${from}`;
+    // Their mail client quotes the notification, including the token footer.
+    const replyText = includeToken
+      ? `${text}\n\n${notification.message.text.split('\n').map((line) => `> ${line}`).join('\n')}`
+      : text;
+    const emailData: EmailMessageDetails = {
+      id,
+      provider: 'google', providerId, tenant: tenantId, receivedAt: new Date().toISOString(),
+      from: { email: from, name: 'Seat Technician' },
+      to: [{ email: providerMailbox, name: 'Support' }],
+      attachments,
+      headers: { 'Authentication-Results': resultHeader },
+      inReplyTo: notification.message.messageId,
+      references: [...notification.message.references, notification.message.messageId],
+      subject,
+      body: { text: replyText },
+      // Provider fetch supplies the original for archiving in a real reply.
+      rawMime: [
+        `Message-ID: ${id}`, `From: ${from}`, `To: ${providerMailbox}`, `Subject: ${subject}`,
+        `In-Reply-To: ${notification.message.messageId}`, `Authentication-Results: ${resultHeader}`,
+        'Content-Type: text/plain; charset=utf-8', '', replyText.replace(/\r?\n/g, '\r\n'),
+      ].join('\r\n'),
+    };
     return processInboundEmailInApp({
-      tenantId,
-      providerId,
-      emailData: stampSenderAuth({
-        id: `<seat-reply-${uuidv4().slice(0, 8)}@${domain}>`,
-        provider: 'google', providerId, tenant: tenantId, receivedAt: new Date().toISOString(),
-        from: { email: from, name: 'Seat Technician' },
-        to: [{ email: providerMailbox, name: 'Support' }],
-        attachments: [],
-        headers: { 'Authentication-Results': `mx.google.com; dkim=pass header.d=${domain}; spf=pass smtp.mailfrom=${from}` },
-        inReplyTo: notification.message.messageId,
-        references: [...notification.message.references, notification.message.messageId],
-        subject: `Re: [Ticket #${ticket.ticketNumber}] ${ticket.title}`,
-        // Their mail client quotes the notification under the reply, token footer and all.
-        body: { text: `${text}\n\n${notification.message.text.split('\n').map((line) => `> ${line}`).join('\n')}` },
-      } as any),
+      tenantId, providerId, emailData: trustedSender ? stampSenderAuth(emailData) : emailData,
     });
   }
 
@@ -350,6 +386,7 @@ describe('journey: a seat technician replies by email to a ticket notification',
 
     const reply = await stored((result as { commentId: string }).commentId);
     expect(reply.note).toContain('tunnel resetting hourly');
+    expect(await t('comments').where({ ticket_id: ticket.ticketId })).toHaveLength(2);
     expect(reply).toMatchObject({ audience: 'shared_it', is_internal: true, thread_id: note.threadId, user_id: seatUserId, author_type: 'internal' });
   }, HOOK_TIMEOUT);
 
@@ -366,7 +403,8 @@ describe('journey: a seat technician replies by email to a ticket notification',
 
     const reply = await stored((result as { commentId: string }).commentId);
     expect(reply.note).toContain('Stable for the last hour');
-    expect(reply).toMatchObject({ audience: 'requester', is_internal: false, thread_id: note.threadId, user_id: seatUserId });
+    expect(await t('comments').where({ ticket_id: ticket.ticketId })).toHaveLength(2);
+    expect(reply).toMatchObject({ audience: 'requester', is_internal: false, thread_id: note.threadId, user_id: seatUserId, author_type: 'internal' });
   }, HOOK_TIMEOUT);
 
   it('a private note sends the technician nothing to reply to', async () => {
@@ -393,19 +431,53 @@ describe('journey: a seat technician replies by email to a ticket notification',
     // Still shared IT, in a thread of its own: what they wrote for IT is not shown to the requester.
     expect(reply).toMatchObject({ audience: 'shared_it', is_internal: true, parent_comment_id: null });
     expect(reply.thread_id).not.toBe(note.threadId);
+    expect(await t('comments').where({ ticket_id: ticket.ticketId })).toHaveLength(2);
   }, HOOK_TIMEOUT);
 
-  it('a reply to a ticket that has left the technician\'s scope is admitted as an external party and stored as requester, never shared IT', async () => {
+  it.each([
+    ['out of scope', true],
+    ['out of scope', false],
+    ['inactive', true],
+    ['inactive', false],
+    ['missing read', true],
+    ['missing update', true],
+    ['missing receiver evidence', true],
+    ['missing receiver evidence', false],
+  ] as const)('refuses a technician reply when %s (reply token: %s)', async (condition, includeToken) => {
     const ticket = await createTicket();
     const note = await agentNote(ticket.ticketId, 'Shared: escalating to the carrier.', { is_internal: true, collaboration_audience: 'shared_it' });
     const notification = await notificationTo(note.commentId);
+    expect(notification.token).toBeTruthy();
 
-    await t('co_managed_seat_board_scopes').where({ arrangement_id: arrangementId }).delete();
-    const result = await technicianReply(ticket, notification, 'Any update from the carrier?');
-    expect(result).toMatchObject({ outcome: 'replied', matchedBy: 'reply_token' });
-    const reply = await stored((result as { commentId: string }).commentId);
-    // Out of scope they are an external party: the reply is requester content in a thread of its own.
-    expect(reply).toMatchObject({ audience: 'requester', is_internal: false, parent_comment_id: null });
-    expect(reply.thread_id).not.toBe(note.threadId);
+    const ticketRow = () => t('tickets').where({ ticket_id: ticket.ticketId }).first();
+    const priorTicket = await ticketRow();
+    if (condition === 'out of scope') {
+      await t('co_managed_seat_board_scopes').where({ arrangement_id: arrangementId }).delete();
+    } else if (condition === 'inactive') {
+      await t('users').where({ user_id: seatUserId }).update({ is_inactive: true });
+    } else if (condition === 'missing read' || condition === 'missing update') {
+      const action = condition === 'missing read' ? 'read' : 'update';
+      const grant = t('permissions').where({ resource: 'ticket', action, msp: true, client: false }).select('permission_id');
+      await runAsCoManagedSeatLifecycle(() => t('role_permissions').where({ role_id: seatRoleId }).whereIn('permission_id', grant).delete());
+    }
+
+    try {
+      const result = await technicianReply(ticket, notification, 'Any update from the carrier?', {
+        includeToken, trustedSender: condition !== 'missing receiver evidence',
+        attachments: [{ id: 'refused-attachment', name: 'reply.txt', contentType: 'text/plain', size: 5, content: 'aGVsbG8=' }],
+      });
+      expect(result).toMatchObject({
+        outcome: 'quarantined',
+        matchedBy: includeToken ? 'reply_token' : 'thread_headers',
+        reason: !includeToken ? 'unauthorized_thread_header_sender'
+          : condition === 'inactive' || condition === 'missing receiver evidence' ? 'reply_outside_sender_audience'
+          : 'unauthorized_reply_token_sender',
+      });
+      expect(await t('comments').where({ ticket_id: ticket.ticketId }).pluck('comment_id')).toEqual([note.commentId]);
+      expect(await ticketRow()).toEqual(priorTicket);
+      expect(await t('document_associations').where({ entity_id: ticket.ticketId })).toHaveLength(0);
+    } finally {
+      if (condition === 'inactive') await t('users').where({ user_id: seatUserId }).update({ is_inactive: false });
+    }
   }, HOOK_TIMEOUT);
 });

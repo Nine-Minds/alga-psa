@@ -58,6 +58,11 @@ class TestInboundWebhookActionError extends Error {
   }
 }
 
+vi.mock('@alga-psa/core/rateLimit', async (original) => ({
+  ...(await original<typeof import('@alga-psa/core/rateLimit')>()),
+  limitPublicIngress: async () => null,
+}));
+
 vi.mock('@alga-psa/db', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@alga-psa/db')>()),
   isTenantSuspended: (...args: unknown[]) => isTenantSuspended(...args),
@@ -961,6 +966,17 @@ describe('inbound webhook request processor', () => {
     expect(dispatchInboundWebhookHandler).not.toHaveBeenCalled();
   });
 
+  it('T004 rejects oversized bodies before tenant or auth resolution and creates no delivery', async () => {
+    const request = new NextRequest('https://example.test/api/inbound/tenant-slug/rmm-alerts', {
+      method: 'POST', headers: { 'content-length': String(1024 * 1024 + 1) }, body: '{}',
+    });
+    const { processInboundWebhookRequest } = await import('@/lib/inboundWebhooks/requestProcessor');
+    expect((await processInboundWebhookRequest({ request, tenantSlug: 'tenant-slug', webhookSlug: 'rmm-alerts' })).status).toBe(413);
+    expect(resolveInboundWebhookTenantSlug).not.toHaveBeenCalled();
+    expect(getTenantSecret).not.toHaveBeenCalled();
+    expect(createInboundDelivery).not.toHaveBeenCalled();
+  });
+
   it('T035: accepts a request from an IP in the allowlist', async () => {
     lookupInboundWebhookBySlug.mockResolvedValue(activeIpAllowlistWebhook());
     const body = JSON.stringify({ alert: { id: 'alert-1' } });
@@ -968,7 +984,7 @@ describe('inbound webhook request processor', () => {
       method: 'POST',
       headers: {
         'content-type': 'application/json',
-        'x-forwarded-for': '203.0.113.42, 198.51.100.10',
+        'x-forwarded-for': '198.51.100.10, 203.0.113.42',
       },
       body,
     });
@@ -1001,14 +1017,17 @@ describe('inbound webhook request processor', () => {
     );
   });
 
-  it('T036: rejects a request from an IP outside the allowlist', async () => {
+  it.each([
+    { 'x-forwarded-for': '203.0.113.42, 198.51.100.42' },
+    { 'x-real-ip': '203.0.113.42' },
+  ])('T003/T029 refuses untrusted allowlist input %j', async (sourceHeaders) => {
     lookupInboundWebhookBySlug.mockResolvedValue(activeIpAllowlistWebhook());
     const body = JSON.stringify({ alert: { id: 'alert-1' } });
     const request = new NextRequest('http://localhost/api/inbound/tenant-slug/rmm-alerts', {
       method: 'POST',
       headers: {
         'content-type': 'application/json',
-        'x-forwarded-for': '198.51.100.42',
+        ...sourceHeaders as Record<string, string>,
       },
       body,
     });
@@ -1027,7 +1046,7 @@ describe('inbound webhook request processor', () => {
       expect.objectContaining({
         tenant: 'tenant-a',
         inboundWebhookId: 'webhook-1',
-        sourceIp: '198.51.100.42',
+        sourceIp: sourceHeaders['x-forwarded-for'] ? '198.51.100.42' : null,
         authStatus: 'rejected_ip',
         dispatchStatus: 'failed',
         responseStatus: 401,
@@ -1064,7 +1083,7 @@ describe('inbound webhook request processor', () => {
       expect.objectContaining({
         tenant: 'tenant-a',
         inboundWebhookId: 'webhook-1',
-        requestPath: '/api/inbound/tenant-slug/custom-hook?token=path-secret',
+        requestPath: '/api/inbound/tenant-slug/custom-hook',
         requestBody: { source: 'automation' },
         authStatus: 'verified',
       }),
@@ -1104,7 +1123,7 @@ describe('inbound webhook request processor', () => {
       expect.objectContaining({
         tenant: 'tenant-a',
         inboundWebhookId: 'webhook-1',
-        requestPath: '/api/inbound/tenant-slug/custom-hook?token=wrong-secret',
+        requestPath: '/api/inbound/tenant-slug/custom-hook',
         authStatus: 'rejected_no_auth',
         dispatchStatus: 'failed',
         responseStatus: 401,

@@ -73,6 +73,25 @@ async function threadForComment(trx: Knex.Transaction, tenant: string, commentId
   return { threadId: (comment.thread_id as string | null) ?? null, audience: resolveCommentAudience(thread ?? { is_internal: comment.is_internal }) };
 }
 
+async function authorizeInboundActor(trx: Knex, input: {
+  tenant: string; ticketId: string; userId: string; actorTenant: string;
+  relationshipId: string; operationId: string;
+}): Promise<boolean> {
+  const actor = { kind: 'session' as const, tenant: input.actorTenant, userId: input.userId,
+    sessionId: input.operationId };
+  const resource = { tenant: input.tenant, relationshipId: input.relationshipId,
+    kind: 'ticket' as const, id: input.ticketId };
+  const authorize = input.actorTenant === input.tenant ? withCoManagedCustomerTicket : withCoManagedSharedWork;
+  try {
+    await withCoManagedMailCredential(actor, () => authorize(trx, actor, resource, 'update',
+      context => authorize(context.trx, actor, resource, 'read', async () => undefined)));
+    return true;
+  } catch (error) {
+    if (!isCoManagedSharedWorkError(error)) throw error;
+    return false;
+  }
+}
+
 /** Sponsor-side participants: the MSP user/team assigned on the sponsor's ticket reference. */
 export async function sponsorParticipants(trx: Knex.Transaction, tenant: string, ticketId: string, shared: { relationshipId: string; relationship: { sponsor_tenant: string } }) {
   const sponsor = tenantDb(trx, shared.relationship.sponsor_tenant);
@@ -239,6 +258,22 @@ export function createCoManagedDeliveryProvider(): CoManagedDeliveryProvider {
         { delivery_kind: kind, source_id: sourceId, recipient: recipient.email ?? recipient.principalId }, state, { error: outcome?.error, errorCode: outcome?.code }));
     },
 
+    async authorizeInboundInternalReply(connection, input) {
+      const trx = connection as Knex.Transaction;
+      const db = tenantDb(trx, input.tenant);
+      const work = await db.table('co_management_ticket_work')
+        .where({ ticket_id: input.ticketId }).first('relationship_id', 'grant_revoked_at');
+      if (work?.grant_revoked_at) return false;
+      const relationshipQuery = db.table('co_management_relationships')
+        .where({ state: 'active' }).whereNull('ended_at');
+      if (work) relationshipQuery.where('relationship_id', work.relationship_id);
+      const relationship = await relationshipQuery.first('relationship_id');
+      if (!relationship) return !work;
+      return authorizeInboundActor(trx, {
+        ...input, actorTenant: input.tenant, relationshipId: relationship.relationship_id,
+      });
+    },
+
     async admitReplyToken(tenant, token, metadata, inboundSender: InboundSender): Promise<InboundAdmission> {
       const parsed = parseCm2Metadata(metadata);
       if (!parsed) {
@@ -300,19 +335,11 @@ export function createCoManagedDeliveryProvider(): CoManagedDeliveryProvider {
             .whereRaw('lower(email) = ?', [sender]).where({ user_type: 'internal', is_inactive: false }).first('user_id');
           if (!user) continue;
           if (audience === 'organization_private' && candidateTenant !== tenant) return { admitted: false, reason: 'audience_forbidden', acknowledge: true };
-          const actor = { kind: 'session' as const, tenant: candidateTenant, userId: user.user_id as string,
-            sessionId: coManagedInboundOperationId(tenant, ticketId, token) };
-          const resource = { tenant, relationshipId: shared.relationshipId, kind: 'ticket' as const, id: ticketId };
-          const authorize = candidateTenant === tenant ? withCoManagedCustomerTicket : withCoManagedSharedWork;
-          try {
-            // Mail supplies identity, never resource authority. Reuse the same live RBAC,
-            // bundle, relationship and grant checks as comment creation, for both actions.
-            await withCoManagedMailCredential(actor, () => authorize(trx as unknown as Knex, actor, resource, 'update',
-              context => authorize(context.trx, actor, resource, 'read', async () => undefined)));
-          } catch (error) {
-            if (!isCoManagedSharedWorkError(error)) throw error;
-            return { admitted: false, reason: 'not_participant', acknowledge: true };
-          }
+          const allowed = await authorizeInboundActor(trx, {
+            tenant, ticketId, userId: user.user_id as string, actorTenant: candidateTenant,
+            relationshipId: shared.relationshipId, operationId: coManagedInboundOperationId(tenant, ticketId, token),
+          });
+          if (!allowed) return { admitted: false, reason: 'not_participant', acknowledge: true };
           return { ...base, actor: { tenant: candidateTenant, userId: user.user_id } };
         }
         return { admitted: false, reason: 'not_participant', acknowledge: true };

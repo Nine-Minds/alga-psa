@@ -46,19 +46,18 @@ export function readMailboxOriginEvidence(value: unknown): MailboxOriginEvidence
 }
 
 /**
- * - microsoft: Exchange's intra-org stamp. Exchange strips it from outside mail and enforces
- *   Send As for authenticated senders.
+ * - microsoft: an authenticated principal bound to the mailbox address by the receiver.
  * - imap: Gmail's Sent label AND no inbound-delivery header. The label alone is not enough:
  *   Gmail may file delivered mail under Sent when its From matches the account.
  * - google: the Gmail API adapter refuses SENT messages, so there is nothing to prove here.
  */
 export function isMailboxOriginProven(
-  emailData: Pick<EmailMessageDetails, 'provider' | 'headers' | 'mailboxOrigin'>
+  emailData: Pick<EmailMessageDetails, 'provider' | 'senderAuth' | 'from' | 'verifiedListRewrite' | 'mailboxOrigin'>
 ): boolean {
   // A From recovered from a mailing-list rewrite was not sent by the mailbox itself.
-  if (emailData.headers?.['x-resolved-original-sender']) return false;
+  if (emailData.verifiedListRewrite) return false;
   if (emailData.provider === 'microsoft') {
-    return isMicrosoftIntraOrgSender(emailData.provider, emailData.headers);
+    return isMicrosoftIntraOrgSender(emailData.senderAuth, emailData.from?.email);
   }
   if (emailData.provider === 'imap') {
     return emailData.mailboxOrigin?.sentLabel === true && emailData.mailboxOrigin.inboundDeliveryTrace === false;

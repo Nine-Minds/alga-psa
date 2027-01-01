@@ -262,6 +262,7 @@ describe('processInboundEmailInApp: inbound email rules integration', () => {
       trace: [{ ruleId: 'rule-1' }],
     });
     findContactByEmailMock.mockResolvedValue({
+      is_inactive: false,
       contact_id: 'contact-in-acme',
       client_id: 'client-acme',
       email: 'alerts@huntress.com',
@@ -298,6 +299,7 @@ describe('processInboundEmailInApp: inbound email rules integration', () => {
       trace: [{ ruleId: 'rule-1' }],
     });
     findContactByEmailMock.mockResolvedValue({
+      is_inactive: false,
       contact_id: 'contact-other',
       client_id: 'client-other',
       email: 'alerts@huntress.com',
@@ -347,6 +349,7 @@ describe('processInboundEmailInApp: inbound email rules integration', () => {
       trace: [{ ruleId: 'rule-2' }],
     });
     findContactByEmailMock.mockResolvedValue({
+      is_inactive: false,
       contact_id: 'contact-123',
       client_id: 'client-123',
       email: 'alerts@huntress.com',
@@ -428,6 +431,7 @@ describe('processInboundEmailInApp: inbound email rules integration', () => {
     // Sender is the ticket's own client contact, so the thread-header hijack
     // guard authorizes the reply rather than quarantining it.
     findContactByEmailMock.mockResolvedValue({
+      is_inactive: false,
       contact_id: 'contact-existing',
       client_id: 'client-existing',
       user_id: undefined,

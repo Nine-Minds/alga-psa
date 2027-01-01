@@ -1,3 +1,4 @@
+import { getTrustedClientIp, readBoundedBody, IngressBodyTooLarge } from '@alga-psa/core/rateLimit';
 import type { Knex } from 'knex';
 import { Buffer } from 'node:buffer';
 import { getAdminConnection } from '@alga-psa/db/admin';
@@ -49,11 +50,7 @@ const MAX_BODY_BYTES = 1024 * 1024;
 const SCIM_PUBLIC_RATE_LIMIT_TENANT = '__scim_public__';
 
 function getSourceAddress(request: Request): string {
-  const forwarded = request.headers.get('x-forwarded-for');
-  if (!forwarded) return 'unknown';
-
-  const hops = forwarded.split(',').map((hop) => hop.trim()).filter(Boolean);
-  return hops[hops.length - 1] ?? 'unknown';
+  return getTrustedClientIp(request.headers);
 }
 
 function bearerToken(request: Request): string {
@@ -66,18 +63,12 @@ function bearerToken(request: Request): string {
 }
 
 async function parseBody(request: Request): Promise<unknown> {
-  const declaredLength = Number(request.headers.get('content-length') ?? 0);
-  if (Number.isFinite(declaredLength) && declaredLength > MAX_BODY_BYTES) {
-    throw new ScimError(413, 'The SCIM request body is too large.');
-  }
-
-  const body = await request.text();
-  if (Buffer.byteLength(body, 'utf8') > MAX_BODY_BYTES) {
-    throw new ScimError(413, 'The SCIM request body is too large.');
-  }
   try {
-    return JSON.parse(body);
-  } catch {
+    return JSON.parse((await readBoundedBody(request, MAX_BODY_BYTES)).toString('utf8'));
+  } catch (error) {
+    if (error instanceof IngressBodyTooLarge) {
+      throw new ScimError(413, 'The SCIM request body is too large.');
+    }
     throw new ScimError(400, 'The SCIM request body is not valid JSON.', 'invalidSyntax');
   }
 }

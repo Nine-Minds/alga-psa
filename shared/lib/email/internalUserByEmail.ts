@@ -4,7 +4,7 @@
  */
 export function findInternalUserByEmail(db: any, normalizedEmail: string): Promise<any> {
   return db.table('users')
-    .select('user_id', 'first_name', 'last_name', 'email')
+    .select('user_id', 'first_name', 'last_name', 'email', 'is_inactive')
     .where({ user_type: 'internal' })
     .andWhereRaw('lower(email) = ?', [normalizedEmail])
     .orderBy('created_at', 'asc')

@@ -339,15 +339,14 @@ export function mapParsedMimeToEmailMessageDetails(params: {
     headers: { references: params.parsed?.references, 'in-reply-to': params.parsed?.inReplyTo },
   });
 
-  const resolved = resolveInboundHeaders(params.parsed);
-  // The only sender-auth input downstream is this ingestion-stamped evidence; the raw
-  // headers in `resolved.headers` are diagnostics and are never parsed for trust.
   const senderAuth = buildSenderAuthEvidenceFromParsedMime({
     provider: params.provider,
+    providerId: params.providerId,
     parsed: params.parsed,
-    fromEmail: resolved.from.email,
+    fromEmail: params.parsed?.from?.value?.[0]?.address,
     imapTrustedAuthservIds: params.imapTrustedAuthservIds,
   });
+  const resolved = resolveInboundHeaders(params.parsed, senderAuth);
   if (resolved.listRewrite) {
     console.info('[UnifiedInboundEmailQueueJobProcessor] Recovered original sender from list rewrite', {
       tenant: params.tenant,
@@ -402,6 +401,7 @@ export function mapParsedMimeToEmailMessageDetails(params: {
     ...replyIdentity,
     rawMimeBase64: params.rawMimeBuffer.toString('base64'),
     senderAuth,
+    verifiedListRewrite: resolved.listRewrite ? { senderEmail: resolved.listRewrite.sender.email } : undefined,
     mailboxOrigin: params.provider === 'imap'
       ? buildImapMailboxOriginEvidence({ parsed: params.parsed, gmailLabels: params.gmailLabels })
       : undefined,
@@ -1221,6 +1221,8 @@ export async function processUnifiedInboundEmailQueueJob(
         tenantId: job.tenantId,
         providerId: job.providerId,
         rawMimeBase64: emailData.rawMimeBase64,
+        senderEmail: emailData.verifiedListRewrite ? undefined : emailData.from.email,
+        senderAuth: emailData.senderAuth,
       });
       const result = await processInboundEmailInApp({
         tenantId: job.tenantId,

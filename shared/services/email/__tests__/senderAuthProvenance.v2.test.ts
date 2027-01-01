@@ -115,6 +115,7 @@ function expectAdmitted(result: any) {
 
 describe('sender-auth header provenance (durable V2 path)', () => {
   beforeEach(() => {
+    vi.stubEnv('INBOUND_MICROSOFT_TRUSTED_RECEIVER_PROVIDER_IDS', 'p1');
     vi.clearAllMocks(); writes.length = 0; servesMock.mockResolvedValue({ served: true });
     coManagedDeliverySeam.reset(); coManagedInboundCommentSeam.reset();
     coManagedDeliverySeam.register(() => ({ admitReplyToken: admitSpy } as any));
@@ -128,7 +129,11 @@ describe('sender-auth header provenance (durable V2 path)', () => {
     createCommentFromEmailMock.mockResolvedValue('native-comment');
     findContactByEmailMock.mockResolvedValue(null);
   });
-  afterEach(() => { coManagedDeliverySeam.reset(); coManagedInboundCommentSeam.reset(); });
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    coManagedDeliverySeam.reset();
+    coManagedInboundCommentSeam.reset();
+  });
 
   describe('google', () => {
     it('failing topmost mx.google.com block plus a forged lower dmarc=pass is refused', async () => {
@@ -156,7 +161,7 @@ describe('sender-auth header provenance (durable V2 path)', () => {
       expectQuarantined(await run(details));
     });
     it('a trusted topmost mx.microsoft.com block is admitted', async () => {
-      const details = await staged('microsoft', ['mx.microsoft.com 1; dmarc=pass header.from=tenant.example', FORGED]);
+      const details = await staged('microsoft', ['mx.microsoft.com 1; dmarc=pass header.from=tenant.example; auth=pass smtp.auth=tech@tenant.example policy.auth-mechanism=mailbox', FORGED]);
       expectAdmitted(await run(details));
     });
   });

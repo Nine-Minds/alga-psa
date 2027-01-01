@@ -5,6 +5,7 @@ import { runWithTenant, tenantDb } from '@alga-psa/db';
 
 import { createTestDbConnection, wireLocalTestDbEnv } from '../../../test-utils/dbConfig';
 import { stampSenderAuth } from '@alga-psa/shared/lib/email/__tests__/senderAuthFixtures';
+import { grantUserPermissions } from '../../../test-utils/rbacTestHelpers';
 import { createClient, createTenant, createUser } from '../../../test-utils/testDataFactory';
 
 /**
@@ -154,6 +155,10 @@ describe('board notification rules: inbound email durable path (integration)', (
       member2: await createUser(testDb, tenant, { email: 'm2@board-notif.example.com' }),
     };
     ruleTeamId = uuidv4();
+    await grantUserPermissions(testDb, tenant, users.member1, [
+      { resource: 'ticket', action: 'read' },
+      { resource: 'ticket', action: 'update' },
+    ]);
     await scoped.table('teams').insert({ tenant, team_id: ruleTeamId, team_name: 'Rule team', manager_id: users.techA });
     await scoped.table('team_members').insert([
       { tenant, team_id: ruleTeamId, user_id: users.member1 },

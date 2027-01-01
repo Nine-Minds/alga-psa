@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { getSecretNameFromVaultPath } from './secrets';
 import { getSecretProviderInstance } from '@alga-psa/core/secrets';
 import type { InboundWebhookAuthStatus } from './types';
 
@@ -7,7 +8,7 @@ export interface VerifyInboundWebhookAuthInput {
   authType: string;
   authConfig: Record<string, unknown>;
   headers: Headers;
-  rawBody: string;
+  rawBody: string | Buffer;
   sourceIp?: string | null;
   url: URL;
 }
@@ -113,7 +114,7 @@ async function readConfiguredSecret(
   }
 
   const secretProvider = await getSecretProviderInstance();
-  return secretProvider.getTenantSecret(tenant, vaultPath.split('/').filter(Boolean).at(-1) ?? vaultPath);
+  return secretProvider.getTenantSecret(tenant, getSecretNameFromVaultPath(vaultPath));
 }
 
 function normalizeSignature(signature: string): string {

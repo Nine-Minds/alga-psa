@@ -1,6 +1,6 @@
 import { tenantDb } from '@alga-psa/db';
 import type { Knex } from 'knex';
-import { filterInboundWebhookHeaders } from './headerFilter';
+import { deliverySignatureHeaders, scrubDeliveryResponse, type DeliveryAuthConfig } from './headerFilter';
 import type { InboundWebhookAuthStatus, InboundWebhookDispatchStatus } from './types';
 
 export interface CreateInboundDeliveryInput {
@@ -10,6 +10,7 @@ export interface CreateInboundDeliveryInput {
   requestMethod: string;
   requestPath: string;
   requestHeaders: Headers | Record<string, string | string[] | undefined>;
+  webhook?: DeliveryAuthConfig | null;
   requestBody?: unknown | null;
   sourceIp?: string | null;
   userAgent?: string | null;
@@ -25,17 +26,21 @@ export async function createInboundDelivery(
   knex: Knex,
   input: CreateInboundDeliveryInput,
 ): Promise<{ deliveryId: string }> {
+  const scrubbed = scrubDeliveryResponse(input, input.webhook, 'ingress');
   const [row] = await tenantDb(knex, input.tenant).table('inbound_webhook_deliveries')
     .insert({
       tenant: input.tenant,
       inbound_webhook_id: input.inboundWebhookId ?? null,
-      idempotency_key: input.idempotencyKey ?? null,
+      idempotency_key: scrubbed.idempotencyKey ?? null,
       request_method: input.requestMethod,
-      request_path: input.requestPath,
-      request_headers: filterInboundWebhookHeaders(input.requestHeaders),
+      request_path: scrubbed.requestPath,
+      request_headers: scrubbed.requestHeaders,
+      request_credentials_scrubbed: true,
+      request_signature_aliases_scrubbed: true,
+      request_signature_headers: JSON.stringify(deliverySignatureHeaders(input.webhook)),
       request_body: input.authStatus === 'verified' ? input.requestBody ?? null : null,
       source_ip: input.sourceIp ?? null,
-      user_agent: input.userAgent ?? null,
+      user_agent: scrubbed.userAgent ?? null,
       auth_status: input.authStatus,
       dispatch_status: input.dispatchStatus ?? 'pending',
       response_status: input.responseStatus ?? null,

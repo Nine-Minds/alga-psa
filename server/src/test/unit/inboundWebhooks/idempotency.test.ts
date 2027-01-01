@@ -87,9 +87,9 @@ describe('inbound webhook idempotency', () => {
     expect(calls.where).toHaveBeenCalledWith('inbound_webhook_deliveries.tenant', 'tenant-a');
     expect(calls.where).toHaveBeenCalledWith({
       inbound_webhook_id: 'webhook-1',
-      idempotency_key: 'alert-123',
     });
     expect(calls.where).toHaveBeenCalledWith('received_at', '>=', new Date('2026-05-11T11:59:00.000Z'));
+    expect(calls.whereIn).toHaveBeenCalledWith('idempotency_key', ['alert-123', expect.stringMatching(/^legacy-sha256:/)]);
     expect(calls.whereIn).toHaveBeenCalledWith('dispatch_status', ['pending', 'dispatched', 'duplicate']);
     expect(calls.orderBy).toHaveBeenCalledWith('received_at', 'desc');
   });
@@ -110,13 +110,12 @@ describe('inbound webhook idempotency', () => {
     expect(calls.where).toHaveBeenCalledWith('inbound_webhook_deliveries.tenant', 'tenant-a');
     expect(calls.where).toHaveBeenCalledWith({
       inbound_webhook_id: 'webhook-b',
-      idempotency_key: 'shared-alert-key',
     });
+    expect(calls.whereIn).toHaveBeenCalledWith('idempotency_key', ['shared-alert-key', expect.stringMatching(/^legacy-sha256:/)]);
     expect(calls.where).not.toHaveBeenCalledWith(
       expect.objectContaining({
         inbound_webhook_id: 'webhook-a',
-        idempotency_key: 'shared-alert-key',
-      }),
+        }),
     );
   });
 });

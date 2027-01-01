@@ -179,6 +179,7 @@ function buildMime(params: {
   html?: string;
   inReplyTo?: string;
   references?: string[];
+  receiverAuthenticated?: boolean;
 }): Buffer {
   const lines: string[] = [
     `From: Sender <${params.from}>`,
@@ -186,6 +187,9 @@ function buildMime(params: {
     `Subject: ${params.subject}`,
     `Message-ID: <${params.messageId}>`,
   ];
+  if (params.receiverAuthenticated) {
+    lines.push(`Authentication-Results: mx.google.com; dkim=pass header.d=${params.from.split('@')[1]}`);
+  }
   if (params.inReplyTo) lines.push(`In-Reply-To: <${params.inReplyTo}>`);
   if (params.references?.length) lines.push(`References: ${params.references.map((r) => `<${r}>`).join(' ')}`);
   lines.push('MIME-Version: 1.0');
@@ -503,7 +507,7 @@ describeDb('Inbound email durable inbox (integration)', () => {
       const messageId = params.messageId ?? `s24-${randomUUID()}@example.com`;
       const rawMime = buildMime({
         from: 'vendor@example.com', to: mailbox, subject: 'Re: Ticket #123',
-        text: 'Vendor reply', ...params, messageId,
+        text: 'Vendor reply', receiverAuthenticated: true, ...params, messageId,
       });
       if (path === 'durable') {
         const { inboxId } = await stageAndUpsertInbox({ providerId, providerType: 'google', rawMime, messageId });
@@ -1045,6 +1049,7 @@ describeDb('Inbound email durable inbox (integration)', () => {
     const replyMessageId = `reply-${randomUUID()}@example.com`;
     const replyMime = buildMime({
       from: 'client@example.com',
+      receiverAuthenticated: true,
       to: 'inbox6@example.com',
       subject: 'Re: Original',
       messageId: replyMessageId,
@@ -1095,6 +1100,7 @@ describeDb('Inbound email durable inbox (integration)', () => {
     const replyAMessageId = `reply-a-bracket-${randomUUID()}@example.com`;
     const replyAMime = buildMime({
       from: 'client@example.com',
+      receiverAuthenticated: true,
       to: 'thread-bracket@example.com',
       subject: 'Re: Bracket root',
       messageId: replyAMessageId,
@@ -1111,6 +1117,7 @@ describeDb('Inbound email durable inbox (integration)', () => {
     const replyBMessageId = `reply-b-bracket-${randomUUID()}@example.com`;
     const replyBMime = buildMime({
       from: 'client@example.com',
+      receiverAuthenticated: true,
       to: 'thread-bracket@example.com',
       subject: 'Re: Bracket root',
       messageId: replyBMessageId,
@@ -1153,6 +1160,7 @@ describeDb('Inbound email durable inbox (integration)', () => {
     const replyMessageId = `reply-replay-bracket-${randomUUID()}@example.com`;
     const replyMime = buildMime({
       from: 'client@example.com',
+      receiverAuthenticated: true,
       to: 'replay-bracket@example.com',
       subject: 'Re: Replay root',
       messageId: replyMessageId,
@@ -1193,6 +1201,7 @@ describeDb('Inbound email durable inbox (integration)', () => {
     const replyMessageId = `reply-event-bracket-${randomUUID()}@example.com`;
     const replyMime = buildMime({
       from: 'client@example.com',
+      receiverAuthenticated: true,
       to: 'event-bracket@example.com',
       subject: 'Re: Event root',
       messageId: replyMessageId,
@@ -1266,6 +1275,7 @@ describeDb('Inbound email durable inbox (integration)', () => {
     const replyMessageId = `reply-legacy-bracket-${randomUUID()}@example.com`;
     const replyMime = buildMime({
       from: 'client@example.com',
+      receiverAuthenticated: true,
       to: 'legacy-bracket@example.com',
       subject: 'Re: Legacy root',
       messageId: replyMessageId,
@@ -4126,14 +4136,23 @@ describeDb('Inbound email durable inbox (integration)', () => {
       .where({ ingress_id: ingresses[0].ingress_id })
       .update({ next_attempt_at: db.raw("now() - interval '1 minute'") });
     microsoftFetchMock.mockResolvedValueOnce({
-      id: 'ms-cursor-1',
+      id: '<ms-cursor-1@example.com>',
       rawMime: 'From: Sender <s@example.com>\r\nTo: Support <ms-cursor@example.com>\r\nSubject: R1\r\nMessage-ID: <ms-cursor-1@example.com>\r\n\r\nbody\r\n',
     });
     const retryJob: any = { ...failingJob, jobId: `msstage-retry-${randomUUID()}` };
     const retryResult = await processIngressStageJob(retryJob, { signal: new AbortController().signal, renew: async () => true, registerPostgresLease: () => undefined });
     expect(retryResult.disposition).toBe('ack');
+    expect(microsoftFetchMock).toHaveBeenLastCalledWith(expect.objectContaining({
+      pointer: expect.objectContaining({ messageId: 'ms-cursor-1' }),
+    }));
     const staged1 = await tenantTable('inbound_email_ingress').where({ ingress_id: ingresses[0].ingress_id }).first();
     expect(staged1.status).toBe('staged');
+    const stagedInbox = await tenantTable('inbound_email_inbox').where({ ingress_id: staged1.ingress_id }).first();
+    expect(stagedInbox).toMatchObject({
+      provider_message_id: 'ms-cursor-1',
+      rfc_message_id: 'ms-cursor-1@example.com',
+      normalized_message_id: 'rfc822:ms-cursor-1@example.com',
+    });
 
     cursor = await tenantTable('microsoft_email_provider_config').where({ email_provider_id: providerId }).first();
     expect(new Date(cursor.last_reconciliation_at).getTime()).toBe(new Date(receivedT1).getTime());
@@ -4150,7 +4169,7 @@ describeDb('Inbound email durable inbox (integration)', () => {
       maxAttempts: 5,
     };
     microsoftFetchMock.mockResolvedValueOnce({
-      id: 'ms-cursor-2',
+      id: '<ms-cursor-2@example.com>',
       rawMime: 'From: Sender <s@example.com>\r\nTo: Support <ms-cursor@example.com>\r\nSubject: R2\r\nMessage-ID: <ms-cursor-2@example.com>\r\n\r\nbody\r\n',
     });
     const secondResult = await processIngressStageJob(secondJob, { signal: new AbortController().signal, renew: async () => true, registerPostgresLease: () => undefined });

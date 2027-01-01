@@ -8,7 +8,6 @@
  */
 import { generateKeyPairSync } from 'node:crypto';
 import { simpleParser } from 'mailparser';
-import { collectWireHeaders } from '../../../services/email/inboundWireHeaders';
 
 export const FROM_ADDRESS = 'phill@domotz.com';
 
@@ -77,8 +76,13 @@ export async function buildGatewayMessage(options: GatewayMessageOptions = {}) {
 
   const rawMime = Buffer.from(raw);
   const parsed = await simpleParser(rawMime);
-  // The header bag the ingest paths build (shared builder): lower-cased names,
-  // repeated headers joined in wire order.
-  const headers = collectWireHeaders(parsed.headers);
+  // Raw fixture headers for the parser tests, independent of the downstream bag.
+  const grouped = new Map<string, string[]>();
+  for (const { key, line } of parsed.headerLines) {
+    const values = grouped.get(key) ?? [];
+    values.push(line.slice(line.indexOf(':') + 1).trim());
+    grouped.set(key, values);
+  }
+  const headers = Object.fromEntries(Array.from(grouped, ([key, values]) => [key, values.join('\n')]));
   return { rawMime, headers };
 }

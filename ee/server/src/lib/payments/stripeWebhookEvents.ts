@@ -99,7 +99,7 @@ export const getStripeBaseUrl = (): string => {
  */
 export async function reconcileStripeWebhookEvents(
   tenant: string,
-  options: { baseUrl?: string; scope?: 'url' | 'full' } = {}
+  options: { baseUrl?: string; scope?: 'url' | 'full' | 'inspect' } = {}
 ): Promise<boolean> {
   const urlOnly = options.scope === 'url';
   const knex = await getConnection(tenant);
@@ -111,7 +111,11 @@ export async function reconcileStripeWebhookEvents(
   const secretKey = await secretProvider.getTenantSecret(tenant, 'stripe_payment_secret_key');
   if (!secretKey) return false;
   // LEVERAGE: pattern stripe-client — tenant Stripe clients are built ad hoc here, in payment-actions.ts and StripePaymentProvider (each with or without the emulator override); a shared tenant-client factory would end the drift.
-  const stripe = new Stripe(secretKey, { apiVersion: '2024-12-18.acacia' as any, ...stripeApiOverride(secretKey) });
+  const stripe = new Stripe(secretKey, {
+    apiVersion: '2024-12-18.acacia' as any,
+    ...stripeApiOverride(secretKey),
+    ...(options.scope === 'inspect' ? { timeout: 5_000, maxNetworkRetries: 0 } : {}),
+  });
   const { tenantUrl } = stripeWebhookUrls(options.baseUrl ?? getStripeBaseUrl(), tenant);
 
   let current: Stripe.WebhookEndpoint | Stripe.DeletedWebhookEndpoint;
@@ -129,6 +133,7 @@ export async function reconcileStripeWebhookEvents(
     return false;
   }
   const live = current as Stripe.WebhookEndpoint;
+  if (options.scope === 'inspect') return live.url === tenantUrl && live.status === 'enabled';
   if (urlOnly) {
     if (live.url === tenantUrl) return true;
     await stripe.webhookEndpoints.update(endpointId, { url: tenantUrl });
@@ -147,6 +152,31 @@ export async function reconcileStripeWebhookEvents(
     configuration: { ...(config.configuration as any), webhook_events: endpoint.enabled_events }, updated_at: knex.fn.now(),
   });
   return true;
+}
+
+/** Enabled tenants whose registered endpoint cannot be verified as migrated. */
+export async function listLegacyStripeWebhookTenants(stopAfter = Infinity): Promise<string[]> {
+  const { getAdminConnection } = await import('@alga-psa/db/admin');
+  const tenants = await tenantDb(await getAdminConnection(), 'stripe-retirement')
+    .unscoped('payment_provider_configs', 'inspect Stripe endpoint retirement readiness')
+    .where({ provider_type: 'stripe', is_enabled: true }).distinct('tenant');
+  const unresolved: string[] = [];
+  const baseUrl = getStripeBaseUrl();
+  for (let offset = 0; offset < tenants.length && unresolved.length < stopAfter; offset += 8) {
+    const batch = tenants.slice(offset, offset + 8);
+    const migrated = await Promise.all(batch.map(async ({ tenant }) => {
+      try {
+        return await reconcileStripeWebhookEvents(tenant, { scope: 'inspect', baseUrl });
+      } catch {
+        logger.warn('[StripeWebhookReconcile] Could not verify endpoint migration', { tenantId: tenant });
+        return false;
+      }
+    }));
+    batch.forEach(({ tenant }, index) => {
+      if (!migrated[index]) unresolved.push(tenant);
+    });
+  }
+  return unresolved;
 }
 
 /**

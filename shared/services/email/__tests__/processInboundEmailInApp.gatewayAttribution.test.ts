@@ -7,7 +7,7 @@ import {
   MS_TOP_BLOCK,
   AVANAN_LOWER_BLOCK,
 } from '../../../lib/email/__tests__/gatewayFixtures';
-import { verifyArcSeal } from '../inboundAuthTrust';
+import { resolveInboundAuthTrust } from '../inboundAuthTrust';
 import { buildSenderAuthEvidence } from '../../../lib/email/senderAuthVerification';
 import { GOOGLE_TRUSTED_AUTHSERV_IDS } from '../../../lib/email/trustedAuthservIds';
 import type { InboundAuthTrustPolicy } from '../../../lib/email/authResultsChain';
@@ -228,11 +228,24 @@ describe('processInboundEmailInApp', () => {
     email: FROM_ADDRESS,
     name: 'Phill',
     client_name: 'Domotz',
+    is_inactive: false,
   };
   const policy = (mode: InboundAuthTrustPolicy['mode'], ids = ['mx.avanan.net']): InboundAuthTrustPolicy => ({
     mode,
     trustedAuthservIds: ids,
   });
+
+  function resolveFixtureTrust(rawMime: Buffer, inboxPolicy: InboundAuthTrustPolicy | undefined, emailData: EmailMessageDetails) {
+    return resolveInboundAuthTrust({
+      tenantId: 'tenant-1',
+      providerId: 'provider-1',
+      rawMime,
+      senderEmail: emailData.from.email,
+      senderAuth: emailData.senderAuth,
+      resolver: mockDkimResolver(),
+      db: (() => makeQueryBuilder({ inbound_auth_trust: inboxPolicy })) as any,
+    });
+  }
 
   /** Runs a really-sealed (or not) gateway message through the pipeline with the inbox policy. */
   async function run(
@@ -241,26 +254,21 @@ describe('processInboundEmailInApp', () => {
     emailOverrides: Partial<EmailMessageDetails> = {}
   ) {
     const { headers, rawMime } = await buildGatewayMessage(messageOptions);
-    const arcSeal = inboxPolicy?.mode === 'arc-sealed'
-      ? await verifyArcSeal(rawMime, { resolver: mockDkimResolver() })
-      : undefined;
+    const emailData = buildEmailData({
+      senderAuth: buildSenderAuthEvidence({
+        provider: 'google',
+        authenticationResults: (headers['authentication-results'] ?? '').split('\n'),
+        fromEmail: FROM_ADDRESS,
+        trustedAuthservIds: GOOGLE_TRUSTED_AUTHSERV_IDS,
+      }),
+      ...emailOverrides,
+    });
     const { processInboundEmailInApp } = await import('../processInboundEmailInApp');
     return processInboundEmailInApp({
       tenantId: 'tenant-1',
       providerId: 'provider-1',
-      emailData: buildEmailData({
-        headers,
-        // Ingestion stamps the evidence (here as the Gmail adapter would: Google's authserv-id is
-        // the only one vouched for); the gate never re-reads the raw header.
-        senderAuth: buildSenderAuthEvidence({
-          provider: 'google',
-          authenticationResults: (headers['authentication-results'] ?? '').split('\n'),
-          fromEmail: FROM_ADDRESS,
-          trustedAuthservIds: GOOGLE_TRUSTED_AUTHSERV_IDS,
-        }),
-        ...emailOverrides,
-      }),
-      inboundAuthTrust: inboxPolicy ? { policy: inboxPolicy, arcSeal } : undefined,
+      emailData,
+      inboundAuthTrust: await resolveFixtureTrust(rawMime, inboxPolicy, emailData),
     }, { collectDiagnostics: true });
   }
 
@@ -345,6 +353,7 @@ describe('processInboundEmailInApp', () => {
 
     it('an internal sender arriving through a trusted gateway is still refused', async () => {
       findContactByEmailMock.mockResolvedValue({
+        is_inactive: false,
         user_id: 'internal-user-1',
         user_type: 'internal',
         email: FROM_ADDRESS,
@@ -426,25 +435,23 @@ describe('processInboundEmailInApp', () => {
         rawMime,
         fallbackProviderMessageId: 'provider-msg-1',
       });
-      const arcSeal = inboxPolicy?.mode === 'arc-sealed'
-        ? await verifyArcSeal(rawMime, { resolver: mockDkimResolver() })
-        : undefined;
       const { processInboundEmailInApp } = await import('../processInboundEmailInApp');
       await processInboundEmailInApp({
         tenantId: 'tenant-1',
         providerId: 'provider-1',
         emailData: parsed.emailData,
-        inboundAuthTrust: inboxPolicy ? { policy: inboxPolicy, arcSeal } : undefined,
+        inboundAuthTrust: await resolveFixtureTrust(rawMime, inboxPolicy, parsed.emailData),
       }, { collectDiagnostics: true });
       return parsed.emailData;
     }
 
-    it('carries every Authentication-Results block and the ARC headers to the gate', async () => {
+    it('keeps ordered assertions in typed evidence and removes wire authentication headers', async () => {
       const emailData = await runStaged({}, undefined);
-      const blocks = (emailData.headers?.['authentication-results'] ?? '').split('\n');
-      expect(blocks).toEqual([MS_TOP_BLOCK, AVANAN_LOWER_BLOCK]);
-      expect(emailData.headers?.['arc-authentication-results']).toContain('mx.avanan.net');
-      expect(emailData.headers?.['arc-seal']).toBeTruthy();
+      expect(emailData.senderAuth?.assertions?.map(assertion => assertion.value))
+        .toEqual([MS_TOP_BLOCK, AVANAN_LOWER_BLOCK]);
+      expect(emailData.headers?.['authentication-results']).toBeUndefined();
+      expect(emailData.headers?.['arc-authentication-results']).toBeUndefined();
+      expect(emailData.headers?.['arc-seal']).toBeUndefined();
     });
 
     it('policy off: the contact match is dropped and the unverified sender is not a watcher', async () => {

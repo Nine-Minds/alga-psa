@@ -56,6 +56,7 @@ export interface CompleteForcedEnrollmentResult {
 async function clientIpFromHeaders(): Promise<string> {
   try {
     const h = await headers();
+    // LEVERAGE: pattern trusted-client-ip
     const forwarded = h.get('x-forwarded-for');
     return (forwarded ? forwarded.split(',')[0].trim() : h.get('x-real-ip')) || 'unknown';
   } catch {
