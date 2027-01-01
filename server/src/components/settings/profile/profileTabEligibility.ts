@@ -21,8 +21,8 @@ export function getEligibleProfileTabIds({
   isCalendarTabAvailable,
   isEquipmentTabAvailable = true,
 }: ProfileTabEligibilityInput): string[] {
-  const baseTabs = getVisibleUserProfileTabs(isCalendarTabAvailable);
-  const tabs = isEquipmentTabAvailable ? [...baseTabs, EQUIPMENT_PROFILE_TAB] : baseTabs;
+  const tabs = getVisibleUserProfileTabs(isCalendarTabAvailable);
+  if (isEquipmentTabAvailable) tabs.push(EQUIPMENT_PROFILE_TAB);
   return surfaceKind ? tabs.filter((tab) => surfaceAllowsProfileSection(surfaceKind, tab)) : tabs;
 }
 

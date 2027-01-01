@@ -3,32 +3,23 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import type { TFunction } from 'i18next';
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@alga-psa/ui/components/Card';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
+import {
+  SettingsFact,
+  SettingsFacts,
+  SettingsPart,
+  SettingsRow,
+  SettingsSection,
+} from '@alga-psa/ui/components/SettingsSection';
 import Spinner from '@alga-psa/ui/components/Spinner';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import {
-  AlertTriangle,
-  CheckCircle2,
-  Clock,
-  Eye,
-  Plus,
-  RefreshCw,
-  ShieldCheck,
-  Store,
-  XCircle,
-} from 'lucide-react';
+import { CheckCircle2, Clock, Eye, RefreshCw, XCircle } from 'lucide-react';
 import type {
   MarketplaceConnectionHealthView,
   MarketplaceProviderCapabilities,
@@ -707,18 +698,25 @@ const MarketplaceIntegrationSettings: React.FC = () => {
 
   if (loading && !overview) {
     return (
-      <Card id="marketplace-sync-health-loading">
-        <CardContent className="py-8">
-          <div className="flex flex-col items-center justify-center gap-2">
-            <Spinner size="md" />
-            <span className="text-sm text-muted-foreground">
-              {t('integrations.marketplace.loading', {
-                defaultValue: 'Loading marketplace source sync health...',
-              })}
-            </span>
-          </div>
-        </CardContent>
-      </Card>
+      <SettingsSection
+        id="marketplace-sync-health-loading"
+        title={t('integrations.marketplace.title', {
+          defaultValue: 'Marketplace source sync health',
+        })}
+        description={t('integrations.marketplace.description', {
+          defaultValue:
+            'Configure distributor and consumption readers with tenant-scoped secret references, monitor coverage and staleness, retry failed pages, and inspect scoped observations.',
+        })}
+      >
+        <div className="flex items-center gap-2">
+          <Spinner size="sm" />
+          <span className="text-sm text-muted-foreground">
+            {t('integrations.marketplace.loading', {
+              defaultValue: 'Loading marketplace source sync health...',
+            })}
+          </span>
+        </div>
+      </SettingsSection>
     );
   }
 
@@ -728,493 +726,458 @@ const MarketplaceIntegrationSettings: React.FC = () => {
   const neverText = t('integrations.marketplace.never', { defaultValue: 'Never' });
 
   return (
-    <div className="space-y-6" id="marketplace-sync-health-panel">
+    <div className="space-y-block" id="marketplace-sync-health-panel">
       {/* Header & Actions */}
-      <Card>
-        <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <CardTitle className="flex items-center gap-2">
-              <Store className="h-5 w-5 text-primary" />
-              {t('integrations.marketplace.title', {
-                defaultValue: 'Marketplace source sync health',
-              })}
-            </CardTitle>
-            <CardDescription>
-              {t('integrations.marketplace.description', {
+      <SettingsSection
+        title={t('integrations.marketplace.title', {
+          defaultValue: 'Marketplace source sync health',
+        })}
+        description={t('integrations.marketplace.description', {
+          defaultValue:
+            'Configure distributor and consumption readers with tenant-scoped secret references, monitor coverage and staleness, retry failed pages, and inspect scoped observations.',
+        })}
+      >
+        {!canUpdate && (
+          <Alert id="marketplace-readonly-notice">
+            <AlertDescription>
+              {t('integrations.marketplace.readOnlyNotice', {
                 defaultValue:
-                  'Configure distributor and consumption readers with tenant-scoped secret references, monitor coverage and staleness, retry failed pages, and inspect scoped observations.',
+                  'You have read-only access to marketplace sync health. Contact an administrator with settings update permissions to configure connections or retry runs.',
               })}
-            </CardDescription>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              id="marketplace-refresh-health-button"
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => void loadOverview()}
-              disabled={loading}
-            >
-              <RefreshCw className="mr-1.5 h-4 w-4" />
-              {t('integrations.marketplace.actions.refresh', { defaultValue: 'Refresh' })}
-            </Button>
-            {canUpdate && providers.length > 0 && (
-              <Button
-                id="marketplace-add-connection-button"
-                type="button"
-                size="sm"
-                onClick={openSetupDialog}
+            </AlertDescription>
+          </Alert>
+        )}
+
+        {error && (
+          <Alert variant="destructive" id="marketplace-sync-health-error">
+            <AlertDescription>{error}</AlertDescription>
+          </Alert>
+        )}
+
+        {actionNotice && (
+          <Alert id="marketplace-sync-health-notice">
+            <AlertDescription>{actionNotice}</AlertDescription>
+          </Alert>
+        )}
+
+        {/* Summary KPI strip */}
+        {summary && (
+          <div id="marketplace-sync-health-summary">
+            <SettingsFacts>
+              <SettingsFact
+                label={t('integrations.marketplace.summary.providers', {
+                  defaultValue: 'Registered providers',
+                })}
               >
-                <Plus className="mr-1.5 h-4 w-4" />
-                {t('integrations.marketplace.actions.addConnection', {
-                  defaultValue: 'Add connection',
+                {summary.registeredProviders}
+              </SettingsFact>
+              <SettingsFact
+                label={t('integrations.marketplace.summary.activeConnections', {
+                  defaultValue: 'Active connections',
                 })}
-              </Button>
-            )}
+              >
+                {summary.activeConnections} / {summary.totalConnections}
+              </SettingsFact>
+              <SettingsFact
+                label={t('integrations.marketplace.summary.staleSources', {
+                  defaultValue: 'Stale sources',
+                })}
+              >
+                {summary.staleSources}
+              </SettingsFact>
+              <SettingsFact
+                label={t('integrations.marketplace.summary.failingSources', {
+                  defaultValue: 'Failing sources',
+                })}
+              >
+                {summary.failingSources}
+              </SettingsFact>
+              <SettingsFact
+                label={t('integrations.marketplace.summary.affectedBindings', {
+                  defaultValue: 'Affected bindings',
+                })}
+              >
+                {summary.totalAffectedBindings}
+              </SettingsFact>
+              <SettingsFact
+                label={t('integrations.marketplace.summary.openIssues', {
+                  defaultValue: 'Open billing issues',
+                })}
+              >
+                {summary.openIssues}
+              </SettingsFact>
+            </SettingsFacts>
           </div>
-        </CardHeader>
+        )}
 
-        <CardContent className="space-y-4">
-          {!canUpdate && (
-            <Alert id="marketplace-readonly-notice">
-              <AlertDescription>
-                {t('integrations.marketplace.readOnlyNotice', {
-                  defaultValue:
-                    'You have read-only access to marketplace sync health. Contact an administrator with settings update permissions to configure connections or retry runs.',
-                })}
-              </AlertDescription>
-            </Alert>
-          )}
+        {/* Zero registered providers clean state */}
+        {providers.length === 0 && (
+          <div id="marketplace-zero-providers-notice" className="space-y-title text-sm">
+            <p className="font-medium">
+              {t('integrations.marketplace.noProviders.title', {
+                defaultValue: 'No marketplace provider adapters are registered yet',
+              })}
+            </p>
+            <p className="text-muted-foreground">
+              {t('integrations.marketplace.noProviders.description', {
+                defaultValue:
+                  'New connections can be created once a procurement or consumption provider adapter is registered in the Enterprise provider registry. Any existing connections and historical sync evidence remain inspectable below.',
+              })}
+            </p>
+          </div>
+        )}
 
-          {error && (
-            <Alert variant="destructive" id="marketplace-sync-health-error">
-              <AlertDescription>{error}</AlertDescription>
-            </Alert>
-          )}
-
-          {actionNotice && (
-            <Alert id="marketplace-sync-health-notice">
-              <AlertDescription>{actionNotice}</AlertDescription>
-            </Alert>
-          )}
-
-          {/* Summary KPI strip */}
-          {summary && (
-            <div
-              className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6"
-              id="marketplace-sync-health-summary"
-            >
-              <div className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-3">
-                <p className="text-xs text-muted-foreground">
-                  {t('integrations.marketplace.summary.providers', {
-                    defaultValue: 'Registered providers',
-                  })}
-                </p>
-                <p className="mt-1 text-xl font-semibold">{summary.registeredProviders}</p>
-              </div>
-              <div className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-3">
-                <p className="text-xs text-muted-foreground">
-                  {t('integrations.marketplace.summary.activeConnections', {
-                    defaultValue: 'Active connections',
-                  })}
-                </p>
-                <p className="mt-1 text-xl font-semibold">
-                  {summary.activeConnections} / {summary.totalConnections}
-                </p>
-              </div>
-              <div className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-3">
-                <p className="text-xs text-muted-foreground">
-                  {t('integrations.marketplace.summary.staleSources', {
-                    defaultValue: 'Stale sources',
-                  })}
-                </p>
-                <p className="mt-1 text-xl font-semibold">{summary.staleSources}</p>
-              </div>
-              <div className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-3">
-                <p className="text-xs text-muted-foreground">
-                  {t('integrations.marketplace.summary.failingSources', {
-                    defaultValue: 'Failing sources',
-                  })}
-                </p>
-                <p className="mt-1 text-xl font-semibold">{summary.failingSources}</p>
-              </div>
-              <div className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-3">
-                <p className="text-xs text-muted-foreground">
-                  {t('integrations.marketplace.summary.affectedBindings', {
-                    defaultValue: 'Affected bindings',
-                  })}
-                </p>
-                <p className="mt-1 text-xl font-semibold">{summary.totalAffectedBindings}</p>
-              </div>
-              <div className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-3">
-                <p className="text-xs text-muted-foreground">
-                  {t('integrations.marketplace.summary.openIssues', {
-                    defaultValue: 'Open billing issues',
-                  })}
-                </p>
-                <p className="mt-1 text-xl font-semibold">{summary.openIssues}</p>
-              </div>
-            </div>
-          )}
-
-          {/* Zero registered providers clean state */}
-          {providers.length === 0 && (
-            <div
-              className="rounded-lg border border-dashed border-[rgb(var(--color-border-200))] bg-muted/30 p-5 text-sm"
-              id="marketplace-zero-providers-notice"
-            >
-              <div className="flex items-start gap-3">
-                <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-muted-foreground" />
-                <div className="space-y-1">
-                  <p className="font-medium">
-                    {t('integrations.marketplace.noProviders.title', {
-                      defaultValue: 'No marketplace provider adapters are registered yet',
-                    })}
-                  </p>
-                  <p className="text-muted-foreground">
-                    {t('integrations.marketplace.noProviders.description', {
-                      defaultValue:
-                        'New connections can be created once a procurement or consumption provider adapter is registered in the Enterprise provider registry. Any existing connections and historical sync evidence remain inspectable below.',
-                    })}
-                  </p>
-                </div>
-              </div>
-            </div>
-          )}
-        </CardContent>
-      </Card>
-
-      {/* Connections & Sources */}
-      {connections.length === 0 ? (
-        <Card id="marketplace-empty-connections">
-          <CardContent className="py-10 text-center text-sm text-muted-foreground">
+        {connections.length === 0 && (
+          <p className="text-sm text-muted-foreground" id="marketplace-empty-connections">
             {t('integrations.marketplace.emptyConnections', {
               defaultValue: 'No marketplace connections configured for this workspace.',
             })}
-          </CardContent>
-        </Card>
-      ) : (
-        <div className="space-y-4" id="marketplace-connections-list">
+          </p>
+        )}
+
+        <SettingsRow>
+          <Button
+            id="marketplace-refresh-health-button"
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => void loadOverview()}
+            disabled={loading}
+          >
+            <RefreshCw className="mr-1.5 h-4 w-4" />
+            {t('integrations.marketplace.actions.refresh', { defaultValue: 'Refresh' })}
+          </Button>
+          {canUpdate && providers.length > 0 && (
+            <CreateButton
+              id="marketplace-add-connection-button"
+              type="button"
+              size="sm"
+              onClick={openSetupDialog}
+              label={t('integrations.marketplace.actions.addConnection', { defaultValue: 'Add connection' })}
+            />
+          )}
+        </SettingsRow>
+      </SettingsSection>
+
+      {/* Connections & Sources */}
+      {connections.length > 0 && (
+        <div className="space-y-block" id="marketplace-connections-list">
           {connections.map((conn) => {
             const provider = providersByKey.get(conn.providerKey);
             return (
-              <Card key={conn.connectionId} id={`marketplace-connection-${conn.connectionId}`}>
-                <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                  <div className="space-y-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <CardTitle className="text-lg">{conn.displayName}</CardTitle>
-                      <Badge variant={getConnectionStatusBadgeVariant(conn.status)}>
-                        {connectionStatusLabel(t, conn.status)}
+              <SettingsSection
+                key={conn.connectionId}
+                id={`marketplace-connection-${conn.connectionId}`}
+                title={conn.displayName}
+                badges={(
+                  <>
+                    <Badge variant={getConnectionStatusBadgeVariant(conn.status)}>
+                      {connectionStatusLabel(t, conn.status)}
+                    </Badge>
+                    <Badge variant="outline">{conn.providerDisplayName}</Badge>
+                    {!conn.providerRegistered && (
+                      <Badge variant="warning">
+                        {t('integrations.marketplace.providerUnregistered', {
+                          defaultValue: 'Adapter not loaded',
+                        })}
                       </Badge>
-                      <Badge variant="outline">{conn.providerDisplayName}</Badge>
-                      {!conn.providerRegistered && (
-                        <Badge variant="warning">
-                          {t('integrations.marketplace.providerUnregistered', {
-                            defaultValue: 'Adapter not loaded',
-                          })}
-                        </Badge>
-                      )}
-                    </div>
-                    <CardDescription className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
-                      <span>
-                        {t('integrations.marketplace.lastSync', {
-                          defaultValue: 'Last successful sync: {{time}}',
-                          time: formatDateTime(conn.lastSuccessfulSyncAt, neverText),
+                    )}
+                  </>
+                )}
+                description={(
+                  <>
+                    <span className="block">
+                      {t('integrations.marketplace.lastSync', {
+                        defaultValue: 'Last successful sync: {{time}}',
+                        time: formatDateTime(conn.lastSuccessfulSyncAt, neverText),
+                      })}
+                    </span>
+                    <span className="block">
+                      {t('integrations.marketplace.affectedBindingsLabel', {
+                        count: conn.affectedBindingsCount,
+                        defaultValue: '{{count}} affected bindings',
+                        defaultValue_one: '{{count}} affected binding',
+                      })}
+                    </span>
+                    <span className="block">
+                      {t('integrations.marketplace.openIssuesLabel', {
+                        count: conn.openIssueCount,
+                        defaultValue: '{{count}} open issues',
+                        defaultValue_one: '{{count}} open issue',
+                      })}
+                    </span>
+                    {conn.credentialSecretRefSlots.length > 0 && (
+                      <span className="block">
+                        {t('integrations.marketplace.secretRefsLabel', {
+                          defaultValue: 'Secret refs: {{slots}}',
+                          slots: conn.credentialSecretRefSlots
+                            .map((slot) => `${slot.key} (${slot.refName})`)
+                            .join(', '),
                         })}
                       </span>
-                      <span>
-                        {t('integrations.marketplace.affectedBindingsLabel', {
-                          count: conn.affectedBindingsCount,
-                          defaultValue: '{{count}} affected bindings',
-                          defaultValue_one: '{{count}} affected binding',
-                        })}
-                      </span>
-                      <span>
-                        {t('integrations.marketplace.openIssuesLabel', {
-                          count: conn.openIssueCount,
-                          defaultValue: '{{count}} open issues',
-                          defaultValue_one: '{{count}} open issue',
-                        })}
-                      </span>
-                      {conn.credentialSecretRefSlots.length > 0 && (
-                        <span>
-                          {t('integrations.marketplace.secretRefsLabel', {
-                            defaultValue: 'Secret refs: {{slots}}',
-                            slots: conn.credentialSecretRefSlots
-                              .map((slot) => `${slot.key} (${slot.refName})`)
-                              .join(', '),
-                          })}
-                        </span>
-                      )}
-                    </CardDescription>
-                  </div>
+                    )}
+                  </>
+                )}
+              >
+                {conn.sources.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">
+                    {t('integrations.marketplace.noSources', {
+                      defaultValue: 'No ingestion sources configured on this connection.',
+                    })}
+                  </p>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-sm">
+                      <thead className="border-b border-[rgb(var(--color-border-200))] text-xs text-muted-foreground">
+                        <tr>
+                          <th className="py-2 pr-4">
+                            {t('integrations.marketplace.table.source', {
+                              defaultValue: 'Source / stream',
+                            })}
+                          </th>
+                          <th className="py-2 pr-4">
+                            {t('integrations.marketplace.table.lastSync', {
+                              defaultValue: 'Last successful sync',
+                            })}
+                          </th>
+                          <th className="py-2 pr-4">
+                            {t('integrations.marketplace.table.coverage', {
+                              defaultValue: 'Coverage & period',
+                            })}
+                          </th>
+                          <th className="py-2 pr-4">
+                            {t('integrations.marketplace.table.health', {
+                              defaultValue: 'Health & failures',
+                            })}
+                          </th>
+                          <th className="py-2 pr-4">
+                            {t('integrations.marketplace.table.affected', {
+                              defaultValue: 'Affected items',
+                            })}
+                          </th>
+                          <th className="py-2 text-right">
+                            {t('integrations.marketplace.table.actions', {
+                              defaultValue: 'Actions',
+                            })}
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[rgb(var(--color-border-200))]">
+                        {conn.sources.map((src) => {
+                          const hasFailure =
+                            src.failedPageCount > 0 ||
+                            src.rowRejectionCount > 0 ||
+                            (src.latestRun && src.latestRun.status !== 'completed' && src.latestRun.status !== 'running');
+                          const canRetry =
+                            canUpdate &&
+                            conn.status !== 'disabled' &&
+                            src.status !== 'disabled' &&
+                            conn.providerRegistered;
 
-                  {canUpdate && (
-                    <div className="flex flex-wrap items-center gap-2">
-                      {provider && provider.streams.length > 0 && (
-                        <Button
-                          id={`marketplace-add-source-${conn.connectionId}`}
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          onClick={() => {
-                            setAddSourceConnection(conn);
-                            setNewSourceAccountScope('');
-                            setNewSourceNamespace('');
-                            setNewSourceStreamKey(provider.streams[0]?.streamKey ?? '');
-                          }}
-                        >
-                          <Plus className="mr-1 h-3.5 w-3.5" />
-                          {t('integrations.marketplace.actions.addSource', {
-                            defaultValue: 'Add source',
-                          })}
-                        </Button>
-                      )}
-                      <Button
-                        id={`marketplace-toggle-connection-${conn.connectionId}`}
+                          return (
+                            <tr
+                              key={src.sourceId}
+                              id={`marketplace-source-row-${src.sourceId}`}
+                            >
+                              <td className="py-3 pr-4">
+                                <div className="font-medium">{src.streamDisplayName}</div>
+                                <div className="text-xs text-muted-foreground">
+                                  {src.accountScope} · {readerKindLabel(t, src.readerKind)} ·{' '}
+                                  {feedModeLabel(t, src.feedMode)}
+                                </div>
+                              </td>
+
+                              <td className="py-3 pr-4">
+                                <div>{formatDateTime(src.lastSuccessfulSyncAt, neverText)}</div>
+                                {src.latestRun && (
+                                  <div className="mt-1">
+                                    <Badge
+                                      variant={getRunStatusBadgeVariant(src.latestRun.status)}
+                                      size="sm"
+                                    >
+                                      {runStatusLabel(t, src.latestRun.status)}
+                                    </Badge>
+                                  </div>
+                                )}
+                              </td>
+
+                              <td className="py-3 pr-4">
+                                <div className="flex items-center gap-1.5">
+                                  <Badge
+                                    variant={getCoverageBadgeVariant(src.coverageStatus)}
+                                    size="sm"
+                                  >
+                                    {coverageStatusLabel(t, src.coverageStatus)}
+                                  </Badge>
+                                </div>
+                                <div className="mt-1 text-xs text-muted-foreground">
+                                  {formatWindowRange(
+                                    src.periodCoveredStart,
+                                    src.periodCoveredEnd,
+                                    t('integrations.marketplace.noPeriodCovered', {
+                                      defaultValue: 'No period covered yet',
+                                    })
+                                  )}
+                                </div>
+                              </td>
+
+                              <td className="py-3 pr-4">
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  {src.isStale ? (
+                                    <Badge variant="warning" size="sm">
+                                      <Clock className="mr-1 h-3 w-3" />
+                                      {t('integrations.marketplace.badges.stale', {
+                                        defaultValue: 'Stale',
+                                      })}
+                                    </Badge>
+                                  ) : (
+                                    <Badge variant="success" size="sm">
+                                      <CheckCircle2 className="mr-1 h-3 w-3" />
+                                      {t('integrations.marketplace.badges.fresh', {
+                                        defaultValue: 'Fresh',
+                                      })}
+                                    </Badge>
+                                  )}
+                                  {hasFailure && (
+                                    <Badge variant="error" size="sm">
+                                      <XCircle className="mr-1 h-3 w-3" />
+                                      {src.latestRun?.failureCode ||
+                                        t('integrations.marketplace.badges.failure', {
+                                          defaultValue: 'Failure',
+                                        })}
+                                    </Badge>
+                                  )}
+                                </div>
+                                {src.stalenessReasons.length > 0 && (
+                                  <p className="mt-1 text-xs text-muted-foreground">
+                                    {src.stalenessReasons
+                                      .map((reason) => stalenessReasonLabel(t, reason))
+                                      .join(', ')}
+                                  </p>
+                                )}
+                                {(src.failedPageCount > 0 || src.rowRejectionCount > 0) && (
+                                  <p className="mt-0.5 text-xs text-destructive">
+                                    {src.failedPageCount > 0
+                                      ? t('integrations.marketplace.failedPages', {
+                                        count: src.failedPageCount,
+                                        defaultValue: '{{count}} failed/aborted pages',
+                                        defaultValue_one: '{{count}} failed/aborted page',
+                                      })
+                                      : ''}
+                                    {src.failedPageCount > 0 && src.rowRejectionCount > 0
+                                      ? ' · '
+                                      : ''}
+                                    {src.rowRejectionCount > 0
+                                      ? t('integrations.marketplace.rejectedRows', {
+                                        count: src.rowRejectionCount,
+                                        defaultValue: '{{count}} rejected rows',
+                                        defaultValue_one: '{{count}} rejected row',
+                                      })
+                                      : ''}
+                                  </p>
+                                )}
+                              </td>
+
+                              <td className="py-3 pr-4">
+                                <div>
+                                  {t('integrations.marketplace.bindingCount', {
+                                    count: src.affectedBindingsCount,
+                                    defaultValue: '{{count}} bindings',
+                                    defaultValue_one: '{{count}} binding',
+                                  })}
+                                </div>
+                                {src.openIssueCount > 0 && (
+                                  <div className="text-xs text-[rgb(var(--color-text-900))]">
+                                    {t('integrations.marketplace.openIssuesLabel', {
+                                      count: src.openIssueCount,
+                                      defaultValue: '{{count}} open issues',
+                                      defaultValue_one: '{{count}} open issue',
+                                    })}
+                                  </div>
+                                )}
+                              </td>
+
+                              <td className="py-3 text-right">
+                                <div className="flex justify-end gap-2">
+                                  <Button
+                                    id={`marketplace-inspect-source-${src.sourceId}`}
+                                    type="button"
+                                    size="sm"
+                                    variant="outline"
+                                    onClick={() =>
+                                      void loadInspection(
+                                        conn.connectionId,
+                                        src.sourceId,
+                                        src.latestRun?.runId ?? null
+                                      )
+                                    }
+                                  >
+                                    <Eye className="mr-1 h-3.5 w-3.5" />
+                                    {t('integrations.marketplace.actions.inspect', {
+                                      defaultValue: 'Inspect',
+                                    })}
+                                  </Button>
+                                  {canUpdate && (
+                                    <Button
+                                      id={`marketplace-retry-source-${src.sourceId}`}
+                                      type="button"
+                                      size="sm"
+                                      variant="secondary"
+                                      disabled={!canRetry || busyKey === `retry:${src.sourceId}`}
+                                      onClick={() =>
+                                        void handleRetrySource(conn.connectionId, src.sourceId)
+                                      }
+                                    >
+                                      <RefreshCw className="mr-1 h-3.5 w-3.5" />
+                                      {t('integrations.marketplace.actions.retry', {
+                                        defaultValue: 'Retry',
+                                      })}
+                                    </Button>
+                                  )}
+                                </div>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+
+                {canUpdate && (
+                  <SettingsRow>
+                    {provider && provider.streams.length > 0 && (
+                      <CreateButton
+                        id={`marketplace-add-source-${conn.connectionId}`}
                         type="button"
                         variant="outline"
                         size="sm"
-                        disabled={busyKey === `toggle:${conn.connectionId}`}
-                        onClick={() => void handleToggleConnection(conn)}
-                      >
-                        {conn.status === 'disabled'
-                          ? t('integrations.marketplace.actions.enable', { defaultValue: 'Enable' })
-                          : t('integrations.marketplace.actions.disable', {
-                              defaultValue: 'Disable',
-                            })}
-                      </Button>
-                    </div>
-                  )}
-                </CardHeader>
-
-                <CardContent>
-                  {conn.sources.length === 0 ? (
-                    <p className="text-sm text-muted-foreground">
-                      {t('integrations.marketplace.noSources', {
-                        defaultValue: 'No ingestion sources configured on this connection.',
-                      })}
-                    </p>
-                  ) : (
-                    <div className="overflow-x-auto">
-                      <table className="w-full text-left text-sm">
-                        <thead className="border-b border-[rgb(var(--color-border-200))] text-xs uppercase text-muted-foreground">
-                          <tr>
-                            <th className="py-2 pr-4">
-                              {t('integrations.marketplace.table.source', {
-                                defaultValue: 'Source / stream',
-                              })}
-                            </th>
-                            <th className="py-2 pr-4">
-                              {t('integrations.marketplace.table.lastSync', {
-                                defaultValue: 'Last successful sync',
-                              })}
-                            </th>
-                            <th className="py-2 pr-4">
-                              {t('integrations.marketplace.table.coverage', {
-                                defaultValue: 'Coverage & period',
-                              })}
-                            </th>
-                            <th className="py-2 pr-4">
-                              {t('integrations.marketplace.table.health', {
-                                defaultValue: 'Health & failures',
-                              })}
-                            </th>
-                            <th className="py-2 pr-4">
-                              {t('integrations.marketplace.table.affected', {
-                                defaultValue: 'Affected items',
-                              })}
-                            </th>
-                            <th className="py-2 text-right">
-                              {t('integrations.marketplace.table.actions', {
-                                defaultValue: 'Actions',
-                              })}
-                            </th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-[rgb(var(--color-border-200))]">
-                          {conn.sources.map((src) => {
-                            const hasFailure =
-                              src.failedPageCount > 0 ||
-                              src.rowRejectionCount > 0 ||
-                              (src.latestRun && src.latestRun.status !== 'completed' && src.latestRun.status !== 'running');
-                            const canRetry =
-                              canUpdate &&
-                              conn.status !== 'disabled' &&
-                              src.status !== 'disabled' &&
-                              conn.providerRegistered;
-
-                            return (
-                              <tr
-                                key={src.sourceId}
-                                id={`marketplace-source-row-${src.sourceId}`}
-                              >
-                                <td className="py-3 pr-4">
-                                  <div className="font-medium">{src.streamDisplayName}</div>
-                                  <div className="text-xs text-muted-foreground">
-                                    {src.accountScope} · {readerKindLabel(t, src.readerKind)} ·{' '}
-                                    {feedModeLabel(t, src.feedMode)}
-                                  </div>
-                                </td>
-
-                                <td className="py-3 pr-4">
-                                  <div>{formatDateTime(src.lastSuccessfulSyncAt, neverText)}</div>
-                                  {src.latestRun && (
-                                    <div className="mt-1">
-                                      <Badge
-                                        variant={getRunStatusBadgeVariant(src.latestRun.status)}
-                                        size="sm"
-                                      >
-                                        {runStatusLabel(t, src.latestRun.status)}
-                                      </Badge>
-                                    </div>
-                                  )}
-                                </td>
-
-                                <td className="py-3 pr-4">
-                                  <div className="flex items-center gap-1.5">
-                                    <Badge
-                                      variant={getCoverageBadgeVariant(src.coverageStatus)}
-                                      size="sm"
-                                    >
-                                      {coverageStatusLabel(t, src.coverageStatus)}
-                                    </Badge>
-                                  </div>
-                                  <div className="mt-1 text-xs text-muted-foreground">
-                                    {formatWindowRange(
-                                      src.periodCoveredStart,
-                                      src.periodCoveredEnd,
-                                      t('integrations.marketplace.noPeriodCovered', {
-                                        defaultValue: 'No period covered yet',
-                                      })
-                                    )}
-                                  </div>
-                                </td>
-
-                                <td className="py-3 pr-4">
-                                  <div className="flex flex-wrap items-center gap-1.5">
-                                    {src.isStale ? (
-                                      <Badge variant="warning" size="sm">
-                                        <Clock className="mr-1 h-3 w-3" />
-                                        {t('integrations.marketplace.badges.stale', {
-                                          defaultValue: 'Stale',
-                                        })}
-                                      </Badge>
-                                    ) : (
-                                      <Badge variant="success" size="sm">
-                                        <CheckCircle2 className="mr-1 h-3 w-3" />
-                                        {t('integrations.marketplace.badges.fresh', {
-                                          defaultValue: 'Fresh',
-                                        })}
-                                      </Badge>
-                                    )}
-                                    {hasFailure && (
-                                      <Badge variant="error" size="sm">
-                                        <XCircle className="mr-1 h-3 w-3" />
-                                        {src.latestRun?.failureCode ||
-                                          t('integrations.marketplace.badges.failure', {
-                                            defaultValue: 'Failure',
-                                          })}
-                                      </Badge>
-                                    )}
-                                  </div>
-                                  {src.stalenessReasons.length > 0 && (
-                                    <p className="mt-1 text-xs text-muted-foreground">
-                                      {src.stalenessReasons
-                                        .map((reason) => stalenessReasonLabel(t, reason))
-                                        .join(', ')}
-                                    </p>
-                                  )}
-                                  {(src.failedPageCount > 0 || src.rowRejectionCount > 0) && (
-                                    <p className="mt-0.5 text-xs text-destructive">
-                                      {src.failedPageCount > 0
-                                        ? t('integrations.marketplace.failedPages', {
-                                          count: src.failedPageCount,
-                                          defaultValue: '{{count}} failed/aborted pages',
-                                          defaultValue_one: '{{count}} failed/aborted page',
-                                        })
-                                        : ''}
-                                      {src.failedPageCount > 0 && src.rowRejectionCount > 0
-                                        ? ' · '
-                                        : ''}
-                                      {src.rowRejectionCount > 0
-                                        ? t('integrations.marketplace.rejectedRows', {
-                                          count: src.rowRejectionCount,
-                                          defaultValue: '{{count}} rejected rows',
-                                          defaultValue_one: '{{count}} rejected row',
-                                        })
-                                        : ''}
-                                    </p>
-                                  )}
-                                </td>
-
-                                <td className="py-3 pr-4">
-                                  <div>
-                                    {t('integrations.marketplace.bindingCount', {
-                                      count: src.affectedBindingsCount,
-                                      defaultValue: '{{count}} bindings',
-                                      defaultValue_one: '{{count}} binding',
-                                    })}
-                                  </div>
-                                  {src.openIssueCount > 0 && (
-                                    <div className="text-xs text-[rgb(var(--color-text-900))]">
-                                      {t('integrations.marketplace.openIssuesLabel', {
-                                        count: src.openIssueCount,
-                                        defaultValue: '{{count}} open issues',
-                                        defaultValue_one: '{{count}} open issue',
-                                      })}
-                                    </div>
-                                  )}
-                                </td>
-
-                                <td className="py-3 text-right">
-                                  <div className="flex justify-end gap-2">
-                                    <Button
-                                      id={`marketplace-inspect-source-${src.sourceId}`}
-                                      type="button"
-                                      size="sm"
-                                      variant="outline"
-                                      onClick={() =>
-                                        void loadInspection(
-                                          conn.connectionId,
-                                          src.sourceId,
-                                          src.latestRun?.runId ?? null
-                                        )
-                                      }
-                                    >
-                                      <Eye className="mr-1 h-3.5 w-3.5" />
-                                      {t('integrations.marketplace.actions.inspect', {
-                                        defaultValue: 'Inspect',
-                                      })}
-                                    </Button>
-                                    {canUpdate && (
-                                      <Button
-                                        id={`marketplace-retry-source-${src.sourceId}`}
-                                        type="button"
-                                        size="sm"
-                                        variant="secondary"
-                                        disabled={!canRetry || busyKey === `retry:${src.sourceId}`}
-                                        onClick={() =>
-                                          void handleRetrySource(conn.connectionId, src.sourceId)
-                                        }
-                                      >
-                                        <RefreshCw className="mr-1 h-3.5 w-3.5" />
-                                        {t('integrations.marketplace.actions.retry', {
-                                          defaultValue: 'Retry',
-                                        })}
-                                      </Button>
-                                    )}
-                                  </div>
-                                </td>
-                              </tr>
-                            );
+                        onClick={() => {
+                          setAddSourceConnection(conn);
+                          setNewSourceAccountScope('');
+                          setNewSourceNamespace('');
+                          setNewSourceStreamKey(provider.streams[0]?.streamKey ?? '');
+                        }}
+                        label={t('integrations.marketplace.actions.addSource', { defaultValue: 'Add source' })}
+                      />
+                    )}
+                    <Button
+                      id={`marketplace-toggle-connection-${conn.connectionId}`}
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={busyKey === `toggle:${conn.connectionId}`}
+                      onClick={() => void handleToggleConnection(conn)}
+                    >
+                      {conn.status === 'disabled'
+                        ? t('integrations.marketplace.actions.enable', { defaultValue: 'Enable' })
+                        : t('integrations.marketplace.actions.disable', {
+                            defaultValue: 'Disable',
                           })}
-                        </tbody>
-                      </table>
-                    </div>
-                  )}
-                </CardContent>
-              </Card>
+                    </Button>
+                  </SettingsRow>
+                )}
+              </SettingsSection>
             );
           })}
         </div>
@@ -1222,27 +1185,27 @@ const MarketplaceIntegrationSettings: React.FC = () => {
 
       {/* Authenticated Source & Run Inspection Panel */}
       {inspectedTarget && (
-        <Card id="marketplace-source-inspection-panel">
-          <CardHeader className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <CardTitle>
-                {inspectionDetail
-                  ? `${inspectionDetail.connection.displayName} — ${inspectionDetail.source.streamDisplayName}`
-                  : t('integrations.marketplace.inspection.title', {
-                      defaultValue: 'Source run inspection',
-                    })}
-              </CardTitle>
-              {inspectionDetail && (
-                <CardDescription>
-                  {inspectionDetail.source.accountScope} ·{' '}
-                  {readerKindLabel(t, inspectionDetail.source.readerKind)} ·{' '}
-                  {feedModeLabel(t, inspectionDetail.source.feedMode)} ·{' '}
-                  {inspectionDetail.health.isStale
-                    ? t('integrations.marketplace.badges.stale', { defaultValue: 'Stale' })
-                    : t('integrations.marketplace.badges.fresh', { defaultValue: 'Fresh' })}
-                </CardDescription>
-              )}
-            </div>
+        <SettingsSection
+          id="marketplace-source-inspection-panel"
+          wide
+          title={inspectionDetail
+            ? `${inspectionDetail.connection.displayName} — ${inspectionDetail.source.streamDisplayName}`
+            : t('integrations.marketplace.inspection.title', {
+                defaultValue: 'Source run inspection',
+              })}
+          description={inspectionDetail ? (
+            <>
+              {inspectionDetail.source.accountScope} ·{' '}
+              {readerKindLabel(t, inspectionDetail.source.readerKind)} ·{' '}
+              {feedModeLabel(t, inspectionDetail.source.feedMode)} ·{' '}
+              {inspectionDetail.health.isStale
+                ? t('integrations.marketplace.badges.stale', { defaultValue: 'Stale' })
+                : t('integrations.marketplace.badges.fresh', { defaultValue: 'Fresh' })}
+            </>
+          ) : t('integrations.marketplace.inspection.description', {
+            defaultValue: 'What one source read, run by run: its staged pages, rejected rows and observations, and the contracts it affects.',
+          })}
+          actions={(
             <Button
               id="marketplace-close-inspection-button"
               type="button"
@@ -1255,92 +1218,90 @@ const MarketplaceIntegrationSettings: React.FC = () => {
             >
               {t('integrations.marketplace.actions.close', { defaultValue: 'Close' })}
             </Button>
-          </CardHeader>
+          )}
+        >
+          {inspectionLoading ? (
+            <div className="flex items-center gap-2 text-sm text-muted-foreground">
+              <Spinner size="sm" />
+              <span>
+                {t('integrations.marketplace.inspection.loading', {
+                  defaultValue: 'Loading run history, staged pages, and observations...',
+                })}
+              </span>
+            </div>
+          ) : inspectionDetail ? (
+            <>
+              {/* Run history selector */}
+              <SettingsPart
+                title={t('integrations.marketplace.inspection.runHistory', {
+                  defaultValue: 'Ingestion run history',
+                })}
+              >
+                {inspectionDetail.runs.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">
+                    {t('integrations.marketplace.inspection.noRuns', {
+                      defaultValue: 'No ingestion runs recorded for this source yet.',
+                    })}
+                  </p>
+                ) : (
+                  <div className="flex flex-wrap gap-2">
+                    {inspectionDetail.runs.map((run) => {
+                      const selected = run.runId === inspectionDetail.selectedRunId;
+                      return (
+                        <Button
+                          key={run.runId}
+                          variant="outline"
+                          aria-pressed={selected}
+                          id={`marketplace-select-run-${run.runId}`}
+                          type="button"
+                          onClick={() =>
+                            void loadInspection(
+                              inspectionDetail.connection.connectionId,
+                              inspectionDetail.source.sourceId,
+                              run.runId
+                            )
+                          }
+                          className={`block h-auto px-3 py-2 text-left text-xs ${
+                            selected
+                              ? 'border-primary bg-[rgb(var(--color-primary-50))] text-[rgb(var(--color-primary-900))] dark:bg-primary/20 dark:text-foreground'
+                              : 'border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] hover:bg-muted'
+                          }`}
+                        >
+                          <div className="flex items-center gap-1.5 font-medium">
+                            <Badge variant={getRunStatusBadgeVariant(run.status)} size="sm">
+                              {runStatusLabel(t, run.status)}
+                            </Badge>
+                            <span>{formatDateTime(run.startedAt, '—')}</span>
+                          </div>
+                          <div className="mt-1 text-muted-foreground">
+                            {t('integrations.marketplace.inspection.runSummary', {
+                              count: run.pagesProcessed,
+                              defaultValue: '{{count}} pages · {{accepted}} accepted · {{rejected}} rejected',
+                              defaultValue_one: '{{count}} page · {{accepted}} accepted · {{rejected}} rejected',
+                              accepted: run.recordsAccepted,
+                              rejected: run.recordsRejected,
+                            })}
+                          </div>
+                          {run.failureMessage && (
+                            <div className="mt-1 text-destructive">
+                              {run.failureCode ? `${run.failureCode}: ` : ''}
+                              {run.failureMessage}
+                            </div>
+                          )}
+                        </Button>
+                      );
+                    })}
+                  </div>
+                )}
+              </SettingsPart>
 
-          <CardContent className="space-y-6">
-            {inspectionLoading ? (
-              <div className="flex items-center gap-2 py-6 text-sm text-muted-foreground">
-                <Spinner size="sm" />
-                <span>
-                  {t('integrations.marketplace.inspection.loading', {
-                    defaultValue: 'Loading run history, staged pages, and observations...',
+              {/* Staged Pages */}
+              <div id="marketplace-inspection-staged-pages">
+                <SettingsPart
+                  title={t('integrations.marketplace.inspection.stagedPages', {
+                    defaultValue: 'Staged pages',
                   })}
-                </span>
-              </div>
-            ) : inspectionDetail ? (
-              <>
-                {/* Run history selector */}
-                <div className="space-y-2">
-                  <h4 className="text-sm font-semibold">
-                    {t('integrations.marketplace.inspection.runHistory', {
-                      defaultValue: 'Ingestion run history',
-                    })}
-                  </h4>
-                  {inspectionDetail.runs.length === 0 ? (
-                    <p className="text-sm text-muted-foreground">
-                      {t('integrations.marketplace.inspection.noRuns', {
-                        defaultValue: 'No ingestion runs recorded for this source yet.',
-                      })}
-                    </p>
-                  ) : (
-                    <div className="flex flex-wrap gap-2">
-                      {inspectionDetail.runs.map((run) => {
-                        const selected = run.runId === inspectionDetail.selectedRunId;
-                        return (
-                          <Button
-                            key={run.runId}
-                            variant="outline"
-                            aria-pressed={selected}
-                            id={`marketplace-select-run-${run.runId}`}
-                            type="button"
-                            onClick={() =>
-                              void loadInspection(
-                                inspectionDetail.connection.connectionId,
-                                inspectionDetail.source.sourceId,
-                                run.runId
-                              )
-                            }
-                            className={`block h-auto px-3 py-2 text-left text-xs ${
-                              selected
-                                ? 'border-primary bg-[rgb(var(--color-primary-50))] text-[rgb(var(--color-primary-900))] dark:bg-primary/20 dark:text-foreground'
-                                : 'border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] hover:bg-muted'
-                            }`}
-                          >
-                            <div className="flex items-center gap-1.5 font-medium">
-                              <Badge variant={getRunStatusBadgeVariant(run.status)} size="sm">
-                                {runStatusLabel(t, run.status)}
-                              </Badge>
-                              <span>{formatDateTime(run.startedAt, '—')}</span>
-                            </div>
-                            <div className="mt-1 text-muted-foreground">
-                              {t('integrations.marketplace.inspection.runSummary', {
-                                count: run.pagesProcessed,
-                                defaultValue: '{{count}} pages · {{accepted}} accepted · {{rejected}} rejected',
-                                defaultValue_one: '{{count}} page · {{accepted}} accepted · {{rejected}} rejected',
-                                accepted: run.recordsAccepted,
-                                rejected: run.recordsRejected,
-                              })}
-                            </div>
-                            {run.failureMessage && (
-                              <div className="mt-1 text-destructive">
-                                {run.failureCode ? `${run.failureCode}: ` : ''}
-                                {run.failureMessage}
-                              </div>
-                            )}
-                          </Button>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
-
-                {/* Staged Pages */}
-                <div className="space-y-2" id="marketplace-inspection-staged-pages">
-                  <h4 className="text-sm font-semibold">
-                    {t('integrations.marketplace.inspection.stagedPages', {
-                      defaultValue: 'Staged pages',
-                    })}
-                  </h4>
+                >
                   {inspectionDetail.stagedPages.length === 0 ? (
                     <p className="text-sm text-muted-foreground">
                       {t('integrations.marketplace.inspection.noStagedPages', {
@@ -1350,7 +1311,7 @@ const MarketplaceIntegrationSettings: React.FC = () => {
                   ) : (
                     <div className="overflow-x-auto">
                       <table className="w-full text-left text-xs">
-                        <thead className="border-b border-[rgb(var(--color-border-200))] uppercase text-muted-foreground">
+                        <thead className="border-b border-[rgb(var(--color-border-200))] text-muted-foreground">
                           <tr>
                             <th className="py-2 pr-3">
                               {t('integrations.marketplace.inspection.pages.page', {
@@ -1462,20 +1423,20 @@ const MarketplaceIntegrationSettings: React.FC = () => {
                       </table>
                     </div>
                   )}
-                </div>
+                </SettingsPart>
+              </div>
 
-                {/* Row Rejections */}
-                {inspectionDetail.rowRejections.length > 0 && (
-                  <div className="space-y-2" id="marketplace-inspection-row-rejections">
-                    <h4 className="flex items-center gap-1.5 text-sm font-semibold">
-                      <AlertTriangle className="h-4 w-4 text-[rgb(var(--color-accent-700))]" />
-                      {t('integrations.marketplace.inspection.rowRejections', {
-                        defaultValue: 'Row-level rejections',
-                      })}
-                    </h4>
+              {/* Row Rejections */}
+              {inspectionDetail.rowRejections.length > 0 && (
+                <div id="marketplace-inspection-row-rejections">
+                  <SettingsPart
+                    title={t('integrations.marketplace.inspection.rowRejections', {
+                      defaultValue: 'Row-level rejections',
+                    })}
+                  >
                     <div className="overflow-x-auto">
                       <table className="w-full text-left text-xs">
-                        <thead className="border-b border-[rgb(var(--color-border-200))] uppercase text-muted-foreground">
+                        <thead className="border-b border-[rgb(var(--color-border-200))] text-muted-foreground">
                           <tr>
                             <th className="py-2 pr-3">
                               {t('integrations.marketplace.inspection.rejections.evidence', {
@@ -1515,16 +1476,17 @@ const MarketplaceIntegrationSettings: React.FC = () => {
                         </tbody>
                       </table>
                     </div>
-                  </div>
-                )}
+                  </SettingsPart>
+                </div>
+              )}
 
-                {/* Scoped Observations */}
-                <div className="space-y-2" id="marketplace-inspection-observations">
-                  <h4 className="text-sm font-semibold">
-                    {t('integrations.marketplace.inspection.observations', {
-                      defaultValue: 'Scoped observations',
-                    })}
-                  </h4>
+              {/* Scoped Observations */}
+              <div id="marketplace-inspection-observations">
+                <SettingsPart
+                  title={t('integrations.marketplace.inspection.observations', {
+                    defaultValue: 'Scoped observations',
+                  })}
+                >
                   {inspectionDetail.recentObservations.length === 0 ? (
                     <p className="text-sm text-muted-foreground">
                       {t('integrations.marketplace.inspection.noObservations', {
@@ -1534,7 +1496,7 @@ const MarketplaceIntegrationSettings: React.FC = () => {
                   ) : (
                     <div className="overflow-x-auto">
                       <table className="w-full text-left text-xs">
-                        <thead className="border-b border-[rgb(var(--color-border-200))] uppercase text-muted-foreground">
+                        <thead className="border-b border-[rgb(var(--color-border-200))] text-muted-foreground">
                           <tr>
                             <th className="py-2 pr-3">
                               {t('integrations.marketplace.inspection.observationColumns.subject', {
@@ -1604,19 +1566,20 @@ const MarketplaceIntegrationSettings: React.FC = () => {
                       </table>
                     </div>
                   )}
-                </div>
+                </SettingsPart>
+              </div>
 
-                {/* Affected Contract Bindings */}
-                {inspectionDetail.affectedBindings.length > 0 && (
-                  <div className="space-y-2" id="marketplace-inspection-bindings">
-                    <h4 className="text-sm font-semibold">
-                      {t('integrations.marketplace.inspection.affectedBindings', {
-                        defaultValue: 'Affected contract bindings',
-                      })}
-                    </h4>
+              {/* Affected Contract Bindings */}
+              {inspectionDetail.affectedBindings.length > 0 && (
+                <div id="marketplace-inspection-bindings">
+                  <SettingsPart
+                    title={t('integrations.marketplace.inspection.affectedBindings', {
+                      defaultValue: 'Affected contract bindings',
+                    })}
+                  >
                     <div className="overflow-x-auto">
                       <table className="w-full text-left text-xs">
-                        <thead className="border-b border-[rgb(var(--color-border-200))] uppercase text-muted-foreground">
+                        <thead className="border-b border-[rgb(var(--color-border-200))] text-muted-foreground">
                           <tr>
                             <th className="py-2 pr-3">
                               {t('integrations.marketplace.inspection.bindingColumns.client', {
@@ -1670,12 +1633,12 @@ const MarketplaceIntegrationSettings: React.FC = () => {
                         </tbody>
                       </table>
                     </div>
-                  </div>
-                )}
-              </>
-            ) : null}
-          </CardContent>
-        </Card>
+                  </SettingsPart>
+                </div>
+              )}
+            </>
+          ) : null}
+        </SettingsSection>
       )}
 
       {/* Add Connection Dialog (sticky footer pattern) */}
@@ -1687,7 +1650,7 @@ const MarketplaceIntegrationSettings: React.FC = () => {
         })}
         className="max-w-lg"
         footer={
-          <div className="flex justify-end gap-2">
+          <div className="flex justify-end gap-toolbar">
             <Button
               id="marketplace-setup-cancel-button"
               type="button"
@@ -1716,8 +1679,8 @@ const MarketplaceIntegrationSettings: React.FC = () => {
         }
       >
         <DialogContent>
-          <form id="marketplace-setup-form" onSubmit={handleCreateConnection} className="mt-2 space-y-4">
-            <div className="space-y-1.5">
+          <form id="marketplace-setup-form" onSubmit={handleCreateConnection} className="space-y-field">
+            <div className="space-y-label">
               <Label htmlFor="marketplace-provider-select">
                 {t('integrations.marketplace.setupDialog.provider', { defaultValue: 'Provider' })}
               </Label>
@@ -1731,7 +1694,7 @@ const MarketplaceIntegrationSettings: React.FC = () => {
                   const p = providersByKey.get(key);
                   setInitialStreamKey(p?.streams[0]?.streamKey ?? '');
                 }}
-                className="w-full rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-3 py-2 text-sm"
+                className="w-full rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-3 h-control text-sm"
                 required
               >
                 {providers.map((p) => (
@@ -1742,7 +1705,7 @@ const MarketplaceIntegrationSettings: React.FC = () => {
               </select>
             </div>
 
-            <div className="space-y-1.5">
+            <div className="space-y-label">
               <Label htmlFor="marketplace-connection-name-input">
                 {t('integrations.marketplace.setupDialog.connectionName', {
                   defaultValue: 'Connection name',
@@ -1760,14 +1723,14 @@ const MarketplaceIntegrationSettings: React.FC = () => {
             </div>
 
             {selectedProvider && selectedProvider.credentialRequirements.length > 0 && (
-              <div className="space-y-3 rounded-md border border-[rgb(var(--color-border-200))] p-3">
+              <div className="space-y-field rounded-md border border-[rgb(var(--color-border-200))] p-tile">
                 <p className="text-xs font-medium text-muted-foreground">
                   {t('integrations.marketplace.setupDialog.secretRefsNotice', {
                     defaultValue: 'Tenant-scoped secret reference names only — never paste raw API keys or passwords.',
                   })}
                 </p>
                 {selectedProvider.credentialRequirements.map((req) => (
-                  <div key={req.key} className="space-y-1">
+                  <div key={req.key} className="space-y-label">
                     <Label htmlFor={`marketplace-secret-ref-${req.key}`}>
                       {req.required
                         ? `${req.label} *`
@@ -1792,13 +1755,13 @@ const MarketplaceIntegrationSettings: React.FC = () => {
             )}
 
             {selectedProvider && selectedProvider.streams.length > 0 && (
-              <div className="space-y-3 rounded-md border border-[rgb(var(--color-border-200))] p-3">
+              <div className="space-y-field rounded-md border border-[rgb(var(--color-border-200))] p-tile">
                 <p className="text-xs font-medium">
                   {t('integrations.marketplace.setupDialog.initialStream', {
                     defaultValue: 'Optional initial source stream',
                   })}
                 </p>
-                <div className="space-y-1">
+                <div className="space-y-label">
                   <Label htmlFor="marketplace-initial-stream-select">
                     {t('integrations.marketplace.sourceFields.stream', { defaultValue: 'Stream' })}
                   </Label>
@@ -1806,7 +1769,7 @@ const MarketplaceIntegrationSettings: React.FC = () => {
                     id="marketplace-initial-stream-select"
                     value={initialStreamKey}
                     onChange={(e) => setInitialStreamKey(e.target.value)}
-                    className="w-full rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-3 py-2 text-sm"
+                    className="w-full rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-3 h-control text-sm"
                   >
                     {selectedProvider.streams.map((s) => (
                       <option key={s.streamKey} value={s.streamKey}>
@@ -1815,8 +1778,8 @@ const MarketplaceIntegrationSettings: React.FC = () => {
                     ))}
                   </select>
                 </div>
-                <div className="grid grid-cols-2 gap-2">
-                  <div className="space-y-1">
+                <div className="grid grid-cols-2 gap-field">
+                  <div className="space-y-label">
                     <Label htmlFor="marketplace-initial-account-scope">
                       {t('integrations.marketplace.sourceFields.accountScope', {
                         defaultValue: 'Account scope',
@@ -1832,7 +1795,7 @@ const MarketplaceIntegrationSettings: React.FC = () => {
                       })}
                     />
                   </div>
-                  <div className="space-y-1">
+                  <div className="space-y-label">
                     <Label htmlFor="marketplace-initial-namespace">
                       {t('integrations.marketplace.sourceFields.providerNamespace', {
                         defaultValue: 'Provider namespace',
@@ -1869,7 +1832,7 @@ const MarketplaceIntegrationSettings: React.FC = () => {
         }
         className="max-w-md"
         footer={
-          <div className="flex justify-end gap-2">
+          <div className="flex justify-end gap-toolbar">
             <Button
               id="marketplace-add-source-cancel"
               type="button"
@@ -1896,8 +1859,8 @@ const MarketplaceIntegrationSettings: React.FC = () => {
         }
       >
         <DialogContent>
-          <form id="marketplace-add-source-form" onSubmit={handleAddSource} className="mt-2 space-y-3">
-            <div className="space-y-1">
+          <form id="marketplace-add-source-form" onSubmit={handleAddSource} className="space-y-field">
+            <div className="space-y-label">
               <Label htmlFor="marketplace-source-stream-select">
                 {t('integrations.marketplace.sourceFields.stream', { defaultValue: 'Stream' })}
               </Label>
@@ -1905,7 +1868,7 @@ const MarketplaceIntegrationSettings: React.FC = () => {
                 id="marketplace-source-stream-select"
                 value={newSourceStreamKey}
                 onChange={(e) => setNewSourceStreamKey(e.target.value)}
-                className="w-full rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-3 py-2 text-sm"
+                className="w-full rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-3 h-control text-sm"
                 required
               >
                 {(
@@ -1919,7 +1882,7 @@ const MarketplaceIntegrationSettings: React.FC = () => {
                 ))}
               </select>
             </div>
-            <div className="space-y-1">
+            <div className="space-y-label">
               <Label htmlFor="marketplace-source-account-scope">
                 {t('integrations.marketplace.sourceFields.accountScope', {
                   defaultValue: 'Account scope',
@@ -1936,7 +1899,7 @@ const MarketplaceIntegrationSettings: React.FC = () => {
                 required
               />
             </div>
-            <div className="space-y-1">
+            <div className="space-y-label">
               <Label htmlFor="marketplace-source-namespace">
                 {t('integrations.marketplace.sourceFields.providerNamespace', {
                   defaultValue: 'Provider namespace',

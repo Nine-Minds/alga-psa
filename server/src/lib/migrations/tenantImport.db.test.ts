@@ -1,14 +1,13 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Knex } from 'knex';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 import { Readable } from 'node:stream';
-import { MockActivityEnvironment } from '@temporalio/testing';
 import { LocalStorageProvider } from '@alga-psa/storage/providers/LocalStorageProvider';
 import { AmpPackageBuilder, AmpSqliteReader } from '@alga-psa/migration-sdk';
-import { AMP_29_COLUMNS, AMP_29_TABLES, type AmpTable } from '@alga-psa/migration-spec';
+import { AMP_210_COLUMNS, AMP_210_TABLES, AMP_211_COLUMNS, AMP_211_TABLES, AMP_212_COLUMNS, AMP_212_TABLES, AMP_213_TABLES, AMP_29_COLUMNS, AMP_29_TABLES, type AmpTable } from '@alga-psa/migration-spec';
 
 /**
  * A tenant admin's own import, from the export screen of tenant A to the confirmed result in
@@ -53,10 +52,11 @@ vi.mock('next/cache', () => ({ revalidatePath: vi.fn(), revalidateTag: vi.fn(), 
 
 // As the job hosts do, so a package naming the seat role is refused.
 import '@alga-psa/co-managed/seatRole';
+import '@alga-psa/conversations/files/exportSource';
 import { getUserWithRoles, isTenantSuspended, runWithTenant, tenantDb } from '@alga-psa/db';
 import { publishEvent, publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
 import { ampTestDatabaseName, openAmpTestDatabase } from '../../../test-utils/ampTestDatabase';
-import { createTenantComplete } from '../../../../ee/server/src/lib/testing/tenant-creation';
+import { signUp, type Edition, type Workspace } from '../../../test-utils/signedUpWorkspace';
 import * as wizard from '@alga-psa/onboarding/actions/onboarding-actions/onboardingActions';
 import { handleTenantExportJob } from '@alga-psa/jobs/handlers/tenantExportHandler';
 import { handleMigrationPrepareJob } from '@alga-psa/jobs/handlers/migrationPrepareHandler';
@@ -72,6 +72,7 @@ import { todayCalendarDate, writeServiceCatalogPricing } from '@alga-psa/billing
 import { findOwnWork } from '@alga-psa/jobs/lib/migrations/tenantImportFreshness';
 import { seedCommerce } from '../../../test-utils/commerceFixture';
 import { seedContractPricing } from '../../../test-utils/contractPricingFixture';
+import { seedContractTemplates } from '../../../test-utils/contractTemplatesFixture';
 import { completeUploadSession, createUploadSession, receiveChunk } from '@alga-psa/documents/lib/documentUploadSessions';
 import { requirePuller } from '@alga-psa/migration-sources';
 import { createMigrationJob } from './migrationJobCreation';
@@ -94,7 +95,6 @@ const only = async (table: string, tenant: string, where: Record<string, unknown
 
 beforeAll(async () => {
   db = openAmpTestDatabase(ampTestDatabaseName(), 16);
-  if (!await db.schema.hasTable('tenant_workflow_schedule')) include = seed => !seed.startsWith('10_');
   directory = await mkdtemp(join(tmpdir(), 'tenant-import-test-'));
   storage = new LocalStorageProvider({ type: 'local', basePath: join(directory, 'storage'), maxFileSize: 100_000_000, allowedMimeTypes: ['*/*'], retentionDays: 7 });
   vi.stubEnv('STORAGE_DEFAULT_PROVIDER', 'local');
@@ -109,33 +109,7 @@ afterAll(async () => {
 });
 beforeEach(() => { scheduled.length = 0; });
 
-type Edition = 'community' | 'enterprise';
-interface Workspace { tenant: string; admin: string; email: string }
-
-/** The opportunity workflows need a table only the Enterprise migrations create; this lane may run on either schema. */
-let include: (seed: string) => boolean = () => true;
-
-/** The hosted signup's own steps. Named at run time: the worker compiles under its own module settings. */
-const hosted = (file: string) => import(/* @vite-ignore */ resolve(__dirname, '../../../../ee/temporal-workflows/src/db', file));
-
-/** What each edition runs when somebody signs up, and nothing else. */
-async function createWorkspace(edition: Edition, name: string): Promise<Workspace> {
-  const email = `admin-${randomUUID()}@example.test`;
-  const { runOnboardingSeeds } = await hosted('onboarding-seeds-operations.ts');
-  if (edition === 'community') {
-    const created = await createTenantComplete(db, { tenantName: name, clientName: name, companyName: name,
-      adminUser: { firstName: 'Dana', lastName: 'Admin', email, password: 'Passw0rd!test' } });
-    await runOnboardingSeeds(created.tenantId, 'psa', { include, log: { info: () => undefined, error: console.error } });
-    return { tenant: created.tenantId, admin: created.adminUserId, email };
-  }
-  const activity = new MockActivityEnvironment();
-  const { createTenantInDB, setupTenantDataInDB } = await hosted('tenant-operations.ts'), { createAdminUserInDB } = await hosted('user-operations.ts');
-  const created = await activity.run(createTenantInDB as any, { tenantName: name, companyName: name, email, productCode: 'psa' }) as { tenantId: string; clientId: string };
-  await activity.run(runOnboardingSeeds as any, created.tenantId, 'psa', { include });
-  const user = await activity.run(createAdminUserInDB as any, { tenantId: created.tenantId, email, firstName: 'Dana', lastName: 'Admin', clientId: created.clientId }) as { userId: string };
-  await activity.run(setupTenantDataInDB as any, { tenantId: created.tenantId, adminUserId: user.userId, clientId: created.clientId });
-  return { tenant: created.tenantId, admin: user.userId, email };
-}
+const createWorkspace = (edition: Edition, name: string) => signUp(db, edition, name);
 
 /** The wizard step every tenant has to finish. */
 async function finishTicketing(workspace: Workspace, boardName: string): Promise<void> {
@@ -294,9 +268,12 @@ async function fillSource(source: Workspace, sharedEmail: string, options: { gap
     await put('purchase_orders', { po_id: id.order, po_number: 'PO-1', vendor_id: id.vendor, status: 'draft' });
     await put('invoice_templates', { template_id: id.layout, name: 'Our own layout', version: 1, templateAst: JSON.stringify({}) });
     await rows('clients', source.tenant, { client_id: id.client }).update({ invoice_template_id: id.layout });
-    // Money the format has no record for yet.
     await put('discounts', { discount_id: id.discount, discount_name: 'Loyalty', discount_type: 'percentage', value: 5, start_date: '2026-01-01', is_active: true });
     await put('contract_templates', { template_id: id.contractTemplate, template_name: 'Standard', currency_code: 'USD' });
+    // Money that has no place: a price in euros whose key is of another line.
+    await put('contract_template_lines', { template_line_id: id.templateLine, template_id: id.contractTemplate, template_line_name: 'Hourly', line_type: 'Hourly' });
+    await put('contract_template_price_sets', { template_id: id.contractTemplate, currency_code: 'EUR' });
+    await put('contract_template_prices', { template_id: id.contractTemplate, currency_code: 'EUR', template_line_id: id.templateLine, slot_kind: 'line_overtime_rate', slot_key: `line:${id.line}:overtime_rate`, rate: 9000 });
     for (const name of ['photo.png', 'contract scan.pdf']) {
       const file = randomUUID();
       await put('external_files', { file_id: file, file_name: file, original_name: name, mime_type: 'image/png', file_size: 10, storage_path: `${source.tenant}/uploads/${file}`, uploaded_by_id: source.admin });
@@ -447,8 +424,8 @@ describe('a tenant admin restores a full export into their own new tenant', { ti
     expect(review!.blockers).toEqual([]);
     expect(review!.state, JSON.stringify(review!.found)).toBe('ready');
     const money = review!.gaps.filter(gap => gap.category === 'money').map(gap => gap.entity);
-    expect(money).toEqual(expect.arrayContaining(['contract_templates']));
-    for (const carried of ['discounts', 'materials', 'purchasing', 'stock', 'billing_layouts', 'suppliers']) expect(review!.gaps.map(gap => gap.entity)).not.toContain(carried);
+    expect(money).toEqual(expect.arrayContaining(['contract_template_prices']));
+    for (const carried of ['contract_templates', 'discounts', 'materials', 'purchasing', 'stock', 'billing_layouts', 'suppliers']) expect(review!.gaps.map(gap => gap.entity)).not.toContain(carried);
     expect(money).not.toContain('organizations');
     expect(review!.gaps.slice(0, money.length).every(gap => gap.category === 'money')).toBe(true);
     expect(review!.gaps.find(gap => gap.code === 'FILE_UNREADABLE')!.names).toEqual(expect.arrayContaining(['contract scan.pdf', 'photo.png']));
@@ -899,8 +876,8 @@ describe('the contracts, discounts and tax rules of a tenant admin', { timeout: 
     const id = await seedContractPricing(db, { tenant: source.tenant, user: source.admin });
     const older = await rewritten((await exportPackage(source)).bytes, (records, manifest) => {
       manifest.format_version = '2.8.0';
-      for (const table of AMP_29_TABLES) delete records[table];
-      for (const [table, columns] of Object.entries(AMP_29_COLUMNS)) for (const row of records[table]) for (const column of columns!) delete row[column];
+      for (const table of [...AMP_29_TABLES, ...AMP_210_TABLES, ...AMP_211_TABLES, ...AMP_212_TABLES, ...AMP_213_TABLES]) delete records[table];
+      for (const [table, columns] of [...Object.entries(AMP_29_COLUMNS), ...Object.entries(AMP_210_COLUMNS), ...Object.entries(AMP_211_COLUMNS), ...Object.entries(AMP_212_COLUMNS)]) for (const row of records[table] ?? []) for (const column of columns!) delete row[column];
       // As that version declared them.
       records.exclusions.push({ package_record_id: statedId({ code: 'FINANCIAL_HISTORY_UNSUPPORTED', entity: 'contract_pricing' }, 1), reason: 'deferred', detail: 'Contract buckets, block schedules and unit pricing: this format does not carry these records, which prevents a complete transfer.' },
         { package_record_id: statedId({ code: 'FINANCIAL_HISTORY_UNSUPPORTED', entity: 'hour_blocks', fields: 'prepaid_origin' }, 2), reason: 'deferred', detail: 'hour_blocks: the billing records travel without where a prepaid block came from.' });
@@ -923,6 +900,74 @@ describe('the contracts, discounts and tax rules of a tenant admin', { timeout: 
     expect((await getTenantImport(migrationJobId))!.report!.contractUsage).toMatchObject({ prepaid: { remaining: '340', scheduled: 0 }, buckets: { used: '0' } });
     expect(await confirmTenantImport(migrationJobId)).toEqual({ ok: true });
     expect(id.contractBlock).not.toBe(block.block_id);
+  });
+});
+
+describe('contract templates and presets', { timeout: WHOLE_IMPORT_TIMEOUT_MS }, () => {
+  it('restores them beside a template and a preset of the same name, and lists those', async () => {
+    const source = await createWorkspace('community', 'Clinic MSP');
+    await seedContractTemplates(db, { tenant: source.tenant, user: source.admin });
+    const { record, bytes } = await exportPackage(source);
+    expect(exportRestoreVerdict(record).reasons.filter(reason => reason.category === 'money')).toEqual([]);
+
+    const target = await createWorkspace('community', 'Clinic MSP, new'), here = { template: randomUUID(), preset: randomUUID() };
+    await insert('contract_templates', target.tenant, { template_id: here.template, template_name: 'complete care', template_status: 'draft', currency_code: 'USD' });
+    await insert('contract_line_presets', target.tenant, { preset_id: here.preset, preset_name: 'Support hours', contract_line_type: 'Hourly', hourly_rate: 1 });
+
+    vi.mocked(publishEvent).mockClear(); vi.mocked(publishWorkflowEvent).mockClear();
+    const migrationJobId = await uploadPackage(target, bytes);
+    const { review } = (await getTenantImport(migrationJobId))!;
+    expect(review!.state, JSON.stringify([review!.blockers, review!.found])).toBe('ready');
+    expect(review!.duplicates).toEqual(expect.arrayContaining([{ area: 'contract_templates', count: 1, names: ['Complete care'] }, { area: 'contract_line_presets', count: 1, names: ['Support hours'] }]));
+    expect(await start(migrationJobId)).toEqual({ ok: true });
+    await work();
+    expect(await failedOutcomes(target)).toEqual([]);
+    const job = await jobOf(target, migrationJobId);
+    expect(job.state, job.error).toBe('completed');
+
+    const { report } = (await getTenantImport(migrationJobId))!;
+    expect(report!.contractTemplates).toEqual({ templates: { published: 1, draft: 1, archived: 1 }, presets: 2, contracts: 1, incompleteCurrencies: 0, brokenDiscounts: 0 });
+    expect(report!.kept).toEqual(expect.arrayContaining([{ area: 'contract_templates', count: 1, names: ['complete care'] }, { area: 'contract_line_presets', count: 1, names: ['Support hours'] }]));
+    // Two of that name, neither changed by the other, and the contract is made from the source's.
+    const named = await rows('contract_templates', target.tenant).whereRaw("lower(template_name) = 'complete care'").orderBy('template_status');
+    expect(named.map(row => [row.template_id === here.template, row.template_status])).toEqual([[true, 'draft'], [false, 'published']]);
+    expect(await rows('contract_template_lines', target.tenant, { template_id: here.template })).toEqual([]);
+    expect(await only('client_contracts', target.tenant)).toMatchObject({ template_contract_id: named[1].template_id });
+    expect((await rows('contract_line_presets', target.tenant, { preset_name: 'Support hours' })).map(row => row.hourly_rate).sort()).toEqual(['1.00', '9000.00']);
+    expect(await confirmTenantImport(migrationJobId)).toEqual({ ok: true });
+    expect(publishEvent).not.toHaveBeenCalled();
+    expect(publishWorkflowEvent).not.toHaveBeenCalled();
+  });
+});
+
+describe('marketplace pricing', { timeout: WHOLE_IMPORT_TIMEOUT_MS }, () => {
+  it('imports everything else where the edition has no marketplace, and names those records', async () => {
+    const source = await createWorkspace('enterprise', 'Reseller MSP');
+    await insert('clients', source.tenant, { client_id: randomUUID(), client_name: 'Harbor Dental', default_currency_code: 'USD' });
+    const policy = randomUUID();
+    const bytes = await rewritten((await exportPackage(source)).bytes, records => {
+      const now = '2026-12-01T00:00:00.000Z', row = (id: string) => ({ ...identity(id), created_at: now, updated_at: now });
+      records.marketplace_pricing_policies = [{ ...row(policy), key: 'standard-margin', name: 'Standard margin', state: 'active', metadata: '{}' }];
+      records.marketplace_pricing_policy_versions = [{ ...row(randomUUID()), policy_package_record_id: policy, version_number: 1, pricing_mode: 'markup', rate: '0.500000', repricing_timing: 'renewal_only', auto_apply: 0, effective_start: now, metadata: '{}' }];
+    });
+    const target = await createWorkspace('community', 'Reseller MSP, new');
+    const migrationJobId = await uploadPackage(target, bytes);
+    const { review } = (await getTenantImport(migrationJobId))!;
+    expect(review!.state, JSON.stringify([review!.blockers, review!.found])).toBe('ready');
+    // The lane may run on the Enterprise schema as well, and there they arrive.
+    const provisioned = await db.schema.hasTable('marketplace_pricing_policies');
+    expect(review!.gaps.filter(gap => gap.code === 'DOMAIN_NOT_PROVISIONED').map(gap => [gap.entity, gap.count])).toEqual(provisioned ? [] : [['marketplace_pricing_policies', 1], ['marketplace_pricing_policy_versions', 1]]);
+    expect(await start(migrationJobId)).toEqual({ ok: true });
+    await work();
+    expect(await failedOutcomes(target)).toEqual([]);
+    const job = await jobOf(target, migrationJobId);
+    expect(job.state, job.error).toBe('completed');
+    expect(await rows('clients', target.tenant, { client_name: 'Harbor Dental' })).toHaveLength(1);
+    const { report } = (await getTenantImport(migrationJobId))!;
+    expect(report!.gaps).toEqual(review!.gaps);
+    if (provisioned) expect(report!.marketplacePricing).toMatchObject({ policies: { active: 1 } });
+    else expect(report).not.toHaveProperty('marketplacePricing');
+    expect(await confirmTenantImport(migrationJobId)).toEqual({ ok: true });
   });
 });
 
@@ -960,6 +1005,86 @@ async function rewritten(bytes: Buffer, change: (records: Record<string, Array<R
   return readFile(to);
 }
 const identity = (id: string) => ({ package_record_id: id, source_record_id: id, external_identifier_namespace: 'alga:elsewhere' });
+
+describe('files of named ticket conversations', { timeout: WHOLE_IMPORT_TIMEOUT_MS }, () => {
+  const FILE_NAME = 'vendor-quote.txt', SECRET = Buffer.from('bytes only the conversation may see\u0000');
+  const sha256 = createHash('sha256').update(SECRET).digest('hex');
+
+  /** A named conversation on the source's ticket, holding one published file. */
+  async function publishedFile(source: Workspace) {
+    const ticket = await only('tickets', source.tenant, { title: 'Transferred request' });
+    const [conversationId, fileId, operationId, threadId, commentId] = Array.from({ length: 5 }, () => randomUUID());
+    const path = `conversations/${source.tenant}/${fileId}`, now = new Date();
+    const put = (table: string, row: Record<string, unknown>) => insert(table, source.tenant, row);
+    const owner = { owner_type: 'conversation', owner_id: conversationId, actor_user_id: source.admin };
+    await put('conversations', { conversation_id: conversationId, owner_type: 'ticket', owner_id: ticket.ticket_id, name: 'Vendor',
+      kind: 'internal', audience: 'organization_private', created_by: source.admin, creation_operation_id: randomUUID() });
+    await put('comment_threads', { thread_id: threadId, root_comment_id: commentId, ticket_id: ticket.ticket_id, conversation_id: conversationId,
+      is_internal: true, created_by: source.admin });
+    await put('comments', { comment_id: commentId, ticket_id: ticket.ticket_id, thread_id: threadId, user_id: source.admin,
+      note: 'Named message', is_internal: true, is_resolution: false });
+    await put('conversation_message_publications', { operation_id: operationId, conversation_id: conversationId, owner_type: 'ticket',
+      owner_id: ticket.ticket_id, author_id: source.admin, comment_id: commentId, thread_id: threadId, request_hash: 'a'.repeat(64), created_at: now });
+    await put('conversation_file_publications', { operation_id: operationId, ...owner, request_hash: 'b'.repeat(64), status: 'published',
+      prepared_at: now, published_at: now, last_activity_at: now, manifest: JSON.stringify([{ fileId }]) });
+    await storage.upload(Readable.from([SECRET]) as any, path, { mime_type: 'text/plain' } as any);
+    await put('conversation_files', { file_id: fileId, ...owner, file_name: FILE_NAME, mime_type: 'text/plain', file_size: SECRET.length,
+      content_hash: sha256, request_hash: 'c'.repeat(64), storage_path: path, status: 'ready', ready_at: now, publication_operation_id: operationId });
+    return { fileId, conversationId };
+  }
+
+  it('travel in the export and are held back by the import, which restores everything else', async () => {
+    const source = await createWorkspace('enterprise', 'Conversation MSP');
+    await fillSource(source, `kim-${randomUUID()}@example.test`, { gaps: false });
+    const { fileId } = await publishedFile(source);
+    const { record, bytes } = await exportPackage(source);
+
+    const exported = join(directory, `${randomUUID()}.amp`);
+    await writeFile(exported, bytes);
+    const reader = new AmpSqliteReader(exported);
+    try {
+      expect(reader.manifestRows()[0].format_version).toBe('2.14.0');
+      expect(reader.allRows('protected_files')).toEqual([expect.objectContaining({ file_id: fileId, file_name: FILE_NAME, sha256, size: SECRET.length })]);
+      expect(await readFile(reader.attachmentPath(sha256)!)).toEqual(SECRET);
+    } finally { reader.close(); }
+    expect(exportRestoreVerdict(record).reasons).toContainEqual(expect.objectContaining({ code: 'PROTECTED_FILES_HELD_BACK', category: 'files', count: 1 }));
+
+    const target = await createWorkspace('enterprise', 'Arriving MSP');
+    await finishTicketing(target, 'Support');
+    const migrationJobId = await uploadPackage(target, bytes);
+    const held = expect.objectContaining({ code: 'PROTECTED_FILES_HELD_BACK', count: 1, names: [FILE_NAME] });
+    const { review } = (await getTenantImport(migrationJobId))!;
+    expect(review!.state, JSON.stringify(review!.blockers)).toBe('ready');
+    expect(review!.gaps).toContainEqual(held);
+    // Held back, so not also listed as something that arrives.
+    expect(review!.counts).toHaveProperty('tickets');
+    expect(review!.counts).not.toHaveProperty('protected_files');
+    expect(await start(migrationJobId)).toEqual({ ok: true });
+    await work();
+    const job = await jobOf(target, migrationJobId);
+    expect(job.state, job.error ?? String(lastApplyError)).toBe('completed');
+    const { report } = (await getTenantImport(migrationJobId))!;
+    expect(report!.gaps).toContainEqual(held);
+    expect(report!.counts).not.toHaveProperty('protected_files');
+    expect(await failedOutcomes(target)).toEqual([]);
+
+    // Nothing here names, stores or can serve the file.
+    for (const table of ['conversations', 'conversation_files', 'conversation_file_publications', 'conversation_message_publications', 'ticket_comment_attachments']) {
+      expect(await rows(table, target.tenant), table).toEqual([]);
+    }
+    expect(await rows('external_files', target.tenant, { original_name: FILE_NAME })).toEqual([]);
+    expect(await rows('external_files', target.tenant, { file_size: SECRET.length })).toEqual([]);
+    expect(await rows('documents', target.tenant, { document_name: FILE_NAME })).toEqual([]);
+    expect(await rows('migration_staged_attachments', target.tenant, { sha256 })).toEqual([]);
+    expect(await rows('comments', target.tenant, { note: 'Named message' })).toEqual([]);
+    // The ordinary files of the same package arrived, each with its document.
+    const ordinary = await rows('external_files', source.tenant).whereIn('file_id', (await rows('documents', source.tenant).whereNotNull('file_id')).map(row => row.file_id));
+    expect(ordinary.length).toBeGreaterThan(0);
+    const restored = (await rows('documents', target.tenant).whereNotNull('file_id')).map(row => row.document_name);
+    expect(restored).toEqual(expect.arrayContaining((await rows('documents', source.tenant).whereNotNull('file_id')
+      .whereIn('file_id', ordinary.map(row => row.file_id))).map(row => row.document_name)));
+  });
+});
 
 describe('what a tenant admin cannot import, and who cannot', { timeout: WHOLE_IMPORT_TIMEOUT_MS }, () => {
   let source: Workspace, bytes: Buffer;

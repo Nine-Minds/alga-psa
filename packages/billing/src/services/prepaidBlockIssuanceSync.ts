@@ -1,8 +1,14 @@
 import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
 import { tenantDb } from '@alga-psa/db';
+import {
+  CONTRACT_LINE_DEACTIVATED_REASON,
+  cancelScheduledIssuances,
+} from '@alga-psa/shared/billingClients/contractLineBillingRetirement';
 import { resolvePrepaidBlockBusinessDate, toDateOnly } from '../lib/prepaidBlockDates';
 import { supersedeScheduledExpiryForRenewal } from './prepaidBlockLifecycleService';
+
+export { cancelScheduledIssuances };
 
 /**
  * Keeps contract_line_block_issuances in step with a Prepaid Block line's
@@ -38,6 +44,7 @@ import { supersedeScheduledExpiryForRenewal } from './prepaidBlockLifecycleServi
  *    rest cancelled) are cancelled when the config is removed, the line or its
  *    assignment is gone/inactive, or the assignment ends before the due date.
  *    (Line deletion also cascades through the issuance FK.)
+ *  - Reactivating a line puts back the issuance its deactivation cancelled.
  */
 
 function table(conn: Knex | Knex.Transaction, tenant: string, name: string) {
@@ -83,27 +90,34 @@ export type PrepaidBlockIssuanceSyncResult =
   | { action: 'rescheduled'; issuanceId: string; dueDate: string }
   | { action: 'cancelled'; count: number };
 
-export async function cancelScheduledIssuances(
+/**
+ * Undoes the cancellation a deactivation made (at most one: a line has one
+ * scheduled issuance). Without it a reactivated line would lose the renewal or
+ * expiry block it still owes; only `contract_start` is ever scheduled anew.
+ */
+async function restoreIssuanceOfReactivatedLine(
   trx: Knex.Transaction,
   tenant: string,
   contractLineId: string,
-  reason: string,
-  options: { onlyDueAfter?: string } = {},
-): Promise<number> {
-  const now = new Date().toISOString();
-  const apply = (kinds: 'expiry' | 'other') => {
-    const q = table(trx, tenant, 'contract_line_block_issuances')
-      .where({ contract_line_id: contractLineId, status: 'scheduled' });
-    if (kinds === 'expiry') q.where({ trigger_kind: 'expiry' });
-    else q.whereNot({ trigger_kind: 'expiry' });
-    if (options.onlyDueAfter) q.where('due_date', '>', options.onlyDueAfter);
-    return q.update({
-      status: kinds === 'expiry' ? 'superseded' : 'cancelled',
-      cancel_reason: reason,
-      updated_at: now,
-    });
-  };
-  return (await apply('expiry')) + (await apply('other'));
+): Promise<void> {
+  const issuances = () => table(trx, tenant, 'contract_line_block_issuances').where({ contract_line_id: contractLineId });
+  const cancelled = await issuances()
+    .where({ cancel_reason: CONTRACT_LINE_DEACTIVATED_REASON })
+    .whereIn('status', ['cancelled', 'superseded'])
+    .orderBy('updated_at', 'desc')
+    .first('issuance_id', 'source_block_id');
+  if (!cancelled || await issuances().where({ status: 'scheduled' }).first('issuance_id')) return;
+  if (cancelled.source_block_id) {
+    // Voided meanwhile, or back to pending: that block no longer owes a follow-on.
+    const source = await table(trx, tenant, 'hour_blocks')
+      .where({ block_id: cancelled.source_block_id })
+      .whereIn('status', ['active', 'expired'])
+      .first('block_id');
+    if (!source) return;
+  }
+  await issuances()
+    .where({ issuance_id: cancelled.issuance_id })
+    .update({ status: 'scheduled', cancel_reason: null, updated_at: new Date().toISOString() });
 }
 
 export async function syncPrepaidBlockIssuancesForContractLine(
@@ -129,7 +143,7 @@ export async function syncPrepaidBlockIssuancesForContractLine(
   db.tenantJoin(lineQuery, 'contracts as ct', 'ct.contract_id', 'cl.contract_id', { type: 'left' });
   const line = await lineQuery
     .andWhere('cl.contract_line_id', contractLineId)
-    .first('cl.contract_line_id as contract_line_id', 'cl.contract_id as contract_id', 'cl.created_at as created_at', 'ct.created_at as contract_created_at', 'ct.status as contract_status');
+    .first('cl.contract_line_id as contract_line_id', 'cl.contract_id as contract_id', 'cl.is_active as is_active', 'cl.created_at as created_at', 'ct.created_at as contract_created_at', 'ct.status as contract_status');
 
   if (!config) {
     const count = await cancelScheduledIssuances(trx, tenant, contractLineId, 'Prepaid block configuration removed from the line');
@@ -137,6 +151,11 @@ export async function syncPrepaidBlockIssuancesForContractLine(
   }
   if (!line) {
     const count = await cancelScheduledIssuances(trx, tenant, contractLineId, 'Contract line deleted');
+    return count > 0 ? { action: 'cancelled', count } : { action: 'none' };
+  }
+
+  if (line.is_active === false) {
+    const count = await cancelScheduledIssuances(trx, tenant, contractLineId, CONTRACT_LINE_DEACTIVATED_REASON);
     return count > 0 ? { action: 'cancelled', count } : { action: 'none' };
   }
 
@@ -152,6 +171,8 @@ export async function syncPrepaidBlockIssuancesForContractLine(
     const count = await cancelScheduledIssuances(trx, tenant, contractLineId, 'Contract line has no active assignment');
     return count > 0 ? { action: 'cancelled', count } : { action: 'none' };
   }
+
+  await restoreIssuanceOfReactivatedLine(trx, tenant, contractLineId);
 
   const endDate = toDateOnly(assignment.end_date);
   let cancelled = 0;

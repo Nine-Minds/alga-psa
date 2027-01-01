@@ -168,7 +168,7 @@ describe('AlgaPay Slice S13 — payer autopay policy, publish, confirmation & sy
         authorization_reference: 'authz_bp1',
       },
       connection: makeConnection(),
-      delegation: makeDelegation(),
+      delegation: makeDelegation({ effective_amount_minor: 40_000 }),
       liveInvoice: {
         invoice_id: 'inv-1',
         client_id: 'client-1',
@@ -229,6 +229,7 @@ describe('AlgaPay Slice S13 — payer autopay policy, publish, confirmation & sy
     expect(
       evaluateAlgaPayConfirmationPreconditions({
         ...baseInput,
+        delegation: makeDelegation({ effective_amount_minor: 75_000 }),
         request: { ...baseInput.request, amount: 75_000 },
         liveInvoice: { ...baseInput.liveInvoice, total_amount: 75_000, balance_due: 75_000 },
       }),
@@ -238,6 +239,7 @@ describe('AlgaPay Slice S13 — payer autopay policy, publish, confirmation & sy
     expect(
       evaluateAlgaPayConfirmationPreconditions({
         ...baseInput,
+        delegation: makeDelegation({ effective_amount_minor: 75_000 }),
         request: { ...baseInput.request, amount: 75_000 },
         liveInvoice: { ...baseInput.liveInvoice, total_amount: 75_000, balance_due: 75_000 },
         activeCapApproval: makeCapApproval(),
@@ -248,7 +250,7 @@ describe('AlgaPay Slice S13 — payer autopay policy, publish, confirmation & sy
     expect(
       evaluateAlgaPayConfirmationPreconditions({
         ...baseInput,
-        delegation: makeDelegation({ revision: 2 }),
+        delegation: makeDelegation({ revision: 2, effective_amount_minor: 75_000 }),
         request: { ...baseInput.request, revision: 2, amount: 75_000 },
         liveInvoice: { ...baseInput.liveInvoice, total_amount: 75_000, balance_due: 75_000 },
         activeCapApproval: makeCapApproval({ approved_revision: 1 }),
@@ -996,13 +998,20 @@ describe('AlgaPay Slice S13 — payer autopay policy, publish, confirmation & sy
   });
 
   it('approveAlgaPayAboveCapInvoice rejects without mutating approvals when no cap is set or balanceDue <= cap, and succeeds when balanceDue > cap', async () => {
-    const runApproval = async (opts: { balanceDueMinor: number; maxAmountMinor: number | null }) => {
+    const runApproval = async (opts: {
+      balanceDueMinor: number;
+      maxAmountMinor: number | null;
+      expectedAmountMinor?: number;
+      expectedRevision?: number;
+      delegationOverrides?: Partial<AlgapayInvoiceDelegationRow>;
+    }) => {
       const capMutations: Array<{ kind: 'update' | 'insert'; payload: Record<string, unknown> }> = [];
       const makeBuilder = (table: string) => {
         const builder: any = {
           where() {
             return builder;
           },
+          whereIn() { return builder; },
           forUpdate() {
             return builder;
           },
@@ -1027,7 +1036,11 @@ describe('AlgaPay Slice S13 — payer autopay policy, publish, confirmation & sy
               return { total: 0 };
             }
             if (table === 'algapay_invoice_delegations') {
-              return makeDelegation({ revision: 2 });
+              return makeDelegation({
+                revision: 2,
+                effective_amount_minor: opts.balanceDueMinor,
+                ...(opts.delegationOverrides ?? {}),
+              });
             }
             if (table === 'algapay_billing_profile_authorizations') {
               return makeProfileAuthz({
@@ -1078,12 +1091,28 @@ describe('AlgaPay Slice S13 — payer autopay policy, publish, confirmation & sy
             tenant: 'tenant-1',
             clientId: 'client-1',
             invoiceId: 'inv-1',
+            expectedAmountMinor: opts.expectedAmountMinor ?? opts.balanceDueMinor,
+            expectedRevision: opts.expectedRevision ?? 2,
+            expectedCurrencyCode: 'USD',
             actorUserId: 'user-1',
             permittedProfileIds: null,
             now: NOW,
           }),
       };
     };
+
+    const stalePresentation = await runApproval({
+      balanceDueMinor: 75_000, maxAmountMinor: 50_000,
+      expectedAmountMinor: 60_000, expectedRevision: 1,
+    });
+    await expect(stalePresentation.exec()).rejects.toThrow(/Refresh the invoice/);
+    expect(stalePresentation.capMutations).toHaveLength(0);
+    const unknownEffective = await runApproval({
+      balanceDueMinor: 75_000, maxAmountMinor: 50_000,
+      delegationOverrides: { effective_amount_minor: null },
+    });
+    await expect(unknownEffective.exec()).rejects.toThrow(/Refresh the invoice/);
+    expect(unknownEffective.capMutations).toHaveLength(0);
 
     // 1. No cap configured -> rejected with cap_not_applicable, zero DB mutations
     const noCap = await runApproval({ balanceDueMinor: 75_000, maxAmountMinor: null });
@@ -1117,5 +1146,42 @@ describe('AlgaPay Slice S13 — payer autopay policy, publish, confirmation & sy
       currencyCode: 'USD',
     });
     expect(aboveCap.capMutations.map((m) => m.kind)).toEqual(['update', 'insert']);
+
+    // 5. T023: pending in-flight payment or pending balance amendment rejects approval
+    const pendingPayment = await runApproval({
+      balanceDueMinor: 75_000,
+      maxAmountMinor: 50_000,
+      delegationOverrides: {
+        coordination_state: {
+          pending_payment: {
+            payment_id: 'pay_other',
+            transaction_id: 'txn_other',
+            amount_minor: 75_000,
+            currency: 'USD',
+            method: 'ach_debit',
+            started_at: NOW.toISOString(),
+          },
+        },
+      },
+    });
+    await expect(pendingPayment.exec()).rejects.toSatisfy(
+      (err: unknown) =>
+        err instanceof AlgaPayPayerServiceError && err.code === 'invoice_not_eligible',
+    );
+    expect(pendingPayment.capMutations).toHaveLength(0);
+
+    const pendingBalanceDrift = await runApproval({
+      balanceDueMinor: 75_000,
+      maxAmountMinor: 50_000,
+      delegationOverrides: {
+        pending_amount_minor: 65_000,
+        coordination_state: { pending_action: 'amend_pending' },
+      },
+    });
+    await expect(pendingBalanceDrift.exec()).rejects.toSatisfy(
+      (err: unknown) =>
+        err instanceof AlgaPayPayerServiceError && err.code === 'invoice_not_eligible',
+    );
+    expect(pendingBalanceDrift.capMutations).toHaveLength(0);
   });
 });

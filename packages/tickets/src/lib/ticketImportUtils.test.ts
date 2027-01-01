@@ -383,6 +383,26 @@ describe('processTicketRows — date parsing', () => {
     expect(parsed.getMinutes()).toBe(30);
   });
 
+  it('reads a date with points with the day first, whatever time follows it', () => {
+    const { tickets } = runImport([
+      row({ due_date: '03.04.2026 2:30 PM' }),
+      row({ due_date: '03.04.2026 14:30:00.000' }),
+      row({ due_date: '03.04.2026 14:30+02:00' }),
+    ]);
+    // Berlin is at +02:00 on that day.
+    expect(tickets.map((ticket) => ticket.due_date)).toEqual(Array(3).fill('2026-04-03T12:30:00.000Z'));
+  });
+
+  it('asks about a date with points and a time it cannot read', () => {
+    const rows = [row({ due_date: '03.04.2026 half past two' }), row({ due_date: '03.04.2026 14:30' })];
+    const { unparsableDateGroups } = validateTicketImportData(rows, makeReferenceData(), BOARD_ID);
+    expect(unparsableDateGroups).toMatchObject([{ patternKey: 'NN.NN.NNNN', sampleValues: ['03.04.2026 half past two'], totalCount: 1 }]);
+    expect(runImport(rows).tickets.map((ticket) => ticket.due_date)).toEqual([null, '2026-04-03T12:30:00.000Z']);
+    const { tickets } = runImport(rows, { dateFormatResolutions: [{ patternKey: 'NN.NN.NNNN', selectedFormat: 'DD.MM.YYYY' }] });
+    expect(localCalendarDate(tickets[0].due_date)).toBe('2026-04-03');
+    expect(tickets[1].due_date).toBe('2026-04-03T12:30:00.000Z');
+  });
+
   it('honours a skip resolution by leaving the date empty', () => {
     const resolutions: IDateFormatResolution[] = [
       { patternKey: 'N/N/NNNN', selectedFormat: 'skip' },

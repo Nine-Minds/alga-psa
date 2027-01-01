@@ -1017,7 +1017,30 @@ describe('S10 clientPortalTransitionEffect — block-phase and enable-phase exec
         if (table === 'entra_managed_tenants') {
           const chain: any = {
             where: vi.fn(() => chain),
-            first: vi.fn(async () => ({ entra_tenant_id: ENTRA_TENANT_ID })),
+            orderBy: vi.fn(() => chain),
+            forShare: vi.fn(() => chain),
+            first: vi.fn(async () => ({
+              managed_tenant_id: MANAGED_TENANT_ID,
+              entra_tenant_id: ENTRA_TENANT_ID,
+            })),
+          };
+          return withTenantScope(chain);
+        }
+        if (table === 'entra_client_tenant_mappings') {
+          const chain: any = {
+            where: vi.fn(() => chain),
+            whereNotNull: vi.fn(() => chain),
+            orderBy: vi.fn(() => chain),
+            forShare: vi.fn(() => chain),
+            select: vi.fn(async () => [
+              {
+                mapping_id: MAPPING_B,
+                client_id: CLIENT_B,
+                revision: 1,
+                is_active: true,
+                mapping_state: 'mapped',
+              },
+            ]),
           };
           return withTenantScope(chain);
         }

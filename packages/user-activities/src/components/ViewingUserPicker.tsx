@@ -20,7 +20,7 @@ interface ViewingUserPickerProps {
 export function ViewingUserPicker({ id, value, onChange, users, className }: ViewingUserPickerProps) {
   const { t } = useTranslation('msp/user-activities');
   return (
-    <div className={className ?? 'flex items-center gap-2'}>
+    <div className={className ?? 'flex items-center gap-toolbar'}>
       <Label htmlFor={id} className="text-sm font-medium whitespace-nowrap mb-0">
         {t('table.viewingUser.label', { defaultValue: 'Viewing:' })}
       </Label>

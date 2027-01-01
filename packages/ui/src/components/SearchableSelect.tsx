@@ -1,11 +1,13 @@
 'use client'
 
-import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useId, useMemo, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { Command } from 'cmdk';
 import { Check, ChevronsUpDown, Search } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { Button } from './Button';
+import { FIELD_LABEL_CLASS, RequiredMark } from './FieldParts';
+import { useFormFieldControl } from './FormFieldContext';
 import { FormFieldComponent, AutomationProps } from '../ui-reflection/types';
 import { useAutomationIdAndRegister } from '../ui-reflection/useAutomationIdAndRegister';
 import { useTranslation } from '../lib/i18n/client';
@@ -29,9 +31,9 @@ export interface SelectOption {
 type SelectSize = 'sm' | 'md' | 'lg';
 
 const sizeClasses: Record<SelectSize, string> = {
-  sm: 'h-8 text-xs px-2',
-  md: 'h-10 text-sm px-4',
-  lg: 'h-12 text-base px-4',
+  sm: 'h-control-sm text-xs px-2',
+  md: 'h-control text-sm px-3',
+  lg: 'h-control-lg text-base px-4',
 };
 
 interface SearchableSelectProps {
@@ -40,6 +42,8 @@ interface SearchableSelectProps {
   onChange: (value: string) => void;
   placeholder?: string;
   className?: string;
+  /** Classes for the box around label and trigger, e.g. `mb-0` when help text follows. */
+  containerClassName?: string;
   disabled?: boolean;
   label?: string;
   /** Unique identifier for UI reflection system */
@@ -206,10 +210,11 @@ export function SearchableSelect({
   onChange,
   placeholder,
   className = '',
+  containerClassName,
   disabled = false,
-  label,
+  label: ownLabel,
   id,
-  required = false,
+  required: ownRequired = false,
   emptyMessage,
   dropdownMode = 'inline',
   searchPlaceholder,
@@ -223,6 +228,11 @@ export function SearchableSelect({
   dropdownMinWidth,
 }: SearchableSelectProps & AutomationProps): React.JSX.Element {
   const { t } = useTranslation();
+  const generatedId = useId();
+  const triggerId = id || generatedId;
+  const field = useFormFieldControl(triggerId);
+  const label = field.labelText ?? ownLabel;
+  const required = ownRequired || field.required;
   const resolvedPlaceholder = placeholder ?? t('form.selectPlaceholder', { defaultValue: 'Select...' });
   const resolvedEmptyMessage = emptyMessage ?? t('form.noResults', { defaultValue: 'No results found' });
   const [open, setOpen] = useState(defaultOpen && !disabled);
@@ -293,7 +303,7 @@ export function SearchableSelect({
 
   // Find the selected option label
   const selectedOption = options.find((option: SelectOption) => option.value === value);
-  const labelId = label ? `${automationIdProps.id}-label` : undefined;
+  const labelId = field.labelId ?? (label ? `${automationIdProps.id}-label` : undefined);
   const listboxId = `${automationIdProps.id}-listbox`;
   const inputId = `${automationIdProps.id}-search`;
 
@@ -503,7 +513,7 @@ export function SearchableSelect({
               </React.Fragment>
             ))
           ) : (
-            <div className="py-6 text-center text-sm text-muted-foreground">
+            <div className="py-empty text-center text-sm text-muted-foreground">
               {resolvedEmptyMessage}
             </div>
           )}
@@ -532,9 +542,10 @@ export function SearchableSelect({
   );
 
   return (
-    <div className={label ? 'mb-4' : ''} data-automation-type="searchable-select">
-      {label && (
-        <label id={labelId} className="block text-sm font-medium text-foreground mb-1">
+    <div className={cn(label && !field.inField && 'mb-field', containerClassName)} data-automation-type="searchable-select">
+      {label && !field.inField && (
+        <label id={labelId} className={cn(FIELD_LABEL_CLASS, 'mb-label')}>
+          {required && <RequiredMark />}
           {label}
         </label>
       )}
@@ -574,6 +585,8 @@ export function SearchableSelect({
           }}
           disabled={disabled}
           {...automationIdProps}
+          id={triggerId}
+          {...field.aria}
         >
           <span className={cn("truncate", !selectedOption && "text-muted-foreground")}>
             {selectedOption ? selectedOption.triggerLabel ?? selectedOption.label : value || resolvedPlaceholder}

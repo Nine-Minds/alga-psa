@@ -38,6 +38,7 @@
     "edit": "Editar",
     "expire": "Vencer",
     "addCredit": "Añadir crédito",
+    "newCredit": "Nuevo crédito",
     "cancel": "Cancelar",
     "viewAllCredits": "Ver todos los créditos",
     "running": "Ejecutando...",
@@ -68,7 +69,6 @@
     "loadFailed": "No se pudieron cargar los créditos. Inténtelo de nuevo."
   },
   "application": {
-    "title": "Aplicar crédito",
     "applyToInvoice": "Aplicar créditos disponibles a esta factura",
     "applyToBalance": "Aplicar créditos para reducir el saldo del cliente",
     "totalAvailableCredit": "Crédito total disponible:",
@@ -178,7 +178,6 @@
       "expirationDate": "Fecha de vencimiento (opcional)"
     },
     "placeholders": {
-      "amount": "Introduzca el importe",
       "description": "Motivo del crédito",
       "expirationDate": "Seleccione la fecha de vencimiento"
     },

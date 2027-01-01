@@ -1,7 +1,7 @@
 'use client';
 
 import { rmmMappingErrorMessage } from '@alga-psa/integrations/components/settings/integrations/rmmMappingErrors';
-import React, { useCallback, useEffect, useMemo, useState, useTransition } from 'react';
+import React, { useCallback, useEffect, useState, useTransition } from 'react';
 import { buildRmmPeopleModeOptions, RmmUserContactMappingPanel } from '@alga-psa/integrations/components/settings/integrations/RmmUserContactMappingPanel';
 import { RmmOrganizationClientChangeDialog } from '@alga-psa/integrations/components/settings/integrations/RmmOrganizationClientChangeDialog';
 import { RmmOrganizationBillingProfileSelect } from '@alga-psa/integrations/components/settings/integrations/RmmOrganizationBillingProfileSelect';
@@ -9,7 +9,6 @@ import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
 import { ContactPicker } from '@alga-psa/ui/components/ContactPicker';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
@@ -20,6 +19,12 @@ import { getAllContacts } from '@alga-psa/clients/actions';
 import { searchClientsForPicker } from '@alga-psa/clients/actions/clientPickerActions';
 import { lookupClientsByIds, useClientNames } from '@alga-psa/ui/hooks/useClientNames';
 import type { PickerClientOption } from '@alga-psa/ui/components/AsyncClientPicker';
+import {
+  SettingsField,
+  SettingsRow,
+  SettingsSection,
+  SettingsSwitchField,
+} from '@alga-psa/ui/components/SettingsSection';
 import type { ColumnDefinition, IContact } from '@alga-psa/types';
 import {
   disconnectTaniumIntegration,
@@ -44,7 +49,7 @@ type MappingRow = {
   contact_assignment_mode?: string | null;
 };
 
-export default function TaniumIntegrationSettings() {
+export default function TaniumIntegrationSettings({ onConnectionChange }: { onConnectionChange?: () => void }) {
   const { t } = useTranslation('msp/integrations');
   const { renderQuickAddContact } = useQuickAddClient();
   const [quickAddContactFor, setQuickAddContactFor] = useState<{ mappingId: string; clientId: string } | null>(null);
@@ -117,17 +122,13 @@ export default function TaniumIntegrationSettings() {
       setError(t('integrations.rmm.tanium.errors.loadState'));
     } finally {
       setIsLoading(false);
+      onConnectionChange?.();
     }
-  }, [t]);
+  }, [t, onConnectionChange]);
 
   useEffect(() => {
     refresh();
   }, [refresh]);
-
-  const statusBadge = useMemo(() => {
-    if (isActive) return <Badge variant="default">{t('integrations.rmm.tanium.status.connected')}</Badge>;
-    return <Badge variant="outline">{t('integrations.rmm.tanium.status.disconnected')}</Badge>;
-  }, [isActive, t]);
 
   const handleSave = () => {
     startSaving(async () => {
@@ -293,6 +294,7 @@ export default function TaniumIntegrationSettings() {
     {
       title: t('integrations.rmm.tanium.mappings.externalScope'),
       dataIndex: 'external_organization_name',
+      kind: 'name',
       render: (_v, mapping) => (
         <>
           <div className="font-medium">{mapping.external_organization_name || mapping.external_organization_id}</div>
@@ -303,6 +305,8 @@ export default function TaniumIntegrationSettings() {
     {
       title: t('integrations.rmm.tanium.mappings.mappedClient'),
       dataIndex: 'client_id',
+      kind: 'control',
+      keep: 1,
       sortable: false,
       render: (_v, mapping) => (
         <ClientPicker
@@ -321,6 +325,8 @@ export default function TaniumIntegrationSettings() {
     {
       title: t('integrations.rmm.tanium.mappings.defaultContact'),
       dataIndex: 'default_contact_id',
+      kind: 'control',
+      keep: 4,
       sortable: false,
       render: (_v, mapping) => (
         <ContactPicker
@@ -339,6 +345,8 @@ export default function TaniumIntegrationSettings() {
       // FR-D8: what sync does with the device's signed-in user.
       title: t('integrations.rmm.peopleMode.label', { defaultValue: 'People' }),
       dataIndex: 'contact_assignment_mode',
+      kind: 'control',
+      keep: 3,
       sortable: false,
       render: (_v, mapping) => (
         <CustomSelect
@@ -346,7 +354,6 @@ export default function TaniumIntegrationSettings() {
           value={mapping.contact_assignment_mode ?? 'suggest'}
           onValueChange={(mode) => handlePeopleModeChange(mapping.mapping_id, mode)}
           options={peopleModeOptions}
-          className="min-w-[160px]"
         />
       ),
     },
@@ -354,6 +361,8 @@ export default function TaniumIntegrationSettings() {
       // F090: which profile this organization's alert tickets bill to.
       title: t('integrations.rmm.billingProfile.label', { defaultValue: 'Billing profile' }),
       dataIndex: 'billing_profile_id',
+      kind: 'control',
+      keep: 5,
       sortable: false,
       render: (_v, mapping) => (
         <RmmOrganizationBillingProfileSelect
@@ -367,6 +376,8 @@ export default function TaniumIntegrationSettings() {
     {
       title: t('integrations.rmm.tanium.mappings.autoSync'),
       dataIndex: 'auto_sync_assets',
+      kind: 'status',
+      keep: 2,
       sortable: false,
       render: (_v, mapping) => (
         mapping.auto_sync_assets
@@ -377,7 +388,7 @@ export default function TaniumIntegrationSettings() {
   ];
 
   return (
-    <div className="space-y-6" id="tanium-integration-settings">
+    <div className="space-y-block" id="tanium-integration-settings">
       <RmmOrganizationClientChangeDialog
         mappingId={pendingClientChange?.mappingId ?? null}
         pendingClientName={pendingClientName}
@@ -400,140 +411,113 @@ export default function TaniumIntegrationSettings() {
         </Alert>
       ) : null}
 
-      <Card>
-        <CardHeader>
-          <CardTitle>{t('integrations.rmm.tanium.connection.title')}</CardTitle>
-          <CardDescription>
-            {t('integrations.rmm.tanium.connection.description')}
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="flex items-center justify-between">
-            <div className="text-sm text-muted-foreground">
-              {t('integrations.rmm.tanium.status.label')}{statusBadge}
-            </div>
-            <div className="text-sm text-muted-foreground">
-              {syncError
-                ? t('integrations.rmm.tanium.connection.syncLabelWithError', { status: syncStatus, error: syncError })
-                : t('integrations.rmm.tanium.connection.syncLabel', { status: syncStatus })}
-            </div>
-          </div>
+      <SettingsSection
+        title={t('integrations.rmm.tanium.connection.title')}
+        description={t('integrations.rmm.tanium.connection.description')}
+      >
+        <SettingsField label={t('integrations.rmm.tanium.fields.gatewayUrl')} htmlFor="tanium-gateway-url">
+          <Input
+            id="tanium-gateway-url"
+            value={gatewayUrl}
+            onChange={(e) => setGatewayUrl(e.target.value)}
+            placeholder={t('integrations.rmm.tanium.fields.gatewayUrlPlaceholder')}
+          />
+        </SettingsField>
+        <SettingsField label={t('integrations.rmm.tanium.fields.assetApiUrl')} htmlFor="tanium-asset-api-url">
+          <Input
+            id="tanium-asset-api-url"
+            value={assetApiUrl}
+            onChange={(e) => setAssetApiUrl(e.target.value)}
+            placeholder={t('integrations.rmm.tanium.fields.assetApiUrlPlaceholder')}
+          />
+        </SettingsField>
 
-          <div className="grid gap-4 md:grid-cols-2">
-            <div className="space-y-2">
-              <label className="text-sm font-medium">{t('integrations.rmm.tanium.fields.gatewayUrl')}</label>
-              <Input
-                id="tanium-gateway-url"
-                value={gatewayUrl}
-                onChange={(e) => setGatewayUrl(e.target.value)}
-                placeholder={t('integrations.rmm.tanium.fields.gatewayUrlPlaceholder')}
-              />
-            </div>
-            <div className="space-y-2">
-              <label className="text-sm font-medium">{t('integrations.rmm.tanium.fields.assetApiUrl')}</label>
-              <Input
-                id="tanium-asset-api-url"
-                value={assetApiUrl}
-                onChange={(e) => setAssetApiUrl(e.target.value)}
-                placeholder={t('integrations.rmm.tanium.fields.assetApiUrlPlaceholder')}
-              />
-            </div>
-          </div>
+        <SettingsField
+          label={t('integrations.rmm.tanium.fields.apiToken', {
+            state: hasApiToken
+              ? t('integrations.rmm.tanium.fields.apiTokenStateSaved')
+              : t('integrations.rmm.tanium.fields.apiTokenStateRequired'),
+          })}
+          htmlFor="tanium-api-token"
+        >
+          <Input
+            id="tanium-api-token"
+            type="password"
+            value={apiToken}
+            onChange={(e) => setApiToken(e.target.value)}
+            placeholder={hasApiToken
+              ? t('integrations.rmm.tanium.fields.apiTokenPlaceholderExisting')
+              : t('integrations.rmm.tanium.fields.apiTokenPlaceholderNew')}
+          />
+        </SettingsField>
 
-          <div className="space-y-2">
-            <label className="text-sm font-medium">
-              {t('integrations.rmm.tanium.fields.apiToken', {
-                state: hasApiToken
-                  ? t('integrations.rmm.tanium.fields.apiTokenStateSaved')
-                  : t('integrations.rmm.tanium.fields.apiTokenStateRequired'),
-              })}
-            </label>
-            <Input
-              id="tanium-api-token"
-              type="password"
-              value={apiToken}
-              onChange={(e) => setApiToken(e.target.value)}
-              placeholder={hasApiToken
-                ? t('integrations.rmm.tanium.fields.apiTokenPlaceholderExisting')
-                : t('integrations.rmm.tanium.fields.apiTokenPlaceholderNew')}
-            />
-          </div>
+        <SettingsSwitchField
+          id="tanium-asset-fallback-enabled"
+          checked={useAssetFallback}
+          onCheckedChange={setUseAssetFallback}
+          label={t('integrations.rmm.tanium.fields.assetFallbackLabel')}
+        />
 
-          <label className="flex items-center gap-2 text-sm">
-            <input
-              id="tanium-asset-fallback-enabled"
-              type="checkbox"
-              checked={useAssetFallback}
-              onChange={(e) => setUseAssetFallback(e.target.checked)}
-            />
-            {t('integrations.rmm.tanium.fields.assetFallbackLabel')}
-          </label>
+        <SettingsRow>
+          <Button id="tanium-save-config" onClick={handleSave} disabled={isSaving || isLoading}>
+            {t('integrations.rmm.tanium.actions.saveConfiguration')}
+          </Button>
+          <Button id="tanium-test-connection" variant="outline" onClick={handleTest} disabled={isTesting || isLoading}>
+            {t('integrations.rmm.tanium.actions.testConnection')}
+          </Button>
+          <Button id="tanium-disconnect" variant="outline" onClick={handleDisconnect} disabled={isDisconnecting || isLoading}>
+            {t('integrations.rmm.tanium.actions.disconnect')}
+          </Button>
+        </SettingsRow>
 
-          <div className="flex flex-wrap gap-2">
-            <Button id="tanium-save-config" onClick={handleSave} disabled={isSaving || isLoading}>
-              {t('integrations.rmm.tanium.actions.saveConfiguration')}
-            </Button>
-            <Button id="tanium-test-connection" variant="outline" onClick={handleTest} disabled={isTesting || isLoading}>
-              {t('integrations.rmm.tanium.actions.testConnection')}
-            </Button>
-            <Button id="tanium-disconnect" variant="outline" onClick={handleDisconnect} disabled={isDisconnecting || isLoading}>
-              {t('integrations.rmm.tanium.actions.disconnect')}
-            </Button>
-          </div>
-
-          <div className="text-xs text-muted-foreground">
+        <div className="space-y-fact text-sm text-muted-foreground">
+          <p>
+            {syncError
+              ? t('integrations.rmm.tanium.connection.syncLabelWithError', { status: syncStatus, error: syncError })
+              : t('integrations.rmm.tanium.connection.syncLabel', { status: syncStatus })}
+          </p>
+          <p>
             {t('integrations.rmm.tanium.connection.connectedAt', {
               time: connectedAt ? new Date(connectedAt).toLocaleString() : t('integrations.rmm.tanium.connection.never'),
             })}
-          </div>
-        </CardContent>
-      </Card>
+          </p>
+        </div>
+      </SettingsSection>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>{t('integrations.rmm.tanium.sync.title')}</CardTitle>
-          <CardDescription>
-            {t('integrations.rmm.tanium.sync.description')}
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="flex flex-wrap gap-2">
-            <Button id="tanium-sync-scopes" onClick={handleScopeSync} disabled={isScopeSyncing || isLoading}>
-              {t('integrations.rmm.tanium.actions.discoverScopes')}
-            </Button>
-            <Button id="tanium-sync-devices" onClick={handleDeviceSync} disabled={isDeviceSyncing || isLoading}>
-              {t('integrations.rmm.tanium.actions.runInventorySync')}
-            </Button>
-          </div>
+      <SettingsSection
+        wide
+        title={t('integrations.rmm.tanium.sync.title')}
+        description={t('integrations.rmm.tanium.sync.description')}
+      >
+        <SettingsRow>
+          <Button id="tanium-sync-scopes" onClick={handleScopeSync} disabled={isScopeSyncing || isLoading}>
+            {t('integrations.rmm.tanium.actions.discoverScopes')}
+          </Button>
+          <Button id="tanium-sync-devices" onClick={handleDeviceSync} disabled={isDeviceSyncing || isLoading}>
+            {t('integrations.rmm.tanium.actions.runInventorySync')}
+          </Button>
+        </SettingsRow>
 
-          <div className="overflow-x-auto rounded-md border">
-            <>
-              <DataTable
-                id="tanium-org-mappings"
-                data={mappings}
-                columns={columns}
-                pagination
-              />
-              {/* FR-D8: one Signed-in users panel per mapped organization. */}
-              {mappings
-                .filter((m) => m.client_id)
-                .map((m) => (
-                  <div key={`signed-in-${m.mapping_id}`} className="mt-4 border-t pt-4">
-                    <div className="mb-2 text-sm font-medium">
-                      {m.external_organization_name || m.external_organization_id}
-                    </div>
-                    <RmmUserContactMappingPanel
-                      mappingId={m.mapping_id}
-                      clientId={m.client_id ?? null}
-                      contacts={contacts}
-                      idPrefix={`tanium-signed-in-${m.mapping_id}`}
-                    />
-                  </div>
-                ))}
-            </>
-          </div>
-        </CardContent>
-      </Card>
+        <DataTable
+          id="tanium-org-mappings"
+          data={mappings}
+          columns={columns}
+          pagination
+        />
+        {/* FR-D8: one Signed-in users panel per mapped organization. */}
+        {mappings
+          .filter((m) => m.client_id)
+          .map((m) => (
+            <RmmUserContactMappingPanel
+              key={`signed-in-${m.mapping_id}`}
+              organizationName={m.external_organization_name || m.external_organization_id}
+              mappingId={m.mapping_id}
+              clientId={m.client_id ?? null}
+              contacts={contacts}
+              idPrefix={`tanium-signed-in-${m.mapping_id}`}
+            />
+          ))}
+      </SettingsSection>
 
       {isActive && (
         <RmmDeviceSyncSettings provider="tanium" onSaved={() => void refresh()} />

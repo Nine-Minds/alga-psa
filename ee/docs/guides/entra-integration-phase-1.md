@@ -349,8 +349,14 @@ transient). An optional per-run digest is off by default. Stored in
 
 ## Diagnostics
 
-The Connection tab (**Run diagnostics**, beside **Test connection**) and the Overview
-attention list open the same `EntraDiagnosticsDialog`. Diagnostics are **on demand only**:
+Before your first sync, select **Run diagnostics** in the setup wizard once your
+connection is saved. The action is available on **Connect**, **Find tenants**,
+**Match to clients**, and **Preview & pilot**. If a preview fails, you can also
+open diagnostics directly from the error. After your first sync, use **Run
+diagnostics** in the console's **Connection** tab or the **Overview** attention
+list. Both entry points require permission to read system settings.
+
+Diagnostics are **on demand only**:
 there is no scheduler, alert, history table, or feature flag. They are **read-only** — the
 only write any check can make is the same refreshed-token persistence the sync path already
 performs, and no check calls `updateEntraConnectionValidation`, writes discovery or

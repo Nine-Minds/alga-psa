@@ -6,9 +6,9 @@ import React from 'react';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
-let query = '';
 vi.mock('next/navigation', () => ({
-  useSearchParams: () => new URLSearchParams(query),
+  useSearchParams: () => new URLSearchParams(window.location.search),
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
 }));
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
   useTranslation: () => ({
@@ -115,9 +115,11 @@ const readOnly = (ui: React.ReactElement) => (
   </AssetSurfaceAccessProvider>
 );
 
+// A list keeps its filters in the page address, so no test may see those of the one before.
+beforeEach(() => window.history.replaceState(null, '', '/'));
+
 describe('SoftwareInventoryTab', () => {
   beforeEach(() => {
-    query = '';
     getAssetSoftware.mockReset();
     getAssetSoftware.mockResolvedValue(list([chrome]));
     upsertAssetSoftwareEntry.mockClear();
@@ -141,7 +143,7 @@ describe('SoftwareInventoryTab', () => {
   });
 
   it('applies the ?software= drill filter server-side on first load', async () => {
-    query = 'software=Google%20Chrome';
+    window.history.replaceState(null, '', '/?software=Google%20Chrome');
     render(<SoftwareInventoryTab asset={asset} />);
     expect((screen.getByPlaceholderText('Search software...') as HTMLInputElement).value).toBe('Google Chrome');
     await screen.findByText('Google Chrome');
@@ -156,7 +158,7 @@ describe('SoftwareInventoryTab', () => {
       getAssetSoftware.mockClear();
       fireEvent.change(screen.getByPlaceholderText('Search software...'), { target: { value: 'fire' } });
       expect(getAssetSoftware).not.toHaveBeenCalled();
-      await act(async () => { vi.advanceTimersByTime(350); });
+      await act(async () => { vi.advanceTimersByTime(550); });
       await waitFor(() => expect(getAssetSoftware).toHaveBeenCalledWith(expect.objectContaining({ search: 'fire', page: 1 })));
     } finally {
       vi.useRealTimers();
@@ -170,7 +172,7 @@ describe('SoftwareInventoryTab', () => {
   });
 
   it('says nothing matches when a filter returns no rows', async () => {
-    query = 'software=Nope';
+    window.history.replaceState(null, '', '/?software=Nope');
     getAssetSoftware.mockResolvedValue(list([]));
     render(<SoftwareInventoryTab asset={asset} />);
     expect(await screen.findByText('No software found matching your search.')).toBeInTheDocument();
@@ -209,7 +211,6 @@ describe('SoftwareInventoryTab', () => {
 
 describe('SoftwareInventoryTab write controls', () => {
   beforeEach(() => {
-    query = '';
     getAssetSoftware.mockReset();
     getAssetSoftware.mockResolvedValue(list([chrome]));
     upsertAssetSoftwareEntry.mockClear();

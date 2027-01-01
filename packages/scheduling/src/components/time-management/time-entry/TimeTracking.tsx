@@ -209,8 +209,14 @@ export default function TimeTracking({ currentUser, isManager, showTimeSettingsL
   const showSubjectSelector = isDelegatedTimeEntryUIEnabled && subjectUsers.length > 1;
 
   return (
-    <div className="space-y-4">
-      {showSubjectSelector && (
+    <TimePeriodList
+      timePeriods={timePeriods}
+      onSelectTimePeriod={handleSelectTimePeriod}
+      onDeleteTimeSheets={handleDeleteTimeSheets}
+      onDeletePeriods={handleDeletePeriods}
+      canManagePeriods={isManager}
+      showTimeSettingsLink={showTimeSettingsLink}
+      subjectPicker={showSubjectSelector && (
         <div className="w-full max-w-md">
           <UserPicker
             label={t('timeTracking.subjectUserLabel', { defaultValue: 'User' })}
@@ -222,15 +228,6 @@ export default function TimeTracking({ currentUser, isManager, showTimeSettingsL
           />
         </div>
       )}
-
-      <TimePeriodList
-        timePeriods={timePeriods}
-        onSelectTimePeriod={handleSelectTimePeriod}
-        onDeleteTimeSheets={handleDeleteTimeSheets}
-        onDeletePeriods={handleDeletePeriods}
-        canManagePeriods={isManager}
-        showTimeSettingsLink={showTimeSettingsLink}
-      />
-    </div>
+    />
   );
 }

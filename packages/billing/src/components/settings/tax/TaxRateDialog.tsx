@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Input } from '@alga-psa/ui/components/Input';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { dateFromString, dateToString } from '@alga-psa/ui/lib/dateInput';
@@ -134,7 +135,7 @@ export function TaxRateDialog({ isOpen, region, rate, onClose, onSaved }: TaxRat
         ? t('taxRates.dialog.editTitle', { defaultValue: 'Edit tax rate' })
         : t('taxRates.dialog.addTitle', { defaultValue: 'Add new tax rate' })}
       footer={(
-        <div className="flex justify-end space-x-2">
+        <div className="flex justify-end space-x-toolbar">
           <Button id="cancel-tax-rate-button" type="button" variant="outline" onClick={onClose} disabled={isSubmitting}>
             {t('taxRates.actions.cancel', { defaultValue: 'Cancel' })}
           </Button>
@@ -163,7 +164,7 @@ export function TaxRateDialog({ isOpen, region, rate, onClose, onSaved }: TaxRat
           onSubmit={(e) => { e.preventDefault(); void handleSubmit(); }}
           noValidate
         >
-          <div className="space-y-4">
+          <div className="space-y-field">
             {error && (
               <Alert variant="destructive">
                 <AlertDescription>{error}</AlertDescription>
@@ -172,12 +173,12 @@ export function TaxRateDialog({ isOpen, region, rate, onClose, onSaved }: TaxRat
             {hasAttemptedSubmit && validationErrors.length > 0 && (
               <Alert variant="destructive">
                 <AlertDescription>
-                  <p className="font-medium mb-2">
+                  <p className="font-medium mb-head">
                     {t('taxRates.validation.requiredFieldsTitle', {
                       defaultValue: 'Please fill in the required fields:',
                     })}
                   </p>
-                  <ul className="list-disc list-inside space-y-1">
+                  <ul className="list-disc list-inside space-y-fact">
                     {validationErrors.map((message) => <li key={message}>{message}</li>)}
                   </ul>
                 </AlertDescription>
@@ -187,13 +188,12 @@ export function TaxRateDialog({ isOpen, region, rate, onClose, onSaved }: TaxRat
               <Label htmlFor="tax-rate-percentage-field">
                 {t('taxRates.dialog.fields.percentage', { defaultValue: 'Tax percentage *' })}
               </Label>
-              <Input
+              <NumericInput
                 id="tax-rate-percentage-field"
-                type="number"
-                value={draft.tax_percentage ?? ''}
-                onChange={(e) => update({ tax_percentage: e.target.value === '' ? undefined : parseFloat(e.target.value) })}
-                placeholder={t('taxRates.dialog.placeholders.percentage', { defaultValue: 'Enter percentage' })}
                 className={hasAttemptedSubmit && missing.percentage ? 'border-red-500' : ''}
+                maxDecimals={4}
+                value={draft.tax_percentage}
+                onChange={(percentage) => update({ tax_percentage: percentage })}
               />
             </div>
             <div>
@@ -213,7 +213,7 @@ export function TaxRateDialog({ isOpen, region, rate, onClose, onSaved }: TaxRat
               <DatePicker
                 id="tax-rate-start-date-field"
                 label={t('taxRates.dialog.fields.startDate', { defaultValue: 'Start date *' })}
-                placeholder={t('taxRates.dialog.fields.startDate', { defaultValue: 'Start date *' })}
+                required
                 clearable
                 value={dateFromString(draft.start_date || '')}
                 onChange={(date) => update({ start_date: dateToString(date) })}
@@ -227,7 +227,6 @@ export function TaxRateDialog({ isOpen, region, rate, onClose, onSaved }: TaxRat
               <DatePicker
                 id="tax-rate-end-date-field"
                 label={t('taxRates.dialog.fields.endDate', { defaultValue: 'End date (optional)' })}
-                placeholder={t('taxRates.dialog.fields.endDate', { defaultValue: 'End date (optional)' })}
                 clearable
                 className="w-full"
                 value={dateFromString(draft.end_date || '')}

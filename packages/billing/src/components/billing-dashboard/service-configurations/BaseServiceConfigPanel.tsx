@@ -3,7 +3,8 @@
 import React, { useState, useEffect } from 'react';
 import { Card } from '@alga-psa/ui/components/Card';
 import { Label } from '@alga-psa/ui/components/Label';
-import { Input } from '@alga-psa/ui/components/Input';
+import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { AlertCircle } from 'lucide-react';
 import { IContractLineServiceConfiguration } from '@alga-psa/types';
@@ -64,16 +65,6 @@ export function BaseServiceConfigPanel({
     setValidationErrors(errors);
   }, [configuration.custom_rate, configuration.quantity, t]);
 
-  const handleCustomRateChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const value = e.target.value === '' ? null : Number(e.target.value); // Handle as decimal
-    onConfigurationChange({ custom_rate: value });
-  };
-
-  const handleQuantityChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const value = e.target.value === '' ? undefined : Number(e.target.value);
-    onConfigurationChange({ quantity: value });
-  };
-
   const handleTypeChange = (type: 'Fixed' | 'Hourly' | 'Usage' | 'Bucket') => {
     if (onTypeChange) {
       onTypeChange(type);
@@ -112,8 +103,8 @@ export function BaseServiceConfigPanel({
   };
 
   return (
-    <Card className={`p-4 ${className}`}>
-      <div className="space-y-4">
+    <Card className={`p-card ${className}`}>
+      <div className="space-y-field">
         <div className="flex justify-between items-center">
           <h3 className="text-md font-medium">
             {t('serviceConfig.title', { defaultValue: 'Service configuration' })}
@@ -164,7 +155,7 @@ export function BaseServiceConfigPanel({
           </div>
         )}
         
-        <div className={`grid gap-4 ${configuration.configuration_type !== 'Hourly' && configuration.configuration_type !== 'Usage' ? 'grid-cols-2' : 'grid-cols-1'}`}>
+        <div className={`grid gap-field ${configuration.configuration_type !== 'Hourly' && configuration.configuration_type !== 'Usage' ? 'grid-cols-2' : 'grid-cols-1'}`}>
           {/* Quantity - only shown for Fixed-style allocations. Hourly bills
               time entries and Usage bills recorded usage_tracking records, so
               neither consumes a configured quantity; showing one here would
@@ -174,23 +165,19 @@ export function BaseServiceConfigPanel({
               <Label htmlFor="service-quantity">
                 {t('serviceConfig.fields.quantity.label', { defaultValue: 'Quantity' })}
               </Label>
-              <Input
+              <NumericInput
                 id="service-quantity"
-                type="number"
-                value={configuration.quantity?.toString() || ''}
-                onChange={handleQuantityChange}
-                placeholder={t('serviceConfig.fields.quantity.placeholder', {
-                  defaultValue: 'Enter quantity',
-                })}
                 disabled={disabled}
-                min={0}
-                step={1}
                 className={validationErrors.quantity ? 'border-red-500' : ''}
+                maxDecimals={0}
+                min={0}
+                value={configuration.quantity}
+                onChange={(quantity) => onConfigurationChange({ quantity })}
               />
               {validationErrors.quantity ? (
-                <p className="text-sm text-red-500 mt-1">{validationErrors.quantity}</p>
+                <p className="text-sm text-red-500 mt-help">{validationErrors.quantity}</p>
               ) : (
-                <p className="text-sm text-muted-foreground mt-1">
+                <p className="text-sm text-muted-foreground mt-fact">
                   {t('serviceConfig.fields.quantity.help', {
                     defaultValue: 'Number of units of this service',
                   })}
@@ -205,30 +192,26 @@ export function BaseServiceConfigPanel({
                 defaultValue: 'Custom rate',
               })}
             </Label>
-            <Input
+            <CurrencyInput
               id="service-custom-rate"
-              type="number"
-              value={configuration.custom_rate == null ? '' : configuration.custom_rate.toString()} // Display as decimal
-              onChange={handleCustomRateChange}
               placeholder={
                 service?.default_rate != null
                   ? t('serviceConfig.fields.customRate.placeholderDefault', {
                       rate: service.default_rate.toFixed(2),
                       defaultValue: 'Default: {{rate}}',
                     })
-                  : t('serviceConfig.fields.customRate.placeholder', {
-                      defaultValue: 'Enter rate',
-                    })
+                  : undefined
               } // Display default as decimal
               disabled={disabled}
-              min={0}
-              step={0.01}
               className={validationErrors.custom_rate ? 'border-red-500' : ''}
+              min={0}
+              value={configuration.custom_rate}
+              onChange={(rate) => onConfigurationChange({ custom_rate: rate ?? null })}
             />
             {validationErrors.custom_rate ? (
-              <p className="text-sm text-red-500 mt-1">{validationErrors.custom_rate}</p>
+              <p className="text-sm text-red-500 mt-help">{validationErrors.custom_rate}</p>
             ) : (
-              <p className="text-sm text-muted-foreground mt-1">
+              <p className="text-sm text-muted-foreground mt-fact">
                 {service?.default_rate != null
                   ? t('serviceConfig.fields.customRate.helpUseDefault', {
                       rate: service.default_rate.toFixed(2),

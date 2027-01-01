@@ -97,7 +97,7 @@ Example:
 
 This is the best choice when you want multiple recurring items to naturally line up on the same invoice.
 
-Under **Client schedule** the client's billing cycle is the line's billing frequency. The line bills its full rate once per client billing period, and the line has no frequency of its own to choose. Enter the rate as the price for one client period: a 900.00 line on a monthly client bills 900.00 every month. To bill on a different frequency, use **Contract anniversary**.
+Under **Client schedule** the client's billing cycle is the line's billing frequency, unless the billing profile that invoices the line sets its own cycle. That is the line's own profile when it bills separately, otherwise the client's default profile. The line bills its full rate once per billing period, and the line has no frequency of its own to choose. Enter the rate as the price for one billing period: a 900.00 line on a monthly client bills 900.00 every month. To bill on a different frequency, use **Contract anniversary**.
 
 ### 2. Contract Anniversary
 
@@ -112,7 +112,7 @@ Example:
 
 This is useful when a particular agreement must follow its own commercial cadence.
 
-**Contract anniversary** lines can bill monthly, quarterly, semi-annually or annually. Weekly and bi-weekly billing is only available on **Client schedule**, for a client whose billing cycle is weekly or bi-weekly.
+**Contract anniversary** lines can bill monthly, quarterly, semi-annually or annually. Weekly and bi-weekly billing is only available on **Client schedule**, for a client or billing profile whose billing cycle is weekly or bi-weekly.
 
 ## Billing Timing: Advance vs Arrears
 
@@ -408,7 +408,7 @@ If a line is missing from Automatic Invoicing, check:
 
 1. Is the contract line active and saved?
 2. Does it have a cadence owner?
-3. For a **Contract anniversary** line, does it have a supported billing frequency? (A **Client schedule** line takes its period from the client's billing cycle.)
+3. For a **Contract anniversary** line, does it have a supported billing frequency? (A **Client schedule** line takes its period from the client's billing cycle, or from its billing profile's if that sets one.)
 4. Does it have a billing timing?
 5. Does the current invoice window actually make it due yet?
 6. Does Service Periods show a live recurring row for it?

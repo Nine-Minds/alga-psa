@@ -9,6 +9,11 @@ import '@testing-library/jest-dom';
 
 const listTeamsDeliveriesMock = vi.hoisted(() => vi.fn());
 
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(window.location.search),
+}));
+
 vi.mock('../../../../actions', () => ({
   listTeamsDeliveries: (...a: unknown[]) => listTeamsDeliveriesMock(...a),
 }));
@@ -42,6 +47,10 @@ function deliveryRow(overrides: Record<string, unknown> = {}) {
 describe('TeamsDeliveryLogViewer (F060)', () => {
   beforeEach(() => {
     listTeamsDeliveriesMock.mockReset();
+    window.history.replaceState(null, '', '/');
+    // jsdom lacks what a select needs to open.
+    Element.prototype.hasPointerCapture = () => false;
+    Element.prototype.scrollIntoView = () => undefined;
   });
   afterEach(() => cleanup());
 
@@ -61,8 +70,8 @@ describe('TeamsDeliveryLogViewer (F060)', () => {
 
     await waitFor(() => expect(listTeamsDeliveriesMock).toHaveBeenCalled());
     expect(document.querySelector('#teams-delivery-log-viewer')).toBeInTheDocument();
-    expect(document.querySelector('#teams-delivery-status-filter')).toBeInTheDocument();
-    expect(document.querySelector('#teams-delivery-category-filter')).toBeInTheDocument();
+    expect(document.querySelector('#teams-delivery-filter-status')).toBeInTheDocument();
+    expect(document.querySelector('#teams-delivery-filter-category')).toBeInTheDocument();
 
     // Cursor pagination: load-more appends the second page.
     await waitFor(() => expect(screen.getByRole('button', { name: /Load more/i })).toBeInTheDocument());
@@ -70,13 +79,16 @@ describe('TeamsDeliveryLogViewer (F060)', () => {
     await waitFor(() => expect(listTeamsDeliveriesMock).toHaveBeenLastCalledWith(expect.objectContaining({ cursor: 'cursor-1' })));
 
     // Status filter refetches scoped to the chosen status.
-    await user.selectOptions(document.querySelector('#teams-delivery-status-filter') as HTMLSelectElement, 'failed');
+    await user.click(document.querySelector('#teams-delivery-filter-status')!);
+    await user.click(await screen.findByRole('option', { name: 'failed' }));
     await waitFor(() => expect(listTeamsDeliveriesMock).toHaveBeenLastCalledWith(expect.objectContaining({ status: 'failed' })));
     expect(await screen.findByText('graph_unauthorized')).toBeInTheDocument();
 
     // Category filter refetches scoped to the chosen category.
-    await user.selectOptions(document.querySelector('#teams-delivery-status-filter') as HTMLSelectElement, '');
-    await user.selectOptions(document.querySelector('#teams-delivery-category-filter') as HTMLSelectElement, 'assignment');
+    await user.click(document.querySelector('#teams-delivery-filter-status')!);
+    await user.click(await screen.findByRole('option', { name: 'All statuses' }));
+    await user.click(document.querySelector('#teams-delivery-filter-category')!);
+    await user.click(await screen.findByRole('option', { name: 'assignment' }));
     await waitFor(() => expect(listTeamsDeliveriesMock).toHaveBeenLastCalledWith(expect.objectContaining({ category: 'assignment' })));
   });
 
@@ -92,6 +104,6 @@ describe('TeamsDeliveryLogViewer (F060)', () => {
     render(<TeamsDeliveryLogViewer />);
     expect(await screen.findByText('You do not have permission to view the Teams delivery log.')).toBeInTheDocument();
     // Filters are hidden once forbidden.
-    expect(document.querySelector('#teams-delivery-status-filter')).not.toBeInTheDocument();
+    expect(document.querySelector('#teams-delivery-filter-status')).not.toBeInTheDocument();
   });
 });

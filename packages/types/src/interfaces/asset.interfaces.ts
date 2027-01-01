@@ -674,6 +674,8 @@ export interface AssetQueryParams {
   /** Match any of these slugs (multi-select type filter). Mutually exclusive with `asset_type`. */
   asset_types?: string[];
   status?: string;
+  /** Match any of these status slugs (multi-select status filter). Takes precedence over `status`. */
+  statuses?: string[];
   /** Filter by who owns the device. */
   ownership?: 'client' | 'msp';
   /** true: only assets with an open custody episode. false: only assets without one. */
@@ -692,6 +694,8 @@ export interface AssetQueryParams {
   /** Filter by imported source system record ID (`migration_identity_mappings.source_record_id`). */
   source_id?: string;
   agent_status?: RmmAgentStatus;
+  /** Match any of these agent states (multi-select agent filter). Takes precedence over `agent_status`. */
+  agent_statuses?: string[];
   rmm_managed?: boolean;
   /** Last completed site audit verdict; 'never' means never audited. */
   last_audit_result?: 'present' | 'missing' | 'never';

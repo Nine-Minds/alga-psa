@@ -17,7 +17,7 @@ function sectionBetween(startMarker: string, endMarker: string): string {
 
 describe('team service lower statistics tenant-scoped query contract', () => {
   it('uses structural tenant scoping for getTeamStatistics roots', () => {
-    const section = sectionBetween('async getTeamStatistics', '* Create team hierarchy relationship');
+    const section = sectionBetween('async getTeamStatistics', '* Search teams with advanced filters');
 
     expect(section).toContain('tenantDb(');
     expect(section).toContain(".table('teams')");
