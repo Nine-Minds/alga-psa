@@ -103,6 +103,31 @@ describe('applyAssetListFilters SQL', () => {
         expect(sql.match(/"assets"\."asset_type"/g)).toHaveLength(1);
     });
 
+    it('matches any of several statuses with one IN predicate', () => {
+        const sql = build({ statuses: ['active', 'in_repair', 'active'] });
+
+        expect(sql).toContain(`"assets"."status" in ('active', 'in_repair')`);
+        expect(sql.match(/"assets"\."status"/g)).toHaveLength(1);
+        expect(build({ statuses: ['active'] })).toContain(`"assets"."status" = 'active'`);
+        expect(build({ statuses: [] })).not.toContain('"assets"."status"');
+    });
+
+    it('matches any of several agent states with one IN predicate, beside the managed choice', () => {
+        const sql = build({ agent_statuses: ['online', 'offline'], rmm_managed: true });
+
+        expect(sql).toContain(`"assets"."agent_status" in ('online', 'offline')`);
+        expect(sql.match(/"assets"\."agent_status"/g)).toHaveLength(1);
+        expect(sql).toContain('"assets"."rmm_provider" is not null');
+    });
+
+    it('keeps multi-status predicates for facet counts', () => {
+        const sql = build({ asset_types: ['server'], statuses: ['active', 'in_repair'], agent_statuses: ['online', 'offline'] }, 'asset_type');
+
+        expect(sql).not.toContain('"assets"."asset_type"');
+        expect(sql).toContain(`"assets"."status" in ('active', 'in_repair')`);
+        expect(sql).toContain(`"assets"."agent_status" in ('online', 'offline')`);
+    });
+
     it('excludes multi-type predicates for facet counts', () => {
         const sql = build({ asset_types: ['workstation', 'server'], status: 'active' }, 'asset_type');
 
@@ -231,6 +256,7 @@ describe('AssetListFilterParams shape', () => {
             'asset_type',
             'asset_types',
             'status',
+            'statuses',
             'ownership',
             'in_custody',
             'vendor_id',
@@ -239,13 +265,14 @@ describe('AssetListFilterParams shape', () => {
             'search',
             'source_id',
             'agent_status',
+            'agent_statuses',
             'rmm_managed',
             'last_audit_result',
             'not_audited_days',
         ];
         const rejected = ['page', 'pageSize', 'limit', 'offset', 'sort_by', 'sort_direction', 'include_extension_data'];
 
-        expect(allowed).toHaveLength(17);
+        expect(allowed).toHaveLength(19);
         expect(rejected.every((key) => !allowed.includes(key))).toBe(true);
     });
 });

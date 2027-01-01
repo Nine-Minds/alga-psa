@@ -738,7 +738,7 @@ export class MicrosoftGraphAdapter extends BaseEmailAdapter {
    * adapter owns token refresh/persistence, so outbound email uses the same
    * OAuth lifecycle as inbound polling and webhook processing.
    */
-  async sendMail(payload: MicrosoftGraphSendMailPayload): Promise<MicrosoftGraphSendMailResult> {
+  async sendMail(payload: MicrosoftGraphSendMailPayload, options?: { singleAttempt: boolean }): Promise<MicrosoftGraphSendMailResult> {
     const mailbox = (this.config.mailbox || '').trim();
     if (!mailbox) {
       throw new Error('Microsoft sending mailbox is not configured');
@@ -749,18 +749,21 @@ export class MicrosoftGraphAdapter extends BaseEmailAdapter {
       ? `/users/${encodeURIComponent(requestedFrom)}`
       : this.getMailboxBasePath();
     const endpoint = `${endpointBase}/sendMail`;
+    const requestOptions = options?.singleAttempt
+      ? { maxRedirects: 0, [TOKEN_RECOVERY_ATTEMPTED]: true }
+      : undefined;
     const send = () => payload.kind === 'mime'
       ? this.httpClient.post(endpoint, payload.content, {
           headers: { 'Content-Type': 'text/plain' },
+          ...requestOptions,
         })
       : this.httpClient.post(endpoint, {
           message: payload.message,
           saveToSentItems: true,
-        });
+        }, ...(requestOptions ? [requestOptions] : []));
 
     try {
-      // A 401 here is refreshed and replayed once by the client's response
-      // interceptor, like every other Graph call.
+      // The response interceptor handles bearer replay according to the request options.
       const response = await send();
       return this.extractGraphIds(response.headers);
     } catch (error: any) {

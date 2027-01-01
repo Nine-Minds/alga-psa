@@ -1,3 +1,4 @@
+import { isInvoicePaidReceipt, type InvoiceEmailCommunicationKind } from '@alga-psa/billing/lib/invoiceEmailJobPayload';
 import { JobService, JobStepResult } from 'server/src/services/job.service';
 import { runAsJobActingUser } from './jobActingUser';
 import { PDFGenerationService, createPDFGenerationService, publishGeneratedDocumentsToClient } from '@alga-psa/billing/services';
@@ -10,12 +11,17 @@ import { getConnection } from 'server/src/lib/db/db';
 import { tenantDb, type AlgapayDeliveryRecordRow } from '@alga-psa/db';
 import { JobStatus } from 'server/src/types/job';
 import { getInvoiceEmailLinkContext } from '@alga-psa/billing/actions/invoiceEmailLinkContext';
-import { hasAlgaPayPendingPayment } from '@alga-psa/billing/services/algapay/hostedLinkResolver';
+import {
+  getAlgaPayInvoiceEmailCollection,
+  hasAlgaPayPendingPayment,
+  hasAlgaPayRepaymentHold,
+} from '@alga-psa/billing/services/algapay/hostedLinkResolver';
 import { fetchTenantParty } from '@alga-psa/billing/lib/adapters/tenantPartyAdapter';
 import {
   createKnexAlgaPaySyncStore,
   executeDelegatedInvoiceDelivery,
   finalizeLocalInvoiceDeliveryOutcome,
+  isAlgaPayFlagEnabled,
   isAlreadyAcknowledgedDeliveryRetry,
   prepareAlgaPayDeliveryRecord,
   resolveInvoiceDeliveryPlan,
@@ -90,6 +96,7 @@ export interface InvoiceEmailJobData extends Record<string, unknown> {
   invoiceIds: string[];
   senderId?: string;
   deliveryMode?: AlgaPayDeliveryMode;
+  communicationKind?: InvoiceEmailCommunicationKind;
   isResend?: boolean;
   copyOverrides?: InvoiceCopyOptions;
   /** False: only the main recipient. Absent (every older job too) means copies go out. */
@@ -154,6 +161,14 @@ export class InvoiceEmailHandler {
           if (!invoice || !invoice.invoice_number) {
             throw new Error(`Failed to get details for Invoice ID ${invoiceId}`);
           }
+          // Every client-facing send must wait for Xero's number (alga-2026-0002746).
+          // The send actions refuse earlier; this covers jobs enqueued by other
+          // producers (prepaid auto-issue) and invoices refinalized after scheduling.
+          if (invoice.invoice_number_source === 'pending_external') {
+            throw new Error(
+              `Invoice ${invoice.invoice_number} is waiting for its invoice number from Xero. Export it to Xero, or wait for the next sync, before sending it.`
+            );
+          }
 
           // A job can be queued without passing through the MSP send action, so
           // this is the last gate: a voided invoice is never emailed. Gates on
@@ -169,16 +184,47 @@ export class InvoiceEmailHandler {
 
           const knex = await getConnection(tenantId);
 
-          // Pending ACH suppression: never send competing payment reminders while
-          // an AlgaPay collection attempt is already processing settlement.
-          if (await hasAlgaPayPendingPayment(knex, tenantId, invoiceId)) {
-            logger.info('[InvoiceEmailHandler] Suppressing invoice email while AlgaPay payment is pending', {
-              tenantId,
+          const legacyPaidReceipt =
+            (data.communicationKind === 'receipt' || data.communicationKind === 'reminder') &&
+            isInvoicePaidReceipt(invoice.status, data.communicationKind);
+          if (data.communicationKind === 'receipt' && !legacyPaidReceipt) {
+            throw new Error('A receipt requires a settled invoice.');
+          }
+          if (data.communicationKind !== 'receipt' && await hasAlgaPayPendingPayment(knex, tenantId, invoiceId)) {
+            continue;
+          }
+          const algaPayEnabled = await isAlgaPayFlagEnabled({
+            tenantId,
+            userId: data.metadata?.user_id,
+          });
+          const readCollection = async () => {
+            if (!algaPayEnabled) {
+              const held = data.communicationKind !== 'receipt' && await hasAlgaPayRepaymentHold(knex, tenantId, invoiceId);
+              return {
+                balanceDue: null, isPaidReceipt: legacyPaidReceipt,
+                reason: held ? 'reconciliation_required' as const : null,
+                delegation: undefined, suppressPaymentLink: held,
+              };
+            }
+            return getAlgaPayInvoiceEmailCollection(knex, tenantId, invoiceId, data.communicationKind);
+          };
+          const initialCollection = await readCollection();
+          if (initialCollection.reason) {
+            logger.info('[InvoiceEmailHandler] Invoice email suppressed', {
               invoiceId,
-              invoiceNumber: invoice.invoice_number,
+              reason: initialCollection.reason,
             });
             continue;
           }
+
+          const { isPaidReceipt } = initialCollection;
+          const verifyDelivery = async () => {
+            const collection = await readCollection();
+            if (collection.isPaidReceipt !== isPaidReceipt) {
+              throw new Error('Invoice collection changed while preparing the email.');
+            }
+            return collection;
+          };
 
           // Resolve the billing recipient with the shared precedence used by
           // the direct MSP send action and Stripe customer creation.
@@ -214,7 +260,8 @@ export class InvoiceEmailHandler {
             },
             senderId: data.senderId,
             options: {
-              ...(data.deliveryMode ? { deliveryMode: data.deliveryMode } : {}),
+              deliveryMode: isPaidReceipt || initialCollection.suppressPaymentLink ? 'nonpayment' : data.deliveryMode,
+              communicationKind: isPaidReceipt ? 'receipt' : data.communicationKind,
               ...(data.isResend ? { isResend: true } : {}),
             },
           });
@@ -364,6 +411,12 @@ export class InvoiceEmailHandler {
               shareContactWithAlgaPay: activeDeliveryPlan.decision.shareContactWithAlgaPay,
               locale: amountLocale,
               isResend: data.isResend,
+              verifyCollection: async () => {
+                const collection = await verifyDelivery();
+                if (collection.reason || collection.suppressPaymentLink || collection.delegation?.revision !== activeDeliveryPlan.delegation?.revision) {
+                  throw new Error('Invoice payment request changed. Refresh the invoice before retrying.');
+                }
+              },
             });
 
             if (delegated.acknowledged) {
@@ -490,7 +543,7 @@ export class InvoiceEmailHandler {
               credit_applied: invoice.credit_applied,
               payment_method: invoice.payment_method ?? null,
             });
-            const suppressPaymentLink = Boolean(activeDeliveryPlan?.decision.suppressPaymentLink);
+            const suppressPaymentLink = isPaidReceipt || Boolean(activeDeliveryPlan?.decision.suppressPaymentLink);
             const linkContext = suppressPaymentLink
               ? { ...rawLinkContext, paymentUrl: undefined }
               : rawLinkContext;
@@ -512,14 +565,20 @@ export class InvoiceEmailHandler {
             // Get tenant company name for email template
             const companyName = await getTenantCompanyName(tenantId);
 
+            const collection = await verifyDelivery();
+            if (collection.reason) throw new Error(`Invoice collection blocked: ${collection.reason}`);
+            if (collection.suppressPaymentLink ||
+                (collection.delegation && !linkContext.durablePaymentLink && linkContext.paymentUrl !== collection.delegation.hosted_url)) {
+              linkContext.paymentUrl = undefined;
+            }
             const currencyCode = invoice.currencyCode || 'USD';
             const amount = formatCurrency(
-              ((invoice.total_amount || 0) - (invoice.credit_applied || 0)) / 100,
+              (collection.balanceDue ?? ((invoice.total_amount || 0) - (invoice.credit_applied || 0))) / 100,
               amountLocale,
               currencyCode,
             );
-            const subject = `Invoice ${invoice.invoice_number} from ${companyName}`;
-            const html = `<p>Dear ${client.client_name},</p><p>Please find attached your invoice ${invoice.invoice_number} for ${amount}.</p>${linkContext.paymentUrl ? `<p><a href="${linkContext.paymentUrl}">Pay invoice</a></p>` : ''}${linkContext.portalUrl ? `<p><a href="${linkContext.portalUrl}">View invoice in the client portal</a></p>` : ''}<p>Thank you for your business!</p><p>Best regards,<br>${companyName}</p>`;
+            const subject = `${isPaidReceipt ? 'Receipt for invoice' : 'Invoice'} ${invoice.invoice_number} from ${companyName}`;
+            const html = `<p>Dear ${client.client_name},</p><p>${isPaidReceipt ? `Invoice ${invoice.invoice_number} is settled.` : `Please find attached your invoice ${invoice.invoice_number} for ${amount}.`}</p>${linkContext.paymentUrl ? `<p><a href="${linkContext.paymentUrl}">Pay invoice</a></p>` : ''}${linkContext.portalUrl ? `<p><a href="${linkContext.portalUrl}">View invoice in the client portal</a></p>` : ''}<p>Thank you for your business!</p><p>Best regards,<br>${companyName}</p>`;
             const text = html.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
             const sendResult = await TenantEmailService.getInstance(tenantId).sendEmail({
               tenantId,

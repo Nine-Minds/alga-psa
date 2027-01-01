@@ -31,7 +31,7 @@ export function useCoManagedPurchaseController(options: {
   onOperation?: (operation: { operationId: string; quantity: number }) => void;
 } = {}) {
   const [state, setState] = useState<CoManagedBillingState | null>(null);
-  const [quantity, setQuantity] = useState(1);
+  const [quantity, setQuantity] = useState<number | undefined>(1);
   const [preview, setPreview] = useState<CoManagedPurchaseQuote | null>(null);
   const [checkout, setCheckout] = useState<{ clientSecret: string; publishableKey: string } | null>(null);
   const [previewProblem, setPreviewProblem] = useState<CoManagedPreviewProblem | null>(null);
@@ -85,6 +85,7 @@ export function useCoManagedPurchaseController(options: {
       return 'review-required' as const;
     }
     const quantityToBuy = nextQuantity ?? preview?.quantity ?? quantity;
+    if (quantityToBuy === undefined) return 'review-required' as const;
     operation.current ??= newCoManagedOperationId();
     options.onOperation?.({ operationId: operation.current, quantity: quantityToBuy });
     setBusy(true); setError(null);

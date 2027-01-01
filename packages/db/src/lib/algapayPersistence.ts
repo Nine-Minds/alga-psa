@@ -243,6 +243,22 @@ export interface AlgapayActiveDisputeJson {
  */
 export interface AlgapayDelegationCoordinationStateJson {
   pending_action?: AlgapayDelegationPendingAction | null;
+  /** Latest posted repayment requiring a fresh, manual collection request. */
+  repayment_hold_adjustment_id?: string;
+  repayment_outstanding_minor?: number;
+  repayment_retired_request_ids?: string[];
+  repayment_manual_request_revision?: number;
+  repayment_release_command_id?: string;
+  /** Canonical request evidence, tied to the hold and remote revision. */
+  repayment_remote_status?: {
+    adjustment_id: string;
+    revision: number;
+    state: string;
+    currency: string;
+    amount_paid: number;
+    amount_remaining: number;
+    active_attempt_id: string | null;
+  } | null;
   /** Monotonic local mutation counter blocking renewal until synced/reconciled. */
   pending_local_change_version?: number | null;
   /** Short machine error/block reason code (never secrets or payer PII). */

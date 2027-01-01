@@ -7,6 +7,7 @@ import { Button } from './Button';
 import CustomSelect from './CustomSelect';
 import { Input } from './Input';
 import { SettingsField, SettingsSection } from './SettingsSection';
+import ViewSwitcher from './ViewSwitcher';
 
 afterEach(cleanup);
 
@@ -57,6 +58,39 @@ describe('shared control sizes', () => {
       const classes = document.getElementById(`grow-${size}`)!.className.split(/\s+/);
       expect(classes).toEqual(expect.arrayContaining(['h-fit', `min-h-${name}`]));
     }
+  });
+
+  it('gives a view switch one look at every size, and size only the height', () => {
+    const options = [{ value: 'grid', label: 'Grid' }, { value: 'list', label: 'List' }];
+    const lookAt = (size: 'default' | 'sm') => {
+      const { unmount } = render(<ViewSwitcher size={size} currentView="grid" onChange={() => {}} options={options} />);
+      const classesOf = (element: HTMLElement) => element.className.split(/\s+/);
+      const looks = (name: string) =>
+        classesOf(screen.getByRole('button', { name })).filter((c) => /(^|:)(bg-|text-\[|border)/.test(c)).sort();
+      const result = {
+        pressed: screen.getByRole('button', { pressed: true }).textContent,
+        chosen: looks('Grid'),
+        other: looks('List'),
+        group: classesOf(screen.getByRole('group')),
+      };
+      unmount();
+      return result;
+    };
+    const normal = lookAt('default');
+    const compact = lookAt('sm');
+
+    expect(normal.pressed).toBe('Grid');
+    expect(normal.chosen).toEqual(expect.arrayContaining([
+      'bg-[rgb(var(--color-primary-500)/0.18)]',
+      'dark:bg-[rgb(var(--color-primary-500)/0.30)]',
+    ]));
+    expect(normal.chosen).not.toContain('bg-[rgb(var(--color-primary-500))]');
+    expect(normal.other.filter((c) => c.startsWith('bg-'))).toEqual([]);
+    expect(normal.other).not.toContain('border');
+    expect(compact.chosen).toEqual(normal.chosen);
+    expect(compact.other).toEqual(normal.other);
+    expect(normal.group).toContain('min-h-control');
+    expect(compact.group).toContain('min-h-control-xs');
   });
 
   it('drops the minimum when a caller sets a height or a minimum', () => {

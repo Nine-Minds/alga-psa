@@ -37,25 +37,17 @@
     },
     "summary": {
       "total": "⟦Ŧȯŧȧŀ⟧",
-      "activeWorkflows": "⟦Ȧƈŧīṽḗ ẇȯřķƒŀȯẇş⟧",
       "runCount": "⟦{{count}} řŭƞş⟧"
     },
     "filters": {
-      "all": "⟦Ȧŀŀ⟧",
       "allWorkflows": "⟦Ȧŀŀ ẇȯřķƒŀȯẇş⟧",
-      "searchLabel": "⟦Řŭƞ ĪḒ ȯř ƈȯřřḗŀȧŧīȯƞ ķḗẏ⟧",
       "searchPlaceholder": "⟦Şḗȧřƈħ ƀẏ řŭƞ īḓ ȯř ƈȯřřḗŀȧŧīȯƞ ķḗẏ⟧",
       "statusLabel": "⟦Şŧȧŧŭş⟧",
       "workflowLabel": "⟦Ẇȯřķƒŀȯẇ⟧",
       "versionLabel": "⟦Ẇȯřķƒŀȯẇ ṽḗřşīȯƞ⟧",
-      "versionPlaceholder": "⟦Ȧƞẏ ṽḗřşīȯƞ⟧",
-      "fromLabel": "⟦Ƒřȯḿ⟧",
-      "toLabel": "⟦Ŧȯ⟧",
       "sortLabel": "⟦Şȯřŧ⟧"
     },
     "actions": {
-      "applyFilters": "⟦Ȧƥƥŀẏ ƒīŀŧḗřş⟧",
-      "reset": "⟦Řḗşḗŧ⟧",
       "viewLatestRun": "⟦Ṽīḗẇ ŀȧŧḗşŧ řŭƞ⟧",
       "runNow": "⟦Řŭƞ ƞȯẇ⟧",
       "exportCsv": "⟦Ḗẋƥȯřŧ ƇŞṼ⟧",
@@ -159,8 +151,6 @@
       "replay": "⟦Řḗƥŀȧẏ⟧",
       "close": "⟦Ƈŀȯşḗ⟧",
       "view": "⟦Ṽīḗẇ⟧",
-      "apply": "⟦Ȧƥƥŀẏ⟧",
-      "reset": "⟦Řḗşḗŧ⟧",
       "exportCsv": "⟦Ḗẋƥȯřŧ ƇŞṼ⟧",
       "loadMore": "⟦Ŀȯȧḓ ḿȯřḗ⟧",
       "exportAuditCsv": "⟦Ḗẋƥȯřŧ ȧŭḓīŧ ƇŞṼ⟧"
@@ -253,7 +243,6 @@
     "logs": {
       "title": "⟦Řŭƞ ŀȯɠş⟧",
       "description": "⟦Ȯƥḗřȧŧīȯƞȧŀ ŀȯɠ ḗṽḗƞŧş ƒȯř ŧħīş řŭƞ.⟧",
-      "searchLabel": "⟦Şḗȧřƈħ⟧",
       "searchPlaceholder": "⟦Şḗȧřƈħ ŀȯɠ ḿḗşşȧɠḗ⟧",
       "levelLabel": "⟦Ŀḗṽḗŀ⟧",
       "empty": "⟦Ƞȯ ŀȯɠ ḗƞŧřīḗş ƒȯŭƞḓ.⟧",
@@ -560,15 +549,10 @@
       "eventNameLabel": "⟦Ḗṽḗƞŧ ƞȧḿḗ⟧",
       "eventNamePlaceholder": "⟦Ḗṽḗƞŧ ƞȧḿḗ…⟧",
       "correlationKeyLabel": "⟦Ƈȯřřḗŀȧŧīȯƞ ķḗẏ⟧",
-      "correlationKeyPlaceholder": "⟦Ƈȯřřḗŀȧŧīȯƞ ķḗẏ…⟧",
-      "statusLabel": "⟦Şŧȧŧŭş⟧",
-      "fromLabel": "⟦Ƒřȯḿ⟧",
-      "toLabel": "⟦Ŧȯ⟧",
-      "datePlaceholder": "⟦Ȧƞẏ ḓȧŧḗ⟧"
+      "statusLabel": "⟦Şŧȧŧŭş⟧"
     },
     "actions": {
       "applyFilters": "⟦Ȧƥƥŀẏ ƒīŀŧḗřş⟧",
-      "reset": "⟦Řḗşḗŧ⟧",
       "exportCsv": "⟦Ḗẋƥȯřŧ ƇŞṼ⟧",
       "exportJson": "⟦Ḗẋƥȯřŧ ĴŞȮȠ⟧",
       "close": "⟦Ƈŀȯşḗ⟧",
@@ -694,11 +678,9 @@
   "designer": {
     "page": {
       "controlPanelTitle": "⟦Ẇȯřķƒŀȯẇ ƈȯƞŧřȯŀ ƥȧƞḗŀ⟧",
-      "controlPanelDescription": "⟦Ḿȧƞȧɠḗ şƈħḗḓŭŀḗş, řŭƞş, ḗṽḗƞŧş, ȧƞḓ ŧħḗ ḗṽḗƞŧ ƈȧŧȧŀȯɠ.⟧",
       "designerTitle": "⟦Ẇȯřķƒŀȯẇ ḓḗşīɠƞḗř⟧",
       "designerDescription": "⟦Ɓŭīŀḓ ȧƞḓ ḿȧīƞŧȧīƞ ẇȯřķƒŀȯẇ ȧŭŧȯḿȧŧīȯƞş.⟧",
-      "editorTitle": "⟦Ẇȯřķƒŀȯẇ ḗḓīŧȯř⟧",
-      "editorDescription": "⟦Ƈħȯȯşḗ ȧ ẇȯřķƒŀȯẇ ŧȯ ḗḓīŧ ȯř ƈřḗȧŧḗ ȧ ƞḗẇ ẇȯřķƒŀȯẇ.⟧"
+      "editorTitle": "⟦Ẇȯřķƒŀȯẇ ḗḓīŧȯř⟧"
     },
     "controlPanel": {
       "tabs": {
@@ -709,17 +691,14 @@
         "deadLetter": "⟦Ḓḗȧḓ ŀḗŧŧḗř⟧"
       },
       "quota": {
-        "consumedLabel": "⟦Ƈȯƞşŭḿḗḓ⟧",
         "consumedUnit": "⟦ƈȯƞşŭḿḗḓ⟧",
         "loading": "⟦Ŀȯȧḓīƞɠ...⟧",
         "planLimit": "⟦{{limit}} ŀīḿīŧ⟧",
-        "remainingLabel": "⟦Řḗḿȧīƞīƞɠ⟧",
         "remainingUnit": "⟦řḗḿȧīƞīƞɠ⟧",
         "resetsOn": "⟦Řḗşḗŧş {{date}}⟧",
         "title": "⟦Ẇȯřķƒŀȯẇ ȧƈŧīȯƞş⟧",
         "unavailable": "⟦Ŭƞȧṽȧīŀȧƀŀḗ⟧",
         "unlimitedPlan": "⟦Ŭƞŀīḿīŧḗḓ ƥŀȧƞ⟧",
-        "unlimitedRemaining": "⟦Ŭƞŀīḿīŧḗḓ⟧",
         "unlimited": "⟦Ŭƞŀīḿīŧḗḓ⟧"
       }
     },
@@ -1362,7 +1341,6 @@
       "modeLabel": "⟦Ḿȯḓḗ:⟧",
       "modePinned": "⟦Ƥīƞƞḗḓ⟧",
       "modeInferred": "⟦Īƞƒḗřřḗḓ⟧",
-      "close": "⟦Ƈŀȯşḗ⟧",
       "loadingSchema": "⟦Ŀȯȧḓīƞɠ şƈħḗḿȧ…⟧",
       "publishedContractSchema": "⟦Ƥŭƀŀīşħḗḓ ƈȯƞŧřȧƈŧ şƈħḗḿȧ⟧",
       "publishedSnapshot": "⟦Ƥŭƀŀīşħḗḓ şƈħḗḿȧ şƞȧƥşħȯŧ.⟧",
@@ -1452,11 +1430,9 @@
       "selectValue": "⟦Şḗŀḗƈŧ ȧ ṽȧŀŭḗ⟧",
       "booleanTrue": "⟦ŧřŭḗ⟧",
       "booleanFalse": "⟦ƒȧŀşḗ⟧",
-      "numberPlaceholder": "⟦Ƞŭḿƀḗř⟧",
       "textPlaceholder": "⟦Ṽȧŀŭḗ⟧",
       "removeValue": "⟦Řḗḿȯṽḗ ṽȧŀŭḗ⟧",
       "addValue": "⟦Ȧḓḓ ṽȧŀŭḗ⟧",
-      "builderUnavailable": "⟦Ŧħḗ ƀŭīŀḓḗř ƈȧƞ ȯƞŀẏ şħȯẇ ƈȯƞḓīŧīȯƞş ŧħȧŧ ȧřḗ ȧ ŀīşŧ ȯƒ ƒīḗŀḓ ƈħḗƈķş ĵȯīƞḗḓ ƀẏ ȧŀŀ \"ȧƞḓ\" ȯř ȧŀŀ \"ȯř\".⟧",
       "modes": {
         "builder": "⟦Ɓŭīŀḓḗř⟧",
         "expression": "⟦Ḗẋƥřḗşşīȯƞ⟧"
@@ -1558,7 +1534,8 @@
         "issueRoot": "⟦(ƥȧẏŀȯȧḓ)⟧",
         "openEvent": "⟦Ȯƥḗƞ ḗṽḗƞŧ⟧",
         "loadError": "⟦Ƒȧīŀḗḓ ŧȯ ŀȯȧḓ şķīƥƥḗḓ ḗṽḗƞŧş.⟧",
-        "empty": "⟦Ƞȯ şķīƥƥḗḓ ḗṽḗƞŧş īƞ ŧħīş ẇīƞḓȯẇ.⟧"
+        "empty": "⟦Ƞȯ şķīƥƥḗḓ ḗṽḗƞŧş īƞ ŧħīş ẇīƞḓȯẇ.⟧",
+        "groupLabel": "⟦Ŧẏƥḗ⟧"
       }
     },
     "waitFilterOperators": {
@@ -1638,6 +1615,9 @@
     "dependencyHints": {
       "contact": {
         "client_id": "⟦Ƈħȯȯşḗ ȧ ƒīẋḗḓ ƈŀīḗƞŧ ƒīřşŧ ŧȯ ŀȯȧḓ ƈȯƞŧȧƈŧ ȯƥŧīȯƞş.⟧"
+      },
+      "contact-group": {
+        "client_id": "⟦Ƈħȯȯşḗ ȧ ƒīẋḗḓ ƈŀīḗƞŧ ƒīřşŧ ŧȯ ŀȯȧḓ ƈȯƞŧȧƈŧ ɠřȯŭƥ ȯƥŧīȯƞş.⟧"
       },
       "client-location": {
         "client_id": "⟦Ƈħȯȯşḗ ȧ ƒīẋḗḓ ƈŀīḗƞŧ ƒīřşŧ ŧȯ ŀȯȧḓ ŀȯƈȧŧīȯƞ ȯƥŧīȯƞş.⟧"
@@ -3173,9 +3153,7 @@
       "entityName": "⟦şƈħḗḓŭŀḗ⟧"
     },
     "heading": {
-      "reflectionLabel": "⟦Ẇȯřķƒŀȯẇ şƈħḗḓŭŀḗş⟧",
-      "title": "⟦Şƈħḗḓŭŀḗş⟧",
-      "description": "⟦Ḿȧƞȧɠḗ řḗŭşȧƀŀḗ ẇȯřķƒŀȯẇ şƈħḗḓŭŀḗş ȧƞḓ ŧħḗīř şȧṽḗḓ ƥȧẏŀȯȧḓş.⟧"
+      "reflectionLabel": "⟦Ẇȯřķƒŀȯẇ şƈħḗḓŭŀḗş⟧"
     },
     "actions": {
       "new": "⟦Ƞḗẇ şƈħḗḓŭŀḗ⟧",
@@ -3539,7 +3517,6 @@
       "actions": {
         "eventCatalog": "⟦Ḗṽḗƞŧ ƈȧŧȧŀȯɠ⟧",
         "newWorkflow": "⟦Ƞḗẇ ẇȯřķƒŀȯẇ⟧",
-        "createFirst": "⟦Ƈřḗȧŧḗ ẏȯŭř ƒīřşŧ ẇȯřķƒŀȯẇ⟧",
         "retry": "⟦Řḗŧřẏ⟧",
         "resetFilters": "⟦Řḗşḗŧ⟧"
       },
@@ -3664,10 +3641,9 @@
           "categoryName": "⟦Ƈȧŧḗɠȯřẏ · Ƞȧḿḗ⟧",
           "mostActive": "⟦Ḿȯşŧ ȧƈŧīṽḗ (7ḓ)⟧"
         },
-        "apply": "⟦Ȧƥƥŀẏ⟧",
-        "clear": "⟦Ƈŀḗȧř⟧",
         "viewGrid": "⟦Ɠřīḓ ṽīḗẇ⟧",
-        "viewList": "⟦Ŀīşŧ ṽīḗẇ⟧"
+        "viewList": "⟦Ŀīşŧ ṽīḗẇ⟧",
+        "category": "⟦Ƈȧŧḗɠȯřẏ⟧"
       },
       "card": {
         "workflowsCount": "⟦{{count}} ẇȯřķƒŀȯẇş⟧",
@@ -3853,7 +3829,6 @@
         }
       },
       "toasts": {
-        "loadEventsFailed": "⟦Ƒȧīŀḗḓ ŧȯ ŀȯȧḓ ḗṽḗƞŧş⟧",
         "workflowCreated": "⟦Ẇȯřķƒŀȯẇ ƈřḗȧŧḗḓ⟧",
         "createWorkflowFailed": "⟦Ƒȧīŀḗḓ ŧȯ ƈřḗȧŧḗ ẇȯřķƒŀȯẇ⟧",
         "detachConfirm": "⟦Ḓḗŧȧƈħ ŧħīş ẇȯřķƒŀȯẇ ƒřȯḿ ŧħḗ ḗṽḗƞŧ? Ŧħīş ƥŭƀŀīşħḗş ȧ ƞḗẇ ṽḗřşīȯƞ ẇīŧħ ŧħḗ ŧřīɠɠḗř řḗḿȯṽḗḓ.⟧",

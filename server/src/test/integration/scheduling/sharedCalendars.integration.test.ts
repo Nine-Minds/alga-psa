@@ -459,6 +459,38 @@ describe('Shared calendars integration', () => {
     expect(grantEvents()).toHaveLength(0);
   });
 
+  it.each([
+    { granteeLocale: 'af', tenantLocale: 'en', message: 'U kan nou Alice Owner se kalender (bekyk besonderhede) op die bladsy “Skedule” sien.' },
+    { granteeLocale: 'en', tenantLocale: 'af', message: "You can now see Alice Owner's calendar (view details) on the Schedule page." },
+  ])('writes the access level in the grantee language ($granteeLocale) when the tenant default is $tenantLocale', async ({ granteeLocale, tenantLocale, message }) => {
+    await table('tenant_settings')
+      .insert({ tenant: ctx.tenantId, settings: JSON.stringify({ defaultLocale: tenantLocale }) })
+      .onConflict('tenant')
+      .merge(['settings']);
+    await table('user_preferences').insert({
+      tenant: ctx.tenantId,
+      user_id: viewerB,
+      setting_name: 'locale',
+      setting_value: JSON.stringify(granteeLocale),
+    });
+
+    actAs(ownerA);
+    await setMyCalendarShares([{ grantee_type: 'user', grantee_id: viewerB, access_level: 'read' }]);
+    const event = publishEventMock.mock.calls
+      .map((call: any[]) => call[0])
+      .find((published: any) => published.eventType === 'CALENDAR_SHARE_GRANTED');
+
+    const { internalNotificationSubscriberTestHarness } = await import(
+      'server/src/lib/eventBus/subscribers/internalNotificationSubscriber'
+    );
+    await internalNotificationSubscriberTestHarness.handleCalendarShareGranted(event as any);
+
+    const notification = await table('internal_notifications')
+      .where({ user_id: viewerB, template_name: 'calendar-share-granted' })
+      .first();
+    expect(notification?.message).toBe(message);
+  });
+
   // T017
   it('lists active internal users for the share picker without requiring user:read', async () => {
     actAs(viewerB, ['user_schedule:read']);

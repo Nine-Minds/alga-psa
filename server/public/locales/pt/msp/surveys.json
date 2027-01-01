@@ -4,8 +4,6 @@
   },
   "moduleFrame": {
     "title": "Pesquisas de satisfação do cliente",
-    "description": "Monitore a qualidade das respostas, analise tendências de satisfação e acompanhe o feedback.",
-    "badge": "Informações de satisfação",
     "nav": {
       "dashboard": "Painel",
       "responses": "Respostas",
@@ -260,16 +258,13 @@
       },
       "placeholders": {
         "allTemplates": "Todos os modelos",
-        "allTechnicians": "Todos os técnicos",
-        "allClients": "Todos os clientes"
+        "allTechnicians": "Todos os técnicos"
       },
       "actions": {
-        "apply": "Aplicar",
         "reset": "Reiniciar"
       }
     },
     "page": {
-      "filterTitle": "Filtrar respostas",
       "loading": "Respostas atualizadas...",
       "error": "Não foi possível carregar as respostas da pesquisa. Por favor, tente novamente.",
       "pageSizeOptions": {
