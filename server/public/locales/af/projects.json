@@ -82,7 +82,8 @@
     "material": {
       "referenceMissing": "Die gekose projek, kliënt, produk of voorraadeenheid is nie meer geldig nie. Verfris die bladsy en probeer weer.",
       "missingField": "’n Verpligte materiaalveld ontbreek.",
-      "missingFieldNamed": "Die verpligte materiaalveld “{{field}}” ontbreek."
+      "missingFieldNamed": "Die verpligte materiaalveld “{{field}}” ontbreek.",
+      "serialUnitNeedsInventory": "Hierdie produk word volgens reeksnommer nagespoor. Om dit by te voeg, benodig jy leestoestemming vir voorraad sodat jy ’n eenheid kan kies."
     },
     "statusUpdate": {
       "noRecipient": "Geen e-posadres is vir die kliënt se kontakpersoon op hierdie projek ingestel nie.",

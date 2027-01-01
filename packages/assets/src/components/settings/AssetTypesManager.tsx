@@ -1,16 +1,18 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { MoreVertical, Plus } from 'lucide-react';
+import React, { useCallback, useEffect, useState } from 'react';
+import { MoreVertical } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import { Button } from '@alga-psa/ui/components/Button';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
-import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { Label } from '@alga-psa/ui/components/Label';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
+import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
 import { SettingsRow, SettingsSection } from '@alga-psa/ui/components/SettingsSection';
 import {
   DropdownMenu,
@@ -20,6 +22,7 @@ import {
 } from '@alga-psa/ui/components/DropdownMenu';
 import { IconPicker, getIconComponent } from '@alga-psa/ui/components/IconPicker';
 import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
+import { useListController } from '@alga-psa/ui/hooks/useListController';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
   getErrorMessage,
@@ -96,9 +99,20 @@ const AssetTypesManager: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [listError, setListError] = useState<string | null>(null);
 
-  const [searchQuery, setSearchQuery] = useState('');
-  const [currentPage, setCurrentPage] = useState(1);
-  const [pageSize, setPageSize] = useState(10);
+  const list = useListController({
+    id: 'assets-types',
+    search: {
+      placeholder: t('settings.assetTypes.table.searchPlaceholder', { defaultValue: 'Search asset types…' }),
+    },
+    filters: [],
+    defaultSort: { by: 'display_order', direction: 'asc' },
+    address: { prefix: 'types.' },
+    rows: types,
+    match: (type, { search }) => {
+      const term = search.trim().toLowerCase();
+      return type.name.toLowerCase().includes(term) || type.slug.toLowerCase().includes(term);
+    },
+  });
 
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingType, setEditingType] = useState<AssetTypeRegistryEntry | null>(null);
@@ -307,7 +321,7 @@ const AssetTypesManager: React.FC = () => {
     {
       title: t('settings.assetTypes.table.name', { defaultValue: 'Name' }),
       dataIndex: 'name',
-      minWidth: '240px',
+      kind: 'name',
       render: (value: string, record: AssetTypeRegistryEntry) => {
         const IconComponent = record.icon ? getIconComponent(record.icon) : null;
         return (
@@ -326,8 +340,9 @@ const AssetTypesManager: React.FC = () => {
     {
       title: t('settings.assetTypes.table.slug', { defaultValue: 'Identifier' }),
       dataIndex: 'slug',
-      minWidth: '170px',
-      render: (value: string) => <span className="text-gray-600 font-mono text-sm">{value}</span>,
+      kind: 'identifier',
+      keep: 1,
+      render: (value: string) => <span className="text-gray-600 font-identifier text-sm">{value}</span>,
     },
     {
       // The array dataIndex gives this column a unique id and resolves the derived
@@ -335,8 +350,8 @@ const AssetTypesManager: React.FC = () => {
       // sort indicator tracks the displayed count instead of the raw array reference.
       title: t('settings.assetTypes.table.fieldCount', { defaultValue: 'Fields' }),
       dataIndex: ['fields_schema', 'length'],
-      width: '10%',
-      minWidth: '100px',
+      kind: 'number',
+      keep: 2,
       render: (_value: number, record: AssetTypeRegistryEntry) => (
         <span className="text-gray-600">{record.fields_schema?.length ?? 0}</span>
       ),
@@ -344,8 +359,8 @@ const AssetTypesManager: React.FC = () => {
     {
       title: t('settings.assetTypes.table.order', { defaultValue: 'Order' }),
       dataIndex: 'display_order',
-      width: '10%',
-      minWidth: '110px',
+      kind: 'number',
+      keep: 3,
       render: (value: number) => <span className="text-gray-600">{value || 0}</span>,
     },
     {
@@ -355,7 +370,7 @@ const AssetTypesManager: React.FC = () => {
       // needs an id of its own.
       title: t('settings.assetTypes.table.actions', { defaultValue: 'Actions' }),
       dataIndex: 'actions',
-      width: '10%',
+      kind: 'actions',
       sortable: false,
       render: (_: string, record: AssetTypeRegistryEntry) => (
         <DropdownMenu>
@@ -401,25 +416,6 @@ const AssetTypesManager: React.FC = () => {
     },
   ];
 
-  const filteredTypes = useMemo(() => {
-    const query = searchQuery.trim().toLowerCase();
-    if (!query) return types;
-    return types.filter(
-      (type) =>
-        type.name.toLowerCase().includes(query) || type.slug.toLowerCase().includes(query)
-    );
-  }, [types, searchQuery]);
-
-  const handleSearchChange = (value: string) => {
-    setSearchQuery(value);
-    setCurrentPage(1);
-  };
-
-  const handlePageSizeChange = (size: number) => {
-    setPageSize(size);
-    setCurrentPage(1);
-  };
-
   if (loading) {
     return (
       <div className="flex items-center justify-center py-8">
@@ -452,6 +448,7 @@ const AssetTypesManager: React.FC = () => {
 
   return (
     <SettingsSection
+      wide
       title={t('settings.assetTypes.title', { defaultValue: 'Asset types' })}
       description={t('settings.assetTypes.description', {
         defaultValue:
@@ -463,36 +460,16 @@ const AssetTypesManager: React.FC = () => {
           <AlertDescription>{listError}</AlertDescription>
         </Alert>
       )}
-      <SettingsRow>
-        <SearchInput
-          id="assets-types-search"
-          value={searchQuery}
-          onChange={(e) => handleSearchChange(e.target.value)}
-          onClear={() => handleSearchChange('')}
-          placeholder={t('settings.assetTypes.table.searchPlaceholder', {
-            defaultValue: 'Search asset types…',
-          })}
-          containerClassName="p-0"
-          className="w-short-control"
-        />
-      </SettingsRow>
+      <ListFilterToolbar controller={list} />
       <DataTable
         id="assets-types-table"
-        data={filteredTypes}
         columns={columns}
         pagination={true}
-        currentPage={currentPage}
-        onPageChange={setCurrentPage}
-        pageSize={pageSize}
-        onItemsPerPageChange={handlePageSizeChange}
+        {...list.table}
         onRowClick={(record) => openEditDialog(record)}
-        initialSorting={[{ id: 'display_order', desc: false }]}
       />
       <SettingsRow>
-        <Button id="assets-types-add-button" onClick={openCreateDialog}>
-          <Plus className="h-4 w-4 mr-2" />
-          {t('settings.assetTypes.actions.addType', { defaultValue: 'Add asset type' })}
-        </Button>
+        <CreateButton id="assets-types-add-button" onClick={openCreateDialog} label={t('settings.assetTypes.actions.addType', { defaultValue: 'New asset type' })} />
       </SettingsRow>
 
       <Dialog
@@ -507,14 +484,14 @@ const AssetTypesManager: React.FC = () => {
         }
         footer={dialogFooter}
       >
-        <div className="space-y-6">
+        <div className="space-y-field">
           {saveError && (
             <Alert variant="destructive" id="assets-types-save-error">
               <AlertDescription>{saveError}</AlertDescription>
             </Alert>
           )}
 
-          <div className="space-y-2">
+          <div className="space-y-label">
             <Label htmlFor="assets-types-name-input" className="text-sm font-medium">
               {t('settings.assetTypes.dialog.nameLabel', { defaultValue: 'Name' })}
             </Label>
@@ -530,22 +507,22 @@ const AssetTypesManager: React.FC = () => {
           </div>
 
           {!editingType?.is_builtin && (
-            <div className="space-y-2">
+            <div className="space-y-label">
               <Label htmlFor="assets-types-display-order-input" className="text-sm font-medium">
                 {t('settings.assetTypes.dialog.displayOrderLabel', { defaultValue: 'Display order' })}
               </Label>
-              <Input
+              <NumericInput
                 id="assets-types-display-order-input"
-                type="number"
-                min="0"
-                value={displayOrder}
-                onChange={(e) => setDisplayOrder(parseInt(e.target.value, 10) || 0)}
                 className="w-full"
+                maxDecimals={0}
+                min={0}
+                value={displayOrder}
+                onChange={(value) => setDisplayOrder(value ?? 0)}
               />
             </div>
           )}
 
-          <div className="space-y-3" id="assets-types-icon-picker">
+          <div className="space-y-label" id="assets-types-icon-picker">
             <Label className="text-sm font-medium">
               {t('settings.assetTypes.dialog.iconLabel', { defaultValue: 'Icon' })}
             </Label>
@@ -582,7 +559,7 @@ const AssetTypesManager: React.FC = () => {
         id="assets-types-delete-dialog"
         title={t('settings.assetTypes.deleteDialog.title', { defaultValue: 'Delete asset type' })}
         footer={
-          <div className="flex justify-end space-x-2">
+          <div className="flex justify-end space-x-toolbar">
             <Button
               id="assets-types-cancel-delete-button"
               variant="outline"
@@ -602,7 +579,7 @@ const AssetTypesManager: React.FC = () => {
           </div>
         }
       >
-        <div className="space-y-4">
+        <div className="space-y-block">
           {deleteError && (
             <Alert variant="destructive" id="assets-types-delete-error">
               <AlertDescription>{deleteError}</AlertDescription>

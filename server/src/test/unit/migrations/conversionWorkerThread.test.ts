@@ -19,6 +19,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { getHeapStatistics, setFlagsFromString } from 'node:v8';
 import { Worker } from 'node:worker_threads';
+import ExcelJS from 'exceljs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   ConversionWorkerError,
@@ -27,6 +28,7 @@ import {
   runConversionTask,
 } from '@alga-psa/jobs/lib/migrations/conversionWorker';
 import { inferSpreadsheetMappingFromHeaders } from '@alga-psa/migration-connectors/csv';
+import { MAX_SPREADSHEET_INSPECT_BYTES } from '@/lib/migrations/spreadsheetInspection';
 import { AmpSqliteReader } from '@alga-psa/migration-sdk';
 import type { AmpEntityType } from '@alga-psa/migration-spec';
 import { generateConnectWiseExport } from '../../../../../packages/migration-connectors/scripts/benchmarkConversion';
@@ -89,6 +91,59 @@ describe('migration conversion in a worker thread', () => {
     expect(error).toMatchObject({
       code: 'csv_column_count',
       diagnostics: [{ code: 'csv_column_count', file: 'clients.csv', row: 3, found: 1, expected: 2 }],
+    });
+  }, 60_000);
+
+  it('transports spreadsheet row findings across the worker boundary', async () => {
+    const inputPath = join(directory, 'bounded-contacts.csv');
+    await writeFile(inputPath, 'First Name,Last Name,Email\nAnna,Weber\n');
+    await expect(runConversionTask({
+      kind: 'spreadsheet', inputPath, outputPath: join(directory, 'bounded-contacts.amp'),
+      workDir: directory, namespace: 'bounded', entityType: 'contacts', sourceSystem: 'csv-upload',
+    })).rejects.toMatchObject({
+      message: 'CSV row 2 has 2 columns; expected 3.',
+      code: 'csv_column_count',
+      diagnostics: [{ code: 'csv_column_count', row: 2, expected: 3, found: 2 }],
+      diagnosticCount: 1,
+    });
+  }, 60_000);
+
+  it('classifies a late ragged row when the file exceeds the inspection limit', async () => {
+    const inputPath = join(directory, 'over-inspection-limit.csv');
+    const padding = Buffer.from(' '.repeat(1022) + '\r\n');
+    const rows = MAX_SPREADSHEET_INSPECT_BYTES / padding.length;
+    await writeFile(inputPath, (async function* () {
+      yield 'Name;Email\r\nAda;ada@example.com\r\n';
+      for (let row = 0; row < rows; row++) yield padding;
+      yield 'Missing email\r\n';
+    })());
+    expect((await stat(inputPath)).size).toBeGreaterThan(MAX_SPREADSHEET_INSPECT_BYTES);
+    await expect(runConversionTask({
+      kind: 'spreadsheet', inputPath, outputPath: join(directory, 'over-inspection-limit.amp'),
+      workDir: directory, namespace: 'bounded', entityType: 'contacts', sourceSystem: 'csv-upload',
+      mapping: { Name: 'full_name', Email: 'email' },
+    })).rejects.toMatchObject({
+      code: 'csv_column_count',
+      diagnostics: [{ code: 'csv_column_count', row: rows + 3, expected: 2, found: 1 }],
+    });
+  }, 60_000);
+
+  it.each([
+    ['broken.xlsx', 'not a workbook', 'spreadsheet_unreadable_workbook'],
+    ['empty.xlsx', null, 'spreadsheet_no_worksheet'],
+    ['unsupported.csv', 'Name\x1fEmail\nAda\x1fada@example.com\n', 'spreadsheet_undetectable_delimiter'],
+    ['separator-only.csv', ';;\n;;\n', 'csv_no_header'],
+    ['malformed-unicode.csv', Buffer.concat([Buffer.from('\uFEFFName;Email\nAda;ada@example.com\n'), Buffer.from([0xc3])]), 'csv_encoding'],
+  ] as const)('classifies %s during background preparation', async (name, content, code) => {
+    const inputPath = join(directory, name);
+    if (content === null) await new ExcelJS.Workbook().xlsx.writeFile(inputPath);
+    else await writeFile(inputPath, content);
+    await expect(runConversionTask({
+      kind: 'spreadsheet', inputPath, outputPath: join(directory, `${name}.amp`), workDir: directory,
+      namespace: 'spreadsheet-format', entityType: 'contacts', sourceSystem: 'csv-upload',
+    })).rejects.toMatchObject({
+      code, diagnosticCount: 1,
+      diagnostics: [{ code, file: name }],
     });
   }, 60_000);
 

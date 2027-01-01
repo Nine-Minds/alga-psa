@@ -1,7 +1,8 @@
 'use server';
 
 import { withAuth } from '@alga-psa/auth';
-import { canReadMaterialCatalog, type MaterialCatalogPicker } from '@alga-psa/authorization/catalogQuery';
+import { hasPermission } from '@alga-psa/auth/rbac';
+import { canReadMaterialCatalog, canReadProjectMaterialCatalog, type ProjectMaterialCatalogPicker } from '@alga-psa/authorization/catalogQuery';
 import { createTenantKnex, withTransaction } from '@alga-psa/db';
 import { assertResourceOperationOpen } from '@alga-psa/authorization/recordCreateAuthorization';
 import type {
@@ -22,7 +23,7 @@ import {
   MaterialValidationError,
   queryAvailableStockUnits,
   type MaterialStockUnitChoice,
-  queryCatalogPickerItems,
+  queryProjectCatalogPickerItems,
   queryServicePrices,
   updateProjectMaterialBilling,
 } from '@alga-psa/inventory/lib';
@@ -77,7 +78,7 @@ export interface CatalogPickerSearchOptions {
   billing_methods?: Array<'fixed' | 'hourly' | 'usage' | 'per_unit'>;
 }
 
-export type CatalogPickerItem = MaterialCatalogPicker;
+export type CatalogPickerItem = ProjectMaterialCatalogPicker;
 
 export interface ProjectMaterialBillingOption {
   schedule_entry_id: string;
@@ -133,8 +134,8 @@ export const searchServiceCatalogForPicker = withAuth(async (
   const { knex: db } = await createTenantKnex();
   return withTransaction(db, async (trx: Knex.Transaction) => {
     await assertResourceOperationOpen(trx, { tenant, user, resourceType: 'project', operation: 'service_catalog' }, 'projects');
-    if (!await canReadMaterialCatalog(trx, tenant, user)) return { items: [], totalCount: 0 };
-    return queryCatalogPickerItems(trx, tenant, user, options);
+    if (!await canReadProjectMaterialCatalog(trx, tenant, user)) return { items: [], totalCount: 0 };
+    return queryProjectCatalogPickerItems(trx, tenant, user, options);
   });
 });
 
@@ -146,7 +147,7 @@ export const getServicePrices = withAuth(async (
   const { knex: db } = await createTenantKnex();
   return withTransaction(db, async (trx: Knex.Transaction) => {
     await assertResourceOperationOpen(trx, { tenant, user, resourceType: 'project', operation: 'service_catalog' }, 'projects');
-    if (!await canReadMaterialCatalog(trx, tenant, user)) return [];
+    if (!await canReadProjectMaterialCatalog(trx, tenant, user)) return [];
     return queryServicePrices(trx, tenant, serviceId);
   });
 });
@@ -217,6 +218,14 @@ export const addProjectMaterial = withAuth(async (
     // LEVERAGE: pattern stock-conflict-action-mapping — the stockConflictResultFrom -> actionErrorFrom sequence repeats in tickets, projects and billing add actions.
     const conflict = stockConflictResultFrom(error);
     if (conflict) return conflict;
+    // Without inventory:read there are no units to pick, so "select a unit" would be a dead end.
+    if (error instanceof MaterialValidationError && error.path === 'unit_id' && !input.unit_id
+      && !await hasPermission(user, 'inventory', 'read')) {
+      return actionError(
+        'This product is tracked by serial number. Adding it requires inventory read permission so you can choose a unit.',
+        'projects:errors.material.serialUnitNeedsInventory',
+      );
+    }
     const expected = projectMaterialActionErrorFrom(error);
     if (expected) {
       return expected;

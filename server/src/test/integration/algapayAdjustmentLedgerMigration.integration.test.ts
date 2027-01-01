@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import knex, { type Knex } from 'knex';
 import { describe, expect, it } from 'vitest';
 import { ALGAPAY_ADJUSTMENT_TABLES, algapayAdjustmentTables } from '@alga-psa/db';
-import { wireLocalTestDbEnv } from '../../../test-utils/dbConfig';
+import { ensureTestAppRole, wireLocalTestDbEnv } from '../../../test-utils/dbConfig';
 import { isDbReachable } from '../../../test-utils/requireDb';
 import { createTenant } from '../../../test-utils/testDataFactory';
 
@@ -400,6 +400,7 @@ describe.skipIf(!reachable)('T001 AlgaPay adjustment ledger migration', () => {
     let db: Knex | undefined;
     let created = false;
     try {
+      await ensureTestAppRole(admin);
       await admin.raw('CREATE DATABASE ??', [database]);
       created = true;
       db = dbConnection(database);

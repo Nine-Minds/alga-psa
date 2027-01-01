@@ -3,7 +3,6 @@ import type { ConversationErrorCode } from './types';
 const MESSAGES: Record<ConversationErrorCode, string> = {
   INVALID_CONVERSATION_DRAFT: 'The draft is not valid.',
   CONVERSATION_DRAFT_CONFLICT: 'The draft has changed. Reload it before retrying.',
-  CONVERSATION_DRAFT_FILES_UNSUPPORTED: 'Publishing drafts with selected files is not supported yet.',
   CONVERSATION_DRAFT_COMMENT_NOT_FOUND: 'The published comment does not match this prepared draft.',
   CONVERSATION_UNAVAILABLE: 'This feature is not available.',
   INVALID_CONVERSATION_MESSAGE: 'The message is not valid.',

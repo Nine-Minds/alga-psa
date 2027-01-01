@@ -1507,7 +1507,7 @@ describe('journey: invoice email payment links against the Stripe emulator', () 
         expect(await deliverStripeWebhook(legacy)).toMatchObject({ processed: true, paymentRecorded: true });
         const legacyRefund = await payments().where({ reference_number: otherIntent, payment_method: 'stripe_refund' }).first();
         expect(Number(legacyRefund.amount)).toBe(-500);
-        expect(legacyRefund.metadata?.stripe_event_id).toBeUndefined();
+        expect(legacyRefund.metadata).toMatchObject({ stripe_event_id: legacy.id, collection_guarded: false });
         return;
       }
 

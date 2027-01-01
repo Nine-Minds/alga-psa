@@ -178,6 +178,8 @@ vi.mock('@alga-psa/ui/ui-reflection/withDataAutomationId', () => ({
 vi.mock('@alga-psa/ui/components/Drawer', () => ({
   __esModule: true,
   default: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
+  DrawerHeader: ({ title, back, media, badges, actions }: any) => <div>{back}{media}{title}{badges}{actions}</div>,
+  DrawerFooter: ({ children }: any) => <div>{children}</div>,
 }));
 
 vi.mock('@alga-psa/ui/components/Input', () => ({
@@ -429,7 +431,7 @@ function renderDetails() {
   );
 }
 
-describe('TicketDetails "Create template from ticket" menu', () => {
+describe('TicketDetails "New template from ticket" menu', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     findBoardByIdMock.mockResolvedValue(board);
@@ -458,7 +460,7 @@ describe('TicketDetails "Create template from ticket" menu', () => {
       if (!el) throw new Error('menu item not rendered');
       return el;
     });
-    expect(item).toHaveTextContent('Create template from ticket');
+    expect(item).toHaveTextContent('New template from ticket');
 
     await userEvent.click(item);
     expect(pushMock).toHaveBeenCalledWith('/msp/tickets/templates/new?fromTicket=ticket-1');

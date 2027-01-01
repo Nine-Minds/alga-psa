@@ -2,6 +2,7 @@ import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import { isMspPrincipalUserType, type AssetOwnership, type IService, type IUser } from '@alga-psa/types';
 import { hasPermission } from './rbac';
+import { hasCatalogCostAccess } from './catalogCostAccess';
 
 export type CatalogPrincipal = Pick<IUser, 'user_id' | 'user_type'>;
 
@@ -28,11 +29,18 @@ type CatalogDetail = CatalogPicker & Pick<IService,
   'tenant' | 'custom_service_type_id' | 'category_id' | 'is_active' | 'barcode' |
   'vendor' | 'manufacturer' | 'is_license' | 'license_term' | 'license_billing_cadence' | 'service_type_name'>;
 
+type StockQuantityFields = 'on_hand_total' | 'free_total' | 'reorder_point';
+
+/** The project picker: product settings for any catalog reader, stock quantities with inventory:read. */
+export type ProjectMaterialCatalogPicker = Omit<MaterialCatalogPicker, StockQuantityFields> &
+  Partial<Pick<MaterialCatalogPicker, StockQuantityFields>>;
+
 interface CatalogProjections {
   choice: CatalogChoice;
   mapping: CatalogMappingChoice;
   picker: CatalogPicker;
   material: MaterialCatalogPicker;
+  projectMaterial: ProjectMaterialCatalogPicker;
   detail: CatalogDetail;
 }
 
@@ -57,15 +65,20 @@ export async function canReadMaterialCatalog(trx: Knex.Transaction, tenant: stri
     && await hasPermission(principal, 'inventory', 'read', trx);
 }
 
+export async function canReadProjectMaterialCatalog(trx: Knex.Transaction, tenant: string, user: CatalogPrincipal) {
+  return isMspPrincipalUserType(user.user_type) && hasPermission({ ...user, tenant }, 'service', 'read', trx);
+}
+
 export async function canReadCatalogCost(trx: Knex.Transaction, tenant: string, user: CatalogPrincipal) {
-  return isMspPrincipalUserType(user.user_type) && hasPermission({ ...user, tenant }, 'service', 'update', trx);
+  return hasCatalogCostAccess(user, () => hasPermission({ ...user, tenant }, 'service', 'update', trx));
 }
 
 const choiceColumns = ['sc.service_id', 'sc.service_name', 'sc.item_kind', 'sc.billing_method', 'sc.unit_of_measure'];
 
 /**
  * Explicit tenant catalog projections. The commercial picker can also
- * use billing:read. Inventory data is available only through the material picker,
+ * use billing:read. Stock quantities come only from the two material projections
+ * and always require inventory:read,
  * and adding the cost-bearing columns always requires service:update.
  */
 export async function queryAuthorizedCatalog<P extends keyof CatalogProjections>(
@@ -116,10 +129,18 @@ export async function queryAuthorizedCatalog<P extends keyof CatalogProjections>
       'sc.barcode', 'sc.vendor', 'sc.manufacturer', 'sc.is_license', 'sc.license_term',
       'sc.license_billing_cadence', 'st.name as service_type_name');
   }
-  if (projection === 'material') {
+  const isMaterial = projection === 'material' || projection === 'projectMaterial';
+  // The `material` projection has already required inventory:read.
+  const includeStock = projection === 'material'
+    || (projection === 'projectMaterial' && await hasPermission(principal, 'inventory', 'read', trx));
+  if (isMaterial) {
     scope.tenantJoin(query, 'product_inventory_settings as pis', 'sc.service_id', 'pis.service_id', { type: 'left' });
+    query.select('pis.track_stock', 'pis.creates_asset_on_delivery', 'pis.default_asset_ownership');
+    if (search) query.orderByRaw('CASE WHEN LOWER(sc.sku) = LOWER(?) THEN 0 ELSE 1 END', [search]);
+  }
+  if (includeStock) {
     query.select(
-      'pis.track_stock', 'pis.reorder_point', 'pis.creates_asset_on_delivery', 'pis.default_asset_ownership',
+      'pis.reorder_point',
       trx.raw(`(SELECT COALESCE(SUM(sl.quantity_on_hand), 0) FROM stock_levels sl
         WHERE sl.tenant = sc.tenant AND sl.service_id = sc.service_id) as on_hand_total`),
       // Match recordStockConsumption's default location and available quantity.
@@ -129,7 +150,6 @@ export async function queryAuthorizedCatalog<P extends keyof CatalogProjections>
             (SELECT loc.location_id FROM stock_locations loc WHERE loc.tenant = sc.tenant AND loc.is_default LIMIT 1)
           )) as free_total`),
     );
-    if (search) query.orderByRaw('CASE WHEN LOWER(sc.sku) = LOWER(?) THEN 0 ELSE 1 END', [search]);
   }
 
   const sort = projection === 'detail' ? options.sort ?? 'service_name' : 'service_name';
@@ -143,12 +163,14 @@ export async function queryAuthorizedCatalog<P extends keyof CatalogProjections>
   }
   const count = await base.count('sc.service_id as count').first();
   const rows = await query;
-  const items = projection === 'material'
+  const items = isMaterial
     ? rows.map((row) => ({
         ...row,
         track_stock: Boolean(row.track_stock),
-        on_hand_total: row.track_stock ? Number(row.on_hand_total ?? 0) : null,
-        free_total: row.track_stock ? Number(row.free_total ?? 0) : null,
+        ...(includeStock ? {
+          on_hand_total: row.track_stock ? Number(row.on_hand_total ?? 0) : null,
+          free_total: row.track_stock ? Number(row.free_total ?? 0) : null,
+        } : {}),
         creates_asset_on_delivery: Boolean(row.creates_asset_on_delivery),
       }))
     : rows;

@@ -82,7 +82,8 @@
     "material": {
       "referenceMissing": "Wybrany projekt, klient, produkt lub jednostka magazynowa nie jest już prawidłowy. Odśwież stronę i spróbuj ponownie.",
       "missingField": "Brakuje wymaganego pola materiału.",
-      "missingFieldNamed": "Brakuje wymaganego pola materiału: {{field}}."
+      "missingFieldNamed": "Brakuje wymaganego pola materiału: {{field}}.",
+      "serialUnitNeedsInventory": "Ten produkt jest śledzony według numeru seryjnego. Aby go dodać, potrzebujesz uprawnienia do odczytu magazynu, które pozwala wybrać egzemplarz."
     },
     "statusUpdate": {
       "noRecipient": "Dla kontaktu klienta w tym projekcie nie skonfigurowano adresu e-mail.",

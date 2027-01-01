@@ -11,8 +11,13 @@ import {
 import type { TeamsAppPackageStatusResponse } from '../../teams/teamsContracts';
 import type { TeamsInstallStatus } from '../../teams/teamsShared';
 import { getTeamsManifestBotCommands } from '../../teams/bot/teamsBotCommands';
+import {
+  applyTeamsBrandingToManifest,
+  resolveEffectiveTeamsBranding,
+  type TeamsBrandingRow,
+} from '../../teams/teamsBranding';
 
-interface TeamsIntegrationRow {
+interface TeamsIntegrationRow extends TeamsBrandingRow {
   tenant: string;
   selected_profile_id: string | null;
   install_status: TeamsInstallStatus;
@@ -122,6 +127,8 @@ interface TeamsAppManifest {
 interface PersistedTeamsPackageMetadata {
   manifestVersion: string;
   packageVersion: string;
+  /** Compared with the saved revision to tell the admin to upload again. */
+  brandingRevision: number;
   fileName: string;
   baseUrl: string;
   validDomains: string[];
@@ -133,6 +140,16 @@ interface PersistedTeamsPackageMetadata {
 
 const TEAMS_MANIFEST_VERSION = '1.25';
 const TEAMS_PACKAGE_VERSION = '1.2.0';
+
+function teamsPackageErrorMessage(error: unknown, fallback: string): string {
+  const message = error instanceof Error ? error.message : '';
+  if (message === 'Forbidden' || message.includes('Permission denied')) {
+    return 'Forbidden';
+  }
+
+  console.error(`[TeamsPackageActions] ${fallback}`, error);
+  return fallback;
+}
 
 function isClientPortalUser(user: any): boolean {
   return user?.user_type === 'client';
@@ -348,7 +365,12 @@ export async function getTeamsAppPackageStatusImpl(
     }
 
     const baseUrl = await getDeploymentBaseUrl();
-    const manifest = buildTeamsAppManifest(baseUrl, tenant, profile);
+    const brandingRevision = Number(integration.branding_revision ?? 0);
+    const manifest = applyTeamsBrandingToManifest(
+      buildTeamsAppManifest(baseUrl, tenant, profile),
+      resolveEffectiveTeamsBranding(integration),
+      { tenant, revision: brandingRevision }
+    );
     const deepLinks = {
       myWork: buildTeamsPersonalTabDeepLink(baseUrl, profile.client_id, { type: 'my_work' }),
       ticketTemplate: buildTeamsPersonalTabDeepLink(baseUrl, profile.client_id, { type: 'ticket', ticketId: '{ticketId}' }),
@@ -364,7 +386,8 @@ export async function getTeamsAppPackageStatusImpl(
     const fileName = `alga-psa-teams-${tenant}.zip`;
     const packageMetadata: PersistedTeamsPackageMetadata = {
       manifestVersion: TEAMS_MANIFEST_VERSION,
-      packageVersion: TEAMS_PACKAGE_VERSION,
+      packageVersion: manifest.version,
+      brandingRevision,
       fileName,
       baseUrl,
       validDomains: manifest.validDomains,
@@ -388,7 +411,8 @@ export async function getTeamsAppPackageStatusImpl(
         appId: profile.client_id,
         botId: profile.client_id,
         manifestVersion: TEAMS_MANIFEST_VERSION,
-        packageVersion: TEAMS_PACKAGE_VERSION,
+        packageVersion: manifest.version,
+        brandingRevision,
         fileName,
         baseUrl,
         validDomains: manifest.validDomains,
@@ -397,8 +421,8 @@ export async function getTeamsAppPackageStatusImpl(
         manifest,
       },
     };
-  } catch (err: any) {
-    return { success: false, error: err?.message || 'Failed to build Teams app package metadata' };
+  } catch (err: unknown) {
+    return { success: false, error: teamsPackageErrorMessage(err, 'Failed to build Teams app package') };
   }
 }
 

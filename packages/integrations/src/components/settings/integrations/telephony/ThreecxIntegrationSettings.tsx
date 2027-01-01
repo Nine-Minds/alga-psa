@@ -5,6 +5,8 @@ import { useSearchParams } from 'next/navigation';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Dialog, DialogContent, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
@@ -16,6 +18,7 @@ import {
   SettingsSwitchField,
 } from '@alga-psa/ui/components/SettingsSection';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { Code } from '@alga-psa/ui/components/Code';
 import {
   clearThreecxPbxCredentials,
   completeThreecxPendingContact,
@@ -225,7 +228,7 @@ function PbxSection({ state, t, busy, canManage, runBusy, error, setError, reloa
           label={t('integrations.telephony.providers.threecx.pbx.clientSecret', { defaultValue: 'Client secret' })}
         >
           <div className="flex items-center gap-2">
-            <code id="threecx-pbx-client-secret-masked" className="rounded bg-muted px-2 py-1 text-sm">••••••••</code>
+            <Code boxed id="threecx-pbx-client-secret-masked" className="text-sm">••••••••</Code>
             <Button id="threecx-pbx-replace-secret" variant="outline" size="sm" disabled={!canManage || busy} onClick={() => setReplacingSecret(true)}>
               {t('integrations.telephony.providers.threecx.pbx.replaceSecret', { defaultValue: 'Replace' })}
             </Button>
@@ -421,14 +424,14 @@ function CallHistorySection({ state, t, busy, canManage, pbxConnected, runBusy, 
             label={t('integrations.telephony.providers.threecx.cdr.lookback', { defaultValue: 'Days of history on the first run' })}
             htmlFor="threecx-cdr-lookback"
           >
-            <Input
+            <NumericInput
               id="threecx-cdr-lookback"
-              type="number"
+              disabled={!canManage || busy || state.cdr.enabled}
+              maxDecimals={0}
               min={1}
               max={365}
-              value={lookback}
-              disabled={!canManage || busy || state.cdr.enabled}
-              onChange={(event) => setLookback(event.target.value)}
+              value={textToNumber(lookback)}
+              onChange={(value) => setLookback(numberToText(value))}
             />
           </SettingsField>
           <p id="threecx-cdr-last-run" className="text-sm text-muted-foreground">
@@ -715,7 +718,7 @@ function CompletePendingContactDialog({
       onClose={onClose}
       title={t('integrations.telephony.providers.threecx.queue.completeTitle', { defaultValue: 'Complete contact from 3CX' })}
     >
-      <DialogContent className="space-y-3">
+      <DialogContent className="space-y-field">
         <Input
           id="threecx-complete-first-name"
           label={t('integrations.telephony.providers.threecx.queue.firstName', { defaultValue: 'First name' })}
@@ -929,9 +932,9 @@ export function ThreecxIntegrationSettings({ onChange }: { onChange?: () => Prom
           label={t('integrations.telephony.providers.threecx.endpoint', { defaultValue: 'Endpoint base URL' })}
         >
           <div className="flex items-center gap-2">
-            <code id="threecx-endpoint-url" className="truncate rounded bg-muted px-2 py-1 text-sm">
+            <Code boxed id="threecx-endpoint-url" className="truncate text-sm">
               {state?.endpointBaseUrl ?? ''}
-            </code>
+            </Code>
             <Button
               id="threecx-copy-endpoint"
               variant="outline"
@@ -947,9 +950,9 @@ export function ThreecxIntegrationSettings({ onChange }: { onChange?: () => Prom
         {hasKey && (
           <SettingsField label={t('integrations.telephony.providers.threecx.apiKey', { defaultValue: 'API key' })}>
             <div className="flex items-center gap-2">
-              <code id="threecx-api-key-masked" className="rounded bg-muted px-2 py-1 text-sm">
+              <Code boxed id="threecx-api-key-masked" className="text-sm">
                 {`••••${state?.keyLastFour ?? ''}`}
-              </code>
+              </Code>
               <Button
                 id="threecx-rotate-key"
                 variant="outline"
@@ -971,7 +974,7 @@ export function ThreecxIntegrationSettings({ onChange }: { onChange?: () => Prom
               })}
             </p>
             <div className="flex items-center gap-2">
-              <code id="threecx-full-key-value" className="truncate rounded bg-muted px-2 py-1 text-sm">{fullKey}</code>
+              <Code boxed id="threecx-full-key-value" className="truncate text-sm">{fullKey}</Code>
               <Button id="threecx-copy-key" variant="outline" size="sm" onClick={() => copy(fullKey)}>
                 {t('integrations.telephony.providers.threecx.copy', { defaultValue: 'Copy' })}
               </Button>

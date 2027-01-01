@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const state = vi.hoisted(() => ({
   tenant: 'tenant-a',
@@ -40,7 +40,7 @@ vi.mock('@alga-psa/inventory/lib', async () => ({
   addMaterial: vi.fn(),
   deleteMaterial: vi.fn(),
   updateProjectMaterialBilling: vi.fn(),
-  queryCatalogPickerItems: vi.fn(),
+  queryProjectCatalogPickerItems: vi.fn(),
   queryServicePrices: vi.fn(),
   queryAvailableStockUnits: vi.fn(),
 }));
@@ -50,6 +50,7 @@ vi.mock('@alga-psa/inventory/lib/consume', () => ({
 }));
 
 import * as inventory from '@alga-psa/inventory/lib';
+import { assertResourceOperationOpen } from '@alga-psa/authorization/recordCreateAuthorization';
 import { isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { authorizeProjectRecordAccess } from '@alga-psa/authorization/projectReadAuthorization';
 import {
@@ -154,13 +155,52 @@ describe('project material action boundaries', () => {
 
   it.each(['tenant-a', 'tenant-b'])('passes authenticated scope through all catalog reads for %s', async tenant => {
     state.tenant = tenant;
+    state.permissions.add('service:read');
     const options = { search: 'cable', item_kinds: ['product' as const] };
-    vi.mocked(inventory.queryCatalogPickerItems).mockResolvedValueOnce({ items: [], totalCount: 0 });
+    vi.mocked(inventory.queryProjectCatalogPickerItems).mockResolvedValueOnce({ items: [], totalCount: 0 });
     await searchServiceCatalogForPicker(options);
     await getServicePrices('product-a');
     await listAvailableStockUnitsForMaterial('product-a');
-    expect(inventory.queryCatalogPickerItems).toHaveBeenCalledExactlyOnceWith(state.trx, tenant, state.user, options);
+    expect(inventory.queryProjectCatalogPickerItems).toHaveBeenCalledExactlyOnceWith(state.trx, tenant, state.user, options);
     expect(inventory.queryServicePrices).toHaveBeenCalledExactlyOnceWith(state.trx, tenant, 'product-a');
     expect(inventory.queryAvailableStockUnits).toHaveBeenCalledExactlyOnceWith(state.trx, tenant, 'product-a');
+  });
+
+  describe('catalog commercial access', () => {
+    const catalogRow = { service_id: 'product-a', default_rate: 100, cost: 70, cost_currency: 'USD' };
+    beforeEach(() => {
+      state.user.user_type = 'internal';
+      vi.mocked(inventory.queryProjectCatalogPickerItems).mockResolvedValue({ items: [{ ...catalogRow }] as any, totalCount: 1 });
+      vi.mocked(inventory.queryServicePrices).mockResolvedValue([{ service_id: 'product-a', rate: 100 }] as any);
+    });
+    afterAll(() => { state.user.user_type = 'internal'; });
+
+    it.each([
+      ['a portal user', 'client', ['service:read', 'billing:read', 'service:update']],
+      ['an internal user without service:read', 'internal', ['project:read', 'inventory:read', 'billing:read']],
+    ])('returns nothing to %s and runs neither catalog query', async (_name, userType, grants) => {
+      state.user.user_type = userType as string;
+      state.permissions = new Set(grants as string[]);
+      expect(await searchServiceCatalogForPicker({})).toEqual({ items: [], totalCount: 0 });
+      expect(await getServicePrices('product-a')).toEqual([]);
+      expect(inventory.queryProjectCatalogPickerItems).not.toHaveBeenCalled();
+      expect(inventory.queryServicePrices).not.toHaveBeenCalled();
+    });
+
+    // Which values each row carries is decided in the shared query; the DB suite covers that.
+    it('gives a service:read reader the rows and prices without inventory or cost grants', async () => {
+      state.permissions = new Set(['service:read']);
+      expect(await searchServiceCatalogForPicker({})).toEqual({ items: [catalogRow], totalCount: 1 });
+      expect(await getServicePrices('product-a')).toEqual([{ service_id: 'product-a', rate: 100 }]);
+    });
+
+    it('keeps the seat technician refusal ahead of the commercial gate', async () => {
+      state.permissions = new Set();
+      const refusal = new Error('Permission denied: seat');
+      vi.mocked(assertResourceOperationOpen).mockRejectedValueOnce(refusal).mockRejectedValueOnce(refusal);
+      await expect(searchServiceCatalogForPicker({})).rejects.toBe(refusal);
+      await expect(getServicePrices('product-a')).rejects.toBe(refusal);
+      expect(inventory.queryProjectCatalogPickerItems).not.toHaveBeenCalled();
+    });
   });
 });

@@ -32,10 +32,12 @@ import { TenantExportJobRepository } from '@alga-psa/jobs/lib/migrations/tenantE
 import { exportRestoreVerdict } from '@alga-psa/jobs/lib/migrations/transferBlockers';
 import { preflightWorkspaceTransfer } from '@alga-psa/jobs/lib/migrations/workspaceTransferPreflight';
 import { AmpWorkspaceImportService } from './AmpWorkspaceImportService';
+import { invoicePdfExportRenderer, registerInvoicePdfExportRenderer } from '@alga-psa/shared/lib/invoicePdfExport';
 
 type Row = Record<string, any>;
 const sha256 = (bytes: Buffer) => createHash('sha256').update(bytes).digest('hex');
-const TODAY = new Date().toISOString().slice(0, 10);
+/** The day a PDF rendered at this time is marked with: its UTC date, as the export writes it. */
+const day = (at: string) => at.slice(0, 10);
 const RENDERED: InvoicePdfCase[] = ['neverRendered', 'creditNote', 'draftCopySameDay', 'draftCopyNoAudit', 'unsentFileOnly', 'quoteOfThatNumber'];
 const STORED: InvoicePdfCase[] = ['emailed', 'downloadedAfterFinalizing', 'emailedFileOnly', 'downloadedFileOnly'];
 
@@ -109,7 +111,10 @@ describe.each(['community', 'enterprise'])('the invoice PDFs of a full export, o
     const { requests } = registerFakeInvoicePdfRenderer(new Set([id.failing]));
     const before = await db('external_files').where({ tenant }).orderBy('file_id');
     expect(await countInvoicePdfsToRender(db, tenant)).toBe(RENDERED.length + 1);
+    // The mark names the day of the render, which is not the day the test began when an export runs over midnight.
+    const startedAt = new Date().toISOString();
     const { record, tables, files } = await runExport(tenant, user);
+    const finishedAt = new Date().toISOString();
 
     expect(requests.flatMap(request => request.invoiceIds).sort()).toEqual([...RENDERED, 'failing' as const].map(name => id[name]).sort());
     expect(requests[0]).toMatchObject({ tenant, userId: user, exportJobId: record.exportJobId, attempt: 1 });
@@ -136,21 +141,25 @@ describe.each(['community', 'enterprise'])('the invoice PDFs of a full export, o
       expect(csvRows(files.get('attachments.csv')!).filter(row => row.path === path).map(row => row.entity_type).sort()).toEqual(['files', 'invoices']);
     }
     for (const name of RENDERED) {
-      const file = `Invoice_${INVOICE_PDF_NUMBERS[name]}_rendered-for-export_${TODAY}.pdf`;
-      expect(pdf(name), name).toMatchObject({ origin: 'rendered_for_export', renderedAt: expect.stringContaining(TODAY), path: `files/${file}`, bytes: Buffer.from(`%PDF-1.7 rendered ${id[name]}`) });
+      const { renderedAt } = pdf(name);
+      expect(renderedAt >= startedAt && renderedAt <= finishedAt, `${name} rendered at ${renderedAt}, outside ${startedAt}..${finishedAt}`).toBe(true);
+      const file = `Invoice_${INVOICE_PDF_NUMBERS[name]}_rendered-for-export_${day(renderedAt)}.pdf`;
+      expect(pdf(name), name).toMatchObject({ origin: 'rendered_for_export', path: `files/${file}`, bytes: Buffer.from(`%PDF-1.7 rendered ${id[name]}`) });
       expect(tables.attachments).toContainEqual(expect.objectContaining({ package_record_id: `invoice-pdf-rendered:${id[name]}`, entity_type: 'invoices', entity_package_record_id: `invoices:${id[name]}`, file_name: file }));
     }
+    // The summary dates the renders by the last of them.
+    const lastRendered = day(RENDERED.map(name => pdf(name).renderedAt).sort().at(-1)!);
     expect(pdf('failing')).toEqual({ origin: 'none', renderedAt: '', path: '', bytes: undefined });
     expect(pdf('draft')).toEqual({ origin: '', renderedAt: '', path: '', bytes: undefined });
     expect(tables.attachments.some(row => row.package_record_id === `invoice-pdf-rendered:${id.draft}`)).toBe(false);
 
     expect(tables.exclusions.filter(row => String(row.package_record_id).startsWith('invoice-pdf'))).toEqual([
       expect.objectContaining({ package_record_id: `invoice-pdf-missing:${id.failing}`, reason: 'attachment_unreadable', entity_type: 'invoices', entity_package_record_id: `invoices:${id.failing}` }),
-      expect.objectContaining({ package_record_id: 'invoice-pdfs-rendered', reason: 'deferred', detail: expect.stringMatching(new RegExp(`^For ${RENDERED.length} .*no stored PDF could be confirmed.*${TODAY}`)) }),
+      expect.objectContaining({ package_record_id: 'invoice-pdfs-rendered', reason: 'deferred', detail: expect.stringMatching(new RegExp(`^For ${RENDERED.length} .*no stored PDF could be confirmed.*${lastRendered}`)) }),
     ]);
     expect(record.rowCounts).toMatchObject({ 'invoices.pdf_stored': STORED.length, 'invoices.pdf_rendered': RENDERED.length, 'invoices.pdf_missing': 1 });
     expect(record.exclusions.filter(note => note.code?.startsWith('INVOICE_PDF'))).toEqual([
-      expect.objectContaining({ code: 'INVOICE_PDFS_RENDERED', count: RENDERED.length, fields: expect.stringContaining(TODAY) }),
+      expect.objectContaining({ code: 'INVOICE_PDFS_RENDERED', count: RENDERED.length, fields: expect.stringContaining(lastRendered) }),
       expect.objectContaining({ code: 'INVOICE_PDF_MISSING', names: ['INV-6'] }),
     ]);
     expect(exportRestoreVerdict(record).reasons.filter(reason => reason.code?.startsWith('INVOICE_PDF'))).toEqual([]);
@@ -162,7 +171,8 @@ describe.each(['community', 'enterprise'])('the invoice PDFs of a full export, o
   it('keeps the mark over an import, and takes neither a marked PDF nor a moved draft copy for the original', async () => {
     const { tenant, user, id, stored, fileOnly } = await invoiced();
     registerFakeInvoicePdfRenderer(new Set([id.failing]));
-    const { amp } = await runExport(tenant, user);
+    const { amp, files: exported } = await runExport(tenant, user);
+    const renderedOn = new Map(csvRows(exported.get('invoices.csv')!).map(row => [row.source_record_id, day(row.pdf_rendered_at)]));
     const target = randomUUID(), installer = new AmpWorkspaceImportService(db);
     const { package: { sha256: digest }, state } = await preflightWorkspaceTransfer(db, amp, target);
     expect(state).toBe('ready');
@@ -175,7 +185,7 @@ describe.each(['community', 'enterprise'])('the invoice PDFs of a full export, o
     const own = (table: string): any => db(table).where({ tenant: target });
     expect((await own('migration_record_outcomes').where({ action: 'failed' })).map((row: Row) => row.errors)).toEqual([]);
     const marked = await own('documents').where('document_name', 'like', '%rendered-for-export%').orderBy('document_name').pluck('document_name');
-    expect(marked).toEqual(RENDERED.map(name => `Invoice_${INVOICE_PDF_NUMBERS[name]}_rendered-for-export_${TODAY}.pdf`).sort());
+    expect(marked).toEqual(RENDERED.map(name => `Invoice_${INVOICE_PDF_NUMBERS[name]}_rendered-for-export_${renderedOn.get(id[name])}.pdf`).sort());
     expect((await installer.activate(target, migrationJobId, digest)).state).toBe('activated');
 
     // The finalizing times came along with the audit log, so the second export judges the copies as the first did.
@@ -188,6 +198,27 @@ describe.each(['community', 'enterprise'])('the invoice PDFs of a full export, o
     for (const [number, { bytes }] of [[INVOICE_PDF_NUMBERS.emailed, stored.emailed], [INVOICE_PDF_NUMBERS.emailedFileOnly, fileOnly.emailedFileOnly]] as const) {
       expect(files.get(csvRows(files.get('invoices.csv')!).find(row => row.number === number)!.pdf_path), number).toEqual(bytes);
     }
+  }, 300_000);
+
+  it('marks each rendered PDF with the day it was made when the export runs over midnight', async () => {
+    const { tenant, user, id } = await invoiced();
+    registerFakeInvoicePdfRenderer();
+    // Only the clock is faked. The export starts before midnight UTC, and the day turns while the PDFs are made.
+    const fake = invoicePdfExportRenderer()!;
+    registerInvoicePdfExportRenderer({ render: async request => { vi.setSystemTime(new Date('2026-12-30T00:00:01.000Z')); return fake.render(request); } });
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-29T23:59:00.000Z'), shouldAdvanceTime: true });
+    let exported: Awaited<ReturnType<typeof runExport>>;
+    try {
+      exported = await runExport(tenant, user);
+    } finally { vi.useRealTimers(); }
+    const { record, files } = exported;
+    const invoices = new Map(csvRows(files.get('invoices.csv')!).map(row => [row.source_record_id, row]));
+    const renderedAt = RENDERED.map(name => invoices.get(id[name])!.pdf_rendered_at as string);
+    expect(renderedAt.every(at => at.startsWith('2026-12-30')), renderedAt.join(', ')).toBe(true);
+    for (const name of RENDERED) {
+      expect(invoices.get(id[name])!.pdf_path).toBe(`files/Invoice_${INVOICE_PDF_NUMBERS[name]}_rendered-for-export_2026-12-30.pdf`);
+    }
+    expect(record.exclusions.find(note => note.code === 'INVOICE_PDFS_RENDERED')).toMatchObject({ fields: expect.stringContaining('2026-12-30') });
   }, 300_000);
 
   it('renders nothing for an export of records only, and leaves the co-managed export as it was', async () => {

@@ -7,8 +7,8 @@ import type { ResolvedTemplateAmounts } from '@alga-psa/shared/billingClients/te
 import { withAuth, withAuthCheck } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
 import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
-import { canReadCatalogCost } from '@alga-psa/authorization/catalogQuery';
 import { assertCommercialReadPermission } from '@alga-psa/auth/lib/commercialAccess';
+import { catalogCostPolicyForUser } from '@alga-psa/auth/lib/catalogCostPolicy';
 import {
   getPrepaidBalanceAlertSettingsDb,
   updatePrepaidBalanceAlertSettingsDb,
@@ -373,11 +373,13 @@ export const getServicesAsync = withAuth(async (
   options: ServiceListOptions = {}
 ): Promise<PaginatedServicesResponse> => {
   await assertCommercialReadPermission(user);
+  const costPolicy = await catalogCostPolicyForUser(user);
   const { knex } = await createTenantKnex();
 
   return withTransaction(knex, async (trx: Knex.Transaction) => {
     const result = await getServices(trx, tenant, page, pageSize, options);
-    if (await canReadCatalogCost(trx, tenant, user)) return result;
+    // The shared policy nulls hidden cost for MSP users; this response omits the keys.
+    if (costPolicy.canViewCost) return result;
     return {
       ...result,
       services: result.services.map(({ cost: _cost, cost_currency: _costCurrency, ...service }) => service),

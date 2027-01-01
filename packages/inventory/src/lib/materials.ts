@@ -735,6 +735,16 @@ export async function queryCatalogPickerItems(
   return await queryAuthorizedCatalog(trx, tenant, user, 'material', options) ?? { items: [], totalCount: 0 };
 }
 
+/** The project picker is open to catalog readers; stock quantities still need inventory:read. */
+export async function queryProjectCatalogPickerItems(
+  trx: Knex.Transaction,
+  tenant: string,
+  user: CatalogPrincipal,
+  options: CatalogQueryOptions = {},
+) {
+  return await queryAuthorizedCatalog(trx, tenant, user, 'projectMaterial', options) ?? { items: [], totalCount: 0 };
+}
+
 export async function queryServicePrices(
   trx: Knex.Transaction,
   tenant: string,

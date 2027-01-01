@@ -8,6 +8,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
+import { createRequire } from 'node:module';
 import knexLib, { type Knex } from 'knex';
 
 const testState = vi.hoisted(() => ({
@@ -59,7 +60,7 @@ import { BillingEngine } from '@alga-psa/billing/lib/billing/billingEngine';
 import Quote from '@alga-psa/billing/models/quote';
 import QuoteItem from '@alga-psa/billing/models/quoteItem';
 import { isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
-import { withTransaction } from '@alga-psa/db';
+import { runWithTenant, withTransaction } from '@alga-psa/db';
 import { addMaterial as addInventoryMaterial } from '@alga-psa/inventory/lib';
 import {
   addProjectMaterial,
@@ -71,6 +72,7 @@ import {
   getServicePrices,
   listAvailableStockUnitsForMaterial,
 } from '@alga-psa/projects/actions/materialCatalogActions';
+import { getProjectBillingOverview } from '@alga-psa/billing/actions/projectBillingConfigActions';
 import {
   createInventoryTestTenant,
   getInventoryTestDatabaseConnection,
@@ -526,22 +528,44 @@ describe('authorized catalog projections', () => {
     return { product, options: { search: row.sku } };
   };
 
-  it('T009/T011 project and ticket picker, rates and serialized choices require both MSP catalog grants', async () => {
+  it('T009/T011 the ticket picker, its prices and serialized choices require both MSP catalog grants', async () => {
     const { product, options } = await createdProduct(true);
     for (const grants of [[], ['service:read'], ['inventory:read'], ['service:read', 'inventory:read']]) {
       testState.permissions = new Set(grants);
       for (const principal of ['internal', 'client']) {
         testState.user.user_type = principal;
         const allowed = principal === 'internal' && grants.length === 2;
-        for (const surface of [{ searchServiceCatalogForPicker, getServicePrices, listAvailableStockUnitsForMaterial }, tickets]) {
-          const result = await surface.searchServiceCatalogForPicker(options);
-          expect(result.totalCount).toBe(allowed ? 1 : 0);
-          expect(await surface.getServicePrices(product)).toHaveLength(allowed ? 1 : 0);
-          expect(await surface.listAvailableStockUnitsForMaterial(product)).toHaveLength(allowed ? 1 : 0);
-          if (allowed) {
-            expect(result.items[0]).toHaveProperty('reorder_point', 2);
-            expect(result.items[0]).not.toHaveProperty('cost');
-            expect(result.items[0]).not.toHaveProperty('cost_currency');
+        const result = await tickets.searchServiceCatalogForPicker(options);
+        expect(result.totalCount).toBe(allowed ? 1 : 0);
+        expect(await tickets.getServicePrices(product)).toHaveLength(allowed ? 1 : 0);
+        expect(await tickets.listAvailableStockUnitsForMaterial(product)).toHaveLength(allowed ? 1 : 0);
+        if (allowed) {
+          expect(result.items[0]).toHaveProperty('reorder_point', 2);
+          expect(result.items[0]).not.toHaveProperty('cost');
+          expect(result.items[0]).not.toHaveProperty('cost_currency');
+        }
+      }
+    }
+  });
+
+  it('T009/T011 the project picker needs service:read; stock and unit choices need inventory:read; cost needs service:update', async () => {
+    const { product, options } = await createdProduct(true);
+    const stockKeys = ['on_hand_total', 'free_total', 'reorder_point'];
+    for (const grants of [[], ['service:read'], ['inventory:read'], ['service:read', 'inventory:read']]) {
+      testState.permissions = new Set(grants);
+      for (const principal of ['internal', 'client']) {
+        testState.user.user_type = principal;
+        const listed = principal === 'internal' && grants.includes('service:read');
+        const stocked = listed && grants.includes('inventory:read');
+        const result = await searchServiceCatalogForPicker(options);
+        expect(result.totalCount).toBe(listed ? 1 : 0);
+        expect(await getServicePrices(product)).toHaveLength(listed ? 1 : 0);
+        expect(await listAvailableStockUnitsForMaterial(product)).toHaveLength(stocked ? 1 : 0);
+        if (listed) {
+          for (const field of ['cost', 'cost_currency']) expect(result.items[0]).not.toHaveProperty(field);
+          for (const field of stockKeys) {
+            if (stocked) expect(result.items[0]).toHaveProperty(field);
+            else expect(result.items[0]).not.toHaveProperty(field);
           }
         }
       }
@@ -549,6 +573,47 @@ describe('authorized catalog projections', () => {
     testState.user.user_type = 'internal';
     testState.permissions.add('service:update');
     expect((await searchServiceCatalogForPicker(options)).items[0]).toMatchObject({ cost: 55, cost_currency: 'USD', on_hand_total: expect.any(Number) });
+  });
+
+  describe('a Project Manager with the default grants', () => {
+    const { getProductPermissions } = createRequire(import.meta.url)(
+      path.resolve(process.cwd(), 'migrations/utils/permissions/catalog.cjs'),
+    );
+    const defaultProjectManagerGrants = (): Set<string> => new Set(
+      getProductPermissions('psa')
+        .filter((entry: any) => entry.msp && entry.defaultGrants?.psa?.includes('msp:Project Manager'))
+        .map((entry: any) => `${entry.resource}:${entry.action}`),
+    );
+    beforeEach(() => { testState.permissions = defaultProjectManagerGrants(); });
+
+    it('lists an untracked product without cost or stock values and adds it to a project', async () => {
+      expect(testState.permissions.has('inventory:read')).toBe(false);
+      expect(testState.permissions.has('service:update')).toBe(false);
+      const projectId = await makeProject(CLIENT_A);
+      const { product, options } = await createdProduct();
+      await trx()('product_inventory_settings').where({ tenant: TENANT, service_id: product }).update({ track_stock: false });
+
+      const result = await searchServiceCatalogForPicker(options);
+      expect(result).toMatchObject({ totalCount: 1, items: [{ service_id: product }] });
+      for (const field of ['cost', 'cost_currency', 'on_hand_total', 'free_total', 'reorder_point']) {
+        expect(result.items[0]).not.toHaveProperty(field);
+      }
+      expect(await getServicePrices(product)).toMatchObject([{ currency_code: 'USD' }]);
+
+      const added = await addProjectMaterial({ project_id: projectId, service_id: product, quantity: 1, rate: 125, currency_code: 'USD' });
+      expect(added).toMatchObject({ project_id: projectId, service_id: product });
+      expect(await count('project_materials', { project_id: projectId })).toBe(1);
+    });
+
+    it('is told why a serialized product cannot be added, and nothing is written', async () => {
+      const projectId = await makeProject(CLIENT_A);
+      const { product } = await createdProduct(true);
+      expect(await listAvailableStockUnitsForMaterial(product)).toEqual([]);
+
+      const refused = await addProjectMaterial({ project_id: projectId, service_id: product, quantity: 1, rate: 125, currency_code: 'USD' });
+      expect(refused).toMatchObject({ actionError: expect.stringContaining('inventory read permission') });
+      expect(await count('project_materials', { project_id: projectId })).toBe(0);
+    });
   });
 
   it('T010 billing picker and paginated list preserve the same item set with and without cost access', async () => {
@@ -639,5 +704,25 @@ describe('authorized catalog projections', () => {
     expect(await QuoteItem.create(trx(), TENANT, input)).toMatchObject({ cost: null, cost_currency: null });
     expect(await QuoteItem.create(trx(), TENANT, { ...input, cost: 1, cost_currency: 'EUR' }))
       .toMatchObject({ cost: null, cost_currency: null });
+  });
+});
+
+describe('project billing overview record access', () => {
+  beforeEach(() => {
+    testState.user = { user_id: RESTRICTED, user_type: 'internal', roles: [] };
+    testState.permissions = new Set(['billing:read']);
+  });
+
+  it('refuses a project the user cannot open exactly like a missing one', async () => {
+    const projectA = await makeProject(CLIENT_A);
+    const projectB = await makeProject(CLIENT_B);
+    await seedMaterial(projectB, CLIENT_B, await makeProduct({ stock: 1 }), 250);
+
+    const hidden = await getProjectBillingOverview(projectB);
+    expect(hidden).toEqual(await getProjectBillingOverview(randomUUID()));
+    expect(hidden).toMatchObject({ actionError: 'Project not found' });
+    expect(hidden).not.toHaveProperty('economics');
+    // The economics models read the tenant from context, which the mocked withAuth does not set.
+    expect(await runWithTenant(TENANT, () => getProjectBillingOverview(projectA))).toMatchObject({ config: { currency: 'USD' }, economics: expect.anything() });
   });
 });

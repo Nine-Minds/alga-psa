@@ -94,7 +94,10 @@ vi.mock('./ActivitiesTableSkeleton', () => ({ ActivitiesTableSkeleton: () => <di
 vi.mock('@alga-psa/ui', () => ({
   useDrawer: () => ({ openDrawer: mocks.openDrawer, closeDrawer: mocks.closeDrawer }),
 }));
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(window.location.search),
+}));
 vi.mock('./ActivityDetailViewerDrawer', () => ({ ActivityDetailViewerDrawer: () => null }));
 
 import { ActivitiesDataTableSection } from './ActivitiesDataTableSection';
@@ -117,6 +120,9 @@ beforeEach(() => {
   mocks.getActivities.mockReset().mockResolvedValue({ activities: [ticket], totalCount: 1 });
 });
 afterEach(cleanup);
+
+// A list keeps its filters in the page address, so no test may see those of the one before.
+beforeEach(() => window.history.replaceState(null, '', '/'));
 
 describe('drawer completion refreshes the activities list', () => {
   it('preserves stored entry and occurrence identity from activity mapping into the drawer', () => {

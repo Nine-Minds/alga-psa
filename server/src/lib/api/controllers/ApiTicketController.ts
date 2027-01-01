@@ -82,7 +82,9 @@ import {
   getTicketExternalLinks,
   removeExternalLink,
   updateExternalLink,
+  type TicketExternalLinkMatch,
 } from '@alga-psa/tickets/actions/externalLinks/externalLinkActions';
+import { ExternalLinkValidationError } from '@alga-psa/tickets/actions/externalLinks/externalLinkPersistence';
 
 // Resolve a read-authorization predicate that mirrors the global authorization
 // kernel for ticket:read. The built-in rules come from the same subject-aware
@@ -1049,6 +1051,7 @@ export class ApiTicketController extends ApiBaseController {
             system: data.system,
             external_id: data.external_id,
             external_parent_id: data.external_parent_id ?? null,
+            realm: data.realm ?? null,
           });
           if (isServerActionErrorResult(result)) {
             return createServerActionErrorResponse(result);
@@ -1057,19 +1060,45 @@ export class ApiTicketController extends ApiBaseController {
             throw new NotFoundError('No ticket found for that external link');
           }
 
-          // Authorize against the resolved ticket before leaking any link data:
-          // a plain `ticket:read` grant is not enough for restricted principals.
           const knex = await getConnection(apiRequest.context.tenant);
-          const ticketGate = await this.assertTicketReadAllowed(apiRequest, result.ticket_id, knex);
-          const projection = reprojectUnderDecision(ticketGate, result, TICKET_EXTERNAL_LINK_LOOKUP_SOURCE);
-          const predicate = reprojectUnderDecision(ticketGate, { ticket_id: result.ticket_id, link: data }, TICKET_EXTERNAL_LINK_LOOKUP_SOURCE);
-          // A hit must not reveal a predicate value that the same decision hides in the response.
-          const predicateLink = predicate?.link;
-          if (!projection?.link || !predicateLink || Object.keys(data).some(key => !Object.hasOwn(predicateLink, key))) {
+          // Authorize against the resolved ticket before leaking any link data: a plain
+          // `ticket:read` grant is not enough for restricted principals. Null means hidden.
+          const projectMatch = async (match: TicketExternalLinkMatch) => {
+            let ticketGate: AuthorizedProjection<Record<string, any>>;
+            try {
+              ticketGate = await this.assertTicketReadAllowed(apiRequest, match.ticket_id, knex);
+            } catch (error) {
+              if (error instanceof NotFoundError) return null;
+              throw error;
+            }
+            const projection = reprojectUnderDecision(ticketGate, match, TICKET_EXTERNAL_LINK_LOOKUP_SOURCE);
+            const predicate = reprojectUnderDecision(ticketGate, { ticket_id: match.ticket_id, link: data }, TICKET_EXTERNAL_LINK_LOOKUP_SOURCE);
+            // A hit must not reveal a predicate value that the same decision hides in the response.
+            const predicateLink = predicate?.link;
+            if (!projection?.link || !predicateLink || Object.keys(data).some(key => !Object.hasOwn(predicateLink, key))) {
+              return null;
+            }
+            return projection;
+          };
+
+          const matches = 'candidates' in result ? result.candidates : [result];
+          const visible: Array<Record<string, unknown>> = [];
+          for (const match of matches) {
+            const projection = await projectMatch(match);
+            if (projection) visible.push(projection);
+          }
+          if (visible.length === 0) {
             throw new NotFoundError('No ticket found for that external link');
           }
+          // Judged only among the tickets this caller may see, so a hidden one is never confirmed.
+          if (visible.length > 1) {
+            throw new ExternalLinkValidationError(
+              'ambiguous_external_link',
+              'That external record exists on more than one site; specify the realm',
+            );
+          }
 
-          return createSuccessResponse(projection, 200, undefined, apiRequest);
+          return createSuccessResponse(visible[0], 200, undefined, apiRequest);
         });
       } catch (error) {
         return handleApiError(error);

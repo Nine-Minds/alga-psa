@@ -22,6 +22,7 @@ import {
   type ProjectReadDecision,
 } from '@alga-psa/authorization/projectReadAuthorization';
 import ProjectModel from '../models/project';
+import { projectAuthorizedRecord } from './projectReadProjection';
 
 export {
   authorizeProjectRecordAccess,
@@ -88,6 +89,22 @@ async function createProjectMutationDecisionAuthorizer(
     const actionAllowed = readAllowed && (await decideAction(project)).allowed;
     return { readAllowed, actionAllowed };
   };
+}
+
+/** Load and project a tenant-scoped record with the decision for this read. */
+export async function readProjectRecord(
+  conn: Knex | Knex.Transaction,
+  tenant: string,
+  user: IUserWithRoles,
+  projectId: string,
+): Promise<{ project: IProject; decision: ProjectReadDecision }> {
+  const record = await ProjectModel.getByIdRecord(conn, tenant, projectId);
+  if (!record) throw new Error('Project not found');
+  const authorize = await createProjectReadAuthorizer(conn, tenant, user);
+  const decision = await authorize(record);
+  const project = projectAuthorizedRecord(record, decision);
+  if (!project) throw new Error('Permission denied: Cannot read project');
+  return { project, decision };
 }
 
 /**

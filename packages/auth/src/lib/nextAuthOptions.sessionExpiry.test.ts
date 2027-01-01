@@ -188,6 +188,7 @@ vi.mock('@alga-psa/db/admin', () => ({
 vi.mock('@alga-psa/core/logger', () => ({ default: { debug: vi.fn(), trace: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
 
 const { getAuthOptions } = await import('./nextAuthOptions');
+const { resolveSelfHostTier } = await import('@alga-psa/licensing');
 
 describe('nextAuth session expiry sliding', () => {
   afterEach(() => vi.restoreAllMocks());
@@ -288,6 +289,24 @@ describe('nextAuth session expiry sliding', () => {
       id: 'client-1', tenant: 'tenant-1', user_type: 'client',
       clientId: 'client-account-1', contactId: 'client-contact-1',
     });
+  });
+
+  it.each([
+    ['takes the tenant’s Pro when the install-wide result is Essentials', 'essentials', 'pro', 'pro'],
+    ['stays on Essentials when the tenant has no Pro either', 'essentials', 'essentials', 'essentials'],
+    ['keeps an install-wide Pro as it is', 'pro', 'essentials', 'pro'],
+  ])('self-host session tier %s', async (_name, installTier, tenantTier, expected) => {
+    vi.mocked(resolveSelfHostTier).mockImplementation(
+      ((_row: unknown, tenant?: string) => ({ tier: tenant === 'tenant-1' ? tenantTier : installTier })) as any,
+    );
+    try {
+      const { token } = await buildFreshUserSession({ id: 'u-1', email: 'a@example.test', tenant: 'tenant-1', user_type: 'internal' });
+      expect(token).toMatchObject({ effectiveTier: expected });
+      expect(await runJwt({ id: 'u-1', tenant: 'tenant-1', user_type: 'internal', session_id: 'sess-1', last_plan_check: 0 }))
+        .toMatchObject({ effectiveTier: expected });
+    } finally {
+      vi.mocked(resolveSelfHostTier).mockImplementation((() => undefined) as any);
+    }
   });
 
   it('slides expires_at on an active session whose last extend is stale', async () => {

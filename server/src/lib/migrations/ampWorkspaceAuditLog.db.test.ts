@@ -220,7 +220,7 @@ describe.each(['community', 'enterprise'])('the audit log of a full transfer, on
     const { path } = await exportBoth(source, 'current'), older = join(directory, 'older.amp'), reader = new AmpSqliteReader(path);
     try {
       const { content_sha256: _content, ...manifest } = reader.manifestRows()[0], rows: Record<string, Record<string, unknown>[]> = {};
-      for (const table of AMP_ALLOWLISTED_TABLES) if (table !== 'amp_manifest' && !(AMP_213_TABLES as readonly string[]).includes(table)) rows[table] = reader.allRows(table as AmpTable);
+      for (const table of AMP_ALLOWLISTED_TABLES) if (table !== 'amp_manifest' && table !== 'protected_files' && !(AMP_213_TABLES as readonly string[]).includes(table)) rows[table] = reader.allRows(table as AmpTable);
       new AmpPackageBuilder(older).write({ ...manifest, format_version: '2.12.0' }, rows);
     } finally { reader.close(); }
     const { own, activate } = await transfer(older);

@@ -69,5 +69,9 @@ export function createLocaleTranslationMock(namespace: string, locale = 'en') {
   const formatNumber = (value: number, options?: Intl.NumberFormatOptions): string =>
     new Intl.NumberFormat(locale, options).format(value);
 
-  return { useTranslation: () => ({ t }), useFormatters: () => ({ formatNumber }) };
+  return {
+    useTranslation: () => ({ t }),
+    useFormatters: () => ({ formatNumber }),
+    useOptionalI18n: () => ({ locale }),
+  };
 }

@@ -71,20 +71,20 @@ describe('ReviewContractStep base rate period', () => {
     renderStep({ client_billing_cycle: 'quarterly' });
     expect(baseRateText()).toContain('Recurring base rate:');
     expect(baseRateText()).toContain('$900.00');
-    expect(baseRateText()).toContain('per client billing period (quarterly)');
+    expect(baseRateText()).toContain('per billing period (quarterly)');
     expect(baseRateText()).not.toContain('Monthly');
   });
 
   it('client cadence without a known cycle still avoids naming a period the engine ignores', () => {
     renderStep({ client_billing_cycle: undefined });
-    expect(baseRateText()).toContain('per client billing period');
+    expect(baseRateText()).toContain('per billing period');
     expect(baseRateText()).not.toContain('Monthly');
   });
 
   it('contract cadence names the period of the line frequency', () => {
     renderStep({ client_billing_cycle: 'monthly', cadence_owner: 'contract' }, { cadence_owner: 'contract' });
     expect(baseRateText()).toContain('per quarter');
-    expect(baseRateText()).not.toContain('per client billing period');
+    expect(baseRateText()).not.toContain('per billing period');
   });
 
   it('a per-line frequency under contract cadence wins over the contract default', () => {

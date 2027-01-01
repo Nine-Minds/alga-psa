@@ -80,7 +80,8 @@ vi.mock('@alga-psa/shared/billingClients/billingProfiles', () => ({
   ensureClientDefaultBillingProfile: vi.fn(async () => undefined),
 }));
 
-vi.mock('@alga-psa/shared/billingClients/defaultContract', () => ({
+vi.mock('@alga-psa/shared/billingClients/defaultContract', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@alga-psa/shared/billingClients/defaultContract')>()),
   ensureDefaultContractForClientIfBillingConfigured: vi.fn(async () => undefined),
 }));
 

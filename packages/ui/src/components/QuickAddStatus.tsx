@@ -128,7 +128,7 @@ export function QuickAddStatus({
     >
       <DialogContent>
         <div id="quick-add-status-form">
-          <div className="space-y-4">
+          <div className="space-y-field">
             {/* Status Name */}
             <div>
               <Label htmlFor="quick-add-status-name" className="block text-sm font-medium text-gray-700 mb-1">
@@ -210,7 +210,7 @@ export function QuickAddStatus({
             </div>
           </div>
 
-          <DialogFooter className="mt-6">
+          <DialogFooter >
             <Button
               id="quick-add-status-cancel"
               type="button"

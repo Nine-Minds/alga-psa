@@ -7,6 +7,7 @@ const hasCommercialReadPermission = vi.fn();
 const serviceModel = vi.hoisted(() => ({
   getPrices: vi.fn(),
   getPrice: vi.fn(),
+  validateCurrencyPrices: vi.fn(),
 }));
 
 class ListQuery {
@@ -125,6 +126,9 @@ describe('sibling service catalog readers: authorization and cost masking', () =
     ['getServiceCatalogRatesForCurrency', (m) => m.getServiceCatalogRatesForCurrency(['product-1'], 'USD')],
     ['getServicePrices', (m) => m.getServicePrices('product-1')],
     ['getServicePrice', (m) => m.getServicePrice('product-1', 'USD')],
+    ['getServiceCatalogCostInfo', (m) => m.getServiceCatalogCostInfo(['product-1'])],
+    ['getServiceCatalogCostInfo with no ids', (m) => m.getServiceCatalogCostInfo([])],
+    ['validateServiceCurrencyPrices', (m) => m.validateServiceCurrencyPrices(['product-1'], 'EUR')],
   ];
 
   it.each(denied)('%s returns a permission error and runs no query when commercial read is denied', async (_name, call) => {
@@ -138,6 +142,7 @@ describe('sibling service catalog readers: authorization and cost masking', () =
     expect(withTransactionSpy).not.toHaveBeenCalled();
     expect(serviceModel.getPrices).not.toHaveBeenCalled();
     expect(serviceModel.getPrice).not.toHaveBeenCalled();
+    expect(serviceModel.validateCurrencyPrices).not.toHaveBeenCalled();
   });
 
   it('refuses the detail selector to a billing-only principal before reading the catalog', async () => {

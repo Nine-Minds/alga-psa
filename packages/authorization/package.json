@@ -18,6 +18,10 @@
       "types": "./src/kernel/*.ts",
       "import": "./dist/kernel/*.js"
     },
+    "./catalogCostAccess": {
+      "import": "./dist/catalogCostAccess.js",
+      "types": "./src/catalogCostAccess.ts"
+    },
     "./quoteSelfApproval": {
       "import": "./dist/quoteSelfApproval.js",
       "types": "./src/quoteSelfApproval.ts"
@@ -65,6 +69,10 @@
     "./ticketRecordAuthorization": {
       "import": "./dist/ticketRecordAuthorization.js",
       "types": "./src/ticketRecordAuthorization.ts"
+    },
+    "./slaCorrectionAuthorization": {
+      "import": "./dist/slaCorrectionAuthorization.js",
+      "types": "./src/slaCorrectionAuthorization.ts"
     },
     "./rbac": {
       "import": "./dist/rbac.js",
@@ -169,6 +177,10 @@
     "./recordCreateAuthorization": {
       "import": "./dist/recordCreateAuthorization.js",
       "types": "./src/recordCreateAuthorization.ts"
+    },
+    "./quoteActionAuthorization": {
+      "import": "./dist/quoteActionAuthorization.js",
+      "types": "./src/quoteActionAuthorization.ts"
     }
   },
   "scripts": {

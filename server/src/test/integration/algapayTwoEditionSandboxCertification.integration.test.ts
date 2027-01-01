@@ -681,7 +681,7 @@ describeDb('AlgaPay T009 — two-edition connected sandbox certification (Pro EE
       knex: proDb,
     });
     expect(directOwner.owner).toBe('direct');
-    expect(ownerPermitsDirectAutopay(directOwner.owner)).toBe(true);
+    expect(ownerPermitsDirectAutopay(directOwner)).toBe(true);
     await startInvoiceAutopay(proDb, tenant, directInvoice.invoiceId);
     expect(eePaymentSpies.startInvoiceAutopay).toHaveBeenCalledWith(tenant, directInvoice.invoiceId);
 
