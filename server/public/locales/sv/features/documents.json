@@ -331,7 +331,8 @@
     "edit": "Redigera",
     "upload": "Ladda upp",
     "closePreview": "Stäng förhandsvisning",
-    "cancel": "Avbryt"
+    "cancel": "Avbryt",
+    "close": "Stäng"
   },
   "card": {
     "noDate": "Inget datum",
@@ -350,6 +351,7 @@
     "connection": {
       "connected": "Ansluten",
       "connecting": "Ansluter",
+      "reconnecting": "Återansluter",
       "disconnected": "Frånkopplad",
       "restoreFailed": "Det gick inte att återställa samarbetsredigeringen. Kontrollera anslutningen och dokumentåtkomsten och läs sedan in redigeraren igen."
     },
@@ -378,6 +380,11 @@
       "notAnImage": "Endast bildfiler kan infogas i redigeraren",
       "noSession": "Logga in igen för att ladda upp bilder"
     }
+  },
+  "viewer": {
+    "empty": "Det här dokumentet är tomt.",
+    "degraded": "Vissa delar av dokumentet kan inte visas. Den text som gick att läsa visas.",
+    "unreadable": "Det här dokumentet kan inte visas. Text som gick att läsa visas nedan."
   },
   "form": {
     "errorsHeading": "Rätta följande fel:",

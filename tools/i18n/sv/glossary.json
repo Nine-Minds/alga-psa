@@ -533,6 +533,7 @@
   ],
   "identicalAllowlist": {
     "exact": [
+      "dd",
       "Kit: {{kit}}",
       "AlgaPay",
       "Aa",

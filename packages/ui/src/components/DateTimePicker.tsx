@@ -5,6 +5,7 @@ import { DateTimeField } from './DateTimeField';
 
 interface DateTimePickerBaseProps {
   value?: Date;
+  /** Only what an empty field means ("No time"), or the name of a filter. Shown in the date half. */
   placeholder?: string;
   className?: string;
   disabled?: boolean;
@@ -18,8 +19,6 @@ interface DateTimePickerBaseProps {
   minDate?: Date;
   /** Maximum allowed date */
   maxDate?: Date;
-  /** Time format preference; when unset, derived from the active locale */
-  timeFormat?: '12h' | '24h';
   /** Ref for the component */
   ref?: React.Ref<HTMLDivElement>;
 }
@@ -55,7 +54,6 @@ export function DateTimePicker({
   clearable = false,
   minDate,
   maxDate,
-  timeFormat,
   ref
 }: DateTimePickerProps) {
   return (
@@ -72,7 +70,6 @@ export function DateTimePicker({
       required={required}
       minDate={minDate}
       maxDate={maxDate}
-      timeFormat={timeFormat}
       ref={ref}
     />
   );

@@ -801,7 +801,6 @@ const UsageTracking: React.FC<UsageTrackingProps> = ({
                 <DatePicker
                   id="usage-date-input"
                   label={t('usage.dialog.fields.usageDate', { defaultValue: 'Usage date' })}
-                  placeholder={t('usage.dialog.fields.usageDate', { defaultValue: 'Usage date' })}
                   clearable
                   className="w-full"
                   value={dateFromString(usageDateFromStored(newUsage.usage_date))}

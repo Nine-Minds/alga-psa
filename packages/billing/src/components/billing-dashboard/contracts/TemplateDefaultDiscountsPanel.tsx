@@ -11,6 +11,9 @@ import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
+import { DatePicker } from '@alga-psa/ui/components/DatePicker';
+import { FormField } from '@alga-psa/ui/components/FormField';
+import { dateFromString, dateToString } from '@alga-psa/ui/lib/dateInput';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { getContractById, updateContract } from '@alga-psa/billing/actions/contractActions';
@@ -160,8 +163,12 @@ export default function TemplateDefaultDiscountsPanel({
               onChange={(number) => setValue(numberToText(number))}
             />
           )}
-          <Input id="template-default-discount-start-date" label={t('templateDetail.discounts.startDate', { defaultValue: 'Starts on' })} type="date" value={startDate} onChange={(event) => setStartDate(event.target.value)} />
-          <Input id="template-default-discount-end-date" label={t('templateDetail.discounts.endDate', { defaultValue: 'Ends on (optional)' })} type="date" value={endDate} onChange={(event) => setEndDate(event.target.value)} />
+          <FormField label={t('templateDetail.discounts.startDate', { defaultValue: 'Starts on' })}>
+            <DatePicker id="template-default-discount-start-date" clearable value={dateFromString(startDate)} onChange={(date) => setStartDate(dateToString(date))} />
+          </FormField>
+          <FormField label={t('templateDetail.discounts.endDate', { defaultValue: 'Ends on (optional)' })}>
+            <DatePicker id="template-default-discount-end-date" clearable value={dateFromString(endDate)} onChange={(date) => setEndDate(dateToString(date))} />
+          </FormField>
           <CustomSelect id="template-default-discount-scope" value={scope} onValueChange={(selected) => setScope(selected as 'contract' | 'line' | 'service')} options={[{ value: 'contract', label: t('contractDiscounts.scopes.contract', { defaultValue: 'This contract' }) }, { value: 'line', label: t('contractDiscounts.scopes.line', { defaultValue: 'A contract line' }) }, { value: 'service', label: t('contractDiscounts.scopes.service', { defaultValue: 'A service' }) }]} />
           {scope === 'line' && <CustomSelect id="template-default-discount-line" value={lineId} onValueChange={setLineId} options={lines.filter((line) => line.contract_line_id).map((line) => ({ value: line.contract_line_id!, label: line.contract_line_name ?? line.contract_line_id! }))} placeholder={t('templateDetail.discounts.chooseLine', { defaultValue: 'Choose a template line' })} />}
           {scope === 'service' && <CustomSelect id="template-default-discount-service" value={serviceId} onValueChange={setServiceId} options={services.map((service) => ({ value: service.service_id, label: service.service_name ?? service.service_id }))} placeholder={t('templateDetail.discounts.chooseService', { defaultValue: 'Choose a service' })} />}

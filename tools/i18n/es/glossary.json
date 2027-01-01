@@ -2243,6 +2243,9 @@
   ],
   "identicalAllowlist": {
     "exact": [
+      "dd",
+      "mm",
+      "hh",
       "AlgaPay",
       "true",
       "A4",
