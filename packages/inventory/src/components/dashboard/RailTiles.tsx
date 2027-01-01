@@ -348,11 +348,13 @@ export function GhostUsageTile({ ghost }: { ghost: Ghost }) {
             ))
           )}
         </div>
-        <div className="mt-block">
-          <TileLink id="inventory-dashboard-ghost-usage-link" href="/msp/inventory/ghost-usage">
-            {t('dashboard.ghostWeek.review', 'Review ghost usage')}
-          </TileLink>
-        </div>
+        {ghost.href && (
+          <div className="mt-block">
+            <TileLink id="inventory-dashboard-ghost-usage-link" href={ghost.href}>
+              {t('dashboard.ghostWeek.review', 'Review ghost usage')}
+            </TileLink>
+          </div>
+        )}
       </div>
     </BentoTile>
   );

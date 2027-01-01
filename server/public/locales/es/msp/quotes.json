@@ -390,6 +390,7 @@
       "customLayout": "Personalizado",
       "tenantDefault": "Predeterminado del tenant",
       "changeLayout": "Cambiar",
+      "savedTotalReason": "Total guardado: {{amount}}. Al guardar, esta cotización se vuelve a calcular con las partidas y los tipos impositivos actuales.",
       "totalsError": "No se pudieron calcular los impuestos y los totales, y se ocultan hasta la siguiente actualización correcta: edite de nuevo las partidas o recargue la página.",
       "hidden": "Oculto"
     },

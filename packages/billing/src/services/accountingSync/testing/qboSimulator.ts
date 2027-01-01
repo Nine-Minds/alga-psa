@@ -39,6 +39,14 @@
  * - autoApplyCredits models QBO's SalesFormsPrefs.AutoApplyCredit: when on,
  *   creating an invoice immediately consumes any open customer credit via an
  *   auto-created Payment (the race our credit applier must survive).
+ * - JournalEntry debits and credits must balance, every account must exist,
+ *   and a receivable line must name a customer. A Payment can link one, up to
+ *   its receivable debit and only for that customer; deleting the entry leaves
+ *   that part of the payment unapplied. JournalEntry is queried by TxnDate and
+ *   is not part of the change feed the integration requests.
+ * - Updating a Payment's lines moves the linked balances, atomically.
+ * - The books' closing date (`bookCloseDate`) refuses any transaction write
+ *   dated on or before it (QBO error 6210).
  * - Change Data Capture: every mutation is journaled with a deterministic
  *   logical clock; fetchChanges(since) replays entity state like QBO CDC.
  */
@@ -74,6 +82,8 @@ export interface QboSimulatorOptions {
   now?: () => Date;
   /** Company file home currency; transactions without a CurrencyRef are booked in it. */
   homeCurrency?: string;
+  /** The books' closing date (YYYY-MM-DD), QBO's AccountingInfoPrefs.BookCloseDate. */
+  bookCloseDate?: string;
 }
 
 interface ChangeJournalEntry {
@@ -96,6 +106,7 @@ const SUPPORTED_ENTITIES = [
   'CreditMemo',
   'Payment',
   'RefundReceipt',
+  'JournalEntry',
   'Item',
   'TaxCode',
   'TaxRate',
@@ -124,6 +135,7 @@ export class QboSimulator {
     CreditMemo: new Map(),
     Payment: new Map(),
     RefundReceipt: new Map(),
+    JournalEntry: new Map(),
     Item: new Map(),
     TaxCode: new Map(),
     TaxRate: new Map(),
@@ -157,6 +169,7 @@ export class QboSimulator {
     voidInvoice: (id: string, syncToken: string) => Promise<any>;
     deleteCreditMemo: (id: string, syncToken: string) => Promise<any>;
     voidPayment: (id: string, syncToken: string) => Promise<any>;
+    deleteJournalEntry: (id: string, syncToken: string) => Promise<any>;
   };
 
   /** Intuit replays the original response for a repeated requestid. */
@@ -175,7 +188,11 @@ export class QboSimulator {
         this.requests.set(requestId, structuredClone(created));
         return created as any;
       },
-      read: async (entityType, id) => (this.getStore(entityType).get(id) as any) ?? null,
+      // Intuit answers a deleted record with fault 610, which QboClientService.read reports as null.
+      read: async (entityType, id) => {
+        const entity = this.getStore(entityType).get(id);
+        return (entity && !entity.deleted ? entity : null) as any;
+      },
       update: async (entityType, data) => this.updateEntity(entityType, data) as any,
       query: async (selectQuery) => this.runQuery(selectQuery) as any,
       fetchChanges: async (since) => this.fetchChanges(since),
@@ -186,8 +203,9 @@ export class QboSimulator {
             CustomTxnNumbers: true
           },
           CurrencyPrefs: {
-            HomeCurrency: { value: 'USD' }
-          }
+            HomeCurrency: { value: this.options.homeCurrency ?? DEFAULT_HOME_CURRENCY }
+          },
+          AccountingInfoPrefs: this.options.bookCloseDate ? { BookCloseDate: this.options.bookCloseDate } : {}
         }) as any,
       findCustomerByDisplayName: async (displayName) => {
         const found = this.findActiveCustomerByName(displayName);
@@ -206,7 +224,8 @@ export class QboSimulator {
       },
       voidInvoice: async (id, syncToken) => this.voidInvoice(id, syncToken),
       deleteCreditMemo: async (id, syncToken) => this.deleteEntity('CreditMemo', id, syncToken),
-      voidPayment: async (id, syncToken) => this.voidPayment(id, syncToken)
+      voidPayment: async (id, syncToken) => this.voidPayment(id, syncToken),
+      deleteJournalEntry: async (id, syncToken) => this.deleteEntity('JournalEntry', id, syncToken)
     };
   }
 
@@ -266,6 +285,8 @@ export class QboSimulator {
         return this.createTransactionDocument('RefundReceipt', data);
       case 'Payment':
         return this.createPayment(data);
+      case 'JournalEntry':
+        return this.createJournalEntry(data);
       default:
         throw new QboSimError('SIM_UNSUPPORTED', `QboSimulator cannot create entity type ${entityType}`);
     }
@@ -419,6 +440,7 @@ export class QboSimulator {
   }
 
   private createTransactionDocument(type: 'Invoice' | 'CreditMemo' | 'RefundReceipt', data: any): QboSimEntity {
+    this.assertOpenPeriod(data.TxnDate);
     const lines = Array.isArray(data.Line) ? data.Line : [];
     const currency = this.currencyOf(data);
     this.assertLineAmountsReconcile(lines, currency);
@@ -453,9 +475,96 @@ export class QboSimulator {
     return entity;
   }
 
+  private assertOpenPeriod(txnDate: string | undefined): void {
+    const closed = this.options.bookCloseDate;
+    if (closed && String(txnDate ?? this.now()).slice(0, 10) <= closed) {
+      throw new QboSimError('6210', `Account Period Closed: the books are closed through ${closed}`);
+    }
+  }
+
+  private createJournalEntry(data: any): QboSimEntity {
+    this.assertOpenPeriod(data.TxnDate);
+    const lines: any[] = Array.isArray(data.Line) ? data.Line : [];
+    const currency = this.currencyOf(data);
+    let balance = 0;
+    for (const line of lines) {
+      const detail = line?.JournalEntryLineDetail;
+      const account = this.stores.Account.get(String(detail?.AccountRef?.value));
+      if (!account || account.Active === false) {
+        throw new QboSimError('610', `Object Not Found: Account ${detail?.AccountRef?.value}`);
+      }
+      if (detail.PostingType !== 'Debit' && detail.PostingType !== 'Credit') {
+        throw new QboSimError('2020', 'Required parameter PostingType is missing');
+      }
+      if (account.AccountType === 'Accounts Receivable' &&
+        (detail.Entity?.Type !== 'Customer' || !this.stores.Customer.has(String(detail.Entity.EntityRef?.value)))) {
+        throw new QboSimError('6000',
+          'Business Validation Error: When you use Accounts Receivable, you must choose a customer in the Name field.');
+      }
+      balance += (detail.PostingType === 'Debit' ? 1 : -1) * toCents(line.Amount, currency);
+    }
+    if (lines.length < 2 || balance !== 0) {
+      throw new QboSimError('6000', 'Business Validation Error: Please balance your debits and credits.');
+    }
+    const entity: QboSimEntity = {
+      Id: this.allocateId('JournalEntry'),
+      SyncToken: '0',
+      ...data,
+      Line: lines,
+      TxnDate: data.TxnDate ?? this.now().slice(0, 10)
+    };
+    this.stores.JournalEntry.set(entity.Id, entity);
+    this.journalChange('JournalEntry', entity.Id);
+    return entity;
+  }
+
+  /** What a customer can still pay against a journal entry: its receivable debit less live links. */
+  private journalEntryOpenCents(entry: QboSimEntity, customerId: unknown, excludedPaymentId?: string): number {
+    const currency = this.currencyOf(entry);
+    let open = 0;
+    for (const line of entry.Line ?? []) {
+      const detail = line.JournalEntryLineDetail;
+      if (detail?.PostingType === 'Debit' && detail.Entity?.EntityRef?.value === customerId &&
+        this.stores.Account.get(String(detail.AccountRef?.value))?.AccountType === 'Accounts Receivable') {
+        open += toCents(line.Amount, currency);
+      }
+    }
+    for (const payment of this.stores.Payment.values()) {
+      if (payment.deleted || payment.Id === excludedPaymentId) continue;
+      open -= this.linkedCents(payment.Line, currency).get(`JournalEntry:${entry.Id}`) ?? 0;
+    }
+    return open;
+  }
+
+  private linkedCents(lines: any[] | undefined, currency: string): Map<string, number> {
+    const totals = new Map<string, number>();
+    for (const line of lines ?? []) {
+      for (const txn of line?.LinkedTxn ?? []) {
+        const key = `${txn.TxnType}:${txn.TxnId}`;
+        totals.set(key, (totals.get(key) ?? 0) + toCents(line.Amount, currency));
+      }
+    }
+    return totals;
+  }
+
+  /** Checks every journal entry link before anything moves. */
+  private assertJournalLinks(lines: any[], currency: string, customerId: unknown, paymentId?: string): void {
+    for (const [key, cents] of this.linkedCents(lines, currency)) {
+      const [type, id] = key.split(/:(.*)/);
+      if (type !== 'JournalEntry') continue;
+      const entry = this.stores.JournalEntry.get(id);
+      if (!entry || entry.deleted) throw new QboSimError('610', `Object Not Found: JournalEntry ${id}`);
+      if (cents > this.journalEntryOpenCents(entry, customerId, paymentId)) {
+        throw new QboSimError('6540', `JournalEntry ${id} has no open receivable of that size for this customer`);
+      }
+    }
+  }
+
   private createPayment(data: any): QboSimEntity {
+    this.assertOpenPeriod(data.TxnDate);
     const lines = Array.isArray(data.Line) ? data.Line : [];
     const currency = this.currencyOf(data);
+    this.assertJournalLinks(lines, currency, data.CustomerRef?.value);
     for (const line of lines) {
       const linked = Array.isArray(line?.LinkedTxn) ? line.LinkedTxn : [];
       for (const txn of linked) {
@@ -541,6 +650,11 @@ export class QboSimulator {
     this.assertFreshToken(entity, data.SyncToken);
 
     const { Id: _id, SyncToken: _token, ...sparse } = data;
+    if (['Invoice', 'CreditMemo', 'RefundReceipt', 'Payment', 'JournalEntry'].includes(entityType)) {
+      this.assertOpenPeriod(entity.TxnDate);
+      this.assertOpenPeriod(sparse.TxnDate ?? entity.TxnDate);
+    }
+    if (entityType === 'Payment' && sparse.Line) this.moveAllocations(entity, { ...entity, ...sparse });
     Object.assign(entity, sparse);
     if (sparse.Line && (entityType === 'Invoice' || entityType === 'CreditMemo')) {
       const currency = this.currencyOf(entity);
@@ -554,12 +668,40 @@ export class QboSimulator {
     return entity;
   }
 
+  /** Apply the difference between a payment's old and new lines to the linked balances. */
+  private moveAllocations(before: Record<string, any>, after: Record<string, any>): void {
+    const currency = this.currencyOf(after);
+    const previous = this.linkedCents(before.Line, currency);
+    const next = this.linkedCents(after.Line, currency);
+    const total = toCents(after.TotalAmt, currency);
+    const cashLinked = [...next].filter(([key]) => !key.startsWith('CreditMemo:'))
+      .reduce((sum, [, cents]) => sum + cents, 0);
+    if (total > 0 && cashLinked > total) {
+      throw new QboSimError('6070', 'Amounts applied exceed the amount received');
+    }
+    this.assertJournalLinks(after.Line, currency, after.CustomerRef?.value, String(before.Id));
+    const moves = [...new Set([...previous.keys(), ...next.keys()])].flatMap((key) => {
+      const [type, id] = key.split(/:(.*)/);
+      const delta = (next.get(key) ?? 0) - (previous.get(key) ?? 0);
+      return delta && (type === 'Invoice' || type === 'CreditMemo') ? [{ type, id, delta }] : [];
+    });
+    for (const { type, id, delta } of moves) {
+      const target = this.getStore(type).get(id);
+      if (!target) throw new QboSimError('610', `Object Not Found: ${type} ${id}`);
+      if (delta > toCents(target.Balance, this.currencyOf(target))) {
+        throw new QboSimError('6210', `Amount received exceeds open balance on ${type} ${id}`);
+      }
+    }
+    for (const { type, id, delta } of moves) this.applyPaymentAllocation(type, id, delta);
+  }
+
   private voidInvoice(id: string, syncToken: string): QboSimEntity {
     const entity = this.stores.Invoice.get(id);
     if (!entity || entity.deleted) {
       throw new QboSimError('610', `Object Not Found: Invoice ${id}`);
     }
     this.assertFreshToken(entity, syncToken);
+    this.assertOpenPeriod(entity.TxnDate);
     // QBO voids keep the document with zeroed amounts and a "Voided" note.
     entity.TotalAmt = 0;
     entity.Balance = 0;
@@ -576,6 +718,7 @@ export class QboSimulator {
       throw new QboSimError('610', `Object Not Found: Payment ${id}`);
     }
     this.assertFreshToken(entity, syncToken);
+    this.assertOpenPeriod(entity.TxnDate);
     for (const line of entity.Line ?? []) {
       for (const txn of line?.LinkedTxn ?? []) {
         this.applyPaymentAllocation(String(txn.TxnType), String(txn.TxnId), -toCents(line.Amount, this.currencyOf(entity)));
@@ -596,9 +739,24 @@ export class QboSimulator {
       throw new QboSimError('610', `Object Not Found: ${entityType} ${id}`);
     }
     this.assertFreshToken(entity, syncToken);
+    if (entityType === 'JournalEntry' || entityType === 'CreditMemo') this.assertOpenPeriod(entity.TxnDate);
+    if (entityType === 'JournalEntry') this.unlinkJournalEntry(id);
     entity.deleted = true;
     this.journalChange(entityType, entity.Id, true);
     return { Id: id, status: 'Deleted' };
+  }
+
+  /** Deleting a linked entry leaves that part of each payment unapplied. */
+  private unlinkJournalEntry(id: string): void {
+    for (const payment of this.stores.Payment.values()) {
+      const lines: any[] = payment.Line ?? [];
+      const kept = lines.filter((line) => !(line?.LinkedTxn ?? [])
+        .some((txn: any) => txn.TxnType === 'JournalEntry' && String(txn.TxnId) === id));
+      if (kept.length === lines.length) continue;
+      payment.Line = kept;
+      payment.SyncToken = String(Number(payment.SyncToken) + 1);
+      this.journalChange('Payment', payment.Id);
+    }
   }
 
   // ── Query & CDC ───────────────────────────────────────────────────────────
@@ -737,6 +895,20 @@ export class QboSimulator {
       return this.page(rows, startPosition, maxResults);
     }
 
+    const journalByDate = selectQuery.match(
+      /^SELECT\s+\*\s+FROM\s+JournalEntry\s+WHERE\s+TxnDate\s*>=\s*'([^']*)'\s+STARTPOSITION\s+(\d+)\s+MAXRESULTS\s+(\d+)$/i
+    );
+    if (journalByDate) {
+      const rows = Array.from(this.stores.JournalEntry.values())
+        .filter((row) => !row.deleted && String(row.TxnDate) >= journalByDate[1]);
+      return this.page(rows, journalByDate[2], journalByDate[3]);
+    }
+
+    const accountsByType = selectQuery.match(/^SELECT\s+\*\s+FROM\s+Account\s+WHERE\s+AccountType\s*=\s*'([^']*)'$/i);
+    if (accountsByType) {
+      return this.activeRows('Account').filter((row) => row.AccountType === accountsByType[1]).map((row) => ({ ...row }));
+    }
+
     const byCustomer = selectQuery.match(
       /^SELECT\s+\*\s+FROM\s+(Payment|CreditMemo|RefundReceipt)\s+WHERE\s+CustomerRef\s*=\s*'((?:[^']|'')*)'\s+STARTPOSITION\s+(\d+)\s+MAXRESULTS\s+(\d+)$/i
     );
@@ -775,7 +947,8 @@ export class QboSimulator {
     // Latest journal entry per entity wins, replayed in change order.
     const latest = new Map<string, ChangeJournalEntry>();
     for (const entry of this.journal) {
-      if (Date.parse(entry.at) > sinceMs) {
+      // The integration does not request JournalEntry in change data capture.
+      if (entry.entityType !== 'JournalEntry' && Date.parse(entry.at) > sinceMs) {
         latest.set(`${entry.entityType}:${entry.externalId}`, entry);
       }
     }

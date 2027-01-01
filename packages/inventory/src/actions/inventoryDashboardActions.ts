@@ -39,7 +39,6 @@ import {
   type UnbilledSoRow,
   totalMoneyByCurrency,
 } from '../lib/dashboardQueries';
-import { ghostTicketNarrowing } from '../lib/ghostUsageScope';
 import { limitToClientsOrNone, resolveDashboardAccess } from '../lib/dashboardAccess';
 import { resolveTenantCurrency } from '../lib/tenantCurrency';
 import {
@@ -187,6 +186,7 @@ export interface InventoryDashboardData {
     flag: { po_number: string; client_name: string | null; client_id: string | null; slack_days: number } | null;
   } | null;
   ghost_week: {
+    href?: string;
     count: number;
     est_total: number | null;
     techs: Array<{ name: string; count: number; est: number | null }>;
@@ -247,7 +247,6 @@ const ROUTES = {
   rmaDeadUnitsOwed: '/msp/inventory/rma?status=dead_unit_owed',
   loaners: '/msp/inventory/loaners',
   transfers: '/msp/inventory/transfers',
-  ghostUsage: '/msp/inventory/ghost-usage',
   vendorBills: '/msp/inventory/vendor-bills',
   counts: '/msp/inventory/counts',
   units: '/msp/inventory/units',
@@ -456,11 +455,9 @@ export const getInventoryDashboardData = withAuth(async (user, { tenant }): Prom
 
     /* ---- D1–D9 derivations ---- */
     // A withheld source is not queried. Client-owned sources are narrowed in SQL by the queries themselves.
-    // The ghost funnel takes the same ticket predicate as the Ghost Usage report it leads to; without it
-    // the tile would count tickets the report does not list.
-    const ghost_week = can.tickets
-      ? await queryGhostWeek(trx, tenant, scope, await ghostTicketNarrowing(trx, tenant, user, scope))
-      : null;
+    // The ghost funnel applies the Ghost Usage report's own gate and ticket scope, so the tile counts the
+    // tickets the report lists.
+    const ghost_week = can.tickets ? await queryGhostWeek(trx, tenant, user, scope) : null;
     const unbilled = can.salesOrders ? await queryUnbilled(trx, tenant, scope) : null;
     const soCreep = can.salesOrders ? await querySalesOrderPriceCreep(trx, tenant, scope) : null;
     const quoteCreep = can.billing ? await queryQuotePriceCreep(trx, tenant, scope) : null;
@@ -676,18 +673,18 @@ export const getInventoryDashboardData = withAuth(async (user, { tenant }): Prom
 
     // Ghost usage (D3) — the top tech this week gets a row; the tile has the rest.
     const topGhostTech = ghost_week?.techs[0];
-    if (topGhostTech) {
+    if (ghost_week && topGhostTech) {
       attention.push({
         id: 'ghost-top-tech',
         kind: 'ghost_tech',
         band: 'amber',
         category: 'money',
         name: topGhostTech.name,
-        href: ROUTES.ghostUsage,
+        href: ghost_week.href,
         params: { count: topGhostTech.count },
         amount_cents: topGhostTech.est,
         age_days: null,
-        action: { key: 'review', href: ROUTES.ghostUsage },
+        action: { key: 'review', href: ghost_week.href },
       });
     }
 
@@ -986,7 +983,7 @@ export const getInventoryDashboardData = withAuth(async (user, { tenant }): Prom
           }
         : null,
       ghost_week: ghost_week
-        ? { count: ghost_week.count, est_total: ghost_week.est_total, techs: ghost_week.techs }
+        ? { href: ghost_week.href, count: ghost_week.count, est_total: ghost_week.est_total, techs: ghost_week.techs }
         : null,
       footer: {
         value: footerValueByCurrency ? totalMoneyByCurrency(footerValueByCurrency) : null,

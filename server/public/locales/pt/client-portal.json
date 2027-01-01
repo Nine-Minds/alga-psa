@@ -268,7 +268,9 @@
           "pending": "Solicitação de serviço enviada: {{name}}",
           "succeeded": "Solicitação de serviço atendida: {{name}}",
           "failed": "Falha na solicitação de serviço: {{name}}",
-          "cancelled": "Solicitação de serviço cancelada: {{name}}"
+          "cancelled": "Solicitação de serviço cancelada: {{name}}",
+          "awaiting_payment": "Solicitação de serviço aguardando pagamento: {{name}}",
+          "unpaid": "Solicitação de serviço não paga: {{name}}"
         },
         "appointment": {
           "_default": "Nomeação: {{name}}",
@@ -479,25 +481,6 @@
         "verifyAddress": "Confirme se o endereço de e-mail está correto",
         "contactSupport": "Entre em contato com a equipe de suporte da sua organização",
         "tryAnother": "Tentar outro e-mail"
-      }
-    },
-    "register": {
-      "emailLabel": "Endereço de e-mail",
-      "checkingEmail": "Verificando o e-mail...",
-      "existingContactsOnly": "O registro está disponível apenas para contatos existentes. Entre em contato com o administrador.",
-      "contactVerified": "Contato verificado. Crie sua senha.",
-      "passwordPlaceholder": "Crie uma senha",
-      "passwordMustContain": "A senha deve conter:",
-      "completeRequiredFields": "Preencha os campos obrigatórios:",
-      "creatingAccount": "Criando conta...",
-      "createAccount": "Criar conta",
-      "failed": "Falha no registro",
-      "unexpectedError": "Ocorreu um erro inesperado durante o registro.",
-      "missing": {
-        "email": "E-mail",
-        "validEmail": "Endereço de e-mail válido",
-        "verifiedContact": "E-mail de contato verificado",
-        "validPassword": "Senha válida"
       }
     },
     "ssoNoMatchTitle": "Falha no login com SSO",
@@ -1637,6 +1620,17 @@
       "completedInPeriod": "Concluído no período",
       "periodUsageNote": "O consumo refere-se ao período selecionado. As franquias usam a configuração atual do contrato; as horas restantes são calculadas no final do período.",
       "completionHistoryNote": "As conclusões são contadas a partir das alterações de status registradas. Projetos antigos sem histórico são excluídos da contagem de conclusões."
+    }
+  },
+  "notices": {
+    "dismiss": "Dispensar aviso",
+    "showMore": "+{{remaining}} mais",
+    "showFewer": "Mostrar menos",
+    "defaultLinkLabel": "Saiba mais",
+    "severity": {
+      "info": "Informação",
+      "warning": "Aviso",
+      "critical": "Crítico"
     }
   }
 }

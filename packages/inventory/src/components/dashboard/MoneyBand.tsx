@@ -44,7 +44,7 @@ function BreakdownRow({
   );
 }
 
-function UnbilledTile({ data }: { data: NonNullable<InventoryDashboardData['unbilled']> }) {
+function UnbilledTile({ data, ghostHref }: { data: NonNullable<InventoryDashboardData['unbilled']>; ghostHref?: string }) {
   const { t } = useTranslation('features/inventory');
   const { money } = useCurrencyFormat();
   const top = data.top_so;
@@ -101,13 +101,13 @@ function UnbilledTile({ data }: { data: NonNullable<InventoryDashboardData['unbi
             value={money(data.dropship.amount)}
           />
         ) : null}
-        {data.ghost ? (
+        {data.ghost && ghostHref ? (
           <BreakdownRow
             id="inventory-dashboard-unbilled-ghost"
             tone="info"
             label={t('dashboard.money.unbilled.ghost', 'Ghost usage')}
             meta={t('dashboard.money.unbilled.ticketCount', '{{count}} tickets', { count: data.ghost.count })}
-            href="/msp/inventory/ghost-usage"
+            href={ghostHref}
             value={data.ghost.amount == null ? t('dashboard.money.estUnavailable', 'count only') : money(data.ghost.amount)}
           />
         ) : null}
@@ -264,7 +264,7 @@ export function MoneyBand({ data }: MoneyBandProps) {
   const tiles = 1 + (data.unbilled ? 1 : 0) + (data.margin_mtd ? 1 : 0);
   return (
     <div id="inventory-dashboard-money-band" className={`grid grid-cols-1 gap-block ${BAND_COLUMNS[tiles - 1]}`}>
-      {data.unbilled ? <UnbilledTile data={data.unbilled} /> : null}
+      {data.unbilled ? <UnbilledTile data={data.unbilled} ghostHref={data.ghost_week?.href} /> : null}
       {data.margin_mtd ? <MarginTile data={data.margin_mtd} /> : null}
       <RmaTile data={data.rma_receivables} />
     </div>

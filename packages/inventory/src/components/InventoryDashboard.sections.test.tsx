@@ -56,7 +56,7 @@ const full: InventoryDashboardData = {
     invoiced_week: 50,
   },
   receiving_today: { count: 0, amount: 0, more_week: 0, pos: [], flag: null },
-  ghost_week: { count: 0, est_total: null, techs: [] },
+  ghost_week: { href: '/msp/inventory/ghost-usage?closedFrom=2026-12-19', count: 0, est_total: null, techs: [] },
   footer: {
     value: 5000, value_by_currency: [{ currency_code: 'USD', amount: 5000 }], wow_delta: 0, wow_delta_by_currency: [],
     on_hand_units: 3, serialized_units: 1, dead_stock: null, week: { received: 0, deployed: 0, transfers: 0, rmas: 0 },
