@@ -10,6 +10,8 @@ export const DOCX_WORKER_LIMITS: ProcessLimits = {
   maxOldGenerationMb: LIMITS.docxWorkerMaxOldGenerationMb,
   maxSemiSpaceMb: LIMITS.docxWorkerMaxSemiSpaceMb,
   timeoutMs: LIMITS.docxWorkerTimeoutMs,
+  maxConcurrent: LIMITS.docxWorkerMaxConcurrent,
+  queueWaitMs: LIMITS.docxWorkerQueueWaitMs,
 };
 
 interface DocxConversion {

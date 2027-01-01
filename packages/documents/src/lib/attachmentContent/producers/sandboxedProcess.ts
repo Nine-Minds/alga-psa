@@ -1,4 +1,4 @@
-import { fork } from 'node:child_process';
+import { fork, type ChildProcess } from 'node:child_process';
 import nodeModule from 'node:module';
 import path from 'node:path';
 import { ProducerUnreadable } from '../types';
@@ -10,6 +10,55 @@ export interface ProcessLimits {
   maxSemiSpaceMb: number;
   /** Hard wall-clock limit; the parent SIGKILLs the child when it passes. */
   timeoutMs: number;
+  /** Children alive at once, process-wide; callers beyond it wait in FIFO order. */
+  maxConcurrent: number;
+  /** Longest a caller waits for a slot; past it the call fails as 'too_large' without forking. */
+  queueWaitMs: number;
+}
+
+// Process-wide slot accounting: every child may grow to maxOldGenerationMb, so N parallel calls must not fork N children.
+let live = 0;
+const waiters: Array<{ max: number; grant: () => void }> = [];
+
+/** Children currently holding a slot (for tests and diagnostics). */
+export const liveChildProcesses = (): number => live;
+
+function release(): void {
+  live -= 1;
+  while (waiters.length > 0 && live < waiters[0].max) {
+    live += 1;
+    waiters.shift()!.grant();
+  }
+}
+
+/** Resolves with an idempotent release function once a slot is free; rejects 'too_large' if the wait runs out. */
+function acquireSlot(limits: ProcessLimits): Promise<() => void> {
+  return new Promise((resolve, reject) => {
+    let released = false;
+    const once = () => {
+      if (released) return;
+      released = true;
+      release();
+    };
+    if (live < limits.maxConcurrent && waiters.length === 0) {
+      live += 1;
+      resolve(once);
+      return;
+    }
+    const waiter = {
+      max: limits.maxConcurrent,
+      grant: () => {
+        clearTimeout(timer);
+        resolve(once);
+      },
+    };
+    const timer = setTimeout(() => {
+      const at = waiters.indexOf(waiter);
+      if (at >= 0) waiters.splice(at, 1);
+      reject(new ProducerUnreadable('too_large', `no conversion slot free within ${limits.queueWaitMs} ms`));
+    }, limits.queueWaitMs);
+    waiters.push(waiter);
+  });
 }
 
 /**
@@ -40,27 +89,36 @@ export function resolveWorkerFile(): string {
  * Failure mapping (ProducerUnreadable): timeout or heap exhaustion -> 'too_large'; crash, error or malformed message -> `failReason`.
  */
 // LEVERAGE: pattern sandboxed-process — the PDF render path (pdfRender.ts) is the other memory/CPU-hostile parser; a candidate for this helper.
-export function runInChildProcess<T>(
+export async function runInChildProcess<T>(
   file: string,
   input: unknown,
   limits: ProcessLimits,
   validate: (message: unknown) => T | { error: string } | null,
   failReason: string,
 ): Promise<T> {
+  const releaseSlot = await acquireSlot(limits);
   return new Promise<T>((resolve, reject) => {
     let settled = false;
     let stderrTail = '';
-    const child = fork(file, [], {
-      execArgv: [`--max-old-space-size=${limits.maxOldGenerationMb}`, `--max-semi-space-size=${limits.maxSemiSpaceMb}`],
-      env: { PATH: process.env.PATH ?? '', NODE_ENV: process.env.NODE_ENV ?? 'production' },
-      serialization: 'advanced',
-      stdio: ['ignore', 'ignore', 'pipe', 'ipc'],
-    });
+    let child: ChildProcess;
+    try {
+      child = fork(file, [], {
+        execArgv: [`--max-old-space-size=${limits.maxOldGenerationMb}`, `--max-semi-space-size=${limits.maxSemiSpaceMb}`],
+        env: { PATH: process.env.PATH ?? '', NODE_ENV: process.env.NODE_ENV ?? 'production' },
+        serialization: 'advanced',
+        stdio: ['ignore', 'ignore', 'pipe', 'ipc'],
+      });
+    } catch (error) {
+      releaseSlot();
+      reject(new ProducerUnreadable(failReason, `worker could not start: ${error instanceof Error ? error.message : String(error)}`));
+      return;
+    }
     const finish = (err: ProducerUnreadable | null, value?: T) => {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
       child.kill('SIGKILL');
+      releaseSlot();
       if (err) reject(err);
       else resolve(value as T);
     };
@@ -87,6 +145,8 @@ export function runInChildProcess<T>(
         finish(new ProducerUnreadable(failReason, `worker exited (${signal ?? code}) without a result`));
       }
     });
-    child.send({ input });
+    child.send({ input }, (error) => {
+      if (error) finish(new ProducerUnreadable(failReason, `worker failed: ${error.message}`));
+    });
   });
 }

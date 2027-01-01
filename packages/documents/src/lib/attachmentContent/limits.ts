@@ -65,6 +65,10 @@ export const LIMITS = {
   docxWorkerMaxSemiSpaceMb: 16,
   /** Hard wall-clock limit for one DOCX conversion; the parent SIGKILLs the child when it passes. */
   docxWorkerTimeoutMs: 10_000,
+  /** DOCX conversion children alive at once, process-wide (each may use up to docxWorkerMaxOldGenerationMb). */
+  docxWorkerMaxConcurrent: 2,
+  /** Longest a DOCX read waits for a free conversion slot before it falls back as too_large. */
+  docxWorkerQueueWaitMs: 10_000,
   maxTextBytes: 10 * MIB,
   /** Any other file: above this it is never downloaded (it can only fall back anyway). */
   maxAnyFileBytes: 50 * MIB,

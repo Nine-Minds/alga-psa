@@ -2,7 +2,7 @@ import JSZip from 'jszip';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { runInChildProcess } from './producers/sandboxedProcess';
+import { liveChildProcesses, runInChildProcess } from './producers/sandboxedProcess';
 import { createDocxProducer, convertDocxInWorker, DOCX_WORKER_LIMITS } from './producers/docx';
 import { ProducerUnreadable } from './types';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -203,7 +203,7 @@ describe('DOCX conversion worker', () => {
     const script = path.join(dir, 'spin.cjs');
     writeFileSync(script, `require('node:fs').writeFileSync(${JSON.stringify(pidFile)}, String(process.pid)); process.once('message', () => { for (;;) {} });`);
     try {
-      const error = await runInChildProcess(script, {}, { maxOldGenerationMb: 64, maxSemiSpaceMb: 1, timeoutMs: 300 }, () => null, 'unreadable_docx').catch((e) => e);
+      const error = await runInChildProcess(script, {}, { maxOldGenerationMb: 64, maxSemiSpaceMb: 1, timeoutMs: 300, maxConcurrent: 1, queueWaitMs: 1000 }, () => null, 'unreadable_docx').catch((e) => e);
       expect(error).toBeInstanceOf(ProducerUnreadable);
       expect(error.reason).toBe('too_large');
       const pid = Number(readFileSync(pidFile, 'utf8'));
@@ -212,6 +212,68 @@ describe('DOCX conversion worker', () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+
+  describe('concurrency limit', () => {
+    const tiny = { maxOldGenerationMb: 64, maxSemiSpaceMb: 1, timeoutMs: 5000, maxConcurrent: 1, queueWaitMs: 5000 };
+    const script = (body: string) => {
+      const dir = mkdtempSync(path.join(tmpdir(), 'alga-child-'));
+      const file = path.join(dir, 'c.cjs');
+      writeFileSync(file, body);
+      return { file, done: () => rmSync(dir, { recursive: true, force: true }) };
+    };
+    const span = (m: unknown) => (m && typeof m === 'object' && 'start' in m ? (m as { start: number; end: number }) : null);
+
+    it('never has more than one live child with the limit at 1, and serves callers in order', async () => {
+      const s = script(`const start = Date.now(); process.once('message', () => setTimeout(() => process.send({ start, end: Date.now() }), 300));`);
+      let maxLive = 0;
+      const probe = setInterval(() => { maxLive = Math.max(maxLive, liveChildProcesses()); }, 5);
+      try {
+        const spans = await Promise.all([1, 2, 3].map(() => runInChildProcess(s.file, {}, tiny, span, 'unreadable_docx'))) as Array<{ start: number; end: number }>;
+        expect(maxLive).toBe(1);
+        const sorted = [...spans].sort((a, b) => a.start - b.start);
+        for (let i = 1; i < sorted.length; i++) expect(sorted[i].start).toBeGreaterThanOrEqual(sorted[i - 1].end - 5); // no overlap
+        expect(liveChildProcesses()).toBe(0);
+      } finally {
+        clearInterval(probe);
+        s.done();
+      }
+    });
+
+    it('a queued caller whose wait runs out falls back as too_large without forking', async () => {
+      const forks = path.join(tmpdir(), `alga-forks-${process.pid}-${Date.now()}`);
+      const s = script(`require('node:fs').appendFileSync(${JSON.stringify(forks)}, 'x'); process.once('message', () => setTimeout(() => process.send({ start: 0, end: 0 }), 600));`);
+      try {
+        const first = runInChildProcess(s.file, {}, tiny, span, 'unreadable_docx');
+        const error = await runInChildProcess(s.file, {}, { ...tiny, queueWaitMs: 100 }, span, 'unreadable_docx').catch((e) => e);
+        expect(error).toBeInstanceOf(ProducerUnreadable);
+        expect(error.reason).toBe('too_large');
+        expect(liveChildProcesses()).toBe(1); // only the first child ever existed
+        await first;
+        expect(liveChildProcesses()).toBe(0);
+        expect(readFileSync(forks, 'utf8')).toBe('x'); // the expired caller never forked
+      } finally {
+        rmSync(forks, { force: true });
+        s.done();
+      }
+    });
+
+    it('releases the slot when a child is killed for timeout, so the next call runs', async () => {
+      const spin = script(`process.once('message', () => { for (;;) {} });`);
+      const ok = script(`process.once('message', () => process.send({ start: 1, end: 2 }));`);
+      try {
+        const [timedOut, next] = await Promise.all([
+          runInChildProcess(spin.file, {}, { ...tiny, timeoutMs: 200 }, span, 'unreadable_docx').catch((e) => e),
+          runInChildProcess(ok.file, {}, tiny, span, 'unreadable_docx'),
+        ]);
+        expect(timedOut.reason).toBe('too_large');
+        expect(next).toEqual({ start: 1, end: 2 });
+        expect(liveChildProcesses()).toBe(0);
+      } finally {
+        spin.done();
+        ok.done();
+      }
+    });
   });
 
   it('a malformed child message is unreadable_docx', async () => {
