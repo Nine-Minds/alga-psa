@@ -76,6 +76,7 @@ export async function prepareConversationReplyReopen(
     const publishers = options.durableExecution?.eventPublishers;
     return { pastCutoff: false, apply: () => applyInboundReplyReopenTransition({
       tenantId, ticketId, statusId: target.status_id, updatedByUserId: facts.internalUserId,
+      acknowledgement: decision.acknowledgement,
       existingConnection: connection, eventPublisher: publishers?.comment ?? publishers?.ticket,
     }) } as const;
   };

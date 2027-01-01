@@ -343,6 +343,21 @@ services:
       IMAP_OAUTH_AUTH_MECHANISM: ${IMAP_OAUTH_AUTH_MECHANISM:-XOAUTH2}
       EMAIL_PROVIDER_IMAP_PRIVATE_TARGET_ALLOWLIST: ${EMAIL_PROVIDER_IMAP_PRIVATE_TARGET_ALLOWLIST:-}
       STORAGE_LOCAL_BASE_PATH: /data/files
+      # AI provider for the thanks-only reply check. A bare name passes the value through only
+      # when it is set, so an empty one never hides a secret from the other secret providers.
+      AI_CHAT_PROVIDER:
+      OPENROUTER_API_KEY:
+      OPENROUTER_CHAT_MODEL:
+      AI_GATEWAY_URL:
+      AI_GATEWAY_SERVICE_SECRET:
+      AI_GATEWAY_MODEL:
+      AI_GATEWAY_ROLLOUT_ALL:
+      AI_GATEWAY_BYPASS:
+      VERTEX_PROJECT_ID:
+      VERTEX_LOCATION:
+      VERTEX_CHAT_MODEL:
+      VERTEX_OPENAPI_BASE_URL:
+      GOOGLE_CLOUD_ACCESS_TOKEN:
     volumes:
       # email-service writes inbound attachments and the original .eml here
       - files_data:/data/files

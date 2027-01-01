@@ -16,7 +16,7 @@ import { ticketUpdateStamp } from '../lib/tickets/ticketUpdateStamp';
 import { tenantDb } from '@alga-psa/db';
 import { recordSeatTicketCreated, recordTicketAssigneeChange, releaseSeatTicketOnMove } from '@alga-psa/db';
 import { applyCommentResponseState, announcerFor } from '../lib/tickets/responseState';
-import { maybeReopenBundleMasterFromChildReply } from '../lib/tickets/bundleReopen';
+import { maybeReopenBundleMasterFromChildReply, type BundleMasterReopenGate } from '../lib/tickets/bundleReopen';
 import { historicalCommentViolation, type HistoricalCommentViolation } from '../lib/tickets/historicalComment';
 import {
   nativeReplyAudience,
@@ -437,6 +437,8 @@ export interface CreateCommentInput {
    * never reopen a closed master; only inbound-email replies opt in.
    */
   reopenBundleMasterOnChildReply?: boolean;
+  /** Consulted only when that master would otherwise reopen. */
+  bundleMasterReopenGate?: BundleMasterReopenGate;
 }
 
 export interface HistoricalCommentInput {
@@ -2041,7 +2043,9 @@ export class TicketModel {
         trx,
         tenant,
         validatedData.ticket_id,
-        validatedData.author_id ?? userId ?? null
+        validatedData.author_id ?? userId ?? null,
+        undefined,
+        input.bundleMasterReopenGate
       );
     }
 

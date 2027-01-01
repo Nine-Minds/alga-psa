@@ -34,6 +34,8 @@ import { exportTenantData } from '../../lib/tenant-management/tenant-export';
 import { exportTenantData as exportTenantDataActivity } from '../../../../temporal-workflows/src/activities/tenant-export-activities';
 import { deleteTenantData } from '../../../../temporal-workflows/src/activities/tenant-deletion-activities';
 import { startSmtpCapture, type SmtpCapture } from './helpers/smtpCapture';
+import { ADD_ONS } from '@alga-psa/types';
+import { registerInboundReplyAcknowledgementRuntime } from '../../services/email/inboundReplyAcknowledgementRegistration';
 import emailConversationStorageMigration from '../../../migrations/20261227172835_create_email_conversation_storage.cjs';
 
 import { processInboundEmailInApp } from '@alga-psa/shared/services/email/processInboundEmailInApp';
@@ -47,6 +49,8 @@ const harness = vi.hoisted(() => {
   return {
     admin: undefined as Knex | undefined, uploads: [] as string[], publishWorkflow: vi.fn(), sources: new Map<string, Buffer>(),
     publishTransition: vi.fn(), acknowledge: vi.fn(), reopenAttempts: new Map<string, number>(),
+    /** True runs the real decider, as the mail service registers it, instead of `acknowledge`. */
+    realDecider: false,
   };
 });
 vi.mock('@alga-psa/event-bus/publishers', () => ({
@@ -65,9 +69,19 @@ vi.mock('@alga-psa/shared/services/email/unifiedInboundEmailQueue', async (load)
     ttl: async () => 3600,
   }),
 }));
-vi.mock('@alga-psa/shared/services/email/inboundReplyAcknowledgementDecider', () => ({
-  resolveInboundReplyAcknowledgementDecider: async () => ({ decide: harness.acknowledge }),
-}));
+vi.mock('@alga-psa/shared/services/email/inboundReplyAcknowledgementDecider', async (load) => {
+  const actual = await load() as typeof import('@alga-psa/shared/services/email/inboundReplyAcknowledgementDecider');
+  return {
+    ...actual,
+    resolveInboundReplyAcknowledgementDecider: async () => (harness.realDecider
+      ? actual.resolveInboundReplyAcknowledgementDecider()
+      : { decide: harness.acknowledge }),
+  };
+});
+// The mail service compiles `@ee` to the CE stubs; without its registration this is what it runs.
+vi.mock('@ee/services/email/inboundReplyAcknowledgementDecider', () => vi.importActual(
+  '../../../../../packages/ee/src/services/email/inboundReplyAcknowledgementDecider',
+));
 vi.mock('@temporalio/activity', () => ({
   Context: { current: () => ({ log: { info: vi.fn(), debug: vi.fn(), warn: vi.fn(), error: vi.fn() } }) },
 }));
@@ -135,6 +149,7 @@ beforeEach(() => {
   harness.publishWorkflow.mockClear();
   harness.publishTransition.mockClear();
   harness.reopenAttempts.clear();
+  harness.realDecider = false;
   harness.acknowledge.mockReset().mockResolvedValue({ decision: 'NOT_ACK', source: 'ee_ai', attempted: true, reason: 'ai_classified' });
 });
 afterEach(() => {
@@ -2419,6 +2434,10 @@ describe('S25 inbound email conversations', () => {
       });
       expect(harness.acknowledge.mock.calls[0][0].text).not.toContain('tc1:');
 
+      expect((await f.reopenings())[0].details).toMatchObject({
+        acknowledgement_check: { decision: 'NOT_ACK', reason: 'ai_classified', attempted: true },
+      });
+
       const outbox = await f.table('inbound_email_outbox');
       const trace = JSON.stringify([await f.reopenings(), outbox, harness.publishTransition.mock.calls]);
       for (const secret of ['PRIVATE-VENDOR-TEXT', 'colleague@vendor.example.test', f.a.conversationId, 'Second vendor']) {
@@ -2803,6 +2822,259 @@ describe('S25 inbound email conversations', () => {
       }
       await f.assertLanded(msg.id);
       await f.assertReopened();
+    });
+
+    describe('acknowledgment check as the mail service runs it', () => {
+      type Side = 'customer' | 'vendor';
+      type Answer = 'ACK' | 'NOT_ACK' | 'maybe' | 500 | 402 | 'hang';
+      const sides = ['customer', 'vendor'] as const;
+      const matrix = sides.flatMap((side) => (['legacy', 'durable'] as const).map((path) => [side, path] as const));
+      const thanksText = 'Thanks, all good';
+      const cueText = 'Thanks, but it broke again.';
+      const longText = `The replacement part failed again ${'and the machine will not start '.repeat(8)}today.`;
+      let answer: Answer = 'ACK';
+      let requests: { body: any; feature?: string }[] = [];
+      let abandoned = 0;
+      const gateway = createServer((request, response) => {
+        const chunks: Buffer[] = [];
+        request.on('data', (chunk) => chunks.push(chunk));
+        request.on('end', () => {
+          requests.push({
+            body: JSON.parse(Buffer.concat(chunks).toString('utf8')),
+            feature: request.headers['x-alga-ai-feature'] as string,
+          });
+          if (answer === 'hang') {
+            response.on('close', () => { abandoned += 1; });
+            return;
+          }
+          const status = typeof answer === 'number' ? answer : 200;
+          response.writeHead(status, { 'content-type': 'application/json' });
+          response.end(JSON.stringify(status === 200
+            ? { choices: [{ index: 0, message: { role: 'assistant', content: answer } }] }
+            : { error: { message: 'PRIVATE-PROVIDER-ERROR', code: status === 402 ? 'out_of_credits' : 'boom' } }));
+        });
+      });
+
+      beforeAll(async () => {
+        await new Promise<void>((resolve) => gateway.listen(0, '127.0.0.1', resolve));
+        // What the mail service's boot entry calls: the real Enterprise decider.
+        registerInboundReplyAcknowledgementRuntime();
+      });
+      afterAll(async () => {
+        gateway.closeAllConnections();
+        await new Promise((resolve) => gateway.close(resolve));
+      });
+      beforeEach(() => {
+        harness.realDecider = true;
+        answer = 'ACK';
+        requests = [];
+        abandoned = 0;
+        vi.stubEnv('AI_GATEWAY_URL', `http://127.0.0.1:${(gateway.address() as AddressInfo).port}`);
+        vi.stubEnv('AI_GATEWAY_ROLLOUT_ALL', 'true');
+        vi.stubEnv('AI_GATEWAY_SERVICE_SECRET', 'test-gateway-secret');
+        vi.stubEnv('AI_GATEWAY_BYPASS', 'false');
+      });
+
+      async function ackWorld(board: Record<string, unknown> = {}) {
+        const f = await closedWorld({ inbound_reply_ai_ack_suppression_enabled: true, ...board });
+        await f.table('tenant_addons').insert({ tenant: f.tenant, addon_key: ADD_ONS.AI_ASSISTANT });
+        const replyToken = randomUUID();
+        await f.table('email_reply_tokens').insert({
+          tenant: f.tenant, token: replyToken, ticket_id: f.ticketId, created_at: new Date(),
+          expires_at: new Date(Date.now() + 86_400_000),
+        });
+        // System notes about archiving are not the reply.
+        const comments = () => f.table('comments').where({ ticket_id: f.ticketId, is_system_generated: false });
+        /** Delivers one reply and asserts that it was saved on the ticket. */
+        const reply = async (side: Side, path: 'legacy' | 'durable', draft: Draft) => {
+          const msg = await message(f, { token: side === 'vendor' ? f.a.token : replyToken, ...draft });
+          const before = (await comments()).length;
+          const expected = { outcome: side === 'vendor' ? 'conversation_accepted' : 'replied' };
+          if (path === 'legacy') {
+            expect(await processInboundEmailInApp(msg.input)).toMatchObject(expected);
+          } else {
+            const row = await stage(f, msg);
+            expect(await dispatch(f, row.inbox_id)).toMatchObject({ disposition: 'ack', ...expected });
+          }
+          expect(await comments()).toHaveLength(before + 1);
+        };
+        return { ...f, reply };
+      }
+      const recorded = async (f: Closed) => (await f.reopenings())[0].details.acknowledgement_check;
+
+      it.each(matrix)('keeps a thanks-only %s reply closed on the %s path', async (side, path) => {
+        const f = await ackWorld();
+        await f.reply(side, path, { text: thanksText });
+        await f.assertClosed();
+        expect(requests).toHaveLength(1);
+      });
+
+      it.each(matrix)('reopens when the model says a short %s reply is not one, on the %s path', async (side, path) => {
+        answer = 'NOT_ACK';
+        const f = await ackWorld();
+        await f.reply(side, path, { text: cueText });
+        await f.assertReopened();
+        expect(requests).toHaveLength(1);
+        expect(await recorded(f)).toEqual({ decision: 'NOT_ACK', reason: 'ai_classified', attempted: true });
+      });
+
+      it.each(matrix)('reopens a long substantive %s reply without an AI call on the %s path', async (side, path) => {
+        const f = await ackWorld();
+        await f.reply(side, path, { text: longText });
+        await f.assertReopened();
+        expect(requests).toHaveLength(0);
+        expect(await recorded(f)).toEqual({ decision: 'NOT_ACK', reason: 'message_not_candidate', attempted: false });
+      });
+
+      // Not a bare "Thanks": the native reply parser reads that alone as a sign-off and drops the message.
+      it.each(matrix)('makes no AI call for a %s thank-you with the check off, on the %s path', async (side, path) => {
+        const f = await ackWorld({ inbound_reply_ai_ack_suppression_enabled: false });
+        await f.reply(side, path, { text: 'OK, thanks' });
+        await f.assertReopened();
+        expect(requests).toHaveLength(0);
+        expect((await f.reopenings())[0].details).not.toHaveProperty('acknowledgement_check');
+      });
+
+      it.each<[string, Answer, string]>([
+        ['provider 500', 500, 'ai_failed'],
+        ['provider 402', 402, 'ai_failed'],
+        ['invalid output', 'maybe', 'ai_invalid_output'],
+        ['a hang past the limit', 'hang', 'ai_timed_out'],
+      ])(
+        'saves the reply, reopens once and records the reason after %s', async (_label, failure, reason) => {
+          answer = failure;
+          const warn = vi.spyOn(console, 'warn');
+          // One ticket per side and path, so that each reopens from closed.
+          await Promise.all(matrix.map(async ([side, path]) => {
+            const f = await ackWorld();
+            await f.reply(side, path, { text: 'Thanks PRIVATE-REPLY-TEXT' });
+            await f.assertReopened();
+            const check = await recorded(f);
+            expect(check).toEqual({ decision: 'NOT_ACK', reason, attempted: true });
+            expect(warn.mock.calls).toContainEqual([
+              expect.stringContaining('could not decide'), expect.objectContaining({ ticketId: f.ticketId, reason }),
+            ]);
+          }));
+          // One request per reply: provider retries are off.
+          expect(requests).toHaveLength(matrix.length);
+          // A hung request is aborted, not left running behind the answer.
+          if (failure === 'hang') await vi.waitFor(() => expect(abandoned).toBe(matrix.length));
+          const undecided = warn.mock.calls.filter(([text]) => String(text).includes('could not decide'));
+          expect(JSON.stringify(undecided)).not.toMatch(/PRIVATE-REPLY-TEXT|PRIVATE-PROVIDER-ERROR|@vendor/);
+        });
+
+      it.each(matrix)('sends only the subject and cleaned %s reply on the %s path', async (side, path) => {
+        const f = await ackWorld();
+        await f.reply(side, path, {
+          text: `${thanksText}\r\n\r\nOn Mon, Dec 28, 2026 at 1:00 PM Support <support@example.test> wrote:\r\n> PRIVATE-QUOTED-HISTORY`,
+        });
+        expect(requests).toHaveLength(1);
+        expect(requests[0].feature).toBe('email-reply-ack');
+        expect(requests[0].body).toMatchObject({ temperature: 0, max_tokens: 8 });
+        expect(requests[0].body.messages).toEqual([
+          { role: 'system', content: expect.stringContaining('Return exactly one token: ACK or NOT_ACK.') },
+          { role: 'user', content: `Subject: Re: [Ticket #1234]\nReply: ${thanksText}` },
+        ]);
+        expect(JSON.stringify(requests[0].body)).not.toMatch(/tc1:|PRIVATE-QUOTED-HISTORY|@example|@vendor/);
+      });
+
+      describe('a reply on a bundled child with a closed master', () => {
+        const paths = ['legacy', 'durable'] as const;
+
+        async function bundle(input: {
+          board?: Record<string, unknown>; childOpen?: boolean; masterOpen?: boolean; reopenOnChildReply?: boolean;
+        } = {}) {
+          const f = await ackWorld(input.board);
+          // The master sits on a board with the check off: the replied-to ticket's board decides.
+          const masterBoardId = randomUUID();
+          const masterOpenId = randomUUID();
+          const masterClosedId = randomUUID();
+          const masterId = randomUUID();
+          await f.table('boards').insert({ tenant: f.tenant, board_id: masterBoardId, board_name: 'Master' });
+          const status = { tenant: f.tenant, board_id: masterBoardId, status_type: 'ticket', created_by: f.actor.userId };
+          // The shared reopen picks the tenant's first default open status, so these rank last.
+          await f.table('statuses').insert([
+            { ...status, status_id: masterOpenId, name: 'Master open', is_closed: false, is_default: false, order_number: 30 },
+            { ...status, status_id: masterClosedId, name: 'Master closed', is_closed: true, is_default: false, order_number: 40 },
+          ]);
+          const child = await f.table('tickets').where({ ticket_id: f.ticketId }).first('client_id', 'priority_id');
+          await f.table('tickets').insert({
+            tenant: f.tenant, ticket_id: masterId, ticket_number: masterId.slice(0, 12), title: 'Master',
+            client_id: child.client_id, priority_id: child.priority_id, board_id: masterBoardId,
+            entered_by: f.actor.userId, status_id: input.masterOpen ? masterOpenId : masterClosedId,
+            is_closed: !input.masterOpen, closed_at: input.masterOpen ? null : new Date(),
+          });
+          await f.table('ticket_bundle_settings').insert({
+            tenant: f.tenant, master_ticket_id: masterId, reopen_on_child_reply: input.reopenOnChildReply ?? true,
+          });
+          await f.table('tickets').where({ ticket_id: f.ticketId }).update({
+            master_ticket_id: masterId,
+            ...(input.childOpen === false ? {} : { status_id: f.openStatusId, is_closed: false, closed_at: null }),
+          });
+          const masterClosed = async () => Boolean(
+            (await f.table('tickets').where({ ticket_id: masterId }).first('is_closed')).is_closed,
+          );
+          const masterActivity = () => f.table('ticket_audit_logs')
+            .where({ ticket_id: masterId, event_type: 'TICKET_BUNDLE_REOPENED' });
+          return { ...f, masterClosed, masterActivity };
+        }
+
+        it.each(paths)('leaves the master closed for a thanks-only reply on the %s path', async (path) => {
+          const f = await bundle();
+          await f.reply('customer', path, { text: thanksText });
+          expect(await f.masterClosed()).toBe(true);
+          expect(requests).toHaveLength(1);
+        });
+
+        it.each(paths)('keeps child and master closed with one AI call on the %s path', async (path) => {
+          const f = await bundle({ childOpen: false });
+          await f.reply('customer', path, { text: thanksText });
+          await f.assertClosed();
+          expect(await f.masterClosed()).toBe(true);
+          expect(requests).toHaveLength(1);
+        });
+
+        it.each(paths)('reopens child and master with one AI call on the %s path', async (path) => {
+          answer = 'NOT_ACK';
+          const f = await bundle({ childOpen: false });
+          await f.reply('customer', path, { text: cueText });
+          await f.assertReopened();
+          expect(await f.masterClosed()).toBe(false);
+          expect(requests).toHaveLength(1);
+        });
+
+        it.each<[string, Answer, string, string, number]>([
+          ['a substantive reply', 'NOT_ACK', cueText, 'ai_classified', 1],
+          ['a long reply', 'ACK', longText, 'message_not_candidate', 0],
+          ['a failed check', 500, thanksText, 'ai_failed', 1],
+        ])('reopens the master for %s', async (_label, result, text, reason, calls) => {
+          for (const path of paths) {
+            answer = result;
+            requests = [];
+            const f = await bundle();
+            await f.reply('customer', path, { text });
+            expect(await f.masterClosed()).toBe(false);
+            expect((await f.masterActivity())[0].details.acknowledgement_check).toMatchObject({ reason });
+            expect(requests).toHaveLength(calls);
+          }
+        });
+
+        it.each<[string, Parameters<typeof bundle>[0], Draft | 'internal', boolean]>([
+          ['the check is off', { board: { inbound_reply_ai_ack_suppression_enabled: false } }, {}, false],
+          ['the board reopen option is off', { board: { inbound_reply_reopen_enabled: false } }, {}, false],
+          ['the mail is automated', {}, { headers: ['Auto-Submitted: auto-replied'] }, false],
+          ['the sender is internal', {}, 'internal', false],
+          ['the bundle does not reopen on child replies', { reopenOnChildReply: false }, {}, true],
+          ['the master is already open', { masterOpen: true }, {}, false],
+        ])('makes no AI call when %s', async (_label, setup, draft, staysClosed) => {
+          const f = await bundle(setup);
+          await f.reply('customer', 'durable', {
+            text: thanksText, ...(draft === 'internal' ? { from: `${f.actor.userId}@example.test` } : draft),
+          });
+          expect(await f.masterClosed()).toBe(staysClosed);
+          expect(requests).toHaveLength(0);
+        });
+      });
     });
   });
 });

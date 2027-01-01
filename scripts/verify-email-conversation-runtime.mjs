@@ -43,3 +43,35 @@ if (community) {
   assert.equal(globalThis[matcherKey]?.isTenantEligible, globalThis[availabilityKey]);
 }
 console.log(`Email conversation boot verified in plain Node (${runtime})`);
+
+// The mail processes also register the reply acknowledgment check; Temporal reads no inbound mail.
+if (runtime !== 'temporal') {
+  const deciderKey = Symbol.for('alga-psa.inbound-email.reply-acknowledgement-decider');
+  const ackEntry = 'services/email-service/src/inboundReplyAckBoot.js';
+  assert.equal(globalThis[deciderKey], undefined);
+  let ackBoot;
+  if (runtime.startsWith('standalone')) {
+    const { tsImport } = await import('tsx/esm/api');
+    ackBoot = await tsImport('../server/src/bin/inboundReplyAckBoot.ts', {
+      parentURL: import.meta.url,
+      tsconfig: fileURLToPath(new URL('../server/tsconfig.json', import.meta.url)),
+    });
+  } else if (community) {
+    const source = await readFile(new URL(ackEntry, dist));
+    ackBoot = await import(`data:text/javascript;base64,${source.toString('base64')}`);
+  } else {
+    ackBoot = await import(new URL(ackEntry, dist));
+  }
+  await ackBoot.registerInboundReplyAckAtBoot();
+  if (community) {
+    assert.equal(globalThis[deciderKey], undefined);
+  } else {
+    assert.equal(typeof globalThis[deciderKey]?.decide, 'function');
+    // Not a cue-word reply, so this runs the emitted decider without a database or provider.
+    const result = await globalThis[deciderKey].decide({
+      tenantId: 'verify', boardId: 'verify', ticketId: 'verify', text: 'A new problem started today.',
+    });
+    assert.equal(result.reason, 'message_not_candidate');
+  }
+  console.log(`Inbound reply acknowledgment boot verified in plain Node (${runtime})`);
+}
