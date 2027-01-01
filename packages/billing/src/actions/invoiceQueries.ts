@@ -957,7 +957,7 @@ export const getEnrichedInvoiceViewModel = withSerializableAuth(withAuth(async (
   }
 
   await enrichInvoiceViewModelWithLocations(knex, tenant, viewModel, invoiceId);
-  const canVoidExportedDraft = user.user_type !== 'client'
+  const canVoidExportedDraft = !isClientUserType(user.user_type)
     && dbInvoiceData.status === 'draft'
     && !dbInvoiceData.finalized_at
     && await hasPermission(user, 'invoice', INVOICE_ACTION_CAPABILITY.voidInvoice)
