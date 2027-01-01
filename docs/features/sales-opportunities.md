@@ -49,7 +49,7 @@ One-time value is always NRR plus hardware. Every surface that shows a non-recur
 
 `PIPELINE_STAGE_ORDER` in the same file is the canonical order every stage breakdown renders in, because `GROUP BY` returns rows in whatever order it likes.
 
-Once a quote is accepted the deal takes its numbers from that quote. `deriveAcceptedQuoteValues()` in `lib/quoteLifecycleHooks.ts` splits the selected quote items: recurring items become MRR, items of kind `product` become hardware, and everything else becomes NRR. `recomputeAcceptedQuoteValues()` re-runs the split across every accepted or converted quote on the deal and sets `values_locked_by_quote` while at least one such quote exists. While the flag is set, `updateOpportunity` rejects any edit to the value or currency fields and the detail view hides the edit control. Accepted quotes on one deal must share a currency, and the recompute throws if they don't.
+Once a quote is accepted the deal takes its numbers from that quote. `deriveAcceptedQuoteValues()` in `lib/quoteLifecycleHooks.ts` splits the selected quote items: recurring items become MRR, items of kind `product` become hardware, and everything else becomes NRR. Each quote's discounts are allocated to the lines they reduce, with the same allocation as the quote's own totals, and subtracted there. What is left of a recurring item is then converted from its billing frequency to a monthly amount with `normalizeToMonthlyCents()`, the helper that values contracts. `recomputeAcceptedQuoteValues()` re-runs the split across every accepted or converted quote on the deal and sets `values_locked_by_quote` while at least one such quote exists. While the flag is set, `updateOpportunity` rejects any edit to the value or currency fields and the detail view hides the edit control. Accepted quotes on one deal must share a currency, and the recompute throws if they don't.
 
 ## How a deal advances
 
@@ -132,7 +132,7 @@ Three workflows ship seeded against those events: Opportunity stale nudge, Oppor
 
 ## Closing a deal
 
-Closing runs through a gate registry in `lib/closeGates.ts`. Gates register by id, `runOpportunityCloseGates()` runs all of them inside the closing transaction, and the first failure throws with the gate's reason. `ensureEnterpriseOpportunityCloseGatesRegistered()` lazily loads the Enterprise gates from `@enterprise/lib/opportunities/closeGateProvider`, which asserts tier access before contributing any.
+Closing runs through a gate registry in `lib/closeGates.ts`. Gates register by id, `runOpportunityCloseGates()` runs all of them inside the closing transaction, and the first failure throws `OpportunityCloseRefusedError` with the gate's English reason. A gate can add a `refusal` (a code and a count) that a screen translates; the Salesbuildr settings use it, and the win dialog shows the reason. `ensureEnterpriseOpportunityCloseGatesRegistered()` lazily loads the Enterprise gates from `@enterprise/lib/opportunities/closeGateProvider`, which asserts tier access before contributing any.
 
 Winning a deal (`lib/opportunityWin.ts`) can do two conversions in the same transaction: turn a linked accepted quote into a draft contract, and create a project from a template. Both are injected as dependencies rather than imported, which keeps the billing and project packages out of the opportunities package.
 

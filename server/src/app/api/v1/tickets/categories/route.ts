@@ -12,7 +12,7 @@ import { z } from 'zod';
 import { tenantDb } from '@alga-psa/db';
 import { listCategoriesForBoard } from '@alga-psa/shared/lib/tickets/boardFieldRules';
 import { authenticateApiKeyRequest } from '@/lib/api/middleware/apiAuthMiddleware';
-import { runWithTenant } from '@/lib/db';
+import { runWithApiContext } from '@/lib/api/middleware/apiWriteOrigin';
 import { hasPermission } from '@/lib/auth/rbac';
 import { getConnection } from '@/lib/db/db';
 import {
@@ -34,7 +34,7 @@ export const GET = async (req: NextRequest): Promise<NextResponse> => {
       board_id: new URL(req.url).searchParams.get('board_id') ?? undefined,
     });
 
-    return await runWithTenant(tenantId, async () => {
+    return await runWithApiContext(apiRequest.context!, async () => {
       const canRead = await hasPermission(user, 'ticket', 'read');
       if (!canRead) throw new ForbiddenError('Permission denied: Cannot read ticket');
 

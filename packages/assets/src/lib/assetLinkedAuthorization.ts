@@ -4,12 +4,11 @@ import { hasPermission } from '@alga-psa/auth/rbac';
 import { tenantDb } from '@alga-psa/db';
 import { createProjectReadAuthorizer } from '@alga-psa/authorization/projectReadAuthorization';
 import {
-  authorizeTicketRecordAccess,
   createTicketAuthorizationContext,
   toTicketAuthorizationRecord,
-  TicketRecordAccessDeniedError,
   type TicketRecordRow,
 } from '@alga-psa/authorization/ticketRecordAuthorization';
+import { authorizeTicketUpdate } from '@alga-psa/shared/services/tickets/ticketAssigneeCore';
 import { createAssetReadContext, isAssetActionAllowed, isAssetReadAllowed } from './assetReadAuthorization';
 
 /** Authorize both sides of a link under the same transaction as the mutation. */
@@ -22,7 +21,9 @@ export async function authorizeAssetLinkedRecord(
     assetAction: 'read' | 'update' | 'delete';
     entityType: 'ticket' | 'project';
     entityId: string;
-    entityAction: 'read' | 'update';
+    entityAction: 'update';
+    /** The ticket write that follows makes the ticket decision itself (`assignTicketToUser`), so only the asset is decided here. */
+    ticketCheckedByWrite?: boolean;
   }
 ): Promise<void> {
   const { assetId, assetAction, entityType, entityId, entityAction } = input;
@@ -37,15 +38,8 @@ export async function authorizeAssetLinkedRecord(
     throw new Error(`Permission denied: Cannot ${assetAction} assets`);
   }
   if (entityType === 'ticket') {
-    if (!await hasPermission(user, 'ticket', entityAction, trx)) throw new Error('Ticket not found');
-    const ticketRow = await db.table('tickets').where({ ticket_id: entityId }).forUpdate().first<TicketRecordRow>();
-    if (!ticketRow) throw new Error('Ticket not found');
-    try {
-      await authorizeTicketRecordAccess({ trx, tenant, user, ticketId: entityId, action: entityAction, ticketRow });
-    } catch (error) {
-      if (error instanceof TicketRecordAccessDeniedError) throw new Error('Ticket not found');
-      throw error;
-    }
+    // MSP principal, ticket:update, locked row and concealed record decision: the same guard as assignment.
+    if (!input.ticketCheckedByWrite) await authorizeTicketUpdate(trx, { tenant, user, ticketId: entityId });
     return;
   }
 

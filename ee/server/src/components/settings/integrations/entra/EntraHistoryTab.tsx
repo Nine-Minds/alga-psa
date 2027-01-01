@@ -3,7 +3,10 @@
 import React from 'react';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Switch } from '@alga-psa/ui/components/Switch';
+import { selectFilter, toggleFilter } from '@alga-psa/ui/components/ListFilters';
+import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
+import { SettingsList } from '@alga-psa/ui/components/SettingsSection';
+import { useListController } from '@alga-psa/ui/hooks/useListController';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import type { ColumnDefinition } from '@alga-psa/types';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -12,15 +15,14 @@ import type {
   EntraSyncHistoryRun,
 } from '@alga-psa/integrations/actions';
 import {
-  DEFAULT_ENTRA_HISTORY_FILTERS,
   buildEntraRunHistoryCsv,
   ENTRA_RUN_RESULT_BADGE_VARIANTS,
   ENTRA_RUN_RESULT_LABEL_KEYS,
   entraRunResultOutcome,
   filterEntraRuns,
   isScheduledEntraRun,
-  type EntraHistoryFilters,
 } from './entraConsoleModel';
+import { EntraSection } from './EntraSection';
 import { RelativeTime } from './RelativeTime';
 
 interface EntraHistoryTabProps {
@@ -45,7 +47,6 @@ export function EntraHistoryTab({
   loading,
 }: EntraHistoryTabProps): React.JSX.Element {
   const { t } = useTranslation('msp/integrations');
-  const [filters, setFilters] = React.useState<EntraHistoryFilters>(DEFAULT_ENTRA_HISTORY_FILTERS);
 
   const clientNames = React.useMemo(() => {
     const map = new Map<string, string>();
@@ -58,13 +59,31 @@ export function EntraHistoryTab({
     return map;
   }, [mappings]);
 
-  const filtered = filterEntraRuns(runs, filters);
-
-  // DataTable owns the page now, and resets to the first one when its data
-  // changes — which is exactly what changing a filter does.
-  const setFilter = <K extends keyof EntraHistoryFilters>(key: K, value: EntraHistoryFilters[K]) => {
-    setFilters((current) => ({ ...current, [key]: value }));
-  };
+  const list = useListController({
+    id: 'entra-history',
+    filters: [
+      selectFilter({
+        key: 'trigger',
+        name: t('integrations.entra.console.history.columns.trigger'),
+        options: (['all', 'scheduled', 'manual'] as const).map((value) => ({
+          value,
+          label: t(`integrations.entra.console.history.triggers.${value}`),
+        })),
+        all: 'all',
+      }),
+      toggleFilter({ key: 'onlyFailures', name: t('integrations.entra.console.history.onlyFailures') }),
+      toggleFilter({
+        key: 'includePreviews',
+        name: t('integrations.entra.console.history.includePreviews'),
+        offText: t('integrations.entra.console.history.previewsHidden'),
+      }),
+    ],
+    pageSize: PAGE_SIZE,
+    address: { prefix: 'entraHistory.' },
+    rows: runs,
+    match: (run, { values }) => filterEntraRuns([run], values).length > 0,
+  });
+  const filtered = list.rows;
 
   const handleExport = React.useCallback(() => {
     const csv = buildEntraRunHistoryCsv(filtered, clientNames);
@@ -80,20 +99,29 @@ export function EntraHistoryTab({
   }, [clientNames, filtered]);
 
   if (loading) {
-    return <div className="h-24 animate-pulse rounded-md bg-muted" id="entra-history-loading" />;
+    return (
+      <EntraSection
+        title={t('integrations.entra.console.history.title')}
+        description={t('integrations.entra.console.history.description')}
+        wide
+      >
+        <div className="h-24 animate-pulse rounded-md bg-muted" id="entra-history-loading" />
+      </EntraSection>
+    );
   }
 
   const columns: ColumnDefinition<EntraSyncHistoryRun>[] = [
     {
       title: t('integrations.entra.console.history.columns.when'),
       dataIndex: 'startedAt',
-      width: '150px',
+      kind: 'date',
       render: (_value, run) => <RelativeTime value={run.startedAt} fallback="—" />,
     },
     {
       title: t('integrations.entra.console.history.columns.trigger'),
       dataIndex: 'runType',
-      width: '120px',
+      kind: 'text',
+      keep: 4,
       // Not `runType`: "all-tenants" and "preflight" are schema words, and this
       // screen's own filter already has English ones for the same distinction.
       render: (_value, run) =>
@@ -106,6 +134,8 @@ export function EntraHistoryTab({
     {
       title: t('integrations.entra.console.history.columns.scope'),
       dataIndex: 'scopeManagedTenantId',
+      kind: 'text',
+      keep: 3,
       render: (_value, run) =>
         run.scopeManagedTenantId
           ? clientNames.get(run.scopeManagedTenantId) || run.scopeManagedTenantId
@@ -114,28 +144,32 @@ export function EntraHistoryTab({
     {
       title: t('integrations.entra.console.history.columns.clients'),
       dataIndex: 'totalTenants',
-      width: '110px',
+      keep: 5,
+      kind: 'number',
       headerClassName: 'text-right',
       cellClassName: 'text-right tabular-nums',
     },
     {
       title: t('integrations.entra.console.history.columns.succeeded'),
       dataIndex: 'succeededTenants',
-      width: '120px',
+      keep: 6,
+      kind: 'number',
       headerClassName: 'text-right',
       cellClassName: 'text-right tabular-nums',
     },
     {
       title: t('integrations.entra.console.history.columns.failed'),
       dataIndex: 'failedTenants',
-      width: '104px',
+      keep: 2,
+      kind: 'number',
       headerClassName: 'text-right',
       cellClassName: 'text-right tabular-nums',
     },
     {
       title: t('integrations.entra.console.lastRun.columns.result'),
       dataIndex: 'status',
-      width: '170px',
+      keep: 1,
+      kind: 'status',
       render: (_value, run) => {
         const outcome = entraRunResultOutcome(run);
         return (
@@ -157,67 +191,43 @@ export function EntraHistoryTab({
   ];
 
   return (
-    <div className="space-y-3" id="entra-console-history">
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="flex flex-wrap gap-1">
-          {(['all', 'scheduled', 'manual'] as EntraHistoryFilters['trigger'][]).map((candidate) => (
-            <Button
-              key={candidate}
-              id={`entra-history-trigger-${candidate}`}
-              type="button"
-              size="sm"
-              variant={filters.trigger === candidate ? 'default' : 'ghost'}
-              onClick={() => setFilter('trigger', candidate)}
-            >
-              {t(`integrations.entra.console.history.triggers.${candidate}`)}
-            </Button>
-          ))}
-        </div>
-
-        <label className="flex items-center gap-2 text-sm text-muted-foreground">
-          <Switch
-            id="entra-history-only-failures"
-            checked={filters.onlyFailures}
-            onCheckedChange={(value) => setFilter('onlyFailures', value)}
+    <div id="entra-console-history">
+      <EntraSection
+        title={t('integrations.entra.console.history.title')}
+        description={t('integrations.entra.console.history.description')}
+        wide
+      >
+        <SettingsList>
+          <ListFilterToolbar
+            controller={list}
+            end={(
+              <Button
+                id="entra-history-export"
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={handleExport}
+                disabled={filtered.length === 0}
+              >
+                {t('integrations.entra.console.history.export')}
+              </Button>
+            )}
           />
-          {t('integrations.entra.console.history.onlyFailures')}
-        </label>
 
-        <label className="flex items-center gap-2 text-sm text-muted-foreground">
-          <Switch
-            id="entra-history-include-previews"
-            checked={filters.includePreviews}
-            onCheckedChange={(value) => setFilter('includePreviews', value)}
-          />
-          {t('integrations.entra.console.history.includePreviews')}
-        </label>
-
-        <Button
-          id="entra-history-export"
-          type="button"
-          size="sm"
-          variant="outline"
-          onClick={handleExport}
-          disabled={filtered.length === 0}
-        >
-          {t('integrations.entra.console.history.export')}
-        </Button>
-      </div>
-
-      {filtered.length === 0 ? (
-        <p className="text-sm text-muted-foreground" id="entra-history-empty">
-          {t('integrations.entra.console.history.empty')}
-        </p>
-      ) : (
-        <DataTable
-          id="entra-history-table"
-          data={filtered}
-          columns={columns}
-          pagination={filtered.length > PAGE_SIZE}
-          pageSize={PAGE_SIZE}
-        />
-      )}
-
+          {filtered.length === 0 ? (
+            <p className="text-sm text-muted-foreground" id="entra-history-empty">
+              {t('integrations.entra.console.history.empty')}
+            </p>
+          ) : (
+            <DataTable
+              id="entra-history-table"
+              columns={columns}
+              pagination={filtered.length > PAGE_SIZE}
+              {...list.table}
+            />
+          )}
+        </SettingsList>
+      </EntraSection>
     </div>
   );
 }

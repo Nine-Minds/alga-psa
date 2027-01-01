@@ -2,6 +2,7 @@ import { redirect } from 'next/navigation';
 import { getSession } from '@alga-psa/auth';
 import { isLicensedUserType } from '@alga-psa/types';
 import { SSO_PROFILE_TAB_URL } from '@alga-psa/auth/lib/sso/linkStateCookie';
+import { resolveSafeCallbackUrl } from '@/lib/auth/safeCallbackUrl';
 import type { Metadata } from 'next';
 import { getServerTranslation } from '@alga-psa/ui/lib/i18n/serverOnly';
 
@@ -55,7 +56,10 @@ export default async function SignIn({
       }
       redirect(`${SSO_PROFILE_TAB_URL}&${linkParams.toString()}`);
     }
-    redirect(callbackUrl || '/msp/dashboard');
+    redirect(await resolveSafeCallbackUrl(callbackUrl, {
+      fallback: '/msp/dashboard',
+      tenant: session.user.tenant,
+    }));
   }
 
   const query = new URLSearchParams();

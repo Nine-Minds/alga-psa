@@ -5,6 +5,7 @@ import type { Knex } from 'knex';
 
 import { tenantDb } from '@alga-psa/db';
 import { createTestDbConnection, wireLocalTestDbEnv } from '../../../test-utils/dbConfig';
+import { grantUserPermissions } from '../../../test-utils/rbacTestHelpers';
 import { createMaintenanceScheduleSchema, updateMaintenanceScheduleSchema } from '../../lib/api/schemas/asset';
 
 vi.mock('@alga-psa/event-bus/publishers', () => ({
@@ -27,7 +28,7 @@ vi.mock('@alga-psa/auth', async (importOriginal) => {
   return {
     ...actual,
     withAuth: (action: any) => async (...args: unknown[]) => action(
-      { user_id: actionAuth.userId, tenant: actionAuth.tenant, user_type: 'internal' },
+      { user_id: actionAuth.userId, user_type: 'internal', tenant: actionAuth.tenant },
       { tenant: actionAuth.tenant },
       ...args,
     ),
@@ -96,6 +97,9 @@ async function seedFixture(): Promise<Fixture> {
     ...(hasColumn('users', 'created_at') ? { created_at: db.fn.now() } : {}),
     ...(hasColumn('users', 'updated_at') ? { updated_at: db.fn.now() } : {}),
   });
+
+  // The shared ticket guard behind createOccurrenceTicket reads real RBAC rows.
+  await grantUserPermissions(db, tenantId, userId, [{ resource: 'ticket', action: 'update' }]);
 
   const clientId = randomUUID();
   await table(tenantId, 'clients').insert({
@@ -475,6 +479,8 @@ describe('AssetService REST repairs (integration)', () => {
   it('links a Quick Add ticket atomically when its asset association already exists and the callback retries', async () => {
     const fx = await seedFixture();
     await grantMaintenancePermissions(fx, 'update');
+    // Linking needs ticket:read as well as ticket:update.
+    await grantUserPermissions(db, fx.tenantId, fx.userId, [{ resource: 'ticket', action: 'read' }]);
     const ticketId = randomUUID();
     await table(fx.tenantId, 'tickets').insert({
       tenant: fx.tenantId,

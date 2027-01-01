@@ -132,7 +132,7 @@ class FakeQuery {
       return Promise.reject(new Error(`relation "${baseTable}" does not exist`));
     }
     const key = `${this.table}:select:${this.isFirst ? 'first' : 'many'}`;
-    return Promise.resolve(this.responses[key]);
+    return Promise.resolve(this.responses[key] ?? (this.isFirst ? undefined : []));
   }
 
   then(onfulfilled?: ((value: any) => any) | null, onrejected?: ((reason: unknown) => any) | null): Promise<any> {

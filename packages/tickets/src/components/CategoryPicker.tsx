@@ -320,7 +320,7 @@ export const CategoryPicker: React.FC<CategoryPickerProps & AutomationProps> = (
           searchPlaceholder={t('categoryPicker.searchPlaceholder', 'Search categories...')}
           searchInputId={`${id}-search-input`}
           onAddNew={onAddNew}
-          addNewLabel={t('categoryPicker.addNew', 'Add new category')}
+          addNewLabel={t('categoryPicker.addNew', 'New category')}
           modeToggle={modeToggle}
           onModeChange={handleModeChange}
         />

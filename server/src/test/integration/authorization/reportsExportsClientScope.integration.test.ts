@@ -82,6 +82,17 @@ vi.mock('@alga-psa/formatting/avatarUtils', async (importOriginal) => ({
   getEntityImageUrlsBatch: vi.fn().mockResolvedValue(new Map()),
 }));
 
+import { clientScopedTenantDb } from '@alga-psa/reporting/lib/reports/clientScope';
+import { ghostTicketNarrowing } from '@alga-psa/inventory/lib/ghostUsageScope';
+import { buildGhostTicketInputs, queryGhostUsageReport, selectClassifiableCandidates } from '@alga-psa/inventory/lib/ghostUsage';
+import { getGhostUsageReport, setGhostUsageDisposition } from '@alga-psa/inventory/actions/ghostUsageActions';
+import {
+  getBucketUsageReport,
+  getContractExpirationReport,
+  getContractReportSummary,
+  getContractRevenueReport,
+  getHourBlockUsageReport,
+} from '@alga-psa/billing/actions/contractReportActions';
 import { ReportEngine } from '../../../../../packages/reporting/src/lib/reports/core/ReportEngine';
 import { ReportClientScopeRefusedError, type ReportDefinition } from '../../../../../packages/reporting/src/lib/reports/core/types';
 import { executeReport } from '../../../../../packages/reporting/src/lib/reports/actions/executeReport';
@@ -307,6 +318,247 @@ describe('T017: reports and exports honor client scope (real kernel, real DB)', 
     asUser(ids.unrestricted);
     expect(isRefusal(await getRecentClientInvoices({ clientId: clients.c }))).toBe(false);
   }, HOOK_TIMEOUT);
+
+  describe('Contract Reports and Ghost Usage', () => {
+    const clientKeys = ['a', 'b', 'c'] as const;
+    const closedFilter = { closedFrom: '2031-01-01', closedTo: '2031-01-31', timeZone: 'UTC' };
+    const amounts = { a: 1100, b: 2200, c: 9900 };
+    let emptyUser: string;
+
+    beforeAll(async () => {
+      emptyUser = await createUser(db, tenant, { user_type: 'internal', first_name: 'Empty', last_name: 'Portfolio' });
+      const bundle = await createAuthorizationBundle(db, { tenant, name: 'Empty portfolio', actorUserId: ids.admin });
+      await upsertBundleRule(db, {
+        tenant, bundleId: bundle.bundleId, revisionId: bundle.revisionId,
+        resourceType: 'client', action: 'read', templateKey: 'client_portfolio', actorUserId: ids.admin,
+      });
+      await publishBundleRevision(db as any, { tenant, bundleId: bundle.bundleId, revisionId: bundle.revisionId, actorUserId: ids.admin });
+      await createBundleAssignment(db, { tenant, bundleId: bundle.bundleId, targetType: 'user', targetId: emptyUser, actorUserId: ids.admin });
+
+      const [{ id: serviceTypeId }] = await db('service_types').insert({ tenant, name: 'Report materials' }).returning('id');
+      const [{ service_id: serviceId }] = await db('service_catalog').insert({
+        tenant, service_name: 'Report material', billing_method: 'fixed', custom_service_type_id: serviceTypeId,
+      }).returning('service_id');
+
+      const now = new Date();
+      const today = now.toISOString().slice(0, 10);
+      const yearStart = `${now.getUTCFullYear()}-01-01`;
+      const assignments = { a: uuidv4(), b: uuidv4(), c: uuidv4() };
+      for (const [index, key] of clientKeys.entries()) {
+        const clientId = clients[key];
+        const contractId = uuidv4();
+        const invoiceId = uuidv4();
+        await db('contracts').insert({
+          tenant, contract_id: contractId, contract_name: `Agreement ${key}`, owner_client_id: clientId,
+          is_template: false, status: 'active', currency_code: 'USD',
+        });
+        await db('client_contracts').insert({
+          tenant, client_contract_id: assignments[key], client_id: clientId, contract_id: contractId,
+          is_active: true, start_date: '2020-01-01', end_date: '2099-01-01', decision_due_date: today,
+        });
+        const [{ contract_line_id: lineId }] = await db('contract_lines').insert({
+          tenant, contract_id: contractId, contract_line_name: `Fixed ${key}`, contract_line_type: 'Fixed',
+          is_template: false, custom_rate: amounts[key],
+        }).returning('contract_line_id');
+        if (key !== 'a') {
+          await db('contract_lines').insert({
+            tenant, contract_id: contractId, contract_line_name: `Usage ${key}`, contract_line_type: 'Usage',
+            is_template: false,
+          });
+        }
+        const [{ bucket_id: bucketId }] = await db('contract_line_buckets').insert({
+          tenant, contract_line_id: lineId, total_minutes: 600,
+        }).returning('bucket_id');
+        await db('bucket_usage').insert({
+          tenant, contract_line_id: lineId, bucket_id: bucketId, client_id: clientId,
+          period_start: today, period_end: today, minutes_used: 60 * (index + 1), overage_minutes: 0,
+        });
+        const [{ issuance_id: issuanceId }] = await db('contract_line_block_issuances').insert({
+          tenant, client_id: clientId, contract_line_id: lineId, client_contract_id: assignments[key],
+          trigger_kind: 'contract_start', due_date: yearStart, status: 'invoiced',
+        }).returning('issuance_id');
+        await db('hour_blocks').insert({
+          tenant, client_id: clientId, service_id: serviceId, contract_line_id: lineId, client_contract_id: assignments[key],
+          issuance_id: issuanceId, source_type: 'contract', status: 'active', purchased_at: yearStart,
+          total_minutes: 600, remaining_minutes: 600 - 60 * (index + 1), hourly_rate: amounts[key],
+        });
+        await db('invoices').insert({
+          tenant, invoice_id: invoiceId, client_id: clientId, invoice_number: `scope-${mark}-${key}`,
+          invoice_date: yearStart, due_date: today, status: 'sent', total_amount: amounts[key],
+        });
+        await db('invoice_charges').insert({
+          tenant, invoice_id: invoiceId, client_contract_id: assignments[key], description: `Charge ${key}`,
+          quantity: 1, unit_price: amounts[key], total_price: amounts[key], net_amount: amounts[key],
+        });
+        // This reference has no foreign key tying the billed client's invoice to the assignment's client.
+        if (key === 'a') {
+          await db('invoice_charges').insert({
+            tenant, invoice_id: invoiceId, client_contract_id: assignments.c, description: 'Legacy mismatched assignment',
+            quantity: 1, unit_price: 700, total_price: 700, net_amount: 700,
+          });
+        }
+
+        for (const [offset, kind] of ['candidate', 'consumed', 'confirmed'].entries()) {
+          const [ticket] = await db('tickets').insert({
+            tenant, client_id: clientId, title: `Ghost ${kind} ${key}`, board_id: ids.board,
+            status_id: ids.status, ticket_number: `ghost-${mark}-${kind}-${key}`, entered_by: ids.admin,
+            is_closed: true, closed_at: `2031-01-${10 + index * 3 + offset}T12:00:00Z`,
+          }).returning('ticket_id');
+          if (kind === 'consumed') {
+            await db('ticket_materials').insert({ tenant, ticket_id: ticket.ticket_id, client_id: clientId, service_id: serviceId, rate: 0 });
+          }
+          if (kind === 'confirmed') {
+            await db('ghost_usage_reviews').insert({
+              tenant, ticket_id: ticket.ticket_id, disposition: 'confirmed', ai_classification: 'hardware_missing',
+            });
+          }
+        }
+      }
+    }, HOOK_TIMEOUT);
+
+    it('narrows a contract assignment query before SQL pagination and intersects explicit client filters', async () => {
+      const scoped = await clientScopedTenantDb(db, tenant, subject(ids.restricted), { reportId: 'contract-reports' });
+      const assignments = scoped.table('client_contracts as cc').select('cc.client_id')
+        .join('contracts as c', function () {
+          this.on('c.tenant', 'cc.tenant').andOn('c.contract_id', 'cc.contract_id');
+        })
+        .orderBy('c.contract_name', 'desc');
+      expect(await assignments.clone().limit(1)).toEqual([{ client_id: clients.b }]);
+      expect(await assignments.clone().offset(1).limit(1)).toEqual([{ client_id: clients.a }]);
+      expect(await assignments.clone().where('cc.client_id', clients.c)).toEqual([]);
+    }, HOOK_TIMEOUT);
+
+    it('uses ghostTicketNarrowing before limiting candidates, even when the newest ticket is out of scope', async () => {
+      const narrow = await ghostTicketNarrowing(db, tenant, subject(ids.restricted));
+      const limited = await queryGhostUsageReport(db, tenant, closedFilter, 1, narrow);
+      expect(limited.candidates.map((row) => row.title)).toEqual(['Ghost candidate b']);
+      expect(limited.funnel).toEqual({ closed_in_scope: 6, hardware_scoped: 6, with_consumption: 2, candidates: 4 });
+    }, HOOK_TIMEOUT);
+
+    it.each([
+      ['restricted', ['a', 'b'], 3300, 3300],
+      ['unrestricted', ['a', 'b', 'c'], 13200, 13900],
+      ['empty', [], 0, 0],
+    ] as const)('returns the %s user’s contract rows and aggregates', async (viewer, keys, mrr, billed) => {
+      asUser(viewer === 'empty' ? emptyUser : ids[viewer]);
+      const revenue = await getContractRevenueReport();
+      expect(revenue).toEqual(expect.any(Array));
+      if (!Array.isArray(revenue)) throw new Error(JSON.stringify(revenue));
+      expect(revenue.map((row) => [row.contract_name, row.monthly_recurring, row.total_billed_ytd]).sort()).toEqual(keys.map(
+        (key) => [`Agreement ${key}`, amounts[key], amounts[key] + (key === 'c' ? 700 : 0)],
+      ));
+
+      const summary = await getContractReportSummary();
+      expect(summary).toEqual({
+        fixedMrrByCurrency: keys.length ? [{ currencyCode: 'USD', totalCents: mrr }] : [],
+        ytdRevenueByCurrency: keys.length ? [{ currencyCode: 'USD', totalCents: billed }] : [],
+        activeContractCount: keys.length,
+        atRiskDecisionCount: keys.length,
+        variableUsageContractCount: keys.filter((key) => key !== 'a').length,
+      });
+
+      const expirations = await getContractExpirationReport();
+      const buckets = await getBucketUsageReport();
+      const blocks = await getHourBlockUsageReport();
+      if (!Array.isArray(expirations) || !Array.isArray(buckets) || !Array.isArray(blocks)) {
+        throw new Error('Expected contract expiration, bucket usage and hour-block rows');
+      }
+      expect(expirations.map((row) => row.contract_name).sort()).toEqual(keys.map((key) => `Agreement ${key}`));
+      expect(buckets.map((row) => [row.contract_name, row.used_hours]).sort()).toEqual(keys.map(
+        (key) => [`Agreement ${key}`, clientKeys.indexOf(key) + 1],
+      ));
+      expect(blocks.map((row) => [row.client_name, row.used_hours]).sort()).toEqual(keys.map(
+        (key) => [nameOf(key), clientKeys.indexOf(key) + 1],
+      ));
+    }, HOOK_TIMEOUT);
+
+    it('excludes conflicting contract ownership from all restricted report values', async () => {
+      const trx = await db.transaction();
+      ref.knex = trx;
+      try {
+        // Simulate an imported assignment whose client disagrees with the contract owner.
+        await trx('contracts').where({ tenant, contract_name: 'Agreement b' }).update({ owner_client_id: clients.c });
+        asUser(ids.restricted);
+        expect(await getContractRevenueReport()).toEqual([expect.objectContaining({ contract_name: 'Agreement a' })]);
+        expect(await getContractExpirationReport()).toEqual([expect.objectContaining({ contract_name: 'Agreement a' })]);
+        expect(await getBucketUsageReport()).toEqual([expect.objectContaining({ contract_name: 'Agreement a' })]);
+        expect(await getHourBlockUsageReport()).toEqual([expect.objectContaining({ contract_name: 'Agreement a' })]);
+        expect(await getContractReportSummary()).toEqual({
+          fixedMrrByCurrency: [{ currencyCode: 'USD', totalCents: amounts.a }],
+          ytdRevenueByCurrency: [{ currencyCode: 'USD', totalCents: amounts.a }],
+          activeContractCount: 1,
+          atRiskDecisionCount: 1,
+          variableUsageContractCount: 0,
+        });
+      } finally {
+        ref.knex = db;
+        await trx.rollback();
+      }
+    }, HOOK_TIMEOUT);
+
+    it('excludes out-of-scope candidates from AI counts and ticket text assembly', async () => {
+      const narrow = await ghostTicketNarrowing(db, tenant, subject(ids.restricted));
+      const all = await selectClassifiableCandidates(db, tenant, closedFilter, 10);
+      const scoped = await selectClassifiableCandidates(db, tenant, closedFilter, 10, narrow);
+      expect(scoped).toEqual(all.slice(1));
+      expect(scoped).toHaveLength(2);
+      expect(await selectClassifiableCandidates(db, tenant, closedFilter, 1, narrow)).toEqual(scoped.slice(0, 1));
+      const inputs = await buildGhostTicketInputs(db, tenant, all, narrow);
+      expect(inputs.map((input) => input.ticket_id)).toEqual(scoped);
+      expect(inputs.map((input) => input.text.split('\n')[0])).toEqual(['Title: Ghost candidate b', 'Title: Ghost candidate a']);
+    }, HOOK_TIMEOUT);
+
+    it('returns an empty Ghost Usage funnel when the filter matches only another client', async () => {
+      asUser(ids.restricted);
+      const report = await getGhostUsageReport({ ...closedFilter, closedFrom: '2031-01-16' });
+      expect(report).toMatchObject({
+        candidates: [], worklist: [],
+        funnel: { closed_in_scope: 0, hardware_scoped: 0, with_consumption: 0, candidates: 0 },
+      });
+    }, HOOK_TIMEOUT);
+
+    it('requires client scope to change a review disposition through Ghost Usage', async () => {
+      const [{ review_id: reviewId }] = await db('ghost_usage_reviews as gr')
+        .join('tickets as t', function () {
+          this.on('gr.tenant', 't.tenant').andOn('gr.ticket_id', 't.ticket_id');
+        })
+        .where({ 't.tenant': tenant, 't.client_id': clients.c })
+        .select('gr.review_id');
+      const trx = await db.transaction();
+      ref.knex = trx;
+      try {
+        asUser(ids.restricted);
+        expect(await setGhostUsageDisposition({ review_id: reviewId, disposition: 'dismissed' })).toMatchObject({
+          messageKey: 'features/inventory:errors.ghostUsage.reviewNotFound',
+        });
+        expect(await trx('ghost_usage_reviews').where({ tenant, review_id: reviewId }).first('disposition'))
+          .toEqual({ disposition: 'confirmed' });
+        asUser(ids.unrestricted);
+        expect(await setGhostUsageDisposition({ review_id: reviewId, disposition: 'dismissed' })).toBeUndefined();
+        expect(await trx('ghost_usage_reviews').where({ tenant, review_id: reviewId }).first('disposition'))
+          .toEqual({ disposition: 'dismissed' });
+      } finally {
+        ref.knex = db;
+        await trx.rollback();
+      }
+    }, HOOK_TIMEOUT);
+
+    it.each([
+      ['restricted', ['b', 'a']],
+      ['unrestricted', ['c', 'b', 'a']],
+      ['empty', []],
+    ] as const)('returns the %s user’s Ghost Usage titles, worklist and funnel', async (viewer, keys) => {
+      asUser(viewer === 'empty' ? emptyUser : ids[viewer]);
+      const report = await getGhostUsageReport(closedFilter);
+      if (!('funnel' in report)) throw new Error(JSON.stringify(report));
+      expect(report.candidates.map((row) => row.title)).toEqual(keys.map((key) => `Ghost candidate ${key}`));
+      expect(report.worklist.map((row) => row.title).sort()).toEqual(keys.map((key) => `Ghost confirmed ${key}`).sort());
+      expect(report.funnel).toEqual({
+        closed_in_scope: keys.length * 3, hardware_scoped: keys.length * 3,
+        with_consumption: keys.length, candidates: keys.length * 2,
+      });
+    }, HOOK_TIMEOUT);
+  });
 
   // ------------------------------------------------------------------ F027: exports
 

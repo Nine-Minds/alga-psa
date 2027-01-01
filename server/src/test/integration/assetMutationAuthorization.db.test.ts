@@ -456,8 +456,10 @@ describe('asset mutation authorization on migrated PostgreSQL', () => {
     const hiddenUnlinked = await seedOccurrence(otherAsset);
     const hiddenLinked = await seedOccurrence(otherAsset, { ticket });
     const assignee = await createUser(state.db, tenant);
-    expect(await setOccurrenceTicketAssignee(occurrenceId, assignee)).toHaveProperty('actionError');
-    expect(await createOccurrenceTicket(unlinked.occurrenceId, ticket)).toHaveProperty('actionError');
+    expect(await setOccurrenceTicketAssignee(occurrenceId, assignee))
+      .toHaveProperty('permissionError', 'Permission denied: Cannot update tickets');
+    expect(await createOccurrenceTicket(unlinked.occurrenceId, ticket))
+      .toHaveProperty('permissionError', 'Permission denied: Cannot create maintenance ticket');
     await grant(['ticket:update']);
     await narrow({ resource: 'asset', action: 'read' }, { resource: 'ticket', action: 'update' });
     const hiddenLinkedResult = await setOccurrenceTicketAssignee(hiddenLinked.occurrenceId, assignee);
@@ -476,7 +478,10 @@ describe('asset mutation authorization on migrated PostgreSQL', () => {
       await createUser(state.db, tenant, { user_type: 'client' }),
       await createUser(state.db, await createTenant(state.db, 'Foreign user')),
     ];
-    for (const id of disallowed) expect(await setOccurrenceTicketAssignee(occurrenceId, id)).toHaveProperty('permissionError');
+    for (const id of disallowed) {
+      expect(await setOccurrenceTicketAssignee(occurrenceId, id))
+        .toHaveProperty('messageKey', 'msp/assets:errors.asset.assigneeInvalid');
+    }
     expect(await table('tickets').where({ ticket_id: ticket }).first('assigned_to')).toEqual({ assigned_to: null });
     expect(events('TICKET_ASSIGNED')).toHaveLength(0);
     expect(await setOccurrenceTicketAssignee(occurrenceId, assignee)).toBeUndefined();
@@ -500,6 +505,41 @@ describe('asset mutation authorization on migrated PostgreSQL', () => {
     }]);
     expect(events('TICKET_ASSIGNED')).toHaveLength(1);
     expect(events('TICKET_UPDATED')).toHaveLength(1);
+
+    // A bundled child locked by its master refuses every assignment, including a repeat of the current one.
+    const master = await seedTicket();
+    await table('tickets').where({ ticket_id: ticket }).update({ master_ticket_id: master });
+    await table('ticket_bundle_settings').insert({ tenant, master_ticket_id: master, mode: 'sync_updates' });
+    const lockedTables = ['tickets', 'ticket_resources', 'ticket_audit_logs'];
+    const beforeLocked = await snapshot(...lockedTables);
+    state.publish.mockClear();
+    for (const id of [assignee, null]) {
+      expect(await setOccurrenceTicketAssignee(occurrenceId, id))
+        .toHaveProperty('messageKey', 'features/tickets:errors.action.bundledAssignmentLocked');
+    }
+    expect(await snapshot(...lockedTables)).toEqual(beforeLocked);
+    expect(state.publish).not.toHaveBeenCalled();
+  });
+
+  it('T008 keeps a ticket link internal and inside the asset client, and reveals no hidden ticket', async () => {
+    await grant(['asset:update', 'ticket:update']);
+    const assetId = await seedAsset(clientA);
+    const otherClientTicket = await seedTicket(clientB);
+    const attach = (id: string) => createAssetAssociation({
+      asset_id: assetId, entity_type: 'ticket', entity_id: id, relationship_type: 'affected',
+    });
+    expect(await attach(otherClientTicket))
+      .toHaveProperty('actionError', 'This asset belongs to a different client than the ticket.');
+    state.user = { ...operator, user_type: 'client' };
+    expect(await attach(await seedTicket())).toHaveProperty('permissionError');
+    state.user = operator;
+    // Outside the ticket scope the answer is the one for a missing ticket, not the client mismatch.
+    await narrow({ resource: 'ticket', action: 'update' });
+    const hidden = await attach(otherClientTicket);
+    expect(hidden).toHaveProperty('messageKey', 'msp/assets:errors.asset.ticketNotFound');
+    expect(await attach(uid())).toEqual(hidden);
+    expect(await table('asset_associations')).toHaveLength(0);
+    expect(events('ASSET_ASSIGNED')).toHaveLength(0);
   });
 
   it('T013 isolates native ingestion, webhook source namespaces and realms', async () => {

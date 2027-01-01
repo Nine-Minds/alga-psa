@@ -78,6 +78,11 @@ const h = vi.hoisted(() => {
       return this;
     }
 
+    whereRaw(sql: string, [id]: [string]) {
+      if (sql !== 'alga_entity_id = ?::uuid::text') throw new Error(`Unexpected SQL in asset fixture: ${sql}`);
+      return this.where({ alga_entity_id: id.toLowerCase() });
+    }
+
     andWhere(arg1: any, arg2?: any) { return this.where(arg1, arg2); }
     orWhere() { return this; }
     whereIn(col: string, vals: any[]) { this.inWheres.push({ col: stripPrefix(col), vals }); return this; }
@@ -148,6 +153,8 @@ const h = vi.hoisted(() => {
         returning: async () => rows.map(row => ({ ...row })),
       });
     }
+
+    del() { return this.delete(); }
 
     delete() {
       const remaining = this.rows.filter(
@@ -282,6 +289,17 @@ vi.mock('@alga-psa/authorization/bundles/service', () => ({
   resolveBundleNarrowingRulesForEvaluation: vi.fn(async () => []),
 }));
 
+// The shared ticket guard: RBAC and the record decision are stubbed here and run for real against Postgres in
+// server/src/test/integration/authorization/occurrenceTicketAuthorization.integration.test.ts.
+vi.mock('@alga-psa/authorization/rbac', () => ({ hasPermission: vi.fn(async () => true) }));
+vi.mock('@alga-psa/authorization/ticketRecordAuthorization', async importOriginal => ({
+  ...await importOriginal<any>(),
+  authorizeTicketRecordAccessConcealed: vi.fn(async () => ({})),
+}));
+vi.mock('@alga-psa/shared/services/assets/maintenanceLifecycle', async importOriginal => ({
+  ...await importOriginal<any>(),
+  linkMaintenanceOccurrenceTicket: vi.fn(async () => ({ due_date: '2026-06-12', created_at: '2026-06-12', updated_at: '2026-06-12' })),
+}));
 vi.mock('@alga-psa/authorization/pagination', () => ({ buildAuthorizationAwarePage: vi.fn() }));
 vi.mock('../lib/assetFactsService', () => ({ listAvailableAssetFactsForAsset: vi.fn(async () => []) }));
 
@@ -296,7 +314,10 @@ vi.mock('@alga-psa/shared/workflow/adapters/workflowEventPublisher', () => ({
   WorkflowEventPublisher: class { publishTicketUpdated = vi.fn(); },
 }));
 
-import { updateAsset, deleteAsset, createAssetRelationship, setOccurrenceTicketAssignee } from './assetActions';
+import { updateAsset, deleteAsset, createAssetRelationship, createOccurrenceTicket, setOccurrenceTicketAssignee } from './assetActions';
+import { hasPermission as hasTicketPermission } from '@alga-psa/authorization/rbac';
+import { authorizeTicketRecordAccessConcealed } from '@alga-psa/authorization/ticketRecordAuthorization';
+import { linkMaintenanceOccurrenceTicket } from '@alga-psa/shared/services/assets/maintenanceLifecycle';
 import { associateDocumentWithAsset, removeDocumentFromAsset } from './assetDocumentActions';
 import { assertHumanWorkAssignee } from '@alga-psa/shared/lib/humanWork/assertHumanWorkAssignee';
 import { HumanWorkAssigneeInvalidError } from '@alga-psa/shared/lib/humanWork/HumanWorkOwnerRequiredError';
@@ -323,6 +344,8 @@ beforeEach(() => {
   h.kernel.denied.clear();
   vi.clearAllMocks();
   vi.mocked(assertHumanWorkAssignee).mockReset().mockResolvedValue(undefined);
+  vi.mocked(hasTicketPermission).mockReset().mockResolvedValue(true);
+  vi.mocked(authorizeTicketRecordAccessConcealed).mockReset().mockResolvedValue({} as any);
 });
 
 describe('maintenance reassignment after a team assignment', () => {
@@ -408,6 +431,78 @@ describe('maintenance reassignment after a team assignment', () => {
   });
 });
 
+describe('maintenance actions authorize the ticket (alga-2026-0003784)', () => {
+  const ticketId = '00000000-0000-4000-8000-000000000001';
+  const occurrenceId = '00000000-0000-4000-8000-000000000007';
+  const assignee = '00000000-0000-4000-8000-000000000006';
+
+  function seedLinkedOccurrence() {
+    seedAsset();
+    h.dbState.asset_maintenance_schedules = [{ tenant: TENANT, schedule_id: 'schedule-1' }];
+    h.dbState.asset_maintenance_occurrences = [{ tenant: TENANT, occurrence_id: occurrenceId, schedule_id: 'schedule-1', asset_id: ASSET_ID, ticket_id: ticketId }];
+    h.dbState.tickets = [{ tenant: TENANT, ticket_id: ticketId, assigned_to: null, assigned_team_id: null }];
+    h.dbState.ticket_resources = [];
+  }
+
+  const actions = [
+    ['link', () => createOccurrenceTicket(occurrenceId, ticketId)],
+    ['reassign', () => setOccurrenceTicketAssignee(occurrenceId, assignee)],
+  ] as const;
+
+  const expectNothingWritten = (before: unknown) => {
+    expect(h.dbState).toEqual(before);
+    expect(linkMaintenanceOccurrenceTicket).not.toHaveBeenCalled();
+    expect(recordTicketAssigneeChange).not.toHaveBeenCalled();
+  };
+
+  it.each(actions)('%s: refuses a subject without ticket:update before any record decision', async (_name, run) => {
+    seedLinkedOccurrence();
+    const before = structuredClone(h.dbState);
+    vi.mocked(hasTicketPermission).mockResolvedValue(false);
+    expect(await run()).toMatchObject({ permissionError: 'Permission denied: Cannot update tickets' });
+    expect(authorizeTicketRecordAccessConcealed).not.toHaveBeenCalled();
+    expectNothingWritten(before);
+  });
+
+  it.each(actions)('%s: conceals a ticket the record policy refuses', async (_name, run) => {
+    seedLinkedOccurrence();
+    const before = structuredClone(h.dbState);
+    vi.mocked(authorizeTicketRecordAccessConcealed).mockRejectedValue(new Error('Ticket not found'));
+    expect(await run()).toMatchObject({ messageKey: 'msp/assets:errors.asset.ticketNotFound' });
+    expectNothingWritten(before);
+  });
+
+  it.each(actions)('%s: gives the asset denial without looking at the ticket', async (_name, run) => {
+    seedLinkedOccurrence();
+    const before = structuredClone(h.dbState);
+    h.kernel.denied.add('asset:update');
+    expect(await run()).toMatchObject({ permissionError: 'Permission denied: Cannot update assets' });
+    expect(hasTicketPermission).not.toHaveBeenCalled();
+    expect(authorizeTicketRecordAccessConcealed).not.toHaveBeenCalled();
+    expectNothingWritten(before);
+  });
+
+  it('link: decides update on the supplied ticket before linking it', async () => {
+    seedLinkedOccurrence();
+    await createOccurrenceTicket(occurrenceId, ticketId);
+    expect(authorizeTicketRecordAccessConcealed).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ ticketId, action: 'update', conceal: 'all', user: h.mockUser }),
+    );
+    expect(vi.mocked(authorizeTicketRecordAccessConcealed).mock.invocationCallOrder[0])
+      .toBeLessThan(vi.mocked(linkMaintenanceOccurrenceTicket).mock.invocationCallOrder[0]);
+  });
+
+  it('reassign: decides update on the linked ticket before changing its assignee', async () => {
+    seedLinkedOccurrence();
+    expect(await setOccurrenceTicketAssignee(occurrenceId, assignee)).toBeUndefined();
+    expect(authorizeTicketRecordAccessConcealed).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ ticketId, action: 'update', conceal: 'all', user: h.mockUser }),
+    );
+    expect(vi.mocked(authorizeTicketRecordAccessConcealed).mock.invocationCallOrder[0])
+      .toBeLessThan(vi.mocked(recordTicketAssigneeChange).mock.invocationCallOrder[0]);
+  });
+});
+
 describe('asset mutations are authorized with their own action (alga-2026-0002940)', () => {
   it('updateAsset refuses a subject whose read is allowed but update is denied, and leaves the row unchanged', async () => {
     seedAsset();
@@ -461,10 +556,18 @@ describe('asset mutations are authorized with their own action (alga-2026-000294
 
   it('deleteAsset succeeds for an asset allowed by the delete rule', async () => {
     seedAsset();
+    const mapping = { tenant: TENANT, alga_entity_type: 'asset', alga_entity_id: ASSET_ID };
+    const retainedMappings = [
+      { ...mapping, alga_entity_id: OTHER_ASSET_ID },
+      { ...mapping, alga_entity_type: 'client' },
+      { ...mapping, tenant: 'another-tenant' },
+    ];
+    h.dbState.tenant_external_entity_mappings = [mapping, ...retainedMappings];
 
     const result = (await deleteAsset(ASSET_ID)) as any;
 
     expect(result.deleted).toBe(true);
+    expect(h.dbState.tenant_external_entity_mappings).toEqual(retainedMappings);
     expect(h.dbState.assets).toEqual([]);
     expect(h.kernel.requests.map((r) => r.action)).toEqual(['read', 'read', 'delete']);
   });

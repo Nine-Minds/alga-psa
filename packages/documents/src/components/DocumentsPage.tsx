@@ -21,6 +21,7 @@ import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { CustomTabs } from '@alga-psa/ui/components/CustomTabs';
 import { documentEntityTypeLabel } from '../lib/entityTypeLabel';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { ListPage, ListPageHeading } from '@alga-psa/ui/components/ListToolbar';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { useUserPreference } from '@alga-psa/user-composition/hooks';
 import HuduDocumentsTab from './HuduDocumentsTab';
@@ -237,11 +238,11 @@ export default function DocumentsPage() {
   const displayError = error;
 
   const documentsView = showDefaultFolders ? (
-    <Card className="p-6">
+    <Card className="p-card">
       <DocumentTemplatesSettings />
     </Card>
   ) : (
-    <div className="flex gap-6">
+    <div className="flex gap-block">
       {/* Collapsed Filters Button */}
       {isFiltersPaneCollapsed && (
         <div className="flex-shrink-0">
@@ -283,7 +284,7 @@ export default function DocumentsPage() {
 
       {/* Right Column - Documents */}
       <div className="flex-1">
-        <Card className="p-4">
+        <Card className="p-card">
           {displayError ? (
             <Alert variant="destructive">
               <AlertDescription>{displayError}</AlertDescription>
@@ -305,13 +306,13 @@ export default function DocumentsPage() {
 
   return (
     <UnsavedChangesProvider>
-    <div className="p-6">
-      <div className="mb-6">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2 text-2xl font-semibold">
+    <ListPage>
+      <ListPageHeading
+        title={
+          <span className="flex flex-wrap items-center gap-toolbar">
             <button
               onClick={() => { handleFolderNavigate(null); setShowDefaultFolders(false); }}
-              className="flex items-center gap-2 hover:text-blue-600 transition-colors"
+              className="hover:text-blue-600 transition-colors"
             >
               <span>{t('documents.title', { defaultValue: 'Documents' })}</span>
             </button>
@@ -341,18 +342,21 @@ export default function DocumentsPage() {
                 })}
               </>
             )}
-          </div>
+          </span>
+        }
+        actions={
           <Button
             id="documents-default-folders-toggle"
             variant={showDefaultFolders ? 'soft' : 'outline'}
-            size="sm"
+            className="w-control px-0"
             onClick={() => setShowDefaultFolders(prev => !prev)}
+            aria-label={t('documents.page.configureDefaultFolders', { defaultValue: 'Configure default folders' })}
             title={t('documents.page.configureDefaultFolders', { defaultValue: 'Configure default folders' })}
           >
             <Settings2 className="w-5 h-5" />
           </Button>
-        </div>
-      </div>
+        }
+      />
 
       {huduDocsTab.visible ? (
         <CustomTabs
@@ -373,7 +377,7 @@ export default function DocumentsPage() {
       ) : (
         documentsView
       )}
-    </div>
+    </ListPage>
     </UnsavedChangesProvider>
   );
 }

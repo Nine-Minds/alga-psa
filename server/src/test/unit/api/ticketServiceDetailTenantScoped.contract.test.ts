@@ -45,7 +45,7 @@ describe('ticket service detail tenant-scoped query contract', () => {
     expect(assetsSection).not.toContain("'a.tenant': context.tenant");
 
     expect(linkSection).toContain("tenantScopedTable(knex, 'tickets', context.tenant)");
-    expect(linkSection).toContain("tenantScopedTable(knex, 'assets', context.tenant)");
+    expect(linkSection).toContain('this.assertAssetLinksAllowed(knex, ticket.client_id');
     expect(linkSection).toContain("tenantScopedTable(knex, 'asset_associations', context.tenant)");
     expect(linkSection).not.toMatch(/\.where\(\{\s*tenant:\s*context\.tenant,\s*ticket_id:\s*ticketId\s*\}\)/);
     expect(linkSection).not.toMatch(/\.where\(\{\s*tenant:\s*context\.tenant,\s*asset_id:\s*data\.asset_id\s*\}\)/);

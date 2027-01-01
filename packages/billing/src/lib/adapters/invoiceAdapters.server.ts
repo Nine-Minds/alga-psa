@@ -4,7 +4,7 @@ import type {
   WasmInvoiceViewModel,
 } from '@alga-psa/types';
 import type { Knex } from 'knex';
-import { buildInvoiceLocationGroups, buildLocationAddressBlock } from './invoiceAdapters';
+import { applyInvoiceLocations, buildLocationAddressBlock } from './invoiceAdapters';
 
 async function enrichInvoiceViewModelWithProjects(
   knexOrTrx: Knex | Knex.Transaction,
@@ -93,24 +93,17 @@ async function enrichInvoiceViewModelWithProjects(
 }
 
 /**
- * Resolve each line item's `location_id` against `client_locations` via a
- * single batched tenant-scoped query and attach the full location object to
- * the item. Mutates and returns the given view model.
+ * Load the `client_locations` rows referenced by invoice items, keyed by id, in
+ * the shape `applyInvoiceLocations` attaches to them.
  */
-export async function enrichInvoiceViewModelWithLocations(
+export async function loadInvoiceLocations(
   knexOrTrx: Knex | Knex.Transaction,
   tenant: string,
-  viewModel: WasmInvoiceViewModel,
-  invoiceId?: string | null,
-): Promise<WasmInvoiceViewModel> {
-  await enrichInvoiceViewModelWithProjects(knexOrTrx, tenant, viewModel, invoiceId);
-  const items = viewModel.items ?? [];
-
+  referencedIds: ReadonlyArray<string | null | undefined>,
+): Promise<Map<string, WasmInvoiceLineItemLocation>> {
   const locationIds = Array.from(
     new Set(
-      items
-        .map((item) => item.location_id)
-        .filter((id): id is string => typeof id === 'string' && id.trim().length > 0),
+      referencedIds.filter((id): id is string => typeof id === 'string' && id.trim().length > 0),
     ),
   );
 
@@ -152,20 +145,30 @@ export async function enrichInvoiceViewModelWithLocations(
         locationsById.set(base.id, { ...base, full_address: buildLocationAddressBlock(base) });
       }
     } catch (error) {
-      console.error('[enrichInvoiceViewModelWithLocations] Failed to load client_locations:', error);
+      console.error('[loadInvoiceLocations] Failed to load client_locations:', error);
     }
   }
 
-  for (const item of items) {
-    if (item.location_id && locationsById.has(item.location_id)) {
-      item.location = locationsById.get(item.location_id) ?? null;
-    } else if (!item.location) {
-      item.location = null;
-    }
-  }
+  return locationsById;
+}
 
-  viewModel.groupsByLocation = buildInvoiceLocationGroups(items);
-  viewModel.hasMultipleLocations = locationsById.size >= 2;
+/**
+ * Resolve each line item's `location_id` against `client_locations` via a
+ * single batched tenant-scoped query and attach the full location object to
+ * the item. Mutates and returns the given view model.
+ */
+export async function enrichInvoiceViewModelWithLocations(
+  knexOrTrx: Knex | Knex.Transaction,
+  tenant: string,
+  viewModel: WasmInvoiceViewModel,
+  invoiceId?: string | null,
+): Promise<WasmInvoiceViewModel> {
+  await enrichInvoiceViewModelWithProjects(knexOrTrx, tenant, viewModel, invoiceId);
+  const locationsById = await loadInvoiceLocations(
+    knexOrTrx,
+    tenant,
+    (viewModel.items ?? []).map((item) => item.location_id),
+  );
 
-  return viewModel;
+  return applyInvoiceLocations(viewModel, locationsById);
 }

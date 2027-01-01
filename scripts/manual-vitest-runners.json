@@ -103,5 +103,23 @@
     "reason": "The suite spawns the compiled Temporal worker, provisions a customer through the real workflow and redeems the delivered invitation; no CI lane provides a built worker with Temporal and Mailpit. The same native-access cases are mandatory separately in the server integration lane (ee/temporal-workflows/src/__tests__/integration/coManagedNativeAccess.integration.test.ts), which provisions through the activities synchronously.",
     "issue": "https://github.com/Nine-Minds/alga-psa/pull/3937",
     "expires": "2027-02-26"
+  },
+  {
+    "runner": "legacy-maintenance-temporal-review",
+    "cwd": "ee/temporal-workflows",
+    "cli": "node_modules/vitest/vitest.mjs",
+    "config": "vitest.no-docker.config.ts",
+    "filters": [
+      "src/schedules/__tests__/retireLegacyMaintenanceTrackers.live.test.ts"
+    ],
+    "env": {
+      "LEGACY_TRACKER_TEST_TEMPORAL_ADDRESS": "127.0.0.1:7233"
+    },
+    "owner": "Temporal maintainers",
+    "runtime": "Dedicated Temporal server with schedule visibility and retention greater than three hours",
+    "mandatory": false,
+    "reason": "The live probe verifies scheduler history and visibility against a deployed Temporal server. Collection registers the case without opening sockets. Retirement and recovery behavior run in the mandatory Temporal database and readiness lanes.",
+    "issue": "https://github.com/Nine-Minds/alga-psa/pull/5154",
+    "expires": "2027-02-08"
   }
 ]

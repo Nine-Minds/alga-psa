@@ -1479,9 +1479,6 @@ export async function deleteAssetRecord(
             await tenantScopedTable(trx as Knex.Transaction, 'ticket_entity_links', tenantId)
                 .where({ entity_type: 'asset', entity_id: asset_id })
                 .delete();
-            await tenantScopedTable(trx as Knex.Transaction, 'tenant_external_entity_mappings', tenantId)
-                .where({ alga_entity_type: 'asset', alga_entity_id: asset_id })
-                .delete();
             await tenantScopedTable(trx as Knex.Transaction, 'external_entity_mappings', tenantId)
                 .where({ asset_id })
                 .delete();
@@ -2399,6 +2396,7 @@ interface MaintenanceOccurrenceQueryRow {
     ticket_client_id: string | null;
     ticket_board_id: string | null;
     ticket_contact_name_id: string | null;
+    ticket_contact_group_id: string | null;
     ticket_billing_profile_id: string | null;
     ticket_attributes: Record<string, unknown> | null;
     ticket_assignee_first_name: string | null;
@@ -2448,6 +2446,7 @@ async function loadVisibleMaintenanceOccurrences(
             't.client_id as ticket_client_id',
             't.board_id as ticket_board_id',
             't.contact_name_id as ticket_contact_name_id',
+            't.contact_group_id as ticket_contact_group_id',
             't.billing_profile_id as ticket_billing_profile_id',
             't.attributes as ticket_attributes',
             'ticket_assignee.first_name as ticket_assignee_first_name',
@@ -2497,14 +2496,15 @@ async function loadVisibleMaintenanceOccurrences(
         const {
             linked_ticket_id, ticket_id: _ticketId, ticket_title, ticket_number, ticket_closed, ticket_assigned_to,
             ticket_assignee_first_name, ticket_assignee_last_name, ticket_assigned_team_id, ticket_entered_by,
-            ticket_client_id, ticket_board_id, ticket_contact_name_id, ticket_billing_profile_id,
+            ticket_client_id, ticket_board_id, ticket_contact_name_id, ticket_contact_group_id, ticket_billing_profile_id,
             ticket_attributes, ...occurrence
         } = row;
         if (linked_ticket_id && !decisions.has(linked_ticket_id)) {
             decisions.set(linked_ticket_id, await authorizeTicket({
                 ticket_id: linked_ticket_id, assigned_to: ticket_assigned_to, assigned_team_id: ticket_assigned_team_id,
                 entered_by: ticket_entered_by, client_id: ticket_client_id, board_id: ticket_board_id,
-                contact_name_id: ticket_contact_name_id, billing_profile_id: ticket_billing_profile_id,
+                contact_name_id: ticket_contact_name_id, contact_group_id: ticket_contact_group_id,
+                billing_profile_id: ticket_billing_profile_id,
                 attributes: ticket_attributes,
             }));
         }
@@ -2568,10 +2568,11 @@ export const getMaintenanceAggregates = withAuth(async (user, { tenant }): Promi
 /** Stamp the ticket created through the composition-layer QuickAddTicket. The row lock makes retries idempotent. */
 export const createOccurrenceTicket = withAuth(async (user, { tenant }, occurrence_id: string, ticket_id: string): Promise<AssetMaintenanceOccurrence | AssetActionError> => {
     const { knex } = await createTenantKnex();
-    if (!await hasPermission(user, 'asset', 'update', knex)) return expectedAssetActionError(new Error('Permission denied: Cannot create maintenance ticket'))!;
+    if (!await hasPermission(user, 'asset', 'update', knex) || !await hasPermission(user, 'ticket', 'read', knex) || !await hasPermission(user, 'ticket', 'update', knex)) return expectedAssetActionError(new Error('Permission denied: Cannot create maintenance ticket'))!;
     try {
         const occurrence = await withTransaction(knex, async (trx) => {
             const current = await lockMaintenanceOccurrence(trx, tenant, occurrence_id);
+            // The link operation is session-free: authorizing the supplied ticket is this caller's job.
             await authorizeAssetLinkedRecord(trx, tenant, user, {
                 assetId: current.asset_id, assetAction: 'update', entityType: 'ticket',
                 entityId: ticket_id, entityAction: 'update',
@@ -2646,9 +2647,9 @@ export const setOccurrenceTicketAssignee = withAuth(async (user, { tenant }, occ
             }
             await authorizeAssetLinkedRecord(trx, tenant, user, {
                 assetId: occurrence.asset_id, assetAction: 'update', entityType: 'ticket',
-                entityId: occurrence.ticket_id, entityAction: 'update',
+                entityId: occurrence.ticket_id, entityAction: 'update', ticketCheckedByWrite: true,
             });
-            await setPrimaryTicketAssignee(trx, tenant, user.user_id, occurrence.ticket_id, assignee_user_id);
+            await setPrimaryTicketAssignee(trx, tenant, user, occurrence.ticket_id, assignee_user_id);
         });
         revalidatePath('/msp/assets/maintenance');
     } catch (error) { const expected = expectedAssetActionError(error); if (expected) return expected; throw error; }
@@ -3517,10 +3518,26 @@ export const createAssetAssociation = withAuth(async (user, { tenant }, data: Cr
         const validatedData = validateData(createAssetAssociationSchema, data);
 
         return await persistAssetAssociation(knex, tenant, user, validatedData, async (trx) => {
+            // Ticket asset links are for internal users, and stay within one client.
+            if (validatedData.entity_type === 'ticket' && user.user_type !== 'internal') {
+                throw new Error('Permission denied: Cannot create asset associations');
+            }
             await authorizeAssetLinkedRecord(trx, tenant, user, {
                 assetId: validatedData.asset_id, assetAction: 'update', entityType: validatedData.entity_type,
                 entityId: validatedData.entity_id, entityAction: 'update',
             });
+            // Compared only after both records are authorized, so a mismatch reveals nothing hidden.
+            if (validatedData.entity_type === 'ticket') {
+                const asset = await tenantScopedTable(trx, 'assets', tenant)
+                    .where({ asset_id: validatedData.asset_id })
+                    .first('client_id');
+                const ticket = await tenantScopedTable(trx, 'tickets', tenant)
+                    .where({ ticket_id: validatedData.entity_id })
+                    .first('client_id');
+                if (!ticket?.client_id || !asset?.client_id || ticket.client_id !== asset.client_id) {
+                    throw new Error('Asset does not belong to the ticket\'s client');
+                }
+            }
         });
     } catch (error) {
         console.error('Error creating asset association:', error);

@@ -105,8 +105,8 @@ export function TimeLoggedSummary({ id, ticketId, refreshKey = 0, initialSummary
   if (entryCount === 0) return null;
 
   return (
-    <div id={id} className="mb-3">
-      <div className="flex items-baseline gap-2">
+    <div id={id} className="mb-block">
+      <div className="flex items-baseline gap-toolbar">
         <span className="text-xl font-bold text-[rgb(var(--color-text-900))]">
           {formatMinutesAsHoursAndMinutes(totalMinutes)}
         </span>
@@ -119,10 +119,10 @@ export function TimeLoggedSummary({ id, ticketId, refreshKey = 0, initialSummary
           id={`${id}-chart`}
           role="img"
           aria-label={t('bento.tiles.timeLoggedPerDay', 'Time logged per day: {{details}}', { details: buckets.map((b) => `${b.label} ${formatMinutesAsHoursAndMinutes(b.minutes)}`).join(', ') })}
-          className="mt-2 flex items-end gap-1.5 h-14"
+          className="mt-head flex items-end gap-1.5 h-14"
         >
           {buckets.map((bucket) => (
-            <div key={bucket.key} className="flex-1 flex flex-col items-center gap-1 min-w-0" title={`${bucket.label}: ${formatMinutesAsHoursAndMinutes(bucket.minutes)}`}>
+            <div key={bucket.key} className="flex-1 flex flex-col items-center gap-fact min-w-0" title={`${bucket.label}: ${formatMinutesAsHoursAndMinutes(bucket.minutes)}`}>
               <div
                 className="w-full rounded-t-sm bg-[rgb(var(--color-primary-400))]"
                 style={{ height: `${Math.max(8, Math.round((bucket.minutes / maxMinutes) * 40))}px` }}

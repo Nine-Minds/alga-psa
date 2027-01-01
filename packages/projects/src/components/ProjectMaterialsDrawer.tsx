@@ -4,15 +4,18 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useSWRConfig } from 'swr';
 import { matchEntityAssetsCacheKeys } from '@alga-psa/core/assetCacheKeys';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Label } from '@alga-psa/ui/components/Label';
 import AsyncSearchableSelect, { type SelectOption } from '@alga-psa/ui/components/AsyncSearchableSelect';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
+import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
 import { Input } from '@alga-psa/ui/components/Input';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { withDataAutomationId } from '@alga-psa/ui/ui-reflection/withDataAutomationId';
 import { ReflectionContainer } from '@alga-psa/ui/ui-reflection/ReflectionContainer';
-import { Package, Plus, Loader2, Pencil, Trash2 } from 'lucide-react';
+import { Loader2, Pencil, Trash2 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import {
   getErrorMessage,
@@ -43,7 +46,10 @@ import {
   type ProductAvailability,
 } from '@alga-psa/inventory/actions/availabilityActions';
 import { useCurrencyFormat } from '@alga-psa/ui/lib';
+import { fromMinorUnits, toMinorUnits } from '@alga-psa/core/formatters';
 import { useTranslation } from 'react-i18next';
+import { DrawerHeader } from '@alga-psa/ui/components/Drawer';
+import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 
 interface ProjectMaterialsDrawerProps {
   id?: string;
@@ -514,13 +520,10 @@ export default function ProjectMaterialsDrawer({
 
   return (
     <ReflectionContainer id={id} label={materialsT('title', 'Project materials')}>
-      <div {...withDataAutomationId({ id })} className="space-y-4">
-        <div className="flex items-center justify-between">
-          <h2 className="text-lg font-semibold flex items-center gap-2">
-            <Package className="w-5 h-5" />
-            {materialsT('title', 'Project materials')}
-          </h2>
-          <div className="flex items-center gap-2">
+      <div {...withDataAutomationId({ id })} className="space-y-field">
+        <DrawerHeader
+          title={materialsT('title', 'Project materials')}
+          actions={<>
             {billingIntegration && materials.some((material) => !material.is_billed && material.billing_destination === 'separate') && (
               <Button
                 {...withDataAutomationId({ id: `${id}-create-product-invoices-btn` })}
@@ -534,22 +537,20 @@ export default function ProjectMaterialsDrawer({
               </Button>
             )}
             {clientId && !showAddForm && (
-              <Button
+              <CreateButton
                 {...withDataAutomationId({ id: `${id}-add-btn` })}
                 variant="outline"
                 size="sm"
                 onClick={() => setShowAddForm(true)}
-              >
-                <Plus className="w-4 h-4 mr-1" />
-                {t('common:actions.add', 'Add')}
-              </Button>
+                label={t('materials.addMaterial', 'Add material')}
+              />
             )}
-          </div>
-        </div>
+          </>}
+        />
 
         {showAddForm && clientId && (
-          <div className="border rounded-md p-4 space-y-4 bg-gray-50">
-            <div className="space-y-2">
+          <div className="border rounded-md p-tile space-y-field bg-gray-50">
+            <div className="space-y-label">
               <Label htmlFor="project-materials-product-select">{materialsT('product', 'Product')}</Label>
               <AsyncSearchableSelect
                 id="project-materials-product-select"
@@ -579,7 +580,7 @@ export default function ProjectMaterialsDrawer({
                 <Label htmlFor="project-materials-currency-select">{materialsT('priceCurrency', 'Price currency')}</Label>
                 {isLoadingPrices ? (
                   <div className="flex items-center text-sm text-gray-500">
-                    <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                    <Loader2 className="w-4 h-4 mr-toolbar animate-spin" />
                     {materialsT('loadingPrices', 'Loading prices...')}
                   </div>
                 ) : productPrices.length === 0 ? (
@@ -606,19 +607,18 @@ export default function ProjectMaterialsDrawer({
             )}
 
             {selectedPrice && (
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-2">
+              <div className="grid grid-cols-2 gap-field">
+                <div className="space-y-label">
                   <Label htmlFor="project-materials-sale-price">{materialsT('salePrice', 'Sale price')}</Label>
-                  <Input
+                  <CurrencyInput
                     id="project-materials-sale-price"
-                    type="number"
+                    currencyCode={selectedPrice.currency_code}
                     min={0}
-                    step={0.01}
-                    value={(saleRate / 100).toFixed(2)}
-                    onChange={(event) => setSaleRate(Math.max(0, Math.round((Number(event.target.value) || 0) * 100)))}
+                    value={fromMinorUnits(saleRate, undefined, selectedPrice.currency_code)}
+                    onChange={(amount) => setSaleRate(toMinorUnits(amount ?? 0, undefined, selectedPrice.currency_code))}
                   />
                 </div>
-                <div className="space-y-2">
+                <div className="space-y-label">
                   <Label>{materialsT('catalogUnitCost', 'Catalog unit cost')}</Label>
                   <div className="h-control px-3 bg-gray-100 border rounded-md text-gray-700 flex items-center">
                     {selectedCatalogCost
@@ -629,21 +629,21 @@ export default function ProjectMaterialsDrawer({
               </div>
             )}
 
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-2">
+            <div className="grid grid-cols-2 gap-field">
+              <div className="space-y-label">
                 <Label htmlFor="project-materials-quantity">{materialsT('quantity', 'Quantity')}</Label>
-                <Input
+                <NumericInput
                   {...withDataAutomationId({ id: `${id}-quantity` })}
                   id="project-materials-quantity"
-                  type="number"
+                  maxDecimals={0}
                   min={1}
                   max={serializedProduct ? 1 : undefined}
                   disabled={serializedProduct}
                   value={serializedProduct ? 1 : quantity}
-                  onChange={(event) => setQuantity(Math.max(1, parseInt(event.target.value) || 1))}
+                  onChange={(value) => setQuantity(value ?? 1)}
                 />
               </div>
-              <div className="space-y-2">
+              <div className="space-y-label">
                 <Label>{materialsT('total', 'Total')}</Label>
                 <div className="h-control px-3 bg-white border rounded-md text-gray-700 flex items-center">
                   {selectedPrice
@@ -654,7 +654,7 @@ export default function ProjectMaterialsDrawer({
             </div>
 
             {selectedPrice && (
-              <div className="space-y-2">
+              <div className="space-y-label">
                 <Label htmlFor="project-materials-invoice-destination">{materialsT('invoiceDestination', 'Invoice')}</Label>
                 <CustomSelect
                   id="project-materials-invoice-destination"
@@ -672,7 +672,7 @@ export default function ProjectMaterialsDrawer({
             )}
 
             {serializedProduct && (
-              <div className="space-y-2">
+              <div className="space-y-label">
                 <Label>{materialsT('serialUnit', 'Serial / MAC (serialized product)')}</Label>
                 <CustomSelect
                   id={`${id}-unit-select`}
@@ -687,7 +687,7 @@ export default function ProjectMaterialsDrawer({
               </div>
             )}
 
-            <div className="space-y-2">
+            <div className="space-y-label">
               <Label htmlFor="project-materials-description">{materialsT('descriptionOptional', 'Description (optional)')}</Label>
               <Input
                 {...withDataAutomationId({ id: `${id}-description` })}
@@ -718,7 +718,7 @@ export default function ProjectMaterialsDrawer({
               </div>
             )}
 
-            <div className="flex justify-end space-x-2">
+            <div className="flex justify-end space-x-toolbar">
               <Button
                 {...withDataAutomationId({ id: `${id}-cancel-add-btn` })}
                 variant="outline"
@@ -747,12 +747,12 @@ export default function ProjectMaterialsDrawer({
         )}
 
         {isLoading ? (
-          <div className="flex items-center justify-center py-6 text-gray-500">
-            <Loader2 className="w-5 h-5 mr-2 animate-spin" />
+          <div className="flex items-center justify-center py-empty text-gray-500">
+            <Loader2 className="w-5 h-5 mr-toolbar animate-spin" />
             {materialsT('loadingMaterials', 'Loading materials...')}
           </div>
         ) : materials.length === 0 ? (
-          <div className="text-center py-6 text-gray-500">
+          <div className="text-center py-empty text-gray-500">
             {materialsT('noMaterials', 'No materials added to this project.')}
           </div>
         ) : (
@@ -773,7 +773,7 @@ export default function ProjectMaterialsDrawer({
                 <tbody>
                   {materials.map((material) => (
                     <tr key={material.project_material_id} className="border-b last:border-0">
-                      <td className="py-2">
+                      <td className="py-list-row">
                         <div>
                           <span className="font-medium">{material.service_name || materialsT('unknownProduct', 'Unknown product')}</span>
                           {material.sku && (
@@ -793,27 +793,27 @@ export default function ProjectMaterialsDrawer({
                           </Badge>
                         )}
                       </td>
-                      <td className="py-2 text-right">{material.quantity}</td>
-                      <td className="py-2 text-right">
+                      <td className="py-list-row text-right">{material.quantity}</td>
+                      <td className="py-list-row text-right">
                         {money(material.rate, material.currency_code)}
                       </td>
-                      <td className="py-2 text-right font-medium">
+                      <td className="py-list-row text-right font-medium">
                         {money(calculateTotal(material), material.currency_code)}
                       </td>
-                      <td className="py-2 text-xs">
+                      <td className="py-list-row text-xs">
                         {billingDestinationOptions.find((option) => option.value === billingSelectValue(
                           material.billing_destination,
                           material.billing_schedule_entry_id ?? null,
                         ))?.label ?? material.billing_destination}
                       </td>
-                      <td className="py-2 text-center">
+                      <td className="py-list-row text-center">
                         {material.is_billed ? (
                           <Badge variant="default">{materialsT('billed', 'Billed')}</Badge>
                         ) : (
                           <Badge variant="outline">{materialsT('pending', 'Pending')}</Badge>
                         )}
                       </td>
-                      <td className="py-2 text-right">
+                      <td className="py-list-row text-right">
                         {!material.is_billed && (
                           <div className="flex justify-end gap-1">
                             <Button
@@ -851,7 +851,7 @@ export default function ProjectMaterialsDrawer({
             </div>
             {Object.keys(unbilledByCurrency).length > 0 && (
               <div className="flex justify-end pt-2 border-t">
-                <div className="text-sm space-y-1">
+                <div className="text-sm space-y-fact">
                   {Object.entries(unbilledByCurrency).map(([currency, total]) => (
                     <div key={currency} className="text-right">
                       <span className="text-gray-500">{materialsT('unbilledTotal', 'Unbilled ({{currency}}): ', { currency })}</span>
@@ -885,7 +885,7 @@ export default function ProjectMaterialsDrawer({
           )}
         >
           {editingMaterial && (
-            <div className="space-y-4">
+            <div className="space-y-field">
               <div>
                 <div className="font-medium">{editingMaterial.service_name}</div>
                 <div className="text-sm text-gray-500">
@@ -895,21 +895,20 @@ export default function ProjectMaterialsDrawer({
                     : materialsT('costNotConfigured', 'Not configured')}
                 </div>
               </div>
-              <div className="space-y-2">
+              <div className="space-y-label">
                 <Label htmlFor={`${id}-edit-sale-price`}>{materialsT('salePrice', 'Sale price')}</Label>
-                <Input
+                <CurrencyInput
                   id={`${id}-edit-sale-price`}
-                  type="number"
+                  currencyCode={editingMaterial.currency_code}
                   min={0}
-                  step={0.01}
-                  value={(editRate / 100).toFixed(2)}
-                  onChange={(event) => setEditRate(Math.max(0, Math.round((Number(event.target.value) || 0) * 100)))}
+                  value={fromMinorUnits(editRate, undefined, editingMaterial.currency_code)}
+                  onChange={(amount) => setEditRate(toMinorUnits(amount ?? 0, undefined, editingMaterial.currency_code))}
                 />
                 <div className="text-xs text-gray-500">
                   {materialsT('salePriceOverrideHelp', 'This price applies only to this project product row.')}
                 </div>
               </div>
-              <div className="space-y-2">
+              <div className="space-y-label">
                 <Label htmlFor={`${id}-edit-invoice-destination`}>{materialsT('invoiceDestination', 'Invoice')}</Label>
                 <CustomSelect
                   id={`${id}-edit-invoice-destination`}
@@ -934,7 +933,7 @@ export default function ProjectMaterialsDrawer({
           onClose={() => setInvoiceReview(null)}
           title={materialsT('invoiceReviewTitle', 'Review product invoices')}
           footer={(
-            <div className="flex justify-end gap-2">
+            <div className="flex justify-end gap-toolbar">
               {createdProductInvoices ? (
                 <Button id={`${id}-close-product-invoices`} onClick={() => setInvoiceReview(null)}>
                   {t('common:actions.close', 'Close')}
@@ -958,7 +957,7 @@ export default function ProjectMaterialsDrawer({
           )}
         >
           {createdProductInvoices ? (
-            <div className="space-y-3">
+            <div className="space-y-block">
               <p className="text-sm text-gray-600">
                 {materialsT('invoiceLinksHelp', 'Draft invoices were created. Open each currency group to review it.')}
               </p>
@@ -967,7 +966,7 @@ export default function ProjectMaterialsDrawer({
                   id={`${id}-created-invoice-${invoice.currency_code}`}
                   key={invoice.invoice_id}
                   href={`/msp/billing?tab=invoicing&subtab=drafts&invoiceId=${invoice.invoice_id}`}
-                  className="flex items-center justify-between rounded border p-3 text-primary-600 hover:bg-gray-50"
+                  className="flex items-center justify-between rounded border p-tile text-primary-600 hover:bg-gray-50"
                 >
                   <span>{materialsT('currencyDraftLink', '{{currency}} draft invoice', { currency: invoice.currency_code })}</span>
                   <span className="text-xs text-gray-500">{materialsT('productCount', '{{count}} products', { count: invoice.product_count })}</span>
@@ -975,16 +974,15 @@ export default function ProjectMaterialsDrawer({
               ))}
             </div>
           ) : (
-          <div className="space-y-4">
+          <div className="space-y-block">
             <p className="text-sm text-gray-600">
               {materialsT('invoiceReviewHelp', 'Eligible products are preselected. One draft invoice will be created per currency.')}
             </p>
-            <div className="space-y-2">
+            <div className="space-y-field">
               {(invoiceReview?.rows ?? []).map((row) => (
-                <label key={row.project_material_id} className="flex items-center gap-3 rounded border p-3">
-                  <input
+                <label key={row.project_material_id} className="flex items-center gap-toolbar rounded border p-tile">
+                  <Checkbox
                     id={`${id}-invoice-row-${row.project_material_id}`}
-                    type="checkbox"
                     checked={selectedInvoiceRows.has(row.project_material_id)}
                     onChange={(event) => setSelectedInvoiceRows((current) => {
                       const next = new Set(current);
@@ -1004,7 +1002,7 @@ export default function ProjectMaterialsDrawer({
               ))}
             </div>
             {invoiceReviewByCurrency.size > 0 && (
-              <div className="rounded bg-gray-50 p-3 space-y-1 text-sm">
+              <div className="rounded bg-gray-50 p-tile space-y-fact text-sm">
                 {[...invoiceReviewByCurrency.entries()].map(([currency, rows]) => (
                   <div key={currency} className="flex justify-between">
                     <span>{materialsT('draftPreview', '{{currency}} draft ({{count}} products)', { currency, count: rows.length })}</span>
@@ -1020,7 +1018,7 @@ export default function ProjectMaterialsDrawer({
         </Dialog>
 
         {!clientId && (
-          <div className="text-center py-4 text-amber-600 text-sm">
+          <div className="text-center py-empty text-amber-600 text-sm">
             {materialsT('noClientAssigned', 'A client must be assigned to this project before materials can be added.')}
           </div>
         )}
