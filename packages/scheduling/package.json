@@ -61,6 +61,18 @@
       "import": "./src/lib/scheduleMutationAuthorization.ts",
       "types": "./src/lib/scheduleMutationAuthorization.ts"
     },
+    "./lib/timeSheetApprovalTransition": {
+      "import": "./src/lib/timeSheetApprovalTransition.ts",
+      "types": "./src/lib/timeSheetApprovalTransition.ts"
+    },
+    "./lib/timeEntryApprovalStatusInput": {
+      "import": "./src/lib/timeEntryApprovalStatusInput.ts",
+      "types": "./src/lib/timeEntryApprovalStatusInput.ts"
+    },
+    "./lib/soleTimeApprover": {
+      "import": "./src/lib/soleTimeApprover.ts",
+      "types": "./src/lib/soleTimeApprover.ts"
+    },
     "./lib/timeEntryLauncher": {
       "import": "./src/lib/timeEntryLauncher.tsx",
       "types": "./src/lib/timeEntryLauncher.tsx"

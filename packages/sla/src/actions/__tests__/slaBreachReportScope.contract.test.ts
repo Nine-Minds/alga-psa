@@ -28,19 +28,14 @@ describe('SLA breach report access and visibility contract', () => {
   });
 
   it('narrows the aggregate AND the drill through client scope and ticket read scope', () => {
-    expect(report.match(/clientScopedTenantDb\(trx, tenant, user, \{/g)).toHaveLength(2);
-    expect(report.match(/reportId: 'sla\.breach_rate'/g)).toHaveLength(2);
-    expect(report.match(/await restrictVisibleTickets\(trx, tenant, user, query\)/g)).toHaveLength(2);
-    expect(report).toContain("await narrowTicketQueryToReadable(trx, readScope, query, 't')");
-    expect(report).not.toContain('rowScope: z.');
-    // Narrowing is applied before the aggregate is shaped, so the count behind a
-    // rate and the drill rows are the same set of tickets.
-    expect(report.indexOf('narrowTicketQueryToReadable')).toBeLessThan(report.indexOf('COUNT(*) as ticket_count'));
+    expect(report.match(/resolveTicketPopulationScope\(trx, tenant, user, 'client'\)/g)).toHaveLength(2);
+    expect(report.match(/filterReportTickets\(scope.apply\(scopedDb.table\('tickets as t'\)\), tenant,/g)).toHaveLength(2);
+    expect(report).toContain("ticketReportHref('client', population)");
   });
 
   it('counts response and resolution against their own denominators and never truncates rows', () => {
-    expect(report).toContain('SUM(CASE WHEN t.sla_response_met IS NOT NULL THEN 1 ELSE 0 END) as response_total');
-    expect(report).toContain('SUM(CASE WHEN t.sla_resolution_met IS NOT NULL THEN 1 ELSE 0 END) as resolution_total');
+    expect(report).toContain("countOutcome('response_total', response.measured)");
+    expect(report).toContain("countOutcome('resolution_total', resolution.measured)");
     // A rate over nothing is "not measured", never 0%.
     expect(report).toContain('breachRate: measured > 0 ? Math.round((failed / measured) * 1000) / 10 : null');
     // No limit(10) on the aggregate: the eleventh technician is still a row.
@@ -54,9 +49,6 @@ describe('SLA breach report access and visibility contract', () => {
     expect(report).toContain('return { rows: mapped, truncated };');
   });
 
-  it('keeps the per-employee row scope expressible as one predicate', () => {
-    expect(report).toContain("if (rowScope === 'own') query.where('t.assigned_to', user.user_id)");
-  });
 
   /**
    * The settings dashboard's own actions answer for the sibling `sla` entry, which carries the same

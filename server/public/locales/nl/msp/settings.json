@@ -1850,7 +1850,24 @@
     },
     "yourCompanyName": "Naam van uw bedrijf",
     "brandingPreviewMode": "Branding-voorbeeldthemamodus",
-    "brandingUpdated": "Branding-instellingen bijgewerkt"
+    "brandingUpdated": "Branding-instellingen bijgewerkt",
+    "notices": {
+      "severity": {
+        "info": "Informatie",
+        "warning": "Waarschuwing",
+        "critical": "Kritiek"
+      },
+      "status": {
+        "live": "Actief",
+        "scheduled": "Gepland",
+        "expired": "Verlopen"
+      },
+      "audience": {
+        "all": "Alle klanten",
+        "clients": "Specifieke klanten",
+        "tags": "Klanten met tags"
+      }
+    }
   },
   "appearance": {
     "title": "Thema",
@@ -5420,6 +5437,7 @@
         "title": "Tickets met risico"
       },
       "breachChart": {
+        "measured": "{{count}} gemeten",
         "breachRate": "Overschrijdingspercentage",
         "empty": "Geen gegevens over SLA-overschrijdingen beschikbaar",
         "title": "Overschrijdingen per prioriteit"
@@ -5445,6 +5463,8 @@
         "responseSla": "Reactie-SLA"
       },
       "metrics": {
+        "responseMet": "{{count}} gehaald",
+        "responseBreached": "{{count}} overschreden",
         "approachingBreach": "tickets die een SLA-overschrijding naderen",
         "atRisk": "Risico",
         "currentlyPaused": "Momenteel gepauzeerd",
@@ -5462,6 +5482,9 @@
         "unassigned": "Niet toegewezen"
       },
       "trendChart": {
+        "ticketsByDay": "Tickets per dag",
+        "ticketCount_one": "{{count}} ticket",
+        "ticketCount_other": "{{count}} tickets",
         "breaches": "SLA-overschrijdingen",
         "compliance": "Naleving",
         "compliancePercent": "Naleving %",

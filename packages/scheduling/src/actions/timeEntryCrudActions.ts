@@ -22,6 +22,7 @@ import { withAuth, hasPermission } from '@alga-psa/auth';
 import { RequestLocalAuthorizationCache } from '@alga-psa/authorization/kernel';
 import { formatISO } from 'date-fns';
 import { validateData } from '@alga-psa/validation';
+import { actionError } from '@alga-psa/ui/lib/errorHandling';
 import {
   fetchTimeEntriesParamsSchema,
   FetchTimeEntriesParams,
@@ -29,13 +30,16 @@ import {
   updateTimeEntryApprovalStatusParamsSchema,
   UpdateTimeEntryApprovalStatusParams,
 } from './timeEntrySchemas'; // Import schemas
-import { assertCanActOnBehalf, assertCanApproveSubject } from './timeEntryDelegationAuth';
+import { assertCanActOnBehalf } from './timeEntryDelegationAuth';
+import { runTimeSheetTransition, TimeSheetTransitionError, type TimeSheetLifecycleOperation } from '../lib/timeSheetApprovalTransition';
+import { sessionLifecycleActor } from '../lib/timeSheetLifecycleActor';
 import {
   createTimeEntryChangeRequestRecord,
   fetchTimeEntryChangeRequestsForEntryIdsFromDb,
 } from './timeEntryChangeRequestActions';
-import { deleteTimeEntryCore, persistTimeEntry, publishPersistedTimeEntryEvents, type PersistedTimeEntry } from '../lib/timeEntryWriteCore';
+import { deleteTimeEntryCore, TimeEntryDeleteError, persistTimeEntry, publishPersistedTimeEntryEvents, type PersistedTimeEntry } from '../lib/timeEntryWriteCore';
 import { logSession } from '../lib/stopwatch/stopwatchCore';
+import { assertAdmissibleSubmittedApprovalStatus } from '../lib/timeEntryApprovalStatusInput';
 import { prepareTimeEntryForSave, type PreparedTimeEntrySave } from '../lib/timeEntrySavePreparation';
 import { commercialEntriesOnly } from '../lib/timeApprovalScope';
 import { assertSeatOwnOperationalEntry, isSeatTimePrincipal } from '../lib/seatTimeAccess';
@@ -56,6 +60,12 @@ function captureAnalytics(_event: string, _properties?: Record<string, any>, _us
 }
 
 const NON_BILLABLE_FALLBACK_WORK_ITEM_ID = '__non_billable__';
+
+/** Approver review outcomes for a single entry; every other status is set only by sheet transitions. */
+const ENTRY_REVIEW_OPERATIONS: Partial<Record<ITimeEntry['approval_status'], TimeSheetLifecycleOperation>> = {
+  APPROVED: 'approveEntries',
+  CHANGES_REQUESTED: 'requestEntryChanges',
+};
 
 type TimeEntrySearchEventType =
   | 'TIME_ENTRY_CREATED'
@@ -537,7 +547,9 @@ async function logPreparedStopwatchEntries(
   if (prepared.length === 0) {
     throw new Error('Validation failed: a stopwatch session needs at least one time entry');
   }
-  for (const { validatedTimeEntry } of prepared) {
+  for (const { validatedTimeEntry, submittedApprovalStatus } of prepared) {
+    // A stopwatch log only creates entries: a submitted status is admitted only when it is the new-entry DRAFT.
+    assertAdmissibleSubmittedApprovalStatus(submittedApprovalStatus, null);
     if (validatedTimeEntry.entry_id) {
       throw new Error('Validation failed: a stopwatch session can only be logged as a new time entry');
     }
@@ -583,16 +595,35 @@ async function logPreparedStopwatchEntries(
 export const saveTimeEntry = withAuth(async (
   user,
   { tenant },
-  timeEntry: Omit<ITimeEntry, 'tenant'> & { stopwatch_session_id?: string | null }
+  rawTimeEntry: Omit<ITimeEntry, 'tenant' | 'approval_status'> & { approval_status?: unknown; stopwatch_session_id?: string | null }
 ): Promise<ITimeEntryWithWorkItem | TimeSheetActionError> => {
+  // A submitted approval_status is never written: prepareTimeEntryForSave records it and the write core checks it
+  // against the locked stored row (new entry: DRAFT only; existing entry: its current status only).
   // Time-source seam: a registered non-native source may own this call; native falls through untouched (0 statements).
+  const { approval_status: submittedApprovalStatus, ...timeEntry } = rawTimeEntry;
+  // A submitted status is refused before a time source sees the call or anything is written. It is read only when one
+  // was sent, so an ordinary save keeps its statement count. An entry with no native row is left to its owner.
+  if (submittedApprovalStatus !== undefined) {
+    try {
+      const { knex: statusDb } = await createTenantKnex();
+      const stored = timeEntry.entry_id
+        ? await (tenantDb(statusDb, tenant) as any).table('time_entries').where({ entry_id: timeEntry.entry_id }).first('approval_status')
+        : null;
+      if (!timeEntry.entry_id || stored) assertAdmissibleSubmittedApprovalStatus(submittedApprovalStatus, stored?.approval_status ?? null);
+    } catch (error) {
+      console.error('Error saving time entry:', error);
+      const expected = timeSheetActionErrorFrom(error);
+      if (expected) return expected;
+      throw error;
+    }
+  }
   const delegated = await delegateToTimeSource({ tenant, userId: user.user_id, workItemType: timeEntry.work_item_type, workItemId: timeEntry.work_item_id }, (source, ctx) => source.entries.admit(ctx, timeEntry));
   if (delegated.handled) return delegated.value;
   const {knex: db} = await createTenantKnex();
   const tenantScopedDb = tenantDb(db, tenant) as any;
 
   try {
-    const prepared = await prepareTimeEntryForSave(db, tenant, user, timeEntry);
+    const prepared = await prepareTimeEntryForSave(db, tenant, user, rawTimeEntry);
     const { mode, requestCache, validatedTimeEntry } = prepared;
 
     // With a stopwatch session the entry and the session close together: a one-element call to the
@@ -611,7 +642,7 @@ export const saveTimeEntry = withAuth(async (
       if (target) assertSeatOwnOperationalEntry(target, user.user_id);
     }
     const persisted = await withTransaction(db, async (trx) =>
-      persistTimeEntry(trx, { tenant, actor: user, entry: validatedTimeEntry, requestCache, ...(mode === 'operational' ? { mode } : {}) }),
+      persistTimeEntry(trx, { tenant, actor: user, entry: validatedTimeEntry, submittedApprovalStatus: prepared.submittedApprovalStatus, requestCache, ...(mode === 'operational' ? { mode } : {}) }),
     );
 
     // Post-commit: publish only after the transaction above has committed.
@@ -635,7 +666,7 @@ export const logStopwatchSession = withAuth(async (
   user,
   { tenant },
   sessionId: string,
-  entries: Array<Omit<ITimeEntry, 'tenant'>>,
+  entries: Array<Omit<ITimeEntry, 'tenant' | 'approval_status'>>,
 ): Promise<ITimeEntryWithWorkItem[] | TimeSheetActionError> => {
   const { knex: db } = await createTenantKnex();
   try {
@@ -682,7 +713,7 @@ export const updateTimeEntryApprovalStatus = withAuth(async (
       .where({
         entry_id: validatedParams.entryId,
       })
-      .select('entry_id', 'user_id', 'invoiced', 'time_sheet_id', 'work_item_id', 'work_item_type', 'billing_mode')
+      .select('entry_id', 'user_id', 'time_sheet_id', 'work_item_id', 'work_item_type', 'billing_mode')
       .first();
 
     if (!existingEntry) {
@@ -694,48 +725,27 @@ export const updateTimeEntryApprovalStatus = withAuth(async (
       throw new Error('Permission denied: Operational time entries are not part of timesheet approval.');
     }
 
-    if (validatedParams.approvalStatus === 'APPROVED') {
-      await assertCanApproveSubject(user, tenant, existingEntry.user_id, db);
-    } else {
-      await assertCanActOnBehalf(user, tenant, existingEntry.user_id, db);
+    const operation = ENTRY_REVIEW_OPERATIONS[validatedParams.approvalStatus];
+    if (!operation) {
+      throw new TimeSheetTransitionError('wrong_state', `Time entries cannot be reviewed to ${validatedParams.approvalStatus}`);
     }
-
-    if (existingEntry.invoiced) {
-      throw new Error('This time entry has already been invoiced and cannot be modified.');
-    }
-
+    // The engine locks the parent sheet (when the entry has one) and its entries, then re-checks the actor,
+    // the sheet state and entry eligibility before any entry or parent-sheet write. An entry that belongs
+    // to no sheet is reviewed through the same engine with the same permission and self-approval checks.
     await db.transaction(async (trx) => {
-      const trxTenantDb = tenantDb(trx, tenant) as any;
-
-      await trxTenantDb.table('time_entries')
-        .where({
-          entry_id: validatedParams.entryId,
-        })
-        .update({
-          approval_status: validatedParams.approvalStatus,
-          updated_at: new Date(),
-          updated_by: user.user_id,
-        });
-
-      if (
-        validatedParams.approvalStatus === 'CHANGES_REQUESTED' &&
-        existingEntry.time_sheet_id
-      ) {
-        await trxTenantDb.table('time_sheets')
-          .where({
-            id: existingEntry.time_sheet_id,
-          })
-          .update({
-            approval_status: 'CHANGES_REQUESTED',
-            approved_at: null,
-            approved_by: null,
-          });
-      }
+      await runTimeSheetTransition({
+        knex: trx,
+        tenant,
+        timeSheetId: existingEntry.time_sheet_id ?? null,
+        operation,
+        actor: sessionLifecycleActor(user, tenant),
+        entryIds: [validatedParams.entryId],
+      });
 
       if (
         validatedParams.approvalStatus === 'CHANGES_REQUESTED' &&
         validatedParams.changeRequestComment &&
-        existingEntry.time_sheet_id
+        existingEntry.time_sheet_id // change requests hang off a sheet; a sheetless entry has none to attach to
       ) {
         await createTimeEntryChangeRequestRecord(trx, {
           tenant,
@@ -800,10 +810,6 @@ export const deleteTimeEntry = withAuth(async (
           // A seat technician deletes only their own operational entries (checked first: no delegation can widen it).
           if (seatPrincipal) assertSeatOwnOperationalEntry(entry, user.user_id);
           await assertCanActOnBehalf(user, tenant, entry.user_id, trx);
-
-          if (entry.invoiced) {
-            throw new Error('This time entry has already been invoiced and cannot be deleted.');
-          }
         },
       });
 
@@ -843,6 +849,7 @@ export const deleteTimeEntry = withAuth(async (
     console.error('Error deleting time entry:', error);
     const expected = timeSheetActionErrorFrom(error);
     if (expected) return expected;
+    if (error instanceof TimeEntryDeleteError) return actionError(error.message);
     throw error;
   }
 });

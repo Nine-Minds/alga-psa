@@ -328,6 +328,10 @@
         "selectedCount": "{{count}} selecionado",
         "clear": "Limpar seleção"
       }
+    },
+    "errors": {
+      "actionFailed": "Não foi possível concluir esta ação. Tente novamente.",
+      "ownSheetSkipped": "Sua própria folha de horas foi ignorada; outro aprovador deve aprová-la."
     }
   },
   "workItemDrawer": {
@@ -468,13 +472,16 @@
       "removeEntriesFirst": "Remova os lançamentos de horas antes de remover esta planilha de horas.",
       "onlyApprovedReopenable": "Somente planilhas de horas aprovadas podem ser reabertas.",
       "invoicedCannotReopen": "Esta planilha de horas contém horas faturadas e não pode ser reaberta.",
-      "notEditable": "Esta folha de horas está bloqueada. Escolha uma folha de rascunho ou uma folha com alterações solicitadas."
+      "notEditable": "Esta folha de horas está bloqueada. Escolha uma folha de rascunho ou uma folha com alterações solicitadas.",
+      "selfApprovalDenied": "Os aprovadores não podem aprovar os seus próprios registos de tempo.",
+      "approveSubjectDenied": "Você não tem autorização para aprovar o tempo deste usuário."
     },
     "timeEntry": {
       "notFoundRefresh": "Lançamento de horas não encontrado. Ele pode ter sido excluído. Atualize a página e tente novamente.",
       "serviceRequired": "Selecione um serviço antes de salvar este lançamento de horas.",
       "operationalNoBilling": "Seu tempo é registrado sem serviço nem dados de faturamento. Atualize a página e tente novamente.",
       "alreadyInvoiced": "Este lançamento de horas já foi faturado e não pode ser alterado.",
+      "notEditable": "Esta entrada já foi enviada ou aprovada e não foi devolvida para alterações, por isso não pode ser alterada.",
       "workItemTypeUnsupported": "O tipo de item de trabalho selecionado não é compatível com lançamentos de horas.",
       "bucketUpdateFailed": "Não é possível atualizar o consumo do banco de horas para este lançamento de horas. Atualize a página e tente novamente.",
       "wrongTimeSheet": "Este lançamento de horas não pertence à planilha de horas selecionada.",

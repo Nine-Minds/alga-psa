@@ -813,7 +813,9 @@
       "lineNotFound": "Contract line not found or is a template.",
       "linePreviewFailed": "Could not inspect the line rate. Please try again.",
       "applyFailed": "Could not apply rate review. No changes were made.",
-      "resetFailed": "Could not reset the line rate. No changes were made."
+      "resetFailed": "Could not reset the line rate. No changes were made.",
+      "ignoredRatesChanged": "The ignored service prices changed since they were shown. Review them again.",
+      "clearIgnoredRatesFailed": "Could not clear the ignored service prices. No changes were made."
     },
     "rollout": {
       "usageFailed": "Could not load service usage. Please try again.",
