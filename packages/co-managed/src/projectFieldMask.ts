@@ -4,6 +4,7 @@ import { projectIdentityHidden, projectTaskIdentityHidden, recordReadFieldAliase
 import { isCoManagedReadFieldHidden } from './sharedWorkRedaction';
 import { coManagedConversationBodySources } from './conversationPolicy';
 export { coManagedProjectTagsHidden } from '@alga-psa/types';
+import { isProjectReadFieldHidden } from '@alga-psa/types';
 export { coManagedFieldAliases } from './sharedWorkProjection';
 import {
   CO_MANAGED_ASSIGNEE_NAME_ALIASES,
@@ -202,8 +203,14 @@ const statusDefinitionFields = [
 ];
 export const PROJECT_TASK_STATUS_HIDING_ALIASES = [...PROJECT_TASK_STATUS_ALIASES, ...statusMappingFields, ...statusDefinitionFields, ...taskStatusAliases];
 
+// A whole status-definition table hides the statuses, but a redaction of one of its columns (`statuses.is_closed`) hides
+// only that column, so those bare table names match whole-resource redactions alone. The mapping table is structural:
+// a redaction of any of its columns hides the statuses.
+const STATUS_TABLE_NAMES: readonly string[] = ['statuses', 'standard_statuses'];
+
 export function projectStatusesHidden(redactedFields: readonly string[]): boolean {
-  return isCoManagedReadFieldHidden(redactedFields, PROJECT_TASK_STATUS_HIDING_ALIASES);
+  return isCoManagedReadFieldHidden(redactedFields, PROJECT_TASK_STATUS_HIDING_ALIASES.filter((alias) => !STATUS_TABLE_NAMES.includes(alias)))
+    || isProjectReadFieldHidden(redactedFields.map((field) => field.replace(/^fields\./, '')), STATUS_TABLE_NAMES, { includeAncestors: false });
 }
 
 /** Project fields whose values or lookup labels are withheld from the editor. */
