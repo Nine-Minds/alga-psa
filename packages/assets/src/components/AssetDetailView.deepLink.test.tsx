@@ -23,6 +23,7 @@ const getAssetSoftware = vi.fn(async ({ search }: { search?: string }) => {
 });
 // This case is about reading the drilled-to list: the tab's write probe answers
 // no, so the table keeps its read-only columns.
+vi.mock('../actions/assetTypeRegistryActions', () => ({ getAssetTypes: vi.fn(async () => []) }));
 vi.mock('../actions/softwareActions', () => ({
   getAssetSoftware: (p: any) => getAssetSoftware(p),
   canWriteAssetSoftware: async () => ({ can_update: false }),
@@ -30,6 +31,7 @@ vi.mock('../actions/softwareActions', () => ({
 
 vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(query),
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
 }));
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
   useTranslation: () => ({ t: (k: string, o?: any) => String(o?.defaultValue ?? k) }),
@@ -59,6 +61,9 @@ vi.mock('./AssetBentoLayout', async () => {
 });
 
 import { AssetDetailView } from './AssetDetailView';
+
+// A list keeps its filters in the page address, so no test may see those of the one before.
+beforeEach(() => window.history.replaceState(null, '', '/'));
 
 describe('AssetDetailView deep link', () => {
   beforeEach(() => { query = ''; });

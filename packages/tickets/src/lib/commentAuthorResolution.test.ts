@@ -104,7 +104,7 @@ describe('resolveCommentAuthor', () => {
     expect(resolved.avatarKind).toBe('contact');
   });
 
-  it('falls back to Unknown User when neither user nor contact can be resolved', () => {
+  it('falls back to Unknown user when neither user nor contact can be resolved', () => {
     const resolved = resolveCommentAuthor(
       {
         user_id: null,
@@ -117,7 +117,7 @@ describe('resolveCommentAuthor', () => {
     );
 
     expect(resolved.source).toBe('unknown');
-    expect(resolved.displayName).toBe('Unknown User');
+    expect(resolved.displayName).toBe('Unknown user');
     expect(resolved.avatarKind).toBe('unknown');
     expect(resolved.email).toBeUndefined();
   });
@@ -190,11 +190,18 @@ it('uses saved foreign labels and initials without a local directory or avatar i
   expect(resolved.userId).toBeUndefined(); expect(resolved.contactId).toBeUndefined(); expect(resolved.email).toBeUndefined();
 });
 
-it.each([{ user_id: 'collision' }, { contact_id: 'collision' }, { actor_display_name: null }, { actor_organization_name: '' }, { actor_reference_id: null }])('does not fall back to a local identity for malformed foreign attribution', alteration => {
+it.each([{ user_id: 'collision' }, { contact_id: 'collision' }, { actor_display_name: null }, { actor_organization_name: '' }, { actor_reference_id: null }, { actor_reference_id: ' ' }])('does not fall back to a local identity for malformed foreign attribution', alteration => {
   const resolved = resolveCommentAuthor({ actor_reference_id: 'owner-reference', actor_display_name: 'Morgan Provider', actor_organization_name: 'MSP', ...alteration }, {
     userMap: { collision: { user_id: 'collision', first_name: 'Local', last_name: 'Person', email: 'private@example.test', user_type: 'internal', avatarUrl: '/private-avatar' } },
     contactMap: { collision: { contact_id: 'collision', full_name: 'Local Contact', email: 'contact@example.test', avatarUrl: '/private-contact-avatar' } },
   });
-  expect(resolved.source).toBe('collaborator'); expect(resolved.displayName).toBe('Unknown User');
+  expect(resolved.source).toBe('collaborator'); expect(resolved.displayName).toBe('Unknown user');
   expect(resolved.email).toBeUndefined(); expect(resolved.avatarUrl).toBeNull(); expect(resolved.userId).toBeUndefined(); expect(resolved.contactId).toBeUndefined();
+});
+
+it.each([null, undefined])('renders a qualified display name when the organization is omitted (%s)', organization => {
+  const resolved = resolveCommentAuthor({
+    actor_reference_id: 'owner-reference', actor_display_name: 'Test Admin', actor_organization_name: organization,
+  }, { userMap: {} });
+  expect(resolved).toMatchObject({ source: 'collaborator', displayName: 'Test Admin', avatarName: 'Test Admin', avatarUrl: null });
 });

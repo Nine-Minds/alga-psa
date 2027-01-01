@@ -1,3 +1,4 @@
+import { coManagedReadWriteRedactions } from './sharedWork';
 import { ticketOriginSearch } from '@alga-psa/shared/lib/tickets/originSearch';
 import { applyCoManagedQueuePolicy } from './queuePolicy';
 import type { Knex } from 'knex';
@@ -6,7 +7,7 @@ import { resolveBundleNarrowingRulesForEvaluation } from '@alga-psa/authorizatio
 import { getCoManagedOperationalState } from '@alga-psa/licensing/lifecycle';
 import { hasCoManagedLocalPermission } from './localPermission';
 import { isCoManagedReadFieldHidden } from './sharedWorkRedaction';
-import { CO_MANAGED_ORGANIZATION_NAME_ALIASES } from './sharedWorkProjection';
+import { CO_MANAGED_ASSIGNMENT_ALIASES, expandCoManagedPolicyAliases, CO_MANAGED_ORGANIZATION_NAME_ALIASES } from './sharedWorkProjection';
 import { coManagedRelationshipAllowsWrite } from './policy';
 import { loadCoManagedHomeFacts, loadCoManagedLifecycleFacts, loadCoManagedStaffRoles } from './sharedWork';
 import { CO_MANAGED_HANDBACK_FIELD_ALIASES } from './ticketBulkHandback';
@@ -93,6 +94,7 @@ const sources = {
   work_revision: ['work_revision', 'values.work_revision', 'tickets.work_revision', 'revision', 'work', 'co_management_ticket_work', 'co_management_ticket_work.revision'],
   entered_at: ['entered_at', 'tickets.entered_at'], updated_at: ['updated_at', 'tickets.updated_at'],
   has_msp_assignment: [
+    ...expandCoManagedPolicyAliases([...CO_MANAGED_ASSIGNMENT_ALIASES, ...CO_MANAGED_ORGANIZATION_NAME_ALIASES]),
     'mspAssignment', 'values.mspAssignment', 'tickets.mspAssignment',
     'msp_assignment', 'values.msp_assignment', 'tickets.msp_assignment',
     'assigned_to', 'values.assigned_to', 'tickets.assigned_to',
@@ -107,7 +109,7 @@ const responseStateAliases = ['response_state', 'tickets.response_state', 'value
 // The workspace name is the customer tenant's `client_name`. `redacted_fields` is a free-form list (replaceCoManagedRedactedFields
 // only validates the token shape; there is no catalog), so the established vocabulary is the one the project task queue and
 // assignments already use for the same value. `'*'`/`'fields'` hide it via isCoManagedReadFieldHidden.
-const workspaceNameAliases = CO_MANAGED_ORGANIZATION_NAME_ALIASES;
+const workspaceNameAliases = expandCoManagedPolicyAliases(CO_MANAGED_ORGANIZATION_NAME_ALIASES);
 const REDACTED_WORKSPACE_LABEL = '(redacted workspace)';
 function snapshotRequest(input: CoManagedTicketQueueRequest): Required<Omit<CoManagedTicketQueueRequest, 'workspaceTenant' | 'clientId' | 'signal'>> & { workspaceTenant?: string; clientId?: string; signal?: CoManagedTicketQueueSignal } {
   if (!input || !['working', 'oversight'].includes(input.view) ||
@@ -213,7 +215,7 @@ async function readCoManagedTicketQueue(db: Knex, inputActor: CoManagedSessionAc
       });
       const policyColumns = { auth_owner: trx.raw('NULL::uuid'), auth_client: trx.raw('?::uuid', [relationship.sponsor_client_id]), auth_board: 'r.board_id', auth_assigned: 'r.assigned_to', auth_team: 'r.assigned_team_id' };
       base.select({ tenant: 't.tenant', ticket_id: 't.ticket_id', relationship_id: trx.raw('?::uuid', [relationship.relationship_id]),
-        workspace_name: trx.raw('?::text', [name]), ticket_number: 't.ticket_number', title: 't.title', status_name: 's.name', priority_name: 'p.priority_name',
+        workspace_name: workspaceNameVisible ? trx.raw('?::text', [name]) : trx.raw('NULL::text'), ticket_number: 't.ticket_number', title: 't.title', status_name: 's.name', priority_name: 'p.priority_name',
         is_closed: 's.is_closed', responsibility: trx.raw("COALESCE(w.responsibility, 'customer')"),
         client_id: trx.raw('?::uuid', [relationship.sponsor_client_id]),
         entered_at: 't.entered_at', updated_at: 't.updated_at', work_revision: 'w.revision',
@@ -260,7 +262,7 @@ async function readCoManagedTicketQueue(db: Knex, inputActor: CoManagedSessionAc
       const homeFacts = lifecycle?.relationship ? await loadCoManagedHomeFacts(trx, actor, subject, 'ticket',
         { id: `${target.customer_tenant}:ticket:queue`, clientId: relationship.sponsor_client_id, assignedUserIds: [], teamIds: [] }) : null;
       const relationshipWritable = Boolean(lifecycle && homeFacts && !isCoManagedReadFieldHidden(
-        [...homeFacts.redactedFields, ...(lifecycle.relationship.redacted_fields ?? [])], CO_MANAGED_HANDBACK_FIELD_ALIASES) &&
+        [...coManagedReadWriteRedactions(homeFacts), ...(lifecycle.relationship.redacted_fields ?? [])], CO_MANAGED_HANDBACK_FIELD_ALIASES) &&
         coManagedRelationshipAllowsWrite({ lifecycle: lifecycle.lifecycle, staff: { roles }, home: homeFacts.facts, visibilityMode: relationship.visibility_mode }));
       await projection(target.customer_tenant, customer.client_name, relationship, effectiveRedactions, boards.map(row => row.board_id), {
         relationshipWritable, collaborateBoardIds: boards.filter(row => row.can_collaborate).map(row => row.board_id) });

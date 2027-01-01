@@ -1,5 +1,6 @@
 import type { Knex } from 'knex';
 import { hasPermission } from '@alga-psa/auth/rbac';
+import { tenantDb } from '@alga-psa/db';
 import {
   assertAssigneesInActorProjection,
   isResolverGovernedUser,
@@ -7,6 +8,7 @@ import {
 import type { IUser, IUserWithRoles } from '@alga-psa/types';
 import ProjectModel from '../models/project';
 import { createProjectReadAuthorizer } from './projectReadAuthorization';
+import { assertProjectChildFieldsWritable, isWholeProjectRedacted } from './projectReadProjection';
 
 /**
  * Task writes for a subject a built-in rule resolver governs (a co-managed seat technician working a shared project).
@@ -53,7 +55,7 @@ export async function assertTaskWriteAllowedOnProject(
   if (!read.governed) return false;
   const project = await ProjectModel.getById(trx, tenant, projectId);
   const authorize = await createProjectReadAuthorizer(trx, tenant, user, 'update');
-  if (!project || !(await authorize(project))) throw new Error('Permission denied: Cannot read project');
+  if (!project || !(await authorize(project)).allowed) throw new Error('Permission denied: Cannot read project');
   return true;
 }
 
@@ -105,4 +107,36 @@ export async function assertTaskAssigneesInActorProjection(
 ): Promise<void> {
   if (!read.governed) return;
   await assertAssigneesInActorProjection(trx, { tenant, user, assigneeIds, kinds: ['client_technician'] }, 'this task to that person');
+}
+
+/**
+ * Every check the board makes before a task edit, for surfaces that change a task from elsewhere (My Activities):
+ * the coarse permission, the task's project under the read and update rules, the fields and the assignee.
+ */
+export async function assertTaskEditAllowed(
+  trx: Knex.Transaction,
+  tenant: string,
+  user: IUserWithRoles,
+  taskId: string,
+  patch: Record<string, unknown>,
+): Promise<void> {
+  await assertTaskWritePermission(trx, tenant, user);
+  const db = tenantDb(trx, tenant);
+  const taskQuery = db.table('project_tasks');
+  db.tenantJoin(taskQuery, 'project_phases', 'project_tasks.phase_id', 'project_phases.phase_id');
+  const task = await taskQuery
+    .where('project_tasks.task_id', taskId)
+    .first('project_tasks.*', 'project_phases.project_id') as (Record<string, unknown> & { project_id: string }) | undefined;
+  if (!task) throw new Error('Task not found');
+  const project = await ProjectModel.getById(trx, tenant, task.project_id);
+  if (!project) throw new Error('Project not found');
+
+  const read = await (await createProjectReadAuthorizer(trx, tenant, user))(project);
+  if (!read.allowed) throw new Error('Permission denied: Cannot read project');
+  const update = await (await createProjectReadAuthorizer(trx, tenant, user, 'update'))(project);
+  const redactions = [...(read.redactedFields ?? []), ...(update.redactedFields ?? [])];
+  if (!update.allowed || isWholeProjectRedacted(redactions)) throw new Error('Permission denied: Cannot update project');
+  assertProjectChildFieldsWritable(redactions, 'project_tasks', Object.keys(patch));
+  if (read.governed) assertGovernedTaskFieldsWritable(task, patch, redactions);
+  await assertTaskAssigneesInActorProjection(trx, tenant, user, [patch.assigned_to as string | null | undefined], read);
 }

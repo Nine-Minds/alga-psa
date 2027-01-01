@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { isEnterprise } from '@alga-psa/core';
+import { isEnterprise } from '@alga-psa/core/features';
 
 export interface CredentialsVaultTabGate {
   visible: boolean;
@@ -15,21 +15,43 @@ export interface CredentialsVaultTabGate {
  * hidden. Gate closed ⇒ the legacy Hudu-only Passwords tab keeps its current
  * registration.
  */
-export function useCredentialsVaultTab(): CredentialsVaultTabGate {
-  const enabled = isEnterprise;
+function isPromiseLike<T>(value: unknown): value is PromiseLike<T> {
+  return typeof value === 'object' && value !== null && typeof (value as PromiseLike<unknown>).then === 'function';
+}
 
-  const [tierOk, setTierOk] = useState(false);
+export function useCredentialsVaultTab(
+  initialTierOk?: boolean | PromiseLike<boolean | undefined>,
+): CredentialsVaultTabGate {
+  const enabled = isEnterprise;
+  const hasInitial = typeof initialTierOk === 'boolean';
+
+  const [tierOk, setTierOk] = useState(hasInitial ? initialTierOk === true : false);
   const [checking, setChecking] = useState(false);
 
   useEffect(() => {
     if (!enabled) {
       setTierOk(false);
+      setChecking(false);
+      return;
+    }
+    if (typeof initialTierOk === 'boolean') {
+      // Server-resolved probe result; no client round trip needed.
+      setTierOk(initialTierOk);
+      setChecking(false);
       return;
     }
     let cancelled = false;
     setChecking(true);
     (async () => {
       try {
+        let resolved: boolean | undefined;
+        if (isPromiseLike<boolean | undefined>(initialTierOk)) {
+          resolved = await Promise.resolve(initialTierOk).catch(() => undefined);
+        }
+        if (typeof resolved === 'boolean') {
+          if (!cancelled) setTierOk(resolved);
+          return;
+        }
         const { getCredentialsContext } = await import(
           '@enterprise/lib/actions/credentials/credentialActions'
         );
@@ -44,7 +66,7 @@ export function useCredentialsVaultTab(): CredentialsVaultTabGate {
     return () => {
       cancelled = true;
     };
-  }, [enabled]);
+  }, [enabled, initialTierOk]);
 
   return {
     visible: enabled && tierOk,

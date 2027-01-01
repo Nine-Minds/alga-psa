@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import knex from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import { buildPriceBookCreatedCatalogItemQuery } from '../src/lib/catalog/publishedPriceBookRows';
+import { buildCanonicalTemplateLineQuery } from '../src/repositories/contractTemplateLineRepository';
 
 const repoRoot = path.resolve(import.meta.dirname, '../../..');
 
@@ -149,15 +150,39 @@ describe('billing action tenant facade migration contract', () => {
     ]);
   });
 
-  it('uses tenantDb for contract line mapping action/model roots', () => {
+  it('uses tenantDb for contract line mapping action/model roots', async () => {
     const actions = readSource('packages/billing/src/actions/contractLineMappingActions.ts');
+    const templateLineRepo = readSource('packages/billing/src/repositories/contractTemplateLineRepository.ts');
     const model = readSource('packages/billing/src/models/contractLineMapping.ts');
 
     expect(actions).toContain("import { createTenantKnex, tenantDb } from '@alga-psa/db';");
     expect(actions).toContain("tenantScopedTable(trx, tenant, 'contracts')");
     expect(actions).toContain("tenantScopedTable(knex, tenant, 'contract_template_lines')");
     expect(actions).toContain("tenantScopedTable(knex, tenant, 'contract_template_line_service_configuration')");
-    expect(actions).toContain("facade.tenantJoin(query, 'contract_template_line_fixed_config as tfc'");
+    expect(actions).toContain('fetchContractTemplateLines(trx, tenant, contractId)');
+
+    expect(templateLineRepo).toContain("import { tenantDb } from '@alga-psa/db';");
+    expect(templateLineRepo).toContain("db.table('contract_template_lines as lines')");
+    expect(templateLineRepo).toContain("'contract_template_line_fixed_config as fixed'");
+    expect(templateLineRepo).toContain('db.tenantJoin(');
+
+    const connection = knex({ client: 'pg' });
+    try {
+      const compiled = buildCanonicalTemplateLineQuery(connection, 'tenant-a')
+        .where('lines.template_id', 'tpl-1')
+        .toSQL();
+      expect(compiled.sql).toContain('"lines"."tenant" = ?');
+      expect(compiled.sql).toContain('"fixed"."tenant" = "lines"."tenant"');
+      expect(compiled.bindings).toContain('tenant-a');
+    } finally {
+      await connection.destroy();
+    }
+
+    expectNoDirectRoots(templateLineRepo, [
+      'contract_template_line_fixed_config',
+      'contract_template_lines',
+      'contract_templates',
+    ]);
 
     expect(model).toContain("import { createTenantKnex, tenantDb } from '@alga-psa/db';");
     expect(model).toContain("tenantScopedTable(db, tenant, 'contract_templates')");

@@ -1,3 +1,4 @@
+export { TICKET_DRAWER_WIDTH } from './ticketDrawer';
 export { createTicketColumns } from './ticket-columns';
 export {
   ticketReadFieldHidden,
@@ -17,6 +18,7 @@ export {
 } from './ticketListPresentation';
 export {
   TICKET_COLUMNS,
+  TICKET_LIST_COLUMNS,
   TOGGLEABLE_TICKET_COLUMNS,
   resolveTicketColumnVisibility,
   resolveTicketColumnOrder,
@@ -36,7 +38,6 @@ export {
   buildBoardArrivalFilters,
   captureTicketViewSettings,
   resolveTicketViewSettings,
-  ticketViewDiffersFromSaved,
   validateCapturedFilters,
 } from './ticketViewSettings';
 export type {
@@ -74,6 +75,7 @@ export {
   normalizeTicketListPageSize,
   parseTicketListPresentation,
   parseTicketListScope,
+  parseTicketListWorkspace,
   resetQualifiedTicketListPresentation,
   serializeTicketListQuery,
   switchTicketListView,
@@ -131,8 +133,6 @@ export { TicketMobileEditorRuntime } from './ticketMobileEditorRuntime';
 export {
   applyTicketVisibilityFilter,
   ticketMatchesVisibility,
-  VISIBILITY_GROUP_MISMATCH_ERROR,
-  VISIBILITY_GROUP_MISSING_ERROR,
 } from './clientPortalVisibility';
 // getClientContactVisibilityContext is server-only because it imports the DB
 // facade. Import it from './clientPortalVisibility.server' in server actions.
@@ -171,7 +171,7 @@ export type {
   TicketRichTextProseMirrorNode,
 } from './ticketRichText';
 export type { TicketMobileEditorRuntimeOptions } from './ticketMobileEditorRuntime';
-export { getTicketOrigin, TICKET_ORIGIN_OTHER } from './ticketOrigin';
+export { getTicketOrigin, TICKET_ORIGIN_IMPORT, TICKET_ORIGIN_OTHER } from './ticketOrigin';
 export type { ResolvedTicketOrigin } from './ticketOrigin';
 export {
   isBuiltInExternalSystemKey,

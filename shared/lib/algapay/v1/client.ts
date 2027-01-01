@@ -28,6 +28,7 @@ import {
   CreateConnectionRequestSchema,
   CreateConnectionResponseSchema,
   CreateDeliveryRequestSchema,
+  CreatePayerSessionRequestSchema,
   CreatePaymentRequestRequestSchema,
   CreateRefundRequestSchema,
   CustomerSchema,
@@ -38,6 +39,7 @@ import {
   ListPaymentsResponseSchema,
   ListPayoutsResponseSchema,
   PatchPaymentRequestRequestSchema,
+  PayerSessionResponseSchema,
   PaymentRequestSchema,
   PaymentSchema,
   PayoutSchema,
@@ -45,9 +47,12 @@ import {
   RefreshCredentialsRequestSchema,
   RefundSchema,
   RenewPaymentRequestRequestSchema,
+  RevokeAuthorizationRequestSchema,
+  RevokeAuthorizationResponseSchema,
   RevokeConnectionRequestSchema,
   RevokeConnectionResponseSchema,
   SnapshotPageResponseSchema,
+  UpdateDeliveryStatusRequestSchema,
   UpsertCustomerRequestSchema,
   WithdrawPaymentRequestRequestSchema,
 } from './schemas';
@@ -61,6 +66,7 @@ import type {
   CreateConnectionRequest,
   CreateConnectionResponse,
   CreateDeliveryRequest,
+  CreatePayerSessionRequest,
   CreatePaymentRequestRequest,
   CreateRefundRequest,
   Customer,
@@ -71,6 +77,7 @@ import type {
   ListPaymentsResponse,
   ListPayoutsResponse,
   PatchPaymentRequestRequest,
+  PayerSessionResponse,
   Payment,
   PaymentRequest,
   Payout,
@@ -78,10 +85,13 @@ import type {
   RefreshCredentialsRequest,
   Refund,
   RenewPaymentRequestRequest,
+  RevokeAuthorizationRequest,
+  RevokeAuthorizationResponse,
   RevokeConnectionRequest,
   RevokeConnectionResponse,
   SnapshotPageResponse,
   SnapshotReversal,
+  UpdateDeliveryStatusRequest,
   UpsertCustomerRequest,
   WithdrawPaymentRequestRequest,
 } from './schemas';
@@ -467,6 +477,42 @@ export class AlgaPayClient {
     });
   }
 
+  // ── Payer Sessions & Authorizations (S13) ────────────────────────────────
+
+  async createPayerSession(
+    input: CreatePayerSessionRequest,
+    options: AlgaPayMutationOptions = {},
+  ): Promise<PayerSessionResponse> {
+    const body = CreatePayerSessionRequestSchema.parse(input);
+    return this.request({
+      method: 'POST',
+      path: ALGAPAY_V1_PATHS.payerSessions,
+      body,
+      responseSchema: PayerSessionResponseSchema,
+      isMutation: true,
+      idempotencyKey: options.idempotencyKey,
+      writerGeneration: options.writerGeneration,
+    });
+  }
+
+  async revokeAuthorization(
+    authorizationReference: string,
+    input: RevokeAuthorizationRequest,
+    options: AlgaPayMutationOptions = {},
+  ): Promise<RevokeAuthorizationResponse> {
+    this.assertNonEmptyId('authorizationReference', authorizationReference);
+    const body = RevokeAuthorizationRequestSchema.parse(input);
+    return this.request({
+      method: 'POST',
+      path: ALGAPAY_V1_PATHS.authorizationRevoke(authorizationReference),
+      body,
+      responseSchema: RevokeAuthorizationResponseSchema,
+      isMutation: true,
+      idempotencyKey: options.idempotencyKey,
+      writerGeneration: options.writerGeneration,
+    });
+  }
+
   // ── Payment Requests ─────────────────────────────────────────────────────
 
   async createPaymentRequest(
@@ -577,6 +623,24 @@ export class AlgaPayClient {
       method: 'GET',
       path: ALGAPAY_V1_PATHS.deliveryBySendReference(sendReference),
       responseSchema: DeliveryRecordSchema,
+    });
+  }
+
+  async updateDeliveryStatus(
+    sendReference: string,
+    input: UpdateDeliveryStatusRequest,
+    options: AlgaPayMutationOptions = {},
+  ): Promise<DeliveryRecord> {
+    this.assertNonEmptyId('sendReference', sendReference);
+    const body = UpdateDeliveryStatusRequestSchema.parse(input);
+    return this.request({
+      method: 'PATCH',
+      path: ALGAPAY_V1_PATHS.deliveryBySendReference(sendReference),
+      body,
+      responseSchema: DeliveryRecordSchema,
+      isMutation: true,
+      idempotencyKey: options.idempotencyKey,
+      writerGeneration: options.writerGeneration,
     });
   }
 

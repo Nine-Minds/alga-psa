@@ -1,3 +1,4 @@
+import { onQuoteSent } from '@alga-psa/opportunities/lib/quoteLifecycleHooks';
 /**
  * Workflow Worker Entry Point
  *
@@ -12,6 +13,8 @@ dotenv.config();
 
 import {
   initializeWorkflowRuntimeV2,
+  registerWorkflowDocumentPreviewGenerator,
+  registerWorkflowQuotePublication,
   registerWorkflowEmailProvider,
   registerWorkflowInAppNotificationEventPublisher,
 } from '@alga-psa/workflows/runtime/worker';
@@ -85,6 +88,7 @@ async function startServices() {
 
     // Workflow actions resolve email integrations through a runtime registry.
     // The API server registers this during app bootstrap; the worker must do the same.
+    registerWorkflowQuotePublication(onQuoteSent);
     registerWorkflowEmailProvider({
       TenantEmailService: Object.assign(TenantEmailService, { resolveOutboundSenderForTenant: TenantEmailService.resolveOutboundSenderForTenant }) as any,
       StaticTemplateProcessor: StaticTemplateProcessor as any,
@@ -92,6 +96,10 @@ async function startServices() {
       buildTenantPortalUrl,
     });
     registerWorkflowInAppNotificationEventPublisher();
+    registerWorkflowDocumentPreviewGenerator(async (documentId) => {
+      const { generatePreviewsForDocument } = await import('@alga-psa/documents/lib/documentPreviewGenerator');
+      return generatePreviewsForDocument(documentId);
+    });
 
     await registerEnterpriseStorageProviders();
 

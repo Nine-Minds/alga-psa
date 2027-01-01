@@ -1,6 +1,80 @@
 import React from 'react';
-import * as LucideIcons from 'lucide-react';
-import { FileText, type LucideIcon } from 'lucide-react';
+import {
+  AlertCircle,
+  AppWindow,
+  BadgeHelp,
+  Calendar,
+  CheckCircle,
+  Clock,
+  Cloud,
+  Cpu,
+  Database,
+  FilePlus2,
+  FileText,
+  Folder,
+  FolderOpen,
+  Globe,
+  HardDrive,
+  HelpCircle,
+  Key,
+  KeyRound,
+  Laptop,
+  Lock,
+  Mail,
+  Monitor,
+  Network,
+  Paperclip,
+  Phone,
+  Printer,
+  Server,
+  Settings,
+  Shield,
+  ShieldCheck,
+  UserMinus,
+  UserPlus,
+  Users,
+  Wifi,
+  Wrench,
+  type LucideIcon,
+} from 'lucide-react';
+
+const SERVICE_REQUEST_ICON_MAP: Record<string, LucideIcon> = {
+  AlertCircle,
+  AppWindow,
+  BadgeHelp,
+  Calendar,
+  CheckCircle,
+  Clock,
+  Cloud,
+  Cpu,
+  Database,
+  FilePlus2,
+  FileText,
+  Folder,
+  FolderOpen,
+  Globe,
+  HardDrive,
+  HelpCircle,
+  Key,
+  KeyRound,
+  Laptop,
+  Lock,
+  Mail,
+  Monitor,
+  Network,
+  Paperclip,
+  Phone,
+  Printer,
+  Server,
+  Settings,
+  Shield,
+  ShieldCheck,
+  UserMinus,
+  UserPlus,
+  Users,
+  Wifi,
+  Wrench,
+};
 
 interface ServiceRequestIconProps {
   iconName?: string | null;
@@ -19,13 +93,12 @@ export function ServiceRequestIcon({
   iconName,
   className = 'h-4 w-4',
 }: ServiceRequestIconProps) {
-  const iconExports = LucideIcons as unknown as Record<string, LucideIcon>;
   const normalizedName =
     typeof iconName === 'string' && iconName.trim().length > 0
       ? toLucideExportName(iconName.trim())
       : '';
   const IconComponent =
-    (normalizedName && iconExports[normalizedName]) ||
+    (normalizedName && SERVICE_REQUEST_ICON_MAP[normalizedName]) ||
     FileText;
 
   return <IconComponent className={className} aria-hidden={true} />;

@@ -94,8 +94,12 @@ export type SharedTicketEditOutcome = { ok: true } | { ok: false; code: string }
 export interface CoManagedSharedTicketEdit {
   editableFields: readonly CoManagedTicketEditField[];
   baselines: CoManagedTicketEditPatch;
+  checkClosure(targetStatusId: string, pendingChanges?: Record<string, unknown> | null):
+    Promise<Awaited<ReturnType<TicketDataSource['closeRules']['checkTicketClosure']>> | 'sharingRestricted' | null>;
   save(request: CoManagedTicketEditRequest): Promise<SharedTicketEditOutcome>;
   newOperationId(): string;
+  /** User-safe text for a save the sharing settings refuse; without it the refusal is a plain error. */
+  sharingRefusalMessage?(): string;
   /** Called after a committed save so the screen's baselines follow the saved values. */
   onSaved?(patch: CoManagedTicketEditPatch): void;
 }
@@ -133,6 +137,8 @@ function sharedUpdate(edit: CoManagedSharedTicketEdit, ticketId: string) {
     }
     // Ambiguous commit: keep the request id and baseline for an exact retry, never claim a rollback.
     if (result.code === 'unknownOutcome') pending.set(key, operationId); else pending.delete(key);
+    // Returned, not thrown: the screen shows a returned action error's text and hides a thrown one's.
+    if (result.code === 'sharingRestricted' && edit.sharingRefusalMessage) return actionError(edit.sharingRefusalMessage());
     throw new CoManagedSharedTicketEditError(result.code);
   };
 }
@@ -192,7 +198,7 @@ export function createCoManagedSharedTicketDataSource(summary: CoManagedSharedWo
   // LEVERAGE: friction shared-ticket-readonly — `readOnly` conflates "no field edits" with "no composer/reply"; an editable shared screen has to unfreeze fields one by one.
   const editable = (edit?.editableFields ?? []) as readonly string[];
   const screen = {
-    readOnly: !edit && !writable, backHref,
+    readOnly: !edit && !writable, backHref, backTo: 'customerTickets' as const,
     liveConversationAuthors: Boolean(conversation),
     ...(edit || writable ? { frozenFields: TICKET_SCREEN_FIELDS.filter(field => !editable.includes(field)) } : {}),
     refresh: () => { if (typeof window !== 'undefined') window.location.reload(); },
@@ -214,9 +220,20 @@ export function createCoManagedSharedTicketDataSource(summary: CoManagedSharedWo
     // Without a conversation: no comments, and nothing to react to.
     comments: group('comments', { findCommentsByTicketId: none, findCommentById: nothing, getCommentsReactionsBatch: async () => ({ reactions: {}, userNames: {} }), ...conversationReads }),
     people: group('people', { findUserById: nothing, getAllUsers: none, getAllActiveContacts: none, getContactByContactNameId: nothing,
-      getContactsByClient: none, getClientById: nothing, getClientLocations: none, getClientBillingProfiles: none }),
+      getContactsByClient: none, getClientById: nothing, getClientLocations: none, getClientBillingProfiles: none, listTicketContactGroupOptions: none }),
     resources: group('resources', { getTicketResources: none, getTeamById: nothing, getTeams: none }),
     options: group('options', { getTicketStatuses: none, getAllPriorities: none, getTicketCategories: none, getTicketCategoriesByBoard: none }),
+    closeRules: {
+      checkTicketClosure: async (id: string, targetStatusId: string, pendingChanges?: Record<string, unknown> | null) => {
+        const result = id === record.ticket_id && edit?.editableFields.includes('status_id')
+          ? await edit.checkClosure(targetStatusId, pendingChanges) : null;
+        if (result && result !== 'sharingRestricted') return result;
+        const message = (result === 'sharingRestricted' ? edit?.sharingRefusalMessage?.() : undefined)
+          ?? 'The shared ticket status cannot be changed.';
+        return { wouldClose: true, allowed: false, canOverride: false, failures: [{ rule: 'required_fields', message }] };
+      },
+      getTicketAutoCloseState: nothing,
+    },
     bundles: group('bundles'),
     checklist: group('checklist', { getTicketChecklistItems: none, getChecklistTemplates: none }),
     externalLinks: group('externalLinks', { getTicketExternalLinks: none, listExternalSystems: none }),

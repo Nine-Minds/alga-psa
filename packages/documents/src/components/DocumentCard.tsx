@@ -55,7 +55,7 @@ const DocumentCard: React.FC<DocumentCardProps> = ({
   const renderContent = () => {
     if (isEditing) {
       return (
-        <div className="space-y-4">
+        <div className="space-y-field">
           <Input
             id={`${id}-name-input`}
             data-automation-id={`${id}-name-input`}
@@ -70,15 +70,7 @@ const DocumentCard: React.FC<DocumentCardProps> = ({
             onContentChange={handleContentChange}
             searchMentions={searchUsersForMentions}
           />
-          <div className="flex justify-end space-x-2">
-            <Button
-              id={`${id}-save-btn`}
-              data-automation-id={`${id}-save-btn`}
-              onClick={handleSave}
-              className="bg-green-500 hover:bg-green-600 text-white"
-            >
-              {t('actions.save', { defaultValue: 'Save' })}
-            </Button>
+          <div className="flex justify-end space-x-toolbar">
             <Button
               id={`${id}-cancel-btn`}
               data-automation-id={`${id}-cancel-btn`}
@@ -87,6 +79,14 @@ const DocumentCard: React.FC<DocumentCardProps> = ({
             >
               {t('actions.cancel', { defaultValue: 'Cancel' })}
             </Button>
+            <Button
+              id={`${id}-save-btn`}
+              data-automation-id={`${id}-save-btn`}
+              onClick={handleSave}
+              className="bg-green-500 hover:bg-green-600 text-white"
+            >
+              {t('common:actions.save')}
+            </Button>
           </div>
         </div>
       );
@@ -94,7 +94,7 @@ const DocumentCard: React.FC<DocumentCardProps> = ({
 
     return (
       <div className="flex items-center justify-between">
-        <div className="flex items-center space-x-3">
+        <div className="flex items-center space-x-toolbar">
           <FileText className="w-5 h-5 text-[rgb(var(--color-text-500))]" />
           <div>
             <h3 className="text-sm font-medium text-[rgb(var(--color-text-900))]">{document.document_name}</h3>
@@ -105,7 +105,7 @@ const DocumentCard: React.FC<DocumentCardProps> = ({
             </p>
           </div>
         </div>
-        <div className="flex space-x-2">
+        <div className="flex space-x-toolbar">
           {onDelete && (
             <Button
               id={`${id}-delete-btn`}
@@ -134,10 +134,10 @@ const DocumentCard: React.FC<DocumentCardProps> = ({
   };
 
   return (
-    <ReflectionContainer id={id} label={t('card.reflectionLabel', { defaultValue: 'Document Card' })}>
+    <ReflectionContainer id={id} label={t('card.reflectionLabel', { defaultValue: 'Document card' })}>
       <Card
         data-automation-id={`${id}-container`}
-        className={`p-4 ${onClick && !isEditing ? 'cursor-pointer hover:bg-[rgb(var(--color-border-50))]' : ''}`}
+        className={`p-card ${onClick && !isEditing ? 'cursor-pointer hover:bg-[rgb(var(--color-border-50))]' : ''}`}
         onClick={!isEditing && onClick ? onClick : undefined}
       >
         {renderContent()}

@@ -38,6 +38,7 @@
     "edit": "Redigera",
     "expire": "Låt löpa ut",
     "addCredit": "Lägg till tillgodohavande",
+    "newCredit": "Nytt tillgodohavande",
     "cancel": "Avbryt",
     "viewAllCredits": "Visa alla tillgodohavanden",
     "running": "Körs…",
@@ -46,8 +47,6 @@
     "applying": "Använder…",
     "select": "Välj",
     "selected": "Valt",
-    "saveChanges": "Spara ändringar",
-    "saving": "Sparar…",
     "transfer": "Överför"
   },
   "settings": {
@@ -78,7 +77,6 @@
       "expirationDate": "Utgångsdatum (valfritt)"
     },
     "placeholders": {
-      "amount": "Ange belopp",
       "description": "Orsak till tillgodohavandet",
       "expirationDate": "Välj utgångsdatum"
     },
@@ -95,7 +93,6 @@
     }
   },
   "application": {
-    "title": "Avräkna tillgodohavande",
     "applyToInvoice": "Använd tillgängliga tillgodohavanden på denna faktura",
     "applyToBalance": "Använd tillgodohavanden för att minska kundens saldo",
     "totalAvailableCredit": "Totalt tillgängligt tillgodohavande:",

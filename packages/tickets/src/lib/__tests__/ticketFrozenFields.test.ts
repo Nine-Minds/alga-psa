@@ -3,7 +3,7 @@ import { TICKET_SCREEN_FIELDS, resolveTicketFrozenFields } from '../ticketDataSo
 
 describe('resolveTicketFrozenFields', () => {
   it('freezes every screen field on a read-only screen', () => {
-    expect(TICKET_SCREEN_FIELDS).toHaveLength(18);
+    expect(TICKET_SCREEN_FIELDS).toHaveLength(19);
     expect(resolveTicketFrozenFields({ readOnly: true })).toEqual([...TICKET_SCREEN_FIELDS]);
   });
 

@@ -1,11 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
-import { withCoManagedSharedWork, type CoManagedSharedResource } from './sharedWork';
+import { coManagedReadWriteRedactions, withCoManagedSharedWork, type CoManagedSharedResource } from './sharedWork';
 import { coManagedAssigneeOption, type CoManagedAssignee } from './sharedWorkAssignees';
 import { snapshotCoManagedSessionActor, isCoManagedUuid, CoManagedSharedWorkError, type CoManagedSessionActor } from './sharedWorkIdentity';
 import { isCoManagedReadFieldHidden } from './sharedWorkRedaction';
-import { coManagedEditFieldPaths } from './sharedWorkProjection';
+import { coManagedTaskFieldAliases } from './sharedWorkProjection';
+import { isCoManagedTaskAssignmentTargetHidden, projectCoManagedTaskAssignmentReceipt } from './projectTaskReference';
 import { CoManagedTaskEditError } from './projectTaskEditing';
 import { readCoManagedCustomerOrganizationName } from './projectTaskQueue';
 import { assertCoManagedProjectWorkServed } from './projectTaskGate';
@@ -18,7 +19,7 @@ export interface CoManagedTaskAssignmentRequest {
   /** Client-generated per submit attempt; a repeat of the same id replays the original receipt. */
   operationId?: string;
 }
-export interface CoManagedTaskAssignmentReceipt { referenceId: string; revision: number; assigneeName: string }
+export interface CoManagedTaskAssignmentReceipt { referenceId: string; revision: number; assigneeName: string | null }
 
 /**
  * Assign a shared task to MSP staff. The assignee is written ONLY to the MSP-owned reference row
@@ -35,11 +36,18 @@ export async function assignCoManagedProjectTask(db: Knex, inputActor: CoManaged
       (request.operationId !== undefined && !isCoManagedUuid(request.operationId))) throw new CoManagedSharedWorkError();
   const resource: CoManagedSharedResource = { kind: 'project_task', tenant: inputResource.tenant.toLowerCase(), id: inputResource.id.toLowerCase(), relationshipId: inputResource.relationshipId.toLowerCase() };
   await assertCoManagedProjectWorkServed(actor.tenant);
-  return withCoManagedSharedWork(db, actor, resource, 'update', async context => {
+  return withCoManagedSharedWork(db, actor, resource, 'update', async admitted => {
+    const context = { ...admitted, redactedFields: coManagedReadWriteRedactions(admitted) };
+    if (isCoManagedTaskAssignmentTargetHidden(context.redactedFields)) throw new CoManagedSharedWorkError();
+    const projectReceipt = (receipt: CoManagedTaskAssignmentReceipt): CoManagedTaskAssignmentReceipt => {
+      const projected = projectCoManagedTaskAssignmentReceipt(context.redactedFields, receipt);
+      if (!projected) throw new CoManagedSharedWorkError();
+      return projected;
+    };
     const { trx } = context, home = tenantDb(trx, actor.tenant), customer = tenantDb(trx, resource.tenant);
     const assignee: CoManagedAssignee = { tenant: actor.tenant, kind: request.assignee.kind, id: request.assignee.id.toLowerCase() };
     // The proposed assignee must pass the same access matrix as an acting technician.
-    const option = await coManagedAssigneeOption(context, assignee, { hidden: fields => isCoManagedReadFieldHidden(context.redactedFields, fields) });
+    const option = await coManagedAssigneeOption(context, assignee, { hidden: isCoManagedTaskAssignmentTargetHidden });
     const relationship = await customer.table('co_management_relationships').where({ relationship_id: resource.relationshipId, sponsor_tenant: actor.tenant }).first('sponsor_client_id');
     if (!relationship) throw new CoManagedSharedWorkError();
     const taskQuery = customer.table('project_tasks as task').where('task.task_id', resource.id);
@@ -48,8 +56,8 @@ export async function assignCoManagedProjectTask(db: Knex, inputActor: CoManaged
     const task = await taskQuery.first('task.task_name', 'project.project_name');
     if (!task) throw new CoManagedSharedWorkError();
     // A redacted name is stored as empty, never inferred from a sibling column.
-    const taskName = isCoManagedReadFieldHidden(context.redactedFields, coManagedEditFieldPaths('task_name')) ? '' : task.task_name;
-    const projectName = isCoManagedReadFieldHidden(context.redactedFields, ['project', 'projectName', 'project_name', 'projects.project_name']) ? '' : task.project_name;
+    const taskName = isCoManagedReadFieldHidden(context.redactedFields, coManagedTaskFieldAliases('task_name')) ? '' : task.task_name;
+    const projectName = isCoManagedReadFieldHidden(context.redactedFields, coManagedTaskFieldAliases('project_name')) ? '' : task.project_name;
     const assignedColumns = { assigned_to: assignee.kind === 'user' ? assignee.id : null, assigned_team_id: assignee.kind === 'team' ? assignee.id : null };
     const snapshots = { assignee_name: option.name, organization_name: await readCoManagedCustomerOrganizationName(trx, resource.tenant, context.redactedFields), task_name: taskName, project_name: projectName };
     const existing = await home.table('co_managed_project_task_references')
@@ -58,12 +66,12 @@ export async function assignCoManagedProjectTask(db: Knex, inputActor: CoManaged
     const operationId = request.operationId?.toLowerCase() ?? randomUUID();
     if (request.operationId) {
       const replay = await findCoManagedTaskReplay<CoManagedTaskAssignmentReceipt>(context, operationId, requestHash);
-      if (replay) return replay;
+      if (replay) return projectReceipt(replay);
     }
     const audit = async (receipt: CoManagedTaskAssignmentReceipt) => {
       await recordCoManagedTaskAudit(context, { operation: 'co_managed_project_task_assignment', operationId, requestHash,
         changes: { msp_assignee: { from: existing ? (existing.assigned_to ?? existing.assigned_team_id) : null, to: assignee.id, kind: assignee.kind, name: option.name } }, receipt });
-      return receipt;
+      return projectReceipt(receipt);
     };
     if (!existing) {
       if (request.expectedRevision !== null) throw new CoManagedTaskEditError('TASK_EDIT_CONFLICT', 'revision');
@@ -79,7 +87,7 @@ export async function assignCoManagedProjectTask(db: Knex, inputActor: CoManaged
         // anything else is a stale first-assignment, i.e. the normal revision conflict.
         if (request.operationId) {
           const replay = await findCoManagedTaskReplay<CoManagedTaskAssignmentReceipt>(context, operationId, requestHash);
-          if (replay) return replay;
+          if (replay) return projectReceipt(replay);
         }
         throw new CoManagedTaskEditError('TASK_EDIT_CONFLICT', 'revision');
       }

@@ -1,0 +1,87 @@
+[
+  {
+    "id": "F001",
+    "description": "Validate and display the requesting installation on the welcome page.",
+    "implemented": false
+  },
+  {
+    "id": "F002",
+    "description": "Provide a recovery path for expired, cancelled or consumed links.",
+    "implemented": false
+  },
+  {
+    "id": "F003",
+    "description": "Offer account creation and existing-account sign-in.",
+    "implemented": false
+  },
+  {
+    "id": "F004",
+    "description": "Preserve the request through identity verification and recovery.",
+    "implemented": false
+  },
+  {
+    "id": "F005",
+    "description": "Create the first merchant profile without duplicating it on retry.",
+    "implemented": false
+  },
+  {
+    "id": "F006",
+    "description": "Confirm authorized merchant selection and allow account correction.",
+    "implemented": false
+  },
+  {
+    "id": "F007",
+    "description": "Explain permissions and optional invoice sharing.",
+    "implemented": false
+  },
+  {
+    "id": "F008",
+    "description": "Display applicable pricing and versioned terms before consent.",
+    "implemented": false
+  },
+  {
+    "id": "F009",
+    "description": "Record explicit acceptance and approve once.",
+    "implemented": false
+  },
+  {
+    "id": "F010",
+    "description": "Allow cancellation without granting access.",
+    "implemented": false
+  },
+  {
+    "id": "F011",
+    "description": "Explain requirements and open provider-hosted verification.",
+    "implemented": false
+  },
+  {
+    "id": "F012",
+    "description": "Resume interrupted verification for the original merchant.",
+    "implemented": false
+  },
+  {
+    "id": "F013",
+    "description": "Distinguish pending review, outstanding requirements and restrictions.",
+    "implemented": false
+  },
+  {
+    "id": "F014",
+    "description": "Render readiness and enabled methods from current service status.",
+    "implemented": false
+  },
+  {
+    "id": "F015",
+    "description": "Guide users back to the original PSA tab to check status.",
+    "implemented": false
+  },
+  {
+    "id": "F016",
+    "description": "Support accessible form validation, keyboard navigation and mobile screens.",
+    "implemented": false
+  },
+  {
+    "id": "F017",
+    "description": "Preserve safe input and offer retry on service errors.",
+    "implemented": false
+  }
+]

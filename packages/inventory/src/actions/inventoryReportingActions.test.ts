@@ -11,7 +11,8 @@ import { tenantDb } from '@alga-psa/db';
 import { hasPermission } from '@alga-psa/auth/rbac';
 import { CodedError } from '@alga-psa/ui/lib/errorHandling';
 import { assertReportAccess } from '@alga-psa/reporting/catalog/assertReportAccess';
-import { marginReport } from './inventoryReportingActions';
+import { runWithReportExecutionClock } from '@alga-psa/reporting/lib/reportExecutionClock';
+import { marginReport, writeOffReport } from './inventoryReportingActions';
 
 const createTenantKnexMock = vi.hoisted(() => vi.fn());
 const withTransactionMock = vi.hoisted(() => vi.fn());
@@ -122,6 +123,36 @@ describe('marginReport currency', () => {
     withTransactionMock.mockImplementation(async (knex, callback) => callback(knex));
   });
 
+  it('uses tenant midnights for scheduled margin, write-off rows and totals across DST', async () => {
+    const conn = knexLib({ client: 'pg' });
+    const movements: Array<{ sql: string; bindings: unknown[] }> = [];
+    conn.client.runner = (builder: any) => ({ run: async () => {
+      const query = builder.toSQL();
+      if (query.sql.includes('"stock_movements"')) movements.push(query);
+      return query.sql.includes('"default_billing_settings"') ? { default_currency_code: 'USD' } : [];
+    } });
+    createTenantKnexMock.mockResolvedValue({ knex: conn });
+    try {
+      await runWithReportExecutionClock({ tenant: TENANT, today: '2026-04-12', timeZone: 'America/New_York' }, async () => {
+        for (const report of [marginReport, writeOffReport]) {
+          await (report as any)({ user_id: 'reader' }, { tenant: TENANT }, { from: '2026-03-01', to: '2026-03-31' });
+        }
+      });
+      for (const report of [marginReport, writeOffReport]) {
+        await (report as any)({ user_id: 'reader' }, { tenant: TENANT }, {
+          from: '2026-03-01', to: '2026-03-31', timeZone: 'America/New_York',
+        });
+      }
+      expect(movements).toHaveLength(6);
+      for (const query of movements) {
+        expect(query.sql).toContain('"sm"."created_at" >= ? and "sm"."created_at" < ?');
+        expect(query.bindings).toEqual(expect.arrayContaining(['2026-03-01T05:00:00.000Z', '2026-04-01T04:00:00.000Z']));
+      }
+    } finally {
+      await conn.destroy();
+    }
+  });
+
   it('returns the tenant default billing currency', async () => {
     const trx = makeReportTransaction({
       currencyCode: 'EUR',
@@ -150,6 +181,34 @@ describe('marginReport currency', () => {
       total_cogs_cents: 12000,
       total_margin_cents: 18000,
     });
+  });
+
+  /**
+   * `from`/`to` are tenant midnights expressed as UTC instants, so a New York
+   * November window ends at 2026-12-01T04:59:59.999Z. Readers that print or
+   * name the window need the calendar dates, not a slice of that instant.
+   */
+  it('reports the write-off window as tenant calendar dates', async () => {
+    const conn = knexLib({ client: 'pg' });
+    conn.client.runner = (builder: any) => ({ run: async () => (
+      builder.toSQL().sql.includes('"default_billing_settings"') ? { default_currency_code: 'USD' } : []
+    ) });
+    createTenantKnexMock.mockResolvedValue({ knex: conn });
+    try {
+      const report = await runWithReportExecutionClock(
+        { tenant: TENANT, today: '2026-12-05', timeZone: 'America/New_York' },
+        () => (writeOffReport as any)(
+          { user_id: 'user-1', user_type: 'internal' },
+          { tenant: TENANT },
+          { from: '2026-11-01', to: '2026-11-30' },
+        ),
+      );
+
+      expect(report.to).toBe('2026-12-01T04:59:59.999Z');
+      expect(report).toMatchObject({ from_date: '2026-11-01', to_date: '2026-11-30' });
+    } finally {
+      await conn.destroy();
+    }
   });
 
   it('falls back to USD when billing settings do not exist', async () => {

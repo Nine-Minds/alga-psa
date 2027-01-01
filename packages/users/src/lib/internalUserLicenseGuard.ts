@@ -223,6 +223,35 @@ export async function checkInternalUserLicenseLimit(
   return evaluateSeatLimits(trx, tenant, tenantRow, used);
 }
 
+export interface InternalUserSeatAvailability {
+  /** The refusal a direct creation or reactivation would get now, or null. */
+  createRefusal: InternalUserLicenseLimitCode | null;
+  /** The refusal a new invitation would get now: pending invitations hold seats too. */
+  inviteRefusal: InternalUserLicenseLimitCode | null;
+  /** Pending invitations holding one of the MSP's seats (unused, unexpired, not revoked). */
+  pendingInvitations: number;
+}
+
+/**
+ * What the seat checks would answer right now, read through the same
+ * `checkInternalUserLicenseLimit` that refuses a creation and an invitation send,
+ * so a screen that shows it can never disagree with the refusal. Co-managed
+ * tenants are admitted by their allocation, not these limits, and read as open.
+ */
+export async function readInternalUserSeatAvailability(
+  trx: Knex.Transaction,
+  tenant: string
+): Promise<InternalUserSeatAvailability> {
+  const refusal = (result: InternalUserLicenseLimitResult) =>
+    isInternalUserLicenseLimitRejected(result) ? result.code : null;
+  const createRefusal = refusal(await checkInternalUserLicenseLimit(trx, tenant, { deferCoManaged: true }));
+  const pendingInvitations = await countPendingInvitationSeats(trx, tenant);
+  const inviteRefusal = refusal(
+    await checkInternalUserLicenseLimit(trx, tenant, { reservedSeats: pendingInvitations, deferCoManaged: true })
+  );
+  return { createRefusal, inviteRefusal, pendingInvitations };
+}
+
 export class InternalUserSeatOverflowError extends Error {
   readonly name = 'InternalUserSeatOverflowError';
   readonly statusCode = 403;

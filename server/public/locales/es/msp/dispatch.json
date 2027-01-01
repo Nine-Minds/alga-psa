@@ -77,7 +77,8 @@
       "failedToLoadAdHocEntryData": "No se pudieron cargar los datos de la entrada ad hoc",
       "failedToLoadInteractionData": "No se pudieron cargar los datos de la interacción",
       "failedToLoadAppointmentRequestData": "No se pudieron cargar los datos de la solicitud de cita",
-      "failedToLoadOpportunityStepData": "No se pudieron cargar los datos del paso de la oportunidad"
+      "failedToLoadOpportunityStepData": "No se pudieron cargar los datos del paso de la oportunidad",
+      "scheduleResultsTruncated": "Los resultados del calendario están incompletos. Abra el calendario para encontrar esta entrada."
     },
     "errors": {
       "loadUsers": "No se pudieron cargar los usuarios. Intente refrescar la página.",
@@ -122,7 +123,10 @@
       "taskUpdated": "Tarea actualizada correctamente",
       "scheduleEntryUpdated": "Entrada del calendario actualizada correctamente",
       "scheduleEntryCreated": "Entrada del calendario creada correctamente"
-    }
+    },
+    "scheduleResultsTruncated": "Hay más actividades de agenda. Carga la siguiente página para verlas.",
+    "loadMore": "Cargar más",
+    "loading": "Cargando…"
   },
   "events": {
     "actions": {
@@ -136,14 +140,16 @@
       "unassigned": "Sin asignar",
       "unknownAgent": "Agente desconocido",
       "untitled": "Sin título",
-      "thisScheduleEntry": "esta entrada del calendario"
+      "thisScheduleEntry": "esta entrada del calendario",
+      "untitledEvent": "Evento sin título"
     },
     "tooltip": {
       "privateEvent": "Ocupado\nInicio: {{start}}\nFin: {{end}}",
       "eventDetails": "{{title}}\nAsignado a: {{assigned}}\nInicio: {{start}}\nFin: {{end}}"
     },
     "errors": {
-      "validateDeletion": "No se pudo validar la eliminación. Inténtelo de nuevo."
+      "validateDeletion": "No se pudo validar la eliminación. Inténtelo de nuevo.",
+      "deleteUnavailable": "La acción de eliminar no está disponible."
     }
   },
   "badges": {

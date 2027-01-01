@@ -1,6 +1,7 @@
 import { readFile, readdir } from 'node:fs/promises';
-import { join } from 'node:path';
-import { streamSpreadsheet, parseXlsxSheets, type ParsedSheet, type StreamingSheet, type ParsedWorksheet } from '../csv/index';
+import { basename, join } from 'node:path';
+import { spreadsheetKey as normalizeKey } from '../csv/values';
+import { fileRowOf, withFileRow, streamSpreadsheet, parseXlsxSheets, type ParsedSheet, type StreamingSheet, type ParsedWorksheet } from '../csv/index';
 
 /**
  * Reading one saved MSP Manager feed from a dump directory.
@@ -14,7 +15,7 @@ import { streamSpreadsheet, parseXlsxSheets, type ParsedSheet, type StreamingShe
 /** Extensions tried per feed, in order. */
 const FEED_EXTENSIONS = ['.json', '.csv', '.xlsx'] as const;
 
-export interface FeedFile extends StreamingSheet {
+export interface FeedFile extends Pick<StreamingSheet, 'headers' | 'rows' | 'format'> {
   /** File name the rows came from, for diagnostics. */
   label: string;
 }
@@ -45,8 +46,8 @@ export async function readFeedFile(
       const sheet = parseODataJson(await readFile(path, 'utf8'), path, expectedColumns);
       return { label: candidate, headers: sheet.headers, rows: { async *[Symbol.asyncIterator]() { yield* sheet.rows; } } };
     }
-    const sheet = await streamSpreadsheet(path);
-    return { label: candidate, ...canonicalizeSheet(sheet, expectedColumns) };
+    const sheet = await streamSpreadsheet(path, {}, 'named-feed');
+    return { label: candidate, format: sheet.format, ...canonicalizeSheet(sheet, expectedColumns) };
   }
   return null;
 }
@@ -107,6 +108,7 @@ export interface WorkbookFeeds {
 export async function readWorkbookFeeds(
   inputDir: string,
   specs: readonly WorkbookFeedSpec[],
+  ignored: readonly string[] = [],
 ): Promise<WorkbookFeeds> {
   const feedNames = new Set(specs.map((spec) => spec.feed.toLowerCase()));
   const entries = await readdir(inputDir, { withFileTypes: true });
@@ -119,7 +121,9 @@ export async function readWorkbookFeeds(
     throw new Error(`MSP Manager dump directory ${inputDir} has more than one workbook: ${workbooks.join(', ')}. Keep one.`);
   }
   const workbook = workbooks[0];
-  let unclaimed = await parseXlsxSheets(join(inputDir, workbook));
+  let unclaimed = await parseXlsxSheets(join(inputDir, workbook), 'last-value');
+  specs = specs.filter(spec => !ignored.includes(spec.feed));
+  unclaimed = unclaimed.filter(sheet => !ignored.some(feed => sheetFeedKey(sheet.name) === normalizeKey(feed)));
   const claim = (spec: WorkbookFeedSpec, sheet: ParsedWorksheet) => {
     found.set(spec.feed, { label: `${workbook} [${sheet.name}]`, ...canonicalizeSheet(sheet, spec.columns) });
     unclaimed = unclaimed.filter((candidate) => candidate !== sheet);
@@ -195,12 +199,13 @@ export function parseODataJson(
   text: string,
   path: string,
   expectedColumns: readonly string[],
-): ParsedSheet {
+): Pick<ParsedSheet, 'headers' | 'rows'> {
   let parsed: unknown;
   try {
     parsed = JSON.parse(text);
-  } catch (error) {
-    throw new Error(`MSP Manager feed ${path} is not valid JSON: ${(error as Error).message}`);
+  } catch {
+    // SyntaxError can quote the input, including confidential rates.
+    throw new Error(`MSP Manager feed ${basename(path)} is not valid JSON.`);
   }
   const value = Array.isArray(parsed)
     ? parsed
@@ -243,7 +248,7 @@ export function parseODataJson(
  * from, so `customer id`, `CustomerId` and `CUSTOMERID` all resolve. Unknown
  * headers keep their own spelling and become custom field values.
  */
-function canonicalizeSheet(sheet: { headers: string[]; rows: Iterable<Record<string, string>> | AsyncIterable<Record<string, string>> }, expectedColumns: readonly string[]): StreamingSheet {
+function canonicalizeSheet(sheet: { headers: string[]; rows: Iterable<Record<string, string>> | AsyncIterable<Record<string, string>> }, expectedColumns: readonly string[]): Pick<StreamingSheet, 'headers' | 'rows'> {
   const canonical = canonicalColumnLookup(expectedColumns);
   const renamed = new Map<string, string>();
   for (const header of sheet.headers) {
@@ -256,17 +261,13 @@ function canonicalizeSheet(sheet: { headers: string[]; rows: Iterable<Record<str
       for (const [header, value] of Object.entries(row)) {
         copy[renamed.get(header) ?? header] = value;
       }
-      yield copy;
+      yield withFileRow(copy, fileRowOf(row));
     } } },
   };
 }
 
 function canonicalColumnLookup(expectedColumns: readonly string[]): Map<string, string> {
   return new Map(expectedColumns.map((column) => [normalizeKey(column), column]));
-}
-
-function normalizeKey(key: string): string {
-  return key.trim().toLowerCase().replace(/[\s_-]+/g, '');
 }
 
 function cellText(value: unknown): string {

@@ -21,6 +21,7 @@ import {
 } from '../lib/schemas/assetCustody.schema';
 import {
   getAssetCustodyService,
+  getCustodyHistoryService,
   getOpenCustodyBadgesService,
   type OpenCustodyBadge,
   listCustodyBinsService,
@@ -33,6 +34,7 @@ import {
   resolveCustodyToday,
   updateCustodyService,
 } from '../lib/custody/service';
+import type { CustodyHistory } from '../lib/custodyHistory';
 import { toCustodyResult, type CustodyActionResult } from '../lib/custody/actionResult';
 
 /**
@@ -142,6 +144,15 @@ export const getAssetCustody = withAuth(
     const denied = await denyUnless(user, 'read');
     if (denied) return denied;
     return toCustodyResult(async () => getAssetCustodyService(await ctx(), tenant, user as any, idSchema.parse(assetId)));
+  }
+);
+
+/** Chain-of-custody timeline for the asset detail page (S45). Same gate as the other custody reads. */
+export const getAssetCustodyHistory = withAuth(
+  async (user, { tenant }, assetId: string): Promise<CustodyActionResult<CustodyHistory> | Denied> => {
+    const denied = await denyUnless(user, 'read');
+    if (denied) return denied;
+    return toCustodyResult(async () => getCustodyHistoryService(await ctx(), tenant, user as any, idSchema.parse(assetId)));
   }
 );
 

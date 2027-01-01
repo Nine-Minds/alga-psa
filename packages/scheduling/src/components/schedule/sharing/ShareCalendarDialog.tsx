@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
-import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import Spinner from '@alga-psa/ui/components/Spinner';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -92,32 +92,30 @@ const ShareCalendarDialog: React.FC<ShareCalendarDialogProps> = ({
       className="max-w-lg"
       allowOverflow
       footer={
-        <div className="flex justify-end gap-2">
-          <Button id="share-calendar-cancel" variant="outline" onClick={onClose} disabled={isSaving}>
-            {t('sharing.actions.cancel', { defaultValue: 'Cancel' })}
-          </Button>
-          <Button id="share-calendar-save" onClick={handleSave} disabled={isSaving || isLoading}>
-            {isSaving
-              ? t('sharing.actions.saving', { defaultValue: 'Saving...' })
-              : t('sharing.actions.save', { defaultValue: 'Save' })}
-          </Button>
-        </div>
+        <FormActions
+          id="share-calendar"
+          mode="edit"
+          isSaving={isSaving}
+          saveDisabled={isLoading}
+          onCancel={onClose}
+          onSave={handleSave}
+        />
       }
     >
       <DialogContent>
-        <p className="mb-4 text-sm text-[rgb(var(--color-text-600))]">
+        <p className="mb-block text-sm text-[rgb(var(--color-text-600))]">
           {t('sharing.shareDialog.description', {
             defaultValue:
               'Free/busy shows only when you are busy. View details shows your entries, except private ones. Edit also lets them add and change entries for you.',
           })}
         </p>
         {error && (
-          <Alert variant="destructive" className="mb-4">
+          <Alert variant="destructive" className="mb-block">
             <AlertDescription>{error}</AlertDescription>
           </Alert>
         )}
         {isLoading ? (
-          <div className="flex justify-center py-6"><Spinner size="sm" /></div>
+          <div className="flex justify-center py-empty"><Spinner size="sm" /></div>
         ) : (
           <CalendarShareListEditor
             id="share-calendar"

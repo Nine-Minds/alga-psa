@@ -18,17 +18,17 @@ const EditorSkeleton = ({
 }: EditorSkeletonProps) => {
   const { t } = useTranslation('common');
   return (
-    <Card className="p-4 animate-pulse">
+    <Card className="p-tile animate-pulse">
       {showHeader && (
-        <div className="flex justify-between items-center mb-4">
+        <div className="flex justify-between items-center mb-head">
           <div className="flex items-center">
             <Code2 className="h-5 w-5 text-gray-300 mr-2" />
             <div className="h-6 skeleton-fill rounded w-48"></div>
           </div>
           {showButtons && (
             <div className="flex space-x-2">
-              <div className="h-9 skeleton-fill rounded w-20"></div>
-              <div className="h-9 skeleton-fill rounded w-16"></div>
+              <div className="h-control skeleton-fill rounded w-20"></div>
+              <div className="h-control skeleton-fill rounded w-16"></div>
             </div>
           )}
         </div>

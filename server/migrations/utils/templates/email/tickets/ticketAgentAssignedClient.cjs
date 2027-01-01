@@ -29,6 +29,7 @@ const SUBJECTS = {
   it: 'Il suo ticket \u00e8 in lavorazione \u2022 {{ticket.title}}',
   pl: 'Twoje zg\u0142oszenie jest w trakcie obs\u0142ugi \u2022 {{ticket.title}}',
   pt: 'Seu ticket está em atendimento • {{ticket.title}}',
+  af: 'Ons werk aan u ondersteuningskaartjie • {{ticket.title}}',
   sv: 'Ditt ärende hanteras • {{ticket.title}}',
 };
 
@@ -169,6 +170,23 @@ const COPY = {
     textAssigned: 'Atribuído a',
     textRequester: 'Solicitante',
     textView: 'Ver ticket',
+  },
+  af: {
+    headerLabel: 'Agent toegewys',
+    intro: '<strong>{{ticket.assignedToName}}</strong> is aan u ondersteuningskaartjie vir <strong>{{ticket.clientName}}</strong> toegewys. Die agent sal u binnekort kontak om u op hoogte te bring.',
+    badgePrefix: 'Ondersteuningskaartjie #',
+    priority: 'Prioriteit',
+    status: 'Status',
+    assignedTo: 'Toegewys aan',
+    board: 'Bord',
+    category: 'Kategorie',
+    requester: 'Versoeker',
+    viewButton: 'Bekyk ondersteuningskaartjie',
+    footer: 'Aangedryf deur AlgaPSA &middot; Ons hou spanne in pas',
+    textHeader: 'Ons werk aan u ondersteuningskaartjie',
+    textAssigned: 'Toegewys aan',
+    textRequester: 'Versoeker',
+    textView: 'Bekyk ondersteuningskaartjie',
   },
   sv: {
     headerLabel: 'Handläggare tilldelad',

@@ -37,6 +37,7 @@ import { requireWarrantyPermission } from '../warrantyAuthorization';
 import { associateAdvanceReturnWithCustody, lockAdvanceReturnsForEpisode } from './advanceWarrantyAssociation';
 export { resolveCustodyToday } from './today';
 import { locationNames, userNames } from './shared';
+import { getCustodyHistory, type CustodyHistory } from '../custodyHistory';
 export { authorizeCustodyEpisode } from './writeAuthorization';
 
 async function readableCustodyDocuments(
@@ -71,7 +72,7 @@ async function associateCustodyDocuments(trx: Knex.Transaction, tenant: string, 
  * existence is never revealed.
  */
 
-async function publishAssetStatusChange(
+export async function publishAssetStatusChange(
   tenant: string,
   actorUserId: string,
   change: { assetId: string; before: string; after: string } | null,
@@ -136,6 +137,7 @@ export async function openCustodyService(knex: Knex, tenant: string, user: Asset
     eventType: 'received',
     occurredAt: result.event.occurred_at,
   });
+  await publishAssetStatusChange(tenant, user.user_id, result.assetStatusChange, result.event.occurred_at);
   return result;
 }
 
@@ -179,6 +181,7 @@ export async function publishEquipmentReceived(tenant: string, user: AssetAuthUs
     }
   }
   await publishCustodyChanged({ tenant, actorUserId: user.user_id, custody: result.custody, eventType: 'received', occurredAt: at });
+  await publishAssetStatusChange(tenant, user.user_id, result.assetStatusChange ?? null, at);
 }
 
 export async function recordCustodyEventService(
@@ -330,6 +333,18 @@ export async function getAssetCustodyService(
   await assertAssetAuthorized(knex, tenant, ctx, assetId);
   const episodes = await listCustodyEpisodes(knex, tenant, assetId);
   return { open: episodes.find((e) => e.closed_at === null) ?? null, episodes };
+}
+
+/** Chain-of-custody timeline for one asset (S45). Read-only; same asset gate as the other custody reads. */
+export async function getCustodyHistoryService(
+  knex: Knex,
+  tenant: string,
+  user: AssetAuthUser,
+  assetId: string
+): Promise<CustodyHistory> {
+  const ctx = await createAssetReadContext(knex, tenant, user);
+  await assertAssetAuthorized(knex, tenant, ctx, assetId);
+  return getCustodyHistory(knex, tenant, ctx, assetId);
 }
 
 export async function listCustodyEventsService(

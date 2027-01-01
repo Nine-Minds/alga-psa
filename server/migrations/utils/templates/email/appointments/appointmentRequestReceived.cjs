@@ -228,6 +228,7 @@ const COPY = {
   },
 };
 SUBJECTS.pt = 'Solicitação de agendamento recebida - {{serviceName}}';
+SUBJECTS.af = 'Afspraakversoek ontvang – {{serviceName}}';
 SUBJECTS.sv = 'Bokningsförfrågan mottagen – {{serviceName}}';
 COPY.pt = {
   headerLabel: 'Solicitação recebida',
@@ -256,6 +257,35 @@ COPY.pt = {
   textDurationUnit: 'minutos',
   textPreferredTechnician: 'Técnico preferido',
   textNextHeader: 'O QUE ACONTECE AGORA?',
+};
+
+COPY.af = {
+  headerLabel: 'Versoek ontvang',
+  headerSub: 'Ons het u afspraakversoek ontvang',
+  greeting: 'Goeiedag{{#if requesterName}} {{requesterName}}{{/if}},',
+  intro: 'Dankie vir u afspraakversoek. Ons het dit ontvang en ons span sal dit binnekort nagaan.',
+  referencePrefix: 'Verwysing: ',
+  detailsTitle: 'Besonderhede van die versoek',
+  service: 'Diens:',
+  requestedDate: 'Aangevraagde datum:',
+  requestedTime: 'Aangevraagde tyd:',
+  duration: 'Tydsduur:',
+  durationUnit: 'minute',
+  preferredTechnician: 'Voorkeurtegnikus:',
+  nextTitle: 'Wat gebeur volgende?',
+  nextBody: 'Ons span sal u versoek nagaan en bevestig of die tyd beskikbaar is. Ons sal u per e-pos in kennis stel sodra u afspraak goedgekeur is of as enige wysigings nodig is. Ons reageer gewoonlik binne {{responseTime}}.',
+  contactMsg: 'As u vrae het of u versoek wil wysig, stuur gerus ’n e-posboodskap aan {{contactEmail}}{{#if contactPhone}} of bel {{contactPhone}}{{/if}}.',
+  footer: 'Aangedryf deur AlgaPSA &middot; Ons hou spanne in pas',
+  textHeader: 'Afspraakversoek ontvang',
+  textRefLabel: 'Verwysingsnommer',
+  textDetailsHeader: 'BESONDERHEDE VAN DIE VERSOEK',
+  textService: 'Diens',
+  textRequestedDate: 'Aangevraagde datum',
+  textRequestedTime: 'Aangevraagde tyd',
+  textDuration: 'Tydsduur',
+  textDurationUnit: 'minute',
+  textPreferredTechnician: 'Voorkeurtegnikus',
+  textNextHeader: 'WAT GEBEUR VOLGENDE?',
 };
 
 COPY.sv = {

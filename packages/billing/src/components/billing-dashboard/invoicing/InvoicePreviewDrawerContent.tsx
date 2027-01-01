@@ -70,9 +70,14 @@ export default function InvoicePreviewDrawerContent({ invoiceId }: InvoicePrevie
   }
   if (error || !selectedTemplateId) {
     return (
-      <div className="p-4">
+      <div>
         <Alert variant="destructive">
-          <AlertDescription>{error ?? t('invoicePreview.errors.loadFailed', { defaultValue: 'Unable to load invoice.' })}</AlertDescription>
+          <AlertDescription>
+            {error ?? t('invoicePreview.errors.loadFailed', {
+              defaultValue: 'Failed to load preview: {{message}}',
+              message: t('invoicePreview.errors.noTemplates', { defaultValue: 'No invoice templates are available.' }),
+            })}
+          </AlertDescription>
         </Alert>
       </div>
     );

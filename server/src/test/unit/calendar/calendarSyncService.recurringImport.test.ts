@@ -13,6 +13,7 @@ const db = vi.hoisted(() => ({
   tables: {} as Record<string, any[]>,
   entries: new Map<string, any>(),
   sequence: 0,
+  suspended: false,
 }));
 
 const adapterState = vi.hoisted(() => ({
@@ -112,6 +113,7 @@ vi.mock('@alga-psa/db', () => ({
   runWithTenant: async (_tenant: string, callback: () => Promise<any>) => callback(),
   withTransaction: async (knex: any, callback: (trx: any) => Promise<any>) => callback(knex),
   tenantDb: (_conn: any, _tenant: string) => ({ table }),
+  isTenantSuspended: async () => db.suspended,
 }));
 
 vi.mock('@alga-psa/auth', () => ({ hasPermission: async () => true }));
@@ -356,6 +358,7 @@ describe('CalendarSyncService recurring import', () => {
     };
     db.entries = new Map();
     db.sequence = 0;
+    db.suspended = false;
     adapterState.events = new Map();
     adapterState.getEventCalls = [];
     adapterState.deleteEventCalls = [];
@@ -867,5 +870,21 @@ describe('CalendarSyncService recurring import', () => {
     expect(db.entries.has('legacy-entry')).toBe(false);
     expect(mappings()).toHaveLength(0);
     expect(adapterState.deleteEventCalls).toEqual([]);
+  });
+
+  it('changes nothing in the external calendar while the tenant is suspended', async () => {
+    db.tables.calendar_event_mappings = [{ id: 'mapping-1', tenant: 'tenant-1', calendar_provider_id: 'provider-1', schedule_entry_id: 'entry-1', external_event_id: 'external-1' }];
+    const service = await newSyncService();
+
+    db.suspended = true;
+    expect(await service.syncScheduleEntryToExternal('entry-1', 'provider-1')).toEqual({ success: false, error: 'Calendar sync is off while the tenant is suspended' });
+    await service.removeProviderCopy('entry-1', 'provider-1');
+    expect(adapterState.deleteEventCalls).toEqual([]);
+    // The link stays, so the copy can still be updated or removed after the hold.
+    expect(mappings()).toHaveLength(1);
+
+    db.suspended = false;
+    await service.removeProviderCopy('entry-1', 'provider-1');
+    expect(adapterState.deleteEventCalls).toEqual(['external-1']);
   });
 });

@@ -35,7 +35,7 @@ export default function SurveyPrintReport({ data, title, subtitle, sections }: S
 
   const trendColumns: PrintableTableColumn<SurveyTrendPoint>[] = [
     { key: 'date', header: t('print.columns.date', { defaultValue: 'Date' }), render: (row) => formatDate(row.date) },
-    { key: 'averageRating', header: t('print.columns.averageRating', { defaultValue: 'Average Rating' }), render: (row) => formatRating(row.averageRating) },
+    { key: 'averageRating', header: t('print.columns.averageRating', { defaultValue: 'Average rating' }), render: (row) => formatRating(row.averageRating) },
     { key: 'responseCount', header: t('print.columns.responses', { defaultValue: 'Responses' }), render: (row) => row.responseCount },
   ];
 
@@ -46,7 +46,7 @@ export default function SurveyPrintReport({ data, title, subtitle, sections }: S
   ];
 
   const issueColumns: PrintableTableColumn<SurveyIssueSummary>[] = [
-    { key: 'ticket', header: t('print.columns.subject', { defaultValue: 'Ticket / Project' }), render: (row) => row.projectNumber || row.ticketNumber || dash },
+    { key: 'ticket', header: t('print.columns.subject', { defaultValue: 'Ticket / project' }), render: (row) => row.projectNumber || row.ticketNumber || dash },
     { key: 'client', header: t('print.columns.client', { defaultValue: 'Client' }), render: (row) => row.clientName || dash },
     { key: 'rating', header: t('print.columns.rating', { defaultValue: 'Rating' }), render: (row) => row.rating },
     { key: 'agent', header: t('print.columns.agent', { defaultValue: 'Agent' }), render: (row) => row.assignedAgentName || dash },
@@ -55,7 +55,7 @@ export default function SurveyPrintReport({ data, title, subtitle, sections }: S
   ];
 
   const responseColumns: PrintableTableColumn<SurveyResponseListItem>[] = [
-    { key: 'ticket', header: t('print.columns.subject', { defaultValue: 'Ticket / Project' }), render: (row) => row.projectNumber || row.ticketNumber || dash },
+    { key: 'ticket', header: t('print.columns.subject', { defaultValue: 'Ticket / project' }), render: (row) => row.projectNumber || row.ticketNumber || dash },
     { key: 'client', header: t('print.columns.client', { defaultValue: 'Client' }), render: (row) => row.clientName || dash },
     { key: 'contact', header: t('print.columns.contact', { defaultValue: 'Contact' }), render: (row) => row.contactName || dash },
     { key: 'rating', header: t('print.columns.rating', { defaultValue: 'Rating' }), render: (row) => row.rating },
@@ -84,16 +84,16 @@ export default function SurveyPrintReport({ data, title, subtitle, sections }: S
         metrics={[
           { label: t('print.metrics.invitations', { defaultValue: 'Invitations' }), value: data.metrics.totalInvitations },
           { label: t('print.metrics.responses', { defaultValue: 'Responses' }), value: data.metrics.totalResponses },
-          { label: t('print.metrics.responseRate', { defaultValue: 'Response Rate' }), value: `${data.metrics.responseRate.toFixed(1)}%` },
-          { label: t('print.metrics.averageRating', { defaultValue: 'Average Rating' }), value: formatRating(data.metrics.averageRating) },
+          { label: t('print.metrics.responseRate', { defaultValue: 'Response rate' }), value: `${data.metrics.responseRate.toFixed(1)}%` },
+          { label: t('print.metrics.averageRating', { defaultValue: 'Average rating' }), value: formatRating(data.metrics.averageRating) },
           { label: t('print.metrics.outstanding', { defaultValue: 'Outstanding' }), value: data.metrics.outstandingInvitations },
-          { label: t('print.metrics.recentNegative', { defaultValue: 'Recent Negative' }), value: data.metrics.recentNegativeResponses },
+          { label: t('print.metrics.recentNegative', { defaultValue: 'Recent negative' }), value: data.metrics.recentNegativeResponses },
         ]}
       />
 
       {includes('trend') && (
         <PrintableTable
-          title={t('print.sections.trend', { defaultValue: 'Response Trend' })}
+          title={t('print.sections.trend', { defaultValue: 'Response trend' })}
           rows={data.trend}
           columns={trendColumns}
           getRowKey={(row) => row.date}
@@ -103,7 +103,7 @@ export default function SurveyPrintReport({ data, title, subtitle, sections }: S
 
       {includes('distribution') && (
         <PrintableTable
-          title={t('print.sections.distribution', { defaultValue: 'Satisfaction Distribution' })}
+          title={t('print.sections.distribution', { defaultValue: 'Satisfaction distribution' })}
           rows={data.distribution}
           columns={distributionColumns}
           getRowKey={(row) => String(row.rating)}
@@ -113,7 +113,7 @@ export default function SurveyPrintReport({ data, title, subtitle, sections }: S
 
       {includes('topIssues') && (
         <PrintableTable
-          title={t('print.sections.topIssues', { defaultValue: 'Top Issues' })}
+          title={t('print.sections.topIssues', { defaultValue: 'Top issues' })}
           rows={data.topIssues}
           columns={issueColumns}
           getRowKey={(row) => row.responseId}
@@ -123,7 +123,7 @@ export default function SurveyPrintReport({ data, title, subtitle, sections }: S
 
       {includes('recentResponses') && (
         <PrintableTable
-          title={t('print.sections.recentResponses', { defaultValue: 'Recent Responses' })}
+          title={t('print.sections.recentResponses', { defaultValue: 'Recent responses' })}
           rows={data.recentResponses}
           columns={responseColumns}
           getRowKey={(row) => row.responseId}

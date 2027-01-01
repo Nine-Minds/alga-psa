@@ -150,7 +150,7 @@ export async function buildConfiguredTacticalClient(args: {
       const unauth = new TacticalRmmClient({ baseUrl, authMode: 'knox' });
       const { totp } = await unauth.checkCreds({ username, password });
       if (totp) {
-        throw new Error('TOTP required. Run Test Connection with a TOTP code to save a Knox token.');
+        throw new Error('TOTP required. Run Test connection with a TOTP code to save a Knox token.');
       }
       const login = await unauth.login({ username, password });
       return login.token;

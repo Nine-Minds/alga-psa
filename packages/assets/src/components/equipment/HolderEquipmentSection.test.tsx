@@ -12,6 +12,12 @@ const UUID_REGEX = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}
 
 const mockGetHolderEquipment = vi.fn();
 const mockLoadDrawerData = vi.fn();
+const mockUseFeatureFlag = vi.fn((..._args: unknown[]) => ({ enabled: false, loading: false, error: null, resolved: true }));
+
+vi.mock('@alga-psa/ui/hooks/useFeatureFlag', () => ({
+  useFeatureFlag: (...args: unknown[]) => mockUseFeatureFlag(...args),
+}));
+vi.mock('@alga-psa/ui', () => ({ useContactDrawer: () => null, useClientDrawer: () => null }));
 
 vi.mock('../../actions/holderEquipmentActions', () => ({
   getHolderEquipment: (...args: unknown[]) => mockGetHolderEquipment(...args),
@@ -27,6 +33,7 @@ vi.mock('../shared/useAssetStatusOptions', () => ({
     ],
   }),
 }));
+vi.mock('../../actions/assetTypeRegistryActions', () => ({ getAssetTypes: vi.fn(async () => []) }));
 vi.mock('../AssetDetailDrawerClient', () => ({
   AssetDetailDrawerClient: ({ isOpen, selectedAssetId }: any) =>
     isOpen ? <div data-testid="asset-drawer">{selectedAssetId}</div> : null,
@@ -214,6 +221,7 @@ function renderFresh(ui: React.ReactElement) {
 describe('HolderEquipmentSection', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockUseFeatureFlag.mockReturnValue({ enabled: false, loading: false, error: null, resolved: true });
     mockLoadDrawerData.mockResolvedValue({ data: { asset: { asset_id: LAPTOP_UUID } }, error: null });
   });
 
@@ -235,7 +243,7 @@ describe('HolderEquipmentSection', () => {
     // Direct + transitive assets, custom status registry label (not raw slug)
     expect(screen.getByText('Thunderbolt 4 Dock')).toBeInTheDocument();
     expect(screen.getAllByText('Via ThinkPad X1 Carbon')).toHaveLength(2);
-    expect(screen.getByText(/Loaned Out/)).toBeInTheDocument();
+    expect(screen.getByText(/^Workstation · LAP-101 · Loaned Out$/)).toBeInTheDocument();
     expect(container.textContent).not.toContain('custom_loan');
     expect(screen.getByText('Overdue')).toBeInTheDocument();
 
@@ -294,5 +302,51 @@ describe('HolderEquipmentSection', () => {
 
     expect(await screen.findByText('You do not have permission to view held equipment.')).toBeInTheDocument();
     expect(document.getElementById('loc-eq-print-sheet-link')).toBeNull();
+  });
+
+  it('flag on: held-asset rows render the shared holder chip for direct and via-asset holders', async () => {
+    mockUseFeatureFlag.mockReturnValue({ enabled: true, loading: false, error: null, resolved: true });
+    const equipment = sampleEquipment();
+    equipment.assets[0] = {
+      ...equipment.assets[0],
+      holder_kind: 'contact',
+      holder_id: CONTACT_UUID,
+      holder_name: 'Hannah Holder',
+      holder_client_id: CLIENT_UUID,
+    };
+    equipment.assets[1] = {
+      ...equipment.assets[1],
+      holder_kind: 'asset',
+      holder_id: LAPTOP_UUID,
+      holder_name: 'ThinkPad X1 Carbon',
+      holder_client_id: CLIENT_UUID,
+    };
+    mockGetHolderEquipment.mockResolvedValue(equipment);
+
+    const { container } = renderFresh(
+      <HolderEquipmentSection holderKind="contact" holderId={CONTACT_UUID} id="contact-assets" variant="tile" />,
+    );
+
+    const directChip = await waitFor(() => {
+      const el = document.getElementById(`contact-assets-asset-${LAPTOP_UUID}-holder`);
+      expect(el).not.toBeNull();
+      return el as HTMLElement;
+    });
+    expect(directChip).toHaveAttribute('data-holder-kind', 'contact');
+    expect(directChip).toHaveTextContent('Hannah Holder');
+    const viaChip = document.getElementById(`contact-assets-asset-${DOCK_UUID}-holder`) as HTMLElement;
+    expect(viaChip).toHaveAttribute('data-holder-kind', 'asset');
+    expect(viaChip).toHaveAttribute('href', `/msp/assets/${LAPTOP_UUID}`);
+    expect(container.textContent).not.toMatch(UUID_REGEX);
+  });
+
+  it('flag off: held-asset rows keep the legacy Via badge and render no chip', async () => {
+    mockGetHolderEquipment.mockResolvedValue(sampleEquipment());
+    renderFresh(
+      <HolderEquipmentSection holderKind="contact" holderId={CONTACT_UUID} id="contact-assets" variant="tile" />,
+    );
+    await screen.findByText('Thunderbolt 4 Dock');
+    expect(screen.getAllByText('Via ThinkPad X1 Carbon').length).toBeGreaterThan(0);
+    expect(document.querySelector('[data-holder-kind]')).toBeNull();
   });
 });

@@ -12,7 +12,7 @@ describe('CE migrated flow kernel contracts', () => {
     const ticketSource = readSource('packages/tickets/src/actions/ticketActions.ts');
     const documentSource = readSource('packages/documents/src/actions/documentActions.ts');
     const documentAuthorizationSource = readSource('shared/lib/documentAuthorization.ts');
-    const timeSource = readSource('packages/scheduling/src/actions/timeEntryDelegationAuth.ts');
+    const timeSource = readSource('packages/scheduling/src/lib/timeEntryDelegationCore.ts');
     const assetSource = readSource('packages/assets/src/actions/assetActions.ts');
     const billingSource = readSource('packages/billing/src/actions/quoteActions.ts');
 
@@ -35,7 +35,10 @@ describe('CE migrated flow kernel contracts', () => {
     expect(assetSource).toContain('BuiltinAuthorizationKernelProvider');
     expect(assetSource).toContain('createAuthorizationKernel({');
 
-    expect(billingSource).toContain('BuiltinAuthorizationKernelProvider');
-    expect(billingSource).toContain('createAuthorizationKernel({');
+    // Quote actions share one authorizer with the REST and workflow doors.
+    expect(billingSource).toContain('createQuoteActionAuthorizer(');
+    const quoteAuthorizationSource = readSource('packages/authorization/src/quoteActionAuthorization.ts');
+    expect(quoteAuthorizationSource).toContain('BuiltinAuthorizationKernelProvider');
+    expect(quoteAuthorizationSource).toContain('createAuthorizationKernel({');
   });
 });

@@ -12,6 +12,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const hoisted = vi.hoisted(() => ({
+  heldFor: null as string | null,
+  /** A hold that begins after the first check. */
+  heldWhenSaved: null as string | null,
   /** Rows the upload-session lookup will find, keyed by file id. */
   sessions: new Map<string, { file_id: string; file_name: string; declared_size: number; purpose?: string; status?: string }>(),
   inserted: [] as Record<string, unknown>[],
@@ -20,12 +23,16 @@ const hoisted = vi.hoisted(() => ({
   scheduleJob: vi.fn(async () => ({ jobId: 'runner-job-1' })),
 }));
 
+vi.mock('@/lib/migrations/migrationActions', () => ({ saveMigrationMappingProfile: vi.fn() }));
 vi.mock('@alga-psa/core/secrets', () => ({
   getSecretProviderInstance: vi.fn(async () => ({ getAppSecret: vi.fn(async () => null) })),
 }));
 
 vi.mock('@alga-psa/db', () => ({
-  createTenantKnex: vi.fn(async () => ({ knex: { fn: { now: () => 'now()' } } })),
+  createTenantKnex: vi.fn(async () => {
+    const knex = { fn: { now: () => 'now()' }, transaction: async (work: (trx: unknown) => unknown) => work(knex) };
+    return { knex };
+  }),
   runWithTenant: vi.fn(async (_tenant: string, fn: () => unknown) => fn()),
   tenantDb: (...args: unknown[]) => {
     hoisted.tenantDb(...args);
@@ -51,6 +58,12 @@ vi.mock('@alga-psa/db', () => ({
             }),
           };
           return builder;
+        }
+        if (name === 'tenants') {
+          return {
+            where: (criteria: Record<string, unknown>) => ({ first: async () => (hoisted.heldFor === criteria.suspended_reason ? { tenant: 'tenant-1' } : undefined) }),
+            forShare: () => ({ first: async () => ({ suspended_reason: hoisted.heldWhenSaved ?? hoisted.heldFor }) }),
+          };
         }
         let where: Record<string, unknown> = {};
         return {
@@ -101,11 +114,11 @@ function post(body: unknown): Request {
 }
 
 async function connectWiseSet(): Promise<string[]> {
-  const { CONNECTWISE_EXPORT_FILES } = await import('@alga-psa/jobs/lib/migrations/connectWiseUpload');
-  CONNECTWISE_EXPORT_FILES.forEach((name, index) => {
+  const { CONNECTWISE_REQUIRED_FILES } = await import('@alga-psa/jobs/lib/migrations/connectWiseUpload');
+  CONNECTWISE_REQUIRED_FILES.forEach((name, index) => {
     hoisted.sessions.set(FILE_IDS[index], { file_id: FILE_IDS[index], file_name: name, declared_size: 2048 });
   });
-  return FILE_IDS.slice(0, CONNECTWISE_EXPORT_FILES.length);
+  return FILE_IDS.slice(0, CONNECTWISE_REQUIRED_FILES.length);
 }
 
 describe('migration job creation endpoint', () => {
@@ -144,6 +157,20 @@ describe('migration job creation endpoint', () => {
     expect(JSON.parse(hoisted.inserted[0].source_file_ids as string)).toEqual(fileIds);
     // Every read is tenant-scoped; the request never names a tenant.
     for (const call of hoisted.tenantDb.mock.calls) expect(call[1]).toBe('tenant-1');
+  });
+
+  it('stores upload exclusions and permits the corresponding files to be absent', async () => {
+    const fileIds = (await connectWiseSet()).slice(0, -1);
+    const { POST } = await import('@/app/api/migrations/jobs/route');
+    const create = (excludeRecordTypes: unknown) => POST(post({ fileIds, sourceType: 'connectwise-psa-csv', excludeRecordTypes }));
+    for (const invalid of ['assets', ['unknown'], [null]]) {
+      expect((await (await create(invalid)).json()).error).toBe('AMP_PULL_RECORD_TYPE_INVALID');
+    }
+    expect((await (await create(['tickets'])).json()).error).toBe('AMP_PULL_RECORD_TYPE_REQUIRED');
+    expect((await create(['contracts', 'assets'])).status).toBe(201);
+    expect(hoisted.inserted).toHaveLength(1);
+    expect(JSON.parse(String(hoisted.inserted[0].pull_options))).toEqual({ excludeRecordTypes: ['assets', 'contracts'] });
+    expect(hoisted.inserted[0].source_origin).not.toBe('pull');
   });
 
   it('schedules migration_prepare for the job it created', async () => {
@@ -189,6 +216,28 @@ describe('migration job creation endpoint', () => {
     expect(hoisted.scheduleJob).not.toHaveBeenCalled();
   });
 
+  it('starts nothing beside a full import that holds the tenant', async () => {
+    const { POST } = await import('@/app/api/migrations/jobs/route');
+    hoisted.heldFor = 'amp_tenant_import';
+    try {
+      const response = await POST(post({ sourceType: 'amp', fileIds: [FILE_IDS[0]] }));
+      expect(response.status).toBe(400);
+      expect(await response.json()).toEqual({ error: 'TENANT_IMPORT_ACTIVE' });
+    } finally { hoisted.heldFor = null; }
+  });
+
+  it('starts nothing when that import takes the tenant while the request is checked', async () => {
+    const fileIds = await connectWiseSet();
+    const { POST } = await import('@/app/api/migrations/jobs/route');
+    hoisted.heldWhenSaved = 'amp_tenant_import';
+    try {
+      const response = await POST(post({ fileIds, sourceType: 'connectwise-psa-csv' }));
+      expect(await response.json()).toEqual({ error: 'TENANT_IMPORT_ACTIVE' });
+      expect(hoisted.inserted).toHaveLength(0);
+      expect(hoisted.scheduleJob).not.toHaveBeenCalled();
+    } finally { hoisted.heldWhenSaved = null; }
+  });
+
   it('rejects a file id that is not a completed migration-source upload in this tenant', async () => {
     const fileIds = await connectWiseSet();
     // The second file belongs to another tenant, so the tenant-scoped lookup
@@ -204,8 +253,8 @@ describe('migration job creation endpoint', () => {
 
   it('rejects an incomplete ConnectWise set, naming what is missing', async () => {
     const fileIds = await connectWiseSet();
-    const { CONNECTWISE_EXPORT_FILES } = await import('@alga-psa/jobs/lib/migrations/connectWiseUpload');
-    const dropped = CONNECTWISE_EXPORT_FILES[4];
+    const { CONNECTWISE_REQUIRED_FILES } = await import('@alga-psa/jobs/lib/migrations/connectWiseUpload');
+    const dropped = CONNECTWISE_REQUIRED_FILES[4];
     hoisted.sessions.delete(fileIds[4]);
     const { POST } = await import('@/app/api/migrations/jobs/route');
     const response = await POST(post({ fileIds: fileIds.filter((_, index) => index !== 4), sourceType: 'connectwise-psa-csv' }));
@@ -226,6 +275,81 @@ describe('migration job creation endpoint', () => {
     expect(unknownSource.status).toBe(400);
     expect((await unknownSource.json()).error).toBe('AMP_SPREADSHEET_INVALID');
     expect(hoisted.inserted).toHaveLength(0);
+  });
+
+  describe('with the mapping the user confirmed', () => {
+    const create = async (body: Record<string, unknown>) => {
+      hoisted.sessions.set(FILE_IDS[0], { file_id: FILE_IDS[0], file_name: 'kunden.csv', declared_size: 512 });
+      const { POST } = await import('@/app/api/migrations/jobs/route');
+      return POST(post({ fileIds: [FILE_IDS[0]], sourceType: 'generic', entityType: 'contacts', ...body }));
+    };
+
+    it('stores it with the job, and stores none when the request has none', async () => {
+      const columnMapping = { 'Spalte 1': 'full_name', 'Spalte 2': 'email' };
+      expect((await create({ columnMapping })).status).toBe(201);
+      expect(JSON.parse(hoisted.inserted[0].column_mapping as string)).toEqual(columnMapping);
+      expect((await create({})).status).toBe(201);
+      expect(hoisted.inserted[1]).not.toHaveProperty('column_mapping');
+    });
+
+    it('accepts older display-only confirmations without saving an ambiguous profile', async () => {
+      const { saveMigrationMappingProfile } = await import('@/lib/migrations/migrationActions');
+      vi.mocked(saveMigrationMappingProfile).mockClear();
+      const response = await create({
+        columnMapping: { Name: 'full_name', Email: 'email' },
+        spreadsheetHeaders: ['Name', 'Email'],
+      });
+      expect(response.status).toBe(201);
+      expect(saveMigrationMappingProfile).not.toHaveBeenCalled();
+    });
+
+    it('rejects source labels that cannot align with the display headers', async () => {
+      const response = await create({
+        columnMapping: { Name: 'full_name', Email: 'email' },
+        spreadsheetHeaders: ['Name', 'Email'],
+        spreadsheetSourceHeaders: ['Name', ''],
+      });
+      expect(response.status).toBe(400);
+      expect(hoisted.inserted).toHaveLength(0);
+    });
+
+    it('does not remember a mapping for a job that could not be scheduled', async () => {
+      const { saveMigrationMappingProfile } = await import('@/lib/migrations/migrationActions');
+      vi.mocked(saveMigrationMappingProfile).mockClear();
+      hoisted.scheduleJob.mockRejectedValueOnce(new Error('runner unavailable'));
+      const response = await create({
+        columnMapping: { Name: 'full_name', Email: 'email' },
+        spreadsheetHeaders: ['Name', 'Email', 'Unused'],
+        spreadsheetSourceHeaders: ['Name', '', 'Email', 'Unused'],
+      });
+      expect(response.status).toBe(400);
+      expect(saveMigrationMappingProfile).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['a field of another record type', { A: 'full_name', B: 'email', C: 'serial_number' }],
+      ['a field the converter fills', { A: 'full_name', B: 'email', C: 'package_record_id' }],
+      ['a missing required field', { A: 'full_name' }],
+      ['none of the names', { B: 'email' }],
+      ['no columns at all', {}],
+      ['a target that is not text', { A: 'full_name', B: 'email', C: 1 }],
+      ['a list', ['full_name', 'email']],
+      ['null', null],
+    ])('refuses %s before it creates a job', async (_case, columnMapping) => {
+      const response = await create({ columnMapping });
+      expect(response.status).toBe(400);
+      expect(await response.json()).toEqual({ error: 'AMP_SPREADSHEET_MAPPING_INVALID' });
+      expect(hoisted.inserted).toHaveLength(0);
+      expect(hoisted.scheduleJob).not.toHaveBeenCalled();
+    });
+
+    it('refuses it on an import that has its own columns', async () => {
+      const fileIds = await connectWiseSet();
+      const { POST } = await import('@/app/api/migrations/jobs/route');
+      const response = await POST(post({ fileIds, sourceType: 'connectwise-psa-csv', columnMapping: { A: 'name' } }));
+      expect(await response.json()).toEqual({ error: 'AMP_SPREADSHEET_MAPPING_INVALID' });
+      expect(hoisted.inserted).toHaveLength(0);
+    });
   });
 
   it('requires a recognized entity type for a generic spreadsheet and none for an .amp package', async () => {
@@ -345,6 +469,25 @@ describe('migration job creation endpoint', () => {
 
     expect(response.status).toBe(201);
     expect(hoisted.inserted).toHaveLength(1);
+  });
+
+  it('creates a HaloPSA job from the files of a pull, and names the missing ones', async () => {
+    const { HALOPSA_REQUIRED_UPLOAD_FILES } = await import('@alga-psa/jobs/lib/migrations/haloPsaUpload');
+    const fileIds = HALOPSA_REQUIRED_UPLOAD_FILES.map((name, index) => {
+      const id = `${index}aaaaaaa-1111-4111-8111-111111111111`;
+      hoisted.sessions.set(id, { file_id: id, file_name: name, declared_size: 2048 });
+      return id;
+    });
+    const { POST } = await import('@/app/api/migrations/jobs/route');
+    const response = await POST(post({ fileIds, sourceType: 'halopsa-rest', sourceAccountKey: 'Primary' }));
+    expect(response.status).toBe(201);
+    expect(hoisted.inserted.at(-1)).toMatchObject({
+      source_type: 'halopsa-rest', source_file_name: 'HaloPSA', source_account_key: 'Primary', entity_type: null, state: 'uploaded',
+    });
+
+    const incomplete = await POST(post({ fileIds: fileIds.slice(0, -1), sourceType: 'halopsa-rest' }));
+    expect(incomplete.status).toBe(400);
+    expect(await incomplete.json()).toEqual({ error: 'AMP_HALO_FEED_MISSING', files: ['Assets.csv'] });
   });
 
   it('creates a Snipe-IT job from uploaded JSON feeds and refuses missing hardware.json or unknown filenames', async () => {

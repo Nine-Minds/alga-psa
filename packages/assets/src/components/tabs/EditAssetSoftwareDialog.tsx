@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
@@ -39,7 +40,7 @@ interface EditAssetSoftwareDialogProps {
 }
 
 /**
- * The calendar day of a stored install_date, as `<input type="date">` needs it.
+ * The calendar day of a stored install_date, as `yyyy-MM-dd`.
  * A DATE column reaches the client as a Date (or an ISO string) whose midnight
  * may be encoded locally or in UTC; reading the matching calendar fields keeps
  * the written day instead of shifting it west of UTC.
@@ -154,20 +155,19 @@ export const EditAssetSoftwareDialog: React.FC<EditAssetSoftwareDialogProps> = (
       title={title}
       id="asset-software-edit-dialog"
       footer={
-        <div className="flex justify-end gap-2">
-          <Button id="asset-software-dialog-cancel" variant="secondary" onClick={onClose} disabled={isSubmitting}>
-            {t('softwareInventoryTab.dialog.cancel', { defaultValue: 'Cancel' })}
-          </Button>
-          <Button id="asset-software-dialog-save" onClick={submit} disabled={isSubmitting}>
-            {t('softwareInventoryTab.dialog.save', { defaultValue: 'Save' })}
-          </Button>
-        </div>
+        <FormActions
+          id="asset-software-dialog"
+          mode={mode === 'add' ? 'create' : 'edit'}
+          isSaving={isSubmitting}
+          onCancel={onClose}
+          onSave={submit}
+        />
       }
     >
       <DialogContent>
-        <div className="space-y-4">
+        <div className="space-y-field">
           {rmmProvider && (
-            <p id="asset-software-rmm-notice" className="rounded-md bg-[rgb(var(--color-primary-50))] p-3 text-sm text-[rgb(var(--color-text-700))]">
+            <p id="asset-software-rmm-notice" className="rounded-md bg-[rgb(var(--color-primary-50))] p-tile text-sm text-[rgb(var(--color-text-700))]">
               {t('softwareInventoryTab.rmmNotice', {
                 defaultValue: "This device's software list is synced from its RMM. Manual changes may be replaced at the next sync.",
               })}
@@ -221,7 +221,7 @@ export const EditAssetSoftwareDialog: React.FC<EditAssetSoftwareDialogProps> = (
             <Label htmlFor="asset-software-dialog-version">
               {t('softwareInventoryTab.table.version', { defaultValue: 'Version' })}
             </Label>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-toolbar">
               <Input
                 id="asset-software-dialog-version"
                 value={version}
@@ -242,7 +242,7 @@ export const EditAssetSoftwareDialog: React.FC<EditAssetSoftwareDialogProps> = (
 
           <div>
             <Label htmlFor="asset-software-dialog-install-date">
-              {t('softwareInventoryTab.table.installDate', { defaultValue: 'Install Date' })}
+              {t('softwareInventoryTab.table.installDate', { defaultValue: 'Install date' })}
             </Label>
             {/*
               The shared picker, as every other date field in this package has
@@ -252,8 +252,7 @@ export const EditAssetSoftwareDialog: React.FC<EditAssetSoftwareDialogProps> = (
             */}
             <DatePicker
               id="asset-software-dialog-install-date"
-              label={t('softwareInventoryTab.table.installDate', { defaultValue: 'Install Date' })}
-              placeholder={t('softwareInventoryTab.dialog.installDatePlaceholder', { defaultValue: 'Select a date' })}
+              label={t('softwareInventoryTab.table.installDate', { defaultValue: 'Install date' })}
               clearable
               disabled={isSubmitting}
               className="w-full"
@@ -280,7 +279,7 @@ export const EditAssetSoftwareDialog: React.FC<EditAssetSoftwareDialogProps> = (
                 onValueChange={setCategory}
                 className="w-full"
               />
-              <p className="mt-1 text-xs text-[rgb(var(--color-text-500))]">
+              <p className="mt-help text-xs text-[rgb(var(--color-text-500))]">
                 {t('softwareInventoryTab.dialog.categoryTenantWide', {
                   defaultValue: 'Category belongs to the software itself: changing it applies to every device with this software.',
                 })}

@@ -1,14 +1,14 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import Link from 'next/link';
 import TicketDetailsContainer from '@alga-psa/tickets/components/ticket/TicketDetailsContainer';
 import { TicketDataSourceProvider } from '@alga-psa/tickets/components/ticket/TicketDataSourceContext';
 import { composeTicketDataSource } from '@alga-psa/tickets/lib/ticketDataSource';
 import type { CoManagedSharedResource, CoManagedSharedWorkSummary } from '@alga-psa/co-managed';
+import BackNav from '@alga-psa/ui/components/BackNav';
 import { Button } from '@alga-psa/ui/components/Button';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import { saveSharedTicketEditAction } from '@/lib/actions/coManagedTicketEditActions';
+import { checkSharedTicketClosureAction, saveSharedTicketEditAction } from '@/lib/actions/coManagedTicketEditActions';
 import { createCoManagedSharedTicketDataSource } from '@/lib/co-managed/sharedTicketDataSource';
 import { conversationAuthorMaps } from '@/lib/co-managed/sharedConversationMapping';
 import type { SharedTicketDetailsResult } from '@/lib/co-managed/sharedTicketDataTypes';
@@ -46,6 +46,9 @@ export default function SharedTicketScreen({ resource, initialDetails, backHref 
   const { t } = useTranslation('features/tickets');
   const tRef = useRef(t);
   tRef.current = t;
+  const { t: tLicensing } = useTranslation('msp/licensing');
+  const tLicensingRef = useRef(tLicensing);
+  tLicensingRef.current = tLicensing;
   const session = useMemo(() => createSharedConversationSession(resource, { t: (key, fallback) => tRef.current(key, { defaultValue: fallback }) }), [resource]);
   const conversation = useSyncExternalStore(session.subscribe, session.snapshot, session.snapshot);
   const [state, setState] = useState<'loading' | 'ready' | 'failed'>('loading');
@@ -62,8 +65,11 @@ export default function SharedTicketScreen({ resource, initialDetails, backHref 
       edit: initialDetails.editor.editableFields.length ? {
         editableFields: initialDetails.editor.editableFields,
         baselines: { ...initialDetails.editor.baselines },
+        checkClosure: (statusId, pending) => checkSharedTicketClosureAction(resource, statusId, pending),
         save: request => saveSharedTicketEditAction(resource, request),
         newOperationId: newCoManagedOperationId,
+        sharingRefusalMessage: () => tLicensingRef.current('coManaged.ticket.sharingRefused', {
+          defaultValue: "Your changes weren't saved because of this workspace's sharing settings." }),
       } : undefined,
     });
     return composeTicketDataSource(base, {
@@ -80,22 +86,27 @@ export default function SharedTicketScreen({ resource, initialDetails, backHref 
   }, [initialDetails, session, state, conversation]);
 
   if (!initialDetails || !dataSource || !ticketData) {
-    return <div id="co-managed-shared-ticket-unavailable" role="alert" className="p-6 text-sm">
+    return <div id="co-managed-shared-ticket-unavailable" role="alert" className="flex items-center gap-block text-sm">
+      <BackNav id="co-managed-shared-ticket-back" href={backHref} backTo="customerTickets" />
       <p>{t('conversation.shared.unavailable', 'This ticket is not available.')}</p>
-      <Link id="co-managed-shared-ticket-back" href={backHref} className="text-primary underline">{t('conversation.shared.back', 'Back to Customer Tickets')}</Link>
     </div>;
   }
   if (state === 'loading') {
-    return <p id="co-managed-shared-ticket-loading" role="status" className="p-6 text-sm text-[rgb(var(--color-text-600))]">
-      {t('conversation.shared.loading', 'Loading the conversation...')}
+    return <p id="co-managed-shared-ticket-loading" role="status" className="text-sm text-[rgb(var(--color-text-600))]">
+      {t('conversation.shared.loading', 'Loading the shared conversation...')}
     </p>;
   }
   return <div id="co-managed-shared-ticket" className="bg-[rgb(var(--color-app-ground))]">
     {state === 'failed' && (
-      <div id="co-managed-shared-ticket-conversation-error" role="alert" className="flex items-center gap-3 p-4 text-sm">
-        <span>{t('conversation.shared.loadError', 'The conversation could not be loaded.')}</span>
+      <div id="co-managed-shared-ticket-conversation-error" role="alert" className="flex items-center gap-toolbar p-card text-sm">
+        <span>{t('conversation.shared.loadError', 'The shared conversation could not be loaded.')}</span>
         <Button id="co-managed-shared-ticket-reload" variant="outline" size="sm" onClick={load}>{t('conversation.shared.reload', 'Reload')}</Button>
       </div>
+    )}
+    {initialDetails.editor.sharingRestricted && (
+      <p id="co-managed-shared-ticket-sharing-note" role="note" className="pb-head text-sm text-[rgb(var(--color-text-600))]">
+        {tLicensing('coManaged.ticket.sharingLocked', { defaultValue: "Some fields can't be changed because of this workspace's sharing settings." })}
+      </p>
     )}
     <TicketDataSourceProvider dataSource={dataSource}>
       <TicketDetailsContainer ticketData={ticketData as never} hideSlaStatus hideBilling hideScheduling hideTimeEntry hideMaterials disableAgentSchedule />

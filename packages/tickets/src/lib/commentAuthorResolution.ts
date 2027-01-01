@@ -33,7 +33,7 @@ export interface ResolvedCommentAuthor {
 
 const UNKNOWN_AUTHOR: ResolvedCommentAuthor = {
   source: 'unknown',
-  displayName: 'Unknown User',
+  displayName: 'Unknown user',
   avatarKind: 'unknown',
   avatarUrl: null,
 };
@@ -75,8 +75,10 @@ export function resolveCommentAuthor(
     // Never resolve foreign authors through local user/contact maps.
     if (comment.user_id || comment.contact_id || typeof comment.actor_reference_id !== 'string' || !comment.actor_reference_id.trim() ||
         typeof comment.actor_display_name !== 'string' || !comment.actor_display_name.trim() ||
-        typeof comment.actor_organization_name !== 'string' || !comment.actor_organization_name.trim()) return { ...UNKNOWN_AUTHOR, source: 'collaborator' };
-    return { source: 'collaborator', displayName: `${comment.actor_display_name} (${comment.actor_organization_name})`,
+        (comment.actor_organization_name != null && (typeof comment.actor_organization_name !== 'string' || !comment.actor_organization_name.trim()))) return { ...UNKNOWN_AUTHOR, source: 'collaborator' };
+    const displayName = comment.actor_organization_name == null
+      ? comment.actor_display_name : `${comment.actor_display_name} (${comment.actor_organization_name})`;
+    return { source: 'collaborator', displayName,
       avatarName: comment.actor_display_name, avatarKind: 'user', avatarUrl: null };
   }
   if (comment.portal_author) {
@@ -95,7 +97,7 @@ export function resolveCommentAuthor(
   if (comment.user_id) {
     const user = options.userMap[comment.user_id];
     if (user) {
-      const displayName = `${user.first_name || ''} ${user.last_name || ''}`.trim() || 'Unknown User';
+      const displayName = `${user.first_name || ''} ${user.last_name || ''}`.trim() || 'Unknown user';
       return {
         source: 'user',
         displayName,
@@ -116,7 +118,7 @@ export function resolveCommentAuthor(
     if (contact) {
       return {
         source: 'contact',
-        displayName: contact.full_name || 'Unknown User',
+        displayName: contact.full_name || 'Unknown user',
         email: contact.email,
         contactId: contact.contact_id,
         avatarKind: 'contact',

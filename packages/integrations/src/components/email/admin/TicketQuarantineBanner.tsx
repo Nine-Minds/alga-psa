@@ -38,8 +38,8 @@ export function TicketQuarantineBanner({ ticketId }: { ticketId: string }) {
   if (count <= 0) return null;
 
   return (
-    <Alert id="ticket-inbound-quarantine-banner" variant="warning" className="mb-3">
-      <AlertDescription className="flex flex-wrap items-center gap-2">
+    <Alert id="ticket-inbound-quarantine-banner" variant="warning" className="mb-page-head">
+      <AlertDescription className="flex flex-wrap items-center gap-toolbar">
         <span>
           {t('quarantine.banner', {
             count,

@@ -36,20 +36,40 @@ export async function expandAccountingExportCharges<T extends Charge>(
   // validation can report the more useful per-line missing-net-amount error.
   const db = tenantDb(knex, tenant);
   let expanded = new Map(charges);
-  if (await knex.schema.hasTable('contract_recurring_unit_adjustments')) {
+  const hasLegacyAdjustments = typeof knex.schema?.hasTable === 'function'
+    && await knex.schema.hasTable('contract_recurring_unit_adjustments');
+  const hasSegmentAdjustments = typeof knex.schema?.hasTable === 'function'
+    && await knex.schema.hasTable('contract_recurring_unit_adjustment_segments');
+  if (hasLegacyAdjustments || hasSegmentAdjustments) {
     const sourceIds = [...charges.values()]
       .filter((charge) => charge.adjustment_source_kind === 'contract_change')
       .map((charge) => charge.item_id);
     if (sourceIds.length) {
-      const sourceQuery = db.table('invoice_charges as c');
-      db.tenantJoin(sourceQuery, 'contract_recurring_unit_adjustments as a', 'a.settled_charge_id', 'c.item_id');
-      db.tenantJoin(sourceQuery, 'service_catalog as s', 's.service_id', 'a.service_id', { type: 'left' });
-      const sources = await sourceQuery.whereIn('c.item_id', sourceIds)
-        .where('c.adjustment_source_kind', 'contract_change')
-        .select('c.item_id', 's.service_name', 'a.service_id', 'a.currency_code',
-          'a.adjustment_period_start', 'a.adjustment_period_end', 'a.mid_period_effective_date', 'a.quantity_delta',
-          'a.unit_rate_cents', 'a.covered_days', 'a.full_period_days', 'a.amount_cents');
-      const projected = applyContractChangeDescriptionSources([...expanded.values()], sources);
+      const legacySources = hasLegacyAdjustments
+        ? await (() => {
+            const sourceQuery = db.table('invoice_charges as c');
+            db.tenantJoin(sourceQuery, 'contract_recurring_unit_adjustments as a', 'a.settled_charge_id', 'c.item_id');
+            db.tenantJoin(sourceQuery, 'service_catalog as s', 's.service_id', 'a.service_id', { type: 'left' });
+            return sourceQuery.whereIn('c.item_id', sourceIds)
+              .where('c.adjustment_source_kind', 'contract_change')
+              .select('c.item_id', 's.service_name', 'a.service_id', 'a.currency_code',
+                'a.adjustment_period_start', 'a.adjustment_period_end', 'a.mid_period_effective_date', 'a.quantity_delta',
+                'a.unit_rate_cents', 'a.covered_days', 'a.full_period_days', 'a.amount_cents');
+          })()
+        : [];
+      const segmentSources = hasSegmentAdjustments
+        ? await (() => {
+            const sourceQuery = db.table('invoice_charges as c');
+            db.tenantJoin(sourceQuery, 'contract_recurring_unit_adjustment_segments as a', 'a.settled_charge_id', 'c.item_id');
+            db.tenantJoin(sourceQuery, 'service_catalog as s', 's.service_id', 'a.service_id', { type: 'left' });
+            return sourceQuery.whereIn('c.item_id', sourceIds)
+              .where('c.adjustment_source_kind', 'contract_change')
+              .select('c.item_id', 's.service_name', 'a.service_id', 'a.currency_code',
+                'a.adjustment_period_start', 'a.adjustment_period_end', 'a.mid_period_effective_date', 'a.segment_end_date', 'a.quantity_delta',
+                'a.unit_rate_cents', 'a.covered_days', 'a.full_period_days', 'a.amount_cents');
+          })()
+        : [];
+      const projected = applyContractChangeDescriptionSources([...expanded.values()], [...legacySources, ...segmentSources]);
       expanded = new Map(projected.map((charge) => [charge.item_id, charge]));
     }
   }

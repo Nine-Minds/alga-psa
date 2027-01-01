@@ -32,8 +32,17 @@ const deny = (): never => { throw new CoManagedSharedWorkError(); };
 export interface CoManagedNotificationRecipient extends CoManagedHomeActor { kind: 'notification_recipient' }
 export type CoManagedNotificationRecipientContext = Omit<CoManagedSharedWorkContext<'read'>, 'sessionId'>;
 type SharedPrincipal = CoManagedAuthenticatedActor | CoManagedNotificationRecipient;
+export type CoManagedEffectivePolicy = {
+  readRedactedFields: readonly string[];
+  updateRedactedFields: readonly string[];
+};
+
+export function coManagedReadWriteRedactions(policy: CoManagedEffectivePolicy): string[] {
+  return [...new Set([...policy.readRedactedFields, ...policy.updateRedactedFields])];
+}
+
 type SharedPrincipalContext<Action extends 'read' | 'update' = 'read' | 'update'> =
-  Omit<CoManagedSharedWorkContext<Action>, 'sessionId'> & { assertCurrent(): Promise<void>; decision: CoManagedAccessDecision };
+  Omit<CoManagedSharedWorkContext<Action>, 'sessionId'> & CoManagedEffectivePolicy & { assertCurrent(): Promise<void>; decision: CoManagedAccessDecision };
 
 // ---------------------------------------------------------------------------
 // Fact loaders. They only READ rows (under shared locks) and describe them; the
@@ -105,7 +114,12 @@ export async function loadCoManagedHomeFacts(trx: Knex.Transaction, actor: CoMan
   };
   const read = await attempt('read');
   const update = read ? await attempt('update') : null;
-  return { facts: { read: Boolean(read), update: Boolean(update) }, redactedFields: [...(read?.redactedFields ?? [])] as string[] };
+  return {
+    facts: { read: Boolean(read), update: Boolean(update) },
+    readProjectionAvailable: Array.isArray(read?.redactedFields) && read.redactedFields.every(field => typeof field === 'string'),
+    readRedactedFields: [...(read?.redactedFields ?? [])],
+    updateRedactedFields: [...(update?.redactedFields ?? [])],
+  };
 }
 
 export interface CoManagedRelationshipFacts {
@@ -135,7 +149,7 @@ export async function withCoManagedAuthenticatedSharedWork<T>(db: Knex, input: C
 }
 
 export async function withCoManagedSharedWork<T, Action extends 'read' | 'update' = 'read' | 'update'>(db: Knex, inputActor: CoManagedSessionActor, inputResource: CoManagedSharedResource,
-  action: Action, command: (context: CoManagedSharedWorkContext<Action> & { assertCurrent(): Promise<void> }) => Promise<T>): Promise<T> {
+  action: Action, command: (context: CoManagedSharedWorkContext<Action> & CoManagedEffectivePolicy & { assertCurrent(): Promise<void> }) => Promise<T>): Promise<T> {
   const actor = snapshotCoManagedSessionActor(inputActor);
   return withCoManagedSharedPrincipal(db, actor, inputResource, action,
     context => command({ ...context, sessionId: actor.sessionId }));
@@ -167,19 +181,36 @@ async function withCoManagedSharedPrincipal<T, Action extends 'read' | 'update' 
     const roles = await loadCoManagedStaffRoles(trx, actor, resource.tenant, resource.relationshipId, subject.teamIds ?? []);
     const grant = await loadCoManagedGrantFacts(trx, resource, lifecycle.relationship.visibility_mode, action === 'update' ? 'update' : 'share');
     if (!grant) return deny();
+    // Ticket bundle policies such as `selected_boards` use the MSP routing
+    // board carried by the qualified reference, matching the federated queue.
+    // The customer's local ticket board is a different tenant's identifier.
+    let ticketReference: { board_id: string } | undefined;
+    if (resource.kind === 'ticket') {
+      const work = await tenantDb(trx, resource.tenant).table('co_management_ticket_work')
+        .where({ relationship_id: resource.relationshipId, ticket_id: resource.id }).forShare().first('work_id');
+      if (work) ticketReference = await tenantDb(trx, lifecycle.relationship.sponsor_tenant).table('co_managed_ticket_references')
+        .where({ customer_tenant: resource.tenant, relationship_id: resource.relationshipId, ticket_id: resource.id,
+          work_id: work.work_id, client_id: lifecycle.relationship.sponsor_client_id }).forShare().first('board_id');
+    }
     // Customer UUIDs never become home policy IDs: the home record carries only the sponsor client.
     const record: AuthorizationRecord = { id: `${resource.tenant}:${resource.kind}:${resource.id}`,
-      clientId: lifecycle.relationship.sponsor_client_id, assignedUserIds: [], teamIds: [] };
+      clientId: lifecycle.relationship.sponsor_client_id, boardId: ticketReference?.board_id, assignedUserIds: [], teamIds: [] };
     const home = await loadCoManagedHomeFacts(trx, actor, subject, resource.kind === 'ticket' ? 'ticket' : 'project', record);
     const decision = evaluateCoManagedAccess({ lifecycle: lifecycle.lifecycle, staff: { roles }, grant, home: home.facts });
     if (!(action === 'update' ? decision.write : decision.read)) return deny();
+    // A notification recipient must have an evaluated projection. Interactive
+    // consumers retain the existing action-specific redaction contract.
+    if (actor.kind === 'notification_recipient' && !home.readProjectionAvailable) return deny();
     // Recheck session expiry and lifecycle after any lock wait.
     const assertCurrent = async () => {
       await credential?.assertCurrent();
       if (action === 'update') await assertCoManagedOperationalWrite(trx, resource.tenant);
     };
     await assertCurrent();
+    const relationshipFields = lifecycle.relationship.redacted_fields ?? [];
+    const readRedactedFields = [...new Set<string>([...home.readRedactedFields, ...relationshipFields])];
+    const updateRedactedFields = [...new Set<string>([...home.updateRedactedFields, ...relationshipFields])];
     return command({ trx, actor: { tenant: actor.tenant, userId: actor.userId }, resource: { ...resource },
-      action, revision: lifecycle.relationship.revision, redactedFields: [...new Set([...home.redactedFields, ...(lifecycle.relationship.redacted_fields ?? [])])], assertCurrent, decision });
+      action, revision: lifecycle.relationship.revision, readRedactedFields, updateRedactedFields, redactedFields: action === 'read' ? readRedactedFields : updateRedactedFields, assertCurrent, decision });
   });
 }

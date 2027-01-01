@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { isClientUserType, isInteractiveUserType } from '@alga-psa/types';
 import { auth } from './app/api/auth/[...nextauth]/edge-auth';
 import { bodySizeGuardResponse } from './middleware/bodySizeGuard';
+import { allowedCorsOrigin, appendVaryOrigin, buildCorsAllowlist, extensionCorsAllowlist } from './middleware/cors';
 import { principalApiSurfaceResponse } from './middleware/principalApiSurface';
 import { getSessionCookieName } from './lib/auth/sessionCookies';
 import { i18nMiddleware, shouldSkipI18n } from './middleware/i18n';
@@ -13,6 +14,11 @@ import {
   PUBLIC_QUOTE_PAGE_PATTERN,
   PUBLIC_QUOTE_PDF_PATTERN,
 } from './lib/quote/publicQuotePaths';
+import {
+  PUBLIC_ACCEPTANCE_DECISION_PATTERN,
+  PUBLIC_ACCEPTANCE_PAGE_PATTERN,
+} from './lib/acceptance/publicAcceptancePaths';
+import { CAPABILITY_PROBE_PATHS } from './lib/capability/probePaths';
 import { resolveHostSurface } from './lib/portal-domains/hostSurface';
 import { portalDomainServes, surfaceForPath, type PortalDomainSurface } from '@alga-psa/shared/core/portalDomainSurface';
 
@@ -24,34 +30,44 @@ import { portalDomainServes, surfaceForPath, type PortalDomainSurface } from '@a
 // unless it is explicitly allowlisted below.
 
 // =============================================================================
-// CORS Configuration - Allow all origins
+// CORS Configuration - credentialed CORS only for allowlisted origins
 // =============================================================================
+// An origin gets Access-Control-Allow-Origin (+ Allow-Credentials) only when it is the canonical
+// app origin (NEXTAUTH_URL), the origin the request itself arrived on (same-origin portal/vanity
+// hosts), or - outside production - a localhost dev origin. Every other origin gets no CORS
+// headers, so browsers block cross-origin reads. `*` is never sent. See middleware/cors.ts.
 
 /**
- * Apply CORS headers to a response, allowing all origins.
+ * Apply CORS headers to a response; only allowlisted origins get ACAO and credentials.
  */
-function applyCorsHeaders(response: NextResponse, origin: string | null): NextResponse {
-  response.headers.set('Access-Control-Allow-Origin', origin || '*');
-  response.headers.set('Access-Control-Allow-Credentials', 'true');
-  if (origin) {
-    response.headers.set('Vary', 'Origin');
+function applyCorsHeaders(response: NextResponse, origin: string | null, allowed: ReadonlySet<string>): NextResponse {
+  const match = allowedCorsOrigin(origin, allowed);
+  if (match) {
+    response.headers.set('Access-Control-Allow-Origin', match);
+    response.headers.set('Access-Control-Allow-Credentials', 'true');
+  } else {
+    response.headers.delete('Access-Control-Allow-Origin');
+    response.headers.delete('Access-Control-Allow-Credentials');
   }
+  appendVaryOrigin(response.headers);
   return response;
 }
 
 /**
- * Create a CORS preflight response for OPTIONS requests.
+ * Create a CORS preflight response for OPTIONS requests. Disallowed or missing origins get a
+ * bare 204 so the browser fails the preflight closed.
  */
-function corsPreflightResponse(origin: string | null): NextResponse {
+function corsPreflightResponse(origin: string | null, allowed: ReadonlySet<string>): NextResponse {
   const response = new NextResponse(null, { status: 204 });
-  response.headers.set('Access-Control-Allow-Origin', origin || '*');
-  response.headers.set('Access-Control-Allow-Methods', 'GET,POST,PUT,PATCH,DELETE,OPTIONS');
-  response.headers.set('Access-Control-Allow-Headers', 'Content-Type,Authorization,X-API-Key,X-Tenant-ID,X-Request-ID,X-Idempotency-Key');
-  response.headers.set('Access-Control-Allow-Credentials', 'true');
-  response.headers.set('Access-Control-Max-Age', '86400');
-  if (origin) {
-    response.headers.set('Vary', 'Origin, Access-Control-Request-Headers');
+  const match = allowedCorsOrigin(origin, allowed);
+  if (match) {
+    response.headers.set('Access-Control-Allow-Origin', match);
+    response.headers.set('Access-Control-Allow-Methods', 'GET,POST,PUT,PATCH,DELETE,OPTIONS');
+    response.headers.set('Access-Control-Allow-Headers', 'Content-Type,Authorization,X-API-Key,X-Tenant-ID,X-Request-ID,X-Idempotency-Key');
+    response.headers.set('Access-Control-Allow-Credentials', 'true');
+    response.headers.set('Access-Control-Max-Age', '86400');
   }
+  response.headers.set('Vary', 'Origin, Access-Control-Request-Headers');
   return response;
 }
 
@@ -97,6 +113,22 @@ export function applyPublicQuoteReviewHeaders<T extends { headers: Headers }>(re
   response.headers.set('X-Robots-Tag', 'noindex, nofollow');
   response.headers.set('Cache-Control', 'private, no-store');
   return response;
+}
+
+/**
+ * Public, session-less checkout acceptance (S33); shapes live in lib/acceptance/publicAcceptancePaths.
+ * Authorization is the token itself, re-verified in the page / decision route.
+ */
+export function isPublicAcceptancePagePath(pathname: string): boolean {
+  return PUBLIC_ACCEPTANCE_PAGE_PATTERN.test(pathname);
+}
+
+export function isPublicAcceptanceDecisionPath(pathname: string): boolean {
+  return PUBLIC_ACCEPTANCE_DECISION_PATTERN.test(pathname);
+}
+
+export function isPublicAcceptancePath(pathname: string): boolean {
+  return isPublicAcceptancePagePath(pathname) || isPublicAcceptanceDecisionPath(pathname);
 }
 
 export interface ClientPortalThemeRequestContext {
@@ -163,6 +195,7 @@ const apiKeySkipPaths = [
   '/api/teams/message-extension/',
   '/api/teams/webhooks/',  // Microsoft Graph change notifications; authenticated via clientState secret in the route
   '/api/telephony/webhooks/',  // Microsoft Graph callRecords notifications; authenticated via clientState secret in the route
+  '/api/telephony/zoom-phone/',  // Zoom verifies the signed timestamp and raw body in the route
   '/api/telephony/3cx/',  // 3CX CRM template calls; authenticated via per-tenant Bearer ApiKey verified in the route
   '/api/telephony/yeastar/',  // Yeastar Webhook Event Push; authenticated via the X-Signature HMAC verified in the route
   '/api/teams/package/download',
@@ -189,6 +222,10 @@ const apiKeySkipPaths = [
   '/api/integrations/qbo/callback',
   // Entra integration API routes use session auth via requireEntraAccess
   '/api/integrations/entra/',
+  // Marketplace integration & billing issue queue API routes use session auth via
+  // requireMarketplaceIntegrationAccess / requireMarketplaceBillingAccess
+  '/api/integrations/marketplace/',
+  '/api/billing/marketplace/',
   // AI chat endpoints are session-authenticated (MSP UI)
   '/api/chat/',
   // Smart ticket search stream (MSP Tickets page): session-authenticated in-route
@@ -263,12 +300,16 @@ const exactApiKeySkipPaths = [
   // so `/api/webhooks/dattoevil` and deeper routes stay behind the API-key gate.
   '/api/webhooks/datto',
   '/api/webhooks/datto/',
-  // The co-managed capability probe: a read-only GET that authenticates the
-  // session in-route (tenant from the session, never the request). Exact match
-  // only, so any future route under /api/v1/capabilities/ stays behind the
-  // API-key gate until it is exempted by name.
-  '/api/v1/capabilities/co-managed',
-  '/api/v1/capabilities/co-managed/',
+  // Salesbuildr webhook: single POST route that authenticates the tenant +
+  // X-Alga-Webhook-Secret in the route handler (no x-api-key). Exact match only.
+  '/api/webhooks/salesbuildr',
+  '/api/webhooks/salesbuildr/',
+  // The capability probes, generated from the capability registry (one per
+  // CAPABILITY_KEYS entry): a read-only GET that authenticates the session
+  // in-route (tenant from the session, never the request). Exact match only, so
+  // `/api/v1/capabilities`, deeper paths and lookalikes stay behind the API-key
+  // gate. Never hand-list a probe here (probeExemption.contract.test.ts).
+  ...CAPABILITY_PROBE_PATHS,
   // Notification live-stream token: the MSP shell and the client portal both
   // mint a short-lived Hocuspocus token from their browser session (no
   // x-api-key). The route re-checks the session itself, and
@@ -286,10 +327,14 @@ const exactApiKeySkipPaths = [
 
 export function shouldSkipApiKeyAuth(pathname: string): boolean {
   return pathname === '/api/ticket-comment-attachments/download' ||
+    // The audio handler checks the MSP session and interaction/document access.
+    /^\/api\/telephony\/call-recordings\/[^/]+$/.test(pathname) ||
     // Public quote PDF: authorized by the path token, resolved in the route handler.
     isPublicQuotePdfPath(pathname) ||
     // Public quote decision (POST): the token is re-verified inside the decision transaction.
     isPublicQuoteDecisionPath(pathname) ||
+    // Public checkout acceptance decision (POST): the token is re-verified inside the decision transaction.
+    isPublicAcceptanceDecisionPath(pathname) ||
     // Client portal document handlers authenticate the portal session and run
     // the shared tenant/client visibility resolver before serving content.
     /^\/api\/client-portal\/documents\/[^/]+\/(?:file|export)$/.test(pathname) ||
@@ -308,6 +353,11 @@ export function shouldSkipApiKeyAuth(pathname: string): boolean {
         // Original-email view for MSP and client-portal readers; the route
         // authenticates the session and reuses the ticket read authorization.
         pathname.endsWith('/email-html'))) ||
+    // Named conversation file downloads: the handler authenticates the session, runs
+    // capabilityRouteGuard and the conversation's audience check. Single-segment ids only.
+    /^\/api\/conversation-files\/[^/]+$/.test(pathname) ||
+    // The close-warning handler checks the session, capability and ticket audience.
+    /^\/api\/tickets\/[^/]+\/open-email-conversations$/.test(pathname) ||
     (pathname.startsWith('/api/documents/') &&
       (pathname.endsWith('/thumbnail') || pathname.endsWith('/preview') ||
         pathname.endsWith('/download') || pathname.endsWith('/content'))) ||
@@ -482,19 +532,28 @@ const _middleware = auth(async (request) => {
     ? await resolveHostSurface(requestHostname)
     : null;
   const origin = request.headers.get('origin');
+  const corsAllowed = extensionCorsAllowlist(
+    pathname,
+    buildCorsAllowlist({
+      canonicalOrigin: getCanonicalUrl()?.origin ?? null,
+      requestOrigin,
+      nodeEnv: process.env.NODE_ENV,
+    }),
+    process.env,
+  );
   const nextAction = request.headers.get('next-action');
 
   // Handle CORS preflight requests early
   if (request.method === 'OPTIONS') {
     // Token routes are same-origin only: no permissive CORS, not even on preflight.
-    if (isPublicQuoteReviewPath(pathname)) {
+    if (isPublicQuoteReviewPath(pathname) || isPublicAcceptancePath(pathname)) {
       return applyPublicQuoteReviewHeaders(new NextResponse(null, { status: 204 }));
     }
-    return corsPreflightResponse(origin);
+    return corsPreflightResponse(origin, corsAllowed);
   }
 
   const principalApiRefusal = principalApiSurfaceResponse(request);
-  if (principalApiRefusal) return applyCorsHeaders(principalApiRefusal, origin);
+  if (principalApiRefusal) return applyCorsHeaders(principalApiRefusal, origin, corsAllowed);
 
   // Dev-only guard: prevent noisy stack traces from stale Server Action IDs after refactors/restarts.
   // If the browser is running an older bundle, it can keep POSTing an action id that no longer exists.
@@ -503,7 +562,7 @@ const _middleware = auth(async (request) => {
       { error: 'Stale Server Action request. Hard refresh the page (or close/reopen the tab) to load the latest bundle.' },
       { status: 409 }
     );
-    return applyCorsHeaders(errorResponse, origin);
+    return applyCorsHeaders(errorResponse, origin, corsAllowed);
   }
 
   // Surface gate: a custom host only serves the app(s) its surface allows (fails closed).
@@ -518,7 +577,7 @@ const _middleware = auth(async (request) => {
   if (surfaceGateRedirect) {
     const gateResponse = NextResponse.redirect(surfaceGateRedirect);
     gateResponse.headers.set('x-pathname', surfaceGateRedirect.pathname);
-    return applyCorsHeaders(gateResponse, origin);
+    return applyCorsHeaders(gateResponse, origin, corsAllowed);
   }
 
   // Clone request headers so we can pass additional metadata downstream
@@ -581,7 +640,7 @@ const _middleware = auth(async (request) => {
       }
     }
 
-    return applyCorsHeaders(invalidResponse, origin);
+    return applyCorsHeaders(invalidResponse, origin, corsAllowed);
   }
 
   // Add pathname header for use in layouts (e.g., for branding injection)
@@ -594,7 +653,7 @@ const _middleware = auth(async (request) => {
     response.headers.set('x-pathname', pathname);
   }
 
-  if (isPublicQuoteReviewPath(pathname)) {
+  if (isPublicQuoteReviewPath(pathname) || isPublicAcceptancePath(pathname)) {
     applyPublicQuoteReviewHeaders(response);
   }
 
@@ -617,7 +676,8 @@ const _middleware = auth(async (request) => {
     }
 
     if (shouldSkipApiKeyAuth(pathname)) {
-      return isPublicQuotePdfPath(pathname) ? response : applyCorsHeaders(response, origin);
+      // Token routes are same-origin only: no permissive CORS headers.
+      return isPublicQuotePdfPath(pathname) || isPublicAcceptanceDecisionPath(pathname) ? response : applyCorsHeaders(response, origin, corsAllowed);
     }
 
     // For API routes that need authentication, check for API key presence only;
@@ -629,7 +689,7 @@ const _middleware = auth(async (request) => {
           : { error: 'Unauthorized: API key missing' },
         { status: 401 }
       );
-      return applyCorsHeaders(errorResponse, origin);
+      return applyCorsHeaders(errorResponse, origin, corsAllowed);
     }
   }
 
@@ -637,14 +697,14 @@ const _middleware = auth(async (request) => {
   const isAuthPage = pathname.startsWith('/auth/');
 
   // Public Stripe Checkout return page verifies its opaque session context itself.
-  if (isPublicQuotePagePath(pathname)) {
+  if (isPublicQuotePagePath(pathname) || isPublicAcceptancePagePath(pathname)) {
     // Same-origin only: never the permissive CORS headers on a bearer-token page.
     return response;
   }
   // Public Stripe Checkout return page and the emailed /pay/<token> link verify
   // their opaque signed context themselves.
   if (isPublicPagePath(pathname)) {
-    return applyCorsHeaders(response, origin);
+    return applyCorsHeaders(response, origin, corsAllowed);
   }
 
   // Redirect vanity domains to canonical for client portal signin (before auth check)
@@ -701,7 +761,7 @@ const _middleware = auth(async (request) => {
         },
       });
     }
-    return applyCorsHeaders(response, origin);
+    return applyCorsHeaders(response, origin, corsAllowed);
   }
 
   // Protect MSP app routes: validate user type
@@ -715,7 +775,7 @@ const _middleware = auth(async (request) => {
         const hasSessionCookie =
           Boolean(request.cookies.get(sessionCookieName)?.value);
         if (hasSessionCookie) {
-          return applyCorsHeaders(response, origin);
+          return applyCorsHeaders(response, origin, corsAllowed);
         }
       }
 
@@ -725,7 +785,7 @@ const _middleware = auth(async (request) => {
       //
       // Instead, allow the request through and let the server action throw/handle auth (401).
       if (request.headers.has('next-action')) {
-        return applyCorsHeaders(response, origin);
+        return applyCorsHeaders(response, origin, corsAllowed);
       }
 
       const loginUrl = request.nextUrl.clone();
@@ -775,7 +835,7 @@ const _middleware = auth(async (request) => {
     target.searchParams.delete('tab');
     const redirectResponse = NextResponse.redirect(target);
     redirectResponse.headers.set('x-pathname', target.pathname);
-    return applyCorsHeaders(redirectResponse, origin);
+    return applyCorsHeaders(redirectResponse, origin, corsAllowed);
   }
 
   // Protect Client Portal routes: validate user type (but not auth pages)
@@ -787,7 +847,7 @@ const _middleware = auth(async (request) => {
         const hasSessionCookie =
           Boolean(request.cookies.get(sessionCookieName)?.value);
         if (hasSessionCookie) {
-          return applyCorsHeaders(response, origin);
+          return applyCorsHeaders(response, origin, corsAllowed);
         }
       }
 
@@ -858,7 +918,7 @@ const _middleware = auth(async (request) => {
   }
 
   // Return the response with CORS headers and any i18n modifications
-  return applyCorsHeaders(response, origin);
+  return applyCorsHeaders(response, origin, corsAllowed);
 });
 
 export default _middleware;

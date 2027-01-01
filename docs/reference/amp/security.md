@@ -35,6 +35,7 @@ configure them:
 | Rows per entity table | 5,000,000 |
 | Rows per package (all entity tables) | 20,000,000 |
 | Text value length | 64 KiB |
+| Authored content field (bodies, editor blocks, workflow graphs) | 4 MiB, JSON depth 64 |
 | `extension_json` / `value_json` size and depth | 16 KiB, depth 8 |
 | Opaque identifier length | 256 bytes |
 | Attachments | SHA-256 validated and associated through the `attachments` table |
@@ -88,6 +89,12 @@ customer-admin route, with `no-store, private` and `nosniff`. The package itself
 use encrypted storage and encrypted transport when moving it between operators or consumers.
 The credential vault is excluded, not serialized in cleartext or as a legacy vault envelope.
 
+The audit log can hold request bodies, email and IP addresses, and hints of secrets. Only operations and fields that were
+reviewed leave (`auditEntryPolicy.ts`). Everything else is held back and counted, and a field named like a secret is
+dropped wherever it is. Operations that are held back are counted in the database and their entries are never
+loaded. The spool file of the export has mode 0600 in a private directory and is deleted with
+the other staged files.
+
 The exporter stages bytes in process-owned mode-0700 directories and mode-0600 files. It deletes its
 captured staging files once the package is sealed, and deletes the package itself when the download
 ends, is cancelled or aborts, including on failure; an interrupted download leaves no reusable
@@ -104,7 +111,13 @@ Successful imports delete their staged bytes immediately. Failed imports retain 
 Deleting the migration job also cascades to its staging. Retry after expiry restages the original AMP
 package. Native files and identity mappings survive staging cleanup. Reports follow migration-job retention.
 
-Full workspace admission requires database-owner authority, a fresh UUID distinct from the source,
+A tenant admin may restore a tenant-owner export into their own new tenant. That admission is separate:
+`target_policies.transfer.admission = 'tenant_admin'` on a job with `created_target = false`, written only by
+`tenantImportAdmission.ts`, bound to the session's tenant and the package digest, and holding the tenant
+under its own suspension reason `amp_tenant_import`. Neither admission passes the other's checks. The rules
+are in [workspace-import.md](./workspace-import.md#import-a-full-export-into-a-new-tenant-from-settings).
+
+The operator's full workspace admission requires database-owner authority, a fresh UUID distinct from the source,
 and all four safety policies. An existing tenant is accepted only to resume the exact package hash
 already admitted by this service. The kill switch rejects installation imports before reading packages
 or creating tenants. Browser exports retain the same capability and tenant-local admin checks.

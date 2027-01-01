@@ -83,6 +83,7 @@ export function SurveyFormBuilder({
       i18nNamespace: DESIGNER_I18N_NAMESPACE,
       storageNamespace: 'surveyFormBuilder',
       backHref,
+      backTo: 'surveyTemplates',
       persist,
       publish: {
         validate: () => validateSurveyFormForPublishAction(templateId),

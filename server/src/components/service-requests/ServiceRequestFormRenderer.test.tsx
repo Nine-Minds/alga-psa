@@ -8,7 +8,7 @@ import '@testing-library/jest-dom';
 import { ServiceRequestFormRenderer } from './ServiceRequestFormRenderer';
 import type { BasicFormField } from '../../lib/service-requests/formSchema';
 
-const labels = { selectPlaceholder: 'Select an option', datePlaceholder: 'Pick a date' };
+const labels = { selectPlaceholder: 'Select an option' };
 
 function renderForm(
   fields: BasicFormField[],
@@ -62,7 +62,7 @@ describe('ServiceRequestFormRenderer input types', () => {
 
     expect(screen.getByRole('textbox', { name: 'Full name *' })).toBeInTheDocument();
     expect(screen.getByRole('textbox', { name: 'Summary' })).toBeInTheDocument();
-    expect(screen.getByRole('spinbutton', { name: 'Quantity' })).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Quantity' })).toBeInTheDocument();
     expect(screen.getByRole('textbox', { name: 'Contact email' })).toHaveAttribute('type', 'email');
     expect(screen.getByRole('textbox', { name: 'Mobile' })).toHaveAttribute('type', 'tel');
     expect(screen.getByRole('textbox', { name: 'Documentation' })).toHaveAttribute('type', 'url');
@@ -244,5 +244,33 @@ describe('ServiceRequestFormRenderer layout', () => {
     expect(document.getElementById('request-service-field-full_name')).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Employee' }));
     expect(document.getElementById('request-service-field-full_name')).not.toBeNull();
+  });
+});
+
+describe('ServiceRequestFormRenderer unsupported types', () => {
+  // The portal and the builder canvas/preview both draw through this renderer, so this is the
+  // builder-path proof as well as the portal one.
+  it('never marks an unsupported-type question required, and keeps supported and untyped ones required', () => {
+    const { container } = renderForm(
+      [
+        { key: 'rating', type: 'hologram' as BasicFormField['type'], label: 'Satisfaction score', required: true },
+        { key: 'name', type: 'short-text', label: 'Full name', required: true },
+        { key: 'legacy', label: 'Legacy reason', required: true } as unknown as BasicFormField,
+      ],
+      { labels: { ...labels, unsupportedField: 'This question is not available.' } }
+    );
+
+    expect(screen.getByText('Satisfaction score')).toBeInTheDocument();
+    expect(screen.queryByText(/Satisfaction score \*/)).toBeNull();
+    const row = document.getElementById('request-service-field-rating');
+    expect(row).toHaveTextContent('This question is not available.');
+    const inert = row!.parentElement!;
+    expect(inert.textContent).not.toContain('*');
+    expect(inert.querySelector('[required], [aria-required]')).toBeNull();
+
+    expect(screen.getByRole('textbox', { name: 'Full name *' })).toBeRequired();
+    // An untyped field is read as short-text (not unsupported), so it keeps its marker.
+    expect(screen.getByText('Legacy reason *')).toBeInTheDocument();
+    expect(container).toBeTruthy();
   });
 });

@@ -1,3 +1,9 @@
+vi.mock('@alga-psa/reporting/actions/reportScheduleActions', () => ({
+  getReportScheduleCapabilities: vi.fn(async () => ({ canRead: false, canCreate: false })),
+}));
+vi.mock('./ScheduledReportsList', () => ({ default: () => null }));
+vi.mock('./ScheduleReportDialog', () => ({ default: () => null }));
+
 // @vitest-environment jsdom
 
 import React from 'react';
@@ -68,6 +74,17 @@ vi.mock('@alga-psa/ui/components/DateRangePicker', () => ({
   ),
   formatLocalYMD: (date: Date) =>
     `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`,
+}));
+
+// The hub now also carries the Client Service Summary, whose client picker
+// imports a 'use server' action; stub it so this suite stays in jsdom.
+vi.mock('@alga-psa/reporting/actions/clientServiceSummaryActions', () => ({
+  getClientServiceSummaryReport: vi.fn(() => new Promise(() => {})),
+  hasClientServiceSummaryAccess: vi.fn(async () => false),
+}));
+
+vi.mock('@alga-psa/clients/actions/clientPickerActions', () => ({
+  searchClientsForPicker: vi.fn(async () => ({ clients: [], total: 0 })),
 }));
 
 vi.mock('@alga-psa/reporting/actions/helpdeskReportActions', () => ({

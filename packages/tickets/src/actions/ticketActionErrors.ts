@@ -10,7 +10,9 @@ import {
 
 import { PriorityBoardTypeError } from '../lib/ticketFieldReferences';
 import { TicketBundleAssignmentLockedError } from '@alga-psa/shared/lib/tickets/assertImplicitTeamAssignmentUnlocked';
+import { isCommentTimeEntryError } from '../lib/commentTimeEntryHooks';
 import { isBoardFieldRuleError } from '@alga-psa/shared/lib/tickets/boardFieldRules';
+import { isTicketContactGroupError } from '@alga-psa/shared/lib/tickets/ticketContactGroup';
 
 export type TicketActionError = ActionMessageError | ActionPermissionError;
 
@@ -76,7 +78,9 @@ const EXPECTED_TICKET_MESSAGE_PREFIXES = [
   'Changing the board requires selecting a status for the destination board',
   'Child ticket not found',
   'Invalid asset:',
+  'Invalid billing profile',
   'Invalid category combination',
+  'Invalid contact',
   'Invalid ticket create payload:',
   'Invalid watcher:',
   'Invalid destination status',
@@ -153,8 +157,13 @@ function ticketErrorCodeOf(error: unknown): TicketErrorCode | undefined {
 }
 
 export function ticketActionErrorFrom(error: unknown): TicketActionError | null {
+  if (isCommentTimeEntryError(error)) {
+    return error.expected;
+  }
+
   if (isAuthorizationThrow(error)) {
-    return permissionError(error instanceof Error ? error.message : String(error));
+    const message = error instanceof Error ? error.message : String(error);
+    return permissionError(message, /description.*image|image.*description/i.test(message) ? 'projects:errors.permissions.descriptionImages' : undefined);
   }
 
   // Covers TicketBoardFieldError and PriorityBoardTypeError, and the same refusal raised inside
@@ -162,6 +171,10 @@ export function ticketActionErrorFrom(error: unknown): TicketActionError | null 
   // bundled more than once and `instanceof` across two instances is not reliable.
   if (isBoardFieldRuleError(error)) {
     return actionError(error.message, error.messageKey, error.messageParams);
+  }
+
+  if (isTicketContactGroupError(error)) {
+    return actionError(error.message, error.messageKey);
   }
 
   if (error instanceof TicketBundleAssignmentLockedError) {

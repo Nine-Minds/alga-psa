@@ -3,9 +3,9 @@
 import React, { useCallback } from 'react';
 import { useDrawer } from '@alga-psa/ui';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import { OpportunityDetailHost } from '@alga-psa/opportunities/components';
+import { LazyOpportunityDetailHost as OpportunityDetailHost, LazyInteractionDetails as InteractionDetails } from '../lazyClients';
 import { getOpportunity } from '@alga-psa/opportunities/actions';
-import InteractionDetails from '@alga-psa/clients/components/interactions/InteractionDetails';
+
 import { getInteractionById } from '@alga-psa/clients/actions/interactionActions';
 
 /**
@@ -28,14 +28,14 @@ export function useOpportunityDetailsDrawer(): (opportunityId: string) => Promis
 
   return useCallback(async (opportunityId: string) => {
     openDrawer(
-      <div className="p-4 text-sm text-[rgb(var(--color-text-600))]">
+      <div className="text-sm text-[rgb(var(--color-text-600))]">
         {t('opportunities.detail.loading', { defaultValue: 'Loading opportunity...' })}
       </div>
     );
     try {
       const detail = await getOpportunity(opportunityId);
       replaceDrawer(
-        <div className="p-4">
+        <div>
           {/* isInDrawer makes the host own the detail state: mutations inside
               the drawer re-run getOpportunity themselves, so this initial
               fetch is a starting point rather than a frozen snapshot. */}
@@ -46,7 +46,7 @@ export function useOpportunityDetailsDrawer(): (opportunityId: string) => Promis
       const message = error instanceof Error
         ? error.message
         : t('opportunities.detail.loadFailed', { defaultValue: 'Failed to load opportunity' });
-      replaceDrawer(<div className="p-4 text-sm text-[rgb(var(--color-destructive))]">{message}</div>);
+      replaceDrawer(<div className="text-sm text-[rgb(var(--color-destructive))]">{message}</div>);
     }
   }, [openDrawer, openInteraction, replaceDrawer, t]);
 }

@@ -152,7 +152,7 @@ describe('Project Task comment image paste', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Edit comment' }));
     pasteImage();
     await waitFor(() => expect(screen.getByTestId('paste-editor')).toHaveAttribute('data-content-count', '2'));
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    fireEvent.click(screen.getByRole('button', { name: 'actions.save' }));
     await waitFor(() => expect(mocks.update).toHaveBeenCalledTimes(1));
     const saved = JSON.parse(mocks.update.mock.calls[0][1].note);
     expect(saved).toContainEqual(originalImage);

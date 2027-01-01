@@ -1,9 +1,10 @@
 'use client';
 
-import ReactMarkdown from 'react-markdown';
+import ReactMarkdown, { type Components } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import Image from 'next/image';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { Code, CodeBlock, TextPreview } from '@alga-psa/ui/components/Code';
 import Feedback from '../feedback/Feedback';
 
 import './message.css';
@@ -111,10 +112,29 @@ const formatDetailValue = (value: unknown): string => {
   }
 };
 
+const renderDetailValue = (value: unknown) => {
+  const formatted = formatDetailValue(value);
+  const isStructured = value !== null && typeof value === 'object';
+  if (formatted.includes('\n') || formatted.length > 90) {
+    return (
+      <TextPreview mimeType={isStructured ? 'application/json' : undefined} className="function-card__detail-block">
+        {formatted}
+      </TextPreview>
+    );
+  }
+  return isStructured ? <Code>{formatted}</Code> : <span>{formatted}</span>;
+};
+
+const markdownComponents: Components = {
+  a: ({ node, ...props }) => <a {...props} target="_blank" rel="noopener noreferrer" />,
+  code: ({ node, ...props }) => <Code {...props} />,
+  pre: ({ node, ...props }) => <CodeBlock boxed={false} {...props} />,
+};
+
 const formatDetailKey = (key: string) =>
   key
     .replace(/_/g, ' ')
-    .replace(/\b\w/g, (char) => char.toUpperCase());
+    .replace(/^./, (char) => char.toUpperCase());
 
 const formatTimestamp = (timestamp?: string) => {
   if (!timestamp) {
@@ -213,12 +233,14 @@ export const Message: React.FC<MessageProps> = ({
             </div>
             <div className="function-card__meta">
               <span className="function-card__badge">{functionCallMeta.method}</span>
-              <span className="function-card__endpoint">{functionCallMeta.endpoint}</span>
+              <span className={classNames('function-card__endpoint', !functionCallMeta.bundleItems && 'font-identifier')}>
+                {functionCallMeta.endpoint}
+              </span>
             </div>
             {bundleItems.length > 0 ? (
               <div className="function-card__bundle-strip" aria-label={t('message.executedCalls')}>
                 {bundleItems.slice(0, 6).map((item, index) => (
-                  <span key={`${item.method}-${item.endpoint}-${index}`} className="function-card__bundle-chip">
+                  <span key={`${item.method}-${item.endpoint}-${index}`} className="function-card__bundle-chip font-identifier">
                     <span>{item.method}</span>
                     {item.endpoint}
                   </span>
@@ -244,24 +266,18 @@ export const Message: React.FC<MessageProps> = ({
                       <section key={`${item.method}-${item.endpoint}-${index}`} className="function-card__bundle-item">
                         <div className="function-card__bundle-item-header">
                           <span className="function-card__badge">{item.method}</span>
-                          <span className="function-card__endpoint">{item.endpoint}</span>
+                          <span className="function-card__endpoint font-identifier">{item.endpoint}</span>
                         </div>
                         <div className="function-card__bundle-item-title">{item.displayName}</div>
                         {item.preview ? <p className="function-card__preview">{item.preview}</p> : null}
                         {itemDetailEntries.length > 0 ? (
                           <dl className="function-card__detail-list">
-                            {itemDetailEntries.map(([key, value]) => {
-                              const formatted = formatDetailValue(value);
-                              const isStructured = formatted.includes('\n') || formatted.length > 90;
-                              return (
-                                <div key={key} className="function-card__detail-row">
-                                  <dt>{formatDetailKey(key)}</dt>
-                                  <dd>
-                                    {isStructured ? <pre>{formatted}</pre> : <span>{formatted}</span>}
-                                  </dd>
-                                </div>
-                              );
-                            })}
+                            {itemDetailEntries.map(([key, value]) => (
+                              <div key={key} className="function-card__detail-row">
+                                <dt>{formatDetailKey(key)}</dt>
+                                <dd>{renderDetailValue(value)}</dd>
+                              </div>
+                            ))}
                           </dl>
                         ) : null}
                       </section>
@@ -273,18 +289,12 @@ export const Message: React.FC<MessageProps> = ({
               <details className="function-card__details">
                 <summary>{t('chat.viewDetails')}</summary>
                 <dl className="function-card__detail-list">
-                  {detailEntries.map(([key, value]) => {
-                    const formatted = formatDetailValue(value);
-                    const isStructured = formatted.includes('\n') || formatted.length > 90;
-                    return (
-                      <div key={key} className="function-card__detail-row">
-                        <dt>{formatDetailKey(key)}</dt>
-                        <dd>
-                          {isStructured ? <pre>{formatted}</pre> : <span>{formatted}</span>}
-                        </dd>
-                      </div>
-                    );
-                  })}
+                  {detailEntries.map(([key, value]) => (
+                    <div key={key} className="function-card__detail-row">
+                      <dt>{formatDetailKey(key)}</dt>
+                      <dd>{renderDetailValue(value)}</dd>
+                    </div>
+                  ))}
                 </dl>
               </details>
             ) : null}
@@ -416,11 +426,7 @@ export const Message: React.FC<MessageProps> = ({
             <div className="message-content">
               <ReactMarkdown
                 remarkPlugins={[remarkGfm]}
-                components={{
-                  a: ({ node, ...props }) => (
-                    <a {...props} target="_blank" rel="noopener noreferrer" />
-                  ),
-                }}
+                components={markdownComponents}
               >
                 {markdownContent}
               </ReactMarkdown>
@@ -442,11 +448,7 @@ export const Message: React.FC<MessageProps> = ({
                 <div className="message-reasoning__content">
                   <ReactMarkdown
                     remarkPlugins={[remarkGfm]}
-                    components={{
-                      a: ({ node, ...props }) => (
-                        <a {...props} target="_blank" rel="noopener noreferrer" />
-                      ),
-                    }}
+                    components={markdownComponents}
                   >
                     {reasoningContent}
                   </ReactMarkdown>

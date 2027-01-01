@@ -119,7 +119,7 @@ async function renderTab() {
     '../../src/components/billing-dashboard/accounting/AccountingExportsTab'
   );
   render(<AccountingExportsTab />);
-  fireEvent.click(await screen.findByRole('button', { name: 'New Export' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'New export' }));
   await screen.findByTestId('accounting-export-adapter');
 }
 
@@ -145,7 +145,7 @@ describe('AccountingExportsTab real connection-read failure', () => {
 
     const alert = await screen.findByRole('alert', undefined, { timeout: 10_000 });
     expect(alert).toHaveTextContent(/could not load accounting connections/i);
-    expect(screen.getByRole('button', { name: 'Create Batch' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Create batch' })).toBeDisabled();
 
     // Store recovers; Retry re-runs the real action and loads the picker.
     state.failXero = false;
@@ -158,6 +158,6 @@ describe('AccountingExportsTab real connection-read failure', () => {
     await waitFor(() => {
       expect(screen.getByTestId('accounting-export-realm')).toHaveValue('conn-b');
     });
-    expect(screen.getByRole('button', { name: 'Create Batch' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Create batch' })).toBeEnabled();
   });
 });

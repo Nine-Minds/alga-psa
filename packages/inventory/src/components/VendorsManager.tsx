@@ -3,10 +3,13 @@
 import React, { useState, useCallback } from 'react';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Input } from '@alga-psa/ui/components/Input';
-import { Dialog } from '@alga-psa/ui/components/Dialog';
+import { Dialog, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
+import { ListPage, ListPageHeading } from '@alga-psa/ui/components/ListToolbar';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { usePageCreateShortcut, useDialogSubmitShortcut } from '@alga-psa/ui/keyboard-shortcuts';
 import { toast } from 'react-hot-toast';
@@ -152,13 +155,15 @@ export function VendorsManager({
   };
 
   const columns: ColumnDefinition<IVendor>[] = [
-    { title: t('vendors.columns.vendor', 'Vendor'), dataIndex: 'vendor_name' },
-    { title: t('vendors.columns.contact', 'Contact'), dataIndex: 'contact_name', render: (v: any) => v || t('common.emptyValue', '—') },
-    { title: t('vendors.columns.email', 'Email'), dataIndex: 'email', render: (v: any) => v || t('common.emptyValue', '—') },
-    { title: t('vendors.columns.paymentTerms', 'Payment Terms'), dataIndex: 'payment_terms', render: (v: any) => v || t('common.emptyValue', '—') },
+    { title: t('vendors.columns.vendor', 'Vendor'), dataIndex: 'vendor_name', kind: 'name' },
+    { title: t('vendors.columns.contact', 'Contact'), dataIndex: 'contact_name', kind: 'person', keep: 2, render: (v: any) => v || t('common.emptyValue', '—') },
+    { title: t('vendors.columns.email', 'Email'), dataIndex: 'email', kind: 'text', keep: 1, render: (v: any) => v || t('common.emptyValue', '—') },
+    { title: t('vendors.columns.paymentTerms', 'Payment terms'), dataIndex: 'payment_terms', kind: 'text', keep: 4, render: (v: any) => v || t('common.emptyValue', '—') },
     {
       title: t('common.status', 'Status'),
       dataIndex: 'is_active',
+      kind: 'status',
+      keep: 3,
       render: (v: any) => (
         <Badge variant={v ? 'success' : 'secondary'} size="sm">
           {v ? t('common.active', 'Active') : t('common.inactive', 'Inactive')}
@@ -168,8 +173,12 @@ export function VendorsManager({
     {
       title: t('common.actions', 'Actions'),
       dataIndex: 'vendor_id',
+      kind: 'actions',
+      keep: 'always',
+      // Row buttons cannot end in "…": wide enough for them in every language.
+      minWidth: '340px',
       render: (_: any, rec: IVendor) => (
-        <div className="flex gap-2">
+        <div className="flex gap-toolbar">
           <Button id={`edit-vendor-${rec.vendor_id}`} variant="outline" size="sm" onClick={() => openEdit(rec)}>
             {t('common.edit', 'Edit')}
           </Button>
@@ -196,13 +205,13 @@ export function VendorsManager({
   ];
 
   return (
-    <div className="p-6 space-y-4" id="vendors-page">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-semibold">{t('vendors.title', 'Vendors')}</h1>
-        <Button id="vendors-add-button" onClick={openCreate}>
-          {t('vendors.addVendor', 'Add Vendor')}
-        </Button>
-      </div>
+    <ListPage edge="shell" id="vendors-page">
+      <ListPageHeading
+        title={t('vendors.title', 'Vendors')}
+        actions={
+          <CreateButton id="vendors-add-button" onClick={openCreate} label={t('vendors.newVendor', 'New vendor')} />
+        }
+      />
 
       <DataTable id="vendors-table" data={vendors} columns={columns} onRowClick={openEdit} />
 
@@ -215,10 +224,10 @@ export function VendorsManager({
       <Dialog
         isOpen={dialogOpen}
         onClose={() => setDialogOpen(false)}
-        title={editing ? t('vendors.editVendor', 'Edit Vendor') : t('vendors.addVendor', 'Add Vendor')}
+        title={editing ? t('vendors.editVendor', 'Edit vendor') : t('vendors.addVendor', 'Add vendor')}
         id="vendor-dialog"
       >
-        <div className="space-y-4 p-1">
+        <div className="space-y-field">
           <Input
             id="vendor-name"
             label={t('vendors.fields.name', 'Vendor name')}
@@ -256,14 +265,15 @@ export function VendorsManager({
             value={form.account_number}
             onChange={(e) => setForm({ ...form, account_number: e.target.value })}
           />
-          <div className="flex justify-end gap-2 pt-2">
-            <Button id="vendor-cancel" variant="outline" onClick={() => setDialogOpen(false)}>
-              {t('common.cancel', 'Cancel')}
-            </Button>
-            <Button id="vendor-save" onClick={save} disabled={saving}>
-              {saving ? t('common.saving', 'Saving…') : t('common.save', 'Save')}
-            </Button>
-          </div>
+          <DialogFooter>
+            <FormActions
+              id="vendor"
+              mode={editing ? 'edit' : 'create'}
+              isSaving={saving}
+              onCancel={() => setDialogOpen(false)}
+              onSave={save}
+            />
+          </DialogFooter>
         </div>
       </Dialog>
 
@@ -284,6 +294,6 @@ export function VendorsManager({
         }
         confirmLabel={t('common.deactivate', 'Deactivate')}
       />
-    </div>
+    </ListPage>
   );
 }

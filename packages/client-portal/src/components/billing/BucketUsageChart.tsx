@@ -8,6 +8,7 @@ import {
   getRemainingMinutes,
   getBucketMeterColors,
   formatBucketHours,
+  unnamedPoolLabel,
 } from './bucketUsageMeter';
 import { usePortalDateFormatter } from './usePortalDateFormatter';
 
@@ -49,10 +50,10 @@ const BucketUsageChart: React.FC<BucketUsageChartProps> = React.memo(({ bucketDa
     (dateStr ? formatDate(dateStr) : '');
 
   return (
-    <div className={`border rounded-lg p-4 shadow-sm ${meterColors.bgLight} ${meterColors.border}`}>
-      <div className="flex justify-between items-start mb-2">
+    <div className={`border rounded-lg p-card shadow-sm ${meterColors.bgLight} ${meterColors.border}`}>
+      <div className="flex justify-between items-start mb-head">
         <div>
-          <h4 className="font-medium text-gray-900">{bucketData.service_name}</h4>
+          <h4 className="font-medium text-gray-900">{bucketData.service_name || bucketData.display_label || unnamedPoolLabel(bucketData, t)}</h4>
         </div>
         {hasPeriod && (
           <span className="inline-flex items-center rounded-full bg-gray-100 px-2.5 py-0.5 text-xs font-medium text-gray-600">
@@ -61,9 +62,9 @@ const BucketUsageChart: React.FC<BucketUsageChartProps> = React.memo(({ bucketDa
         )}
       </div>
 
-      <div className="mt-3">
+      <div className="mt-block">
         {isOver ? (
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-toolbar">
             <span className={`text-lg font-semibold ${meterColors.text}`}>
               {t('bucket.overageSummary', {
                 hours: formatBucketHours(overHours),
@@ -91,7 +92,7 @@ const BucketUsageChart: React.FC<BucketUsageChartProps> = React.memo(({ bucketDa
           </div>
         )}
 
-        <div className="mt-2 flex justify-between items-center mb-1">
+        <div className="mt-fact flex justify-between items-center mb-fact">
           <span className="text-sm font-medium">{t('bucket.usage', 'Usage')}</span>
           <span className={`text-sm font-medium ${meterColors.text}`}>
             {percentage}%

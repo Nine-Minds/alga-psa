@@ -14,6 +14,17 @@ const mockPreviewAssetNumber = vi.fn();
 const mockToastError = vi.fn();
 const mockToastSuccess = vi.fn();
 
+const mockUseFeatureFlag = vi.hoisted(() => vi.fn((..._args: unknown[]) => ({ enabled: false, loading: false, error: null, resolved: true })));
+vi.mock('@alga-psa/ui/hooks/useFeatureFlag', () => ({
+  useFeatureFlag: (...args: unknown[]) => mockUseFeatureFlag(...args),
+}));
+vi.mock('./custody/custodyClient', () => ({ useCustodyUsers: () => [] }));
+vi.mock('../actions/assetCheckoutActions', () => ({
+  getAssetCheckouts: vi.fn(async () => ({ open_checkout: null, checkouts: [] })),
+  checkOutAsset: vi.fn(),
+  checkInAsset: vi.fn(),
+}));
+
 vi.mock('../actions/assetActions', () => ({
   createAsset: (...args: unknown[]) => mockCreateAsset(...args),
   getAsset: vi.fn(),
@@ -55,6 +66,7 @@ vi.mock('../actions/assetStatusActions', () => ({
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), refresh: vi.fn(), back: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
 }));
 
 vi.mock('next/link', () => ({
@@ -69,9 +81,6 @@ vi.mock('react-hot-toast', () => ({
   },
 }));
 
-vi.mock('@radix-ui/themes', () => ({
-  Text: ({ children }: any) => <span>{children}</span>,
-}));
 
 vi.mock('@alga-psa/ui', () => ({
   useClientDrawer: () => null,
@@ -89,7 +98,7 @@ vi.mock('@alga-psa/ui/lib/i18n/client', () => {
     }
     return result;
   };
-  return { useTranslation: () => ({ t }) };
+  return { useOptionalI18n: () => undefined, useTranslation: () => ({ t }) };
 });
 
 vi.mock('@alga-psa/ui/components/Card', () => ({

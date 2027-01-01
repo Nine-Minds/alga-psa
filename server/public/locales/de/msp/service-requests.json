@@ -1,10 +1,8 @@
 {
   "management": {
     "title": "Serviceanfragen",
-    "description": "Entwürfe, veröffentlichte und archivierte Serviceanfragen-Definitionen verwalten.",
-    "showArchived": "Archivierte anzeigen",
     "showArchivedWithCount": "Archivierte anzeigen ({{count}})",
-    "createBlank": "Leere erstellen",
+    "createBlank": "Neue Serviceanfrage",
     "startFromExample": "Mit Beispiel beginnen",
     "loading": "Serviceanfragen werden geladen…",
     "columns": {
@@ -30,7 +28,6 @@
     "templateOption": "{{templateName}} ({{providerDisplayName}})"
   },
   "editor": {
-    "backNav": "Zurück zu Serviceanfragen",
     "loading": "Definitionseditor wird geladen…",
     "notFound": "Serviceanfragen-Definition nicht gefunden.",
     "currentState": "Aktueller Status: {{state}}",
@@ -105,7 +102,9 @@
         "text": "Hinweistext",
         "callout": "Hervorgehobener Hinweis",
         "divider": "Trennlinie",
-        "rating": "Bewertung"
+        "lookup": "Nachschlagen",
+        "rating": "Bewertung",
+        "equipment": "Ausrüstung"
       },
       "visibility": {
         "title": "Anzeigen, wenn…",
@@ -273,10 +272,10 @@
           "noClients": "Noch keine Kunden ausgewählt.",
           "selectedClients": "Ausgewählte Kunden",
           "removeClient": "{{name}} entfernen",
-          "groupsOf": "Kundenbenutzergruppen von {{name}}",
+          "groupsOf": "Kontaktgruppen von {{name}}",
           "groupLabel": "{{group}} ({{client}})",
           "loadingGroups": "Gruppen werden geladen...",
-          "noGroups": "Dieser Kunde hat keine Kundenbenutzergruppen.",
+          "noGroups": "Dieser Kunde hat keine Kontaktgruppen.",
           "groupsHelp": "Jeder Kunde gilt entweder für alle seine Benutzer oder nur für die Mitglieder ausgewählter Gruppen. Eine Gruppe gewährt nur Mitgliedern des eigenen Kunden Zugriff. Ein Kunde kann nicht für alle Benutzer freigegeben sein und zugleich ausgewählte Gruppen haben.",
           "emptyWarning": "Niemand sieht dieses Formular, bis Sie eine Zielgruppe hinzufügen.",
           "save": "Zielgruppe speichern",
@@ -417,7 +416,11 @@
           "failed": "Fehlgeschlagen",
           "no_op": "Keine Änderungen"
         }
-      }
+      },
+      "answersTitle": "Eingereichte Antworten",
+      "noResponse": "Keine Antwort",
+      "unnamedAttachment": "Anhang",
+      "lookupUnavailable": "(nicht mehr verfügbar)"
     },
     "answerMapping": {
       "title": "Antwortzuordnung",
@@ -595,7 +598,8 @@
         "choices": "Auswahl",
         "datesAndNumbers": "Daten und Zahlen",
         "files": "Dateien",
-        "layout": "Layout"
+        "layout": "Layout",
+        "data": "Daten"
       }
     },
     "saveStatus": {
@@ -636,7 +640,8 @@
       "validationChip": "Die Antwort wird geprüft",
       "datePlaceholder": "Datum auswählen",
       "emptyHint": "Hier ist noch nichts. Fügen Sie die erste Frage über den Tab „Hinzufügen“ links hinzu.",
-      "showTemplates": "Vorlagen anzeigen"
+      "showTemplates": "Vorlagen anzeigen",
+      "unsupportedField": "Diese Frage ist nicht verfügbar."
     },
     "outline": {
       "empty": "Noch nichts im Formular.",
@@ -712,8 +717,14 @@
       "divider": {
         "description": "Eine Linie zwischen Elementen"
       },
+      "lookup": {
+        "description": "Eine Person aus einer Datensatzliste"
+      },
       "rating": {
         "description": "Eine Note auf einer Skala, als Emoji, Sterne oder Zahlen"
+      },
+      "equipment": {
+        "description": "Eines der anforderbaren Assets oder Produkte des Kunden"
       }
     },
     "inspector": {
@@ -818,6 +829,21 @@
       "renameBreaksTemplates": "Der Ticket-Betreff oder die Beschreibung verweist weiterhin auf „{{key}}“. Bitte auf der Anfrageseite anpassen.",
       "renameKeyEmpty": "Ein Antwortschlüssel darf nicht leer sein. Der bisherige Schlüssel bleibt bestehen.",
       "renameKeyTaken": "Eine andere Frage verwendet den Antwortschlüssel „{{key}}“ bereits. Der bisherige Schlüssel bleibt bestehen.",
+      "lookup": {
+        "title": "Nachschlagen",
+        "help": "Die Auswahl besteht aus den vorhandenen Personen und wird für jeden Anfragenden beim Öffnen des Formulars ermittelt.",
+        "entity": "Nachschlagen von",
+        "entities": {
+          "contact": "Kontakt",
+          "user": "MSP-Benutzer"
+        },
+        "scope": "Optionen stammen aus",
+        "scopes": {
+          "requester-client": "Kunde des Anfragenden",
+          "tenant": "Gesamter Arbeitsbereich"
+        }
+      },
+      "unsupportedType": "Nicht unterstützter Feldtyp „{{type}}“. Entfernen Sie dieses Feld und fügen Sie es vor der Veröffentlichung erneut hinzu.",
       "rating": {
         "title": "Bewertung",
         "description": "Die Skala, auf der diese Frage beantwortet wird. Ihre Zeichen und Texte erscheinen auch in der Einladungs-E-Mail.",
@@ -874,7 +900,8 @@
         "minDate": "{{minDate}} oder später wählen.",
         "maxDate": "{{maxDate}} oder früher wählen.",
         "minSelected": "Mindestens {{minSelected}} auswählen.",
-        "maxSelected": "Höchstens {{maxSelected}} auswählen."
+        "maxSelected": "Höchstens {{maxSelected}} auswählen.",
+        "equipment": "Dieser Artikel kann nicht mehr angefordert werden."
       }
     },
     "templates": {
@@ -993,6 +1020,10 @@
     "noAccess": {
       "title": "Sie können keine Serviceanfragen einreichen",
       "description": "Zum Einreichen einer Anfrage für einen Kundenkontakt sind Berechtigungen zum Erstellen von Tickets sowie zum Anzeigen von Kunden und Kontakten erforderlich. Bitten Sie einen Administrator, den Zugriff zu gewähren."
-    }
+    },
+    "failedTitle": "Anfrage gespeichert, Verarbeitung fehlgeschlagen",
+    "failedBody": "Die Anfrage wurde gespeichert, aber die Verarbeitung ist fehlgeschlagen. Den Grund finden Sie in den Übermittlungsdetails der Anfrage.",
+    "pendingTitle": "Anfrage gespeichert",
+    "pendingBody": "Die Anfrage wurde gespeichert und wird noch verarbeitet."
   }
 }

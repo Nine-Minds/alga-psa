@@ -13,6 +13,7 @@ import {
 } from '@alga-psa/migration-connectors';
 import { buildSamplePackage } from '@alga-psa/migration-sdk';
 import { createTestDbConnection, wireLocalTestDbEnv } from '../../../test-utils/dbConfig';
+import { DB_SETUP_HOOK_TIMEOUT_MS } from '../../../test-utils/dbSetupHookTimeout';
 import { grantUserPermissions } from '../../../test-utils/rbacTestHelpers';
 import { MigrationStager } from '../../lib/migrations/MigrationStager';
 import { MigrationPlanner } from '../../lib/migrations/MigrationPlanner';
@@ -20,7 +21,7 @@ import { MigrationDomainApplier } from '../../lib/migrations/appliers/MigrationD
 import { loadMigrationConfigurationOptions } from '../../lib/migrations/migrationActions';
 import type { MigrationJobConfiguration } from '../../lib/migrations/types';
 
-const HOOK_TIMEOUT = 120_000;
+const HOOK_TIMEOUT = DB_SETUP_HOOK_TIMEOUT_MS;
 
 type ColumnInfoMap = Record<string, unknown>;
 

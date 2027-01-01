@@ -78,3 +78,53 @@ export function buildExternalPaymentAppliedPayload(params: {
     })),
   });
 }
+
+// LEVERAGE: pattern payment-recorded-builder — same payload as
+// buildPaymentFailedPayload in server/src/lib/api/services/paymentWorkflowEvents.ts.
+export function buildExternalPaymentFailedPayload(params: {
+  paymentId?: string | null;
+  invoiceId?: string | null;
+  clientId?: string | null;
+  failedAt: string;
+  /** Amount in cents (positive) */
+  amount: number;
+  currency: string;
+  method: string;
+  failureCode?: string | null;
+  failureMessage?: string | null;
+  retryable?: boolean;
+}) {
+  return builtWorkflowPayload('PAYMENT_FAILED', {
+    paymentId: params.paymentId ?? undefined,
+    invoiceId: params.invoiceId ?? undefined,
+    clientId: params.clientId ?? undefined,
+    failedAt: params.failedAt,
+    amount: Number.isFinite(params.amount) ? String(Math.max(0, params.amount)) : '0',
+    currency: params.currency,
+    method: params.method,
+    failureCode: params.failureCode ?? undefined,
+    failureMessage: params.failureMessage ?? undefined,
+    retryable: params.retryable,
+  });
+}
+
+// LEVERAGE: pattern payment-recorded-builder — same payload as
+// buildPaymentRefundedPayload in server/src/lib/api/services/paymentWorkflowEvents.ts.
+export function buildExternalPaymentRefundedPayload(params: {
+  paymentId: string;
+  refundedAt: string;
+  refundedByUserId?: string | null;
+  /** Amount in cents (positive) */
+  amount: number;
+  currency: string;
+  reason?: string | null;
+}) {
+  return builtWorkflowPayload('PAYMENT_REFUNDED', {
+    paymentId: params.paymentId,
+    refundedAt: params.refundedAt,
+    refundedByUserId: params.refundedByUserId ?? undefined,
+    amount: Number.isFinite(params.amount) ? String(Math.max(0, params.amount)) : '0',
+    currency: params.currency,
+    reason: params.reason ?? undefined,
+  });
+}

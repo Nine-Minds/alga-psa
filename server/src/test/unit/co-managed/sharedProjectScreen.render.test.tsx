@@ -14,6 +14,7 @@ const h = vi.hoisted(() => ({
   tagCalls: [] as { name: string; args: unknown[] }[],
   search: '' as string,
   redirected: null as string | null,
+  pushed: [] as string[],
   toasts: [] as string[],
   edit: null as null | ((...a: any[]) => Promise<any>),
   read: null as any,
@@ -38,7 +39,7 @@ vi.mock('next/navigation', () => ({
   redirect: (to: string) => { h.redirected = to; throw new Error('NEXT_REDIRECT'); },
   useSearchParams: () => new URLSearchParams(h.search),
   usePathname: () => '/msp/co-management/projects/c/r/p1',
-  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn(), back: vi.fn(), prefetch: vi.fn() }),
+  useRouter: () => ({ push: (to: string) => { h.pushed.push(to); }, replace: vi.fn(), refresh: vi.fn(), back: vi.fn(), prefetch: vi.fn() }),
 }));
 vi.mock('next/link', () => ({ default: ({ children, href, ...rest }: any) => <a href={href} {...rest}>{children}</a> }));
 vi.mock('next-auth/react', () => ({ useSession: () => ({ data: { user: { id: 'u1', tenant: 't1' } }, status: 'authenticated' }) }));
@@ -61,6 +62,10 @@ vi.mock('@/lib/actions/coManagedProjectTaskActions', () => ({
 
 // Radix Tooltip around a Popover trigger loops on compose-refs under jsdom (the column picker); the tooltip is presentation only.
 vi.mock('@alga-psa/ui/components/Tooltip', () => ({ Tooltip: ({ children }: any) => <>{children}</>, TooltipProvider: ({ children }: any) => <>{children}</> }));
+// The switches of the filter row loop the same way: without i18next, `t` is a new function on every render and the comment counts load again.
+vi.mock('@alga-psa/ui/components/Switch', () => ({
+  Switch: ({ id, checked, disabled, onCheckedChange }: any) => <input type="checkbox" role="switch" id={id} checked={checked} disabled={disabled} onChange={e => onCheckedChange(e.target.checked)} />,
+}));
 // Radix Select's trigger loops on compose-refs under jsdom; every other suite that renders it stubs it the same way.
 vi.mock('@alga-psa/ui/components/CustomSelect', () => ({
   default: ({ id, options = [], value, onValueChange, placeholder, disabled }: any) => (
@@ -103,6 +108,7 @@ const TASK_ID = 'task-1';
 const readModel = (name = 'Patch servers') => ({
   project: { projectId: 'p1', projectName: 'Rollout', statusName: 'Active', isClosed: false, startDate: null, endDate: null, organizationName: 'Acme' },
   canCollaborate: true,
+  assignmentAvailable: true,
   phases: [{ phaseId: 'ph1', projectId: 'p1', phaseName: 'Phase 1', wbsCode: '1', orderKey: 'a' }],
   statuses: [
     { statusMappingId: 'm1', phaseId: null, name: 'To Do', customName: null, displayOrder: 1, isVisible: true, isClosed: false, color: null, icon: null },
@@ -110,11 +116,11 @@ const readModel = (name = 'Patch servers') => ({
   ],
   statusesByPhase: {},
   tasks: [{ taskId: TASK_ID, taskName: name, phaseId: 'ph1', statusMappingId: 'm1', dueDate: null, wbsCode: '1.1', orderKey: 'a',
-    taskCreatedAt: '2026-09-01T08:00:00.000Z', taskUpdatedAt: '2026-10-01T10:00:00.000Z', reference: { revision: 1, assigneeName: 'QA Tester', assignedToMe: false } }],
+    taskCreatedAt: '2026-09-01T08:00:00.000Z', taskUpdatedAt: '2026-10-01T10:00:00.000Z', reference: { revision: 1, isAssigned: true, assigneeName: 'QA Tester', assignedToMe: false } }],
   redactedFields: [], hiddenTaskFields: [],
 });
 
-beforeEach(() => { h.nativeCalls = []; h.tagCalls = []; h.search = ''; h.redirected = null; h.toasts = []; h.read = readModel(); });
+beforeEach(() => { h.nativeCalls = []; h.tagCalls = []; h.search = ''; h.redirected = null; h.pushed = []; h.toasts = []; h.read = readModel(); });
 
 const renderRoute = async () => {
   const element = await ProjectRoute({ params: Promise.resolve({ customerTenant: 'c', relationshipId: 'r', projectId: 'p1' }) });
@@ -127,7 +133,7 @@ describe('shared project screen renders through the real provider stack', () => 
   it('project route: board renders, with no native action and no tag lookup for a customer id', async () => {
     await renderRoute();
     expect((await screen.findAllByText('Patch servers', {}, { timeout: 8000 })).length).toBeGreaterThan(0);
-    expect(screen.getByRole('button', { name: /back to shared tasks/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'backTo.sharedTasks' })).toBeInTheDocument();
     expect((await screen.findAllByText('To Do')).length).toBeGreaterThan(0);
     expect((await screen.findAllByText('In Progress')).length).toBeGreaterThan(0);
     expect(h.nativeCalls).toEqual([]);
@@ -138,7 +144,8 @@ describe('shared project screen renders through the real provider stack', () => 
     h.read = null;
     await renderRoute();
     expect(await screen.findByText('This project is not available. It may no longer be shared with you.')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /back to shared tasks/i })).toHaveAttribute('href', '/msp/co-management/tasks');
+    fireEvent.click(screen.getByRole('button', { name: 'backTo.sharedTasks' }));
+    expect(h.pushed).toEqual(['/msp/co-management/tasks']);
   });
 
   it('project route: list view renders the task', async () => {
@@ -160,14 +167,14 @@ describe('shared project screen renders through the real provider stack', () => 
     expect(noCustomerIdReachedTags()).toEqual([]);
   });
 
-  it('a view-only project renders no editable control, no Update, no Assign to me and no draggable card', async () => {
+  it('a view-only project renders no editable control, no Save changes, no Assign to me and no draggable card', async () => {
     h.read = { ...readModel(), canCollaborate: false };
     h.search = `taskId=${TASK_ID}`;
     await renderRoute();
     expect(await screen.findByDisplayValue('Patch servers', {}, { timeout: 8000 })).toBeInTheDocument();
     const dialog = await screen.findByRole('dialog');
     await screen.findByText(/Assigned to QA Tester/);
-    expect(screen.queryByRole('button', { name: /^(update|save)$/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^(update|save|save changes|(common:)?actions\.saveChanges)$/i })).toBeNull();
     expect(document.getElementById('save-button')).toBeNull();
     expect(screen.queryByText('Assign to me')).toBeNull();
     const enabled = Array.from(dialog.querySelectorAll<HTMLElement>('input, textarea, select, button[role="combobox"]'))
@@ -197,6 +204,29 @@ describe('shared project screen renders through the real provider stack', () => 
     await screen.findByDisplayValue('Patch servers', {}, { timeout: 8000 });
     expect(document.getElementById('save-button')).not.toBeNull();
     expect(document.querySelector('[draggable="true"]')).not.toBeNull();
+  });
+
+  it.each([false, true])('renames a task without selecting a replacement for a masked status (hidden control: %s)', async hideStatus => {
+    h.search = `taskId=${TASK_ID}`;
+    h.read.tasks[0].statusMappingId = null;
+    if (hideStatus) {
+      h.read.hiddenTaskFields = ['project_status_mapping_id'];
+      h.read.statuses = [];
+    }
+    h.edit = vi.fn(async () => ({ success: true, receipt: { revision: 2, taskUpdatedAt: '2026-10-02T10:00:00.000Z' } }));
+    await renderRoute();
+    const input = await screen.findByDisplayValue('Patch servers', {}, { timeout: 8000 });
+    const status = document.getElementById('task-status-select');
+    if (hideStatus) expect.soft(status).toBeNull();
+    else {
+      expect(status).toBeEnabled();
+      expect(status).toHaveTextContent('Select status');
+    }
+    fireEvent.change(input, { target: { value: 'Patch all servers' } });
+    fireEvent.click(document.getElementById('task-form-submit') ?? screen.getByRole('button', { name: /update|save/i }));
+    await waitFor(() => expect(h.edit).toHaveBeenCalledExactlyOnceWith('c', 'r', TASK_ID, expect.objectContaining({
+      patch: { task_name: 'Patch all servers' },
+    })));
   });
 
   it('an admitted edit from the drawer reports success, shows the new name, and reaches no native action', async () => {

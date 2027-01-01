@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createCoManagedSharedTicketDataSource } from '@/lib/co-managed/sharedTicketDataSource';
+import { buildSharedTicketData } from '@/lib/co-managed/sharedTicketData';
 
 const summary = { revision: 1, resource: { tenant: 't1', relationshipId: 'r1', kind: 'ticket' as const, id: 'tk1' },
   fields: { ticket_number: 'T-1', title: 'Printer', status: { tenant: 't1', kind: 'status' as const, id: 's1', name: 'Open' } } };
@@ -10,6 +11,10 @@ describe('co-managed shared ticket data source', () => {
     expect(source.screen.readOnly).toBe(true);
     expect(Object.values(source.capabilities).every(v => v === false)).toBe(true);
     expect(source.boundTicketId).toBe('tk1');
+  });
+  it('sends the back control to the customer ticket list and names it', () => {
+    expect(source.screen.backHref).toBe('/back');
+    expect(source.screen.backTo).toBe('customerTickets');
   });
   it('serves only the bound ticket and no comments', async () => {
     expect(await source.ticket.getTicketById('tk1')).toMatchObject({ ticket_id: 'tk1', title: 'Printer', status_name: 'Open' });
@@ -26,7 +31,8 @@ describe('co-managed shared ticket data source write path', () => {
   const build = (results: Array<{ ok: true } | { ok: false; code: string }>) => {
     const save = vi.fn(async () => results.shift() ?? { ok: true as const });
     let n = 0;
-    const edit = { editableFields: ['title', 'status_id'] as const, baselines: { title: 'Printer', status_id: 's1' }, save, newOperationId: () => `op-${++n}` };
+    const checkClosure = vi.fn().mockResolvedValue({ wouldClose: false, allowed: true, failures: [], canOverride: false });
+    const edit = { checkClosure, editableFields: ['title', 'status_id'] as const, baselines: { title: 'Printer', status_id: 's1' }, save, newOperationId: () => `op-${++n}` };
     return { save, edit, source: createCoManagedSharedTicketDataSource(summary, '/back', { edit: edit as never }) };
   };
 
@@ -38,6 +44,19 @@ describe('co-managed shared ticket data source write path', () => {
     expect(source.screen.frozenFields).not.toContain('title');
     expect(Object.values(source.capabilities).every(v => v === false)).toBe(true);
     expect(() => (source.comments.createComment as any)()).toThrow(/read-only/);
+  });
+
+  it('calls the closure action only for the bound ticket and fails closed without an admitted edit', async () => {
+    const { source, edit } = build([]);
+    await expect(source.closeRules.checkTicketClosure('tk1', 's2')).resolves.toMatchObject({ allowed: true });
+    expect(edit.checkClosure).toHaveBeenCalledWith('s2', undefined);
+    await source.closeRules.checkTicketClosure('tk1', 's2', { category_id: 'c1' });
+    expect(edit.checkClosure).toHaveBeenLastCalledWith('s2', { category_id: 'c1' });
+    await expect(source.closeRules.checkTicketClosure('other', 's2')).resolves.toMatchObject({ allowed: false, canOverride: false });
+    expect(edit.checkClosure).toHaveBeenCalledTimes(2);
+    const readOnly = createCoManagedSharedTicketDataSource(summary, '/back');
+    await expect(readOnly.closeRules.checkTicketClosure('tk1', 's2')).resolves.toMatchObject({ allowed: false, canOverride: false });
+    await expect(readOnly.closeRules.getTicketAutoCloseState('tk1')).resolves.toBeNull();
   });
 
   it('sends the field baseline with the patch and advances it on success', async () => {
@@ -90,5 +109,46 @@ describe('co-managed shared ticket data source write path', () => {
     // A later, different edit never reuses the settled operation id.
     await (source.ticket.updateTicket as any)('tk1', { status_id: 's2' });
     expect(save.mock.calls[2][0].operationId).toBe('op-2');
+  });
+});
+
+describe('co-managed shared ticket data source sharing refusals', () => {
+  const message = 'Sharing settings refused this.';
+  const build = (code: string, closure: unknown = null) => createCoManagedSharedTicketDataSource(summary, '/back', { edit: {
+    editableFields: ['title', 'status_id'], baselines: { title: 'Printer', status_id: 's1' }, newOperationId: () => 'op',
+    checkClosure: async () => closure as never, save: async () => ({ ok: false, code }), sharingRefusalMessage: () => message,
+  } });
+
+  it('returns a sharing refusal as a user-safe action error from every update method', async () => {
+    const source = build('sharingRestricted');
+    for (const method of ['updateTicket', 'updateTicketWithCache', 'updateTicketWithCacheForCurrentUser'] as const) {
+      await expect((source.ticket[method] as any)('tk1', { title: 'Scanner' })).resolves.toEqual({ actionError: message });
+    }
+  });
+
+  it('explains a refused closure pre-check with the same text', async () => {
+    await expect(build('sharingRestricted', 'sharingRestricted').closeRules.checkTicketClosure('tk1', 's2'))
+      .resolves.toMatchObject({ wouldClose: true, allowed: false, canOverride: false, failures: [{ message }] });
+  });
+
+  it('keeps other refusals generic', async () => {
+    const source = build('forbidden');
+    await expect((source.ticket.updateTicket as any)('tk1', { title: 'Scanner' })).rejects.toMatchObject({ code: 'forbidden' });
+    await expect(source.closeRules.checkTicketClosure('tk1', 's2'))
+      .resolves.toMatchObject({ failures: [{ message: 'The shared ticket status cannot be changed.' }] });
+  });
+});
+
+describe('co-managed shared ticket sharing signal', () => {
+  const assemble = (editor: Record<string, unknown>) => buildSharedTicketData({
+    resource: summary.resource,
+    screen: { summary } as never, details: { fields: {} } as never,
+    editor: { values: {}, editableFields: [], selectedOptions: {}, ...editor } as never,
+    statusOptions: { options: [], nextAfterId: null }, priorityOptions: { options: [], nextAfterId: null },
+  }).editor;
+
+  it('passes the policy signal to the browser only when the editor reports it', () => {
+    expect(assemble({ sharingRestricted: true })).toEqual({ editableFields: [], baselines: {}, sharingRestricted: true });
+    expect(assemble({})).toEqual({ editableFields: [], baselines: {} });
   });
 });

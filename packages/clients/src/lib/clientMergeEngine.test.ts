@@ -8,7 +8,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
  * the pure planning module: *which* tables are written, in what order, and
  * whether the invariants hold afterwards — the source keeps exactly one default
  * profile, work items never arrive on the parent unattributed, a moved contact
- * still resolves its visibility group. A fake database makes those assertions
+ * still resolves its contact groups. A fake database makes those assertions
  * about state rather than about SQL strings, which is the only way they stay
  * true when the query shape changes.
  *
@@ -331,7 +331,7 @@ vi.mock('@alga-psa/core/config/deletion', () => ({
   countLiveCoManagedSeatArrangementsForClient: vi.fn(async () => 0),
 }));
 
-import { ClientMergeBlockedError, executeClientMerge, previewClientMerge } from './clientMergeEngine';
+import { ClientMergeBlockedError, applyExternalRemaps, executeClientMerge, previewClientMerge } from './clientMergeEngine';
 
 const TENANT = 'tenant-1';
 
@@ -347,7 +347,7 @@ function seed() {
     'usage_tracking', 'bucket_usage', 'ticket_materials', 'ticket_fixed_fee_services', 'project_materials', 'survey_invitations',
     'survey_responses', 'invoices', 'client_billing_cycles', 'payment_methods', 'transactions',
     'credit_tracking', 'client_tax_settings', 'client_contracts', 'contracts',
-    'client_portal_visibility_groups', 'billing_profile_contacts', 'client_merges', 'users',
+    'client_portal_visibility_groups', 'client_portal_visibility_group_contacts', 'billing_profile_contacts', 'client_merges', 'users',
     'client_portal_user_billing_profiles', 'document_associations', 'asset_associations',
     'tag_mappings', 'tenant_external_entity_mappings',
   ]) {
@@ -367,11 +367,16 @@ function seed() {
   );
 
   table('contacts').push(
-    { tenant: TENANT, contact_name_id: 'contact-1', client_id: 'source', full_name: 'Dana', email: 'dana@acme.test', portal_visibility_group_id: 'group-1' },
+    { tenant: TENANT, contact_name_id: 'contact-1', client_id: 'source', full_name: 'Dana', email: 'dana@acme.test' },
   );
   table('client_portal_visibility_groups').push(
     { tenant: TENANT, group_id: 'group-1', client_id: 'source', name: 'Site staff' },
     { tenant: TENANT, group_id: 'group-2', client_id: 'target', name: 'Site staff' },
+    { tenant: TENANT, group_id: 'group-3', client_id: 'source', name: 'Approvers' },
+  );
+  table('client_portal_visibility_group_contacts').push(
+    { tenant: TENANT, group_id: 'group-1', contact_name_id: 'contact-1' },
+    { tenant: TENANT, group_id: 'group-3', contact_name_id: 'contact-1' },
   );
 
   table('tickets').push(
@@ -614,10 +619,15 @@ describe('executeClientMerge', () => {
     });
 
     const moved = table('client_portal_visibility_groups').find((row) => row.group_id === 'group-1');
-    // Dropping it would make getClientContactVisibilityContext throw for the
-    // contact that still points at it.
     expect(moved).toMatchObject({ client_id: 'target', name: 'Site staff (Acme North)' });
-    expect(table('contacts')[0]).toMatchObject({ client_id: 'target', portal_visibility_group_id: 'group-1' });
+    expect(table('contacts')[0]).toMatchObject({ client_id: 'target' });
+    // The members keep every group: a membership names no client, so nothing writes it.
+    expect(table('client_portal_visibility_group_contacts')).toEqual([
+      { tenant: TENANT, group_id: 'group-1', contact_name_id: 'contact-1' },
+      { tenant: TENANT, group_id: 'group-3', contact_name_id: 'contact-1' },
+    ]);
+    expect(table('client_portal_visibility_groups').find((row) => row.group_id === 'group-3'))
+      .toMatchObject({ client_id: 'target', name: 'Approvers' });
   });
 
   it('writes the contact-to-profile assignments the operator chose', async () => {
@@ -1302,5 +1312,54 @@ describe('executeClientMerge contract handling', () => {
     expect(table('stock_locations').find((row) => row.location_id === 'loc-msp')).toMatchObject({ client_id: null });
     expect(table('stock_locations').find((row) => row.location_id === 'loc-src-site')).toMatchObject({ client_id: 'target' });
     expect(table('stock_locations').find((row) => row.location_id === 'loc-tgt-site')).toMatchObject({ client_id: 'target' });
+  });
+});
+
+describe('applyExternalRemaps with Salesbuildr placeholders', () => {
+  const REALM = 'https://acme.salesbuildr.com';
+  const mapping = (id: string, clientId: string, externalId: string, realm: string | null = REALM) => ({
+    tenant: TENANT, id, integration_type: 'salesbuildr', alga_entity_type: 'client',
+    alga_entity_id: clientId, external_entity_id: externalId, external_realm_id: realm, deleted_at: null,
+  });
+
+  it('moves a real link onto a target that only has a placeholder and drops the placeholder', async () => {
+    table('tenant_external_entity_mappings').push(
+      mapping('m-source', 'source', 'sb-company-1'),
+      mapping('m-target', 'target', 'unlinked:target'),
+    );
+
+    const preview = await previewClientMerge(fakeTrx, TENANT, { sourceClientId: 'source', targetClientId: 'target' });
+    expect(preview.externalMappings).toEqual([
+      expect.objectContaining({ mappingId: 'm-source', targetAlreadyMapped: false }),
+    ]);
+
+    const result = await applyExternalRemaps(fakeTrx, TENANT, 'source', 'target', [{ mappingId: 'm-source', apply: true }]);
+
+    expect(result).toEqual({ remapped: ['m-source'], skipped: [] });
+    expect(table('tenant_external_entity_mappings')).toEqual([
+      expect.objectContaining({ id: 'm-source', alga_entity_id: 'target', external_entity_id: 'sb-company-1' }),
+    ]);
+  });
+
+  it('keeps a placeholder that belongs to another Salesbuildr account', async () => {
+    table('tenant_external_entity_mappings').push(
+      mapping('m-source', 'source', 'sb-company-1'),
+      mapping('m-other', 'target', 'unlinked:target', 'https://other.salesbuildr.com'),
+    );
+
+    await applyExternalRemaps(fakeTrx, TENANT, 'source', 'target', [{ mappingId: 'm-source', apply: true }]);
+
+    expect(table('tenant_external_entity_mappings').map((row) => row.id).sort()).toEqual(['m-other', 'm-source']);
+  });
+
+  it('still refuses to overwrite a real link on the target', async () => {
+    table('tenant_external_entity_mappings').push(
+      mapping('m-source', 'source', 'sb-company-1'),
+      mapping('m-target', 'target', 'sb-company-2'),
+    );
+
+    const result = await applyExternalRemaps(fakeTrx, TENANT, 'source', 'target', [{ mappingId: 'm-source', apply: true }]);
+
+    expect(result).toEqual({ remapped: [], skipped: ['m-source'] });
   });
 });

@@ -1,17 +1,60 @@
 {
+  "synthesis": {
+    "action": "Zusammenfassen",
+    "description": "Erstellen Sie einen privaten Entwurf aus der gesamten Konversation {{source}}. Wählen Sie aus, wo Sie den Entwurf prüfen und bearbeiten möchten.",
+    "ticketDestination": "{{ticket}} · Nach dem Senden für Kunden sichtbar",
+    "generate": "Entwurf erstellen",
+    "replaceAndGenerate": "Entwurf ersetzen und neu erstellen",
+    "reading": "Entwurf am Ziel wird geprüft…",
+    "generating": "Die gesamte Konversation wird zusammengefasst…",
+    "savedDraft": "Aktuell gespeicherter Entwurf",
+    "replaceMessage": "Beim Erstellen wird dieser gespeicherte Entwurf ersetzt.",
+    "replaceFiles": "Beim Ersetzen entfällt die Dateiauswahl dieses Entwurfs.",
+    "replaceReply": "Beim Ersetzen entfällt der Bezug zur beantworteten Nachricht.",
+    "refused": "Für dieses Ziel konnte die Konversation nicht vollständig verwendet werden. Prüfen Sie den Empfängerkreis am Ziel oder die Quelle.",
+    "unavailable": "Die Zusammenfassung ist derzeit nicht verfügbar. Prüfen Sie Ihre Zugriffsrechte und die KI-Einstellungen des Arbeitsbereichs.",
+    "failed": "Der Entwurf konnte nicht erstellt oder geöffnet werden. Prüfen Sie den Entwurf am Ziel, bevor Sie es erneut versuchen.",
+    "discarded": "Die Konversation oder die Zugriffsrechte haben sich beim Erstellen geändert. Prüfen Sie die Konversation und versuchen Sie es erneut.",
+    "conflict": "Der Entwurf am Ziel wurde geändert. Prüfen Sie die aktuelle Fassung, bevor Sie einen neuen Entwurf erstellen.",
+    "editorBusy": "Im Editor am Ziel stehen Änderungen aus. Schließen Sie diesen Dialog, speichern oder klären Sie die Änderungen und versuchen Sie es erneut.",
+    "draftSaved": "Das Ergebnis wurde gespeichert, der Entwurf oder der Editor am Ziel hat sich jedoch geändert. Schließen Sie diesen Dialog, um weiterzuarbeiten."
+  },
+  "sharing": {
+    "action": "Teilen",
+    "title": "Nachricht teilen",
+    "destination": "Ziel",
+    "chooseDestination": "Ziel auswählen",
+    "loadingFiles": "Verfügbare Dateien werden geprüft …",
+    "files": "Dateien zum Anhängen",
+    "filesFailed": "Die Dateien dieser Nachricht konnten nicht geprüft werden. Schließen Sie den Dialog und versuchen Sie es erneut.",
+    "prepare": "Entwurf vorbereiten",
+    "prepareFailed": "Der Entwurf konnte nicht vorbereitet werden. Prüfen Sie das Ziel und versuchen Sie es erneut.",
+    "draftChanged": "Die Nachricht oder der Entwurf wurde geändert. Prüfen Sie Ihre Auswahl erneut, bevor Sie fortfahren.",
+    "replaceSaved": "Gespeicherten Entwurf ersetzen",
+    "replaceSavedMessage": "Für dieses Ziel gibt es bereits einen gespeicherten Entwurf. Soll er durch die geteilte Nachricht ersetzt werden?",
+    "insert": "Vorbereiteten Entwurf einfügen",
+    "replaceEditorTitle": "Ungespeicherten Text im Editor ersetzen?",
+    "replaceEditorMessage": "Der vorbereitete Entwurf ersetzt den Text in diesem Editor.",
+    "replaceEditor": "Text im Editor ersetzen",
+    "insertedFiles_one": "{{count}} ausgewählte Datei ist nach dem Veröffentlichen im Ticketverlauf verfügbar.",
+    "insertedFiles_other": "{{count}} ausgewählte Dateien sind nach dem Veröffentlichen im Ticketverlauf verfügbar.",
+    "scheduledFiles": "Nur die Veröffentlichung des Texts wird geplant. Der vorbereitete Entwurf und die ausgewählten Dateien bleiben privat.",
+    "originTicket": "Aus dem Ticketverlauf geteilt",
+    "originNamed": "Aus einer Unterhaltung geteilt",
+    "consumeFailed": "Der Text wurde veröffentlicht. Es konnte nicht bestätigt werden, dass der vorbereitete Entwurf geleert wurde.",
+    "consumeFailedFiles": "Der Text wurde veröffentlicht. Die Veröffentlichung der ausgewählten Dateien konnte nicht bestätigt werden.",
+    "consumeConflict": "Der Text wurde veröffentlicht. Der gespeicherte Entwurf wurde geändert und blieb erhalten.",
+    "consumeConflictFiles": "Der Text wurde veröffentlicht. Die ausgewählten Dateien wurden nicht veröffentlicht. Der geänderte Entwurf blieb erhalten.",
+    "retryConsumption": "Entwurf erneut leeren",
+    "retryFilePublication": "Dateien erneut veröffentlichen"
+  },
   "importDialog": {
-    "errorCount_one": "{{count}} Fehler:",
-    "errorCount_other": "{{count}} Fehler:",
-    "warningCount_one": "{{count}} Warnung:",
-    "warningCount_other": "{{count}} Warnungen:",
     "unmatchedPriorities_one": "{{count}} Priorität",
     "unmatchedPriorities_other": "{{count}} Prioritäten",
     "unmatchedStatuses_one": "{{count}} Status",
     "unmatchedStatuses_other": "{{count}} Status",
     "unmatchedCategories_one": "{{count}} Kategorie",
     "unmatchedCategories_other": "{{count}} Kategorien",
-    "skippedCount_one": "{{count}} Ticket wurde übersprungen.",
-    "skippedCount_other": "{{count}} Tickets wurden übersprungen.",
     "importTickets_one": "{{count}} Ticket importieren",
     "importTickets_other": "{{count}} Tickets importieren",
     "unmatchedClients_one": "{{count}} Kunde",
@@ -30,8 +73,6 @@
     "ticketCount_other": "({{count}} Tickets)",
     "skipDropped_one": "Überspringen ({{count}} Ticket wird verworfen)",
     "skipDropped_other": "Überspringen ({{count}} Tickets werden verworfen)",
-    "createdSuccess_one": "{{count}} Ticket erfolgreich erstellt.",
-    "createdSuccess_other": "{{count}} Tickets erfolgreich erstellt.",
     "rowLimitExceeded": "Zeilenlimit überschritten:",
     "rowLimitDescription": "Ihre CSV-Datei hat {{original}} Zeilen, aber nur die ersten {{kept}} Zeilen werden importiert. Teilen Sie Ihre Datei in kleinere Batches auf.",
     "title": "Tickets importieren",
@@ -40,7 +81,7 @@
       "selectDefaultBoard": "Bitte wählen Sie ein Standard-Board aus",
       "requiredFieldNotMapped": "Das Pflichtfeld „{{field}}“ ist nicht zugeordnet",
       "processCsv": "Fehler beim Verarbeiten der CSV-Daten",
-      "importTickets": "Fehler beim Importieren der Tickets"
+      "rowTooLarge": "Diese Zeile ist zu lang für den Import. Kürzen Sie die Beschreibung."
     },
     "unnamedBoard": "Unbenanntes Board",
     "boardOptionDefault": "{{board}} (Standard)",
@@ -149,20 +190,14 @@
           "ymdDot": "Jahr.Monat.Tag",
           "dmyDot": "Tag.Monat.Jahr"
         }
-      }
+      },
+      "createNotPermitted": "Keine Berechtigung zum Erstellen",
+      "tooManyNewNames": "Eine Datei kann höchstens {{max}} neue Status, {{max}} neue Prioritäten und {{max}} neue Kategorien erstellen. Ordnen Sie einige davon vorhandenen Werten zu, oder prüfen Sie, ob die richtigen Spalten zugeordnet sind."
     },
-    "importing": {
-      "title": "Tickets werden importiert...",
-      "help": "Bei großen Importen kann dies einen Moment dauern."
-    },
-    "complete": {
-      "heading": "Import abgeschlossen",
-      "ticketNumbers": "Ticketnummern:",
-      "andMore": "... und {{count}} weitere",
-      "failedHeading": "Import fehlgeschlagen",
-      "noneCreated": "Es wurden keine Tickets erstellt.",
-      "allSkipped_one": "{{count}} Ticket wurde aufgrund von Fehlern übersprungen.",
-      "allSkipped_other": "Alle {{count}} Tickets wurden aufgrund von Fehlern übersprungen."
+    "rowCreated": "Ticket {{number}} erstellt",
+    "repeatedFile": {
+      "title": "Dies scheint die Datei zu sein, die Sie zuletzt importiert haben",
+      "help": "Sie hat denselben Namen und dieselbe Anzahl an Tickets. Mir ist bewusst, dass jedes Ticket noch einmal erstellt wird."
     }
   },
   "title": "Support-Tickets",
@@ -175,25 +210,23 @@
       "internalHelper": "Überspringt auch deren E-Mails und In-App-Benachrichtigungen"
     }
   },
-  "backToTickets": "Zurück zu den Tickets",
   "createNew": "Neues Ticket erstellen",
-  "createButton": "Support-Ticket erstellen",
+  "createButton": "Neues Support-Ticket",
   "viewAll": "Alle Tickets anzeigen",
   "myTickets": "Meine Tickets",
-  "resetFilters": "Zurücksetzen",
   "filters": {
     "allStatuses": "Alle Status",
     "allClients": "Alle Kunden",
     "unknownClient": "Unbekannter Kunde",
+    "unknownContactGroup": "Unbekannte Gruppe",
+    "sharedWithMyGroups": "Mit meinen Gruppen geteilt",
     "allOpen": "Alle offenen Tickets",
     "allClosed": "Alle geschlossenen Tickets",
     "allPriorities": "Alle Prioritäten",
     "search": "Tickets und Kommentare suchen...",
-    "button": "Filter",
     "unassigned": "Nicht zugewiesen",
     "me": "Ich",
     "category": "Nach Kategorie filtern",
-    "removeFilterChip": "Filter entfernen: {{label}}",
     "assignee": "Zuständiger",
     "allAssignees": "Alle Zuständigen",
     "responseState": "Antwortstatus",
@@ -230,8 +263,7 @@
     "droppedFromLink": "Einige Filter in diesem Link sind ungültig und wurden ignoriert.",
     "clearFilters": "Filter löschen",
     "location": "Standort",
-    "requesterLocation": "Standort des Anfragenden",
-    "selectStatus": "Status auswählen"
+    "requesterLocation": "Standort des Anfragenden"
   },
   "create": {
     "title": "Support-Ticket erstellen",
@@ -289,6 +321,7 @@
     "requester": "Anfragende Person",
     "client": "Unternehmen",
     "contact": "Kontakt",
+    "contactGroup": "Kontaktgruppe",
     "dueDate": "Fälligkeitsdatum",
     "resolution": "Lösung",
     "timeSpent": "Aufgewendete Zeit",
@@ -330,9 +363,11 @@
     "tags": "Tags",
     "sla": "SLA",
     "updated": "Aktualisiert",
+    "sharedWith": "Geteilt mit",
     "updatedAtBy": "Aktualisiert {{time}} von {{name}}",
     "byName": "von {{name}}",
     "openInNewTab": "In neuem Tab öffnen",
+    "openFullTicketInNewTab": "Vollständiges Ticket in neuem Tab öffnen",
     "actions": "Aktionen",
     "linkedAssets": "Verknüpfte Assets",
     "assetName": "Name",
@@ -354,7 +389,6 @@
     "uploadFile": "Datei hochladen",
     "changeStatus": "Status ändern",
     "confirmStatusChange": "Möchten Sie den Status dieses Tickets wirklich ändern?",
-    "save": "Speichern",
     "cancel": "Abbrechen",
     "delete": "Löschen",
     "confirm": "Bestätigen",
@@ -374,8 +408,8 @@
     "rowActions": "Aktionen",
     "openMenu": "Menü öffnen",
     "moreActions": "Weitere Aktionen",
-    "createTemplate": "Vorlage aus Ticket erstellen",
-    "createWorkflowFromTicket": "Workflow aus Ticket erstellen",
+    "createTemplate": "Neue Vorlage aus Ticket",
+    "createWorkflowFromTicket": "Neuer Workflow aus Ticket",
     "printWorkTag": "Arbeitsetikett drucken",
     "retry": "Erneut versuchen",
     "duplicateMultiple": "Mehrfach duplizieren …",
@@ -452,10 +486,13 @@
     "removeAgentFailed": "Mitarbeiter konnte nicht entfernt werden",
     "saveCommentFailed": "Kommentaränderungen konnten nicht gespeichert werden",
     "updateDescriptionFailed": "Beschreibung konnte nicht aktualisiert werden",
+    "updateDescriptionAuthRequired": "Sie müssen angemeldet sein, um die Beschreibung zu aktualisieren",
     "prepareTimeEntryFailed": "Beim Vorbereiten des Zeiteintrags ist ein Fehler aufgetreten. Bitte erneut versuchen.",
     "updateContactFailed": "Kontakt konnte nicht aktualisiert werden",
     "updateClientFailed": "Kunde konnte nicht aktualisiert werden",
     "updateLocationFailed": "Standort konnte nicht aktualisiert werden",
+    "contactGroupUpdated": "Kontaktgruppe aktualisiert",
+    "updateContactGroupFailed": "Kontaktgruppe konnte nicht aktualisiert werden",
     "deleteCommentFailed": "Kommentar konnte nicht gelöscht werden",
     "pastedImagesDeleted_one": "{{count}} eingefügtes Bild gelöscht.",
     "pastedImagesDeleted_other": "{{count}} eingefügte Bilder gelöscht.",
@@ -502,7 +539,6 @@
     "typeComment": "Kommentar hier eingeben...",
     "submit": "Senden",
     "cancel": "Abbrechen",
-    "save": "Speichern",
     "edit": "Bearbeiten",
     "delete": "Löschen",
     "reply": "Antworten",
@@ -553,6 +589,7 @@
     "ccBcc": "Cc/Bcc",
     "cc": "Cc",
     "bcc": "Bcc",
+    "sentTo": "Gesendet an",
     "ccBccInvalid": "Korrigieren Sie die markierten Adressen, bevor Sie senden.",
     "ccBccTooMany": "Es können höchstens {{max}} Cc- und Bcc-Empfänger pro Kommentar kopiert werden.",
     "ccBccNotSentOnInternal": "Cc und Bcc werden bei einer internen Notiz nicht gesendet. Deaktivieren Sie „Intern“, um sie zu verwenden.",
@@ -576,8 +613,7 @@
         "audienceUnresolved": "Wählen Sie, wer diesen Kommentar sehen kann, bevor Sie ihn veröffentlichen.",
         "unknownOutcome": "Wir konnten nicht bestätigen, dass der Kommentar veröffentlicht wurde. Prüfen Sie die Unterhaltung, bevor Sie ihn erneut senden."
       },
-      "unavailable": "Dieses Ticket ist nicht verfügbar.",
-      "back": "Zurück zu Kundentickets"
+      "unavailable": "Dieses Ticket ist nicht verfügbar."
     },
     "opener": {
       "openedBy": "Per E-Mail eröffnet von {{sender}}",
@@ -585,7 +621,20 @@
       "attachments_other": "{{count}} Anhänge",
       "show": "Original-E-Mail anzeigen",
       "hide": "Original-E-Mail ausblenden"
-    }
+    },
+    "timeLog": {
+      "logTime": "Zeit erfassen",
+      "remove": "Keine Zeit erfassen",
+      "fromStopwatch": "Aus der Stoppuhr. Beim Veröffentlichen wird sie gestoppt.",
+      "fromTicketView": "Zeit auf diesem Ticket. Bei Bedarf anpassen.",
+      "chip": "Mit diesem Kommentar erfasste Zeit",
+      "unavailableScheduled": "Mit einem geplanten Kommentar kann keine Zeit erfasst werden"
+    },
+    "publishTimeRequired": "Wählen Sie einen Veröffentlichungszeitpunkt",
+    "publishTimeInPast": "Wählen Sie einen Veröffentlichungszeitpunkt in der Zukunft",
+    "publishTimeInvalid": "Wählen Sie einen gültigen Veröffentlichungszeitpunkt",
+    "publishesTimeZone": "Veröffentlichung: {{timeZone}}",
+    "deletedPlaceholder": "[gelöscht]"
   },
   "responseState": {
     "awaitingYourResponse": "Warten auf Ihre Antwort",
@@ -609,6 +658,7 @@
     "clientPortal": "Über das Kundenportal erstellt",
     "inboundEmail": "Über eingehende E-Mail erstellt",
     "api": "Über API erstellt",
+    "import": "Über Import erstellt",
     "other": "Über andere Quelle erstellt",
     "recurring": "Durch wiederkehrenden Zeitplan erstellt"
   },
@@ -642,7 +692,7 @@
   },
   "dashboard": {
     "title": "Ticket-Dashboard",
-    "addTicket": "Ticket hinzufügen",
+    "addTicket": "Neues Ticket",
     "shareTooltip": "Drucken, importieren und exportieren",
     "exportCsv": "CSV exportieren",
     "bundledToggle": "Gebündelt",
@@ -702,13 +752,6 @@
       "selectAllMatching_one": "Alle {{count}} Tickets entsprechend Ihrer Filter auswählen",
       "selectAllMatching_other": "Alle {{count}} Tickets entsprechend Ihrer Filter auswählen"
     },
-    "spacing": {
-      "compact": "Kompakt",
-      "spacious": "Geräumig",
-      "decrease": "Abstand in der Ticketliste verringern",
-      "increase": "Abstand in der Ticketliste vergrößern",
-      "reset": "Abstand in der Ticketliste zurücksetzen"
-    },
     "print": {
       "action": "Drucken",
       "selectedAction_one": "Auswahl drucken ({{count}})",
@@ -764,16 +807,9 @@
       "sla": "SLA"
     },
     "viewMenu": {
-      "label": "Ansicht",
-      "columns": "Spalten",
-      "density": "Dichte",
-      "saveBoardDefault": "Als Standardansicht dieses Boards speichern",
-      "saveTenantDefault": "Als Standardansicht für alle speichern",
-      "resetToTenant": "Auf Mandantenstandard zurücksetzen",
-      "unsavedChanges": "Diese Ansicht weicht vom gespeicherten Standard ab",
       "saved": "Standardansicht gespeichert",
       "saveFailed": "Standardansicht konnte nicht gespeichert werden",
-      "reset": "Auf Mandantenstandard zurücksetzen",
+      "reset": "Dieses Board verwendet jetzt den Standard für alle",
       "resetFailed": "Ansicht konnte nicht zurückgesetzt werden"
     },
     "responsibility": {
@@ -899,10 +935,13 @@
       "selectMasterTicket": "Hauptticket auswählen...",
       "syncUpdates": "Synchronisiere Aktualisierungen vom Hauptticket zu den Untertickets (öffentliche Antworten + Workflow-Änderungen)",
       "syncUpdatesHelp": "Untergeordnete Tickets behalten beim Bündeln ihren aktuellen Status. Bei aktivierter Synchronisierung schließt oder öffnet das Schließen bzw. Wiederöffnen des Masters alle untergeordneten Tickets, Status-, Bearbeiter- und Prioritätsänderungen am Master werden auf sie angewendet, und ihre Workflow-Felder sind gesperrt. Ohne Synchronisierung verwalten untergeordnete Tickets Status, Bearbeiter und Priorität selbst. Interne Notizen verbleiben am Master.",
-      "childrenDescription": "Untergeordnete Tickets behalten ihren aktuellen Status. Workflow-Felder sind nur im Modus Sync Updates gesperrt. Eingehende Antworten auf untergeordnete Tickets werden unten schreibgeschützt angezeigt.",
+      "childrenDescription": "Untergeordnete Tickets behalten ihren aktuellen Status. Workflow-Felder sind nur im Modus „Aktualisierungen synchronisieren“ gesperrt. Eingehende Antworten auf untergeordnete Tickets werden unten schreibgeschützt angezeigt.",
       "checkingMasters": "Vorhandene Bündel werden geprüft...",
       "existingMasterSuffix": "(vorhandenes Hauptticket)",
-      "existingMasterLocked": "Ein ausgewähltes Ticket ist bereits ein Hauptticket. Es wird als Hauptticket verwendet; die anderen werden als Untertickets hinzugefügt.",
+      "existingMasterChangeable": "Ein ausgewähltes Ticket ist bereits ein Bündel-Master. Wenn Sie ein anderes Ticket als Master wählen, wird dieses Ticket der Master, die Einstellungen des Bündels (Modus, Wiedereröffnung bei Antwort eines Untertickets) wechseln zu ihm, und der bisherige Master wird zum Unterticket.",
+      "changeMasterSummary": "{{newMaster}} wird der Master des Bündels und {{oldMaster}} wird zum Unterticket. Die Einstellungen des Bündels wechseln zu {{newMaster}}.",
+      "closedStateMismatch": "{{oldMaster}} und {{newMaster}} müssen beide offen oder beide geschlossen sein, bevor {{newMaster}} der Master werden kann. Öffnen oder schließen Sie zuerst eines der beiden Tickets.",
+      "syncUpdatesKeptHelp": "Der Modus des bestehenden Bündels bleibt erhalten und wechselt zum neuen Master.",
       "multipleExistingMasters": "Mehrere ausgewählte Tickets sind bereits Haupttickets ({{count}}). Heben Sie die Bündelung aller bis auf eines auf, bevor Sie die Tickets bündeln.",
       "propagationSummary": "{{masters}} ausgewählte(s) Ticket(s) sind Master im Synchronmodus; diese Änderung schließt/öffnet {{children}} untergeordnete(s) Ticket(s).",
       "masterSummary": "{{children}} untergeordnete(s) Ticket(s)",
@@ -1019,25 +1058,22 @@
     }
   },
   "quickAdd": {
-    "dialogTitle": "Ticket schnell hinzufügen",
+    "dialogTitle": "Neues Ticket",
     "dialogLabel": "Dialog zum schnellen Hinzufügen eines Tickets",
     "formLabel": "Formular zum schnellen Hinzufügen eines Tickets",
-    "requiredFieldsTitle": "Bitte fülle die erforderlichen Felder aus:",
     "descriptionLabel": "Beschreibung",
-    "clientPlaceholder": "Kunden auswählen *",
+    "clientPlaceholder": "Unternehmen auswählen",
     "noContactsForSelectedClient": "Keine Kontakte für den ausgewählten Kunden",
     "noLocationsForSelectedClient": "Keine Standorte für den ausgewählten Kunden",
     "locationNone": "Keine",
     "selectLocation": "Standort auswählen",
-    "selectBoard": "Board auswählen *",
     "assignedTo": "Zugewiesen an",
     "assignToPlaceholder": "Zuweisen an",
     "additionalAgents": "Zusätzliche Agents",
     "additionalAgentsPlaceholder": "Zusätzliche Agents...",
     "selectCategory": "Kategorie auswählen",
     "selectItilCategory": "ITIL-Kategorie auswählen",
-    "selectStatus": "Status auswählen *",
-    "selectPriority": "Priorität auswählen *",
+    "selectPriority": "Priorität auswählen",
     "dueDate": "Fälligkeitsdatum",
     "selectDate": "Datum auswählen",
     "timePlaceholder": "Uhrzeit",
@@ -1046,8 +1082,7 @@
     "teamAssignmentFailed": "Ticket wurde erstellt, aber die Teamzuweisung ist fehlgeschlagen",
     "tagCreationFailed_one": "{{count}} Tag konnte nicht erstellt werden",
     "tagCreationFailed_other": "{{count}} Tags konnten nicht erstellt werden",
-    "requiredFieldsHeading": "Bitte fülle die erforderlichen Felder aus:",
-    "titlePlaceholder": "Ticket-Titel *",
+    "titlePlaceholder": "Ticket-Titel",
     "descriptionPlaceholder": "Beschreibung",
     "noContactsForClient": "Keine Kontakte für den ausgewählten Kunden",
     "selectContact": "Kontakt auswählen",
@@ -1055,20 +1090,20 @@
     "defaultSuffix": "(Standard)",
     "noLocationsForClient": "Keine Standorte für den ausgewählten Kunden",
     "unnamedLocation": "Unbenannter Standort",
-    "boardPlaceholder": "Board auswählen *",
+    "boardPlaceholder": "Board auswählen",
     "assignTo": "Zuweisen an",
     "addTeamMembers": "Teammitglieder hinzufügen",
-    "statusPlaceholder": "Status auswählen *",
+    "statusPlaceholder": "Status auswählen",
     "priorityCalculated": "Priorität (berechnet)",
     "showPriorityMatrix": "ITIL-Prioritätsmatrix anzeigen",
-    "submit": "Ticket hinzufügen",
-    "submitting": "Wird hinzugefügt...",
-    "createAndView": "Erstellen + Ticket anzeigen",
+    "saveAndOpen": "Speichern und öffnen",
     "openingTicket": "Ticket wird geöffnet…",
     "continueEditing": "Weiter bearbeiten",
     "clipboardDraftMessage": "Diese Schnellanlage-Beschreibung enthält eingefügte Bilder, die noch keinem gespeicherten Ticket angehängt wurden. Weiter bearbeiten oder die vorgemerkten Bilder löschen und schließen?",
     "clipboardUploadSessionRequired": "Für das Hochladen von Zwischenablage-Bildern ist eine Benutzersitzung erforderlich.",
     "clipboardUploadFailed": "Hochladen von Zwischenablage-Bildern fehlgeschlagen.",
+    "clipboardImageTooLarge": "Das Bild aus der Zwischenablage überschreitet das Upload-Limit von {{limit}} MB.",
+    "clipboardNotAnImage": "Aus der Zwischenablage können nur Bilder an Ticket-Kommentare angehängt werden.",
     "clipboardUploadPartialFailure": "Ticket wurde erstellt, aber eingefügte Bilder konnten der Beschreibung nicht hinzugefügt werden.",
     "teamAssignmentPartialFailure": "Ticket wurde erstellt, aber die Teamzuweisung ist fehlgeschlagen",
     "tagCreatePartialFailure_one": "{{count}} Tag konnte nicht erstellt werden",
@@ -1192,8 +1227,6 @@
   "info": {
     "saveTitle": "Titel speichern",
     "editTitle": "Titel bearbeiten",
-    "saveChanges": "Änderungen speichern",
-    "saving": "Wird gespeichert...",
     "unsavedChanges": "Sie haben ungespeicherte Änderungen. Klicken Sie auf \"Änderungen speichern\", um sie anzuwenden.",
     "saveSuccess": "Änderungen erfolgreich gespeichert!",
     "discardChangesTitle": "Änderungen verwerfen",
@@ -1258,6 +1291,7 @@
     "changeContactTitle": "Ticketkontakt ändern?",
     "removeContactTitle": "Ticketkontakt entfernen?",
     "changeContactPrompt": "Kontakt, Bearbeiter und Beobachter werden über diese Änderung informiert, sofern Sie ihre Benachrichtigungen nicht ausschalten.",
+    "changeContactPromptWithGroup": "Kontakt, Kontaktgruppe, Bearbeiter und Beobachter werden über diese Änderung informiert, sofern Sie ihre Benachrichtigungen nicht ausschalten.",
     "changeContact": "Kontakt ändern",
     "removeContact": "Kontakt entfernen"
   },
@@ -1321,9 +1355,10 @@
   "settings": {
     "categories": {
       "title": "Kategorien",
+      "sectionDescription": "Ordnen Sie die Tickets eines Boards nach Thema. Jede Kategorie gehört zu einem Board und kann Unterkategorien haben.",
       "allBoards": "Alle Boards",
-      "filterByBoard": "Nach Board filtern",
       "addCategory": "Kategorie hinzufügen",
+      "newCategory": "Neue Kategorie",
       "importStandardCategories": "Standardkategorien importieren",
       "copyToBoard": "Kategorien auf ein anderes Board kopieren",
       "copyTitle": "Kategorien auf ein anderes Board kopieren",
@@ -1333,11 +1368,10 @@
       "copySuccess": "{{created}} Kategorien kopiert; {{skipped}} bereits vorhandene übersprungen.",
       "copyFailed": "Kopieren fehlgeschlagen",
       "editCategory": "Kategorie bearbeiten",
-      "categoryName": "Kategoriename *",
+      "categoryName": "Kategoriename",
       "enterCategoryName": "Kategoriename eingeben",
       "selectBoard": "Ein Board auswählen",
       "displayOrder": "Anzeigereihenfolge",
-      "enterDisplayOrder": "Anzeigereihenfolge eingeben",
       "displayOrderHelp": "Steuert die Reihenfolge, in der Kategorien in Dropdown-Menüs der Plattform angezeigt werden. Kleinere Zahlen erscheinen zuerst.",
       "boardChangeWarning": "Wenn Sie das Board dieser übergeordneten Kategorie ändern, werden auch alle Unterkategorien auf dasselbe Board umgestellt.",
       "importTitle": "Standardkategorien importieren",
@@ -1387,11 +1421,10 @@
       "noBoard": "Kein Board",
       "loadingBoards": "Boards werden geladen…",
       "boardRequiredHelp": "Erforderlich für Kategorien der obersten Ebene",
-      "parentCategoryOptional": "Übergeordnete Kategorie (optional)",
+      "parentCategory": "Übergeordnete Kategorie",
       "selectParentCategory": "Übergeordnete Kategorie auswählen",
       "parentHelpWithBoard": "Wählen Sie eine übergeordnete Kategorie aus, um eine Unterkategorie zu erstellen, oder lassen Sie das Feld für die oberste Ebene leer",
       "parentHelpWithoutBoard": "Wählen Sie zuerst ein Board oder eine übergeordnete Kategorie aus, um deren Board zu übernehmen",
-      "creating": "Wird erstellt...",
       "copySourceLabel": "Quellboard auswählen",
       "copyTargetLabel": "Zielboard auswählen",
       "copyEmpty": "Keine Kategorien auf diesem Board.",
@@ -1420,7 +1453,6 @@
       "displayInSeparateColumn": "In separater Spalte anzeigen",
       "saveSuccess": "Ticket-Anzeigeeinstellungen gespeichert",
       "saveFailed": "Speichern der Anzeigeeinstellungen fehlgeschlagen",
-      "saving": "Wird gespeichert…",
       "preferencesTitle": "Darstellungseinstellungen für Tickets",
       "preferencesDescription": "Konfigurieren Sie, wie Ihr Ticket-Dashboard Spalten und Zeitstempel für Ihr Team anzeigt.",
       "columnsTitle": "Spalten der Ticketliste",
@@ -1598,7 +1630,7 @@
     "placeholder": "Kategorien auswählen...",
     "searchPlaceholder": "Kategorien suchen...",
     "noCategory": "Keine Kategorie",
-    "addNew": "Neue Kategorie hinzufügen",
+    "addNew": "Neue Kategorie",
     "itilBadge": "ITIL",
     "categoriesCount_one": "{{count}} Kategorie",
     "categoriesCount_other": "{{count}} Kategorien",
@@ -1617,8 +1649,7 @@
   "navigation": {
     "previousTicket": "Vorheriges Ticket",
     "nextTicket": "Nächstes Ticket",
-    "backTo": "Zurück zu",
-    "tickets": "Tickets"
+    "backTo": "Zurück zu"
   },
   "debug": {
     "commentMetadata": "Kommentarmetadaten",
@@ -1637,16 +1668,17 @@
     "selectBoardForImport": "Bitte wählen Sie ein Board für die importierten Kategorien aus",
     "importParentCategoriesRequired": "Unterkategorien können nicht ohne ihre übergeordneten Kategorien importiert werden. Bitte wählen Sie auch Folgendes aus: {{parents}}",
     "quickAdd": {
-      "clientRequired": "Bitte wählen Sie einen Kunden aus",
-      "boardRequired": "Bitte wählen Sie ein Board aus",
-      "statusRequired": "Bitte wählen Sie einen Status aus",
-      "priorityRequired": "Bitte wählen Sie eine Priorität aus",
-      "impactRequired": "Bitte wählen Sie eine Auswirkung aus",
-      "urgencyRequired": "Bitte wählen Sie eine Dringlichkeit aus"
+      "clientRequired": "Wählen Sie ein Unternehmen aus.",
+      "boardRequired": "Wählen Sie ein Board aus.",
+      "statusRequired": "Wählen Sie einen Status aus.",
+      "priorityRequired": "Wählen Sie eine Priorität aus.",
+      "impactRequired": "Wählen Sie eine Auswirkung aus.",
+      "urgencyRequired": "Wählen Sie eine Dringlichkeit aus.",
+      "titleRequired": "Geben Sie einen Titel ein."
     },
     "category": {
-      "nameRequired": "Der Kategoriename ist erforderlich",
-      "boardRequiredForTopLevel": "Für Kategorien der obersten Ebene ist ein Board erforderlich"
+      "nameRequired": "Geben Sie einen Kategorienamen ein.",
+      "boardRequiredForTopLevel": "Wählen Sie ein Board oder eine übergeordnete Kategorie aus."
     },
     "materials": {
       "productRequired": "Bitte wählen Sie ein Produkt aus",
@@ -1709,6 +1741,7 @@
       "ticketResourceNotFound": "Ticket-Ressource nicht gefunden. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
       "agentAlreadyAssigned": "Dieser Benutzer ist bereits als zusätzlicher Bearbeiter zugewiesen.",
       "teamNotFound": "Team nicht gefunden. Es wurde möglicherweise gelöscht. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
+      "contactGroupUnavailable": "Diese Kontaktgruppe ist für den Kunden des Tickets nicht verfügbar. Wählen Sie eine andere Gruppe.",
       "teamLeadNotFound": "Das ausgewählte Team hat keine Teamleitung. Wählen Sie ein anderes Team oder legen Sie zuerst eine Teamleitung fest.",
       "commentNotFound": "Kommentar nicht gefunden. Er wurde möglicherweise gelöscht. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
       "boardNotFound": "Board nicht gefunden. Es wurde möglicherweise gelöscht. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
@@ -1731,7 +1764,8 @@
       "closedMasterChoiceNotAllowed": "Diese Auswahl ist für dieses Haupt-Ticket nicht zulässig. Wählen Sie eine der folgenden Optionen: {{choices}}.",
       "choiceOnOpenMaster": "Diese Auswahl gilt nur, wenn das Haupt-Ticket des Bündels geschlossen ist.",
       "closeRuleFailed": "Dieses Ticket kann noch nicht geschlossen werden: {{reason}}",
-      "reopenUnavailable": "Das Haupt-Ticket kann nicht wieder geöffnet werden, da kein offener Ticketstatus konfiguriert ist."
+      "reopenUnavailable": "Das Haupt-Ticket kann nicht wieder geöffnet werden, da kein offener Ticketstatus konfiguriert ist.",
+      "masterClosedStateMismatch": "Der bestehende Bündel-Master und das als neuer Master gewählte Ticket müssen beide offen oder beide geschlossen sein. Öffnen oder schließen Sie zuerst eines der beiden Tickets."
     },
     "ticket": {
       "validationDetails": "Bitte korrigieren Sie die Ticketangaben: {{details}}",
@@ -1807,16 +1841,28 @@
     },
     "import": {
       "saveRowFailed": "Diese Importzeile konnte nicht gespeichert werden. Prüfen Sie die Pflichtfelder und zugeordneten Referenzen.",
-      "teamLeadMissingRow": "Zeile {{row}}: Das Team „{{team}}“ hat keine Teamleitung",
-      "rowCreateFailed": "Zeile {{row}}: Ticket „{{title}}“ konnte nicht erstellt werden: {{reason}}",
       "invalidValue": "Einer der importierten Ticketwerte ist ungültig. Bitte aktualisieren Sie die Referenzdaten und versuchen Sie es erneut.",
       "conflict": "Ein Ticket-Importdatensatz steht im Konflikt mit einem vorhandenen Datensatz. Prüfen Sie doppelte Kunden, Kontakte, Status, Prioritäten, Kategorien oder Tags.",
       "referenceMissing": "Ein referenzierter Kunde, Kontakt, ein Board, Status, eine Priorität, Kategorie, ein Team oder Benutzer wurde nicht gefunden. Aktualisieren Sie die Referenzdaten und versuchen Sie es erneut.",
-      "missingValue": "Erforderlicher Importwert fehlt.",
       "missingValueNamed": "Erforderlicher Importwert fehlt: {{field}}.",
       "invalidForField": "Einer der importierten Werte ist für dieses Feld ungültig.",
-      "boardFieldRow": "Zeile {{row}}: „{{title}}“ kann nicht importiert werden — {{reason}}",
-      "noBoardPriorityRow": "Zeile {{row}}: „{{title}}“ kann nicht importiert werden — keine Priorität passt zum Zielboard"
+      "titleMissing": "Der Titel ist erforderlich",
+      "clientMissing": "Das Unternehmen ist erforderlich",
+      "clientAmbiguous": "Mehrere Kunden heißen {{name}}, nur mit anderer Groß- und Kleinschreibung",
+      "clientInactive": "Der Kunde {{name}} ist inaktiv. Reaktivieren Sie ihn oder ordnen Sie diese Zeilen einem anderen Kunden zu.",
+      "clientMerged": "Der Kunde {{name}} wurde in {{target}} zusammengeführt. Das Ticket wurde daher unter {{target}} abgelegt.",
+      "contactCleared": "Der Kontakt gehört zu einem anderen Kunden. Das Ticket wurde daher ohne ihn importiert.",
+      "statusNotOnBoard": "Der ausgewählte Status gehört nicht zum Board dieses Imports",
+      "noStatuses": "Das Board dieses Imports hat keine Ticketstatus. Fügen Sie dem Board zuerst einen hinzu.",
+      "noClosedStatus": "Dieses Ticket ist geschlossen, aber das Board dieses Imports hat keinen Status für geschlossene Tickets. Fügen Sie dem Board einen hinzu oder wählen Sie ein anderes Board.",
+      "noBoardPriority": "Keine Priorität passt zum Board dieses Imports",
+      "teamLeadMissing": "Das Team „{{team}}“ hat keine Teamleitung",
+      "nameNotConfirmed": "„{{name}}“ ist nicht vorhanden, und das Erstellen wurde nicht bestätigt",
+      "createNotPermitted": "Sie sind nicht berechtigt, „{{name}}“ zu erstellen. Die Zeile wurde nicht importiert.",
+      "priorityOnItilBoard": "Die Priorität „{{name}}“ kann auf einem Board mit ITIL-Prioritäten nicht erstellt werden",
+      "categoryOnItilBoard": "Die Kategorie „{{name}}“ kann auf einem Board mit den Standard-ITIL-Kategorien nicht erstellt werden",
+      "closedBeforeEntered": "Das Datum der Schließung liegt vor dem Datum der Erstellung.",
+      "dateInFuture": "Das Datum der Erstellung oder der Schließung liegt in der Zukunft."
     },
     "checklist": {
       "invalidReference": "Das ausgewählte Checklistenelement, die Vorlage oder die Regel ist ungültig. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
@@ -1898,11 +1944,15 @@
   },
   "details": {
     "bundle": {
-      "childrenDescription": "Untergeordnete Tickets behalten beim Bündeln ihren aktuellen Status. Im Modus Sync Updates schließt oder öffnet das Schließen bzw. Wiederöffnen des Masters alle untergeordneten Tickets, Status-, Bearbeiter- und Prioritätsänderungen am Master werden auf sie angewendet, und ihre Workflow-Felder sind gesperrt. Im Modus Link Only verwalten untergeordnete Tickets Status, Bearbeiter und Priorität selbst. Interne Notizen verbleiben am Master.",
+      "childrenDescription": "Untergeordnete Tickets behalten beim Bündeln ihren aktuellen Status. Im Modus „Aktualisierungen synchronisieren“ schließt oder öffnet das Schließen bzw. Wiederöffnen des Masters alle untergeordneten Tickets, Status-, Bearbeiter- und Prioritätsänderungen am Master werden auf sie angewendet, und ihre Workflow-Felder sind gesperrt. Im Modus „Nur verknüpfen“ verwalten untergeordnete Tickets Status, Bearbeiter und Priorität selbst. Interne Notizen verbleiben am Master.",
       "title": "Bündel",
       "masterBanner": "Dieses Ticket ist das Hauptticket eines Bündels ({{count}} Untertickets). Modus: {{mode}}.",
       "childLockedNotice": "Workflow-Felder sind gesperrt; arbeiten Sie am Master-Ticket.",
       "childLinkedNotice": "Es ist mit dem Master verknüpft und wird eigenständig verwaltet.",
+      "makeMaster": "Zum Master machen",
+      "promoteConfirmTitle": "Bündel-Master ändern?",
+      "promoteConfirmMessage": "{{newMaster}} zum Master dieses Bündels machen? Die Einstellungen des Bündels (Modus, Wiedereröffnung bei Antwort eines Untertickets) wechseln zu {{newMaster}}, und der bisherige Master {{oldMaster}} wird zum Unterticket.",
+      "promoteConfirmLabel": "Zum Master machen",
       "multipleClients": "Mehrere Kunden",
       "mode": "Modus: {{mode}}",
       "unbundle": "Bündel auflösen",
@@ -1939,19 +1989,26 @@
       "reopenMasterLabel": "Hinzufügen und Haupt-Ticket wieder öffnen",
       "reopenMasterHelp": "Öffnet nur das Haupt-Ticket wieder. Bereits geschlossene Untertickets in diesem Bündel bleiben geschlossen; Benachrichtigungen zur Wiedereröffnung und SLA gelten für das Haupt-Ticket.",
       "closedMasterGating": "Die Abschlussregeln des Boards lassen keine offenen Untertickets unter einem geschlossenen Haupt-Ticket zu. Daher ist es nicht möglich, das Haupt-Ticket geschlossen zu lassen.",
-      "modeSwitchDialogIntro": "Das Haupt-Ticket ist geschlossen. Wählen Sie, was mit den offenen Untertickets geschehen soll, wenn das Bündel auf Sync Updates umgestellt wird.",
-      "modeSwitchConfirm": "Auf Sync Updates umstellen",
+      "modeSwitchDialogIntro": "Das Haupt-Ticket ist geschlossen. Wählen Sie, was mit den offenen Untertickets geschehen soll, wenn das Bündel auf „Aktualisierungen synchronisieren“ umgestellt wird.",
+      "modeSwitchConfirm": "Auf „Aktualisierungen synchronisieren“ umstellen",
       "keepClosedSwitchLabel": "Umstellen und Haupt-Ticket geschlossen lassen",
       "keepClosedSwitchHelp": "Offene Untertickets bleiben mit eigener SLA-Uhr offen. Das Bündel wird als inkonsistent angezeigt, bis sie gelöst sind.",
       "applyResolutionSwitchLabel": "Umstellen und die Lösung des Haupt-Tickets auf offene Untertickets anwenden",
       "applyResolutionSwitchHelp": "Schließt jedes offene Unterticket mit dem Status {{status}} und veröffentlicht die Lösung des Haupt-Tickets als öffentlichen Kommentar darin.",
       "applyResolutionSwitchHelpNoComment": "Schließt jedes offene Unterticket mit dem Status {{status}}. Das Haupt-Ticket hat keinen öffentlichen Lösungskommentar zum Veröffentlichen.",
-      "reopenMasterSwitchLabel": "Umstellen und Haupt-Ticket wieder öffnen"
+      "reopenMasterSwitchLabel": "Umstellen und Haupt-Ticket wieder öffnen",
+      "modes": {
+        "sync_updates": "Aktualisierungen synchronisieren",
+        "link_only": "Nur verknüpfen"
+      },
+      "childBanner": "Dieses Ticket ist unter {{ticket}} gebündelt."
     },
     "autoClose": "Wird am {{date}} automatisch geschlossen, sofern keine neue Aktivität erfolgt.",
     "autoCloseWarned": "Der Kunde wurde benachrichtigt.",
     "duplicatedFrom": "Dupliziert von #{{number}}",
-    "fromTemplate": "Aus Vorlage: {{name}}"
+    "fromTemplate": "Aus Vorlage: {{name}}",
+    "checklistProgress_one": "{{done}} von {{count}} erforderlichen Checklistenpunkt erledigt",
+    "checklistProgress_other": "{{done}} von {{count}} erforderlichen Checklistenpunkten erledigt"
   },
   "invalidTicketData": "Ungültige Ticketdaten",
   "timeEntries": {
@@ -1982,7 +2039,8 @@
       "hr": "Std.",
       "hrs": "Std.",
       "min": "Min."
-    }
+    },
+    "fromComment": "Aus Kommentar"
   },
   "liveUpdates": {
     "editing": {
@@ -2021,7 +2079,7 @@
   },
   "checklist": {
     "addFailed": "Checklistenpunkt konnte nicht hinzugefügt werden",
-    "addItem": "Hinzufügen",
+    "addItem": "Element hinzufügen",
     "addItemPlaceholder": "Checklistenpunkt hinzufügen",
     "applyTemplate": "Vorlage anwenden",
     "applyTemplateFailed": "Checklistenvorlage konnte nicht angewendet werden",
@@ -2262,7 +2320,6 @@
       "selectOrChangeContact": "Kontakt auswählen oder ändern",
       "clearContact": "Kontakt entfernen",
       "cancel": "Abbrechen",
-      "save": "Speichern",
       "addContact": "Kontakt hinzufügen",
       "setClientToAddContact": "Zuerst einen Kunden festlegen, um einen Kontakt hinzuzufügen",
       "logInteraction": "Anruf oder E-Mail erfassen",
@@ -2287,7 +2344,9 @@
       "projectTasks": "Projektaufgaben",
       "timeAndBilling": "Zeit & Abrechnung",
       "useContactLocation": "Standort des Kontakts übernehmen",
-      "remote": "Im Homeoffice"
+      "remote": "Im Homeoffice",
+      "contactPhone": "Kontakttelefon",
+      "clientPhone": "Kundentelefon"
     },
     "timeline": {
       "subtitle": "Antworten, Zeit und Systemänderungen an einem Ort",
@@ -2304,6 +2363,7 @@
         "client": "kunde",
         "contact_name": "kontakt",
         "contact": "kontakt",
+        "contact_group": "Kontaktgruppe",
         "due_date": "fälligkeitsdatum",
         "response_state": "antwortstatus",
         "closed_at": "abschlussdatum",
@@ -2408,7 +2468,6 @@
       "edit": "Bearbeiten",
       "remove": "Entfernen",
       "cancel": "Abbrechen",
-      "save": "Speichern",
       "menu": "Link-Aktionen",
       "openRecord": "Externen Datensatz öffnen"
     },
@@ -2466,6 +2525,7 @@
       "invalidEntityType": "Ungültiger Entitätstyp",
       "originExists": "Diese Entität hat bereits einen Ursprungs-Link",
       "duplicateExternalLink": "Dieser externe Datensatz ist bereits verlinkt",
+      "ambiguousExternalLink": "Dieser externe Datensatz existiert auf mehreren Websites; geben Sie den Bereich an",
       "systemInUse": "Dieses externe System wird von bestehenden Links verwendet",
       "systemInUseCount": "Dieses externe System wird von {{count}} Link(s) verwendet",
       "invalidSystemKey": "Benutzerdefinierte Systemschlüssel müssen custom:<slug> entsprechen",
@@ -2505,14 +2565,15 @@
     "notConfigured": "Die intelligente Suche ist auf diesem Server nicht konfiguriert",
     "failedCount": "{{count}} Tickets konnten nicht bewertet werden",
     "unscored": "Nicht bewertet",
-    "addOnRequired": "Die intelligente Suche erfordert das KI-Assistent-Add-on"
+    "addOnRequired": "Die intelligente Suche erfordert das KI-Assistent-Add-on",
+    "failed": "Intelligente Suche fehlgeschlagen",
+    "endedEarly": "Die Suche wurde beendet, bevor alles bewertet war",
+    "interrupted": "Die Verbindung wurde getrennt, bevor die Suche abgeschlossen war"
   },
   "recurring": {
     "actions": {
       "done": "Fertig",
       "cancel": "Abbrechen",
-      "saving": "Speichern…",
-      "save": "Speichern",
       "pause": "Pausieren",
       "resume": "Fortsetzen",
       "archive": "Archivieren"
@@ -2548,6 +2609,7 @@
       "definitionNotFound": "Wiederkehrendes Ticket nicht gefunden",
       "unknownTitleTokens": "Unbekannte Titel-Platzhalter {{tokens}}. Verfügbare Platzhalter: {{available}}",
       "subcategoryNeedsCategory": "Für eine Unterkategorie ist eine Kategorie erforderlich",
+      "skipNeedsAssetRule": "Das Überspringen ohne zutreffendes Gerät erfordert eine Asset-Regel; ohne sie würde jeder Zyklus übersprungen.",
       "definitionArchived": "Archivierte wiederkehrende Tickets sind schreibgeschützt",
       "clientAlreadyAdded": "Dieser Kunde ist bereits Teil dieses wiederkehrenden Tickets",
       "invalidReferences": "{{problems}}"
@@ -2584,7 +2646,8 @@
       "schedule": "Zeitplan",
       "behaviour": "Verhalten",
       "overrides": "Überschreibungen für diesen Zeitplan",
-      "dispatch": "Disposition"
+      "dispatch": "Disposition",
+      "assets": "Assets"
     },
     "fields": {
       "board": "Board",
@@ -2618,7 +2681,9 @@
       "empty": "Es wurde noch nichts erstellt.",
       "reasons": {
         "clientInactive": "Der Kunde war inaktiv",
-        "previousOpen": "Ticket {{number}} aus dem vorherigen Zyklus ist noch offen"
+        "previousOpen": "Ticket {{number}} aus dem vorherigen Zyklus ist noch offen",
+        "noMatchingAssets": "Kein Gerät entsprach der Asset-Regel dieses Kunden",
+        "invalidAssetRule": "Die Asset-Regel konnte nicht gelesen werden; bearbeiten Sie die Assets des Zeitplans: {{detail}}"
       },
       "status": {
         "created": "Erstellt",
@@ -2630,7 +2695,6 @@
     "editor": {
       "created": "Wiederkehrendes Ticket erstellt. Fügen Sie die Kunden hinzu, für die es ausgeführt werden soll.",
       "saved": "Wiederkehrendes Ticket gespeichert",
-      "back": "Wiederkehrende Tickets",
       "newTitle": "Neues wiederkehrendes Ticket",
       "archivedNotice": "Dieses wiederkehrende Ticket ist archiviert und kann nicht mehr geändert werden.",
       "clientsAfterSave": "Speichern Sie zuerst das wiederkehrende Ticket und fügen Sie dann die Kunden hinzu, für die es ausgeführt werden soll.",
@@ -2678,6 +2742,7 @@
         "clients": "Kunden"
       },
       "new": "Neues wiederkehrendes Ticket",
+      "add": "Wiederkehrendes Ticket hinzufügen",
       "hasFailure": "Der letzte Lauf ist fehlgeschlagen. Öffnen Sie ihn, um den Grund zu sehen.",
       "title": "Wiederkehrende Tickets",
       "empty": "Noch keine wiederkehrenden Tickets vorhanden.",
@@ -2807,6 +2872,61 @@
     },
     "overridesSection": {
       "intro": "Lassen Sie eine Gruppe ausgeschaltet, um die Vorlage zu verwenden. Jeder Kunde kann diese erneut überschreiben."
+    },
+    "assetRule": {
+      "intro": "Die eigene Asset-Liste jedes Kunden wird immer verknüpft. Eine Regel ergänzt die Geräte, die auf sie zutreffen, ermittelt für diesen Kunden beim Erstellen des Tickets — zum Beispiel die Geräte mit ausstehenden Updates für ein monatliches Patch-Review-Ticket. Inaktive oder ausgemusterte Geräte werden nie erfasst.",
+      "enable": "Assets per Regel verknüpfen",
+      "enableHelp": "Ohne aktivierte Bedingung wird jedes im Einsatz befindliche Gerät des Kunden verknüpft (bis zu 500).",
+      "allMustHold": "Jede aktivierte Bedingung muss zutreffen, damit ein Gerät verknüpft wird. Ein Gerät, das zu einer Bedingung nichts meldet, erfüllt sie nie.",
+      "skipWhenNone": "Zyklus überspringen, wenn kein Gerät zutrifft",
+      "skipWhenNoneHelp": "Der Zyklus wird mit Begründung als übersprungen vermerkt, statt ein Ticket zu erstellen. Entscheidend ist allein die Regel: Ein Zyklus wird übersprungen, wenn die Regel auf nichts zutrifft — auch bei einem Kunden, dessen eigene Asset-Liste nicht leer ist.",
+      "antivirusHelp": "Groß- und Kleinschreibung spielt keine Rolle. AlgaPSA speichert {{known}}; meldet ein Anbieter eine eigene Bezeichnung, wird sie unverändert gespeichert.",
+      "conditions": {
+        "pendingPatches": "Ausstehende Patches, mindestens",
+        "notSeenForDays": "Seit mehr als (Tagen) nicht vom RMM gesehen",
+        "lastRebootOlderThanDays": "Letzter Neustart älter als (Tage)",
+        "warrantyEndsWithinDays": "Garantie endet innerhalb von (Tagen)",
+        "diskUtilization": "Speicherbelegung, mindestens (%)",
+        "failedPatches": "Fehlgeschlagene Patches",
+        "agentStatus": "Status des RMM-Agenten",
+        "antivirusStatus": "Virenschutzstatus ist",
+        "assetTypes": "Nur diese Asset-Typen",
+        "rmmManaged": "Nur Geräte mit RMM-Agent"
+      },
+      "failedPatches": {
+        "some": "Meldet fehlgeschlagene Patches",
+        "none": "Meldet null fehlgeschlagene Patches"
+      },
+      "rmmManaged": {
+        "managed": "Nur per RMM verwaltete Geräte",
+        "unmanaged": "Nur Geräte ohne RMM-Agent"
+      },
+      "preview": {
+        "heading": "Geräte, auf die die Asset-Regel jetzt zutrifft",
+        "note": "Wird für jeden Kunden beim Erstellen seines Tickets erneut ermittelt; verknüpft wird dann unter Umständen etwas anderes. Sie sehen nur Geräte, die Sie lesen dürfen.",
+        "loading": "Zutreffende Geräte werden gezählt …",
+        "count": "Derzeit zutreffende Geräte: {{total}}",
+        "countTruncated": "Derzeit zutreffende Geräte: mindestens {{total}}, und es treffen mehr zu, als diese Vorschau auflistet",
+        "everyClientNote": "Gezählt über alle Kunden hinweg, nicht nur über die Kunden dieses Zeitplans. Der Abschnitt „Kunden“ nennt die Anzahl für jeden Kunden, für den der Zeitplan läuft.",
+        "none": "Derzeit trifft kein Gerät zu"
+      },
+      "summary": {
+        "pendingPatches": "ausstehende Patches: {{value}}",
+        "failedPatches": "fehlgeschlagene Patches: {{value}}",
+        "agentStatus": "Agent: {{status}}",
+        "lastSeen": "zuletzt gesehen: {{date}}",
+        "lastReboot": "letzter Neustart: {{date}}",
+        "warrantyEnds": "Garantie endet: {{date}}",
+        "diskUse": "Speicherbelegung: {{percent}} %",
+        "antivirusStatus": "Virenschutz: {{status}}"
+      },
+      "comment": {
+        "heading": "Von der Asset-Regel dieses Zeitplans erfasste Geräte: {{total}}",
+        "moreLines": "und {{total}} weitere, die mit diesem Ticket verknüpft sind",
+        "notLinked": "Zutreffend, aber nicht verknüpft, da die eigene Asset-Liste des Kunden bereits die {{cap}} Verknüpfungen dieses Tickets belegt: {{total}}",
+        "moreNotLinked": "und {{total}} weitere, die nicht verknüpft sind",
+        "truncated": "Es trafen mehr Geräte zu, als ein Ticket verknüpfen kann ({{cap}}); grenzen Sie die Regel ein, wenn die übrigen ebenfalls Arbeit benötigen."
+      }
     }
   },
   "stopwatch": {
@@ -2832,7 +2952,7 @@
     "list": {
       "title": "Ticket-Vorlagen",
       "new": "Neue Vorlage",
-      "empty": "Noch keine Ticket-Vorlagen. Öffnen Sie ein Ticket und wählen Sie „Vorlage aus Ticket erstellen“ oder erstellen Sie eine neu.",
+      "empty": "Noch keine Ticket-Vorlagen. Öffnen Sie ein Ticket und wählen Sie „Neue Vorlage aus Ticket“ oder erstellen Sie eine neu.",
       "showInactive": "Inaktive anzeigen",
       "deleted": "Vorlage gelöscht",
       "deleteTitle": "Vorlage löschen",
@@ -2847,8 +2967,7 @@
         "schedules": "Zeitpläne"
       },
       "deleteBlocked": "Wird von {{count}} wiederkehrenden Zeitplan/Zeitplänen verwendet. Weisen Sie ihnen zuerst eine andere Vorlage zu oder archivieren Sie sie.",
-      "allClients": "Alle Kunden",
-      "clientFilter": "Alle Kunden"
+      "allClients": "Alle Kunden"
     },
     "status": {
       "active": "Aktiv",
@@ -2901,12 +3020,9 @@
       "add": "Feld hinzufügen"
     },
     "editor": {
-      "back": "Ticket-Vorlagen",
       "newTitle": "Neue Ticket-Vorlage",
       "created": "Vorlage erstellt",
       "saved": "Vorlage gespeichert",
-      "saving": "Wird gespeichert …",
-      "save": "Speichern",
       "fromTicket": "Aus Ticket #{{number}} vorausgefüllt. Es wird erst gespeichert, wenn Sie auf Speichern klicken.",
       "inlineImages": "Die Beschreibung enthält Bilder, die zum Quellticket gehören. Sie werden möglicherweise nicht mehr angezeigt, wenn dieses Ticket gelöscht wird. Entfernen Sie sie oder laden Sie sie erneut hoch, wenn die Vorlage das Ticket überdauern soll.",
       "viewOnly": "Sie können diese Vorlage ansehen, aber nicht ändern.",
@@ -3021,7 +3137,6 @@
       "new": "Neuer Textbaustein",
       "showInactive": "Inaktive anzeigen",
       "searchPlaceholder": "Nach Name, Kategorie oder Text suchen…",
-      "searchLabel": "Textbausteine durchsuchen",
       "allCategories": "Alle Kategorien",
       "noResults": "Keine Textbausteine entsprechen Ihren Filtern.",
       "empty": "Noch keine Textbausteine. Erstellen Sie einen, um ihn in Ticketantworten wiederzuverwenden.",
@@ -3052,10 +3167,7 @@
     },
     "loading": "Wird geladen…",
     "editor": {
-      "back": "Textbausteine",
       "newTitle": "Neuer Textbaustein",
-      "save": "Speichern",
-      "saving": "Wird gespeichert…",
       "saved": "Textbaustein gespeichert",
       "created": "Textbaustein erstellt",
       "viewOnly": "Sie können diesen Textbaustein ansehen, aber nicht ändern."
@@ -3098,20 +3210,20 @@
     }
   },
   "live": {
-    "updatedOne": "1 Ticket aktualisiert",
-    "updatedMany": "{{count}} Tickets aktualisiert",
-    "newOne": "1 neues Ticket",
-    "newMany": "{{count}} neue Tickets",
-    "both": {
-      "oneNew": {
-        "oneUpdated": "1 neues Ticket und 1 aktualisiertes Ticket",
-        "manyUpdated": "1 neues Ticket und {{updatedCount}} aktualisierte Tickets"
-      },
-      "manyNew": {
-        "oneUpdated": "{{newCount}} neue Tickets und 1 aktualisiertes Ticket",
-        "manyUpdated": "{{newCount}} neue Tickets und {{updatedCount}} aktualisierte Tickets"
-      }
-    },
+    "newCount_one": "{{count}} neues Ticket",
+    "newCount_other": "{{count}} neue Tickets",
+    "updatedCount_one": "{{count}} Ticket aktualisiert",
+    "updatedCount_other": "{{count}} Tickets aktualisiert",
+    "refresh": "Liste aktualisieren",
+    "focusNew_one": "{{count}} neues Ticket wird angezeigt",
+    "focusNew_other": "{{count}} neue Tickets werden angezeigt",
+    "focusUpdated_one": "{{count}} aktualisiertes Ticket wird angezeigt",
+    "focusUpdated_other": "{{count}} aktualisierte Tickets werden angezeigt",
+    "focusNewCapped_one": "Die ersten {{count}} neuen Tickets werden angezeigt (weitere werden nicht angezeigt)",
+    "focusNewCapped_other": "Die ersten {{count}} neuen Tickets werden angezeigt (weitere werden nicht angezeigt)",
+    "focusUpdatedCapped_one": "Die ersten {{count}} aktualisierten Tickets werden angezeigt (weitere werden nicht angezeigt)",
+    "focusUpdatedCapped_other": "Die ersten {{count}} aktualisierten Tickets werden angezeigt (weitere werden nicht angezeigt)",
+    "showAll": "Alle Tickets anzeigen",
     "updatedBadge": "Aktualisiert",
     "boardActivity": "Neue Aktivität auf diesem Board"
   },
@@ -3232,6 +3344,9 @@
       "subcategory": "Unterkategorie",
       "client": "Kunde",
       "contact": "Kontakt",
+      "location": "Standort",
+      "billingProfile": "Abrechnungsprofil",
+      "contactGroup": "Kontaktgruppe",
       "dueDate": "Fälligkeitsdatum",
       "responseState": "Antwortstatus",
       "closedAt": "Geschlossen am",
@@ -3286,7 +3401,16 @@
       "externalLinkAdded": "{{actor}} hat {{reference}} verknüpft",
       "externalLinkUpdated": "{{actor}} hat die Verknüpfung zu {{reference}} aktualisiert",
       "externalLinkRemoved": "{{actor}} hat die Verknüpfung zu {{reference}} entfernt",
-      "fallback": "{{actor}} • {{eventType}}"
+      "fallback": "{{actor}} • {{eventType}}",
+      "contactGroupNotified_one": "Kontaktgruppe {{group}} benachrichtigt: {{count}} Mitglied",
+      "contactGroupNotified_few": "Kontaktgruppe {{group}} benachrichtigt: {{count}} Mitglieder",
+      "contactGroupNotified_many": "Kontaktgruppe {{group}} benachrichtigt: {{count}} Mitglieder",
+      "contactGroupNotified_other": "Kontaktgruppe {{group}} benachrichtigt: {{count}} Mitglieder",
+      "contactGroupNotifiedPartly_one": "Kontaktgruppe {{group}} benachrichtigt: {{notified}} von {{count}} Mitglied",
+      "contactGroupNotifiedPartly_few": "Kontaktgruppe {{group}} benachrichtigt: {{notified}} von {{count}} Mitgliedern",
+      "contactGroupNotifiedPartly_many": "Kontaktgruppe {{group}} benachrichtigt: {{notified}} von {{count}} Mitgliedern",
+      "contactGroupNotifiedPartly_other": "Kontaktgruppe {{group}} benachrichtigt: {{notified}} von {{count}} Mitgliedern",
+      "contactGroupNotifiedNobody": "Niemand in der Kontaktgruppe {{group}} wurde benachrichtigt: Kein aktives Mitglied hat eine E-Mail-Adresse"
     },
     "comment": {
       "added": "Kommentar hinzugefügt",
@@ -3321,7 +3445,8 @@
         "duplicatedFrom": "Duplikat von",
         "duplicatedTo": "Dupliziert als",
         "bundleReopened": "Bündel wieder geöffnet",
-        "bundleStatusPropagated": "Bündelstatus übertragen"
+        "bundleStatusPropagated": "Bündelstatus übertragen",
+        "contactGroupNotified": "Kontaktgruppe benachrichtigt"
       },
       "sources": {
         "all": "Alle Quellen",
@@ -3342,13 +3467,13 @@
       "entries": {
         "all": "Alle Einträge",
         "activity": "Nur Aktivitäten",
-        "comments": "Nur Kommentare"
+        "comments": "Nur Kommentare",
+        "sla": "Nur SLA"
       },
       "entryType": "Typ",
       "eventType": "Ereignis",
       "source": "Quelle",
-      "actorType": "Akteur",
-      "reset": "Filter zurücksetzen"
+      "actorType": "Akteur"
     },
     "columns": {
       "when": "Zeitpunkt",
@@ -3377,7 +3502,8 @@
     "toggleChildren": "Untertickets des Bündels ein-/ausblenden",
     "bundledTo": "Gebündelt → {{ticketNumber}}",
     "master": "Hauptticket",
-    "openChildrenShort": "offen"
+    "openChildrenShort": "offen",
+    "masterCount": "Bündel · {{childCount}}"
   },
   "statusChange": {
     "title": "Ticketstatus aktualisieren",
@@ -3431,7 +3557,6 @@
   },
   "chargeEdit": {
     "title": "Ticketposition bearbeiten",
-    "save": "Änderungen speichern",
     "edit": "Position bearbeiten",
     "errors": {
       "save": "Diese Position konnte nicht gespeichert werden. Bitte erneut versuchen.",
@@ -3450,5 +3575,196 @@
     "loading": "Kategorien werden geladen...",
     "loadError": "Kategorien konnten nicht geladen werden. Bitte erneut versuchen.",
     "retry": "Erneut versuchen"
+  },
+  "attachmentEmail": {
+    "attachedFiles": "Angehängte Dateien:",
+    "providerLimit": "Einige Dateien konnten wegen der Beschränkungen des E-Mail-Anbieters nicht angehängt werden. Laden Sie sie innerhalb einer Stunde herunter, indem Sie die E-Mail-Adresse bestätigen, die diese Nachricht erhalten hat. Ein Kundenportal-Konto ist nicht erforderlich.",
+    "downloadPreamble": "Laden Sie die Anhänge innerhalb einer Stunde herunter (bestätigen Sie dazu die E-Mail-Adresse des Empfängers; kein Kundenportal-Konto erforderlich):",
+    "download": {
+      "title": "Anhang herunterladen",
+      "verifyIntro": "Bestätigen Sie Ihre E-Mail-Adresse, um diesen Anhang herunterzuladen. Ein Kundenportal-Konto ist nicht erforderlich.",
+      "codeIntro": "Geben Sie den sechsstelligen Code ein, der an die E-Mail-Adresse gesendet wurde, die den Link zum Anhang erhalten hat. Falls innerhalb einer Minute kein Code ankommt, öffnen Sie den Link in Ihrer E-Mail erneut, um einen neuen anzufordern.",
+      "emailLabel": "E-Mail-Adresse",
+      "codeLabel": "Code aus der E-Mail",
+      "sendCode": "Bestätigungscode senden",
+      "submit": "Herunterladen",
+      "unavailable": "Der Link zum Anhang ist ungültig, abgelaufen oder nicht mehr verfügbar.",
+      "codeEmailSubject": "Ihr Code zum Herunterladen des Anhangs",
+      "codeEmailBody": "Ihr Code zum Herunterladen des Anhangs lautet {{code}}. Er läuft in zehn Minuten ab. Falls Sie ihn nicht angefordert haben, ignorieren Sie diese E-Mail."
+    }
+  },
+  "contactGroup": {
+    "none": "Keine",
+    "sharedWithGroup": "Geteilt mit {{group}}",
+    "optionWithCount_one": "{{name}} ({{count}} Mitglied)",
+    "optionWithCount_few": "{{name}} ({{count}} Mitglieder)",
+    "optionWithCount_many": "{{name}} ({{count}} Mitglieder)",
+    "optionWithCount_other": "{{name}} ({{count}} Mitglieder)",
+    "nobodyNotified": "Niemand wird benachrichtigt",
+    "portalBlocked_one": "{{count}} Mitglied kann dieses Ticket im Portal nicht öffnen",
+    "portalBlocked_few": "{{count}} Mitglieder können dieses Ticket im Portal nicht öffnen",
+    "portalBlocked_many": "{{count}} Mitglieder können dieses Ticket im Portal nicht öffnen",
+    "portalBlocked_other": "{{count}} Mitglieder können dieses Ticket im Portal nicht öffnen"
+  },
+  "assetTypes": {
+    "workstation": "Arbeitsplatz",
+    "server": "Server",
+    "networkDevice": "Netzwerkgerät",
+    "mobileDevice": "Mobilgerät",
+    "printer": "Drucker",
+    "unknown": "Sonstiges"
+  },
+  "navigator": {
+    "unread_one": "{{count}} ungelesen",
+    "unread_other": "{{count}} ungelesen",
+    "draft": "Entwurf",
+    "done": "Erledigt",
+    "follow": "Folgen",
+    "unfollow": "Nicht mehr folgen",
+    "markDone": "Als erledigt markieren",
+    "reopen": "Wieder öffnen",
+    "attentionFailed": "Die Konversation konnte nicht aktualisiert werden. Versuchen Sie es erneut.",
+    "openEmailWarning_one": "{{count}} E-Mail-Konversation zu diesem Ticket ist noch offen.",
+    "openEmailWarning_other": "{{count}} E-Mail-Konversationen zu diesem Ticket sind noch offen.",
+    "label": "Unterhaltungen",
+    "ticket": "Ticket",
+    "newConversation": "Neue Unterhaltung",
+    "name": "Name",
+    "audience": "Zielgruppe",
+    "privateAudience": "Ihre Organisation",
+    "sharedAudience": "Ihre Organisation und die Kunden-IT",
+    "kind": {
+      "internal": "Intern",
+      "email": "E-Mail",
+      "other": "Anderer Typ"
+    },
+    "create": "Erstellen",
+    "creating": "Wird erstellt…",
+    "invalidName": "Geben Sie einen Namen mit 1 bis {{max}} Zeichen ein.",
+    "createFailed": "Die Unterhaltung konnte nicht erstellt werden. Versuchen Sie es erneut.",
+    "loading": "Unterhaltungen werden geladen…",
+    "listFailed": "Unterhaltungen konnten nicht geladen werden.",
+    "retry": "Erneut versuchen",
+    "audiencesFailed": "Verfügbare Zielgruppen konnten nicht geladen werden.",
+    "loadingMessages": "Nachrichten werden geladen…",
+    "noMessages": "Noch keine Nachrichten.",
+    "allActivity": "Alle Aktivitäten",
+    "reply": "Antworten",
+    "messagesFailed": "Nachrichten konnten nicht geladen werden.",
+    "readFailed": "Diese Unterhaltung ist nicht verfügbar.",
+    "choice": "{{name}} · {{kind}} · {{audience}}",
+    "metadata": "{{kind}} · {{audience}}",
+    "askAi": {
+      "mode": "KI fragen",
+      "audience": "Frage und Antwort sind für {{audience}} sichtbar.",
+      "sources": "Quellkonversationen",
+      "sourceCreated": "Erstellt am {{date}}",
+      "sourceOccurrence": "Quelle {{number}}",
+      "noSources": "Es sind keine Konversationen als Quellen verfügbar.",
+      "question": "Frage",
+      "tooLong": "Kürzen Sie die Frage.",
+      "pending": "Antwort wird erstellt…",
+      "running": "Die Antwort wird noch erstellt.",
+      "unconfirmed": "Die Anfrage konnte nicht bestätigt werden. Prüfen Sie den Status der Antwort.",
+      "refused": "Diese Frage konnte anhand der ausgewählten Konversationen nicht beantwortet werden.",
+      "conflict": "Diese Anfrage steht im Konflikt mit einer früheren Anfrage. Versuchen Sie es erneut.",
+      "failed": "Die KI konnte keine Antwort erstellen. Versuchen Sie es erneut.",
+      "discarded": "Die Antwort konnte nicht veröffentlicht werden. Versuchen Sie es erneut mit den aktuellen Konversationen.",
+      "succeeded": "Frage und Antwort wurden veröffentlicht.",
+      "check": "Antwortstatus prüfen"
+    },
+    "composer": {
+      "loading": "Ihr Entwurf wird geladen…",
+      "loadFailed": "Ihr Entwurf konnte nicht geladen werden. Der gespeicherte Text ist unverändert.",
+      "placeholder": "Nachricht schreiben…",
+      "post": "Veröffentlichen",
+      "posting": "Wird veröffentlicht…",
+      "attach": "Dateien anhängen",
+      "uploading": "Wird hochgeladen…",
+      "files": "Angehängte Dateien",
+      "removeFile": "Entfernen",
+      "removeFileNamed": "Datei {{name}} entfernen",
+      "unnamedFile": "Angehängte Datei",
+      "fileGone": "Diese Datei ist nicht mehr verfügbar. Entfernen Sie sie, um zu veröffentlichen.",
+      "replyingTo": "Antwort an {{name}}",
+      "replyTargetMissing": "Antwort auf eine Nachricht, die nicht mehr verfügbar ist.",
+      "removeReply": "Antwortbezug entfernen",
+      "discard": "Entwurf verwerfen",
+      "discardTitle": "Diesen Entwurf verwerfen?",
+      "discardMessage": "Ihr nicht gesendeter Text und die angehängten Dateien werden aus diesem Entwurf entfernt.",
+      "conflict": "Dieser Entwurf wurde an anderer Stelle gespeichert, veröffentlicht oder verworfen. Ihr Text ist noch hier und wurde nicht gespeichert.",
+      "keepMine": "Meinen Text behalten",
+      "useSaved": "Gespeicherte Version verwenden",
+      "clearMine": "Meinen Text löschen",
+      "saveFailed": "Ihr Entwurf konnte nicht gespeichert werden. Lassen Sie diese Seite geöffnet und versuchen Sie es erneut.",
+      "retrySave": "Erneut speichern",
+      "keptNewText": "Ihre Nachricht wurde veröffentlicht. Was Sie während des Sendens geschrieben haben, ist noch hier.",
+      "keptAllText": "Ihre Nachricht wurde veröffentlicht. Sie haben während des Sendens weitergeschrieben, daher enthält der Editor noch alles, auch den veröffentlichten Text."
+    },
+    "errors": {
+      "parentMissing": "Die Nachricht, auf die Sie antworten, ist nicht mehr verfügbar. Entfernen Sie den Antwortbezug, um zu veröffentlichen.",
+      "mentionRefused": "Eine erwähnte Person kann diese Unterhaltung nicht lesen. Entfernen Sie die Erwähnung, um zu veröffentlichen.",
+      "forbidden": "Sie haben keine Berechtigung mehr, in diese Unterhaltung zu schreiben.",
+      "unavailable": "Diese Unterhaltung ist nicht verfügbar. Ihr Text bleibt erhalten.",
+      "invalidMessage": "Diese Nachricht konnte nicht angenommen werden. Prüfen Sie den Text und versuchen Sie es erneut.",
+      "fileGone": "Eine angehängte Datei ist nicht mehr verfügbar. Entfernen Sie sie und versuchen Sie es erneut.",
+      "fileDamaged": "Eine angehängte Datei konnte nicht korrekt gelesen werden. Entfernen Sie sie und hängen Sie sie erneut an.",
+      "fileRefused": "Diese Datei konnte nicht angehängt werden. Prüfen Sie Typ, Name und Größe.",
+      "tooManyFiles": "Eine Nachricht kann höchstens 20 Dateien enthalten.",
+      "fileTooLarge": "Diese Datei ist zu groß zum Anhängen.",
+      "uploadFailed": "Der Datei-Upload ist fehlgeschlagen. Hängen Sie die Datei erneut an.",
+      "general": "Das hat nicht geklappt. Ihr Text bleibt erhalten. Versuchen Sie es erneut."
+    },
+    "messages": {
+      "aiAuthor": "KI",
+      "unknownAuthor": "Unbekannter Benutzer",
+      "reply": "Antworten",
+      "replyingTo": "Antwort an {{name}}",
+      "replyParentUnavailable": "Antwort auf eine Nachricht, die nicht mehr verfügbar ist.",
+      "replyAttachmentOnly": "Anhang",
+      "edit": "Bearbeiten",
+      "delete": "Löschen",
+      "editFailed": "Die Änderung konnte nicht gespeichert werden. Wenn Sie jemanden erwähnt haben, prüfen Sie, ob diese Person die Unterhaltung lesen kann.",
+      "deleteFailed": "Die Nachricht konnte nicht gelöscht werden.",
+      "reactFailed": "Die Reaktion konnte nicht aktualisiert werden.",
+      "deleteTitle": "Diese Nachricht löschen?",
+      "deleteMessage": "Die Nachricht und ihre Dateien werden entfernt."
+    }
+  },
+  "slaHistory": {
+    "phase": {
+      "response": "Antwort-SLA",
+      "resolution": "Lösungs-SLA",
+      "unknown": "SLA"
+    },
+    "field": {
+      "met": "Ergebnis",
+      "at": "Abgeschlossen",
+      "dueAt": "Fällig"
+    },
+    "value": {
+      "none": "Nicht festgelegt",
+      "met": "Eingehalten",
+      "breached": "Verletzt"
+    },
+    "actor": {
+      "engine": "SLA-Überwachung",
+      "unknownUser": "Ein Benutzer"
+    },
+    "correction": {
+      "title": "{{actor}} hat {{phase}} korrigiert",
+      "change": "{{field}}: {{from}} → {{to}}",
+      "reason": "Grund: {{reason}}"
+    },
+    "alert": {
+      "breach": "{{phase}}: Verletzungswarnung gesendet",
+      "warning": "{{phase}}: Warnung bei {{percent}} % gesendet",
+      "generic": "{{phase}}: Warnung gesendet"
+    },
+    "outcome": {
+      "met": "{{phase}}: als eingehalten erfasst",
+      "breached": "{{phase}}: als verletzt erfasst",
+      "recorded": "{{phase}}: Ergebnis erfasst"
+    }
   }
 }

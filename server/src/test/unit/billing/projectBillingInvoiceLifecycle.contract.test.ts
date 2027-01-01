@@ -8,6 +8,13 @@ const invoiceGeneration = readFileSync(
   ),
   "utf8",
 );
+const projectScheduleChargePersistence = readFileSync(
+  new URL(
+    "../../../../../packages/billing/src/services/projectScheduleChargePersistence.ts",
+    import.meta.url,
+  ),
+  "utf8",
+);
 const invoiceModification = readFileSync(
   new URL(
     "../../../../../packages/billing/src/actions/invoiceModification.ts",
@@ -50,7 +57,7 @@ describe("project invoice lifecycle contracts", () => {
       ),
     );
     const schedulePersistence = section(
-      invoiceGeneration,
+      projectScheduleChargePersistence,
       "async function persistProjectScheduleCharges",
       "async function ensureProjectScheduleExportServices",
     );
@@ -132,8 +139,12 @@ describe("project invoice lifecycle contracts", () => {
     );
     expect(finalize).toContain("issueProjectDepositCreditsForInvoice(");
 
+    expect(creditActions).toContain("const projectDepositKind = 'project_deposit';");
     expect(creditActions).toContain(
-      "metadata.project_billing_credit_kind === 'project_deposit'",
+      "parsed.project_billing_credit_kind === projectDepositKind ? parsed.project_id ?? null : null",
+    );
+    expect(creditActions).toContain(
+      "getDepositProjectId(transaction.metadata)",
     );
     expect(creditActions).toContain(
       ".filter(({ projectId }) => !projectId || projectId === invoiceProjectId)",

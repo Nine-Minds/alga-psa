@@ -38,6 +38,7 @@
     "edit": "Modifica",
     "expire": "Scade",
     "addCredit": "Aggiungi credito",
+    "newCredit": "Nuovo credito",
     "cancel": "Annulla",
     "viewAllCredits": "Vedi tutti i crediti",
     "running": "In esecuzione...",
@@ -46,8 +47,6 @@
     "applying": "Applicazione...",
     "select": "Seleziona",
     "selected": "Selezionato",
-    "saveChanges": "Salva modifiche",
-    "saving": "Salvataggio...",
     "transfer": "Trasferisci"
   },
   "settings": {
@@ -70,7 +69,6 @@
     "loadFailed": "Impossibile caricare i crediti. Riprova."
   },
   "application": {
-    "title": "Applica credito",
     "applyToInvoice": "Applica i crediti disponibili a questa fattura",
     "applyToBalance": "Applica i crediti per ridurre il saldo del cliente",
     "totalAvailableCredit": "Totale credito disponibile:",
@@ -180,7 +178,6 @@
       "expirationDate": "Data di scadenza (facoltativa)"
     },
     "placeholders": {
-      "amount": "Inserisci importo",
       "description": "Motivo del credito",
       "expirationDate": "Seleziona la data di scadenza"
     },

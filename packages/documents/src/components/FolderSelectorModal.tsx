@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { getFolders, createFolder } from '../actions/documentActions';
 import { getDefaultFolders } from '../actions/defaultFolderActions';
 import {
@@ -56,7 +57,7 @@ export default function FolderSelectorModal({
     }
     return t(`${documentKeyPrefix}${key}`, options) as string;
   };
-  const title = titleProp ?? tDoc('folderSelector.defaultTitle', 'Select Destination Folder');
+  const title = titleProp ?? tDoc('folderSelector.defaultTitle', 'Select destination folder');
   const description = descriptionProp ?? tDoc('folderSelector.defaultDescription', 'Choose where to save this document');
 
   // New folder creation state
@@ -220,7 +221,7 @@ export default function FolderSelectorModal({
           }`}
           style={{ paddingLeft: `${(depth + 1) * 12 + 12}px` }}
         >
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-toolbar">
             <Folder className="w-4 h-4 flex-shrink-0" />
             <span className="truncate">{folderName}</span>
             <span className="text-xs text-gray-400 ml-auto">{folder}</span>
@@ -231,7 +232,7 @@ export default function FolderSelectorModal({
   };
 
   const footer = (
-    <div className="flex justify-end space-x-2">
+    <div className="flex justify-end space-x-toolbar">
       <Button
         id="folder-selector-cancel-btn"
         variant="outline"
@@ -258,11 +259,11 @@ export default function FolderSelectorModal({
 
         {/* New Folder Creation Section */}
         {showNewFolderInput ? (
-          <div className="border border-[rgb(var(--color-primary-200))] dark:border-[rgb(var(--color-border-200))] rounded-md p-4 bg-[rgb(var(--color-primary-50))] dark:bg-[rgb(var(--color-border-50))] space-y-3">
+          <div className="border border-[rgb(var(--color-primary-200))] dark:border-[rgb(var(--color-border-200))] rounded-md p-tile bg-[rgb(var(--color-primary-50))] dark:bg-[rgb(var(--color-border-50))] space-y-block">
             <div className="flex items-center justify-between">
-              <h4 className="text-sm font-medium text-gray-900 dark:text-[rgb(var(--color-text-900))] flex items-center gap-2">
+              <h4 className="text-sm font-medium text-gray-900 dark:text-[rgb(var(--color-text-900))] flex items-center gap-toolbar">
                 <FolderPlus className="w-4 h-4 text-[rgb(var(--color-primary-600))]" />
-                {tDoc('folderSelector.createTitle', 'Create New Folder')}
+                {tDoc('folderSelector.createTitle', 'Create new folder')}
               </h4>
               <button
                 id="cancel-new-folder-btn"
@@ -276,7 +277,7 @@ export default function FolderSelectorModal({
             </div>
 
             <div>
-              <label className="block text-sm text-gray-600 mb-1">
+              <label className="block text-sm text-gray-600 mb-label">
                 {tDoc('folderSelector.parentLabel', {
                   folder: newFolderParent || tDoc('folderSelector.rootLabel', '/ (Root)'),
                   defaultValue: `Parent folder: ${newFolderParent || '/ (Root)'}`
@@ -307,7 +308,7 @@ export default function FolderSelectorModal({
               )}
             </div>
 
-            <div className="flex gap-2 justify-end">
+            <div className="flex gap-toolbar justify-end">
               <Button
                 id="cancel-folder-creation-btn"
                 type="button"
@@ -316,7 +317,7 @@ export default function FolderSelectorModal({
                 onClick={handleCancelNewFolder}
                 disabled={creatingFolder}
               >
-                {tCommon('cancel', 'Cancel')}
+                {tCommon('actions.cancel', 'Cancel')}
               </Button>
               <Button
                 id="create-folder-btn"
@@ -327,7 +328,7 @@ export default function FolderSelectorModal({
               >
                 {creatingFolder
                   ? tDoc('folderSelector.creating', 'Creating...')
-                  : tDoc('folderSelector.createButton', 'Create Folder')}
+                  : tDoc('folderSelector.createButton', 'Create folder')}
               </Button>
             </div>
           </div>
@@ -352,24 +353,21 @@ export default function FolderSelectorModal({
             ) : (
               <div />
             )}
-            <Button
+            <CreateButton
               id="new-folder-btn"
               type="button"
               variant="outline"
               size="sm"
               onClick={handleStartNewFolder}
               disabled={loading}
-              className="flex items-center gap-2"
-            >
-              <FolderPlus className="w-4 h-4" />
-              {tDoc('folderSelector.newFolderButton', 'New Folder')}
-            </Button>
+              label={tDoc('folderSelector.newFolderButton', 'New folder')}
+            />
           </div>
         )}
 
         <div className="flex-1 overflow-y-auto border border-gray-200 dark:border-[rgb(var(--color-border-200))] rounded-md p-2 space-y-1">
           {loading ? (
-            <div className="text-center py-8 text-gray-500">
+            <div className="text-center py-empty text-gray-500">
               {tDoc('folderSelector.loading', 'Loading folders...')}
             </div>
           ) : (
@@ -383,9 +381,9 @@ export default function FolderSelectorModal({
                     selectedFolder === null ? 'bg-[rgb(var(--color-primary-50))] dark:bg-[rgb(var(--color-border-100))] text-[rgb(var(--color-primary-700))] dark:text-[rgb(var(--color-primary-700))] font-medium border-l-2 border-[rgb(var(--color-primary-500))]' : 'text-gray-700 dark:text-[rgb(var(--color-text-400))]'
                   }`}
                 >
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-toolbar">
                     <Home className="w-4 h-4" />
-                    <span>{tDoc('folderSelector.rootOption', 'Root (No folder)')}</span>
+                    <span>{tDoc('folderSelector.rootOption', 'Root (no folder)')}</span>
                   </div>
                 </button>
               )}
@@ -394,7 +392,7 @@ export default function FolderSelectorModal({
               {folders.length > 0 ? (
                 renderFolderTree(folders)
               ) : (
-                <div className="text-center py-4 text-sm text-gray-500">
+                <div className="text-center py-empty text-sm text-gray-500">
                   {tDoc(
                     'folderSelector.empty',
                     'No folders available. Documents will be saved to root.'

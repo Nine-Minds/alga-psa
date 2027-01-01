@@ -177,7 +177,7 @@
   {
     "id": "F022",
     "description": "Asset list shows Held by (all holder kinds) and Due columns with filters for holder kind, overdue and acceptance state",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-B B5"
     ]
@@ -185,7 +185,7 @@
   {
     "id": "F023",
     "description": "Asset list bulk Check out and bulk Check in replace bulk Assign",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-B B6"
     ]
@@ -193,7 +193,7 @@
   {
     "id": "F024",
     "description": "Full asset form and quick-add offer a holder field for all kinds that checks out through the engine",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-B B7"
     ]
@@ -201,7 +201,7 @@
   {
     "id": "F025",
     "description": "Asset drawer, client Assets tab and contact page render the holder chip for all holder kinds",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-B B8"
     ]
@@ -217,7 +217,7 @@
   {
     "id": "F027",
     "description": "Overdue is derived consistently (open and expected check-in in the past) and exposed in UI and API",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-C C2"
     ]
@@ -225,7 +225,7 @@
   {
     "id": "F028",
     "description": "Editing expected check-in on an open checkout is allowed from the holder row and API and re-arms the due trigger",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-C C4"
     ]
@@ -233,7 +233,7 @@
   {
     "id": "F029",
     "description": "Date-trigger source asset.checkin_due emits once per checkout at the due date and once at the reminder lead time, deduped via date_trigger_emissions",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-C C3"
     ]
@@ -265,7 +265,7 @@
   {
     "id": "F033",
     "description": "A checkout with requires-acceptance creates an acceptance request for a contact or user holder and sets acceptance_state pending",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-D D2"
     ]
@@ -273,7 +273,7 @@
   {
     "id": "F034",
     "description": "Public /accept/[token] page shows the items, agreement text and holder name, and records accept (typed name) or decline (comment)",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-D D3"
     ]
@@ -281,7 +281,7 @@
   {
     "id": "F035",
     "description": "MSP can resend an acceptance request or mark it accepted on the holder's behalf with a note",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-D D5"
     ]
@@ -289,7 +289,7 @@
   {
     "id": "F036",
     "description": "Accepting stores a receipt PDF (items, agreement, signer, time, IP) as a document on the asset and the holder",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-D D6"
     ]
@@ -297,7 +297,7 @@
   {
     "id": "F037",
     "description": "Declining keeps the checkout open with acceptance_state declined and publishes CHECKOUT_DECLINED; accepting publishes CHECKOUT_ACCEPTED",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-D D6",
       "FR-E E2"
@@ -306,7 +306,7 @@
   {
     "id": "F038",
     "description": "Migration seeds the Assets notification category, its subtypes, and checkout receipt, check-in receipt, acceptance request, check-in reminder and overdue email templates in every supported locale",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-E E3"
     ]
@@ -314,7 +314,7 @@
   {
     "id": "F039",
     "description": "Asset email subscriber sends checkout and check-in receipts to contact and user holders when enabled and requested",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-E E4"
     ]
@@ -322,7 +322,7 @@
   {
     "id": "F040",
     "description": "Asset email subscriber sends the acceptance request email with the signed link",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-E E4",
       "FR-D D2"
@@ -331,7 +331,7 @@
   {
     "id": "F041",
     "description": "Asset email subscriber sends reminder and overdue emails from asset.checkin_due emissions",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-E E4"
     ]
@@ -339,7 +339,7 @@
   {
     "id": "F042",
     "description": "In-app notification to the checking-out MSP user on decline and on overdue",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-E E4"
     ]
@@ -347,7 +347,7 @@
   {
     "id": "F043",
     "description": "Location and asset holders receive no email; effective-contact notification follows the notify-effective-holder setting",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-E E5"
     ]
@@ -405,7 +405,7 @@
   {
     "id": "F050",
     "description": "Date-trigger source license.expiration fires at expiration and at the reminder lead time",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-F F5"
     ]
@@ -504,7 +504,7 @@
   {
     "id": "F062",
     "description": "Client portal My equipment page lists directly and effectively held assets (including MSP-owned loaners checked out to the contact), license seats and accessories with due dates and acceptance state; client-scope users also see location- and client-held items",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-H H1"
     ]
@@ -512,7 +512,7 @@
   {
     "id": "F063",
     "description": "Client portal shows pending acceptances with Accept / Decline for the signed-in contact",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-H H2",
       "FR-D D4"
@@ -521,7 +521,7 @@
   {
     "id": "F064",
     "description": "Assets and products can be flagged requestable from the MSP UI",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-H H3"
     ]
@@ -529,7 +529,7 @@
   {
     "id": "F065",
     "description": "Service-request form builder gains an Equipment field type offering the requester's client's requestable assets and products with availability",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-H H3"
     ]
@@ -537,7 +537,7 @@
   {
     "id": "F066",
     "description": "Service-request answer-mapping destination Check out to requester creates a requested checkout with source request, which the MSP approves to fulfil",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-H H4"
     ]
@@ -545,7 +545,7 @@
   {
     "id": "F067",
     "description": "Portal users with client asset scope see the client's checkout ledger read-only with commercial fields hidden",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-H H5"
     ]
@@ -553,7 +553,7 @@
   {
     "id": "F068",
     "description": "Assets > Checkouts ledger screen with filters (item kind, holder kind, client, open/overdue/closed, acceptance, date range)",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-I I1"
     ]
@@ -561,7 +561,7 @@
   {
     "id": "F069",
     "description": "Checkout ledger CSV export",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-I I1"
     ]
@@ -569,7 +569,7 @@
   {
     "id": "F070",
     "description": "REST POST /api/v1/checkouts, POST /api/v1/checkouts/{id}/checkin, PATCH /api/v1/checkouts/{id} and GET /api/v1/checkouts with OpenAPI docs",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-I I3"
     ]
@@ -577,7 +577,7 @@
   {
     "id": "F071",
     "description": "GET /api/v1/assets/{id}/assignments is served from the checkouts ledger with its existing response shape",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-I I3"
     ]
@@ -593,7 +593,7 @@
   {
     "id": "F073",
     "description": "Mobile asset detail shows holder, due date and acceptance state",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-I I4"
     ]
@@ -601,7 +601,7 @@
   {
     "id": "F074",
     "description": "Mobile technicians can check in an asset by scanning it",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-I I4"
     ]
@@ -642,7 +642,7 @@
   {
     "id": "F079",
     "description": "Snipe-IT connector pulls licenses and seats, accessories, consumables and components",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-J J1"
     ]
@@ -666,7 +666,7 @@
   {
     "id": "F082",
     "description": "Snipe-IT licenses, accessories, consumables and components import into licenses and client stock locations with holders mapped",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-J J4"
     ]
@@ -690,7 +690,7 @@
   {
     "id": "F085",
     "description": "User-facing docs for checkouts, acceptance, licenses, stock pools, portal equipment and the Snipe-IT import",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "Summary"
     ]
@@ -725,15 +725,15 @@
   {
     "id": "F089",
     "description": "Checkouts can start as requested: nothing is held and no stock moves until approved; approve opens it, reject closes it with a note; approver must differ from requester",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-A A10"
     ]
   },
   {
     "id": "F090",
-    "description": "Separation of duties: a checkout of an MSP-owned item to the acting user is recorded as requested; nobody can approve, mark-accepted or check in on behalf of a checkout they hold",
-    "implemented": false,
+    "description": "Two-person custody with a strict-custody tenant setting (default off, stored in asset_checkout_settings.strict_custody, hidden until S25). Always: nobody approves or marks accepted a checkout they hold, the approver differs from the requester, reject records its note. Off: a self check-out of an MSP-owned item opens, the holder may check in or transfer it, and requestCheckin fails with no side effects. On: a self check-out is recorded as requested; the holder (Admin and approvers included) can never check in or transfer their own checkout; only the user holder of an open checkout may request check-in (idempotent, one CHECKOUT_CHECKIN_REQUESTED event); while a request is pending, check-in, transfer, edit-form reassignment and approved transfer need a different authenticated actor holding asset_checkout:approve (verified in the engine against the actor's roles) who also passes asset update and client scope; holder and request are read from the FOR UPDATE row, never from caller input; both request fields clear in the closing update; a refusal leaves no row, stock, event or webhook side effect; applies to asset, license seat and product",
+    "implemented": true,
     "prdRefs": [
       "FR-A A11"
     ]
@@ -741,7 +741,7 @@
   {
     "id": "F091",
     "description": "asset_checkout:approve permission (MSP only) is added to default roles and required to approve or reject requested checkouts",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "Security / Permissions"
     ]
@@ -749,7 +749,7 @@
   {
     "id": "F092",
     "description": "Contacts of the tenant's own client are valid holders for MSP-owned items, and the holder picker groups MSP users and own-company contacts under Internal",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-A A12",
       "UX / UI Notes"
@@ -758,7 +758,7 @@
   {
     "id": "F093",
     "description": "Requested checkouts show a Requested badge with Approve / Reject for approvers and a pending state for the requester",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "UX / UI Notes",
       "FR-A A10"
@@ -775,7 +775,7 @@
   {
     "id": "F095",
     "description": "Chain-of-custody read model merges checkouts, approvals, acceptance decisions, custody episodes and events, receiving, delivery and staging per asset, exposed at GET /api/v1/assets/{id}/custody-history",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-M M4"
     ]
@@ -783,7 +783,7 @@
   {
     "id": "F096",
     "description": "Asset detail shows the chain-of-custody timeline",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-M M4",
       "UX / UI Notes"

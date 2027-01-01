@@ -10,7 +10,13 @@ vi.mock('next-auth/react', () => ({ signOut: vi.fn() }));
 vi.mock('@alga-psa/ui/hooks', () => ({ useCapability: () => mocks.capability }));
 vi.mock('@/context/ProductContext', () => ({ useProduct: () => ({ productCode: 'psa' }) }));
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
-  useTranslation: () => ({ t: (k: string, o?: any) => typeof o === 'string' ? o : (o?.defaultValue ?? k).replace('{{count}}', String(o?.count ?? '')) }),
+  useTranslation: () => ({
+    t: (key: string, options?: any) => {
+      if (typeof options === 'string') return options;
+      const plural = options?.count === 1 ? options.defaultValue_one : options?.defaultValue_other;
+      return (plural ?? options?.defaultValue ?? key).replace('{{count}}', String(options?.count ?? ''));
+    },
+  }),
 }));
 vi.mock('@/lib/actions/coManagedTicketQueueActions', () => ({ getCoManagedWorkSignalsAction: (...a: any[]) => mocks.signals(...a) }));
 vi.mock('@/components/co-managed/CoManagedAcceptanceBoundary', () => ({ default: () => null }));
@@ -21,11 +27,12 @@ beforeEach(() => { mocks.signals.mockReset(); mocks.capability = { enabled: true
 
 describe('CoManagedCalloutStrip', () => {
   it('shows the callout with deep links into Customer Tickets when there is shared work', async () => {
-    mocks.signals.mockResolvedValue({ assignedRelationshipCount: 1, signals: { escalatedUnassigned: 2, awaitingReply: 4 } });
+    mocks.signals.mockResolvedValue({ assignedRelationshipCount: 1, signals: { escalatedUnassigned: 2, awaitingReply: 1 } });
     render(<CoManagedCalloutStrip />);
     expect(await screen.findByTestId('co-managed-callout')).toBeInTheDocument();
-    const href = screen.getByText('2 escalated, unassigned').getAttribute('href')!;
+    const href = screen.getByText('2 escalated tickets, unassigned').getAttribute('href')!;
     expect(href).toBe(calloutHref('escalated_unassigned'));
+    expect(screen.getByText('1 ticket awaiting your reply').getAttribute('href')).toBe(calloutHref('awaiting_reply'));
     expect(href.startsWith('/msp/tickets/customer')).toBe(true);
     expect(new URL(href, 'http://x').searchParams.get('signal')).toBe('escalated_unassigned');
     expect(new URL(calloutHref('awaiting_reply'), 'http://x').searchParams.get('signal')).toBe('awaiting_reply');

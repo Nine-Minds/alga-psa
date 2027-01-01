@@ -10,7 +10,10 @@ import yeastar from '@alga-psa/emulator-yeastar';
 import levelio from '@alga-psa/emulator-levelio';
 import huntress from '@alga-psa/emulator-huntress';
 import action1 from '@alga-psa/emulator-action1';
+import avalara from '@alga-psa/emulator-avalara';
+import salesbuildr from '@alga-psa/emulator-salesbuildr';
 import algapay from '@alga-psa/emulator-algapay';
+import zoomPhone from '@alga-psa/emulator-zoom-phone';
 import type { EmulatorPackage } from '@alga-psa/emulator-host';
 
 /**
@@ -31,13 +34,15 @@ export const DEFAULT_EMULATORS: EmulatorPackage[] = [
   levelio as EmulatorPackage,
   huntress as EmulatorPackage,
   action1 as EmulatorPackage,
+  salesbuildr as EmulatorPackage,
+  zoomPhone as EmulatorPackage,
 ];
 
 /**
  * Emulators with no AlgaPSA caller in the running product yet. The CLI serves
  * them only when named in `ALGASIM_OPT_IN` (comma-separated ids).
  */
-export const OPT_IN_EMULATORS: EmulatorPackage[] = [algapay as EmulatorPackage];
+export const OPT_IN_EMULATORS: EmulatorPackage[] = [algapay as EmulatorPackage, avalara as EmulatorPackage];
 
 /** Every emulator in the suite. New emulators register in one of the lists above. */
 export const SUITE_EMULATORS: EmulatorPackage[] = [...DEFAULT_EMULATORS, ...OPT_IN_EMULATORS];

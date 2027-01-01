@@ -1,11 +1,11 @@
 'use client';
 
 import { useEffect, useReducer, useRef, useState } from 'react';
-import Link from 'next/link';
 import type { IProjectTask } from '@alga-psa/types';
 import ProjectPage from '@alga-psa/projects/components/ProjectPage';
 import { ProjectDataSourceProvider } from '@alga-psa/projects/context/ProjectDataSourceContext';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
+import BackNav from '@alga-psa/ui/components/BackNav';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
   editCoManagedProjectTaskAction, getCoManagedProjectTaskSnapshotAction, getCoManagedSharedProjectScreenAction,
@@ -26,9 +26,9 @@ function TaskAside({ handle, task, customerTenant, relationshipId, userId }: {
   const [historyKey, bumpHistory] = useReducer((n: number) => n + 1, 0);
   useEffect(() => handle.subscribe(() => { rerender(); bumpHistory(); }), [handle]);
   const baseline = handle.baselineOf(task.task_id);
-  return <div id="co-managed-task-aside" className="space-y-6">
-    <CoManagedProjectTaskAssignment customerTenant={customerTenant} relationshipId={relationshipId} taskId={task.task_id} userId={userId}
-      revision={baseline?.revision ?? null} assigneeName={baseline?.assigneeName ?? null} isAssigned={baseline?.isAssigned ?? false} assignedToMe={baseline?.assignedToMe ?? false} canAssign={!handle.source.screen.readOnly}
+  return <div id="co-managed-task-aside" className="space-y-block">
+    <CoManagedProjectTaskAssignment key={task.task_id} customerTenant={customerTenant} relationshipId={relationshipId} taskId={task.task_id} userId={userId}
+      revision={baseline?.revision ?? null} assigneeName={baseline?.assigneeName ?? null} isAssigned={baseline?.isAssigned ?? null} assignedToMe={baseline?.assignedToMe ?? false} canAssign={!handle.source.screen.readOnly && handle.assignmentAvailable()}
       onChanged={() => { void handle.refresh(); }} />
     <CoManagedProjectTaskHistory customerTenant={customerTenant} relationshipId={relationshipId} taskId={task.task_id} reloadKey={historyKey} statusNames={handle.statusNames()} />
   </div>;
@@ -68,13 +68,12 @@ export default function CoManagedSharedProject({ customerTenant, relationshipId,
   const paramsRef = useRef<{ projectId: string; params: Promise<{ id: string }> } | null>(null);
   if (!paramsRef.current || paramsRef.current.projectId !== projectId) paramsRef.current = { projectId, params: Promise.resolve({ id: projectId }) };
 
-  if (state.status === 'loading') return <p id="co-managed-shared-project-loading" role="status" className="p-6 text-sm">{t('coManaged.loading')}</p>;
+  if (state.status === 'loading') return <p id="co-managed-shared-project-loading" role="status" className="text-sm">{t('coManaged.loading')}</p>;
   if (state.status === 'missing') {
-    return <div id="co-managed-shared-project-missing" className="min-w-0 space-y-3 p-6">
-      <Alert variant="destructive"><AlertDescription>
+    return <div id="co-managed-shared-project-missing" className="flex min-w-0 items-start gap-toolbar">
+      <BackNav id="co-managed-shared-project-back" href={BACK_HREF} backTo="sharedTasks" />
+      <Alert variant="destructive" className="min-w-0 flex-1"><AlertDescription>
         {t('coManaged.sharedTasks.projectNotFound', { defaultValue: 'This project is not available. It may no longer be shared with you.' })}</AlertDescription></Alert>
-      <Link id="co-managed-shared-project-back" href={BACK_HREF} className="text-sm text-[rgb(var(--color-primary-700))] hover:underline">
-        {t('coManaged.sharedTasks.back', { defaultValue: 'Back to Shared Tasks' })}</Link>
     </div>;
   }
   return <div id="co-managed-shared-project">

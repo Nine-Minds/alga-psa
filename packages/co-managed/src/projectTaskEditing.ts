@@ -1,10 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
-import { withCoManagedSharedWork, type CoManagedSharedResource, type CoManagedSharedWorkContext } from './sharedWork';
+import { coManagedReadWriteRedactions, withCoManagedSharedWork, type CoManagedSharedResource, type CoManagedSharedWorkContext } from './sharedWork';
 import { snapshotCoManagedSessionActor, isCoManagedUuid, CoManagedSharedWorkError, type CoManagedSessionActor } from './sharedWorkIdentity';
 import { isCoManagedReadFieldHidden } from './sharedWorkRedaction';
-import { isCoManagedTaskResourceHidden, maskCoManagedSnapshot, CO_MANAGED_ASSIGNEE_NAME_ALIASES, coManagedEditFieldPaths, CO_MANAGED_STORED_FIELD_ALIASES } from './sharedWorkProjection';
+import { projectCoManagedRow } from './sharedWorkProjection';
+import { CO_MANAGED_TASK_COLUMNS, CO_MANAGED_STATUS_MAPPING_COLUMNS, canExposeCoManagedPhaseStatusMappings, coManagedTaskChangeAliases, coManagedHiddenColumns, coManagedProjectFamilyMask } from './projectFieldMask';
+import { CO_MANAGED_TASK_REFERENCE_FIELDS, projectCoManagedProjectTaskReferenceSummary, readCoManagedProjectTaskReferences, type CoManagedProjectTaskReference } from './projectTaskReference';
 import { readCoManagedCustomerOrganizationName } from './projectTaskQueue';
 import { assertCoManagedProjectWorkServed } from './projectTaskGate';
 import { coManagedRequestHash, findCoManagedTaskReplay, recordCoManagedTaskAudit } from './projectTaskAudit';
@@ -20,10 +22,25 @@ export type CoManagedTaskEditPatch = Partial<Record<CoManagedTaskEditField, stri
 export interface CoManagedTaskEditRequest { /** Client-generated per submit attempt; a repeat of the same id replays the original receipt. */ operationId?: string; expectedRevision: number; expectedTaskUpdatedAt: string; patch: CoManagedTaskEditPatch }
 export interface CoManagedTaskEditReceipt { revision: number; taskUpdatedAt: string }
 /** `assignee` is the current MSP assignee as a display name and kind only; ids never leave the server. */
-export interface CoManagedTaskSnapshot { revision: number; taskUpdatedAt: string; values: CoManagedTaskEditPatch; assignee: { kind: 'user' | 'team'; name: string | null } | null }
-/** The assignee name is masked with the reader's current redactions; a hidden name is `null`, never dropped. */
-const assigneeOf = (reference: { assigned_to?: string | null; assigned_team_id?: string | null; assignee_name?: string | null }, redacted: readonly string[]): CoManagedTaskSnapshot['assignee'] =>
-  reference.assignee_name ? maskCoManagedSnapshot(redacted, { kind: reference.assigned_team_id ? 'team' as const : 'user' as const, name: reference.assignee_name as string | null }, { name: CO_MANAGED_ASSIGNEE_NAME_ALIASES }) : null;
+export interface CoManagedTaskSnapshot {
+  revision: number | null;
+  taskUpdatedAt: string | null;
+  values: CoManagedTaskEditPatch;
+  isAssigned: boolean | null;
+  assignedToMe: boolean | null;
+  assignee: { kind: 'user' | 'team' | null; name: string | null } | null;
+}
+export function projectCoManagedTaskSnapshot(reference: CoManagedProjectTaskReference, row: { updated_at: unknown } & Record<string, unknown>, redactedFields: readonly string[]): CoManagedTaskSnapshot {
+  const participation = projectCoManagedProjectTaskReferenceSummary(redactedFields, reference);
+  const baseline = projectCoManagedRow(redactedFields, TASK_EDIT_BASELINE_FIELDS, {
+    revision: participation?.revision ?? null, taskUpdatedAt: iso(row.updated_at),
+  });
+  return { revision: baseline?.revision ?? null, taskUpdatedAt: baseline?.taskUpdatedAt ?? null, values: values(row, redactedFields),
+    isAssigned: participation?.isAssigned ?? null,
+    assignedToMe: participation?.assignedToMe ?? null,
+    assignee: participation && (participation.isAssigned || participation.assigneeName)
+      ? { kind: participation.isAssigned === true ? reference.assigneeKind : null, name: participation.assigneeName } : null };
+}
 
 export type CoManagedTaskEditErrorCode = 'INVALID_TASK_EDIT' | 'TASK_EDIT_CONFLICT';
 /** A conflict carries a fresh snapshot so the editor can reload; it never merges. */
@@ -38,9 +55,19 @@ export class CoManagedTaskEditError extends Error {
 export type CoManagedTaskWriter = (trx: Knex.Transaction, customerTenant: string, taskId: string, patch: CoManagedTaskEditPatch) => Promise<void>;
 
 const iso = (value: unknown): string => value instanceof Date ? value.toISOString() : new Date(value as string).toISOString();
-const fieldHidden = (redacted: readonly string[], field: CoManagedTaskEditField) => isCoManagedReadFieldHidden(redacted, [
-  ...coManagedEditFieldPaths(field), ...(CO_MANAGED_STORED_FIELD_ALIASES[field] ?? []),
-]);
+const fieldHidden = (redacted: readonly string[], field: CoManagedTaskEditField) =>
+  isCoManagedReadFieldHidden(redacted, coManagedTaskChangeAliases(field));
+
+const TASK_EDIT_BASELINE_FIELDS = {
+  revision: CO_MANAGED_TASK_REFERENCE_FIELDS.revision,
+  taskUpdatedAt: CO_MANAGED_TASK_COLUMNS.updated_at,
+};
+
+function projectTaskEditReceipt(redactions: readonly string[], receipt: CoManagedTaskEditReceipt): CoManagedTaskEditReceipt {
+  const projected = projectCoManagedRow(redactions, TASK_EDIT_BASELINE_FIELDS, receipt);
+  if (projected?.revision == null || projected.taskUpdatedAt == null) throw new CoManagedSharedWorkError();
+  return { revision: projected.revision, taskUpdatedAt: projected.taskUpdatedAt };
+}
 
 function snapshotRequest(input: CoManagedTaskEditRequest): CoManagedTaskEditRequest {
   const invalid = (): never => { throw new CoManagedTaskEditError('INVALID_TASK_EDIT'); };
@@ -68,17 +95,28 @@ function taskResource(input: CoManagedSharedResource): CoManagedSharedResource {
   return { kind: 'project_task', tenant: input.tenant.toLowerCase(), id: input.id.toLowerCase(), relationshipId: input.relationshipId.toLowerCase() };
 }
 
-async function lockTask(trx: Knex.Transaction, resource: CoManagedSharedResource) {
+async function readTask(trx: Knex.Transaction, resource: CoManagedSharedResource, lock = false) {
   const owner = tenantDb(trx, resource.tenant);
-  const query = owner.table('project_tasks as task').where('task.task_id', resource.id).forUpdate('task');
+  const query = owner.table('project_tasks as task').where('task.task_id', resource.id);
+  if (lock) query.forUpdate('task');
   owner.tenantJoin(query, 'project_phases as phase', 'task.phase_id', 'phase.phase_id');
-  const row = await query.first('task.task_name', 'task.due_date', 'task.project_status_mapping_id', 'task.updated_at', 'task.phase_id', 'phase.project_id');
+  owner.tenantJoin(query, 'project_status_mappings as psm', 'task.project_status_mapping_id', 'psm.project_status_mapping_id', { type: 'left' });
+  const row = await query.first('task.task_name', 'task.due_date', 'task.project_status_mapping_id', 'task.updated_at', 'task.phase_id', 'phase.project_id',
+    'psm.phase_id as status_mapping_phase_id', 'psm.project_id as status_mapping_project_id');
   if (!row) throw new CoManagedSharedWorkError();
   return row;
 }
-const values = (row: any, redacted: readonly string[]): CoManagedTaskEditPatch => {
+const values = (row: Record<string, unknown>, redacted: readonly string[]): CoManagedTaskEditPatch => {
   const out: CoManagedTaskEditPatch = {};
-  for (const field of CO_MANAGED_TASK_EDIT_FIELDS) if (!fieldHidden(redacted, field)) out[field] = row[field] == null ? null : row[field] instanceof Date ? row[field].toISOString() : String(row[field]);
+  // With the phase hidden, expose only mappings proven to be project-wide.
+  const status = canExposeCoManagedPhaseStatusMappings(redacted)
+    || (row.status_mapping_project_id === row.project_id && row.status_mapping_phase_id === null)
+    ? row.project_status_mapping_id : null;
+  for (const field of CO_MANAGED_TASK_EDIT_FIELDS) {
+    if (fieldHidden(redacted, field)) continue;
+    const value = field === 'project_status_mapping_id' ? status : row[field];
+    out[field] = value == null ? null : value instanceof Date ? value.toISOString() : String(value);
+  }
   return out;
 };
 
@@ -87,26 +125,28 @@ export async function getCoManagedProjectTaskSnapshot(db: Knex, inputActor: CoMa
   const actor = snapshotCoManagedSessionActor(inputActor), resource = taskResource(inputResource);
   await assertCoManagedProjectWorkServed(actor.tenant);
   return withCoManagedSharedWork(db, actor, resource, 'read', async context => {
-    if (isCoManagedTaskResourceHidden(context.redactedFields)) throw new CoManagedSharedWorkError();
+    if (coManagedProjectFamilyMask(context.redactedFields, 'project_task').dropRow) throw new CoManagedSharedWorkError();
     const reference = await referenceRow(context, false);
-    const row = await lockTaskShared(context.trx, resource);
-    return { revision: reference.revision, taskUpdatedAt: iso(row.updated_at), values: values(row, context.redactedFields), assignee: assigneeOf(reference, context.redactedFields) };
+    const row = await readTask(context.trx, resource);
+    return projectCoManagedTaskSnapshot(reference, row, context.redactedFields);
   });
-}
-async function lockTaskShared(trx: Knex.Transaction, resource: CoManagedSharedResource) {
-  const owner = tenantDb(trx, resource.tenant);
-  const row = await owner.table('project_tasks').where('task_id', resource.id).first('task_name', 'due_date', 'project_status_mapping_id', 'updated_at');
-  if (!row) throw new CoManagedSharedWorkError();
-  return row;
 }
 /** The MSP participation row; no row (or an inactive one) means the task is not in this technician's scope. */
 async function referenceRow(context: CoManagedSharedWorkContext, lock: boolean) {
-  const query = tenantDb(context.trx, context.actor.tenant).table('co_managed_project_task_references')
-    .where({ customer_tenant: context.resource.tenant, relationship_id: context.resource.relationshipId, task_id: context.resource.id, active: true });
-  if (lock) query.forUpdate();
-  const reference = await query.first();
+  const reference = (await readCoManagedProjectTaskReferences(context, [context.resource.id], { lock })).get(context.resource.id);
   if (!reference) throw new CoManagedSharedWorkError();
   return reference;
+}
+
+function taskStatusMappingScope(context: CoManagedSharedWorkContext, task: { project_id: string; phase_id: string }) {
+  const customer = tenantDb(context.trx, context.resource.tenant);
+  const exposePhaseMappings = canExposeCoManagedPhaseStatusMappings(context.redactedFields);
+  return customer.table('project_status_mappings as psm')
+    .where('psm.project_id', task.project_id)
+    .where(scope => {
+      scope.whereNull('psm.phase_id');
+      if (exposePhaseMappings) scope.orWhere('psm.phase_id', task.phase_id);
+    });
 }
 
 /**
@@ -119,41 +159,42 @@ export async function editCoManagedProjectTask(db: Knex, inputActor: CoManagedSe
   input: CoManagedTaskEditRequest, writeTask: CoManagedTaskWriter): Promise<CoManagedTaskEditReceipt> {
   const actor = snapshotCoManagedSessionActor(inputActor), resource = taskResource(inputResource), request = snapshotRequest(input);
   await assertCoManagedProjectWorkServed(actor.tenant);
-  return withCoManagedSharedWork(db, actor, resource, 'update', async context => {
-    if (isCoManagedTaskResourceHidden(context.redactedFields)) throw new CoManagedSharedWorkError();
+  return withCoManagedSharedWork(db, actor, resource, 'update', async admitted => {
+    const context = { ...admitted, redactedFields: coManagedReadWriteRedactions(admitted) };
+    if (coManagedProjectFamilyMask(context.redactedFields, 'project_task').dropRow) throw new CoManagedSharedWorkError();
     for (const field of Object.keys(request.patch) as CoManagedTaskEditField[]) if (fieldHidden(context.redactedFields, field)) throw new CoManagedSharedWorkError();
-    const { trx } = context, home = tenantDb(trx, actor.tenant), customer = tenantDb(trx, resource.tenant);
+    const { trx } = context, home = tenantDb(trx, actor.tenant);
     const reference = await referenceRow(context, true);
+    const task = await readTask(trx, resource, true);
+    const baseline = projectCoManagedTaskSnapshot(reference, task, context.redactedFields);
+    if (baseline.revision == null || baseline.taskUpdatedAt == null) throw new CoManagedSharedWorkError();
     // Replay: the reference lock above serialises concurrent retries; a known operation id returns its original receipt.
     const requestHash = coManagedRequestHash('task_edit', resource, { expectedRevision: request.expectedRevision, expectedTaskUpdatedAt: request.expectedTaskUpdatedAt, patch: request.patch });
     if (request.operationId) {
       const replay = await findCoManagedTaskReplay<CoManagedTaskEditReceipt>(context, request.operationId, requestHash);
-      if (replay) return replay;
+      if (replay) return projectTaskEditReceipt(context.redactedFields, replay);
     }
-    const task = await lockTask(trx, resource);
-    const fresh = (): CoManagedTaskSnapshot => ({ revision: reference.revision, taskUpdatedAt: iso(task.updated_at), values: values(task, context.redactedFields), assignee: assigneeOf(reference, context.redactedFields) });
     // Side one: shared-command concurrency. Side two: the customer changed the task since it was loaded.
-    if (reference.revision !== request.expectedRevision) throw new CoManagedTaskEditError('TASK_EDIT_CONFLICT', 'revision', fresh());
-    if (iso(task.updated_at) !== request.expectedTaskUpdatedAt) throw new CoManagedTaskEditError('TASK_EDIT_CONFLICT', 'customer_drift', fresh());
+    if (baseline.revision !== request.expectedRevision) throw new CoManagedTaskEditError('TASK_EDIT_CONFLICT', 'revision', baseline);
+    if (baseline.taskUpdatedAt !== request.expectedTaskUpdatedAt) throw new CoManagedTaskEditError('TASK_EDIT_CONFLICT', 'customer_drift', baseline);
     if (request.patch.project_status_mapping_id) {
-      // The status must be a mapping of this task's own project (phase-level or project-level).
-      const mapping = await customer.table('project_status_mappings').where({ project_status_mapping_id: request.patch.project_status_mapping_id, project_id: task.project_id })
-        .where(scope => scope.whereNull('phase_id').orWhere('phase_id', task.phase_id)).forShare().first('project_status_mapping_id');
+      const mapping = await taskStatusMappingScope(context, task)
+        .where('psm.project_status_mapping_id', request.patch.project_status_mapping_id).forShare().first('psm.project_status_mapping_id');
       if (!mapping) throw new CoManagedTaskEditError('INVALID_TASK_EDIT');
     }
     await context.assertCurrent();
     await writeTask(trx, resource.tenant, resource.id, request.patch);
-    const written = await lockTaskShared(trx, resource);
-    const next = reference.revision + 1;
+    const written = await readTask(trx, resource);
+    const next = baseline.revision + 1;
     const patchedName = request.patch.task_name;
     // write-admission: exempt — MSP-owned participation reference (no customer data), written under the reference-row lock inside L2 admission (withCoManagedSharedWork 'update')
-    await home.table('co_managed_project_task_references').where({ reference_id: reference.reference_id })
+    await home.table('co_managed_project_task_references').where({ reference_id: reference.referenceId })
       .update({ revision: next, updated_at: trx.fn.now(), organization_name: await readCoManagedCustomerOrganizationName(trx, resource.tenant, context.redactedFields), ...(patchedName ? { task_name: patchedName } : {}) });
     const receipt = { revision: next, taskUpdatedAt: iso(written.updated_at) };
     const changes = Object.fromEntries(Object.keys(request.patch).map(field => [field, { from: (task as any)[field] instanceof Date ? (task as any)[field].toISOString() : ((task as any)[field] ?? null), to: request.patch[field as CoManagedTaskEditField] ?? null }]));
     await recordCoManagedTaskAudit(context, { operation: 'co_managed_project_task_update', operationId: request.operationId ?? randomUUID(), requestHash, changes, receipt });
     await context.assertCurrent();
-    return receipt;
+    return projectTaskEditReceipt(context.redactedFields, receipt);
   });
 }
 
@@ -168,20 +209,26 @@ export async function listCoManagedProjectTaskStatusOptions(db: Knex, inputActor
   const actor = snapshotCoManagedSessionActor(inputActor), resource = taskResource(inputResource);
   await assertCoManagedProjectWorkServed(actor.tenant);
   return withCoManagedSharedWork(db, actor, resource, 'read', async context => {
-    if (isCoManagedTaskResourceHidden(context.redactedFields)) throw new CoManagedSharedWorkError();
+    if (coManagedProjectFamilyMask(context.redactedFields, 'project_task').dropRow) throw new CoManagedSharedWorkError();
     if (fieldHidden(context.redactedFields, 'project_status_mapping_id')) return [];
     const customer = tenantDb(context.trx, resource.tenant);
     const taskQuery = customer.table('project_tasks as task').where('task.task_id', resource.id);
     customer.tenantJoin(taskQuery, 'project_phases as phase', 'task.phase_id', 'phase.phase_id');
     const task = await taskQuery.first('task.phase_id', 'phase.project_id');
     if (!task) throw new CoManagedSharedWorkError();
-    const query = customer.table('project_status_mappings as psm')
-      .where('psm.project_id', task.project_id)
-      .where(scope => scope.whereNull('psm.phase_id').orWhere('psm.phase_id', task.phase_id));
+    const query = taskStatusMappingScope(context, task);
     customer.tenantJoin(query, 'statuses as s', 'psm.status_id', 's.status_id', { type: 'left' });
     customer.tenantJoin(query, 'standard_statuses as ss', 'psm.standard_status_id', 'ss.standard_status_id', { type: 'left' });
-    const rows = await query.orderBy('psm.display_order')
+    const order = coManagedHiddenColumns(context.redactedFields, CO_MANAGED_STATUS_MAPPING_COLUMNS).has('display_order')
+      ? 'psm.project_status_mapping_id' : 'psm.display_order';
+    const rows = await query.orderBy(order)
       .select('psm.project_status_mapping_id', context.trx.raw('COALESCE(psm.custom_name, s.name, ss.name) as name')) as Array<{ project_status_mapping_id: string; name: string | null }>;
-    return rows.filter(row => row.name).map(row => ({ statusMappingId: row.project_status_mapping_id, name: row.name as string }));
+    return rows.flatMap(row => {
+      const status = projectCoManagedRow(context.redactedFields, {
+        statusMappingId: CO_MANAGED_STATUS_MAPPING_COLUMNS.project_status_mapping_id,
+        name: CO_MANAGED_STATUS_MAPPING_COLUMNS.name,
+      }, { statusMappingId: row.project_status_mapping_id, name: row.name }, ['project_status_mappings']);
+      return status?.statusMappingId && status.name ? [{ statusMappingId: status.statusMappingId, name: status.name }] : [];
+    });
   });
 }

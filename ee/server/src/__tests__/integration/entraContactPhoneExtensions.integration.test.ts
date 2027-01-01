@@ -82,6 +82,7 @@ describe('Entra Teams Phone extension PostgreSQL integration', () => {
     await state.trx('tenants').insert({ tenant: state.tenant, client_name: `Phone ext ${state.tenant}`, email: `${state.tenant}@example.test` });
     await state.trx('clients').insert({ tenant: state.tenant, client_id: clientId, client_name: 'Phone ext client' });
     await state.trx('entra_managed_tenants').insert({ tenant: state.tenant, managed_tenant_id: managedTenantId, entra_tenant_id: entraTenantId, display_name: 'Phone ext directory' });
+    await state.trx('entra_client_tenant_mappings').insert({ tenant: state.tenant, mapping_id: randomUUID(), managed_tenant_id: managedTenantId, client_id: clientId, mapping_state: 'mapped', is_active: true, revision: 1 });
   });
 
   afterAll(async () => { await db?.destroy(); });

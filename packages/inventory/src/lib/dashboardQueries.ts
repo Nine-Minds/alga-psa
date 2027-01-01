@@ -1,5 +1,11 @@
 import { Knex } from 'knex';
 import { queryGhostUsageReport, type NarrowGhostTickets } from './ghostUsage';
+import {
+  checkoutOverdueAt,
+  isDateOnlyExpectedCheckin,
+  openCheckoutOverdueSql,
+  resolveCheckoutTimezone,
+} from '@alga-psa/shared/models/assetCheckoutModel';
 import { joinOpenLoanerCheckout } from './loanerCheckoutJoin';
 
 /**
@@ -501,7 +507,19 @@ export interface OverdueLoanerRow {
   overdue_days: number;
 }
 
-export async function queryOverdueLoaners(db: Db, tenant: string): Promise<OverdueLoanerRow[]> {
+/**
+ * Whole days a loaner is late. A date-only due date counts calendar days (1 on the first overdue day); a timed
+ * deadline counts full 24-hour periods past it.
+ */
+function overdueDays(dueAt: string | Date, timezone: string, now: Date): number {
+  const overdueAt = checkoutOverdueAt(dueAt, timezone);
+  if (!overdueAt) return 0;
+  const elapsed = Math.floor((now.getTime() - overdueAt.getTime()) / 86_400_000);
+  return Math.max(0, elapsed + (isDateOnlyExpectedCheckin(dueAt) ? 1 : 0));
+}
+
+export async function queryOverdueLoaners(db: Db, tenant: string, now: Date = new Date()): Promise<OverdueLoanerRow[]> {
+  const timezone = await resolveCheckoutTimezone(db, tenant);
   const rows: any[] = await joinOpenLoanerCheckout(
     db('stock_units as su')
       .where({ 'su.tenant': tenant, 'su.status': 'on_loan' }),
@@ -521,8 +539,7 @@ export async function queryOverdueLoaners(db: Db, tenant: string): Promise<Overd
     .leftJoin('service_catalog as sc', function () {
       this.on('su.service_id', '=', 'sc.service_id').andOn('su.tenant', '=', 'sc.tenant');
     })
-    .whereNotNull('ck.expected_checkin_at')
-    .andWhereRaw('ck.expected_checkin_at < now()')
+    .whereRaw(openCheckoutOverdueSql('ck', timezone, '?::timestamptz'), [now.toISOString()])
     .orderBy('ck.expected_checkin_at', 'asc')
     .select<any[]>(
       'su.unit_id as unit_id',
@@ -549,7 +566,7 @@ export async function queryOverdueLoaners(db: Db, tenant: string): Promise<Overd
     serial_number: r.serial_number ?? null,
     unit_cost: r.unit_cost != null ? Number(r.unit_cost) : null,
     due_at: new Date(r.due_at).toISOString(),
-    overdue_days: Math.max(0, Math.floor((Date.now() - new Date(r.due_at).getTime()) / 86_400_000)),
+    overdue_days: overdueDays(r.due_at, timezone, now),
   }));
 }
 
@@ -952,9 +969,20 @@ export interface OverdueAdvanceVendorReturn {
   days_until_due: number;
 }
 
+/** AND the caller's RMA client scope onto a query over `rma_cases as r` joined to `clients as c`. */
+type NarrowRmaCases = (query: Knex.QueryBuilder) => void;
+
 /** Advance-track claims awaiting dead-unit shipment, overdue or due within the next seven calendar days. */
-export async function queryOverdueAdvanceVendorReturns(db: Db, tenant: string, today: string): Promise<OverdueAdvanceVendorReturn[]> {
-  return db('rma_cases as r')
+export async function queryOverdueAdvanceVendorReturns(
+  db: Db,
+  tenant: string,
+  today: string,
+  narrow?: NarrowRmaCases,
+): Promise<OverdueAdvanceVendorReturn[]> {
+  const query = db('rma_cases as r')
+    .leftJoin('clients as c', function () {
+      this.on('r.client_id', '=', 'c.client_id').andOn('r.tenant', '=', 'c.tenant');
+    })
     .where({ 'r.tenant': tenant, 'r.rma_type': 'advance_replacement' })
     .whereIn('r.status', ['replaced', 'repaired'])
     .whereNull('r.closed_at')
@@ -971,15 +999,26 @@ export async function queryOverdueAdvanceVendorReturns(db: Db, tenant: string, t
       db.raw('( ?::date - r.return_by)::int as overdue_days', [today]),
       db.raw('(r.return_by - ?::date)::int as days_until_due', [today]),
     );
+  narrow?.(query);
+  return query;
 }
 
 /**
  * Units sitting at the vendor age like receivables: everything in
  * status 'sent_to_vendor', aged from the rma_out movement (opened_at fallback),
- * valued at the returned unit's cost.
+ * valued at the returned unit's cost. Totals, age and counts cover only the cases
+ * the caller may read: `narrow` and `readable` are the two halves of that check.
  */
-export async function queryRmaReceivables(db: Db, tenant: string): Promise<RmaReceivables> {
-  const rows = await db('rma_cases as r')
+export async function queryRmaReceivables(
+  db: Db,
+  tenant: string,
+  narrow: NarrowRmaCases,
+  readable: <T extends { asset_id: string | null; client_id: string | null; returned_unit_id: string | null }>(rows: T[]) => Promise<T[]>,
+): Promise<RmaReceivables> {
+  const query = db('rma_cases as r')
+    .leftJoin('clients as c', function () {
+      this.on('r.client_id', '=', 'c.client_id').andOn('r.tenant', '=', 'c.tenant');
+    })
     .leftJoin('vendors as v', function () {
       this.on('r.vendor_id', '=', 'v.vendor_id').andOn('r.tenant', '=', 'v.tenant');
     })
@@ -1001,12 +1040,17 @@ export async function queryRmaReceivables(db: Db, tenant: string): Promise<RmaRe
     .select<any[]>(
       'r.rma_id as rma_id',
       'r.rma_reference as rma_reference',
+      'r.asset_id as asset_id',
+      'r.client_id as client_id',
+      'r.returned_unit_id as returned_unit_id',
       'r.vendor_id as vendor_id',
       'v.vendor_name as vendor_name',
       'sc.service_name as service_name',
       'u.unit_cost as unit_cost',
       db.raw('COALESCE(sent.created_at, r.opened_at) as sent_at'),
     );
+  narrow(query);
+  const rows = await readable<any>(await query);
   const mapped: RmaReceivableRow[] = rows.map((r) => ({
     rma_id: r.rma_id,
     rma_reference: r.rma_reference ?? null,

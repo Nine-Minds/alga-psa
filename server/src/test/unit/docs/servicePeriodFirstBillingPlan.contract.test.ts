@@ -121,7 +121,7 @@ const billingCycleAlignmentPostInventoryRefs = new Set([
   // Prepaid balance alert subscriber integration test (feature/low-balance-alerts)
   // seeds billing_cycle_alignment in fixtures; landed after the pass-0 snapshot.
   'server/src/lib/eventBus/subscribers/prepaidBalanceAlertSubscriber.integration.test.ts',
-  'packages/reporting/src/actions/report-actions/deferred-revenue/deferredRevenueReport.db.test.ts',
+  'packages/reporting/src/actions/report-actions/deferred-revenue/deferredRevenueReportFixtures.ts',
   'server/src/lib/api/openapi/routes/contractLines.ts',
   'server/src/lib/mcp/registry.generated.ts',
   'server/src/test/integration/contractLineBucketsMigration.integration.test.ts',
@@ -143,6 +143,9 @@ const billingCycleAlignmentPostInventoryRefs = new Set([
   // Per-seat recurring services (feature/contract-services-per-seat-recurring-quantities)
   // seed billing_cycle_alignment in their preset fixtures after the snapshot.
   'server/src/test/integration/contractServicesPerSeatPreset.integration.test.ts',
+  // Bundled-service rate refusal coverage seeds billing_cycle_alignment in its
+  // preset fixtures; it landed after the pass-0 snapshot.
+  'server/src/test/integration/bundledServiceRate.writePaths.integration.test.ts',
   // Hourly minimum/rounding defaults moved onto the contract line
   // (fix/contract_hourly_defaults); the detailed-projection regression test
   // seeds billing_cycle_alignment on its row fixtures and landed after the
@@ -154,6 +157,34 @@ const billingCycleAlignmentPostInventoryRefs = new Set([
   'packages/billing/tests/renewalDraftClone.db.test.ts',
   'packages/jobs/tests/autoRenewalExtension.db.test.ts',
   'server/src/test/unit/billing/autoRenewedTermBilling.db.test.ts',
+  // Contract template line API/editor alignment (PR #4651) persists and exposes
+  // billing_cycle_alignment through the canonical template-line repository and REST API.
+  'packages/billing/src/components/billing-dashboard/contracts/ContractTemplateDetail.tsx',
+  'packages/billing/src/lib/billing/contractLineUpdate.ts',
+  'packages/billing/src/repositories/contractTemplateLineRepository.ts',
+  'server/src/lib/api/openapi/routes/quotesContractsV1.ts',
+  'server/src/test/integration/api/contractTemplateLines.integration.test.ts',
+  // Tenant export and transfer (ee/plans/2026-12-07-tenant-data-export) carries the
+  // contract-line alignment setting in the AMP schema and its native mapping.
+  'packages/jobs/src/lib/migrations/apply/workspaceMapping.ts',
+  'packages/migration-spec/src/workspace.ts',
+  // AMP 2.11 contract templates and presets: SDK and database-test fixtures
+  // seed the same alignment setting on their fixed configurations.
+  'packages/migration-sdk/tests/fixtures/workspace.json',
+  'server/test-utils/contractTemplatesFixture.ts',
+  // Marketplace pricing policy, publication, contract-binding, reconciliation-issue, quantity-application, invoice-protection, evidence-snapshot, workflow-occurrence, S16 operations, S17 UI & customer-presentation DB suites (plan pl-1c2265e9, S6/S7/S8/S9/S10/S11/S12/S14/S16/S17/S18)
+  // seed contract_lines fixtures carrying billing_cycle_alignment after the pass-0 snapshot.
+  'server/src/test/integration/marketplaceCatalogAndContractUi.integration.test.ts',
+  'server/src/test/integration/marketplaceContractBindings.integration.test.ts',
+  'server/src/test/integration/marketplaceInvoiceCustomerPresentation.integration.test.ts',
+  'server/src/test/integration/marketplaceInvoiceEvidenceSnapshot.integration.test.ts',
+  'server/src/test/integration/marketplaceInvoiceProtection.integration.test.ts',
+  'server/src/test/integration/marketplaceOperationsS16.integration.test.ts',
+  'server/src/test/integration/marketplacePricingPolicy.integration.test.ts',
+  'server/src/test/integration/marketplacePricingPublication.integration.test.ts',
+  'server/src/test/integration/marketplaceQuantityApplication.integration.test.ts',
+  'server/src/test/integration/marketplaceReconciliationIssues.integration.test.ts',
+  'server/src/test/integration/marketplaceWorkflowOccurrences.integration.test.ts',
 ]);
 
 // Files whose billing_cycle_alignment references were removed after the pass-0
@@ -170,6 +201,35 @@ const billingCycleAlignmentPostInventoryRemovals = new Set([
 // pass-0 inventory snapshot was taken (recurring service-period ledger work
 // landed after the inventory was captured).
 const servicePeriodPostInventoryRefs = new Set([
+  // alga-2026-0003874: the mixed fixed line suite supplies a service period so the
+  // engine can settle prorated coverage.
+  'packages/billing/tests/contractBilling.mixedFixedLine.test.ts',
+  // alga-2026-0003876: the contract line save suite seeds a service period to prove
+  // which boundary view mode reads saved unit pricing at.
+  'packages/billing/tests/contractLineSave.db.test.ts',
+  // alga-2026-0003876: the per-seat display suite moves a line's first service period to
+  // prove the overview prices its rate and amount at the same date.
+  'server/src/test/integration/contractServicesPerSeatDisplay.integration.test.ts',
+  // alga-2026-0002825: tenant export redaction policy names the service-period keys
+  // an audit entry may carry out of the tenant.
+  'packages/jobs/src/lib/migrations/auditEntryPolicy.ts',
+  // alga-2026-0003661: marketplace fixed-text guard renders the contract panel with a
+  // pricing preview fixture that carries service-period bounds.
+  'server/src/test/unit/components/integrations/marketplaceHardcodedText.test.tsx',
+  // alga-2026-0003661: the template designer's field labels are keyed by binding path,
+  // so the invoicing locale files name the item service-period fields.
+  'server/public/locales/af/msp/invoicing.json',
+  'server/public/locales/de/msp/invoicing.json',
+  'server/public/locales/en/msp/invoicing.json',
+  'server/public/locales/es/msp/invoicing.json',
+  'server/public/locales/fr/msp/invoicing.json',
+  'server/public/locales/it/msp/invoicing.json',
+  'server/public/locales/nl/msp/invoicing.json',
+  'server/public/locales/pl/msp/invoicing.json',
+  'server/public/locales/pt/msp/invoicing.json',
+  'server/public/locales/sv/msp/invoicing.json',
+  'server/public/locales/xx/msp/invoicing.json',
+  'server/public/locales/yy/msp/invoicing.json',
   // Hot-path budget clock regression evaluates the calendar month-end close policy
   // against an arrears window carrying service-period bounds.
   'server/src/test/contract/hotPathQueryBudget.db.test.ts',
@@ -194,6 +254,10 @@ const servicePeriodPostInventoryRefs = new Set([
   // Workflow event emitter contract fixtures (alga0002106) carry billing event payloads with period fields.
   'server/src/test/unit/workflow-event-contracts/contracts/billing.ts',
   'server/src/test/integration/billing/billingProfileAttribution.integration.test.ts',
+  // alga-2026-0003868: periods of a billing profile with its own billing cycle.
+  'server/src/test/integration/api/billingProfilesInvoiceWorkflow.integration.test.ts',
+  'server/src/test/integration/api/contractLineBillingProfile.integration.test.ts',
+  'server/src/test/integration/billing/clientMergeBillingCycles.integration.test.ts',
   'packages/billing/src/lib/billing/pricing/isPeriodAlreadyInvoiced.ts',
   // alga-2026-0002684: cadence Prepaid Block reads the client-cadence billed recurring periods.
   'shared/billingClients/billedClientCadenceRecurringPeriods.ts',
@@ -263,7 +327,7 @@ const servicePeriodPostInventoryRefs = new Set([
   // Deferred-revenue reporting reads persisted service-period boundaries to
   // value prepaid bucket liability; it landed after the pass-0 snapshot.
   'packages/reporting/src/actions/report-actions/deferred-revenue/compose.test.ts',
-  'packages/reporting/src/actions/report-actions/deferred-revenue/deferredRevenueReport.db.test.ts',
+  'packages/reporting/src/actions/report-actions/deferred-revenue/deferredRevenueReportFixtures.ts',
   'packages/reporting/src/actions/report-actions/deferred-revenue/fee.test.ts',
   'packages/reporting/src/actions/report-actions/deferred-revenue/fee.ts',
   'packages/reporting/src/actions/report-actions/deferred-revenue/loaders.ts',
@@ -471,12 +535,41 @@ const servicePeriodPostInventoryRefs = new Set([
   'server/src/components/settings/billing/PriceBookImportDialog.tsx',
   'server/src/components/settings/billing/PriceBooksTab.tsx',
   'server/src/lib/migrations/priceBookImportActions.ts',
+  // Tenant export and transfer (ee/plans/2026-12-07-tenant-data-export) carries persisted
+  // service periods in the AMP schema, its native mapping, and their fixtures.
+  'packages/jobs/src/lib/migrations/apply/workspaceMapping.ts',
+  'packages/migration-sdk/tests/fixtures/workspace.json',
+  'packages/migration-spec/src/workspace.ts',
+  'server/src/lib/migrations/ampWorkspace.db.test.ts',
+  'server/src/test/unit/migrations/csvBundle.test.ts',
   'server/src/test/infrastructure/billing/catalogPricing/catalogPriceResolution.test.ts',
   'server/src/test/integration/ampMigrationPipeline.integration.test.ts',
   'server/src/test/integration/billing/priceBookLifecycle.integration.test.ts',
   'server/src/test/integration/billing/pricebookCatalogPricing.integration.test.ts',
   'server/src/test/unit/PriceBooksTab.i18n.test.tsx',
   'server/src/test/unit/PriceBooksTab.reactivationImpact.test.tsx',
+  // Recurring invoice service-principal API integration test (PR #4651) seeds
+  // persisted service-period boundaries to verify preview/generation end to end.
+  'server/src/test/integration/api/recurringInvoiceApiKey.integration.test.ts',
+  // Marketplace pricing publication, contract-binding, quantity-application, invoice-protection, evidence-snapshot, S17 action/auth & customer-presentation suites/contracts (plan pl-1c2265e9, S7/S8/S10/S11/S12/S17/S18)
+  // seed or reference persisted service-period / billing-cycle fixtures to verify billed-period, hold, and closed-invoice protection behavior.
+  'packages/ee/src/lib/actions/marketplace/marketplaceClientAndContractActions.ts',
+  'packages/ee/src/lib/integrations/marketplace/invoiceProtectionContracts.ts',
+  'server/src/test/integration/marketplaceContractBindings.integration.test.ts',
+  'server/src/test/integration/marketplaceInvoiceCustomerPresentation.integration.test.ts',
+  'server/src/test/integration/marketplaceInvoiceEvidenceSnapshot.integration.test.ts',
+  'server/src/test/integration/marketplaceInvoiceProtection.integration.test.ts',
+  'server/src/test/integration/marketplacePricingPublication.integration.test.ts',
+  'server/src/test/integration/marketplaceQuantityApplication.integration.test.ts',
+  'server/src/test/unit/integrations/marketplaceInvoiceProtection.test.ts',
+  'server/src/test/unit/integrations/marketplaceS17ActionsAuth.test.ts',
+  'server/src/test/unit/integrations/marketplaceS17Ui.test.tsx',
+  'server/src/test/integration/api/clientContractLineUnassign.routes.integration.test.ts',
+  'server/src/test/integration/removedContractLineBilling.integration.test.ts',
+  'server/src/test/integration/removedContractLineReaders.integration.test.ts',
+  'server/test-utils/contractLineFixtures.ts',
+  'shared/billingClients/contractLineBillingRetirement.ts',
+  'shared/billingClients/contractLineDeactivationGuard.ts',
 ]);
 
 // Files whose persisted service-period field references were removed after the
@@ -496,6 +589,7 @@ const servicePeriodPostInventoryRemovals = new Set([
   // tests in server/src/test/integration/billingInvoiceTiming.integration.test.ts
   // (alga0002228).
   'server/src/test/unit/api/invoiceService.deleteRecurringDetailGuard.test.ts',
+  'packages/clients/src/actions/clientContractLineActions.ts',
 ]);
 
 describe('service-period-first billing plan artifacts', () => {

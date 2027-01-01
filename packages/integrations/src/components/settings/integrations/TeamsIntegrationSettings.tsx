@@ -4,12 +4,19 @@ import React from 'react';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
-import { Label } from '@alga-psa/ui/components/Label';
+import {
+  SettingsFact,
+  SettingsFacts,
+  SettingsField,
+  SettingsPart,
+  SettingsRow,
+  SettingsSection,
+  SettingsSections,
+  SettingsSwitchField,
+} from '@alga-psa/ui/components/SettingsSection';
 import { Skeleton } from '@alga-psa/ui/components/Skeleton';
-import { Switch } from '@alga-psa/ui/components/Switch';
 import {
   getMicrosoftIntegrationStatus,
   getTeamsAppPackageStatus,
@@ -47,6 +54,7 @@ import {
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { TeamsDeliveryLogViewer } from './teams/TeamsDeliveryLogViewer';
 import { TeamsAuditLogViewer } from './teams/TeamsAuditLogViewer';
+import { TeamsBrandingSection } from './teams/TeamsBrandingSection';
 import { TeamsTroubleshootingPanel } from './teams/TeamsTroubleshootingPanel';
 import { TeamsStaleManifestWarning } from './teams/TeamsStaleManifestWarning';
 import { teamsRunbookHref, type TeamsRunbookSection } from './teams/teamsRunbook';
@@ -164,16 +172,19 @@ function GuidanceBlock({
   items,
 }: {
   title: string;
-  items: Array<{ label: string; value: string }>;
+  items: Array<{ label: string; value?: string | null }>;
 }) {
+  const { t } = useTranslation('msp/integrations');
   return (
-    <div className="space-y-2">
-      <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{title}</div>
-      <div className="space-y-2">
+    <div>
+      <div className="mb-label text-sm font-medium">{title}</div>
+      <div className="space-y-fact text-sm">
         {items.map((item) => (
-          <div key={`${title}-${item.label}`} className="rounded-md border bg-muted/20 p-2">
-            <div className="text-xs font-medium text-muted-foreground">{item.label}</div>
-            <div className="mt-1 break-all font-mono text-xs">{item.value}</div>
+          <div key={`${title}-${item.label}`} className="flex flex-wrap items-baseline gap-x-2">
+            {item.label !== item.value ? <span className="text-muted-foreground">{item.label}</span> : null}
+            <span className={item.value ? 'break-all font-identifier text-xs' : 'text-xs'}>
+              {item.value || t('integrations.teams.settings.guidance.unavailable', { defaultValue: 'Unavailable' })}
+            </span>
           </div>
         ))}
       </div>
@@ -195,10 +206,10 @@ function ChecklistItem({
   needsActionLabel: string;
 }) {
   return (
-    <div className="flex items-start justify-between gap-4 rounded-md border bg-muted/10 p-3">
+    <div className="flex items-start justify-between gap-4">
       <div>
         <div className="text-sm font-medium">{label}</div>
-        <div className="mt-1 text-xs text-muted-foreground">{detail}</div>
+        <div className="text-sm text-muted-foreground">{detail}</div>
       </div>
       <Badge variant={complete ? 'success' : 'warning'}>{complete ? readyLabel : needsActionLabel}</Badge>
     </div>
@@ -210,11 +221,11 @@ function getInstallStatusBadge(installStatus: TeamsIntegration['installStatus'],
     case 'active':
       return { label: t('integrations.teams.settings.installStatus.active', { defaultValue: 'Active' }), variant: 'success' as const };
     case 'install_pending':
-      return { label: t('integrations.teams.settings.installStatus.installPending', { defaultValue: 'Install Pending' }), variant: 'warning' as const };
+      return { label: t('integrations.teams.settings.installStatus.installPending', { defaultValue: 'Install pending' }), variant: 'warning' as const };
     case 'error':
       return { label: t('integrations.teams.settings.installStatus.error', { defaultValue: 'Error' }), variant: 'error' as const };
     default:
-      return { label: t('integrations.teams.settings.installStatus.notConfigured', { defaultValue: 'Not Configured' }), variant: 'secondary' as const };
+      return { label: t('integrations.teams.settings.installStatus.notConfigured', { defaultValue: 'Not configured' }), variant: 'secondary' as const };
   }
 }
 
@@ -289,6 +300,26 @@ function getDiagnosticsStepTitle(step: TeamsDiagnosticsStep, t: TranslateFn): st
   }
 }
 
+function getDiagnosticsStepDetail(step: TeamsDiagnosticsStep, t: TranslateFn): string {
+  const count = step.data?.affectedMeetings;
+  if (step.id !== 'recording_permissions' || typeof count !== 'number') {
+    return step.detail;
+  }
+  const affected = t('integrations.teams.settings.diagnostics.recordingCapture.affected', { defaultValue: 'Meetings affected in the last 7 days: {{total}}.', total: count });
+  switch (step.data?.reason) {
+    case 'transcript_access_disabled':
+      return `${t('integrations.teams.settings.diagnostics.recordingCapture.transcriptAccessDisabled', { defaultValue: 'Microsoft refuses meeting transcripts because "Microsoft Graph access" is turned off in the Teams admin center. Recordings are still saved.' })} ${affected}`;
+    case 'speaker_attribution_disabled':
+      return `${t('integrations.teams.settings.diagnostics.recordingCapture.speakerAttributionDisabled', { defaultValue: 'Meeting transcripts are saved without speaker names because "Include speaker attribution" is turned off in the Teams admin center.' })} ${affected}`;
+    case 'transcript_permission_denied':
+      return `${t('integrations.teams.settings.diagnostics.recordingCapture.transcriptPermissionDenied', { defaultValue: 'Microsoft denies AlgaPSA access to meeting transcripts.' })} ${affected}`;
+    case 'recording_permission_denied':
+      return `${t('integrations.teams.settings.diagnostics.recordingCapture.recordingPermissionDenied', { defaultValue: 'Microsoft denies AlgaPSA access to meeting recordings.' })} ${affected}`;
+    default:
+      return step.detail;
+  }
+}
+
 function getDiagnosticsRecommendationText(recommendation: string, t: TranslateFn): string {
   switch (recommendation) {
     case 'Activate the Teams integration in settings.':
@@ -305,6 +336,14 @@ function getDiagnosticsRecommendationText(recommendation: string, t: TranslateFn
       return t('integrations.teams.settings.diagnostics.recommendation.meetingOrganizer', { defaultValue: recommendation });
     case 'Save the default Teams meeting organizer again so AlgaPSA can resolve its Microsoft Entra object id.':
       return t('integrations.teams.settings.diagnostics.recommendation.meetingOrganizerObjectId', { defaultValue: recommendation });
+    case 'In the Teams admin center, open Meetings > Meeting settings > Transcript API access and turn on "Microsoft Graph access".':
+      return t('integrations.teams.settings.diagnostics.recommendation.transcriptAccess', { defaultValue: recommendation });
+    case 'In the Teams admin center, open Meetings > Meeting settings > Transcript API access, select Configure and turn on "Include speaker attribution".':
+      return t('integrations.teams.settings.diagnostics.recommendation.speakerAttribution', { defaultValue: recommendation });
+    case 'Grant admin consent for OnlineMeetingTranscript.Read.All in Microsoft Entra and check the Teams application access policy for the meeting organizer.':
+      return t('integrations.teams.settings.diagnostics.recommendation.transcriptConsent', { defaultValue: recommendation });
+    case 'Grant admin consent for OnlineMeetingRecording.Read.All in Microsoft Entra and check the Teams application access policy for the meeting organizer.':
+      return t('integrations.teams.settings.diagnostics.recommendation.recordingConsent', { defaultValue: recommendation });
     case 'Generate the Teams app package before running end-to-end validation.':
       return t('integrations.teams.settings.diagnostics.recommendation.package', { defaultValue: recommendation });
     case 'Regenerate the Teams package with a reachable base URL.':
@@ -496,6 +535,7 @@ export function TeamsIntegrationSettings() {
   const [microsoftStatus, setMicrosoftStatus] = React.useState<MicrosoftIntegrationStatus | null>(null);
   const [teamsStatus, setTeamsStatus] = React.useState<TeamsIntegrationStatus | null>(null);
   const [packageStatus, setPackageStatus] = React.useState<TeamsPackage | null>(null);
+  const [brandingRevision, setBrandingRevision] = React.useState<number | null>(null);
   const [diagnosticsReport, setDiagnosticsReport] = React.useState<TeamsDiagnosticsReport | null>(null);
   const [testMessageResult, setTestMessageResult] = React.useState<TeamsTestMessageResult | null>(null);
   const [formState, setFormState] = React.useState<TeamsFormState>(EMPTY_FORM_STATE);
@@ -701,6 +741,11 @@ export function TeamsIntegrationSettings() {
     setStatusMessage(null);
 
     try {
+      // The download always holds the saved branding, so what the page shows about the package has to follow.
+      if (brandingRevision !== null && packageStatus.brandingRevision !== brandingRevision) {
+        await handlePackageRefresh();
+      }
+
       const response = await fetch('/api/teams/package/download', {
         method: 'GET',
         credentials: 'include',
@@ -725,7 +770,7 @@ export function TeamsIntegrationSettings() {
     } finally {
       setDownloadLoading(false);
     }
-  }, [packageStatus, t]);
+  }, [brandingRevision, handlePackageRefresh, packageStatus, t]);
 
   const handleCheckChannelReadiness = React.useCallback(async () => {
     setChannelReadinessLoading(true);
@@ -895,7 +940,7 @@ export function TeamsIntegrationSettings() {
   // F059: client-side stale-manifest detection. The freshly-generated package (this
   // session) wins over the persisted metadata so regeneration clears the warning.
   const persistedPackageMeta = (currentIntegration?.packageMetadata ?? null) as
-    | { baseUrl?: unknown; webApplicationInfo?: { id?: unknown } }
+    | { baseUrl?: unknown; webApplicationInfo?: { id?: unknown }; brandingRevision?: unknown }
     | null;
   const packageBaseUrl =
     packageStatus?.baseUrl
@@ -905,9 +950,14 @@ export function TeamsIntegrationSettings() {
     ?? (typeof persistedPackageMeta?.webApplicationInfo?.id === 'string' ? persistedPackageMeta.webApplicationInfo.id : undefined);
   const deploymentBaseUrl = microsoftStatus?.success ? microsoftStatus.baseUrl : undefined;
   const currentProfileClientId = selectedProfile?.clientId;
-  const packageStale = Boolean(packageBaseUrl) && (
+  // Packages from before branding existed carry no revision: they are revision 0.
+  const packageBrandingRevision = packageStatus?.brandingRevision ?? Number(persistedPackageMeta?.brandingRevision ?? 0);
+  const packageSetupStale =
     (Boolean(deploymentBaseUrl) && packageBaseUrl !== deploymentBaseUrl)
-    || (Boolean(currentProfileClientId) && Boolean(packageProfileClientId) && packageProfileClientId !== currentProfileClientId)
+    || (Boolean(currentProfileClientId) && Boolean(packageProfileClientId) && packageProfileClientId !== currentProfileClientId);
+  const packageStale = Boolean(packageBaseUrl) && (
+    packageSetupStale
+    || (brandingRevision !== null && brandingRevision !== packageBrandingRevision)
   );
 
   // F053: wizard step completion + resume target.
@@ -932,7 +982,7 @@ export function TeamsIntegrationSettings() {
 
   if (loading) {
     return (
-      <div className="space-y-4">
+      <div className="space-y-block">
         <Skeleton className="h-10 w-56" />
         <Skeleton className="h-80 w-full" />
       </div>
@@ -946,7 +996,7 @@ export function TeamsIntegrationSettings() {
       case 'microsoft-profile':
         return (
           <div className="space-y-2">
-            <div className="flex flex-wrap items-center gap-3">
+            <div className="flex flex-wrap items-center gap-toolbar">
               <Button id="teams-validate-profile" variant="secondary" onClick={() => void handleValidateProfile()} disabled={profileValidating}>
                 <ShieldCheck className="mr-2 h-4 w-4" />
                 {profileValidating
@@ -970,7 +1020,7 @@ export function TeamsIntegrationSettings() {
       case 'graph-permissions':
         return (
           <div className="space-y-2">
-            <div className="flex flex-wrap items-center gap-3">
+            <div className="flex flex-wrap items-center gap-toolbar">
               <Button id="teams-probe-permissions" variant="secondary" onClick={() => void handleProbePermissions()} disabled={permissionsProbing}>
                 <ShieldCheck className="mr-2 h-4 w-4" />
                 {permissionsProbing
@@ -1000,9 +1050,9 @@ export function TeamsIntegrationSettings() {
                     <li
                       key={entry.permission}
                       id={`teams-permission-${permissionSlug(entry.permission)}`}
-                      className="flex items-center justify-between gap-3 rounded-md border bg-muted/10 px-3 py-1.5"
+                      className="flex items-center justify-between gap-3"
                     >
-                      <span className="font-mono text-xs">{entry.permission}</span>
+                      <span className="font-identifier text-xs">{entry.permission}</span>
                       <Badge variant={entry.granted ? 'success' : 'error'}>
                         {entry.granted
                           ? t('integrations.teams.settings.wizard.validate.permissionGranted', { defaultValue: 'Granted' })
@@ -1023,9 +1073,9 @@ export function TeamsIntegrationSettings() {
                         <li
                           key={entry.permission}
                           id={`teams-permission-${permissionSlug(entry.permission)}`}
-                          className="flex items-center justify-between gap-3 rounded-md border bg-muted/10 px-3 py-1.5"
+                          className="flex items-center justify-between gap-3"
                         >
-                          <span className="font-mono text-xs">{entry.permission}</span>
+                          <span className="font-identifier text-xs">{entry.permission}</span>
                           <Badge variant={entry.granted ? 'success' : 'error'}>
                             {entry.granted
                               ? t('integrations.teams.settings.wizard.validate.permissionGranted', { defaultValue: 'Granted' })
@@ -1043,7 +1093,7 @@ export function TeamsIntegrationSettings() {
       case 'bot-framework':
         return (
           <div className="space-y-2">
-            <div className="flex flex-wrap items-center gap-3">
+            <div className="flex flex-wrap items-center gap-toolbar">
               <Button id="teams-validate-bot" variant="secondary" onClick={() => void handleValidateBot()} disabled={botValidating}>
                 <ShieldCheck className="mr-2 h-4 w-4" />
                 {botValidating
@@ -1067,7 +1117,7 @@ export function TeamsIntegrationSettings() {
       case 'activate':
         return (
           <div className="space-y-2">
-            <div className="flex flex-wrap items-center gap-3">
+            <div className="flex flex-wrap items-center gap-toolbar">
               <Button
                 id="teams-wizard-activate"
                 onClick={() => void handleSave('active')}
@@ -1087,27 +1137,27 @@ export function TeamsIntegrationSettings() {
         );
       case 'package':
         return (
-          <div className="flex flex-wrap items-center gap-3">
-            <span className="text-xs text-muted-foreground">
-              {t('integrations.teams.settings.wizard.step.package.hint', { defaultValue: 'Use the Teams Package card below to generate and download the app package.' })}
+          <div className="flex flex-wrap items-center gap-toolbar">
+            <span className="text-sm text-muted-foreground">
+              {t('integrations.teams.settings.wizard.step.package.hint', { defaultValue: 'Use the Teams package card below to generate and download the app package.' })}
             </span>
             <RunbookLink id="teams-wizard-runbook-package" section="package" label={viewGuideLabel} />
           </div>
         );
       case 'sideload':
         return (
-          <div className="flex flex-wrap items-center gap-3">
-            <span className="text-xs text-muted-foreground">
-              {t('integrations.teams.settings.wizard.step.sideload.body', { defaultValue: 'Upload the downloaded package to the Teams admin center (Manage apps → Upload new app) or sideload it from the Teams client.' })}
+          <div className="flex flex-wrap items-center gap-toolbar">
+            <span className="text-sm text-muted-foreground">
+              {t('integrations.teams.settings.wizard.step.sideload.body', { defaultValue: 'Upload the downloaded package to the Teams admin center (Manage apps then Upload new app) or sideload it from the Teams client.' })}
             </span>
             <RunbookLink id="teams-wizard-runbook-sideload" section="package" label={viewGuideLabel} />
           </div>
         );
       case 'verify':
         return (
-          <div className="flex flex-wrap items-center gap-3">
-            <span className="text-xs text-muted-foreground">
-              {t('integrations.teams.settings.wizard.step.verify.hint', { defaultValue: 'Use the Diagnostics & Test Message card below to verify the setup end-to-end.' })}
+          <div className="flex flex-wrap items-center gap-toolbar">
+            <span className="text-sm text-muted-foreground">
+              {t('integrations.teams.settings.wizard.step.verify.hint', { defaultValue: 'Use the Diagnostics & test message card below to verify the setup end to end.' })}
             </span>
             <RunbookLink id="teams-wizard-runbook-verify" section="verify" label={viewGuideLabel} />
           </div>
@@ -1118,53 +1168,50 @@ export function TeamsIntegrationSettings() {
   };
 
   const renderWizard = () => (
-    <Card id="teams-setup-wizard">
-      <CardHeader>
-        <CardTitle>{t('integrations.teams.settings.wizard.title', { defaultValue: 'Guided Teams setup' })}</CardTitle>
-        <CardDescription>
-          {t('integrations.teams.settings.wizard.description', { defaultValue: 'Complete each step to get Microsoft Teams working for this tenant.' })}
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-3">
-        {wizardSteps.map((step, index) => {
-          const key = WIZARD_STEP_I18N_KEY[step.id];
-          const isCurrent = step.id === firstIncompleteStepId;
-          const statusBadge = step.complete
-            ? { label: t('integrations.teams.settings.wizard.status.complete', { defaultValue: 'Complete' }), variant: 'success' as const }
-            : isCurrent
-              ? { label: t('integrations.teams.settings.wizard.status.current', { defaultValue: 'Current' }), variant: 'warning' as const }
-              : { label: t('integrations.teams.settings.wizard.status.incomplete', { defaultValue: 'Incomplete' }), variant: 'secondary' as const };
-          return (
-            <div
-              key={step.id}
-              id={`teams-wizard-step-${step.id}`}
-              data-current={isCurrent ? 'true' : 'false'}
-              className="space-y-2 rounded-md border p-3"
-            >
-              <div className="flex items-start justify-between gap-4">
-                <div className="text-sm font-medium">
-                  {index + 1}. {t(`integrations.teams.settings.wizard.step.${key}.title`, { defaultValue: WIZARD_STEP_DEFAULT_TITLE[step.id] })}
-                </div>
-                <Badge variant={statusBadge.variant}>{statusBadge.label}</Badge>
+    <SettingsSection
+      id="teams-setup-wizard"
+      title={t('integrations.teams.settings.wizard.title', { defaultValue: 'Guided Teams setup' })}
+      description={t('integrations.teams.settings.wizard.description', { defaultValue: 'Complete each step to get Microsoft Teams working for this tenant.' })}
+    >
+      {wizardSteps.map((step, index) => {
+        const key = WIZARD_STEP_I18N_KEY[step.id];
+        const isCurrent = step.id === firstIncompleteStepId;
+        const statusBadge = step.complete
+          ? { label: t('integrations.teams.settings.wizard.status.complete', { defaultValue: 'Complete' }), variant: 'success' as const }
+          : isCurrent
+            ? { label: t('integrations.teams.settings.wizard.status.current', { defaultValue: 'Current' }), variant: 'warning' as const }
+            : { label: t('integrations.teams.settings.wizard.status.incomplete', { defaultValue: 'Incomplete' }), variant: 'secondary' as const };
+        return (
+          <div
+            key={step.id}
+            id={`teams-wizard-step-${step.id}`}
+            data-current={isCurrent ? 'true' : 'false'}
+            className="space-y-2 border-t border-border pt-field first:border-t-0 first:pt-0"
+          >
+            <div className="flex items-start justify-between gap-4">
+              <div className="text-sm font-medium">
+                {index + 1}. {t(`integrations.teams.settings.wizard.step.${key}.title`, { defaultValue: WIZARD_STEP_DEFAULT_TITLE[step.id] })}
               </div>
-              <p className="text-xs text-muted-foreground">
-                {t(`integrations.teams.settings.wizard.step.${key}.description`, { defaultValue: WIZARD_STEP_DEFAULT_TITLE[step.id] })}
-              </p>
-              {renderWizardStepControls(step.id)}
+              <Badge variant={statusBadge.variant}>{statusBadge.label}</Badge>
             </div>
-          );
-        })}
-      </CardContent>
-    </Card>
+            <p className="text-sm text-muted-foreground">
+              {t(`integrations.teams.settings.wizard.step.${key}.description`, { defaultValue: WIZARD_STEP_DEFAULT_TITLE[step.id] })}
+            </p>
+            {renderWizardStepControls(step.id)}
+          </div>
+        );
+      })}
+    </SettingsSection>
   );
 
   return (
-    <div className="space-y-6">
+    <SettingsSections>
       {packageStale ? (
         <TeamsStaleManifestWarning
           onRegenerate={() => void handlePackageRefresh()}
           regenerating={packageLoading}
           canRegenerate={hasSavedPackageContext}
+          reason={packageSetupStale ? 'setup' : 'branding'}
         />
       ) : null}
 
@@ -1203,527 +1250,476 @@ export function TeamsIntegrationSettings() {
         </Alert>
       ) : null}
 
-      <Card>
-        <CardHeader>
-          <CardTitle>{t('integrations.teams.settings.title', { defaultValue: 'Microsoft Teams' })}</CardTitle>
-          <CardDescription>
-            {t('integrations.teams.settings.description', { defaultValue: 'Bind Teams to a Microsoft profile, enable capabilities, and generate the tenant package.' })}
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-6">
-          <div className="flex items-center gap-3">
-            <Badge variant={installStatusBadge.variant}>{installStatusBadge.label}</Badge>
-            <span className="text-sm text-muted-foreground">{selectedProfileSummary}</span>
-          </div>
+      <SettingsSection
+        title={t('integrations.teams.settings.title', { defaultValue: 'Microsoft Teams' })}
+        badges={<Badge variant={installStatusBadge.variant}>{installStatusBadge.label}</Badge>}
+        description={t('integrations.teams.settings.description', { defaultValue: 'Bind Teams to a Microsoft profile, enable capabilities, and generate the tenant package.' })}
+      >
+        <p className="text-sm text-muted-foreground">{selectedProfileSummary}</p>
 
-          <div className="space-y-3">
-            {checklist.map((item) => (
-              <ChecklistItem key={item.label} {...item} readyLabel={t('integrations.teams.settings.checklist.ready', { defaultValue: 'Ready' })} needsActionLabel={t('integrations.teams.settings.checklist.needsAction', { defaultValue: 'Needs action' })} />
+        <div className="space-y-3">
+          {checklist.map((item) => (
+            <ChecklistItem key={item.label} {...item} readyLabel={t('integrations.teams.settings.checklist.ready', { defaultValue: 'Ready' })} needsActionLabel={t('integrations.teams.settings.checklist.needsAction', { defaultValue: 'Needs action' })} />
+          ))}
+        </div>
+
+        <GuidanceBlock
+          title={t('integrations.teams.settings.guidance.requiredScopes', { defaultValue: 'Required scopes' })}
+          items={teamsScopes.map((value) => ({ label: value, value }))}
+        />
+        <GuidanceBlock
+          title={t('integrations.teams.settings.guidance.redirectUris', { defaultValue: 'Redirect URIs' })}
+          items={[
+            { label: t('integrations.teams.settings.guidance.personalTab', { defaultValue: 'Personal tab' }), value: redirectUris?.teamsTab },
+            { label: t('integrations.teams.settings.guidance.personalBot', { defaultValue: 'Personal bot' }), value: redirectUris?.teamsBot },
+            {
+              label: t('integrations.teams.settings.guidance.messageExtension', { defaultValue: 'Message extension' }),
+              value: redirectUris?.teamsMessageExtension,
+            },
+          ]}
+        />
+
+        {teamsApplicationIdUri ? (
+          <GuidanceBlock
+            title={t('integrations.teams.settings.guidance.applicationIdUri', { defaultValue: 'Application ID URI' })}
+            items={[{ label: t('integrations.teams.settings.guidance.teamsAppIdUri', { defaultValue: 'Teams app ID URI' }), value: teamsApplicationIdUri }]}
+          />
+        ) : null}
+
+        <SettingsField
+          label={t('integrations.teams.settings.profileLabel', { defaultValue: 'Microsoft profile' })}
+          htmlFor="teams-profile"
+        >
+          <select
+            id="teams-profile"
+            className="flex h-control w-short-control rounded-md border bg-background px-3 text-sm"
+            value={formState.selectedProfileId}
+            onChange={(event) => {
+              setFormState((current) => ({
+                ...current,
+                selectedProfileId: event.target.value,
+              }));
+            }}
+          >
+            <option value="">{t('integrations.teams.settings.selectProfile', { defaultValue: 'Select profile' })}</option>
+            {eligibleProfiles.map((profile) => (
+              <option key={profile.profileId} value={profile.profileId}>
+                {profile.displayName}
+              </option>
             ))}
-          </div>
+          </select>
+        </SettingsField>
 
-          <div className="grid gap-6 lg:grid-cols-2">
-            <GuidanceBlock
-              title={t('integrations.teams.settings.guidance.requiredScopes', { defaultValue: 'Required scopes' })}
-              items={teamsScopes.map((value) => ({ label: value, value }))}
+        {!hasEligibleProfiles ? (
+          <Alert>
+            <AlertTriangle className="h-4 w-4" />
+            <AlertDescription>
+              {t('integrations.teams.settings.noEligibleProfiles', { defaultValue: 'No Microsoft profiles are ready for Teams. Finish Microsoft setup first.' })}
+            </AlertDescription>
+          </Alert>
+        ) : null}
+
+        <SettingsPart
+          title={t('integrations.teams.settings.meetings.title', { defaultValue: 'Online meetings and recordings' })}
+          help={t('integrations.teams.settings.meetings.description', { defaultValue: 'Use one Microsoft service account to organize Teams meetings and control how recordings are retained.' })}
+        >
+          <SettingsField
+            label={t('integrations.teams.settings.meetings.organizer.label', { defaultValue: 'Default meeting organizer UPN' })}
+            htmlFor="teams-default-meeting-organizer-upn"
+            help={currentIntegration?.defaultMeetingOrganizerObjectId
+              ? t('integrations.teams.settings.meetings.organizer.resolved', {
+                  defaultValue: 'Resolved object ID: {{objectId}}',
+                  objectId: currentIntegration.defaultMeetingOrganizerObjectId,
+                })
+              : t('integrations.teams.settings.meetings.organizer.help', {
+                  defaultValue: 'Saving resolves and stores the Microsoft Entra object ID used for Graph meeting calls.',
+                })}
+          >
+            <input
+              id="teams-default-meeting-organizer-upn"
+              className="flex h-control w-full rounded-md border bg-background px-3 text-sm"
+              value={formState.defaultMeetingOrganizerUpn}
+              onChange={(event) => {
+                setFormState((current) => ({
+                  ...current,
+                  defaultMeetingOrganizerUpn: event.target.value,
+                }));
+              }}
+              placeholder={t('integrations.teams.settings.meetings.organizer.placeholder', { defaultValue: 'scheduler@acme.com' })}
             />
+          </SettingsField>
+
+          <SettingsSwitchField
+            id="send-meeting-invites-switch"
+            checked={formState.sendMeetingInvites}
+            onCheckedChange={(checked) => {
+              setFormState((current) => ({
+                ...current,
+                sendMeetingInvites: Boolean(checked),
+              }));
+            }}
+            label={t('integrations.teams.settings.meetings.sendMeetingInvites.label', { defaultValue: 'Send calendar invites to participants' })}
+            help={t('integrations.teams.settings.meetings.sendMeetingInvites.description', { defaultValue: 'Attendees receive native Outlook/Teams calendar invites for generated meetings.' })}
+          />
+
+          <label className="flex items-start gap-3">
+            <Checkbox
+              id="teams-download-recordings"
+              checked={formState.downloadRecordings}
+              onChange={(event) => {
+                setFormState((current) => ({
+                  ...current,
+                  downloadRecordings: event.target.checked,
+                }));
+              }}
+            />
+            <div>
+              <div className="text-sm font-medium">
+                {t('integrations.teams.settings.meetings.downloadRecordings.label', { defaultValue: 'Download recordings to internal storage' })}
+              </div>
+              <div className="text-sm text-muted-foreground">
+                {t('integrations.teams.settings.meetings.downloadRecordings.description', { defaultValue: 'When enabled, recording blobs are copied into tenant storage in addition to the authenticated Graph proxy.' })}
+              </div>
+            </div>
+          </label>
+
+          <label className="flex items-start gap-3">
+            <Checkbox
+              id="teams-expose-recordings-in-portal"
+              checked={formState.exposeRecordingsInPortal}
+              onChange={(event) => {
+                setFormState((current) => ({
+                  ...current,
+                  exposeRecordingsInPortal: event.target.checked,
+                }));
+              }}
+            />
+            <div>
+              <div className="text-sm font-medium">
+                {t('integrations.teams.settings.meetings.exposeRecordingsInPortal.label', { defaultValue: 'Show recordings and transcripts in the client portal' })}
+              </div>
+              <div className="text-sm text-muted-foreground">
+                {t('integrations.teams.settings.meetings.exposeRecordingsInPortal.description', { defaultValue: 'Off by default; MSP users can still view artifacts from interaction and appointment details.' })}
+              </div>
+            </div>
+          </label>
+        </SettingsPart>
+
+        <SettingsPart title={t('integrations.teams.settings.section.capabilities', { defaultValue: 'Capabilities' })}>
+          {TEAMS_CAPABILITY_OPTIONS.map((option) => (
+            <label key={option.value} className="flex items-start gap-3">
+              <Checkbox
+                id={`teams-capability-${option.value}`}
+                checked={formState.enabledCapabilities.includes(option.value)}
+                onChange={(event) =>
+                  updateCheckboxGroup('enabledCapabilities', option.value, event.target.checked)
+                }
+              />
+              <div>
+                <div className="text-sm font-medium">{option.label}</div>
+                <div className="text-sm text-muted-foreground">{option.description}</div>
+              </div>
+            </label>
+          ))}
+        </SettingsPart>
+
+        <SettingsPart title={t('integrations.teams.settings.section.notifications', { defaultValue: 'Notifications' })}>
+          {TEAMS_NOTIFICATION_OPTIONS.map((option) => (
+            <div key={option.value} className="space-y-2">
+              <label className="flex items-start gap-3">
+                <Checkbox
+                  id={`teams-notification-${option.value}`}
+                  checked={formState.notificationCategories.includes(option.value)}
+                  onChange={(event) =>
+                    updateCheckboxGroup('notificationCategories', option.value, event.target.checked)
+                  }
+                />
+                <div>
+                  <div className="text-sm font-medium">{option.label}</div>
+                  <div className="text-sm text-muted-foreground">{option.description}</div>
+                </div>
+              </label>
+              {formState.notificationCategories.includes(option.value) ? (
+                <div className="pl-7">
+                  <div className="mb-label text-sm text-muted-foreground">
+                    {t('integrations.teams.settings.notifications.channel.label', { defaultValue: 'Delivery channel' })}
+                  </div>
+                  <CustomSelect
+                    id={`notification-channel-select-${option.value.replace(/_/g, '-')}`}
+                    options={TEAMS_NOTIFICATION_CHANNEL_OPTIONS}
+                    value={formState.notificationChannels[option.value] ?? 'activity_feed'}
+                    onValueChange={(value) =>
+                      updateNotificationChannel(option.value, value as TeamsNotificationChannelValue)
+                    }
+                    size="sm"
+                  />
+                </div>
+              ) : null}
+            </div>
+          ))}
+        </SettingsPart>
+
+        <SettingsPart title={t('integrations.teams.settings.section.allowedActions', { defaultValue: 'Allowed actions' })}>
+          {TEAMS_ALLOWED_ACTION_OPTIONS.map((option) => (
+            <label key={option.value} className="flex items-start gap-3">
+              <Checkbox
+                id={`teams-action-${option.value}`}
+                checked={formState.allowedActions.includes(option.value)}
+                onChange={(event) =>
+                  updateCheckboxGroup('allowedActions', option.value, event.target.checked)
+                }
+              />
+              <div>
+                <div className="text-sm font-medium">{option.label}</div>
+                <div className="text-sm text-muted-foreground">{option.description}</div>
+              </div>
+            </label>
+          ))}
+        </SettingsPart>
+
+        <SettingsRow>
+          <Button id="teams-save-draft" onClick={() => void handleSave()} disabled={saving || !canPersist}>
+            <Save className="mr-2 h-4 w-4" />
+            {saving
+              ? t('common:actions.saving')
+              : isActive
+                ? t('common:actions.saveChanges')
+                : t('integrations.teams.settings.actions.saveDraft', { defaultValue: 'Save draft' })}
+          </Button>
+          <Button
+            id="teams-activate"
+            variant="secondary"
+            onClick={() => void handleSave('active')}
+            disabled={saving || !canActivate}
+          >
+            <CheckCircle2 className="mr-2 h-4 w-4" />
+            {isActive
+              ? t('integrations.teams.settings.actions.teamsActive', { defaultValue: 'Teams active' })
+              : t('integrations.teams.settings.actions.activate', { defaultValue: 'Activate Teams' })}
+          </Button>
+          <Button
+            id="teams-deactivate"
+            variant="outline"
+            onClick={() => void handleSave('not_configured')}
+            disabled={saving || !canDeactivate}
+          >
+            {t('integrations.teams.settings.actions.deactivate', { defaultValue: 'Deactivate' })}
+          </Button>
+          <Button id="teams-reload" variant="outline" onClick={() => void load()} disabled={loading}>
+            <RefreshCw className="mr-2 h-4 w-4" />
+            {t('integrations.teams.settings.actions.reload', { defaultValue: 'Reload' })}
+          </Button>
+        </SettingsRow>
+      </SettingsSection>
+
+      <TeamsBrandingSection
+        configured={Boolean(currentIntegration?.selectedProfileId)}
+        onRevisionChange={setBrandingRevision}
+      />
+
+      <SettingsSection
+        title={t('integrations.teams.settings.package.title', { defaultValue: 'Teams package' })}
+        description={t('integrations.teams.settings.package.description', { defaultValue: 'Generate the app manifest and installation links for the selected Microsoft profile.' })}
+      >
+        {packageError ? (
+          <Alert variant="destructive">
+            <AlertTriangle className="h-4 w-4" />
+            <AlertDescription>{packageError}</AlertDescription>
+          </Alert>
+        ) : null}
+
+        <SettingsRow>
+          <Button
+            id="teams-generate-package"
+            onClick={() => void handlePackageRefresh()}
+            disabled={packageLoading || !hasSavedPackageContext}
+          >
+            <Package className="mr-2 h-4 w-4" />
+            {packageLoading
+              ? t('integrations.teams.settings.package.generating', { defaultValue: 'Generating...' })
+              : t('integrations.teams.settings.package.generate', { defaultValue: 'Generate package' })}
+          </Button>
+        </SettingsRow>
+
+        {packageStatus ? (
+          <>
             <GuidanceBlock
-              title={t('integrations.teams.settings.guidance.redirectUris', { defaultValue: 'Redirect URIs' })}
+              title={t('integrations.teams.settings.package.section', { defaultValue: 'Package' })}
               items={[
-                { label: t('integrations.teams.settings.guidance.personalTab', { defaultValue: 'Personal tab' }), value: redirectUris?.teamsTab || t('integrations.teams.settings.guidance.unavailable', { defaultValue: 'Unavailable' }) },
-                { label: t('integrations.teams.settings.guidance.personalBot', { defaultValue: 'Personal bot' }), value: redirectUris?.teamsBot || t('integrations.teams.settings.guidance.unavailable', { defaultValue: 'Unavailable' }) },
-                {
-                  label: t('integrations.teams.settings.guidance.messageExtension', { defaultValue: 'Message extension' }),
-                  value: redirectUris?.teamsMessageExtension || t('integrations.teams.settings.guidance.unavailable', { defaultValue: 'Unavailable' }),
-                },
+                { label: t('integrations.teams.settings.package.manifestVersion', { defaultValue: 'Manifest version' }), value: packageStatus.manifestVersion },
+                { label: t('integrations.teams.settings.package.packageVersion', { defaultValue: 'Package version' }), value: packageStatus.packageVersion },
+                { label: t('integrations.teams.settings.package.fileName', { defaultValue: 'File name' }), value: packageStatus.fileName },
               ]}
             />
-          </div>
-
-          {teamsApplicationIdUri ? (
             <GuidanceBlock
-              title={t('integrations.teams.settings.guidance.applicationIdUri', { defaultValue: 'Application ID URI' })}
-              items={[{ label: t('integrations.teams.settings.guidance.teamsAppIdUri', { defaultValue: 'Teams app ID URI' }), value: teamsApplicationIdUri }]}
+              title={t('integrations.teams.settings.package.appIds', { defaultValue: 'App IDs' })}
+              items={[
+                { label: t('integrations.teams.settings.package.appId', { defaultValue: 'App ID' }), value: packageStatus.appId },
+                { label: t('integrations.teams.settings.package.botId', { defaultValue: 'Bot ID' }), value: packageStatus.botId },
+                { label: t('integrations.teams.settings.package.webResource', { defaultValue: 'Web application resource' }), value: packageStatus.webApplicationInfo.resource },
+              ]}
             />
-          ) : null}
 
-          <div className="space-y-4">
-            <div>
-              <Label htmlFor="teams-profile">{t('integrations.teams.settings.profileLabel', { defaultValue: 'Microsoft profile' })}</Label>
-              <select
-                id="teams-profile"
-                className="mt-2 flex h-10 w-full rounded-md border bg-background px-3 py-2 text-sm"
-                value={formState.selectedProfileId}
-                onChange={(event) => {
-                  setFormState((current) => ({
-                    ...current,
-                    selectedProfileId: event.target.value,
-                  }));
-                }}
+            <GuidanceBlock
+              title={t('integrations.teams.settings.package.validDomains', { defaultValue: 'Valid domains' })}
+              items={packageStatus.validDomains.map((value) => ({ label: value, value }))}
+            />
+            <GuidanceBlock
+              title={t('integrations.teams.settings.package.deepLinks', { defaultValue: 'Deep links' })}
+              items={[
+                { label: t('integrations.teams.settings.package.myWork', { defaultValue: 'My work' }), value: packageStatus.deepLinks.myWork },
+                { label: t('integrations.teams.settings.package.ticketTemplate', { defaultValue: 'Ticket template' }), value: packageStatus.deepLinks.ticketTemplate },
+                { label: t('integrations.teams.settings.package.projectTaskTemplate', { defaultValue: 'Project task template' }), value: packageStatus.deepLinks.projectTaskTemplate },
+              ]}
+            />
+
+            <SettingsRow>
+              <Button
+                id="teams-download-zip"
+                variant="default"
+                onClick={() => void handleZipDownload()}
+                disabled={downloadLoading}
               >
-                <option value="">{t('integrations.teams.settings.selectProfile', { defaultValue: 'Select profile' })}</option>
-                {eligibleProfiles.map((profile) => (
-                  <option key={profile.profileId} value={profile.profileId}>
-                    {profile.displayName}
-                  </option>
-                ))}
-              </select>
+                <Download className="mr-2 h-4 w-4" />
+                {downloadLoading
+                  ? t('integrations.teams.settings.package.downloading', { defaultValue: 'Downloading...' })
+                  : t('integrations.teams.settings.package.downloadZip', { defaultValue: 'Download app package (.zip)' })}
+              </Button>
+              <Button id="teams-download-manifest" asChild variant="secondary">
+                <a href={`data:application/json;charset=utf-8,${encodeURIComponent(JSON.stringify(packageStatus.manifest, null, 2))}`} download={`${packageStatus.fileName.replace(/\.zip$/, '')}.json`}>
+                  <Download className="mr-2 h-4 w-4" />
+                  {t('integrations.teams.settings.package.downloadManifest', { defaultValue: 'Download manifest JSON' })}
+                </a>
+              </Button>
+              <Button id="teams-open-deeplink" asChild variant="outline">
+                <a href={packageStatus.deepLinks.myWork} target="_blank" rel="noreferrer">
+                  <MessageSquareShare className="mr-2 h-4 w-4" />
+                  {t('integrations.teams.settings.package.openDeeplink', { defaultValue: 'Open Teams deep link' })}
+                </a>
+              </Button>
+              <Button id="teams-open-base-url" asChild variant="outline">
+                <a href={packageStatus.baseUrl} target="_blank" rel="noreferrer">
+                  <ArrowUpRight className="mr-2 h-4 w-4" />
+                  {t('integrations.teams.settings.package.openBaseUrl', { defaultValue: 'Open PSA base URL' })}
+                </a>
+              </Button>
+            </SettingsRow>
+          </>
+        ) : null}
+      </SettingsSection>
+
+      <SettingsSection
+        title={t('integrations.teams.settings.diagnostics.title', { defaultValue: 'Diagnostics & test message' })}
+        description={t('integrations.teams.settings.diagnostics.description', { defaultValue: 'Verify the Teams setup and send a proactive test message to your Teams bot conversation.' })}
+      >
+        {diagnosticsError ? (
+          <Alert variant="destructive">
+            <AlertTriangle className="h-4 w-4" />
+            <AlertDescription>{diagnosticsError}</AlertDescription>
+          </Alert>
+        ) : null}
+
+        <SettingsRow>
+          <Button
+            id="teams-run-diagnostics"
+            variant="secondary"
+            onClick={() => void handleRunDiagnostics()}
+            disabled={diagnosticsLoading || diagnosticsDisabled}
+          >
+            <RefreshCw className="mr-2 h-4 w-4" />
+            {diagnosticsLoading
+              ? t('integrations.teams.settings.diagnostics.running', { defaultValue: 'Running...' })
+              : t('integrations.teams.settings.diagnostics.run', { defaultValue: 'Run diagnostics' })}
+          </Button>
+          <Button
+            id="teams-send-test-message"
+            onClick={() => void handleSendTestMessage()}
+            disabled={testMessageLoading || diagnosticsDisabled}
+          >
+            <Send className="mr-2 h-4 w-4" />
+            {testMessageLoading
+              ? t('integrations.teams.settings.diagnostics.sending', { defaultValue: 'Sending...' })
+              : t('integrations.teams.settings.diagnostics.sendTest', { defaultValue: 'Send test message' })}
+          </Button>
+        </SettingsRow>
+
+        {diagnosticsDisabled ? (
+          <p className="text-sm text-muted-foreground">
+            {t('integrations.teams.settings.diagnostics.disabled', { defaultValue: 'Diagnostics and test messages are available after the Teams integration is active.' })}
+          </p>
+        ) : null}
+
+        {testMessageResult ? (
+          <Alert variant={testMessageResult.status === 'failed' ? 'destructive' : 'default'}>
+            {testMessageResult.status === 'sent' ? <CheckCircle2 className="h-4 w-4" /> : <AlertTriangle className="h-4 w-4" />}
+            <AlertDescription>{getTestMessageResultText(testMessageResult, t)}</AlertDescription>
+          </Alert>
+        ) : null}
+
+        {diagnosticsReport ? (
+          <div className="space-y-4">
+            <div className="flex items-center gap-3">
+              <Badge variant={getDiagnosticsStatusBadge(diagnosticsReport.overallStatus, t).variant}>
+                {getDiagnosticsStatusBadge(diagnosticsReport.overallStatus, t).label}
+              </Badge>
+              <span className="text-sm text-muted-foreground">
+                {t('integrations.teams.settings.diagnostics.completedAt', { defaultValue: 'Completed {{time}}', time: formatDiagnosticsTimestamp(diagnosticsReport.createdAt) || diagnosticsReport.createdAt })}
+              </span>
             </div>
 
-            {!hasEligibleProfiles ? (
-              <Alert>
-                <AlertTriangle className="h-4 w-4" />
-                <AlertDescription>
-                  {t('integrations.teams.settings.noEligibleProfiles', { defaultValue: 'No Microsoft profiles are ready for Teams. Finish Microsoft setup first.' })}
-                </AlertDescription>
-              </Alert>
+            <div className="space-y-2">
+              {diagnosticsReport.steps.map((step) => {
+                const badge = getDiagnosticsStatusBadge(step.status, t);
+                return (
+                  <div key={step.id} className="flex items-start justify-between gap-4">
+                    <div>
+                      <div className="text-sm font-medium">{getDiagnosticsStepTitle(step, t)}</div>
+                      <div className="text-sm text-muted-foreground">{getDiagnosticsStepDetail(step, t)}</div>
+                    </div>
+                    <Badge variant={badge.variant}>{badge.label}</Badge>
+                  </div>
+                );
+              })}
+            </div>
+
+            {recentDeliveryData ? (
+              <SettingsFacts>
+                <SettingsFact label={t('integrations.teams.settings.diagnostics.lastSuccess', { defaultValue: 'Last success' })}>
+                  {recentDeliveryData.lastSuccess?.createdAt
+                    ? formatDiagnosticsTimestamp(recentDeliveryData.lastSuccess.createdAt) || recentDeliveryData.lastSuccess.createdAt
+                    : t('integrations.teams.settings.diagnostics.noneRecorded', { defaultValue: 'None recorded' })}
+                </SettingsFact>
+                <SettingsFact label={t('integrations.teams.settings.diagnostics.lastFailure', { defaultValue: 'Last failure' })}>
+                  {recentDeliveryData.lastFailure?.createdAt
+                    ? `${formatDiagnosticsTimestamp(recentDeliveryData.lastFailure.createdAt) || recentDeliveryData.lastFailure.createdAt}${recentDeliveryData.lastFailure.errorMessage ? ` - ${recentDeliveryData.lastFailure.errorMessage}` : ''}`
+                    : t('integrations.teams.settings.diagnostics.noneRecorded', { defaultValue: 'None recorded' })}
+                </SettingsFact>
+              </SettingsFacts>
             ) : null}
 
-            <div className="rounded-md border p-4">
-              <div className="space-y-1">
-                <div className="text-sm font-medium">
-                  {t('integrations.teams.settings.meetings.title', { defaultValue: 'Online meetings and recordings' })}
-                </div>
-                <p className="text-xs text-muted-foreground">
-                  {t('integrations.teams.settings.meetings.description', { defaultValue: 'Use one Microsoft service account to organize Teams meetings and control how recordings are retained.' })}
-                </p>
-              </div>
-
-              <div className="mt-4 space-y-4">
-                <div>
-                  <Label htmlFor="teams-default-meeting-organizer-upn">
-                    {t('integrations.teams.settings.meetings.organizer.label', { defaultValue: 'Default meeting organizer UPN' })}
-                  </Label>
-                  <input
-                    id="teams-default-meeting-organizer-upn"
-                    className="mt-2 flex h-10 w-full rounded-md border bg-background px-3 py-2 text-sm"
-                    value={formState.defaultMeetingOrganizerUpn}
-                    onChange={(event) => {
-                      setFormState((current) => ({
-                        ...current,
-                        defaultMeetingOrganizerUpn: event.target.value,
-                      }));
-                    }}
-                    placeholder={t('integrations.teams.settings.meetings.organizer.placeholder', { defaultValue: 'scheduler@acme.com' })}
-                  />
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    {currentIntegration?.defaultMeetingOrganizerObjectId
-                      ? t('integrations.teams.settings.meetings.organizer.resolved', {
-                          defaultValue: 'Resolved object ID: {{objectId}}',
-                          objectId: currentIntegration.defaultMeetingOrganizerObjectId,
-                        })
-                      : t('integrations.teams.settings.meetings.organizer.help', {
-                          defaultValue: 'Saving resolves and stores the Microsoft Entra object ID used for Graph meeting calls.',
-                        })}
-                  </p>
-                </div>
-
-                <label className="flex items-start gap-3 rounded-md border p-3">
-                  <Switch
-                    id="send-meeting-invites-switch"
-                    checked={formState.sendMeetingInvites}
-                    onCheckedChange={(checked) => {
-                      setFormState((current) => ({
-                        ...current,
-                        sendMeetingInvites: Boolean(checked),
-                      }));
-                    }}
-                  />
-                  <div>
-                    <div className="text-sm font-medium">
-                      {t('integrations.teams.settings.meetings.sendMeetingInvites.label', { defaultValue: 'Send calendar invites to participants' })}
-                    </div>
-                    <div className="text-xs text-muted-foreground">
-                      {t('integrations.teams.settings.meetings.sendMeetingInvites.description', { defaultValue: 'Attendees receive native Outlook/Teams calendar invites for generated meetings.' })}
-                    </div>
-                  </div>
-                </label>
-
-                <label className="flex items-start gap-3 rounded-md border p-3">
-                  <Checkbox
-                    id="teams-download-recordings"
-                    checked={formState.downloadRecordings}
-                    onChange={(event) => {
-                      setFormState((current) => ({
-                        ...current,
-                        downloadRecordings: event.target.checked,
-                      }));
-                    }}
-                  />
-                  <div>
-                    <div className="text-sm font-medium">
-                      {t('integrations.teams.settings.meetings.downloadRecordings.label', { defaultValue: 'Download recordings to internal storage' })}
-                    </div>
-                    <div className="text-xs text-muted-foreground">
-                      {t('integrations.teams.settings.meetings.downloadRecordings.description', { defaultValue: 'When enabled, recording blobs are copied into tenant storage in addition to the authenticated Graph proxy.' })}
-                    </div>
-                  </div>
-                </label>
-
-                <label className="flex items-start gap-3 rounded-md border p-3">
-                  <Checkbox
-                    id="teams-expose-recordings-in-portal"
-                    checked={formState.exposeRecordingsInPortal}
-                    onChange={(event) => {
-                      setFormState((current) => ({
-                        ...current,
-                        exposeRecordingsInPortal: event.target.checked,
-                      }));
-                    }}
-                  />
-                  <div>
-                    <div className="text-sm font-medium">
-                      {t('integrations.teams.settings.meetings.exposeRecordingsInPortal.label', { defaultValue: 'Show recordings and transcripts in the client portal' })}
-                    </div>
-                    <div className="text-xs text-muted-foreground">
-                      {t('integrations.teams.settings.meetings.exposeRecordingsInPortal.description', { defaultValue: 'Off by default; MSP users can still view artifacts from interaction and appointment details.' })}
-                    </div>
-                  </div>
-                </label>
-              </div>
-            </div>
-
-            <div className="grid gap-4 md:grid-cols-3">
-              <div className="space-y-3">
-                <div className="text-sm font-medium">{t('integrations.teams.settings.section.capabilities', { defaultValue: 'Capabilities' })}</div>
-                {TEAMS_CAPABILITY_OPTIONS.map((option) => (
-                  <label key={option.value} className="flex items-start gap-3 rounded-md border p-3">
-                    <Checkbox
-                      id={`teams-capability-${option.value}`}
-                      checked={formState.enabledCapabilities.includes(option.value)}
-                      onChange={(event) =>
-                        updateCheckboxGroup('enabledCapabilities', option.value, event.target.checked)
-                      }
-                    />
-                    <div>
-                      <div className="text-sm font-medium">{option.label}</div>
-                      <div className="text-xs text-muted-foreground">{option.description}</div>
-                    </div>
-                  </label>
-                ))}
-              </div>
-
-              <div className="space-y-3">
-                <div className="text-sm font-medium">{t('integrations.teams.settings.section.notifications', { defaultValue: 'Notifications' })}</div>
-                {TEAMS_NOTIFICATION_OPTIONS.map((option) => (
-                  <div key={option.value} className="space-y-2 rounded-md border p-3">
-                    <label className="flex items-start gap-3">
-                      <Checkbox
-                        id={`teams-notification-${option.value}`}
-                        checked={formState.notificationCategories.includes(option.value)}
-                        onChange={(event) =>
-                          updateCheckboxGroup('notificationCategories', option.value, event.target.checked)
-                        }
-                      />
-                      <div>
-                        <div className="text-sm font-medium">{option.label}</div>
-                        <div className="text-xs text-muted-foreground">{option.description}</div>
-                      </div>
-                    </label>
-                    {formState.notificationCategories.includes(option.value) ? (
-                      <div className="pl-7">
-                        <div className="mb-1 text-xs text-muted-foreground">
-                          {t('integrations.teams.settings.notifications.channel.label', { defaultValue: 'Delivery channel' })}
-                        </div>
-                        <CustomSelect
-                          id={`notification-channel-select-${option.value.replace(/_/g, '-')}`}
-                          options={TEAMS_NOTIFICATION_CHANNEL_OPTIONS}
-                          value={formState.notificationChannels[option.value] ?? 'activity_feed'}
-                          onValueChange={(value) =>
-                            updateNotificationChannel(option.value, value as TeamsNotificationChannelValue)
-                          }
-                          size="sm"
-                        />
-                      </div>
-                    ) : null}
-                  </div>
-                ))}
-              </div>
-
-              <div className="space-y-3">
-                <div className="text-sm font-medium">{t('integrations.teams.settings.section.allowedActions', { defaultValue: 'Allowed actions' })}</div>
-                {TEAMS_ALLOWED_ACTION_OPTIONS.map((option) => (
-                  <label key={option.value} className="flex items-start gap-3 rounded-md border p-3">
-                    <Checkbox
-                      id={`teams-action-${option.value}`}
-                      checked={formState.allowedActions.includes(option.value)}
-                      onChange={(event) =>
-                        updateCheckboxGroup('allowedActions', option.value, event.target.checked)
-                      }
-                    />
-                    <div>
-                      <div className="text-sm font-medium">{option.label}</div>
-                      <div className="text-xs text-muted-foreground">{option.description}</div>
-                    </div>
-                  </label>
-                ))}
-              </div>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap gap-3">
-            <Button id="teams-save-draft" onClick={() => void handleSave()} disabled={saving || !canPersist}>
-              <Save className="mr-2 h-4 w-4" />
-              {saving
-                ? t('integrations.teams.settings.actions.saving', { defaultValue: 'Saving...' })
-                : isActive
-                  ? t('integrations.teams.settings.actions.saveChanges', { defaultValue: 'Save changes' })
-                  : t('integrations.teams.settings.actions.saveDraft', { defaultValue: 'Save draft' })}
-            </Button>
-            <Button
-              id="teams-activate"
-              variant="secondary"
-              onClick={() => void handleSave('active')}
-              disabled={saving || !canActivate}
-            >
-              <CheckCircle2 className="mr-2 h-4 w-4" />
-              {isActive
-                ? t('integrations.teams.settings.actions.teamsActive', { defaultValue: 'Teams active' })
-                : t('integrations.teams.settings.actions.activate', { defaultValue: 'Activate Teams' })}
-            </Button>
-            <Button
-              id="teams-deactivate"
-              variant="outline"
-              onClick={() => void handleSave('not_configured')}
-              disabled={saving || !canDeactivate}
-            >
-              {t('integrations.teams.settings.actions.deactivate', { defaultValue: 'Deactivate' })}
-            </Button>
-            <Button id="teams-reload" variant="outline" onClick={() => void load()} disabled={loading}>
-              <RefreshCw className="mr-2 h-4 w-4" />
-              {t('integrations.teams.settings.actions.reload', { defaultValue: 'Reload' })}
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>{t('integrations.teams.settings.package.title', { defaultValue: 'Teams Package' })}</CardTitle>
-          <CardDescription>
-            {t('integrations.teams.settings.package.description', { defaultValue: 'Generate the app manifest and installation links for the selected Microsoft profile.' })}
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          {packageError ? (
-            <Alert variant="destructive">
-              <AlertTriangle className="h-4 w-4" />
-              <AlertDescription>{packageError}</AlertDescription>
-            </Alert>
-          ) : null}
-
-          <div className="flex flex-wrap gap-3">
-            <Button
-              id="teams-generate-package"
-              onClick={() => void handlePackageRefresh()}
-              disabled={packageLoading || !hasSavedPackageContext}
-            >
-              <Package className="mr-2 h-4 w-4" />
-              {packageLoading
-                ? t('integrations.teams.settings.package.generating', { defaultValue: 'Generating...' })
-                : t('integrations.teams.settings.package.generate', { defaultValue: 'Generate package' })}
-            </Button>
-          </div>
-
-          {packageStatus ? (
-            <div className="space-y-4 rounded-md border p-4">
-              <div className="grid gap-4 md:grid-cols-2">
-                <GuidanceBlock
-                  title={t('integrations.teams.settings.package.section', { defaultValue: 'Package' })}
-                  items={[
-                    { label: t('integrations.teams.settings.package.manifestVersion', { defaultValue: 'Manifest version' }), value: packageStatus.manifestVersion },
-                    { label: t('integrations.teams.settings.package.packageVersion', { defaultValue: 'Package version' }), value: packageStatus.packageVersion },
-                    { label: t('integrations.teams.settings.package.fileName', { defaultValue: 'File name' }), value: packageStatus.fileName },
-                  ]}
-                />
-                <GuidanceBlock
-                  title={t('integrations.teams.settings.package.appIds', { defaultValue: 'App IDs' })}
-                  items={[
-                    { label: t('integrations.teams.settings.package.appId', { defaultValue: 'App ID' }), value: packageStatus.appId },
-                    { label: t('integrations.teams.settings.package.botId', { defaultValue: 'Bot ID' }), value: packageStatus.botId },
-                    { label: t('integrations.teams.settings.package.webResource', { defaultValue: 'Web application resource' }), value: packageStatus.webApplicationInfo.resource },
-                  ]}
-                />
-              </div>
-
-              <div className="grid gap-4 md:grid-cols-2">
-                <GuidanceBlock
-                  title={t('integrations.teams.settings.package.validDomains', { defaultValue: 'Valid domains' })}
-                  items={packageStatus.validDomains.map((value) => ({ label: value, value }))}
-                />
-                <GuidanceBlock
-                  title={t('integrations.teams.settings.package.deepLinks', { defaultValue: 'Deep links' })}
-                  items={[
-                    { label: t('integrations.teams.settings.package.myWork', { defaultValue: 'My work' }), value: packageStatus.deepLinks.myWork },
-                    { label: t('integrations.teams.settings.package.ticketTemplate', { defaultValue: 'Ticket template' }), value: packageStatus.deepLinks.ticketTemplate },
-                    { label: t('integrations.teams.settings.package.projectTaskTemplate', { defaultValue: 'Project task template' }), value: packageStatus.deepLinks.projectTaskTemplate },
-                  ]}
-                />
-              </div>
-
-              <div className="flex flex-wrap gap-3">
-                <Button
-                  id="teams-download-zip"
-                  variant="default"
-                  onClick={() => void handleZipDownload()}
-                  disabled={downloadLoading}
-                >
-                  <Download className="mr-2 h-4 w-4" />
-                  {downloadLoading
-                    ? t('integrations.teams.settings.package.downloading', { defaultValue: 'Downloading...' })
-                    : t('integrations.teams.settings.package.downloadZip', { defaultValue: 'Download app package (.zip)' })}
-                </Button>
-                <Button id="teams-download-manifest" asChild variant="secondary">
-                  <a href={`data:application/json;charset=utf-8,${encodeURIComponent(JSON.stringify(packageStatus.manifest, null, 2))}`} download={`${packageStatus.fileName.replace(/\.zip$/, '')}.json`}>
-                    <Download className="mr-2 h-4 w-4" />
-                    {t('integrations.teams.settings.package.downloadManifest', { defaultValue: 'Download manifest JSON' })}
-                  </a>
-                </Button>
-                <Button id="teams-open-deeplink" asChild variant="outline">
-                  <a href={packageStatus.deepLinks.myWork} target="_blank" rel="noreferrer">
-                    <MessageSquareShare className="mr-2 h-4 w-4" />
-                    {t('integrations.teams.settings.package.openDeeplink', { defaultValue: 'Open Teams deep link' })}
-                  </a>
-                </Button>
-                <Button id="teams-open-base-url" asChild variant="outline">
-                  <a href={packageStatus.baseUrl} target="_blank" rel="noreferrer">
-                    <ArrowUpRight className="mr-2 h-4 w-4" />
-                    {t('integrations.teams.settings.package.openBaseUrl', { defaultValue: 'Open PSA base URL' })}
-                  </a>
-                </Button>
-              </div>
-            </div>
-          ) : null}
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>{t('integrations.teams.settings.diagnostics.title', { defaultValue: 'Diagnostics & Test Message' })}</CardTitle>
-          <CardDescription>
-            {t('integrations.teams.settings.diagnostics.description', { defaultValue: 'Verify the Teams setup and send a proactive test message to your Teams bot conversation.' })}
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          {diagnosticsError ? (
-            <Alert variant="destructive">
-              <AlertTriangle className="h-4 w-4" />
-              <AlertDescription>{diagnosticsError}</AlertDescription>
-            </Alert>
-          ) : null}
-
-          <div className="flex flex-wrap gap-3">
-            <Button
-              id="teams-run-diagnostics"
-              variant="secondary"
-              onClick={() => void handleRunDiagnostics()}
-              disabled={diagnosticsLoading || diagnosticsDisabled}
-            >
-              <RefreshCw className="mr-2 h-4 w-4" />
-              {diagnosticsLoading
-                ? t('integrations.teams.settings.diagnostics.running', { defaultValue: 'Running...' })
-                : t('integrations.teams.settings.diagnostics.run', { defaultValue: 'Run diagnostics' })}
-            </Button>
-            <Button
-              id="teams-send-test-message"
-              onClick={() => void handleSendTestMessage()}
-              disabled={testMessageLoading || diagnosticsDisabled}
-            >
-              <Send className="mr-2 h-4 w-4" />
-              {testMessageLoading
-                ? t('integrations.teams.settings.diagnostics.sending', { defaultValue: 'Sending...' })
-                : t('integrations.teams.settings.diagnostics.sendTest', { defaultValue: 'Send test message' })}
-            </Button>
-          </div>
-
-          {diagnosticsDisabled ? (
-            <p className="text-sm text-muted-foreground">
-              {t('integrations.teams.settings.diagnostics.disabled', { defaultValue: 'Diagnostics and test messages are available after the Teams integration is active.' })}
-            </p>
-          ) : null}
-
-          {testMessageResult ? (
-            <Alert variant={testMessageResult.status === 'failed' ? 'destructive' : 'default'}>
-              {testMessageResult.status === 'sent' ? <CheckCircle2 className="h-4 w-4" /> : <AlertTriangle className="h-4 w-4" />}
-              <AlertDescription>{getTestMessageResultText(testMessageResult, t)}</AlertDescription>
-            </Alert>
-          ) : null}
-
-          {diagnosticsReport ? (
-            <div className="space-y-4">
-              <div className="flex items-center gap-3">
-                <Badge variant={getDiagnosticsStatusBadge(diagnosticsReport.overallStatus, t).variant}>
-                  {getDiagnosticsStatusBadge(diagnosticsReport.overallStatus, t).label}
-                </Badge>
-                <span className="text-sm text-muted-foreground">
-                  {t('integrations.teams.settings.diagnostics.completedAt', { defaultValue: 'Completed {{time}}', time: formatDiagnosticsTimestamp(diagnosticsReport.createdAt) || diagnosticsReport.createdAt })}
-                </span>
-              </div>
-
+            {diagnosticsReport.recommendations.length > 0 ? (
               <div className="space-y-2">
-                {diagnosticsReport.steps.map((step) => {
-                  const badge = getDiagnosticsStatusBadge(step.status, t);
-                  return (
-                    <div key={step.id} className="flex items-start justify-between gap-4 rounded-md border bg-muted/10 p-3">
-                      <div>
-                        <div className="text-sm font-medium">{getDiagnosticsStepTitle(step, t)}</div>
-                        <div className="mt-1 text-xs text-muted-foreground">{step.detail}</div>
-                      </div>
-                      <Badge variant={badge.variant}>{badge.label}</Badge>
-                    </div>
-                  );
-                })}
+                <div className="text-sm font-medium">{t('integrations.teams.settings.diagnostics.recommendations', { defaultValue: 'Recommendations' })}</div>
+                <ul className="list-disc space-y-1 pl-5 text-sm text-muted-foreground">
+                  {diagnosticsReport.recommendations.map((recommendation) => (
+                    <li key={recommendation}>{getDiagnosticsRecommendationText(recommendation, t)}</li>
+                  ))}
+                </ul>
               </div>
+            ) : null}
+          </div>
+        ) : null}
 
-              {recentDeliveryData ? (
-                <div className="grid gap-3 md:grid-cols-2">
-                  <div className="rounded-md border bg-muted/10 p-3">
-                    <div className="text-sm font-medium">{t('integrations.teams.settings.diagnostics.lastSuccess', { defaultValue: 'Last success' })}</div>
-                    <div className="mt-1 text-xs text-muted-foreground">
-                      {recentDeliveryData.lastSuccess?.createdAt
-                        ? formatDiagnosticsTimestamp(recentDeliveryData.lastSuccess.createdAt) || recentDeliveryData.lastSuccess.createdAt
-                        : t('integrations.teams.settings.diagnostics.noneRecorded', { defaultValue: 'None recorded' })}
-                    </div>
-                  </div>
-                  <div className="rounded-md border bg-muted/10 p-3">
-                    <div className="text-sm font-medium">{t('integrations.teams.settings.diagnostics.lastFailure', { defaultValue: 'Last failure' })}</div>
-                    <div className="mt-1 text-xs text-muted-foreground">
-                      {recentDeliveryData.lastFailure?.createdAt
-                        ? `${formatDiagnosticsTimestamp(recentDeliveryData.lastFailure.createdAt) || recentDeliveryData.lastFailure.createdAt}${recentDeliveryData.lastFailure.errorMessage ? ` - ${recentDeliveryData.lastFailure.errorMessage}` : ''}`
-                        : t('integrations.teams.settings.diagnostics.noneRecorded', { defaultValue: 'None recorded' })}
-                    </div>
-                  </div>
-                </div>
-              ) : null}
-
-              {diagnosticsReport.recommendations.length > 0 ? (
-                <div className="space-y-2">
-                  <div className="text-sm font-medium">{t('integrations.teams.settings.diagnostics.recommendations', { defaultValue: 'Recommendations' })}</div>
-                  <ul className="list-disc space-y-1 pl-5 text-sm text-muted-foreground">
-                    {diagnosticsReport.recommendations.map((recommendation) => (
-                      <li key={recommendation}>{getDiagnosticsRecommendationText(recommendation, t)}</li>
-                    ))}
-                  </ul>
-                </div>
-              ) : null}
-            </div>
-          ) : null}
-
-          <div id="teams-channel-diagnostics" className="space-y-4 border-t pt-4">
-            <div className="space-y-1">
-              <div className="text-sm font-medium">
-                {t('integrations.teams.settings.diagnostics.channelReadiness.title', {
-                  defaultValue: 'Channel readiness & test ticket card',
-                })}
-              </div>
-              <p className="text-xs text-muted-foreground">
-                {t('integrations.teams.settings.diagnostics.channelReadiness.description', {
-                  defaultValue: 'Verify channel-bot configuration and Graph channel-discovery permissions, then send a test interactive ticket card to a Teams channel.',
-                })}
-              </p>
-            </div>
-
-            <div className="flex flex-wrap gap-3">
+        <div id="teams-channel-diagnostics">
+          <SettingsPart
+            title={t('integrations.teams.settings.diagnostics.channelReadiness.title', {
+              defaultValue: 'Channel readiness & test ticket card',
+            })}
+            help={t('integrations.teams.settings.diagnostics.channelReadiness.description', {
+              defaultValue: 'Verify channel-bot configuration and Graph channel-discovery permissions, then send a test interactive ticket card to a Teams channel.',
+            })}
+          >
+            <SettingsRow>
               <Button
                 id="teams-check-channel-readiness"
                 variant="secondary"
@@ -1748,7 +1744,7 @@ export function TeamsIntegrationSettings() {
                     ? t('integrations.teams.settings.diagnostics.channelTest.refreshChannels', { defaultValue: 'Refresh channels' })
                     : t('integrations.teams.settings.diagnostics.channelTest.loadChannels', { defaultValue: 'Load channels' })}
               </Button>
-            </div>
+            </SettingsRow>
 
             {channelReadinessError ? (
               <Alert variant="destructive">
@@ -1758,7 +1754,7 @@ export function TeamsIntegrationSettings() {
             ) : null}
 
             {channelReadiness ? (
-              <div id="teams-channel-readiness-result" className="space-y-3 rounded-md border bg-muted/10 p-3">
+              <div id="teams-channel-readiness-result" className="space-y-field">
                 <Alert
                   variant={
                     channelReadiness.status === 'ok'
@@ -1806,9 +1802,9 @@ export function TeamsIntegrationSettings() {
                         <li
                           key={entry.permission}
                           id={`teams-channel-permission-${permissionSlug(entry.permission)}`}
-                          className="flex items-center justify-between gap-3 rounded-md border bg-background px-3 py-1.5"
+                          className="flex items-center justify-between gap-3"
                         >
-                          <span className="font-mono text-xs">{entry.permission}</span>
+                          <span className="font-identifier text-xs">{entry.permission}</span>
                           <Badge variant={entry.granted ? 'success' : 'error'}>
                             {entry.granted
                               ? t('integrations.teams.settings.wizard.validate.permissionGranted', { defaultValue: 'Granted' })
@@ -1827,7 +1823,7 @@ export function TeamsIntegrationSettings() {
                         defaultValue: 'Next steps',
                       })}
                     </div>
-                    <ul className="list-disc space-y-1 pl-5 text-xs text-muted-foreground">
+                    <ul className="list-disc space-y-1 pl-5 text-sm text-muted-foreground">
                       {channelReadiness.remediationMessages.map((message) => (
                         <li key={message}>{message}</li>
                       ))}
@@ -1837,7 +1833,7 @@ export function TeamsIntegrationSettings() {
               </div>
             ) : null}
 
-            <div id="teams-test-channel-card-section" className="space-y-3 rounded-md border p-3">
+            <div id="teams-test-channel-card-section" className="space-y-field">
               {channelDiscoveryError ? (
                 <Alert id="teams-channel-discovery-error" variant="destructive">
                   <AlertTriangle className="h-4 w-4" />
@@ -1871,20 +1867,20 @@ export function TeamsIntegrationSettings() {
               ) : null}
 
               {channelDiscoveryResult && discoveredChannels.length === 0 ? (
-                <p id="teams-test-channel-empty" className="text-xs text-muted-foreground">
+                <p id="teams-test-channel-empty" className="text-sm text-muted-foreground">
                   {t('integrations.teams.settings.diagnostics.channelTest.empty', {
                     defaultValue: 'No Teams channels found yet. Install the AlgaPSA app in a team or grant Team.ReadBasic.All and Channel.ReadBasic.All permissions, then refresh channels.',
                   })}
                 </p>
               ) : null}
 
-              <div className="flex flex-wrap items-end gap-3">
-                <div className="min-w-[14rem] flex-1 space-y-1.5">
-                  <Label htmlFor="teams-test-channel-select">
-                    {t('integrations.teams.settings.diagnostics.channelTest.channelLabel', {
-                      defaultValue: 'Target Teams channel',
-                    })}
-                  </Label>
+              <SettingsRow>
+                <SettingsField
+                  label={t('integrations.teams.settings.diagnostics.channelTest.channelLabel', {
+                    defaultValue: 'Target Teams channel',
+                  })}
+                  htmlFor="teams-test-channel-select"
+                >
                   <CustomSelect
                     id="teams-test-channel-select"
                     options={testChannelSelectOptions}
@@ -1899,7 +1895,7 @@ export function TeamsIntegrationSettings() {
                     })}
                     disabled={diagnosticsDisabled || channelsLoading || discoveredChannels.length === 0}
                   />
-                </div>
+                </SettingsField>
                 <Button
                   id="teams-send-test-channel-card"
                   className="shrink-0 whitespace-nowrap"
@@ -1911,10 +1907,10 @@ export function TeamsIntegrationSettings() {
                     ? t('integrations.teams.settings.diagnostics.channelTest.sending', { defaultValue: 'Sending...' })
                     : t('integrations.teams.settings.diagnostics.channelTest.sendButton', { defaultValue: 'Send test ticket card' })}
                 </Button>
-              </div>
+              </SettingsRow>
 
               {selectedTestChannel ? (
-                <div id="teams-test-channel-bot-status" className="flex flex-wrap items-center gap-2 text-xs">
+                <div id="teams-test-channel-bot-status" className="flex flex-wrap items-center gap-2 text-sm">
                   {selectedTestChannel.botInstalled ? (
                     <Badge variant="success">
                       {t('integrations.teams.settings.diagnostics.channelTest.botInstalledBadge', {
@@ -1967,9 +1963,9 @@ export function TeamsIntegrationSettings() {
                 </Alert>
               ) : null}
             </div>
-          </div>
-        </CardContent>
-      </Card>
+          </SettingsPart>
+        </div>
+      </SettingsSection>
 
       {isActive ? (
         <>
@@ -1978,6 +1974,6 @@ export function TeamsIntegrationSettings() {
           <TeamsTroubleshootingPanel />
         </>
       ) : null}
-    </div>
+    </SettingsSections>
   );
 }

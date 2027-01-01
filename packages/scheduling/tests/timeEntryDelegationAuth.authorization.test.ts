@@ -5,7 +5,7 @@ const featureFlagMock = vi.hoisted(() => vi.fn());
 const reportsToMock = vi.hoisted(() => vi.fn());
 const resolveBundleRulesMock = vi.hoisted(() => vi.fn(async () => []));
 
-vi.mock('@alga-psa/auth', () => ({
+vi.mock('@alga-psa/auth/rbac', () => ({
   hasPermission: (...args: unknown[]) => hasPermissionMock(...args),
 }));
 

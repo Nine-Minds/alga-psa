@@ -14,7 +14,7 @@ describe('ticket materials card i18n wiring contract', () => {
 
     expect(source).toContain("const { t } = useTranslation('features/tickets');");
     expect(source).toContain("t('materials.title', 'Materials')");
-    expect(source).toContain("t('materials.addMaterial', 'Add Material')");
+    expect(source).toContain("t('materials.addMaterial', 'Add material')");
     expect(source).toContain("t('materials.product', 'Product')");
     expect(source).toContain("t('materials.selectProduct', 'Select a product...')");
     expect(source).toContain("t('materials.searchProducts', 'Search products...')");

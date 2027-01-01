@@ -3,13 +3,15 @@
 import React, { useState, useEffect, useImperativeHandle, useMemo, useRef, useCallback } from 'react';
 import { IProjectTask, IProjectTaskDependency, ITaskType, DependencyType } from '@alga-psa/types';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { SearchableSelect } from '@alga-psa/ui/components/SearchableSelect';
-import { Ban, GitBranch, Link2, Pencil, Plus, Trash2, X } from 'lucide-react';
+import { Ban, GitBranch, Link2, Pencil, Trash2, X } from 'lucide-react';
 import { generateUUID } from '@alga-psa/core';
 import { addTaskDependency, removeTaskDependency } from '../actions/projectTaskActions';
 import { useDrawer } from "@alga-psa/ui";
 import TaskEdit from './TaskEdit';
+import { ProjectDataSourceProvider, useProjectDataSource } from '../context/ProjectDataSourceContext';
 import { useTranslation } from 'react-i18next';
 import { useTaskTypeLabel } from '../lib/useTaskTypeLabel';
 import {
@@ -78,6 +80,7 @@ export const TaskDependencies = React.forwardRef<TaskDependenciesRef, TaskDepend
   const [editingType, setEditingType] = useState<DependencyType>('blocked_by');
   const [isAdding, setIsAdding] = useState(false);
   const { openDrawer } = useDrawer();
+  const projectSource = useProjectDataSource();
 
   const [predecessors, setPredecessors] = useState<IProjectTaskDependency[]>(initialPredecessors);
   const [successors, setSuccessors] = useState<IProjectTaskDependency[]>(initialSuccessors);
@@ -120,19 +123,21 @@ export const TaskDependencies = React.forwardRef<TaskDependenciesRef, TaskDepend
     }
 
     openDrawer(
-      <TaskEdit
-        task={taskData}
-        phase={taskPhase}
-        phases={phases}
-        users={users}
-        inDrawer={true}
-        onClose={() => {}}
-        onTaskUpdated={(_updatedTask: IProjectTask | null) => {
-          if (refreshDependencies) {
-            refreshDependencies();
-          }
-        }}
-      />
+      <ProjectDataSourceProvider dataSource={projectSource}>
+        <TaskEdit
+          task={taskData}
+          phase={taskPhase}
+          phases={phases}
+          users={users}
+          inDrawer={true}
+          onClose={() => {}}
+          onTaskUpdated={(_updatedTask: IProjectTask | null) => {
+            if (refreshDependencies) {
+              refreshDependencies();
+            }
+          }}
+        />
+      </ProjectDataSourceProvider>
     );
   };
 
@@ -316,7 +321,7 @@ export const TaskDependencies = React.forwardRef<TaskDependenciesRef, TaskDepend
           e.stopPropagation();
           onViewTask(taskInfo.task_id);
         }}
-        className="flex items-center gap-2"
+        className="flex items-center gap-toolbar"
       >
         {typeInfo && (
           <span
@@ -399,31 +404,30 @@ export const TaskDependencies = React.forwardRef<TaskDependenciesRef, TaskDepend
   }, []);
 
   return (
-    <div className="border-t pt-4 space-y-3">
-      <div className="flex items-center gap-2 mb-1">
+    <div className="border-t pt-block space-y-field">
+      <div className="flex items-center gap-toolbar mb-1">
         <Link2 className="h-5 w-5 text-gray-500" />
         <h3 className="font-semibold">{depsT('title', 'Dependencies')}</h3>
-        <Button
+        <CreateButton
           id="add-dependency-header"
-          type="button"
           variant="soft"
           size="sm"
+          collapse="always"
           onClick={() => setIsAdding(!isAdding)}
-        >
-          <Plus className="h-4 w-4" />
-        </Button>
+          label={depsT('add', 'Add dependency')}
+        />
       </div>
       {error && <p className="text-destructive text-sm">{error}</p>}
 
       {/* Existing dependencies list (edit mode) */}
       {hasDependencies && (
-        <div className="space-y-2">
+        <div className="space-y-board-card">
           {predecessors.map(dep => {
             const displayInfo = getDependencyDisplayInfo(dep, true);
             const isEditing = editingId === dep.dependency_id;
             const effectiveType = getEffectiveType(dep, true);
             return isEditing ? (
-              <div key={dep.dependency_id} className="flex items-center gap-2 p-2 bg-gray-50 rounded-lg">
+              <div key={dep.dependency_id} className="flex items-center gap-toolbar p-2 bg-gray-50 rounded-lg">
                 <CustomSelect
                   value={editingType}
                   onValueChange={(v) => setEditingType(v as DependencyType)}
@@ -461,7 +465,7 @@ export const TaskDependencies = React.forwardRef<TaskDependenciesRef, TaskDepend
                 key={dep.dependency_id}
                 className="flex items-center justify-between p-2 bg-gray-50 rounded-lg"
               >
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-toolbar">
                   {displayInfo.icon}
                   <span className="text-sm text-gray-600">{displayInfo.label}</span>
                   {renderTaskName(dep.predecessor_task)}
@@ -497,7 +501,7 @@ export const TaskDependencies = React.forwardRef<TaskDependenciesRef, TaskDepend
             const isEditing = editingId === dep.dependency_id;
             const effectiveType = getEffectiveType(dep, false);
             return isEditing ? (
-              <div key={dep.dependency_id} className="flex items-center gap-2 p-2 bg-gray-50 rounded-lg">
+              <div key={dep.dependency_id} className="flex items-center gap-toolbar p-2 bg-gray-50 rounded-lg">
                 <CustomSelect
                   value={editingType}
                   onValueChange={(v) => setEditingType(v as DependencyType)}
@@ -535,7 +539,7 @@ export const TaskDependencies = React.forwardRef<TaskDependenciesRef, TaskDepend
                 key={dep.dependency_id}
                 className="flex items-center justify-between p-2 bg-gray-50 rounded-lg"
               >
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-toolbar">
                   {displayInfo.icon}
                   <span className="text-sm text-gray-600">{displayInfo.label}</span>
                   {renderTaskName(dep.successor_task)}
@@ -571,13 +575,13 @@ export const TaskDependencies = React.forwardRef<TaskDependenciesRef, TaskDepend
 
       {/* Pending dependencies list (create mode) */}
       {pendingMode && hasPendingDeps && (
-        <div className="space-y-2">
+        <div className="space-y-board-card">
           {pendingDeps.map((dep, index) => {
             const typeInfo = getDependencyTypeInfo(dep.dependencyType);
             const taskTypeInfo = getTaskTypeInfo(dep.targetTaskTypeKey);
             const isEditing = editingId === dep.tempId;
             return isEditing ? (
-              <div key={dep.tempId} className="flex items-center gap-2 p-2 bg-gray-50 rounded-lg">
+              <div key={dep.tempId} className="flex items-center gap-toolbar p-2 bg-gray-50 rounded-lg">
                 <CustomSelect
                   value={editingType}
                   onValueChange={(v) => setEditingType(v as DependencyType)}
@@ -621,10 +625,10 @@ export const TaskDependencies = React.forwardRef<TaskDependenciesRef, TaskDepend
                 key={dep.tempId}
                 className="flex items-center justify-between p-2 bg-gray-50 rounded-lg"
               >
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-toolbar">
                   {typeInfo.icon}
                   <span className="text-sm text-gray-600">{typeInfo.label}</span>
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-toolbar">
                     {taskTypeInfo && (
                       <span
                         className="w-2 h-2 rounded-full shrink-0"
@@ -664,7 +668,7 @@ export const TaskDependencies = React.forwardRef<TaskDependenciesRef, TaskDepend
 
       {/* Add new dependency - inline form */}
       {isAdding && availableTasks.length > 0 && (
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-toolbar">
           <CustomSelect
             value={selectedType}
             onValueChange={handleTypeChange}

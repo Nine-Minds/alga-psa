@@ -48,7 +48,6 @@ describe('ClientContractsTab i18n wiring contract', () => {
       'status.terminated',
       'status.expired',
       'clientContracts.search.placeholder',
-      'clientContracts.search.ariaLabel',
       'clientContracts.tabs.contracts',
       'clientContracts.tabs.upcomingRenewals',
     ];

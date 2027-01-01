@@ -1,4 +1,8 @@
 import logger from '@alga-psa/core/logger';
+import {
+  MICROSOFT_PROVIDER_ACCOUNT_ID_MATCH_SQL,
+  resolveEffectiveMicrosoftProviderAccountId,
+} from '@alga-psa/auth/lib/sso/microsoftOAuthLinkIdentity';
 import { tenantDb } from '@alga-psa/db';
 import { getAdminConnection } from '@alga-psa/db/admin';
 
@@ -46,16 +50,65 @@ function normalizeEmail(email?: string | null): string | null {
   return email.trim().toLowerCase();
 }
 
+function normalizeProviderAccountIdForLookup(
+  provider: OAuthLinkProvider,
+  providerAccountId: string,
+): string {
+  const trimmed = providerAccountId.trim();
+  return provider === 'microsoft' ? trimmed.toLowerCase() : trimmed;
+}
+
+function parseMetadataRecord(raw: unknown): Record<string, unknown> {
+  if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+    return { ...(raw as Record<string, unknown>) };
+  }
+  if (typeof raw === 'string' && raw.trim().length > 0) {
+    try {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        return { ...(parsed as Record<string, unknown>) };
+      }
+    } catch {
+      return {};
+    }
+  }
+  return {};
+}
+
+function mergeOAuthAccountMetadata(
+  existingRaw: unknown,
+  incoming?: Record<string, unknown> | null,
+): Record<string, unknown> {
+  const merged = parseMetadataRecord(existingRaw);
+  if (incoming && typeof incoming === 'object' && !Array.isArray(incoming)) {
+    for (const [key, value] of Object.entries(incoming)) {
+      if (value !== undefined) {
+        merged[key] = value;
+      }
+    }
+  }
+  return merged;
+}
+
 async function assertProviderAccountAvailableForUser(
   knex: KnexLike,
   input: OAuthAccountLinkInput,
-): Promise<void> {
-  const conflictingLink = await tenantDb(knex, input.tenant)
+): Promise<Record<string, unknown> | undefined> {
+  const normalizedAccountId = normalizeProviderAccountIdForLookup(
+    input.provider,
+    input.providerAccountId,
+  );
+  const reverseQuery = tenantDb(knex, input.tenant)
     .table<OAuthAccountLinkRecord>(TABLE_NAME)
-    .where({
-      provider: input.provider,
-      provider_account_id: input.providerAccountId,
-    })
+    .where({ provider: input.provider });
+
+  if (input.provider === 'microsoft' && typeof (reverseQuery as any).andWhereRaw === 'function') {
+    (reverseQuery as any).andWhereRaw(MICROSOFT_PROVIDER_ACCOUNT_ID_MATCH_SQL, [normalizedAccountId]);
+  } else {
+    reverseQuery.where({ provider_account_id: normalizedAccountId });
+  }
+
+  const conflictingLink = await reverseQuery
     .whereNot('user_id', input.userId)
     .first(['user_id']);
 
@@ -64,6 +117,33 @@ async function assertProviderAccountAvailableForUser(
       `Provider account ${input.provider}:${input.providerAccountId} is already linked.`,
     );
   }
+
+  const existingUserLink = await tenantDb(knex, input.tenant)
+    .table<OAuthAccountLinkRecord>(TABLE_NAME)
+    .where({
+      provider: input.provider,
+      user_id: input.userId,
+    })
+    .first(['provider_account_id', 'metadata']);
+
+  if (input.provider === 'microsoft') {
+    const storedProviderAccountId = resolveEffectiveMicrosoftProviderAccountId(
+      existingUserLink?.provider_account_id,
+      input.userId,
+    );
+    const incomingProviderAccountId = input.providerAccountId.trim();
+    const matchesExisting =
+      storedProviderAccountId !== undefined &&
+      storedProviderAccountId.toLowerCase() === incomingProviderAccountId.toLowerCase();
+
+    if (storedProviderAccountId && !matchesExisting) {
+      throw new OAuthAccountLinkConflictError(
+        `User ${input.userId} is already linked to a different ${input.provider} account.`,
+      );
+    }
+  }
+
+  return existingUserLink ? parseMetadataRecord(existingUserLink.metadata) : undefined;
 }
 
 async function withProviderAccountLock<T>(
@@ -74,7 +154,19 @@ async function withProviderAccountLock<T>(
 ): Promise<T> {
   const run = async (trx: KnexLike): Promise<T> => {
     if (typeof (trx as any).raw === 'function') {
-      const lockKey = `${input.tenant}:${input.provider}:${input.providerAccountId}`;
+      // Acquire advisory locks in a fixed hierarchy (user slot -> provider account)
+      // so concurrent upgrades/first-time links for the same user cannot race or deadlock.
+      const userSlotLockKey = `${input.tenant}:${input.provider}:${input.userId.trim().toLowerCase()}`;
+      await (trx as any).raw(
+        'select pg_advisory_xact_lock(hashtext(?), hashtext(?))',
+        ['oauth_account_link_user', userSlotLockKey]
+      );
+
+      const normalizedAccountId = normalizeProviderAccountIdForLookup(
+        input.provider,
+        input.providerAccountId,
+      );
+      const lockKey = `${input.tenant}:${input.provider}:${normalizedAccountId}`;
       await (trx as any).raw(
         'select pg_advisory_xact_lock(hashtext(?), hashtext(?))',
         ['oauth_account_link', lockKey]
@@ -96,12 +188,16 @@ export async function upsertOAuthAccountLink(
   connection?: KnexLike
 ): Promise<void> {
   const knex = connection ?? (await getAdminConnection());
-  const metadataPayload = input.metadata ?? {};
   const providerEmail = normalizeEmail(input.providerEmail);
 
   try {
     const writeLink = async (trx: KnexLike) => {
-      await assertProviderAccountAvailableForUser(trx, input);
+      const existingMetadata = await assertProviderAccountAvailableForUser(trx, input);
+      const mergedMetadata = mergeOAuthAccountMetadata(existingMetadata, input.metadata);
+      const normalizedAccountId = normalizeProviderAccountIdForLookup(
+        input.provider,
+        input.providerAccountId,
+      );
 
       await tenantDb(trx, input.tenant)
         .table(TABLE_NAME)
@@ -109,22 +205,23 @@ export async function upsertOAuthAccountLink(
           tenant: input.tenant,
           user_id: input.userId,
           provider: input.provider,
-          provider_account_id: input.providerAccountId,
+          provider_account_id: normalizedAccountId,
           provider_email: providerEmail,
-          metadata: metadataPayload,
+          metadata: mergedMetadata,
           last_used_at: input.lastUsedAt ?? trx.fn.now(),
         })
         .onConflict(['tenant', 'user_id', 'provider'])
         .merge({
-          provider_account_id: input.providerAccountId,
+          provider_account_id: normalizedAccountId,
           provider_email: providerEmail,
-          metadata: metadataPayload,
+          metadata: mergedMetadata,
           last_used_at: input.lastUsedAt ?? new Date().toISOString(),
           updated_at: new Date().toISOString(),
         });
     };
 
-    await withProviderAccountLock(knex, input, writeLink, !connection);
+    const shouldStartTransaction = !connection || !(connection as any).isTransaction;
+    await withProviderAccountLock(knex, input, writeLink, shouldStartTransaction);
   } catch (error: any) {
     if (error?.code === '23505') {
       logger.warn('[oauthAccountLinks] conflict while linking account', {
@@ -165,11 +262,15 @@ export async function findOAuthAccountLink(
           'OAuth account sign-in discovers the owning tenant from provider account id before tenant context exists',
         );
 
-  const record = await query
-    .where({
-      provider,
-      provider_account_id: providerAccountId,
-    })
+  const normalizedAccountId = normalizeProviderAccountIdForLookup(provider, providerAccountId);
+  const filteredQuery = query.where({ provider });
+  if (provider === 'microsoft' && typeof (filteredQuery as any).andWhereRaw === 'function') {
+    (filteredQuery as any).andWhereRaw(MICROSOFT_PROVIDER_ACCOUNT_ID_MATCH_SQL, [normalizedAccountId]);
+  } else {
+    filteredQuery.where({ provider_account_id: normalizedAccountId });
+  }
+
+  const record = await filteredQuery
     .orderBy('updated_at', 'desc')
     .first();
 

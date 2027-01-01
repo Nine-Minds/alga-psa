@@ -128,6 +128,11 @@ export interface AddMaterialInternalOptions {
    * transaction, so read it after that one commits.
    */
   assetWarnings?: string[];
+  /**
+   * The accepted quote line this material delivers (ordered-quote import). Quote conversions skip
+   * lines recorded here, so the line is not invoiced or put on a sales order as well.
+   */
+  quoteItemId?: string | null;
 }
 
 export interface UpdateProjectMaterialBillingInput {
@@ -408,6 +413,7 @@ export async function addMaterial(
         currency_code: materialCurrency,
         description: input.description ?? null,
         is_billed: false,
+        ...(internal.quoteItemId ? { quote_item_id: internal.quoteItemId } : {}),
         ...(ticketBilling ? { billing_mode: ticketBilling.billing_mode, contract_id: ticketBilling.contract_id } : {}),
         ...(projectBillingDestination ? {
           billing_destination: projectBillingDestination,

@@ -58,6 +58,22 @@ describe("email template variable registry", () => {
     expect(html).toBe("06/10/2025 | Jane Smith | 1 hr, 30 min | 1 hr");
   });
 
+  it("previews the scheduled report with its delivery fields and optional link", () => {
+    const modulePath = path.join(repositoryRoot,
+      "server/migrations/utils/templates/email/reports/scheduledReport.cjs");
+    const template = (require(modulePath) as TemplateModule).getTemplate();
+    const data = getNestedTemplateExampleData(template.templateName);
+    expect(Object.keys(data).sort()).toEqual([
+      "companyName", "currentYear", "recipientName", "reportLink", "reportTitle", "reportWindow", "scheduleName",
+    ]);
+    for (const translation of template.translations) {
+      const render = Handlebars.compile(translation.htmlContent, { strict: true });
+      expect(render(data)).toContain("Northwind Services");
+      expect(render(data)).toContain("https://app.example.com/msp/reports/");
+      expect(render({ ...data, reportLink: "" })).not.toContain("/msp/reports/");
+    }
+  });
+
   it("keeps the generated seed in sync with the inventory", () => {
     expect(templateVariableSeed).toEqual(inventory.categories.map((category) => ({
       category: category.category,
@@ -105,6 +121,14 @@ describe("email template variable registry", () => {
         );
       }
     }
+  });
+
+  it("types the mention comment body as raw HTML for template insertion", () => {
+    expect(
+      templateVariableRegistry["user-mentioned"].variables.find(
+        variable => variable.path === "comment.contentHtml",
+      )?.type,
+    ).toBe("raw-html");
   });
 
   it("strictly renders every locale using registry examples", () => {

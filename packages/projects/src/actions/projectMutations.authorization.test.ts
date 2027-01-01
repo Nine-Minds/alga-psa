@@ -25,7 +25,7 @@ vi.mock('@alga-psa/auth/rbac', () => ({
 
 vi.mock('@alga-psa/db', () => ({
   createTenantKnex: async () => ({ knex: { transaction: state.deleteTransaction } }),
-  withTransaction: async (_db: unknown, work: (trx: unknown) => unknown) => work({}),
+  withTransaction: async (_db: unknown, work: (trx: unknown) => unknown) => work({ transaction: state.deleteTransaction }),
   registerAfterCommit: () => undefined,
   tenantDb: () => ({
     table: () => ({
@@ -46,11 +46,20 @@ vi.mock('@alga-psa/core/server', async () => {
 });
 
 vi.mock('../lib/projectReadAuthorization', () => ({
-  assertProjectMutationAllowed: async (_trx: unknown, _tenant: string, _user: unknown, projectId: string, action: string) => {
-    return state.projectMutation(_trx, _tenant, _user, projectId, action);
+  createProjectReadAuthorizer: async (_trx: unknown, _tenant: string, _user: unknown, action = 'read') => {
+    const decide = async (project: { project_id?: string }) => {
+      if (action === 'read') {
+        return state.authorizationMode === 'read-denied'
+          ? { allowed: false, redactedFields: [] }
+          : { allowed: true, redactedFields: [] };
+      }
+      await state.projectMutation(_trx, _tenant, _user, project.project_id ?? 'P1', action);
+      return state.authorizationMode === 'allowed'
+        ? { allowed: true, redactedFields: [] }
+        : { allowed: false, redactedFields: [] };
+    };
+    return decide;
   },
-  assertProjectReadAllowed: async () => ({ project_id: 'P1' }),
-  createProjectReadAuthorizer: async () => async () => true,
 }));
 
 vi.mock('../models/project', () => ({

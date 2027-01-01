@@ -33,6 +33,11 @@ vi.mock('../../actions/assetCheckoutActions', () => ({
   checkInAsset: (...args: unknown[]) => mockCheckInAsset(...args),
 }));
 
+const mockGetSettings = vi.fn();
+vi.mock('../../actions/assetCheckoutSettingsActions', () => ({
+  getAssetCheckoutSettings: (...args: unknown[]) => mockGetSettings(...args),
+}));
+
 vi.mock('../../actions/clientLookupActions', () => ({
   getClientLocationsForAssets: (...args: unknown[]) => mockGetClientLocations(...args),
 }));
@@ -112,6 +117,8 @@ describe('CheckInDialog (F020)', () => {
     mockMutate.mockReset();
     mockToastSuccess.mockReset();
     mockToastError.mockReset();
+    mockGetSettings.mockReset();
+    mockGetSettings.mockResolvedValue({ email_holders_on_checkin: false, notify_effective_holder: false });
     mockStatuses = [
       makeStatus({ status_id: 's-maint', slug: 'maintenance', label: 'Maintenance', kind: 'undeployable', display_order: 0 }),
       makeStatus({ status_id: 's-stock', slug: 'in_stock', label: 'In Stock', kind: 'deployable', display_order: 1 }),
@@ -217,5 +224,65 @@ describe('CheckInDialog (F020)', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Checkout is already closed');
     expect(mockToastError).toHaveBeenCalledWith('Checkout is already closed');
     expect(onClose).not.toHaveBeenCalled();
+  });
+  describe('Email the holder (F039)', () => {
+    const checkbox = () => document.getElementById('asset-checkin-dialog-email-holder') as HTMLInputElement | null;
+    const renderDialog = (holderKind: any) =>
+      render(
+        <CheckInDialog isOpen={true} onClose={vi.fn()} assetId="asset-1" clientId="client-1" checkoutId="co-1" currentStatus="active" holderKind={holderKind} />
+      );
+
+    it('shows for a contact holder, defaults on, and sends notifyHolder', async () => {
+      mockGetSettings.mockResolvedValue({ email_holders_on_checkin: true, notify_effective_holder: false });
+      mockCheckInAsset.mockResolvedValue({ checkout: { checkout_id: 'co-1' }, status: 'in_stock' });
+      renderDialog('contact');
+      await waitFor(() => expect(checkbox()).not.toBeNull());
+      expect(checkbox()!.checked).toBe(true);
+
+      fireEvent.click(document.getElementById('asset-checkin-dialog-submit')!);
+      await waitFor(() => {
+        expect(mockCheckInAsset).toHaveBeenCalledWith('co-1', expect.objectContaining({ notifyHolder: true }));
+      });
+    });
+
+    it('is unchecked for a user holder and omits notifyHolder until ticked', async () => {
+      mockGetSettings.mockResolvedValue({ email_holders_on_checkin: true, notify_effective_holder: false });
+      mockCheckInAsset.mockResolvedValue({ checkout: { checkout_id: 'co-1' }, status: 'in_stock' });
+      renderDialog('user');
+      await waitFor(() => expect(checkbox()).not.toBeNull());
+      expect(checkbox()!.checked).toBe(false);
+
+      fireEvent.click(document.getElementById('asset-checkin-dialog-submit')!);
+      await waitFor(() => expect(mockCheckInAsset).toHaveBeenCalled());
+      expect(mockCheckInAsset.mock.calls[0][1]).not.toHaveProperty('notifyHolder');
+    });
+
+    it('is hidden when the tenant setting is off, for client holders, and for location/asset holders without notify_effective_holder', async () => {
+      mockGetSettings.mockResolvedValue({ email_holders_on_checkin: false, notify_effective_holder: true });
+      const off = renderDialog('contact');
+      await waitFor(() => expect(mockGetSettings).toHaveBeenCalled());
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(checkbox()).toBeNull();
+      off.unmount();
+
+      mockGetSettings.mockResolvedValue({ email_holders_on_checkin: true, notify_effective_holder: false });
+      for (const kind of ['location', 'asset', 'client']) {
+        const view = renderDialog(kind);
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        expect(checkbox()).toBeNull();
+        view.unmount();
+      }
+
+      // With notify_effective_holder on: a location still has no effective contact; an asset does.
+      mockGetSettings.mockResolvedValue({ email_holders_on_checkin: true, notify_effective_holder: true });
+      const location = renderDialog('location');
+      await waitFor(() => expect(mockGetSettings).toHaveBeenCalled());
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(checkbox()).toBeNull();
+      location.unmount();
+
+      renderDialog('asset');
+      await waitFor(() => expect(checkbox()).not.toBeNull());
+    });
   });
 });

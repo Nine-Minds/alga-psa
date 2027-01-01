@@ -21,13 +21,6 @@ vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
 }));
 vi.mock('@alga-psa/ui/lib', () => ({ useCurrencyFormat: () => ({ money: (n: number) => String(n) }) }));
 vi.mock('@alga-psa/ui/components/LoadingIndicator', () => ({ default: () => <div>loading</div> }));
-vi.mock('@alga-psa/ui/components/Table', () => ({ Table: ({ children }: any) => <table>{children}</table> }));
-vi.mock('@alga-psa/ui/components/Card', () => ({
-  Card: ({ children, ...p }: any) => <div {...p}>{children}</div>,
-  CardHeader: ({ children }: any) => <div>{children}</div>,
-  CardTitle: ({ children }: any) => <h3>{children}</h3>,
-  CardContent: ({ children }: any) => <div>{children}</div>,
-}));
 
 describe('ClientAccount', () => {
   beforeEach(() => {

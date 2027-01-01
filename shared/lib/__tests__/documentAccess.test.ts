@@ -71,7 +71,7 @@ describe('shared document access', () => {
 
     expect(document).toMatchObject({ document_id: 'readable' });
     expect(document).not.toHaveProperty('content');
-    expect(state.authorize).toHaveBeenCalledWith(trx, 'tenant-a', user, [state.documents[0]], 'read', undefined);
+    expect(state.authorize).toHaveBeenCalledWith(trx, 'tenant-a', user, [state.documents[0]], 'read', undefined, undefined, undefined);
     expect(state.assertCurrent).toHaveBeenCalledOnce();
   });
 
@@ -116,7 +116,7 @@ describe('shared document access', () => {
     state.admission.mockResolvedValue({ handled: true, deniedDocumentIds: ['readable'], assertCurrent: state.assertCurrent });
 
     await expect(getAuthorizedDocumentById(trx, 'tenant-a', user, 'readable', state.identify)).resolves.toBeNull();
-    expect(state.authorize).toHaveBeenCalledWith(trx, 'tenant-a', user, [], 'read', undefined);
+    expect(state.authorize).toHaveBeenCalledWith(trx, 'tenant-a', user, [], 'read', undefined, undefined, undefined);
     expect(state.assertCurrent).toHaveBeenCalledOnce();
   });
 
@@ -143,6 +143,6 @@ describe('shared document access', () => {
       operation === 'read' ? state.documents : []);
 
     await expect(loadAuthorizedDocumentById(trx, 'tenant-a', user, 'readable', action, state.identify)).resolves.toBeNull();
-    expect(state.authorize).toHaveBeenCalledWith(trx, 'tenant-a', user, [state.documents[0]], action, undefined);
+    expect(state.authorize).toHaveBeenCalledWith(trx, 'tenant-a', user, [state.documents[0]], action, undefined, undefined, undefined);
   });
 });

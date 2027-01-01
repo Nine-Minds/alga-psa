@@ -1,0 +1,323 @@
+[
+  {
+    "id": "T001",
+    "description": "Gate: a tenant with only release-v2-0-feature on sees nothing; the new flag admits; Pro entry points stay closed on Community and below Pro even with the flag on",
+    "implemented": false,
+    "featureIds": [
+      "F001",
+      "F002"
+    ]
+  },
+  {
+    "id": "T002",
+    "description": "Gate: with a named conversation stored, flag off still reads and receives; kill switch closes reads, writes, routes and jobs, and data is intact when lifted",
+    "implemented": true,
+    "featureIds": [
+      "F003",
+      "F004"
+    ]
+  },
+  {
+    "id": "T003",
+    "description": "Migrated database: post into a named conversation, then assert that ticket stream, portal detail and dashboard, search index and ACL, REST, mobile, email export, counts and comment email exclude it while a main-stream comment on the same ticket still appears",
+    "implemented": true,
+    "featureIds": [
+      "F005",
+      "F006",
+      "F007"
+    ]
+  },
+  {
+    "id": "T004",
+    "description": "Contract: every comment_threads reader uses the exclusion helper or is listed as conversation-aware; adding an unlisted reader fails",
+    "implemented": true,
+    "featureIds": [
+      "F008"
+    ]
+  },
+  {
+    "id": "T005",
+    "description": "Migrated database: action, REST, inbound, workflow and portal writers all refuse a reply to a named thread, and a main-stream reply is unchanged",
+    "implemented": true,
+    "featureIds": [
+      "F009"
+    ]
+  },
+  {
+    "id": "T006",
+    "description": "Migrated database: an unregistered kind cannot be created or posted to but still reads; a ticket shared between tenants refuses creation and its partner tenant sees no named content",
+    "implemented": true,
+    "featureIds": [
+      "F010",
+      "F011"
+    ]
+  },
+  {
+    "id": "T007",
+    "description": "Migrated database: deleting a ticket and exporting or deleting a tenant handle every conversation table and file",
+    "implemented": true,
+    "featureIds": [
+      "F012",
+      "F021"
+    ]
+  },
+  {
+    "id": "T008",
+    "description": "Migrated database: create, list, read, post and reply across staff, seat technician, other client's seat technician, other tenant and revoked user, including names and counts",
+    "implemented": true,
+    "featureIds": [
+      "F013",
+      "F014",
+      "F015",
+      "F016",
+      "F017"
+    ]
+  },
+  {
+    "id": "T009",
+    "description": "Migrated database: a named post leaves response state, SLA, first response, status and bundles unchanged and sends no external email",
+    "implemented": true,
+    "featureIds": [
+      "F017",
+      "F018"
+    ]
+  },
+  {
+    "id": "T010",
+    "description": "Edit, delete, react and download in a named conversation follow comment permissions, and a file URL from a private conversation is refused to a seat technician",
+    "implemented": true,
+    "featureIds": [
+      "F019",
+      "F020"
+    ]
+  },
+  {
+    "id": "T011",
+    "description": "REST: list, read, create and post succeed for an authorized key and answer 404 when the capability is closed",
+    "implemented": true,
+    "featureIds": [
+      "F022"
+    ]
+  },
+  {
+    "id": "T012",
+    "description": "Migrated database: draft save, conflict, discard, late autosave, author isolation, and publish-once with replay and conflicting reuse",
+    "implemented": true,
+    "featureIds": [
+      "F023",
+      "F025",
+      "F026"
+    ]
+  },
+  {
+    "id": "T013",
+    "description": "Component: switching and reloading restores the draft; inserting a prepared draft into a composer with text asks first; Entry and Grid composers are otherwise unchanged",
+    "implemented": true,
+    "verificationNote": "S16 component tests cover draft restore after switching conversations and after a remount standing in for reload, the pending save flushed on switch, conflicts keeping the typed text, a retried post reusing its operation id, no composer on a read-only screen, unchanged Entry and Grid native composers, and no named-conversation requests with the flag off. Real browser reload was not exercised. S20 component tests cover admission and continued service with the flag off, authorized Share destinations and origin, explicit file selection, saved draft replacement and fresh confirmation after a conflict, and editable prepared drafts across switching and remount. Entry and Grid tests cover insertion, preserving typed text on cancel, replacing it on confirmation, and consuming only the inserted revision with the native publication ID. Failed publication leaves the draft available. A consumption retry targets the same publication and revision. The repair adds Entry and Grid coverage for scheduling with selected files, text-only prepared drafts and ordinary replies, including retaining the editor text when toggling modes and skipping consumption when scheduling. Navigator coverage distinguishes file conflicts from uncertain results and verifies that retries preserve the original publication identity and any newer draft. Mocked request counts stay at zero on ordinary tickets in a served tenant, including after navigating from an eligible ticket. The current repair exercises the same published copy with and without authorized origin, including an admitted seat technician with no readable named conversations. It also covers stale detail responses when switching tickets and both recovery labels. Both retries reuse the original ticket, comment and inserted revision without another native post. The PostgreSQL scenario exercises the protected download route for the copied bytes and the original private file. The repair passed 176 ticket tests, 46 PostgreSQL tests on each of the Community and combined schemas, and all 8 canonical SQL budget tests. Prepare Human Review owns live verification of the repaired revision with both native editors. The seat visibility repair exercises the server mutation gate with an active seat assignment that has read scope but no backing write allocation. Offline checks of the retained reply confirmed the published-copy hint and a 37-byte download for the seat, an omitted origin and a 404 for the original. The authorized technician received the origin and matching bytes from both downloads.",
+    "featureIds": [
+      "F024",
+      "F027"
+    ]
+  },
+  {
+    "id": "T014",
+    "description": "Migrated database: unread moves forward per conversation only; follower, assignee and mention are notified once; a user revoked before delivery gets nothing; explicit unfollow sticks",
+    "implemented": false,
+    "featureIds": [
+      "F028",
+      "F029",
+      "F030"
+    ]
+  },
+  {
+    "id": "T015",
+    "description": "Notification link opens the exact message; its email has no reply token; Done reopens on an outside reply and not on an internal post; close warning does not block; drafts, AI and automated mail stay silent",
+    "implemented": true,
+    "verificationNote": "S18 covers the F033 warning projection, audience and serve gating, and nonblocking closure in the resolution prompt and status-after-posting flow. The existing engine suite covers explicit Done and reopen. The S13 suite covers the notification link, the token-free email and notification of accepted outside replies.",
+    "featureIds": [
+      "F031",
+      "F032",
+      "F033",
+      "F034"
+    ]
+  },
+  {
+    "id": "T016",
+    "description": "Workflow: the event fires once per published message with kind, direction, audience and author type, carries no name or body, and filters to an inbound email reply",
+    "implemented": true,
+    "featureIds": [
+      "F035",
+      "F036"
+    ]
+  },
+  {
+    "id": "T017",
+    "description": "Component: a plain ticket shows only New conversation; the navigator lists readable rows with audience text; both layouts, narrow width and drawer behave the same",
+    "implemented": true,
+    "verificationNote": "S15 verified creation, read-only selection, Entry and Grid native composer preservation, narrow selection and drawer URL stability. S18 adds unread, personal draft and Done indicators across Entry, Grid, narrow and drawer coverage, displayed-message acknowledgement, follow and status controls, and draft privacy checks. Named composers remain tracked separately.",
+    "featureIds": [
+      "F037",
+      "F038",
+      "F039",
+      "F040",
+      "F044",
+      "F045"
+    ]
+  },
+  {
+    "id": "T018",
+    "description": "Browser: create an internal conversation, post, switch, go back and forward, reload, open a message link, and follow Reply from All activity to both sources in Entry and Grid. Check native comment links and named isolation on shared tickets, and compare the neutral response for unknown, cross-ticket and simultaneously revoked destinations.",
+    "implemented": true,
+    "featureIds": [
+      "F040",
+      "F041",
+      "F042",
+      "F043"
+    ]
+  },
+  {
+    "id": "T019",
+    "description": "Query budget: ticket open, comment add, portal ticket view and inbound reply counts are unchanged for tenants with no named conversations",
+    "implemented": true,
+    "verificationNote": "S15 verified exact PostgreSQL statement counts for ticket.open (30), comment.add (22) and portal.ticketView (19) for tenants without named conversations with admission off and on. S24 verified inbound.replyHandling at the existing budget of 43 statements and 5 locks, with the formatted reply reaching its original ticket.",
+    "featureIds": [
+      "F039",
+      "F065"
+    ]
+  },
+  {
+    "id": "T020",
+    "description": "Migrated database: share into the main stream and into a conversation; only chosen files copy; source edits do not propagate; a reader without source access sees no origin; an existing draft is protected",
+    "implemented": true,
+    "featureIds": [
+      "F046",
+      "F047",
+      "F048",
+      "F049",
+      "F050"
+    ]
+  },
+  {
+    "id": "T021",
+    "description": "Test mailbox: two email conversations on one ticket send to separate recipients with separate threads, no ticket history, no customer copy and no new contacts or users",
+    "implemented": true,
+    "featureIds": [
+      "F051",
+      "F054",
+      "F055",
+      "F056"
+    ]
+  },
+  {
+    "id": "T022",
+    "description": "A change to sender, recipients, body or one file byte after review blocks the send and keeps the draft; double submit sends once; an unknown outcome is not retried; a seat technician cannot send",
+    "implemented": true,
+    "featureIds": [
+      "F052",
+      "F053",
+      "F057"
+    ]
+  },
+  {
+    "id": "T023",
+    "description": "Test mailbox on both inbound paths: vendor reply, new colleague, duplicate delivery and files each land once in the right conversation; an automatic reply raises no attention",
+    "implemented": false,
+    "coverage": {
+      "S25": "PostgreSQL tests exercise legacy and durable publication into the intended private conversation, HTML-only Gmail content, authenticated colleagues, and exactly-once effects across redelivery and cross-path replay. Attachments and automatic mail are assigned to S26."
+    },
+    "featureIds": [
+      "F058",
+      "F059",
+      "F060",
+      "F061",
+      "F062"
+    ]
+  },
+  {
+    "id": "T024",
+    "description": "Forged, conflicting, expired and unauthenticated replies, and any conversation reply on Community or under the kill switch, create no comment and no ticket and are quarantined in every inbound runtime",
+    "implemented": true,
+    "coverage": {
+      "S25": "PostgreSQL tests exercise legacy and durable admission before and after the first accepted reply for missing matchers, downgrades, the kill switch, and eligible Pro tenants. Ordinary replies reach their tickets. Unserved conversation replies are held without comment or ticket creation. Real-message delivery across all four runtimes is pending Human Review preparation."
+    },
+    "featureIds": [
+      "F063",
+      "F064"
+    ]
+  },
+  {
+    "id": "T025",
+    "description": "An administrator releases a held reply once; a second release returns the first result; a non-administrator cannot see it; an unauthenticated one can only be dismissed",
+    "implemented": false,
+    "featureIds": [
+      "F066",
+      "F067",
+      "F068"
+    ]
+  },
+  {
+    "id": "T026",
+    "description": "Every row of the closed-ticket policy: both switches, inside and past cutoff, automated, acknowledgment and rate limited; repeated late replies reuse one follow-up; existing customer reopen tests are unchanged",
+    "implemented": true,
+    "coverage": {
+      "S31": "Unit tests cover every row of the shared decision and its order. PostgreSQL tests cover conversation replies on legacy and durable delivery: both switches, inside and past the cutoff, automated, acknowledgment, rate limited, internal sender, own mailbox, no usable open status, redelivery after reclosing, concurrent replies and rollback. Existing customer reopen tests pass unchanged. The follow-up ticket past the cutoff is assigned to S32 and the settings control to S33.",
+      "S32": "PostgreSQL coverage exercises the real legacy and durable inbound matcher at the cutoff boundary and past it, including one follow-up per conversation, concurrent replies, digest replay, continued thread references, privacy, and quarantine after rollback. S33 retains coverage for the board settings control.",
+      "S33": "Component and action/REST tests cover configuration, admission, the kill switch, Pro tier, Community field omission, strict input, and explicit false. PostgreSQL round trips cover both write surfaces in both editions."
+    },
+    "featureIds": [
+      "F069",
+      "F070",
+      "F071"
+    ]
+  },
+  {
+    "id": "T027",
+    "description": "Migrated database: AI context per audience and asker, an injection fixture that cannot widen it, and a result discarded after an access change",
+    "implemented": true,
+    "featureIds": [
+      "F072",
+      "F073"
+    ]
+  },
+  {
+    "id": "T028",
+    "description": "Local AI provider: ask and get an attributed answer with no email; synthesize a long source in full or refuse; late output does not overwrite edits; AI unavailable hides only AI",
+    "implemented": true,
+    "coverage": {
+      "S35": "Server-side Ask AI tested with a local provider, including source admission, attributed publication, attention, failure handling, and completion-time authorization of sources counted in the omission notice.",
+      "S36": "Composer tests exercise source narrowing, draft preservation, retries and navigation. Local-provider integration tests cover flag and provider availability, authenticated action inputs, narrowed publication and fresh reads with explicit AI authorship.",
+      "S37": "Full-source synthesis or refusal, confirmed draft replacement, and protection against late generation are covered.",
+      "S38": "Component tests cover destination selection, pending generation, named editor refresh, revision-specific replacement, pending autosaves, unsaved and late results, and main-stream insertion consent. The local-provider PostgreSQL fixture covers flag and permission denials, both authenticated draft destinations, audience refusal, and no publication. The Community navigator test verifies the edition toolbar stays inert."
+    },
+    "featureIds": [
+      "F074",
+      "F075",
+      "F076",
+      "F077",
+      "F078"
+    ]
+  },
+  {
+    "id": "T029",
+    "description": "Community build: internal conversations, drafts, navigator, attention and sharing work end to end with no Pro entry point and no runtime import from ee",
+    "implemented": true,
+    "coverage": {
+      "S36": "Flag-on Community composition covers internal creation, post and reply, draft restoration, attention and the prepared-share service. The browser fixture covers ticket navigation and ordinary composer and attention controls. Sharing has service coverage because the sharing controls are unavailable on this branch."
+    },
+    "featureIds": [
+      "F002",
+      "F013",
+      "F017",
+      "F078"
+    ]
+  },
+  {
+    "id": "T030",
+    "description": "Complete journey on fixtures: vendor send and reply, share to the customer, AI recap, synthesis, held reply release, reopen, portal view, kill switch and restore, following the runbook",
+    "implemented": false,
+    "featureIds": [
+      "F079",
+      "F080"
+    ]
+  }
+]

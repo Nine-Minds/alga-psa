@@ -22,17 +22,17 @@ let pathname = '/msp/dashboard';
 const translations = {
   de: {
     'msp/core': {
-      'quickCreate.dialogTitles.ticket': 'Ticket schnell hinzufügen',
+      'quickCreate.dialogTitles.ticket': 'Neues Ticket',
     },
     'features/tickets': {
-      'quickAdd.dialogTitle': 'Ticket schnell hinzufügen',
-      'quickAdd.titlePlaceholder': 'Ticket-Titel *',
-      'quickAdd.clientPlaceholder': 'Kunden auswählen *',
-      'quickAdd.boardPlaceholder': 'Board auswählen *',
-      'quickAdd.statusPlaceholder': 'Status auswählen *',
-      'quickAdd.selectPriority': 'Priorität auswählen *',
+      'quickAdd.dialogTitle': 'Neues Ticket',
+      'quickAdd.titlePlaceholder': 'Ticket-Titel',
+      'quickAdd.clientPlaceholder': 'Kunden auswählen',
+      'quickAdd.boardPlaceholder': 'Board auswählen',
+      'quickAdd.statusPlaceholder': 'Status auswählen',
+      'quickAdd.selectPriority': 'Priorität auswählen',
       'quickAdd.dueDate': 'Fälligkeitsdatum',
-      'quickAdd.createAndView': 'Erstellen + Ticket anzeigen',
+      'quickAdd.saveAndOpen': 'Speichern und öffnen',
       'actions.cancel': 'Abbrechen',
       'actions.create': 'Erstellen',
     },
@@ -172,16 +172,16 @@ vi.mock('@alga-psa/tickets/components', async () => {
 
       return (
         <section data-testid="global-quick-add-ticket">
-          <h2>{t('quickAdd.dialogTitle', 'Quick Add Ticket')}</h2>
-          <span>{t('quickAdd.titlePlaceholder', 'Ticket Title *')}</span>
-          <span>{t('quickAdd.clientPlaceholder', 'Select Client *')}</span>
-          <span>{t('quickAdd.boardPlaceholder', 'Select Board *')}</span>
-          <span>{t('quickAdd.statusPlaceholder', 'Select Status *')}</span>
-          <span>{t('quickAdd.selectPriority', 'Select Priority *')}</span>
-          <span>{t('quickAdd.dueDate', 'Due Date')}</span>
+          <h2>{t('quickAdd.dialogTitle', 'New ticket')}</h2>
+          <span>{t('quickAdd.titlePlaceholder', 'Ticket title')}</span>
+          <span>{t('quickAdd.clientPlaceholder', 'Select client')}</span>
+          <span>{t('quickAdd.boardPlaceholder', 'Select board')}</span>
+          <span>{t('quickAdd.statusPlaceholder', 'Select status')}</span>
+          <span>{t('quickAdd.selectPriority', 'Select priority')}</span>
+          <span>{t('quickAdd.dueDate', 'Due date')}</span>
           <button type="button">{t('actions.cancel', 'Cancel')}</button>
           <button type="button">{t('actions.create', 'Create')}</button>
-          <button type="button">{t('quickAdd.createAndView', 'Create + View Ticket')}</button>
+          <button type="button">{t('quickAdd.saveAndOpen', 'Save and open')}</button>
         </section>
       );
     },
@@ -269,7 +269,7 @@ describe('global quick-create ticket i18n integration', () => {
     expect(pushMock).toHaveBeenCalledWith('/msp/create-ticket');
 
     expect(screen.queryByTestId('global-quick-add-ticket')).not.toBeInTheDocument();
-    expect(screen.queryByText('Ticket schnell hinzufügen')).not.toBeInTheDocument();
-    expect(screen.queryByText('Ticket-Titel *')).not.toBeInTheDocument();
+    expect(screen.queryByText('Neues Ticket')).not.toBeInTheDocument();
+    expect(screen.queryByText('Ticket-Titel')).not.toBeInTheDocument();
   });
 });

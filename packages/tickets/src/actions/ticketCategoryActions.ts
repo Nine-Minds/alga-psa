@@ -885,7 +885,7 @@ async function validateCategoryDeletionInternal(
       ? [
           {
             action: 'force_delete',
-            label: 'Delete Subcategories',
+            label: 'Delete subcategories',
             description: 'Deletes this category and all of its subcategories.',
             warning: 'This action cannot be undone.'
           }

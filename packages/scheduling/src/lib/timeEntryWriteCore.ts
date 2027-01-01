@@ -1,5 +1,5 @@
 import { RequestLocalAuthorizationCache, type AuthorizationRequestCache } from '@alga-psa/authorization/kernel';
-import { RecordCreateDeniedError, assertWorkItemParentAllowed } from '@alga-psa/authorization/recordCreateAuthorization';
+import { assertWorkItemParentAllowed } from '@alga-psa/authorization/recordCreateAuthorization';
 import type { SubjectUserInput } from '@alga-psa/authorization/subject';
 import {
   assertTimeEntryWorkItemAccess,
@@ -28,6 +28,7 @@ import {
 // Bucket usage MUST go through the shared canonical service. See the note in
 // actions/timeEntryCrudActions.ts history: a local fork once queried the dropped
 // `client_contract_lines` table and caused a prod outage on time-entry save.
+import { applySystemTaskPatch } from '@alga-psa/shared/lib/projects/projectTaskWriteCore';
 import { assertHumanWorkAssignee, assertHumanWorkOwner, timeEntryWorkItem } from '@alga-psa/shared/lib/humanWork/assertHumanWorkAssignee';
 import { adjustTimeSpanDraw } from '@alga-psa/shared/billingClients/drawAdjustments';
 import { isBucketUsageError } from '@alga-psa/shared/billingClients/bucketUsageErrors';
@@ -40,10 +41,13 @@ import { delegateToTimeSource } from './timeSource';
 import { resolveTimeEntryContract } from './timeEntryContract';
 import { reconcileTimeEntryBillingAllocations } from './timeEntryBillingAllocations';
 import { getClientIdForWorkItem } from '../actions/timeEntryHelpers';
+import { assertTimeEntryCreateInScope } from './timeEntryCreateScope';
 import { assertCanActOnBehalf } from '../actions/timeEntryDelegationAuth';
 import { markTimeEntryChangeRequestsHandled } from '../actions/timeEntryChangeRequestActions';
 import type { SaveTimeEntryParams } from '../actions/timeEntrySchemas';
 import { operationalTimeEntryFields, type CoManagedTimeEntryMode } from './timeEntryMode';
+
+export { assertTimeEntryCreateInScope };
 
 /**
  * Shared time-entry write core (plan D6).
@@ -262,40 +266,6 @@ export async function publishPersistedTimeEntryEvents(persisted: PersistedTimeEn
       console.error('[TimeEntryActions] Failed to publish PREPAID_BLOCK_USAGE_CHANGED event', eventError);
     }
   }
-}
-
-/**
- * A new entry is created for the client of its work item (S4 `work_item` resolver), so a client-restricted
- * subject cannot log time against a client outside their scope. An entry whose work item has no client
- * (ad hoc, non-billable) is the subject's own to log, exactly as such entries stay readable by their own
- * user (see timeEntryAuthorizationSql.ts); for anyone else's, the candidate has no client and a narrowed
- * subject is refused.
- */
-export async function assertTimeEntryCreateInScope(
-  trx: Knex.Transaction,
-  tenant: string,
-  actor: IUser & SubjectUserInput,
-  entryUserId: string,
-  entry: Pick<SaveTimeEntryParams, 'work_item_type' | 'work_item_id'>,
-  requestCache?: AuthorizationRequestCache,
-): Promise<void> {
-  const decision = await authorizeTimeEntryMutation(trx, {
-    tenant,
-    user: actor,
-    action: 'create',
-    ownerUserId: entryUserId,
-    workItemType: entry.work_item_type,
-    workItemId: entry.work_item_id,
-    requestCache,
-  });
-  if (!decision.allowed) {
-    throw new RecordCreateDeniedError('time_entry', 'time entries');
-  }
-  // Time on a task is also work on the task's project: a subject narrowed to some projects (a seat technician's
-  // shared projects) may not log it on another. No statement for a subject no resolver governs.
-  await assertWorkItemParentAllowed(trx, {
-    tenant, user: actor, requestCache, resolver: 'work_item', discriminator: entry.work_item_type, id: entry.work_item_id,
-  }, 'time entries');
 }
 
 export async function persistTimeEntry(
@@ -703,14 +673,11 @@ export async function persistTimeEntry(
             }
           } else if (!task.assigned_to) {
             // If task has no assignee, only update the task's assigned_to field
-            await tenantScopedDb.table('project_tasks')
-              .where({
-                task_id: work_item_id,
-              })
-              .update({
-                assigned_to: timeEntryUserId,
-                updated_at: new Date(),
-              });
+            // Logging your own time is not being assigned by someone, so it sends no "you have been assigned" notice.
+            await applySystemTaskPatch(trx, tenant, { userId: actorUserId }, { taskId: work_item_id }, { assigned_to: timeEntryUserId }, {
+              skipAssigneeGuard: true,
+              assignment: timeEntryUserId === actorUserId ? 'none' : 'publish',
+            });
             // No task_resources record is created when there's no additional user
           }
         }
@@ -1009,6 +976,9 @@ export async function deleteTimeEntryCore(
     console.error(`Error reversing hour-block burn for deleted time entry ${entryId}:`, blockReverseError);
   }
   // --- End Hour-block burn reversal ---
+
+  // The FK cascades where it can be enforced; this covers a deployment where it cannot.
+  await trxTenantDb.table('comment_time_entries').where({ entry_id: entryId }).delete();
 
   const deleteCount = await trxTenantDb.table('time_entries')
     .where({ entry_id: entryId })

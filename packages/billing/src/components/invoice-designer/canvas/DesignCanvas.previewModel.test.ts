@@ -37,6 +37,20 @@ describe('DesignCanvas totals preview model', () => {
     expect(model.isGrandTotal).toBe(false);
   });
 
+  it('translates the fallback label but never an authored one', () => {
+    const t = (key: string) => `[${key}]`;
+    const row = (metadata: Record<string, unknown>) =>
+      __designCanvasPreviewTestUtils.resolveTotalsRowPreviewModel(
+        createNode({ type: 'discount', props: { name: 'Discount', metadata } }),
+        null,
+        undefined,
+        t
+      ).label;
+
+    expect(row({})).toBe('[designer.canvas.discounts]');
+    expect(row({ label: 'My discounts' })).toBe('My discounts');
+  });
+
   it('detects grand total emphasis and respects metadata overrides', () => {
     const node = createNode({
       type: 'custom-total',

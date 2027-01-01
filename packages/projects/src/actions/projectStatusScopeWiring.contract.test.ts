@@ -17,7 +17,7 @@ describe('phase-scope status-mapping write+render contracts', () => {
     expect(statusActionsSource).toContain('export const addStatusToProject = withAuth(async (');
     expect(statusActionsSource).toContain('if (phaseId) {');
     expect(statusActionsSource).toContain(
-      'await ProjectModel.copyProjectStatusMappingsToPhase(trx, tenant, projectId, phaseId);'
+      'await ProjectModel.copyProjectStatusMappingsToPhase(trx, tenant, projectId, phaseId, { userId: user.user_id });'
     );
   });
 

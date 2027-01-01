@@ -172,10 +172,7 @@ import { registerWebhookSubscriber } from '../../lib/eventBus/subscribers/webhoo
 import { processWebhookDeliveryJob } from '../../lib/webhooks/processWebhookDeliveryJob';
 import { verifyWebhookSignature, WEBHOOK_SIGNATURE_HEADER } from '../../lib/webhooks/sign';
 import { webhookModel } from '../../lib/webhooks/webhookModel';
-import {
-  buildTicketWebhookPayload,
-  clearTicketWebhookPayloadCache,
-} from '../../lib/eventBus/subscribers/webhook/webhookTicketPayload';
+import { buildTicketWebhookPayload } from '../../lib/eventBus/subscribers/webhook/webhookTicketPayload';
 import {
   applyCommentResponseState,
   resolveCommentAuthor,
@@ -514,12 +511,11 @@ describe('REST comments update response_state + richer ticket webhooks (c219d6bf
     }
   });
 
-  it('4b. response_state_changed snapshot matches new state even when the ticket snapshot was cached before the change', async () => {
-    clearTicketWebhookPayloadCache();
+  it('4b. response_state_changed snapshot matches new state after an earlier event for the same ticket', async () => {
     const ticketId = await createTicket(null);
     const base = { tenantId, ticketId };
 
-    // Warm the 60s per-ticket cache while response_state is still null.
+    // An earlier event, built while response_state is still null.
     const before = await buildTicketWebhookPayload({ eventType: 'TICKET_COMMENT_ADDED', payload: base }, db);
     expect(before.response_state).toBeNull();
 
@@ -532,31 +528,28 @@ describe('REST comments update response_state + richer ticket webhooks (c219d6bf
     expect(changed.new_response_state).toBe('awaiting_client');
     expect(changed.response_state).toBe('awaiting_client');
 
-    // The stale entry must not leak into the next event either.
+    // The next event shows the next state.
     await table('tickets').where({ ticket_id: ticketId }).update({ response_state: 'awaiting_internal' });
     const next = await buildTicketWebhookPayload({ eventType: 'TICKET_COMMENT_ADDED', payload: base }, db);
     expect(next.response_state).toBe('awaiting_internal');
-    clearTicketWebhookPayloadCache();
   });
 
-  it('5b. comment.added data.response_state is read fresh from the DB even when the snapshot cache was warmed earlier', async () => {
+  it('5b. comment.added data.response_state is the current DB value after an earlier event for the same ticket', async () => {
     await ensureCommentHook();
-    clearTicketWebhookPayloadCache();
     const ticketId = await createTicket(null);
 
-    // Warm the per-ticket snapshot cache while response_state is null.
-    const warm = await buildTicketWebhookPayload(
+    // An earlier event, built while response_state is null.
+    const earlier = await buildTicketWebhookPayload(
       { eventType: 'TICKET_COMMENT_ADDED', payload: { tenantId, ticketId } }, db);
-    expect(warm.response_state).toBeNull();
+    expect(earlier.response_state).toBeNull();
 
     // A client-visible staff comment moves the state to awaiting_client.
-    await service.addComment(ticketId, { comment_text: 'warm cache check', is_internal: false } as any, staffCtx());
+    await service.addComment(ticketId, { comment_text: 'state change check', is_internal: false } as any, staffCtx());
     const dbState = await responseStateOf(ticketId);
     expect(dbState).toBe('awaiting_client');
 
     const job = await commentJobFor(ticketId);
     expect(job.payload.response_state).toBe(dbState);
-    clearTicketWebhookPayloadCache();
   });
 
   it('5. a contact comment webhook payload carries author_type + contact_name in comment and comments[]', async () => {
