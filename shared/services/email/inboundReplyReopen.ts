@@ -38,6 +38,9 @@ export type InboundReplyReopenFacts = {
   /** The caller's own switch, on top of the board's reopen option. */
   sideEnabled: boolean;
   receivedAt?: string;
+  /** Automatic mail in the narrow sense (`isAutomaticMail`). It never reopens or opens a ticket. */
+  automaticMail: boolean;
+  /** Any automated signal the caller suppresses a reopen for. Past the cutoff it does not count. */
   automated: boolean;
   senderIsInternal: boolean;
 };
@@ -181,6 +184,8 @@ export function screenInboundReplyReopen(facts: InboundReplyReopenFacts): Inboun
   if (!policy.ticketIsClosed) return 'ticket_open';
   if (!policy.inboundReplyReopenEnabled) return 'reopen_disabled';
   if (!facts.sideEnabled) return 'side_disabled';
+  // Before the cutoff, so that a late bounce or auto-reply never opens a ticket.
+  if (facts.automaticMail) return 'automated';
   if (isClosedTicketBeyondReopenCutoff({
     closedAt: policy.closedAt,
     receivedAt: facts.receivedAt,
@@ -252,7 +257,7 @@ export async function classifyInboundReplyAcknowledgement(input: {
  * master. `facts` describe the ticket that was replied to, which may itself be open.
  */
 export function bundleMasterAcknowledgementApplies(
-  facts: Pick<InboundReplyReopenFacts, 'policy' | 'automated' | 'senderIsInternal'>,
+  facts: Pick<InboundReplyReopenFacts, 'policy' | 'automaticMail' | 'automated' | 'senderIsInternal'>,
 ): boolean {
   return screenInboundReplyReopen({
     ...facts,
@@ -303,9 +308,10 @@ async function resolveBoardReopenStatusTarget(params: {
 
 /**
  * Decide whether an inbound reply reopens its ticket. The order is: ticket closed,
- * board switch, side switch, cutoff, automated mail, internal sender, acknowledgment,
- * rate limit, target status. It writes nothing to the ticket, but it counts a reopen
- * attempt against the ticket's rate limit, so call it once per accepted reply.
+ * board switch, side switch, automatic mail, cutoff, other automated signals,
+ * internal sender, acknowledgment, rate limit, target status. It writes nothing to
+ * the ticket, but it counts a reopen attempt against the ticket's rate limit, so call
+ * it once per accepted reply.
  */
 export async function decideInboundReplyReopen(params: InboundReplyReopenFacts & {
   tenantId: string;

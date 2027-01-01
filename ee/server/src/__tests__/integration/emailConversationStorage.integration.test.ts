@@ -3071,9 +3071,15 @@ describe('S25 inbound email conversations', () => {
       const f = await closedWorld();
       await f.close(new Date(Date.now() - 48 * hour));
       const first = await message(f, { token: f.a.token });
-      const second = await message(f, { token: f.a.token, headers: ['Auto-Submitted: auto-replied'] });
+      const second = await message(f, { token: f.a.token });
       const other = await message(f, { token: f.b.token });
-      await Promise.all([deliver(f, 'legacy', first), deliver(f, 'durable', second), deliver(f, 'legacy', other)]);
+      const automatic = await message(f, { token: f.a.token, headers: ['Auto-Submitted: auto-replied'] });
+      await Promise.all([
+        deliver(f, 'legacy', first), deliver(f, 'durable', second), deliver(f, 'legacy', other),
+        deliver(f, 'durable', automatic),
+      ]);
+      // The automatic reply stays where it was addressed, whether or not a follow-up exists yet.
+      await f.assertLanded(automatic.id);
       const links = await f.table(followUps);
       expect(links).toHaveLength(2);
       expect(await f.table('tickets')).toHaveLength(3);
@@ -3081,7 +3087,7 @@ describe('S25 inbound email conversations', () => {
         const link = links.find((row) => row.source_conversation_id === source.conversationId)!;
         await f.assertLanded(msg.id, link.destination_conversation_id, link.destination_ticket_id);
       }
-      expect(await f.table('comments')).toHaveLength(3);
+      expect(await f.table('comments')).toHaveLength(4);
       expect(await f.table('conversations')).toHaveLength(4);
       expect(f.attempts()).toBe(0);
       await f.assertClosed();
@@ -3621,36 +3627,135 @@ describe('S25 inbound email conversations', () => {
       await f.assertClosed();
     });
 
-    it.each(['legacy', 'durable'] as const)('adds a late automated reply to the existing follow-up quietly on the %s path', async (path) => {
+    /** Closed for 48 hours against the board's 24, with both options on. */
+    const lateWorld = async () => {
       const f = await closedWorld();
       await f.close(new Date(Date.now() - 48 * hour));
-      const human = await fileReply(f, { references: [f.a.issued] });
-      await deliverWithFiles(f, path, human);
-      const link = await f.table(followUps).first();
-      const conversation = () => f.table('conversations').where({ conversation_id: link.destination_conversation_id });
-      await conversation().update({ status: 'done' });
-      const attention = async () => ({
-        events: await f.table('conversation_message_events').select('comment_id'),
-        deliveries: await f.table('conversation_notification_deliveries'),
-        notifications: await f.table('internal_notifications'),
-        correspondents: await f.table(correspondents).select('conversation_id', 'email_address'),
-      });
-      const before = await attention();
-      expect(before.events).toHaveLength(1);
+      // Someone to tell, should a reply ask for attention.
+      await f.table('tickets').where({ ticket_id: f.ticketId }).update({ assigned_to: f.actor.userId });
+      await f.table('conversations').update({ status: 'done' });
+      return f;
+    };
+    type LateDraft = Partial<Parameters<typeof fileReply>[1]>;
+    const bounce = (f: Closed, route: { issued: string }, draft: LateDraft) =>
+      fileReply(f, { references: [route.issued], from: 'mailer-daemon@vendor.example.test', ...draft });
 
-      const automated = await fileReply(f, {
-        references: [f.a.issued], from: 'mailer-daemon@vendor.example.test', headers: ['Auto-Submitted: auto-replied'],
-      });
-      await deliverWithFiles(f, path, automated);
-      await f.assertLanded(automated.id, link.destination_conversation_id, link.destination_ticket_id);
-      const { comment, receipt } = await recorded(f, automated.id);
+    /** Everything automatic mail must leave alone. */
+    const untouched = async (f: Closed) => ({
+      tickets: await f.table('tickets').orderBy('ticket_id'),
+      followUps: await f.table(followUps).orderBy('source_conversation_id'),
+      conversations: await f.table('conversations').select('conversation_id', 'status').orderBy('conversation_id'),
+      events: await f.table('conversation_message_events').select('comment_id').orderBy('comment_id'),
+      deliveries: await f.table('conversation_notification_deliveries'),
+      notifications: await f.table('internal_notifications'),
+      correspondents: await f.table(correspondents).select('conversation_id', 'email_address')
+        .orderBy(['conversation_id', 'email_address']),
+      reopenings: await f.reopenings(),
+      attempts: f.attempts(),
+    });
+
+    const assertRecordedQuietly = async (f: Closed, path: 'legacy' | 'durable',
+      msg: Awaited<ReturnType<typeof fileReply>>, conversationId: string, ticketId: Closed['ticketId']) => {
+      const before = await untouched(f);
+      await deliverWithFiles(f, path, msg);
+      await f.assertLanded(msg.id, conversationId, ticketId);
+      const { comment, receipt } = await recorded(f, msg.id);
       expect(comment.metadata).toEqual({ email: { from: 'mailer-daemon@vendor.example.test', automated: true } });
       expect(receipt.reply_addresses).toEqual([]);
-      expect(await attention()).toEqual(before);
-      expect(await conversation().first('status')).toEqual({ status: 'done' });
-      expect(await f.table(followUps)).toEqual([link]);
-      expect(await f.table('tickets')).toHaveLength(2);
-      await f.assertClosed();
+      expect(await untouched(f)).toEqual(before);
+    };
+
+    describe.each(['legacy', 'durable'] as const)('late mail on the %s path', (path) => {
+      const outOfOffice = ['Auto-Submitted: auto-replied'];
+      const listHeaders = ['List-Id: <parts.vendor.example.test>', 'Precedence: list'];
+
+      it.each<[string, LateDraft]>([
+        ['a bounce with a null Return-Path', { headers: ['Return-Path: <>'] }],
+        ['a delivery report visible only in the raw message', { report: true }],
+        ['an out-of-office reply', { headers: outOfOffice }],
+        ['an out-of-office reply with list headers', { headers: [...outOfOffice, ...listHeaders] }],
+      ])('records %s quietly and creates no ticket', async (_label, draft) => {
+        const f = await lateWorld();
+        await assertRecordedQuietly(f, path, await bounce(f, f.a, draft), f.a.conversationId, f.ticketId);
+        expect(await f.table('tickets')).toHaveLength(1);
+        expect(await f.table(followUps)).toHaveLength(0);
+        await f.assertClosed();
+      });
+
+      it.each<[string, string[]]>([
+        ['a person', []],
+        ['a person with only list headers', listHeaders],
+      ])('opens exactly one follow-up for %s', async (_label, headers) => {
+        const f = await lateWorld();
+        const msg = await fileReply(f, { references: [f.a.issued], headers });
+        await deliverWithFiles(f, path, msg);
+        await deliverWithFiles(f, path, msg);
+        const links = await f.table(followUps);
+        expect(links).toHaveLength(1);
+        expect(links[0]).toMatchObject({ source_ticket_id: f.ticketId, source_conversation_id: f.a.conversationId });
+        await f.assertLanded(msg.id, links[0].destination_conversation_id, links[0].destination_ticket_id);
+        expect(await f.table('tickets')).toHaveLength(2);
+        expect(await f.table('conversation_message_events').select('origin')).toEqual([{ origin: 'external_reply' }]);
+        await f.assertClosed();
+      });
+
+      it('records a bounce in the source conversation when a follow-up already exists', async () => {
+        const f = await lateWorld();
+        await deliverWithFiles(f, path, await fileReply(f, { references: [f.a.issued] }));
+        const link = await f.table(followUps).first();
+        await f.table('conversations').where({ conversation_id: link.destination_conversation_id })
+          .update({ status: 'done' });
+        const followUp = async () => ({
+          comments: await f.table('comments').where({ ticket_id: link.destination_ticket_id }),
+          channel: await f.table(channels).where({ conversation_id: link.destination_conversation_id }).first(),
+        });
+        const before = await followUp();
+        expect(before.comments).toHaveLength(1);
+
+        const msg = await bounce(f, f.a, { headers: outOfOffice });
+        await assertRecordedQuietly(f, path, msg, f.a.conversationId, f.ticketId);
+        expect(await followUp()).toEqual(before);
+        expect(await f.table('tickets')).toHaveLength(2);
+        await f.assertClosed();
+      });
+
+      it('records a bounce answering a closed follow-up there, without a further ticket', async () => {
+        const f = await lateWorld();
+        await deliverWithFiles(f, path, await fileReply(f, { references: [f.a.issued] }));
+        const link = await f.table(followUps).first();
+        const route = await f.issue(link.destination_conversation_id);
+        const source = await f.ticket();
+        await f.table('tickets').where({ ticket_id: link.destination_ticket_id }).update({
+          is_closed: true, status_id: source.status_id, closed_at: new Date(Date.now() - 48 * hour),
+        });
+
+        const msg = await bounce(f, route, { headers: ['Return-Path: <>'] });
+        await assertRecordedQuietly(f, path, msg, link.destination_conversation_id, link.destination_ticket_id);
+        expect(await f.table('tickets')).toHaveLength(2);
+        expect(await f.table(followUps)).toEqual([link]);
+        await f.assertClosed();
+      });
+
+      it('leaves the follow-up to a person who replies after a bounce, even when the bounce is redelivered', async () => {
+        const f = await lateWorld();
+        const other = path === 'legacy' ? 'durable' : 'legacy';
+        const first = await bounce(f, f.a, { headers: ['Return-Path: <>'] });
+        await deliverWithFiles(f, path, first);
+        expect(await f.table(followUps)).toHaveLength(0);
+
+        const person = await fileReply(f, { references: [f.a.issued] });
+        await deliverWithFiles(f, path, person);
+        await deliverWithFiles(f, other, first);
+
+        const links = await f.table(followUps);
+        expect(links).toHaveLength(1);
+        await f.assertLanded(person.id, links[0].destination_conversation_id, links[0].destination_ticket_id);
+        await f.assertLanded(first.id);
+        expect(await f.table('comments').where({ ticket_id: links[0].destination_ticket_id })).toHaveLength(1);
+        expect(await f.table('tickets')).toHaveLength(2);
+        expect(await f.table(receipts)).toHaveLength(2);
+        await f.assertClosed();
+      });
     });
   });
 });

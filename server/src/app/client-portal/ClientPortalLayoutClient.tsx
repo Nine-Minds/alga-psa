@@ -11,6 +11,7 @@ import type { TenantBranding } from "@alga-psa/tenancy/actions";
 import type { SupportedLocale } from "@alga-psa/core/i18n/config";
 import type { CountryDateFormat } from "@alga-psa/core/i18n/countryDateFormat";
 import type { ProductCode } from "@alga-psa/types";
+import type { PortalNotice } from "@alga-psa/client-portal/lib/clientPortalNoticesPortalDb";
 import { ClientPortalDocumentsProvider } from "./ClientPortalDocumentsProvider";
 import { usePathname } from "next/navigation";
 import { resolveProductRouteBehavior } from "@/lib/productSurfaceRegistry";
@@ -29,6 +30,8 @@ interface Props {
   dateFormat?: CountryDateFormat | null;
   initialLocale?: SupportedLocale | null;
   initialSidebarCollapsed?: boolean;
+  /** Live notices for this user, loaded once by the server layout. */
+  notices?: PortalNotice[];
 }
 
 export function ClientPortalLayoutClient({
@@ -41,6 +44,7 @@ export function ClientPortalLayoutClient({
   dateFormat,
   initialLocale,
   initialSidebarCollapsed = false,
+  notices = [],
 }: Props) {
   const pathname = usePathname();
   const routeBehavior = resolveProductRouteBehavior(productCode, pathname);
@@ -58,6 +62,7 @@ export function ClientPortalLayoutClient({
               productCode={productCode}
               appointmentsEnabled={appointmentsEnabled}
               initialSidebarCollapsed={initialSidebarCollapsed}
+              notices={notices}
             >
               {productCode === 'algadesk' && routeBehavior !== 'allowed'
                 ? <ProductRouteBoundary behavior={routeBehavior} scope="client-portal" />

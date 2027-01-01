@@ -144,6 +144,7 @@
       "timeByUser": "Czas wedlug uzytkownika",
       "billableHoursByService": "Godziny rozliczalne wedlug uslugi",
       "entriesByWorkType": "Wpisy wedlug typu pracy",
+      "ticketEntriesDrillDown": "Liczba w wierszu Zgłoszenie oznacza liczbę wpisów czasu. Otwórz link, aby zobaczyć każde dostępne zgłoszenie tylko raz.",
       "contractRevenue": "Przychod z kontraktow",
       "upcomingRenewals": "Nadchodzace odnowienia",
       "bucketUsage": "Uzycie pakietu",
@@ -1020,6 +1021,8 @@
     }
   },
   "slaBreach": {
+    "breachedTickets": "Przekroczone: {{count}}",
+    "measuredTickets": "Zmierzone: {{count}}",
     "title": "Wskaźnik naruszeń SLA",
     "description": "Wskaźniki naruszeń reakcji i rozwiązania według technika i klienta, każdy wobec zgłoszeń, w których zegar faktycznie działał.",
     "notMeasured": "Nie zmierzono",

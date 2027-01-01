@@ -14,6 +14,8 @@ export interface PreparedTimeEntrySave {
   mode: Awaited<ReturnType<typeof resolveTimeEntryMode>>;
   requestCache: RequestLocalAuthorizationCache;
   validatedTimeEntry: SaveTimeEntryParams;
+  /** The `approval_status` the caller sent, if any (validation strips it); checked against the stored row at write time. */
+  submittedApprovalStatus?: unknown;
 }
 
 /**
@@ -26,7 +28,7 @@ export async function prepareTimeEntryForSave(
   db: Knex | Knex.Transaction,
   tenant: string,
   user: IUser,
-  timeEntry: Omit<ITimeEntry, 'tenant'> & { stopwatch_session_id?: string | null },
+  timeEntry: Omit<ITimeEntry, 'tenant' | 'approval_status'> & { approval_status?: unknown; stopwatch_session_id?: string | null },
   requestCache: RequestLocalAuthorizationCache = new RequestLocalAuthorizationCache(),
 ): Promise<PreparedTimeEntrySave> {
   // Check permission based on whether this is a create or update operation
@@ -58,5 +60,12 @@ export async function prepareTimeEntryForSave(
     throw new Error('Service is required for time entries');
   }
 
-  return { mode, requestCache, validatedTimeEntry };
+  return {
+    mode,
+    requestCache,
+    validatedTimeEntry,
+    ...(Object.prototype.hasOwnProperty.call(timeEntry, 'approval_status')
+      ? { submittedApprovalStatus: (timeEntry as { approval_status?: unknown }).approval_status }
+      : {}),
+  };
 }

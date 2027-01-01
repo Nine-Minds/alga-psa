@@ -565,6 +565,8 @@ export interface ISlaAverageTimeMetrics {
  * Breach rate grouped by a dimension (priority, technician, client).
  */
 export interface ISlaBreachRateByDimension {
+  ticketsHref?: string;
+  breachesHref?: string;
   /** Dimension ID (priority_id, user_id, client_id) */
   dimensionId: string;
   /** Dimension name for display */
@@ -581,6 +583,8 @@ export interface ISlaBreachRateByDimension {
  * SLA trend data point for a single day.
  */
 export interface ISlaTrendDataPoint {
+  ticketsHref?: string;
+  breachesHref?: string;
   /** Date in YYYY-MM-DD format */
   date: string;
   /** Compliance rate for this day (0-100) */
@@ -645,6 +649,15 @@ export interface ISlaTicketAtRisk {
  * Combined SLA overview for dashboard.
  */
 export interface ISlaOverview {
+  links?: {
+    tracked: string;
+    responseMeasured?: string;
+    resolutionMeasured?: string;
+    responseMet: string;
+    responseBreached: string;
+    atRisk: string;
+    paused: string;
+  };
   /** Compliance metrics */
   compliance: ISlaComplianceRate;
   /** Average time metrics */

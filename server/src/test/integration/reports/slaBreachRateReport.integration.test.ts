@@ -15,6 +15,8 @@ import { randomUUID } from 'node:crypto';
 import { createTestDbConnection } from '../../../../test-utils/dbConfig';
 import { createTenant, createUser } from '../../../../test-utils/testDataFactory';
 import { tenantDb } from '@alga-psa/db';
+import { readTicketPopulationParams } from '@alga-psa/shared/lib/ticketQuery/ticketPopulation';
+import type { SlaBreachOutcome } from '@alga-psa/sla/actions/slaBreachReportActions';
 import {
   createAuthorizationBundle,
   createBundleAssignment,
@@ -96,6 +98,41 @@ vi.mock('@alga-psa/db', async (importOriginal) => {
 
 const DAY_MS = 86_400_000;
 const daysAgo = (days: number): string => new Date(Date.now() - days * DAY_MS).toISOString();
+
+function expectOutcome(
+  bucket: { href?: string; response: SlaBreachOutcome; resolution: SlaBreachOutcome },
+  clock: 'response' | 'resolution',
+  expected: Omit<SlaBreachOutcome, 'links'>,
+) {
+  const { links, ...outcome } = bucket[clock];
+  expect(outcome).toEqual(expected);
+  expect(bucket.href).toEqual(expect.any(String));
+  const base = new URL(bucket.href!, 'http://tickets.test');
+  const population = readTicketPopulationParams(base.searchParams, true);
+  expect(population.reportWhere).toBeDefined();
+  const path = clock === 'response' ? 'sla_response_met' : 'sla_resolution_met';
+  const destinations = [
+    [links?.measured, { path, operator: 'is_not_empty' }],
+    [links?.breached, { path, operator: 'equals', value: false }],
+  ] as const;
+  for (const [href, clause] of destinations) {
+    expect(href).toEqual(expect.any(String));
+    const url = new URL(href!, base.origin);
+    expect(url.origin).toBe(base.origin);
+    expect(url.pathname).toBe('/msp/tickets');
+    expect(url.searchParams.get('reportVersion')).toBe('1');
+    expect(readTicketPopulationParams(url.searchParams, true)).toEqual({
+      where: undefined,
+      reportScope: 'client',
+      reportWhere: { join: 'and', clauses: [...population.reportWhere!.clauses, clause] },
+    });
+    url.searchParams.delete('reportWhere');
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      reportScope: 'client', reportVersion: '1', statusId: 'all', boardFilterState: 'all', bundleView: 'individual',
+    });
+    expect(readTicketPopulationParams(url.searchParams, true)).toEqual({ invalidReportLink: true });
+  }
+}
 
 describe('SLA breach rate report (real DB)', () => {
   let db: Knex;
@@ -329,23 +366,23 @@ describe('SLA breach rate report (real DB)', () => {
     const one = row(report, techOne);
     expect(one.ticketCount).toBe(5);
     // 5 response outcomes, 2 breached → 40%
-    expect(one.response).toEqual({ total: 5, met: 3, breached: 2, breachRate: 40 });
+    expectOutcome(one, 'response', { total: 5, met: 3, breached: 2, breachRate: 40 });
     // only 3 resolution outcomes, all breached → 100%, not 60% of all five
-    expect(one.resolution).toEqual({ total: 3, met: 0, breached: 3, breachRate: 100 });
+    expectOutcome(one, 'resolution', { total: 3, met: 0, breached: 3, breachRate: 100 });
 
     const two = row(report, techTwo);
     expect(two.ticketCount).toBe(2);
-    expect(two.response).toEqual({ total: 1, met: 1, breached: 0, breachRate: 0 });
-    expect(two.resolution).toEqual({ total: 2, met: 1, breached: 1, breachRate: 50 });
+    expectOutcome(two, 'response', { total: 1, met: 1, breached: 0, breachRate: 0 });
+    expectOutcome(two, 'resolution', { total: 2, met: 1, breached: 1, breachRate: 50 });
 
     // An unassigned ticket is its own row rather than silently missing.
     const unassigned = row(report, null);
-    expect(unassigned.response).toEqual({ total: 1, met: 0, breached: 1, breachRate: 100 });
+    expectOutcome(unassigned, 'response', { total: 1, met: 0, breached: 1, breachRate: 100 });
     expect(unassigned.resolution.breachRate).toBeNull();
 
     // Tenant totals add the same way.
-    expect(report.totals.response).toEqual({ total: 7, met: 4, breached: 3, breachRate: 42.9 });
-    expect(report.totals.resolution).toEqual({ total: 5, met: 1, breached: 4, breachRate: 80 });
+    expectOutcome(report.totals, 'response', { total: 7, met: 4, breached: 3, breachRate: 42.9 });
+    expectOutcome(report.totals, 'resolution', { total: 5, met: 1, breached: 4, breachRate: 80 });
     expect(report.totals.ticketCount).toBe(8);
   });
 
@@ -355,10 +392,10 @@ describe('SLA breach rate report (real DB)', () => {
     expect(report.rows.map((entry: any) => entry.dimensionName).sort()).toEqual(['SLA Client One', 'SLA Client Two']);
 
     const one = row(report, clientOne);
-    expect(one.response).toEqual({ total: 5, met: 3, breached: 2, breachRate: 40 });
+    expectOutcome(one, 'response', { total: 5, met: 3, breached: 2, breachRate: 40 });
     const two = row(report, clientTwo);
-    expect(two.response).toEqual({ total: 2, met: 1, breached: 1, breachRate: 50 });
-    expect(two.resolution).toEqual({ total: 3, met: 1, breached: 2, breachRate: 66.7 });
+    expectOutcome(two, 'response', { total: 2, met: 1, breached: 1, breachRate: 50 });
+    expectOutcome(two, 'resolution', { total: 3, met: 1, breached: 2, breachRate: 66.7 });
   });
 
   it('honours the window: a wider range picks up the older ticket', async () => {
@@ -378,15 +415,14 @@ describe('SLA breach rate report (real DB)', () => {
     await seedTicket({ ...options, enteredAt: '2024-03-01T00:00:00Z' });
     const input = { dimension: 'technician', range: { from: '2024-02-29', to: '2024-02-29' } };
     const report = await getSlaBreachRateReport(input);
-    expect(report.totals.response).toEqual({ total: 1, met: 0, breached: 1, breachRate: 100 });
+    expectOutcome(report.totals, 'response', { total: 1, met: 0, breached: 1, breachRate: 100 });
     const drill = await getSlaBreachedTickets({ ...input, dimensionId: techOne });
     expect(drill.rows).toMatchObject([{ ticketId: before }]);
   });
 
   it('shows no rate rather than 0% when nothing was measured', async () => {
     const report = await getSlaBreachRateReport({ dimension: 'technician', range: 7 });
-    expect(row(report, null).resolution.breachRate).toBeNull();
-    expect(row(report, null).resolution.total).toBe(0);
+    expectOutcome(row(report, null), 'resolution', { total: 0, met: 0, breached: 0, breachRate: null });
   });
 
   it('drills to the breached tickets behind a row, in the same window', async () => {
@@ -465,9 +501,9 @@ describe('SLA breach rate report (real DB)', () => {
     const one = row(report, techOne);
     // Four visible tickets, not five: the hidden-board breach is not counted.
     expect(one.ticketCount).toBe(4);
-    expect(one.response).toEqual({ total: 4, met: 3, breached: 1, breachRate: 25 });
-    expect(one.resolution).toEqual({ total: 2, met: 0, breached: 2, breachRate: 100 });
-    expect(report.totals.response).toEqual({ total: 6, met: 4, breached: 2, breachRate: 33.3 });
+    expectOutcome(one, 'response', { total: 4, met: 3, breached: 1, breachRate: 25 });
+    expectOutcome(one, 'resolution', { total: 2, met: 0, breached: 2, breachRate: 100 });
+    expectOutcome(report.totals, 'response', { total: 6, met: 4, breached: 2, breachRate: 33.3 });
     expect(report.totals.ticketCount).toBe(7);
 
     const tickets = await getSlaBreachedTickets({ dimension: 'technician', dimensionId: techOne, range: 7 });

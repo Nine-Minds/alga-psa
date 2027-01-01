@@ -310,6 +310,8 @@ export async function changeInvoiceTaxSourceInternal(
   ]);
   const client = await getClientDetails(trx, tenant, invoice.client_id);
   await calculateAndDistributeTax(trx, invoiceId, client, new TaxService(), tenant);
+  const { calculateTaxAfterCommit } = await import('../lib/tax-provider/calculateAfterCommit');
+  await calculateTaxAfterCommit(trx, tenant, invoiceId);
 
   const charges = await db.table('invoice_charges')
     .where({ invoice_id: invoiceId })

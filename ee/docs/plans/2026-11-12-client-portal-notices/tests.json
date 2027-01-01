@@ -33,7 +33,7 @@
   },
   {
     "id": "T004",
-    "description": "DB integration: tenant isolation \u2014 a notice in one tenant never returned to another tenant's user",
+    "description": "DB integration: tenant isolation — a notice in one tenant never returned to another tenant's user",
     "group": "DB-backed",
     "featureIds": [
       "F018"
@@ -114,7 +114,7 @@
       "F024",
       "F025"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "T012",
