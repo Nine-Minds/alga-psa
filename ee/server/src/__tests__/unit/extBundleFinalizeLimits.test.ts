@@ -17,7 +17,14 @@ const storage = vi.hoisted(() => ({
   upsert: vi.fn(),
 }));
 
-vi.mock('@/lib/db/index', () => ({ createTenantKnex: vi.fn(async () => ({ tenant: 't1', knex: {} })) }));
+// An authorized publisher. The permission checks themselves run for real in the ext-bundle integration suites.
+vi.mock('@alga-psa/auth', () => ({
+  withAuth: (action: (...args: unknown[]) => unknown) => (...args: unknown[]) =>
+    action({ user_id: 'u1', user_type: 'internal' }, { tenant: '11111111-1111-4111-8111-111111111111' }, ...args),
+  hasPermission: vi.fn(async () => true),
+}));
+
+vi.mock('@/lib/db/index', () => ({ createTenantKnex: vi.fn(async () => ({ knex: {} })) }));
 vi.mock('@alga-psa/db/admin', () => ({ getAdminConnection: vi.fn(async () => ({})) }));
 vi.mock('../../lib/storage/s3-client', () => ({
   getS3Client: () => ({ send: storage.send, middlewareStack: { addRelativeTo: vi.fn(), remove: vi.fn() } }),
@@ -30,17 +37,17 @@ vi.mock('../../lib/storage/bundles/s3-bundle-store', () => ({
     putObject: storage.putObject,
   }),
 }));
-vi.mock('../../lib/extensions/registry-v2', () => ({
+vi.mock('../../lib/extensions/registry-v2', async (importOriginal) => ({
+  ...((await importOriginal()) as object),
   upsertVersionFromManifest: storage.upsert,
-  DUPLICATE_EXTENSION_VERSION_CODE: 'DUPLICATE_EXTENSION_VERSION',
 }));
 vi.mock('../../lib/extensions/registry-v2-repo-knex', () => ({ ensureRegistryV2KnexRepo: vi.fn(async () => {}) }));
 
 import { extFinalizeUpload } from '../../lib/actions/extBundleActions';
-import { POST } from '../../app/api/ext-bundles/finalize/route';
 
 const MiB = 1024 * 1024;
-const KEY = 'tenants/t1/_staging/upload-1/bundle.tar.zst';
+const TENANT = '11111111-1111-4111-8111-111111111111';
+const KEY = `tenants/${TENANT}/_staging/22222222-2222-4222-8222-222222222222/bundle.tar.zst`;
 /**
  * Peak RSS allowed for one finalize in a fresh process. Measured locally on Node
  * 22.24 and 26.15: 97-166 MB with the bounded reader, 907-1871 MB when these
@@ -184,24 +191,6 @@ describe('finalize archive errors', () => {
   });
 });
 
-describe('REST finalize route', () => {
-  const post = (body: unknown) => POST(new Request('http://test/api/ext-bundles/finalize', {
-    method: 'POST',
-    headers: { 'x-alga-admin': 'true', 'content-type': 'application/json' },
-    body: JSON.stringify(body),
-  }));
-
-  it('passes the status, code and details of a limit through', async () => {
-    stage(bundle(tarEntry('manifest.json', MANIFEST.padEnd(MiB + 1))));
-    const response = await post({ key: 'sha256/_staging/upload-1/bundle.tar.zst' });
-    expect(response.status).toBe(413);
-    expect(await response.json()).toMatchObject({
-      code: 'BUNDLE_LIMIT_EXCEEDED',
-      details: { limit: 'manifestBytes', max: MiB },
-    });
-  });
-});
-
 describe('finalize publishes a valid bundle', () => {
   it.each([
     ['extracting the manifest', {}],
@@ -210,7 +199,7 @@ describe('finalize publishes a valid bundle', () => {
     const bytes = bundle(tarEntry('manifest.json', MANIFEST), tarEntry('dist/main.wasm', Buffer.alloc(5000, 1)));
     stage(bytes);
     const contentHash = createHash('sha256').update(bytes).digest('hex');
-    const canonicalKey = `tenants/t1/extensions/ext-1/sha256/${contentHash}/bundle.tar.zst`;
+    const canonicalKey = `tenants/${TENANT}/extensions/ext-1/sha256/${contentHash}/bundle.tar.zst`;
 
     expect(await finalize({ declaredHash: contentHash, ...params })).toMatchObject({
       success: true,

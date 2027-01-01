@@ -2,7 +2,7 @@
  * Runs the real finalize action on one staged object in its own process, so a
  * decompression regression exhausts this process and not the test worker.
  * Usage: node --import tsx finalizeChild.cjs <bundle file> <params json>
- * Storage, database and registry imports resolve to the stubs below.
+ * Auth, storage, database and registry imports resolve to the stubs below.
  */
 const fs = require('node:fs');
 const path = require('node:path');
@@ -10,13 +10,16 @@ const { registerHooks } = require('node:module');
 const { Readable } = require('node:stream');
 const { pathToFileURL } = require('node:url');
 
-const STUBBED = /(s3-bundle-store|storage\/s3-client|lib\/db\/index|@alga-psa\/db\/admin|extensions\/registry-v2(-repo-knex)?|@alga-psa\/storage\/ingest\/\w+)$/;
+const STUBBED = /(@alga-psa\/auth|s3-bundle-store|storage\/s3-client|lib\/db\/index|@alga-psa\/db\/admin|extensions\/registry-v2(-repo-knex)?|@alga-psa\/storage\/ingest\/\w+)$/;
 
 if (process.argv[1] === __filename) {
   const [bundleFile, params] = process.argv.slice(2);
   const calls = [];
   const bytes = fs.readFileSync(bundleFile);
   global.__finalizeStubs = {
+    withAuth: (action) => (...args) =>
+      action({ user_id: 'u1', user_type: 'internal' }, { tenant: JSON.parse(params).key.split('/')[1] }, ...args),
+    hasPermission: async () => true,
     createS3BundleStore: () => ({
       headObject: async () => ({ exists: true, contentLength: bytes.length }),
       getObjectStream: async () => ({
@@ -32,9 +35,11 @@ if (process.argv[1] === __filename) {
       middlewareStack: { addRelativeTo() {}, remove() {} },
     }),
     getBundleBucket: () => 'bucket',
-    createTenantKnex: async () => ({ tenant: 't1', knex: {} }),
+    createTenantKnex: async () => ({ knex: {} }),
     getAdminConnection: async () => ({}),
     ensureRegistryV2KnexRepo: async () => {},
+    ExtensionEntryRefusedError: class extends Error {},
+    isDuplicateExtensionVersionError: () => false,
     upsertVersionFromManifest: async () => {
       calls.push('upsert');
       return { extension: { id: 'ext-1', name: 'fixture-ext' }, version: { id: 'ver-1', version: '1.0.0' } };
