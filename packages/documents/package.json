@@ -70,6 +70,9 @@
       "import": "./src/lib/documentPreviewJob.ts",
       "types": "./src/lib/documentPreviewJob.ts"
     },
+    "./lib/attachmentContent/docxWorker.cjs": {
+      "default": "./src/lib/attachmentContent/worker/docxWorker.cjs"
+    },
     "./lib/attachmentContent": {
       "import": "./src/lib/attachmentContent/index.ts",
       "types": "./src/lib/attachmentContent/index.ts"

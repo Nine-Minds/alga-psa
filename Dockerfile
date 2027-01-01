@@ -97,6 +97,12 @@ RUN test -f /app/packages/core/dist/index.js
 # it the preview silently falls back to one unpaginated roll.
 RUN test -f /app/node_modules/pagedjs/dist/paged.polyfill.min.js
 
+# The DOCX attachment converter runs this plain-CommonJS script in a child process (it is never bundled by Next);
+# without it, or without mammoth next to it, every DOCX read falls back to a link.
+RUN test -f /app/packages/documents/src/lib/attachmentContent/worker/docxWorker.cjs \
+    && test -f /app/node_modules/mammoth/package.json \
+    && test -f /app/node_modules/turndown/package.json
+
 # Copy entrypoint
 COPY server/entrypoint.sh /app/entrypoint.sh
 RUN chmod +x /app/entrypoint.sh

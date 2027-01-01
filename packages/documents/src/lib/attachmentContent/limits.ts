@@ -49,11 +49,22 @@ export const LIMITS = {
   maxImageBytes: 50 * MIB,
   maxDocxBytes: 20 * MIB,
   /**
-   * Total uncompressed size of a DOCX's entries, enforced before mammoth parses it (a small zip can inflate
-   * to gigabytes). New cap, 5 x maxDocxBytes: Office files are mostly XML (about 10:1) plus already-compressed
+   * Total uncompressed size of a DOCX's entries, enforced before the conversion worker starts (a small zip can
+   * inflate to gigabytes). 5 x maxDocxBytes: Office files are mostly XML (about 10:1) plus already-compressed
    * media (about 1:1), so a legitimate file at the 20 MiB input cap stays well under 100 MiB.
    */
   maxDocxInflatedBytes: 100 * MIB,
+  /**
+   * Total uncompressed size of the XML parts (word/*.xml and every other .xml / .rels entry). Tighter than the
+   * whole-file cap because mammoth's memory grows with the XML it parses, not with media size: media is never
+   * parsed, so it only needs the looser whole-file bound.
+   */
+  maxDocxXmlInflatedBytes: 10 * MIB,
+  /** Heap ceiling of the DOCX conversion child process (V8 old generation). Exceeding it kills the child, not the server. */
+  docxWorkerMaxOldGenerationMb: 512,
+  docxWorkerMaxSemiSpaceMb: 16,
+  /** Hard wall-clock limit for one DOCX conversion; the parent SIGKILLs the child when it passes. */
+  docxWorkerTimeoutMs: 10_000,
   maxTextBytes: 10 * MIB,
   /** Any other file: above this it is never downloaded (it can only fall back anyway). */
   maxAnyFileBytes: 50 * MIB,

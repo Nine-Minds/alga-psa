@@ -1,21 +1,25 @@
 import JSZip from 'jszip';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { runInChildProcess } from './producers/sandboxedProcess';
+import { createDocxProducer, convertDocxInWorker, DOCX_WORKER_LIMITS } from './producers/docx';
+import { ProducerUnreadable } from './types';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as F from './__fixtures__/build';
 import { fileSource } from './__fixtures__/sources';
+import { assertZipInflatedWithin } from './producers/zipInflatedSize';
 import { DEFAULT_BUDGET, LIMITS, readAttachmentContent, type AttachmentSource } from './index';
 
-const mammothCalls = vi.hoisted(() => ({ convertToHtml: 0 }));
-vi.mock('mammoth', async (importOriginal) => {
+// Every conversion goes through runInChildProcess; spy on it (pass-through) the way these tests used to spy on mammoth.
+const spawns = vi.hoisted(() => ({ count: 0 }));
+vi.mock('./producers/sandboxedProcess', async (importOriginal) => {
   const actual: any = await importOriginal();
-  const real = actual.default ?? actual;
   return {
-    default: {
-      ...real,
-      images: real.images,
-      convertToHtml: (...args: unknown[]) => {
-        mammothCalls.convertToHtml += 1;
-        return real.convertToHtml(...args);
-      },
+    ...actual,
+    runInChildProcess: (...args: unknown[]) => {
+      spawns.count += 1;
+      return actual.runInChildProcess(...args);
     },
   };
 });
@@ -39,7 +43,7 @@ function expectFallback(r: Awaited<ReturnType<typeof read>>, reason: string) {
 
 describe('DOCX decompression cap', () => {
   beforeEach(() => {
-    mammothCalls.convertToHtml = 0;
+    spawns.count = 0;
   });
 
   it('a small zip that inflates past the cap falls back as too_large and mammoth is never called', async () => {
@@ -47,7 +51,7 @@ describe('DOCX decompression cap', () => {
     expect(zip.length).toBeLessThan(LIMITS.maxDocxBytes / 10);
     const r = await read([fileSource('bomb.docx', DOCX, zip)]);
     expectFallback(r, 'too_large');
-    expect(mammothCalls.convertToHtml).toBe(0);
+    expect(spawns.count).toBe(0);
   }, 60_000);
 
   it('enforces the cap while inflating when the central directory under-declares the size', async () => {
@@ -60,7 +64,7 @@ describe('DOCX decompression cap', () => {
     }
     const r = await read([fileSource('liar.docx', DOCX, zip)]);
     expectFallback(r, 'too_large');
-    expect(mammothCalls.convertToHtml).toBe(0);
+    expect(spawns.count).toBe(0);
   }, 60_000);
 
   it('a normal DOCX still converts to Markdown', async () => {
@@ -68,12 +72,163 @@ describe('DOCX decompression cap', () => {
     const body = r.blocks.filter((b) => b.type === 'text').map((b) => (b as { text: string }).text).join('\n');
     expect(body).toContain('Migration plan');
     expect(r.omitted ?? []).toHaveLength(0);
-    expect(mammothCalls.convertToHtml).toBe(1);
+    expect(spawns.count).toBe(1); // one worker spawned
   });
 
   it('a malformed zip still takes the unreadable path', async () => {
     const r = await read([fileSource('broken.docx', DOCX, Buffer.from('this is not a zip file at all, just text padding'.repeat(4)))]);
     expectFallback(r, 'unreadable_docx');
-    expect(mammothCalls.convertToHtml).toBe(0);
+    expect(spawns.count).toBe(0);
+  });
+});
+
+/** Raw bytes of a DOCX-shaped zip with the given entries (stored or deflated). */
+async function zipOf(entries: Record<string, Buffer | string>): Promise<Buffer> {
+  const z = new JSZip();
+  for (const [name, data] of Object.entries(entries)) z.file(name, data);
+  return z.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE', compressionOptions: { level: 9 } });
+}
+
+const editEocdCount = (zip: Buffer, count: number) => {
+  const at = zip.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]));
+  zip.writeUInt16LE(count, at + 8);
+  zip.writeUInt16LE(count, at + 10);
+  return zip;
+};
+
+describe('DOCX central directory and XML budget', () => {
+  beforeEach(() => {
+    spawns.count = 0;
+  });
+
+  it('refuses a file whose end-record entry count was edited to 1, with no worker started', async () => {
+    const zip = editEocdCount(await bomb(LIMITS.maxDocxInflatedBytes + 50 * 1024 * 1024), 1);
+    const r = await read([fileSource('count.docx', DOCX, zip)]);
+    expectFallback(r, 'unreadable_docx');
+    expect(spawns.count).toBe(0);
+  }, 60_000);
+
+  it('refuses a file whose end-record entry count was edited upward', async () => {
+    const zip = editEocdCount(await F.docx(), 40);
+    expectFallback(await read([fileSource('count.docx', DOCX, zip)]), 'unreadable_docx');
+    expect(spawns.count).toBe(0);
+  });
+
+  it('refuses XML totalling more than the XML budget while the whole file is well under the total cap', async () => {
+    const half = Buffer.alloc(LIMITS.maxDocxXmlInflatedBytes / 2 + 1024 * 1024, 0x20);
+    const zip = await zipOf({ '[Content_Types].xml': '<Types/>', 'word/document.xml': half, 'word/styles.xml': half });
+    expect(half.length * 2).toBeLessThan(LIMITS.maxDocxInflatedBytes);
+    expect(half.length * 2).toBeGreaterThan(LIMITS.maxDocxXmlInflatedBytes);
+    expectFallback(await read([fileSource('xml.docx', DOCX, zip)]), 'too_large');
+    expect(spawns.count).toBe(0);
+  }, 60_000);
+
+  it('counts .rels parts against the XML budget, but not media', async () => {
+    const big = Buffer.alloc(LIMITS.maxDocxXmlInflatedBytes + 1024, 0x20);
+    expectFallback(await read([fileSource('rels.docx', DOCX, await zipOf({ 'word/_rels/document.xml.rels': big }))]), 'too_large');
+    expect(spawns.count).toBe(0);
+    // Same bytes as media are only subject to the whole-file cap.
+    const media = await zipOf({ '[Content_Types].xml': '<Types/>', 'word/media/image1.bin': big });
+    await expect(assertZipInflatedWithin(media, LIMITS.maxDocxInflatedBytes, LIMITS.maxDocxXmlInflatedBytes)).resolves.toBeUndefined();
+  });
+
+  it('enforces the XML budget on produced bytes when the header under-declares', async () => {
+    const zip = await zipOf({ 'word/document.xml': Buffer.alloc(LIMITS.maxDocxXmlInflatedBytes + 1024 * 1024, 0x20) });
+    let at = zip.indexOf(Buffer.from([0x50, 0x4b, 0x01, 0x02]));
+    zip.writeUInt32LE(1, at + 24);
+    expectFallback(await read([fileSource('liar.docx', DOCX, zip)]), 'too_large');
+    expect(spawns.count).toBe(0);
+  });
+});
+
+describe('DOCX conversion worker', () => {
+  beforeEach(() => {
+    spawns.count = 0;
+  });
+
+  it('a ~9 MB word/document.xml of <w:p/> converts within the limits or falls back, and the parent stays responsive', async () => {
+    const unit = '<w:p/>';
+    const body = unit.repeat(Math.floor((9 * 1024 * 1024) / unit.length));
+    const xml =
+      '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>' +
+      body +
+      '</w:body></w:document>';
+    const base = await JSZip.loadAsync(await F.docx());
+    base.file('word/document.xml', xml);
+    const zip = await base.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' });
+
+    let last = performance.now();
+    let maxGap = 0;
+    const probe = setInterval(() => {
+      const now = performance.now();
+      maxGap = Math.max(maxGap, now - last);
+      last = now;
+    }, 20);
+    let r: Awaited<ReturnType<typeof read>>;
+    try {
+      r = await read([fileSource('wide.docx', DOCX, zip)]);
+    } finally {
+      clearInterval(probe);
+    }
+    expect(spawns.count).toBe(1);
+    const converted = r.blocks.some((b) => b.type === 'text');
+    if (!converted) {
+      expect(r.omitted).toEqual([expect.objectContaining({ reason: expect.stringMatching(/^(too_large|unreadable_docx)$/) })]);
+    }
+    expect(maxGap).toBeLessThan(250);
+  }, 60_000);
+
+  it('terminates the worker and reports too_large when the deadline passes', async () => {
+    const started = Date.now();
+    const error = await convertDocxInWorker(await F.docx(), { ...DOCX_WORKER_LIMITS, timeoutMs: 1 }).catch((e) => e);
+    expect(error).toBeInstanceOf(ProducerUnreadable);
+    expect(error.reason).toBe('too_large');
+    expect(Date.now() - started).toBeLessThan(5_000);
+    // The parent is alive and the next conversion works.
+    await expect(convertDocxInWorker(await F.docx())).resolves.toEqual(expect.objectContaining({ markdown: expect.stringContaining('Migration plan') }));
+  });
+
+  it('reports too_large when the worker hits its heap limit, through the producer fallback path', async () => {
+    const producer = createDocxProducer({ ...DOCX_WORKER_LIMITS, maxOldGenerationMb: 4, maxSemiSpaceMb: 1 });
+    const error = await producer
+      .units({} as any, await F.docx(), { tag: 'x', effectiveMime: DOCX } as any)
+      .catch((e) => e);
+    expect(error).toBeInstanceOf(ProducerUnreadable);
+    expect(['too_large', 'unreadable_docx']).toContain(error.reason);
+  });
+
+  it('SIGKILLs a child that never answers and reports too_large', async () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'alga-child-'));
+    const pidFile = path.join(dir, 'pid');
+    const script = path.join(dir, 'spin.cjs');
+    writeFileSync(script, `require('node:fs').writeFileSync(${JSON.stringify(pidFile)}, String(process.pid)); process.once('message', () => { for (;;) {} });`);
+    try {
+      const error = await runInChildProcess(script, {}, { maxOldGenerationMb: 64, maxSemiSpaceMb: 1, timeoutMs: 300 }, () => null, 'unreadable_docx').catch((e) => e);
+      expect(error).toBeInstanceOf(ProducerUnreadable);
+      expect(error.reason).toBe('too_large');
+      const pid = Number(readFileSync(pidFile, 'utf8'));
+      await new Promise((r) => setTimeout(r, 200));
+      expect(() => process.kill(pid, 0)).toThrow(); // gone
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('a malformed child message is unreadable_docx', async () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'alga-child-'));
+    const script = path.join(dir, 'junk.cjs');
+    writeFileSync(script, `process.once('message', () => process.send({ nonsense: true }));`);
+    try {
+      const error = await runInChildProcess(script, {}, DOCX_WORKER_LIMITS, () => null, 'unreadable_docx').catch((e) => e);
+      expect(error.reason).toBe('unreadable_docx');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('a conversion error in the worker is unreadable_docx', async () => {
+    const error = await convertDocxInWorker(Buffer.from('not a zip')).catch((e) => e);
+    expect(error).toBeInstanceOf(ProducerUnreadable);
+    expect(error.reason).toBe('unreadable_docx');
   });
 });
