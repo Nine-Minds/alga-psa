@@ -12,6 +12,11 @@
       "import": "./dist/index.js",
       "require": "./dist/index.cjs"
     },
+    "./renderEmailTemplate": {
+      "types": "./src/renderEmailTemplate.ts",
+      "import": "./dist/renderEmailTemplate.js",
+      "require": "./dist/renderEmailTemplate.cjs"
+    },
     "./providerConfig": {
       "types": "./src/providerConfig.ts",
       "import": "./dist/providerConfig.js",

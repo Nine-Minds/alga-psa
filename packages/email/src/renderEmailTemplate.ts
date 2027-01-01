@@ -7,6 +7,7 @@ type EmailTemplateField = 'subject' | 'html' | 'text';
 
 interface RenderOptions {
   noEscape?: boolean;
+  quiet?: boolean;
   templateName?: string;
   field?: EmailTemplateField;
 }
@@ -23,11 +24,15 @@ export class EmailTemplateRenderError extends Error {
 export function renderEmailTemplate(
   content: string,
   data: object,
-  { noEscape = false, templateName = 'email template', field }: RenderOptions = {},
+  { noEscape = false, quiet = false, templateName = 'email template', field }: RenderOptions = {},
 ): string {
   try {
-    return Handlebars.compile(content, { noEscape })(data);
+    const render = Handlebars.compile(content, { noEscape });
+    // The preflight discards rendered output, including anything the log helper emits.
+    return render(data, quiet ? { helpers: { log: () => undefined } } : undefined);
   } catch (error) {
+    if (quiet) throw new EmailTemplateRenderError(templateName, field);
+
     // Some parser errors only report the line in their message. The rest of
     // that message can contain template source or a value from a helper.
     const diagnostic = error instanceof Error

@@ -958,7 +958,8 @@ vi.mock('../../lib/db/db', () => ({
   getConnection: async () => mockKnex,
 }));
 
-vi.mock('@alga-psa/email', () => ({
+vi.mock('@alga-psa/email', async () => ({
+  renderEmailTemplate: (await import('@alga-psa/email/renderEmailTemplate')).renderEmailTemplate,
   __esModule: true,
   TenantEmailService: {
     getInstance: () => ({ sendEmail: sendEmailMock }),

@@ -6,7 +6,8 @@ import { type TenantDb, tenantDb } from '@alga-psa/db';
 import { getConnection } from '../db/db';
 // Note: Email sending is routed through TenantEmailService
 import logger from '@alga-psa/core/logger';
-import { renderEmailTemplate, StaticTemplateProcessor, TenantEmailService } from '@alga-psa/email';
+import { StaticTemplateProcessor, TenantEmailService } from '@alga-psa/email';
+import { renderEmailTemplate } from '@alga-psa/email/renderEmailTemplate';
 import { normalizeRichTextVariables } from './normalizeRichTextVariables';
 import { EmailProviderError } from '@alga-psa/types';
 import type { OutboundMailClass } from '@alga-psa/types';

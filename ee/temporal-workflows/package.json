@@ -76,6 +76,7 @@
     "fractional-indexing": "^3.2.0",
     "google-auth-library": "^10.5.0",
     "googleapis": "^152.0.0",
+    "handlebars": "^4.7.10",
     "htmlparser2": "^8.0.2",
     "js-yaml": "^4.3.2",
     "jsonata": "^2.1.0",
