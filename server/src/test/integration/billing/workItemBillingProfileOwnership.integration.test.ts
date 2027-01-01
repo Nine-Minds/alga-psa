@@ -25,7 +25,7 @@ vi.mock('@alga-psa/db', async (original) => ({
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 
 const require = createRequire(import.meta.url);
-const migration = require('../../../../migrations/20261227090100_enforce_work_item_billing_profile_ownership.cjs') as {
+const migration = require('../../../../migrations/20270101160100_enforce_work_item_billing_profile_ownership.cjs') as {
   up: (trx: Knex.Transaction) => Promise<void>;
 };
 
@@ -76,15 +76,16 @@ describe('work item billing profile ownership', () => {
     const ticketId = await createTicket({ db, tenantId }, {
       clientId, title: 'Billing profile validation', ticketNumber: randomUUID(), billingProfileId: activeProfile,
     });
+    const activity = { actor: { actorType: 'system' as const }, source: 'system' };
     await db.transaction(async (trx) => {
       await expect(TicketModel.resolveTicketBillingProfileId(
         { client_id: clientId, billing_profile_id: foreignProfile }, tenantId, trx,
       )).rejects.toThrow('does not belong');
-      await expect(TicketModel.updateTicket(ticketId, { billing_profile_id: foreignProfile }, tenantId, trx))
+      await expect(TicketModel.updateTicket(ticketId, { billing_profile_id: foreignProfile }, tenantId, trx, activity))
         .rejects.toThrow('does not belong');
-      await expect(TicketModel.updateTicket(ticketId, { billing_profile_id: archivedProfile }, tenantId, trx))
+      await expect(TicketModel.updateTicket(ticketId, { billing_profile_id: archivedProfile }, tenantId, trx, activity))
         .rejects.toThrow('archived');
-      await expect(TicketModel.updateTicket(ticketId, { client_id: otherClientId }, tenantId, trx))
+      await expect(TicketModel.updateTicket(ticketId, { client_id: otherClientId }, tenantId, trx, activity))
         .resolves.toMatchObject({ client_id: otherClientId, billing_profile_id: null });
     });
   });

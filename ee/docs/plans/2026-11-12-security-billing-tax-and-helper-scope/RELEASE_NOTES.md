@@ -1,6 +1,6 @@
 # Tax configuration permissions
 
-Tenant-wide tax configuration requires an MSP account with the dedicated permission for the operation. The permission catalog sync grants all three permissions to the default MSP Admin and Finance roles. Client-portal roles receive no dedicated tax-configuration grants. If your team uses custom MSP roles for tax administration, grant each role the permissions its members need.
+Tenant-wide tax configuration requires an MSP account with the dedicated permission for the operation. The permission catalog sync grants all three permissions to the default MSP Admin and Finance roles. Client-portal roles receive no dedicated tax-configuration grants. Custom MSP roles require explicit grants. General billing permissions do not grant access to change company-wide tax settings.
 
 | Workflow | Required permissions |
 | --- | --- |
@@ -19,9 +19,9 @@ Rate creation, editing, and deletion require a PSA tenant. Rate creation validat
 
 ## Before enabling enforcement
 
-1. Run the permission catalog sync through migration `20261227090000_sync_tax_configuration_permissions.cjs` for your AlgaPSA tenants. Review the migration report for skipped tenants, errors, and unresolved default roles. Resolve any drift and verify the catalog again before deploying the enforcing application. See the [permission catalog audit instructions](../../../../server/migrations/utils/permissions/README.md#usage).
+1. Run the permission catalog sync through migration `20270101160000_sync_tax_configuration_permissions.cjs` for your AlgaPSA tenants. Review the migration report for skipped tenants, errors, and unresolved default roles. Resolve any drift and verify the catalog again before deploying the enforcing application. See the [permission catalog audit instructions](../../../../server/migrations/utils/permissions/README.md#usage).
 2. In **Settings → Security → Permissions**, select **MSP** and check that the default Admin and Finance roles have Create, Update, and Delete for `tax_configuration`. Switch to **Client portal** and verify that the dedicated tax permissions are absent from that view.
-3. Use **Settings → Security → User roles** to identify accounts that rely on custom MSP roles for tax work. In the MSP permissions view, grant only the operations each role needs and save the changes. Check other role assignments on the same accounts when verifying their effective access.
+3. Before rollout, use **Settings → Security → User roles** to identify teams that use custom billing roles. Tell each team which permissions from the table to add for its tax workflows. In the MSP permissions view, grant only the operations each role needs and save the changes. Check other role assignments on the same accounts when verifying their effective access.
 4. On a test tenant running the enforcing revision, verify these effective grants. Reload after each allowed write and check the saved values after each denial.
 
    | Test account | Expected result |

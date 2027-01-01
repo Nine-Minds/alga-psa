@@ -5,7 +5,6 @@ import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { IClient } from '@alga-psa/types';
 import { toast } from 'react-hot-toast';
-import { UserFacingError } from '@alga-psa/ui/lib/errorHandling';
 
 const actions = vi.hoisted(() => ({
   getClientBillingSetupBundle: vi.fn(),
@@ -77,7 +76,7 @@ const stored = {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  actions.canUpdateBilling = false;
+  actions.canUpdateBilling = true;
   actions.setClientTemplateAsync.mockReset();
   actions.setClientTemplateAsync.mockResolvedValue(undefined);
   actions.getClientBillingSetupBundle.mockResolvedValue({
@@ -195,6 +194,7 @@ describe('saving the client billing configuration', () => {
   });
 
   it('T010 gates template assignment and displays a denial on save', async () => {
+    actions.canUpdateBilling = false;
     const generalWriter = vi.fn();
     const view = await openBilling(generalWriter);
     expect(templateSelect()).toBeDisabled();
@@ -246,32 +246,38 @@ describe('saving the client billing configuration', () => {
     expect(actions.getInvoiceCopyRecipients).not.toHaveBeenCalled();
   });
 
-  it('saves recipients, template and general edits in order and retries only the failed general write', async () => {
+  it('saves recipients and general edits together and retries only a failed template write', async () => {
     const fixture = templateFixture();
-    const onSave = vi.fn().mockRejectedValueOnce(new UserFacingError('Client update permission was revoked.'));
+    actions.setClientTemplateAsync.mockResolvedValueOnce({ permissionError: 'Template permission was revoked.' });
+    const onSave = vi.fn();
     await openBilling(onSave, fixture.readClient());
     await userEvent.click(screen.getByRole('button', { name: 'Remove a@example.com' }));
     await chooseTemplate('template-b');
     await changeDelivery();
     await submitBilling();
-    expect(await screen.findByText('Client update permission was revoked.')).toBeVisible();
-    expect(onSave).toHaveBeenCalledTimes(1);
+    expect(await screen.findByText('Template permission was revoked.')).toBeVisible();
+    expect(onSave).toHaveBeenCalledExactlyOnceWith({ invoice_delivery_method: 'email' }, { invoiceCopyRecipients: [] });
+    expect(onSave).toHaveBeenCalledBefore(actions.setClientTemplateAsync);
+    expect(fixture.savedTemplate()).toBe('template-a');
     expect(toast.success).not.toHaveBeenCalled();
-    expect(actions.saveInvoiceCopyRecipients).toHaveBeenCalledBefore(actions.setClientTemplateAsync);
-    expect(actions.setClientTemplateAsync).toHaveBeenCalledBefore(onSave);
-    expect(fixture.savedTemplate()).toBe('template-b');
-    expect(onSave.mock.calls[0][0]).toMatchObject({ invoice_delivery_method: 'email' });
-    expect(onSave.mock.calls[0][0]).not.toHaveProperty('invoice_template_id');
 
     await userEvent.click(screen.getByText('Close', { selector: 'button' }));
     await submitBilling();
     await expectSuccess();
-    expect(onSave).toHaveBeenCalledTimes(2);
-    expect(actions.setClientTemplateAsync).toHaveBeenCalledTimes(1);
-    expect(actions.saveInvoiceCopyRecipients).toHaveBeenCalledTimes(1);
+    expect(onSave).toHaveBeenCalledTimes(1);
+    expect(actions.setClientTemplateAsync).toHaveBeenCalledTimes(2);
+    expect(fixture.savedTemplate()).toBe('template-b');
+    expect(actions.saveInvoiceCopyRecipients).not.toHaveBeenCalled();
+  });
+
+  it('submits neither writer when nothing changed', async () => {
+    const onSave = vi.fn();
+    await openBilling(onSave);
     await submitBilling();
-    await expectSuccess(2);
-    expect(onSave).toHaveBeenCalledTimes(2);
+    await expectSuccess();
+    expect(onSave).not.toHaveBeenCalled();
+    expect(actions.setClientTemplateAsync).not.toHaveBeenCalled();
+    expect(actions.saveInvoiceCopyRecipients).not.toHaveBeenCalled();
   });
 
   it('resets the template and general draft when the target client changes', async () => {
@@ -299,18 +305,17 @@ describe('saving the client billing configuration', () => {
 
   it('saves nothing else when the recipient write is refused', async () => {
     const fixture = templateFixture();
-    const onSave = vi.fn();
+    const onSave = vi.fn().mockRejectedValueOnce({ actionError: 'Refused by the server' });
     await openBilling(onSave, fixture.readClient());
     await userEvent.click(screen.getByRole('button', { name: 'Remove a@example.com' }));
     await chooseTemplate('template-b');
     await changeDelivery();
-    actions.saveInvoiceCopyRecipients.mockResolvedValueOnce({ actionError: 'Refused by the server' });
     await submitBilling();
     await screen.findByText('Refused by the server');
     expect(toast.success).not.toHaveBeenCalled();
     expect(actions.setClientTemplateAsync).not.toHaveBeenCalled();
-    expect(onSave).not.toHaveBeenCalled();
-    expect(actions.saveInvoiceCopyRecipients).toHaveBeenCalledWith({ clientId: 'client-1', recipients: [] });
+    expect(onSave).toHaveBeenCalledExactlyOnceWith({ invoice_delivery_method: 'email' }, { invoiceCopyRecipients: [] });
+    expect(actions.saveInvoiceCopyRecipients).not.toHaveBeenCalled();
   });
 });
 

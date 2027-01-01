@@ -33,6 +33,16 @@ const hoisted = vi.hoisted(() => {
 });
 vi.mock('@alga-psa/auth', () => ({ withAuth: hoisted.withAuthMock, getSession: vi.fn(async () => null) }));
 vi.mock('@alga-psa/auth/withAuth', () => ({ withAuth: hoisted.withAuthMock }));
+vi.mock('@alga-psa/db/models/user', () => ({
+  default: {
+    getUserRolesWithPermissions: async () => [{
+      msp: true, client: false,
+      permissions: ['create', 'update', 'delete'].map((action) => ({
+        resource: 'billing', action, msp: true, client: false,
+      })),
+    }],
+  },
+}));
 vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: vi.fn(async () => true) }));
 vi.mock('@alga-psa/db', async () => {
   const actual = await vi.importActual<any>('@alga-psa/db');
@@ -245,8 +255,10 @@ describe.runIf(enabled)('Prepaid Block lines in the contract and template wizard
     }
 
     const user = { user_id: hoisted.userId, tenant, user_type: 'internal', roles: [] } as any;
-    const change = (lineId: string, additions: any[], removals: string[]) => db.transaction(trx =>
-      applyContractLineServiceMembershipChangesInTransaction(trx, tenant, user, lineId, { additions, removals }));
+    const { runWithTenant } = await import('@alga-psa/db');
+    const change = (lineId: string, additions: any[], removals: string[]) => runWithTenant(tenant, () =>
+      db.transaction(trx =>
+        applyContractLineServiceMembershipChangesInTransaction(trx, tenant, user, lineId, { additions, removals }, 'template')));
     for (const id of ids) await change(id, [{ serviceId: svcB }], [svcA]);
     expect(await db('contract_template_line_services').where({ tenant }).whereIn('template_line_id', ids)
       .where('created_at', header.created_at)).toHaveLength(0);

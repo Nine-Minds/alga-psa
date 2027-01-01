@@ -1,10 +1,10 @@
 'use server';
 
 import { Knex } from 'knex';
-import { createTenantKnex, tenantDb } from '@alga-psa/db';
+import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import type { IClientContractLine, IUserWithRoles } from '@alga-psa/types';
-import { requireBillingClient } from '@alga-psa/shared/billingClients/billingClientAuthorization';
-import { withTransaction } from '@alga-psa/db';
+import { assertCommercialReadPermission } from '@alga-psa/auth/lib/commercialAccess';
+import { scopedBillingClientQuery } from '@alga-psa/shared/billingClients/billingClientAuthorization';
 import { formatISO } from 'date-fns';
 import {
   resolveDeterministicContractLineSelection,
@@ -371,7 +371,10 @@ export async function getEligibleContractLinesForUI(
   effectiveDate?: string | Date
 ): Promise<EligibleContractLineForUI[]> {
   const contractLines = await withTransaction(knex, async (trx) => {
-    await requireBillingClient(trx, tenant, user, clientId, 'billing', 'read');
+    if (user.tenant !== tenant) throw new Error('Permission denied: client billing is outside your tenant');
+    await assertCommercialReadPermission(user, trx);
+    const { row } = await scopedBillingClientQuery(trx, tenant, user, clientId, 'read');
+    if (!await row.first('client_id')) throw new Error('Permission denied: you do not have access to this client’s billing.');
     return getEligibleContractLines(trx, tenant, clientId, serviceId, effectiveDate);
   });
 

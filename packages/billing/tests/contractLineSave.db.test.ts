@@ -35,10 +35,21 @@ let runWithTenantCtxBase: <T>(t: string, fn: () => Promise<T>) => Promise<T>;
 let runWithTenantCtx: <T>(fn: () => Promise<T>) => Promise<T>;
 
 vi.mock('@alga-psa/auth', () => ({
-  withAuth: (fn: any) => (...args: any[]) => runWithTenantCtx(() => fn({ user_id: userId }, { tenant }, ...args)),
+  withAuth: (fn: any) => (...args: any[]) => runWithTenantCtx(() => fn({ user_id: userId, tenant, user_type: 'internal' }, { tenant }, ...args)),
   getSession: vi.fn(async () => ({ user: { id: userId } })),
 }));
 vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: vi.fn(async () => true) }));
+vi.mock('@alga-psa/db/models/user', () => ({
+  default: {
+    getUserRolesWithPermissions: async () => [{
+      msp: true, client: false,
+      permissions: (['billing:read', 'billing:create', 'billing:update', 'billing:delete']).map((grant) => {
+        const [resource, action] = grant.split(':');
+        return { resource, action, msp: true, client: false };
+      }),
+    }],
+  },
+}));
 vi.mock('@alga-psa/db', async () => {
   const actual = await vi.importActual<any>('@alga-psa/db');
   return { ...actual, createTenantKnex: vi.fn(async () => ({ knex: db })) };

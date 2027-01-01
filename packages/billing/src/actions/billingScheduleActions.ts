@@ -28,6 +28,10 @@ import {
 } from '@alga-psa/shared/billingClients';
 import { profileBillingCycle } from '@alga-psa/shared/billingClients/clientCadenceFrequencyRule';
 
+import type { PreviewClientCadenceChangeInput } from '@alga-psa/shared/billingClients/clientCadencePeriodValue';
+
+export type { PreviewClientCadenceChangeInput };
+
 function isDateObject(val: unknown): val is Date {
   return Object.prototype.toString.call(val) === '[object Date]';
 }
@@ -135,12 +139,6 @@ export const updateClientBillingSchedule = withAuth(async (
   return { success: true };
 });
 
-export type PreviewClientCadenceChangeInput = {
-  clientId: string;
-  billingCycle: BillingCycleType;
-  anchor?: BillingCycleAnchorSettingsInput;
-};
-
 /**
  * Dry-run a cadence change so the UI can show the impact before applying it.
  * Reads only — no scalar, anchor, cycle-window, or ledger rows are written.
@@ -158,10 +156,7 @@ export const previewClientCadenceChange = withAuth(async (
   }
   const { knex } = await createTenantKnex();
 
-  // The preview reports how many of this client's contract lines follow the
-  // schedule and what one of them charges per period, so the actor's client
-  // scope has to reach the client: a client their bundle rules hide is not one
-  // whose contract amounts they may read.
+  // The preview returns contract rates, so it must respect client scope.
   if (!(await (await createClientScopeContext(knex, tenant, user as any)).permits('client', input.clientId))) {
     return permissionError('Permission denied: you do not have access to this client’s billing.', 'msp/billing:errors.permissions.clientBillingAccess');
   }
@@ -195,6 +190,9 @@ export const previewClientCadenceChange = withAuth(async (
       clientId: input.clientId,
       billingCycle: input.billingCycle,
       anchor: normalized,
+    }, async (projection) => {
+      const { BillingEngine } = await import('../lib/billing/billingEngine');
+      return BillingEngine.forTransaction(trx, tenant).projectClientCadenceLineValues(projection);
     });
   });
 });

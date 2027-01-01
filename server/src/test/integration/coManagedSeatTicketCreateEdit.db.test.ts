@@ -520,8 +520,6 @@ describe.each(Object.entries(editVia))('control: an MSP user with billing:update
   }, HOOK_TIMEOUT);
 });
 
-// The ownership check at ticketActions.updateTicket (unchanged); the screen save and the REST service never had one for a
-// subject no resolver governs, and this change deliberately leaves them as they were.
 describe('control: an MSP user is still refused another client\'s billing profile by the form update action', () => {
   it('refuses it and keeps the stored value', async () => {
     const ticketId = await insertTicket(db, fixture, { billing_profile_id: profileA });
@@ -557,7 +555,9 @@ describe('a seat technician and the billing profile on create (form action)', ()
     const before = await ticketCount();
     const refused = await createVia['the ticket form action'](mspUser, { billing_profile_id: otherClientProfile });
     expect(refused).toMatchObject({ ok: false });
-    expect((refused as { message: string }).message).toMatch(/billing profile does not belong to this client/);
+    expect(JSON.parse((refused as { message: string }).message)).toEqual({
+      actionError: 'Invalid billing profile: Profile does not belong to the selected client',
+    });
     expect(await ticketCount()).toBe(before);
   }, HOOK_TIMEOUT);
 });

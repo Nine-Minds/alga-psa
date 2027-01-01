@@ -6,7 +6,14 @@ runNodeSuite({
   suite: 'node-tooling',
   isCandidate: isNodeToolingTest,
   exclusionFile: 'scripts/node-test-exclusions.json',
-  prepare: ['@alga-psa/core', '@alga-psa/emulator-host', '@alga-psa/emulator-stripe', '@alga-psa/shared'].map(workspace => ({
-    command: 'npm', args: ['run', 'build', `--workspace=${workspace}`],
-  })),
+  prepare: [
+    // Native package import tests need the published entry points and their runtime dependencies.
+    {
+      command: 'npm',
+      args: ['exec', '--', 'nx', 'run-many', '-t', 'build', '--projects=@alga-psa/shared,@alga-psa/billing', '--parallel=3'],
+    },
+    ...['@alga-psa/emulator-host', '@alga-psa/emulator-stripe'].map(workspace => ({
+      command: 'npm', args: ['run', 'build', `--workspace=${workspace}`],
+    })),
+  ],
 });

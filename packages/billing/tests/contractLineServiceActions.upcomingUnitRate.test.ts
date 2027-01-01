@@ -15,7 +15,7 @@ vi.mock('@alga-psa/db', () => ({
     table: (table: string) => {
       const rows = table.startsWith('service_catalog')
         ? [{ service_id: 'svc-1', service_name: 'Seat', item_kind: 'service' }]
-        : [];
+        : table === 'contract_lines' ? [{ contract_line_id: 'line-1' }] : [];
       const builder: any = {
         where: () => builder,
         select: () => builder,

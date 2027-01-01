@@ -28,6 +28,7 @@
         "status": {
           "ignored": "Ignorerad",
           "mapped": "Mappad",
+          "connectionLost": "Anslutningen bröts eller tog för lång tid innan den här raden bekräftades. Vänta en minut och spara sedan igen. Rader som redan har sparats visas som mappade.",
           "noResult": "Inget resultat returnerades för den här raden.",
           "pending": "Väntar",
           "saved": "Sparad",

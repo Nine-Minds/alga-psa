@@ -28,6 +28,7 @@
         "status": {
           "ignored": "Ignored",
           "mapped": "Mapped",
+          "connectionLost": "The connection was lost or timed out before this row was confirmed. Wait a minute, then save again. Rows already saved will show as mapped.",
           "noResult": "No result was returned for this row.",
           "pending": "Pending",
           "saved": "Saved",

@@ -42,6 +42,8 @@ interface InvoiceCopyRecipientsFieldProps {
   emptyHint?: string;
   /** Nobody to address the invoice to, so these copies would not go out either; a warning says so. */
   noMainRecipient?: boolean;
+  /** Shows the list without the controls that change it. */
+  disabled?: boolean;
 }
 
 /**
@@ -57,6 +59,7 @@ export function InvoiceCopyRecipientsField({
   onChange,
   emptyHint,
   noMainRecipient = false,
+  disabled = false,
 }: InvoiceCopyRecipientsFieldProps) {
   const { t } = useTranslation('msp/clients');
   const { t: tContacts } = useTranslation('msp/contacts');
@@ -238,6 +241,7 @@ export function InvoiceCopyRecipientsField({
                   defaultValue: 'Remove {{name}}',
                 })}
                 onClick={() => onChange(recipients.filter((existing) => existing.recipientId !== row.recipientId))}
+                disabled={disabled}
               >
                 <X className="h-4 w-4" />
               </Button>
@@ -356,7 +360,7 @@ export function InvoiceCopyRecipientsField({
 
       {error && <p id={`${id}-error`} role="alert" className="text-sm text-destructive">{error}</p>}
 
-      {adding ? (
+      {disabled ? null : adding ? (
         <div className="flex gap-toolbar">
           <Button
             id={`${id}-confirm-add`}

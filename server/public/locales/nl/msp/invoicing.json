@@ -588,6 +588,7 @@
       "bulkFinalizeFailed": "Kan de geselecteerde facturen niet finaliseren. Probeer het opnieuw.",
       "pdfFailed": "Kan geen PDF genereren. Probeer het opnieuw.",
       "reverseFailed": "Kan conceptfactuur(en) niet terugboeken. Probeer het opnieuw.",
+      "reverseInvoiceFailed": "Kan conceptfactuur {{invoiceNumber}} niet terugboeken. {{reason}}",
       "bulkFinalizePendingTax_one": "{{count}} factuur is overgeslagen omdat deze wacht op het importeren van de externe belasting. Importeer de belasting uit uw boekhoudsysteem, of schakel deze over naar interne belasting, en finaliseer deze daarna afzonderlijk.",
       "bulkFinalizePendingTax_other": "{{count}} facturen zijn overgeslagen omdat ze wachten op het importeren van de externe belasting. Importeer de belasting uit uw boekhoudsysteem, of schakel ze over naar interne belasting, en finaliseer ze daarna afzonderlijk.",
       "bulkFinalizeSkipped_one": "{{count}} factuur kon niet worden gefinaliseerd en is overgeslagen.",
@@ -1100,6 +1101,20 @@
         "return": "Kosten voor terugstorting",
         "dispute": "Geschilkosten",
         "payout": "Uitbetalingskosten"
+      },
+      "repaymentWait": {
+        "queued": "Een terugbetaling van {{amount}} wacht. Alga heeft deze in de wachtrij gezet en verstuurt hem binnenkort.",
+        "closing_request": "Een terugbetaling van {{amount}} wacht. Alga sluit het oude betaalverzoek en verstuurt de terugbetaling zodra AlgaPay bevestigt dat het gesloten is.",
+        "active_payment": "Een terugbetaling van {{amount}} wacht. Er loopt nog een betaling op het oude verzoek. Alga sluit het verzoek en verstuurt de terugbetaling zodra die betaling klaar is.",
+        "request_mismatch": "Een terugbetaling van {{amount}} wacht. Het betaalverzoek in AlgaPay komt niet overeen met deze factuur, dus de terugbetaling is niet verstuurd. Controleer het verzoek in AlgaPay.",
+        "close_not_permitted": "Een terugbetaling van {{amount}} wacht. Alga mag het oude betaalverzoek niet sluiten. Autoriseer de AlgaPay-verbinding opnieuw met rechten voor betaalverzoeken.",
+        "connection_unavailable": "Een terugbetaling van {{amount}} wacht. AlgaPay is via deze verbinding niet bereikbaar. Controleer de AlgaPay-verbinding als dit aanhoudt.",
+        "refund_failed": "Een terugbetaling van {{amount}} is mislukt. Probeer de terugbetaling opnieuw of geef de inning van het ongewijzigde saldo vrij.",
+        "needs_review": "Een terugbetaling van {{amount}} is aangehouden en gaat niet vanzelf verder. Controleer de betaling voordat u verdere actie onderneemt.",
+        "actionRequired": "Actie van een medewerker is vereist.",
+        "noAction": "Er is geen actie nodig.",
+        "since": "Wacht sinds {{date}}.",
+        "nextCheck": "Volgende controle {{date}}."
       }
     },
     "acceptTaxDialog": {
@@ -3830,6 +3845,9 @@
       "unfinalizeFailed": "De factuur kon niet ongedaan definitief worden gemaakt door een onverwachte gegevensfout. Vernieuw de pagina en probeer het opnieuw.",
       "paidOrCancelled": "Een betaalde of geannuleerde factuur kan niet worden gewijzigd",
       "syncedVoidInstead": "Deze factuur is gesynchroniseerd met een boekhoudsysteem — storneer deze in plaats van te verwijderen.",
+      "syncedCannotReopen": "Deze factuur is gesynchroniseerd met een boekhoudsysteem en kan niet worden heropend. Storneer de factuur en geef deze opnieuw uit, of maak een creditnota voor het verschil.",
+      "syncedAdjustmentsLocked": "Deze factuur is gesynchroniseerd met een boekhoudsysteem. Aanpassingen zijn geblokkeerd. Storneer de factuur en geef deze opnieuw uit, of maak een creditnota voor het verschil.",
+      "syncedTaxSourceLocked": "Deze factuur is gesynchroniseerd met een boekhoudsysteem en de belastingbron kan niet worden gewijzigd. Storneer de factuur en geef deze opnieuw uit.",
       "invalidValue": "Een van de geselecteerde factuurwaarden is ongeldig. Vernieuw de pagina en probeer het opnieuw.",
       "referenceMissing": "De geselecteerde factuur, klant, het contract of de factuurregistratie bestaat niet meer. Vernieuw de pagina en probeer het opnieuw.",
       "duplicate": "Er bestaat al een conflicterende factuur. Vernieuw de pagina en probeer het opnieuw.",

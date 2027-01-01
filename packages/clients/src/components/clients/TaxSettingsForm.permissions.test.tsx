@@ -24,12 +24,10 @@ vi.mock('./useClientBillingWritePermissions', () => ({ useClientBillingWritePerm
 vi.mock('../../lib/billingHelpers', () => ({
   createDefaultTaxSettingsAsync: vi.fn(),
   getActiveTaxRegionsAsync: async () => [{ region_code: 'TEST', region_name: 'Test' }],
+  getClientBillingCycleAnchorAsync: vi.fn(),
   addTaxRateAsync: state.createRate,
   createNextBillingCycleAsync: state.createCycle,
   previewBillingPeriodsForScheduleAsync: async () => ({ periods: [], cadenceContext: CLIENT_CADENCE_SCHEDULE_CONTEXT }),
-  previewClientCadenceChangeAsync: async () => ({
-    unbilledPeriodsToRegenerate: 0, linesAffected: 0, clientCadenceLineCount: 0,
-  }),
   updateClientBillingScheduleAsync: state.updateSchedule,
   getClientTaxExemptStatusAsync: async () => ({ is_tax_exempt: false }),
   getClientTaxSettingsAsync: async () => state.hasTaxSettings
@@ -40,6 +38,16 @@ vi.mock('../../lib/billingHelpers', () => ({
   updateClientTaxExemptStatusAsync: state.saveExemption,
   updateClientTaxSettingsAsync: state.save,
 }));
+vi.mock('../../context/ClientCrossFeatureContext', () => ({
+  useOptionalClientCrossFeature: () => cadenceCallbacks,
+}));
+const cadenceCallbacks = {
+  previewClientCadenceChange: async () => ({
+    billingCycle: 'monthly', unbilledPeriodsToRegenerate: 0, linesAffected: 0,
+    regenerationStart: null, billedPeriodsInRange: false, affectedScheduleKeys: [],
+    lineValues: [], requiresAcknowledgement: false,
+  }),
+};
 vi.mock('@alga-psa/ui/lib/i18n/client', () => {
   const translate = (key: string, options?: { defaultValue?: string; message?: string }) =>
     (options?.defaultValue ?? key).replace('{{message}}', options?.message ?? '');

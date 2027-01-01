@@ -402,7 +402,7 @@ export const getContractLineMappings = withAuth(async (user, { tenant }, contrac
   try {
     await assertBillingPermission(user, tenant, 'read', 'view contract line mappings');
     const { knex } = await createTenantKnex();
-    return fetchContractLineMappings(knex, tenant, contractId);
+    return await fetchContractLineMappings(knex, tenant, contractId);
   } catch (error) {
     console.error(`Error fetching contract line mappings for contract ${contractId}:`, error);
     const expected = contractActionErrorFrom(error);
@@ -417,7 +417,7 @@ export const getDetailedContractLines = withAuth(async (user, { tenant }, contra
   try {
     await assertBillingPermission(user, tenant, 'read', 'view detailed contract lines');
     const { knex } = await createTenantKnex();
-    return fetchDetailedContractLines(knex, tenant, contractId);
+    return await fetchDetailedContractLines(knex, tenant, contractId);
   } catch (error) {
     console.error(`Error fetching detailed contract lines for contract ${contractId}:`, error);
     const expected = contractActionErrorFrom(error);
@@ -560,7 +560,7 @@ export const isContractLineAttached = withAuth(async (user, { tenant }, contract
     await assertBillingPermission(user, tenant, 'read', 'check contract line associations');
     const { knex } = await createTenantKnex();
 
-    return repoIsContractLineAttached(knex, tenant, contractId, contractLineId);
+    return await repoIsContractLineAttached(knex, tenant, contractId, contractLineId);
   } catch (error) {
     console.error(`Error checking contract line ${contractLineId} association for contract ${contractId}:`, error);
     const expected = contractActionErrorFrom(error);

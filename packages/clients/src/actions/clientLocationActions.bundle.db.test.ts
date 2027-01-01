@@ -10,7 +10,7 @@ const session = vi.hoisted(() => ({
 
 vi.mock('@alga-psa/auth', () => ({
   withAuth: (action: (...args: unknown[]) => unknown) => (...args: unknown[]) =>
-    action({ user_id: 'user-1', user_type: session.userType }, { tenant: session.tenant }, ...args),
+    action({ user_id: 'user-1', user_type: session.userType, tenant: session.tenant }, { tenant: session.tenant }, ...args),
   hasPermission: session.hasPermission,
 }));
 

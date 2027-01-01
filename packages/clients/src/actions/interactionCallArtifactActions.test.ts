@@ -39,7 +39,7 @@ const hoisted = vi.hoisted(() => {
 
 vi.mock('@alga-psa/auth', () => ({
   withAuth: (fn: any) => (...args: any[]) =>
-    fn({ user_id: 'user-1', user_type: 'internal' }, { tenant: 'tenant-1' }, ...args),
+    fn({ user_id: 'user-1', user_type: 'internal', tenant: 'tenant-1' }, { tenant: 'tenant-1' }, ...args),
   hasPermission: hoisted.hasPermissionMock,
 }));
 
@@ -49,6 +49,7 @@ vi.mock('@alga-psa/shared/lib/documentAuthorization', () => ({ isDocumentFieldRe
 vi.mock('@alga-psa/auth/lib/meetingDocumentActor', () => ({ resolveMeetingDocumentBrowserActor: vi.fn() }));
 
 vi.mock('@alga-psa/db', () => ({
+  getTenantContext: () => 'tenant-1',
   withTransaction: (_knex: unknown, run: any) => run({}),
   createTenantKnex: async () => ({ knex: {} }),
   tenantDb: (_knex: any, tenant: string) => ({

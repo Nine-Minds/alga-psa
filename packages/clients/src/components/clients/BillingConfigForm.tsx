@@ -48,6 +48,8 @@ interface BillingConfigFormProps {
     /** Contact groups that list can be filled from. */
     copyGroups?: InvoiceCopyGroup[];
     onCopyRecipientsChange?: (recipients: InvoiceCopyRecipientsState['recipients']) => void;
+    /** Without billing:update the billing fields are shown but not editable. Currency and tax region stay editable. */
+    readOnly?: boolean;
 }
 
 const BillingConfigForm: React.FC<BillingConfigFormProps> = ({
@@ -63,6 +65,7 @@ const BillingConfigForm: React.FC<BillingConfigFormProps> = ({
     copyRecipients,
     copyGroups,
     onCopyRecipientsChange,
+    readOnly = false,
 }) => {
     const { t } = useTranslation('msp/clients');
     // Option labels live in `features/billing`, shared with tenant billing settings.
@@ -219,6 +222,7 @@ const BillingConfigForm: React.FC<BillingConfigFormProps> = ({
                             clientId={clientId}
                             // Removed filterState, onFilterStateChange, and fitContent pp ps
                             onAddNew={() => setIsQuickAddContactOpen(true)}
+                            disabled={readOnly}
                         />
                         <QuickAddContact
                             isOpen={isQuickAddContactOpen}
@@ -243,6 +247,7 @@ const BillingConfigForm: React.FC<BillingConfigFormProps> = ({
                     <div className="space-y-field">
                         <Input
                             id="client-billing-email-input"
+                            disabled={readOnly}
                             label={t('billingConfigForm.alternativeBillingEmail', { defaultValue: 'Alternative billing email' })}
                             type="email"
                             value={billingConfig.billing_email || ''}
@@ -268,6 +273,7 @@ const BillingConfigForm: React.FC<BillingConfigFormProps> = ({
                             groups={copyGroups}
                             noMainRecipient={!hasMainRecipient}
                             onChange={onCopyRecipientsChange}
+                            disabled={readOnly}
                         />
                     </div>
                 )}
@@ -305,6 +311,7 @@ const BillingConfigForm: React.FC<BillingConfigFormProps> = ({
                     containerClassName="mb-0"
                     value={billingConfig.payment_terms}
                     onValueChange={handleSelectChange('payment_terms')}
+                    disabled={readOnly}
                     options={termsOptions}
                 />
             </div>
@@ -315,6 +322,7 @@ const BillingConfigForm: React.FC<BillingConfigFormProps> = ({
                     containerClassName="mb-0"
                     value={billingConfig.preferred_payment_method}
                     onValueChange={handleSelectChange('preferred_payment_method')}
+                    disabled={readOnly}
                     options={methodOptions}
                 />
             </div>
@@ -325,6 +333,7 @@ const BillingConfigForm: React.FC<BillingConfigFormProps> = ({
                     containerClassName="mb-0"
                     value={billingConfig.invoice_delivery_method}
                     onValueChange={handleSelectChange('invoice_delivery_method')}
+                    disabled={readOnly}
                     options={deliveryMethodOptions}
                 />
             </div>

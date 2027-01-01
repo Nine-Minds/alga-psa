@@ -167,6 +167,26 @@ describe('billing mutation authorization', () => {
     expect(await table('bucket_usage').where({ bucket_id: bucketId }).select('*')).toEqual(bucketBefore);
   });
 
+  it('applies update scope to client billing fields and invoice copies before saving either', async () => {
+    const { updateClient } = await import('../../../../../packages/clients/src/actions/clientActions');
+    actor.grants = ['client:read', 'client:update', 'billing:read', 'billing:update'];
+    actor.updateClientScope = otherClientId;
+    const before = await table('clients').where({ client_id: clientId }).first();
+    const recipients = () => table('client_invoice_copy_recipients').where({ client_id: clientId });
+    const copiesBefore = await recipients();
+    const copies = { invoiceCopyRecipients: [{ email: 'copies@example.com' }] };
+    const fields = { billing_email: 'billing@example.com' };
+    for (const result of [
+      await updateClient(clientId, fields),
+      await updateClient(clientId, {}, copies),
+      await updateClient(clientId, fields, copies),
+    ]) {
+      expect(result).toHaveProperty('permissionError', expect.stringMatching(/billing/i));
+    }
+    expect(await table('clients').where({ client_id: clientId }).first()).toEqual(before);
+    expect(await recipients()).toEqual(copiesBefore);
+  });
+
   it('T004 guards all client billing helpers and rejects portal grants', async () => {
     const { clientId } = await createSeatClient(db, actor.tenant);
     const templateId = randomUUID();

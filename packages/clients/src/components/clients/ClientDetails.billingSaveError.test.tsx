@@ -106,6 +106,7 @@ vi.mock('../../actions/clientPickerActions', () => ({
 }));
 
 vi.mock('../../lib/billingHelpers', () => ({
+  getClientBillingWritePermissions: vi.fn().mockResolvedValue({ canUpdateBilling: true, canUpdateClient: true }),
   getTaxRatesAsync: vi.fn().mockResolvedValue([]),
   setClientTemplateAsync: vi.fn(),
 }));

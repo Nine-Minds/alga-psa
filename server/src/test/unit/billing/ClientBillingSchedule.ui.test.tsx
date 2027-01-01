@@ -2,11 +2,17 @@
  * @vitest-environment jsdom
  */
 import React from 'react';
+import { createInstance } from 'i18next';
+import { I18nextProvider } from 'react-i18next';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import type { ClientCadenceChangePreview } from '@alga-psa/shared/billingClients/clientCadenceScheduleRegeneration';
+import type { PreviewClientCadenceChangeInput } from '@alga-psa/shared/billingClients/clientCadencePeriodValue';
+import { ClientCrossFeatureProvider, type ClientCrossFeatureCallbacks } from '../../../../../packages/clients/src/context/ClientCrossFeatureContext';
 import { ClientBillingSchedule } from '../../../../../packages/clients/src/components/clients/ClientBillingSchedule';
+import { ClientCadenceFinancialPreview } from '../../../../../packages/clients/src/components/clients/ClientCadenceFinancialPreview';
 
 vi.mock('react-hot-toast', () => ({
   toast: {
@@ -81,16 +87,68 @@ const mockPreviewBillingPeriodsForSchedule = vi.fn(async () => ({
 }));
 
 const mockUpdateClientBillingSchedule = vi.fn(async () => ({ success: true }));
-const mockPreviewClientCadenceChange = vi.fn(async () => ({
+const noImpact: ClientCadenceChangePreview = {
   billingCycle: 'monthly',
   unbilledPeriodsToRegenerate: 2,
   linesAffected: 1,
   regenerationStart: '2026-02-01T00:00:00Z',
   billedPeriodsInRange: false,
   affectedScheduleKeys: [],
-  clientCadenceLineCount: 0,
-  exampleLinePeriodCents: null as number | null,
-}));
+  lineValues: [],
+  requiresAcknowledgement: false,
+};
+const mockPreviewClientCadenceChange = vi.fn(async (_input: PreviewClientCadenceChangeInput) => noImpact);
+
+const financialImpact: ClientCadenceChangePreview = {
+  ...noImpact,
+  billingCycle: 'quarterly',
+  requiresAcknowledgement: true,
+  lineValues: [
+    {
+      contractId: 'contract-1', contractName: 'Managed services', lineId: 'line-1', lineName: 'Fixed fee',
+      assignmentId: 'assignment-1', cadenceOwner: 'client', affected: true,
+      currencyCode: 'USD',
+      current: { frequency: 'monthly', periodCents: 150000, monthlyCents: 150000 },
+      proposed: { frequency: 'quarterly', periodCents: 150000, monthlyCents: 50000 },
+      requiresAcknowledgement: true,
+      prepaidBlock: null,
+      transitions: [{ start: '2026-02-01', end: '2026-04-01', periodCents: 100000 }],
+    },
+    {
+      contractId: 'contract-2', contractName: 'Support', lineId: 'line-2', lineName: 'Prepaid support',
+      assignmentId: 'assignment-2', cadenceOwner: 'client', affected: true,
+      currencyCode: 'EUR',
+      current: { frequency: 'monthly', periodCents: 150000, monthlyCents: 150000 },
+      proposed: { frequency: 'quarterly', periodCents: 150000, monthlyCents: 50000 },
+      requiresAcknowledgement: true,
+      prepaidBlock: { blockMinutes: 600, rolloverPeriods: 2 },
+      transitions: [],
+    },
+    {
+      contractId: 'contract-2', contractName: 'Support', lineId: 'line-3', lineName: 'Contract license',
+      assignmentId: 'assignment-2', cadenceOwner: 'contract', affected: false,
+      currencyCode: 'EUR',
+      current: { frequency: 'annually', periodCents: 0, monthlyCents: 0 },
+      proposed: { frequency: 'annually', periodCents: 0, monthlyCents: 0 },
+      requiresAcknowledgement: false,
+      prepaidBlock: null,
+      transitions: [],
+    },
+  ],
+};
+
+function renderSchedule() {
+  render(
+    <ClientCrossFeatureProvider value={{ previewClientCadenceChange: mockPreviewClientCadenceChange } as ClientCrossFeatureCallbacks}>
+      <ClientBillingSchedule clientId="client-1" />
+    </ClientCrossFeatureProvider>,
+  );
+}
+
+function chooseCycle(cycle: string) {
+  fireEvent.change(document.getElementById('client-billing-cycle-type')!, { target: { value: cycle } });
+}
+
 const mockPreviewBillingHistoryBootstrap = vi.fn(async () => ({
   requestedHistoryStartDate: '2025-01-15T00:00:00Z',
   normalizedHistoryStartBoundary: '2025-01-01T00:00:00Z',
@@ -148,6 +206,7 @@ vi.mock('@alga-psa/ui/lib/i18n/client', async (importOriginal) => {
         i18n: { ...(real.i18n ?? {}), language: 'de' },
       };
     },
+    useOptionalI18n: () => germanMode ? { locale: 'de' } : null,
     useFormatters: () => {
       const real = actual.useFormatters();
       if (!germanMode) return real;
@@ -161,11 +220,14 @@ vi.mock('@alga-psa/ui/lib/i18n/client', async (importOriginal) => {
   };
 });
 
+vi.mock('../../../../../packages/clients/src/components/clients/useClientBillingWritePermissions', () => ({
+  useClientBillingWritePermissions: () => ({ canUpdateBilling: true, canCreateCycle: true }),
+}));
+
 vi.mock('../../../../../packages/clients/src/lib/billingHelpers', () => ({
   getClientBillingCycleAnchorAsync: (...args: any[]) => mockGetClientBillingCycleAnchor(...args),
   previewBillingPeriodsForScheduleAsync: (...args: any[]) => mockPreviewBillingPeriodsForSchedule(...args),
   previewBillingHistoryBootstrapAsync: (...args: any[]) => mockPreviewBillingHistoryBootstrap(...args),
-  previewClientCadenceChangeAsync: (...args: any[]) => mockPreviewClientCadenceChange(...args),
   updateClientBillingScheduleAsync: (...args: any[]) => mockUpdateClientBillingSchedule(...args),
   createNextBillingCycleAsync: (...args: any[]) => mockCreateNextBillingCycle(...args),
 }));
@@ -207,7 +269,7 @@ describe('ClientBillingSchedule', () => {
   });
 
   it('saves a monthly day-of-month anchor via updateClientBillingSchedule', async () => {
-    render(<ClientBillingSchedule clientId="client-1" />);
+    renderSchedule();
 
     await waitFor(() => {
       expect(screen.getByText('Edit schedule')).toBeTruthy();
@@ -287,48 +349,113 @@ describe('ClientBillingSchedule', () => {
     });
   });
 
-  // A line that invoices on the client's schedule is priced per CLIENT billing
-  // period and that rate does NOT scale with the cycle, so changing the cycle
-  // changes what every such line bills per month. The review step has to say so
-  // while the change can still be abandoned.
-  it('states how many lines bill per client period, and that the rate does not scale', async () => {
-    mockPreviewClientCadenceChange.mockResolvedValueOnce({
-      billingCycle: 'monthly',
-      unbilledPeriodsToRegenerate: 2,
-      linesAffected: 4,
-      regenerationStart: '2026-02-01T00:00:00Z',
-      billedPeriodsInRange: false,
-      affectedScheduleKeys: [],
-      clientCadenceLineCount: 4,
-      exampleLinePeriodCents: 30000,
-    });
-
-    render(<ClientBillingSchedule clientId="client-1" />);
-
-    await waitFor(() => {
-      expect(screen.getByText('Edit schedule')).toBeTruthy();
-    });
-    fireEvent.click(screen.getByText('Edit schedule'));
-    await waitFor(() => {
-      expect(screen.getByText('Review changes')).toBeTruthy();
-    });
-
+  it('shows the financial comparison, rollover and partial periods before enabling save', async () => {
+    mockPreviewClientCadenceChange.mockResolvedValueOnce(financialImpact);
+    renderSchedule();
+    fireEvent.click(await screen.findByText('Edit schedule'));
+    chooseCycle('quarterly');
     fireEvent.click(screen.getByText('Review changes'));
 
-    const impact = await waitFor(() => {
-      const node = document.querySelector('[data-automation-id="client-billing-cadence-impact-lines"]');
-      expect(node).toBeTruthy();
-      return node as HTMLElement;
+    const fixed = within((await screen.findByText('Fixed fee')).closest('tr')!);
+    expect(fixed.getAllByText('$1,500.00 per full period')).toHaveLength(2);
+    expect(fixed.getByText('$1,500.00 effective per month')).toBeTruthy();
+    expect(fixed.getByText('$500.00 effective per month')).toBeTruthy();
+    expect(fixed.getByText('$1,000.00 less per month')).toBeTruthy();
+    expect(fixed.getByText(/Partial period.*\$1,000.00/)).toBeTruthy();
+
+    const block = within(screen.getByText('Prepaid support').closest('tr')!);
+    expect(block.getByText('10 hours per service period')).toBeTruthy();
+    expect(block.getAllByText('€1,500.00 per full period')).toHaveLength(2);
+    expect(block.getByText('€500.00 effective per month')).toBeTruthy();
+    expect(block.getByText(/2 more service periods.*Monthly to Quarterly/)).toBeTruthy();
+
+    const contract = within(screen.getByRole('table', { name: 'Unaffected contract-cadence lines' }));
+    expect(contract.getAllByText('Annually')).toHaveLength(2);
+    expect(contract.getAllByText('€0.00 per full period')).toHaveLength(2);
+    const confirm = screen.getByRole<HTMLButtonElement>('button', { name: 'Confirm & save' });
+    expect(confirm.disabled).toBe(true);
+    fireEvent.click(confirm);
+    expect(mockUpdateClientBillingSchedule).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('checkbox', { name: /schedule change can affect recurring charges/ }));
+    expect(confirm.disabled).toBe(false);
+    fireEvent.click(confirm);
+    await waitFor(() => expect(mockUpdateClientBillingSchedule).toHaveBeenCalledWith(expect.objectContaining({ billingCycle: 'quarterly' })));
+  });
+
+  // A real i18next over the shipped files, so the plural keys themselves resolve.
+  it.each([
+    ['en', 1, 'Unused hours carry forward for 1 more service period. That period changes from Monthly to Quarterly.'],
+    ['en', 2, 'Unused hours carry forward for 2 more service periods. Those periods change from Monthly to Quarterly.'],
+    ['pl', 1, /przez jeszcze 1 okres świadczenia/],
+    ['pl', 2, /przez jeszcze 2 okresy świadczenia/],
+    ['pl', 5, /przez jeszcze 5 okresów świadczenia/],
+  ] as const)('words the rollover periods in %s for a count of %i', async (lng, rolloverPeriods, text) => {
+    const i18n = createInstance();
+    await i18n.init({
+      lng,
+      ns: ['msp/clients'],
+      resources: { [lng]: { 'msp/clients': JSON.parse(readFileSync(
+        path.resolve(__dirname, `../../../../public/locales/${lng}/msp/clients.json`), 'utf8',
+      )) } },
     });
+    const block = financialImpact.lineValues[1];
+    render(
+      <I18nextProvider i18n={i18n}>
+        <ClientCadenceFinancialPreview
+          lines={[{ ...block, prepaidBlock: { blockMinutes: 600, rolloverPeriods } }]}
+          cycleLabel={cycle => cycle === 'monthly' ? 'Monthly' : 'Quarterly'}
+        />
+      </I18nextProvider>,
+    );
 
-    expect(impact.textContent).toContain('4 contract line');
-    expect(impact.textContent).toContain('bill per client billing period');
-    expect(impact.textContent).toContain('does not scale');
-    // The example names the same amount twice on purpose: a 300.00 line bills
-    // 300.00 per period whatever the period is.
-    expect(impact.textContent).toContain('300.00');
+    expect(screen.getByText(text)).toBeTruthy();
+  });
 
-    // Said before anything is written: the cycle change is still unsaved.
+  it('localizes cadence, money and unavailable values', async () => {
+    germanMode = true;
+    const block = financialImpact.lineValues[1];
+    mockPreviewClientCadenceChange.mockResolvedValueOnce({
+      ...financialImpact,
+      lineValues: [{ ...block, current: { ...block.current, periodCents: null, monthlyCents: null } }],
+    });
+    renderSchedule();
+    fireEvent.click(await screen.findByText('Zeitplan bearbeiten'));
+    chooseCycle('quarterly');
+    fireEvent.click(screen.getByText('Änderungen prüfen'));
+    const comparison = within(await screen.findByRole('table', { name: 'Betroffene Positionen im Kundenrhythmus' }));
+    expect(comparison.getByText('Vierteljährlich')).toBeTruthy();
+    expect(comparison.getByText('Nicht verfügbar pro vollem Zeitraum')).toBeTruthy();
+    expect(comparison.getByText(/500,00\s+€ effektiv pro Monat/)).toBeTruthy();
+  });
+
+  it('only accepts acknowledgement for the latest proposal, ignoring stale responses', async () => {
+    let finishStaleReview!: (preview: ClientCadenceChangePreview) => void;
+    const staleReview = new Promise<ClientCadenceChangePreview>(resolve => { finishStaleReview = resolve; });
+    mockPreviewClientCadenceChange
+      .mockReturnValueOnce(staleReview)
+      .mockResolvedValueOnce(financialImpact)
+      .mockResolvedValueOnce(financialImpact);
+    renderSchedule();
+    fireEvent.click(await screen.findByText('Edit schedule'));
+    chooseCycle('annually');
+    fireEvent.click(screen.getByText('Review changes'));
+
+    chooseCycle('quarterly');
+    fireEvent.click(screen.getByText('Review changes'));
+    const acknowledgement = await screen.findByRole<HTMLInputElement>('checkbox');
+    fireEvent.click(acknowledgement);
+    expect(acknowledgement.checked).toBe(true);
+
+    await act(async () => finishStaleReview({ ...noImpact, billingCycle: 'annually' }));
+    expect(screen.getByRole<HTMLInputElement>('checkbox').checked).toBe(true);
+
+    chooseCycle('monthly');
+    expect(screen.queryByRole('checkbox')).toBeNull();
+    chooseCycle('quarterly');
+    fireEvent.click(screen.getByText('Review changes'));
+    expect((await screen.findByRole<HTMLInputElement>('checkbox')).checked).toBe(false);
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Confirm & save' }).disabled).toBe(true);
     expect(mockUpdateClientBillingSchedule).not.toHaveBeenCalled();
   });
 
@@ -395,46 +522,5 @@ describe('ClientBillingSchedule', () => {
 
     rerender(<ClientBillingSchedule clientId="client-1" initialProfileCycles={[]} profilesVersion={2} />);
     await waitFor(() => expect(scheduleText()).toBe(CLIENT_SCHEDULE_TEXT));
-  });
-
-  // Same sentence in German: the cycle name is translated (not the stored
-  // 'monthly' token) and the amount is a German number, not an en-US one.
-  it('states that effect in the reader language, with no English cadence name', async () => {
-    germanMode = true;
-    mockPreviewClientCadenceChange.mockResolvedValueOnce({
-      billingCycle: 'monthly',
-      unbilledPeriodsToRegenerate: 2,
-      linesAffected: 4,
-      regenerationStart: '2026-02-01T00:00:00Z',
-      billedPeriodsInRange: false,
-      affectedScheduleKeys: [],
-      clientCadenceLineCount: 4,
-      exampleLinePeriodCents: 30000,
-    });
-
-    render(<ClientBillingSchedule clientId="client-1" />);
-
-    await waitFor(() => {
-      expect(screen.getByText('Zeitplan bearbeiten')).toBeTruthy();
-    });
-    fireEvent.click(screen.getByText('Zeitplan bearbeiten'));
-    await waitFor(() => {
-      expect(screen.getByText('Änderungen prüfen')).toBeTruthy();
-    });
-
-    fireEvent.click(screen.getByText('Änderungen prüfen'));
-
-    const impact = await waitFor(() => {
-      const node = document.querySelector('[data-automation-id="client-billing-cadence-impact-lines"]');
-      expect(node).toBeTruthy();
-      return node as HTMLElement;
-    });
-
-    const text = impact.textContent ?? '';
-    expect(text).toContain('pro Kundenabrechnungszeitraum');
-    expect(text).toContain('in jedem monatlich Zeitraum');
-    expect(text.toLowerCase()).not.toContain('monthly');
-    expect(text).toContain('300,00');
-    expect(text).not.toContain('300.00');
   });
 });

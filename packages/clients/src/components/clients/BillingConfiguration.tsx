@@ -14,7 +14,6 @@ import {
   getClientTaxRates,
   getClientBillingSetupBundle,
   getInvoiceCopyRecipients,
-  saveInvoiceCopyRecipients,
   type InvoiceCopyRecipientsState,
   type ClientBillingSetupBundle,
   type BillingSetupBundlePart,
@@ -22,10 +21,8 @@ import {
   updateDefaultClientTaxRate,
   type ClientTaxRateDetails,
 } from '@alga-psa/clients/actions';
-import {
-  getTaxRatesAsync,
-  setClientTemplateAsync,
-} from '../../lib/billingHelpers';
+import { getTaxRatesAsync, setClientTemplateAsync } from '../../lib/billingHelpers';
+import type { InvoiceCopyRecipientInput } from '@alga-psa/shared/billingClients/invoiceCopyRecipients';
 import BillingConfigForm from './BillingConfigForm';
 import { toCopyRecipientInputs } from './InvoiceCopyRecipientsField';
 import { loadInvoiceCopyGroups, type InvoiceCopyGroup } from './loadInvoiceCopyGroups';
@@ -54,10 +51,26 @@ import { paymentTermIdSchema } from '@alga-psa/shared/billingClients/paymentTerm
 
 interface BillingConfigurationProps {
     client: IClient;
-    onSave: (updatedClient: Partial<IClient>) => void;
+    /** Saves the client fields and copy recipients in one transaction. */
+    onSave: (
+        updatedClient: Partial<IClient>,
+        options?: { invoiceCopyRecipients?: InvoiceCopyRecipientInput[] },
+    ) => void | Promise<void>;
     onInvoiceTemplateSaved?: (clientId: string, templateId: string | null) => void;
     contacts?: IContact[];
 }
+
+/** The form fields that Save stores, all columns of the client record. */
+const SAVED_FIELDS = [
+    'payment_terms',
+    'preferred_payment_method',
+    'auto_invoice',
+    'invoice_delivery_method',
+    'billing_contact_id',
+    'billing_email',
+    'region_code',
+    'default_currency_code',
+] as const;
 
 const isReturnedActionError = (value: unknown) =>
     isActionMessageError(value) || isActionPermissionError(value);
@@ -93,6 +106,7 @@ const ClientBillingConfiguration: React.FC<BillingConfigurationProps> = ({ clien
     const [billingConfig, setBillingConfig] = useState(savedGeneralFields);
 
     const { canUpdateBilling } = useClientBillingWritePermissions(client.client_id);
+    const readOnly = !canUpdateBilling;
     const [errorMessage, setErrorMessage] = useState<string | null>(null);
     const [isSavingBillingConfig, setIsSavingBillingConfig] = useState(false);
     const [taxRates, setTaxRates] = useState<ITaxRate[]>([]);
@@ -240,24 +254,28 @@ const ClientBillingConfiguration: React.FC<BillingConfigurationProps> = ({ clien
         setErrorMessage(null);
         try {
             const generalFields = normalizeGeneralBillingFields(billingConfig);
-            const generalFieldsChanged = (Object.keys(generalFields) as (keyof typeof generalFields)[])
-                .some((field) => generalFields[field] !== savedGeneralFields[field]);
-            const templateId = selectedTemplateId;
-
-            // First, because the server can refuse it: nothing else is saved when it does.
-            if (copyRecipients && copyRecipientsChanged) {
-                const saved = await saveInvoiceCopyRecipients({
-                    clientId: client.client_id,
-                    recipients: toCopyRecipientInputs(copyRecipients.recipients),
-                });
-                if (isReturnedActionError(saved)) {
-                    setErrorMessage(getErrorMessage(saved));
-                    return;
+            const updates: Partial<IClient> = {};
+            for (const field of SAVED_FIELDS) {
+                if (generalFields[field] !== savedGeneralFields[field]) {
+                    Object.assign(updates, { [field]: generalFields[field] });
                 }
-                setCopyRecipients({ ...copyRecipients, recipients: saved });
+            }
+            const invoiceCopyRecipients = copyRecipients && copyRecipientsChanged
+                ? toCopyRecipientInputs(copyRecipients.recipients)
+                : undefined;
+            if (invoiceCopyRecipients) {
+                await onSave(updates, { invoiceCopyRecipients });
+                setSavedGeneralFields(generalFields);
                 setCopyRecipientsChanged(false);
+                try {
+                    const latest = await getInvoiceCopyRecipients({ clientId: client.client_id });
+                    if (!isReturnedActionError(latest)) setCopyRecipients(latest);
+                } catch (error) {
+                    console.error('Failed to reload invoice copy recipients:', error);
+                }
             }
 
+            const templateId = selectedTemplateId;
             if (templateId !== savedTemplateId) {
                 const result = await setClientTemplateAsync(client.client_id, templateId);
                 if (isReturnedActionError(result)) {
@@ -272,8 +290,8 @@ const ClientBillingConfiguration: React.FC<BillingConfigurationProps> = ({ clien
                 setTemplateDraftId((current) => current === templateId ? undefined : current);
             }
 
-            if (generalFieldsChanged) {
-                await onSave(generalFields);
+            if (invoiceCopyRecipients === undefined && Object.keys(updates).length > 0) {
+                await onSave(updates);
                 setSavedGeneralFields(generalFields);
             }
 
@@ -400,6 +418,7 @@ const ClientBillingConfiguration: React.FC<BillingConfigurationProps> = ({ clien
                     ) : (
                     <form onSubmit={handleSubmit}>
                         <BillingConfigForm
+                            readOnly={readOnly}
                             canUpdateInvoiceTemplate={canUpdateBilling}
                             billingConfig={{ ...billingConfig, invoice_template_id: selectedTemplateId ?? '' }}
                             handleSelectChange={handleSelectChange}
@@ -418,6 +437,7 @@ const ClientBillingConfiguration: React.FC<BillingConfigurationProps> = ({ clien
                         />
 
                         <ClientBillingSchedule
+                            readOnly={readOnly}
                             clientId={client.client_id}
                             initialConfig={part(bundle?.billingCycleAnchor)}
                             initialProfileCycles={part(bundle?.billingProfileCycles)}
@@ -425,6 +445,7 @@ const ClientBillingConfiguration: React.FC<BillingConfigurationProps> = ({ clien
                         />
 
                         <ClientBillingProfiles
+                            readOnly={readOnly}
                             clientId={client.client_id}
                             initialProfiles={part(bundle?.billingProfiles)}
                             initialAutopayByProfileId={part(bundle?.billingProfiles) ? bundle?.autopayByProfileId : undefined}

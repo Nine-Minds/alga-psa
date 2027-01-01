@@ -65,7 +65,9 @@ export async function assertMspPermission(
   trx?: DbConnection
 ): Promise<void> {
   const { assertMspResourcePermission } = await import('@alga-psa/authorization/rbac');
-  await assertMspResourcePermission(user, getTenantContext() ?? user.tenant ?? '', resource, action, message, trx, false);
+  await assertMspResourcePermission(
+    user, getTenantContext() ?? user.tenant ?? '', resource, action, message, trx, false, hasMspPermission,
+  );
 }
 
 export async function getContactClientId(

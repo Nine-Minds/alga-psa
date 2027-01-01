@@ -15,6 +15,7 @@ const rspActions = read('../src/actions/recurringServicePeriodActions.ts');
 const automaticInvoices = read('../src/components/billing-dashboard/AutomaticInvoices.tsx');
 // The real cadence editor saves through the clients package helper.
 const billingHelpers = read('../../clients/src/lib/billingHelpers.ts');
+const composition = read('../../msp-composition/src/clients/MspClientCrossFeatureProvider.tsx');
 const cadenceEditor = read('../../clients/src/components/clients/ClientBillingSchedule.tsx');
 
 describe('Cadence-change resync wiring', () => {
@@ -91,8 +92,8 @@ describe('Cadence-change resync wiring', () => {
   });
 
   it('T012: the cadence editor previews impact and applies only on a second confirm click', () => {
-    expect(billingHelpers).toContain('export const previewClientCadenceChangeAsync');
-    expect(cadenceEditor).toContain('previewClientCadenceChangeAsync');
+    expect(composition).toContain('previewClientCadenceChange,');
+    expect(cadenceEditor).toContain('useOptionalClientCrossFeature()?.previewClientCadenceChange');
     // First click reviews, second click (once an impact exists) applies.
     expect(cadenceEditor).toContain('onClick={cadenceImpact ? saveSchedule : reviewChange}');
     expect(cadenceEditor).toContain('client-billing-cadence-impact');

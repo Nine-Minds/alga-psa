@@ -24,6 +24,7 @@ describe('default-contract cross-package parity wiring', () => {
     const sharedBillingScheduleSource = readRepo('shared/billingClients/billingSchedule.ts');
     const billingCycleAnchorActionsSource = readRepo('packages/billing/src/actions/billingCycleAnchorActions.ts');
     const billingScheduleActionsSource = readRepo('packages/billing/src/actions/billingScheduleActions.ts');
+    const sharedBillingMutationsSource = readRepo('shared/billingClients/clientBillingMutations.ts');
 
     expect(sharedBillingSettingsSource).toContain('await ensureDefaultContractForClient(trx, params);');
     expect(sharedBillingScheduleSource).toContain('import { ensureClientBillingSettingsRow } from \'./billingSettings\';');
@@ -32,8 +33,8 @@ describe('default-contract cross-package parity wiring', () => {
     // shared applyClientCadenceChange layer (which keeps the billing-settings
     // and recurring_service_periods ledger consistent) instead of importing the
     // ensure helper directly; assert that shared wiring stays in place.
-    expect(billingScheduleActionsSource).toContain('applyClientCadenceChange');
-    expect(billingScheduleActionsSource).toContain('from \'@alga-psa/shared/billingClients\'');
+    expect(billingScheduleActionsSource).toContain('await updateAuthorizedClientBillingSchedule(trx, tenant, user, input)');
+    expect(sharedBillingMutationsSource).toContain('await applyClientCadenceChange(trx, tenant, input)');
   });
 
   it('T018: integration-created clients still rely on first qualifying billing-config touchpoint for default-contract ensure', () => {

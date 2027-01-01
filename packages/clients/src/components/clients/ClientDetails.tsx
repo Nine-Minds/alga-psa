@@ -1264,20 +1264,27 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
       : current);
   }, []);
 
-  const handleBillingConfigSave = useCallback(async (updatedBillingConfig: Partial<IClient>) => {
+  const handleBillingConfigSave = useCallback(async (
+    updatedBillingConfig: Partial<IClient>,
+    options?: Parameters<typeof updateClient>[2],
+  ) => {
     try {
-      const updatedClient = await updateClient(client.client_id, updatedBillingConfig);
+      const updatedClient = await (options
+        ? updateClient(client.client_id, updatedBillingConfig, options)
+        : updateClient(client.client_id, updatedBillingConfig));
       if (isClientActionError(updatedClient)) {
         throw updatedClient;
       }
 
-      setEditedClient(prevClient => {
-        const newClient = { ...prevClient };
-        Object.keys(updatedBillingConfig).forEach(key => {
-          (newClient as any)[key] = (updatedClient as any)[key];
-        });
-        return newClient;
-      });
+      const savedFields = Object.fromEntries(
+        Object.keys(updatedBillingConfig).map((key) => [key, updatedClient[key as keyof IClient]])
+      );
+      if (savedClientRef.current.client_id === client.client_id) {
+        savedClientRef.current = { ...savedClientRef.current, ...savedFields };
+      }
+      setEditedClient((current) => current.client_id === client.client_id
+        ? { ...current, ...savedFields }
+        : current);
     } catch (error) {
       console.error('Error updating client:', error);
       throw error;

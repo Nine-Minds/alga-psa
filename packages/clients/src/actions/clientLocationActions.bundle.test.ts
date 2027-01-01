@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
-  user: { user_id: 'user-1', user_type: 'internal' } as Record<string, unknown>,
+  user: { user_id: 'user-1', user_type: 'internal', tenant: 'tenant-a' } as Record<string, unknown>,
   hasPermission: vi.fn(),
   queryContacts: vi.fn(),
   queryLocations: vi.fn(),
@@ -17,6 +17,7 @@ vi.mock('@alga-psa/auth', () => ({
 }));
 
 vi.mock('@alga-psa/db', () => ({
+  getTenantContext: () => 'tenant-a',
   createTenantKnex: vi.fn(async () => ({ knex: {} })),
   withTransaction: vi.fn(async (_knex: unknown, cb: (trx: unknown) => Promise<unknown>) => cb({ transaction: async (run: (savepoint: unknown) => Promise<unknown>) => run({}) })),
   tenantDb: (_trx: unknown, tenant: string) => ({
@@ -52,7 +53,7 @@ import { getClientLocationsWithContacts } from './clientLocationActions';
 
 beforeEach(() => {
   vi.clearAllMocks();
-  mocks.user = { user_id: 'user-1', user_type: 'internal' };
+  mocks.user = { user_id: 'user-1', user_type: 'internal', tenant: 'tenant-a' };
   mocks.tenantDbCalls = [];
   mocks.locationsRows = [
     { location_id: 'loc-1', client_id: 'client-1', location_name: 'HQ', is_active: true, is_default: true },
@@ -118,7 +119,7 @@ describe('getClientLocationsWithContacts', () => {
   });
 
   it('refuses client-portal callers', async () => {
-    mocks.user = { user_id: 'portal-1', user_type: 'client' };
+    mocks.user = { user_id: 'portal-1', user_type: 'client', tenant: 'tenant-a' };
 
     const result = await getClientLocationsWithContacts('client-1');
 

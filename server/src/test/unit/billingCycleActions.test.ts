@@ -5,16 +5,17 @@ import { getBillingCycle, updateBillingCycle, getAllBillingCycles } from '@alga-
 import { Knex } from 'knex';
 import { createTenantKnex } from '@alga-psa/db';
 
-const { mockGetCurrentUser, mockApplyClientCadenceChange } = vi.hoisted(() => ({
+const { mockGetCurrentUser, mockUpdateAuthorizedClientBillingSchedule } = vi.hoisted(() => ({
   mockGetCurrentUser: vi.fn(),
-  mockApplyClientCadenceChange: vi.fn(),
+  mockUpdateAuthorizedClientBillingSchedule: vi.fn(),
 }));
 
 // updateBillingCycle now routes every cadence change through the shared layer so
 // the scalar, anchor, windows, and recurring_service_periods ledger stay
 // consistent; stub it and assert the delegation below.
-vi.mock('@alga-psa/shared/billingClients', () => ({
-  applyClientCadenceChange: mockApplyClientCadenceChange,
+vi.mock('@alga-psa/shared/billingClients/clientBillingMutations', async (original) => ({
+  ...await original<object>(),
+  updateAuthorizedClientBillingSchedule: mockUpdateAuthorizedClientBillingSchedule,
 }));
 
 // The actions are wrapped with withAuth; mirror the production wrapper which
@@ -174,9 +175,10 @@ describe('Billing Cycle Actions', () => {
       expect((mockKnex as any).where).toHaveBeenCalledWith({ client_id: 'client-1' });
       // The cadence change now delegates to the shared layer instead of a bare
       // scalar update.
-      expect(mockApplyClientCadenceChange).toHaveBeenCalledWith(
+      expect(mockUpdateAuthorizedClientBillingSchedule).toHaveBeenCalledWith(
         mockKnex,
         'test-tenant',
+        expect.objectContaining({ user_id: expect.any(String) }),
         expect.objectContaining({ clientId: 'client-1', billingCycle: 'quarterly' }),
       );
     });
