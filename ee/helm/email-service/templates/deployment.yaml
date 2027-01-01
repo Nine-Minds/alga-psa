@@ -1,4 +1,8 @@
 {{- if .Values.enabled }}
+{{- /* The Community image has no EE runtime and exits under an enterprise edition. */}}
+{{- if and (has (lower .Values.app.edition) (list "ee" "enterprise")) (regexMatch "(^|/)email-service-ce(@.*)?$" .Values.image.repository) }}
+{{- fail (printf "image.repository %q is the Community image, but app.edition is %q. Use the email-service-ee repository." .Values.image.repository .Values.app.edition) }}
+{{- end }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:

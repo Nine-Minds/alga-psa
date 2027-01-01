@@ -80,7 +80,8 @@ services:
       context: .
       dockerfile: services/email-service/Dockerfile
     environment:
-      EDITION: ${APP_EDITION:-community}
+      # Fixed: this file always builds the Community image.
+      EDITION: community
       DB_NAME: server
       DB_NAME_SERVER: server
       DB_USER_SERVER: app_user

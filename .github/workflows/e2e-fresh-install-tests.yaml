@@ -156,6 +156,10 @@ jobs:
             dockerfile: services/email-service/Dockerfile
             image: alga-e2e-test-email-service:latest
             cache: false
+          - service: email-service-ee
+            dockerfile: ee/email-service/Dockerfile
+            image: alga-e2e-test-email-service-ee:latest
+            cache: false
           - service: workflow-worker
             dockerfile: services/workflow-worker/Dockerfile
             image: alga-e2e-test-workflow-worker:latest
@@ -898,6 +902,8 @@ jobs:
           IMAGE_DIRECTORY: ${{ runner.temp }}/fresh-install-images
           BUILD_RECORD_DIRECTORY: ${{ runner.temp }}/fresh-install-build-records
           SERVER_ARCHIVE: ${{ matrix.server_archive }}
+          # The candidate image behind the `email-service` Compose service.
+          EMAIL_ARCHIVE: ${{ matrix.edition == 'enterprise' && 'email-service-ee' || 'email-service' }}
           EDITION: ${{ matrix.edition }}
           E2E_EDITION: ${{ matrix.edition }}
         run: |
@@ -963,7 +969,7 @@ jobs:
             timeout --kill-after=15s 10m node scripts/install-api-test-dependencies.mjs > "$RUNNER_TEMP/acquire-workspace.log" 2>&1 &
             acquisitions="$!:workspace"
           fi
-          for service in "$SERVER_ARCHIVE" setup email-service hocuspocus redis pgbouncer algasim $worker_images; do
+          for service in "$SERVER_ARCHIVE" setup "$EMAIL_ARCHIVE" hocuspocus redis pgbouncer algasim $worker_images; do
             acquire "$service" > "$RUNNER_TEMP/acquire-$service.log" 2>&1 &
             acquisitions="$acquisitions $!:$service"
           done
@@ -993,6 +999,7 @@ jobs:
             record_service="$service"
             if [ "$service" = server ] || [ "$service" = runtime-permissions ]; then record_service="$SERVER_ARCHIVE"; fi
             if [ "$service" = worker-test-state ]; then record_service=algasim; fi
+            if [ "$service" = email-service ]; then record_service="$EMAIL_ARCHIVE"; fi
             inspection="$RUNNER_TEMP/loaded-$service.json"
             docker image inspect "$image" > "$inspection"
             node scripts/verify-docker-archive-build.mjs "$verify_mode" "$inspection" "$BUILD_RECORD_DIRECTORY/$record_service-build.json" "$record_service"
@@ -1000,13 +1007,16 @@ jobs:
           node --input-type=module <<'NODE'
           import { writeFileSync } from 'node:fs';
           import path from 'node:path';
-          const { RUNNER_TEMP: temp, BUILD_RECORD_DIRECTORY: records, SERVER_ARCHIVE: server, EDITION: edition } = process.env;
-          const services = [server, 'setup', 'email-service', 'hocuspocus', 'redis', 'pgbouncer', 'algasim', 'workflow-worker',
+          const { RUNNER_TEMP: temp, BUILD_RECORD_DIRECTORY: records, SERVER_ARCHIVE: server, EMAIL_ARCHIVE: email,
+            EDITION: edition } = process.env;
+          // Inspections are named by Compose service, records by candidate image.
+          const composeService = { [server]: 'server', [email]: 'email-service' };
+          const services = [server, 'setup', email, 'hocuspocus', 'redis', 'pgbouncer', 'algasim', 'workflow-worker',
             ...(edition === 'enterprise' ? ['temporal-worker'] : [])];
           writeFileSync(path.join(temp, 'browser-artifact-input.json'), JSON.stringify(services.map(service => ({
             record: path.join(records, `${service}-build.json`),
             receipt: path.join(temp, `verified-${service}.json`),
-            inspection: path.join(temp, `loaded-${service === server ? 'server' : service}.json`),
+            inspection: path.join(temp, `loaded-${composeService[service] ?? service}.json`),
           }))));
           NODE
           node scripts/browser-artifact-manifest.mjs manifest "$RUNNER_TEMP/browser-artifact-input.json" "$RUNNER_TEMP/browser-artifact-manifest.json"
@@ -1176,6 +1186,38 @@ jobs:
           # network. All three authored-runtime loops must report ready.
           docker-compose -p alga-e2e-test cp e2e-tests/harness/check-background-workers.mjs algasim:/tmp/check-background-workers.mjs
           docker-compose -p alga-e2e-test exec -T algasim node /tmp/check-background-workers.mjs
+
+      # `up` above does not wait for health, so a boot crash would surface late.
+      - name: Verify the email-service image matches this edition
+        if: steps.wait_for_setup.outputs.status == 'success' && steps.install_docker_compose.outcome == 'success'
+        timeout-minutes: 5
+        env:
+          EDITION: ${{ matrix.edition }}
+        run: |
+          compose() { docker-compose -p alga-e2e-test "$@"; }
+          if ! compose up --no-build --no-deps --wait --wait-timeout 120 -d email-service; then
+            compose logs email-service
+            exit 1
+          fi
+          for attempt in $(seq 1 60); do
+            if compose exec -T email-service node -e \
+              'fetch("http://127.0.0.1:8080/ready").then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))'; then
+              break
+            fi
+            if [ "$attempt" = 60 ]; then
+              echo "::error::email-service never became ready"
+              compose logs email-service
+              exit 1
+            fi
+            sleep 2
+          done
+          runtime=/app/services/email-service/dist/ee/packages/email-conversations/src/registration.js
+          if [ "$EDITION" = enterprise ]; then
+            compose exec -T email-service sh -c '[ "$EDITION" = enterprise ] && test -f "$1"' sh "$runtime"
+            compose logs email-service | grep -F 'Enterprise email-conversation inbound matcher registered'
+          else
+            compose exec -T email-service sh -c '[ "$EDITION" = community ] && ! test -e /app/ee && ! test -e "$1"' sh "$runtime"
+          fi
 
       - name: Verify actual cross-process tenant-secret access
         if: steps.wait_for_setup.outputs.status == 'success' && steps.install_docker_compose.outcome == 'success'

@@ -304,9 +304,7 @@ services:
     # For local prebuilt-stack testing, build the IMAP service image from source.
     build:
       context: .
-      dockerfile: services/email-service/Dockerfile
-      args:
-        INCLUDE_EE: "true"
+      dockerfile: ee/email-service/Dockerfile
     platform: linux/amd64
     environment:
       EDITION: enterprise

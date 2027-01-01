@@ -16,6 +16,13 @@ services:
   setup:
     environment:
       EDITION: enterprise
+  email-service:
+    image: alga-e2e-test-email-service-ee:latest
+    build:
+      context: .
+      dockerfile: ee/email-service/Dockerfile
+    environment:
+      EDITION: enterprise
   workflow-worker:
     environment:
       EDITION: enterprise

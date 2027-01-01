@@ -7,7 +7,7 @@ import { join, resolve } from 'node:path';
 import test from 'node:test';
 import { releaseCheck } from '../wait-for-candidate-images.mjs';
 
-const serviceNames = ['server', 'server-ee', 'algasim', 'setup', 'email-service', 'workflow-worker',
+const serviceNames = ['server', 'server-ee', 'algasim', 'setup', 'email-service', 'email-service-ee', 'workflow-worker',
   'temporal-worker', 'hocuspocus', 'redis', 'pgbouncer'];
 const digest = bytes => 'sha256:' + createHash('sha256').update(bytes).digest('hex');
 const start = Date.parse('2026-12-16T10:00:00Z');
