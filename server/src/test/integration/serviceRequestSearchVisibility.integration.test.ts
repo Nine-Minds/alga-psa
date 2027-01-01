@@ -4,6 +4,15 @@ import { JSDOM } from 'jsdom';
 import { createElement } from 'react';
 import type { Knex } from 'knex';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { canReadTicket, canWriteTicket } from '@alga-psa/authorization/portal/ticketAccess.server';
+import { createTicketRelationshipSqlAdapter } from '@alga-psa/authorization/clientScopeSqlAdapters';
+import { createServiceRequestReadScope } from '@alga-psa/authorization/serviceRequestReadAuthorization';
+import { getClientTickets, getClientTicketDetails } from '../../../../packages/client-portal/src/actions/client-portal-actions/client-tickets';
+import { getClientDocuments } from '../../../../packages/client-portal/src/actions/client-portal-actions/client-documents';
+import { discardCommentAttachmentDrafts } from '@alga-psa/tickets/actions/comment-actions/commentAttachmentDraftActions';
+import { areDocumentUploadTargetsAuthorized } from '@alga-psa/documents/lib/documentPermissions';
+import { getAuthorizedDocumentByFileId, getDocumentByTicketId, getDocumentCountsForEntities } from '@alga-psa/documents/actions/documentActions';
+import { assertDocumentUploadAllowed } from '@alga-psa/documents/lib/documentUploadAuthorization';
 import { compileRelationshipTemplateSql, evaluateRelationshipTemplate } from '@alga-psa/authorization/kernel';
 import { getClientContactVisibilityContext } from '@alga-psa/authorization/portal/visibility.server';
 import { createServiceRequestRelationshipSqlAdapter } from '@alga-psa/authorization/serviceRequestReadAuthorization';
@@ -29,7 +38,7 @@ import { registerServerLocaleResolver } from '@alga-psa/ui/lib/i18n/serverOnly';
 import { contactGroupIds, setContactGroups } from '../../../test-utils/contactGroups';
 import { createTestDbConnection } from '../../../test-utils/dbConfig';
 import { createClient, createContact, createTenant, createUser } from '../../../test-utils/testDataFactory';
-import { listMyServiceRequestSubmissionsAction, getMyServiceRequestSubmissionDetailAction } from '../../app/client-portal/request-services/my-requests/actions';
+import { listMyServiceRequestSubmissionsAction, getMyServiceRequestSubmissionDetailAction, getMyServiceRequestLinkedTicketAction, addMyServiceRequestCommentAction } from '../../app/client-portal/request-services/my-requests/actions';
 import { listMyRecentServiceRequestsAction } from '../../app/client-portal/request-services/actions';
 import { readMyCatalogSubmissions } from '../../app/client-portal/request-services/catalogSubmissionReads';
 import ServiceRequestsPage from '../../app/client-portal/request-services/page';
@@ -52,6 +61,8 @@ import {
 } from '../../../../packages/clients/src/actions/contactGroupActions';
 import { DashboardActivityTitle } from '../../../../packages/client-portal/src/components/dashboard/DashboardActivityTitle';
 import { recordServiceRequestSubmissionAudit } from '../../lib/service-requests/submissionAudit';
+import { addTicketCommentWithCache } from '@alga-psa/tickets/actions/optimizedTicketActions';
+import { publishScheduledCommentHandler } from '../../lib/jobs/handlers/publishScheduledCommentHandler';
 
 let db: Knex;
 let trx: Knex.Transaction;
@@ -67,6 +78,33 @@ vi.mock('@alga-psa/auth', async (importOriginal) => ({
 vi.mock('@alga-psa/db', async (importOriginal) => ({
   ...await importOriginal<typeof import('@alga-psa/db')>(),
   createTenantKnex: async () => ({ knex: trx }),
+  getConnection: async () => trx,
+}));
+
+vi.mock('server/src/lib/db/db', async (importOriginal) => ({
+  ...await importOriginal<typeof import('server/src/lib/db/db')>(),
+  getConnection: async () => trx,
+}));
+
+// The publication job's events have no bus here; the database transition is what is under test.
+vi.mock('@alga-psa/event-bus/publishers', async (importOriginal) => ({
+  ...await importOriginal<typeof import('@alga-psa/event-bus/publishers')>(),
+  publishBuiltWorkflowPayload: vi.fn(),
+  publishWorkflowEvent: vi.fn(),
+}));
+
+vi.mock('server-only', () => ({}));
+vi.mock('../../app/client-portal/request-services/my-requests/[submissionId]/ServiceRequestConversation', () => ({
+  ServiceRequestConversation: ({ initialView }: { initialView: { ticket: { ticket_number: string | null } } }) =>
+    createElement('div', null, initialView.ticket.ticket_number),
+}));
+
+// The real component prints nothing on the server, which would hide what the page hands it.
+vi.mock('../../app/client-portal/request-services/my-requests/[submissionId]/RequestDateTime', () => ({
+  RequestDateTime: ({ value, unknownLabel, sentence }: { value: Date | string; unknownLabel: string; sentence?: string }) => {
+    const date = Number.isNaN(new Date(value).getTime()) ? unknownLabel : new Date(value).toISOString();
+    return createElement('span', null, sentence === 'submittedAt' ? `Submitted: ${date}` : date);
+  },
 }));
 
 vi.mock('next/cache', async (importOriginal) => ({
@@ -197,10 +235,17 @@ async function seed({ submissions = true } = {}) {
 }
 
 type Fixture = Awaited<ReturnType<typeof seed>>;
+async function seedVisibleTicketBoard({ tenant, table, group }: Fixture) {
+  const boardId = randomUUID();
+  await table('boards').insert({ tenant, board_id: boardId, board_name: 'Portal requests', client_portal_visible: true });
+  await table('client_portal_visibility_group_boards').insert({ tenant, group_id: group, board_id: boardId });
+  return boardId;
+}
+
 async function publishPolicy(
   fixture: Fixture,
   user: IUserWithRoles,
-  templateKey: 'own' | 'same_visibility_group' | 'selected_clients',
+  templateKey: 'own' | 'same_visibility_group' | 'selected_clients' | 'same_client' | 'client_portfolio',
   redactedFields?: string[],
   { resourceType = type, action = 'read', baseline = 'open' }: {
     resourceType?: 'ticket' | typeof type;
@@ -282,6 +327,64 @@ async function expectPortalAndSearch(fixture: Fixture, expected: Marker[]) {
   }
 }
 
+const STALE_TICKET_UPDATE = new Date('2026-01-01T00:00:00Z');
+
+/** Two of the viewer's requests, each linked to a long-untouched ticket on a board the portal hides. */
+async function seedStaleLinkedTickets() {
+  const fixture = await seed();
+  const { tenant, table, ids, client, contactIds } = fixture;
+  const boardId = randomUUID();
+  const statusId = randomUUID();
+  await table('boards').insert({ tenant, board_id: boardId, board_name: 'Internal work', client_portal_visible: false });
+  await table('statuses').insert({ tenant, status_id: statusId, board_id: boardId, name: 'Open', status_type: 'ticket', item_type: 'ticket', order_number: 1, is_closed: false });
+  const link = async (submissionId: string, ticketNumber: string) => {
+    const ticketId = randomUUID();
+    await table('tickets').insert({
+      tenant, ticket_id: ticketId, ticket_number: ticketNumber, title: 'Linked request', board_id: boardId,
+      client_id: client, contact_name_id: contactIds.viewer, status_id: statusId, is_closed: false,
+      entered_at: STALE_TICKET_UPDATE, updated_at: STALE_TICKET_UPDATE,
+    });
+    await table('service_request_submissions').where({ submission_id: submissionId }).update({ created_ticket_id: ticketId });
+    return ticketId;
+  };
+  return { ...fixture, ticketId: await link(ids.viewer, '4001'), quietTicketId: await link(ids.direct, '4002') };
+}
+
+async function addFixtureComment(
+  { tenant, table, internal, ticketId }: Awaited<ReturnType<typeof seedStaleLinkedTickets>>,
+  comment: Record<string, unknown>, thread: Record<string, unknown> = {},
+) {
+  const commentId = randomUUID();
+  const threadId = randomUUID();
+  await table('comment_threads').insert({
+    tenant, thread_id: threadId, ticket_id: ticketId, root_comment_id: commentId,
+    is_internal: false, created_by: internal.user_id, ...thread,
+  });
+  await table('comments').insert({
+    tenant, comment_id: commentId, ticket_id: ticketId, thread_id: threadId, user_id: internal.user_id,
+    author_type: 'internal', is_internal: false, is_resolution: false, note: 'Fixture comment', ...comment,
+  });
+  return commentId;
+}
+
+/** `ticket_updated_at` for one submission, through every portal read that serves it. */
+async function portalTicketUpdateTimes(submissionId: string) {
+  const inList = (rows: Array<{ submission_id: string; ticket_updated_at?: Date | string | null }>) =>
+    rows.find(row => row.submission_id === submissionId)?.ticket_updated_at;
+  const times = [
+    inList(await listMyServiceRequestSubmissionsAction()),
+    inList(await listMyRecentServiceRequestsAction(10)),
+    inList((await readMyCatalogSubmissions(10)).recentSubmissions),
+    (await getMyServiceRequestSubmissionDetailAction(submissionId))?.ticket_updated_at,
+    (await getMyServiceRequestLinkedTicketAction(submissionId))?.ticket.ticket_updated_at,
+  ];
+  return times.map(time => time ? new Date(time) : time);
+}
+
+async function expectPortalTicketUpdateTime(submissionId: string, expected: Date) {
+  expect(await portalTicketUpdateTimes(submissionId)).toEqual(Array(5).fill(expected));
+}
+
 describe('service-request visibility across search and portal reads', () => {
   beforeAll(async () => {
     db = await createTestDbConnection({ runSeeds: false });
@@ -289,6 +392,302 @@ describe('service-request visibility across search and portal reads', () => {
   beforeEach(async () => { trx = await db.transaction(); });
   afterEach(async () => { await trx?.rollback(); });
   afterAll(async () => { await db?.destroy(); });
+
+
+  it('dates a request by a technician reply that leaves the ticket row untouched', async () => {
+    const fixture = await seedStaleLinkedTickets();
+    const { table, ids, internal, ticketId } = fixture;
+    const role = await table('user_roles').where({ user_id: internal.user_id }).first('role_id');
+    for (const action of ['read', 'update']) {
+      const flags = { resource: 'ticket', action, client: false, msp: true };
+      const permission = await table('permissions').where(flags).first('permission_id');
+      const permissionId = permission?.permission_id ?? randomUUID();
+      if (!permission) await table('permissions').insert({ tenant: fixture.tenant, permission_id: permissionId, ...flags });
+      await table('role_permissions').insert({ tenant: fixture.tenant, role_id: role.role_id, permission_id: permissionId });
+    }
+    await expectPortalTicketUpdateTime(ids.viewer, STALE_TICKET_UPDATE);
+
+    const portalViewer = viewer;
+    viewer = internal;
+    const reply = await addTicketCommentWithCache(ticketId, JSON.stringify([
+      { type: 'paragraph', content: [{ type: 'text', text: 'We are on it', styles: {} }] },
+    ]), false, false);
+    viewer = portalViewer;
+    expect(reply).toHaveProperty('comment_id');
+
+    const stored = await table('comments').where({ ticket_id: ticketId }).first('created_at', 'published_at');
+    expect((await table('tickets').where({ ticket_id: ticketId }).first('updated_at')).updated_at).toEqual(STALE_TICKET_UPDATE);
+    await expectPortalTicketUpdateTime(ids.viewer, stored.published_at ?? stored.created_at);
+    // The batched list lookup keeps each ticket's time to itself.
+    await expectPortalTicketUpdateTime(ids.direct, STALE_TICKET_UPDATE);
+
+    // A ticket change after the reply still wins.
+    const later = new Date('2099-06-01T00:00:00Z');
+    await table('tickets').where({ ticket_id: ticketId }).update({ updated_at: later });
+    await expectPortalTicketUpdateTime(ids.viewer, later);
+  });
+
+  it('dates a request only by comments the portal serves, and a scheduled one from publication', async () => {
+    const fixture = await seedStaleLinkedTickets();
+    const { tenant, table, ids, ticketId } = fixture;
+    const future = new Date('2099-01-01T00:00:00Z');
+
+    await addFixtureComment(fixture, { is_internal: true, created_at: future }, { is_internal: true });
+    await addFixtureComment(fixture, { created_at: future }, { is_internal: true });
+    await addFixtureComment(fixture, { created_at: future }, { is_internal: true, collaboration_audience: 'shared_it' });
+    const writtenAt = new Date('2026-02-01T00:00:00Z');
+    const scheduled = await addFixtureComment(fixture, {
+      created_at: writtenAt, publish_state: 'scheduled', scheduled_publish_at: new Date('2026-02-02T00:00:00Z'),
+    });
+    await expectPortalTicketUpdateTime(ids.viewer, STALE_TICKET_UPDATE);
+
+    await runWithTenant(tenant, () => publishScheduledCommentHandler({ tenantId: tenant, ticketId, commentId: scheduled }));
+    const { published_at: publishedAt } = await table('comments').where({ comment_id: scheduled }).first('published_at');
+    expect(publishedAt.getTime()).toBeGreaterThan(writtenAt.getTime());
+    await expectPortalTicketUpdateTime(ids.viewer, publishedAt);
+
+    // The conversation keeps a deleted reply as a placeholder, so the time does not move back.
+    await table('comments').where({ comment_id: scheduled }).update({ deleted_at: new Date() });
+    await expectPortalTicketUpdateTime(ids.viewer, publishedAt);
+  });
+
+  it.each(['created_ticket_id', 'ticket_updated_at'])('adds no reply time back when a policy hides %s', async (field) => {
+    const fixture = await seedStaleLinkedTickets();
+    await addFixtureComment(fixture, { created_at: new Date('2099-01-01T00:00:00Z') });
+    await publishPolicy(fixture, viewer, 'same_client', [field]);
+
+    const rows = await listMyServiceRequestSubmissionsAction();
+    const detail = await getMyServiceRequestSubmissionDetailAction(fixture.ids.viewer);
+    for (const row of [rows.find(item => item.submission_id === fixture.ids.viewer), detail]) {
+      expect(row).toBeTruthy();
+      expect(row).not.toHaveProperty('ticket_updated_at');
+    }
+    const linked = await getMyServiceRequestLinkedTicketAction(fixture.ids.viewer);
+    expect(linked?.ticket.ticket_updated_at ?? null).toBeNull();
+  });
+
+  it.each(['same_client', 'client_portfolio'] as const)('serves and writes a hidden-board public conversation under %s', async (policy) => {
+    const fixture = await seed();
+    const { tenant, table, ids, client, contactIds, internal } = fixture;
+    await publishPolicy(fixture, viewer, policy);
+    const boardId = randomUUID();
+    const ticketId = randomUUID();
+    const statusId = randomUUID();
+    const ticketTitle = 'Privateboardconversationmarker';
+    await table('boards').insert({ tenant, board_id: boardId, board_name: 'Sensitive requests', client_portal_visible: false });
+    await table('statuses').insert({ tenant, status_id: statusId, board_id: boardId, name: 'Technician assigned', status_type: 'ticket', item_type: 'ticket', order_number: 1, is_closed: false });
+    await table('tickets').insert({
+      tenant, ticket_id: ticketId, ticket_number: '3688', title: ticketTitle,
+      board_id: boardId, client_id: client, contact_name_id: contactIds.viewer, status_id: statusId, is_closed: false,
+      entered_at: new Date(), updated_at: new Date('2026-12-21T15:00:00Z'), response_state: 'awaiting_client',
+    });
+    await table('service_request_submissions').where({ submission_id: ids.viewer })
+      .update({ execution_status: 'succeeded', created_ticket_id: ticketId });
+    const role = await table('user_roles').where({ user_id: viewer.user_id }).first('role_id');
+    for (const [resource, action] of [['ticket', 'update'], ['document', 'read'], ['document', 'create']]) {
+      const flags = { resource, action, client: true, msp: false };
+      const permission = await table('permissions').where(flags).first('permission_id');
+      const permissionId = permission?.permission_id ?? randomUUID();
+      if (!permission) await table('permissions').insert({ tenant, permission_id: permissionId, ...flags });
+      await table('role_permissions').insert({ tenant, role_id: role.role_id, permission_id: permissionId });
+    }
+
+    const createComment = async (
+      note: string, comment: Record<string, unknown> = {}, thread: Record<string, unknown> = {},
+    ) => {
+      const commentId = randomUUID();
+      const threadId = randomUUID();
+      await table('comment_threads').insert({
+        tenant, thread_id: threadId, ticket_id: ticketId, root_comment_id: commentId,
+        is_internal: false, created_by: internal.user_id, ...thread,
+      });
+      await table('comments').insert({
+        tenant, comment_id: commentId, ticket_id: ticketId, thread_id: threadId,
+        user_id: internal.user_id, author_type: 'internal', is_internal: false, is_resolution: false, note, ...comment,
+      });
+      return commentId;
+    };
+    const hiddenThread = await createComment('private thread', {}, { is_internal: true });
+    const scheduled = await createComment('scheduled text', { publish_state: 'scheduled', scheduled_publish_at: new Date('2099-01-01') });
+    const restrictedRoot = await createComment('restricted root', { is_internal: true }, {
+      is_internal: true, collaboration_audience: 'shared_it',
+    });
+    const { thread_id: restrictedThread } = await table('comments').where({ comment_id: restrictedRoot }).first('thread_id');
+    const restricted = randomUUID();
+    await table('comments').insert({
+      tenant, ticket_id: ticketId, comment_id: restricted, thread_id: restrictedThread, parent_comment_id: restrictedRoot,
+      user_id: internal.user_id, author_type: 'internal', is_internal: false, is_resolution: false, note: 'restricted audience',
+    });
+    const internalComment = await createComment('internal note', { is_internal: true });
+    const parent = await createComment('Public technician update', {
+      parent_comment_id: hiddenThread,
+      metadata: { internalOrigin: 'nonpublic-metadata-marker' },
+    });
+    const tombstone = await createComment('deleted body', { deleted_at: new Date() });
+    const createDocument = async (name: string, attachment?: { commentId?: string; clientVisible?: boolean; owner?: string }) => {
+      const owner = attachment?.owner ?? viewer.user_id;
+      const documentId = randomUUID();
+      const fileId = randomUUID();
+      await table('external_files').insert({
+        tenant, file_id: fileId, file_name: name, original_name: name, mime_type: 'application/pdf',
+        file_size: 12, storage_path: `/fixtures/${fileId}`, uploaded_by_id: owner,
+      });
+      await table('documents').insert({
+        tenant, document_id: documentId, file_id: fileId, document_name: name, mime_type: 'application/pdf',
+        file_size: 12, user_id: owner, created_by: owner, is_client_visible: attachment?.clientVisible ?? true,
+      });
+      await table('document_associations').insert({ tenant, document_id: documentId, entity_type: 'ticket', entity_id: ticketId });
+      if (attachment) await table('ticket_comment_attachments').insert({
+        tenant, document_id: documentId, ticket_id: ticketId, created_by: owner,
+        comment_id: attachment.commentId ?? null, state: attachment.commentId ? 'attached' : 'draft',
+        expires_at: new Date(Date.now() + 86400000),
+      });
+      return { documentId, fileId };
+    };
+    const publicFile = await createDocument('public.pdf', { commentId: parent, owner: internal.user_id });
+    const privateFile = await createDocument('private.pdf', { commentId: parent, clientVisible: false });
+    const restrictedFile = await createDocument('restricted.pdf', { commentId: restricted });
+    const generalFile = await createDocument('ticket-document.pdf');
+    const options = { allowServiceRequestSubmissionLink: true };
+    const delivery = { allowServiceRequestCommentAttachments: true };
+
+    expect(await canReadTicket(trx, tenant, viewer.user_id, ticketId)).toBe(false);
+    expect(await canWriteTicket(trx, tenant, viewer.user_id, ticketId)).toBe(false);
+    expect(await canReadTicket(trx, tenant, viewer.user_id, ticketId, options)).toBe(true);
+    expect(await canWriteTicket(trx, tenant, viewer.user_id, ticketId, options)).toBe(true);
+    const scope = await createServiceRequestReadScope(trx, tenant, viewer);
+    expect(scope.subject).toBeTruthy();
+    const query = table('tickets as t').where('t.ticket_id', ticketId);
+    compileRelationshipTemplateSql(query, 'readable_via_service_request_submission', {
+      subject: scope.subject!, adapter: createTicketRelationshipSqlAdapter('t', scope),
+    });
+    expect(await query.pluck('t.ticket_id')).toEqual([ticketId]);
+
+    const view = await getMyServiceRequestLinkedTicketAction(ids.viewer);
+    expect(view).toMatchObject({
+      can_reply: true, can_view_ticket_link: false,
+      ticket: { ticket_id: ticketId, ticket_number: '3688', ticket_status_name: 'Technician assigned', ticket_status_is_closed: false },
+    });
+    expect(view?.conversations).toEqual(expect.arrayContaining([
+      expect.objectContaining({ comment_id: parent, parent_comment_id: null, note: 'Public technician update' }),
+      expect.objectContaining({ comment_id: tombstone, note: '[deleted]' }),
+    ]));
+    expect(view?.conversations).toHaveLength(2);
+    expect(JSON.stringify(view)).not.toMatch(/Privateboardconversationmarker|Sensitive requests|private thread|deleted body|restricted audience|nonpublic-metadata-marker|user_id|actor_reference_id/);
+    expect(view?.documents.map(document => document.document_id)).toEqual([publicFile.documentId]);
+    expect(await getMyServiceRequestSubmissionDetailAction(ids.viewer)).toMatchObject({
+      requester_name: 'Viewer', ticket_status_name: 'Technician assigned', can_view_ticket_link: false,
+    });
+    expect((await listMyServiceRequestSubmissionsAction()).find(row => row.submission_id === ids.viewer))
+      .toMatchObject({ ticket_status_name: 'Technician assigned', can_view_ticket_link: false });
+    for (const file of [privateFile, restrictedFile, generalFile]) {
+      expect(await getAuthorizedDocumentByFileId(trx, tenant, viewer, file.fileId, delivery)).toBeNull();
+    }
+    expect(await getAuthorizedDocumentByFileId(trx, tenant, viewer, publicFile.fileId, delivery))
+      .toMatchObject({ document_id: publicFile.documentId });
+
+    await expect(assertDocumentUploadAllowed(viewer, tenant, trx, { ticketId, commentAttachmentDraft: true })).resolves.toBeNull();
+    await expect(assertDocumentUploadAllowed(viewer, tenant, trx, { ticketId })).resolves.toMatchObject({ permissionError: expect.any(String) });
+    expect(await areDocumentUploadTargetsAuthorized(trx, tenant, viewer, { ticketId, commentAttachmentDraft: true })).toBe(true);
+    expect(await areDocumentUploadTargetsAuthorized(trx, tenant, viewer, { ticketId })).toBe(false);
+    const discarded = await createDocument('discard.pdf', {});
+    expect(await getAuthorizedDocumentByFileId(trx, tenant, viewer, discarded.fileId, delivery))
+      .toMatchObject({ document_id: discarded.documentId });
+    expect(await discardCommentAttachmentDrafts({ ticketId, documentIds: [discarded.documentId] }))
+      .toMatchObject({ deletedDocumentIds: [discarded.documentId] });
+    expect(await getAuthorizedDocumentByFileId(trx, tenant, viewer, discarded.fileId, delivery)).toBeNull();
+
+    const staged = await createDocument('reply.pdf', {});
+    const note = JSON.stringify([{ type: 'file', props: { name: 'reply.pdf', url: `/api/documents/download/${staged.fileId}` } }]);
+    for (const invalidParent of [hiddenThread, scheduled, restricted, internalComment, tombstone, randomUUID(), 'malformed']) {
+      expect(await addMyServiceRequestCommentAction(ids.viewer, note, invalidParent))
+        .toMatchObject({ actionError: expect.any(String) });
+    }
+    expect(await getMyServiceRequestLinkedTicketAction(ids.other)).toBeNull();
+    expect(await getMyServiceRequestLinkedTicketAction(ids.direct)).toBeNull();
+    const denied = await addMyServiceRequestCommentAction(ids.other, note, parent);
+    expect(await addMyServiceRequestCommentAction(randomUUID(), note, parent)).toEqual(denied);
+    const commentPublicationState = () => table('comments').where({ ticket_id: ticketId }).orderBy('comment_id')
+      .select('comment_id', 'publish_state', 'comment_publication_payload', 'scheduled_publish_event_id');
+    const before = await commentPublicationState();
+    for (const empty of [[], [{ type: 'paragraph', content: [{ type: 'text', text: '  ', styles: {} }] }]]) {
+      expect(await addMyServiceRequestCommentAction(ids.viewer, JSON.stringify(empty), parent))
+        .toMatchObject({ messageKey: 'client-portal/service-requests:submissionDetail.replyEmpty' });
+    }
+    expect(await commentPublicationState()).toEqual(before);
+    expect(await table('tickets').where({ ticket_id: ticketId }).first('response_state'))
+      .toMatchObject({ response_state: 'awaiting_client' });
+    expect(await table('ticket_comment_attachments').where({ document_id: staged.documentId }).first())
+      .toMatchObject({ state: 'draft', comment_id: null });
+    expect(await addMyServiceRequestCommentAction(ids.viewer, note, parent)).toBe(true);
+    const reply = await table('comments').where({ ticket_id: ticketId, parent_comment_id: parent }).first();
+    expect(reply).toMatchObject({
+      is_internal: false, is_resolution: false, publish_state: 'published', author_type: 'client',
+      comment_publication_payload: expect.objectContaining({ commentId: reply.comment_id }),
+      scheduled_publish_event_id: expect.any(String),
+    });
+    expect(await table('tickets').where({ ticket_id: ticketId }).first())
+      .toMatchObject({ response_state: 'awaiting_internal', updated_by: viewer.user_id });
+    expect(await table('ticket_comment_attachments').where({ document_id: staged.documentId }).first())
+      .toMatchObject({ state: 'attached', comment_id: reply.comment_id });
+    const refreshed = await getMyServiceRequestLinkedTicketAction(ids.viewer);
+    expect(refreshed?.conversations).toContainEqual(expect.objectContaining({ comment_id: reply.comment_id, parent_comment_id: parent }));
+    expect(refreshed?.documents).toContainEqual(expect.objectContaining({ document_id: staged.documentId }));
+
+    const tickets = await getClientTickets('all');
+    expect(tickets).toEqual([]);
+    expect(await getClientTicketDetails(ticketId)).toMatchObject({ actionError: expect.any(String) });
+    expect(await getDashboardMetrics()).toMatchObject({ openTickets: 0 });
+    expect(await getRecentActivity()).not.toContainEqual(expect.objectContaining({ type: 'ticket' }));
+    expect(await getClientDocuments()).toMatchObject({ documents: [] });
+    expect(await getDocumentByTicketId(ticketId)).toEqual([]);
+    expect(await getDocumentCountsForEntities([ticketId], 'ticket')).toEqual(new Map([[ticketId, 0]]));
+    await upsertSearchDoc(trx, (await getIndexer('ticket')!.loadOne(trx, tenant, ticketId))!);
+    expect(await search(fixture, viewer, { query: ticketTitle, types: ['ticket'] }))
+      .toMatchObject({ totalCount: 0, results: [] });
+
+    await table('boards').where({ board_id: boardId }).update({ client_portal_visible: true });
+    expect(await getMyServiceRequestLinkedTicketAction(ids.viewer)).toMatchObject({ can_view_ticket_link: false });
+    await table('client_portal_visibility_group_boards').insert({ tenant, group_id: fixture.group, board_id: boardId });
+    expect(await getMyServiceRequestLinkedTicketAction(ids.viewer)).toMatchObject({ can_view_ticket_link: true });
+    expect(await getClientTicketDetails(ticketId)).toMatchObject({ ticket_id: ticketId });
+  });
+
+  it('uses submission contact, group, company and bundle scopes for the linked grant', async () => {
+    const fixture = await seed();
+    const { tenant, table, ids, client, otherClient } = fixture;
+    const boardId = randomUUID();
+    const ticketId = randomUUID();
+    await table('boards').insert({ tenant, board_id: boardId, board_name: 'Sensitive', client_portal_visible: false });
+    await table('tickets').insert({ tenant, ticket_id: ticketId, ticket_number: '3688', title: 'Linked', board_id: boardId, client_id: client });
+    const link = (submissionId: string, createdTicketId: string | null = ticketId) =>
+      table('service_request_submissions').where({ submission_id: submissionId }).update({ created_ticket_id: createdTicketId });
+    const setScope = (service_request_scope: string) =>
+      table('client_portal_visibility_groups').where({ group_id: fixture.group }).update({ service_request_scope });
+    const admitted = () => canReadTicket(trx, tenant, viewer.user_id, ticketId, { allowServiceRequestSubmissionLink: true });
+    await link(ids.different);
+    await link(ids.other);
+    expect(await admitted()).toBe(false);
+    await setScope('client');
+    expect(await admitted()).toBe(true);
+    expect(await getMyServiceRequestLinkedTicketAction(ids.other)).toBeNull();
+    await table('tickets').where({ ticket_id: ticketId }).update({ client_id: otherClient });
+    expect(await admitted()).toBe(false);
+    expect(await getMyServiceRequestLinkedTicketAction(ids.different)).toBeNull();
+    await table('tickets').where({ ticket_id: ticketId }).update({ client_id: client });
+    await link(ids.same);
+    await setScope('group');
+    expect(await admitted()).toBe(true);
+    await setScope('contact');
+    expect(await admitted()).toBe(false);
+    await link(ids.viewer);
+    expect(await admitted()).toBe(true);
+    await publishPolicy(fixture, viewer, 'own', ['created_ticket_id']);
+    expect(await admitted()).toBe(false);
+    expect(await getMyServiceRequestLinkedTicketAction(ids.viewer)).toBeNull();
+    await link(ids.viewer, null);
+    expect(await getMyServiceRequestLinkedTicketAction(ids.viewer)).toBeNull();
+  });
 
   it('keeps ordinary search payloads in PostgreSQL and bounds the field-policy scan', async () => {
     const fixture = await seed();
@@ -667,9 +1066,10 @@ describe('service-request visibility across search and portal reads', () => {
       const fixture = await seed();
       const { tenant, client, ids, names, table } = fixture;
       const ticketId = randomUUID();
+      const boardId = await seedVisibleTicketBoard(fixture);
       const ticketNumber = 'SR3687-REDACTION-TEST';
       const ticketHref = `/client-portal/tickets/${ticketId}`;
-      await table('tickets').insert({ tenant, ticket_id: ticketId, ticket_number: ticketNumber, title: 'Linked request', client_id: client });
+      await table('tickets').insert({ tenant, ticket_id: ticketId, ticket_number: ticketNumber, title: 'Linked request', client_id: client, board_id: boardId, contact_name_id: fixture.contactIds.viewer });
       await table('service_request_submissions').where({ submission_id: ids.direct }).update({ created_ticket_id: ticketId });
 
       const readPortal = async () => {
@@ -1565,7 +1965,11 @@ describe('service-request visibility across search and portal reads', () => {
     const fixture = await seed();
     const { tenant, table, ids, client, internal } = fixture;
     const ticketId = randomUUID();
-    await table('tickets').insert({ tenant, ticket_id: ticketId, ticket_number: '3687', title: 'Execution result', client_id: client });
+    const boardId = await seedVisibleTicketBoard(fixture);
+    await table('tickets').insert({
+      tenant, ticket_id: ticketId, ticket_number: '3687', title: 'Execution result',
+      client_id: client, board_id: boardId, contact_name_id: fixture.contactIds.viewer,
+    });
     await table('service_request_submissions').where({ submission_id: ids.direct }).update({ created_ticket_id: ticketId });
     const unredactedStatuses = await listMyServiceRequestSubmissionsAction();
     expect(unredactedStatuses.map(row => row.execution_status)).toEqual(['failed', 'cancelled', 'pending', 'succeeded']);
@@ -1574,7 +1978,9 @@ describe('service-request visibility across search and portal reads', () => {
       const pages = [await MyRequestsPage(), await ServiceRequestsPage({})];
       return pages.map(page => {
         const row = JSDOM.fragment(renderToStaticMarkup(page)).querySelector(`a[href$="/${submissionId}"]`)?.closest('tr');
-        const ticketCell = row?.querySelectorAll('td')[3];
+        const headers = Array.from(row?.closest('table')?.querySelectorAll('th') ?? []);
+        const ticketColumn = headers.findIndex(header => header.textContent?.trim() === 'Ticket');
+        const ticketCell = row?.querySelectorAll('td')[ticketColumn];
         if (!ticketCell) throw new Error(`Ticket cell missing for submission ${submissionId}`);
         return ticketCell;
       });

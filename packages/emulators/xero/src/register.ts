@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { ControlRegistry } from '@alga-psa/emulator-host';
 import type { XeroEmulatorCore } from './core';
+import { createAllocation, createPayment, deleteAllocation, deletePayment, voidCreditNote } from './adjustments';
 
 export function register(reg: ControlRegistry, core: XeroEmulatorCore): void {
   reg.seeder({
@@ -136,6 +137,92 @@ export function register(reg: ControlRegistry, core: XeroEmulatorCore): void {
     }),
     run: ({ invoiceId, xeroTenantId, ...rest }) =>
       core.editInvoice(xeroTenantId ?? core.defaultTenantId, invoiceId, rest),
+  });
+
+  const organisation = z.string().optional();
+  const store = (xeroTenantId?: string) => core.org(xeroTenantId ?? core.defaultTenantId);
+
+  reg.action({
+    name: 'set-tax-rate',
+    description: 'Set the effective rate (percent) an organisation has configured for a tax type',
+    params: z.object({ taxType: z.string().min(1), effectiveRate: z.number() }),
+    run: ({ taxType, effectiveRate }) => core.setTaxRate(taxType, effectiveRate),
+  });
+
+  reg.action({
+    name: 'keep-deleted-allocations',
+    description: 'Keep removed allocations listed on their note with IsDeleted: true instead of dropping them',
+    params: z.object({ keep: z.boolean().default(true) }),
+    run: ({ keep }) => core.setKeepDeletedAllocations(keep),
+  });
+
+  reg.action({
+    name: 'add-bank-account',
+    description: 'Add an active bank account in another currency',
+    params: z.object({ accountId: z.string().min(1), code: z.string().min(1), currency: z.string().length(3) }),
+    run: ({ accountId, code, currency }) => core.addBankAccount(accountId, code, currency),
+  });
+
+  reg.action({
+    name: 'record-payment',
+    description: 'Out-of-band payment into a bank account against an invoice, as a Xero user would record it',
+    params: z.object({ invoiceId: z.string(), amountCents: z.number().int(), accountId: z.string().default('acct-bank'), xeroTenantId: organisation }),
+    run: ({ invoiceId, amountCents, accountId, xeroTenantId }) => createPayment(store(xeroTenantId), core.accountingHost(), {
+      Invoice: { InvoiceID: invoiceId }, Account: { AccountID: accountId }, Amount: amountCents / 100,
+      Date: core.env.clock.now().toISOString().slice(0, 10),
+    }),
+  });
+
+  reg.action({
+    name: 'delete-payment',
+    description: 'Out-of-band payment removal: the payment stays readable with status DELETED',
+    params: z.object({ paymentId: z.string(), xeroTenantId: organisation }),
+    run: ({ paymentId, xeroTenantId }) => deletePayment(store(xeroTenantId), core.accountingHost(), paymentId),
+  });
+
+  reg.action({
+    name: 'allocate-credit',
+    description: 'Out-of-band credit note allocation made by a Xero user',
+    params: z.object({ creditNoteId: z.string(), invoiceId: z.string(), amountCents: z.number().int(), date: z.string().optional(), xeroTenantId: organisation }),
+    run: ({ creditNoteId, invoiceId, amountCents, date, xeroTenantId }) =>
+      createAllocation(store(xeroTenantId), core.accountingHost(), creditNoteId, {
+        Invoice: { InvoiceID: invoiceId }, Amount: amountCents / 100,
+        Date: date ?? core.env.clock.now().toISOString().slice(0, 10),
+      }),
+  });
+
+  reg.action({
+    name: 'remove-allocation',
+    description: 'Out-of-band removal of a credit note allocation',
+    params: z.object({ creditNoteId: z.string(), allocationId: z.string(), xeroTenantId: organisation }),
+    run: ({ creditNoteId, allocationId, xeroTenantId }) =>
+      deleteAllocation(store(xeroTenantId), core.accountingHost(), creditNoteId, allocationId),
+  });
+
+  reg.action({
+    name: 'void-credit-note',
+    description: 'Out-of-band void of a credit note without payments or allocations',
+    params: z.object({ creditNoteId: z.string(), xeroTenantId: organisation }),
+    run: ({ creditNoteId, xeroTenantId }) => voidCreditNote(store(xeroTenantId), core.accountingHost(), creditNoteId),
+  });
+
+  reg.action({
+    name: 'arm-lost-response',
+    description: 'Apply the next matching accounting write, then drop the connection without responding',
+    params: z.object({ method: z.enum(['PUT', 'DELETE']), pathPrefix: z.string().min(1) }),
+    run: ({ method, pathPrefix }) => core.armLostResponse(method, pathPrefix),
+  });
+
+  reg.stateView({
+    name: 'credit-notes',
+    description: 'Stored credit notes with their allocations (each row carries its xeroTenantId)',
+    get: () => core.creditNotes(),
+  });
+
+  reg.stateView({
+    name: 'payments',
+    description: 'Stored payments including deleted ones (each row carries its xeroTenantId)',
+    get: () => core.payments(),
   });
 
   reg.action({

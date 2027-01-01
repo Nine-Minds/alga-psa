@@ -435,6 +435,9 @@ async function resolveDocumentAuthorizationRecords(
 }
 
 export type DocumentAuthorizationAction = 'read' | 'update' | 'delete';
+export interface DocumentReadOptions {
+  allowServiceRequestCommentAttachments?: boolean;
+}
 
 export interface AuthorizedDocumentWithRedactions<T extends IDocument = IDocument> {
   document: T;
@@ -447,14 +450,15 @@ export async function authorizeAndRedactDocuments<T extends IDocument>(
   user: IUser,
   documents: T[],
   verifiedRecipientLifecycleAccess?: (documentId: string) => Promise<boolean>,
-  associationOverrides?: Map<string, DocumentAssociationRow[]>
+  associationOverrides?: Map<string, DocumentAssociationRow[]>,
+  options?: DocumentReadOptions,
 ): Promise<T[]> {
   return authorizeAndRedactDocumentsForAction(
-    trx, tenant, user, documents, 'read', verifiedRecipientLifecycleAccess, associationOverrides
+    trx, tenant, user, documents, 'read', verifiedRecipientLifecycleAccess, associationOverrides, undefined, options
   );
 }
 
-export interface AuthorizeDocumentsOptions {
+export interface AuthorizeDocumentsOptions extends DocumentReadOptions {
   /** Optional already-resolved bundle rules for the subject so multi-document callers avoid re-querying per row. */
   preloadedBundleRules?: readonly BundleNarrowingRule[];
   /** See {@link authorizeAndRedactDocumentsForAction}. */
@@ -501,11 +505,12 @@ export async function authorizeAndRedactDocumentsForAction<T extends IDocument>(
   action: DocumentAuthorizationAction,
   verifiedRecipientLifecycleAccess?: (documentId: string) => Promise<boolean>,
   associationOverrides?: Map<string, DocumentAssociationRow[]>,
-  callInteractionClientId?: string
+  callInteractionClientId?: string,
+  options?: DocumentReadOptions,
 ): Promise<T[]> {
   const entries = await authorizeAndRedactDocumentsForActionWithDecisions(
     trx, tenant, user, documents, action, verifiedRecipientLifecycleAccess, associationOverrides,
-    { callInteractionClientId }
+    { callInteractionClientId, allowServiceRequestCommentAttachments: options?.allowServiceRequestCommentAttachments }
   );
   return entries.map((entry) => entry.document);
 }
@@ -545,8 +550,28 @@ export async function authorizeAndRedactDocumentsForActionWithDecisions<T extend
   const readableTicketIds = new Set<string>();
   const interactionClientId = action === 'read' ? options?.callInteractionClientId : undefined;
   const ticketAccessSubstitute = interactionClientId ? async () => true : verifiedRecipientLifecycleAccess;
+  const allowSubmissionLink = action === 'read' && options?.allowServiceRequestCommentAttachments === true;
+  const attachmentTicketAccess = new Map<string, Promise<boolean>>();
+  const attachmentAccess = new Map<string, Promise<boolean>>();
+  const readCommentAttachment = (documentId: string) => {
+    let access = attachmentAccess.get(documentId);
+    if (!access) {
+      access = canReadCommentAttachment(trx, tenant, user, documentId, attachmentTicketAccess, {
+        allowSubmissionLink,
+      });
+      attachmentAccess.set(documentId, access);
+    }
+    return access;
+  };
+  const linkedAttachmentAccess = allowSubmissionLink && user.user_type === 'client'
+    ? async (documentId: string, ticketId: string) => {
+        const registered = await tenantDb(trx, tenant).table('ticket_comment_attachments')
+          .where({ document_id: documentId, ticket_id: ticketId }).first('attachment_id');
+        return Boolean(registered && await readCommentAttachment(documentId));
+      }
+    : undefined;
   for (const id of await deniedTaskDocuments(trx, tenant, user, documents, associationOverrides,
-    action === 'read' ? ticketAccessSubstitute : undefined, readableTicketIds)) deniedDocuments.add(id);
+    action === 'read' ? ticketAccessSubstitute : undefined, readableTicketIds, linkedAttachmentAccess)) deniedDocuments.add(id);
   // Uncommitted task-description images belong to their editor's uploader.
   // This narrows the normal document policy; it never grants document access.
   for (const id of await deniedTaskDescriptionDrafts(trx, tenant, user.user_id, documents.map(doc => doc.document_id), action)) {
@@ -633,7 +658,6 @@ export async function authorizeAndRedactDocumentsForActionWithDecisions<T extend
   const fastPassUnattachedDoc =
     (user.user_type !== undefined && user.user_type !== 'internal')
     || isKnownStaffReader(user as { user_id: string; seat_reader?: boolean | null });
-  const sharedTicketAccess = new Map<string, Promise<boolean>>();
 
   const decisions = await Promise.all(
     documents.map(async (document) => {
@@ -709,7 +733,7 @@ export async function authorizeAndRedactDocumentsForActionWithDecisions<T extend
         ) {
           lifecycleAllowed = true;
         } else {
-          lifecycleAllowed = await canReadCommentAttachment(trx, tenant, user, document.document_id, sharedTicketAccess);
+          lifecycleAllowed = await readCommentAttachment(document.document_id);
         }
       }
 

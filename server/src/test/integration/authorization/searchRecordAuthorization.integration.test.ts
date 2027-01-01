@@ -34,7 +34,12 @@ import {
   unregisterBuiltinRuleResolver,
 } from '@alga-psa/authorization/kernel';
 import { getIndexer } from '@alga-psa/search';
-import { prepareSearchVisibility, verifyResultVisibility, visibleCommentsForReader } from '@alga-psa/search/acl';
+import {
+  prepareSearchVisibility,
+  prepareTicketCommentAdmission,
+  verifyResultVisibility,
+  visibleCommentsForReader,
+} from '@alga-psa/search/acl';
 import { buildAuthorizedSearchIndex } from '@alga-psa/search/authorizedRelation';
 import { runSearchPage } from '@alga-psa/search/query';
 import { upsertSearchDoc } from '@alga-psa/search/upsert';
@@ -1973,6 +1978,22 @@ describe('search record-level authorization, redaction, portal visibility & REST
     expectOnly(await answers(effective, term, types), [tickets[0]!, tickets[1]!, comments[0]!, comments[1]!]);
     expectOnly(await answers(via, term, types), [tickets[1]!, tickets[2]!, comments[1]!, comments[2]!]);
     expectOnly(await answers({ user: effective, viaPrincipalUserId: via.user_id }, term, types), [tickets[1]!, comments[1]!]);
+
+    // Smart search's live comment check by itself, without the index ACL that also clips clients.
+    const admitted = async (input: SearchPrincipalInput) => {
+      const principal = await runWithTenant(tenant, () => resolveSearchPrincipal(db, tenant, input));
+      const admission = await runWithTenant(tenant, () =>
+        prepareTicketCommentAdmission(db, principal, principal.policySubjects![0]!.user, tickets));
+      const rows = await table('app_search_index as s')
+        .where('s.object_type', 'ticket_comment')
+        .whereIn('s.object_id', comments)
+        .whereRaw(admission.sql, admission.bindings)
+        .select<Array<{ object_id: string }>>('s.object_id');
+      return rows.map((row) => row.object_id).sort();
+    };
+    expect(await admitted(effective)).toEqual([comments[0]!, comments[1]!].sort());
+    expect(await admitted(via)).toEqual([comments[1]!, comments[2]!].sort());
+    expect(await admitted({ user: effective, viaPrincipalUserId: via.user_id })).toEqual([comments[1]!]);
 
     // The same pair on the redaction path: one subject hides a field, so bodies disappear for both.
     const redactingVia = await seedUser('actas-via-redacting', ALL_MSP_PERMISSIONS);

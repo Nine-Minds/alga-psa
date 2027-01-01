@@ -8,9 +8,11 @@ import { resolveInvoiceBillingRecipient } from '@alga-psa/billing/services/invoi
 import { createClientBillingProfileRecord } from '@alga-psa/shared/billingClients/billingProfiles';
 import { createClientWithDefaults } from '@alga-psa/shared/models/clientCreation';
 import { createStripePaymentProvider } from './StripePaymentProvider';
+import { isPaymentCustomerLinkViolation } from './paymentCustomerLink';
 import {
   classifyImport,
   importMetadata,
+  ownershipOf,
   matchCustomers,
   rowFingerprint,
   type AlgaState,
@@ -25,6 +27,7 @@ import { redactAlgaState, redactCustomer } from './stripeImportRedaction';
 
 /** The slice of the Stripe provider the import needs; injectable for tests. */
 export interface StripeImportGateway {
+  getVerifiedAccountId?(): Promise<string>;
   getCustomerImportSnapshot(customerId: string): Promise<StripeCustomerSnapshot | null>;
   listCustomersForImport(): Promise<{ customers: StripeCustomerSnapshot[]; truncated: boolean }>;
   updateCustomerMetadata(customerId: string, metadata: Record<string, string>, idempotencyKey: string): Promise<Record<string, string>>;
@@ -165,15 +168,23 @@ export function customerStampIdempotencyKey(tenantId: string, row: Pick<RowPlan,
 }
 
 export class StripeCustomerImportService {
+  readonly accountId: string;
   constructor(
     private readonly tenantId: string,
     private readonly knex: Knex,
     private readonly gateway: StripeImportGateway,
+    accountId: string,
     private readonly now: () => Date = () => new Date(),
-  ) {}
+  ) {
+    if (!accountId) throw new Error('stripe-import/account-unbound');
+    this.accountId = accountId;
+  }
 
   static async create(tenantId: string): Promise<StripeCustomerImportService> {
-    return new StripeCustomerImportService(tenantId, await getConnection(), createStripePaymentProvider(tenantId) as unknown as StripeImportGateway);
+    const gateway = createStripePaymentProvider(tenantId) as unknown as StripeImportGateway;
+    const accountId = await gateway.getVerifiedAccountId?.();
+    if (!accountId) throw new Error('stripe-import/no-tenant-stripe-account');
+    return new StripeCustomerImportService(tenantId, await getConnection(), gateway, accountId);
   }
 
   private table(name: string, knex: Knex | Knex.Transaction = this.knex) {
@@ -198,6 +209,7 @@ export class StripeCustomerImportService {
     const byId = new Map(clientStates.map((c) => [c.clientId, c]));
     return {
       tenantId: this.tenantId,
+      accountId: this.accountId,
       clients: clientStates,
       profiles: profiles.flatMap((p: any) => {
         const client = byId.get(p.client_id);
@@ -235,7 +247,7 @@ export class StripeCustomerImportService {
       email: recipient.recipientEmail || null, mapped: mapped.has(target.billingProfileId), clientInactive: inactive.has(target.clientId),
       clientActiveProfileCount: activeCounts.get(target.clientId) ?? 1,
     }));
-    const matches = matchCustomers({ tenantId: this.tenantId, customers: listing.customers, candidates, mappings: alga.mappings, pendingImports: alga.pendingImports });
+    const matches = matchCustomers({ tenantId: this.tenantId, accountId: this.accountId, customers: listing.customers, candidates, mappings: alga.mappings, pendingImports: alga.pendingImports });
     return { customers: listing.customers, matches, truncated: listing.truncated, alga, billingEmailGaps: await this.gapsFrom(alga, resolved) };
   }
 
@@ -342,22 +354,28 @@ export class StripeCustomerImportService {
           }
           if (bankMethods.some((method) => method.usdRequiredForAutopay)) result.bankMethodsRequireUsd = true;
         }
-        let created = false;
-        if (row.newClient || row.newProfileName !== undefined) {
-          // Committed before the Stripe stamp, which needs the ids; a later failure leaves them for the retry.
-          const made = await this.createRecords(row, alga, createdClients, options, result);
-          row = { ...row, clientId: made.clientId, billingProfileId: made.billingProfileId, clientName: made.clientName, profileName: made.profileName };
-          result.clientName = row.clientName;
-          result.profileName = row.profileName;
-          created = true;
-        }
-        result.clientId = row.clientId;
-        result.billingProfileId = row.billingProfileId;
-        if (row.action === 'adopt') {
-          const marked = created || alga.pendingImports.some((item) => item.customerId === row.customerId);
-          result.methodsImported = await this.applyRow(row, attemptId, marked);
-          result.status = 'imported';
-        }
+        const makesRecords = !!row.newClient || row.newProfileName !== undefined;
+        const link = async () => {
+          let created = false;
+          if (makesRecords) {
+            // Committed before the Stripe stamp, which needs the ids; a later failure leaves them for the retry.
+            const made = await this.createRecords(row, alga, createdClients, options, result);
+            row = { ...row, clientId: made.clientId, billingProfileId: made.billingProfileId, clientName: made.clientName, profileName: made.profileName };
+            result.clientName = row.clientName;
+            result.profileName = row.profileName;
+            created = true;
+          }
+          result.clientId = row.clientId;
+          result.billingProfileId = row.billingProfileId;
+          if (row.action === 'adopt') {
+            await this.assertCurrentOwnership(row);
+            const marked = created || alga.pendingImports.some((item) => item.customerId === row.customerId);
+            result.methodsImported = await this.applyRow(row, attemptId, marked);
+            result.status = 'imported';
+          }
+        };
+        if (makesRecords || row.action === 'adopt') await this.withCustomerLock(row.customerId, link);
+        else await link();
         if (reviewed.attested) {
           // An enrollment failure must not mask a successful import.
           try {
@@ -377,6 +395,56 @@ export class StripeCustomerImportService {
       }
     }
     return results;
+  }
+
+  /**
+   * Reads the customer again and refuses when it, or a payment method this row is about to
+   * adopt or enrol, is no longer attached to it or now carries another owner's stamp.
+   */
+  private async assertCurrentOwnership(row: RowPlan, enrollmentMethodId?: string): Promise<void> {
+    const customer = await this.gateway.getCustomerImportSnapshot(row.customerId);
+    const belongsElsewhere = (metadata: Record<string, string>) =>
+      ownershipOf(metadata, this.tenantId, this.accountId, row.clientId, row.billingProfileId) === 'claimed-by-other';
+    if (!customer || customer.deleted || belongsElsewhere(customer.metadata)) {
+      throw new ImportStale('customer-metadata-owned-by-other');
+    }
+    const selected = enrollmentMethodId ? [enrollmentMethodId] : row.methods
+      .filter((method) => method.action === 'import' || (method.action === 'already-imported' && (method.needsMetadataStamp || method.setAsDefault)))
+      .map((method) => method.externalPaymentMethodId);
+    for (const methodId of selected) {
+      const method = customer.paymentMethods.find((candidate) => candidate.id === methodId);
+      const attached = method?.type === 'card' ? !!method.card
+        : method?.type === 'us_bank_account' && method.bank?.customerId === customer.id;
+      if (!method || !attached || belongsElsewhere(method.metadata)) {
+        throw new ImportStale('customer-metadata-owned-by-other');
+      }
+    }
+  }
+
+  /**
+   * Lets one import at a time create records for, stamp and link a Stripe customer. The unique index alone
+   * would refuse a loser only after it had already written to Stripe and committed its new records.
+   */
+  private async withCustomerLock(customerId: string, work: () => Promise<void>): Promise<void> {
+    // Transaction-level because PgBouncer pools per transaction; `try` so a loser holds no connection while it waits.
+    const claim = async (conn: Knex) => {
+      const { rows } = await conn.raw('SELECT pg_try_advisory_xact_lock(hashtextextended(?, 0)) AS locked',
+        [`stripe-customer-link:${this.tenantId}:${customerId}`]);
+      if (!rows[0]?.locked) throw new ImportStale('customer-import-in-progress');
+    };
+    // A caller's transaction already owns the lock until it ends; a second one would be nested under it.
+    if (this.knex.isTransaction) {
+      await claim(this.knex);
+      return work();
+    }
+    // Writes nothing, so rolling it back is always safe.
+    const lock = await this.knex.transaction();
+    try {
+      await claim(lock);
+      await work();
+    } finally {
+      await lock.rollback().catch((error) => logger.warn('[StripeCustomerImport] Customer lock release failed', { tenantId: this.tenantId, customerId, error }));
+    }
   }
 
   /** Creates what the row asks for, in one transaction, and records which customer it was for. */
@@ -469,7 +537,7 @@ export class StripeCustomerImportService {
   }
 
   private async applyRow(row: RowPlan, attemptId: string, clearPending = false): Promise<number> {
-    const stamp = importMetadata(this.tenantId, row.clientId, row.billingProfileId);
+    const stamp = importMetadata(this.tenantId, row.clientId, row.billingProfileId, this.accountId);
 
     // Adoption order is mandatory (1): stamp the Stripe customer BEFORE any local mapping exists.
     // getOrCreateCustomer only reuses a cus_ whose metadata matches exactly; otherwise it overwrites
@@ -501,7 +569,7 @@ export class StripeCustomerImportService {
       if (row.needsMapping) {
         await this.table('client_payment_customers', trx).insert({
           tenant: this.tenantId, client_id: row.clientId, billing_profile_id: row.billingProfileId, provider_type: 'stripe',
-          external_customer_id: row.customerId, email: row.customerEmail, metadata: { name: row.customerName, source: 'alga_import' },
+          external_customer_id: row.customerId, email: row.customerEmail, metadata: { name: row.customerName, source: 'alga_import', stripe_account_id: this.accountId },
           updated_at: trx.fn.now(),
         } as any).onConflict(['tenant', 'client_id', 'billing_profile_id', 'provider_type'])
           .merge(['external_customer_id', 'email', 'metadata', 'updated_at']);
@@ -571,6 +639,10 @@ export class StripeCustomerImportService {
             .update({ is_default: true, updated_at: trx.fn.now() });
         }
       }
+    }).catch((error) => {
+      // A payment link, which takes no lock, can link the customer first. Everything above has rolled back.
+      if (isPaymentCustomerLinkViolation(error)) throw new ImportStale('customer-claimed-by-other');
+      throw error;
     });
     return imported;
   }
@@ -579,8 +651,11 @@ export class StripeCustomerImportService {
     if (row.alreadyEnrolled) return 'already-enrolled';
     if (!row.enrollable || !row.enrollmentExternalPaymentMethodId || (row.action !== 'adopt' && row.action !== 'already-imported')) return 'not-eligible';
     if (!enroll) throw new Error('Enrollment requested but no enrollment handler was provided');
-    const method = await this.table('payment_methods')
-      .where({ provider_type: 'stripe', external_payment_method_id: row.enrollmentExternalPaymentMethodId, billing_profile_id: row.billingProfileId, is_deleted: false }).first();
+    await this.assertCurrentOwnership(row, row.enrollmentExternalPaymentMethodId);
+    const method = await this.table('payment_methods').where({
+      provider_type: 'stripe', external_payment_method_id: row.enrollmentExternalPaymentMethodId,
+      external_customer_id: row.customerId, client_id: row.clientId, billing_profile_id: row.billingProfileId, is_deleted: false,
+    }).first();
     if (!method || method.status !== 'active') return 'not-eligible';
     if (method.type === 'bank_account') {
       const approved = row.methods.find(candidate => candidate.externalPaymentMethodId === method.external_payment_method_id)?.bank;

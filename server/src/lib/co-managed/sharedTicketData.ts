@@ -84,6 +84,6 @@ export function buildSharedTicketData(input: {
       ...(typeof fields.work_revision === 'number' ? { work_revision: fields.work_revision } : {}),
       ...(typeof fields.responsibility === 'string' ? { responsibility: fields.responsibility as 'customer' | 'msp' } : {}),
     },
-    editor: { editableFields: editor.editableFields, baselines },
+    editor: { editableFields: editor.editableFields, baselines, ...(editor.sharingRestricted ? { sharingRestricted: true as const } : {}) },
   };
 }

@@ -4,7 +4,7 @@
 // only. Reachable from tests alone (the integrations webhook handlers are dead:
 // calendarWebhookRoutes.delegator.test asserts the routes do not import them).
 // Do not fix bugs here — repoint the remaining test imports and delete.
-import { toSafeMicrosoftOAuthFailure } from '@alga-psa/shared/services/email/microsoftOAuthErrors';
+import { MicrosoftCalendarRefreshError, toSafeMicrosoftOAuthFailure } from '@alga-psa/shared/services/email/microsoftOAuthErrors';
 import { CalendarProviderConfig, ExternalCalendarEvent } from '@/interfaces/calendar.interfaces';
 import { IScheduleEntry } from '@/interfaces/schedule.interfaces';
 
@@ -83,6 +83,7 @@ export abstract class BaseCalendarAdapter {
    * Handle errors consistently across providers
    */
   protected handleError(error: any, context: string): Error {
+    if (error instanceof MicrosoftCalendarRefreshError) return error;
     // Try to extract helpful details from Axios-style errors
     let details = '';
     const res = error?.response;

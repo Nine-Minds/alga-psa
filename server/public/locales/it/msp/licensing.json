@@ -996,6 +996,7 @@
       "noTasks": "Questo progetto non ha attività che puoi vedere.",
       "assignment": "Assegnazione",
       "assignedTo": "Assegnata a {{name}}",
+      "assignmentUnavailable": "Assegnazione non disponibile",
       "assignedHidden": "Assegnata (nome nascosto)",
       "assignConflict": "Questa attività è stata assegnata o modificata da qualcun altro. È stata ricaricata; riprova se ne hai ancora bisogno.",
       "assignFailed": "Impossibile assegnare questa attività.",
@@ -1084,7 +1085,9 @@
         "capabilityUnavailable": "Questa operazione non è al momento disponibile per il tuo spazio di lavoro.",
         "notAvailable": "Questo ticket non è più condiviso o non è più disponibile per te.",
         "readOnly": "Questo ticket è attualmente di sola lettura, quindi non è possibile apportare questa modifica."
-      }
+      },
+      "sharingLocked": "Alcuni campi non possono essere modificati a causa delle impostazioni di condivisione di questo spazio di lavoro.",
+      "sharingRefused": "Le modifiche non sono state salvate a causa delle impostazioni di condivisione di questo spazio di lavoro."
     },
     "callout": {
       "title": "Alcuni ticket dei clienti hanno bisogno di te",
