@@ -62,7 +62,7 @@ import { formatZonedTime } from '../timeEntryPeriodSelection';
 const fakeKnex: any = Object.assign((table: string) => builder(table), { raw: (sql: string) => ({ sql }) });
 const actor: any = { user_id: 'user-1' };
 const entry = () => ({
-  work_item_id: 'ticket-1', work_item_type: 'ticket', notes: 'n', approval_status: 'DRAFT',
+  work_item_id: 'ticket-1', work_item_type: 'ticket', notes: 'n',
   start_time: '2026-10-19T22:00:00Z', end_time: '2026-10-19T23:00:00Z', billable_duration: 60,
   created_at: '2026-10-19T23:00:00Z', updated_at: '2026-10-19T23:00:00Z',
 }) as any;

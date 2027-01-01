@@ -40,7 +40,6 @@ import type {
   ISO8601String,
   TaxSource,
   IClientTaxSettings,
-  IUserWithRoles,
 } from '@alga-psa/types';
 import {
   addTaxRate,
@@ -418,10 +417,13 @@ export const getServicesAsync = withAuth(async (
 });
 
 export const createServiceAsync = withAuth(async (
-  _user,
+  user,
   { tenant },
   service: any
-): Promise<IService> => {
+): Promise<IService | ActionPermissionError> => {
+  if (!await hasPermission(user, 'service', 'create')) {
+    return permissionError('Permission denied: Cannot create services/products', 'msp/service-catalog:errors.permissions.createServices');
+  }
   const { knex } = await createTenantKnex();
 
   return withTransaction(knex, async (trx: Knex.Transaction) => {
@@ -430,11 +432,14 @@ export const createServiceAsync = withAuth(async (
 });
 
 export const updateServiceAsync = withAuth(async (
-  _user,
+  user,
   { tenant },
   serviceId: string,
   service: any
-): Promise<IService> => {
+): Promise<IService | ActionPermissionError> => {
+  if (!await hasPermission(user, 'service', 'update')) {
+    return permissionError('Permission denied: Cannot update services/products', 'msp/service-catalog:errors.permissions.updateServices');
+  }
   const { knex } = await createTenantKnex();
 
   return withTransaction(knex, async (trx: Knex.Transaction) => {

@@ -22,6 +22,10 @@ import {
   getEffectiveTaxSourceForClientAsync,
 } from '../../lib/billingHelpers';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
+
+const isReturnedActionError = (value: unknown) =>
+  isActionMessageError(value) || isActionPermissionError(value);
 
 import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { useClientBillingWritePermissions } from './useClientBillingWritePermissions';
@@ -157,6 +161,17 @@ const TaxSettingsForm: React.FC<TaxSettingsFormProps> = ({ clientId, canUpdateCl
   const exemptDirty = isTaxExempt !== originalTaxExempt || taxExemptionCertificate !== originalCertificate;
   const settingsDirty = !!taxSettings && !!originalSettings && JSON.stringify(taxSettings) !== JSON.stringify(originalSettings);
   const hasChanges = (canUpdateExemption && exemptDirty) || (canUpdateBilling && settingsDirty);
+
+  const revertExemptStatus = () => {
+    setIsTaxExempt(originalTaxExempt);
+    setTaxExemptionCertificate(originalCertificate);
+  };
+
+  const revertTaxSettings = () => {
+    if (originalSettings) {
+      setTaxSettings(JSON.parse(JSON.stringify(originalSettings)));
+    }
+  };
 
   const handleSubmit = async () => {
     if (!hasChanges) return;

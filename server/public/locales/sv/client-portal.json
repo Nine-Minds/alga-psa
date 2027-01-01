@@ -284,7 +284,9 @@
           "pending": "Tjänsteförfrågan inskickad: {{name}}",
           "succeeded": "Tjänsteförfrågan uppfylld: {{name}}",
           "failed": "Tjänsteförfrågan misslyckades: {{name}}",
-          "cancelled": "Tjänsteförfrågan har avbrutits: {{name}}"
+          "cancelled": "Tjänsteförfrågan har avbrutits: {{name}}",
+          "awaiting_payment": "Tjänsteförfrågan väntar på betalning: {{name}}",
+          "unpaid": "Tjänsteförfrågan inte betald: {{name}}"
         },
         "appointment": {
           "_default": "Bokning: {{name}}",
