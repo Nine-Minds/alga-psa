@@ -275,3 +275,35 @@ With the client comparison and the bundle lock temporarily removed, the new T008
 The full Enterprise webpack build was not run. CI runs it.
 
 **Trial merge:** main had moved to `327898c4b8` after testing. A trial merge of `ddb15b7829` into it in a throwaway clone reported no conflicts, so main was not merged again.
+
+### Second merge with main (2027-01-01)
+
+Merged `origin/main` at `9a41f92d3b710ca37bbd18fc0b2a7775936857e7`. The tested merge commit is `9804332927113d8df563700386fec14ae7fa1d8e`. The commit after it changes only this file.
+
+**One conflict, in `removeAssetAssociation`.** Main's `4e9014d119` lets an internal user without `asset:delete` unlink an asset from a ticket they may update. The merged action keeps that path and main's coarse checks. Both paths then call `authorizeAssetLinkedRecord`: with `asset:delete` the asset decision is `delete`, without it `read`. The linked ticket or project always needs its `update` decision.
+
+Main's case "leaves the asset:delete path and project associations as they were" linked a random project ID. The project side is authorized here, so the case now links a real project. A link to a project that no longer exists is refused as `Project not found`.
+
+#### Verification on `9804332927`
+
+| Check | Result |
+|---|---|
+| `assetMutationAuthorization.db.test.ts` (T001–T016 plus a second T008 case) | 17 passed |
+| `assetServiceRepair.integration.test.ts` | 10 passed |
+| `ticketStatusWriteSites.contract.test.ts` | 1 passed |
+| `ticketDestinationAuthorization.db.test.ts` (main's unlink cases) | 69 passed |
+| `ticketAssetLinkPaths.db.test.ts` | 19 passed |
+| Trial merge into `origin/main` `9a41f92d3b` in a throwaway clone | no conflicts |
+
+The five suites ran together from `server/` on the committed, clean tree: 116 passed in 5 files, 0 skipped. Settings: `DB_HOST=127.0.0.1 DB_PORT=5432 TEST_DB_PORT=5432 TEST_DB_NAME=asset_pr_merge_test`.
+
+These ran on the same file content just before it was committed:
+
+| Check | Result |
+|---|---|
+| Server `tsc --noEmit -p tsconfig.json`, 12 GiB heap | exit 0 |
+| `packages/assets` `npx vitest run` | 1348 passed in 164 files |
+| `coManagedSeatDevices.db.test.ts` | 17 passed |
+| `TicketAssociatedAssets.unlink.test.tsx` | 1 passed |
+
+The full Enterprise webpack build was not run locally. CI runs it.
