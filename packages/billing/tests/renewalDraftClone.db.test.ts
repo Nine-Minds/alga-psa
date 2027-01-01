@@ -876,6 +876,8 @@ describe.runIf(enabled)('renewal draft linkage', () => {
 
 describe.runIf(enabled)('lapsed auto-renew listing pages', () => {
   it('applies client scope to the initial view and continuation before pagination', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-15T12:00:00Z'));
     const w = await setup();
     const hiddenClientId = uuidv4();
     await db('clients').insert({ tenant, client_id: hiddenClientId, client_name: 'Outside scope' });
