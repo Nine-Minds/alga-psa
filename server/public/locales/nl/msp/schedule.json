@@ -277,6 +277,14 @@
     }
   },
   "availabilitySettings": {
+    "manageUserDenied": "U mag de beschikbaarheid van deze gebruiker niet beheren",
+    "manageDenied": "U mag de beschikbaarheidsinstellingen niet beheren",
+    "deleteDenied": "U mag de beschikbaarheidsinstellingen niet verwijderen",
+    "exceptionDenied": "U mag uitzonderingen op de beschikbaarheid niet beheren",
+    "exceptionDeleteDenied": "U mag uitzonderingen op de beschikbaarheid niet verwijderen",
+    "settingMissing": "Beschikbaarheidsinstelling niet gevonden",
+    "exceptionMissing": "Uitzondering op beschikbaarheid niet gevonden",
+    "invalidFields": "De beschikbaarheidsinstellingen bevatten ongeldige velden. Controleer de verplichte velden en tijdvakken.",
     "dialog": {
       "title": "Beschikbaarheidsinstellingen"
     },
@@ -848,6 +856,16 @@
   },
   "groupCalendars": {
     "errors": {
+      "owner": "U kunt een agenda niet delen met de eigenaar ervan.",
+      "users": "Kan gebruikers niet laden.",
+      "create": "Kan agenda niet maken.",
+      "update": "Kan agenda niet bijwerken.",
+      "saveMembers": "Kan agendaleden niet opslaan.",
+      "archive": "Kan agenda niet archiveren.",
+      "restore": "Kan agenda niet herstellen.",
+      "view": "U hebt geen toestemming om planningen te bekijken.",
+      "mspOnly": "Gedeelde agenda’s zijn alleen beschikbaar voor MSP-gebruikers.",
+      "otherUser": "U hebt geen toestemming om het delen van de agenda van een andere gebruiker te beheren.",
       "load": "Agenda kon niet worden geladen.",
       "loadMembers": "De leden van de agenda konden niet worden geladen.",
       "notFound": "Agenda niet gevonden.",

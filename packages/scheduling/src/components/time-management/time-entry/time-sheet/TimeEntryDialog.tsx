@@ -455,7 +455,7 @@ const TimeEntryDialogContent = memo(function TimeEntryDialogContent(props: TimeE
 
   const hasExistingEntry = Boolean(existingEntries && existingEntries.length > 0);
   const title = !hasExistingEntry
-    ? t('timeEntryDialog.addTitle', { defaultValue: 'Add new time entry for {{name}}', name: workItem.name })
+    ? t('timeEntryDialog.addTitle', { defaultValue: 'New time entry for {{name}}', name: workItem.name })
     : isEditable
       ? t('timeEntryDialog.editTitle', { defaultValue: 'Edit time entry for {{name}}', name: workItem.name })
       : t('timeEntryDialog.viewTitle', { defaultValue: 'View time entry for {{name}}', name: workItem.name });

@@ -277,6 +277,14 @@
     }
   },
   "availabilitySettings": {
+    "manageUserDenied": "Nie masz uprawnień do zarządzania dostępnością tego użytkownika",
+    "manageDenied": "Nie masz uprawnień do zarządzania ustawieniami dostępności",
+    "deleteDenied": "Nie masz uprawnień do usuwania ustawień dostępności",
+    "exceptionDenied": "Nie masz uprawnień do zarządzania wyjątkami dostępności",
+    "exceptionDeleteDenied": "Nie masz uprawnień do usuwania wyjątków dostępności",
+    "settingMissing": "Nie znaleziono ustawienia dostępności",
+    "exceptionMissing": "Nie znaleziono wyjątku dostępności",
+    "invalidFields": "Ustawienia dostępności zawierają nieprawidłowe pola. Sprawdź wymagane pola i przedziały czasu.",
     "dialog": {
       "title": "Ustawienia dostępności"
     },
@@ -848,6 +856,16 @@
   },
   "groupCalendars": {
     "errors": {
+      "owner": "Nie można udostępnić kalendarza jego właścicielowi.",
+      "users": "Nie udało się wczytać użytkowników.",
+      "create": "Nie udało się utworzyć kalendarza.",
+      "update": "Nie udało się zaktualizować kalendarza.",
+      "saveMembers": "Nie udało się zapisać członków kalendarza.",
+      "archive": "Nie udało się zarchiwizować kalendarza.",
+      "restore": "Nie udało się przywrócić kalendarza.",
+      "view": "Nie masz uprawnień do przeglądania harmonogramów.",
+      "mspOnly": "Udostępnione kalendarze są dostępne tylko dla użytkowników MSP.",
+      "otherUser": "Nie masz uprawnień do zarządzania udostępnianiem kalendarza innego użytkownika.",
       "load": "Nie udało się wczytać kalendarza.",
       "loadMembers": "Nie udało się wczytać członków kalendarza.",
       "notFound": "Nie znaleziono kalendarza.",

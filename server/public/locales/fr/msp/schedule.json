@@ -277,6 +277,14 @@
     }
   },
   "availabilitySettings": {
+    "manageUserDenied": "Vous ne pouvez pas gérer les disponibilités de cet utilisateur",
+    "manageDenied": "Vous ne pouvez pas gérer les paramètres de disponibilité",
+    "deleteDenied": "Vous ne pouvez pas supprimer les paramètres de disponibilité",
+    "exceptionDenied": "Vous ne pouvez pas gérer les exceptions de disponibilité",
+    "exceptionDeleteDenied": "Vous ne pouvez pas supprimer les exceptions de disponibilité",
+    "settingMissing": "Paramètre de disponibilité introuvable",
+    "exceptionMissing": "Exception de disponibilité introuvable",
+    "invalidFields": "Les paramètres de disponibilité contiennent des champs non valides. Vérifiez les champs obligatoires et les plages horaires.",
     "dialog": {
       "title": "Paramètres de disponibilité"
     },
@@ -848,6 +856,16 @@
   },
   "groupCalendars": {
     "errors": {
+      "owner": "Vous ne pouvez pas partager un calendrier avec son propriétaire.",
+      "users": "Impossible de charger les utilisateurs.",
+      "create": "Impossible de créer le calendrier.",
+      "update": "Impossible de mettre à jour le calendrier.",
+      "saveMembers": "Impossible d’enregistrer les membres du calendrier.",
+      "archive": "Impossible d’archiver le calendrier.",
+      "restore": "Impossible de restaurer le calendrier.",
+      "view": "Vous n’avez pas l’autorisation de consulter les plannings.",
+      "mspOnly": "Seuls les utilisateurs MSP ont accès aux calendriers partagés.",
+      "otherUser": "Vous n’avez pas l’autorisation de gérer le partage du calendrier d’un autre utilisateur.",
       "load": "Impossible de charger le calendrier.",
       "loadMembers": "Impossible de charger les membres du calendrier.",
       "notFound": "Calendrier introuvable.",

@@ -606,7 +606,7 @@
   "timeEntryDialog": {
     "saveFailed": "Failed to save time entry. Please try again.",
     "deleteFailed": "Failed to delete time entry. Please try again.",
-    "addTitle": "Add new time entry for {{name}}",
+    "addTitle": "New time entry for {{name}}",
     "editTitle": "Edit time entry for {{name}}",
     "viewTitle": "View time entry for {{name}}",
     "deleteConfirm": "Are you sure you want to delete this time entry?",

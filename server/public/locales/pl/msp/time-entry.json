@@ -585,7 +585,7 @@
   "timeEntryDialog": {
     "saveFailed": "Nie udało się zapisać wpisu czasu. Spróbuj ponownie.",
     "deleteFailed": "Nie udało się usunąć wpisu czasu. Spróbuj ponownie.",
-    "addTitle": "Dodaj nowy wpis czasu dla {{name}}",
+    "addTitle": "Nowy wpis czasu dla {{name}}",
     "editTitle": "Edytuj wpis czasu dla {{name}}",
     "viewTitle": "Wyświetl wpis czasu dla {{name}}",
     "deleteConfirm": "Czy na pewno chcesz usunąć ten wpis czasu?",

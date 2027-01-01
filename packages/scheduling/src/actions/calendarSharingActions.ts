@@ -8,6 +8,7 @@
  * schedule entries live in lib/calendarAccess.
  */
 
+import { calendarSharingErrorKey } from '../lib/calendarSharingErrors';
 import type { Knex } from 'knex';
 import { withAuth, hasPermission } from '@alga-psa/auth';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
@@ -33,7 +34,7 @@ import { DEFAULT_GROUP_CALENDAR_COLOR, displayName, loadVisibleCalendars } from 
 
 export type CalendarSharingResult<T> =
   | { success: true; data: T }
-  | { success: false; error: string };
+  | { success: false; error: string; messageKey?: string };
 
 interface SharingUser {
   user_id: string;
@@ -41,7 +42,7 @@ interface SharingUser {
 }
 
 function fail<T>(error: string): CalendarSharingResult<T> {
-  return { success: false, error };
+  return { success: false, error, messageKey: calendarSharingErrorKey(error) };
 }
 
 /** Every sharing action requires an internal MSP user with user_schedule:read. */

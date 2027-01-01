@@ -278,6 +278,18 @@ beforeEach(() => {
 });
 
 describe('availability exception calendar dates', () => {
+  it('keeps the exception editor open and translates a refused save', async () => {
+    bootstrap();
+    addAvailabilityException.mockResolvedValueOnce({ success: false, error: 'Insufficient permissions to manage availability exceptions', messageKey: 'availabilitySettings.exceptionDenied' });
+    render(<AvailabilitySettings isOpen onClose={() => {}} />);
+    fireEvent.click(await screen.findByTestId('tab-exceptions'));
+    fireEvent.click(screen.getByRole('button', { name: 'Select December 25' }));
+    fireEvent.click(screen.getByTestId('add-exception'));
+    await waitFor(() => expect(toastError).toHaveBeenCalledWith('availabilitySettings.exceptionDenied'));
+    expect(screen.getByTestId('add-exception')).toBeEnabled();
+    expect(toastSuccess).not.toHaveBeenCalled();
+  });
+
   it('links an empty date from the footer without adding an exception', async () => {
     bootstrap();
     addAvailabilityException.mockClear();

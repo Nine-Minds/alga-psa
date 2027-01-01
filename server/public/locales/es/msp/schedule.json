@@ -277,6 +277,14 @@
     }
   },
   "availabilitySettings": {
+    "manageUserDenied": "No tiene permiso para gestionar la disponibilidad de este usuario",
+    "manageDenied": "No tiene permiso para gestionar la configuración de disponibilidad",
+    "deleteDenied": "No tiene permiso para eliminar la configuración de disponibilidad",
+    "exceptionDenied": "No tiene permiso para gestionar excepciones de disponibilidad",
+    "exceptionDeleteDenied": "No tiene permiso para eliminar excepciones de disponibilidad",
+    "settingMissing": "No se encontró la configuración de disponibilidad",
+    "exceptionMissing": "No se encontró la excepción de disponibilidad",
+    "invalidFields": "La configuración de disponibilidad contiene campos no válidos. Revise los campos obligatorios y los intervalos de tiempo.",
     "dialog": {
       "title": "Configuración de disponibilidad"
     },
@@ -848,6 +856,16 @@
   },
   "groupCalendars": {
     "errors": {
+      "owner": "No puede compartir un calendario con su propietario.",
+      "users": "No se pudieron cargar los usuarios.",
+      "create": "No se pudo crear el calendario.",
+      "update": "No se pudo actualizar el calendario.",
+      "saveMembers": "No se pudieron guardar los miembros del calendario.",
+      "archive": "No se pudo archivar el calendario.",
+      "restore": "No se pudo restaurar el calendario.",
+      "view": "No tiene permiso para ver los horarios.",
+      "mspOnly": "Solo los usuarios de MSP tienen acceso a los calendarios compartidos.",
+      "otherUser": "No tiene permiso para gestionar el uso compartido del calendario de otro usuario.",
       "load": "No se pudo cargar el calendario.",
       "loadMembers": "No se pudieron cargar los miembros del calendario.",
       "notFound": "No se encontró el calendario.",

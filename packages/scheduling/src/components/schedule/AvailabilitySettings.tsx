@@ -390,7 +390,7 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
       if (result.success) {
         toast.success(successMessage ?? t('availabilitySettings.general.feedback.saveSuccess', { defaultValue: 'General settings saved' }));
       } else {
-        toast.error(result.error || t('availabilitySettings.general.feedback.saveError', { defaultValue: 'Failed to save settings' }));
+        toast.error(result.messageKey ? t(result.messageKey) : result.error || t('availabilitySettings.general.feedback.saveError', { defaultValue: 'Failed to save settings' }));
       }
     } catch (error) {
       handleError(error, t('availabilitySettings.general.feedback.saveError', { defaultValue: 'Failed to save settings' }));
@@ -431,7 +431,7 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
         config_json: configJson,
       });
       if (!result.success || !result.data || result.data.length !== 7) {
-        toast.error(result.error || t('availabilitySettings.userHours.feedback.saveError', { defaultValue: 'Failed to save user hours' }));
+        toast.error(result.messageKey ? t(result.messageKey) : result.error || t('availabilitySettings.userHours.feedback.saveError', { defaultValue: 'Failed to save user hours' }));
         return;
       }
 
@@ -474,7 +474,7 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
         // Reload all service rules to update the table
         await loadAllServiceRules();
       } else {
-        toast.error(result.error || t('availabilitySettings.serviceRules.feedback.saveError', { defaultValue: 'Failed to save service rules' }));
+        toast.error(result.messageKey ? t(result.messageKey) : result.error || t('availabilitySettings.serviceRules.feedback.saveError', { defaultValue: 'Failed to save service rules' }));
       }
     } catch (error) {
       handleError(error, t('availabilitySettings.serviceRules.feedback.saveError', { defaultValue: 'Failed to save service rules' }));
@@ -510,7 +510,7 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
         setExceptionReason('');
         setExceptionIsAvailable(false);
       } else {
-        toast.error(result.error || t('availabilitySettings.exceptions.feedback.addError', { defaultValue: 'Failed to add exception' }));
+        toast.error(result.messageKey ? t(result.messageKey) : result.error || t('availabilitySettings.exceptions.feedback.addError', { defaultValue: 'Failed to add exception' }));
       }
     } catch (error) {
       handleError(error, t('availabilitySettings.exceptions.feedback.addError', { defaultValue: 'Failed to add exception' }));
@@ -526,7 +526,7 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
         toast.success(t('availabilitySettings.exceptions.feedback.deleteSuccess', { defaultValue: 'Exception deleted' }));
         setExceptions(exceptions.filter(e => e.exception_id !== exceptionId));
       } else {
-        toast.error(result.error || t('availabilitySettings.exceptions.feedback.deleteError', { defaultValue: 'Failed to delete exception' }));
+        toast.error(result.messageKey ? t(result.messageKey) : result.error || t('availabilitySettings.exceptions.feedback.deleteError', { defaultValue: 'Failed to delete exception' }));
       }
     } catch (error) {
       handleError(error, t('availabilitySettings.exceptions.feedback.deleteError', { defaultValue: 'Failed to delete exception' }));
@@ -557,14 +557,14 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
       });
 
       if (!settingsResult.success || !settingsResult.data) {
-        toast.error(settingsResult.error || t('availabilitySettings.userHours.feedback.deleteError', { defaultValue: 'Failed to delete user availability' }));
+        toast.error(settingsResult.messageKey ? t(settingsResult.messageKey) : settingsResult.error || t('availabilitySettings.userHours.feedback.deleteError', { defaultValue: 'Failed to delete user availability' }));
         return;
       }
 
       for (const setting of settingsResult.data) {
         const deleteResult = await deleteAvailabilitySetting(setting.availability_setting_id);
         if (!deleteResult.success) {
-          toast.error(deleteResult.error || t('availabilitySettings.userHours.feedback.deleteError', { defaultValue: 'Failed to delete user availability' }));
+          toast.error(deleteResult.messageKey ? t(deleteResult.messageKey) : deleteResult.error || t('availabilitySettings.userHours.feedback.deleteError', { defaultValue: 'Failed to delete user availability' }));
           return;
         }
       }
@@ -614,7 +614,7 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
 
         setServiceToDelete(null);
       } else {
-        toast.error(result.error || t('availabilitySettings.serviceRules.feedback.deleteError', { defaultValue: 'Failed to delete service rules' }));
+        toast.error(result.messageKey ? t(result.messageKey) : result.error || t('availabilitySettings.serviceRules.feedback.deleteError', { defaultValue: 'Failed to delete service rules' }));
       }
     } catch (error) {
       handleError(error, t('availabilitySettings.serviceRules.feedback.deleteError', { defaultValue: 'Failed to delete service rules' }));

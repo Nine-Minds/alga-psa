@@ -585,7 +585,7 @@
   "timeEntryDialog": {
     "saveFailed": "Échec de l’enregistrement de l’entrée de temps. Veuillez réessayer.",
     "deleteFailed": "Échec de la suppression de l’entrée de temps. Veuillez réessayer.",
-    "addTitle": "Ajouter une entrée de temps pour {{name}}",
+    "addTitle": "Nouvelle saisie de temps pour {{name}}",
     "editTitle": "Modifier l’entrée de temps de {{name}}",
     "viewTitle": "Voir l’entrée de temps de {{name}}",
     "deleteConfirm": "Voulez-vous vraiment supprimer cette entrée de temps ?",

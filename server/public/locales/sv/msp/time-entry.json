@@ -585,7 +585,7 @@
   "timeEntryDialog": {
     "saveFailed": "Det gick inte att spara tidposten. Försök igen.",
     "deleteFailed": "Det gick inte att radera tidposten. Försök igen.",
-    "addTitle": "Lägg till tidpost för {{name}}",
+    "addTitle": "Ny tidspost för {{name}}",
     "editTitle": "Redigera tidpost för {{name}}",
     "viewTitle": "Visa tidpost för {{name}}",
     "deleteConfirm": "Vill du radera tidposten?",

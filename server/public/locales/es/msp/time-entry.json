@@ -585,7 +585,7 @@
   "timeEntryDialog": {
     "saveFailed": "No se pudo guardar la entrada de tiempo. Inténtelo de nuevo.",
     "deleteFailed": "No se pudo eliminar la entrada de tiempo. Inténtelo de nuevo.",
-    "addTitle": "Agregar nueva entrada de tiempo para {{name}}",
+    "addTitle": "Nueva entrada de tiempo para {{name}}",
     "editTitle": "Editar entrada de tiempo de {{name}}",
     "viewTitle": "Ver entrada de tiempo de {{name}}",
     "deleteConfirm": "¿Está seguro de que desea eliminar esta entrada de tiempo?",

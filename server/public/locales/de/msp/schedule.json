@@ -277,6 +277,14 @@
     }
   },
   "availabilitySettings": {
+    "manageUserDenied": "Sie dürfen die Verfügbarkeit dieses Benutzers nicht verwalten",
+    "manageDenied": "Sie dürfen die Verfügbarkeitseinstellungen nicht verwalten",
+    "deleteDenied": "Sie dürfen die Verfügbarkeitseinstellungen nicht löschen",
+    "exceptionDenied": "Sie dürfen Verfügbarkeitsausnahmen nicht verwalten",
+    "exceptionDeleteDenied": "Sie dürfen Verfügbarkeitsausnahmen nicht löschen",
+    "settingMissing": "Verfügbarkeitseinstellung nicht gefunden",
+    "exceptionMissing": "Verfügbarkeitsausnahme nicht gefunden",
+    "invalidFields": "Die Verfügbarkeitseinstellungen enthalten ungültige Felder. Prüfen Sie die Pflichtfelder und Zeiträume.",
     "dialog": {
       "title": "Verfügbarkeitseinstellungen"
     },
@@ -848,6 +856,16 @@
   },
   "groupCalendars": {
     "errors": {
+      "owner": "Sie können einen Kalender nicht für seinen Eigentümer freigeben.",
+      "users": "Benutzer konnten nicht geladen werden.",
+      "create": "Kalender konnte nicht erstellt werden.",
+      "update": "Kalender konnte nicht aktualisiert werden.",
+      "saveMembers": "Kalendermitglieder konnten nicht gespeichert werden.",
+      "archive": "Kalender konnte nicht archiviert werden.",
+      "restore": "Kalender konnte nicht wiederhergestellt werden.",
+      "view": "Sie dürfen keine Zeitpläne anzeigen.",
+      "mspOnly": "Freigegebene Kalender sind nur für MSP-Benutzer verfügbar.",
+      "otherUser": "Sie dürfen die Kalenderfreigabe anderer Benutzer nicht verwalten.",
       "load": "Kalender konnte nicht geladen werden.",
       "loadMembers": "Die Kalendermitglieder konnten nicht geladen werden.",
       "notFound": "Kalender nicht gefunden.",

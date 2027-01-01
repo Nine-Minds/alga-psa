@@ -585,7 +585,7 @@
   "timeEntryDialog": {
     "saveFailed": "Impossibile salvare l'inserimento ore. Riprova.",
     "deleteFailed": "Impossibile eliminare l'inserimento ore. Riprova.",
-    "addTitle": "Aggiungi nuovo inserimento ore per {{name}}",
+    "addTitle": "Nuovo inserimento ore per {{name}}",
     "editTitle": "Modifica inserimento ore di {{name}}",
     "viewTitle": "Visualizza inserimento ore di {{name}}",
     "deleteConfirm": "Vuoi davvero eliminare questo inserimento ore?",

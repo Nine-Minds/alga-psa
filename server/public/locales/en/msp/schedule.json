@@ -277,6 +277,14 @@
     }
   },
   "availabilitySettings": {
+    "manageUserDenied": "Insufficient permissions to manage availability for this user",
+    "manageDenied": "Insufficient permissions to manage availability settings",
+    "deleteDenied": "Insufficient permissions to delete availability settings",
+    "exceptionDenied": "Insufficient permissions to manage availability exceptions",
+    "exceptionDeleteDenied": "Insufficient permissions to delete availability exceptions",
+    "settingMissing": "Availability setting not found",
+    "exceptionMissing": "Availability exception not found",
+    "invalidFields": "Availability settings contain invalid fields. Check required fields and time ranges.",
     "dialog": {
       "title": "Availability settings"
     },
@@ -848,6 +856,16 @@
   },
   "groupCalendars": {
     "errors": {
+      "owner": "You cannot share a calendar with its owner.",
+      "users": "Failed to load users.",
+      "create": "Failed to create calendar.",
+      "update": "Failed to update calendar.",
+      "saveMembers": "Failed to save calendar members.",
+      "archive": "Failed to archive calendar.",
+      "restore": "Failed to restore calendar.",
+      "view": "Permission denied to view schedules.",
+      "mspOnly": "Permission denied: shared calendars are only available to MSP users.",
+      "otherUser": "Permission denied to manage another user's calendar sharing.",
       "load": "Failed to load calendar.",
       "loadMembers": "Failed to load calendar members.",
       "notFound": "Calendar not found.",

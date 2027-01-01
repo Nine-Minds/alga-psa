@@ -141,6 +141,7 @@ describe('saveUserAvailabilityWeek', () => {
 
     expect(result).toEqual({
       success: false,
+      messageKey: 'availabilitySettings.manageUserDenied',
       error: 'Insufficient permissions to manage availability for this user',
     });
     expect(withTransactionMock).not.toHaveBeenCalled();

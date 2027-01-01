@@ -277,6 +277,14 @@
     }
   },
   "availabilitySettings": {
+    "manageUserDenied": "U het nie toestemming om hierdie gebruiker se beskikbaarheid te bestuur nie",
+    "manageDenied": "U het nie toestemming om beskikbaarheidinstellings te bestuur nie",
+    "deleteDenied": "U het nie toestemming om beskikbaarheidinstellings uit te vee nie",
+    "exceptionDenied": "U het nie toestemming om uitsonderings op beskikbaarheid te bestuur nie",
+    "exceptionDeleteDenied": "U het nie toestemming om uitsonderings op beskikbaarheid uit te vee nie",
+    "settingMissing": "Beskikbaarheidinstelling nie gevind nie",
+    "exceptionMissing": "Uitsondering op beskikbaarheid nie gevind nie",
+    "invalidFields": "Die beskikbaarheidinstellings bevat ongeldige velde. Gaan die vereiste velde en tydperke na.",
     "dialog": {
       "title": "Beskikbaarheidsinstellings"
     },
@@ -848,6 +856,16 @@
   },
   "groupCalendars": {
     "errors": {
+      "owner": "U kan nie ’n kalender met die eienaar daarvan deel nie.",
+      "users": "Kon nie gebruikers laai nie.",
+      "create": "Kon nie kalender skep nie.",
+      "update": "Kon nie kalender bywerk nie.",
+      "saveMembers": "Kon nie kalenderlede stoor nie.",
+      "archive": "Kon nie kalender argiveer nie.",
+      "restore": "Kon nie kalender herstel nie.",
+      "view": "U het nie toestemming om skedules te sien nie.",
+      "mspOnly": "Net MSP-gebruikers het toegang tot gedeelde kalenders.",
+      "otherUser": "U het nie toestemming om die deel van ’n ander gebruiker se kalender te bestuur nie.",
       "load": "Die kalender kon nie gelaai word nie.",
       "loadMembers": "Kon nie die kalenderlede laai nie.",
       "notFound": "Kalender nie gevind nie.",

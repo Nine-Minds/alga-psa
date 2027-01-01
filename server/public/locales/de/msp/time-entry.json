@@ -585,7 +585,7 @@
   "timeEntryDialog": {
     "saveFailed": "Zeiteintrag konnte nicht gespeichert werden. Bitte versuchen Sie es erneut.",
     "deleteFailed": "Zeiteintrag konnte nicht gelöscht werden. Bitte versuchen Sie es erneut.",
-    "addTitle": "Neuen Zeiteintrag für {{name}} hinzufügen",
+    "addTitle": "Neuer Zeiteintrag für {{name}}",
     "editTitle": "Zeiteintrag für {{name}} bearbeiten",
     "viewTitle": "Zeiteintrag für {{name}} anzeigen",
     "deleteConfirm": "Möchten Sie diesen Zeiteintrag wirklich löschen?",

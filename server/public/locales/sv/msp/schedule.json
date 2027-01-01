@@ -277,6 +277,14 @@
     }
   },
   "availabilitySettings": {
+    "manageUserDenied": "Du har inte behörighet att hantera den här användarens tillgänglighet",
+    "manageDenied": "Du har inte behörighet att hantera tillgänglighetsinställningar",
+    "deleteDenied": "Du har inte behörighet att ta bort tillgänglighetsinställningar",
+    "exceptionDenied": "Du har inte behörighet att hantera undantag för tillgänglighet",
+    "exceptionDeleteDenied": "Du har inte behörighet att ta bort undantag för tillgänglighet",
+    "settingMissing": "Tillgänglighetsinställningen hittades inte",
+    "exceptionMissing": "Undantaget för tillgänglighet hittades inte",
+    "invalidFields": "Tillgänglighetsinställningarna innehåller ogiltiga fält. Kontrollera obligatoriska fält och tidsintervall.",
     "dialog": {
       "title": "Tillgänglighetsinställningar"
     },
@@ -848,6 +856,16 @@
   },
   "groupCalendars": {
     "errors": {
+      "owner": "Du kan inte dela en kalender med dess ägare.",
+      "users": "Det gick inte att läsa in användare.",
+      "create": "Det gick inte att skapa kalendern.",
+      "update": "Det gick inte att uppdatera kalendern.",
+      "saveMembers": "Det gick inte att spara kalendermedlemmarna.",
+      "archive": "Det gick inte att arkivera kalendern.",
+      "restore": "Det gick inte att återställa kalendern.",
+      "view": "Du har inte behörighet att visa scheman.",
+      "mspOnly": "Delade kalendrar är bara tillgängliga för MSP-användare.",
+      "otherUser": "Du har inte behörighet att hantera delning av en annan användares kalender.",
       "load": "Det gick inte att läsa in kalendern.",
       "loadMembers": "Det gick inte att läsa in kalenderns medlemmar.",
       "notFound": "Kalendern hittades inte.",

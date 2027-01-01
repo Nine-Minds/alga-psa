@@ -1,9 +1,10 @@
 'use client'
 
+import { Form } from '@alga-psa/ui/components/Form';
+import { calendarSharingErrorKey } from '../../../lib/calendarSharingErrors';
 import React, { useEffect, useState } from 'react';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
-import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import Spinner from '@alga-psa/ui/components/Spinner';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import type { ICalendarShareView, ITeam, IUser } from '@alga-psa/types';
@@ -46,10 +47,10 @@ const ShareCalendarDialog: React.FC<ShareCalendarDialogProps> = ({
     Promise.all([getMyCalendarShares(), getShareableTeams(), getShareableUsers()])
       .then(([sharesResult, teamsResult, usersResult]) => {
         if (!active) return;
-        if (sharesResult.success === false) setError(sharesResult.error);
+        if (sharesResult.success === false) setError(t(sharesResult.messageKey ?? calendarSharingErrorKey(sharesResult.error) ?? "sharing.errors.load", { defaultValue: sharesResult.error }));
         else setShares(sharesResult.data);
         if (teamsResult.success) setTeams(teamsResult.data);
-        if (usersResult.success === false) setError(usersResult.error);
+        if (usersResult.success === false) setError(t(usersResult.messageKey ?? calendarSharingErrorKey(usersResult.error) ?? "sharing.errors.load", { defaultValue: usersResult.error }));
         else setUsers(usersResult.data);
       })
       .catch(() => {
@@ -71,7 +72,7 @@ const ShareCalendarDialog: React.FC<ShareCalendarDialogProps> = ({
         shares.map(({ grantee_type, grantee_id, access_level }) => ({ grantee_type, grantee_id, access_level }))
       );
       if (result.success === false) {
-        setError(result.error);
+        setError(t(result.messageKey ?? calendarSharingErrorKey(result.error) ?? "sharing.errors.save", { defaultValue: result.error }));
         return;
       }
       onSaved?.();
@@ -97,37 +98,34 @@ const ShareCalendarDialog: React.FC<ShareCalendarDialogProps> = ({
           isSaving={isSaving}
           saveDisabled={isLoading}
           onCancel={onClose}
-          onSave={handleSave}
+          form="share-calendar-form"
         />
       }
     >
       <DialogContent>
-        <p className="mb-block text-sm text-[rgb(var(--color-text-600))]">
-          {t('sharing.shareDialog.description', {
-            defaultValue:
-              'Free/busy shows only when you are busy. View details shows your entries, except private ones. Edit also lets them add and change entries for you.',
-          })}
-        </p>
-        {error && (
-          <Alert variant="destructive" className="mb-block">
-            <AlertDescription>{error}</AlertDescription>
-          </Alert>
-        )}
-        {isLoading ? (
-          <div className="flex justify-center py-empty"><Spinner size="sm" /></div>
-        ) : (
-          <CalendarShareListEditor
-            id="share-calendar"
-            shares={shares}
-            onChange={setShares}
-            levels={['free_busy', 'read', 'edit']}
-            defaultLevel="read"
-            users={users}
-            teams={teams}
-            excludeUserIds={[currentUserId]}
-            disabled={isSaving}
-          />
-        )}
+        <Form id="share-calendar-form" error={error} onSubmit={() => { if (!isLoading && !isSaving) void handleSave(); }}>
+          <p className="text-sm text-[rgb(var(--color-text-600))]">
+            {t('sharing.shareDialog.description', {
+              defaultValue:
+                'Free/busy shows only when you are busy. View details shows your entries, except private ones. Edit also lets them add and change entries for you.',
+            })}
+          </p>
+          {isLoading ? (
+            <div className="flex justify-center py-empty"><Spinner size="sm" /></div>
+          ) : (
+            <CalendarShareListEditor
+              id="share-calendar"
+              shares={shares}
+              onChange={setShares}
+              levels={['free_busy', 'read', 'edit']}
+              defaultLevel="read"
+              users={users}
+              teams={teams}
+              excludeUserIds={[currentUserId]}
+              disabled={isSaving}
+            />
+          )}
+        </Form>
       </DialogContent>
     </Dialog>
   );

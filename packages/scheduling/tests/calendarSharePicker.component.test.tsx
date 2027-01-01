@@ -102,7 +102,7 @@ describe('Calendar share picker', () => {
 
   it.each([
     ['Permission denied to manage this calendar.', 'permission'],
-    ['Permission denied to view schedules.', 'permission'],
+    ['Permission denied to view schedules.', 'view'],
     ['Calendar not found.', 'notFound'],
     ['Failed to load calendar members.', 'loadMembers'],
   ])('translates the membership failure "%s" and keeps the calendar unchanged', async (error, key) => {
@@ -137,7 +137,7 @@ describe('Calendar share picker', () => {
   it.each([
     ['Permission denied to manage this calendar.', 'permission'],
     ['Calendar not found.', 'notFound'],
-    ['Failed to update calendar.', 'save'],
+    ['Failed to update calendar.', 'update'],
   ])('translates the calendar save refusal "%s"', async (error, key) => {
     getGroupCalendarShares.mockResolvedValueOnce({ success: true, data: [] });
     updateGroupCalendar.mockResolvedValueOnce({ success: false, error });
@@ -158,6 +158,16 @@ describe('Calendar share picker', () => {
     submit();
     expect(updateGroupCalendar).not.toHaveBeenCalled();
     expect(setGroupCalendarShares).not.toHaveBeenCalled();
+  });
+
+  it('shows the specific refusal for sharing a calendar with its owner', async () => {
+    const onClose = vi.fn();
+    setMyCalendarShares.mockResolvedValueOnce({ success: false, error: 'You cannot share a calendar with its owner.' });
+    render(<ShareCalendarDialog isOpen onClose={onClose} currentUserId="owner" />);
+    await screen.findByText('Add a person or team');
+    fireEvent.submit(document.getElementById('share-calendar-form')!);
+    expect(await screen.findByText('translated groupCalendars.errors.owner')).toBeVisible();
+    expect(onClose).not.toHaveBeenCalled();
   });
 
   it('lists users from getShareableUsers and hides the Not assigned option', async () => {

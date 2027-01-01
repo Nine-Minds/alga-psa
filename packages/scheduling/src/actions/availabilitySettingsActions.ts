@@ -57,6 +57,7 @@ function normalizeAvailabilityException(
 }
 
 export interface AvailabilitySettingsResult<T> {
+  messageKey?: string;
   success: boolean;
   data?: T;
   error?: string;
@@ -115,6 +116,21 @@ function normalizeSettingTimes<T extends { start_time?: string | null; end_time?
   const trim = (value?: string | null) =>
     typeof value === 'string' && /^\d{2}:\d{2}:/.test(value) ? value.slice(0, 5) : value;
   return { ...setting, start_time: trim(setting.start_time), end_time: trim(setting.end_time) };
+}
+
+const availabilityErrorKeys = new Map([
+  ['Insufficient permissions to manage availability for this user', 'availabilitySettings.manageUserDenied'],
+  ['Insufficient permissions to manage availability settings', 'availabilitySettings.manageDenied'],
+  ['Insufficient permissions to delete availability settings', 'availabilitySettings.deleteDenied'],
+  ['Insufficient permissions to manage availability exceptions', 'availabilitySettings.exceptionDenied'],
+  ['Insufficient permissions to delete availability exceptions', 'availabilitySettings.exceptionDeleteDenied'],
+  ['Availability setting not found', 'availabilitySettings.settingMissing'],
+  ['Availability exception not found', 'availabilitySettings.exceptionMissing'],
+  ['Availability settings contain invalid fields. Check required fields and time ranges.', 'availabilitySettings.invalidFields'],
+]);
+
+function availabilityFailure(error: string) {
+  return { success: false, error, messageKey: availabilityErrorKeys.get(error) };
 }
 
 function availabilityActionErrorMessage(error: unknown, fallback: string): string {
@@ -363,7 +379,7 @@ export const saveUserAvailabilityWeek = withAuth(async (
     const { knex: db } = await createTenantKnex();
     const access = await canAccessUserHours(db, tenant, user, 'update', validatedData.user_id);
     if (!access.allowed) {
-      return { success: false, error: 'Insufficient permissions to manage availability for this user' };
+      return availabilityFailure('Insufficient permissions to manage availability for this user');
     }
 
     const saved = await withTransaction(db, async (trx: Knex.Transaction) => {
@@ -418,7 +434,7 @@ export const saveUserAvailabilityWeek = withAuth(async (
   } catch (error) {
     console.error('Error saving user availability week:', error);
     const message = availabilityActionErrorMessage(error, 'Failed to save user hours');
-    return { success: false, error: message };
+    return availabilityFailure(message);
   }
 });
 
@@ -441,7 +457,7 @@ export const createOrUpdateAvailabilitySetting = withAuth(async (
       ? await canAccessUserHours(db, tenant, user, 'update', validatedData.user_id)
       : { allowed: await hasPermission(user, 'system_settings', 'update', db) };
     if (!access.allowed) {
-      return { success: false, error: 'Insufficient permissions to manage availability settings' };
+      return availabilityFailure('Insufficient permissions to manage availability settings');
     }
 
     const result = await withTransaction(db, async (trx: Knex.Transaction) => {
@@ -566,7 +582,7 @@ export const createOrUpdateAvailabilitySetting = withAuth(async (
   } catch (error) {
     console.error('Error creating/updating availability setting:', error);
     const message = availabilityActionErrorMessage(error, 'Failed to create/update availability setting');
-    return { success: false, error: message };
+    return availabilityFailure(message);
   }
 });
 
@@ -623,7 +639,7 @@ export const getAvailabilitySettings = withAuth(async (
   } catch (error) {
     console.error('Error fetching availability settings:', error);
     const message = availabilityActionErrorMessage(error, 'Failed to fetch availability settings');
-    return { success: false, error: message };
+    return availabilityFailure(message);
   }
 });
 
@@ -670,7 +686,7 @@ export const deleteAvailabilitySetting = withAuth(async (
   } catch (error) {
     console.error('Error deleting availability setting:', error);
     const message = availabilityActionErrorMessage(error, 'Failed to delete availability setting');
-    return { success: false, error: message };
+    return availabilityFailure(message);
   }
 });
 
@@ -691,7 +707,7 @@ export const addAvailabilityException = withAuth(async (
     // Check permissions
     const canManage = await hasPermission(user, 'system_settings', 'update', db);
     if (!canManage) {
-      return { success: false, error: 'Insufficient permissions to manage availability exceptions' };
+      return availabilityFailure('Insufficient permissions to manage availability exceptions');
     }
 
     const exception = await withTransaction(db, async (trx: Knex.Transaction) => {
@@ -762,7 +778,7 @@ export const addAvailabilityException = withAuth(async (
   } catch (error) {
     console.error('Error adding availability exception:', error);
     const message = availabilityActionErrorMessage(error, 'Failed to add availability exception');
-    return { success: false, error: message };
+    return availabilityFailure(message);
   }
 });
 
@@ -804,7 +820,7 @@ export const getAvailabilityExceptions = withAuth(async (
   } catch (error) {
     console.error('Error fetching availability exceptions:', error);
     const message = availabilityActionErrorMessage(error, 'Failed to fetch availability exceptions');
-    return { success: false, error: message };
+    return availabilityFailure(message);
   }
 });
 
@@ -822,7 +838,7 @@ export const deleteAvailabilityException = withAuth(async (
     // Check permissions
     const canDelete = await hasPermission(user, 'system_settings', 'delete', db);
     if (!canDelete) {
-      return { success: false, error: 'Insufficient permissions to delete availability exceptions' };
+      return availabilityFailure('Insufficient permissions to delete availability exceptions');
     }
 
     await withTransaction(db, async (trx: Knex.Transaction) => {
@@ -850,6 +866,6 @@ export const deleteAvailabilityException = withAuth(async (
   } catch (error) {
     console.error('Error deleting availability exception:', error);
     const message = availabilityActionErrorMessage(error, 'Failed to delete availability exception');
-    return { success: false, error: message };
+    return availabilityFailure(message);
   }
 });

@@ -385,17 +385,8 @@ const TimePeriodForm: React.FC<TimePeriodFormProps> = (props) => {
             title={mode === 'create' ? t('timeEntry.periods.form.createTitle') : t('timeEntry.periods.form.editTitle')}
             footer={mainFooter}
         >
-            <Form id="time-period-form" onSubmit={async () => {
-              if (savingPeriod || !canSave || !settings) return;
-              setSavingPeriod(true);
-              try {
-                await handleSubmit();
-              } finally {
-                setSavingPeriod(false);
-              }
-            }}>
-                {error && (
-                    <div className="text-red-600 mb-head">
+            <Form error={error && (
+                    <>
                         {error}
                         {errorCode === 'NO_SETTINGS' && (
                             <>
@@ -405,8 +396,16 @@ const TimePeriodForm: React.FC<TimePeriodFormProps> = (props) => {
                                 </Link>
                             </>
                         )}
-                    </div>
-                )}
+                    </>
+                )} id="time-period-form" onSubmit={async () => {
+              if (savingPeriod || !canSave || !settings) return;
+              setSavingPeriod(true);
+              try {
+                await handleSubmit();
+              } finally {
+                setSavingPeriod(false);
+              }
+            }}>
                 {settings ? (
                     <>
                         {mode === 'create' && (

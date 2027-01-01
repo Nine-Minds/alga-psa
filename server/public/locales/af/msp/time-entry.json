@@ -606,7 +606,7 @@
   "timeEntryDialog": {
     "saveFailed": "Die tydinskrywing kon nie gestoor word nie. Probeer weer.",
     "deleteFailed": "Die tydinskrywing kon nie geskrap word nie. Probeer weer.",
-    "addTitle": "Voeg nuwe tydinskrywing vir {{name}} by",
+    "addTitle": "Nuwe tydinskrywing vir {{name}}",
     "editTitle": "Wysig tydinskrywing vir {{name}}",
     "viewTitle": "Wys tydinskrywing vir {{name}}",
     "deleteConfirm": "Is u seker u wil hierdie tydinskrywing skrap?",

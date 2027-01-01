@@ -585,7 +585,7 @@
   "timeEntryDialog": {
     "saveFailed": "Kan de tijdregistratie niet opslaan. Probeer het opnieuw.",
     "deleteFailed": "Kan de tijdregistratie niet verwijderen. Probeer het opnieuw.",
-    "addTitle": "Nieuwe tijdregistratie toevoegen voor {{name}}",
+    "addTitle": "Nieuwe tijdregistratie voor {{name}}",
     "editTitle": "Tijdregistratie bewerken voor {{name}}",
     "viewTitle": "Tijdregistratie bekijken voor {{name}}",
     "deleteConfirm": "Weet u zeker dat u deze tijdregistratie wilt verwijderen?",

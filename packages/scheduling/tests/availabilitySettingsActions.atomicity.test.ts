@@ -238,6 +238,7 @@ describe('createOrUpdateAvailabilitySetting id-scope authorization', () => {
 
     expect(result).toEqual({
       success: false,
+      messageKey: 'availabilitySettings.manageDenied',
       error: 'Insufficient permissions to manage availability settings',
     });
     expect(db.rows('availability_settings')).toEqual([existingRow]);

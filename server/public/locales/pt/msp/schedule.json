@@ -277,6 +277,14 @@
     }
   },
   "availabilitySettings": {
+    "manageUserDenied": "Você não tem permissão para gerenciar a disponibilidade deste usuário",
+    "manageDenied": "Você não tem permissão para gerenciar as configurações de disponibilidade",
+    "deleteDenied": "Você não tem permissão para excluir as configurações de disponibilidade",
+    "exceptionDenied": "Você não tem permissão para gerenciar exceções de disponibilidade",
+    "exceptionDeleteDenied": "Você não tem permissão para excluir exceções de disponibilidade",
+    "settingMissing": "Configuração de disponibilidade não encontrada",
+    "exceptionMissing": "Exceção de disponibilidade não encontrada",
+    "invalidFields": "As configurações de disponibilidade contêm campos inválidos. Verifique os campos obrigatórios e os intervalos de tempo.",
     "dialog": {
       "title": "Configurações de disponibilidade"
     },
@@ -848,6 +856,16 @@
   },
   "groupCalendars": {
     "errors": {
+      "owner": "Não é possível compartilhar um calendário com o proprietário dele.",
+      "users": "Não foi possível carregar os usuários.",
+      "create": "Não foi possível criar o calendário.",
+      "update": "Não foi possível atualizar o calendário.",
+      "saveMembers": "Não foi possível salvar os membros do calendário.",
+      "archive": "Não foi possível arquivar o calendário.",
+      "restore": "Não foi possível restaurar o calendário.",
+      "view": "Você não tem permissão para visualizar as agendas.",
+      "mspOnly": "Os calendários compartilhados estão disponíveis apenas para usuários MSP.",
+      "otherUser": "Você não tem permissão para gerenciar o compartilhamento do calendário de outro usuário.",
       "load": "Não foi possível carregar a agenda.",
       "loadMembers": "Não foi possível carregar os membros do calendário.",
       "notFound": "Calendário não encontrado.",
