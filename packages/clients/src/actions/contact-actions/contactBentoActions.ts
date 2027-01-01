@@ -52,11 +52,8 @@ export interface ContactPortalSummary {
    */
   invitedAt: string | null;
   /**
-   * The standing of that latest invitation. Lapsed invitations are retained, so
-   * "there is a row" no longer means "an invitation is outstanding"; `expired`
-   * also covers a link the setup page refuses (deactivated contact, or an
-   * delivery address differs from the main email), by the same rule the client's contact
-   * list classifies on.
+   * The state of the latest invitation. Expired includes lapsed links and
+   * links refused because the contact is inactive or the main email changed.
    */
   invitationState: 'none' | 'pending' | 'expired';
 }
