@@ -2615,7 +2615,15 @@
       "title": "Verwachte activiteit",
       "useRecent": "Gemiddelde van de laatste 3 factureringsperioden gebruiken",
       "varyByPeriod": "Activiteit per factuur instellen",
-      "zeroActivity": "Deze service draagt niets bij totdat de verwachte activiteit groter is dan nul."
+      "zeroActivity": "Deze service draagt niets bij totdat de verwachte activiteit groter is dan nul.",
+      "advanceTiming": "Vooraf",
+      "arrearsTiming": "Achteraf",
+      "entriesPerPeriod": "Registraties per periode",
+      "afterHoursPercent": "% buiten kantooruren",
+      "historyLoaded": "Historische activiteit geladen",
+      "invalidEntries": "Voer een positief geheel getal in.",
+      "invalidAfterHours": "Voer een percentage van 0 tot 100 in.",
+      "shapeHint": "De verdeling geldt voor elke periode. Lege velden gebruiken één registratie en het normale verbruikstarief van de bundel."
     },
     "compare": {
       "added": "Toegevoegd",
@@ -2653,6 +2661,7 @@
       "clientRequired": "Selecteer een klant voordat u simuleert.",
       "historyRequiresClient": "Historische aannames vereisen een scenario dat aan een echte klant is gekoppeld. Kies een klant voor deze simulatie en probeer het opnieuw.",
       "invalidReplayRange": "Het afspeelbereik is ongeldig. Kies een bereik dat eindigt na het begin en niet meer dan 120 factureringsperiodes beslaat.",
+      "invalidActivityShape": "Het activiteitenpatroon is ongeldig. Gebruik een positief geheel getal voor registraties per periode en een percentage buiten kantooruren van 0 tot 100.",
       "scenarioInvalid": "Dit scenario kan niet worden gesimuleerd omdat de opzet onvolledig is. Laad de pagina opnieuw en probeer het opnieuw.",
       "scenarioReferenceInvalid": "Dit scenario verwijst naar iets dat niet meer beschikbaar is, zoals een contractregel, dienst, belastingtarief of klantlocatie. Laad de pagina opnieuw om met het huidige contract te beginnen.",
       "horizonTooLong": "Een simulatie kan maximaal {{maxPeriods}} volledige factureringsperioden beslaan. Kies een kortere horizon.",
@@ -2870,7 +2879,22 @@
         "timing": "Moment",
         "minimum": "Minimumwaarde",
         "maximum": "Maximumwaarde"
-      }
+      },
+      "editPool": "Inbegrepen bundel bewerken",
+      "sharedPoolHint": "Deze voorwaarden gelden voor elke dienst in deze bundel.",
+      "poolOveragePerHour": "Overschrijding per uur ({{currency}})",
+      "poolOveragePerUnit": "Overschrijding per eenheid ({{currency}})",
+      "poolRollover": "Ongebruikt tegoed overdragen",
+      "applyPoolEdit": "Toepassen op simulatie",
+      "poolEditChanged": "De bundel van de geselecteerde dienst is gewijzigd. Open de bundeleditor opnieuw.",
+      "poolEditUnavailable": "De bundel van deze dienst kan hier niet worden bewerkt. Controleer de bundelconfiguratie.",
+      "saveScenario": "Scenario opslaan",
+      "reloadScenario": "Opgeslagen scenario laden",
+      "savedInTab": "Scenario opgeslagen in dit tabblad.",
+      "saveFailed": "Deze browser kon het scenario niet opslaan.",
+      "noSavedScenario": "Er is in dit tabblad geen opgeslagen scenario voor dit contract.",
+      "reloaded": "Opgeslagen scenario geladen.",
+      "reloadFailed": "Deze browser kon het opgeslagen scenario niet laden."
     },
     "timeline": {
       "deltaDown": "−{{amount}} ten opzichte van het huidige contract",

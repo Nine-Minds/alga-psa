@@ -102,7 +102,7 @@ export interface DatabaseChargeHost {
   loadChargeProfileAssignments(
     clientId: string,
     line: IClientContractLine,
-  ): Promise<ResolvedBillingProfileAssignments>;
+  ): Promise<ResolvedBillingProfileAssignments | null>;
   loadChargeComputeTaxContext(input: {
     client: ChargeComputeClient;
     locationId: string | null | undefined;

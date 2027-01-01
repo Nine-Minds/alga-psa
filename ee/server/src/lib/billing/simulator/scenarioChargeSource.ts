@@ -13,13 +13,11 @@
  * numbering or TaxService. Tax flows through the read-only ports passed in.
  */
 
-import { computeWeightedMinutes } from "@alga-psa/shared/billingClients/weightedBurn";
 import type { BusinessHoursScheduleInput } from "@alga-psa/shared/lib/businessHours/businessHoursSegmentation";
 import type {
   ChargePeriodQuantity,
   ContractScenario,
   IBillingPeriod,
-  ScenarioBucketConfig,
   ScenarioLine,
   ScenarioLineService,
   ScenarioPool,
@@ -58,6 +56,7 @@ import { toISODate, toPlainDate } from "@alga-psa/core";
 import { selectActivePricingSchedule } from "@alga-psa/billing/lib/billing/pricing/resolveFixedLineRate";
 import { isScheduledUnitRateValid } from "@alga-psa/shared/billingClients/resolveFixedLineRate";
 import {
+  assumptionKey,
   buildHourlyServiceConfigMap,
   buildSyntheticTimeEntry,
   buildSyntheticUsageRecord,
@@ -65,6 +64,7 @@ import {
   hasResolvableHourlyRate,
   hasResolvableUsageRate,
   resolveAssumedQuantity,
+  splitAssumedMinutes,
   syntheticConfigId,
 } from "./syntheticActivity";
 import {
@@ -72,6 +72,8 @@ import {
   isUnitPricingResolved,
   resolveScenarioUnitPricing,
 } from "./scenarioUnitPricing";
+import { computeWeightedMinutesFromShare } from "@alga-psa/shared/billingClients/weightedBurn";
+import { hasAfterHoursRule, scenarioPoolDefinitions, scenarioPoolSpecs } from "./scenarioPools";
 import { simulationRefusal } from "./simulationRefusal";
 import type { PrepaidBlockLedger } from "./prepaidBlockLedger";
 
@@ -88,7 +90,6 @@ export function createScenarioRunState(): ScenarioRunState {
 
 export interface ScenarioChargeSourceInput {
   afterHoursSchedule?: BusinessHoursScheduleInput | null;
-  loadPoolSchedule?: (id: string) => Promise<BusinessHoursScheduleInput | null>;
   scenario: ContractScenario;
   line: ScenarioLine;
   lineFacts: ResolvedContractLineFacts;
@@ -108,16 +109,13 @@ export interface ScenarioChargeSourceInput {
   run: ScenarioRunState;
 }
 
-/** A pool as the scenario describes it, whichever way it was declared. */
-type ScenarioPoolSpec = Omit<ScenarioPool, "billing_period">;
-
 const isProductService = (service: ScenarioLineService): boolean =>
   service.item_kind === "product";
 
 export class ScenarioChargeSource implements ContractChargeSource {
   readonly line: ResolvedContractLineFacts;
   readonly billingPeriod: IBillingPeriod;
-  private poolSpecs: Map<string, ScenarioPoolSpec> | null = null;
+  private poolSpecs: Map<string, ScenarioPool> | null = null;
 
   constructor(private readonly input: ScenarioChargeSourceInput) {
     this.line = input.lineFacts;
@@ -155,32 +153,16 @@ export class ScenarioChargeSource implements ContractChargeSource {
    * implied by Bucket-config services (the legacy service bucket config and
    * draft bucket overlays) that no declared pool already covers.
    */
-  private specs(): Map<string, ScenarioPoolSpec> {
+  private specs(): Map<string, ScenarioPool> {
     if (this.poolSpecs) return this.poolSpecs;
     const { line } = this.input;
-    const specs = new Map<string, ScenarioPoolSpec>();
-    for (const pool of line.pools ?? []) specs.set(pool.pool_id, pool);
-    for (const service of line.services) {
-      if (isProductService(service)) continue;
-      const config = service.configuration;
-      if (config.configuration_type !== "Bucket") continue;
-      if (config.pool_id && specs.has(config.pool_id)) continue;
-      const poolId =
-        config.pool_id ?? syntheticConfigId(line.key, service.service_id);
-      if (specs.has(poolId)) continue;
-      specs.set(poolId, bucketConfigPool(poolId, service, config));
-    }
+    const specs = scenarioPoolSpecs(line);
     this.poolSpecs = specs;
     return specs;
   }
 
   async pools(): Promise<PoolDefinition[]> {
-    return Array.from(this.specs().values()).map((spec) => ({
-      poolId: spec.pool_id,
-      contractLineId: this.input.line.key,
-      coversAllServices: spec.covers_all_services,
-      memberServiceIds: spec.members.map((member) => member.service_id),
-    }));
+    return scenarioPoolDefinitions(this.input.line, this.specs());
   }
 
   async configuredServiceIds(): Promise<string[]> {
@@ -251,12 +233,6 @@ export class ScenarioChargeSource implements ContractChargeSource {
     const definitions = await this.pools();
     const configured = new Set(await this.configuredServiceIds());
     const isUsagePool = line.contract_line_type === "Usage";
-    const poolMultiplier = Number(spec.after_hours_multiplier);
-    const schedule = poolMultiplier > 0 && spec.business_hours_schedule_id
-      ? await this.input.loadPoolSchedule?.(spec.business_hours_schedule_id)
-      : null;
-    const afterHoursRule = schedule ? { multiplier: poolMultiplier, schedule } : null;
-    const assumedStart = new Date(`${toISODate(toPlainDate(timing.servicePeriodStart))}T00:00:00Z`);
 
     // Every service the pool absorbs burns its assumed activity into it,
     // weighted by its membership multiplier (1x for a catch-all non-member).
@@ -286,14 +262,21 @@ export class ScenarioChargeSource implements ContractChargeSource {
       const multiplier =
         spec.members.find((member) => member.service_id === service.service_id)
           ?.burn_multiplier ?? 1;
-      const minutes = isUsagePool ? assumed : assumed * 60;
-      const weightedMinutes = afterHoursRule && minutes > 0
-        ? computeWeightedMinutes({
-            startTime: assumedStart,
-            endTime: new Date(assumedStart.getTime() + (isUsagePool ? 0 : minutes * 60_000)),
-            billableDuration: minutes,
-          }, multiplier, afterHoursRule).weightedMinutes
-        : minutes * multiplier;
+      const shape = scenario.assumptions[assumptionKey(line.key, service.service_id)];
+      const afterHoursPercent = hasAfterHoursRule(spec) ? shape?.after_hours_percent : undefined;
+      const weightedMinutes = isUsagePool
+        ? assumed * multiplier
+        : shape?.entries_per_period === undefined && afterHoursPercent === undefined
+          ? assumed * 60 * multiplier
+          : splitAssumedMinutes(assumed * 60, shape?.entries_per_period).reduce(
+              (total, minutes) => total + computeWeightedMinutesFromShare(
+                minutes,
+                (afterHoursPercent ?? 0) / 100,
+                multiplier,
+                afterHoursPercent === undefined ? null : spec.after_hours_multiplier,
+              ),
+              0,
+            );
       contributors.push({ service, weightedMinutes });
     }
     const consumedQuantity = contributors.reduce(
@@ -666,15 +649,24 @@ export class ScenarioChargeSource implements ContractChargeSource {
         continue;
       }
 
-      const entry = buildSyntheticTimeEntry({
-        line,
-        service,
-        periodIndex,
-        assumedHours,
-        servicePeriodStart: timing.servicePeriodStart,
-      });
-      this.syntheticMinutes.set(entry.entry_id, Number(entry.billable_duration));
-      timeEntries.push(entry);
+      const entryCount = scenario.assumptions[assumptionKey(line.key, service.service_id)]?.entries_per_period;
+      const durations = splitAssumedMinutes(assumedHours * 60, entryCount);
+      let startOffsetMinutes = 0;
+      for (const [index, minutes] of durations.entries()) {
+        const entry = buildSyntheticTimeEntry({
+          line,
+          service,
+          periodIndex,
+          assumedHours: entryCount === undefined ? assumedHours : minutes / 60,
+          billableMinutes: minutes,
+          entryIndex: entryCount === undefined ? undefined : index,
+          servicePeriodStart: timing.servicePeriodStart,
+          startOffsetMinutes,
+        });
+        startOffsetMinutes += minutes;
+        this.syntheticMinutes.set(entry.entry_id, Number(entry.billable_duration));
+        timeEntries.push(entry);
+      }
     }
 
     if (timeEntries.length === 0) return null;
@@ -975,32 +967,6 @@ function resolveEffectiveCustomRate(
 /* ------------------------------------------------------------------ */
 /* Scenario helpers                                                   */
 /* ------------------------------------------------------------------ */
-
-function bucketConfigPool(
-  poolId: string,
-  service: ScenarioLineService,
-  config: ScenarioBucketConfig,
-): ScenarioPoolSpec {
-  return {
-    pool_id: poolId,
-    pool_name: config.pool_name ?? null,
-    covers_all_services: Boolean(config.covers_all_services),
-    total_minutes: config.total_minutes,
-    overage_rate: config.overage_rate,
-    allow_rollover: config.allow_rollover,
-    after_hours_multiplier: config.after_hours_multiplier ?? null,
-    business_hours_schedule_id: config.business_hours_schedule_id ?? null,
-    members:
-      config.is_pool_member === false
-        ? []
-        : [
-            {
-              service_id: service.service_id,
-              burn_multiplier: config.burn_multiplier ?? 1,
-            },
-          ],
-  };
-}
 
 export function uniqueProductServices(
   services: ScenarioLineService[],

@@ -17,7 +17,7 @@ import {
  * simulated and threaded in memory across the horizon.
  */
 
-import { loadBillingBusinessHoursSchedule, loadClientBillingBusinessHoursSchedule } from "@alga-psa/shared/billingClients/bucketUsageService";
+import { loadClientBillingBusinessHoursSchedule } from "@alga-psa/shared/billingClients/bucketUsageService";
 import type { Knex } from "knex";
 import { Temporal } from "@js-temporal/polyfill";
 import type {
@@ -193,15 +193,6 @@ export async function loadSimulationCalculationInput(
     profileBinding = scenario.client_binding;
     client = { client_id: "simulated-client", is_tax_exempt: false };
   }
-  const poolSchedules = new Map<string, ReturnType<typeof loadBillingBusinessHoursSchedule>>();
-  const loadPoolSchedule = (id: string) => {
-    let loaded = poolSchedules.get(id);
-    if (!loaded) {
-      loaded = loadBillingBusinessHoursSchedule(knex, tenant, id);
-      poolSchedules.set(id, loaded);
-    }
-    return loaded;
-  };
   const invoiceParties = await loadSimulatorInvoiceParties(
     knex,
     tenant,
@@ -428,7 +419,6 @@ export async function loadSimulationCalculationInput(
           periodIndex: index,
           taxPorts,
           afterHoursSchedule,
-          loadPoolSchedule,
           currencyCode,
           lineCycle,
           diagnostics,

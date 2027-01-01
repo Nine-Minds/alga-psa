@@ -345,6 +345,10 @@ export type ScenarioClientBinding =
 export interface ScenarioAssumption {
   flat: number;
   overrides?: Record<number, number>;
+  /** Positive integer. Omit to treat the period as a single entry. */
+  entries_per_period?: number;
+  /** Share of worked minutes after hours. Omit for legacy pool burn. */
+  after_hours_percent?: number;
 }
 
 export interface SimulationHorizon {
@@ -783,6 +787,7 @@ export const CONTRACT_SIMULATION_ERROR_CODES = [
   "CONTRACT_SIMULATION_CLIENT_REQUIRED",
   "CONTRACT_SIMULATION_HISTORY_REQUIRES_CLIENT",
   "CONTRACT_SIMULATION_INVALID_REPLAY_RANGE",
+  "CONTRACT_SIMULATION_INVALID_ACTIVITY_SHAPE",
   "CONTRACT_SIMULATION_SCENARIO_INVALID",
   "CONTRACT_SIMULATION_SCENARIO_REFERENCE_INVALID",
   /** The horizon is not a whole number of periods or exceeds MAX_SIMULATION_PERIODS. */

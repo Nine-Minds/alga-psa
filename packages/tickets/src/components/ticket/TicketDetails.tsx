@@ -656,7 +656,7 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
 
     const confirmBundlePropagation = useCallback(
         async (newStatusId: string): Promise<{ proceed: boolean; propagateToChildren?: boolean }> => {
-            if (!ticket.ticket_id) return { proceed: true };
+            if (!capabilities.bundles || !ticket.ticket_id) return { proceed: true };
             try {
                 const preview = await previewBundleStatusPropagationAction({
                     masterTicketId: ticket.ticket_id,
@@ -677,7 +677,7 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
             }
             return { proceed: true };
         },
-        [ticket.ticket_id],
+        [capabilities.bundles, previewBundleStatusPropagationAction, ticket.ticket_id],
     );
 
     const confirmStatusChange = useCallback(
@@ -2845,6 +2845,7 @@ const handleClose = () => {
                         updated_at: new Date().toISOString()
                     }));
                     setUpdatedByUser(localActor);
+                    setActivityLogRefreshKey((value) => value + 1);
                     onSaved?.();
                 }
                 
@@ -2878,7 +2879,7 @@ const handleClose = () => {
                     updated_at: new Date().toISOString()
                 }));
                 setUpdatedByUser(localActor);
-
+                setActivityLogRefreshKey((value) => value + 1);
 
                 toast.success(t('messages.descriptionUpdated'));
                 onSaved?.();
@@ -3056,6 +3057,8 @@ const handleClose = () => {
                 updated_at: new Date().toISOString(),
             }));
             setUpdatedByUser(localActor);
+            // The watcher change wrote a timeline entry; refetch so it shows now.
+            setActivityLogRefreshKey((value) => value + 1);
             onSaved?.();
             return true;
         } catch (error) {
@@ -3140,6 +3143,7 @@ const handleClose = () => {
             // Header "Updated … by …": local UI state only; the server stamps the row.
             setTicket(prev => ({ ...prev, updated_at: new Date().toISOString() }));
             setUpdatedByUser(localActor);
+            setActivityLogRefreshKey((value) => value + 1);
             onSaved?.();
 
             if (newContactId) {
@@ -3221,6 +3225,7 @@ const handleClose = () => {
             // R4: the server derives the priority from Impact × Urgency in the same write, so the
             // screen re-reads rather than keep showing the priority the ticket held before.
             await refreshTicketSnapshot(changedFields);
+            setActivityLogRefreshKey((value) => value + 1);
             onSaved?.();
 
             if (pair) {
@@ -3562,6 +3567,7 @@ const handleClose = () => {
             });
             // The client change is durable; notify even if follow-up fetches fail.
             onSaved?.();
+            setActivityLogRefreshKey((value) => value + 1);
             refreshScreenForClient(newClientId);
             
             const [clientData, contactsData, locationData] = await Promise.all([
@@ -3607,6 +3613,7 @@ const handleClose = () => {
                 updated_at: new Date().toISOString()
             }));
             setUpdatedByUser(localActor);
+            setActivityLogRefreshKey((value) => value + 1);
             onSaved?.();
 
             toast.success(t('messages.locationUpdated'));
@@ -3634,6 +3641,7 @@ const handleClose = () => {
                 updated_at: new Date().toISOString()
             }));
             setUpdatedByUser(localActor);
+            setActivityLogRefreshKey((value) => value + 1);
             onSaved?.();
 
             toast.success(t('messages.contactGroupUpdated', 'Contact group updated'));
@@ -3657,6 +3665,7 @@ const handleClose = () => {
                 updated_at: new Date().toISOString()
             }));
             setUpdatedByUser(localActor);
+            setActivityLogRefreshKey((value) => value + 1);
             onSaved?.();
 
             toast.success(t('messages.billingProfileUpdated', 'Billing profile updated'));
@@ -3752,6 +3761,7 @@ const handleClose = () => {
                 return;
             }
             toast.success(t('messages.removedFromBundle'));
+            setActivityLogRefreshKey((value) => value + 1);
             onSaved?.();
             refreshScreen();
         } catch (error) {
@@ -3768,6 +3778,7 @@ const handleClose = () => {
                 return;
             }
             toast.success(t('messages.bundleRemoved'));
+            setActivityLogRefreshKey((value) => value + 1);
             onSaved?.();
             refreshScreen();
         } catch (error) {
@@ -3787,6 +3798,7 @@ const handleClose = () => {
             return;
         }
         toast.success(t('messages.addedToBundle'));
+        setActivityLogRefreshKey((value) => value + 1);
         onSaved?.();
         setAddChildTicketNumber('');
         resetChildTicketPickerState();
@@ -4032,6 +4044,7 @@ const handleClose = () => {
                 return;
             }
             toast.success(t('messages.promotedMaster'));
+            setActivityLogRefreshKey((value) => value + 1);
             onSaved?.();
             if (pendingPromotion.navigateToNewMaster) {
                 router.push(`/msp/tickets/${pendingPromotion.newMasterTicketId}`);

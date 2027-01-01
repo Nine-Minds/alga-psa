@@ -7,10 +7,13 @@ import { StorageService } from '@alga-psa/storage/StorageService';
 import { TenantEmailService, StaticTemplateProcessor } from '@alga-psa/email';
 import { filterPseudoLocales, normalizeLocale, LOCALE_CONFIG, type SupportedLocale } from '@alga-psa/core/i18n/config';
 import { getServerTranslation } from '@alga-psa/ui/lib/i18n/serverOnly';
+import { resolveActivePortalDomain } from '@alga-psa/auth/lib/portalDomainTenant';
 import { verifyAttachmentLink } from '@shared/lib/ticketCommentAttachmentToken';
 import { attachmentSigningSecret, authorizedRecipientCommentDocument } from '@/lib/notifications/ticketCommentAttachmentEmail';
 import { ATTACHMENT_EMAIL_NAMESPACE, ATTACHMENT_EMAIL_PROSE_PREFIX } from '@/lib/notifications/ticketCommentAttachmentProse';
 import { issueAttachmentChallenge, redeemAttachmentChallenge } from '@/lib/notifications/ticketCommentAttachmentVerification';
+import { resolveDeploymentCapabilities } from '@/lib/deployment/deploymentProfile';
+import { resolveRequestHost } from '@/lib/deployment/requestHost';
 
 const headers = { 'Cache-Control': 'private, no-store', 'Referrer-Policy': 'no-referrer', 'X-Content-Type-Options': 'nosniff' };
 const escape = (s: string) => s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
@@ -69,6 +72,36 @@ async function download(document: any, tenant: string) {
     'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(document.document_name)}`,
   } });
 }
+
+/** A lone `scheme://authority` on HTTP(S), or null. Repeated headers arrive comma-joined and fail. */
+function httpOrigin(value: string): URL | null {
+  if (!/^https?:\/\/[^\s,/\\?#@]+$/i.test(value) || !URL.canParse(value)) return null;
+  return new URL(value);
+}
+
+/**
+ * The browser's `Origin`, when it names the same host and port the request was addressed to. Behind
+ * a proxy `request.nextUrl` is the internal address, so it is no use here. This alone allows
+ * nothing: a caller controls both headers, and `isTenantOrigin` must still accept the result.
+ */
+function sameSiteOrigin(request: NextRequest): URL | null {
+  const origin = httpOrigin(request.headers.get('origin') || '');
+  if (!origin) return null;
+  const { hostHeader } = resolveRequestHost(request, resolveDeploymentCapabilities());
+  // Read under the origin's scheme, so an omitted port and the default port compare equal.
+  return httpOrigin(`${origin.protocol}//${hostHeader}`)?.host === origin.host ? origin : null;
+}
+
+/** The configured Alga origin, or HTTPS on exactly the registered host of one of this tenant's active domains. */
+async function isTenantOrigin(origin: URL, tenant: string): Promise<boolean> {
+  const configured = process.env.NEXTAUTH_URL || process.env.NEXT_PUBLIC_APP_URL || '';
+  if (URL.canParse(configured) && new URL(configured).origin === origin.origin) return true;
+  // The lookup also matches with the port stripped and by platform canonical host, so the record
+  // it finds has to be compared with the whole origin again.
+  return Boolean(await resolveActivePortalDomain(origin.host,
+    record => record.tenant === tenant && origin.origin === `https://${record.domain}`));
+}
+
 export async function GET(request: NextRequest) {
   const token = request.nextUrl.searchParams.get('token') || '';
   const claims = verifyAttachmentLink(token, await attachmentSigningSecret());
@@ -86,13 +119,13 @@ export async function GET(request: NextRequest) {
 }
 export async function POST(request: NextRequest) {
   // Prevent cross-origin code requests; token and HttpOnly browser nonce protect redemption.
-  const origin = request.headers.get('origin');
-  if (origin && origin !== request.nextUrl.origin) return denied(await pageCopy(request));
+  const origin = sameSiteOrigin(request);
+  if (!origin) return denied(await pageCopy(request));
   const form = await request.formData();
   const token = String(form.get('token') || '');
   const secret = await attachmentSigningSecret();
   const claims = verifyAttachmentLink(token, secret);
-  if (!claims) return denied(await pageCopy(request));
+  if (!claims || !await isTenantOrigin(origin, claims.tenant)) return denied(await pageCopy(request));
   const { knex } = await createTenantKnex(claims.tenant);
   const copy = await pageCopy(request, knex, claims.tenant);
   const entered = String(form.get('email') || '').trim().toLowerCase();
@@ -143,7 +176,7 @@ export async function POST(request: NextRequest) {
       }
     }
     const response = verificationPage(copy, token, true, '', entered);
-    response.cookies.set(cookieName, browser, { httpOnly: true, secure: request.nextUrl.protocol === 'https:', sameSite: 'strict', maxAge: 600, path: '/api/ticket-comment-attachments/download' });
+    response.cookies.set(cookieName, browser, { httpOnly: true, secure: origin.protocol === 'https:', sameSite: 'strict', maxAge: 600, path: '/api/ticket-comment-attachments/download' });
     return response;
   }
   if (!authorized || form.get('action') !== 'verify' ||

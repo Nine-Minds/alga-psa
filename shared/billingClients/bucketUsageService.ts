@@ -278,6 +278,15 @@ export async function loadClientBillingBusinessHoursSchedule(
     return fallback && { ...fallback, timezone: client?.timezone || fallback.timezone };
 }
 
+/** Schedule facts shared by live draw classification and scenario history. */
+export function loadPoolBusinessHoursSchedule(
+    knex: Knex,
+    tenant: string,
+    scheduleId: string,
+): Promise<BusinessHoursScheduleInput | null> {
+    return loadBillingBusinessHoursSchedule(knex, tenant, scheduleId);
+}
+
 /** Load a pool's explicit schedule, or the default schedule used for hourly billing. */
 export async function loadBillingBusinessHoursSchedule(
     knex: Knex,
@@ -330,7 +339,6 @@ export async function loadBillingBusinessHoursSchedule(
             }] : [];
         }),
     };
-
 }
 
 /**

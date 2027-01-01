@@ -2625,7 +2625,15 @@
       "title": "Zakładana aktywność",
       "useRecent": "Użyj średniej z ostatnich 3 okresów rozliczeniowych",
       "varyByPeriod": "Ustaw aktywność dla każdej faktury",
-      "zeroActivity": "Ta usługa nic nie wnosi, dopóki zakładana aktywność nie będzie większa od zera."
+      "zeroActivity": "Ta usługa nic nie wnosi, dopóki zakładana aktywność nie będzie większa od zera.",
+      "advanceTiming": "Z góry",
+      "arrearsTiming": "Z dołu",
+      "entriesPerPeriod": "Wpisy na okres",
+      "afterHoursPercent": "% poza godzinami pracy",
+      "historyLoaded": "Wczytano historyczną aktywność",
+      "invalidEntries": "Wprowadź dodatnią liczbę całkowitą.",
+      "invalidAfterHours": "Wprowadź wartość procentową od 0 do 100.",
+      "shapeHint": "Rozkład dotyczy każdego okresu. Puste pola oznaczają jeden wpis i standardową stawkę zużycia pakietu."
     },
     "compare": {
       "added": "Dodano",
@@ -2663,6 +2671,7 @@
       "clientRequired": "Przed symulacją wybierz klienta.",
       "historyRequiresClient": "Założenia historyczne wymagają scenariusza powiązanego z prawdziwym klientem. Wybierz klienta dla tej symulacji i spróbuj ponownie.",
       "invalidReplayRange": "Zakres odtwarzania jest nieprawidłowy. Wybierz zakres, który kończy się po swoim początku i obejmuje nie więcej niż 120 okresów rozliczeniowych.",
+      "invalidActivityShape": "Wzorzec aktywności jest nieprawidłowy. Użyj dodatniej liczby całkowitej wpisów na okres i wartości procentowej poza godzinami pracy od 0 do 100.",
       "scenarioInvalid": "Tego scenariusza nie można zasymulować, ponieważ jego konfiguracja jest niekompletna. Odśwież stronę i spróbuj ponownie.",
       "scenarioReferenceInvalid": "Ten scenariusz odwołuje się do czegoś, co jest już niedostępne, na przykład pozycji umowy, usługi, stawki podatku lub lokalizacji klienta. Odśwież stronę, aby zacząć od bieżącej umowy.",
       "horizonTooLong": "Symulacja może obejmować najwyżej {{maxPeriods}} pełnych okresów rozliczeniowych. Wybierz krótszy horyzont.",
@@ -2884,7 +2893,22 @@
         "hourly": "Godzinowa",
         "usage": "Zużycie"
       },
-      "usageRate": "Stawka za zużycie"
+      "usageRate": "Stawka za zużycie",
+      "editPool": "Edytuj pakiet",
+      "sharedPoolHint": "Te warunki dotyczą wszystkich usług w tym pakiecie.",
+      "poolOveragePerHour": "Przekroczenie za godzinę ({{currency}})",
+      "poolOveragePerUnit": "Przekroczenie za jednostkę ({{currency}})",
+      "poolRollover": "Przenoś niewykorzystany limit",
+      "applyPoolEdit": "Zastosuj w symulacji",
+      "poolEditChanged": "Pakiet wybranej usługi się zmienił. Otwórz ponownie edytor pakietu.",
+      "poolEditUnavailable": "Pakietu tej usługi nie można tutaj edytować. Sprawdź jego konfigurację.",
+      "saveScenario": "Zapisz scenariusz",
+      "reloadScenario": "Wczytaj zapisany scenariusz",
+      "savedInTab": "Scenariusz zapisano w tej karcie.",
+      "saveFailed": "Ta przeglądarka nie mogła zapisać scenariusza.",
+      "noSavedScenario": "W tej karcie nie ma zapisanego scenariusza dla tego kontraktu.",
+      "reloaded": "Wczytano zapisany scenariusz.",
+      "reloadFailed": "Ta przeglądarka nie mogła wczytać zapisanego scenariusza."
     },
     "timeline": {
       "deltaDown": "−{{amount}} względem bieżącego kontraktu",
