@@ -209,6 +209,36 @@ describe.runIf(enabled)('saveContractLineEdit: one transaction per edit', () => 
     ...over,
   });
 
+  it.each([
+    { label: 'future price only', date: '9999-12-31', retired: false, canSave: false },
+    { label: 'retired price', date: '2020-01-01', retired: true, canSave: false },
+    { label: 'published zero', date: '2020-01-01', retired: false, canSave: true },
+  ])('saves a catalog-priced product only when it has an effective rate ($label)', async ({ date, retired, canSave }) => {
+    const serviceId = seed.newServiceId;
+    await db('service_catalog').where({ tenant, service_id: serviceId })
+      .update({ item_kind: 'product', billing_method: 'usage', default_rate: 0 });
+    await db('service_prices').insert({
+      tenant, service_id: serviceId, currency_code: 'USD', rate: 0, effective_date: date, is_retired: retired,
+    });
+    const before = await snapshot();
+    const result = await saveContractLineEdit(seed.lineId, draft(await version(), {
+      added_service_ids: [serviceId],
+      members: [{
+        service_id: serviceId, configuration_type: 'Fixed', quantity: 1, custom_rate: null, base_rate: null,
+      }],
+    }));
+    if (!canSave) {
+      expect(result).toMatchObject({ actionError: expect.stringContaining('does not have USD pricing') });
+      expect(await snapshot()).toBe(before);
+      return;
+    }
+    expect(result).toMatchObject({ status: 'saved' });
+    const config = await db('contract_line_service_configuration').where({ tenant, service_id: serviceId }).first();
+    expect(config).toMatchObject({ custom_rate: null, quantity: 1 });
+    const fixed = await db('contract_line_service_fixed_config').where({ tenant, config_id: config.config_id }).first();
+    expect(fixed.base_rate).toBeNull();
+  });
+
   it('requires an explicit kit price on addition and when editing a saved override', async () => {
     const serviceId = seed.newServiceId;
     await db('service_catalog').where({ tenant, service_id: serviceId })

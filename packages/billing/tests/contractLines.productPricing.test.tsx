@@ -6,7 +6,7 @@
  * or "override", with its cost beside it for users who may see cost.
  */
 import React from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const actionMocks = vi.hoisted(() => ({
@@ -19,6 +19,7 @@ const actionMocks = vi.hoisted(() => ({
   getContractLineServicesWithConfigurations: vi.fn(),
   getDetailedContractLines: vi.fn(),
   getServices: vi.fn(),
+  effectiveDate: '2026-12-27',
   getServiceCatalogRatesForCurrency: vi.fn(),
   getServiceCatalogCostInfo: vi.fn(),
   getTemplateLineServicesWithConfigurations: vi.fn(),
@@ -62,7 +63,7 @@ vi.mock('next-auth/react', async () => {
 
 vi.mock('@alga-psa/billing/actions/serviceActions', () => ({
   getServices: actionMocks.getServices,
-  getProductCatalogRateRevision: async () => ({ tenant: 'test-tenant', userId: 'test-user', revision: '0', canViewCost: true }),
+  getProductCatalogRateRevision: async () => ({ tenant: 'test-tenant', userId: 'test-user', revision: '0', effectiveDate: actionMocks.effectiveDate, canViewCost: true }),
   getServiceCatalogRatesForCurrency: actionMocks.getServiceCatalogRatesForCurrency,
   getServiceCatalogCostInfo: actionMocks.getServiceCatalogCostInfo,
 }));
@@ -153,6 +154,15 @@ vi.mock('@alga-psa/core', async (importOriginal) => ({
   getCurrencySymbol: () => '$',
 }));
 
+
+vi.mock('@alga-psa/ui/components/Dialog', () => ({
+  Dialog: ({ isOpen, children, footer }: {
+    isOpen: boolean; children: React.ReactNode; footer: React.ReactNode;
+  }) => isOpen ? <div role="dialog">{children}{footer}</div> : null,
+  DialogContent: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
+  DialogDescription: ({ children }: { children: React.ReactNode }) => <p>{children}</p>,
+  DialogFooter: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
+}));
 
 vi.mock('@alga-psa/ui/components/Button', () => ({
   Button: ({ children, variant: _variant, size: _size, ...props }: any) => <button {...props}>{children}</button>,
@@ -288,6 +298,7 @@ const renderContractLines = () => render(
 describe('Contract Lines recurring product pricing', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    actionMocks.effectiveDate = '2026-12-27';
     resetProductCatalogRatesCache();
     actionMocks.checkContractHasInvoices.mockResolvedValue(false);
     actionMocks.getActiveClientLocationsForBilling.mockResolvedValue([]);
@@ -413,6 +424,95 @@ describe('Contract Lines recurring product pricing', () => {
     expect((await screen.findByTestId('recurring-product-missing-price-config-unpriced')).textContent)
       .toBe('No AUD price in the catalog. Enter a unit price.');
     expect(screen.queryByText(/77\.77/)).toBeNull();
+  });
+
+  it('checks for UTC rollover when reopening an expanded line and retains its override', async () => {
+    actionMocks.getContractLineServicesWithConfigurations.mockResolvedValue([
+      productMember('svc-catalog', 'Catalog laptop', 'config-catalog', null),
+      productMember('svc-override', 'Overridden laptop', 'config-override', 4500),
+    ]);
+    await expand();
+    expect((await screen.findByTestId('recurring-product-price-config-catalog')).textContent).toBe('AUD 120.00');
+    fireEvent.click(screen.getByLabelText('Collapse contract line'));
+
+    actionMocks.effectiveDate = '2026-12-28';
+    actionMocks.getServiceCatalogRatesForCurrency.mockResolvedValue({ 'svc-catalog': 15000, 'svc-override': 25000 });
+    fireEvent.click(screen.getByLabelText('Expand contract line'));
+    await waitFor(() => expect(screen.getByTestId('recurring-product-price-config-catalog').textContent).toBe('AUD 150.00'));
+    expect(screen.getByTestId('recurring-product-price-config-override').textContent).toBe('AUD 45.00');
+  });
+
+  it.each([
+    { name: 'no price', defaultRate: null, prices: [], expected: null },
+    { name: 'legacy numeric zero', defaultRate: 0, prices: [], expected: null },
+    { name: 'legacy string zero', defaultRate: '0', prices: [], expected: null },
+    { name: 'foreign price', defaultRate: null, prices: [{ currency_code: 'USD', rate: 9500 }], expected: null },
+    { name: 'ineligible untagged default', defaultRate: 9500, prices: [], expected: null },
+    { name: 'published price', defaultRate: 9500, prices: [{ currency_code: 'AUD', rate: 12000 }], expected: 12000 },
+    { name: 'published zero', defaultRate: 9500, prices: [{ currency_code: 'AUD', rate: 0 }], expected: 0 },
+  ])('stages $name from Add item without writing a catalog override', async ({ defaultRate, prices, expected }) => {
+    const serviceId = 'svc-add';
+    const configId = 'draft-service-config:svc-add';
+    const product = { ...productMember(serviceId, 'New hardware', configId, null).service,
+      unit_of_measure: 'item', default_rate: defaultRate, prices };
+    const catalogRate = selectEffectiveCatalogRate({
+      serviceId,
+      priceRows: prices.map((row) => ({ ...row, service_id: serviceId, effective_date: '2026-12-26', display_order: 0 })),
+      currencyCode: 'AUD',
+      tenantCurrency: 'USD',
+      defaultRate,
+      createdByPriceBook: false,
+      today: '2026-12-27',
+    });
+    expect(catalogRate).toBe(expected);
+    actionMocks.getServices.mockResolvedValue({ services: [product] });
+    actionMocks.getContractLineServicesWithConfigurations.mockResolvedValue([]);
+    actionMocks.getServiceCatalogRatesForCurrency.mockResolvedValue({ [serviceId]: catalogRate });
+
+    renderContractLines();
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Add item' }));
+    const dialog = within(await screen.findByRole('dialog'));
+    const item = await dialog.findByText('New hardware');
+    const missing = 'No AUD price in the catalog. Enter a unit price.';
+    const price = expected === null ? missing : `AUD ${(expected / 100).toFixed(2)}`;
+    await within(item.closest('tr')!).findByText(price);
+    fireEvent.click(item);
+    fireEvent.click(dialog.getByRole('button', { name: 'Add selected services' }));
+
+    const rateInput = await screen.findByLabelText(expected === null ? 'Unit rate' : 'Override unit price (optional)') as HTMLInputElement;
+    expect(rateInput.value).toBe('');
+    expect(rateInput.required).toBe(expected === null);
+    const save = screen.getByRole<HTMLButtonElement>('button', { name: 'common:actions.save' });
+    let submittedRate: number | null = null;
+    let quantity = 1;
+    if (expected === null) {
+      expect(screen.getByTestId(`recurring-product-edit-missing-price-${configId}`).textContent).toBe(missing);
+      expect(save.disabled).toBe(true);
+      fireEvent.click(save);
+      expect(actionMocks.saveContractLineEdit).not.toHaveBeenCalled();
+      const manualRate = defaultRate === '0' ? '45' : '0';
+      submittedRate = Number(manualRate) * 100;
+      fireEvent.change(rateInput, { target: { value: manualRate } });
+      quantity = 3;
+      fireEvent.change(document.getElementById(`quantity-${configId}`)!, { target: { value: '3' } });
+      actionMocks.effectiveDate = '2026-12-28';
+      actionMocks.getServiceCatalogRatesForCurrency.mockResolvedValue({ [serviceId]: 13000 });
+      await act(async () => window.dispatchEvent(new Event('focus')));
+      expect(screen.getByTestId(`recurring-product-edit-catalog-price-${configId}`).textContent).toContain('AUD 130.00');
+      expect(Number(rateInput.value)).toBe(Number(manualRate));
+    } else {
+      expect(screen.getByTestId(`recurring-product-edit-catalog-price-${configId}`).textContent)
+        .toBe(`Catalog price in AUD: ${price}`);
+    }
+    expect(save.disabled).toBe(false);
+    fireEvent.click(save);
+    await waitFor(() => expect(actionMocks.saveContractLineEdit).toHaveBeenCalledWith('line-1', expect.objectContaining({
+      added_service_ids: [serviceId],
+      members: [expect.objectContaining({
+        service_id: serviceId, configuration_type: 'Fixed', quantity, custom_rate: submittedRate, base_rate: submittedRate,
+      })],
+    })));
   });
 
   describe('seat-priced service rate', () => {

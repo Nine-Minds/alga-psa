@@ -49,8 +49,9 @@ vi.mock('next-auth/react', async () => {
     }),
   };
 });
+const catalogClock = vi.hoisted(() => ({ effectiveDate: '2026-12-27' }));
 vi.mock('@alga-psa/billing/actions/serviceActions', () => ({
-  getProductCatalogRateRevision: async () => ({ tenant: 'test-tenant', userId: 'test-user', revision: '0', canViewCost: false }),
+  getProductCatalogRateRevision: async () => ({ tenant: 'test-tenant', userId: 'test-user', revision: '0', effectiveDate: catalogClock.effectiveDate, canViewCost: false }),
   getServiceCatalogRatesForCurrency: vi.fn(async () => ({ m365: 16098, defender: 18000, backup: 9000 })),
   getServiceCatalogCostInfo: vi.fn(async () => ({ canViewCost: false, items: {} })),
 }));
@@ -93,6 +94,7 @@ const fixedLine = (billing_frequency: string | undefined, unit_rate: number, qua
 describe('Review step total cadence', () => {
   afterEach(() => {
     cleanup();
+    catalogClock.effectiveDate = '2026-12-27';
     resetProductCatalogRatesCache();
   });
 
@@ -121,6 +123,23 @@ describe('Review step total cadence', () => {
     // legacy calculateTotalMonthly: 45000 + round(172392 / 12) = 59366
     expect(screen.getByText('about A$593.66 a month')).toBeInTheDocument();
     expect(screen.getByText('Estimated total by billing frequency')).toBeInTheDocument();
+  });
+
+  it('updates the scheduled product contribution at UTC rollover and retains overrides', async () => {
+    render(<ReviewContractStep data={build({
+      billing_frequency: 'annually',
+      fixed_lines: [fixedLine('monthly', 45000)],
+      product_services: [
+        { service_id: 'm365', quantity: 1, service_name: 'Microsoft 365' },
+        { service_id: 'defender', quantity: 3, service_name: 'Defender', custom_rate: 2500 },
+      ],
+    })} />);
+    expect(await screen.findByTestId('review-total-row-annually')).toHaveTextContent('A$235.98');
+    catalogClock.effectiveDate = '2026-12-28';
+    vi.mocked(getServiceCatalogRatesForCurrency).mockResolvedValueOnce({ m365: 24000, defender: 21000 });
+    await act(async () => window.dispatchEvent(new Event('focus')));
+    expect(screen.getByTestId('review-total-row-annually')).toHaveTextContent('A$315.00');
+    expect(screen.getByTestId('review-total-row-monthly')).toHaveTextContent('A$450.00 per month');
   });
 
   it('hides the estimated total while invalidated product prices are loading or unavailable', async () => {

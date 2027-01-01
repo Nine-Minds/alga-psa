@@ -374,7 +374,7 @@ export const getProductCatalogRateRevision = withAuth(async (user, { tenant }) =
     readCatalogRateRevision(knex, tenant),
     catalogCostPolicyForUser(user),
   ]);
-  return { tenant, userId: user.user_id, revision, canViewCost: costPolicy.canViewCost };
+  return { tenant, userId: user.user_id, revision, effectiveDate: todayCalendarDate(), canViewCost: costPolicy.canViewCost };
 });
 
 export interface ProductCatalogCostInfo {

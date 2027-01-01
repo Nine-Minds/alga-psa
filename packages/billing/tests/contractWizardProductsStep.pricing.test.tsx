@@ -10,6 +10,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const actionMocks = vi.hoisted(() => ({
+  effectiveDate: '2026-12-27',
   getServiceCatalogRatesForCurrency: vi.fn(),
   getServiceCatalogCostInfo: vi.fn(),
 }));
@@ -25,7 +26,7 @@ vi.mock('next-auth/react', async () => {
 });
 
 vi.mock('@alga-psa/billing/actions/serviceActions', () => ({
-  getProductCatalogRateRevision: async () => ({ tenant: 'test-tenant', userId: 'test-user', revision: '0', canViewCost: true }),
+  getProductCatalogRateRevision: async () => ({ tenant: 'test-tenant', userId: 'test-user', revision: '0', effectiveDate: actionMocks.effectiveDate, canViewCost: true }),
   getServiceCatalogRatesForCurrency: actionMocks.getServiceCatalogRatesForCurrency,
   getServiceCatalogCostInfo: actionMocks.getServiceCatalogCostInfo,
 }));
@@ -101,6 +102,7 @@ const NO_DEFAULT = /no default price and no override/;
 describe('ProductsStep pricing', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    actionMocks.effectiveDate = '2026-12-27';
     resetProductCatalogRatesCache();
     actionMocks.getServiceCatalogRatesForCurrency.mockImplementation(async (ids: string[], currency: string) =>
       Object.fromEntries(ids.map((id) => [
@@ -240,6 +242,20 @@ describe('ProductsStep pricing', () => {
       expect(screen.getByTestId('product-catalog-price-0').textContent).toBe('Catalog price in AUD: AUD 200.00'));
     expect(actionMocks.getServiceCatalogRatesForCurrency).toHaveBeenCalledWith(['svc-b'], 'AUD');
     expect(screen.queryByText(NO_DEFAULT)).toBeNull();
+  });
+
+  it('refreshes the catalog rate after UTC rollover and retains the authored draft', async () => {
+    const draft = [
+      { service_id: 'svc-a', service_name: 'Product A', quantity: 3 },
+      { service_id: 'svc-b', service_name: 'Product B', quantity: 1, custom_rate: 0 },
+    ];
+    render(<Harness initial={draft} />);
+    await screen.findByText('Catalog price in AUD: AUD 100.00');
+    actionMocks.effectiveDate = '2026-12-28';
+    actionMocks.getServiceCatalogRatesForCurrency.mockResolvedValue({ 'svc-a': 14000, 'svc-b': 22000 });
+    await act(async () => window.dispatchEvent(new Event('focus')));
+    expect(screen.getByTestId('product-catalog-price-0').textContent).toBe('Catalog price in AUD: AUD 140.00');
+    expect(latestData.product_services).toEqual(draft);
   });
 
   it('shows cost and margin in the contract currency, and labels a foreign cost currency without a margin', async () => {

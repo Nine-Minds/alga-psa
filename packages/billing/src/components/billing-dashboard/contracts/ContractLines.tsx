@@ -670,6 +670,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
     }));
 
     if (!isExpanded) {
+      void checkProductRateFreshness?.();
       await loadServicesForLine(contractLineId);
     }
   };
@@ -875,6 +876,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
   const handleEditContractLine = async (line: DetailedContractLineMapping, forceServiceReload = false) => {
     if (!contract.contract_id) return;
     setConflictLineId(null);
+    void checkProductRateFreshness?.();
 
     try {
       // Use line-level claimed/invoiced history to decide whether ordinary
@@ -1098,7 +1100,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
   };
 
   const handleSaveContractLine = async (contractLineId: string) => {
-    if (requiresEffectiveBoundary && !effectiveBoundary) return;
+    if (hasMissingProductRate(contractLineId) || (requiresEffectiveBoundary && !effectiveBoundary)) return;
     if (frequencyChoiceRequired) {
       setError(t('clientCadenceFrequency.contractCadenceFrequencyRequired', {
         defaultValue: "Choose the frequency this line bills on the contract's own schedule.",
@@ -1185,14 +1187,20 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
           const editData = editServiceConfigs[addition.draftConfigurationId] || {};
           const { selection } = addition;
           const type = selection.configurationType;
+          const isProduct = selection.service.item_kind === 'product';
+          const customRate = isProduct
+            ? editData.custom_rate ?? null
+            : editData.custom_rate !== undefined ? editData.custom_rate : selection.customRate;
           addedServiceIds.push(selection.service.service_id);
           members.push({
             service_id: selection.service.service_id,
             configuration_type: type,
             quantity: editData.quantity ?? selection.quantity,
-            custom_rate: editData.custom_rate !== undefined ? editData.custom_rate : selection.customRate,
+            custom_rate: customRate,
             ...(type === 'Hourly' ? { hourly_rate: editData.hourly_rate ?? selection.customRate ?? undefined } : {}),
-            ...(type === 'Fixed' ? { base_rate: editData.base_rate !== undefined ? editData.base_rate : selection.customRate } : {}),
+            ...(type === 'Fixed' ? {
+              base_rate: isProduct ? customRate : editData.base_rate !== undefined ? editData.base_rate : selection.customRate,
+            } : {}),
             ...(type === 'Usage'
               ? {
                   base_rate: editData.base_rate ?? selection.customRate,
@@ -1318,10 +1326,28 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
         .map(({ selection }) => selection.service.service_id)),
     [lineServices, pendingServiceAdditions],
   );
-  const { rates: productCatalogRates, canViewCost: canViewProductCost, isLoading: isRefreshingProductRates } = useProductCatalogRates(
-    contract.currency_code,
-    recurringProductIds,
-  );
+  const {
+    rates: productCatalogRates,
+    canViewCost: canViewProductCost,
+    isLoading: isRefreshingProductRates,
+    checkFreshness: checkProductRateFreshness,
+  } = useProductCatalogRates(contract.currency_code, recurringProductIds);
+
+  const productNeedsManualRate = (serviceId: string, configId: string) => {
+    const manualRate = editServiceConfigs[configId]?.base_rate;
+    if (typeof manualRate === 'number' && Number.isFinite(manualRate) && manualRate >= 0) return false;
+    const catalogRate = productCatalogRates[serviceId]?.currency_rate;
+    // A newly staged product needs a confirmed price before it can be added.
+    return catalogRate === null || (catalogRate === undefined && configId.startsWith(DRAFT_SERVICE_CONFIG_PREFIX));
+  };
+
+  const hasMissingProductRate = (lineId: string) =>
+    pendingServiceAdditions.some(({ selection, draftConfigurationId }) =>
+      selection.service.item_kind === 'product' && productNeedsManualRate(selection.service.service_id, draftConfigurationId),
+    ) || (lineServices[lineId] ?? []).some(({ service, configuration }) =>
+      service.item_kind === 'product' && !pendingServiceRemovalIds.includes(service.service_id)
+      && productNeedsManualRate(service.service_id, configuration.config_id),
+    );
 
   /** Read-only unit price of a seat-priced service that follows the catalog. */
   const renderCatalogUnitRate = (
@@ -1926,7 +1952,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                                     size="sm"
                                     onClick={() => handleSaveContractLine(line.contract_line_id)}
                                     className="gap-toolbar"
-                                    disabled={isSavingLine || frequencyChoiceRequired || (requiresEffectiveBoundary && !effectiveBoundary)}
+                                    disabled={isSavingLine || frequencyChoiceRequired || hasMissingProductRate(line.contract_line_id) || (requiresEffectiveBoundary && !effectiveBoundary)}
                                   >
                                     {isSavingLine ? (
                                       <>
@@ -2399,7 +2425,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                                     : undefined;
                                   const productCatalogCurrencyRate = productCatalogLookup?.currency_rate;
                                   const productPriceRequired = isRecurringProduct
-                                    && productCatalogCurrencyRate === null && editData.base_rate == null;
+                                    && productNeedsManualRate(serviceConfig.service.service_id, configId);
 
                                   return (
                                     <div
@@ -2548,7 +2574,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                                                     })}{' '}
                                                     {formatMinorMoney(productCatalogCurrencyRate, contract.currency_code)}
                                                   </p>
-                                                ) : productPriceRequired ? (
+                                                ) : productPriceRequired && !isRefreshingProductRates ? (
                                                   <p
                                                     className="mt-help text-xs text-warning"
                                                     data-testid={`recurring-product-edit-missing-price-${serviceConfig.configuration.config_id}`}

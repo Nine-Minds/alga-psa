@@ -353,6 +353,44 @@ describe('services REST API price writes (alga0002016)', () => {
     ]));
   });
 
+  it('uses the same UTC effective date for revision reads, contract lookups and the picker', async () => {
+    const {
+      getProductCatalogRateRevision, getServiceCatalogRatesForCurrency, searchServiceCatalogForPicker,
+    } = await import('@alga-psa/billing/actions/serviceActions');
+    const scheduledDate = '2027-03-02';
+    const bookId = uuidv4();
+    await table('catalog_price_books').insert({
+      tenant: tenantId, price_book_id: bookId, name: 'Scheduled replacement', status: 'scheduled', effective_date: scheduledDate,
+    });
+    const id = await seedService({ itemKind: 'product', prices: [
+      { currency_code: 'USD', rate: 10000, effective_date: PAST },
+      { currency_code: 'USD', rate: 12500, effective_date: scheduledDate, price_book_id: bookId },
+    ] });
+    const product = await table('service_catalog').where({ service_id: id }).first();
+    const revision = await readCatalogRateRevision(db, tenantId);
+    const initialPrices = await rows(id);
+    // Mock the server clock while leaving DB I/O timers alone.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      for (const [instant, effectiveDate, rate] of [
+        ['2027-03-01T23:59:59.999Z', '2027-03-01', 10000],
+        ['2027-03-02T00:00:00.000Z', scheduledDate, 12500],
+      ] as const) {
+        vi.setSystemTime(new Date(instant));
+        expect(await getProductCatalogRateRevision()).toMatchObject({ effectiveDate, revision });
+        expect(await getServiceCatalogRatesForCurrency([id], 'USD')).toEqual({ [id]: rate });
+        const picker = await searchServiceCatalogForPicker({
+          currency_code: 'USD', item_kinds: ['product'], search: product.service_name,
+        });
+        expect(picker).toMatchObject({ items: [expect.objectContaining({ service_id: id, currency_rate: rate })] });
+      }
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(await readCatalogRateRevision(db, tenantId)).toBe(revision);
+    expect(await rows(id)).toEqual(initialPrices);
+  });
+
   it('commits and rolls back the atomic product save and revision together', async () => {
     const { updateServicePricing, updateService, removeServicePrice, getProductCatalogRateRevision } =
       await import('@alga-psa/billing/actions/serviceActions');

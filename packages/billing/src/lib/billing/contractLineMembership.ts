@@ -20,6 +20,7 @@ import type {
 import { deleteTemplateServicePrices } from '@alga-psa/shared/billingClients/templateAmounts';
 import { ContractLineServiceConfigurationService } from '../../services/contractLineServiceConfigurationService';
 import { assertServiceEligibleForContractLine, resolveContractLineServiceConfig } from '../contractLineServiceConfigPolicy';
+import { resolveCurrentCatalogRates } from '../catalog/currentCatalogRates';
 import { fetchCurrencyCatalogRates } from '../../repositories/contractLineRepository';
 import type {
   ContractLineServiceMembershipChanges,
@@ -248,8 +249,10 @@ async function addServiceToLiveContractLine(
   const contractLine = await assertLiveContractLineIsAuthorable(trx, tenant, contractLineId);
   assertServiceEligibleForContractLine(service, contractLine.contract_line_type);
 
-  if (service.item_kind === 'product') {
-
+  if (service.item_kind === 'product' && customRate == null) {
+    if (service.is_kit && service.kit_pricing_mode === 'sum') {
+      throw new Error(`Enter a unit price for parts-priced kit "${service.service_name}".`);
+    }
     const contract = contractLine.contract_id
       ? await tenantScopedTable(trx, tenant, 'contracts')
           .where({ contract_id: contractLine.contract_id })
@@ -257,20 +260,11 @@ async function addServiceToLiveContractLine(
           .first()
       : null;
     const currencyCode = contract?.currency_code ?? 'USD';
-    const hasOverride = customRate !== undefined && customRate !== null;
-    if (!hasOverride) {
-      if (service.is_kit && service.kit_pricing_mode === 'sum') {
-        throw new Error(`Enter a unit price for parts-priced kit "${service.service_name}".`);
-      }
-      const priceRow = await tenantScopedTable(trx, tenant, 'service_prices')
-        .where({ service_id: serviceId, currency_code: currencyCode })
-        .select('price_id')
-        .first();
-      if (!priceRow) {
-        throw new Error(
-          `Product "${service.service_name}" does not have ${currencyCode} pricing. Add a price in the catalog or enter a custom rate.`
-        );
-      }
+    const rates = await resolveCurrentCatalogRates(trx, tenant, [service], currencyCode);
+    if (rates[serviceId] == null) {
+      throw new Error(
+        `Product "${service.service_name}" does not have ${currencyCode} pricing. Add a price in the catalog or enter a custom rate.`
+      );
     }
   }
 

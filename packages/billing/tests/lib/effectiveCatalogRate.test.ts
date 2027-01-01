@@ -35,6 +35,12 @@ describe('selectEffectiveCatalogRate', () => {
     expect(resolve({ priceRows: [price] })).toBe(0);
   });
 
+  it('uses a scheduled published zero starting on its effective date', () => {
+    const priceRows = [{ ...price, rate: '1250' }, { ...price, effective_date: '2026-12-28' }];
+    expect(resolve({ priceRows })).toBe(1250);
+    expect(resolve({ priceRows, today: '2026-12-28' })).toBe(0);
+  });
+
   it('uses an eligible nonzero legacy default', () => {
     expect(resolve({ defaultRate: '1250' })).toBe(1250);
   });

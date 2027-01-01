@@ -18,6 +18,7 @@ import {
 import { getServices } from '@alga-psa/billing/actions/serviceActions';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
+import { useProductCatalogRates } from '../../../hooks/useProductCatalogRates';
 import { resolveContractAuthoringRate } from '../../../lib/contractAuthoringRate';
 
 const isReturnedActionError = (value: unknown): boolean =>
@@ -63,6 +64,15 @@ export function ServiceSelectionDialog({
   const [error, setError] = useState<string | null>(null);
   const [selectedServices, setSelectedServices] = useState<string[]>([]);
   const [adding, setAdding] = useState(false);
+
+  const productIds = React.useMemo(
+    () => services.filter((service) => service.item_kind === 'product').map((service) => service.service_id),
+    [services],
+  );
+  const { rates: productRates } = useProductCatalogRates(
+    isOpen && contractLineType === 'Fixed' ? currencyCode : undefined,
+    productIds,
+  );
 
   // Fetch services when dialog opens
   useEffect(() => {
@@ -156,10 +166,14 @@ export function ServiceSelectionDialog({
     });
   };
 
-  const resolveRate = (service: IService): number | null =>
-    partsPricedKitIds.has(service.service_id)
-      ? null
-      : resolveContractAuthoringRate(service, currencyCode).rate ?? 0;
+  const resolveRate = (service: IService): number | null | undefined => {
+    if (service.item_kind === 'product') {
+      const catalogRate = productRates[service.service_id];
+      if (catalogRate) return catalogRate.currency_rate;
+      return partsPricedKitIds.has(service.service_id) ? null : undefined;
+    }
+    return resolveContractAuthoringRate(service, currencyCode).rate ?? 0;
+  };
 
   const handleAddServices = async () => {
     if (selectedServices.length === 0) return;
@@ -174,7 +188,9 @@ export function ServiceSelectionDialog({
           throw new Error(`Selected service ${serviceId} is no longer available`);
         }
 
-        const resolvedRate = resolveRate(selectedService);
+        // The editor continues to look up a product's price live. A stored
+        // rate is only set when the author explicitly enters an override.
+        const resolvedRate = selectedService.item_kind === 'product' ? null : resolveRate(selectedService) ?? null;
         const typeConfig = contractLineType === 'Hourly'
           ? { hourly_rate: resolvedRate ?? undefined }
           : contractLineType === 'Usage'
@@ -367,6 +383,7 @@ export function ServiceSelectionDialog({
                       <TableCell>
                         {(() => {
                           const rate = resolveRate(service);
+                          if (rate === undefined) return '—';
                           return rate === null
                             ? t('msp/contracts:wizardProducts.validation.noCurrencyPriceEnterUnitPrice', {
                                 defaultValue: 'No {{currency}} price in the catalog. Enter a unit price.',

@@ -45,8 +45,8 @@ function deferred<T>() {
   return { promise, resolve };
 }
 
-const rev = (revision: string, canViewCost = true) => ({
-  tenant: actions.session.user.tenant, userId: actions.session.user.id, revision, canViewCost,
+const rev = (revision: string, canViewCost = true, effectiveDate = '2026-12-27') => ({
+  tenant: actions.session.user.tenant, userId: actions.session.user.id, revision, canViewCost, effectiveDate,
 });
 const cost = (value: number, canViewCost = true) => ({
   canViewCost, items: { product: { default_rate: 100, cost: value, cost_currency: 'USD' } },
@@ -166,7 +166,7 @@ describe('product catalog invalidation', () => {
     expect(actions.rates).toHaveBeenCalledTimes(2);
   });
 
-  it('ignores obsolete picker stamps and out-of-order promises without detaching a newer batch', async () => {
+  it.each(['browser hint', 'UTC rollover'])('ignores obsolete picker stamps and out-of-order promises after a %s', async (trigger) => {
     const old = deferred<{ product: number }>();
     const fresh = deferred<{ product: number }>();
     actions.rates.mockReturnValueOnce(old.promise).mockReturnValueOnce(fresh.promise);
@@ -174,7 +174,12 @@ describe('product catalog invalidation', () => {
     const stamp = screen.result.current.pickerStamp;
     await waitFor(() => expect(actions.rates).toHaveBeenCalledTimes(1));
     actions.cost.mockResolvedValue(cost(0, false));
-    act(() => notifyCatalogRateChange('tenant-a', 'product'));
+    if (trigger === 'UTC rollover') {
+      actions.revision.mockResolvedValue(rev('1', true, '2026-12-28'));
+      await act(async () => window.dispatchEvent(new Event('focus')));
+    } else {
+      act(() => notifyCatalogRateChange('tenant-a', 'product'));
+    }
     act(() => screen.result.current.prime('product', stamp, { currency_rate: 55 }));
     expect(screen.result.current.rates.product).toBeUndefined();
     await waitFor(() => expect(actions.rates).toHaveBeenCalledTimes(2));
@@ -224,20 +229,23 @@ describe('product catalog invalidation', () => {
     expect(screen.result.current.rates.product?.currency_rate).toBe(330);
   });
 
-  it('replaces unresolved prices when a commit happens between reads and retries partial failures on focus', async () => {
-    const old = deferred<{ product: number }>();
-    actions.rates.mockReturnValueOnce(old.promise);
-    const screen = renderHook(() => useProductCatalogRates('USD', ['product']));
-    await waitFor(() => expect(actions.rates).toHaveBeenCalledTimes(1));
-    actions.revision.mockImplementation(async () => rev('2'));
-    actions.rates.mockResolvedValueOnce({ actionError: 'temporarily unavailable' }).mockResolvedValue({ product: 300 });
-    await act(async () => old.resolve({ product: 12 }));
-    await waitFor(() => expect(actions.rates).toHaveBeenCalledTimes(2));
-    expect(screen.result.current.rates.product).toBeUndefined();
-    act(() => window.dispatchEvent(new Event('focus')));
-    await waitFor(() => expect(screen.result.current.rates.product?.currency_rate).toBe(300));
-    expect(actions.rates).toHaveBeenCalledTimes(3);
-  });
+  it.each([rev('2'), rev('1', true, '2026-12-28')])(
+    'rejects an inconsistent batch before retrying lookup failures on focus ($revision, $effectiveDate)',
+    async (after) => {
+      const old = deferred<{ product: number }>();
+      actions.rates.mockReturnValueOnce(old.promise);
+      const screen = renderHook(() => useProductCatalogRates('USD', ['product']));
+      await waitFor(() => expect(actions.rates).toHaveBeenCalledTimes(1));
+      actions.revision.mockResolvedValue(after);
+      actions.rates.mockResolvedValueOnce({ actionError: 'temporarily unavailable' }).mockResolvedValue({ product: 300 });
+      await act(async () => old.resolve({ product: 12 }));
+      await waitFor(() => expect(actions.rates).toHaveBeenCalledTimes(2));
+      expect(screen.result.current.rates.product).toBeUndefined();
+      act(() => window.dispatchEvent(new Event('focus')));
+      await waitFor(() => expect(screen.result.current.rates.product?.currency_rate).toBe(300));
+      expect(actions.rates).toHaveBeenCalledTimes(3);
+    },
+  );
 
   it('never displays a previous session’s cost while denied lookups resolve', async () => {
     const screen = renderHook(() => useProductCatalogRates('USD', ['product']));
@@ -267,6 +275,32 @@ describe('product catalog invalidation', () => {
     actions.rates.mockResolvedValue({ product: 300 });
     await act(async () => { await vi.advanceTimersByTimeAsync(25_000); });
     expect(screen.result.current.rates.product?.currency_rate).toBe(300);
+  });
+
+  it.each(['focus', 'visible probe'])('refreshes scheduled rates at UTC midnight via %s without a revision increment', async (trigger) => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-27T23:59:10Z'));
+    const serverDate = () => new Date().toISOString().slice(0, 10);
+    actions.revision.mockImplementation(async () => rev('1', true, serverDate()));
+    actions.rates.mockImplementation(async () => ({ product: serverDate() === '2026-12-27' ? 100 : 200 }));
+    const first = renderHook(() => useProductCatalogRates('USD', ['product', 'product']));
+    const second = renderHook(() => useProductCatalogRates('USD', [null, 'product']));
+    const otherCurrency = renderHook(() => useProductCatalogRates('EUR', ['product']));
+    await act(async () => {});
+    expect(first.result.current.rates.product?.currency_rate).toBe(100);
+    await act(async () => { await vi.advanceTimersByTimeAsync(30_000); });
+    expect(actions.rates).toHaveBeenCalledTimes(2);
+
+    if (trigger === 'focus') {
+      vi.setSystemTime(new Date('2026-12-28T00:00:00Z'));
+      await act(async () => window.dispatchEvent(new Event('focus')));
+    } else {
+      await act(async () => { await vi.advanceTimersByTimeAsync(30_000); });
+    }
+    for (const consumer of [first, second, otherCurrency]) {
+      expect(consumer.result.current.rates.product?.currency_rate).toBe(200);
+    }
+    expect(actions.rates).toHaveBeenCalledTimes(4);
   });
 
   it('shares visible polling and recovers on visibility restoration without BroadcastChannel', async () => {

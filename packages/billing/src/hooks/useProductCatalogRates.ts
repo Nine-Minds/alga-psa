@@ -22,9 +22,10 @@ interface CacheEntry extends ProductCatalogRates {
 }
 
 // Browser hints cover interactive saves. A shared, visible-tab revision probe
-// covers server jobs, API writes and missed hints without reloading unchanged prices.
+// covers server jobs, API writes, missed hints and UTC date rollovers. Complete
+// entries stay reusable while the persisted revision, UTC date and cost access match.
 const REVISION_INTERVAL_MS = 30_000;
-type Revision = { tenant: string; userId: string; revision: string; canViewCost: boolean };
+type Revision = { tenant: string; userId: string; revision: string; effectiveDate: string; canViewCost: boolean };
 
 class CatalogRateCache {
   readonly entries = new Map<string, Map<string, CacheEntry>>();
@@ -123,12 +124,14 @@ class CatalogRateCache {
   private observe(revision: Revision) {
     const previous = this.observed;
     this.observed = revision;
-    if (previous && (previous.revision !== revision.revision || previous.canViewCost !== revision.canViewCost)) {
+    if (previous && (previous.revision !== revision.revision
+      || previous.effectiveDate !== revision.effectiveDate
+      || previous.canViewCost !== revision.canViewCost)) {
       this.invalidate();
     }
   }
 
-  async probe() {
+  probe = async () => {
     if (!this.listeners.size || !this.visible) return;
     const generation = this.generation;
     try {
@@ -146,7 +149,7 @@ class CatalogRateCache {
       this.revisionUnavailable = true;
       if (this.entries.size > 0 || this.canViewCost) this.invalidate();
     }
-  }
+  };
 
   private retryIncomplete() {
     this.retryVersion++;
@@ -207,6 +210,7 @@ class CatalogRateCache {
     if (generation !== this.generation) return;
     // Use a new read begun after both lookups settled. A poll or another batch
     // may have started its revision read while the lookups were still running.
+    // Observing a new UTC date here discards a batch that straddled midnight.
     await this.revisionRead?.catch(() => undefined);
     if (generation !== this.generation) return;
     const after = await this.readRevision();
@@ -317,6 +321,7 @@ export function useProductCatalogRates(
     rates,
     canViewCost: activeCache?.canViewCost ?? false,
     isLoading: activeCache?.isLoading ?? false,
+    checkFreshness: activeCache?.probe,
     pickerStamp: currency ? activeCache?.pickerStamp(currency) : undefined,
     prime: (serviceId: string, stamp: string | undefined, value: Pick<ProductCatalogRates, 'currency_rate'>) => {
       if (currency && stamp) activeCache?.prime(currency, serviceId, stamp, value);
