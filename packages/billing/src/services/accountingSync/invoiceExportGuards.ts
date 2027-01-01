@@ -1,4 +1,5 @@
-import { Knex } from 'knex';
+import type { Knex } from 'knex';
+import { ExpectedInvoiceActionError } from '../../lib/invoiceDeletionErrors';
 
 export type ExportedInvoiceAction = 'unfinalize' | 'delete' | 'edit' | 'change_tax_source';
 
@@ -15,14 +16,23 @@ export async function findInvoiceExportInProgress(
     .first('line.line_id as id');
 }
 
-const BLOCK_MESSAGES: Record<ExportedInvoiceAction, string> = {
-  unfinalize:
-    'This invoice is synced to an accounting system — it cannot be reopened. Void it and reissue, or issue a credit note for the difference.',
-  delete: 'This invoice is synced to an accounting system — void it instead of deleting.',
-  edit:
-    'This invoice is synced to an accounting system — adjustments are locked. Void it and reissue, or issue a credit note for the difference.',
-  change_tax_source:
-    'This invoice is synced to an accounting system — its tax source cannot change. Void it and reissue.'
+const EXPORT_REFUSALS: Record<ExportedInvoiceAction, { message: string; i18nKey: string }> = {
+  unfinalize: {
+    message: 'This invoice is synced to an accounting system — it cannot be reopened. Void it and reissue, or issue a credit note for the difference.',
+    i18nKey: 'msp/invoicing:errors.invoice.syncedCannotReopen',
+  },
+  delete: {
+    message: 'This invoice is synced to an accounting system — void it instead of deleting.',
+    i18nKey: 'msp/invoicing:errors.invoice.syncedVoidInstead',
+  },
+  edit: {
+    message: 'This invoice is synced to an accounting system — adjustments are locked. Void it and reissue, or issue a credit note for the difference.',
+    i18nKey: 'msp/invoicing:errors.invoice.syncedAdjustmentsLocked',
+  },
+  change_tax_source: {
+    message: 'This invoice is synced to an accounting system — its tax source cannot change. Void it and reissue.',
+    i18nKey: 'msp/invoicing:errors.invoice.syncedTaxSourceLocked',
+  },
 };
 
 export async function findInvoiceAccountingMapping(
@@ -55,11 +65,34 @@ export async function findInvoiceAccountingMapping(
 }
 
 /**
+ * Lifecycle and export eligibility for a normal operator void. Writers recheck
+ * this after locking the invoice, which also serializes export reservations.
+ */
+export async function findInvoiceVoidStateRefusal(
+  knex: Knex,
+  tenant: string,
+  invoiceId: string,
+  invoice: { status?: string | null; finalized_at?: unknown },
+): Promise<string | null> {
+  if (invoice.status === 'cancelled') {
+    return 'Invoice is already voided.';
+  }
+  if (await findInvoiceExportInProgress(knex, tenant, invoiceId)) {
+    return 'An accounting export is being prepared for this invoice. Wait for it to finish before voiding it.';
+  }
+  if (invoice.finalized_at) return null;
+  if (invoice.status === 'draft' && await findInvoiceAccountingMapping(knex, tenant, invoiceId)) {
+    return null;
+  }
+  return 'Drafts must be deleted, not voided.';
+}
+
+/**
  * Guard for actions that would desynchronize an exported document. An invoice
  * with an accounting mapping is posted in the external system's books;
  * unfinalizing or deleting it in Alga leaves the two systems disagreeing about
  * a posted document (and a later re-finalize would export into reconciled
- * history). The supported flows are void (which propagates) or a credit note
+ * history). The supported flows are a void or a credit note
  * for the difference.
  */
 export async function assertInvoiceNotExported(
@@ -69,10 +102,14 @@ export async function assertInvoiceNotExported(
   action: ExportedInvoiceAction
 ): Promise<void> {
   if (await findInvoiceExportInProgress(knex, tenant, invoiceId)) {
-    throw new Error('An accounting export is being prepared for this invoice. Wait for it to finish before changing the invoice.');
+    throw new ExpectedInvoiceActionError(
+      'An accounting export is being prepared for this invoice. Wait for it to finish before changing the invoice.',
+      'msp/invoicing:draftInvoiceAdjustments.blocked.exporting',
+    );
   }
   const mapping = await findInvoiceAccountingMapping(knex, tenant, invoiceId);
   if (mapping) {
-    throw new Error(BLOCK_MESSAGES[action]);
+    const { message, i18nKey } = EXPORT_REFUSALS[action];
+    throw new ExpectedInvoiceActionError(message, i18nKey);
   }
 }

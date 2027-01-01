@@ -150,18 +150,32 @@ export async function reverseCreditApplicationsForInvoice(
 
   // Idempotency boundary: an application already reversed by a completed
   // credit_adjustment (metadata.reversal_of) must not be restored again, or
-  // repeated unfinalize/re-finalize cycles would over-credit the client.
+  // repeated unfinalize/re-finalize cycles would over-credit the client. A draw
+  // on refund credit stays restored whatever later happens to that row's status.
+  const linkedApplicationIds = new Set(effects
+    .filter(({ effect_kind }) => effect_kind === 'credit_application')
+    .map(({ transaction_id }) => transaction_id));
   let alreadyReversedIds = new Set<string>();
   if (creditAppTxns.length > 0) {
     const adjustments = await db
       .table('transactions')
       .where({ invoice_id: invoiceId, type: 'credit_adjustment', status: 'completed' })
       .select('transaction_id', 'metadata');
+    const reversalOf = (adj: any) => parseTransactionMetadata(adj.metadata, adj.transaction_id)?.reversal_of;
     alreadyReversedIds = new Set(
       adjustments
-        .map((adj: any) => parseTransactionMetadata(adj.metadata, adj.transaction_id)?.reversal_of)
+        .map(reversalOf)
         .filter((id: unknown): id is string => typeof id === 'string' && id.length > 0)
     );
+    if (linkedApplicationIds.size > 0) {
+      const anyStatus = await db
+        .table('transactions')
+        .where({ invoice_id: invoiceId, type: 'credit_adjustment' })
+        .select('transaction_id', 'metadata');
+      for (const id of anyStatus.map(reversalOf)) {
+        if (typeof id === 'string' && linkedApplicationIds.has(id)) alreadyReversedIds.add(id);
+      }
+    }
   }
 
   // Validate provenance for every active application up front so nothing is
