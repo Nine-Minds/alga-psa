@@ -121,7 +121,7 @@ import type {
 } from '../../actions/ticketBundleActions';
 import { ClosedMasterChoiceFields } from './ClosedMasterChoiceFields';
 import { isChildWorkflowLocked } from '../../lib/bundleWorkflowLock';
-import type { ClosedMasterChoice } from '../../lib/ticketBundlePolicy';
+import { defaultClosedMasterChoice, type ClosedMasterChoice } from '../../lib/ticketBundlePolicy';
 import {
     resolveCommentReferencedImageDocuments,
     type CommentImageDocumentReference,
@@ -129,7 +129,7 @@ import {
 import { isBoardLiveTicketTimerEnabled } from '../../lib/boardLiveTicketTimer';
 import { pickCloseRulePendingFields } from '../../lib/closeRuleConstants';
 import { hasAdminSettingsViewAccess } from './commentMetadataDebug';
-import { hasChecklistTemplateApplyAccess, hasTimeEntryCreateAccess, hasWorkflowManageAccess, type TicketScreenBootstrap } from '../../lib/ticketScreenBootstrap';
+import { hasChecklistTemplateApplyAccess, hasTicketUpdateAccess, hasTimeEntryCreateAccess, hasWorkflowManageAccess, type TicketScreenBootstrap } from '../../lib/ticketScreenBootstrap';
 import type { FocusCommentRequest } from './useFocusComment';
 import { useTicketVisibleTime } from './useTicketVisibleTime';
 import { buildTicketAssignmentKey } from '../../lib/ticketAssignmentKey';
@@ -323,6 +323,8 @@ interface TicketDetailsProps {
      */
     renderQuickInvoice?: (args: { ticket: ITicket }) => React.ReactNode;
     renderReceiveEquipment?: (args: { ticket: ITicket }) => React.ReactNode;
+    /** Live-ticket render prop for the associated-assets panel, so its picker follows the ticket's current client. Falls back to the static `associatedAssets` node. */
+    renderAssociatedAssets?: (args: { ticketId: string; clientId: string; boardId?: string | null }) => React.ReactNode;
 
     /**
      * Optional injected UI for "Create workflow from ticket" (EE only; the composition layer
@@ -419,6 +421,7 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
     renderCreateProjectTask,
     renderQuickInvoice,
     renderReceiveEquipment,
+    renderAssociatedAssets,
     renderCreateWorkflowFromTicket,
     renderClientDetails,
     isAlgaDeskMode = false,
@@ -485,10 +488,15 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
     const [canCreateTimeEntries, setCanCreateTimeEntries] = useState(
         bootstrap?.canCreateTimeEntries ?? false,
     );
+    // Gates the child bundle notice's Make master; promoteBundleMasterAction re-checks ticket:update.
+    const [canUpdateTickets, setCanUpdateTickets] = useState(
+        bootstrap?.canUpdateTickets ?? false,
+    );
     const [createWorkflowOpen, setCreateWorkflowOpen] = useState(false);
     const bootstrapSkips = useRef({
         permissions: bootstrap?.canViewCommentMetadataDebug != null && bootstrap?.canManageWorkflows != null
-            && bootstrap?.canApplyChecklistTemplates != null && bootstrap?.canCreateTimeEntries != null,
+            && bootstrap?.canApplyChecklistTemplates != null && bootstrap?.canCreateTimeEntries != null
+            && bootstrap?.canUpdateTickets != null,
         checklist: bootstrap?.checklistItems != null || bootstrap?.autoCloseState != null,
         layout: bootstrap?.layoutPreference != null,
         teams: bootstrap?.teams != null,
@@ -514,7 +522,6 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
         && Boolean(renderCommentTimeLog);
     const effectiveHideMaterials = hideMaterials || !capabilities.materials;
     const effectiveSurveySummaryCard = capabilities.survey ? surveySummaryCard : undefined;
-    const effectiveAssociatedAssets = capabilities.assets ? associatedAssets : null;
     const effectiveRenderCreateProjectTask = capabilities.createProjectTask ? renderCreateProjectTask : undefined;
     const effectiveRenderQuickInvoice = capabilities.quickInvoice && !effectiveHideBilling ? renderQuickInvoice : undefined;
     // Gates the header "New template from ticket" item and the template link; server actions are authoritative.
@@ -537,6 +544,7 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
             if (!cancelled) {
                 setCanViewCommentMetadataDebug(hasAdminSettingsViewAccess(perms));
                 setCanManageWorkflows(hasWorkflowManageAccess(perms));
+                setCanUpdateTickets(hasTicketUpdateAccess(perms));
                 setCanApplyChecklistTemplates(hasChecklistTemplateApplyAccess(perms));
                 setCanCreateTimeEntries(hasTimeEntryCreateAccess(perms));
             }
@@ -551,6 +559,11 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
     const tenant = initialTicket.tenant;
 
     const [ticket, setTicket] = useState(initialTicket);
+    // Built from the live ticket (not the page-load snapshot) so the panel follows a client change.
+    const liveAssociatedAssets = capabilities.assets && renderAssociatedAssets && ticket.ticket_id && ticket.client_id
+        ? renderAssociatedAssets({ ticketId: ticket.ticket_id, clientId: ticket.client_id, boardId: ticket.board_id })
+        : null;
+    const effectiveAssociatedAssets = capabilities.assets ? (renderAssociatedAssets ? liveAssociatedAssets : associatedAssets) : null;
     useRecordCrumb(ticket.title || ticket.ticket_number, { number: ticket.title ? ticket.ticket_number : null });
     const [bundle, setBundle] = useState<any>(capabilities.bundles ? initialBundle : null);
     // Children lock their workflow fields only under a sync_updates master;
@@ -3516,7 +3529,9 @@ const handleClose = () => {
                 const result = await updateTicket(ticket.ticket_id!, {
                     client_id: newClientId,
                     contact_name_id: null, // Reset contact when client changes
-                    location_id: null // Reset location when client changes
+                    location_id: null, // Reset location when client changes
+                    // A billing profile belongs to one client, so the previous client's profile must not follow the ticket.
+                    ...(newClientId !== ticket.client_id ? { billing_profile_id: null } : {})
                 });
                 if (isReturnedActionError(result)) {
                     throw result;
@@ -3771,11 +3786,7 @@ const handleClose = () => {
                 return;
             }
             setClosedMasterContext(context);
-            setClosedMasterChoice(
-                context.allowedChoices.includes('keep_closed')
-                    ? 'keep_closed'
-                    : (context.allowedChoices[0] ?? null)
-            );
+            setClosedMasterChoice(defaultClosedMasterChoice(context.allowedChoices));
             setPendingClosedMasterChildId(childTicketId);
             setIsClosedMasterChoiceOpen(true);
         } catch (error) {
@@ -3951,22 +3962,64 @@ const handleClose = () => {
         };
     }, []);
 
-    const handlePromoteChildToMaster = useCallback(async (childTicketId: string) => {
+    // One confirmation for both entry points: Promote (on the master) and Make master (on a child).
+    const [pendingPromotion, setPendingPromotion] = useState<{
+        oldMasterTicketId: string;
+        oldMasterTicketNumber: string;
+        newMasterTicketId: string;
+        newMasterTicketNumber: string;
+        /** Promote leaves the master's page for the new master's; Make master refreshes in place. */
+        navigateToNewMaster: boolean;
+    } | null>(null);
+    const [isPromotingMaster, setIsPromotingMaster] = useState(false);
+
+    const handlePromoteChildToMaster = useCallback((child: { ticket_id: string; ticket_number?: string }) => {
         if (!ticket.ticket_id) return;
+        setPendingPromotion({
+            oldMasterTicketId: ticket.ticket_id,
+            oldMasterTicketNumber: ticket.ticket_number ?? '',
+            newMasterTicketId: child.ticket_id,
+            newMasterTicketNumber: child.ticket_number ?? '',
+            navigateToNewMaster: true,
+        });
+    }, [ticket.ticket_id, ticket.ticket_number]);
+
+    const handleMakeThisTicketMaster = useCallback(() => {
+        if (!ticket.ticket_id || !bundle?.masterTicket?.ticket_id) return;
+        setPendingPromotion({
+            oldMasterTicketId: bundle.masterTicket.ticket_id,
+            oldMasterTicketNumber: bundle.masterTicket.ticket_number ?? '',
+            newMasterTicketId: ticket.ticket_id,
+            newMasterTicketNumber: ticket.ticket_number ?? '',
+            navigateToNewMaster: false,
+        });
+    }, [ticket.ticket_id, ticket.ticket_number, bundle?.masterTicket]);
+
+    const confirmPromotion = useCallback(async () => {
+        if (!pendingPromotion) return;
         try {
-            const result = await promoteBundleMasterAction({ oldMasterTicketId: ticket.ticket_id, newMasterTicketId: childTicketId });
+            setIsPromotingMaster(true);
+            const result = await promoteBundleMasterAction({
+                oldMasterTicketId: pendingPromotion.oldMasterTicketId,
+                newMasterTicketId: pendingPromotion.newMasterTicketId,
+            });
             if (isReturnedActionError(result)) {
                 handleTicketActionError(result, t('messages.promoteMasterFailed'));
                 return;
             }
             toast.success(t('messages.promotedMaster'));
             onSaved?.();
-            router.push(`/msp/tickets/${childTicketId}`);
+            if (pendingPromotion.navigateToNewMaster) {
+                router.push(`/msp/tickets/${pendingPromotion.newMasterTicketId}`);
+            }
             refreshScreen();
         } catch (error) {
             handleTicketActionError(error, t('messages.promoteMasterFailed'));
+        } finally {
+            setIsPromotingMaster(false);
+            setPendingPromotion(null);
         }
-    }, [ticket.ticket_id, router, refreshScreen, onSaved, t]);
+    }, [pendingPromotion, router, refreshScreen, onSaved, t]);
 
     const performBundleModeChange = useCallback(async (
         nextMode: 'link_only' | 'sync_updates',
@@ -4016,11 +4069,7 @@ const handleClose = () => {
                 return;
             }
             setClosedMasterContext(context);
-            setClosedMasterChoice(
-                context.allowedChoices.includes('keep_closed')
-                    ? 'keep_closed'
-                    : (context.allowedChoices[0] ?? null)
-            );
+            setClosedMasterChoice(defaultClosedMasterChoice(context.allowedChoices));
             setPendingClosedMasterChildId(null);
             setIsModeSwitchPending(true);
             setIsClosedMasterChoiceOpen(true);
@@ -4068,6 +4117,17 @@ const handleClose = () => {
                                         {bundleWorkflowLocked
                                             ? t('details.bundle.childLockedNotice', 'Workflow fields are locked; work from the master ticket.')
                                             : t('details.bundle.childLinkedNotice', 'It is linked to the master and managed on its own.')}
+                                        {canUpdateTickets ? (
+                                            <Button
+                                                id="ticket-bundle-make-master"
+                                                className="ml-toolbar align-middle"
+                                                variant="outline"
+                                                size="sm"
+                                                onClick={handleMakeThisTicketMaster}
+                                            >
+                                                {t('details.bundle.makeMaster', 'Make master')}
+                                            </Button>
+                                        ) : null}
                                     </div>
                                 ) : null}
 
@@ -4204,7 +4264,7 @@ const handleClose = () => {
                                                                     id={`ticket-bundle-promote-child-${child.ticket_id}`}
                                                                     variant="outline"
                                                                     size="sm"
-                                                                    onClick={() => handlePromoteChildToMaster(child.ticket_id)}
+                                                                    onClick={() => handlePromoteChildToMaster(child)}
                                                                 >
                                                                     {t('details.bundle.promote', 'Promote')}
                                                                 </Button>
@@ -4575,6 +4635,22 @@ const handleClose = () => {
                     isDeleting={isTicketDeleteProcessing}
                 />
                 ) : null}
+
+                <ConfirmationDialog
+                    id="ticket-bundle-promote-confirm"
+                    isOpen={pendingPromotion !== null}
+                    onClose={() => setPendingPromotion(null)}
+                    onConfirm={confirmPromotion}
+                    title={t('details.bundle.promoteConfirmTitle', 'Change bundle master?')}
+                    message={t('details.bundle.promoteConfirmMessage', {
+                        newMaster: pendingPromotion?.newMasterTicketNumber ?? '',
+                        oldMaster: pendingPromotion?.oldMasterTicketNumber ?? '',
+                        defaultValue: 'Make {{newMaster}} the master of this bundle? The bundle\'s settings (mode, reopen on child reply) move to {{newMaster}}, and the current master {{oldMaster}} becomes a child.',
+                    })}
+                    confirmLabel={t('details.bundle.promoteConfirmLabel', 'Make master')}
+                    cancelLabel={t('actions.cancel', 'Cancel')}
+                    isConfirming={isPromotingMaster}
+                />
 
                 {/* Confirmation Dialog for Comment Deletion */}
                 <ConfirmationDialog

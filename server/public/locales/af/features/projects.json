@@ -469,32 +469,21 @@
     "continueEditing": "Gaan voort met redigering",
     "uploadFile": "Laai lêer op",
     "documentNamePlaceholder": "Dokumentnaam",
-    "fileAttachment": "Dit is ’n aangehegte lêer.",
     "noDocumentsAttached": "Geen dokumente aangeheg nie",
     "loginToCreateError": "Meld aan om dokumente te skep.",
     "documentNameRequired": "’n Dokumentnaam word vereis.",
     "loginToSaveError": "Meld aan om dokumente te stoor.",
     "createdSuccess": "Dokument suksesvol geskep",
-    "updatedSuccess": "Dokument suksesvol bygewerk",
     "loginToUploadError": "Meld aan om dokumente op te laai.",
     "uploadedSuccess": "Dokument suksesvol opgelaai",
     "removedSuccess": "Dokument verwyder",
     "removedFromTaskSuccess": "Dokument van taak verwyder",
     "loadFailed": "Die dokumente kon nie gelaai word nie.",
-    "loadContentFailed": "Die dokumentinhoud kon nie gelaai word nie.",
     "createFailed": "Die dokument kon nie geskep word nie.",
-    "saveFailed": "Die dokument kon nie gestoor word nie.",
     "removeFailed": "Die dokument kon nie verwyder word nie.",
     "downloadFailed": "Die dokument kon nie afgelaai word nie.",
-    "downloadFailedGeneric": "Aflaai het misluk.",
-    "exportPdfFailed": "Die PDF kon nie uitgevoer word nie.",
-    "documentFallbackName": "dokument",
     "downloadFallbackName": "aflaai",
     "newDocumentTitle": "Nuwe dokument",
-    "editDocumentTitle": "Wysig dokument",
-    "viewDocumentTitle": "Bekyk dokument",
-    "pdfLabel": "PDF",
-    "downloadFile": "Laai lêer af",
     "selectFolderTitle": "Kies vouer vir nuwe dokument",
     "selectFolderDescription": "Kies waar u die nuwe dokument wil stoor."
   },
@@ -2221,6 +2210,7 @@
       "submit": "Reserveer"
     },
     "clientItems": {
+      "clientItemNote": "Items wat in vrye teks beskryf word, word slegs op hierdie projek gevolg. Hulle is nie bates nie, dus gaan hulle nie in toerustingbewaring nie en verskyn nie in die bewaringsry nie. Kies eerder 'n bate van die kliënt om dit te volg.",
       "chooseAsset": "Kies ’n bate.",
       "describeItem": "Beskryf die item.",
       "failed": "Die item kon nie bygevoeg word nie.",
@@ -2282,6 +2272,14 @@
     "releaseAll": "Stel al dié items vry",
     "keepClaims": "Behou items",
     "packAction": "Verpak",
+    "custody": {
+      "inCustody": "In bewaring by {{place}}",
+      "inOffice": "In bewaring in die kantoor",
+      "withVendor": "In bewaring: by die verskaffer",
+      "notInCustody": "Nie in bewaring nie",
+      "viewAsset": "Maak die bate oop om sy bewaringsgeskiedenis te sien"
+    },
+    "clientItemNote": "Items wat in vrye teks beskryf word, word slegs op hierdie projek gevolg. Hulle is nie bates nie, dus gaan hulle nie in toerustingbewaring nie en verskyn nie in die bewaringsry nie. Kies eerder 'n bate van die kliënt om dit te volg.",
     "errors": {
       "notFound": "Projek nie gevind nie",
       "permission": {
@@ -2290,6 +2288,7 @@
         "inventory": "U het toegang tot voorraadbestuur nodig om voorraadeenhede te kies.",
         "billing": "U het toegang tot rekeningadministrasie nodig om items vir ’n projek te installeer.",
         "asset": "U het toegang tot bates nodig om kliëntbates te koppel.",
+        "assetUpdate": "U het toestemming nodig om bates by te werk om kliënttoerusting deur bewaring te skuif.",
         "inventoryStock": "U het toegang tot voorraadbestuur nodig om voorraadvlakke te sien."
       }
     }

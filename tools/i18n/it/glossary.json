@@ -2207,6 +2207,8 @@
   ],
   "identicalAllowlist": {
     "exact": [
+      "mm",
+      "hh",
       "AlgaPay",
       "Teams app ID URI",
       "Entry point",

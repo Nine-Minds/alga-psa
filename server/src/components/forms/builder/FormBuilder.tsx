@@ -657,7 +657,6 @@ export function FormBuilder({
 
   const rendererLabels = {
     selectPlaceholder: t('editor.form.selectOption'),
-    datePlaceholder: t('formBuilder.canvas.datePlaceholder'),
     unsupportedField: t('formBuilder.canvas.unsupportedField'),
   };
 

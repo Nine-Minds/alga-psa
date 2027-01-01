@@ -8,7 +8,7 @@ import '@testing-library/jest-dom';
 import { ServiceRequestFormRenderer } from './ServiceRequestFormRenderer';
 import type { BasicFormField } from '../../lib/service-requests/formSchema';
 
-const labels = { selectPlaceholder: 'Select an option', datePlaceholder: 'Pick a date' };
+const labels = { selectPlaceholder: 'Select an option' };
 
 function renderForm(
   fields: BasicFormField[],

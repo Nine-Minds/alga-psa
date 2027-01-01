@@ -25,6 +25,7 @@ import {
   type ActionMessageError,
   type ActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
+import { isTaxConfigurationError, taxConfigurationMessageKey } from '../errors/manualInvoiceErrors';
 
 export type { ClientTaxSourceInfo };
 
@@ -360,9 +361,16 @@ export const updateInvoiceTaxSource = withAuth(async (
     return { success: false, error: 'No tenant context' };
   }
 
-  const result = await withTransaction(knex, (trx: Knex.Transaction) =>
-    changeInvoiceTaxSourceInternal(trx, tenant, invoiceId, newTaxSource)
-  );
+  let result: InvoiceTaxSourceChangeResult;
+  try {
+    result = await withTransaction(knex, (trx: Knex.Transaction) =>
+      changeInvoiceTaxSourceInternal(trx, tenant, invoiceId, newTaxSource)
+    );
+  } catch (error) {
+    if (!isTaxConfigurationError(error)) throw error;
+    const key = taxConfigurationMessageKey(error);
+    return actionError(error.message, key, key ? error.params : undefined);
+  }
 
   // Switching to delegation is the event that makes the invoice ready for the
   // provider's tax calculation; queue it after commit so the next scheduled

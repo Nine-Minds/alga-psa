@@ -186,6 +186,12 @@ export async function createManualInvoice(
       return { success: false, error: 'Service not found', fieldErrors: { serviceId: 'Service not found' } }
     }
 
+    // Database errors (SQLSTATE codes) carry SQL text the extension must not see.
+    if (typeof error?.code === 'string' && /^[0-9A-Z]{5}$/.test(error.code)) {
+      console.error('[invoicingHostApi] createManualInvoice failed', error)
+      return { success: false, error: 'Internal error' }
+    }
+
     return { success: false, error: message }
   }
 }

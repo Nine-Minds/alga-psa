@@ -34,6 +34,7 @@ import {
   resolveRecurringUnitKind,
   type RecurringUnitKind,
 } from '@alga-psa/shared/billingClients/recurringUnitPricing';
+import { isTaxConfigurationError, taxConfigurationMessageKey } from '../errors/manualInvoiceErrors';
 
 type UnitPricingActionError = ActionMessageError | ActionPermissionError;
 type AuthUser = IUserWithRoles;
@@ -192,6 +193,8 @@ async function scheduleRecurringUnitPricingRevisionImpl(
           await new BillingEngine().recalculateInvoice(invoiceId, trx, tenant);
         } catch (error) {
           console.error(`Failed to recalculate draft ${invoiceId} after a mid-period adjustment change:`, error);
+          // Tax configuration errors already say what to fix.
+          if (isTaxConfigurationError(error)) throw error;
           throw new DraftRecalculationError();
         }
       }
@@ -202,6 +205,10 @@ async function scheduleRecurringUnitPricingRevisionImpl(
     return result;
   } catch (error) {
     if (error instanceof DraftRecalculationError) return actionError(error.message);
+    if (isTaxConfigurationError(error)) {
+      const key = taxConfigurationMessageKey(error);
+      return actionError(error.message, key, key ? error.params : undefined);
+    }
     return toActionError(error);
   }
 }

@@ -11,6 +11,9 @@ import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
+import { DatePicker } from '@alga-psa/ui/components/DatePicker';
+import { FormField } from '@alga-psa/ui/components/FormField';
+import { dateFromString, dateToString } from '@alga-psa/ui/lib/dateInput';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { validateDiscountInput } from '../../../../lib/billing/discountAuthoring';
 
@@ -200,20 +203,22 @@ export function ContractDiscountsPanel({
             onChange={(amount) => setValue(numberToText(amount))}
           />
         )}
-        <Input
-          id="wizard-discount-start-date"
-          label={t('contractDiscounts.fields.startDate', { defaultValue: 'Start date' })}
-          type="date"
-          value={startDate}
-          onChange={(event) => setStartDate(event.target.value)}
-        />
-        <Input
-          id="wizard-discount-end-date"
-          label={t('contractDiscounts.fields.endDate', { defaultValue: 'End date' })}
-          type="date"
-          value={endDate}
-          onChange={(event) => setEndDate(event.target.value)}
-        />
+        <FormField label={t('contractDiscounts.fields.startDate', { defaultValue: 'Start date' })}>
+          <DatePicker
+            id="wizard-discount-start-date"
+            clearable
+            value={dateFromString(startDate)}
+            onChange={(date) => setStartDate(dateToString(date))}
+          />
+        </FormField>
+        <FormField label={t('contractDiscounts.fields.endDate', { defaultValue: 'End date' })}>
+          <DatePicker
+            id="wizard-discount-end-date"
+            clearable
+            value={dateFromString(endDate)}
+            onChange={(date) => setEndDate(dateToString(date))}
+          />
+        </FormField>
       </div>
 
       {error && (

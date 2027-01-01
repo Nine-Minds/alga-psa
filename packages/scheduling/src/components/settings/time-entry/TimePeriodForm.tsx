@@ -434,7 +434,6 @@ const TimePeriodForm: React.FC<TimePeriodFormProps> = (props) => {
                                 value={plainDateToDate(startDate)}
                                 onChange={handleStartDateChange}
                                 disabled={!override}
-                                placeholder={t('timeEntry.periods.form.startDatePlaceholder')}
                             />
                         </div>
                         <div className="mb-field">
@@ -460,7 +459,6 @@ const TimePeriodForm: React.FC<TimePeriodFormProps> = (props) => {
                                         value={plainDateToDate(lastDay)}
                                         onChange={handleEndDateChange}
                                         disabled={!override}
-                                        placeholder={t('timeEntry.periods.form.endDatePlaceholder')}
                                     />
                                     <p className="text-sm text-muted-foreground mt-help">
                                         {t('timeEntry.periods.form.endDateHelp')}
