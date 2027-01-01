@@ -1698,5 +1698,15 @@
     "doc": "sdk/docs/openapi/alga-openapi.ee.json",
     "pointer": "/paths/~1api~1v1~1quotes~1{id}/put/responses/200/content/application~1json/schema/$ref",
     "reason": "Quote client change (alga-2026-0003921): the quote update response now has its own schema so it can document the optional data.tax_area_changes report. The generic success schema it replaces left data untyped; the quote fields returned are unchanged."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ce.json",
+    "pointer": "/paths/~1api~1v1~1clients/post/responses/201/content/application~1json/schema/$ref",
+    "reason": "Client create billing permission (alga-2027-0003978): the create response now has its own schema so it can document the optional data.warnings list. Its data is the same client object as before plus that optional field; the fields returned are unchanged."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ee.json",
+    "pointer": "/paths/~1api~1v1~1clients/post/responses/201/content/application~1json/schema/$ref",
+    "reason": "Client create billing permission (alga-2027-0003978): the create response now has its own schema so it can document the optional data.warnings list. Its data is the same client object as before plus that optional field; the fields returned are unchanged."
   }
 ]
