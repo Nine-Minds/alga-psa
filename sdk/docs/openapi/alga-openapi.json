@@ -110897,7 +110897,7 @@
       },
       "get": {
         "summary": "List workflow tasks",
-        "description": "Returns the authenticated caller's workflow task inbox (tasks assigned to them directly or via a role), paginated. Items are summary rows without `formSchema`; fetch a single task to obtain its form schema. EE-only — on the Community build this returns an empty page.",
+        "description": "Returns the authenticated caller's workflow task inbox (tasks assigned to them directly or via a role, plus unassigned tasks they may claim), paginated. Client users get an empty page. Items are summary rows without `formSchema`; fetch a single task to obtain its form schema. EE-only — on the Community build this returns an empty page.",
         "tags": [
           "Workflow Tasks v1"
         ],
@@ -111133,7 +111133,7 @@
             }
           },
           "404": {
-            "description": "Task not found (or workflow tasks unavailable on this build).",
+            "description": "Task not found or not accessible to the caller (or workflow tasks unavailable on this build).",
             "content": {
               "application/json": {
                 "schema": {
@@ -111551,7 +111551,7 @@
             }
           },
           "404": {
-            "description": "Task not found (or workflow tasks unavailable on this build).",
+            "description": "Task not found or not accessible to the caller (or workflow tasks unavailable on this build).",
             "content": {
               "application/json": {
                 "schema": {
@@ -111637,7 +111637,7 @@
             }
           },
           "404": {
-            "description": "Task not found (or workflow tasks unavailable on this build).",
+            "description": "Task not found or not accessible to the caller (or workflow tasks unavailable on this build).",
             "content": {
               "application/json": {
                 "schema": {
@@ -111647,7 +111647,7 @@
             }
           },
           "409": {
-            "description": "Task is not claimed by the caller.",
+            "description": "Task is not claimed, or is claimed by another user.",
             "content": {
               "application/json": {
                 "schema": {
@@ -111743,7 +111743,7 @@
             }
           },
           "404": {
-            "description": "Task not found (or workflow tasks unavailable on this build).",
+            "description": "Task not found or not accessible to the caller (or workflow tasks unavailable on this build).",
             "content": {
               "application/json": {
                 "schema": {
@@ -111753,7 +111753,7 @@
             }
           },
           "409": {
-            "description": "Task is not in a completable state for the caller.",
+            "description": "Task is already completed or otherwise closed.",
             "content": {
               "application/json": {
                 "schema": {
@@ -129731,7 +129731,7 @@
       },
       "post": {
         "summary": "Upload a ticket document",
-        "description": "Uploads a file as a document attachment to a ticket. Send multipart/form-data with a `file` field and, optionally, `is_client_visible` (`true` or `false`, default `false`: internal only). Client-visible needs document:update in addition to the ticket update permission, and the returned document shows `is_client_visible`. Returns the created document. Multipart only: MCP and JSON clients should use `POST /api/v1/documents` (or the `attach_file` MCP tool) instead.",
+        "description": "Uploads a file as a document attachment to a ticket. Requires the ticket update permission and a document create permission (`document:create`, or `ticket_attachment:create`); without one the request is refused with 403 before the file is read, and a request acting for a user needs both identities to qualify. Send multipart/form-data with a `file` field and, optionally, `is_client_visible` (`true` or `false`, default `false`: internal only). Client-visible needs document:update in addition to the ticket update permission, and the returned document shows `is_client_visible`. Returns the created document. Multipart only: MCP and JSON clients should use `POST /api/v1/documents` (or the `attach_file` MCP tool) instead.",
         "tags": [
           "Work Management v1"
         ],

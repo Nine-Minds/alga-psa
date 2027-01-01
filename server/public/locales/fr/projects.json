@@ -82,7 +82,8 @@
     "material": {
       "referenceMissing": "Le projet, le client, le produit ou l’unité de stock sélectionné n’est plus valide. Veuillez actualiser la page et réessayer.",
       "missingField": "Un champ obligatoire du matériel est manquant.",
-      "missingFieldNamed": "Un champ obligatoire du matériel est manquant : {{field}}."
+      "missingFieldNamed": "Un champ obligatoire du matériel est manquant : {{field}}.",
+      "serialUnitNeedsInventory": "Ce produit est suivi par numéro de série. Pour l’ajouter, vous avez besoin de l’autorisation de lecture de l’inventaire afin de choisir une unité."
     },
     "statusUpdate": {
       "noRecipient": "Aucune adresse e-mail n’est configurée pour le contact client de ce projet.",

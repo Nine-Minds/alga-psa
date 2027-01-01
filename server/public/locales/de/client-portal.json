@@ -1433,7 +1433,8 @@
       "jobNotFound": "Auftrag nicht gefunden",
       "quoteInvalidState": "Das Angebot befindet sich nicht in einem gültigen Status für diese Aktion",
       "rejectionCommentRequired": "Ein Ablehnungskommentar ist erforderlich",
-      "emailSendFailed": "Der E-Mail-Versand konnte nicht gestartet werden"
+      "emailSendFailed": "Der E-Mail-Versand konnte nicht gestartet werden",
+      "creditRequestInvalid": "Diese Anfrage ist ungültig."
     },
     "tickets": {
       "notFoundOrDenied": "Ticket nicht gefunden oder Zugriff verweigert",
