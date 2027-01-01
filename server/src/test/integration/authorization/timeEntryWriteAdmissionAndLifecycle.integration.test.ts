@@ -42,6 +42,8 @@ const ref = vi.hoisted(() => ({
   publishedWorkflowEvents: [] as any[],
   /** When set, the ticket record policy throws this for `update`, standing in for a failed policy load. */
   ticketUpdatePolicyFault: null as Error | null,
+  /** When true, `ticket:update` is decided by the real RBAC check, on roles stored in the database. */
+  realTicketUpdatePermission: false,
 }));
 
 vi.mock('@alga-psa/authorization/ticketRecordAuthorization', async (importOriginal) => {
@@ -92,9 +94,15 @@ vi.mock('server/src/lib/auth/rbac', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   hasPermission: vi.fn(async (user: any, resource: string, action: string) => checkPerm(user, resource, action)),
 }));
-vi.mock('@alga-psa/authorization/rbac', () => ({
-  hasPermission: vi.fn(async (user: any, resource: string, action: string) => checkPerm(user, resource, action)),
-}));
+vi.mock('@alga-psa/authorization/rbac', async (importOriginal) => {
+  const real = await importOriginal<typeof import('@alga-psa/authorization/rbac')>();
+  return {
+    hasPermission: vi.fn(async (user: any, resource: string, action: string, trx?: any) =>
+      ref.realTicketUpdatePermission && resource === 'ticket' && action === 'update'
+        ? real.hasPermission(user, resource, action, trx)
+        : checkPerm(user, resource, action)),
+  };
+});
 vi.mock('@alga-psa/event-bus/publishers', async (importOriginal) => ({
   ...(await importOriginal<any>()),
   publishEvent: vi.fn(async () => undefined),
@@ -123,6 +131,7 @@ import { startSession, logSession } from '../../../../../packages/scheduling/src
 import { getTicketBillableItems } from '../../../../../packages/billing/src/actions/ticketInvoiceActions';
 import { writeCoManagedTimeEntry } from '@/lib/co-managed/timeEntryWrite';
 import { createWorkflowTimeEntry } from '../../../../../shared/workflow/runtime/actions/businessOperations/timeDomain';
+import { grantPermissions } from '../../../../../shared/lib/projects/__tests__/projectTaskEventWorld';
 
 const HOOK_TIMEOUT = 120_000;
 
@@ -1074,6 +1083,7 @@ describe('Time-entry write admission, staffing gate, approval_status invariant, 
 
     beforeEach(() => {
       ref.ticketUpdatePolicyFault = null;
+      ref.realTicketUpdatePermission = false;
     });
 
     it('G1: a ticket assigned to someone else while the save waits keeps that assignee and gains the entry owner as an additional agent', async () => {
@@ -1233,6 +1243,81 @@ describe('Time-entry write admission, staffing gate, approval_status invariant, 
       expect(await resourcesOf(assigned)).toEqual([
         expect.objectContaining({ assigned_to: ids.portfolioTech, additional_user_id: ids.admin }),
       ]);
+    });
+
+    // The permission mock ignores tenants; the real check resolves roles in the user's tenant and throws without one.
+    it('decides staffing with the real permission check for an actor that does not name its tenant', async () => {
+      ref.realTicketUpdatePermission = true;
+      const grants = ['time_entry:create', 'time_entry:read', 'ticket:read'];
+      const readOnly = await newUser(grants);
+      const updater = await newUser([...grants, 'ticket:update']);
+      await grantPermissions(db, tenant, readOnly, [{ resource: 'ticket', action: 'read' }]);
+      await grantPermissions(db, tenant, updater, [{ resource: 'ticket', action: 'read' }, { resource: 'ticket', action: 'update' }]);
+      // The shape a REST service call builds when its context carries only ids and a user type.
+      const persistWithoutTenant = async (userId: string, ticketId: string) => {
+        const sheetId = await sheetFor(userId);
+        return db.transaction((trx) =>
+          persistTimeEntry(trx, {
+            tenant,
+            actor: { user_id: userId, user_type: 'internal' } as any,
+            entry: entryFor(userId, ticketId, sheetId),
+          }),
+        );
+      };
+
+      for (const save of [persistWithoutTenant, workflowLog]) {
+        const refused = await insertTicket();
+        await save(readOnly, refused);
+        expect(await entriesOn(refused)).toHaveLength(1);
+        expect((await ticketRow(refused)).assigned_to).toBeNull();
+
+        const allowed = await insertTicket();
+        await save(updater, allowed);
+        expect((await ticketRow(allowed)).assigned_to).toBe(updater);
+      }
+    });
+
+    it('keeps the rules bound to an API key when deciding on staffing', async () => {
+      const apiKeyId = uuidv4();
+      await db('api_keys').insert({
+        api_key_id: apiKeyId,
+        api_key: `ak_staffing_${mark}_${uuidv4()}`,
+        user_id: ids.keyOwner,
+        tenant,
+        description: 'Board A update only',
+        active: true,
+      });
+      const bundle = await createAuthorizationBundle(db, {
+        tenant,
+        name: `Key update Board A ${mark}`,
+        bundleKey: `key-update-board-a-${mark}`,
+        actorUserId: ids.admin,
+      });
+      await upsertBundleRule(db, {
+        tenant,
+        bundleId: bundle.bundleId,
+        revisionId: bundle.revisionId,
+        resourceType: 'ticket',
+        action: 'update',
+        templateKey: 'selected_boards',
+        config: { selectedBoardIds: [ids.boardA] },
+        actorUserId: ids.admin,
+      });
+      await publishBundleRevision(db, { tenant, bundleId: bundle.bundleId, revisionId: bundle.revisionId, actorUserId: ids.admin });
+      await createBundleAssignment(db, { tenant, bundleId: bundle.bundleId, targetType: 'api_key', targetId: apiKeyId, actorUserId: ids.admin });
+
+      const ticketId = await insertTicket({ board_id: ids.boardB });
+      const sheetId = await sheetFor(ids.keyOwner);
+      await db.transaction((trx) =>
+        persistTimeEntry(trx, {
+          tenant,
+          actor: { ...userObj(ids.keyOwner), apiKeyId } as any,
+          entry: entryFor(ids.keyOwner, ticketId, sheetId),
+        }),
+      );
+
+      expect(await entriesOn(ticketId)).toHaveLength(1);
+      expect((await ticketRow(ticketId)).assigned_to).toBeNull();
     });
 
     it('a fault while deciding on staffing fails the save and leaves no entry', async () => {

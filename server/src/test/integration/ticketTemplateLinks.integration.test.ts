@@ -203,6 +203,8 @@ describe('ticket template documentation links (integration)', () => {
     it('down restores the tenant-wide rule (deduping shared references); up splits it again', async () => {
       // eslint-disable-next-line @typescript-eslint/no-var-requires
       const migration = require('../../../migrations/20261109120000_ticket_template_links.cjs');
+      // eslint-disable-next-line @typescript-eslint/no-var-requires
+      const realmMigration = require('../../../migrations/20261229150000_external_link_identity_includes_realm.cjs');
       const [a, b, c] = [await insertTicket(f.clientId), await insertTicket(f.clientTwoId), await insertTicket(f.clientId)];
       const scoped = () => tenantDb(db, f.tenant).table('external_entity_links');
       await scoped().insert(link(a, 'reference'));
@@ -215,6 +217,8 @@ describe('ticket template documentation links (integration)', () => {
         await expect(migration.down(db)).resolves.not.toThrow();
       } finally {
         await migration.up(db);
+        // The older `up` leaves its own index shape; later suites need the current one.
+        await realmMigration.up(db);
       }
       await scoped().insert(link(c, 'reference'));
       expect(await scoped().where({ system: 'hudu', external_id: '123' })).toHaveLength(2);

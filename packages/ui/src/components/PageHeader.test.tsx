@@ -19,7 +19,7 @@ function TopBar() {
   return <output>{JSON.stringify(usePageCrumb())}</output>;
 }
 const topBar = () => JSON.parse(document.querySelector('output')!.textContent!);
-const nothing = { record: null, under: null, title: null, tab: null };
+const nothing = { record: null, number: null, under: null, title: null, tab: null };
 
 describe('PageHeader', () => {
   it('renders back, title, badges, subtitle and actions in reading order', () => {
@@ -58,6 +58,13 @@ describe('PageHeader', () => {
     expect(back.parentElement).toHaveClass('flex', 'items-start');
     // The actions wrap as a group, so they cannot separate the arrow from the title.
     expect(back.parentElement).not.toContainElement(screen.getByRole('button', { name: 'Edit' }));
+  });
+
+  it('puts the logo between the back control and the title', () => {
+    render(<PageHeader back={<button>Back</button>} media={<img alt="Contoso logo" />} title="Contoso" />);
+    const logo = screen.getByRole('img', { name: 'Contoso logo' });
+    expect(screen.getByRole('button', { name: 'Back' }).nextElementSibling).toBe(logo);
+    expect(logo.nextElementSibling).toContainElement(screen.getByRole('heading', { level: 1 }));
   });
 
   it('keeps badges out of the heading', () => {
@@ -99,8 +106,8 @@ describe('PageHeader', () => {
 });
 
 describe('the name in the top bar', () => {
-  function Record({ name }: { name?: string }) {
-    useRecordCrumb(name);
+  function Record({ name, number }: { name?: string; number?: string }) {
+    useRecordCrumb(name, { number });
     return null;
   }
 
@@ -129,6 +136,13 @@ describe('the name in the top bar', () => {
     expect(topBar().record).toBe('#TIC001048');
     rerender(<TopBar />);
     expect(topBar().record).toBeNull();
+  });
+
+  it('hands the number over with the name it belongs to', () => {
+    const { rerender } = render(<><TopBar /><Record name="Printer is down" number="TIC001047" /></>);
+    expect(topBar()).toEqual({ ...nothing, record: 'Printer is down', number: 'TIC001047' });
+    rerender(<><TopBar /><Record name="Printer is down" number="TIC001047" /><PageHeader title="x" crumb="Alice" /></>);
+    expect(topBar()).toMatchObject({ record: 'Alice', number: null });
   });
 
   it('names the list a record belongs to, only while that record is the open one', () => {

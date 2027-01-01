@@ -76,6 +76,7 @@ vi.mock('../../actions/ticketFormActions', () => ({
 }));
 
 vi.mock('../../actions/clientLookupActions', () => ({
+  listTicketContactGroupOptions: async () => [],
   getContactsByClient: (...args: unknown[]) => getContactsByClientMock(...args),
   getClientLocations: (...args: unknown[]) => getClientLocationsMock(...args),
   getContactEffectiveLocation: vi.fn().mockResolvedValue({ locationId: null, locations: [], workArrangement: null }),
@@ -751,7 +752,7 @@ describe('QuickAddTicket template mode', () => {
     renderQuickAdd();
     await pickTemplate();
 
-    await waitFor(() => expect(screen.getByPlaceholderText('Ticket title *')).toHaveValue('Employee department change'));
+    await waitFor(() => expect(screen.getByPlaceholderText('Ticket title')).toHaveValue('Employee department change'));
     expect(screen.getByDisplayValue('Steps for the move')).toBeInTheDocument();
     expect(screen.getByTestId('board-picker-value')).toHaveTextContent('board-1');
     expect(screen.getByTestId('category-picker-value')).toHaveTextContent('subcat-1');
@@ -791,10 +792,10 @@ describe('QuickAddTicket template mode', () => {
     });
     renderQuickAdd({ prefilledClient: { id: 'client-1', name: 'Acme' } });
     await pickTemplate();
-    await waitFor(() => expect(screen.getByPlaceholderText('Ticket title *')).toHaveValue('Move for Acme'));
+    await waitFor(() => expect(screen.getByPlaceholderText('Ticket title')).toHaveValue('Move for Acme'));
 
     fireEvent.click(screen.getByRole('button', { name: 'Change client' }));
-    await waitFor(() => expect(screen.getByPlaceholderText('Ticket title *')).toHaveValue('Move for Globex'));
+    await waitFor(() => expect(screen.getByPlaceholderText('Ticket title')).toHaveValue('Move for Globex'));
   });
 
   it('submit sends ticket_template_id and the checklist opt-in, never a template status or attributes', async () => {
@@ -849,7 +850,7 @@ describe('QuickAddTicket template mode', () => {
 
   it('a dirty draft asks before a template replaces it', async () => {
     renderQuickAdd();
-    const title = await screen.findByPlaceholderText('Ticket title *');
+    const title = await screen.findByPlaceholderText('Ticket title');
     fireEvent.change(title, { target: { value: 'Half typed' } });
 
     await pickTemplate();
@@ -864,7 +865,7 @@ describe('QuickAddTicket template mode', () => {
 
   it('cancelling the prompt keeps the draft', async () => {
     renderQuickAdd();
-    const title = await screen.findByPlaceholderText('Ticket title *');
+    const title = await screen.findByPlaceholderText('Ticket title');
     fireEvent.change(title, { target: { value: 'Half typed' } });
     await pickTemplate();
     fireEvent.click(within(await screen.findByTestId('confirmation-dialog')).getByRole('button', { name: 'Continue editing' }));
@@ -883,11 +884,11 @@ describe('QuickAddTicket template mode', () => {
     );
     renderQuickAdd();
     await pickTemplate();
-    await waitFor(() => expect(screen.getByPlaceholderText('Ticket title *')).toHaveValue('Employee department change'));
+    await waitFor(() => expect(screen.getByPlaceholderText('Ticket title')).toHaveValue('Employee department change'));
 
     fireEvent.change(screen.getByTestId(pickerId), { target: { value: other } });
     expect(screen.queryByTestId('confirmation-dialog')).not.toBeInTheDocument();
-    await waitFor(() => expect(screen.getByPlaceholderText('Ticket title *')).toHaveValue('Other title'));
+    await waitFor(() => expect(screen.getByPlaceholderText('Ticket title')).toHaveValue('Other title'));
   });
 
   it('hides the picker in duplicate mode and when the user has no templates to use', async () => {
@@ -915,7 +916,7 @@ describe('QuickAddTicket template mode', () => {
     );
     renderQuickAdd({ templateId: TEMPLATE_ID });
     await waitFor(() => expect(getTicketTemplateForCreateMock).toHaveBeenCalledWith(TEMPLATE_ID, null));
-    await waitFor(() => expect(screen.getByPlaceholderText('Ticket title *')).toHaveValue('Employee department change'));
+    await waitFor(() => expect(screen.getByPlaceholderText('Ticket title')).toHaveValue('Employee department change'));
     expect(screen.getByTestId('quick-add-ticket-template-warnings')).toHaveTextContent('Board no longer exists');
     expect(screen.getByTestId('quick-add-ticket-template-pill')).toBeInTheDocument();
   });

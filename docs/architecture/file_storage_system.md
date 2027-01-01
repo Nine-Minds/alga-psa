@@ -200,7 +200,7 @@ Document uploads from the web UI no longer send the whole file in one server-act
 
 | Method and path | Purpose |
 | --- | --- |
-| `POST /api/documents/uploads` | Create a session. Sends file metadata only (name, size, MIME, optional `entityType`/`entityId` pair). Returns the session id and the server `chunkSize`. A file over the provider's size limit is refused here with `413 UPLOAD_TOO_LARGE`, carrying `error.maxFileSize`, so the client learns the limit before any bytes are sent. |
+| `POST /api/documents/uploads` | Create a session. Sends file metadata only (name, size, MIME, optional `entityType`/`entityId` pair). Returns the session id and the server `chunkSize`. A file over the provider's size limit is refused here with `413 UPLOAD_TOO_LARGE`, carrying `error.maxFileSize`, so the client learns the limit before any bytes are sent. The request body is limited to 16 KiB; a larger one is refused with `413 PAYLOAD_TOO_LARGE`, carrying `error.limit`. |
 | `PUT /api/documents/uploads/:id` | Upload one chunk with a `Content-Range` header. Chunks must arrive in order (`409` otherwise); a length mismatch is `400`; a mid-stream limit breach is `413` with nothing committed. |
 | `HEAD` / `GET /api/documents/uploads/:id` | Return the committed offset in `Upload-Offset`, used by the client to resume. |
 | `POST /api/documents/uploads/:id/complete` | Commit the file and create the document, its entity association, the upload event and the preview job. Repeated or raced completes do not create duplicates. |

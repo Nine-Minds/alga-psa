@@ -199,6 +199,11 @@ describe('POST /api/v1/quotes/import-ordered', () => {
       [{ lines: [{ ...line, discount: { type: 'fixed', amount: 101 } }] }, ['lines', 0, 'discount', 'amount']],
       [{ options: { create_missing_products: true } }, ['options', 'product_service_type_id']],
       [{ options: { one_time_products: 'ticket_materials' } }, ['options', 'ticket_id']],
+      [{ options: { one_time_products: 'ticket_materials', ticket_id: randomUUID(), new_ticket: { board_id: randomUUID() } } }, ['options', 'ticket_id']],
+      [{ options: { one_time_products: 'sales_order', new_ticket: { board_id: randomUUID() } } }, ['options', 'new_ticket']],
+      [{ lines: [{ ...line, custom: true }] }, ['lines', 0]],
+      [{ lines: [{ custom: true, description: 'Care', quantity: 1, unit_price: 100, is_recurring: true, billing_frequency: 'monthly' }] }, ['lines', 0, 'custom']],
+      [{ discount: { type: 'fixed', amount: 8001 } }, ['discount', 'amount']],
       [{ options: { win_opportunity: true } }, ['options', 'win_opportunity']],
     ];
     for (const [overrides, path] of cases) {
@@ -233,12 +238,13 @@ describe('conversion_type "sales_order"', () => {
     expect(await preview()).toMatchObject({ available_actions: [], existing_sales_order: { so_id: data.sales_order_id } });
   });
 
-  it('needs billing:create as well as billing:update; the older types keep needing update only', async () => {
+  it('needs billing:create as well as billing:update for every conversion type', async () => {
     const id = await accepted(await userWith(FULL));
     const updater = await userWith(['billing:read', 'billing:update']);
     expect((await convert(updater, id)).status).toBe(403);
     expect(await t('sales_orders').where({ quote_id: id })).toEqual([]);
-    expect((await convert(updater, id, 'invoice')).status).toBe(201);
+    expect((await convert(updater, id, 'invoice')).status).toBe(403);
+    expect((await convert(await userWith(FULL), id, 'invoice')).status).toBe(201);
     // Already invoiced: the product lines cannot move to an order.
     expect((await convert(await userWith(FULL), id)).status).toBe(409);
     expect((await convert(await userWith(FULL), id, 'purchase_order')).status).toBe(400);

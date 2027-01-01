@@ -2,8 +2,10 @@
 
 import type { IPriority, DeletionValidationResult } from '@alga-psa/types';
 import Priority from '../models/priority';
+import { loadPriorities } from '../lib/referenceListQueries';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { withAuth } from '@alga-psa/auth';
+import { hasPermission } from '@alga-psa/auth/rbac';
 import type { Knex } from 'knex';
 import { listPrioritiesForBoard } from '@alga-psa/shared/lib/tickets/boardFieldRules';
 import { deleteEntityWithValidation } from '@alga-psa/core/server';
@@ -80,15 +82,12 @@ function priorityActionErrorFrom(error: unknown): PriorityActionError | null {
 
 export const getAllPriorities = withAuth(async (_user, { tenant }, itemType?: 'ticket' | 'project_task') => {
   const { knex: db } = await createTenantKnex();
-  return withTransaction(db, async (trx: Knex.Transaction) => {
-    try {
-      const priorities = await Priority.getAll(trx, tenant, itemType);
-      return priorities;
-    } catch (error) {
-      console.error(`Error fetching priorities for tenant ${tenant}:`, error);
-      throw error;
-    }
-  });
+  try {
+    return await loadPriorities(db, tenant, itemType);
+  } catch (error) {
+    console.error(`Error fetching priorities for tenant ${tenant}:`, error);
+    throw error;
+  }
 });
 
 export const getAllPrioritiesWithStandard = withAuth(async (_user, ctx, itemType?: 'ticket' | 'project_task') => {
@@ -186,11 +185,22 @@ export const validatePriorityDeletion = withAuth(async (
 });
 
 export const deletePriority = withAuth(async (
-  _user,
+  user,
   { tenant },
   priorityId: string
 ): Promise<DeletionValidationResult & { success: boolean; deleted?: boolean }> => {
   try {
+    if (!await hasPermission(user, 'ticket_settings', 'delete')) {
+      return {
+        success: false,
+        canDelete: false,
+        code: 'PERMISSION_DENIED',
+        message: "You don't have permission to delete priority records.",
+        dependencies: [],
+        alternatives: []
+      };
+    }
+
     const { knex: db } = await createTenantKnex();
     const { priority, itilBoardExists } = await withTransaction(db, async (trx: Knex.Transaction) => ({
       priority: await Priority.get(trx, tenant, priorityId),

@@ -16,6 +16,7 @@ export * from './defaultTaxRate';
 export * from './invoiceTemplates';
 export * from './templateAmounts';
 export * from './templateClone';
+export * from './bundledServiceRateRule';
 export * from './taxSettings';
 export * from './billingSchedule';
 export * from './clientCadenceScheduleContext';

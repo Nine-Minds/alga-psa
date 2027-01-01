@@ -44,6 +44,7 @@ const translate = (key: string, options?: Record<string, unknown>) => {
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
   useTranslation: () => ({ t: translate }),
+  useOptionalI18n: () => null,
   useFormatters: () => ({
     formatCurrency: (amount: number, currencyCode: string) =>
       `${currencyCode} ${amount.toFixed(2)}`,
@@ -137,7 +138,10 @@ describe('contract overview legacy usage transition', () => {
     expect(reference.textContent).toContain('Previously configured quantity: 9');
     expect(reference.textContent).toContain('Saved rate: CAD 85.00');
 
-    fireEvent.click(document.getElementById('usage-legacy-transition-cancel')!);
+    // Cancel stays disabled while the effective boundary loads; a click then is dropped.
+    const cancel = document.getElementById('usage-legacy-transition-cancel') as HTMLButtonElement;
+    await waitFor(() => expect(cancel.disabled).toBe(false));
+    fireEvent.click(cancel);
 
     await waitFor(() => {
       expect(screen.queryByTestId('legacy-transition-reference')).toBeNull();

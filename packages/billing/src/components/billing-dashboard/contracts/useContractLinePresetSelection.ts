@@ -69,9 +69,6 @@ const serviceRateInCents = (service: ContractLinePresetServiceWithName): number 
   return customRateValue !== null ? customRateValue : (service.default_rate ?? null);
 };
 
-const formatRateInput = (cents: number | null): string =>
-  cents === null ? '' : (cents / 100).toFixed(2);
-
 const hourlyDefaults = (preset: IContractLinePreset | undefined) => ({
   minimum_billable_time: preset?.minimum_billable_time !== undefined && preset?.minimum_billable_time !== null
     ? preset.minimum_billable_time
@@ -109,11 +106,9 @@ export function useContractLinePresetSelection({
 
   // Rate overrides for presets (stores in cents)
   const [presetRateOverrides, setPresetRateOverrides] = useState<Record<string, number | null>>({});
-  const [presetRateInputs, setPresetRateInputs] = useState<Record<string, string>>({});
 
   // Service overrides for each preset
   const [presetServiceOverrides, setPresetServiceOverrides] = useState<Record<string, Record<string, PresetServiceOverrides>>>({});
-  const [presetServiceInputs, setPresetServiceInputs] = useState<Record<string, Record<string, { rate: string }>>>({});
 
   // Hourly preset configuration overrides
   const [hourlyPresetOverrides, setHourlyPresetOverrides] = useState<Record<string, { minimum_billable_time?: number; round_up_to_nearest?: number }>>({});
@@ -128,7 +123,6 @@ export function useContractLinePresetSelection({
   }
   const divergentResolutions = frequencyApprovals.context === frequencyApprovalContext
     ? frequencyApprovals.resolutions : {};
-  const [hourlyPresetInputs, setHourlyPresetInputs] = useState<Record<string, { minimum_billable_time: string; round_up_to_nearest: string }>>({});
 
   const loadPresets = useCallback(async () => {
     setIsLoading(true);
@@ -173,31 +167,11 @@ export function useContractLinePresetSelection({
     setTypeFilter('all');
   }, []);
 
-  /** Idempotent: re-expanding a row must not discard terms the user already typed. */
-  const initializeHourlyPreset = useCallback((presetId: string, preset: IContractLinePreset | undefined) => {
-    const defaults = hourlyDefaults(preset);
-
-    // Loading defaults populates the form; only user edits create copy overrides.
-    setHourlyPresetInputs(prev => (prev[presetId] ? prev : {
-      ...prev,
-      [presetId]: {
-        minimum_billable_time: defaults.minimum_billable_time.toString(),
-        round_up_to_nearest: defaults.round_up_to_nearest.toString(),
-      },
-    }));
-  }, []);
-
   const loadPresetDetails = useCallback(async (presetId: string) => {
     if (presetDetailsLoaded[presetId] || detailsInFlight.current.has(presetId)) return;
     detailsInFlight.current.add(presetId);
 
     const preset = availablePresets.find(p => p.preset_id === presetId);
-
-    // Hourly terms are line-level, so they are seeded as soon as the row opens
-    // rather than waiting on (or depending on) the service fetch below.
-    if (preset?.contract_line_type === 'Hourly') {
-      initializeHourlyPreset(presetId, preset);
-    }
 
     try {
       const services = await getContractLinePresetServices(presetId);
@@ -227,19 +201,6 @@ export function useContractLinePresetSelection({
         [presetId]: enhancedServices,
       }));
 
-      // Initialize service input states with current rates
-      const serviceInputs: Record<string, { rate: string }> = {};
-      enhancedServices.forEach(service => {
-        serviceInputs[service.service_id] = {
-          rate: formatRateInput(serviceRateInCents(service)),
-        };
-      });
-
-      setPresetServiceInputs(prev => ({
-        ...prev,
-        [presetId]: serviceInputs,
-      }));
-
       // Load config for type-specific presets
       if (preset?.contract_line_type === 'Fixed') {
         const fixedConfig = await getContractLinePresetFixedConfig(presetId);
@@ -251,14 +212,6 @@ export function useContractLinePresetSelection({
           ...prev,
           [presetId]: fixedConfig,
         }));
-
-        // Initialize preset rate input if it has a base_rate
-        if (fixedConfig?.base_rate !== null && fixedConfig?.base_rate !== undefined) {
-          setPresetRateInputs(prev => ({
-            ...prev,
-            [presetId]: (fixedConfig.base_rate! / 100).toFixed(2),
-          }));
-        }
       }
       setPresetDetailsLoaded(prev => ({ ...prev, [presetId]: true }));
     } catch (error) {
@@ -269,7 +222,7 @@ export function useContractLinePresetSelection({
     } finally {
       detailsInFlight.current.delete(presetId);
     }
-  }, [availablePresets, initializeHourlyPreset, onActionError, onDetailsError, presetDetailsLoaded, t]);
+  }, [availablePresets, onActionError, onDetailsError, presetDetailsLoaded, t]);
 
   const toggleSelect = useCallback((presetId: string) => {
     const next = new Set(selectedPresetIds);
@@ -293,152 +246,55 @@ export function useContractLinePresetSelection({
     if (!isExpanded) await loadPresetDetails(presetId);
   }, [expandedPresets, loadPresetDetails]);
 
-  const getRateInput = useCallback(
-    (presetId: string) => presetRateInputs[presetId] || '',
-    [presetRateInputs],
-  );
+  /** Base rate the preset will be copied with, in cents: the user's override, otherwise its own rate. */
+  const getPresetRate = useCallback((presetId: string): number | undefined => {
+    const rate = presetRateOverrides[presetId] ?? presetFixedConfigs[presetId]?.base_rate;
+    return rate == null ? undefined : Number(rate);
+  }, [presetFixedConfigs, presetRateOverrides]);
 
-  const handleRateInputChange = useCallback((presetId: string, rawValue: string) => {
-    const value = rawValue.replace(/[^0-9.]/g, '');
-    const decimalCount = (value.match(/\./g) || []).length;
-    if (decimalCount > 1) return;
-
-    setPresetRateInputs(prev => ({ ...prev, [presetId]: value }));
+  /** An emptied rate drops the override, so the preset's own rate applies again. */
+  const setPresetRate = useCallback((presetId: string, cents: number | undefined) => {
+    setPresetRateOverrides(prev => {
+      const next = { ...prev };
+      if (cents === undefined) delete next[presetId];
+      else next[presetId] = cents;
+      return next;
+    });
   }, []);
 
-  const handleRateInputBlur = useCallback((presetId: string) => {
-    const inputValue = presetRateInputs[presetId] || '';
+  /** Service rate the preset will be copied with, in cents; undefined when neither preset nor catalog has one. */
+  const getServiceRate = useCallback((presetId: string, service: ContractLinePresetServiceWithName): number | undefined =>
+    presetServiceOverrides[presetId]?.[service.service_id]?.custom_rate ?? serviceRateInCents(service) ?? undefined,
+  [presetServiceOverrides]);
 
-    if (inputValue.trim() === '' || inputValue === '.') {
-      setPresetRateInputs(prev => {
-        const next = { ...prev };
-        delete next[presetId];
-        return next;
-      });
-      setPresetRateOverrides(prev => {
-        const next = { ...prev };
-        delete next[presetId];
-        return next;
-      });
-      return;
-    }
-
-    const dollars = parseFloat(inputValue) || 0;
-    const cents = Math.round(dollars * 100);
-    setPresetRateOverrides(prev => ({ ...prev, [presetId]: cents }));
-    setPresetRateInputs(prev => ({ ...prev, [presetId]: (cents / 100).toFixed(2) }));
-  }, [presetRateInputs]);
-
-  const getServiceRateInput = useCallback((presetId: string, service: ContractLinePresetServiceWithName) => {
-    const existing = presetServiceInputs[presetId]?.[service.service_id];
-    return existing ? existing.rate : formatRateInput(serviceRateInCents(service));
-  }, [presetServiceInputs]);
-
-  const handleServiceRateChange = useCallback((presetId: string, serviceId: string, rawValue: string) => {
-    const value = rawValue.replace(/[^0-9.]/g, '');
-    const decimalCount = (value.match(/\./g) || []).length;
-    if (decimalCount > 1) return;
-
-    setPresetServiceInputs(prev => ({
-      ...prev,
-      [presetId]: {
-        ...(prev[presetId] || {}),
-        [serviceId]: { ...(prev[presetId]?.[serviceId] || {}), rate: value },
-      },
-    }));
+  /** An emptied rate drops the override: ignoring it would keep the last digit left while backspacing. */
+  const setServiceRate = useCallback((presetId: string, serviceId: string, cents: number | undefined) => {
+    setPresetServiceOverrides(prev => {
+      const next = { ...prev[presetId] };
+      if (cents === undefined) delete next[serviceId];
+      else next[serviceId] = { custom_rate: cents };
+      return { ...prev, [presetId]: next };
+    });
   }, []);
-
-  const handleServiceRateBlur = useCallback((presetId: string, service: ContractLinePresetServiceWithName) => {
-    const serviceId = service.service_id;
-    const input = getServiceRateInput(presetId, service).trim();
-    // No catalog price and nothing typed: keep it unset rather than committing a 0 rate.
-    if (input === '') return;
-    const dollars = parseFloat(input) || 0;
-    const cents = Math.round(dollars * 100);
-
-    setPresetServiceOverrides(prev => ({
-      ...prev,
-      [presetId]: {
-        ...(prev[presetId] || {}),
-        [serviceId]: { ...(prev[presetId]?.[serviceId] || {}), custom_rate: cents },
-      },
-    }));
-    setPresetServiceInputs(prev => ({
-      ...prev,
-      [presetId]: {
-        ...(prev[presetId] || {}),
-        [serviceId]: { ...(prev[presetId]?.[serviceId] || {}), rate: (cents / 100).toFixed(2) },
-      },
-    }));
-  }, [getServiceRateInput]);
-
-  // Nullish, not falsy: an edited "0" (or a field being cleared) must show as typed,
-  // or the picker would display 15 while copying the preset with 0.
-  const getHourlyInput = useCallback(
-    (presetId: string, field: HourlyPresetField) =>
-      hourlyPresetInputs[presetId]?.[field] ?? DEFAULT_HOURLY_MINUTES.toString(),
-    [hourlyPresetInputs],
-  );
 
   /**
-   * Minutes the preset will actually be copied with: an edited input when one was
-   * typed, otherwise the preset's stored value, otherwise the shared default. The
-   * collapsed preset row states this so selecting a preset never applies terms the
-   * user was not shown.
+   * Minutes the preset will actually be copied with: the user's edit, otherwise
+   * the preset's stored value, otherwise the shared default. The collapsed
+   * preset row states this so selecting a preset never applies terms the user
+   * was not shown.
    */
   const getEffectiveHourlyMinutes = useCallback(
-    (preset: IContractLinePreset, field: HourlyPresetField): number => {
-      const typed = preset.preset_id ? hourlyPresetInputs[preset.preset_id]?.[field] : undefined;
-      if (typed !== undefined && typed.trim() !== '') {
-        return Math.max(0, parseInt(typed, 10) || 0);
-      }
-      return hourlyDefaults(preset)[field];
-    },
-    [hourlyPresetInputs],
+    (preset: IContractLinePreset, field: HourlyPresetField): number =>
+      hourlyPresetOverrides[preset.preset_id]?.[field] ?? hourlyDefaults(preset)[field],
+    [hourlyPresetOverrides],
   );
 
-  const handleHourlyInputChange = useCallback((presetId: string, field: HourlyPresetField, value: string) => {
-    setHourlyPresetInputs(prev => ({
-      ...prev,
-      [presetId]: {
-        ...(prev[presetId] || {
-          minimum_billable_time: DEFAULT_HOURLY_MINUTES.toString(),
-          round_up_to_nearest: DEFAULT_HOURLY_MINUTES.toString(),
-        }),
-        [field]: value,
-      },
-    }));
-
-    // The override follows the typed value immediately: a preset saved without
-    // blurring the field must not be copied with the value it replaced. An empty
-    // field waits for the blur that coerces it to 0.
-    if (value.trim() !== '') {
-      const minutes = Math.max(0, parseInt(value, 10) || 0);
-      setHourlyPresetOverrides(prev => ({
-        ...prev,
-        [presetId]: { ...(prev[presetId] || {}), [field]: minutes },
-      }));
-    }
-  }, []);
-
-  const handleHourlyInputBlur = useCallback((presetId: string, field: HourlyPresetField) => {
-    const value = Math.max(0, parseInt(getHourlyInput(presetId, field)) || 0);
-
+  const setHourlyMinutes = useCallback((presetId: string, field: HourlyPresetField, minutes: number) => {
     setHourlyPresetOverrides(prev => ({
       ...prev,
-      [presetId]: { ...(prev[presetId] || {}), [field]: value },
+      [presetId]: { ...(prev[presetId] || {}), [field]: minutes },
     }));
-    setHourlyPresetInputs(prev => ({
-      ...prev,
-      [presetId]: {
-        ...(prev[presetId] || {
-          minimum_billable_time: DEFAULT_HOURLY_MINUTES.toString(),
-          round_up_to_nearest: DEFAULT_HOURLY_MINUTES.toString(),
-        }),
-        [field]: value.toString(),
-      },
-    }));
-  }, [getHourlyInput]);
+  }, []);
 
   /** Overrides to copy the preset with, or undefined when nothing was edited. */
   const buildPresetOverrides = useCallback((presetId: string): ContractLinePresetOverrides | undefined => {
@@ -493,11 +349,8 @@ export function useContractLinePresetSelection({
     setPresetDetailsLoaded({});
     setPresetServiceCounts({});
     setPresetRateOverrides({});
-    setPresetRateInputs({});
     setPresetServiceOverrides({});
-    setPresetServiceInputs({});
     setHourlyPresetOverrides({});
-    setHourlyPresetInputs({});
     setFrequencyApprovals((prev) => ({ ...prev, resolutions: {} }));
   }, []);
 
@@ -614,16 +467,12 @@ export function useContractLinePresetSelection({
     presetFixedConfigs,
     presetDetailsLoaded,
     presetServiceCounts,
-    getRateInput,
-    handleRateInputChange,
-    handleRateInputBlur,
-    getServiceRateInput,
-    handleServiceRateChange,
-    handleServiceRateBlur,
-    getHourlyInput,
+    getPresetRate,
+    setPresetRate,
+    getServiceRate,
+    setServiceRate,
     getEffectiveHourlyMinutes,
-    handleHourlyInputChange,
-    handleHourlyInputBlur,
+    setHourlyMinutes,
     loadPresets,
     buildPresetOverrides,
     reset,

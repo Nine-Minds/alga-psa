@@ -4,14 +4,23 @@ import React from 'react';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
+import {
+  SettingsFact,
+  SettingsFacts,
+  SettingsPart,
+  SettingsRow,
+  SettingsSection,
+  SettingsSections,
+} from '@alga-psa/ui/components/SettingsSection';
 import { Skeleton } from '@alga-psa/ui/components/Skeleton';
 import { useToast } from '@alga-psa/ui/hooks/use-toast';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { MAILBOX_SETUP_ENTRY_PATH } from '@alga-psa/types';
+import { CALENDAR_SETUP_ENTRY_PATH, MAILBOX_SETUP_ENTRY_PATH } from '@alga-psa/types';
+import { getMicrosoftPlatformAppServedConsumers } from '../../../lib/microsoftPlatformAppServed';
 import {
   archiveMicrosoftProfile,
   getMicrosoftIntegrationStatus,
@@ -40,11 +49,8 @@ import {
   AlertTriangle,
   Archive,
   CheckCircle2,
-  ChevronDown,
-  ChevronRight,
   ExternalLink,
   Pencil,
-  Plus,
   RefreshCw,
   ShieldCheck,
   Star,
@@ -118,6 +124,7 @@ function getTeamsApplicationIdUri(baseUrl?: string, clientId?: string): string |
 type GuidanceItem = {
   label: string;
   value: string;
+  isIdentifier?: boolean;
   /** Stable kebab-case suffix; when set the row gets a copy button (`microsoft-redirect-uri-<id>-copy`). */
   copyId?: string;
 };
@@ -136,12 +143,12 @@ function GuidanceBlock({
   const { t } = useTranslation('msp/integrations');
   return (
     <div className="space-y-2">
-      <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{title}</div>
+      <div className="text-sm font-medium">{title}</div>
       <div className="space-y-2">
         {items.map((item) => (
-          <div key={`${title}-${item.label}`} className="rounded-md border bg-muted/20 p-2">
+          <div key={`${title}-${item.label}`}>
             <div className="flex items-center justify-between gap-2">
-              <div className="text-xs font-medium text-muted-foreground">{item.label}</div>
+              <div className="text-sm text-muted-foreground">{item.label}</div>
               {item.copyId && (
                 <Button
                   id={`microsoft-redirect-uri-${item.copyId}-copy-${profileId}`}
@@ -156,7 +163,7 @@ function GuidanceBlock({
             </div>
             <div
               id={item.copyId ? `microsoft-redirect-uri-${item.copyId}-${profileId}` : undefined}
-              className="mt-1 break-all font-mono text-xs"
+              className={`mt-1 text-xs ${item.isIdentifier ? 'break-all font-identifier' : ''}`}
             >
               {item.value}
             </div>
@@ -271,12 +278,17 @@ function getGuidanceBlocks(
   const unavailable = t('integrations.microsoft.settings.guidance.unavailable', { defaultValue: 'Unavailable' });
   const notConfigured = t('integrations.microsoft.settings.guidance.notConfigured', { defaultValue: 'Not configured' });
 
+  const identifier = (value: string | null | undefined, fallback = unavailable) => ({
+    value: value || fallback,
+    isIdentifier: Boolean(value),
+  });
+
   const blocks: Array<{ title: string; items: GuidanceItem[] }> = [
     {
       title: t('integrations.microsoft.settings.guidance.mspSsoTitle', { defaultValue: 'Staff sign-in' }),
       items: [
-        { label: t('integrations.microsoft.settings.guidance.redirectUri', { defaultValue: 'Redirect URI' }), value: status?.redirectUris?.sso || unavailable, copyId: 'sso' },
-        { label: t('integrations.microsoft.settings.guidance.scopes', { defaultValue: 'Scopes' }), value: (status?.scopes?.sso || []).join(', ') || unavailable },
+        { label: t('integrations.microsoft.settings.guidance.redirectUri', { defaultValue: 'Redirect URI' }), ...identifier(status?.redirectUris?.sso), copyId: 'sso' },
+        { label: t('integrations.microsoft.settings.guidance.scopes', { defaultValue: 'Scopes' }), ...identifier((status?.scopes?.sso || []).join(', ')) },
       ],
     },
   ];
@@ -286,24 +298,24 @@ function getGuidanceBlocks(
       {
         title: t('integrations.microsoft.settings.guidance.emailTitle', { defaultValue: 'Email' }),
         items: [
-          { label: t('integrations.microsoft.settings.guidance.emailRedirect', { defaultValue: 'Inbound email redirect URI' }), value: status?.redirectUris?.email || unavailable, copyId: 'email' },
-          { label: t('integrations.microsoft.settings.guidance.emailSetupRedirect', { defaultValue: 'Email setup redirect URI' }), value: status?.redirectUris?.emailSetup || unavailable, copyId: 'email-setup' },
-          { label: t('integrations.microsoft.settings.guidance.scopes', { defaultValue: 'Scopes' }), value: (status?.scopes?.email || []).join(', ') || unavailable },
+          { label: t('integrations.microsoft.settings.guidance.emailRedirect', { defaultValue: 'Inbound email redirect URI' }), ...identifier(status?.redirectUris?.email), copyId: 'email' },
+          { label: t('integrations.microsoft.settings.guidance.emailSetupRedirect', { defaultValue: 'Email setup redirect URI' }), ...identifier(status?.redirectUris?.emailSetup), copyId: 'email-setup' },
+          { label: t('integrations.microsoft.settings.guidance.scopes', { defaultValue: 'Scopes' }), ...identifier((status?.scopes?.email || []).join(', ')) },
         ],
       },
       {
         title: t('integrations.microsoft.settings.guidance.calendarTitle', { defaultValue: 'Calendar' }),
         items: [
-          { label: t('integrations.microsoft.settings.guidance.calendarRedirect', { defaultValue: 'Calendar sync redirect URI' }), value: status?.redirectUris?.calendar || unavailable, copyId: 'calendar' },
-          { label: t('integrations.microsoft.settings.guidance.scopes', { defaultValue: 'Scopes' }), value: (status?.scopes?.calendar || []).join(', ') || unavailable },
+          { label: t('integrations.microsoft.settings.guidance.calendarRedirect', { defaultValue: 'Calendar sync redirect URI' }), ...identifier(status?.redirectUris?.calendar), copyId: 'calendar' },
+          { label: t('integrations.microsoft.settings.guidance.scopes', { defaultValue: 'Scopes' }), ...identifier((status?.scopes?.calendar || []).join(', ')) },
         ],
       }
     );
     blocks.push({
       title: t('integrations.microsoft.settings.guidance.entraTitle', { defaultValue: 'Entra Direct' }),
       items: [
-        { label: t('integrations.microsoft.settings.guidance.redirectUri', { defaultValue: 'Redirect URI' }), value: status?.redirectUris?.entra || unavailable, copyId: 'entra' },
-        { label: t('integrations.microsoft.settings.guidance.scopes', { defaultValue: 'Scopes' }), value: (status?.scopes?.entra || []).join(', ') || unavailable },
+        { label: t('integrations.microsoft.settings.guidance.redirectUri', { defaultValue: 'Redirect URI' }), ...identifier(status?.redirectUris?.entra), copyId: 'entra' },
+        { label: t('integrations.microsoft.settings.guidance.scopes', { defaultValue: 'Scopes' }), ...identifier((status?.scopes?.entra || []).join(', ')) },
         { label: t('integrations.microsoft.settings.guidance.entraConsent', { defaultValue: 'Requirement' }), value: t('integrations.microsoft.settings.guidance.entraConsentValue', { defaultValue: 'Register this app as multitenant and grant admin consent in your partner Microsoft tenant.' }) },
       ],
     });
@@ -313,15 +325,15 @@ function getGuidanceBlocks(
     blocks.push({
       title: t('integrations.microsoft.settings.guidance.teamsTitle', { defaultValue: 'Teams' }),
       items: [
-        { label: t('integrations.microsoft.settings.guidance.teamsTabRedirect', { defaultValue: 'Personal tab redirect URI' }), value: status?.redirectUris?.teamsTab || unavailable, copyId: 'teams-tab' },
-        { label: t('integrations.microsoft.settings.guidance.teamsBotRedirect', { defaultValue: 'Personal bot redirect URI' }), value: status?.redirectUris?.teamsBot || unavailable, copyId: 'teams-bot' },
+        { label: t('integrations.microsoft.settings.guidance.teamsTabRedirect', { defaultValue: 'Personal tab redirect URI' }), ...identifier(status?.redirectUris?.teamsTab), copyId: 'teams-tab' },
+        { label: t('integrations.microsoft.settings.guidance.teamsBotRedirect', { defaultValue: 'Personal bot redirect URI' }), ...identifier(status?.redirectUris?.teamsBot), copyId: 'teams-bot' },
         {
           label: t('integrations.microsoft.settings.guidance.teamsMessageRedirect', { defaultValue: 'Message extension redirect URI' }),
-          value: status?.redirectUris?.teamsMessageExtension || unavailable,
+          ...identifier(status?.redirectUris?.teamsMessageExtension),
           copyId: 'teams-message-extension',
         },
-        { label: t('integrations.microsoft.settings.guidance.teamsScopes', { defaultValue: 'Teams scopes' }), value: (status?.scopes?.teams || []).join(', ') || unavailable },
-        { label: t('integrations.microsoft.settings.guidance.applicationIdUri', { defaultValue: 'Application ID URI' }), value: teamsApplicationIdUri || t('integrations.microsoft.settings.guidance.requiresBaseUrl', { defaultValue: 'Requires base URL and client ID' }) },
+        { label: t('integrations.microsoft.settings.guidance.teamsScopes', { defaultValue: 'Teams scopes' }), ...identifier((status?.scopes?.teams || []).join(', ')) },
+        { label: t('integrations.microsoft.settings.guidance.applicationIdUri', { defaultValue: 'Application ID URI' }), ...identifier(teamsApplicationIdUri, t('integrations.microsoft.settings.guidance.requiresBaseUrl', { defaultValue: 'Requires base URL and client ID' })) },
       ],
     });
   }
@@ -329,8 +341,8 @@ function getGuidanceBlocks(
   blocks.push({
     title: t('integrations.microsoft.settings.guidance.currentProfileTitle', { defaultValue: 'Saved app values' }),
     items: [
-      { label: t('integrations.microsoft.settings.guidance.clientId', { defaultValue: 'Client ID' }), value: profile.clientId || notConfigured },
-      { label: t('integrations.microsoft.settings.guidance.tenantId', { defaultValue: 'Microsoft tenant ID' }), value: profile.tenantId },
+      { label: t('integrations.microsoft.settings.guidance.clientId', { defaultValue: 'Client ID' }), ...identifier(profile.clientId, notConfigured) },
+      { label: t('integrations.microsoft.settings.guidance.tenantId', { defaultValue: 'Microsoft tenant ID' }), ...identifier(profile.tenantId) },
     ],
   });
 
@@ -376,6 +388,7 @@ export function MicrosoftIntegrationSettings({
   const hasProfiles = profiles.length > 0;
   const activeProfiles = profiles.filter((profile) => !profile.isArchived);
   const emailSetup = status?.success ? status.emailSetup : undefined;
+  const platformServesCalendar = getMicrosoftPlatformAppServedConsumers().includes('calendar');
   const profileById = React.useMemo(
     () => new Map(profiles.map((profile) => [profile.profileId, profile])),
     [profiles]
@@ -384,6 +397,16 @@ export function MicrosoftIntegrationSettings({
     () => new Map(bindings.map((binding) => [binding.consumerType, binding])),
     [bindings]
   );
+  // The supplied app serves Calendar for this tenant only when the edition serves it AND Calendar is
+  // not bound to a tenant-owned profile. emailSetup.profileId is the supplied-app profile whenever
+  // emailSetup.source === 'platform' (server-derived; no client-id comparison in the browser). An
+  // unbound Calendar counts as supplied: reconcile / consent-time binding attach it (PRD "Existing
+  // platform profiles are reconciled").
+  const calendarBindingProfileId = bindingByConsumer.get('calendar')?.profileId ?? null;
+  const suppliedAppServesCalendar =
+    platformServesCalendar &&
+    emailSetup?.source === 'platform' &&
+    (!calendarBindingProfileId || calendarBindingProfileId === emailSetup.profileId);
   const teamsAvailability = resolveTeamsAvailability({
     isEnterpriseEdition,
     requireTenantContext: false,
@@ -407,14 +430,13 @@ export function MicrosoftIntegrationSettings({
     setLoading(true);
     setError(null);
 
-    const [statusResult, bindingsResult] = await Promise.all([
-      // PURE READ. Loading this page must never write to
-      // microsoft_email_provider_config (the Teams settings page shares this
-      // status action to build its profile picker). The conservative same-client
-      // issuer backfill runs only from the deliberate save/reconnect handler.
-      getMicrosoftIntegrationStatus(),
-      listMicrosoftConsumerBindings(),
-    ]);
+    // Never writes to microsoft_email_provider_config (the Teams settings page
+    // shares this status action to build its profile picker); the same-client
+    // issuer backfill runs only from the deliberate save/reconnect handler. The
+    // status read reconciles a consented supplied-app profile (adds Calendar),
+    // so the bindings are read AFTER it, not in parallel, to see that result.
+    const statusResult = await getMicrosoftIntegrationStatus();
+    const bindingsResult = await listMicrosoftConsumerBindings();
 
     setStatus(statusResult);
     onStatusChange?.(statusResult);
@@ -719,513 +741,520 @@ export function MicrosoftIntegrationSettings({
     [bindingByConsumer, load, toast, t]
   );
 
-  return (
+  const appRegistrations = (
     <>
-      <Card id="microsoft-profile-manager">
-        <CardHeader>
-          <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-            <div className="space-y-2">
-              <CardTitle>{t('integrations.microsoft.settings.title', { defaultValue: 'Microsoft' })}</CardTitle>
-              <CardDescription>
-                {emailSetup?.source === 'platform'
-                  ? t('integrations.microsoft.settings.platform.description', { defaultValue: 'Connect Microsoft 365 with the application supplied by AlgaPSA. No Entra app registration is required.' })
-                  : isEnterpriseEdition
-                    ? t('integrations.microsoft.settings.descriptionEe', { defaultValue: "Manage your company's Microsoft app registrations for staff sign-in, Outlook email, calendar sync, and Teams." })
-                  : t('integrations.microsoft.settings.descriptionCe', { defaultValue: "Manage your company's Microsoft app registrations for Outlook email." })}
-              </CardDescription>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <Button
-                id="microsoft-settings-refresh"
-                type="button"
-                variant="outline"
-                onClick={() => void load()}
-                disabled={loading}
+      {loading ? (
+        <div className="space-y-3">
+          <Skeleton className="h-28 w-full" />
+          <Skeleton className="h-28 w-full" />
+        </div>
+      ) : !hasProfiles ? (
+        <div className="space-y-title text-sm">
+          <p className="font-medium">{t('integrations.microsoft.settings.empty.title', { defaultValue: 'No Microsoft apps yet' })}</p>
+          <p className="text-muted-foreground">
+            {isEnterpriseEdition
+              ? t('integrations.microsoft.settings.empty.descriptionEe', { defaultValue: 'Create a Microsoft app registration, then choose which services can use it.' })
+              : t('integrations.microsoft.settings.empty.descriptionCe', { defaultValue: 'Create a Microsoft app registration for Outlook email.' })}
+          </p>
+        </div>
+      ) : (
+        <div className="divide-y divide-[rgb(var(--color-border-200))]">
+          {profiles.map((profile) => {
+            const statusBadge = getProfileStatusBadge(profile, t);
+            const readinessMessages = getReadinessMessages(profile, t);
+            const visibleConsumers = getVisibleProfileConsumers(profile, showTeamsUi, consumerDescriptors);
+            const enabledCapabilityLabels = capabilityDescriptors
+              .filter((capability) => profileSupportsConsumer(profile, capability.consumerType))
+              .map((capability) => capability.consumerLabel);
+
+            return (
+              <div
+                key={profile.profileId}
+                id={`microsoft-profile-${profile.profileId}`}
+                className="space-y-field py-4 first:pt-0 last:pb-0"
               >
-                <RefreshCw className="mr-2 h-4 w-4" />
-                {t('integrations.microsoft.settings.actions.refresh', { defaultValue: 'Refresh' })}
-              </Button>
-              {emailSetup?.state !== 'ready' && emailSetup?.state !== 'pending_admin_consent' && (
-                <Button
-                  id="microsoft-settings-email-setup-button"
-                  type="button"
-                  onClick={() => setEmailSetupOpen(true)}
-                  disabled={loading}
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="text-sm font-semibold">{profile.displayName}</div>
+                  {profile.isDefault && (
+                    <Badge variant="info">
+                      <Star className="mr-1 h-3 w-3" />
+                      {t('integrations.microsoft.settings.profileCard.defaultBadge', { defaultValue: 'Default' })}
+                    </Badge>
+                  )}
+                  <Badge variant={statusBadge.variant}>{statusBadge.label}</Badge>
+                </div>
+                <SettingsFacts>
+                  <SettingsFact label={t('integrations.microsoft.settings.profileCard.tenantIdLabel', { defaultValue: 'Microsoft tenant ID' })}>
+                    <span className="font-identifier text-xs">{profile.tenantId}</span>
+                  </SettingsFact>
+                  <SettingsFact label={t('integrations.microsoft.settings.profileCard.clientId', { defaultValue: 'Client ID' })}>
+                    <span className={`break-all text-xs ${profile.clientId ? 'font-identifier' : ''}`}>
+                      {profile.clientId || t('integrations.microsoft.settings.guidance.notConfigured', { defaultValue: 'Not configured' })}
+                    </span>
+                  </SettingsFact>
+                  <SettingsFact label={t('integrations.microsoft.settings.profileCard.storedSecret', { defaultValue: 'Stored secret' })}>
+                    <span className={`break-all text-xs ${profile.clientSecretMasked ? 'font-identifier' : ''}`}>
+                      {profile.clientSecretMasked || t('integrations.microsoft.settings.guidance.notConfigured', { defaultValue: 'Not configured' })}
+                    </span>
+                  </SettingsFact>
+                  <SettingsFact label={t('integrations.microsoft.settings.profileCard.activeBindings', { defaultValue: 'Used by' })}>
+                    <span className="flex flex-wrap gap-2">
+                      {visibleConsumers.length > 0 ? (
+                        visibleConsumers.map((consumer) => (
+                          <Badge key={`${profile.profileId}-${consumer}`} variant="outline">
+                            {consumer}
+                          </Badge>
+                        ))
+                      ) : (
+                        <span className="text-muted-foreground">{t('integrations.microsoft.settings.profileCard.noVisibleBindings', { defaultValue: 'Not used yet' })}</span>
+                      )}
+                    </span>
+                  </SettingsFact>
+                  <SettingsFact label={t('integrations.microsoft.settings.profileCard.enabledCapabilities', { defaultValue: 'Services this app can handle' })}>
+                    <span className="flex flex-wrap gap-2">
+                      {capabilityDescriptors
+                        .filter((capability) => profileSupportsConsumer(profile, capability.consumerType))
+                        .map((capability) => (
+                          <Badge key={`${profile.profileId}-capability-${capability.consumerType}`} variant="outline">
+                            {capability.consumerLabel}
+                          </Badge>
+                        ))}
+                      {capabilityDescriptors.every((capability) => !profileSupportsConsumer(profile, capability.consumerType)) && (
+                        <span className="text-muted-foreground">
+                          {t('integrations.microsoft.settings.profileCard.noEnabledCapabilities', { defaultValue: 'No services turned on' })}
+                        </span>
+                      )}
+                    </span>
+                  </SettingsFact>
+                  {showTeamsUi && (
+                    <SettingsFact label={t('integrations.microsoft.settings.profileCard.teamsAppIdUri', { defaultValue: 'Teams application ID URI' })}>
+                      <span className={`break-all text-xs ${getTeamsApplicationIdUri(status?.baseUrl, profile.clientId) ? 'font-identifier' : ''}`}>
+                        {getTeamsApplicationIdUri(status?.baseUrl, profile.clientId) ||
+                          t('integrations.microsoft.settings.guidance.requiresBaseUrl', { defaultValue: 'Requires base URL and client ID' })}
+                      </span>
+                    </SettingsFact>
+                  )}
+                </SettingsFacts>
+
+                {readinessMessages.length > 0 ? (
+                  <Alert variant={profile.isArchived ? 'default' : 'warning'}>
+                    <AlertTriangle className="h-4 w-4" />
+                    <AlertDescription>
+                      <div className="font-medium">{t('integrations.microsoft.settings.profileCard.readinessTitle', { defaultValue: 'Setup needed' })}</div>
+                      <ul className="mt-2 list-disc space-y-1 pl-5 text-sm">
+                        {readinessMessages.map((message) => (
+                          <li key={`${profile.profileId}-${message}`}>{message}</li>
+                        ))}
+                      </ul>
+                    </AlertDescription>
+                  </Alert>
+                ) : (
+                  <Alert>
+                    <CheckCircle2 className="h-4 w-4" />
+                    <AlertDescription>
+                      {enabledCapabilityLabels.length > 0
+                        ? t('integrations.microsoft.settings.profileCard.ready', {
+                            defaultValue: 'This app is ready for {{capabilities}}.',
+                            capabilities: capabilityListFormatter.format(enabledCapabilityLabels),
+                          })
+                        : t('integrations.microsoft.settings.profileCard.readyNoCapabilities', {
+                            defaultValue: 'This app is ready, but no services are turned on for it yet.',
+                          })}
+                    </AlertDescription>
+                  </Alert>
+                )}
+
+                <details>
+                  <summary className="cursor-pointer text-sm font-medium">
+                    {t('integrations.microsoft.settings.profileCard.guidanceSummary', { defaultValue: 'Values to copy into Microsoft Entra' })}
+                  </summary>
+                  <div className="mt-3 space-y-field">
+                    {getGuidanceBlocks(status, profile, showTeamsUi, t).map((block) => (
+                      <GuidanceBlock
+                        key={`${profile.profileId}-${block.title}`}
+                        title={block.title}
+                        items={block.items}
+                        profileId={profile.profileId}
+                        onCopy={(item) => void copyGuidanceValue(item)}
+                      />
+                    ))}
+                  </div>
+                </details>
+
+                <SettingsRow>
+                  <Button
+                    id={`microsoft-profile-edit-${profile.profileId}`}
+                    type="button"
+                    variant="outline"
+                    onClick={() => openEditDialog(profile)}
+                  >
+                    <Pencil className="mr-2 h-4 w-4" />
+                    {t('integrations.microsoft.settings.profileCard.edit', { defaultValue: 'Edit' })}
+                  </Button>
+                  {!profile.isDefault && !profile.isArchived && (
+                    <Button
+                      id={`microsoft-profile-default-${profile.profileId}`}
+                      type="button"
+                      variant="outline"
+                      onClick={() => void handleSetDefault(profile)}
+                      disabled={settingDefaultId === profile.profileId}
+                    >
+                      <ShieldCheck className="mr-2 h-4 w-4" />
+                      {settingDefaultId === profile.profileId
+                        ? t('integrations.microsoft.settings.profileCard.updating', { defaultValue: 'Updating…' })
+                        : t('integrations.microsoft.settings.profileCard.setDefault', { defaultValue: 'Set default' })}
+                    </Button>
+                  )}
+                  {!profile.isArchived && (
+                    <Button
+                      id={`microsoft-profile-archive-${profile.profileId}`}
+                      type="button"
+                      variant="destructive"
+                      onClick={() => setArchiveTarget(profile)}
+                    >
+                      <Archive className="mr-2 h-4 w-4" />
+                      {t('integrations.microsoft.settings.profileCard.archive', { defaultValue: 'Archive' })}
+                    </Button>
+                  )}
+                </SettingsRow>
+              </div>
+            );
+          })}
+        </div>
+      )}
+      <SettingsRow>
+        <CreateButton
+          id="microsoft-settings-add-profile"
+          type="button"
+          onClick={openCreateDialog}
+          disabled={loading}
+          label={t('integrations.microsoft.settings.actions.newProfile', { defaultValue: 'New app registration' })}
+        />
+        <Button
+          id="microsoft-entra-console-link"
+          type="button"
+          variant="outline"
+          onClick={() => window.open('https://entra.microsoft.com/', '_blank')}
+        >
+          <ExternalLink className="mr-2 h-4 w-4" />
+          {t('integrations.microsoft.settings.actions.entraLink', { defaultValue: 'Microsoft Entra' })}
+        </Button>
+      </SettingsRow>
+    </>
+  );
+
+  const serviceChoices = (
+    <div className="divide-y divide-[rgb(var(--color-border-200))]">
+      {consumerDescriptors.map((consumer) => {
+        const binding = bindingByConsumer.get(consumer.consumerType);
+        const boundProfile = binding?.profileId ? profileById.get(binding.profileId) : undefined;
+        const activeBoundProfile =
+          boundProfile && !boundProfile.isArchived ? boundProfile : undefined;
+        const capableProfiles = activeProfiles.filter((profile) => {
+          if (!profileSupportsConsumer(profile, consumer.consumerType)) return false;
+          return consumer.consumerType !== 'email' ||
+            !profile.emailAdminConsentRequired ||
+            Boolean(profile.emailAdminConsentGrantedAt);
+        });
+        const warning = getBindingWarning(
+          consumer.consumerLabel,
+          consumer.consumerType,
+          binding,
+          boundProfile,
+          capableProfiles.length > 0,
+          activeProfiles.length > 0,
+          t
+        );
+        const options = capableProfiles.map((profile) => ({
+          value: profile.profileId,
+          label: profile.displayName,
+        }));
+
+        return (
+          <div
+            key={consumer.consumerType}
+            id={`microsoft-consumer-binding-${consumer.consumerType}`}
+            className="space-y-3 py-4 first:pt-0 last:pb-0"
+          >
+            <div className="space-y-title">
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="text-sm font-medium">{consumer.consumerLabel}</div>
+                <Badge
+                  variant={
+                    warning ? 'warning' : binding?.profileId ? 'success' : 'secondary'
+                  }
                 >
-                  <WandSparkles className="mr-2 h-4 w-4" />
-                  {t('integrations.microsoft.emailSetup.action', { defaultValue: 'Set up Microsoft' })}
-                </Button>
+                  {savingBindingConsumer === consumer.consumerType
+                    ? t('common:actions.saving')
+                    : warning
+                      ? t('integrations.microsoft.settings.binding.needsAttention', { defaultValue: 'Needs setup' })
+                      : binding?.profileId
+                        ? t('integrations.microsoft.settings.binding.bound', { defaultValue: 'Bound' })
+                        : t('integrations.microsoft.settings.binding.unbound', { defaultValue: 'Unbound' })}
+                </Badge>
+              </div>
+              <div className="text-sm text-muted-foreground">{consumer.description}</div>
+              {!warning && (
+                <div className="text-sm text-muted-foreground">
+                  {getBindingSummary(consumer.consumerLabel, binding, boundProfile, t)}
+                </div>
               )}
             </div>
+            <CustomSelect
+              id={`microsoft-binding-select-${consumer.consumerType}`}
+              label={t('integrations.microsoft.settings.binding.boundProfileLabel', { defaultValue: 'Microsoft app' })}
+              options={options}
+              value={activeBoundProfile?.profileId ?? ''}
+              onValueChange={(profileId) => void handleBindingChange(consumer, profileId)}
+              placeholder={
+                capableProfiles.length > 0
+                  ? t('integrations.microsoft.settings.binding.selectProfile', { defaultValue: 'Select an app' })
+                  : activeProfiles.length > 0
+                    ? t('integrations.microsoft.settings.binding.noCapablePlaceholder', { defaultValue: 'No enabled app' })
+                    : t('integrations.microsoft.settings.binding.createFirst', { defaultValue: 'Create an app first' })
+              }
+              // A reload changes the height above these pickers. An open list locks page scroll,
+              // so its trigger could be pushed out of view with no way to scroll back.
+              disabled={loading || savingBindingConsumer === consumer.consumerType || capableProfiles.length === 0}
+            />
+            {warning && (
+              <Alert variant="warning">
+                <AlertTriangle className="h-4 w-4" />
+                <AlertDescription>{warning}</AlertDescription>
+              </Alert>
+            )}
+            {consumer.consumerType === 'email' && (
+              <p className="text-sm text-muted-foreground">
+                {t('integrations.microsoft.settings.consumers.email.perProviderIssuerNote', {
+                  defaultValue: 'Existing mailbox connections keep their current Microsoft app until they are reconnected. This choice applies to new mailbox connections.',
+                })}
+              </p>
+            )}
           </div>
-        </CardHeader>
-        <CardContent className="space-y-6">
-          {error && (
-            <Alert variant="destructive">
-              <AlertDescription>{error}</AlertDescription>
-            </Alert>
-          )}
+        );
+      })}
+    </div>
+  );
 
-          {setupFailure && (
-            <Alert variant="destructive" id="microsoft-email-setup-failure">
-              <AlertDescription>{setupFailure}</AlertDescription>
-            </Alert>
-          )}
+  return (
+    <SettingsSections>
+      <SettingsSection
+        id="microsoft-profile-manager"
+        title={t('integrations.setup.connection', { defaultValue: 'Connection' })}
+        description={emailSetup?.source === 'platform'
+          ? t('integrations.microsoft.settings.platform.description', { defaultValue: 'Connect Microsoft 365 with the application supplied by AlgaPSA. No Entra app registration is required.' })
+          : isEnterpriseEdition
+            ? t('integrations.microsoft.settings.descriptionEe', { defaultValue: "Manage your company's Microsoft app registrations for staff sign-in, Outlook email, calendar sync, and Teams." })
+          : t('integrations.microsoft.settings.descriptionCe', { defaultValue: "Manage your company's Microsoft app registrations for Outlook email." })}
+      >
+        {error && (
+          <Alert variant="destructive">
+            <AlertDescription>{error}</AlertDescription>
+          </Alert>
+        )}
 
-          {emailSetup?.state === 'ready' && (
-            <Alert variant="success" id="microsoft-email-setup-ready">
-              <AlertDescription>
-                <div className="font-medium">
-                  {t('integrations.microsoft.settings.platform.title', { defaultValue: 'Microsoft email is ready to connect' })}
-                </div>
-                <div className="text-sm text-muted-foreground">
-                  {t('integrations.microsoft.settings.platform.readyDescription', { defaultValue: 'The Microsoft app is approved and ready for mailbox sign-in.' })}
-                </div>
+        {setupFailure && (
+          <Alert variant="destructive" id="microsoft-email-setup-failure">
+            <AlertDescription>{setupFailure}</AlertDescription>
+          </Alert>
+        )}
+
+        {emailSetup?.state === 'ready' && emailSetup.source === 'platform' && (
+          <Alert variant="success" id="microsoft-email-setup-ready">
+            <AlertDescription>
+              <div className="font-medium">
+                {t('integrations.microsoft.settings.platform.suppliedTitle', { defaultValue: 'Microsoft is ready to connect' })}
+              </div>
+              <div className="text-sm text-muted-foreground">
+                {suppliedAppServesCalendar
+                  ? t('integrations.microsoft.settings.platform.suppliedReadyDescriptionCalendar', { defaultValue: 'The Microsoft app supplied by AlgaPSA is approved. You can connect Outlook mailboxes and calendars with it.' })
+                  : t('integrations.microsoft.settings.platform.readyDescription', { defaultValue: 'The Microsoft app is approved and ready for mailbox sign-in.' })}
+              </div>
+              <div className="mt-block flex flex-wrap gap-toolbar">
                 <Button
                   id="microsoft-platform-connect-email"
                   type="button"
-                  className="mt-3"
                   onClick={() => router.push(MAILBOX_SETUP_ENTRY_PATH)}
                 >
                   {t('integrations.microsoft.settings.platform.connectAction', { defaultValue: 'Connect a mailbox →' })}
                 </Button>
-              </AlertDescription>
-            </Alert>
-          )}
-
-          {emailSetup?.state === 'pending_admin_consent' && (
-            <Alert variant="warning">
-              <AlertDescription>
-                <div className="font-medium">
-                  {t('integrations.microsoft.emailSetup.complete.waiting', { defaultValue: 'Waiting for admin approval' })}
-                </div>
-                <div className="text-sm text-muted-foreground">
-                  {t('integrations.microsoft.emailSetup.complete.consentPending', { defaultValue: 'A Microsoft 365 administrator for your organization must approve access before mailboxes can connect.' })}
-                </div>
-                <div className="mt-3 flex flex-wrap gap-2">
+                {suppliedAppServesCalendar && (
                   <Button
-                    id="microsoft-pending-approve-button"
+                    id="microsoft-platform-connect-calendar"
                     type="button"
-                    onClick={() => void approvePendingEmailSetup()}
+                    onClick={() => router.push(CALENDAR_SETUP_ENTRY_PATH)}
                   >
-                    <ExternalLink className="mr-2 h-4 w-4" />
-                    {t('integrations.microsoft.emailSetup.actions.approve', { defaultValue: 'Approve in Microsoft' })}
+                    {t('integrations.microsoft.settings.platform.connectCalendarAction', { defaultValue: 'Connect a calendar →' })}
                   </Button>
+                )}
+                {suppliedAppServesCalendar && (
                   <Button
-                    id="microsoft-pending-copy-approval-link-button"
+                    id="microsoft-platform-approve-calendar"
                     type="button"
                     variant="outline"
-                    onClick={() => void copyPendingEmailApprovalLink()}
+                    onClick={() => void approvePendingEmailSetup()}
                   >
-                    {t('integrations.microsoft.emailSetup.actions.copyApprovalLink', { defaultValue: 'Copy approval link for your admin' })}
+                    <ExternalLink className="mr-toolbar h-4 w-4" />
+                    {t('integrations.microsoft.settings.platform.approveCalendarAction', { defaultValue: 'Approve calendar access' })}
                   </Button>
+                )}
+              </div>
+              {suppliedAppServesCalendar && (
+                <div className="mt-help text-xs text-muted-foreground">
+                  {t('integrations.microsoft.settings.platform.approveCalendarHint', { defaultValue: 'Use "Approve calendar access" if your Microsoft administrator approved this app before calendar was included.' })}
                 </div>
+              )}
+            </AlertDescription>
+          </Alert>
+        )}
+
+        {emailSetup?.state === 'ready' && emailSetup.source !== 'platform' && (
+          <Alert variant="success" id="microsoft-email-setup-ready">
+            <AlertDescription>
+              <div className="font-medium">
+                {t('integrations.microsoft.settings.platform.title', { defaultValue: 'Microsoft email is ready to connect' })}
+              </div>
+              <div className="text-sm text-muted-foreground">
+                {t('integrations.microsoft.settings.platform.readyDescription', { defaultValue: 'The Microsoft app is approved and ready for mailbox sign-in.' })}
+              </div>
+              <Button
+                id="microsoft-platform-connect-email"
+                type="button"
+                className="mt-3"
+                onClick={() => router.push(MAILBOX_SETUP_ENTRY_PATH)}
+              >
+                {t('integrations.microsoft.settings.platform.connectAction', { defaultValue: 'Connect a mailbox →' })}
+              </Button>
+            </AlertDescription>
+          </Alert>
+        )}
+
+        {emailSetup?.state === 'pending_admin_consent' && (
+          <Alert variant="warning">
+            <AlertDescription>
+              <div className="font-medium">
+                {t('integrations.microsoft.emailSetup.complete.waiting', { defaultValue: 'Waiting for admin approval' })}
+              </div>
+              <div className="text-sm text-muted-foreground">
+                {t('integrations.microsoft.emailSetup.complete.consentPending', { defaultValue: 'A Microsoft 365 administrator for your organization must approve access before mailboxes can connect.' })}
+              </div>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <Button
+                  id="microsoft-pending-approve-button"
+                  type="button"
+                  onClick={() => void approvePendingEmailSetup()}
+                >
+                  <ExternalLink className="mr-2 h-4 w-4" />
+                  {t('integrations.microsoft.emailSetup.actions.approve', { defaultValue: 'Approve in Microsoft' })}
+                </Button>
+                <Button
+                  id="microsoft-pending-copy-approval-link-button"
+                  type="button"
+                  variant="outline"
+                  onClick={() => void copyPendingEmailApprovalLink()}
+                >
+                  {t('integrations.microsoft.emailSetup.actions.copyApprovalLink', { defaultValue: 'Copy approval link for your admin' })}
+                </Button>
+              </div>
+            </AlertDescription>
+          </Alert>
+        )}
+
+        <SettingsRow>
+          <Button
+            id="microsoft-settings-refresh"
+            type="button"
+            variant="outline"
+            onClick={() => void load()}
+            disabled={loading}
+          >
+            <RefreshCw className="mr-2 h-4 w-4" />
+            {t('integrations.microsoft.settings.actions.refresh', { defaultValue: 'Refresh' })}
+          </Button>
+          {emailSetup?.state !== 'ready' && emailSetup?.state !== 'pending_admin_consent' && (
+            <Button
+              id="microsoft-settings-email-setup-button"
+              type="button"
+              onClick={() => setEmailSetupOpen(true)}
+              disabled={loading}
+            >
+              <WandSparkles className="mr-2 h-4 w-4" />
+              {t('integrations.microsoft.emailSetup.action', { defaultValue: 'Set up Microsoft' })}
+            </Button>
+          )}
+        </SettingsRow>
+      </SettingsSection>
+
+      {isEnterpriseEdition && status !== null && (
+        <SettingsSection
+          title={t('integrations.microsoft.settings.advanced.title', { defaultValue: 'Manual Microsoft apps (advanced)' })}
+          description={t('integrations.microsoft.settings.advanced.description', { defaultValue: 'Create and manage Entra app registrations maintained by your organization.' })}
+          collapse={{
+            id: 'microsoft-advanced-app-toggle',
+            collapsed: !advancedOpen,
+            onToggle: () => {
+              advancedChoiceInitializedRef.current = true;
+              setAdvancedOpen((current) => !current);
+            },
+          }}
+        >
+          {emailSetup?.hosted && emailSetup.platformOffered && (
+            <Alert variant="warning">
+              <AlertDescription>
+                {t('integrations.microsoft.settings.advanced.warning', { defaultValue: 'A custom Entra app is normally unnecessary on hosted AlgaPSA. Continue only when your organization deliberately requires its own application and credentials.' })}
               </AlertDescription>
             </Alert>
           )}
-
-          {isEnterpriseEdition && status !== null && (
-            <Button
-              id="microsoft-advanced-app-toggle"
-              type="button"
-              variant="ghost"
-              className="h-auto w-full justify-start px-0 text-left"
-              onClick={() => {
-                advancedChoiceInitializedRef.current = true;
-                setAdvancedOpen((current) => !current);
-              }}
-            >
-              {advancedOpen ? <ChevronDown className="mr-2 h-4 w-4" /> : <ChevronRight className="mr-2 h-4 w-4" />}
-              <span>
-                <span className="block font-medium">
-                  {t('integrations.microsoft.settings.advanced.title', { defaultValue: 'Manual Microsoft apps (advanced)' })}
-                </span>
-                <span className="block text-xs font-normal text-muted-foreground">
-                  {t('integrations.microsoft.settings.advanced.description', { defaultValue: 'Create and manage Entra app registrations maintained by your organization.' })}
-                </span>
-              </span>
-            </Button>
-          )}
-
-          {(!isEnterpriseEdition || (status !== null && advancedOpen)) && (
-            <div id="microsoft-advanced-app-settings" className="space-y-6">
-              {isEnterpriseEdition && emailSetup?.hosted && emailSetup.platformOffered && (
-                <Alert variant="warning">
-                  <AlertDescription>
-                    {t('integrations.microsoft.settings.advanced.warning', { defaultValue: 'A custom Entra app is normally unnecessary on hosted AlgaPSA. Continue only when your organization deliberately requires its own application and credentials.' })}
-                  </AlertDescription>
-                </Alert>
-              )}
-              <div className="flex flex-wrap items-center gap-2">
-                <Button
-                  id="microsoft-entra-console-link"
-                  type="button"
-                  variant="outline"
-                  onClick={() => window.open('https://entra.microsoft.com/', '_blank')}
-                >
-                  <ExternalLink className="mr-2 h-4 w-4" />
-                  {t('integrations.microsoft.settings.actions.entraLink', { defaultValue: 'Microsoft Entra' })}
-                </Button>
-                <Button id="microsoft-settings-add-profile" type="button" onClick={openCreateDialog} disabled={loading}>
-                  <Plus className="mr-2 h-4 w-4" />
-                  {t('integrations.microsoft.settings.actions.newProfile', { defaultValue: 'New app registration' })}
-                </Button>
-              </div>
-
-          {isEnterpriseEdition && (
-            <div className="rounded-lg border bg-muted/20 p-4">
-              <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-                <div>
-                  <div className="text-sm font-medium">{t('integrations.microsoft.settings.providerReconnect.title', { defaultValue: 'Reconnect Microsoft services' })}</div>
-                  <div className="text-sm text-muted-foreground">
-                    {t('integrations.microsoft.settings.providerReconnect.description', { defaultValue: 'Use after rotating Microsoft credentials or moving Outlook email/calendar to another Microsoft app.' })}
-                  </div>
-                </div>
-                <Button
-                  id="microsoft-settings-reset-providers"
-                  type="button"
-                  variant="destructive"
-                  onClick={() => setResetDialogOpen(true)}
-                  disabled={resetting}
-                >
-                  {resetting
-                    ? t('integrations.microsoft.settings.actions.resetting', { defaultValue: 'Resetting…' })
-                    : t('integrations.microsoft.settings.actions.disconnectProviders', { defaultValue: 'Disconnect Microsoft providers' })}
-                </Button>
-              </div>
-            </div>
-          )}
-
-          <div className="overflow-hidden rounded-lg border bg-muted/10">
-            <div className="space-y-1 p-4">
-              <div className="text-sm font-medium">{t('integrations.microsoft.settings.consumerBindings.title', { defaultValue: 'Which Microsoft app each service uses' })}</div>
-              <div className="text-sm text-muted-foreground">
-                {isEnterpriseEdition
-                  ? t('integrations.microsoft.settings.consumerBindings.descriptionEe', { defaultValue: 'Changing Outlook email will not change staff sign-in, Calendar, or Teams.' })
-                  : t('integrations.microsoft.settings.consumerBindings.descriptionCe', { defaultValue: 'This does not affect Google sign-in.' })}
-              </div>
-            </div>
-            <div className="divide-y divide-[rgb(var(--color-border-200))]">
-              {consumerDescriptors.map((consumer) => {
-                const binding = bindingByConsumer.get(consumer.consumerType);
-                const boundProfile = binding?.profileId ? profileById.get(binding.profileId) : undefined;
-                const activeBoundProfile =
-                  boundProfile && !boundProfile.isArchived ? boundProfile : undefined;
-                const capableProfiles = activeProfiles.filter((profile) => {
-                  if (!profileSupportsConsumer(profile, consumer.consumerType)) return false;
-                  return consumer.consumerType !== 'email' ||
-                    !profile.emailAdminConsentRequired ||
-                    Boolean(profile.emailAdminConsentGrantedAt);
-                });
-                const warning = getBindingWarning(
-                  consumer.consumerLabel,
-                  consumer.consumerType,
-                  binding,
-                  boundProfile,
-                  capableProfiles.length > 0,
-                  activeProfiles.length > 0,
-                  t
-                );
-                const options = capableProfiles.map((profile) => ({
-                  value: profile.profileId,
-                  label: profile.displayName,
-                }));
-
-                return (
-                  <div
-                    key={consumer.consumerType}
-                    id={`microsoft-consumer-binding-${consumer.consumerType}`}
-                    className="grid gap-3 bg-[rgb(var(--color-card))] p-4 lg:grid-cols-[minmax(12rem,0.9fr)_minmax(16rem,1.1fr)_auto] lg:items-start"
-                  >
-                    <div className="min-w-0 space-y-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <div className="text-sm font-medium">{consumer.consumerLabel}</div>
-                      </div>
-                      <div className="text-sm text-muted-foreground">{consumer.description}</div>
-                      {!warning && (
-                        <div className="text-xs text-muted-foreground">
-                          {getBindingSummary(consumer.consumerLabel, binding, boundProfile, t)}
-                        </div>
-                      )}
-                    </div>
-
-                    <CustomSelect
-                      id={`microsoft-binding-select-${consumer.consumerType}`}
-                      label={t('integrations.microsoft.settings.binding.boundProfileLabel', { defaultValue: 'Microsoft app' })}
-                      options={options}
-                      value={activeBoundProfile?.profileId ?? ''}
-                      onValueChange={(profileId) => void handleBindingChange(consumer, profileId)}
-                      placeholder={
-                        capableProfiles.length > 0
-                          ? t('integrations.microsoft.settings.binding.selectProfile', { defaultValue: 'Select an app' })
-                          : activeProfiles.length > 0
-                            ? t('integrations.microsoft.settings.binding.noCapablePlaceholder', { defaultValue: 'No enabled app' })
-                            : t('integrations.microsoft.settings.binding.createFirst', { defaultValue: 'Create an app first' })
-                      }
-                      disabled={savingBindingConsumer === consumer.consumerType || capableProfiles.length === 0}
-                    />
-
-                    <div className="flex items-start lg:justify-end">
-                      <Badge
-                        variant={
-                          warning ? 'warning' : binding?.profileId ? 'success' : 'secondary'
-                        }
-                      >
-                        {savingBindingConsumer === consumer.consumerType
-                          ? t('common:actions.saving')
-                          : warning
-                            ? t('integrations.microsoft.settings.binding.needsAttention', { defaultValue: 'Needs setup' })
-                            : binding?.profileId
-                              ? t('integrations.microsoft.settings.binding.bound', { defaultValue: 'Bound' })
-                              : t('integrations.microsoft.settings.binding.unbound', { defaultValue: 'Unbound' })}
-                      </Badge>
-                    </div>
-
-                    {warning && (
-                      <div className="lg:col-span-3">
-                        <Alert variant="warning">
-                          <AlertTriangle className="h-4 w-4" />
-                          <AlertDescription>{warning}</AlertDescription>
-                        </Alert>
-                      </div>
-                    )}
-
-                    {consumer.consumerType === 'email' && (
-                      <div className="lg:col-span-3">
-                        <p className="text-xs text-muted-foreground">
-                          {t('integrations.microsoft.settings.consumers.email.perProviderIssuerNote', {
-                            defaultValue: 'Existing mailbox connections keep their current Microsoft app until they are reconnected. This choice applies to new mailbox connections.',
-                          })}
-                        </p>
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-
-          <div className="space-y-1">
-            <div className="text-sm font-medium">
-              {t('integrations.microsoft.settings.profileLibrary.title', { defaultValue: 'Microsoft app registrations' })}
-            </div>
-            <div className="text-sm text-muted-foreground">
-              {t('integrations.microsoft.settings.profileLibrary.description', { defaultValue: 'Create or edit the Microsoft apps used by sign-in, Outlook, Calendar, and Teams.' })}
-            </div>
-          </div>
-
-          {loading ? (
-            <div className="space-y-3">
-              <Skeleton className="h-28 w-full" />
-              <Skeleton className="h-28 w-full" />
-            </div>
-          ) : !hasProfiles ? (
-            <div className="rounded-xl border border-dashed p-8 text-center">
-              <div className="text-lg font-semibold">{t('integrations.microsoft.settings.empty.title', { defaultValue: 'No Microsoft apps yet' })}</div>
-              <div className="mt-2 text-sm text-muted-foreground">
-                {isEnterpriseEdition
-                  ? t('integrations.microsoft.settings.empty.descriptionEe', { defaultValue: 'Create a Microsoft app registration, then choose which services can use it.' })
-                  : t('integrations.microsoft.settings.empty.descriptionCe', { defaultValue: 'Create a Microsoft app registration for Outlook email.' })}
-              </div>
-              <Button className="mt-4" id="microsoft-empty-state-create" type="button" onClick={openCreateDialog}>
-                <Plus className="mr-2 h-4 w-4" />
-                {t('integrations.microsoft.settings.empty.createButton', { defaultValue: 'Create Microsoft app' })}
+          <SettingsPart
+            title={t('integrations.microsoft.settings.profileLibrary.title', { defaultValue: 'Microsoft app registrations' })}
+            help={t('integrations.microsoft.settings.profileLibrary.description', { defaultValue: 'Create or edit the Microsoft apps used by sign-in, Outlook, Calendar, and Teams.' })}
+          >
+            {appRegistrations}
+          </SettingsPart>
+          <SettingsPart
+            title={t('integrations.microsoft.settings.consumerBindings.title', { defaultValue: 'Which Microsoft app each service uses' })}
+            help={t('integrations.microsoft.settings.consumerBindings.descriptionEe', { defaultValue: 'Changing Outlook email will not change staff sign-in, Calendar, or Teams.' })}
+          >
+            {serviceChoices}
+          </SettingsPart>
+          <SettingsPart
+            title={t('integrations.microsoft.settings.providerReconnect.title', { defaultValue: 'Reconnect Microsoft services' })}
+            help={t('integrations.microsoft.settings.providerReconnect.description', { defaultValue: 'Use after rotating Microsoft credentials or moving Outlook email/calendar to another Microsoft app.' })}
+          >
+            <SettingsRow>
+              <Button
+                id="microsoft-settings-reset-providers"
+                type="button"
+                variant="destructive"
+                onClick={() => setResetDialogOpen(true)}
+                disabled={resetting}
+              >
+                {resetting
+                  ? t('integrations.microsoft.settings.actions.resetting', { defaultValue: 'Resetting…' })
+                  : t('integrations.microsoft.settings.actions.disconnectProviders', { defaultValue: 'Disconnect Microsoft providers' })}
               </Button>
-            </div>
-          ) : (
-            <div className="space-y-4">
-              {profiles.map((profile) => {
-                const statusBadge = getProfileStatusBadge(profile, t);
-                const readinessMessages = getReadinessMessages(profile, t);
-                const visibleConsumers = getVisibleProfileConsumers(profile, showTeamsUi, consumerDescriptors);
-                const enabledCapabilityLabels = capabilityDescriptors
-                  .filter((capability) => profileSupportsConsumer(profile, capability.consumerType))
-                  .map((capability) => capability.consumerLabel);
+            </SettingsRow>
+          </SettingsPart>
+        </SettingsSection>
+      )}
 
-                return (
-                  <div
-                    key={profile.profileId}
-                    id={`microsoft-profile-${profile.profileId}`}
-                    className="rounded-lg border bg-[rgb(var(--color-card))]"
-                  >
-                    <div className="space-y-4 p-4">
-                      <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-                        <div className="space-y-2">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <div className="text-base font-semibold text-[rgb(var(--color-text-900))]">{profile.displayName}</div>
-                            {profile.isDefault && (
-                              <Badge variant="info">
-                                <Star className="mr-1 h-3 w-3" />
-                                {t('integrations.microsoft.settings.profileCard.defaultBadge', { defaultValue: 'Default' })}
-                              </Badge>
-                            )}
-                            <Badge variant={statusBadge.variant}>{statusBadge.label}</Badge>
-                          </div>
-                          <div className="text-sm text-muted-foreground">
-                            {t('integrations.microsoft.settings.profileCard.tenantIdLabel', { defaultValue: 'Microsoft tenant ID:' })} <span className="font-mono text-xs">{profile.tenantId}</span>
-                          </div>
-                        </div>
-                        <div className="flex flex-wrap items-center gap-2">
-                          <Button
-                            id={`microsoft-profile-edit-${profile.profileId}`}
-                            type="button"
-                            variant="outline"
-                            onClick={() => openEditDialog(profile)}
-                          >
-                            <Pencil className="mr-2 h-4 w-4" />
-                            {t('integrations.microsoft.settings.profileCard.edit', { defaultValue: 'Edit' })}
-                          </Button>
-                          {!profile.isDefault && !profile.isArchived && (
-                            <Button
-                              id={`microsoft-profile-default-${profile.profileId}`}
-                              type="button"
-                              variant="outline"
-                              onClick={() => void handleSetDefault(profile)}
-                              disabled={settingDefaultId === profile.profileId}
-                            >
-                              <ShieldCheck className="mr-2 h-4 w-4" />
-                              {settingDefaultId === profile.profileId
-                                ? t('integrations.microsoft.settings.profileCard.updating', { defaultValue: 'Updating…' })
-                                : t('integrations.microsoft.settings.profileCard.setDefault', { defaultValue: 'Set default' })}
-                            </Button>
-                          )}
-                          {!profile.isArchived && (
-                            <Button
-                              id={`microsoft-profile-archive-${profile.profileId}`}
-                              type="button"
-                              variant="destructive"
-                              onClick={() => setArchiveTarget(profile)}
-                            >
-                              <Archive className="mr-2 h-4 w-4" />
-                              {t('integrations.microsoft.settings.profileCard.archive', { defaultValue: 'Archive' })}
-                            </Button>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                    <div className="space-y-4 px-4 pb-4">
-                      <div
-                        className={`grid gap-4 md:grid-cols-2 ${showTeamsUi ? 'xl:grid-cols-4' : 'xl:grid-cols-3'}`}
-                      >
-                        <div className="rounded-lg border bg-muted/10 p-3">
-                          <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                            {t('integrations.microsoft.settings.profileCard.clientId', { defaultValue: 'Client ID' })}
-                          </div>
-                          <div className="mt-2 break-all font-mono text-xs">
-                            {profile.clientId || t('integrations.microsoft.settings.guidance.notConfigured', { defaultValue: 'Not configured' })}
-                          </div>
-                        </div>
-                        <div className="rounded-lg border bg-muted/10 p-3">
-                          <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                            {t('integrations.microsoft.settings.profileCard.storedSecret', { defaultValue: 'Stored secret' })}
-                          </div>
-                          <div className="mt-2 font-mono text-xs">
-                            {profile.clientSecretMasked || t('integrations.microsoft.settings.guidance.notConfigured', { defaultValue: 'Not configured' })}
-                          </div>
-                        </div>
-                        <div className="rounded-lg border bg-muted/10 p-3">
-                          <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                            {t('integrations.microsoft.settings.profileCard.activeBindings', { defaultValue: 'Used by' })}
-                          </div>
-                          <div className="mt-2 flex flex-wrap gap-2">
-                            {visibleConsumers.length > 0 ? (
-                              visibleConsumers.map((consumer) => (
-                                <Badge key={`${profile.profileId}-${consumer}`} variant="outline">
-                                  {consumer}
-                                </Badge>
-                              ))
-                            ) : (
-                              <span className="text-xs text-muted-foreground">{t('integrations.microsoft.settings.profileCard.noVisibleBindings', { defaultValue: 'Not used yet' })}</span>
-                            )}
-                          </div>
-                        </div>
-                        {showTeamsUi && (
-                          <div className="rounded-lg border bg-muted/10 p-3">
-                            <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                              {t('integrations.microsoft.settings.profileCard.teamsAppIdUri', { defaultValue: 'Teams application ID URI' })}
-                            </div>
-                            <div className="mt-2 break-all font-mono text-xs">
-                              {getTeamsApplicationIdUri(status?.baseUrl, profile.clientId) ||
-                                t('integrations.microsoft.settings.guidance.requiresBaseUrl', { defaultValue: 'Requires base URL and client ID' })}
-                            </div>
-                          </div>
-                        )}
-                      </div>
+      {!isEnterpriseEdition && (
+        <>
+          <SettingsSection
+            title={t('integrations.microsoft.settings.profileLibrary.title', { defaultValue: 'Microsoft app registrations' })}
+            description={t('integrations.microsoft.settings.profileLibrary.description', { defaultValue: 'Create or edit the Microsoft apps used by sign-in, Outlook, Calendar, and Teams.' })}
+          >
+            {appRegistrations}
+          </SettingsSection>
 
-                      {readinessMessages.length > 0 ? (
-                        <Alert variant={profile.isArchived ? 'default' : 'warning'}>
-                          <AlertTriangle className="h-4 w-4" />
-                          <AlertDescription>
-                            <div className="font-medium">{t('integrations.microsoft.settings.profileCard.readinessTitle', { defaultValue: 'Setup needed' })}</div>
-                            <ul className="mt-2 list-disc space-y-1 pl-5 text-sm">
-                              {readinessMessages.map((message) => (
-                                <li key={`${profile.profileId}-${message}`}>{message}</li>
-                              ))}
-                            </ul>
-                          </AlertDescription>
-                        </Alert>
-                      ) : (
-                        <Alert>
-                          <CheckCircle2 className="h-4 w-4" />
-                          <AlertDescription>
-                            {enabledCapabilityLabels.length > 0
-                              ? t('integrations.microsoft.settings.profileCard.ready', {
-                                  defaultValue: 'This app is ready for {{capabilities}}.',
-                                  capabilities: capabilityListFormatter.format(enabledCapabilityLabels),
-                                })
-                              : t('integrations.microsoft.settings.profileCard.readyNoCapabilities', {
-                                  defaultValue: 'This app is ready, but no services are turned on for it yet.',
-                                })}
-                          </AlertDescription>
-                        </Alert>
-                      )}
-
-                      <div className="rounded-lg border bg-muted/10 p-3">
-                        <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                          {t('integrations.microsoft.settings.profileCard.enabledCapabilities', { defaultValue: 'Services this app can handle' })}
-                        </div>
-                        <div className="mt-2 flex flex-wrap gap-2">
-                          {capabilityDescriptors
-                            .filter((capability) => profileSupportsConsumer(profile, capability.consumerType))
-                            .map((capability) => (
-                              <Badge key={`${profile.profileId}-capability-${capability.consumerType}`} variant="outline">
-                                {capability.consumerLabel}
-                              </Badge>
-                            ))}
-                          {capabilityDescriptors.every((capability) => !profileSupportsConsumer(profile, capability.consumerType)) && (
-                            <span className="text-xs text-muted-foreground">
-                              {t('integrations.microsoft.settings.profileCard.noEnabledCapabilities', { defaultValue: 'No services turned on' })}
-                            </span>
-                          )}
-                        </div>
-                      </div>
-
-                      <details className="rounded-lg border p-4">
-                        <summary className="cursor-pointer text-sm font-medium">
-                          {t('integrations.microsoft.settings.profileCard.guidanceSummary', { defaultValue: 'Values to copy into Microsoft Entra' })}
-                        </summary>
-                        <div className="mt-4 grid gap-4 lg:grid-cols-2">
-                          {getGuidanceBlocks(status, profile, showTeamsUi, t).map((block) => (
-                            <GuidanceBlock
-                              key={`${profile.profileId}-${block.title}`}
-                              title={block.title}
-                              items={block.items}
-                              profileId={profile.profileId}
-                              onCopy={(item) => void copyGuidanceValue(item)}
-                            />
-                          ))}
-                        </div>
-                      </details>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-            </div>
-          )}
-        </CardContent>
-      </Card>
+          <SettingsSection
+            title={t('integrations.microsoft.settings.consumerBindings.title', { defaultValue: 'Which Microsoft app each service uses' })}
+            description={t('integrations.microsoft.settings.consumerBindings.descriptionCe', { defaultValue: 'This does not affect Google sign-in.' })}
+          >
+            {serviceChoices}
+          </SettingsSection>
+        </>
+      )}
 
       <MicrosoftProfileFormDialog
         open={dialogMode !== null}
@@ -1286,6 +1315,6 @@ export function MicrosoftIntegrationSettings({
         cancelLabel={t('integrations.microsoft.settings.archiveDialog.cancel', { defaultValue: 'Keep app' })}
         isConfirming={isArchiving}
       />
-    </>
+    </SettingsSections>
   );
 }

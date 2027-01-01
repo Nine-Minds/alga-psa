@@ -7,9 +7,10 @@
  * actual warning email is resolved and sent here on the server side.
  *
  * Resolves the warning notification subtype, the ticket contact's email, and
- * the portal user, then sends the 'ticket-auto-close-warning' notification.
- * The handler already marks warning_sent_at and writes the ticket activity, so
- * this subscriber is send-only.
+ * the portal user, then sends the 'ticket-auto-close-warning' notification,
+ * and the same to each member of the ticket's contact group. The handler
+ * already marks warning_sent_at and writes the warning to the ticket activity;
+ * only the round to the contact group is recorded here.
  */
 
 import logger from '@alga-psa/core/logger';
@@ -20,6 +21,8 @@ import { getEmailNotificationService } from '@alga-psa/notifications';
 import { resolveEmailLocale } from '@alga-psa/notifications/notifications/emailLocaleResolver';
 import { buildTenantPortalUrl } from '@alga-psa/tenancy/server';
 import { ticketEmailRecipientVariables } from '@alga-psa/notifications/lib/templateVariables/ticketEmailAudience';
+import { sendContactGroupCopies } from './contactGroupRecipients';
+import { normalizeRecipientEmail } from './watcherRecipients';
 
 const WARNING_SUBTYPE_NAME = 'Ticket Auto-Close Warning';
 const WARNING_TEMPLATE_NAME = 'ticket-auto-close-warning';
@@ -86,7 +89,8 @@ async function handleTicketAutoCloseWarningEvent(event: unknown): Promise<void> 
     await runWithTenant(tenantId, async () => {
       const { knex } = await createTenantKnex();
       const scopedDb = tenantDb(knex, tenantId);
-      const ticket = await scopedDb.table('tickets').where({ ticket_id: ticketId }).first('board_id');
+      const ticket = await scopedDb.table('tickets').where({ ticket_id: ticketId })
+        .first('ticket_id', 'board_id', 'client_id', 'contact_group_id');
 
       const subtype = await scopedDb.table('notification_subtypes')
         .where({ name: WARNING_SUBTYPE_NAME })
@@ -103,50 +107,83 @@ async function handleTicketAutoCloseWarningEvent(event: unknown): Promise<void> 
         ? await scopedDb.table('contacts').where({ contact_name_id: contactNameId }).first()
         : null;
 
-      if (!contact?.email) {
+      if (!contact?.email && !ticket?.contact_group_id) {
         logger.info('[TicketAutoCloseWarningSubscriber] No contact email; nothing to send', {
           ticketId,
         });
         return;
       }
 
-      const portalUser = await scopedDb.table('users')
-        .where({ contact_id: contactNameId })
-        .first('user_id');
-      // Recipient is the contact; the user id only anchors preference lookup
-      // and the notification log, so fall back to an MSP-side user when the
-      // contact has no portal account.
-      const userIdForLog = portalUser?.user_id ?? assignedTo ?? enteredBy;
+      const url = await buildPortalTicketUrl(tenantId, ticketId);
+      const addressed = new Set<string>();
+      const reached = new Set<string>();
 
-      const recipientLocale = await resolveEmailLocale(tenantId, {
-        email: contact.email,
-        userType: 'client',
-        ...(contact.client_id ? { clientId: contact.client_id } : {}),
-      });
+      const sendWarning = async (
+        recipient: { contactId: string; email: string; clientId?: string | null },
+        { isGroupMember = false } = {}
+      ): Promise<void> => {
+        const key = normalizeRecipientEmail(recipient.email);
+        if (addressed.has(key)) return;
+        addressed.add(key);
 
-      await getEmailNotificationService().sendNotification({
-        mailClass: 'ticket',
-        boardId: ticket?.board_id,
-        tenant: tenantId,
-        userId: userIdForLog,
-        subtypeId: subtype.id,
-        emailAddress: contact.email,
-        templateName: WARNING_TEMPLATE_NAME,
-        data: {
-          ticket: {
-            id: ticketNumber,
-            title,
-            metaLine: `Ticket #${ticketNumber}`,
-            scheduledCloseDate: formatCloseDate(new Date(scheduledCloseAt), recipientLocale),
-            url: await buildPortalTicketUrl(tenantId, ticketId),
+        const portalUser = await scopedDb.table('users')
+          .where({ contact_id: recipient.contactId })
+          .first('user_id');
+        // Recipient is the contact; the user id only anchors preference lookup
+        // and the notification log, so fall back to an MSP-side user when the
+        // contact has no portal account.
+        const userIdForLog = portalUser?.user_id ?? assignedTo ?? enteredBy ?? null;
+
+        const recipientLocale = await resolveEmailLocale(tenantId, {
+          email: recipient.email,
+          userType: 'client',
+          ...(recipient.clientId ? { clientId: recipient.clientId } : {}),
+          ...(isGroupMember && portalUser ? { userId: portalUser.user_id } : {}),
+        });
+
+        const result = await getEmailNotificationService().sendNotification({
+          mailClass: 'ticket',
+          boardId: ticket?.board_id,
+          tenant: tenantId,
+          userId: userIdForLog,
+          subtypeId: subtype.id,
+          emailAddress: recipient.email,
+          templateName: WARNING_TEMPLATE_NAME,
+          // Left out, the template follows userId, which may be the MSP-side fallback.
+          ...(isGroupMember ? { locale: recipientLocale } : {}),
+          data: {
+            ticket: {
+              id: ticketNumber,
+              title,
+              metaLine: `Ticket #${ticketNumber}`,
+              scheduledCloseDate: formatCloseDate(new Date(scheduledCloseAt), recipientLocale),
+              url,
+            },
+            // Requester and contact group members only: always the client rendering.
+            ...ticketEmailRecipientVariables('client'),
           },
-          // Requester only: always the client rendering.
-          ...ticketEmailRecipientVariables('client'),
-        },
-      });
+        });
+        if (result.status === 'sent') reached.add(key);
+      };
 
-      logger.info('[TicketAutoCloseWarningSubscriber] Warning notification sent', {
+      if (contact?.email) {
+        await sendWarning({ contactId: contact.contact_name_id, email: contact.email, clientId: contact.client_id });
+      }
+
+      if (ticket) {
+        await sendContactGroupCopies({
+          db: knex,
+          tenantId,
+          ticket,
+          notification: 'auto_close_warning',
+          isReached: (email) => reached.has(email),
+          send: (member) => sendWarning({ ...member, clientId: ticket.client_id }, { isGroupMember: true }),
+        });
+      }
+
+      logger.info('[TicketAutoCloseWarningSubscriber] Warning handled', {
         ticketId,
+        sent: reached.size,
       });
     });
   } catch (error) {

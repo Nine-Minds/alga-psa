@@ -14,7 +14,7 @@ import { assignTicketToUser, authorizeTicketUpdate } from './ticketAssigneeCore'
 
 // `ticketAssigneeCore` reports a missing permission and a hidden or missing ticket as plain
 // Errors, so those two are known only by their exact message.
-const REFUSAL_MESSAGES = new Set(['Permission denied: Cannot update ticket', 'Ticket not found']);
+const REFUSAL_MESSAGES = new Set(['Permission denied: Cannot update tickets', 'Ticket not found']);
 
 /** A decision not to staff, raised by `ticketAssigneeCore` before its first write. */
 function isStaffingRefusal(error: unknown): boolean {
@@ -49,13 +49,17 @@ export async function staffTicketOnTimeEntry(
     ?? await db.table('tickets').where({ ticket_id: ticketId }).first('assigned_to');
   if (!admission || admission.assigned_to === entryUserId) return;
 
+  // The permission check resolves roles in the user's tenant, and not every caller's actor names it.
+  // Spread, so API-key rules are still read from the same object.
+  const user = { ...actor, tenant };
+
   try {
-    const ticket = await authorizeTicketUpdate(trx, tenant, actor, ticketId);
+    const ticket = await authorizeTicketUpdate(trx, { tenant, user, ticketId });
     // Asked again under the lock: a concurrent writer may have added the owner meanwhile.
     if (ticket.assigned_to === entryUserId || await isAlreadyOnTicketResources()) return;
 
     if (!ticket.assigned_to) {
-      await assignTicketToUser(trx, tenant, actor, ticketId, entryUserId);
+      await assignTicketToUser(trx, { tenant, user, ticketId, assigneeUserId: entryUserId });
       return;
     }
 

@@ -1,83 +1,94 @@
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
+import { isMspPrincipalUserType, type IUserWithRoles } from '@alga-psa/types';
 import { hasPermission } from '@alga-psa/authorization/rbac';
 import {
   authorizeTicketRecordAccessConcealed,
-  TicketRecordNotFoundError,
   type TicketRecordRow,
 } from '@alga-psa/authorization/ticketRecordAuthorization';
-import { isMspPrincipalUserType, type IUserWithRoles } from '@alga-psa/types';
+import { TicketModel } from '../../models/ticketModel';
 import { assertActorMayAssign } from '../../lib/humanWork/seatAssigneeAudience';
 import { TicketBundleAssignmentLockedError } from '../../lib/tickets/assertImplicitTeamAssignmentUnlocked';
-import { TicketModel } from '../../models/ticketModel';
-
-export type AuthorizedTicketRow = TicketRecordRow & { master_ticket_id?: string | null };
 
 /**
- * The check every staff-side ticket edit makes before it reads or writes anything else: an MSP
- * principal (client portal roles hold a `ticket:update` of their own), the coarse permission, and
- * the record-level update decision on this ticket. A ticket the caller may not update is reported
- * as not found, like one that does not exist.
+ * Session-aware ticket writes for callers below `@alga-psa/tickets` (assets,
+ * user activities), which cannot import it. Publishes nothing: each caller keeps
+ * its own events.
+ */
+
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export type AuthorizedTicketRow = TicketRecordRow & { master_ticket_id: string | null };
+
+/**
+ * Requires that `user` may update this ticket, and returns its row locked
+ * `FOR UPDATE` for the rest of the caller's transaction. A ticket that is
+ * missing, hidden from the user or named by a malformed id answers
+ * `Ticket not found`.
  *
- * Returns the ticket row, locked for the rest of the transaction, so the decision still holds when
- * the caller writes.
+ * Pass the session's user object as received: API-key-bound rules are read from it.
  */
 export async function authorizeTicketUpdate(
   trx: Knex.Transaction,
-  tenant: string,
-  user: IUserWithRoles,
-  ticketId: string,
+  input: { tenant: string; user: IUserWithRoles; ticketId: string },
 ): Promise<AuthorizedTicketRow> {
-  if (
-    !isMspPrincipalUserType(user.user_type)
-    || !(await hasPermission({ ...user, tenant }, 'ticket', 'update', trx))
-  ) {
-    throw new Error('Permission denied: Cannot update ticket');
+  const { tenant, user, ticketId } = input;
+  // Portal roles can hold ticket:update; these writes are for MSP principals only.
+  if (!isMspPrincipalUserType(user.user_type)) {
+    throw new Error('Permission denied: Cannot update tickets');
+  }
+  // The record check below evaluates record policy only, not RBAC.
+  if (!await hasPermission(user, 'ticket', 'update', trx)) {
+    throw new Error('Permission denied: Cannot update tickets');
   }
 
-  const ticket = await tenantDb(trx, tenant).table('tickets')
-    .where({ ticket_id: ticketId })
-    .forUpdate()
-    .first() as AuthorizedTicketRow | undefined;
-  if (!ticket) throw new TicketRecordNotFoundError();
+  const ticket = UUID_PATTERN.test(ticketId)
+    ? await tenantDb(trx, tenant).table('tickets')
+        .where({ ticket_id: ticketId })
+        .forUpdate()
+        .first<AuthorizedTicketRow>()
+    : undefined;
+  if (!ticket) {
+    throw new Error('Ticket not found');
+  }
 
   await authorizeTicketRecordAccessConcealed({
-    trx, tenant, user, ticketId, action: 'update', ticketRow: ticket, conceal: 'all',
+    trx, tenant, user, ticketId, action: 'update', conceal: 'all', ticketRow: ticket,
   });
   return ticket;
 }
 
 /**
- * Sets (or, with `null`, clears) a ticket's primary assignee on behalf of a user. The assignee is
- * validated, and additional agents, the team and the seat work state follow, in
- * `TicketModel.updateTicket`.
- *
- * It does not publish `TICKET_ASSIGNED`, write the activity timeline or copy the change to bundled
- * children.
+ * Sets or clears a ticket's primary assignee on behalf of `user`, inside the
+ * caller's transaction. `TicketModel.updateTicket` validates the assignee,
+ * re-keys additional agents and drops the team on unassignment.
  */
 export async function assignTicketToUser(
   trx: Knex.Transaction,
-  tenant: string,
-  user: IUserWithRoles,
-  ticketId: string,
-  assigneeId: string | null,
-): Promise<void> {
-  const ticket = await authorizeTicketUpdate(trx, tenant, user, ticketId);
-  if ((ticket.assigned_to ?? null) === assigneeId) return;
+  input: { tenant: string; user: IUserWithRoles; ticketId: string; assigneeUserId: string | null },
+): Promise<{ previousAssigneeId: string | null; assigneeId: string | null }> {
+  const { tenant, user, ticketId, assigneeUserId } = input;
+  const ticket = await authorizeTicketUpdate(trx, { tenant, user, ticketId });
 
+  // A bundled child's assignee is locked while its master is in sync_updates
+  // mode. TicketModel.updateTicket only guards team-driven changes.
   if (ticket.master_ticket_id) {
-    const masterSettings = await tenantDb(trx, tenant).table('ticket_bundle_settings')
+    const settings = await tenantDb(trx, tenant).table('ticket_bundle_settings')
       .where({ master_ticket_id: ticket.master_ticket_id })
       .first();
-    // `shared` may not import `@alga-psa/tickets` (a dependency cycle), so the mode half of
-    // `isChildWorkflowLocked` is repeated here. ticketService.bundleParity.contract.test.ts
-    // keeps this literal in step with that module.
-    if (masterSettings?.mode === 'sync_updates') throw new TicketBundleAssignmentLockedError();
+    if (settings?.mode === 'sync_updates') {
+      throw new TicketBundleAssignmentLockedError();
+    }
   }
 
-  await assertActorMayAssign(trx, tenant, user, [assigneeId]);
+  if (assigneeUserId) {
+    await assertActorMayAssign(trx, tenant, user, [assigneeUserId]);
+  }
 
-  await TicketModel.updateTicket(
-    ticketId, { assigned_to: assigneeId }, tenant, trx, {}, undefined, undefined, user.user_id,
-  );
+  await TicketModel.updateTicket(ticketId, {
+    assigned_to: assigneeUserId,
+    updated_by: user.user_id,
+  }, tenant, trx);
+
+  return { previousAssigneeId: ticket.assigned_to ?? null, assigneeId: assigneeUserId };
 }

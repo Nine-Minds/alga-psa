@@ -14,6 +14,7 @@ vi.mock('@alga-psa/billing/actions/contractLineUnitPricingActions', () => ({
 vi.mock('@alga-psa/billing/actions/contractLineSemanticsActions', () => ({ getNextContractServiceBoundary: actions.boundary }));
 vi.mock('@alga-psa/billing/actions/invoiceGeneration', () => ({ previewRecurringRevisionInvoiceImpact: actions.preview }));
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useOptionalI18n: () => undefined,
   useTranslation: () => ({ t: (_key: string, options: Record<string, any> = {}) =>
     String(options.defaultValue ?? _key).replace(/\{\{(\w+)\}\}/g, (_, key) => String(options[key])) }),
   useFormatters: () => ({

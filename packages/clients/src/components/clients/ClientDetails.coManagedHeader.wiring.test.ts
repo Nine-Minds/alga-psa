@@ -11,15 +11,21 @@ const contextSource = readFileSync(
   'utf8'
 );
 
-/** The client header region, including the action cluster, up to the printable content area. */
+/** The heading row of the page and the header of the drawer, up to the printable content area. */
 function headerClusterBody(): string {
-  const headerStart = clientDetailsSource.indexOf('<ReflectionContainer id={id}');
-  const actionsMarker = clientDetailsSource.indexOf('data-client-header-actions', headerStart);
-  const end = clientDetailsSource.indexOf('data-print-region', actionsMarker);
-  expect(headerStart).toBeGreaterThan(-1);
-  expect(actionsMarker).toBeGreaterThan(headerStart);
-  expect(end).toBeGreaterThan(actionsMarker);
-  return clientDetailsSource.slice(headerStart, end);
+  const [pageHeading, drawerHeader] = [
+    ['const renderRecordHeading', 'const renderClientBody'],
+    ['{commandCenterMode ? renderRecordHeading()', 'data-print-region'],
+  ].map(([from, to]) => {
+    const start = clientDetailsSource.indexOf(from);
+    const end = clientDetailsSource.indexOf(to, start);
+    expect(start).toBeGreaterThan(-1);
+    expect(end).toBeGreaterThan(start);
+    return clientDetailsSource.slice(start, end);
+  });
+  expect(pageHeading).toContain('<RecordHeading');
+  expect(drawerHeader).toContain('data-client-header-actions');
+  return pageHeading + drawerHeader;
 }
 
 describe('client header carries no co-managed status', () => {

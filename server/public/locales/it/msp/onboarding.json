@@ -137,7 +137,7 @@
       "actions": {
         "manage": "Gestisci tipi di servizio",
         "import": "Importa da standard",
-        "add": "Aggiungi nuovo",
+        "add": "Aggiungi tipo di servizio",
         "confirmAdd": "Aggiungi tipo di servizio"
       },
       "noteLabel": "Nota:",
@@ -491,7 +491,7 @@
     },
     "actions": {
       "saveCurrentFirst": "Salva prima il membro del team corrente",
-      "addAnother": "Aggiungi un altro membro del team"
+      "addAnother": "Aggiungi membro del team"
     },
     "unsaved": {
       "title": "Membro del team non salvato",
@@ -531,7 +531,7 @@
       "tip": "Fai clic sulla stella nella colonna Predefinita per scegliere la bacheca predefinita.",
       "actions": {
         "import": "Importa da standard",
-        "add": "Aggiungi nuova bacheca",
+        "add": "Aggiungi bacheca",
         "confirmAdd": "Aggiungi bacheca"
       },
       "addForm": {
@@ -613,7 +613,7 @@
       "description": "Le categorie aiutano a organizzare i ticket per tipo di problema o richiesta. Puoi creare categorie padre con sottocategorie per una migliore organizzazione. Esempi includono Supporto Tecnico (con sottocategorie come Hardware, Software, Rete) o Richieste di servizio.",
       "actions": {
         "import": "Importa da standard",
-        "add": "Aggiungi nuova categoria",
+        "add": "Aggiungi categoria",
         "confirmAdd": "Aggiungi categoria"
       },
       "addForm": {
@@ -681,7 +681,7 @@
       "noBoardWarning": "Crea o importa una bacheca prima di configurare gli stati. Ogni bacheca ha bisogno del proprio stato aperto predefinito.",
       "actions": {
         "import": "Importa da standard",
-        "add": "Aggiungi nuovo stato",
+        "add": "Aggiungi stato",
         "confirmAdd": "Aggiungi stato"
       },
       "addForm": {
@@ -756,7 +756,7 @@
       "description": "Le priorità aiutano a determinare l'urgenza dei ticket e gli accordi sul livello di servizio (SLA). Ogni priorità ha un colore per una rapida identificazione visiva. Le priorità tipiche includono Critica (rosso), Alta (arancione), Media (blu) e Bassa (verde).",
       "actions": {
         "import": "Importa da standard",
-        "add": "Aggiungi nuova priorità",
+        "add": "Aggiungi priorità",
         "confirmAdd": "Aggiungi priorità"
       },
       "addForm": {

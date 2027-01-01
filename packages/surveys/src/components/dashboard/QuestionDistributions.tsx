@@ -26,7 +26,7 @@ export default function QuestionDistributions({ questions }: QuestionDistributio
       id="survey-question-distributions"
       className="border-border-200 shadow-sm transition-shadow duration-200 hover:shadow-md"
     >
-      <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3">
+      <CardHeader className="flex flex-row items-center justify-between space-y-0">
         <CardTitle className="text-base font-semibold text-text-900">
           {t('dashboard.questionDistributions.title', { defaultValue: 'Answers by question' })}
         </CardTitle>
@@ -34,7 +34,7 @@ export default function QuestionDistributions({ questions }: QuestionDistributio
           <ListChecks className="h-4 w-4 text-primary-500" />
         </div>
       </CardHeader>
-      <CardContent className="space-y-6">
+      <CardContent className="space-y-block">
         {questions.length === 0 ? (
           <p className="text-sm text-text-600">
             {t('dashboard.questionDistributions.empty', {
@@ -44,8 +44,8 @@ export default function QuestionDistributions({ questions }: QuestionDistributio
           </p>
         ) : (
           questions.map((question) => (
-            <div key={question.key} className="space-y-2">
-              <div className="flex items-baseline justify-between gap-3">
+            <div key={question.key} className="space-y-head">
+              <div className="flex items-baseline justify-between gap-block">
                 <p className="text-sm font-medium text-text-800">{question.label}</p>
                 <p className="text-xs text-text-500">
                   {t('dashboard.questionDistributions.answerCount', {
@@ -55,9 +55,9 @@ export default function QuestionDistributions({ questions }: QuestionDistributio
                   })}
                 </p>
               </div>
-              <div className="space-y-1">
+              <div className="space-y-fact">
                 {question.options.map((option) => (
-                  <div key={option.value} className="flex items-center gap-3">
+                  <div key={option.value} className="flex items-center gap-block">
                     <span className="w-40 shrink-0 truncate text-sm text-text-700">
                       {option.label}
                     </span>
