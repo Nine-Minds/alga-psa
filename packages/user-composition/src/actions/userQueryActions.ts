@@ -3,7 +3,7 @@
 
 import User from '@alga-psa/db/models/user';
 import {
-  isInteractiveUserType, USER_RESPONSE_FIELD_NAMES, USER_RESPONSE_COLUMNS,
+  isInteractiveUserType, isMspPrincipalUserType, USER_RESPONSE_FIELD_NAMES, USER_RESPONSE_COLUMNS,
   projectUserForPicker, sanitizeUserFields, sanitizeUserForResponse,
   type IUser, type IRole, type PublicUser, type PublicUserWithRoles, type IRoleWithPermissions,
 } from '@alga-psa/types';
@@ -200,10 +200,12 @@ export const getReportsToSubordinates = withAuth(async (
 });
 
 export const getUserRoles = withAuth(async (
-  _user,
+  user,
   _ctx,
   userId: string
 ): Promise<IRole[]> => {
+  // Client-portal callers may read only their own roles here.
+  if (!isMspPrincipalUserType(user.user_type) && userId !== user.user_id) return [];
   try {
     const { knex } = await createTenantKnex();
     return await User.getUserRoles(knex, userId);

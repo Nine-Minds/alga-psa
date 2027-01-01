@@ -1,6 +1,7 @@
 import type { Knex } from 'knex';
 import type { IVendorProduct } from '@alga-psa/types';
-import { resolveTenantCurrency } from './tenantCurrency';
+import { resolveConfiguredTenantCurrency } from './tenantCurrency';
+import { pickVendorCurrency } from './vendorCurrency';
 import { VendorCoreError } from './vendorErrors';
 
 export interface UpsertVendorProductInput {
@@ -8,7 +9,10 @@ export interface UpsertVendorProductInput {
   service_id: string;
   vendor_sku?: string | null;
   unit_cost?: number | null; // integer minor units
-  /** Omitted: an existing entry keeps its currency; a new entry gets the tenant billing currency. */
+  /**
+   * Omitted or blank: an existing entry keeps its currency; a new entry takes the vendor's
+   * price list currency, then the tenant's configured one, and is refused when neither exists.
+   */
   cost_currency?: string;
   lead_time_days?: number | null;
   is_preferred?: boolean;
@@ -18,14 +22,14 @@ export interface UpsertVendorProductInput {
  * Transaction-scoped vendor-offer upsert. Owns the (vendor, product) upsert
  * key, the single-preferred-offer rule (backed by a partial unique index), the
  * preferred-vendor sync into product_inventory_settings, and the cost-currency
- * default. Failures throw VendorCoreError with the messages the vendor-product
+ * rule. Failures throw VendorCoreError with the messages the vendor-product
  * action maps to translated results (VendorCoreError carries a kind and code).
  *
  * One rule for every field: `undefined` means keep (existing entry) or default
  * (new entry); `null` clears. Only `vendor_sku`, `unit_cost` and `lead_time_days`
  * are clearable; `cost_currency` and `is_preferred` treat `null` like `undefined`.
- * A new entry defaults to null fields, `is_preferred` false, and the tenant
- * billing currency. Callers that must overwrite everything pass every field.
+ * A new entry defaults to null fields, `is_preferred` false, and the currency
+ * from resolveEntryCurrency. Callers that must overwrite everything pass every field.
  */
 export async function upsertVendorProductCore(
   trx: Knex.Transaction,
@@ -54,6 +58,9 @@ export async function upsertVendorProductCore(
   const currency = input.cost_currency?.trim();
   if (currency) supplied.cost_currency = currency;
 
+  // Resolved before any write, so a refusal leaves the preferred flags untouched.
+  const insertCurrency = currency || await resolveEntryCurrency(trx, tenant, input.vendor_id, input.service_id);
+
   if (input.is_preferred) {
     // Single preferred offer per product (backed by the partial unique index).
     await trx('vendor_products')
@@ -70,9 +77,9 @@ export async function upsertVendorProductCore(
       unit_cost: null,
       lead_time_days: null,
       is_preferred: false,
-      // Only a new entry reads the tenant default; an existing entry never sees it
-      // because cost_currency is absent from the merge set when omitted.
-      cost_currency: currency || await resolveTenantCurrency(trx, tenant),
+      // An existing entry never takes this value: cost_currency is absent from the
+      // merge set when omitted, which also covers two saves racing.
+      cost_currency: insertCurrency,
       ...supplied,
     })
     .onConflict(['tenant', 'vendor_id', 'service_id'])
@@ -89,6 +96,28 @@ export async function upsertVendorProductCore(
       .update({ preferred_vendor_id: input.vendor_id, updated_at: trx.fn.now() });
   }
   return row as IVendorProduct;
+}
+
+/**
+ * The currency for a save that names none: the existing entry's, else the
+ * vendor's price list currency, else the tenant's configured currency. Never guesses.
+ */
+async function resolveEntryCurrency(
+  trx: Knex.Transaction,
+  tenant: string,
+  vendorId: string,
+  serviceId: string,
+): Promise<string> {
+  const entries = await trx('vendor_products')
+    .where({ tenant, vendor_id: vendorId })
+    .select('service_id', 'cost_currency', 'unit_cost', 'updated_at');
+  const resolved = entries.find((entry) => entry.service_id === serviceId)?.cost_currency
+    ?? pickVendorCurrency(entries)
+    ?? await resolveConfiguredTenantCurrency(trx, tenant);
+  if (!resolved) {
+    throw new VendorCoreError('validation', 'cost_currency_required', 'cost_currency is required: neither the vendor price list nor the tenant settings supply a currency', { field: 'cost_currency' });
+  }
+  return resolved;
 }
 
 export type VendorProductListRow = IVendorProduct & {

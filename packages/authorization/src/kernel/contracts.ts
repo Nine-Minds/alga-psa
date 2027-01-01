@@ -87,6 +87,7 @@ export interface AuthorizationRecord {
   /** The contact group the ticket is shared with. */
   contactGroupId?: string | null;
   teamIds?: string[];
+  readableViaServiceRequestSubmission?: boolean;
   /**
    * The record's own client restriction (`'all'` | `'restricted'`), for the
    * `client_scope_in_scope` guard. A knowledge base article carries one; most
@@ -174,7 +175,8 @@ export type RelationshipTemplateKey =
   | 'selected_records'
   | 'contact_visibility'
   | 'same_visibility_group'
-  | 'readable_via_published_parent';
+  | 'readable_via_published_parent'
+  | 'readable_via_service_request_submission';
 
 export interface RelationshipRule {
   template: RelationshipTemplateKey;
