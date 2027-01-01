@@ -4,12 +4,13 @@ import type { IProjectTask } from '@alga-psa/types';
 import { projectFamilyFieldNames } from '@alga-psa/types';
 import { tenantDb } from '@alga-psa/db';
 import {
+  coManagedColumn,
   coManagedColumnHidden,
   coManagedHiddenColumns,
   coManagedProjectFamilyMask,
   CO_MANAGED_TASK_COLUMNS,
-  CO_MANAGED_TASK_FIELD_DEPENDENCIES,
-  coManagedRedactionsWithDependencies,
+  PROJECT_TASK_STATUS_HIDING_ALIASES,
+  type CoManagedColumnSpec,
 } from '@alga-psa/co-managed/projectFieldMask';
 import { recordReadFieldAliases } from '@alga-psa/authorization/recordProjection';
 import { projectTaskRelatedReadMask } from './projectTaskRelatedRead';
@@ -25,16 +26,33 @@ const PROJECT_TASK_SELECTED_FIELDS = [
   'wbs_code', 'order_key', 'start_date', 'due_date', 'priority_id', 'task_type_key', 'service_id',
 ] as const;
 
-// Every selected column participates in masking, including columns without display aliases.
-// Each column answers to every spelling in the shared project alias table plus the kernel's canonical
-// spellings (e.g. `fields.values.description_rich_text`), so no reader keeps its own alias list.
-const PROJECT_TASK_MASK_COLUMNS = {
-  ...Object.fromEntries(PROJECT_TASK_SELECTED_FIELDS.map((field) => [field, [
-    ...projectFamilyFieldNames('project_tasks', field), ...recordReadFieldAliases('task', field),
-  ]])),
-  ...Object.fromEntries(Object.entries(CO_MANAGED_TASK_COLUMNS).map(([field, aliases]) => [field, [
-    ...aliases, ...projectFamilyFieldNames('project_tasks', field),
-  ]])),
+// Every selected column participates in masking, including columns without display aliases. Each column answers
+// to every spelling in the shared project alias table plus the kernel's canonical spellings (e.g.
+// `fields.values.description_rich_text`), so no reader keeps its own alias list. A derived display value depends on
+// the column it is read from: hiding the source hides it (the descriptors' `dependsOn` is the one dependency engine).
+const taskColumn = (field: string, sources: readonly string[] = [], dependsOn?: CoManagedColumnSpec[string][]) => {
+  const main = CO_MANAGED_TASK_COLUMNS[field];
+  return coManagedColumn('project_tasks', field, [
+    ...(main?.sources ?? []), ...projectFamilyFieldNames('project_tasks', field), ...recordReadFieldAliases('task', field), ...sources,
+  ], { required: main?.required, dependsOn: [...(main?.dependsOn ?? []), ...(dependsOn ?? [])] });
+};
+const statusMapping = taskColumn('project_status_mapping_id', PROJECT_TASK_STATUS_HIDING_ALIASES);
+const priorityId = taskColumn('priority_id', ['priority', 'priorities', 'priority_name', 'priority_color', 'priorityColor', 'priorityId']);
+const statusName = taskColumn('status_name', ['statusName', 'status'], [statusMapping]);
+const priorityName = taskColumn('priority_name', ['priorityName', 'priority'], [priorityId]);
+const PROJECT_TASK_MASK_COLUMNS: CoManagedColumnSpec = {
+  ...Object.fromEntries(PROJECT_TASK_SELECTED_FIELDS.map((field) => [field, taskColumn(field)])),
+  ...Object.fromEntries(Object.keys(CO_MANAGED_TASK_COLUMNS).map((field) => [field, taskColumn(field)])),
+  wbs_code: taskColumn('wbs_code', ['wbsCode', 'project_task.wbs_code']),
+  project_status_mapping_id: statusMapping,
+  priority_id: priorityId,
+  assigned_to: taskColumn('assigned_to', ['assignee', 'assignee_name', 'assigned_to_name', 'users', 'teams']),
+  assigned_team_id: taskColumn('assigned_team_id', ['assignee', 'assigned_to_name', 'teams']),
+  status_name: statusName,
+  is_closed: taskColumn('is_closed', ['isClosed', 'closed'], [statusName]),
+  status_color: taskColumn('status_color', ['statusColor', 'color'], [statusMapping]),
+  priority_name: priorityName,
+  priority_color: taskColumn('priority_color', ['priorityColor', 'color'], [priorityName]),
 };
 
 /**
@@ -43,10 +61,8 @@ const PROJECT_TASK_MASK_COLUMNS = {
  * `project_status_mapping_id` also hides `status_name`).
  */
 export function projectTaskHiddenColumns(redactedFields: readonly string[]): Set<string> {
-  const effectiveRedactions = coManagedRedactionsWithDependencies(
-    redactedFields, 'project_tasks', CO_MANAGED_TASK_FIELD_DEPENDENCIES, PROJECT_TASK_MASK_COLUMNS,
-  );
-  const hidden = coManagedHiddenColumns(effectiveRedactions, 'project_tasks', PROJECT_TASK_MASK_COLUMNS);
+  const effectiveRedactions = redactedFields;
+  const hidden = coManagedHiddenColumns(effectiveRedactions, PROJECT_TASK_MASK_COLUMNS);
   const mask = coManagedProjectFamilyMask(effectiveRedactions, 'project_task');
   if (mask.title) hidden.add('task_name');
   if (mask.body) {
@@ -86,9 +102,7 @@ export async function loadAuthorizedProjectTasks(
   priority_name: string | null;
   priority_color: string | null;
 }>> {
-  const effectiveRedactions = coManagedRedactionsWithDependencies(
-    redactedFields, 'project_tasks', CO_MANAGED_TASK_FIELD_DEPENDENCIES, PROJECT_TASK_MASK_COLUMNS,
-  );
+  const effectiveRedactions = redactedFields;
   const mask = coManagedProjectFamilyMask(effectiveRedactions, 'project_task');
   if (mask.dropRow) return [];
   const hidden = projectTaskHiddenFields(redactedFields);

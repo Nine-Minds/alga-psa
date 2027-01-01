@@ -1331,7 +1331,7 @@ export default function TaskForm({
         : serializeTaskRichTextContent(parseTaskRichTextContent(task.description_rich_text ?? task.description)));
     if (currentDescriptionSerialized !== originalDescriptionSerialized) return true;
     if (writable('phase_id') && selectedPhaseId !== task.phase_id) return true;
-    if (writable('project_status_mapping_id') && selectedStatusId !== (task.project_status_mapping_id ?? undefined)) return true;
+    if (writable('project_status_mapping_id') && (selectedStatusId || null) !== normalizeNullable(task.project_status_mapping_id)) return true;
     // Use || 0 to handle null/undefined consistently with initial state
     if ((estimatedHours ?? 0) !== (Number(task.estimated_hours) / 60 || 0)) return true;
     if (normalizeNullable(assignedUser) !== normalizeNullable(task.assigned_to)) return true;

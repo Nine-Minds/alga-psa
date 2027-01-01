@@ -390,7 +390,8 @@
       "customLayout": "Personalizado",
       "tenantDefault": "Padrão do locatário",
       "changeLayout": "Mudar",
-      "totalsError": "Não foi possível calcular o imposto e os totais, que ficam ocultos até a próxima atualização bem-sucedida: edite os itens novamente ou recarregue a página."
+      "totalsError": "Não foi possível calcular o imposto e os totais, que ficam ocultos até a próxima atualização bem-sucedida: edite os itens novamente ou recarregue a página.",
+      "hidden": "Oculto"
     },
     "sectionTitles": {
       "title": "Títulos das seções da cotação agrupada",
@@ -557,6 +558,9 @@
         "viewed": "Visualizada",
         "contractDeleted": "Contrato convertido excluído"
       }
+    },
+    "banners": {
+      "convertedTitle": "Cotação convertida"
     }
   },
   "quoteLineItems": {
@@ -597,7 +601,8 @@
       "taxable": "Tributável",
       "ungroupedItems": "Itens desagrupados",
       "itemCount_one": "{{count}} item",
-      "itemCount_other": "{{count}} itens"
+      "itemCount_other": "{{count}} itens",
+      "hidden": "Oculto"
     },
     "placeholders": {
       "phaseSection": "por exemplo Descoberta, lançamento, em andamento",
@@ -972,6 +977,7 @@
       "formInvalid": "O formulário de cotação contém valores inválidos. Revise-o e tente novamente.",
       "notFoundRefresh": "Cotação não encontrada. Ela pode ter sido atualizada ou excluída. Atualize a página e tente novamente.",
       "itemNotFoundRefresh": "Item da cotação não encontrado. Ele pode ter sido atualizado ou excluído. Atualize a página e tente novamente.",
+      "linesChangedRefresh": "Os itens da cotação mudaram desde que ela foi carregada. Atualize a página e tente novamente.",
       "templateNotFoundRefresh": "Modelo de cotação não encontrado. Ele pode ter sido atualizado ou excluído. Atualize a página e tente novamente.",
       "invalidValue": "Um dos valores de cotação selecionados é inválido. Atualize a página e tente novamente.",
       "referenceMissing": "A cotação, cliente, contato ou serviço selecionado não existe mais. Atualize a página e tente novamente.",
@@ -981,7 +987,11 @@
       "missingFieldNamed": "Falta um campo obrigatório da cotação: {{field}}.",
       "templateCannotBeAccepted": "Modelos de cotação não podem ser marcados como aceitos",
       "onlySentCanBeAccepted": "Somente cotações enviadas podem ser marcadas como aceitas",
-      "priceRequired": "Introduza um preço explícito para o item na moeda da proposta antes de guardar. Introduza 0 se o zero for intencional."
+      "priceRequired": "Introduza um preço explícito para o item na moeda da proposta antes de guardar. Introduza 0 se o zero for intencional.",
+      "hiddenPriceNotEditable": "Um preço ou custo nesta cotação está oculto para você e, por isso, não pode ser alterado. Atualize a página e salve novamente.",
+      "hiddenPriceTemplateUnmatched": "Alguns preços ou custos deste modelo estão ocultos para você, e estes itens não podem ser associados a ele. Atualize a página e escolha o modelo novamente. Se continuar acontecendo, peça a alguém que possa vê-los para criar a cotação.",
+      "templateLinesMismatch": "Estes itens não correspondem mais ao modelo. Atualize a página e escolha o modelo novamente.",
+      "hiddenPriceCurrency": "Os preços deste modelo estão ocultos para você e, por isso, não podem ser copiados para esta moeda. Use a moeda do modelo ou peça a alguém que possa ver os preços para criar a cotação."
     },
     "emailLinkReview": {
       "invalidLifetime": "A duração do link deve ser um número inteiro de horas entre 24 e 2160"

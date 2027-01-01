@@ -2,6 +2,7 @@ import {
   coManagedColumnHidden,
   coManagedProjectFamilyMask,
   CO_MANAGED_TASK_COLUMNS,
+  coManagedFieldAliases,
 } from '@alga-psa/co-managed/projectFieldMask';
 import { isProjectFamilyCollectionHidden, isProjectFamilyFieldHidden, projectFamilyCollectionNames, projectFamilyFieldNames, projectTaskTagsHidden } from '@alga-psa/types';
 import { coManagedHiddenTaskFields } from '@alga-psa/co-managed/projectScreenRead';
@@ -59,7 +60,7 @@ export function projectTaskRelatedReadMask(redactedFields: readonly string[]): P
   }
   const scalarHidden = (field: string) => hiddenTaskFields.has(field) || coManagedColumnHidden(redactedFields, 'project_tasks', field,
       field === 'assigned_to' || field === 'assigned_team_id' ? [...CO_MANAGED_ASSIGNEE_NAME_ALIASES, 'assigned_to_name'] :
-        CO_MANAGED_TASK_COLUMNS[field] ?? []);
+        CO_MANAGED_TASK_COLUMNS[field] ? coManagedFieldAliases(CO_MANAGED_TASK_COLUMNS[field]) : []);
   const taskContentHidden = taskMask.dropRow || taskMask.title || taskMask.body;
   const taskDataHidden = taskContentHidden || TASK_SCALAR_FIELDS.some(scalarHidden);
   return {

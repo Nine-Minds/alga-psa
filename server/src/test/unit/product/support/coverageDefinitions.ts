@@ -134,6 +134,8 @@ export const AUTHORIZATION_ENTRY_POINTS: ReadonlySet<string> = new Set([
   'filterReadableAssets', 'projectReadableAssets', 'loadReadableAssetById', 'assertAssetAccess',
   // documents
   'authorizeAndRedactDocuments', 'authorizeAndRedactDocumentsForAction', 'resolveDocumentReadScope',
+  // quotes: the shared authorizer the server actions, REST and workflow doors decide through
+  'createQuoteActionAuthorizer',
   // clients, contacts, interactions, time entries, schedule entries
   'createClientScopeContext', 'resolveClientReadScope', 'resolveInteractionReadScope', 'resolveTimeEntryReadScope',
   'createScheduleEntryReadScope', 'unreadableScheduleEntryIds', 'isScheduleEntryReadable', 'canReadScheduleEntry',

@@ -94,6 +94,15 @@ describe('ApiBoardController write policy', () => {
     expect(state.serviceCalls).toEqual(['create', 'update', 'delete']);
   });
 
+  it('passes the optional reopen field to the service for tenant-aware validation', async () => {
+    state.granted = new Set(['ticket_settings:create', 'ticket_settings:update']);
+    const c = makeController();
+    const field = 'inbound_reply_reopen_email_conversations_enabled';
+    expect((await c.create()(request('POST', { board_name: 'X', [field]: true }))).status).toBe(201);
+    expect((await c.update()(request('PUT', { [field]: 'validate in service' }))).status).toBe(200);
+    expect(state.serviceCalls).toEqual(['create', 'update']);
+  });
+
   it('keeps reads on ticket:read', async () => {
     state.granted = new Set(['ticket_settings:create']);
     expect((await makeController().getById()(request('GET'))).status).toBe(403);

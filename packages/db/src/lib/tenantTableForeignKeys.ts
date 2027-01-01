@@ -47,6 +47,7 @@ export const TENANT_TABLE_FOREIGN_KEYS: readonly TenantTableForeignKey[] = [
   { child: 'algapay_adjustment_effects', parent: 'credit_allocations', column: 'credit_allocation_id,transaction_id', deleteRule: 'NO ACTION', name: 'algapay_adj_effect_allocation_fk' },
   { child: 'algapay_adjustment_effects', parent: 'credit_tracking', column: 'credit_tracking_id', deleteRule: 'NO ACTION', name: 'algapay_adj_effect_tracking_fk' },
   { child: 'algapay_adjustment_effects', parent: 'invoice_payments', column: 'reversal_payment_id', deleteRule: 'NO ACTION', name: 'algapay_adj_effect_payment_fk' },
+  { child: 'algapay_adjustment_effects', parent: 'invoices', column: 'consumed_credit_note_invoice_id', deleteRule: 'NO ACTION', name: 'algapay_adj_effect_consumed_note_fk' },
   { child: 'algapay_adjustment_effects', parent: 'invoices', column: 'credit_note_invoice_id', deleteRule: 'NO ACTION', name: 'algapay_adj_effect_note_fk' },
   { child: 'algapay_adjustment_effects', parent: 'tenants', column: '', deleteRule: 'NO ACTION', name: 'algapay_adjustment_effects_tenant_fk' },
   { child: 'algapay_adjustment_effects', parent: 'transactions', column: 'transaction_id', deleteRule: 'NO ACTION', name: 'algapay_adj_effect_transaction_fk' },

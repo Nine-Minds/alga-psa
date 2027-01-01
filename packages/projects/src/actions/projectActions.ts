@@ -66,6 +66,7 @@ import { resolveResourceSurface } from '@alga-psa/authorization/recordCreateAuth
 import { loadAuthorizedProjectPhase, loadAuthorizedProjectPhases, projectPhaseNumberHidden } from '../lib/projectPhaseReadProjection';
 import {
   coManagedColumnHidden,
+  coManagedFieldAliases,
   coManagedProjectFamilyMask,
   coManagedProjectTagsHidden,
   projectStatusesHidden,
@@ -287,7 +288,7 @@ function tenantJoinSubquerySql(
 }
 
 function projectAssigneeHidden(redactedFields: string[]): boolean {
-  return coManagedColumnHidden(redactedFields, 'projects', 'manager_name', CO_MANAGED_PROJECT_COLUMNS.manager_name);
+  return coManagedColumnHidden(redactedFields, 'projects', 'manager_name', coManagedFieldAliases(CO_MANAGED_PROJECT_COLUMNS.manager_name));
 }
 
 /** Throws unless the caller may read the project; returns the loaded project. */
@@ -853,11 +854,11 @@ export const searchProjectListIds = withAuth(async (
       bindings: [hiddenIds],
     });
     const hiddenProjectNumberIds = idsWhere((fields) =>
-      coManagedColumnHidden(fields, 'projects', 'project_number', CO_MANAGED_PROJECT_COLUMNS.project_number));
+      coManagedColumnHidden(fields, 'projects', 'project_number', coManagedFieldAliases(CO_MANAGED_PROJECT_COLUMNS.project_number)));
     const projectNumber = maskedSource('p.project_number', hiddenProjectNumberIds);
     const clientName = maskedSource('search_client.client_name', idsWhere((fields) =>
       coManagedColumnHidden(fields, 'projects', 'client_id')
-      || coManagedColumnHidden(fields, 'projects', 'client_name', CO_MANAGED_PROJECT_COLUMNS.client_name)));
+      || coManagedColumnHidden(fields, 'projects', 'client_name', coManagedFieldAliases(CO_MANAGED_PROJECT_COLUMNS.client_name))));
     const projectSubtitle = {
       sql: `CASE WHEN p.project_id = ANY(?::uuid[]) THEN NULL ELSE concat_ws(' | ', ${clientName.sql}, ${projectNumber.sql}) END`,
       bindings: [idsWhere((fields) => isCoManagedReadFieldHidden(fields, ['subtitle'])), ...clientName.bindings, ...projectNumber.bindings],
@@ -891,7 +892,7 @@ export const searchProjectListIds = withAuth(async (
     const phaseWbs = maskedSource('ph.wbs_code', idsWhere((fields) =>
       hideIdentifier(fields) || projectPhaseNumberHidden(fields)));
     const taskWbs = maskedSource('pt.wbs_code', idsWhere((fields) =>
-      hideIdentifier(fields) || coManagedColumnHidden(fields, 'project_tasks', 'wbs_code', CO_MANAGED_TASK_COLUMNS.wbs_code)));
+      hideIdentifier(fields) || coManagedColumnHidden(fields, 'project_tasks', 'wbs_code', coManagedFieldAliases(CO_MANAGED_TASK_COLUMNS.wbs_code))));
     const projectIdentifier = maskedSource('p.project_number', idsWhere((fields) =>
       hideIdentifier(fields) || coManagedColumnHidden(fields, 'projects', 'project_number')));
     const hiddenPhaseRows = idsWhere((fields) => coManagedProjectFamilyMask(fields, 'project_phase').dropRow);
