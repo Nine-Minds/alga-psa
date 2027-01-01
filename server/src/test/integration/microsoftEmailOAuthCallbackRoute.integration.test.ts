@@ -35,7 +35,7 @@ import {
   type MicrosoftEmailOAuthPurpose,
 } from '@alga-psa/integrations/utils/email/microsoftEmailOAuthState';
 import { storeMicrosoftEmailOAuthNonce } from '@alga-psa/integrations/utils/email/microsoftEmailOAuthStateStore';
-import { MICROSOFT_EMAIL_ISSUER_ERRORS } from '@alga-psa/integrations/lib/microsoftEmailIssuerSelection';
+import { MICROSOFT_EMAIL_ISSUER_ERRORS, MicrosoftEmailIssuerError } from '@alga-psa/integrations/lib/microsoftEmailIssuerSelection';
 import { NextRequest } from 'next/server';
 import { GET } from '../../app/api/auth/microsoft/callback/route';
 import { POST as initiatePost } from '../../app/api/email/oauth/initiate/route';
@@ -89,6 +89,20 @@ vi.mock('redis', () => ({
     throw new Error('redis unavailable in Microsoft OAuth callback route tests');
   },
 }));
+
+// When set, issuer revalidation throws this instead of running.
+let issuerResolutionError: Error | null = null;
+
+vi.mock('@alga-psa/integrations/lib/microsoftEmailIssuerSelection', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@alga-psa/integrations/lib/microsoftEmailIssuerSelection')>();
+  return {
+    ...actual,
+    resolveMicrosoftEmailIssuerChoice: async (...args: Parameters<typeof actual.resolveMicrosoftEmailIssuerChoice>) => {
+      if (issuerResolutionError) throw issuerResolutionError;
+      return actual.resolveMicrosoftEmailIssuerChoice(...args);
+    },
+  };
+});
 
 vi.mock('@alga-psa/db', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@alga-psa/db')>();
@@ -245,7 +259,7 @@ async function invokeCallback(
   session: { user_id?: string; tenant?: string } = { user_id: sessionUserId, tenant: testTenant }
 ): Promise<{ response: Response; payload: Record<string, any> }> {
   const response = await runWithApiKeyUser(
-    { user_id: session.user_id ?? sessionUserId, tenant: session.tenant ?? testTenant },
+    { user_id: session.user_id ?? sessionUserId, tenant: session.tenant ?? testTenant, user_type: 'internal' },
     () => GET(callbackRequest(params))
   );
   return { response, payload: await parsePostMessage(response) };
@@ -407,6 +421,7 @@ describe('Microsoft email OAuth callback route (DB-backed behavioral)', () => {
     failSetupWebhookMessage = 'graph subscription persistence failed';
     failSetupWebhookKind = null;
     failSetupWebhookGraphError = null;
+    issuerResolutionError = null;
     vi.stubEnv('PUBLIC_WEBHOOK_BASE_URL', 'https://psa.example.com');
   });
 
@@ -414,22 +429,66 @@ describe('Microsoft email OAuth callback route (DB-backed behavioral)', () => {
     vi.unstubAllEnvs();
   });
 
+  describe('issuer revalidation failure', () => {
+    /** The page as sent, plus the payload it posts to the opener. */
+    async function failIssuerRevalidation(error: Error) {
+      const providerId = await seedProvider({});
+      const state = await signAndStoreState({ purpose: 'reconnect', providerId });
+      issuerResolutionError = error;
+      const response = await runWithApiKeyUser(
+        { user_id: sessionUserId, tenant: testTenant, user_type: 'internal' },
+        () => GET(callbackRequest({ code: 'auth-code', state }))
+      );
+      const html = await response.text();
+      const payload = await parsePostMessage(new Response(html));
+      return { visible: html.split('<script>')[0], payload };
+    }
+
+    it('shows fixed text for an unexpected error, not its message', async () => {
+      const { visible, payload } = await failIssuerRevalidation(new Error('INTERNAL-DETAIL-MARKER'));
+
+      const fallback = 'The selected Microsoft application could not be verified. Check the Microsoft app setup and try again.';
+      expect(payload).toMatchObject({ success: false, errorDescription: fallback });
+      expect(visible).toContain(fallback);
+      expect(visible).not.toContain('INTERNAL-DETAIL-MARKER');
+      expect(JSON.stringify(payload)).not.toContain('INTERNAL-DETAIL-MARKER');
+    });
+
+    it('still shows the message of an issuer error', async () => {
+      const message = 'The chosen Microsoft application is not ready.';
+      const { visible, payload } = await failIssuerRevalidation(
+        new MicrosoftEmailIssuerError(MICROSOFT_EMAIL_ISSUER_ERRORS.ISSUER_NOT_READY, message)
+      );
+
+      expect(payload).toMatchObject({
+        success: false,
+        error: MICROSOFT_EMAIL_ISSUER_ERRORS.ISSUER_NOT_READY,
+        errorDescription: message,
+      });
+      expect(visible).toContain(message);
+    });
+  });
+
   describe('success path', () => {
     it('success create: writes tokens + issuer pin atomically and returns success', async () => {
       const providerId = await seedProvider({ refreshToken: null });
       const state = await signAndStoreState({ purpose: 'create', providerId });
 
+      const startedAt = Date.now();
       const { payload } = await invokeCallback({ code: 'auth-code-create', state });
+      const finishedAt = Date.now();
 
       expect(payload).toEqual({
-        type: 'oauth-callback', provider: 'microsoft', success: true,
-        data: { expiresAt: expect.any(String) },
+        type: 'oauth-callback', provider: 'microsoft', success: true, providerId,
       });
       expect(JSON.stringify(payload)).not.toContain(state);
       expect(JSON.stringify(payload)).not.toMatch(/auth-code-create|new-access-token|new-refresh-token/);
 
       const config = await readProviderRow(providerId);
-      expect(new Date(config.token_expires_at).toISOString()).toBe(payload.data.expiresAt);
+      // The mocked token lifetime is 3600 seconds.
+      const expiresAt = new Date(config.token_expires_at).getTime();
+      expect(expiresAt).toBeGreaterThanOrEqual(startedAt + 3600_000);
+      expect(expiresAt).toBeLessThanOrEqual(finishedAt + 3600_000);
       expect(config).toMatchObject({
         client_id: 'profile-client-id',
         microsoft_profile_id: profileId,
@@ -440,6 +499,70 @@ describe('Microsoft email OAuth callback route (DB-backed behavioral)', () => {
       const provider = await readProviderStatus(providerId);
       expect(provider.status).toBe('connected');
     });
+
+    it('the success page carries status only and posts to no wildcard origin', async () => {
+      const providerId = await seedProvider({});
+      const state = await signAndStoreState({ purpose: 'reconnect', providerId });
+
+      const response = await runWithApiKeyUser(
+        { user_id: sessionUserId, tenant: testTenant, user_type: 'internal' },
+        () => GET(callbackRequest({ code: 'auth-code-status-only', state }))
+      );
+      const html = await response.text();
+      const decoded = Buffer.from(/atob\('([^']+)'\)/.exec(html)![1], 'base64').toString('utf8');
+
+      expect(JSON.parse(decoded).success).toBe(true);
+      for (const secret of ['new-access-token', 'new-refresh-token', 'auth-code-status-only', state]) {
+        expect(decoded).not.toContain(secret);
+        expect(html).not.toContain(secret);
+      }
+      expect(html).not.toContain("'*'");
+    });
+
+    it('a persistence failure whose message carries tokens exposes none to the browser', async () => {
+      const providerId = await seedProvider({});
+      const state = await signAndStoreState({ purpose: 'reconnect', providerId });
+      // Database errors interpolate bound values, so the message can hold tokens.
+      failSetupWebhook = true;
+      failSetupWebhookMessage = `update failed: 'new-access-token', 'new-refresh-token'`;
+
+      const response = await runWithApiKeyUser(
+        { user_id: sessionUserId, tenant: testTenant, user_type: 'internal' },
+        () => GET(callbackRequest({ code: 'auth-code-leak', state }))
+      );
+      const html = await response.text();
+      const decoded = Buffer.from(/atob\('([^']+)'\)/.exec(html)![1], 'base64').toString('utf8');
+
+      expect(JSON.parse(decoded).success).toBe(false);
+      expect(decoded).not.toContain('new-access-token');
+      expect(decoded).not.toContain('new-refresh-token');
+    });
+
+    it.each(['a code', 'a Microsoft error'])(
+      'a user without the permission changes nothing when the callback carries %s',
+      async (kind) => {
+        const providerId = await seedProvider({});
+        const state = await signAndStoreState({ purpose: 'reconnect', providerId });
+        const before = await readProviderRow(providerId);
+        const statusBefore = await readProviderStatus(providerId);
+
+        // A client-portal user is refused whatever the permission check says.
+        const response = await runWithApiKeyUser(
+          { user_id: sessionUserId, tenant: testTenant, user_type: 'client' },
+          () => GET(callbackRequest(
+            kind === 'a code' ? { code: 'auth-code-denied', state } : { error: 'access_denied', state }
+          ))
+        );
+
+        expect(await parsePostMessage(response)).toMatchObject({
+          success: false,
+          error: kind === 'a code' ? 'forbidden' : 'access_denied',
+        });
+        expect(await readProviderRow(providerId)).toEqual(before);
+        expect(await readProviderStatus(providerId)).toEqual(statusBefore);
+        expect(capturedAdapterConfigs).toHaveLength(0);
+      }
+    );
 
     it('success reconnect: refreshes tokens and keeps the pinned issuer', async () => {
       const providerId = await seedProvider({});
@@ -498,14 +621,28 @@ describe('Microsoft email OAuth callback route (DB-backed behavioral)', () => {
       expect(String(body.error)).toContain('explicit application selection');
     });
 
-    it('still serves the unsigned Google initiate (legacy path unaffected)', async () => {
+    it('still serves the Google initiate, with a signed state', async () => {
       tenantSecrets.set(`${testTenant}:google_client_id`, 'google-client');
       // Google initiate resolves the tenant's client as an ID + secret pair.
       tenantSecrets.set(`${testTenant}:google_client_secret`, 'google-secret');
+      vi.stubEnv('NEXT_PUBLIC_BASE_URL', 'https://psa.example.com');
+      vi.stubEnv('NEXTAUTH_SECRET', 'initiate-route-test-secret');
+      const providerId = uuidv4();
+      await tenantTable('email_providers').insert({
+        id: providerId,
+        tenant: testTenant,
+        provider_type: 'google',
+        provider_name: 'Gmail',
+        mailbox: `gmail-${providerId.slice(0, 8)}@client.com`,
+        is_active: true,
+        status: 'configuring',
+        created_at: new Date(),
+        updated_at: new Date(),
+      });
       const request = new NextRequest('http://localhost:3000/api/email/oauth/initiate', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ provider: 'google' }),
+        body: JSON.stringify({ provider: 'google', providerId }),
       });
 
       const response = await runWithApiKeyUser(
@@ -519,6 +656,7 @@ describe('Microsoft email OAuth callback route (DB-backed behavioral)', () => {
       const body = await response.json();
       expect(body.success).toBe(true);
       expect(body.provider).toBe('google');
+      expect(body.state.split('.')).toHaveLength(2);
     });
   });
 
@@ -565,7 +703,7 @@ describe('Microsoft email OAuth callback route (DB-backed behavioral)', () => {
         error_description: `AADSTS50011: ${fakeDescription}\nTrace ID: ${traceId}`,
         correlation_id: `${correlationId}-fake-id-secret`,
       });
-      expect(redirect.payload.support).toEqual({ aadstsCode: 50011, traceId });
+      expect(redirect.payload).not.toHaveProperty('support');
       const afterRedirect = await checkFailure(redirect.payload, 'aadsts_50011_redirect_uri', /Web redirect URIs/,
         ` (Microsoft reference: AADSTS50011, Trace ID: ${traceId})`);
 
@@ -585,7 +723,7 @@ describe('Microsoft email OAuth callback route (DB-backed behavioral)', () => {
         });
       });
       const exchange = await invokeCallback({ code: 'fake-auth-code', state: exchangeState });
-      expect(exchange.payload.support).toEqual({ aadstsCode: 7000222, correlationId });
+      expect(exchange.payload).not.toHaveProperty('support');
       await checkFailure(exchange.payload, 'aadsts_7000222_expired_secret', /create a new secret in Azure/i,
         ` (Microsoft reference: AADSTS7000222, Correlation ID: ${correlationId})`);
 
