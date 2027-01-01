@@ -7,6 +7,7 @@
 
 import type { IRole } from '@alga-psa/types';
 import type { IUserWithRoles } from '@alga-psa/types';
+import type { AuthorizationRequestCache } from '@alga-psa/authorization/kernel';
 import type { Knex } from 'knex';
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
 
@@ -47,13 +48,19 @@ export async function hasMspPermission(
 export async function hasMspPermissions(
   user: IUserWithRoles,
   checks: ReadonlyArray<{ resource: PermissionResource; action: string }>,
-  trx?: DbConnection
+  trx?: DbConnection,
+  options?: { requestCache?: AuthorizationRequestCache }
 ): Promise<boolean[]> {
   if (!isMspUser(user)) {
     return checks.map(() => false);
   }
   const module = await import('@alga-psa/auth');
-  const results = await module.checkMultiplePermissions(user, checks.map(({ resource, action }) => ({ resource, action })), trx);
+  const results = await module.checkMultiplePermissions(
+    user,
+    checks.map(({ resource, action }) => ({ resource, action })),
+    trx,
+    options
+  );
   return results.map((result) => result.granted);
 }
 

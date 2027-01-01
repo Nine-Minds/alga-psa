@@ -56,6 +56,10 @@ vi.mock('@alga-psa/auth/actions/permissionActions', () => ({
 vi.mock('@alga-psa/auth/hooks/useAccountingCapabilities', () => ({
   useAccountingCapabilities: () => ({ loaded: true, exportsExecute: false }),
 }));
+// Billing-area narrowing has its own permission check and tests; keep it out of the marketplace permission counts here.
+vi.mock('@alga-psa/billing/components/billing-dashboard/useBillingAreaAccess', () => ({
+  useBillingAreaAccess: () => ({ narrowed: false, permittedAreas: [] }),
+}));
 
 // Stub heavy sibling tabs inside BillingDashboard so we focus purely on tab gating & slot rendering.
 vi.mock('@alga-psa/billing/components/billing-dashboard/quotes/QuotesTab', () => ({

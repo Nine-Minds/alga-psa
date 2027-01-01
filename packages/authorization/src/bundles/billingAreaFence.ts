@@ -1,6 +1,8 @@
 import type { Knex } from 'knex';
+import type { AuthorizationRequestCache } from '../kernel/contracts';
 import type { BundleNarrowingRule } from '../kernel/providers/bundleProvider';
 import { matchRulesForAction } from '../kernel/actionAliases';
+import { probeTenantAuthorizationScope } from '../subject/tenantScope';
 import { BILLING_AREAS_CONSTRAINT_KEY } from './catalog';
 import { loadBillingAreaRulesForUser } from './service';
 
@@ -12,6 +14,28 @@ export interface BillingAreaPermissionOptions {
    * unless a `billing_areas` rule applies to the subject and action, in which case they are denied.
    */
   billingAreas?: readonly string[];
+  /**
+   * The caller's authorization request cache. The fence answers from the tenant-scope probe held there (running
+   * and caching it when absent, for the caller's later evaluations to reuse): a tenant without a published bundle
+   * assignment has no `billing_areas` rule, so the fence then reads no rules.
+   */
+  requestCache?: AuthorizationRequestCache;
+}
+
+/**
+ * The subject's published `billing_areas` rules. Without `requestCache`, one round trip. With it, the request's
+ * tenant-scope probe decides first, so a tenant without published bundle assignments costs no rule read.
+ */
+export async function loadBillingAreaFenceRules(
+  knex: Knex | Knex.Transaction,
+  subject: { tenant: string; userId: string },
+  requestCache?: AuthorizationRequestCache
+): Promise<BundleNarrowingRule[]> {
+  if (requestCache) {
+    const tenantScope = await probeTenantAuthorizationScope(knex, subject.tenant, requestCache);
+    if (!tenantScope.publishedAssignments) return [];
+  }
+  return loadBillingAreaRulesForUser(knex, subject);
 }
 
 function fenceRulesForAction(rules: readonly BundleNarrowingRule[], action: string): BundleNarrowingRule[] {
@@ -58,8 +82,9 @@ export async function billingAreaFenceAllows(
   knex: Knex | Knex.Transaction,
   subject: { tenant: string; userId: string },
   action: string,
-  siteAreas: readonly string[] | undefined
+  siteAreas: readonly string[] | undefined,
+  requestCache?: AuthorizationRequestCache
 ): Promise<boolean> {
-  const rules = await loadBillingAreaRulesForUser(knex, subject);
+  const rules = await loadBillingAreaFenceRules(knex, subject, requestCache);
   return isBillingActionAllowedForAreas(rules, action, siteAreas);
 }

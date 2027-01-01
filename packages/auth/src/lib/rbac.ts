@@ -2,15 +2,18 @@ import { isClientUserType, isMspPrincipalUserType } from '@alga-psa/types';
 import type { IUser, IRole, IPermission, IRoleWithPermissions } from '@alga-psa/types';
 import User from '@alga-psa/db/models/user';
 import { createTenantKnex, runWithTenant } from '@alga-psa/db';
-import {
-  billingAreaFenceAllows,
-  isBillingActionAllowedForAreas,
-  loadBillingAreaRulesForUser,
-  type BillingAreaPermissionOptions,
-} from '@alga-psa/authorization/bundles/billingAreaFence';
+import type { BillingAreaPermissionOptions } from '@alga-psa/authorization/bundles/billingAreaFence';
 import { Knex } from 'knex';
 
 export type { BillingAreaPermissionOptions };
+
+/**
+ * The bundle fence loads on the first granted billing check instead of with this module, so RBAC's import graph
+ * never depends on it (the upgrade-order smoke resolves this file against the released authorization package).
+ */
+function loadBillingAreaFence() {
+  return import('@alga-psa/authorization/bundles/billingAreaFence');
+}
 
 export class Role implements IRole {
   role_id: string;
@@ -119,7 +122,14 @@ export async function hasPermission(
     if (!granted) return false;
     if (resource !== 'billing') return true;
     // A granted billing permission may be narrowed to named billing areas by a published bundle rule.
-    return billingAreaFenceAllows(knex, { tenant, userId: user.user_id }, action, options?.billingAreas);
+    const { billingAreaFenceAllows } = await loadBillingAreaFence();
+    return billingAreaFenceAllows(
+      knex,
+      { tenant, userId: user.user_id },
+      action,
+      options?.billingAreas,
+      options?.requestCache
+    );
   });
 }
 
@@ -142,7 +152,8 @@ export interface PermissionResult {
 export async function checkMultiplePermissions(
   user: IUser,
   permissionChecks: PermissionCheck[],
-  knexConnection?: Knex | Knex.Transaction
+  knexConnection?: Knex | Knex.Transaction,
+  options?: Pick<BillingAreaPermissionOptions, 'requestCache'>
 ): Promise<PermissionResult[]> {
   const tenant = user.tenant;
   if (!tenant) {
@@ -182,7 +193,12 @@ export async function checkMultiplePermissions(
 
     // Granted billing checks may be narrowed to named billing areas; load the rules once for the whole batch.
     if (results.some((result) => result.granted && result.resource === 'billing')) {
-      const billingAreaRules = await loadBillingAreaRulesForUser(knex, { tenant, userId: user.user_id });
+      const { isBillingActionAllowedForAreas, loadBillingAreaFenceRules } = await loadBillingAreaFence();
+      const billingAreaRules = await loadBillingAreaFenceRules(
+        knex,
+        { tenant, userId: user.user_id },
+        options?.requestCache
+      );
       results.forEach((result, index) => {
         if (result.granted && result.resource === 'billing') {
           result.granted = isBillingActionAllowedForAreas(

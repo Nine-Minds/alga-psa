@@ -225,4 +225,31 @@ describe('billing area narrowing', () => {
     ]);
     expect(loadBillingAreaRulesMock).toHaveBeenCalledTimes(1);
   });
+
+  it('skips the rule load when the request cache proves the tenant has no published bundle assignments', async () => {
+    loadBillingAreaRulesMock.mockResolvedValue([contractsReadRule]);
+    const scopeCache = (publishedAssignments: boolean) => ({
+      getOrLoad: vi.fn(),
+      set: vi.fn(),
+      get: vi.fn(() => ({ publishedAssignments, portfolios: false, resolverSubjects: false })),
+    });
+
+    const noAssignments = scopeCache(false);
+    await expect(hasPermission(technician, 'billing', 'read', undefined, { requestCache: noAssignments })).resolves.toBe(true);
+    await expect(checkMultiplePermissions(technician, [
+      { resource: 'billing', action: 'read' },
+      { resource: 'billing', action: 'read', billingAreas: ['pricing'] }
+    ], undefined, { requestCache: noAssignments })).resolves.toEqual([
+      { resource: 'billing', action: 'read', granted: true },
+      { resource: 'billing', action: 'read', granted: true }
+    ]);
+    expect(loadBillingAreaRulesMock).not.toHaveBeenCalled();
+
+    await expect(checkMultiplePermissions(technician, [
+      { resource: 'billing', action: 'read' }
+    ], undefined, { requestCache: scopeCache(true) })).resolves.toEqual([
+      { resource: 'billing', action: 'read', granted: false }
+    ]);
+    expect(loadBillingAreaRulesMock).toHaveBeenCalledTimes(1);
+  });
 });

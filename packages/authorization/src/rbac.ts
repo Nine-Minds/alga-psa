@@ -100,5 +100,11 @@ export async function hasPermission(
   if (resource !== 'billing') return true;
   // A granted billing permission may be narrowed to named billing areas by a published bundle rule.
   const tenant = user.tenant ?? await requireTenantId(knex);
-  return billingAreaFenceAllows(knex, { tenant, userId: user.user_id }, action, options?.billingAreas);
+  return billingAreaFenceAllows(
+    knex,
+    { tenant, userId: user.user_id },
+    action,
+    options?.billingAreas,
+    options?.requestCache
+  );
 }
