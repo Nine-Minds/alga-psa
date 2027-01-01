@@ -88,7 +88,7 @@ export function WorkQueue({
       ) : null}
 
       {actionItems.length > 0 ? (
-        <div className="mb-4 flex justify-end">
+        <div className="mb-head flex justify-end">
           <ViewSwitcher<'cards' | 'table'>
             currentView={view}
             onChange={changeView}
@@ -114,7 +114,7 @@ export function WorkQueue({
       {empty ? (
         <div
           id="opportunities-queue-clear"
-          className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-[rgb(var(--color-border-300))] px-6 py-14 text-center"
+          className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-[rgb(var(--color-border-300))] p-empty text-center"
         >
           <CheckCircle2 className="h-6 w-6 text-[rgb(var(--badge-success-text))]" aria-hidden />
           <p className="text-sm font-medium text-[rgb(var(--color-text-700))]">
@@ -142,7 +142,7 @@ export function WorkQueue({
               id="opportunities-queue-do-today"
               label={t('opportunities.queue.doToday', 'Do today')}
             >
-              <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2 xl:grid-cols-3">
+              <div className="grid grid-cols-1 gap-block md:grid-cols-2 xl:grid-cols-3">
                 {queue.do_today.map((item) => (
                   <QueueActionRow
                     key={item.opportunity_id}
@@ -162,7 +162,7 @@ export function WorkQueue({
               id="opportunities-queue-going-quiet"
               label={t('opportunities.queue.goingQuiet', 'Going quiet')}
             >
-              <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2 xl:grid-cols-3">
+              <div className="grid grid-cols-1 gap-block md:grid-cols-2 xl:grid-cols-3">
                 {queue.going_quiet.map((item) => (
                   <QueueActionRow
                     key={item.opportunity_id}
@@ -183,7 +183,7 @@ export function WorkQueue({
               label={t('opportunities.queue.moneyFound', 'Money found')}
               subtitle={t('opportunities.queue.moneyFoundSource', 'from billing, contracts, and assets')}
             >
-              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+              <div className="grid grid-cols-1 gap-block sm:grid-cols-2 lg:grid-cols-3">
                 {queue.money_found.map((item) => (
                   <MoneyFoundCard
                     key={item.suggestion_id}

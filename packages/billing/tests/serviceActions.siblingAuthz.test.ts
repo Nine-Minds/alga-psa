@@ -65,8 +65,7 @@ vi.mock('@alga-psa/auth/rbac', () => ({
   hasPermission: (...args: unknown[]) => hasPermission(...args),
 }));
 
-vi.mock('@alga-psa/auth/lib/commercialAccess', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@alga-psa/auth/lib/commercialAccess')>()),
+vi.mock('@alga-psa/auth/lib/commercialAccess', () => ({
   hasCommercialReadPermission: (...args: unknown[]) => hasCommercialReadPermission(...args),
   COMMERCIAL_READ_DENIED_MESSAGE: 'Permission denied: commercial read',
 }));

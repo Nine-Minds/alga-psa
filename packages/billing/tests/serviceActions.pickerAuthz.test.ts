@@ -72,6 +72,7 @@ const withTransactionSpy = vi.fn();
 const hasPermission = vi.fn();
 const hasCommercialReadPermission = vi.fn();
 let currentTrx: unknown;
+let currentUserType: 'internal' | 'client';
 let currentState: {
   rows: Array<Record<string, unknown>>;
   searches: Search[];
@@ -96,15 +97,14 @@ vi.mock('@alga-psa/auth', () => ({
   withAuth:
     (fn: (...args: any[]) => unknown) =>
     (...args: any[]) =>
-      fn({ user_id: 'user-1', user_type: 'internal' }, { tenant: 'tenant-1' }, ...args),
+      fn({ user_id: 'user-1', user_type: currentUserType }, { tenant: 'tenant-1' }, ...args),
 }));
 
 vi.mock('@alga-psa/auth/rbac', () => ({
   hasPermission: (...args: unknown[]) => hasPermission(...args),
 }));
 
-vi.mock('@alga-psa/auth/lib/commercialAccess', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@alga-psa/auth/lib/commercialAccess')>()),
+vi.mock('@alga-psa/auth/lib/commercialAccess', () => ({
   hasCommercialReadPermission: (...args: unknown[]) => hasCommercialReadPermission(...args),
   COMMERCIAL_READ_DENIED_MESSAGE: 'Permission denied: commercial read',
 }));
@@ -127,6 +127,7 @@ vi.mock('../src/lib/catalog/tenantDefaultCurrency', () => ({
 describe('searchServiceCatalogForPicker authorization and cost masking', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    currentUserType = 'internal';
     currentState = {
       rows: [
         {
@@ -172,6 +173,19 @@ describe('searchServiceCatalogForPicker authorization and cost masking', () => {
       expect(result.items[0].default_rate).toBe(1500);
     }
     expect(hasPermission).toHaveBeenCalledWith(expect.anything(), 'service', 'update', undefined);
+  });
+
+  it('omits cost fields for a client principal even when commercial access permits the read', async () => {
+    currentUserType = 'client';
+    const { searchServiceCatalogForPicker } = await import('../src/actions/serviceActions');
+
+    const result = await searchServiceCatalogForPicker({}) as { items: Array<Record<string, unknown>> };
+
+    expect(result.items).toHaveLength(1);
+    expect(result.items[0]).not.toHaveProperty('cost');
+    expect(result.items[0]).not.toHaveProperty('cost_currency');
+    expect(result.items[0].default_rate).toBe(1500);
+    expect(hasPermission).not.toHaveBeenCalled();
   });
 
   it('returns cost and cost_currency for callers with service:update', async () => {

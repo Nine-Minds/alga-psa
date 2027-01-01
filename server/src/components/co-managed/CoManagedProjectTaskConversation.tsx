@@ -6,6 +6,7 @@ import type { CoManagedTaskConversationItem, CoManagedTaskCommentCommand } from 
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -62,7 +63,7 @@ function Composer({ resource, audiences, draft, onSaved, onCancel, onUnavailable
     finally { setBusy(false); }
   }
 
-  return <form aria-busy={busy} className="space-y-3 rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-4"
+  return <form aria-busy={busy} className="space-y-field rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-tile"
     onSubmit={event => { event.preventDefault(); void submit(); }}>
     {draft.kind === 'new'
       ? <CustomSelect id="co-task-conversation-audience" label={t('coManaged.conversation.audience', { defaultValue: 'Visible to' })} value={audience} disabled={busy || conflict}
@@ -79,7 +80,7 @@ function Composer({ resource, audiences, draft, onSaved, onCancel, onUnavailable
         : error === 'unknownOutcome'
           ? t('coManaged.conversation.unknownOutcome', { defaultValue: 'We could not confirm the save. Try again; it will not be applied twice.' })
           : t('coManaged.conversation.invalid', { defaultValue: 'This comment could not be saved.' })}</AlertDescription></Alert>}
-    <div className="flex gap-2">
+    <div className="flex gap-toolbar">
       <Button id="co-task-conversation-submit" type="submit" disabled={busy || conflict || !allowed || (draft.kind !== 'delete' && !text.trim())}>
         {draft.kind === 'delete' ? t('coManaged.conversation.delete', { defaultValue: 'Delete' }) : t('coManaged.conversation.send', { defaultValue: 'Send' })}</Button>
       <Button id="co-task-conversation-cancel" type="button" variant="outline" disabled={busy} onClick={onCancel}>{t('coManaged.conversation.cancel', { defaultValue: 'Cancel' })}</Button>
@@ -114,8 +115,8 @@ export default function CoManagedProjectTaskConversation({ resource: input, onUn
   useEffect(() => { mounted.current = true; void refresh(); return () => { mounted.current = false; generation.current++; }; }, [refresh]);
   const open = (value: Draft) => { setDraft(value); setDraftId(id => id + 1); };
 
-  return <section className="space-y-4" aria-labelledby="co-task-conversation-title">
-    <div className="flex flex-wrap items-center justify-between gap-2">
+  return <section className="space-y-field" aria-labelledby="co-task-conversation-title">
+    <div className="flex flex-wrap items-center justify-between gap-toolbar">
       <h2 id="co-task-conversation-title" className="font-semibold">{t('coManaged.conversation.title', { defaultValue: 'Conversation' })}</h2>
       <Button id="co-task-conversation-refresh" variant="outline" disabled={busy || Boolean(draft)} onClick={() => void refresh(true)}>
         {t('coManaged.conversation.reload', { defaultValue: 'Reload' })}</Button>
@@ -124,19 +125,18 @@ export default function CoManagedProjectTaskConversation({ resource: input, onUn
     {!state && busy && <p role="status">{t('coManaged.loading')}</p>}
     {state && <>
       {!state.writeAudiences.length && <p role="status">{t('coManaged.conversation.readOnly', { defaultValue: 'You can read this conversation but not add to it.' })}</p>}
-      {state.writeAudiences.length > 0 && !draft && <Button id="co-task-conversation-new" onClick={() => open({ kind: 'new' })}>
-        {t('coManaged.conversation.new', { defaultValue: 'New comment' })}</Button>}
+      {state.writeAudiences.length > 0 && !draft && <CreateButton id="co-task-conversation-new" onClick={() => open({ kind: 'new' })} label={t('coManaged.conversation.new', { defaultValue: 'New comment' })} />}
       {draft && <Composer key={draftId} resource={resource} audiences={state.writeAudiences} draft={draft}
         onUnavailable={() => { setState(null); setDraft(null); setError(true); onUnavailable?.(); }}
         onSaved={() => { setDraft(null); cursors.current = [undefined]; void refresh(true); }} onCancel={() => { setDraft(null); void refresh(true); }} />}
       {!state.items.length && <p className="text-sm text-muted-foreground">{t('coManaged.conversation.empty', { defaultValue: 'No comments yet.' })}</p>}
-      <ol className="space-y-3">{state.items.map(item => {
+      <ol className="space-y-block">{state.items.map(item => {
         const id = `co-task-comment-${item.storeTenant}-${item.commentId}`;
         // Own-ness is decided from the verified actor the server returned, never from a client-held id.
         const own = item.author?.kind === 'user' && item.author.tenant === state.actor.tenant && item.author.id === state.actor.userId;
         const writable = !item.deleted && item.revision !== null && state.writeAudiences.includes(item.audience);
-        return <li key={id} id={id} className="space-y-2 rounded-lg border border-[rgb(var(--color-border-200))] p-4">
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
+        return <li key={id} id={id} className="space-y-2 rounded-lg border border-[rgb(var(--color-border-200))] p-tile">
+          <div className="flex flex-wrap items-baseline justify-between gap-toolbar">
             <p className="text-sm font-medium">{item.author?.displayName || t('coManaged.conversation.restrictedAuthor', { defaultValue: 'Author hidden' })}
               {item.author?.organizationName && <span className="font-normal text-muted-foreground"> · {item.author.organizationName}</span>}</p>
             <Badge variant="outline">{t(`coManaged.conversation.audiences.${item.audience}`, { defaultValue: AUDIENCE_LABELS[item.audience] })}</Badge>
@@ -145,14 +145,14 @@ export default function CoManagedProjectTaskConversation({ resource: input, onUn
             {item.parentCommentId && <span> · {t('coManaged.conversation.replyMarker', { defaultValue: 'Reply' })}</span>}</p>
           <p className="whitespace-pre-wrap break-words text-sm">{item.deleted
             ? t('coManaged.conversation.deleted', { defaultValue: 'This comment was deleted.' }) : conversationText(item.note, item.markdown)}</p>
-          {writable && !draft && <div className="flex gap-2">
+          {writable && !draft && <div className="flex gap-toolbar">
             {item.canReply && <Button id={`${id}-reply`} variant="ghost" size="sm" onClick={() => open({ kind: 'reply', item })}>{t('coManaged.conversation.reply', { defaultValue: 'Reply' })}</Button>}
             {own && <Button id={`${id}-edit`} variant="ghost" size="sm" onClick={() => open({ kind: 'edit', item })}>{t('coManaged.conversation.edit', { defaultValue: 'Edit' })}</Button>}
             {own && <Button id={`${id}-delete`} variant="ghost" size="sm" onClick={() => open({ kind: 'delete', item })}>{t('coManaged.conversation.delete', { defaultValue: 'Delete' })}</Button>}
           </div>}
         </li>;
       })}</ol>
-      <div className="flex gap-2">
+      <div className="flex gap-toolbar">
         {cursors.current.length > 1 && <Button id="co-task-conversation-newer" variant="outline" disabled={busy || Boolean(draft)}
           onClick={() => { cursors.current.pop(); void refresh(true); }}>{t('coManaged.conversation.newer', { defaultValue: 'Newer' })}</Button>}
         {state.nextBefore && <Button id="co-task-conversation-older" variant="outline" disabled={busy || Boolean(draft)}

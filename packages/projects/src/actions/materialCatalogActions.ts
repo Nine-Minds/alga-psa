@@ -1,10 +1,11 @@
 'use server';
 
+import { catalogCostPolicyForUser } from '@alga-psa/auth/lib/catalogCostPolicy';
+import { hasCommercialReadPermission } from '@alga-psa/auth/lib/commercialAccess';
 import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
 import { createTenantKnex, withTransaction } from '@alga-psa/db';
 import { assertResourceOperationOpen } from '@alga-psa/authorization/recordCreateAuthorization';
-import { canViewCatalogCost, hasCommercialReadPermission, maskCatalogCost } from '@alga-psa/auth/lib/commercialAccess';
 import type {
   IProjectMaterial,
   IService,
@@ -152,10 +153,10 @@ export const searchServiceCatalogForPicker = withAuth(async (
   const { knex: db } = await createTenantKnex();
   await assertResourceOperationOpen(db, { tenant, user, resourceType: 'project', operation: 'service_catalog' }, 'projects');
   if (!await hasCommercialReadPermission(user)) return { items: [], totalCount: 0 };
-  const canViewCost = await canViewCatalogCost(user);
   return withTransaction(db, async (trx: Knex.Transaction) => {
+    const costPolicy = await catalogCostPolicyForUser(user, trx);
     const { items, totalCount } = await queryCatalogPickerItems(trx, tenant, options);
-    return { items: maskCatalogCost(items as CatalogPickerItem[], canViewCost), totalCount };
+    return { items: items.map(costPolicy.project) as CatalogPickerItem[], totalCount };
   });
 });
 
@@ -185,7 +186,9 @@ export const listProjectMaterials = withAuth(async (
     return await withTransaction(db, async (trx) => {
       await assertResourceOperationOpen(trx, { tenant, user, resourceType: 'project', operation: 'project_materials' }, 'projects');
       await assertProjectReadAllowed(trx, tenant, user as IUserWithRoles, projectId);
-      return await listMaterials(trx, tenant, 'project', projectId) as IProjectMaterial[];
+      const costPolicy = await catalogCostPolicyForUser(user, trx);
+      const materials = await listMaterials(trx, tenant, 'project', projectId) as IProjectMaterial[];
+      return materials.map(costPolicy.project);
     });
   } catch (error) {
     const expected = projectMaterialActionErrorFrom(error);

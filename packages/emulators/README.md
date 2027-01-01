@@ -24,7 +24,7 @@ This starts every emulator on its default port and the console at
 | `qbo` | `@alga-psa/emulator-qbo` | 4020 | Intuit OAuth + QBO v3 company API (query, CDC, void/delete, SyncTokens, credits) |
 | `webhook-sink` | `@alga-psa/emulator-webhook-sink` | 4030 | Any webhook receiver; records requests, echoes Graph validation tokens |
 | `smtp-sink` | `@alga-psa/emulator-smtp-sink` | 4040 | SMTP capture (MailHog stand-in) |
-| `stripe` | `@alga-psa/emulator-stripe` | 4050 | Stripe /v1 API (customers, Checkout sessions, Connect accounts, AccountLinks, capabilities, webhook endpoints) + simulated hosted Checkout & Connect onboarding with signed webhooks |
+| `stripe` | `@alga-psa/emulator-stripe` | 4050 | Stripe /v1 API (customers, Checkout sessions, SetupIntents and payment methods, charges, refunds, disputes, application fees, balance transactions, Connect accounts, AccountLinks, capabilities, webhook endpoints) + simulated hosted Checkout, setup authentication & Connect onboarding with signed webhooks |
 | `xero` | `@alga-psa/emulator-xero` | 4060 | Xero identity OAuth + connections list + api.xro/2.0 accounting API (invoices, contacts, settings) |
 | `levelio` | `@alga-psa/emulator-levelio` | 4080 | Level v2 REST API (groups, devices, alerts, updates) with API-key auth and cursor pagination; sends Level's native webhooks (signed envelopes, retries, re-run) and monitor-automation HTTP Request actions rendered with Level's system variables |
 | `huntress` | `@alga-psa/emulator-huntress` | 4090 | Huntress v1 API (account, organizations, agents, incident reports, escalations + escalation resolution) with HTTP Basic auth, `page_token` pagination and the documented `sort_field`/`sort_direction` ordering |
@@ -32,15 +32,16 @@ This starts every emulator on its default port and the console at
 | `threecx` | `@alga-psa/emulator-threecx` | 4070 | 3CX both ways: the CRM engine client that dials the AlgaPSA 3CX routes (lookup, search, report-call, contacts, report-chat) with the bearer key, and the PBX that AlgaPSA dials back — `/connect/token`, XAPI (users, contacts, call history, recordings), call control with its WebSocket event feed |
 | `yeastar` | `@alga-psa/emulator-yeastar` | 4120 | Yeastar P-Series both ways: the Open API AlgaPSA dials (`get_token`/`refresh_token` with the 8-token cap, `extension/list`, `recording/download`, `call/dial`) and Webhook Event Push back to AlgaPSA — signed test, Call Status Changed (30011) and Call End Details (30012) |
 | `algapay` | `@alga-psa/emulator-algapay` | 4130 | AlgaPay v1 sandbox API (`/v1`): outbound onboarding & writer-generation fencing, customers, payment requests (`If-Match`, `Idempotency-Key`, 24h collection authority), deliveries, automatic confirmations, ordered events, frozen paginated snapshots, payments, payouts, refunds, and fault injection (`lost-response`, `operation-fault`, `event-anomaly`) |
-| `salesbuildr` | `@alga-psa/emulator-salesbuildr` | 4150 | Salesbuildr public API (`/public-api`): companies, contacts, products (single and batch), inventory and categories with `api-key` auth, rate-limit headers, a switchable 429 and lost responses. Comes up with a small account from a previous PSA |
+| `salesbuildr` | `@alga-psa/emulator-salesbuildr` | 4150 | Salesbuildr public API (`/public-api`): companies, contacts, products (single and batch), inventory, categories, opportunities, approved quotes and sync state with `api-key` auth, rate-limit headers, a switchable 429 and lost responses. Sends webhooks with configured headers and retries. Comes up with a small account from a previous PSA |
+| `avalara` | `@alga-psa/emulator-avalara` | 4160 | Avalara AvaTax REST v2 (`/api/v2`): ping, companies, tax codes, entity use codes, address validation, and transactions with commit, uncommit, void, adjust and refund. HTTP Basic account ID and license key, locked (filed) documents, `$include`, faults and lost responses. **Rates are made up** |
 
 The control API and console share port 9500. Override ports with
 `ALGASIM_CONTROL_PORT` and `ALGASIM_PORT_<ID>` (e.g. `ALGASIM_PORT_SMTP_SINK`).
 
-`algapay` is opt-in: nothing in AlgaPSA calls it yet, so the suite serves it
-only when `ALGASIM_OPT_IN=algapay` is set. `packages/emulators/compose.yml`
-sets it; the e2e stack does not, and the e2e workflow pins the catalog without
-it. A slice that moves an emulator into the default set must update that pin.
+`algapay` and `avalara` are opt-in: nothing in the running product calls them yet,
+so the suite serves them only when `ALGASIM_OPT_IN=algapay,avalara` (either or both)
+is set. `packages/emulators/compose.yml` sets it; the e2e stack does not, and the e2e workflow pins the catalog without
+them. A slice that moves an emulator into the default set must update that pin.
 
 To run a subset, or your own set of emulator modules:
 
@@ -96,6 +97,7 @@ Emulators implement the vendor protocol subsets listed in this guide and the
 | Huntress | `HUNTRESS_API_BASE_URL=http://localhost:4090`, then connect with API key `algasim-huntress-key` and secret `algasim-huntress-secret`. No env var is needed either way: the connect card's **Base URL** field is stored as `rmm_integrations.instance_url` and wins over the env default (see [Huntress](#huntress)) |
 | AlgaPay | Sandbox `AlgaPayClient` pointed at `http://localhost:4130/v1` (with `environment: 'sandbox'`); see `packages/emulators/algapay/README.md` for onboarding/seeders, actions, and `lost-response`/`operation-fault`/`event-anomaly` controls |
 | Salesbuildr | `SALESBUILDR_API_BASE_URL=http://localhost:4150` on the web app **and** the Temporal worker, then connect with any `https://<name>.salesbuildr.com` address and the key `algasim-salesbuildr-key` (see [salesbuildr/README.md](salesbuildr/README.md)) |
+| Avalara AvaTax | `AVATAX_API_BASE_URL=http://localhost:4160`, account `2000000001`, license key `algasim-avalara-key`. Only the client in `ee/packages/avalara` reads it so far (see [avalara/README.md](avalara/README.md)) |
 
 `TEAMS_EMULATOR_MODE` is the single gate for every Teams override, and it is
 deny-by-default: unless it is explicitly `true` (or `1`), the Teams surface
@@ -255,6 +257,25 @@ app rejecting an expired inbound token, backdate that token on its own with
 ```bash
 algasim seed msgraph bot-activity -p '{"text":"stale","tokenAgeSeconds":7200}'
 ```
+
+**5. Upload the app package.** Generate and download it under *Communication →
+Teams → Teams package*, then upload it the way an admin does in Teams:
+
+```bash
+# The zip goes in as base64, so send it from a file and not as an argument.
+printf '{"zipBase64":"%s"}' "$(base64 < alga-psa-teams-<tenant>.zip | tr -d '\n')" |
+  curl -s -H 'content-type: application/json' --data-binary @- \
+    http://127.0.0.1:9500/control/msgraph/actions/install-teams-app
+
+# The name, icons, color and version Teams would show.
+algasim state msgraph teams-apps
+```
+
+The upload is refused (`422`, every problem listed) when a name or description
+is over Microsoft's limit, an icon has the wrong size, or the version is not
+higher than the one already installed for the same app id. `tenantId` uploads to
+another Microsoft tenant. `outline.whiteOnTransparent` is only reported: the
+AlgaPSA package's own small icon is not white, and Teams accepts it.
 
 The bot answers an unlinked Teams identity with the "Teams sign-in required"
 card. Linking a Teams user to a PSA user happens through Microsoft SSO sign-in,
@@ -464,6 +485,37 @@ the emulator meeting id (`provider_meeting_id`) and have a `created_by` —
 meetings created through the app get both automatically; a hand-planted row
 needs them set. On success the meeting advances to `recording_ready`, with
 recordings stored as files and transcripts as documents.
+
+Microsoft has two tenant-wide transcript settings, and a real tenant starts with
+both off. The emulator starts with both on; `teams-meeting-configuration` changes
+them, with the names `Set-CsTeamsMeetingConfiguration` uses. `reset` turns them
+on again:
+
+```bash
+# Microsoft refuses every transcript; recordings still arrive:
+algasim action msgraph teams-meeting-configuration -p '{"enableGraphTranscriptAccess":false}'
+# Run the sweep (locally on pg-boss):
+#   INSERT INTO pgboss.job (name, data) VALUES
+#     ('sweep-teams-online-meetings', '{"tenantId":"<tenant>"}');
+# The recording is saved, the meeting stays `recording_pending` with
+# error_code `transcript_access_disabled`, and Teams diagnostics names the setting.
+
+# Turn it on and sweep again after the backoff, or press "Refresh recordings":
+algasim action msgraph teams-meeting-configuration -p '{"enableGraphTranscriptAccess":true}'
+
+# Transcripts without speaker names:
+algasim action msgraph teams-meeting-configuration -p '{"enableAttributedTranscripts":false}'
+
+algasim state msgraph teams-meeting-configuration
+```
+
+With access off, the transcript list, item and content requests answer 403
+`GraphAccessToTranscriptsDisabled`, for meetings and for Teams Phone calls. With
+speaker names off, only `text/vtt` content answers 403
+`SpeakerAttributionNotAllowed`, and `Accept:
+application/vnd.microsoft.graph.transcript+text` returns the text without names.
+Asking for that type through `$format` answers 400; Microsoft documents only that
+`$format` does not select it, so the status is an assumption.
 
 ### Teams Phone call records
 
@@ -833,7 +885,7 @@ client-credentials grant: `POST /api/3.0/oauth2/token` with `client_id` and
 missing, unknown, revoked or expired token answers `401`.
 
 It is the only emulator that boots with a dataset: four organizations — one
-left unmapped on purpose, for the **Add new client** path — and 25 endpoints
+left unmapped on purpose, for the **New client** path — and 25 endpoints
 across Windows, Windows Server, macOS and Linux, some `Disconnected` with a
 five-day-old `last_seen`, some `reboot_required`, some with critical missing
 updates and vulnerabilities, each with installed software. A tester can connect
@@ -986,6 +1038,11 @@ state and faults. Responses from requests started before reset are excluded
 from the new history. Reset does not cancel application jobs or outstanding
 vendor operations; stop or drain those before reusing a provider for another
 scenario. Request history is not restored from persisted provider snapshots.
+
+Saved payment methods and corrections (refunds, disputes, late ACH returns,
+application-fee refunds) are driven by seeders and actions; the
+[Stripe README](stripe/README.md#controls-for-saved-methods-and-corrections)
+lists them with the webhooks each one sends.
 
 To exercise duplicate Stripe callback handling, use
 `algasim action stripe redeliver-event -p '{"eventId":"evt_..."}'` with an ID

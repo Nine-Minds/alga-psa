@@ -29,6 +29,8 @@ const mocks = vi.hoisted(() => ({
   resolveInvoiceBillingRecipient: vi.fn(),
   resolveInvoiceCopyRecipients: vi.fn(),
   getInvoiceEmailLinkContext: vi.fn(),
+  algaPayFlag: vi.fn(async () => false),
+  getCollection: vi.fn(),
   // Direct DB rows served by the fake tenantDb (the handler reads invoices
   // and clients straight from the database — no withAuth actions in jobs).
   dbRows: {
@@ -44,6 +46,15 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('server/src/services/job.service', () => ({
   JobService: { create: mocks.jobServiceCreate },
+}));
+
+vi.mock('@alga-psa/billing/services/algapay', async (importOriginal) => ({
+  ...await importOriginal<Record<string, unknown>>(),
+  isAlgaPayFlagEnabled: mocks.algaPayFlag,
+}));
+vi.mock('@alga-psa/billing/services/algapay/hostedLinkResolver', async (importOriginal) => ({
+  ...await importOriginal<Record<string, unknown>>(),
+  getAlgaPayInvoiceEmailCollection: mocks.getCollection,
 }));
 
 vi.mock('@alga-psa/billing/services', () => ({
@@ -169,6 +180,7 @@ function buildClient(overrides: Record<string, unknown> = {}) {
 
 describe('InvoiceEmailHandler', () => {
   beforeEach(() => {
+    mocks.algaPayFlag.mockResolvedValue(false);
     vi.clearAllMocks();
     vi.spyOn(console, 'log').mockImplementation(() => {});
 
@@ -327,6 +339,17 @@ describe('InvoiceEmailHandler', () => {
   });
 
   describe('happy path', () => {
+    it('withholds a queued reminder when a direct debit is pending', async () => {
+      mocks.algaPayFlag.mockResolvedValue(true);
+      mocks.getCollection.mockResolvedValue({
+        balanceDue: 10_000, isPaidReceipt: false, reason: 'payment_pending', suppressPaymentLink: true,
+      });
+      await InvoiceEmailHandler.handle('pg-1', buildJobData({ communicationKind: 'reminder' }));
+      expect(mocks.getCollection).toHaveBeenCalledWith(expect.anything(), TENANT, 'invoice-1', 'reminder');
+      expect(mocks.generateAndStore).not.toHaveBeenCalled();
+      expect(mocks.sendInvoiceEmail).not.toHaveBeenCalled();
+    });
+
     it('should generate a PDF, send the email with payment link, and complete the job', async () => {
       await InvoiceEmailHandler.handle('pg-1', buildJobData());
 
@@ -366,6 +389,35 @@ describe('InvoiceEmailHandler', () => {
       expect(finalStatusCall[0]).toBe('job-service-1');
       expect(finalStatusCall[1]).toBe(JobStatus.Completed);
       expect(mocks.updateJobStatus).not.toHaveBeenCalledWith('job-service-1', JobStatus.Failed, expect.anything());
+    });
+
+    it.each([
+      ['omitted', {}],
+      ['original', { communicationKind: 'original' }],
+      ['revision', { communicationKind: 'revision' }],
+    ] as const)('sends an ordinary email for a paid invoice with %s communication kind when AlgaPay is off', async (_label, overrides) => {
+      mocks.dbRows.invoice = buildInvoice({ status: 'paid', total_amount: 15_000 });
+      mocks.getInvoiceEmailLinkContext.mockResolvedValue({});
+
+      await InvoiceEmailHandler.handle('pg-1', buildJobData(overrides));
+
+      expect(mocks.sendInvoiceEmail).toHaveBeenCalledTimes(1);
+      const { templateProcessor } = mocks.sendInvoiceEmail.mock.calls[0][0];
+      expect(templateProcessor.subject).toBe('Invoice INV-100 from MSP Co');
+      expect(templateProcessor.html).toContain('Please find attached your invoice INV-100 for $150.00');
+      expect(templateProcessor.html).not.toContain('Pay invoice');
+    });
+
+    it.each(['reminder', 'receipt'] as const)('sends a receipt for a paid %s when AlgaPay is off', async (communicationKind) => {
+      mocks.dbRows.invoice = buildInvoice({ status: 'paid', total_amount: 15_000 });
+
+      await InvoiceEmailHandler.handle('pg-1', buildJobData({ communicationKind }));
+
+      expect(mocks.sendInvoiceEmail).toHaveBeenCalledTimes(1);
+      const { templateProcessor } = mocks.sendInvoiceEmail.mock.calls[0][0];
+      expect(templateProcessor.subject).toBe('Receipt for invoice INV-100 from MSP Co');
+      expect(templateProcessor.html).toContain('Invoice INV-100 is settled.');
+      expect(templateProcessor.html).not.toContain('Pay invoice');
     });
 
     it('should attach the stored document and publish it to the client only after a successful send', async () => {

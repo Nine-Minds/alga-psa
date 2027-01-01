@@ -1,8 +1,8 @@
 'use server';
 
+import { catalogCostPolicyForUser } from '@alga-psa/auth/lib/catalogCostPolicy';
 import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
-import { canViewCatalogCost, maskCatalogCost } from '@alga-psa/auth/lib/commercialAccess';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import type { IService, IServicePrice, ITicketMaterial, IStockUnit, TicketMaterialBillingMode, AssetOwnership } from '@alga-psa/types';
 import { isMspPrincipalUserType } from '@alga-psa/types';
@@ -116,9 +116,9 @@ export const searchServiceCatalogForPicker = withAuth(async (
       || !await hasPermission(user, 'inventory', 'read', trx)) {
       return { items: [], totalCount: 0 };
     }
-    const canViewCost = await canViewCatalogCost(user, trx);
+    const costPolicy = await catalogCostPolicyForUser(user, trx);
     const { items, totalCount } = await queryCatalogPickerItems(trx, tenant, options);
-    return { items: maskCatalogCost(items as CatalogPickerItem[], canViewCost), totalCount };
+    return { items: items.map(costPolicy.project) as CatalogPickerItem[], totalCount };
   });
 });
 
@@ -188,7 +188,9 @@ export const listTicketMaterials = withAuth(async (
     const { knex: db } = await createTenantKnex();
     return await withTransaction(db, async (trx: Knex.Transaction) => {
       await authorizeTicketRecordAccess({ trx, tenant, user, ticketId, action: 'read' });
-      return (await listMaterials(trx, tenant, 'ticket', ticketId)) as ITicketMaterial[];
+      const costPolicy = await catalogCostPolicyForUser(user, trx);
+      const materials = await listMaterials(trx, tenant, 'ticket', ticketId) as ITicketMaterial[];
+      return materials.map(costPolicy.project);
     });
   } catch (error) {
     const expected = ticketMaterialActionErrorFrom(error);

@@ -10,6 +10,11 @@ const useSearchParamsMock = vi.hoisted(() => vi.fn());
 const getXeroConnectionStatusMock = vi.hoisted(() => vi.fn());
 const saveXeroCredentialsMock = vi.hoisted(() => vi.fn());
 const disconnectXeroMock = vi.hoisted(() => vi.fn());
+const copyTextToClipboardMock = vi.hoisted(() => vi.fn());
+const toastMock = vi.hoisted(() => vi.fn());
+
+vi.mock('@alga-psa/ui/lib/clipboard', () => ({ copyTextToClipboard: copyTextToClipboardMock }));
+vi.mock('@alga-psa/ui/hooks/use-toast', () => ({ useToast: () => ({ toast: toastMock }) }));
 
 vi.mock('next/navigation', () => ({
   useSearchParams: useSearchParamsMock
@@ -86,7 +91,7 @@ describe('XeroIntegrationSettings contracts', () => {
 
     render(<XeroIntegrationSettings />);
 
-    expect(await screen.findByText('https://example.com/api/integrations/xero/callback')).toBeInTheDocument();
+    expect(await screen.findByDisplayValue('https://example.com/api/integrations/xero/callback')).toBeInTheDocument();
     expect(screen.getByText('offline_access')).toBeInTheDocument();
     expect(screen.getByText('accounting.settings.read')).toBeInTheDocument();
     expect(screen.getByText('accounting.invoices')).toBeInTheDocument();
@@ -126,8 +131,10 @@ describe('XeroIntegrationSettings contracts', () => {
 
     render(<XeroIntegrationSettings />);
 
-    expect(await screen.findByText('Credentials required')).toBeInTheDocument();
-    expect(screen.getAllByText('No live Xero organisation is connected yet. Save credentials, then click Connect Xero.')).toHaveLength(2);
+    expect(await screen.findByText('Sign in to the Xero developer portal, click “New app”, and choose “Web app”.')).toBeInTheDocument();
+    expect(screen.getByText('No live Xero organisation is connected yet. Save credentials, then click Connect Xero.')).toBeInTheDocument();
+    // Without a shared app on this deployment there is no second way in.
+    expect(screen.queryByRole('button', { name: 'Connect with the shared app' })).not.toBeInTheDocument();
     // fdce19500a: the raw status.error alert is reserved for connection-level issues
     // (expired tokens); when no connection exists it must not echo the disconnected state.
     expect(screen.queryByText('Add a Xero client ID and client secret before connecting live Xero.')).not.toBeInTheDocument();
@@ -364,5 +371,75 @@ describe('XeroIntegrationSettings contracts', () => {
       await screen.findByText('Xero credentials saved. You can now start the live Xero OAuth flow.')
     ).toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: 'Connect Xero' })[0]).toBeEnabled();
+  });
+
+  describe('own Xero app as the default path', () => {
+    const sharedAppStatus = {
+      connections: [] as Array<Record<string, unknown>>,
+      connected: false,
+      defaultConnectionId: undefined as string | undefined,
+      defaultConnection: undefined as Record<string, unknown> | undefined,
+      redirectUri: 'https://example.com/api/integrations/xero/callback',
+      scopes: ['offline_access'],
+      scopeSource: 'default',
+      // Ready only because the deployment has a shared Xero app.
+      credentials: { clientIdConfigured: false, clientSecretConfigured: false, ready: true }
+    };
+
+    it('leads with the own-app form and keeps the shared app as a secondary choice', async () => {
+      getXeroConnectionStatusMock.mockResolvedValue(sharedAppStatus);
+      const { default: XeroIntegrationSettings } = await import('./XeroIntegrationSettings');
+      render(<XeroIntegrationSettings />);
+
+      const clientIdInput = await screen.findByPlaceholderText('Paste the Client ID from Xero');
+      expect(screen.queryByText('Credentials saved')).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Connect Xero' })).toBeDisabled();
+      expect(screen.getByRole('button', { name: 'Connect with the shared app' })).toBeEnabled();
+      expect(screen.getByRole('link', { name: 'Open the Xero developer portal' })).toHaveAttribute(
+        'href',
+        'https://developer.xero.com/app/manage'
+      );
+
+      const connectionCard = document.getElementById('xero-integration-connection-card');
+      expect(connectionCard).not.toBeNull();
+      expect(clientIdInput.compareDocumentPosition(connectionCard as HTMLElement) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
+    it.each([
+      [true, 'Redirect URI copied'],
+      [false, 'The redirect URI could not be copied.']
+    ])('copies the redirect URI and reports the result (%s)', async (copied, title) => {
+      copyTextToClipboardMock.mockResolvedValue(copied);
+      getXeroConnectionStatusMock.mockResolvedValue(sharedAppStatus);
+      const { default: XeroIntegrationSettings } = await import('./XeroIntegrationSettings');
+      render(<XeroIntegrationSettings />);
+
+      fireEvent.click(await screen.findByRole('button', { name: 'Copy' }));
+      await waitFor(() => expect(toastMock).toHaveBeenCalledWith(expect.objectContaining({ title })));
+      expect(copyTextToClipboardMock).toHaveBeenCalledWith('https://example.com/api/integrations/xero/callback');
+    });
+
+    it('asks a workspace connected through the shared app to disconnect before switching', async () => {
+      const connection = {
+        connectionId: 'connection-1',
+        xeroTenantId: 'xero-tenant-1',
+        tenantName: 'Acme Holdings',
+        status: 'connected'
+      };
+      getXeroConnectionStatusMock.mockResolvedValue({
+        ...sharedAppStatus,
+        connections: [connection],
+        connected: true,
+        defaultConnectionId: 'connection-1',
+        defaultConnection: connection
+      });
+      const { default: XeroIntegrationSettings } = await import('./XeroIntegrationSettings');
+      render(<XeroIntegrationSettings />);
+
+      expect(await screen.findByText('Using the shared AlgaPSA app')).toBeInTheDocument();
+      expect(screen.queryByPlaceholderText('Paste the Client ID from Xero')).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Replace credentials' })).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Disconnect Xero' })).toBeEnabled();
+    });
   });
 });

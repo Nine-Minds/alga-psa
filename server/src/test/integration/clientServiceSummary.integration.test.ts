@@ -28,6 +28,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { Knex } from 'knex';
 import { randomUUID } from 'node:crypto';
 
+import { setContactGroups } from '../../../test-utils/contactGroups';
 import { createTestDbConnection } from '../../../test-utils/dbConfig';
 import { createTenant, createUser } from '../../../test-utils/testDataFactory';
 import { tenantDb } from '@alga-psa/db';
@@ -793,7 +794,8 @@ describe('client service summary (real DB)', () => {
       await setServiceSummaryEnabled(true);
       const groupId = randomUUID();
       await scoped().table('client_portal_visibility_groups').insert({ tenant: tenantId, group_id: groupId, client_id: clientA, name: 'Summary contact scope', ticket_scope: 'contact', project_scope: 'contact' });
-      await scoped().table('contacts').where('contact_name_id', portalContactId).update({ portal_visibility_group_id: groupId, is_client_admin: false });
+      await scoped().table('contacts').where('contact_name_id', portalContactId).update({ is_client_admin: false });
+      await setContactGroups(db, tenantId, portalContactId, groupId);
       try {
         const report = await getClientPortalServiceSummary(RANGE);
         for (const section of ['tickets', 'sla', 'csat', 'projects']) {
@@ -801,8 +803,40 @@ describe('client service summary (real DB)', () => {
           expect(report.omittedSections).toContainEqual({ section, reason: 'scope' });
         }
       } finally {
-        await scoped().table('contacts').where('contact_name_id', portalContactId).update({ portal_visibility_group_id: null });
+        await setContactGroups(db, tenantId, portalContactId);
         await scoped().table('client_portal_visibility_groups').where('group_id', groupId).delete();
+      }
+    });
+
+    it('omits the ticket sections for a contact with own tickets on only some boards', async () => {
+      await asPortalUser();
+      await setServiceSummaryEnabled(true);
+      const [wholeClient, ownTickets] = [randomUUID(), randomUUID()];
+      const hiddenBoards = await scoped().table('boards').where('client_portal_visible', false).pluck('board_id');
+      const [boardA, boardB] = await scoped().table('boards').pluck('board_id');
+      await scoped().table('client_portal_visibility_groups').insert([
+        { tenant: tenantId, group_id: wholeClient, client_id: clientA, name: 'Summary all tickets', ticket_scope: 'client' },
+        { tenant: tenantId, group_id: ownTickets, client_id: clientA, name: 'Summary own tickets', ticket_scope: 'contact' },
+      ]);
+      await scoped().table('client_portal_visibility_group_boards').insert([
+        { tenant: tenantId, group_id: wholeClient, board_id: boardA },
+        { tenant: tenantId, group_id: ownTickets, board_id: boardB },
+      ]);
+      await scoped().table('boards').update({ client_portal_visible: true });
+      await scoped().table('contacts').where('contact_name_id', portalContactId).update({ is_client_admin: false });
+      try {
+        await setContactGroups(db, tenantId, portalContactId, wholeClient, ownTickets);
+        const mixed = await getClientPortalServiceSummary(RANGE);
+        for (const section of ['tickets', 'sla', 'csat']) {
+          expect(mixed[section]).toBeNull();
+          expect(mixed.omittedSections).toContainEqual({ section, reason: 'scope' });
+        }
+        await setContactGroups(db, tenantId, portalContactId, wholeClient);
+        expect((await getClientPortalServiceSummary(RANGE)).tickets).not.toBeNull();
+      } finally {
+        await scoped().table('client_portal_visibility_group_boards').whereIn('group_id', [wholeClient, ownTickets]).delete();
+        await scoped().table('client_portal_visibility_groups').whereIn('group_id', [wholeClient, ownTickets]).delete();
+        await scoped().table('boards').whereIn('board_id', hiddenBoards).update({ client_portal_visible: false });
       }
     });
   });
@@ -853,7 +887,8 @@ describe('client service summary (real DB)', () => {
               tenant: tenantId, group_id: groupId, client_id: clientA,
               name: 'Ticket-wide project-restricted summary', ticket_scope: 'client', project_scope: 'contact',
             });
-            await tables.table('contacts').where('contact_name_id', portalContactId).update({ portal_visibility_group_id: groupId, is_client_admin: false });
+            await tables.table('contacts').where('contact_name_id', portalContactId).update({ is_client_admin: false });
+            await setContactGroups(trx, tenantId, portalContactId, groupId);
             const boards = await tables.table('boards').select('board_id');
             await tables.table('client_portal_visibility_group_boards').insert(boards.map((board: any) => ({
               tenant: tenantId, group_id: groupId, board_id: board.board_id,

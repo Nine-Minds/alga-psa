@@ -11,7 +11,10 @@ const mockListLicenses = vi.fn();
 const mockPush = vi.fn();
 let mockPermissions = { canCreate: true, canUpdate: true, canDelete: true, isLoading: false };
 
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push: mockPush }) }));
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: mockPush }),
+  useSearchParams: () => new URLSearchParams(window.location.search),
+}));
 vi.mock('../../actions/licenseActions', () => ({
   listLicenses: (...args: unknown[]) => mockListLicenses(...args),
   deleteLicense: vi.fn(),
@@ -28,7 +31,10 @@ vi.mock('@alga-psa/ui/lib/i18n/client', () => {
     for (const [name, value] of Object.entries(options ?? {})) text = text.replace(`{{${name}}}`, String(value));
     return text;
   };
-  return { useTranslation: () => ({ t }) };
+  return {
+  useFormatters: () => ({ formatDate: (date: Date) => date.toISOString().slice(0, 10), formatNumber: String, formatCurrency: String }),
+  useOptionalI18n: () => null,
+  useTranslation: () => ({ t }) };
 });
 vi.mock('@alga-psa/ui/components/ClientPicker', () => ({ ClientPicker: () => <div data-testid="client-picker" /> }));
 vi.mock('@alga-psa/ui/components/ConfirmationDialog', () => ({ ConfirmationDialog: () => null }));
@@ -77,6 +83,9 @@ function renderList() {
     </SWRConfig>,
   );
 }
+
+// A list keeps its filters in the page address, so no test may see those of the one before.
+beforeEach(() => window.history.replaceState(null, '', '/'));
 
 describe('LicensesList', () => {
   beforeEach(() => {

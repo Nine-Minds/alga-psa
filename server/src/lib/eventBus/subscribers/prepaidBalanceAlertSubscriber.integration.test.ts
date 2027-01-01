@@ -14,7 +14,8 @@ import { registerFeatureFlagChecker, registerJobEnqueuer } from '@alga-psa/core'
 import { createTestDbConnection, wireLocalTestDbEnv } from '../../../../test-utils/dbConfig';
 import { currentUserRef } from '../../../../test-utils/authModuleMock';
 import { voidInvoice } from '@alga-psa/billing/actions/voidInvoiceActions';
-import { finalizeInvoiceWithKnex, hardDeleteInvoice, settlePrepaidReplenishmentInvoice } from '@alga-psa/billing/actions/invoiceModification';
+import { finalizeInvoiceWithKnex, hardDeleteInvoice } from '@alga-psa/billing/actions/invoiceModification';
+import { settlePrepaidReplenishmentInvoice } from '@alga-psa/billing/services/prepaidReplenishmentSettlement';
 import { recordExternalPayment } from '@alga-psa/billing/services/accountingSync/recordExternalPayment';
 import { handlePrepaidBalanceAlertScanRequested } from './prepaidBalanceAlertSubscriber';
 import {
@@ -903,6 +904,11 @@ describe('prepaid balance alert scan (DB-backed)', () => {
       ? JSON.parse(after[0].payload)
       : after[0].payload as Record<string, unknown>;
     expect(payload.usedPercent).toBe(110);
+
+    // A deactivated line is not watched any more, and its alert closes.
+    await db('contract_lines').where({ tenant: tenantId }).update({ is_active: false });
+    await handlePrepaidBalanceAlertScanRequested(scanEvent(tenantId));
+    expect(await openAlerts(tenantId)).toEqual([]);
   });
 
   // -------------------------------------------------------------------------

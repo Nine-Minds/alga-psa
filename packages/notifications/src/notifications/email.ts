@@ -372,7 +372,8 @@ export class EmailNotificationService implements NotificationService {
 
   async sendNotification(params: {
     tenant: string;
-    userId: string;
+    /** Whose preference applies and who the log row belongs to. Null: neither. */
+    userId: string | null;
     subtypeId: number;
     emailAddress: string;
     templateName: string;
@@ -380,6 +381,8 @@ export class EmailNotificationService implements NotificationService {
     mailClass: import('@alga-psa/types').OutboundMailClass;
     boardId?: string;
     senderId?: string;
+    /** The recipient's locale, for a recipient `userId` does not stand for. */
+    locale?: SupportedLocale;
   }): Promise<EmailNotificationResult> {
     const knex = await this.getTenantKnex();
 
@@ -416,21 +419,36 @@ export class EmailNotificationService implements NotificationService {
       return { status: 'skipped', reason: 'Notification category is disabled' };
     }
 
-    const preference = await this.tenantScopedTable(knex, 'user_notification_preferences', params.tenant)
-      .where({
-        user_id: params.userId,
-        subtype_id: params.subtypeId
-      })
-      .first();
+    const preference = params.userId
+      ? await this.tenantScopedTable(knex, 'user_notification_preferences', params.tenant)
+        .where({
+          user_id: params.userId,
+          subtype_id: params.subtypeId
+        })
+        .first()
+      : undefined;
 
     if (!resolveEmailPreferenceEnabled(settings.is_enabled, isCategoryEnabled, isSubtypeEnabled, preference?.is_enabled)) {
       return { status: 'skipped', reason: 'Email notification preference is disabled' };
     }
 
+    // The log belongs to a user. A mail that stands for none is sent all the same: failing here
+    // after the send would report it as failed and have the caller's retry mail it again.
+    const log = async (entry: { subject: string; status: 'sent' | 'failed'; error_message: string | null }) => {
+      if (!params.userId) return;
+      await tenantDb(knex, params.tenant).table('notification_logs').insert({
+        tenant: params.tenant,
+        user_id: params.userId,
+        subtype_id: params.subtypeId,
+        email_address: params.emailAddress,
+        ...entry
+      });
+    };
+
     try {
-      const recipientLocale = await this.resolveLocale(params.tenant, {
+      const recipientLocale = params.locale ?? await this.resolveLocale(params.tenant, {
         email: params.emailAddress,
-        userId: params.userId
+        userId: params.userId ?? undefined
       });
 
       const template = await this.getEffectiveTemplate(params.tenant, params.templateName, recipientLocale);
@@ -443,18 +461,14 @@ export class EmailNotificationService implements NotificationService {
         mailClass: params.mailClass,
         boardId: params.boardId,
         senderId: params.senderId,
-        userId: params.userId,
+        userId: params.userId ?? undefined,
         subject: compiledSubject,
         html: compiledBody,
         text: compiledBody.replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim(),
       });
       const success = result.status === 'sent';
 
-      await tenantDb(knex, params.tenant).table('notification_logs').insert({
-        tenant: params.tenant,
-        user_id: params.userId,
-        subtype_id: params.subtypeId,
-        email_address: params.emailAddress,
+      await log({
         subject: compiledSubject,
         status: success ? 'sent' : 'failed',
         error_message: success ? null : result.reason
@@ -466,11 +480,7 @@ export class EmailNotificationService implements NotificationService {
       return result;
 
     } catch (error) {
-      await tenantDb(knex, params.tenant).table('notification_logs').insert({
-        tenant: params.tenant,
-        user_id: params.userId,
-        subtype_id: params.subtypeId,
-        email_address: params.emailAddress,
+      await log({
         subject: 'Failed to send notification',
         status: 'failed',
         error_message: error instanceof Error ? error.message : 'Unknown error'

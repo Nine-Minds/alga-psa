@@ -34,7 +34,6 @@ export type {
   EntraMappingAffectedLink,
   EntraMappingAmbiguousTransferCandidate,
   EntraMappingAmbiguousTransferItem,
-  EntraMappingConflict,
 } from './mapping/validation';
 export {
   inspectEntraMappingAffectedLinks,

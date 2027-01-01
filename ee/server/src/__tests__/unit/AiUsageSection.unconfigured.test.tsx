@@ -10,12 +10,14 @@ const mocks = vi.hoisted(() => ({
   toastError: vi.fn(),
 }));
 
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }), useSearchParams: () => new URLSearchParams(window.location.search) }));
 vi.mock('react-hot-toast', () => ({
   default: { error: mocks.toastError, success: vi.fn() },
 }));
 // `t` must be referentially stable: the component lists it in effect deps.
 const stableT = (key: string, opts?: { defaultValue?: string }) => opts?.defaultValue ?? key;
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useFormatters: () => ({ formatDate: String }),
   useTranslation: () => ({ t: stableT }),
 }));
 vi.mock('../../lib/actions/aiUsageActions', () => ({

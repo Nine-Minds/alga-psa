@@ -13,6 +13,7 @@ export const AUTHORIZATION_TEMPLATE_CATALOG: ReadonlySet<RelationshipTemplateKey
   'same_team',
   'selected_boards',
   'contact_visibility',
+  'same_visibility_group',
 ]);
 
 export type AuthorizationConstraintKey =

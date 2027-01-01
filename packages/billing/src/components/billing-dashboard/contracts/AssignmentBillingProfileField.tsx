@@ -85,7 +85,7 @@ export const AssignmentBillingProfileField: React.FC<AssignmentBillingProfileFie
         {t('contractDetail.clientAssignment.billingProfile', { defaultValue: 'Billing profile' })}
       </Label>
       {isEditing && isSegmented ? (
-        <div className="mt-1 w-full md:w-72">
+        <div className="mt-label w-full md:w-72">
           <BillingProfilePicker
             id={`assignment-billing-profile-${clientContractId}`}
             clientId={clientId || null}
@@ -100,7 +100,7 @@ export const AssignmentBillingProfileField: React.FC<AssignmentBillingProfileFie
         </div>
       ) : (
         <p
-          className="mt-1 text-sm text-[rgb(var(--color-text-800))]"
+          className="mt-help text-sm text-[rgb(var(--color-text-800))]"
           data-testid={`assignment-billing-profile-text-${clientContractId}`}
         >
           {statement}

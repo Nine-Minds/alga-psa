@@ -14,20 +14,20 @@ import {
   moveActivityToGroupForApi,
   removeActivityFromGroupsForApi,
 } from '@alga-psa/user-activities/server/activity-actions';
-import { runWithTenant } from '@/lib/db';
 import { createSuccessResponse, handleApiError } from '@/lib/api/middleware/apiMiddleware';
 import {
   moveActivityToGroupSchema,
   removeActivityFromGroupSchema,
 } from '@/lib/api/schemas/activitySchemas';
-import { resolveActivityAuthContext, classifyActivityError } from '../../utils';
+import { resolveActivityAuthContext, runWithActivityAuth, classifyActivityError } from '../../utils';
 
 export async function POST(req: NextRequest) {
   try {
-    const { tenant, user } = await resolveActivityAuthContext(req);
+    const auth = await resolveActivityAuthContext(req);
+    const { tenant, user } = auth;
     const body = moveActivityToGroupSchema.parse(await req.json().catch(() => ({})));
 
-    await runWithTenant(tenant, () =>
+    await runWithActivityAuth(auth, () =>
       moveActivityToGroupForApi(
         user,
         tenant,
@@ -46,10 +46,11 @@ export async function POST(req: NextRequest) {
 
 export async function DELETE(req: NextRequest) {
   try {
-    const { tenant, user } = await resolveActivityAuthContext(req);
+    const auth = await resolveActivityAuthContext(req);
+    const { tenant, user } = auth;
     const body = removeActivityFromGroupSchema.parse(await req.json().catch(() => ({})));
 
-    await runWithTenant(tenant, () =>
+    await runWithActivityAuth(auth, () =>
       removeActivityFromGroupsForApi(user, tenant, body.activityId, body.activityType),
     );
 
