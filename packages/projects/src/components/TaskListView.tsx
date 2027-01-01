@@ -8,6 +8,7 @@ import { ChevronDown, ChevronRight, Pencil, Copy, Trash2, Link2, Ban, GitBranch,
 import { phaseBadgeClasses, type PhaseBillingBadge } from '@alga-psa/core';
 import { extractTaskDescriptionText } from '../lib/taskRichText';
 import { filterTasks } from '../lib/taskFilters';
+import { summarizeTaskCompletion, taskCompletionPercent } from '../lib/taskCompletionSummary';
 import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Tooltip } from '@alga-psa/ui/components/Tooltip';
 import { Button } from '@alga-psa/ui/components/Button';
@@ -241,7 +242,8 @@ interface PhaseGroup {
   statusGroups: { status: ProjectStatus; tasks: IProjectTask[] }[];
   totalTasks: number;
   completedTasks: number;
-  completionPercentage: number;
+  /** Null when a task's status is hidden from the reader, so progress cannot be shown. */
+  completionPercentage: number | null;
 }
 
 export default function TaskListView({
@@ -664,13 +666,11 @@ export default function TaskListView({
         statusGroups.push({ status: createFallbackStatus(), tasks: orphanTasks });
       }
 
-      // Calculate completion stats
-      const completedTasks = phaseTasks.filter(task =>
-        !task.status_hidden && closedStatusIds.has(task.project_status_mapping_id)
-      ).length;
-      const completionPercentage = phaseTasks.length > 0
-        ? Math.round((completedTasks / phaseTasks.length) * 100)
-        : 0;
+      // Completion counts only visible statuses; a hidden status makes the ratio unknown rather than 0%.
+      const completion = summarizeTaskCompletion(phaseTasks, task => closedStatusIds.has(task.project_status_mapping_id));
+      const completedTasks = completion.closed;
+      const percent = taskCompletionPercent(completion);
+      const completionPercentage = percent === null ? null : Math.round(percent);
 
       groups.push({
         phase,
@@ -1450,12 +1450,23 @@ export default function TaskListView({
                               {/* Completion percentage */}
                               {phaseGroup.totalTasks > 0 && (
                                 <div className="text-right min-w-[80px]">
-                                  <div className="text-lg font-bold text-[rgb(var(--color-primary-600))]">
-                                    {phaseGroup.completionPercentage}%
-                                  </div>
-                                  <div className="text-xs text-[rgb(var(--color-text-500))]">
-                                    {t('phases.completion', 'Complete')}
-                                  </div>
+                                  {phaseGroup.completionPercentage === null ? (
+                                    <div
+                                      id={`phase-completion-hidden-${phaseGroup.phase.phase_id}`}
+                                      className="text-sm font-medium text-[rgb(var(--color-text-600))]"
+                                    >
+                                      {t('projectDetail.completionHidden', 'Progress not available')}
+                                    </div>
+                                  ) : (
+                                    <>
+                                      <div className="text-lg font-bold text-[rgb(var(--color-primary-600))]">
+                                        {phaseGroup.completionPercentage}%
+                                      </div>
+                                      <div className="text-xs text-[rgb(var(--color-text-500))]">
+                                        {t('phases.completion', 'Complete')}
+                                      </div>
+                                    </>
+                                  )}
                                 </div>
                               )}
 
@@ -1499,7 +1510,7 @@ export default function TaskListView({
                           </div>
 
                           {/* Progress bar */}
-                          {phaseGroup.totalTasks > 0 && (
+                          {phaseGroup.totalTasks > 0 && phaseGroup.completionPercentage !== null && (
                             <div className="mt-block">
                               <ProgressBar percentage={phaseGroup.completionPercentage} />
                             </div>
