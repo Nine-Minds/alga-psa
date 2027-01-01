@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import {
   BuiltinAuthorizationKernelProvider,
+  BundleAuthorizationKernelProvider,
   createAuthorizationKernel,
   type AuthorizationEvaluationInput,
   type AuthorizationReason,
@@ -119,6 +120,39 @@ describe('authorization kernel engine', () => {
     await kernel.authorizeResource(input);
 
     expect(rbacEvaluator).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps coarse decisions action-specific and reevaluates the record for cached actions', async () => {
+    const requestCache = new RequestLocalAuthorizationCache();
+    const rbacEvaluator = vi.fn(async (input: AuthorizationEvaluationInput) => input.resource.action !== 'delete');
+    const kernel = createAuthorizationKernel({
+      builtinProvider: new BuiltinAuthorizationKernelProvider(),
+      bundleProvider: new BundleAuthorizationKernelProvider({
+        resolveRules: async () => [{
+          id: 'write-scope',
+          resource: 'project',
+          action: 'update',
+          templateKey: 'selected_clients',
+          selectedClientIds: ['client-a'],
+        }],
+      }),
+      rbacEvaluator,
+    });
+    const input = baseInput({ requestCache, resource: { type: 'project', action: 'read', id: 'project-1' } });
+    const clientB = { id: 'project-1', clientId: 'client-b' };
+    const clientA = { id: 'project-1', clientId: 'client-a' };
+    const update = { ...input, resource: { ...input.resource, action: 'update' } };
+
+    expect((await kernel.authorizeResource({ ...input, record: clientB })).allowed).toBe(true);
+    expect((await kernel.authorizeMutation({ ...update, record: clientB })).allowed).toBe(false);
+    expect((await kernel.authorizeMutation({ ...update, record: clientA })).allowed).toBe(true);
+    expect((await kernel.authorizeMutation({ ...update, record: clientB })).allowed).toBe(false);
+    expect((await kernel.authorizeMutation({
+      ...input,
+      resource: { ...input.resource, action: 'delete' },
+      record: clientA,
+    })).allowed).toBe(false);
+    expect(rbacEvaluator.mock.calls.map(([call]) => call.resource.action)).toEqual(['read', 'update', 'delete']);
   });
 
   it('combines mutation checks with authorization reasons', async () => {

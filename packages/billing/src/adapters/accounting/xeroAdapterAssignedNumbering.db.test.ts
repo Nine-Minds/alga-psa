@@ -2,6 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
 import { createTestDbConnection, wireLocalTestDbEnv } from '../../actions/_dbTestUtils';
+import { withTransaction } from '@alga-psa/db';
 import { XeroAdapter } from './xeroAdapter';
 import type { AccountingExportAdapterContext, AccountingExportTransformResult } from '@alga-psa/types';
 
@@ -521,5 +522,176 @@ describe('XeroAdapter Xero-assigned numbering delivery', () => {
     expect(row.invoice_number).toBe('INV-ALGA-1');
     expect(row.invoice_number_source).toBe('alga');
     expect(afterCommitHooks).toHaveLength(0);
+  });
+});
+
+describe('XeroAdapter draft returned to Alga numbering only after a Xero lookup (alga-2027-0003961)', () => {
+  /** A delegated-tax draft an earlier export marked pending_external, with no mapping. */
+  async function seedPendingDraft(number: string) {
+    const { invoiceId } = await seedInvoice({ number, withPdf: false });
+    await db('invoices').where({ tenant: tenantId, invoice_id: invoiceId })
+      .update({ finalized_at: null, status: 'draft', tax_source: 'pending_external' });
+    return invoiceId;
+  }
+
+  /** What transform builds for such a draft once the setting is off. */
+  function flaggedTransformFor(invoiceId: string, number: string) {
+    const transform = transformFor(invoiceId, number);
+    (transform.documents[0].payload as any).useAlgaNumberIfNotInXero = true;
+    return transform;
+  }
+
+  const xeroMatch = (xeroInvoiceId: string, number: string, reference: string, status = 'DRAFT') => ({
+    invoiceId: xeroInvoiceId, invoiceNumber: number, reference, status,
+    total: 1000, totalTax: 0, subTotal: 1000, lineItems: [{ lineItemId: `${xeroInvoiceId}-line` }],
+    raw: { Contact: { ContactID: CONTACT } },
+  });
+
+  const deliver = (transform: AccountingExportTransformResult) =>
+    adapter.deliver(transform, makeContext(transform.documents.flatMap((document) => document.lineIds)));
+
+  it('adopts the one live match: updated by InvoiceID, and the draft takes Xero\'s number', async () => {
+    const invoiceId = await seedPendingDraft('DRAFT-000601');
+    findByReferenceSpy.mockResolvedValue([xeroMatch('xero-601', 'INV-0601', 'DRAFT-000601')]);
+    createInvoicesSpy.mockResolvedValue([created(invoiceId, 'xero-601', 'INV-0601')]);
+
+    const result = await deliver(flaggedTransformFor(invoiceId, 'DRAFT-000601'));
+
+    expect(result.failedDocuments).toBeUndefined();
+    expect(createInvoicesSpy).toHaveBeenCalledTimes(1);
+    expect(createInvoicesSpy.mock.calls[0][0][0].externalInvoiceId).toBe('xero-601');
+    const row = await invoiceRow(invoiceId);
+    expect(row.invoice_number).toBe('INV-0601');
+    expect(row.invoice_number_source).toBe('external');
+  });
+
+  it.each([
+    ['no match', 'DRAFT-000602', []],
+    ['only a voided match', 'DRAFT-000603', [xeroMatch('xero-void', 'INV-0603', 'DRAFT-000603', 'VOIDED')]],
+  ])('with %s, creates once with the Alga number and returns the draft to alga', async (_label, number, matches) => {
+    const invoiceId = await seedPendingDraft(number);
+    findByReferenceSpy.mockResolvedValue(matches);
+    createInvoicesSpy.mockResolvedValue([created(invoiceId, `xero-${number}`, number)]);
+
+    const result = await deliver(flaggedTransformFor(invoiceId, number));
+
+    expect(result.failedDocuments).toBeUndefined();
+    expect(findByReferenceSpy).toHaveBeenCalledWith([number]);
+    expect(createInvoicesSpy).toHaveBeenCalledTimes(1);
+    const [payloads, options] = createInvoicesSpy.mock.calls[0];
+    expect(payloads).toHaveLength(1);
+    expect(payloads[0].externalInvoiceId).toBeNull();
+    expect(payloads[0].invoiceNumber).toBe(number);
+    expect(payloads[0].reference).toBe(number);
+    expect(options.idempotencyKey).toBeUndefined();
+    const row = await invoiceRow(invoiceId);
+    expect(row.invoice_number).toBe(number);
+    expect(row.invoice_number_source).toBe('alga');
+    expect(afterCommitHooks).toHaveLength(0);
+  });
+
+  it('posts nothing and leaves the draft pending when the lookup throws', async () => {
+    const invoiceId = await seedPendingDraft('DRAFT-000604');
+    findByReferenceSpy.mockRejectedValue(new Error('xero unavailable'));
+
+    await expect(deliver(flaggedTransformFor(invoiceId, 'DRAFT-000604'))).rejects.toThrow('xero unavailable');
+
+    expect(createInvoicesSpy).not.toHaveBeenCalled();
+    expect((await invoiceRow(invoiceId)).invoice_number_source).toBe('pending_external');
+  });
+
+  it('posts nothing and leaves the draft pending on two matches', async () => {
+    const invoiceId = await seedPendingDraft('DRAFT-000605');
+    findByReferenceSpy.mockResolvedValue([
+      xeroMatch('xero-605a', 'INV-0605', 'DRAFT-000605'),
+      xeroMatch('xero-605b', 'INV-0606', 'DRAFT-000605'),
+    ]);
+
+    const result = await deliver(flaggedTransformFor(invoiceId, 'DRAFT-000605'));
+
+    expect(result.failedDocuments![0].code).toBe('XERO_DUPLICATE_REFERENCE');
+    expect(createInvoicesSpy).not.toHaveBeenCalled();
+    expect((await invoiceRow(invoiceId)).invoice_number_source).toBe('pending_external');
+  });
+
+  it('handles flagged, ordinary pending and alga documents in one batch', async () => {
+    const flagged = await seedPendingDraft('DRAFT-000607');
+    const pending = await seedInvoice({ number: 'PROV-000608', withPdf: false });
+    const alga = await seedInvoice({ number: 'INV-ALGA-609', source: 'alga', withPdf: false });
+    const algaTransform = transformFor(alga.invoiceId, 'INV-ALGA-609', { numberSource: 'alga' });
+    (algaTransform.documents[0].payload as any).invoice.invoiceNumber = 'INV-ALGA-609';
+    const transform = {
+      documents: [
+        ...flaggedTransformFor(flagged, 'DRAFT-000607').documents,
+        ...transformFor(pending.invoiceId, 'PROV-000608').documents,
+        ...algaTransform.documents,
+      ],
+      metadata: {},
+    } as unknown as AccountingExportTransformResult;
+    createInvoicesSpy.mockResolvedValue([
+      created(flagged, 'xero-607', 'DRAFT-000607'),
+      created(pending.invoiceId, 'xero-608', 'INV-0608'),
+      created(alga.invoiceId, 'xero-609', 'INV-ALGA-609'),
+    ]);
+
+    const result = await deliver(transform);
+
+    expect(result.failedDocuments).toBeUndefined();
+    expect(findByReferenceSpy).toHaveBeenCalledTimes(1);
+    expect(findByReferenceSpy).toHaveBeenCalledWith(['DRAFT-000607', 'PROV-000608']);
+    expect(createInvoicesSpy.mock.calls[0][0].map((payload: any) => payload.invoiceNumber))
+      .toEqual(['DRAFT-000607', null, 'INV-ALGA-609']);
+    expect((await invoiceRow(flagged)).invoice_number_source).toBe('alga');
+    expect(await invoiceRow(pending.invoiceId)).toMatchObject({ invoice_number: 'INV-0608', invoice_number_source: 'external' });
+    expect((await invoiceRow(alga.invoiceId)).invoice_number_source).toBe('alga');
+  });
+
+  it('after the create\'s reply is lost, the rollback keeps the draft pending and the retry adopts; no second create', async () => {
+    const invoiceId = await seedPendingDraft('DRAFT-000610');
+    const actual = await vi.importActual<typeof import('@alga-psa/db')>('@alga-psa/db');
+    // A real transaction for both attempts, so the failed one rolls the downgrade back.
+    vi.mocked(withTransaction)
+      .mockImplementationOnce(actual.withTransaction as any)
+      .mockImplementationOnce(actual.withTransaction as any);
+    createInvoicesSpy.mockRejectedValueOnce(new Error('socket hang up'));
+
+    await expect(deliver(flaggedTransformFor(invoiceId, 'DRAFT-000610'))).rejects.toThrow('socket hang up');
+
+    expect(createInvoicesSpy.mock.calls[0][0][0].invoiceNumber).toBe('DRAFT-000610');
+    expect((await invoiceRow(invoiceId)).invoice_number_source).toBe('pending_external');
+    expect(await mappingFor(invoiceId)).toBeUndefined();
+
+    findByReferenceSpy.mockResolvedValue([xeroMatch('xero-610', 'DRAFT-000610', 'DRAFT-000610')]);
+    createInvoicesSpy.mockResolvedValueOnce([created(invoiceId, 'xero-610', 'DRAFT-000610')]);
+
+    const retry = await deliver(flaggedTransformFor(invoiceId, 'DRAFT-000610'));
+
+    expect(retry.failedDocuments).toBeUndefined();
+    expect(createInvoicesSpy).toHaveBeenCalledTimes(2);
+    expect(createInvoicesSpy.mock.calls[1][0][0].externalInvoiceId).toBe('xero-610');
+    expect((await mappingFor(invoiceId)).external_entity_id).toBe('xero-610');
+    expect(await invoiceRow(invoiceId)).toMatchObject({ invoice_number: 'DRAFT-000610', invoice_number_source: 'external' });
+  });
+
+  it('posts nothing when the invoice has taken a Xero number since transform', async () => {
+    const { invoiceId } = await seedInvoice({ number: 'INV-0611', source: 'external', withPdf: false });
+
+    const result = await deliver(flaggedTransformFor(invoiceId, 'DRAFT-000611'));
+
+    expect(createInvoicesSpy).not.toHaveBeenCalled();
+    expect(result.deliveredLines).toHaveLength(0);
+    expect(result.failedDocuments![0].code).toBe('XERO_INVOICE_ALREADY_NUMBERED');
+    expect(result.failedDocuments![0].metadata?.remoteDocumentCreated).toBe(true);
+    expect(await invoiceRow(invoiceId)).toMatchObject({ invoice_number: 'INV-0611', invoice_number_source: 'external' });
+  });
+
+  it('leaves a draft finalized since transform pending, and lets Xero number it', async () => {
+    const { invoiceId } = await seedInvoice({ number: 'PROV-000612', withPdf: false });
+    createInvoicesSpy.mockResolvedValue([created(invoiceId, 'xero-612', 'INV-0612')]);
+
+    await deliver(flaggedTransformFor(invoiceId, 'PROV-000612'));
+
+    expect(createInvoicesSpy.mock.calls[0][0][0].invoiceNumber).toBeNull();
+    expect(await invoiceRow(invoiceId)).toMatchObject({ invoice_number: 'INV-0612', invoice_number_source: 'external' });
   });
 });

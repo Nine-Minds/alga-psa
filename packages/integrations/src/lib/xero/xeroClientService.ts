@@ -70,6 +70,8 @@ const XERO_LEGACY_SCOPE_EQUIVALENTS: Record<string, readonly string[]> = {
     'accounting.transactions',
     'accounting.transactions.read'
   ],
+  // Write access to Payments (AlgaPay refund payments). Not a default scope.
+  'accounting.payments': ['accounting.transactions'],
   'accounting.contacts': []
 };
 
@@ -98,6 +100,19 @@ export function computeMissingXeroScopes(
     return !legacy.some((alternative) => granted.has(alternative));
   });
 }
+
+/**
+ * Whether a stored grant positively includes `scope`. Unlike
+ * computeMissingXeroScopes, an unknown grant is not permission: use this
+ * before writes that must not be attempted on a guess.
+ */
+export function hasXeroScopeGrant(grantedScope: string | null | undefined, scope: string): boolean {
+  return Boolean(grantedScope?.trim()) && computeMissingXeroScopes(grantedScope, [scope]).length === 0;
+}
+
+// Bounds how long an accounting write can still be in flight when a later
+// worker looks for it (Xero keeps an Idempotency-Key for six minutes).
+const ADJUSTMENT_WRITE_TIMEOUT_MS = 30_000;
 
 // Provider endpoint overrides so test environments can point at the local
 // provider simulator (tools/smoke-sim/accounting-provider-simulator.cjs)
@@ -947,6 +962,120 @@ export class XeroClientService {
       });
       return null;
     }
+  }
+
+  // --- AlgaPay adjustment records ---
+  // Raw provider records. Reads return null only when Xero says the record does
+  // not exist; every other failure throws so callers never read it as absence.
+
+  get grantedScope(): string | undefined {
+    return this.connection.scope;
+  }
+
+  async getInvoiceRecord(invoiceId: string): Promise<Record<string, any> | null> {
+    return this.getRecord('/Invoices', 'Invoices', invoiceId);
+  }
+
+  async getCreditNote(creditNoteId: string): Promise<Record<string, any> | null> {
+    return this.getRecord('/CreditNotes', 'CreditNotes', creditNoteId);
+  }
+
+  async getPayment(paymentId: string): Promise<Record<string, any> | null> {
+    return this.getRecord('/Payments', 'Payments', paymentId);
+  }
+
+  async getAccountRecord(accountId: string): Promise<Record<string, any> | null> {
+    return this.getRecord('/Accounts', 'Accounts', accountId);
+  }
+
+  async getBaseCurrency(): Promise<string | undefined> {
+    const response = await this.adjustmentRequest({ method: 'GET', url: '/Organisation' });
+    const currency = response?.Organisations?.[0]?.BaseCurrency;
+    return typeof currency === 'string' ? currency : undefined;
+  }
+
+  async findCreditNotesByNumber(creditNoteNumber: string): Promise<Array<Record<string, any>>> {
+    return this.findRecords('/CreditNotes', 'CreditNotes', 'CreditNoteNumber', creditNoteNumber);
+  }
+
+  async findPaymentsByReference(reference: string): Promise<Array<Record<string, any>>> {
+    return this.findRecords('/Payments', 'Payments', 'Reference', reference);
+  }
+
+  /** Create only (PUT): Xero refuses a duplicate receivable credit note number. */
+  async createCreditNote(creditNote: Record<string, unknown>, idempotencyKey: string): Promise<void> {
+    await this.adjustmentWrite('accounting.invoices', {
+      method: 'PUT', url: '/CreditNotes?unitdp=4', data: { CreditNotes: [creditNote] }
+    }, idempotencyKey);
+  }
+
+  /** Records money movement in the books only; it does not move any money. */
+  async createPayment(payment: Record<string, unknown>, idempotencyKey: string): Promise<void> {
+    await this.adjustmentWrite('accounting.payments', {
+      method: 'PUT', url: '/Payments', data: { Payments: [payment] }
+    }, idempotencyKey);
+  }
+
+  async createCreditNoteAllocation(
+    creditNoteId: string,
+    allocation: { invoiceId: string; amount: number; date: string },
+    idempotencyKey: string
+  ): Promise<void> {
+    await this.adjustmentWrite('accounting.invoices', {
+      method: 'PUT',
+      url: `/CreditNotes/${encodeURIComponent(creditNoteId)}/Allocations`,
+      data: {
+        Allocations: [{ Invoice: { InvoiceID: allocation.invoiceId }, Amount: allocation.amount, Date: allocation.date }]
+      }
+    }, idempotencyKey);
+  }
+
+  async deleteCreditNoteAllocation(creditNoteId: string, allocationId: string): Promise<void> {
+    await this.adjustmentWrite('accounting.invoices', {
+      method: 'DELETE',
+      url: `/CreditNotes/${encodeURIComponent(creditNoteId)}/Allocations/${encodeURIComponent(allocationId)}`
+    });
+  }
+
+  private async adjustmentRequest(config: AxiosRequestConfig): Promise<Record<string, any>> {
+    try {
+      return await this.request<Record<string, any>>({ timeout: ADJUSTMENT_WRITE_TIMEOUT_MS, ...config });
+    } catch (error) {
+      throw this.normalizeError(error);
+    }
+  }
+
+  private async adjustmentWrite(scope: string, config: AxiosRequestConfig, idempotencyKey?: string): Promise<void> {
+    if (!hasXeroScopeGrant(this.connection.scope, scope)) {
+      throw new AppError('XERO_SCOPE_INSUFFICIENT', `This Xero connection has not been granted ${scope}`, {
+        missingScopes: [scope], connectionId: this.connection.connectionId
+      });
+    }
+    await this.adjustmentRequest({
+      ...config,
+      headers: idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {}
+    });
+  }
+
+  private async getRecord(path: string, key: string, id: string): Promise<Record<string, any> | null> {
+    try {
+      const response = await this.adjustmentRequest({ method: 'GET', url: `${path}/${encodeURIComponent(id)}` });
+      return response?.[key]?.[0] ?? null;
+    } catch (error) {
+      if (error instanceof AppError && (error.details as { status?: number } | undefined)?.status === 404) return null;
+      throw error;
+    }
+  }
+
+  private async findRecords(path: string, key: string, field: string, value: string) {
+    const response = await this.adjustmentRequest({
+      method: 'GET', url: path, params: { where: `${field}=="${value.replace(/["\\]/g, '\\$&')}"` }
+    });
+    const records = response?.[key];
+    if (!Array.isArray(records)) {
+      throw new AppError('XERO_API_ERROR', `Xero returned no ${key} collection`);
+    }
+    return records as Array<Record<string, any>>;
   }
 
   private async request<T>(config: AxiosRequestConfig, retry = true): Promise<T> {
