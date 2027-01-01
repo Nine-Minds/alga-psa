@@ -11,6 +11,7 @@ services:
       SECRET_WRITE_PROVIDER: ${SECRET_WRITE_PROVIDER:-filesystem}
       IMAP_WEBHOOK_SECRET: ${IMAP_WEBHOOK_SECRET:-}
       EMAIL_PROVIDER_IMAP_PRIVATE_TARGET_ALLOWLIST: ${EMAIL_PROVIDER_IMAP_PRIVATE_TARGET_ALLOWLIST:-}
+      OIDC_PRIVATE_TARGET_ALLOWLIST: ${OIDC_PRIVATE_TARGET_ALLOWLIST:-}
     build:
       context: .
       # The one runtime image definition. It packages prebuilt artifacts, so run

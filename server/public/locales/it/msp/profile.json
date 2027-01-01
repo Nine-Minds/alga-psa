@@ -5,13 +5,15 @@
       "security": "Sicurezza",
       "sso": "SSO",
       "apiKeys": "Chiavi API",
+      "apiAndMcp": "API e MCP",
       "notifications": "Notifiche",
       "calendar": "Calendario",
       "keyboardShortcuts": "Scorciatoie da tastiera",
       "equipment": "Dotazione"
     },
     "basicInfo": {
-      "title": "Informazioni di base"
+      "title": "Informazioni di base",
+      "description": "Il tuo nome e i tuoi recapiti come li vedono gli altri, l'indirizzo email con cui accedi e il fuso orario che determina a quale giorno appartengono le tue registrazioni di tempo."
     },
     "fields": {
       "firstName": {
@@ -35,6 +37,7 @@
     },
     "notifications": {
       "title": "Preferenze di notifica",
+      "description": "Scegli quali notifiche ricevere via email e quali nell'app. Questo cambia solo le tue notifiche.",
       "viewSwitcher": {
         "email": "E-mail",
         "internal": "Interne"
@@ -61,6 +64,7 @@
     "pageTitle": "Il tuo profilo",
     "changePassword": {
       "title": "Cambia password",
+      "description": "Scegli una nuova password per accedere. Per cambiarla ti serve la password attuale.",
       "current": "Password attuale",
       "new": "Nuova password",
       "confirm": "Conferma nuova password",
@@ -81,10 +85,14 @@
         "title": "Calendario",
         "description": "Caricamento impostazioni calendario..."
       }
+    },
+    "equipment": {
+      "description": "Gli asset, le postazioni licenza e gli accessori assegnati a te, e i componenti installati al loro interno."
     }
   },
   "security": {
     "title": "Impostazioni di sicurezza",
+    "description": "Gestisci ruoli, autorizzazioni, accesso e accesso API per il tuo team.",
     "tabs": {
       "roles": "Ruoli",
       "sessions": "Sessioni",
@@ -93,6 +101,7 @@
       "userRoles": "Ruoli utente",
       "policies": "Criteri",
       "apiKeys": "Chiavi API",
+      "apiAndMcp": "API e MCP",
       "webhooks": "Webhook",
       "userProvisioning": "Provisioning utenti",
       "servicePrincipals": "Principal di servizio"
@@ -162,8 +171,8 @@
     },
     "sessions": {
       "title": "Tutte le sessioni utente",
+      "description": "Tutte le persone che hanno effettuato l'accesso in questo momento: i tuoi utenti e quelli del portale clienti. Revocando una sessione, la persona viene disconnessa su quel dispositivo.",
       "filters": {
-        "search": "Cerca",
         "searchPlaceholder": "Cerca per nome, email, dispositivo o IP...",
         "user": "Utente",
         "allUsers": "Tutti gli utenti",
@@ -172,9 +181,7 @@
         "userType": "Tipo di utente",
         "allTypes": "Tutti i tipi",
         "from": "Da",
-        "to": "A",
-        "selectDate": "Seleziona data",
-        "reset": "Reimposta"
+        "to": "A"
       },
       "loginMethods": {
         "password": "Password",
@@ -766,6 +773,7 @@
       },
       "generate": {
         "title": "Genera chiave API",
+        "sectionDescription": "Una chiave permette a uno script o a un altro programma di usare l'API a tuo nome, con le tue autorizzazioni. La chiave viene mostrata una sola volta, subito dopo la generazione.",
         "description": "Descrizione",
         "descriptionPlaceholder": "es. Chiave API di sviluppo",
         "expiration": "Data di scadenza (facoltativa)",
@@ -774,14 +782,14 @@
       },
       "list": {
         "title": "Le tue chiavi API",
+        "description": "Le chiavi che hai generato. Una chiave disattivata non dà più accesso all'API.",
         "searchPlaceholder": "Cerca per descrizione",
         "filters": {
           "allStatuses": "Tutti gli stati",
           "active": "Attiva",
           "inactive": "Inattiva",
           "lastUsedAfter": "Ultimo utilizzo dopo",
-          "expiresBefore": "Scade prima del",
-          "reset": "Reimposta"
+          "expiresBefore": "Scade prima del"
         },
         "columns": {
           "description": "Descrizione",
@@ -810,6 +818,7 @@
       },
       "admin": {
         "title": "Amministrazione delle chiavi API",
+        "description": "Le chiavi API di tutti gli utenti. Puoi disattivare una chiave o assegnarle un limite di frequenza proprio.",
         "searchPlaceholder": "Cerca per utente o descrizione",
         "columns": {
           "user": "Utente"
@@ -855,6 +864,7 @@
       },
       "health": {
         "title": "Stato della connessione",
+        "description": "Quando Microsoft Entra ha inviato l'ultima richiesta, quando una richiesta è riuscita l'ultima volta e quando è stato creato il token attuale.",
         "lastRequest": "Ultima richiesta autenticata",
         "lastSuccess": "Ultimo esito positivo",
         "tokenAge": "Creazione del token attuale",
@@ -872,6 +882,7 @@
       },
       "links": {
         "title": "Utenti gestiti",
+        "description": "Utenti il cui accesso segue il loro account Microsoft Entra. Scollegando un utente questo termina e il suo accesso attuale resta invariato.",
         "user": "Utente Alga",
         "directory": "Identità della directory",
         "state": "Stato",
@@ -891,6 +902,33 @@
       "state": {
         "active": "Attivo a monte",
         "inactive": "Inattivo a monte"
+      }
+    },
+    "mcpConnections": {
+      "title": "Client MCP connessi",
+      "description": "Le app di IA che gli utenti hanno connesso ad AlgaPSA tramite MCP. Ogni app opera con le autorizzazioni del suo proprietario. La data dell’ultima attività è approssimativa: indica quando l’app ha rinnovato l’accesso per l’ultima volta.",
+      "searchPlaceholder": "Cerca per proprietario o app",
+      "columns": {
+        "owner": "Proprietario",
+        "app": "App",
+        "host": "Host",
+        "connected": "Connesso",
+        "lastActive": "Ultima attività (circa)",
+        "actions": "Azioni"
+      },
+      "inactiveOwner": "Inattivo",
+      "unknownOwner": "Proprietario sconosciuto",
+      "neverActive": "Mai",
+      "empty": "Nessun client connesso.",
+      "disconnect": "Disconnetti",
+      "subscriptionsLink": "Visualizza sottoscrizioni MCP",
+      "dialog": {
+        "title": "Disconnetti client",
+        "message": "Disconnettere «{{app}}»? Questa connessione appartiene a {{owner}}. L’accesso termina immediatamente e verranno eliminate anche le sottoscrizioni agli eventi del client. Per riconnettersi, il proprietario dovrà autorizzare di nuovo l’app."
+      },
+      "errors": {
+        "loadFailed": "Impossibile caricare le connessioni.",
+        "disconnectFailed": "Impossibile disconnettere il client."
       }
     }
   },
@@ -972,6 +1010,10 @@
       "invalidExpiration": "Scegli una data di scadenza valida per questa chiave API.",
       "notFound": "Chiave API non trovata.",
       "rateLimitsPositive": "I limiti di frequenza dell'API devono essere numeri interi positivi."
+    },
+    "mcpConnections": {
+      "internalOnly": "Autorizzazione negata: la gestione delle connessioni MCP è riservata agli utenti interni",
+      "notFound": "Connessione non trovata."
     },
     "webhooks": {
       "invalidInput": "Controlla le impostazioni del webhook e riprova.",

@@ -11,6 +11,7 @@ import { tenantDb } from '@alga-psa/db';
 import { TicketModel } from '../../models/ticketModel';
 import { resolveTicketPriorityFields } from '../../lib/tickets/boardFieldRules';
 import { recordBoardFieldFallback } from '../../lib/tickets/boardFieldFallbackTrace';
+import { recordTicketContactGroupChange, resolveTicketContactGroupForCreate } from '../../lib/tickets/ticketContactGroup';
 import { SharedNumberingService } from '../../services/numberingService';
 import { applyBoardDefaultWatchers } from '../../lib/tickets/boardDefaultWatchers';
 import { TicketWatcherService } from '../../services/tickets/ticketWatcherService';
@@ -97,6 +98,9 @@ export async function createTicketForAlert(
     assetId: params.assetId,
   });
 
+  // Nobody chooses a group for an alert, so the client's default applies.
+  const contactGroupId = await resolveTicketContactGroupForCreate(trx, tenantId, { clientId: params.clientId, boardId });
+
   const title = renderTemplate(actions.ticketTemplate?.titleTemplate, params) ?? defaultTitle(event);
   const description = renderTemplate(actions.ticketTemplate?.descriptionTemplate, params) ?? defaultDescription(event);
 
@@ -138,6 +142,7 @@ export async function createTicketForAlert(
       title,
       client_id: params.clientId,
       contact_name_id: contactId,
+      contact_group_id: contactGroupId,
       billing_profile_id: billingProfileId,
       status_id: defaultStatusId,
       priority_id: priorityId ?? null,
@@ -161,6 +166,7 @@ export async function createTicketForAlert(
     configured: { priority_id: configuredPriorityId },
     used: { priority_id: priorityId ?? null },
   });
+  await recordTicketContactGroupChange(trx, tenantId, { ticketId: ticket.ticket_id, from: null, to: contactGroupId });
 
   if (params.assetId) {
     await associateAssetWithTicket(trx, tenantId, params.assetId, ticket.ticket_id, now);

@@ -14,7 +14,8 @@
     "visibleInPortal": "Zichtbaar in het klantenportaal",
     "hiddenFromPortal": "Verborgen in het klantenportaal",
     "folderPathPlaceholder": "{{folder}} of {{nested}}",
-    "unsaved": "niet opgeslagen"
+    "unsaved": "niet opgeslagen",
+    "addFolder": "Map toevoegen"
   },
   "title": "Documenten",
   "noDocuments": "Geen documenten toegevoegd",
@@ -28,7 +29,7 @@
   "downloadToPlay": "Downloaden om af te spelen",
   "delete": "Verwijderen",
   "previewUnavailable": "Voorbeeld niet beschikbaar",
-  "newDocument": "Nieuw document",
+  "newDocument": "Document toevoegen",
   "uploadFile": "Bestand uploaden",
   "deleteTitle": "Document verwijderen",
   "deleteMessage": "Weet u zeker dat u \"{{name}}\" wilt verwijderen? Deze actie kan niet ongedaan worden gemaakt.",
@@ -267,9 +268,9 @@
     "no": "Nee",
     "feedbackThanks": "Bedankt voor uw feedback!",
     "feedbackError": "Feedback verzenden mislukt",
-    "filterByTags": "Filteren op tags...",
     "showCategories": "Categorieën tonen",
-    "collapseCategories": "Categorieën inklappen"
+    "collapseCategories": "Categorieën inklappen",
+    "tags": "Labels"
   },
   "visibility": {
     "cascadeTitle": "Documentzichtbaarheid bijwerken",
@@ -330,7 +331,8 @@
     "edit": "Bewerken",
     "upload": "Uploaden",
     "closePreview": "Voorbeeld sluiten",
-    "cancel": "Annuleren"
+    "cancel": "Annuleren",
+    "close": "Sluiten"
   },
   "card": {
     "noDate": "Geen datum",
@@ -349,6 +351,7 @@
     "connection": {
       "connected": "Verbonden",
       "connecting": "Verbinding maken",
+      "reconnecting": "Opnieuw verbinden",
       "disconnected": "Verbinding verbroken",
       "restoreFailed": "Kan gezamenlijk bewerken niet herstellen. Controleer uw verbinding en de toegang tot het document en laad daarna de editor opnieuw."
     },
@@ -377,6 +380,11 @@
       "notAnImage": "Alleen afbeeldingsbestanden kunnen in de editor worden ingevoegd",
       "noSession": "Meld u opnieuw aan om afbeeldingen te uploaden"
     }
+  },
+  "viewer": {
+    "empty": "Dit document is leeg.",
+    "degraded": "Sommige delen van dit document kunnen niet worden weergegeven. De leesbare tekst wordt getoond.",
+    "unreadable": "Dit document kan niet worden weergegeven. Leesbare tekst staat hieronder."
   },
   "form": {
     "errorsHeading": "Corrigeer de volgende fouten:",
@@ -436,7 +444,7 @@
     "limitDownloads": "Downloads beperken",
     "maxDownloadsPlaceholder": "Max. aantal downloads",
     "create": "Link maken",
-    "createNew": "Nieuwe deellink maken"
+    "createNew": "Deellink toevoegen"
   },
   "skeleton": {
     "cardLabel": "Laadplaceholder voor documentkaart"

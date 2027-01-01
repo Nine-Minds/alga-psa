@@ -34,6 +34,9 @@ vi.mock('../../../../../../packages/db/src/lib/tenant', async (importOriginal) =
   };
 });
 
+// Persistence is under test here; REST quote grants have their own suites.
+vi.mock('@/lib/api/middleware/apiContextPermission', () => ({ hasApiContextPermission: async () => true }));
+
 import { TestContext } from '../../../../../test-utils/testContext';
 import Quote from '../../../../../../packages/billing/src/models/quote';
 import { QuoteService } from '@/lib/api/services/QuoteService';
@@ -170,18 +173,21 @@ describe('Quote rich Terms & Conditions persistence', () => {
     expect(revision.terms_and_conditions).toBe(RICH_PROJECTION);
   });
 
-  it('T011: REST service create writes the block and a plain-string update clears it', async () => {
+  it('T011: REST create refuses the editor-only block and a plain-string update clears a stored one', async () => {
     const service = new QuoteService();
-    const ctx = { userId: context.userId, tenant: context.tenantId, user: { user_id: context.userId } };
+    const ctx = { userId: context.userId, tenant: context.tenantId, user: { user_id: context.userId, user_type: 'internal' } };
 
-    const created = await service.create({
+    // The API contract has no block field, and the service parses that same contract.
+    await expect(service.create({
       client_id: context.clientId,
       title: 'REST rich terms',
       quote_date: '2026-03-13',
       valid_until: '2026-04-13',
       terms_and_conditions_block: RICH_BLOCK,
       currency_code: 'USD',
-    } as any, ctx);
+    } as any, ctx)).rejects.toThrow('terms_and_conditions_block');
+
+    const created = await createQuote({ terms_and_conditions_block: RICH_BLOCK });
 
     expect(created.terms_and_conditions_block).toEqual(RICH_BLOCK);
     expect(created.terms_and_conditions).toBe(RICH_PROJECTION);

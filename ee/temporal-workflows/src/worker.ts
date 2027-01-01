@@ -1,3 +1,4 @@
+import { registerConversationInboundAtBoot } from "./conversationInboundBoot.js";
 import { Worker, NativeConnection, Runtime, bundleWorkflowCode } from "@temporalio/worker";
 import { createLogger, format, transports } from "winston";
 import * as activities from "./activities/non-authored-index.js";
@@ -113,10 +114,11 @@ async function createWorkers(config: WorkerConfig, queues: RunningQueue[]): Prom
  * during boot is ours to act on instead of silently stopping the workers the
  * moment they start.
  */
-function setupGracefulShutdown(queues: RunningQueue[]): void {
+function setupGracefulShutdown(queues: RunningQueue[], scheduleSetup: AbortController): void {
   const shutdownHandler = async (signal: string) => {
     if (shuttingDown) return;
     shuttingDown = true;
+    scheduleSetup.abort();
     logger.info(`Received ${signal}, shutting down gracefully...`);
 
     try {
@@ -214,6 +216,7 @@ function startHealthCheck(queues: RunningQueue[]): void {
  * Main function to start the worker
  */
 async function main(): Promise<void> {
+  const scheduleSetup = new AbortController();
   try {
     logger.info("Starting Temporal worker for non-authored/domain workflows");
 
@@ -221,7 +224,7 @@ async function main(): Promise<void> {
     // signal that arrives during boot and stops every worker as it starts.
     Runtime.install({ shutdownSignals: [] });
     const queues: RunningQueue[] = [];
-    setupGracefulShutdown(queues);
+    setupGracefulShutdown(queues, scheduleSetup);
     startHealthCheck(queues);
 
     // This runtime executes the Microsoft webhook-maintenance activities that
@@ -231,6 +234,8 @@ async function main(): Promise<void> {
     // the admin notifications (same hand-off as MAINTENANCE_JOB_REQUESTED).
     registerInboundAuthPauseEventPublisher();
     assertInboundAuthPauseNotifierRegistered("ee/temporal-workflows/worker");
+
+    await registerConversationInboundAtBoot();
 
     // Same hand-off for quarantined inbound email (row persisted in-process).
     registerInboundQuarantineEventPublisher();
@@ -287,9 +292,6 @@ async function main(): Promise<void> {
       temporalWorkerOwnsAuthoredQueue: false,
     });
 
-    // Initialize schedules
-    await setupSchedules();
-
     await createWorkers(config, queues);
     if (shuttingDown) return;
 
@@ -299,13 +301,20 @@ async function main(): Promise<void> {
       logger.info("Worker starting...", { taskQueue }),
     );
 
-    await Promise.all(queues.map(({ worker }) => worker.run()));
+    const pollers = queues.map(({ worker }) => worker.run());
+    // Schedule convergence and the all-tenant backfill can outlast startup.
+    void setupSchedules(scheduleSetup.signal).catch((error) => {
+      logger.error("Schedule setup failed", { error });
+    });
+    await Promise.all(pollers);
   } catch (error) {
     logger.error("Failed to start worker", {
       error: error instanceof Error ? error.message : "Unknown error",
       stack: error instanceof Error ? error.stack : undefined,
     });
     process.exit(1);
+  } finally {
+    scheduleSetup.abort();
   }
 }
 

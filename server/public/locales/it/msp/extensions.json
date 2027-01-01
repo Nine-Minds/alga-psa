@@ -323,6 +323,13 @@
     "installUnexpected": "Errore imprevisto durante l'installazione",
     "finalizeRequireManifest": "Incolla il JSON del manifest prima di finalizzare.",
     "finalizeProvidedFailed": "Finalizzazione non riuscita con il manifest fornito",
+    "errors": {
+      "versionExists": "La versione \"{{version}}\" di questa estensione esiste già. Pubblica una nuova versione e riprova.",
+      "entryUnassigned": "Questa estensione non è assegnata al tuo spazio di lavoro, quindi non puoi caricarne nuove versioni. Contatta l’assistenza per farla assegnare al tuo spazio di lavoro.",
+      "publisherRequired": "Il tuo spazio di lavoro contiene più estensioni con questo nome. Aggiungi un editore al manifest e riprova.",
+      "packageMissing": "L’estensione non è stata installata perché il tuo spazio di lavoro non ha una copia del pacchetto di questa versione. Carica di nuovo il pacchetto come nuova versione.",
+      "packageCheckFailed": "L’estensione non è stata installata perché non è stato possibile verificare il pacchetto nello spazio di archiviazione. Se il problema persiste, contatta l’assistenza."
+    },
     "pro": {
       "title": "Estensioni (Pro)",
       "description": "L’installazione e la gestione delle estensioni sono disponibili in AlgaPSA Pro.",

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { DynamicForm } from './DynamicForm';
 import { RJSFSchema, UiSchema } from '@rjsf/utils';
 import { Action } from '@alga-psa/workflows/forms/actionHandlerRegistry';
+import { Code } from '@alga-psa/ui/components/Code';
 
 /**
  * Example component that demonstrates conditional display logic in forms
@@ -142,9 +143,9 @@ export function ConditionalFormExample() {
   };
 
   return (
-    <div className="max-w-3xl mx-auto p-6 bg-white rounded-lg shadow-md">
-      <h1 className="text-2xl font-bold mb-6">Contact Information Form</h1>
-      <p className="mb-4 text-gray-600">
+    <div className="max-w-3xl mx-auto p-card bg-white rounded-lg shadow-md">
+      <h1 className="text-2xl font-bold mb-title">Contact Information Form</h1>
+      <p className="mb-block text-gray-600">
         This form demonstrates conditional display logic. Try changing the "Preferred Contact Method" 
         and toggling "Send me updates" to see how fields appear and disappear.
       </p>
@@ -157,20 +158,20 @@ export function ConditionalFormExample() {
         actions={formActions}
       />
       
-      <div className="mt-8 p-4 bg-gray-100 rounded">
-        <h2 className="text-lg font-semibold mb-2">How It Works</h2>
-        <p className="mb-2">
+      <div className="mt-block p-tile bg-gray-100 rounded">
+        <h2 className="text-lg font-semibold mb-head">How It Works</h2>
+        <p className="mb-head">
           This form uses conditional display logic to show/hide fields based on the values of other fields:
         </p>
-        <ul className="list-disc pl-5 space-y-1">
+        <ul className="list-disc pl-5 space-y-fact">
           <li>The <strong>Email Address</strong> field is only shown when "Email" is selected as the contact method</li>
           <li>The <strong>Phone Number</strong> field is only shown when "Phone" is selected as the contact method</li>
           <li>The <strong>Mailing Address</strong> fields are only shown when "Mail" is selected as the contact method</li>
           <li>The <strong>Update Frequency</strong> field is only shown when "Send me updates" is checked</li>
         </ul>
         <p className="mt-2">
-          This is implemented using the <code>ui:displayIf</code> property in the UI schema, which is processed by 
-          the <code>applyConditionalLogic</code> function.
+          This is implemented using the <Code>ui:displayIf</Code> property in the UI schema, which is processed by
+          the <Code>applyConditionalLogic</Code> function.
         </p>
       </div>
     </div>

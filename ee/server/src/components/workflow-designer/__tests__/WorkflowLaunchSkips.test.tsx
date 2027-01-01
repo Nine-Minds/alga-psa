@@ -10,6 +10,10 @@ const actionMocks = vi.hoisted(() => ({
   listWorkflowLaunchSkipsPagedAction: vi.fn(),
 }));
 
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(window.location.search),
+}));
 vi.mock('@alga-psa/workflows/actions', () => actionMocks);
 
 // i18n backed by the real en locale file (so missing keys fail), falling back to defaultValue.
@@ -30,6 +34,7 @@ const lookup = (key: string): string | undefined => {
 };
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useOptionalI18n: () => null,
   useTranslation: () => ({
     t: (key: string, options?: Record<string, unknown>) => {
       const count = options?.count as number | undefined;
@@ -58,6 +63,8 @@ vi.mock('@alga-psa/ui/components/Drawer', () => ({
   __esModule: true,
   default: ({ isOpen, children, id }: { isOpen: boolean; children: React.ReactNode; id?: string }) =>
     isOpen ? <div id={id} role="dialog">{children}</div> : null,
+  DrawerHeader: ({ title, back, media, badges, actions }: any) => <div>{back}{media}{title}{badges}{actions}</div>,
+  DrawerFooter: ({ children }: any) => <div>{children}</div>,
 }));
 
 vi.mock('@alga-psa/ui/components/CustomSelect', () => ({
@@ -136,6 +143,9 @@ beforeEach(() => {
 });
 
 afterEach(() => cleanup());
+
+// A list keeps its filters in the page address, so no test may see those of the one before.
+beforeEach(() => window.history.replaceState(null, '', '/'));
 
 describe('WorkflowLaunchSkipBanner', () => {
   it('renders nothing when there are no skips', async () => {
@@ -255,7 +265,7 @@ describe('WorkflowLaunchSkipsDrawer', () => {
     actionMocks.listWorkflowLaunchSkipsPagedAction.mockClear();
     actionMocks.getWorkflowLaunchSkipSummaryAction.mockClear();
 
-    fireEvent.change(screen.getByTestId('workflow-launch-skips-window'), { target: { value: '24h' } });
+    fireEvent.change(screen.getByTestId('workflow-launch-skips-filter-window'), { target: { value: '24h' } });
 
     await waitFor(() => expect(actionMocks.listWorkflowLaunchSkipsPagedAction).toHaveBeenCalled());
     const listInput = actionMocks.listWorkflowLaunchSkipsPagedAction.mock.calls[0][0];
@@ -274,7 +284,7 @@ describe('WorkflowLaunchSkipsDrawer', () => {
       expect(actionMocks.listWorkflowLaunchSkipsPagedAction).toHaveBeenLastCalledWith(expect.objectContaining({ page: 2 }))
     );
 
-    fireEvent.change(screen.getByTestId('workflow-launch-skips-reason'), { target: { value: 'schema_mismatch' } });
+    fireEvent.change(screen.getByTestId('workflow-launch-skips-filter-reason'), { target: { value: 'schema_mismatch' } });
     await waitFor(() =>
       expect(actionMocks.listWorkflowLaunchSkipsPagedAction).toHaveBeenLastCalledWith(
         expect.objectContaining({ reason: 'schema_mismatch', page: 1, intentional: false })
@@ -285,7 +295,7 @@ describe('WorkflowLaunchSkipsDrawer', () => {
   it('switches to the intentional group', async () => {
     renderOpen();
     await waitFor(() => expect(screen.getByTestId('row-skip-1')).toBeInTheDocument());
-    fireEvent.click(document.getElementById('workflow-launch-skips-group-guarded') as HTMLElement);
+    fireEvent.change(screen.getByTestId('workflow-launch-skips-filter-group'), { target: { value: 'guarded' } });
     await waitFor(() =>
       expect(actionMocks.listWorkflowLaunchSkipsPagedAction).toHaveBeenLastCalledWith(expect.objectContaining({ intentional: true, page: 1 }))
     );

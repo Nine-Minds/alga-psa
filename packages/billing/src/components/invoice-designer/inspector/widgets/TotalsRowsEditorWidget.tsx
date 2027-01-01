@@ -3,6 +3,7 @@ import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Input } from '@alga-psa/ui/components/Input';
 import ColorPicker from '@alga-psa/ui/components/ColorPicker';
+import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { getNodeMetadata } from '../../utils/nodeProps';
 import type { DesignerNode } from '../../state/designerStore';
 import { useInvoiceDesignerStore } from '../../state/designerStore';
@@ -151,7 +152,7 @@ const RowColorControl: React.FC<ColorControlProps> = ({
   const inputId = `${domBaseId}-value`;
   return (
     <div>
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex items-center justify-between gap-toolbar">
         <label htmlFor={inputId} className="block text-[10px] font-medium text-slate-500 dark:text-slate-400">
           {label}
         </label>
@@ -165,7 +166,7 @@ const RowColorControl: React.FC<ColorControlProps> = ({
           ✕
         </button>
       </div>
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-toolbar">
         <Input
           id={inputId}
           data-automation-id={`${domBaseId}-value`}
@@ -187,7 +188,7 @@ const RowColorControl: React.FC<ColorControlProps> = ({
             <button
               type="button"
               id={`${domBaseId}-color-picker`}
-              className="h-8 w-8 shrink-0 rounded border border-slate-300 dark:border-slate-600 bg-white dark:bg-[rgb(var(--color-card))] p-0.5 transition-colors hover:border-slate-400 dark:hover:border-slate-500"
+              className="h-control w-control shrink-0 rounded border border-slate-300 dark:border-slate-600 bg-white dark:bg-[rgb(var(--color-card))] p-0.5 transition-colors hover:border-slate-400 dark:hover:border-slate-500"
               title={label}
               aria-label={label}
             >
@@ -326,8 +327,8 @@ export const TotalsRowsEditorWidget: React.FC<Props> = ({ node }) => {
 
   if (rows.length === 0) {
     return (
-      <div className="space-y-2">
-        <div className="rounded-lg border border-dashed border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-[rgb(var(--color-background))] px-3 py-4 text-center text-xs text-slate-500 dark:text-slate-400">
+      <div className="space-y-board-card">
+        <div className="rounded-lg border border-dashed border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-[rgb(var(--color-background))] p-empty text-center text-xs text-slate-500 dark:text-slate-400">
           {t('invoiceDesigner.totalsRowsEditor.empty', { defaultValue: 'No rows yet. Add one below.' })}
         </div>
         {addRowControl}
@@ -336,7 +337,7 @@ export const TotalsRowsEditorWidget: React.FC<Props> = ({ node }) => {
   }
 
   return (
-    <div className="space-y-2" data-automation-id="designer-totals-rows-editor">
+    <div className="space-y-field" data-automation-id="designer-totals-rows-editor">
       {rows.map((row, index) => {
         const rowId = String(row.id);
         const domBaseId = `designer-totals-row-${sanitizeDomId(rowId)}`;
@@ -346,7 +347,7 @@ export const TotalsRowsEditorWidget: React.FC<Props> = ({ node }) => {
         const label = resolveRowDisplayLabel(row);
         return (
           <div key={rowId} className={panelClass} data-automation-id={`${domBaseId}-card`}>
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center justify-between gap-toolbar">
               <div className="flex min-w-0 items-center gap-1.5">
                 <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded bg-slate-100 dark:bg-slate-800 text-[10px] font-medium text-slate-500 dark:text-slate-400 tabular-nums">
                   {index + 1}
@@ -418,19 +419,17 @@ export const TotalsRowsEditorWidget: React.FC<Props> = ({ node }) => {
                 onUseFixedText={() => updateRow(rowId, { __astLabelI18n: undefined, [TRANSLATION_OPT_OUT_KEY]: true }, true)}
               />
             </div>
-            <label className="flex items-center gap-2 text-[11px] text-slate-600 dark:text-slate-400">
-              <input
+            <label className="flex items-center gap-toolbar text-[11px] text-slate-600 dark:text-slate-400">
+              <Checkbox
                 id={`${domBaseId}-emphasize`}
-                type="checkbox"
                 checked={row.emphasize === true}
                 onChange={(event) => updateRow(rowId, { emphasize: event.target.checked }, true)}
               />
               {t('invoiceDesigner.totalsRowsEditor.emphasize', { defaultValue: 'Emphasize (grand total style)' })}
             </label>
-            <label className="flex items-center gap-2 text-[11px] text-slate-600 dark:text-slate-400">
-              <input
+            <label className="flex items-center gap-toolbar text-[11px] text-slate-600 dark:text-slate-400">
+              <Checkbox
                 id={`${domBaseId}-hide-when-zero`}
-                type="checkbox"
                 checked={row.hideWhenZero === true}
                 onChange={(event) => updateRow(rowId, { hideWhenZero: event.target.checked ? true : undefined }, true)}
               />

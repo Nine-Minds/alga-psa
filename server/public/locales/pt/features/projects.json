@@ -88,8 +88,8 @@
     "taskCount_many": "Tarefas {{count}}"
   },
   "projectList": {
-    "addProject": "Adicionar projeto",
-    "createFromTemplate": "Criar a partir do modelo",
+    "addProject": "Novo projeto",
+    "createFromTemplate": "Novo a partir de modelo",
     "openMenu": "Abrir menu",
     "searchPlaceholder": "Pesquise projetos, tarefas e comentários",
     "statusPlaceholder": "Selecione o status",
@@ -145,7 +145,6 @@
     "projectManagerLabel": "Gestor de projeto",
     "projectManagerPlaceholder": "Selecione o responsável",
     "budgetedHoursLabel": "Horas orçadas",
-    "budgetedHoursPlaceholder": "Insira as horas orçadas",
     "serviceLabel": "Serviço padrão (para entradas de horas)",
     "noService": "Sem serviço",
     "servicePlaceholder": "Selecione o serviço padrão",
@@ -175,7 +174,6 @@
     "contactLabel": "Contato",
     "contactPlaceholder": "Selecione contato",
     "budgetedHoursLabel": "Horas orçadas",
-    "budgetedHoursPlaceholder": "Insira as horas orçadas",
     "tagsLabel": "Etiquetas",
     "startDatePlaceholder": "Selecione a data de início",
     "endDatePlaceholder": "Selecione a data de término",
@@ -196,25 +194,11 @@
   },
   "projectDetail": {
     "permissionDenied": "Você não tem permissão para visualizar este projeto.",
-    "allAgents": "Todos os agentes",
-    "primaryAssigneeOnly": "Mostrar apenas tarefas em que o agente selecionado é o responsável principal",
     "taskType": "Tipo de tarefa",
     "priority": "Prioridade",
     "searchTasksPlaceholder": "Pesquisar tarefas...",
     "caseSensitive": "Maiúsculas e minúsculas",
     "wholeWord": "Palavra inteira",
-    "wholeWordShort": "Palavra",
-    "clearSearch": "Limpar pesquisa",
-    "spacing": {
-      "compact": "Compacto",
-      "spacious": "Espaçoso",
-      "decrease": "Diminuir o espaçamento da lista",
-      "increase": "Aumentar o espaçamento da lista",
-      "reset": "Redefinir o espaçamento da lista"
-    },
-    "taskList": "Lista de tarefas",
-    "kanbanBoard": "Quadro Kanban",
-    "kanbanBoardWithPhase": "Quadro Kanban: {{phaseName}}",
     "selectPhaseToViewKanban": "Selecione ou crie uma fase para visualizar o quadro Kanban.",
     "selectPhaseToAddCard": "Selecione uma fase antes de adicionar um cartão.",
     "selectPhaseToAddTask": "Selecione uma fase antes de adicionar uma tarefa.",
@@ -247,7 +231,6 @@
     "taskNotFound": "Tarefa não encontrada",
     "taskPhaseNotFound": "Fase da tarefa não encontrada",
     "allTypes": "Todos os tipos",
-    "primaryShort": "Primário",
     "deletePhaseTitle": "Excluir fase",
     "deletePhaseMessage": "Tem certeza de que deseja excluir a fase \"{{phaseName}}\"? Isso também excluirá todas as tarefas e suas listas de verificação nesta fase.",
     "deleteTaskTitle": "Excluir tarefa",
@@ -260,13 +243,7 @@
     "completionSummary": "{{completed}} / {{total}} concluído",
     "selectedPhaseCompletionHelp": "Mostra a porcentagem de tarefas concluídas apenas para a fase selecionada \"{{phaseName}}\"",
     "showStickyStatusNames": "Mostrar nomes de status fixos",
-    "hideStickyStatusNames": "Ocultar nomes de status fixos",
     "pinHeader": "Fixar o cabeçalho no topo",
-    "unpinHeader": "Desafixar cabeçalho",
-    "showHideColumns": "Mostrar/ocultar colunas",
-    "columns": "Colunas",
-    "showAll": "Mostrar tudo",
-    "noColumns": "Nenhuma coluna disponível",
     "allColumnsHidden": "Todas as colunas estão ocultas",
     "allColumnsHiddenHint": "Mostre uma ou mais colunas para ver suas tarefas.",
     "showAllColumns": "Mostrar todas as colunas",
@@ -310,7 +287,6 @@
     "moveTasksTitle": "Mover tarefas",
     "confirmMoveTasksMessage": "Tem certeza de que deseja mover as tarefas selecionadas de {{count}} para a fase \"{{targetPhase}}\"?",
     "taskTypeFallback": "Tarefa",
-    "timeline": "Linha do tempo",
     "loadingTimeline": "Carregando linha do tempo...",
     "bulkTagsSuccess_few": "Tags adicionadas às tarefas {{count}}",
     "bulkTagsSuccess_many": "Tags adicionadas às tarefas {{count}}",
@@ -334,7 +310,8 @@
     "tasksReorderFailed": "Falha ao reordenar as tarefas",
     "taskDuplicateLoadFailed": "Falha ao carregar os detalhes da tarefa para duplicação.",
     "taskDuplicateFailed": "Falha ao duplicar a tarefa.",
-    "taskDeleteFailed": "Falha ao excluir a tarefa."
+    "taskDeleteFailed": "Falha ao excluir a tarefa.",
+    "primaryAssigneeFilter": "Apenas responsável principal"
   },
   "taskForm": {
     "addTitle": "Adicionar nova tarefa",
@@ -418,6 +395,7 @@
     "checklistItemPlaceholder": "Item da lista de verificação",
     "reorderChecklistItem": "Arraste para reordenar",
     "insertChecklistItem": "Insira item aqui",
+    "addChecklistItem": "Adicionar item da lista de verificação",
     "editChecklistItem": "Editar item da lista de verificação",
     "removeChecklistItem": "Remover item da lista de verificação",
     "tagsTitle": "Etiquetas",
@@ -462,6 +440,7 @@
   },
   "taskDependencies": {
     "title": "Dependências",
+    "add": "Adicionar dependência",
     "dependsOn": "Depende de:",
     "blocks": "Blocos",
     "blockedBy": "Bloqueado por",
@@ -479,9 +458,8 @@
   },
   "taskDocuments": {
     "attachmentsTitle": "Anexos",
-    "createNew": "Criar novo documento",
+    "createNew": "Adicionar documento",
     "linkExisting": "Vincular documento existente",
-    "newButton": "Novo",
     "uploadButton": "Carregar",
     "linkButton": "Vincular",
     "remove": "Remover",
@@ -491,32 +469,21 @@
     "continueEditing": "Continuar editando",
     "uploadFile": "Carregar arquivo",
     "documentNamePlaceholder": "Nome do documento",
-    "fileAttachment": "Este é um anexo de arquivo",
     "noDocumentsAttached": "Nenhum documento anexado",
     "loginToCreateError": "Faça login para criar documentos",
     "documentNameRequired": "O nome do documento é obrigatório",
     "loginToSaveError": "Faça login para salvar documentos",
     "createdSuccess": "Documento criado com sucesso",
-    "updatedSuccess": "Documento atualizado com sucesso",
     "loginToUploadError": "Faça login para enviar documentos",
     "uploadedSuccess": "Documento enviado com sucesso",
     "removedSuccess": "Documento removido",
     "removedFromTaskSuccess": "Documento removido da tarefa",
     "loadFailed": "Falha ao carregar documentos",
-    "loadContentFailed": "Falha ao carregar o conteúdo do documento",
     "createFailed": "Falha ao criar documento",
-    "saveFailed": "Falha ao salvar o documento",
     "removeFailed": "Falha ao remover o documento",
     "downloadFailed": "Falha ao baixar o documento",
-    "downloadFailedGeneric": "Falha no download",
-    "exportPdfFailed": "Falha ao exportar PDF",
-    "documentFallbackName": "documento",
     "downloadFallbackName": "download",
     "newDocumentTitle": "Novo documento",
-    "editDocumentTitle": "Editar documento",
-    "viewDocumentTitle": "Ver documento",
-    "pdfLabel": "PDF",
-    "downloadFile": "Baixar arquivo",
     "selectFolderTitle": "Selecione a pasta para o novo documento",
     "selectFolderDescription": "Escolha onde salvar este novo documento"
   },
@@ -524,7 +491,7 @@
     "title": "Tickets associados",
     "restrictedTooltip": "Detalhes limitados — você não está atribuído a este ticket",
     "linkExistingTitle": "Vincular ticket existente",
-    "createTicket": "Criar ticket",
+    "createTicket": "Adicionar ticket",
     "linkTicket": "Ticket de link",
     "selectTicket": "Selecione o ticket",
     "selectTicketPlaceholder": "Selecione um ticket",
@@ -858,7 +825,7 @@
     },
     "createTaskFromTicket": {
       "title": "Criar tarefa a partir do ticket",
-      "button": "Criar tarefa",
+      "button": "Adicionar tarefa",
       "projectLabel": "Projeto",
       "projectPlaceholder": "Selecione um projeto",
       "phaseLabel": "Fase",
@@ -925,9 +892,7 @@
   },
   "filters": {
     "deadline": {
-      "placeholder": "Filtrar por prazo",
       "filterTypeLabel": "Tipo de filtro",
-      "selectFilterType": "Selecione o tipo de filtro",
       "before": "Antes",
       "after": "Depois",
       "on": "Sobre",
@@ -936,7 +901,6 @@
       "startDate": "Data de início",
       "endDate": "Data de término",
       "clear": "Limpar",
-      "apply": "Aplicar filtro",
       "beforeDate": "Antes de {{date}}",
       "afterDate": "Depois de {{date}}",
       "onDate": "Em {{date}}",
@@ -946,7 +910,6 @@
   },
   "settings": {
     "page": {
-      "title": "Configurações do projeto",
       "tabs": {
         "projectNumbering": "Numeração do projeto",
         "projectStatuses": "Status do projeto",
@@ -988,7 +951,7 @@
       "move_down": "Mover para baixo",
       "remove": "Remover status",
       "add_existing": "Adicionar existente",
-      "create_new": "Criar novo",
+      "create_new": "Novo status",
       "task_statuses_label": "Status de tarefas",
       "phase_task_statuses_label": "Status das tarefas de fase",
       "customize": "Personalizar",
@@ -1001,8 +964,7 @@
       "reorder_failed": "Falha ao reordenar status",
       "arrange_hint": "Organize os status na ordem em que as tarefas fluirão através deles.",
       "none_selected": "Nenhum status selecionado",
-      "none_selected_hint": "Clique em \"Adicionar status\" para adicionar status ao seu projeto.",
-      "selector_none_selected_hint": "Clique em “Adicionar existente” para selecionar um dos status disponíveis ou em “Criar novo” para adicionar um novo status.",
+      "selector_none_selected_hint": "Clique em “Adicionar existente” para selecionar um dos status disponíveis ou em “Novo status” para adicionar um novo status.",
       "add_from_library_title": "Adicionar status da biblioteca",
       "add_phase_from_library_title": "Adicionar status de fase da biblioteca",
       "choose_status": "Escolha um status",
@@ -1047,12 +1009,11 @@
       "this_status": "este estado",
       "last_closed_error": "Pelo menos um status deve permanecer marcado como fechado",
       "last_closed_delete_error": "Não é possível excluir o último status fechado deste tipo.",
-      "addStatus": "Adicionar novo status",
       "add_from_library": "Adicionar status",
       "closed_badge": "(Fechado)",
       "drag_to_reorder": "Arraste para reordenar",
       "refresh_library": "Atualizar a biblioteca de status",
-      "all_library_statuses_used": "Todos os status da biblioteca já são uma coluna aqui. Use “Criar novo” para adicionar outro.",
+      "all_library_statuses_used": "Todos os status da biblioteca já são uma coluna aqui. Use “Novo status” para adicionar outro.",
       "delete_no_move_target": "Não há outra coluna de status para onde mover estas tarefas. Adicione outra coluna primeiro.",
       "delete_scope_help": "Isso remove a coluna apenas neste escopo. O status permanece na sua Biblioteca de status de tarefas.",
       "fork_title": "Usar colunas de status personalizadas para esta fase?",
@@ -1100,7 +1061,7 @@
       "add_title": "Adicionar coluna de status",
       "select_placeholder": "Selecione um status...",
       "all_in_use": "Todos os status disponíveis estão em uso",
-      "create_new": "Criar novo",
+      "create_new": "Novo status",
       "status_no_longer_exists": "O status não existe mais",
       "missing_status": "Status ausente",
       "ambiguous_status": "Status histórico ambíguo",
@@ -1121,7 +1082,6 @@
     "list": {
       "title": "Modelos de projeto",
       "searchPlaceholder": "Pesquisar modelos...",
-      "categoryPlaceholder": "Filtrar por categoria",
       "loading": "Carregando...",
       "loadFailed": "Falha ao carregar modelos",
       "deletedSuccess": "Modelo excluído com sucesso",
@@ -1139,8 +1099,8 @@
       "neverUsed": "Nunca",
       "edit": "Editar",
       "applyTemplate": "Aplicar modelo",
-      "addTemplate": "Adicionar modelo",
-      "createFromProject": "Criar a partir do projeto",
+      "addTemplate": "Novo modelo",
+      "createFromProject": "Novo a partir de projeto",
       "allCategories": "Todas as categorias"
     },
     "create": {
@@ -1204,7 +1164,6 @@
         "all": "Copiar todos os agentes (principal + adicional)"
       },
       "fixErrors": "Corrija os seguintes erros:",
-      "addStatus": "Adicionar novo status",
       "unresolved_guard": "Este modelo tem colunas de status que precisam de reparo antes de poder ser aplicado."
     },
     "detail": {
@@ -1253,13 +1212,11 @@
       "done": "Feito",
       "projectPhases": "Fases do projeto",
       "noPhasesYet": "Ainda não há fases.",
-      "addFirstPhase": "Adicione sua primeira fase",
       "phaseName": "Nome da fase",
       "phaseNamePlaceholder": "Nome da fase",
       "phaseDescription": "Descrição da fase",
       "phaseDescriptionPlaceholder": "Descrição (opcional)",
       "duration": "Duração",
-      "daysPlaceholder": "Dias",
       "startOffset": "Iniciar deslocamento",
       "statusColumnsTooltip": "Colunas de status: {{value}}",
       "customStatusesCount": "Personalizado (status {{count}})",
@@ -1313,7 +1270,7 @@
       "checklist": "Lista de verificação",
       "doneEditing": "Edição concluída",
       "editChecklist": "Editar lista de verificação",
-      "addChecklistItem": "Adicionar um item",
+      "addChecklistItem": "Adicionar item",
       "editChecklistItem": "Editar item da lista de verificação",
       "removeChecklistItem": "Remover item da lista de verificação",
       "checklistItemPlaceholder": "Item da lista de verificação",
@@ -1370,7 +1327,6 @@
         "title": "Fases do projeto",
         "intro": "Divida seu projeto em fases. Cada fase pode ter suas próprias tarefas e cronograma.",
         "empty": "Nenhuma fase adicionada ainda",
-        "addFirstPhase": "Adicionar primeira fase",
         "phaseName": "Nome da fase *",
         "phaseNamePlaceholder": "por exemplo, planejamento, desenvolvimento, teste",
         "phaseNameRequired": "O nome da fase é obrigatório",
@@ -1378,7 +1334,6 @@
         "description": "Descrição",
         "descriptionPlaceholder": "Descreva o que acontece nesta fase...",
         "duration": "Duração (dias)",
-        "optionalPlaceholder": "Opcional",
         "startOffset": "Compensação inicial (dias)",
         "daysAfterProjectStart": "Dias após o início do projeto",
         "durationSummary": "Duração: {{days}} dias",
@@ -1424,7 +1379,6 @@
         "tipTitle": "Dica",
         "tipDescription": "Adicione itens da lista de verificação para dividir tarefas complexas em etapas menores. Isso ajudará os membros da equipe a acompanhar o progresso de cada tarefa.",
         "emptyDescription": "Adicione pelo menos uma fase na etapa anterior antes de adicionar tarefas.",
-        "addFirstTask": "Adicionar primeira tarefa",
         "serviceHint": "Serviço de preenchimento automático ao criar entradas de tempo a partir de tarefas.",
         "done": "Feito",
         "addTaskToPhase": "Adicionar tarefa a {{phaseName}}"
@@ -1593,7 +1547,6 @@
     "noService": "Sem serviço",
     "servicePlaceholder": "Selecione o serviço padrão",
     "serviceHelp": "Usado nas entradas de horas das tarefas desta fase quando a própria tarefa não define um serviço.",
-    "adding": "Adicionando...",
     "addError": "Falha ao adicionar fase. Por favor, tente novamente.",
     "import": "Importar"
   },
@@ -2033,7 +1986,6 @@
     "zoomMonth": "Mês",
     "today": "Hoje",
     "dragHint": "Arraste uma barra para reagendar ou as bordas dela para alterar a duração.",
-    "displayOptions": "Opções de exibição",
     "showBlocking": "Vínculos de bloqueio",
     "showBlockingHint": "Setas entre tarefas que precisam terminar em ordem",
     "showRelated": "Vínculos relacionados",
@@ -2064,7 +2016,6 @@
     "emptyAllClosed": "Todas as tarefas estão concluídas. Desative \"Ocultar tarefas concluídas\" para vê-las.",
     "addPhase": "Adicionar fase",
     "addTask": "Adicionar tarefa",
-    "addTaskToPhase": "Adicionar tarefa a esta fase",
     "expandAll": "Expandir todas as fases",
     "collapseAll": "Recolher todas as fases",
     "phaseProgress": "{{closed}} de {{total}} tarefas concluídas",
@@ -2136,6 +2087,7 @@
     "cancel": "Cancelar"
   },
   "kanbanZoom": {
+    "label": "Largura das colunas",
     "compact": {
       "label": "Compacto"
     },
@@ -2173,7 +2125,7 @@
     "intro": "Reserve e prepare o equipamento antes da instalação, embale-o em caixas etiquetadas e, em seguida, instale-o. O estoque só é usado, e se torna faturável, quando um item é instalado.",
     "reserveStock": "Reservar estoque",
     "addClientItem": "Adicionar item do cliente",
-    "newBox": "Nova caixa",
+    "newBox": "Adicionar caixa",
     "printLabels": "Imprimir etiquetas",
     "summary": {
       "reserved": "{{count}} reservado(s)",
@@ -2258,6 +2210,7 @@
       "submit": "Reservar"
     },
     "clientItems": {
+      "clientItemNote": "Os itens descritos em texto livre são acompanhados apenas neste projeto. Não são ativos, por isso não entram na custódia de equipamentos nem aparecem na fila de custódia. Escolha um ativo do cliente para acompanhá-lo.",
       "chooseAsset": "Escolha um ativo.",
       "describeItem": "Descreva o item.",
       "failed": "Não foi possível adicionar o item.",
@@ -2319,6 +2272,14 @@
     "releaseAll": "Liberar todos os reservados e preparados",
     "keepClaims": "Mantê-los",
     "packAction": "Embalar",
+    "custody": {
+      "inCustody": "Sob custódia em {{place}}",
+      "inOffice": "Sob custódia no escritório",
+      "withVendor": "Sob custódia: com o fornecedor",
+      "notInCustody": "Fora de custódia",
+      "viewAsset": "Abrir o ativo para ver o histórico de custódia"
+    },
+    "clientItemNote": "Os itens descritos em texto livre são acompanhados apenas neste projeto. Não são ativos, por isso não entram na custódia de equipamentos nem aparecem na fila de custódia. Escolha um ativo do cliente para acompanhá-lo.",
     "errors": {
       "notFound": "Projeto não encontrado",
       "permission": {
@@ -2327,6 +2288,7 @@
         "inventory": "Você precisa de acesso ao estoque para escolher unidades de estoque.",
         "billing": "Você precisa de acesso ao faturamento para instalar itens em um projeto.",
         "asset": "Você precisa de acesso a ativos para vincular ativos do cliente.",
+        "assetUpdate": "Você precisa de permissão para atualizar ativos para movimentar equipamentos do cliente pela custódia.",
         "inventoryStock": "Você precisa de acesso ao estoque para ver os níveis de estoque."
       }
     }
@@ -2334,6 +2296,7 @@
   "allOpenProjects": "Todos os projetos abertos",
   "allClosedProjects": "Todos os projetos encerrados",
   "taskList": {
+    "hiddenName": "Nome da tarefa oculto",
     "clickToEdit": "Clique para editar"
   },
   "taskCompletionHelp": "Mostra a porcentagem de tarefas concluídas em todo o projeto"

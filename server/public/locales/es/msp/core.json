@@ -171,6 +171,7 @@
       "importExport": "Importar/exportar",
       "email": "Correo",
       "integrations": "Integraciones",
+      "mcpServer": "Servidor MCP",
       "extensions": "Extensiones",
       "experimentalFeatures": "Funciones experimentales",
       "profile": "Perfil",
@@ -414,6 +415,7 @@
     "emptyBroadenQuery": "Pruebe una consulta más amplia.",
     "emptyRemoveFilter": "Pruebe quitar el filtro de tipo.",
     "error": "La búsqueda falló. Inténtelo de nuevo.",
+    "unnamedRequest": "Solicitud sin nombre",
     "filters": {
       "all": "Todos",
       "client": "Clientes",
@@ -730,7 +732,7 @@
         "delayAfterEnroll": "tras la inscripción",
         "delayAfterPrevious": "tras el paso anterior",
         "bodyPlaceholder": "Cuerpo (markdown, admite {{merge.fields}})",
-        "addStep": "Añadir paso",
+        "addStep": "Agregar paso",
         "unit": {
           "minutes": "minutos",
           "hours": "horas",
@@ -912,7 +914,7 @@
       "openContact": "Abrir contacto",
       "openClient": "Abrir cliente",
       "newTicket": "Nuevo ticket",
-      "createContact": "Crear contacto",
+      "createContact": "Nuevo contacto",
       "dismiss": "Descartar",
       "answer": "Contestar",
       "answerFailed": "La centralita no pudo contestar la llamada",

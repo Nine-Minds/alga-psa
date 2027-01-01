@@ -148,6 +148,7 @@ export interface TeamsAppPackageStatusResponse {
     botId: string;
     manifestVersion: string;
     packageVersion: string;
+    brandingRevision: number;
     fileName: string;
     baseUrl: string;
     validDomains: string[];
@@ -165,4 +166,50 @@ export interface TeamsAppPackageStatusResponse {
     };
     manifest: TeamsAppManifest;
   };
+}
+
+export type TeamsBrandingIconProblem = 'too_large' | 'unsupported' | 'missing';
+
+export interface TeamsBrandingValues {
+  appName: string;
+  accentColor: string;
+  iconOrigin: 'default' | 'tenant_logo' | 'upload';
+  /** The 192x192 icon as a data URL; null for the AlgaPSA icon. */
+  iconPreview: string | null;
+  /** The 32x32 icon as a data URL; null for the AlgaPSA icon. */
+  outlinePreview: string | null;
+  /** The small monochrome icon could not be made from the image. */
+  outlineFallback: boolean;
+}
+
+export interface TeamsBrandingSettings {
+  /** False until Teams itself is set up: there is nothing to brand yet. */
+  configured: boolean;
+  enabled: boolean;
+  /** Raised whenever a new package has to be uploaded to Teams. */
+  revision: number;
+  saved: TeamsBrandingValues | null;
+  /** The stored icon could not be read; packages use the AlgaPSA icon meanwhile. */
+  iconUnavailable: boolean;
+  tenantBranding: TeamsBrandingValues;
+}
+
+export interface TeamsBrandingSettingsResponse {
+  success: boolean;
+  error?: string;
+  fieldErrors?: {
+    appName?: 'required' | 'too_long';
+    accentColor?: 'invalid_color';
+    icon?: TeamsBrandingIconProblem;
+  };
+  settings?: TeamsBrandingSettings;
+}
+
+export interface TeamsBrandingIconPreviewResponse {
+  success: boolean;
+  error?: string;
+  iconError?: TeamsBrandingIconProblem;
+  iconPreview?: string;
+  outlinePreview?: string;
+  outlineFallback?: boolean;
 }

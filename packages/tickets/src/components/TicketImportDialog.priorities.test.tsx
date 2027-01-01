@@ -164,8 +164,8 @@ async function openResolveStep(boardId: string) {
   );
 
   const file = new File([CSV], 'tickets.csv', { type: 'text/csv' });
-  // jsdom's File has no Blob.text(), which the dialog uses to read the upload.
-  Object.defineProperty(file, 'text', { value: async () => CSV });
+  // jsdom's File has no Blob.arrayBuffer(), which the dialog uses to read the upload.
+  Object.defineProperty(file, 'arrayBuffer', { value: async () => new TextEncoder().encode(CSV).buffer });
   fireEvent.change(document.getElementById('ticket-csv-upload')!, { target: { files: [file] } });
 
   const boardNext = (await waitFor(() => {

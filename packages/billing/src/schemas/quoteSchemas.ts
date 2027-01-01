@@ -30,7 +30,6 @@ const createQuoteBaseSchema = z.object({
   po_number: z.string().trim().max(255).optional().nullable(),
   recurring_section_title: z.string().trim().max(255).optional().nullable().transform((value) => value || null),
   onetime_section_title: z.string().trim().max(255).optional().nullable().transform((value) => value || null),
-  opportunity_id: z.string().guid().optional().nullable(),
   internal_notes: z.string().optional().nullable(),
   client_notes: z.string().optional().nullable(),
   terms_and_conditions: z.string().optional().nullable(),
@@ -46,10 +45,18 @@ const createQuoteBaseSchema = z.object({
   currency_code: z.string().trim().length(3).optional(),
   tax_source: z.enum(['internal', 'external', 'pending_external']).default('internal'),
   is_template: z.boolean().default(false),
-  created_by: z.string().guid().optional().nullable(),
+  template_id: z.string().guid().optional().nullable(),
+  subtotal: z.number().int().optional(),
+  discount_total: z.number().int().optional(),
+  tax: z.number().int().optional(),
+  total_amount: z.number().int().optional(),
 });
 
-export const createQuoteSchema = createQuoteBaseSchema.superRefine((value, ctx) => {
+export function createQuoteSchemaInputFields(): ReadonlySet<string> {
+  return new Set(Object.keys(createQuoteBaseSchema.shape));
+}
+
+export const createQuoteSchema = createQuoteBaseSchema.strict().superRefine((value, ctx) => {
   if (!value.is_template && !value.client_id) {
     ctx.addIssue({
       code: z.ZodIssueCode.custom,
@@ -67,31 +74,18 @@ export const createQuoteSchema = createQuoteBaseSchema.superRefine((value, ctx) 
   }
 });
 
-export const updateQuoteSchema = partialWithoutDefaults(createQuoteBaseSchema).extend({
-  status: quoteStatusSchema.optional().nullable(),
-  template_id: z.string().guid().optional().nullable(),
-  updated_by: z.string().guid().optional().nullable(),
-  archived_at: z.coerce.date().optional().nullable(),
-  sent_at: z.coerce.date().optional().nullable(),
-  viewed_at: z.coerce.date().optional().nullable(),
-  accepted_at: z.coerce.date().optional().nullable(),
-  rejected_at: z.coerce.date().optional().nullable(),
-  cancelled_at: z.coerce.date().optional().nullable(),
-  expired_at: z.coerce.date().optional().nullable(),
-  converted_at: z.coerce.date().optional().nullable(),
-  converted_contract_id: z.string().guid().optional().nullable(),
-  converted_invoice_id: z.string().guid().optional().nullable(),
-});
+export const updateQuoteSchema = partialWithoutDefaults(createQuoteBaseSchema).strict();
 
 const createQuoteItemBaseSchema = z.object({
   quote_id: z.string().guid(),
   service_id: z.string().guid().optional().nullable(),
   description: z.string().trim().min(1),
-  // The catalog-description snapshot is intentionally absent from this input
-  // shape: it is a server-captured, tenant-scoped snapshot of the catalog row,
-  // authoritative and immutable from the caller's perspective. Zod strips
-  // unknown keys, so any client-supplied value is dropped here and never
-  // reaches the model.
+  // Explicit write of the line's product description. The model honours it
+  // only on a catalog-backed line (service_id set, and unchanged on update);
+  // custom, discount and deleted-product lines drop it. Omitting the key always
+  // means "no change". `catalog_description_edited` is deliberately absent: the
+  // server derives it, and zod strips any client-supplied value.
+  catalog_description: z.string().max(4000).optional().nullable(),
   quantity: z.number().int().positive(),
   unit_price: z.number().int().min(0).optional(),
   unit_of_measure: z.string().trim().optional().nullable(),
@@ -120,7 +114,6 @@ const createQuoteItemBaseSchema = z.object({
   cost_currency: z.string().trim().length(3).optional().nullable(),
   // The picture itself is server-written; a caller only says which one to use.
   image_choice: z.enum(['none', 'product']).optional(),
-  created_by: z.string().guid().optional().nullable(),
 });
 
 export const createQuoteItemSchema = createQuoteItemBaseSchema.superRefine((value, ctx) => {
@@ -149,9 +142,7 @@ export const createQuoteItemSchema = createQuoteItemBaseSchema.superRefine((valu
   }
 });
 
-export const updateQuoteItemSchema = partialWithoutDefaults(createQuoteItemBaseSchema).extend({
-  updated_by: z.string().guid().optional().nullable()
-});
+export const updateQuoteItemSchema = partialWithoutDefaults(createQuoteItemBaseSchema);
 
 export { QUOTE_ALLOWED_STATUS_TRANSITIONS, canTransitionQuoteStatus } from '@alga-psa/shared/lib/quotes/quoteStatusTransitions';
 

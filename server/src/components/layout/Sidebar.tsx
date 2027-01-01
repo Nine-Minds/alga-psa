@@ -5,6 +5,7 @@ import * as Tooltip from '@radix-ui/react-tooltip';
 import { ChevronLeft, ExternalLink } from 'lucide-react';
 import { getAppVersion } from '@alga-psa/core/version';
 import { CollapseToggleButton } from '@alga-psa/ui/components/CollapseToggleButton';
+import { sideMenu } from '@alga-psa/ui/components/sideMenu';
 import { DynamicNavigationSlot } from '@alga-psa/ui/components/extensions/DynamicNavigationSlot';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { useSurfaceIsLight } from '@alga-psa/ui/hooks/useSurfaceIsLight';
@@ -212,7 +213,7 @@ const Sidebar: React.FC<SidebarProps> = ({
         >
           {menuItem}
           {item.subItems && openSubmenu === item.name && (
-            <ul className="ml-4 mt-2 space-y-1">
+            <ul className={`ml-4 mt-2 ${sideMenu.list}`}>
               {item.subItems.map((subItem: MenuItem): React.JSX.Element => (
                 <li key={subItem.name}>
                   <SidebarSubMenuItem
@@ -318,12 +319,12 @@ const Sidebar: React.FC<SidebarProps> = ({
       data-automation-id={sidebarAutomationId}
       className={`bg-sidebar-bg text-sidebar-text h-screen flex flex-col relative ${
         disableTransition ? '' : 'transition-all duration-300 ease-in-out'
-      } ${sidebarOpen ? 'w-64' : 'w-16'}`}
+      } ${sideMenu.width(sidebarOpen)}`}
       style={{ width: sidebarOpen ? '16rem' : '4rem' }}
     >
       <a
         href="/msp/dashboard"
-        className="p-4 flex items-center space-x-2 hover:bg-sidebar-text/10 cursor-pointer"
+        className={`${sideMenu.brandRow} hover:bg-sidebar-text/10 cursor-pointer`}
         aria-label={t('sidebar.goToDashboard', { defaultValue: 'Go to dashboard' })}
         id="logo-home-link"
       >
@@ -333,7 +334,7 @@ const Sidebar: React.FC<SidebarProps> = ({
           <img
             src={tenantWideLogoUrl}
             alt={brandDisplayName}
-            className="h-14 w-auto max-w-full object-contain object-left"
+            className={sideMenu.wideLogo}
             onError={() => setFailedWideLogoUrl(tenantWideLogoUrl)}
             data-automation-id="sidebar-wide-logo"
           />
@@ -386,7 +387,7 @@ const Sidebar: React.FC<SidebarProps> = ({
             <h2
               id="sidebar-mode-title"
               data-automation-id="sidebar-mode-title"
-              className="px-3 pt-1 pb-2 text-base font-semibold text-sidebar-text truncate"
+              className="px-2 pt-1 pb-2 text-base font-semibold text-sidebar-text truncate"
             >
               {modeTitle}
             </h2>
@@ -395,9 +396,9 @@ const Sidebar: React.FC<SidebarProps> = ({
             <button
               id="settings-back-to-main-button"
               onClick={handleBackToMain}
-              className="w-full px-3 py-2 flex items-center gap-2 text-base text-sidebar-icon hover:text-sidebar-text hover:bg-sidebar-text/10 rounded-md transition-colors"
+              className={`${sideMenu.entry(true)} w-[calc(100%-1rem)] text-base text-sidebar-icon hover:text-sidebar-text transition-colors`}
             >
-              <ChevronLeft className="h-5 w-5" />
+              <ChevronLeft className={`h-5 w-5 flex-shrink-0 ${sideMenu.iconGap(true)}`} />
               <span>{backToMainLabel}</span>
             </button>
           ) : (
@@ -407,7 +408,7 @@ const Sidebar: React.FC<SidebarProps> = ({
                   <button
                     id="settings-back-to-main-button"
                     onClick={handleBackToMain}
-                    className="mx-auto h-10 w-10 flex items-center justify-center text-sidebar-icon hover:text-sidebar-text hover:bg-sidebar-text/10 rounded-md transition-colors"
+                    className={`${sideMenu.entry(false)} text-sidebar-icon hover:text-sidebar-text transition-colors`}
                   >
                     <ChevronLeft className="h-5 w-5" />
                   </button>
@@ -430,7 +431,7 @@ const Sidebar: React.FC<SidebarProps> = ({
         </div>
       )}
 
-      <nav className={`${isSubMode ? 'mt-0' : 'mt-1'} flex-grow min-h-0 overflow-y-auto overscroll-contain sidebar-nav`}>
+      <nav className={`${isSubMode ? 'mt-0' : sideMenu.navTop} ${sideMenu.nav}`}>
         <div
           className={`transition-all duration-200 ease-out ${
             isTransitioning
@@ -441,17 +442,17 @@ const Sidebar: React.FC<SidebarProps> = ({
           }`}
         >
         {sectionsToRender.map((section, sectionIndex) => (
-          <div key={section.id ?? (section.title || `nav-section-${sectionIndex}`)} className="px-2">
+          <div key={section.id ?? (section.title || `nav-section-${sectionIndex}`)} className={sideMenu.section}>
             {sidebarOpen && section.title ? (
-              <p className={`text-xs uppercase tracking-wide text-sidebar-text/60 px-2 mb-2 ${sectionIndex === 0 ? 'mt-0' : 'mt-6'}`} aria-label={section.title}>
+              <p className={sideMenu.sectionLabel(sectionIndex === 0)} aria-label={section.title}>
                 {section.title}
               </p>
             ) : (
               !sidebarOpen && section.title ? (
-                <div className={`h-px bg-sidebar-text/20 ${sectionIndex === 0 ? 'mt-0 mb-3' : 'my-3'}`} aria-hidden="true" />
+                <div className={sideMenu.sectionDivider(sectionIndex === 0)} aria-hidden="true" />
               ) : null
             )}
-            <ul className="space-y-1">
+            <ul className={sideMenu.list}>
               {section.items.map((item) => renderMenuItem(item))}
             </ul>
           </div>
@@ -468,7 +469,7 @@ const Sidebar: React.FC<SidebarProps> = ({
       {/* Bottom menu items - only in main mode */}
       {!isSubMode && (
         <div
-          className={`mt-auto transition-all duration-200 ease-out ${
+          className={`${sideMenu.bottom} transition-all duration-200 ease-out ${
             isTransitioning
               ? transitionDirection === 'out'
                 ? 'opacity-0 translate-x-[-10px]'
@@ -476,14 +477,16 @@ const Sidebar: React.FC<SidebarProps> = ({
               : 'opacity-100 translate-x-0'
           }`}
         >
-          <ul className="space-y-1">
-            {translatedBottomMenuItems.map((item) => renderMenuItem(item, 'bottom-menu'))}
-          </ul>
+          <div className={sideMenu.section}>
+            <ul className={sideMenu.list}>
+              {translatedBottomMenuItems.map((item) => renderMenuItem(item, 'bottom-menu'))}
+            </ul>
+          </div>
         </div>
       )}
 
       {/* Version info */}
-      <div className="px-4 py-3 border-t border-sidebar-text/20">
+      <div className={`${sideMenu.footerText} ${sideMenu.footer}`}>
         <div className="flex items-center justify-between">
           <a
             id="app-version-link"
@@ -540,7 +543,7 @@ const Sidebar: React.FC<SidebarProps> = ({
         collapsedLabel={t('sidebar.expandSidebar', { defaultValue: 'Expand sidebar' })}
         expandedLabel={t('sidebar.collapseSidebar', { defaultValue: 'Collapse sidebar' })}
         onClick={() => setSidebarOpen(!sidebarOpen)}
-        className="absolute -right-3 top-12 z-10"
+        className={sideMenu.collapseToggle}
       />
     </aside>
   );

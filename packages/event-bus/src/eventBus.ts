@@ -9,6 +9,8 @@ import { v4 as uuidv4 } from 'uuid';
 import { ZodError } from 'zod';
 import logger from '@alga-psa/core/logger';
 import { getRedisConfig, getEventStream, getConsumerName, DEFAULT_EVENT_CHANNEL } from './config/redisConfig';
+import { runWithWriteOrigin, withCurrentWriteOrigin } from '@alga-psa/db/writeOrigin';
+import { isWriteOriginEventType } from '@alga-psa/event-schemas';
 import {
   BaseEvent,
   Event,
@@ -542,7 +544,8 @@ export class EventBus {
               if (!forceRedelivery && await this.isHandlerProcessed(event, handlerKey, subscription.channel)) {
                 continue;
               }
-              await handler(event);
+              // What a handler writes is a reaction, not a continuation of whatever started this loop.
+              await runWithWriteOrigin({ kind: 'system' }, () => handler(event));
               await this.markHandlerProcessed(event, handlerKey, subscription.channel);
             } catch (error) {
               anyFailure = true;
@@ -824,6 +827,11 @@ export class EventBus {
         throw new Error(eventBusDisabledReason ?? 'Event bus is disabled');
       }
       return;
+    }
+
+    // The one place that says where a change came from, read from the entry point's context.
+    if (event.payload && isWriteOriginEventType(event.eventType)) {
+      event = { ...event, payload: withCurrentWriteOrigin(event.payload as object) } as typeof event;
     }
 
     // Plan step F: validate catalogued payloads against the schema the workflow worker uses.

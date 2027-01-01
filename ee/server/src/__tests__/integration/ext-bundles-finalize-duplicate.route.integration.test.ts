@@ -1,29 +1,43 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { NextRequest } from 'next/server';
+
+vi.mock('@/lib/api/rateLimit/enforce', () => ({ enforceApiRateLimit: async () => null }));
 
 import * as extBundleActions from '@ee/lib/actions/extBundleActions';
 import { DUPLICATE_EXTENSION_VERSION_CODE, DuplicateExtensionVersionError } from '@ee/lib/extensions/registry-v2';
 import { POST } from '@ee/app/api/ext-bundles/finalize/route';
+import { createTestApiKey } from '../../../../../server/src/test/e2e/utils/apiTestHelpers';
+import { bootExtensionAuth, stagingKey, type ExtensionAuthHarness } from './helpers/extensionAuthHarness';
 
 describe('ext-bundles/finalize duplicate version response', () => {
+  let h: ExtensionAuthHarness;
+  let apiKey: string;
+
+  const finalizeRequest = () => new NextRequest('http://localhost/api/ext-bundles/finalize', {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      'x-api-key': apiKey,
+      'x-tenant-id': h.tenant,
+    },
+    body: JSON.stringify({ key: stagingKey(h.tenant) }),
+  });
+
+  beforeAll(async () => {
+    h = await bootExtensionAuth();
+    apiKey = (await createTestApiKey(h.db, h.publisher.userId, h.tenant)).api_key;
+  });
   afterEach(() => {
     vi.restoreAllMocks();
   });
+  afterAll(async () => { await h?.db.destroy(); });
 
   it('T001: returns HTTP 409 and stable duplicate-version code when version already exists', async () => {
     vi.spyOn(extBundleActions, 'extFinalizeUpload').mockRejectedValue(
       new DuplicateExtensionVersionError({ extensionId: 'ext-1', version: '1.2.3' })
     );
 
-    const req = new Request('http://localhost/api/ext-bundles/finalize', {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        'x-alga-admin': 'true',
-      },
-      body: JSON.stringify({ key: 'sha256/staging/test' }),
-    });
-
-    const res = await POST(req);
+    const res = await POST(finalizeRequest());
     const body = await res.json();
 
     expect(res.status).toBe(409);
@@ -36,16 +50,7 @@ describe('ext-bundles/finalize duplicate version response', () => {
       new DuplicateExtensionVersionError({ extensionId: 'ext-1', version: '9.9.9' })
     );
 
-    const req = new Request('http://localhost/api/ext-bundles/finalize', {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        'x-alga-admin': 'true',
-      },
-      body: JSON.stringify({ key: 'sha256/staging/test' }),
-    });
-
-    const res = await POST(req);
+    const res = await POST(finalizeRequest());
     const body = await res.json();
 
     expect(res.status).toBe(409);
@@ -58,16 +63,7 @@ describe('ext-bundles/finalize duplicate version response', () => {
       new DuplicateExtensionVersionError({ extensionId: 'ext-1', version: '3.0.0' })
     );
 
-    const req = new Request('http://localhost/api/ext-bundles/finalize', {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        'x-alga-admin': 'true',
-      },
-      body: JSON.stringify({ key: 'sha256/staging/test' }),
-    });
-
-    const res = await POST(req);
+    const res = await POST(finalizeRequest());
     const body = await res.json();
 
     expect(res.status).toBe(409);
@@ -78,5 +74,11 @@ describe('ext-bundles/finalize duplicate version response', () => {
         code: DUPLICATE_EXTENSION_VERSION_CODE,
       },
     });
+  });
+
+  it('does not report a refusal returned by the action layer as a published bundle', async () => {
+    vi.spyOn(extBundleActions, 'extFinalizeUpload').mockResolvedValue({ actionError: 'Workspace is read-only' } as any);
+
+    expect((await POST(finalizeRequest())).status).toBe(500);
   });
 });

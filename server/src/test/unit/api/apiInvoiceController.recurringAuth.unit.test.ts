@@ -9,6 +9,8 @@ const mocks = vi.hoisted(() => ({
   previewInvoiceForSelectionInput: vi.fn(),
   generateInvoiceForSelectionInput: vi.fn(),
   generateInvoiceNumber: vi.fn(),
+  previewGroupedInvoicesForSelectionInputs: vi.fn(),
+  generateInvoiceForSelectionInputs: vi.fn(),
 }));
 
 vi.mock('@alga-psa/auth', async (importOriginal) => {
@@ -36,6 +38,8 @@ vi.mock('@alga-psa/billing/actions/invoiceGeneration', () => ({
   previewInvoiceForSelectionInput: mocks.previewInvoiceForSelectionInput,
   generateInvoiceForSelectionInput: mocks.generateInvoiceForSelectionInput,
   generateInvoiceNumber: mocks.generateInvoiceNumber,
+  previewGroupedInvoicesForSelectionInputs: mocks.previewGroupedInvoicesForSelectionInputs,
+  generateInvoiceForSelectionInputs: mocks.generateInvoiceForSelectionInputs,
 }));
 
 import { ApiInvoiceController } from '../../../lib/api/controllers/ApiInvoiceController';
@@ -174,5 +178,65 @@ describe('ApiInvoiceController recurring auth context & permission enforcement',
         { tenant: 'tenant-1', userId: 'user-1' } as any,
       ),
     ).rejects.toThrow(ForbiddenError);
+  });
+
+  it('previews and generates selector_inputs as one selection, and leaves the single form on its own path', async () => {
+    const { controller } = makeAuthenticatedController();
+    mocks.hasApiContextPermission.mockResolvedValue(true);
+    mocks.previewGroupedInvoicesForSelectionInputs.mockResolvedValue({
+      success: true, previews: [{ previewGroupKey: 'selection', selectorInputs: [], data: { invoiceNumber: 'PREVIEW-1' } }],
+    });
+    mocks.generateInvoiceForSelectionInputs.mockResolvedValue({ invoice_id: '33333333-3333-4333-8333-333333333333' });
+    const post = (path: string) => new NextRequest(`http://localhost/api/v1/invoices/${path}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ selector_inputs: [selectorInput, selectorInput] }),
+    });
+
+    const preview = await controller.previewRecurringInvoice()(post('preview'));
+    expect(preview.status).toBe(200);
+    expect((await preview.json()).data).toEqual({ success: true, data: { invoiceNumber: 'PREVIEW-1' } });
+    expect(mocks.previewGroupedInvoicesForSelectionInputs.mock.calls[0][0][0].selectorInputs).toHaveLength(2);
+
+    expect((await controller.generateRecurringInvoice()(post('generate'))).status).toBe(201);
+    expect(mocks.generateInvoiceForSelectionInputs.mock.calls[0][0]).toHaveLength(2);
+    expect(mocks.previewInvoiceForSelectionInput).not.toHaveBeenCalled();
+    expect(mocks.generateInvoiceForSelectionInput).not.toHaveBeenCalled();
+  });
+
+  it('answers 400 with the reason when a selection combines billing profiles', async () => {
+    const { controller } = makeAuthenticatedController();
+    mocks.hasApiContextPermission.mockResolvedValue(true);
+    const reason = 'A recurring invoice selection cannot combine lines billed to different billing profiles.';
+    mocks.generateInvoiceForSelectionInputs.mockRejectedValue(new Error(reason));
+
+    const response = await controller.generateRecurringInvoice()(new NextRequest('http://localhost/api/v1/invoices/generate', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ selector_inputs: [selectorInput] }),
+    }));
+
+    expect(response.status).toBe(400);
+    expect((await response.json()).error.message).toBe(reason);
+  });
+
+  it('lists billable periods inside runWithApiKeyContext, and only with billing:read', async () => {
+    const { controller } = makeAuthenticatedController();
+    const runWithApiKeyContextSpy = vi.spyOn(controller as any, 'runWithApiKeyContext');
+    const listSpy = vi.spyOn(InvoiceService.prototype, 'listBillablePeriods')
+      .mockResolvedValue({ data: [], total: 0, blockedPeriods: [] });
+    const get = () => new NextRequest(`http://localhost/api/v1/invoices/billable-periods?client_id=${selectorInput.clientId}`);
+
+    mocks.hasApiContextPermission.mockImplementation(async (_ctx: unknown, resource: string) => resource === 'invoice');
+    expect((await controller.listBillablePeriods()(get())).status).toBe(403);
+    expect(listSpy).not.toHaveBeenCalled();
+
+    mocks.hasApiContextPermission.mockImplementation(
+      async (_ctx: unknown, resource: string, action: string) => resource === 'billing' && action === 'read',
+    );
+    const response = await controller.listBillablePeriods()(get());
+    expect(response.status).toBe(200);
+    expect((await response.json()).meta).toMatchObject({ blocked_periods: [] });
+    expect(runWithApiKeyContextSpy).toHaveBeenCalledTimes(2);
   });
 });

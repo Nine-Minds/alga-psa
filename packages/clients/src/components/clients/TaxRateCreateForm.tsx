@@ -1,5 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { DrawerFooter } from '@alga-psa/ui/components/Drawer';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
 import { Input } from '@alga-psa/ui/components/Input';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { dateFromString, dateToString } from '@alga-psa/ui/lib/dateInput';
@@ -165,12 +168,12 @@ const TaxRateCreateForm: React.FC<TaxRateCreateFormProps> = ({ onSuccess, onErro
     };
 
     return (
-        <form onSubmit={handleSubmit} className="px-4 space-y-4" noValidate>
+        <form onSubmit={handleSubmit} className="space-y-field" noValidate>
             {hasAttemptedSubmit && validationErrors.length > 0 && (
-                <Alert variant="destructive" className="mb-4">
+                <Alert variant="destructive" className="mb-block">
                     <AlertDescription>
-                        <p className="font-medium mb-2">{t('taxRateCreateForm.validationHeader', { defaultValue: 'Please fill in the required fields:' })}</p>
-                        <ul className="list-disc list-inside space-y-1">
+                        <p className="font-medium mb-head">{t('taxRateCreateForm.validationHeader', { defaultValue: 'Please fill in the required fields:' })}</p>
+                        <ul className="list-disc list-inside space-y-fact">
                             {validationErrors.map((err, index) => (
                                 <li key={index}>{err}</li>
                             ))}
@@ -196,16 +199,16 @@ const TaxRateCreateForm: React.FC<TaxRateCreateFormProps> = ({ onSuccess, onErro
             </div>
             <div>
                 <Label htmlFor="tax-rate-percentage">{t('taxRateCreateForm.percentageLabel', { defaultValue: 'Percentage (%) *' })}</Label>
-                <Input
+                <NumericInput
                     id="tax-rate-percentage"
-                    type="number"
-                    step="0.01" // Allow decimals
-                    value={percentage}
-                    onChange={(e) => handlePercentageChange(e.target.value)}
-                    placeholder={t('taxRateCreateForm.percentagePlaceholder', { defaultValue: 'e.g., 8.25 *' })}
                     disabled={isSubmitting}
                     required
                     className={hasAttemptedSubmit && (!percentage.trim() || parseFloat(percentage) <= 0 || parseFloat(percentage) > 100) ? 'border-red-500' : ''}
+                  maxDecimals={4}
+                  min={0}
+                  max={100}
+                  value={textToNumber(percentage)}
+                  onChange={(value) => handlePercentageChange(numberToText(value))}
                 />
             </div>
             <div>
@@ -223,7 +226,7 @@ const TaxRateCreateForm: React.FC<TaxRateCreateFormProps> = ({ onSuccess, onErro
                 <DatePicker
                     id="tax-rate-start-date"
                     label={t('taxRateCreateForm.startDateLabel', { defaultValue: 'Start date *' })}
-                    placeholder={t('taxRateCreateForm.startDateLabel', { defaultValue: 'Start date *' })}
+                    required
                     clearable
                     value={dateFromString(startDate)}
                     onChange={(date) => {
@@ -239,7 +242,6 @@ const TaxRateCreateForm: React.FC<TaxRateCreateFormProps> = ({ onSuccess, onErro
                 <DatePicker
                     id="tax-rate-end-date"
                     label={t('taxRateCreateForm.endDateLabel', { defaultValue: 'End date (optional)' })}
-                    placeholder={t('taxRateCreateForm.endDateLabel', { defaultValue: 'End date (optional)' })}
                     clearable
                     className="w-full"
                     value={dateFromString(endDate)}
@@ -247,8 +249,7 @@ const TaxRateCreateForm: React.FC<TaxRateCreateFormProps> = ({ onSuccess, onErro
                     disabled={isSubmitting}
                 />
             </div>
-            {/* Footer using standard div */}
-            <div className="flex justify-end gap-2 pt-4">
+            <DrawerFooter>
                 {/* Cancel delegates closing to the parent, which owns the Drawer open state */}
                 <Button id="cancel-create-tax-rate-button" type="button" variant="ghost" onClick={() => {
                     setHasAttemptedSubmit(false);
@@ -263,7 +264,7 @@ const TaxRateCreateForm: React.FC<TaxRateCreateFormProps> = ({ onSuccess, onErro
                 >
                     {isSubmitting ? t('taxRateCreateForm.creating', { defaultValue: 'Creating...' }) : t('taxRateCreateForm.create', { defaultValue: 'Create tax rate' })}
                 </Button>
-            </div>
+            </DrawerFooter>
         </form>
     );
 };

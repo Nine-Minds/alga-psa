@@ -28,10 +28,11 @@
 
 import type { Knex as KnexType } from './knex-turbopack';
 import logger from '@alga-psa/core/logger';
+import { getWriteOrigin, runWithWriteOrigin, type WriteOrigin } from './writeOrigin';
 
 export type AfterCommitHook = () => void | Promise<void>;
 
-type HookEntry = ({ hook: AfterCommitHook } | { connectionHook: (rootConnection: KnexType) => void | Promise<void> }) & { label?: string };
+type HookEntry = ({ hook: AfterCommitHook } | { connectionHook: (rootConnection: KnexType) => void | Promise<void> }) & { label?: string; origin?: WriteOrigin };
 
 const afterCommitHooks = new WeakMap<object, HookEntry[]>();
 const watchedSavepoints = new WeakSet<object>();
@@ -87,13 +88,13 @@ export function registerAfterCommit(
   hook: AfterCommitHook,
   label?: string
 ): void {
-  enqueue(trx, [{ hook, label }]);
+  enqueue(trx, [{ hook, label, origin: getWriteOrigin() }]);
 }
 
 /** Explicit opt-in: ordinary hooks keep their zero-argument contract. A
  * manual flush without a root connection leaves immediate delivery to recovery. */
 export function registerAfterCommitWithConnection(trx: KnexType.Transaction, connectionHook: (rootConnection: KnexType) => void | Promise<void>, label?: string): void {
-  enqueue(trx, [{ connectionHook, label }]);
+  enqueue(trx, [{ connectionHook, label, origin: getWriteOrigin() }]);
 }
 
 /** A released savepoint is not a commit. Transfer its hooks to the transaction
@@ -120,8 +121,11 @@ export async function flushAfterCommitHooks(trx: object, rootConnection?: KnexTy
 
   for (const entry of hooks) {
     try {
-      if ('connectionHook' in entry) { if (rootConnection) await entry.connectionHook(rootConnection); }
-      else await entry.hook();
+      const run = async () => {
+        if ('connectionHook' in entry) { if (rootConnection) await entry.connectionHook(rootConnection); }
+        else await entry.hook();
+      };
+      await (entry.origin ? runWithWriteOrigin(entry.origin, run) : run());
     } catch (error) {
       logger.error('[db/afterCommit] after-commit hook failed', {
         label: entry.label,

@@ -206,8 +206,13 @@ describe('connection', () => {
     await connectAndFinish();
     const product = await addProduct('Dock', 'D-1', 1999);
     await trackStock(product, 5);
+    // Random ids can contain the digits of the cost, so one here always does.
+    const collidingId = 'fc255373-3496-4fc8-8aff-ebf1b84200d5';
+    await table('stock_locations').insert({ tenant, location_id: collidingId, name: 'Van', is_active: true });
     await sync();
-    const seen = JSON.stringify([await call('getSalesbuildrStatus'), await call('listSalesbuildrRecords', { entity: 'service' })]);
+    const returned = JSON.stringify([await call('getSalesbuildrStatus'), await call('listSalesbuildrRecords', { entity: 'service' })]);
+    expect(returned).toContain(collidingId);
+    const seen = returned.replace(/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}/g, '<id>');
     for (const secret of [SALESBUILDR_DEFAULT_API_KEY, '127.0.0.1', '"cost"', 'costPrice', '4200']) expect(seen).not.toContain(secret);
   });
 
