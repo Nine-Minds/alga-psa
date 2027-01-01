@@ -30,3 +30,13 @@ export async function filterConfirmedAdjustmentEchoes<T>(_scope: unknown, change
 export async function reconcileAdjustmentDelivery(_scope: unknown, _adapter: unknown): Promise<void> {
   // Accounting reconciliation is an Enterprise extension.
 }
+
+export async function findAdjustmentInvoiceVoidHold(_scope: unknown, _invoiceId: string): Promise<string | undefined> {
+  return undefined;
+}
+
+export async function hasAdjustmentCreditInAccounting(
+  _trx: unknown, _tenant: string, _invoiceId: string,
+): Promise<boolean> {
+  return false;
+}
