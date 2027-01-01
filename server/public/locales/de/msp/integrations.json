@@ -5514,7 +5514,8 @@
         "permissionHelp": "Eingeschränkter Schlüssel? Erforderliche Berechtigungen",
         "checkedOnFirstUse": "bei erster Verwendung geprüft",
         "autoPayUnverified": "Automatische Zahlungen ohne Sitzung sind ungeprüft (payment_intent_write).",
-        "autoPayUnavailable": "Automatische Abbuchungen außerhalb der Sitzung sind nicht verfügbar, bis payment_intent_write geprüft wurde."
+        "autoPayUnavailable": "Automatische Abbuchungen außerhalb der Sitzung sind nicht verfügbar, bis payment_intent_write geprüft wurde.",
+        "permissionStates": "Verifiziert: Stripe hat die Berechtigung bestätigt. Nicht verifiziert: eine Schreibberechtigung, die sich nicht prüfen lässt, ohne Stripe-Daten zu ändern; Sie bestätigen sie vor der Aktivierung des Schlüssels, und sie wird geprüft, wenn eine Zahlung sie erstmals nutzt. Abgelehnt: Stripe hat die Berechtigung verweigert, was die Aktivierung blockiert. Erforderliche Leseberechtigung fehlt: eine erforderliche Leseberechtigung, die fehlt oder nicht geprüft werden konnte, blockiert die Aktivierung ebenfalls."
       },
       "webhook": {
         "heading": "Webhook-Konfiguration",
@@ -5549,6 +5550,13 @@
         "bothKeysRequired": "Bitte geben Sie sowohl Secret Key als auch Publishable Key ein",
         "secretKeyFormat": "Der Schlüssel muss ein gültiger sk_live_-, sk_test_-, rk_live_- oder rk_test_-Schlüssel sein.",
         "publishableKeyFormat": "Publishable Key sollte mit pk_ beginnen"
+      },
+      "activation": {
+        "heading": "Einige Schreibberechtigungen sind nicht verifiziert",
+        "intro": "Stripe kann diese Schreibberechtigungen nicht prüfen, ohne Ihre Stripe-Daten zu ändern. Sie sind daher als nicht verifiziert aufgeführt. Eine Zahlung, die eine davon benötigt, schlägt fehl, wenn der Schlüssel sie nicht enthält.",
+        "replaceWarning": "Fehlen dem neuen Schlüssel diese Berechtigungen, können Online-Zahlungen fehlschlagen. AlgaPSA behält den bisherigen Schlüssel nach dem Austausch nicht, bewahren Sie daher eine Kopie auf. Um zurückzuwechseln, öffnen Sie “API-Schlüssel aktualisieren” und geben Sie den bisherigen geheimen Schlüssel und den zugehörigen veröffentlichbaren Schlüssel ein.",
+        "confirmActivate": "Ich verstehe, dass diese Berechtigungen nicht verifiziert sind, und möchte diesen Schlüssel aktivieren.",
+        "confirmReplace": "Ich verstehe, dass diese Berechtigungen nicht verifiziert sind, und möchte den aktuellen Schlüssel durch diesen ersetzen."
       }
     },
     "providersWorkbench": {

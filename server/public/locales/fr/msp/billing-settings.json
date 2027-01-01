@@ -1748,7 +1748,8 @@
         "checkedOnFirstUse": "vérifiée lors de la première utilisation",
         "optionalPermissionsMissing": "Connecté. État des autorisations Stripe: {{warnings}}",
         "autoPayUnverified": "Le paiement automatique hors session reste à vérifier (payment_intent_write).",
-        "autoPayUnavailable": "Le paiement automatique hors session est indisponible tant que payment_intent_write n’a pas été vérifié."
+        "autoPayUnavailable": "Le paiement automatique hors session est indisponible tant que payment_intent_write n’a pas été vérifié.",
+        "permissionStates": "Vérifiée : Stripe a confirmé l’autorisation. Non vérifiée : une autorisation d’écriture qui ne peut pas être contrôlée sans modifier les données Stripe ; vous la confirmez avant l’activation de la clé, et elle est contrôlée lorsqu’un paiement l’utilise pour la première fois. Refusée : Stripe a refusé l’autorisation, ce qui bloque l’activation. Lecture requise manquante : une autorisation de lecture requise, absente ou impossible à contrôler, bloque aussi l’activation."
       },
       "empty": {
         "description": "Connectez votre compte Stripe pour accepter les paiements en ligne pour les factures",
@@ -1757,7 +1758,8 @@
       "settingsCard": {
         "title": "Paramètres de paiement",
         "description": "Configurez le fonctionnement des liens de paiement avec vos factures"
-      }
+      },
+      "updateApiKeys": "Mettre à jour les clés d’API"
     }
   },
   "costRates": {

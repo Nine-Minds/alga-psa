@@ -5514,7 +5514,8 @@
         "permissionHelp": "Clé restreinte ? Autorisations requises",
         "checkedOnFirstUse": "vérifiée lors de la première utilisation",
         "autoPayUnverified": "Le paiement automatique hors session reste à vérifier (payment_intent_write).",
-        "autoPayUnavailable": "Le paiement automatique hors session est indisponible tant que payment_intent_write n’a pas été vérifié."
+        "autoPayUnavailable": "Le paiement automatique hors session est indisponible tant que payment_intent_write n’a pas été vérifié.",
+        "permissionStates": "Vérifiée : Stripe a confirmé l’autorisation. Non vérifiée : une autorisation d’écriture qui ne peut pas être contrôlée sans modifier les données Stripe ; vous la confirmez avant l’activation de la clé, et elle est contrôlée lorsqu’un paiement l’utilise pour la première fois. Refusée : Stripe a refusé l’autorisation, ce qui bloque l’activation. Lecture requise manquante : une autorisation de lecture requise, absente ou impossible à contrôler, bloque aussi l’activation."
       },
       "webhook": {
         "heading": "Configuration des webhooks",
@@ -5549,6 +5550,13 @@
         "bothKeysRequired": "Saisissez la clé secrète et la clé publique",
         "secretKeyFormat": "La clé doit être une clé sk_live_, sk_test_, rk_live_ ou rk_test_ valide.",
         "publishableKeyFormat": "La clé publique doit commencer par pk_"
+      },
+      "activation": {
+        "heading": "Certaines autorisations d’écriture ne sont pas vérifiées",
+        "intro": "Stripe ne peut pas contrôler ces autorisations d’écriture sans modifier vos données Stripe ; elles sont donc indiquées comme non vérifiées. Un paiement qui en a besoin échoue si la clé ne les inclut pas.",
+        "replaceWarning": "Si la nouvelle clé n’a pas ces autorisations, les paiements en ligne peuvent échouer. AlgaPSA ne conserve pas l’ancienne clé après le remplacement : gardez-en une copie. Pour revenir en arrière, ouvrez “Mettre à jour les clés d’API” et saisissez l’ancienne clé secrète et sa clé publiable.",
+        "confirmActivate": "Je comprends que ces autorisations ne sont pas vérifiées et je souhaite activer cette clé.",
+        "confirmReplace": "Je comprends que ces autorisations ne sont pas vérifiées et je souhaite remplacer la clé actuelle par celle-ci."
       }
     },
     "providersWorkbench": {

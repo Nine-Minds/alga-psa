@@ -268,7 +268,7 @@ describe('InvoicesTab Pay Now controls while AlgaPay resolves', () => {
     expect(detailSummary).toHaveTextContent(/^Status:\s*Paid$/);
     const detailBalance = detailSummary?.parentElement;
     expect(within(detailBalance as HTMLElement).getByText('$0.00')).toBeInTheDocument();
-    expect(screen.queryByText('Pay Now')).not.toBeInTheDocument();
+    expect(screen.queryByText('Pay now')).not.toBeInTheDocument();
     expect(document.querySelector('[id^="pay-invoice-"]')).toBeNull();
   });
 
@@ -277,7 +277,7 @@ describe('InvoicesTab Pay Now controls while AlgaPay resolves', () => {
 
     await waitFor(() => {
       expect(screen.getAllByText('$100.00')).toHaveLength(2);
-      expect(screen.getAllByText('Pay Now')).toHaveLength(2);
+      expect(screen.getAllByText('Pay now')).toHaveLength(2);
     });
   });
 });

@@ -218,7 +218,7 @@
     "offlinePaymentMethod": "Den här fakturan betalas med check eller banköverföring, så betalning online är inte tillgänglig. Följ betalningsanvisningarna på fakturan.",
     "permissionDenied": "Onlinebetalning är inte tillgänglig eftersom Stripe-anslutningen behöver ytterligare en behörighet.",
     "contactAdministrator": "Kontakta din klientorganisations administratör för att aktivera onlinebetalning.",
-    "administratorDetail": "Administratörsinformation: ge Stripe-behörigheten {{permissionId}} för {{capability}} (fakturabetalning med Checkout).",
+    "administratorDetail": "Administratörsinformation: ge Stripe-behörigheten {{permissionId}} för {{capability}} (fakturabetalning med checkout).",
     "provisioningPending": "Din betalningslänk förbereds fortfarande. Försök igen om en stund."
   },
   "quotes": {

@@ -66,15 +66,15 @@ async function getStripePaymentConfig(tenantId: string, includeDisabled = false)
   const secretProvider = await getSecretProviderInstance();
 
   // First check for tenant-specific configuration
-  const { config, secretKey } = await readStripeCredentials(knex, tenantId);
+  const { config, secretKey: tenantKey } = await readStripeCredentials(knex, tenantId);
 
   if ((includeDisabled || config?.is_enabled) && config?.credentials_vault_path) {
     const publishableKey = config.configuration?.publishable_key as string;
 
-    if (secretKey && publishableKey) {
+    if (tenantKey && publishableKey) {
       // Webhook secret is optional - only needed for verifying incoming webhooks
       const webhookSecret = await secretProvider.getTenantSecret(tenantId, 'stripe_payment_webhook_secret') || '';
-      return { secretKey, webhookSecret, publishableKey };
+      return { secretKey: tenantKey, webhookSecret, publishableKey };
     }
     if (includeDisabled) return null;
   }

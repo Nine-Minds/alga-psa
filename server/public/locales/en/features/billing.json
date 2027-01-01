@@ -218,7 +218,7 @@
     "offlinePaymentMethod": "This invoice is paid by check or bank transfer, so online payment is not available. Please follow the payment instructions on the invoice.",
     "permissionDenied": "Online payment is unavailable because the Stripe connection needs an additional permission.",
     "contactAdministrator": "Please contact your tenant administrator to enable online payment.",
-    "administratorDetail": "Administrator detail: grant Stripe permission {{permissionId}} for {{capability}} (invoice Checkout).",
+    "administratorDetail": "Administrator detail: grant Stripe permission {{permissionId}} for {{capability}} (invoice checkout).",
     "provisioningPending": "Your payment link is still being prepared. Please try again in a moment."
   },
   "quotes": {

@@ -20,10 +20,12 @@ import { inactiveStripeKey, readStripeCredentials, withLockedStripeConfig } from
 import {
   STRIPE_PERMISSION_MANIFEST,
   STRIPE_CAPABILITIES,
-  STRIPE_REQUIRED_CAPABILITIES,
+  decideStripeActivation,
   describeStripePermissionFailure,
   getStripePermissionId,
   isValidStripeSecretKey,
+  type StripeActivationDecision,
+  type StripePermissionFinding,
 } from '../payments/stripePermissionManifest';
 import { STRIPE_WEBHOOK_EVENTS, reconcileStripeWebhookEvents, stripeWebhookUrls, getStripeBaseUrl } from '../payments/stripeWebhookEvents';
 import {
@@ -48,6 +50,16 @@ interface PaymentActionResult<T = void> {
 interface StripeCredentials {
   secretKey: string;
   publishableKey: string;
+  /**
+   * The administrator accepted that write permissions listed as "not verified"
+   * could not be checked. Only a literal `true` counts; the server enforces it.
+   */
+  confirmUnverifiedWrites?: boolean;
+}
+
+/** The activation decision as returned to the settings screens, which only render it. */
+export interface StripeActivationReport extends StripeActivationDecision {
+  replacing: boolean;
 }
 
 async function checkStripePermissions(stripe: Stripe, secretKey: string) {
@@ -94,24 +106,21 @@ function unavailableStripeCapabilities(statuses: Record<string, 'granted' | 'den
   });
 }
 
-function requiredStripePermissionDenials(statuses: Record<string, 'granted' | 'denied' | 'unchecked'>) {
-  return STRIPE_PERMISSION_MANIFEST.filter(({ id, capabilities }) => statuses[id] === 'denied'
-    && capabilities.some((capability) => STRIPE_REQUIRED_CAPABILITIES.includes(capability)));
-}
-
 const autoPayNotice = (status: string) => status === 'unchecked'
   ? ' Off-session auto-pay is unverified because payment_intent_write is checked on first use.' : '';
 
-function requiredStripePermissionUnknowns(statuses: Record<string, 'granted' | 'denied' | 'unchecked'>) {
-  // Core write access must be established before a restricted credential can
-  // replace an active connection. A first-use denial would otherwise strand it.
-  return STRIPE_PERMISSION_MANIFEST.filter(({ id, capabilities }) =>
-    statuses[id] === 'unchecked'
-      && capabilities.some((capability) => STRIPE_REQUIRED_CAPABILITIES.includes(capability)));
+function describeBlockingPermissions(blocking: StripePermissionFinding[]) {
+  return blocking.map(({ permissionId, capabilities, outcome }) => outcome === 'refused'
+    ? describeStripePermissionFailure(permissionId)
+    : `Could not verify required Stripe read permission ${permissionId} (${capabilities.join(', ')}); the result was inconclusive.`).join(' ');
 }
 
-function describeUnverifiedPermissions(permissions: Array<{ id: string; capabilities: string[] }>) {
-  return permissions.map(({ id, capabilities }) => `${capabilities.join(', ')}: ${id}`).join('; ');
+function describeUnverifiedPermissions(permissions: StripePermissionFinding[]) {
+  return permissions.map(({ permissionId, capabilities }) => `${capabilities.join(', ')}: ${permissionId}`).join('; ');
+}
+
+function activationReport(decision: StripeActivationDecision, replacing: boolean): StripeActivationReport {
+  return { ...decision, replacing };
 }
 
 function stripeCapabilityStatuses(statuses: Record<string, 'granted' | 'denied' | 'unchecked'>) {
@@ -240,7 +249,7 @@ export const connectStripeAction = withAuth(async (
   user,
   { tenant },
   credentials: StripeCredentials
-): Promise<PaymentActionResult<{ publishableKey: string; webhookConfigured: boolean; unavailableCapabilities: Array<{ capability: string; permissionId: string; status: 'denied' | 'unchecked' }> }>> => {
+): Promise<PaymentActionResult<{ activation: StripeActivationReport; publishableKey?: string; webhookConfigured?: boolean; unavailableCapabilities?: Array<{ capability: string; permissionId: string; status: 'denied' | 'unchecked' }> }>> => {
   try {
     if (!isValidStripeSecretKey(credentials?.secretKey)) {
       return { success: false, error: 'Secret key should be a valid sk_live_, sk_test_, rk_live_, or rk_test_ key.' };
@@ -255,14 +264,12 @@ export const connectStripeAction = withAuth(async (
     });
 
     const permissionStatuses = await checkStripePermissions(stripe, credentials.secretKey);
-    const requiredDenials = requiredStripePermissionDenials(permissionStatuses);
-    if (requiredDenials.length) {
-      return { success: false, error: `${requiredDenials.map(({ id }) => describeStripePermissionFailure(id)).join(' ')}${autoPayNotice(permissionStatuses.payment_intent_write)}` };
+    // webhook_write is proven by the real endpoint operation below, so this
+    // decision treats it as exercised. Everything else is decided once, here.
+    const decision = decideStripeActivation(permissionStatuses, { exercised: ['webhook_write'] });
+    if (decision.blocking.length) {
+      return { success: false, error: `${describeBlockingPermissions(decision.blocking)} The connection was not changed.${autoPayNotice(permissionStatuses.payment_intent_write)}`, data: { activation: activationReport(decision, false) } };
     }
-    // webhook_write is first-use in the manifest. Core writes gate activation;
-    // a successful real endpoint operation below establishes webhook access.
-    const requiredUnknowns = requiredStripePermissionUnknowns(permissionStatuses).filter(({ id }) => id !== 'webhook_write');
-    if (requiredUnknowns.length) return { success: false, error: `Could not verify required Stripe permissions (${describeUnverifiedPermissions(requiredUnknowns)}). These permissions are unverified, so the connection was not changed.${autoPayNotice(permissionStatuses.payment_intent_write)}` };
     // GET /v1/account is not in Stripe's restricted-key permission table. The
     // required manifest list read above validates access; account id is optional.
     try {
@@ -275,6 +282,16 @@ export const connectStripeAction = withAuth(async (
     let staged = false;
     try {
       return await withLockedStripeConfig(knex, tenant, async (trx, existingConfig) => {
+        const replacing = existingConfig?.is_enabled === true;
+        // Server-side gate: unverified writes activate only with an explicit
+        // confirmation, and this runs before any webhook or vault mutation.
+        if (decision.requiresConfirmation.length && credentials.confirmUnverifiedWrites !== true) {
+          return {
+            success: false,
+            error: `These write permissions could not be verified (${describeUnverifiedPermissions(decision.requiresConfirmation)}). Confirm that you want to ${replacing ? 'replace the current key' : 'activate this key'} without them verified; the connection was not changed.${autoPayNotice(permissionStatuses.payment_intent_write)}`,
+            data: { activation: activationReport(decision, replacing) },
+          };
+        }
         // Get the webhook URL
         const baseUrl = getStripeBaseUrl();
         const { tenantUrl: webhookUrl, legacyUrl } = stripeWebhookUrls(baseUrl, tenant);
@@ -376,7 +393,7 @@ export const connectStripeAction = withAuth(async (
         }
         return {
           success: true,
-          data: { publishableKey: credentials.publishableKey, webhookConfigured, unavailableCapabilities: unavailableStripeCapabilities(permissionStatuses) },
+          data: { activation: activationReport(decision, replacing), publishableKey: credentials.publishableKey, webhookConfigured, unavailableCapabilities: unavailableStripeCapabilities(permissionStatuses) },
         };
       });
     } finally {
@@ -515,7 +532,7 @@ export const updatePaymentSettingsAction = withAuth(async (
 /**
  * Tests the Stripe connection by making a simple API call.
  */
-export const testStripeConnectionAction = withAuth(async (user, { tenant }): Promise<PaymentActionResult<{ status: string; permissions: Record<string, string>; capabilities: ReturnType<typeof stripeCapabilityStatuses>; unavailableCapabilities: Array<{ capability: string; permissionId: string; status: 'denied' | 'unchecked' }> }>> => {
+export const testStripeConnectionAction = withAuth(async (user, { tenant }): Promise<PaymentActionResult<{ status: string; permissions: Record<string, string>; activation: StripeActivationReport; capabilities: ReturnType<typeof stripeCapabilityStatuses>; unavailableCapabilities: Array<{ capability: string; permissionId: string; status: 'denied' | 'unchecked' }> }>> => {
   try {
     const { knex } = await createTenantKnex();
     const { secretKey } = await readStripeCredentials(knex, tenant);
@@ -530,34 +547,18 @@ export const testStripeConnectionAction = withAuth(async (user, { tenant }): Pro
     });
 
     const permissions = await checkStripePermissions(stripe, secretKey);
-    const requiredDenials = requiredStripePermissionDenials(permissions);
-    if (requiredDenials.length) {
+    // Same decision as Connect. Test Connection changes nothing, so write
+    // permissions that are not verified are reported rather than failed; the
+    // refused and missing-read cases still fail and name the permission.
+    const decision = decideStripeActivation(permissions);
+    const details = { permissions, activation: activationReport(decision, false), capabilities: stripeCapabilityStatuses(permissions), unavailableCapabilities: unavailableStripeCapabilities(permissions) };
+    if (decision.blocking.length) {
       return {
         success: false,
-        error: requiredDenials.map(({ id }) => describeStripePermissionFailure(id)).join(' ') + autoPayNotice(permissions.payment_intent_write),
-        data: {
-          status: 'Permission check failed',
-          permissions,
-          capabilities: stripeCapabilityStatuses(permissions),
-          unavailableCapabilities: unavailableStripeCapabilities(permissions),
-        },
+        error: describeBlockingPermissions(decision.blocking) + autoPayNotice(permissions.payment_intent_write),
+        data: { status: decision.blocking.some(({ outcome }) => outcome === 'refused') ? 'Permission check failed' : 'Permission check inconclusive', ...details },
       };
     }
-    const requiredUnknowns = requiredStripePermissionUnknowns(permissions);
-    if (requiredUnknowns.length) return {
-      success: false,
-      error: `Could not verify required Stripe permissions (${describeUnverifiedPermissions(requiredUnknowns)}). These will be checked on first use; core payments are not verified.${autoPayNotice(permissions.payment_intent_write)}`,
-      data: { status: 'Permission check inconclusive', permissions, capabilities: stripeCapabilityStatuses(permissions), unavailableCapabilities: unavailableStripeCapabilities(permissions) },
-    };
-    // webhook_write is intentionally checked on first use because Stripe's
-    // permission-before-existence behavior is not verified. Test Connection
-    // must say so explicitly instead of implying that all permissions passed.
-    const webhookWrite = STRIPE_PERMISSION_MANIFEST.find(({ id }) => id === 'webhook_write')!;
-    if (secretKey.startsWith('rk_') && webhookWrite.probe.kind === 'first-use') return {
-      success: false,
-      error: 'Could not verify webhook write permission (webhook_write) for the webhooks capability. It will be checked on first use.',
-      data: { status: 'Webhook write permission not verified', permissions, capabilities: stripeCapabilityStatuses(permissions), unavailableCapabilities: unavailableStripeCapabilities(permissions) },
-    };
     let accountId = 'unknown';
     try { accountId = (await stripe.accounts.retrieve()).id; } catch (error: any) {
       if (error?.type === 'StripeAuthenticationError') return { success: false, error: 'Invalid API key - please reconnect' };
@@ -566,10 +567,10 @@ export const testStripeConnectionAction = withAuth(async (user, { tenant }): Pro
     return {
       success: true,
       data: {
-        status: `Connected to Stripe account: ${accountId}`,
-        permissions,
-        capabilities: stripeCapabilityStatuses(permissions),
-        unavailableCapabilities: unavailableStripeCapabilities(permissions),
+        status: decision.requiresConfirmation.length
+          ? `Connected to Stripe account: ${accountId}. Not verified: ${describeUnverifiedPermissions(decision.requiresConfirmation)}.${autoPayNotice(permissions.payment_intent_write)}`
+          : `Connected to Stripe account: ${accountId}`,
+        ...details,
       },
     };
   } catch (error: any) {

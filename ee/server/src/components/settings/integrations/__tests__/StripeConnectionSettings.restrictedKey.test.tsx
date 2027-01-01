@@ -51,7 +51,7 @@ describe('StripeConnectionSettings restricted-key replacement UI', () => {
       .mockResolvedValueOnce({ success: false, error: 'checkout_session_write for core-payments checked on first use' });
 
     const view = render(<BillingPayments />);
-    const testButton = await screen.findByRole('button', { name: 'Test Connection' });
+    const testButton = await screen.findByRole('button', { name: 'Test connection' });
     fireEvent.click(testButton);
     await waitFor(() => expect(toastMocks.success).toHaveBeenCalledWith(expect.stringContaining('Connected to Stripe')));
     fireEvent.click(testButton);
@@ -59,7 +59,7 @@ describe('StripeConnectionSettings restricted-key replacement UI', () => {
     const switches = await screen.findAllByRole('switch');
     fireEvent.click(switches[0]);
     fireEvent.click(document.getElementById('autopay-enabled')!);
-    fireEvent.click(screen.getByRole('button', { name: 'payment.settings.actions.save' }));
+    fireEvent.click(document.getElementById('save-payment-settings')!);
     await waitFor(() => expect(settings).toMatchObject({ paymentLinksInEmails: true, autopayEnabled: true }));
     view.unmount();
     render(<BillingPayments />);
@@ -78,7 +78,7 @@ describe('StripeConnectionSettings restricted-key replacement UI', () => {
       error: 'Stripe capability webhooks is unavailable: missing permission webhook_write.',
     });
     render(<StripeConnectionSettings />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Retry Configuration' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Retry configuration' }));
 
     await waitFor(() => expect(toastMocks.error).toHaveBeenCalledWith(
       'Stripe capability webhooks is unavailable: missing permission webhook_write.',
@@ -90,7 +90,7 @@ describe('StripeConnectionSettings restricted-key replacement UI', () => {
     const update = await screen.findByRole('button', { name: 'Update API keys' });
     fireEvent.click(update);
 
-    expect(screen.getByLabelText('Secret Key')).toBeTruthy();
+    expect(screen.getByLabelText('Secret key')).toBeTruthy();
     const help = screen.getByText('Using a restricted key? Required permissions').closest('details');
     expect(help).toBeTruthy();
     expect(help!.open).toBe(false);
@@ -122,7 +122,7 @@ describe('StripeConnectionSettings restricted-key replacement UI', () => {
       },
     });
     render(<Settings />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Test Connection' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Test connection' }));
     await waitFor(() => expect(toastMocks.error).toHaveBeenCalledWith(expect.stringContaining('webhook_write')));
     expect(toastMocks.error).toHaveBeenCalledWith(expect.stringContaining('webhooks'));
     expect(toastMocks.error).toHaveBeenCalledWith(expect.stringContaining('Off-session auto-pay is unverified (payment_intent_write)'));
@@ -134,7 +134,7 @@ describe('StripeConnectionSettings restricted-key replacement UI', () => {
       capabilities: [{ capability: 'core-payments', status: 'granted', missingPermissions: [], uncheckedPermissions: [] }],
     } });
     render(<StripeConnectionSettings />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Test Connection' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Test connection' }));
     await waitFor(() => expect(toastMocks.success).toHaveBeenCalledWith(expect.stringContaining('Connected to Stripe')));
   });
 
@@ -146,7 +146,7 @@ describe('StripeConnectionSettings restricted-key replacement UI', () => {
       ] },
     });
     render(<StripeConnectionSettings />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Test Connection' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Test connection' }));
     await waitFor(() => expect(toastMocks.error).toHaveBeenCalledWith(expect.stringContaining('checkout_session_write')));
     expect(toastMocks.error).toHaveBeenCalledWith(expect.stringContaining('core-payments'));
     expect(toastMocks.error).toHaveBeenCalledWith(expect.stringContaining('checked on first use'));

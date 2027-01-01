@@ -56,7 +56,16 @@ This creates 6 tables:
 
 For tenant invoice payments, AlgaPSA accepts standard secret keys (`sk_live_`, `sk_test_`) and restricted secret keys (`rk_live_`, `rk_test_`). Never enter a publishable `pk_` key in the secret-key field. To create a restricted key, open **Stripe Dashboard → Developers → API keys**, choose **Create restricted key**, select the tenant payment permissions below, and copy the key. Stripe can show the secret only when it is created.
 
-The permission names below were checked against Stripe's API permissions reference on **2026-11-12**. Write access implies read access. The probe status column distinguishes permissions checked during connection from permissions checked on first use. Test Connection explicitly reports permissions it cannot verify safely. Stripe's permission-before-resource-existence behavior has not been verified with authorized restricted test keys for `checkout_session_write` or `customer_write`; because both are required for core payments, a restricted key is not activated while either remains unverified. A denied permission and an unverified permission are reported separately. Standard `sk_` keys retain their existing behavior.
+The permission names below were checked against Stripe's API permissions reference on **2026-11-12** (`mandate_read` was added from the same reference on **2027-01-01**). Write access implies read access. The probe status column shows which permissions AlgaPSA can check while you connect and which it can only check when a payment first uses them.
+
+AlgaPSA reports one of four states for each permission when you connect a key, replace it with **Update API keys**, or run **Test connection**:
+
+- **Verified.** Stripe confirmed the permission. Standard `sk_` keys count every write permission as verified.
+- **Not verified (requires confirmation).** A write permission that cannot be checked without changing your Stripe data. Today this covers `checkout_session_write` and `customer_write` for core payments. The key can be activated only after you tick the confirmation box that lists these permissions by name. If you are replacing a key, the confirmation also warns that online payments may fail if the new key lacks them. AlgaPSA does not keep the previous key after a replacement, so keep a copy. To go back, open **Update API keys** and enter the previous secret key and its publishable key. The server enforces the confirmation; a request without it is rejected and nothing changes.
+- **Refused (blocks).** Stripe answered 403 or a permission error for a permission. The key is not activated, the message names the permission, and a key that is already active stays active.
+- **Required read missing (blocks).** A read permission needed for core payments or webhooks is missing, or the check was inconclusive. The key is not activated, even if you confirm.
+
+Permissions that belong only to optional features (saved cards and auto-pay, customer import) are reported as warnings and do not block. Off-session auto-pay is never reported as verified: `payment_intent_write` is checked when the first automatic charge is attempted. If Stripe refuses `customer_write` or `checkout_session_write` at that first use (for example on Pay Now, customer creation or Checkout session creation), the payer sees a message to contact the administrator, the administrator detail names the permission, and AlgaPSA does not retry or charge twice. Stripe's permission-before-resource-existence behavior has not been verified with authorized restricted test keys.
 
 | Capability | Permission | Access | Covered operations | Probe status |
 | --- | --- | --- | --- | --- |
@@ -74,6 +83,7 @@ The permission names below were checked against Stripe's API permissions referen
 | Saved cards and auto-pay | `payment_intent_read` | Read | `paymentIntents.list`, `paymentIntents.search` | Probed |
 | Saved cards and auto-pay | `payment_intent_write` | Write | `paymentIntents.create` | Checked on first use |
 | Saved cards and auto-pay | `payment_method_write` | Write | `paymentMethods.detach`, `paymentMethods.update` | Checked on first use |
+| Saved cards and auto-pay | `mandate_read` | Read | `mandates.retrieve` | Checked on first use |
 | Saved cards and auto-pay | `setup_intent_read` | Read | `setupIntents.list`, `setupIntents.retrieve` | Probed |
 | Customer import | `customer_write` | Write | `customers.update` | Checked on first use |
 | Customer import | `payment_method_write` | Write | `paymentMethods.update` | Checked on first use |

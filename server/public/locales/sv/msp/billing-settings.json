@@ -1747,7 +1747,8 @@
         "checkedOnFirstUse": "kontrolleras första gången den används",
         "optionalPermissionsMissing": "Ansluten. Status för Stripe-behörigheter: {{warnings}}",
         "autoPayUnverified": "Automatisk betalning utanför sessionen har inte verifierats (payment_intent_write).",
-        "autoPayUnavailable": "Automatisk betalning utanför sessionen är inte tillgänglig förrän payment_intent_write har kontrollerats."
+        "autoPayUnavailable": "Automatisk betalning utanför sessionen är inte tillgänglig förrän payment_intent_write har kontrollerats.",
+        "permissionStates": "Verifierad: Stripe bekräftade behörigheten. Inte verifierad: en skrivbehörighet som inte går att kontrollera utan att ändra Stripe-data; du bekräftar den innan nyckeln aktiveras, och den kontrolleras när en betalning använder den första gången. Nekad: Stripe nekade behörigheten, vilket blockerar aktivering. Obligatorisk läsbehörighet saknas: en obligatorisk läsbehörighet som saknas eller inte kunde kontrolleras blockerar också aktivering."
       },
       "empty": {
         "description": "Anslut ditt Stripe-konto för att ta emot onlinebetalningar för fakturor",
@@ -1756,7 +1757,8 @@
       "settingsCard": {
         "title": "Betalningsinställningar",
         "description": "Ange hur betalningslänkar fungerar med dina fakturor"
-      }
+      },
+      "updateApiKeys": "Uppdatera API-nycklar"
     }
   },
   "costRates": {

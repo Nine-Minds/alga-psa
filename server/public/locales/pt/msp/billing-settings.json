@@ -1748,7 +1748,8 @@
         "checkedOnFirstUse": "verificada no primeiro uso",
         "optionalPermissionsMissing": "Conectado. Estado das permissões do Stripe: {{warnings}}",
         "autoPayUnverified": "O pagamento automático fora da sessão não foi verificado (payment_intent_write).",
-        "autoPayUnavailable": "A cobrança automática fora da sessão não está disponível até que payment_intent_write seja verificada."
+        "autoPayUnavailable": "A cobrança automática fora da sessão não está disponível até que payment_intent_write seja verificada.",
+        "permissionStates": "Verificada: o Stripe confirmou a permissão. Não verificada: uma permissão de escrita que não pode ser verificada sem alterar dados do Stripe; confirma-a antes de a chave ser ativada e é verificada quando um pagamento a usa pela primeira vez. Recusada: o Stripe negou a permissão, o que bloqueia a ativação. Leitura obrigatória em falta: uma permissão de leitura obrigatória em falta ou que não pôde ser verificada também bloqueia a ativação."
       },
       "empty": {
         "description": "Conecte sua conta Stripe para aceitar pagamentos online de faturas",
@@ -1757,7 +1758,8 @@
       "settingsCard": {
         "title": "Configurações de pagamento",
         "description": "Configure como os links de pagamento funcionam com suas faturas"
-      }
+      },
+      "updateApiKeys": "Atualizar chaves de API"
     }
   },
   "costRates": {

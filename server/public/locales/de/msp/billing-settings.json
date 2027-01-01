@@ -1747,7 +1747,8 @@
         "checkedOnFirstUse": "bei erster Verwendung geprüft",
         "optionalPermissionsMissing": "Verbunden. Status der Stripe-Berechtigungen: {{warnings}}",
         "autoPayUnverified": "Automatische Zahlungen ohne Sitzung sind ungeprüft (payment_intent_write).",
-        "autoPayUnavailable": "Automatische Abbuchungen außerhalb der Sitzung sind nicht verfügbar, bis payment_intent_write geprüft wurde."
+        "autoPayUnavailable": "Automatische Abbuchungen außerhalb der Sitzung sind nicht verfügbar, bis payment_intent_write geprüft wurde.",
+        "permissionStates": "Verifiziert: Stripe hat die Berechtigung bestätigt. Nicht verifiziert: eine Schreibberechtigung, die sich nicht prüfen lässt, ohne Stripe-Daten zu ändern; Sie bestätigen sie vor der Aktivierung des Schlüssels, und sie wird geprüft, wenn eine Zahlung sie erstmals nutzt. Abgelehnt: Stripe hat die Berechtigung verweigert, was die Aktivierung blockiert. Erforderliche Leseberechtigung fehlt: eine erforderliche Leseberechtigung, die fehlt oder nicht geprüft werden konnte, blockiert die Aktivierung ebenfalls."
       },
       "empty": {
         "description": "Verbinden Sie Ihr Stripe-Konto, um Online-Zahlungen für Rechnungen zu akzeptieren",
@@ -1756,7 +1757,8 @@
       "settingsCard": {
         "title": "Zahlungseinstellungen",
         "description": "Konfigurieren Sie, wie Zahlungslinks mit Ihren Rechnungen funktionieren"
-      }
+      },
+      "updateApiKeys": "API-Schlüssel aktualisieren"
     }
   },
   "costRates": {

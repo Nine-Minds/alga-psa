@@ -6,6 +6,12 @@
 export type StripeCapability = 'webhooks' | 'core-payments' | 'saved-cards-auto-pay' | 'customer-import';
 export type StripePermissionStatus = 'granted' | 'denied' | 'unchecked';
 export type StripeAccess = 'read' | 'write';
+/**
+ * What a check established for one permission. `verified` and `refused` come from
+ * Stripe's answer; `not_verified` is a write that cannot be checked without
+ * changing Stripe data; `inconclusive` is a read probe that gave no answer.
+ */
+export type StripePermissionOutcome = 'verified' | 'not_verified' | 'refused' | 'inconclusive';
 
 export interface StripePermissionDefinition {
   id: string;
@@ -28,6 +34,7 @@ export const STRIPE_PERMISSION_MANIFEST: StripePermissionDefinition[] = [
   { id: 'payment_method_read', access: 'read', operations: ['customers.listPaymentMethods', 'paymentMethods.retrieve', 'paymentMethods.list'], capabilities: ['saved-cards-auto-pay', 'customer-import'], probe: { kind: 'list', operation: 'paymentMethods.list' } },
   { id: 'payment_method_write', access: 'write', writeImpliesRead: true, operations: ['paymentMethods.detach', 'paymentMethods.update'], capabilities: ['saved-cards-auto-pay', 'customer-import'], probe: { kind: 'first-use', reason: 'A safe write probe has not been verified live.' } },
   { id: 'setup_intent_read', access: 'read', operations: ['setupIntents.list', 'setupIntents.retrieve'], capabilities: ['saved-cards-auto-pay', 'customer-import'], probe: { kind: 'list', operation: 'setupIntents.list' } },
+  { id: 'mandate_read', access: 'read', operations: ['mandates.retrieve'], capabilities: ['saved-cards-auto-pay'], probe: { kind: 'first-use', reason: 'Stripe has no list endpoint for mandates and the retrieve-missing-resource ordering has not been verified live.' } },
   { id: 'charge_read', access: 'read', operations: ['charges.retrieve', 'charges.list'], capabilities: ['core-payments'], probe: { kind: 'list', operation: 'charges.list' } },
 ];
 
@@ -130,4 +137,53 @@ export function findUncoveredStripeOperations(source: string): string[] {
     if (operation !== 'accounts.retrieve' && !covered.has(operation)) found.add(operation);
   }
   return [...found].sort();
+}
+
+export function stripePermissionOutcome(permission: StripePermissionDefinition, status: StripePermissionStatus): StripePermissionOutcome {
+  if (status === 'granted') return 'verified';
+  if (status === 'denied') return 'refused';
+  // A write nobody can probe safely is "not verified"; a read with no answer is inconclusive.
+  return permission.probe.kind === 'first-use' && permission.access === 'write' ? 'not_verified' : 'inconclusive';
+}
+
+export interface StripePermissionFinding {
+  permissionId: string;
+  access: StripeAccess;
+  capabilities: StripeCapability[];
+  outcome: Exclude<StripePermissionOutcome, 'verified'>;
+}
+
+/**
+ * The single activation decision used by Connect, Update API keys and Test
+ * Connection. Only permissions of required capabilities gate activation:
+ *  - refused, or an inconclusive read, blocks;
+ *  - a write that is not verified may activate once the administrator confirms;
+ *  - everything else that is not verified is advisory (optional capabilities).
+ */
+export interface StripeActivationDecision {
+  status: 'activate' | 'confirm' | 'blocked';
+  blocking: StripePermissionFinding[];
+  requiresConfirmation: StripePermissionFinding[];
+  advisory: StripePermissionFinding[];
+}
+
+export function decideStripeActivation(
+  statuses: Record<string, StripePermissionStatus>,
+  // Permissions the caller is about to prove by performing the real operation
+  // itself (Connect creates or updates the webhook endpoint).
+  options: { exercised?: string[] } = {},
+): StripeActivationDecision {
+  const blocking: StripePermissionFinding[] = [];
+  const requiresConfirmation: StripePermissionFinding[] = [];
+  const advisory: StripePermissionFinding[] = [];
+  for (const permission of STRIPE_PERMISSION_MANIFEST) {
+    const outcome = stripePermissionOutcome(permission, statuses[permission.id] ?? 'unchecked');
+    if (outcome === 'verified') continue;
+    if (outcome === 'not_verified' && options.exercised?.includes(permission.id)) continue;
+    const finding: StripePermissionFinding = { permissionId: permission.id, access: permission.access, capabilities: permission.capabilities, outcome };
+    if (!permission.capabilities.some((capability) => STRIPE_REQUIRED_CAPABILITIES.includes(capability))) advisory.push(finding);
+    else if (outcome === 'not_verified') requiresConfirmation.push(finding);
+    else blocking.push(finding);
+  }
+  return { status: blocking.length ? 'blocked' : requiresConfirmation.length ? 'confirm' : 'activate', blocking, requiresConfirmation, advisory };
 }

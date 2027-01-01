@@ -218,7 +218,7 @@
     "offlinePaymentMethod": "Questa fattura si paga con assegno o bonifico bancario, quindi il pagamento online non è disponibile. Segui le istruzioni di pagamento riportate in fattura.",
     "permissionDenied": "Il pagamento online non è disponibile perché la connessione Stripe richiede un’autorizzazione aggiuntiva.",
     "contactAdministrator": "Contatta l’amministratore del tenant per abilitare il pagamento online.",
-    "administratorDetail": "Dettaglio per l’amministratore: concedere l’autorizzazione Stripe {{permissionId}} per {{capability}} (Checkout fatture).",
+    "administratorDetail": "Dettaglio per l’amministratore: concedere l’autorizzazione Stripe {{permissionId}} per {{capability}} (checkout fatture).",
     "provisioningPending": "Il tuo link di pagamento è ancora in preparazione. Riprova tra un momento."
   },
   "quotes": {

@@ -100,7 +100,7 @@ export function PaymentUnavailable({ code, invoiceId, retryable, stripePermissio
           {stripePermission ? (
             <div className="mb-block rounded-md border border-[rgb(var(--badge-warning-border))] bg-[rgb(var(--badge-warning-bg))] p-4 text-left text-sm text-[rgb(var(--badge-warning-text))]">
               <p>{t('paymentUnavailable.contactAdministrator', { defaultValue: 'Please contact your tenant administrator to enable online payment.' })}</p>
-              <p className="mt-2">{t('paymentUnavailable.administratorDetail', { defaultValue: 'Administrator detail: grant Stripe permission {{permissionId}} for {{capability}} (invoice Checkout).', permissionId: stripePermission.permissionId, capability: stripePermission.capability })}</p>
+              <p className="mt-2">{t('paymentUnavailable.administratorDetail', { defaultValue: 'Administrator detail: grant Stripe permission {{permissionId}} for {{capability}} (invoice checkout).', permissionId: stripePermission.permissionId, capability: stripePermission.capability })}</p>
             </div>
           ) : null}
           {retryMessage ? <p className="text-sm text-gray-500 mb-block">{retryMessage}</p> : null}

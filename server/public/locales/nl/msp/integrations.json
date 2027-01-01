@@ -5514,7 +5514,8 @@
         "permissionHelp": "Beperkte sleutel? Vereiste machtigingen",
         "checkedOnFirstUse": "wordt gecontroleerd bij eerste gebruik",
         "autoPayUnverified": "Automatisch betalen buiten de sessie is niet geverifieerd (payment_intent_write).",
-        "autoPayUnavailable": "Automatische incasso buiten de sessie is niet beschikbaar totdat payment_intent_write is gecontroleerd."
+        "autoPayUnavailable": "Automatische incasso buiten de sessie is niet beschikbaar totdat payment_intent_write is gecontroleerd.",
+        "permissionStates": "Geverifieerd: Stripe heeft het recht bevestigd. Niet geverifieerd: een schrijfrecht dat niet te controleren is zonder Stripe-gegevens te wijzigen; u bevestigt het voordat de sleutel wordt geactiveerd en het wordt gecontroleerd wanneer een betaling het voor het eerst gebruikt. Geweigerd: Stripe heeft het recht geweigerd, wat de activering blokkeert. Vereist leesrecht ontbreekt: een vereist leesrecht dat ontbreekt of niet gecontroleerd kon worden, blokkeert de activering ook."
       },
       "webhook": {
         "heading": "Webhook-configuratie",
@@ -5549,6 +5550,13 @@
         "bothKeysRequired": "Voer zowel de secret key als de publishable key in",
         "secretKeyFormat": "De sleutel moet een geldige sk_live_-, sk_test_-, rk_live_- of rk_test_-sleutel zijn.",
         "publishableKeyFormat": "Publishable key moet beginnen met pk_"
+      },
+      "activation": {
+        "heading": "Sommige schrijfrechten zijn niet geverifieerd",
+        "intro": "Stripe kan deze schrijfrechten niet controleren zonder uw Stripe-gegevens te wijzigen, dus ze staan als niet geverifieerd vermeld. Een betaling die er een nodig heeft, mislukt als de sleutel ze niet bevat.",
+        "replaceWarning": "Als de nieuwe sleutel deze rechten mist, kunnen online betalingen mislukken. AlgaPSA bewaart de vorige sleutel niet na de vervanging, dus bewaar zelf een kopie. Om terug te gaan opent u “API-sleutels bijwerken” en voert u de vorige geheime sleutel en de bijbehorende publiceerbare sleutel in.",
+        "confirmActivate": "Ik begrijp dat deze rechten niet geverifieerd zijn en wil deze sleutel activeren.",
+        "confirmReplace": "Ik begrijp dat deze rechten niet geverifieerd zijn en wil de huidige sleutel door deze vervangen."
       }
     },
     "providersWorkbench": {

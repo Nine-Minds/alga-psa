@@ -1747,7 +1747,8 @@
         "checkedOnFirstUse": "checked on first use",
         "optionalPermissionsMissing": "Connected. Stripe permission status: {{warnings}}",
         "autoPayUnverified": "Off-session auto-pay is unverified (payment_intent_write).",
-        "autoPayUnavailable": "Off-session auto-pay is unavailable until payment_intent_write is verified."
+        "autoPayUnavailable": "Off-session auto-pay is unavailable until payment_intent_write is verified.",
+        "permissionStates": "Verified: Stripe confirmed the permission. Not verified: a write permission that cannot be checked without changing Stripe data; you confirm it before the key is activated, and it is checked when a payment first uses it. Refused: Stripe denied the permission, which blocks activation. Required read missing: a required read permission that is missing or could not be checked also blocks activation."
       },
       "empty": {
         "description": "Connect your Stripe account to accept online payments for invoices",
@@ -1756,7 +1757,8 @@
       "settingsCard": {
         "title": "Payment settings",
         "description": "Configure how payment links work with your invoices"
-      }
+      },
+      "updateApiKeys": "Update API keys"
     }
   },
   "costRates": {

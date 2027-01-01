@@ -99,6 +99,7 @@ function createChainBuilder(rowsByTable: Record<string, any>, updates: Array<{ t
         return builder;
       },
       forUpdate() { return builder; },
+      forShare() { return builder; },
       whereIn() { return builder; },
       whereNotNull() { return builder; },
       whereNotExists() { return builder; },
@@ -326,11 +327,11 @@ describe('AutopayService collection-owner guard', () => {
     if (scenario.startsWith('stripe-')) {
       vi.mocked(createStripePaymentProvider)
         .mockImplementationOnce((tenantId) => new StripePaymentProvider(tenantId));
-      mocks.getSecretProviderInstance.mockResolvedValue({ getAppSecret: async () => 'synthetic-test-value' });
+      mocks.getSecretProviderInstance.mockResolvedValue({ getAppSecret: async () => 'synthetic-test-value', getTenantSecret: async () => null });
       if (scenario === 'stripe-conflict-during-initialization') {
         mocks.getSecretProviderInstance.mockImplementationOnce(async () => {
           mocks.collectionConflict = true;
-          return { getAppSecret: async () => 'synthetic-test-value' };
+          return { getAppSecret: async () => 'synthetic-test-value', getTenantSecret: async () => null };
         });
         mocks.createPaymentIntent.mockResolvedValueOnce({ id: 'pi_unexpected', status: 'succeeded' });
         await expect(service.executeAttempt('att-direct')).resolves.toEqual({

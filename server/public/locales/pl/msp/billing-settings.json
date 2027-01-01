@@ -1755,7 +1755,8 @@
         "checkedOnFirstUse": "sprawdzane przy pierwszym użyciu",
         "optionalPermissionsMissing": "Połączono. Stan uprawnień Stripe: {{warnings}}",
         "autoPayUnverified": "Płatności automatyczne poza sesją nie zostały zweryfikowane (payment_intent_write).",
-        "autoPayUnavailable": "Automatyczne płatności poza sesją są niedostępne do czasu sprawdzenia payment_intent_write."
+        "autoPayUnavailable": "Automatyczne płatności poza sesją są niedostępne do czasu sprawdzenia payment_intent_write.",
+        "permissionStates": "Zweryfikowane: Stripe potwierdził uprawnienie. Niezweryfikowane: uprawnienie do zapisu, którego nie da się sprawdzić bez zmiany danych w Stripe; potwierdzasz je przed aktywacją klucza, a sprawdzane jest przy pierwszym użyciu w płatności. Odrzucone: Stripe odmówił uprawnienia, co blokuje aktywację. Brak wymaganego uprawnienia do odczytu: brakujące lub niemożliwe do sprawdzenia wymagane uprawnienie do odczytu również blokuje aktywację."
       },
       "empty": {
         "description": "Połącz konto Stripe, aby akceptować płatności online za faktury",
@@ -1764,7 +1765,8 @@
       "settingsCard": {
         "title": "Ustawienia płatności",
         "description": "Skonfiguruj sposób działania linków płatności z fakturami"
-      }
+      },
+      "updateApiKeys": "Aktualizuj klucze API"
     }
   },
   "costRates": {

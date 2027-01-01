@@ -2,6 +2,7 @@ import { defineConfig } from 'vitest/config';
 import fs from 'fs';
 import path from 'path';
 import { exportedSourceAliases } from '../../scripts/lib/vitest-exported-source-aliases.mjs';
+import { serverOnlyAlias } from '../../scripts/lib/vitest-server-runtime.mjs';
 
 const EE_SRC = path.resolve(__dirname, './src');
 const CE_SRC = path.resolve(__dirname, '../../server/src');
@@ -67,6 +68,8 @@ export default defineConfig({
   },
   resolve: {
     alias: [
+      // packages/auth imports 'server-only'; map it to the empty stub like the other package configs.
+      serverOnlyAlias,
       // EE alias used in code/tests.
       { find: /^@ee\/(.*)$/, replacement: `${path.resolve(__dirname, './src')}/$1` },
       { find: /^@alga-psa\/core\/capability\/server$/, replacement: path.resolve(__dirname, '../../packages/core/src/capability/server.ts') },

@@ -5514,7 +5514,8 @@
         "permissionHelp": "¿Usas una clave restringida? Permisos necesarios",
         "checkedOnFirstUse": "se comprueba al usarla por primera vez",
         "autoPayUnverified": "El pago automático fuera de sesión no está verificado (payment_intent_write).",
-        "autoPayUnavailable": "El cobro automático fuera de sesión no está disponible hasta que se verifique payment_intent_write."
+        "autoPayUnavailable": "El cobro automático fuera de sesión no está disponible hasta que se verifique payment_intent_write.",
+        "permissionStates": "Verificado: Stripe confirmó el permiso. No verificado: un permiso de escritura que no se puede comprobar sin modificar datos de Stripe; usted lo confirma antes de activar la clave y se comprueba cuando un pago lo usa por primera vez. Rechazado: Stripe denegó el permiso, lo que bloquea la activación. Falta un permiso de lectura obligatorio: un permiso de lectura obligatorio que falta o no se pudo comprobar también bloquea la activación."
       },
       "webhook": {
         "heading": "Configuración de webhooks",
@@ -5549,6 +5550,13 @@
         "bothKeysRequired": "Ingrese la clave secreta y la clave publicable",
         "secretKeyFormat": "La clave debe ser válida: sk_live_, sk_test_, rk_live_ o rk_test_.",
         "publishableKeyFormat": "La clave publicable debe comenzar con pk_"
+      },
+      "activation": {
+        "heading": "Algunos permisos de escritura no están verificados",
+        "intro": "Stripe no puede comprobar estos permisos de escritura sin modificar sus datos de Stripe, por lo que aparecen como no verificados. Un pago que necesite uno de ellos falla si la clave no lo incluye.",
+        "replaceWarning": "Si la nueva clave no tiene estos permisos, los pagos en línea pueden fallar. AlgaPSA no conserva la clave anterior después del reemplazo, así que guarde una copia. Para volver atrás, abra “Actualizar claves de API” e introduzca la clave secreta anterior y su clave publicable.",
+        "confirmActivate": "Entiendo que estos permisos no están verificados y quiero activar esta clave.",
+        "confirmReplace": "Entiendo que estos permisos no están verificados y quiero sustituir la clave actual por esta."
       }
     },
     "providersWorkbench": {

@@ -99,8 +99,21 @@ Correct `online-payments.md` (nm-store) and `docs/stripe-integration-setup.md`; 
 ## Acceptance criteria
 
 1. An `rk_test_` key with exactly the manifest's permissions connects, creates the webhook, creates a Checkout link, pays it, and the invoice is marked paid via the webhook. Saved-card setup, an auto-pay charge and customer import work.
-2. The same key with one permission removed (each of webhook_write, checkout_session_write, payment_intent_write, customer_read) yields a message naming that permission and its capability; core ones block connect, others warn.
+2. The same key with one permission removed (each of webhook_write, checkout_session_write, payment_intent_write, customer_read) yields a message naming that permission and its capability; a refused permission or a required read that is missing or inconclusive blocks connect, and optional capabilities warn. Write permissions that cannot be checked safely (today `checkout_session_write` and `customer_write`) are listed as not verified and activate only after the administrator ticks an explicit confirmation; the server enforces this on first setup and on Update API keys.
 3. An `sk_` key behaves exactly as before.
 4. "Update API keys" from `sk_` to `rk_` on a connected tenant keeps the webhook endpoint id and signing secret and keeps every saved payment setting.
 5. The docs list matches the manifest, and a test fails if a new Stripe call is added without a manifest entry.
 6. All nine locale files carry the updated strings and no longer say the key must start with `sk_`.
+
+## Activation states (2027-01-01, supersedes the earlier block-on-unverified policy)
+
+Each permission ends a check as one of four states, produced by the manifest and the probe layer and decided once by `decideStripeActivation` for Connect, Update API keys and Test Connection:
+
+| State | Meaning | Effect |
+| --- | --- | --- |
+| Verified | Stripe confirmed the permission | none |
+| Not verified | A write that cannot be checked without changing Stripe data | Activation requires an explicit confirmation; the confirmation names the permissions and, for a replacement, warns that payments may fail and says to paste the previous key into Update API keys to go back (AlgaPSA does not keep the previous key) |
+| Refused | HTTP 403 / `StripePermissionError` | Blocks; the permission is named; an active key stays active |
+| Required read missing | A required read is refused, missing or inconclusive | Blocks even when confirmed |
+
+Optional capabilities (saved cards and auto-pay, customer import) stay advisory. Auto-pay is never described as verified. A 403 for `customer_write` or `checkout_session_write` at first use remains a non-retryable administrator message naming the permission.

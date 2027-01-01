@@ -1747,7 +1747,8 @@
         "checkedOnFirstUse": "wordt gecontroleerd bij eerste gebruik",
         "optionalPermissionsMissing": "Verbonden. Status van Stripe-machtigingen: {{warnings}}",
         "autoPayUnverified": "Automatisch betalen buiten de sessie is niet geverifieerd (payment_intent_write).",
-        "autoPayUnavailable": "Automatische incasso buiten de sessie is niet beschikbaar totdat payment_intent_write is gecontroleerd."
+        "autoPayUnavailable": "Automatische incasso buiten de sessie is niet beschikbaar totdat payment_intent_write is gecontroleerd.",
+        "permissionStates": "Geverifieerd: Stripe heeft het recht bevestigd. Niet geverifieerd: een schrijfrecht dat niet te controleren is zonder Stripe-gegevens te wijzigen; u bevestigt het voordat de sleutel wordt geactiveerd en het wordt gecontroleerd wanneer een betaling het voor het eerst gebruikt. Geweigerd: Stripe heeft het recht geweigerd, wat de activering blokkeert. Vereist leesrecht ontbreekt: een vereist leesrecht dat ontbreekt of niet gecontroleerd kon worden, blokkeert de activering ook."
       },
       "empty": {
         "description": "Verbind uw Stripe-account om online betalingen voor facturen te accepteren",
@@ -1756,7 +1757,8 @@
       "settingsCard": {
         "title": "Betalingsinstellingen",
         "description": "Configureer hoe betaallinks werken met uw facturen"
-      }
+      },
+      "updateApiKeys": "API-sleutels bijwerken"
     }
   },
   "costRates": {

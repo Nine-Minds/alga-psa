@@ -3,6 +3,8 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import {
   STRIPE_PERMISSION_MANIFEST,
+  decideStripeActivation,
+  stripePermissionOutcome,
   findUncoveredStripeOperations,
   getStripePermissionId,
   isValidStripeSecretKey,
@@ -26,6 +28,58 @@ function assertManifestTableParity(document: string) {
     expect(rows.filter(([, , permissionId]) => permissionId === permission.id).every((row) => row[5] === expectedProbeStatus)).toBe(true);
   }
 }
+
+const allStatuses = (overrides: Record<string, 'granted' | 'denied' | 'unchecked'> = {}) => ({
+  ...Object.fromEntries(STRIPE_PERMISSION_MANIFEST.map(({ id }) => [id, 'granted' as const])), ...overrides,
+});
+
+function assertFourStateDocumentation(document: string) {
+  for (const state of ['Verified', 'Not verified', 'Refused', 'Required read missing']) expect(document).toContain(`**${state}`);
+  expect(document).toMatch(/confirm/i);
+  expect(document).not.toMatch(/not activated while either remains unverified/);
+}
+
+describe('Stripe activation decision', () => {
+  it('derives each permission outcome from the probe status and access level', () => {
+    const byId = (id: string) => STRIPE_PERMISSION_MANIFEST.find((permission) => permission.id === id)!;
+    expect(stripePermissionOutcome(byId('customer_read'), 'granted')).toBe('verified');
+    expect(stripePermissionOutcome(byId('customer_read'), 'denied')).toBe('refused');
+    expect(stripePermissionOutcome(byId('customer_read'), 'unchecked')).toBe('inconclusive');
+    expect(stripePermissionOutcome(byId('customer_write'), 'unchecked')).toBe('not_verified');
+    expect(stripePermissionOutcome(byId('mandate_read'), 'unchecked')).toBe('inconclusive');
+  });
+
+  it('activates when everything is verified', () => {
+    expect(decideStripeActivation(allStatuses())).toMatchObject({ status: 'activate', blocking: [], requiresConfirmation: [], advisory: [] });
+  });
+
+  it('asks for confirmation for required writes that are not verified, taking the list from the manifest', () => {
+    const decision = decideStripeActivation(allStatuses({ checkout_session_write: 'unchecked', customer_write: 'unchecked' }));
+    expect(decision.status).toBe('confirm');
+    expect(decision.requiresConfirmation.map(({ permissionId }) => permissionId)).toEqual(['checkout_session_write', 'customer_write']);
+  });
+
+  it('treats a write the caller is about to exercise as verified', () => {
+    const statuses = allStatuses({ webhook_write: 'unchecked' });
+    expect(decideStripeActivation(statuses).requiresConfirmation.map(({ permissionId }) => permissionId)).toEqual(['webhook_write']);
+    expect(decideStripeActivation(statuses, { exercised: ['webhook_write'] }).status).toBe('activate');
+  });
+
+  it('blocks on a refused permission or a required read that is inconclusive, even alongside unverified writes', () => {
+    const refused = decideStripeActivation(allStatuses({ customer_write: 'unchecked', customer_read: 'denied' }));
+    expect(refused.status).toBe('blocked');
+    expect(refused.blocking).toEqual([expect.objectContaining({ permissionId: 'customer_read', outcome: 'refused' })]);
+    const inconclusive = decideStripeActivation(allStatuses({ charge_read: 'unchecked' }));
+    expect(inconclusive.status).toBe('blocked');
+    expect(inconclusive.blocking).toEqual([expect.objectContaining({ permissionId: 'charge_read', outcome: 'inconclusive' })]);
+  });
+
+  it('keeps optional-capability findings advisory', () => {
+    const decision = decideStripeActivation(allStatuses({ payment_intent_write: 'unchecked', setup_intent_read: 'denied' }));
+    expect(decision.status).toBe('activate');
+    expect(decision.advisory.map(({ permissionId }) => permissionId).sort()).toEqual(['payment_intent_write', 'setup_intent_read']);
+  });
+});
 
 describe('Stripe restricted key manifest', () => {
   it.each(['sk_live_test123', 'sk_test_test123', 'rk_live_test123', 'rk_test_test123'])(
@@ -87,8 +141,13 @@ describe('Stripe restricted key manifest', () => {
       '| Core payments | `checkout_session_write` | Write | `checkout.sessions.create`, `checkout.sessions.expire` | Probed |',
     );
     expect(() => assertManifestTableParity(wrongCheckoutStatus)).toThrow();
+    assertFourStateDocumentation(guide);
     const publishedPath = process.env.STRIPE_PUBLISHED_DOC_PATH;
-    if (publishedPath) assertManifestTableParity(readFileSync(resolve(process.cwd(), publishedPath), 'utf8'));
+    if (publishedPath) {
+      const published = readFileSync(resolve(process.cwd(), publishedPath), 'utf8');
+      assertManifestTableParity(published);
+      assertFourStateDocumentation(published);
+    }
   });
 
   it('ships the updated secret-key strings in all supported locales', () => {
@@ -105,6 +164,10 @@ describe('Stripe restricted key manifest', () => {
       expect(integrations.integrations.stripe.form.checkedOnFirstUse).toBeTruthy();
       expect(integrations.integrations.stripe.form.autoPayUnavailable).toMatch(/payment_intent_write/);
       expect(integrations.integrations.stripe.actions.updateApiKeys).toBeTruthy();
+      for (const key of ['heading', 'intro', 'replaceWarning', 'confirmActivate', 'confirmReplace']) expect(integrations.integrations.stripe.activation[key]).toBeTruthy();
+      expect(integrations.integrations.stripe.form.permissionStates).toBeTruthy();
+      expect(billing.payment.stripe.connectForm.permissionStates).toBeTruthy();
+      expect(billing.payment.stripe.updateApiKeys).toBeTruthy();
     }
   });
 });

@@ -55,7 +55,7 @@
   },
   {
     "id": "T007",
-    "description": "Reconnect regression: standard key update preserves webhook endpoint id, signing secret and saved payment settings; restricted replacement with unverified core writes leaves the active connection and vault unchanged",
+    "description": "Reconnect regression: standard key update preserves webhook endpoint id, signing secret and saved payment settings; restricted replacement with unverified core writes and no confirmation leaves the active connection and vault unchanged",
     "featureIds": [
       "F017",
       "F018"
@@ -117,7 +117,7 @@
   },
   {
     "id": "T014",
-    "description": "Restricted-key core write gate blocks initial activation and replacement before candidate vault storage or webhook changes when checkout_session_write or customer_write cannot be safely verified",
+    "description": "Restricted-key activation rule: verified writes activate without confirmation; unverified writes (checkout_session_write, customer_write) activate only with an explicit server-checked confirmation on first setup and on Update API keys, with no vault, database or webhook change when it is absent; a refused permission or a missing/inconclusive required read blocks even when confirmed and the previous key stays active",
     "featureIds": [
       "F009",
       "F011"
