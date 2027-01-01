@@ -546,6 +546,7 @@
       "invalidEmail": "Bitte geben Sie eine gültige E-Mail-Adresse ein"
     },
     "errors": {
+      "emailExistsPrefix": "E-Mail-Adresse existiert bereits:",
       "validationPrefix": "Bitte beheben Sie Folgendes:",
       "emailExists": "E-Mail-Adresse existiert bereits: Es gibt bereits einen Kontakt mit dieser E-Mail-Adresse im System",
       "invalidReferencePrefix": "Ungültige Referenz:",
@@ -920,6 +921,16 @@
   },
   "errors": {
     "contact": {
+      "emailConflict": {
+        "additional": "Diese E-Mail-Adresse ist bereits eine zusätzliche E-Mail-Adresse von {{name}}.",
+        "additionalAtClient": "Diese E-Mail-Adresse ist bereits eine zusätzliche E-Mail-Adresse von {{name}} bei {{client}}.",
+        "additionalInactive": "Diese E-Mail-Adresse ist bereits eine zusätzliche E-Mail-Adresse von {{name}}, einem inaktiven Kontakt. Reaktivieren Sie stattdessen diesen Kontakt.",
+        "additionalInactiveAtClient": "Diese E-Mail-Adresse ist bereits eine zusätzliche E-Mail-Adresse von {{name}} bei {{client}}, einem inaktiven Kontakt. Reaktivieren Sie stattdessen diesen Kontakt.",
+        "inactive": "Diese E-Mail-Adresse gehört bereits {{name}}, einem inaktiven Kontakt. Reaktivieren Sie stattdessen diesen Kontakt.",
+        "inactiveAtClient": "Diese E-Mail-Adresse gehört bereits {{name}} bei {{client}}, einem inaktiven Kontakt. Reaktivieren Sie stattdessen diesen Kontakt.",
+        "named": "Diese E-Mail-Adresse gehört bereits {{name}} bei {{client}}.",
+        "namedNoClient": "Diese E-Mail-Adresse gehört bereits {{name}}, einem Kontakt ohne Kunde."
+      },
       "notFound": "Kontakt nicht gefunden",
       "otherClient": "Berechtigung verweigert: Kontakte eines anderen Kunden können nicht verwaltet werden",
       "notAssociatedWithClient": "Der Kontakt ist keinem Kunden zugeordnet",

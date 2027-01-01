@@ -5,6 +5,9 @@ import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import TicketDetails from '../TicketDetails';
+import { TicketDataSourceProvider } from '../TicketDataSourceContext';
+import { composeTicketDataSource, type TicketDataSource } from '../../../lib/ticketDataSource';
+import { nativeTicketDataSource } from '../../../lib/nativeTicketDataSource';
 import { entryLayoutBootstrap } from './entryLayoutBootstrap';
 
 const {
@@ -22,6 +25,13 @@ const {
   toastErrorMock: vi.fn(),
   getDocumentsMock: vi.fn().mockResolvedValue([]),
 }));
+vi.mock('../../../actions/close-rules/closeRuleActions', () => ({
+  checkTicketClosure: vi.fn().mockResolvedValue({
+    wouldClose: true, allowed: false, failures: [{ rule: 'required_fields', message: 'Ticket not found' }], canOverride: false,
+  }),
+  getTicketAutoCloseState: vi.fn().mockResolvedValue(null),
+}));
+
 let conversationProps: any;
 
 let ticketInfoDirtyFields: string[] = [];
@@ -376,6 +386,9 @@ vi.mock('../bento/TicketBentoLayout', () => ({
         data-testid="change-priority"
         onClick={() => onBatchSelectChange?.({ priority_id: 'priority-2' })}
       />
+      <button type="button" onClick={() => onBatchSelectChange?.({ status_id: 'status-2', category_id: 'category-1' })}>
+        Save status changes
+      </button>
       {heroMeta}
     </>
   ),
@@ -471,8 +484,8 @@ const enabledBoard = {
 // Full-page mount uses the Grid (bento) layout; its batch "Save Changes" is the repro path.
 const gridLayoutBootstrap = { ...entryLayoutBootstrap, layoutPreference: { layout: 'grid', timelineOrder: 'asc' } } as typeof entryLayoutBootstrap;
 
-function renderTicketDetails(extraProps: Partial<React.ComponentProps<typeof TicketDetails>> = {}) {
-  return render(
+function renderTicketDetails(extraProps: Partial<React.ComponentProps<typeof TicketDetails>> = {}, source?: TicketDataSource) {
+  const details = (
     <TicketDetails
       bootstrap={gridLayoutBootstrap}
       initialTicket={baseTicket}
@@ -489,6 +502,7 @@ function renderTicketDetails(extraProps: Partial<React.ComponentProps<typeof Tic
       {...extraProps}
     />
   );
+  return render(source ? <TicketDataSourceProvider dataSource={source}>{details}</TicketDataSourceProvider> : details);
 }
 
 describe('TicketDetails "Updated … by" after a local save without a currentUser prop', () => {
@@ -648,5 +662,34 @@ describe('TicketDetails "Updated … by" after a local save without a currentUse
 
     await act(async () => { fireEvent.click(screen.getByTestId('change-priority')); });
     expect(screen.getByTestId('ticket-updated-at')).toHaveTextContent(/by Sam Session$/);
+  });
+});
+
+describe('TicketDetails batch status save with a bound data source', () => {
+  afterEach(cleanup);
+
+  it.each([
+    { wouldClose: false, allowed: true, persists: true },
+    { wouldClose: true, allowed: true, persists: true },
+    { wouldClose: true, allowed: false, persists: false },
+  ])('honors the bound preflight and saves only when allowed ($wouldClose, $allowed)', async ({ wouldClose, allowed, persists }) => {
+    const { checkTicketClosure } = await import('../../../actions/close-rules/closeRuleActions');
+    vi.mocked(checkTicketClosure).mockClear();
+    const boundCheck = vi.fn().mockResolvedValue({ wouldClose, allowed, failures: [], canOverride: false });
+    const save = vi.fn().mockResolvedValue(true);
+    const source = composeTicketDataSource(nativeTicketDataSource, {
+      closeRules: { checkTicketClosure: boundCheck },
+    });
+    await act(async () => { renderTicketDetails({ onBatchTicketUpdate: save }, source); });
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Save status changes' })); });
+
+    expect(boundCheck).toHaveBeenCalledWith(baseTicket.ticket_id, 'status-2', { category_id: 'category-1' });
+    expect(checkTicketClosure).not.toHaveBeenCalled();
+    if (persists) {
+      expect(save).toHaveBeenCalledTimes(1);
+      expect(save.mock.calls[0][0]).toEqual({ status_id: 'status-2', category_id: 'category-1' });
+    } else {
+      expect(save).not.toHaveBeenCalled();
+    }
   });
 });

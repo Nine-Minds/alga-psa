@@ -3,9 +3,14 @@ import type { InvoiceStatus } from '@alga-psa/types';
 
 import { registerAction, type InboundActionDefinition } from '@alga-psa/shared/inboundWebhooks/actions/registry';
 import { lookupAlgaEntityByExternalId } from '@alga-psa/shared/inboundWebhooks/externalEntityMappings';
+import { findLinkedReopenRefusal, findLinkedVoidRefusal } from '../lib/algapayLinkedRecords';
+import { findLocalVoidBlocker, voidInvoiceLocally, type VoidableInvoiceRow } from '../lib/invoiceVoidCore';
+import { hasAppliedRefundCredit } from '../lib/refundCreditApplication';
+import { findInvoiceExportInProgress } from '../services/accountingSync/invoiceExportGuards';
 import { settlePrepaidReplenishmentInvoice } from '../services/prepaidReplenishmentSettlement';
 import {
   guardAlgaPayDelegatedInvoiceMutationInTx,
+  isAlgaPayDelegationBlockedError,
   isAlgaPayDelegationGuardBlocked,
 } from '../services/algapay/delegationMutationGuard';
 
@@ -131,26 +136,32 @@ registerAction(updateInvoiceStatusByExternalIdAction);
 
 export const invoiceInboundActions = [markInvoicePaidByExternalIdAction, updateInvoiceStatusByExternalIdAction];
 
+type MappedInvoiceUpdate =
+  | { invoice_id: string; status: string }
+  | { blocked: true; invoice_id: string; error: string }
+  | null;
+
 async function updateMappedInvoice(
   tenant: string,
   webhookSlug: string,
   externalId: string,
   input: { status: InvoiceStatus; custom_fields_patch: Record<string, unknown> },
-): Promise<{ invoice_id: string; status: string } | { blocked: true; invoice_id: string; error: string } | null> {
+): Promise<MappedInvoiceUpdate> {
   const { knex } = await createTenantKnex(tenant);
+  let mappedInvoiceId = '';
 
-  return withTransaction(knex, async (trx) => {
+  return withTransaction(knex, async (trx): Promise<MappedInvoiceUpdate> => {
     const lookup = await lookupAlgaEntityByExternalId(tenant, webhookSlug, 'invoice', externalId, { knex: trx });
     if (!lookup) {
       return null;
     }
 
+    mappedInvoiceId = lookup.algaEntityId;
     const db = tenantDb(trx, tenant);
     const current = await db.table('invoices')
       .where({ invoice_id: lookup.algaEntityId })
       .forUpdate()
-      .first<{
-        invoice_id: string;
+      .first<VoidableInvoiceRow & {
         status: string;
         total_amount: number | null;
         credit_applied: number | null;
@@ -171,6 +182,16 @@ async function updateMappedInvoice(
       return current;
     }
 
+    // Writing these statuses is a void or an unfinalize by another name.
+    if (input.status === 'cancelled' || input.status === 'draft') {
+      const linkedRefusal = input.status === 'cancelled'
+        ? await findLinkedVoidRefusal(trx, tenant, lookup.algaEntityId)
+        : await findLinkedReopenRefusal(trx, tenant, lookup.algaEntityId);
+      if (linkedRefusal) {
+        return { blocked: true, invoice_id: lookup.algaEntityId, error: linkedRefusal.message };
+      }
+    }
+
     if (input.status === 'paid') {
       const totalAmount = Number(current.total_amount ?? 0);
       const creditApplied = Number(current.credit_applied ?? 0);
@@ -189,6 +210,27 @@ async function updateMappedInvoice(
         },
         reason: 'inbound_webhook_paid',
       });
+    } else if (input.status === 'cancelled' && await hasAppliedRefundCredit(trx, tenant, lookup.algaEntityId)) {
+      // A bare status write would strand the refund credit this invoice drew, so
+      // it goes through the shared void, which also runs the delegation guard.
+      // Decided on the draw, not the status: a `draft` write leaves it applied.
+      const error = await findInvoiceExportInProgress(trx, tenant, lookup.algaEntityId)
+        ? 'An accounting export is being prepared for this invoice. Wait for it to finish before voiding it.'
+        : (await findLocalVoidBlocker(trx, tenant, current))?.message;
+      if (error) {
+        return { blocked: true, invoice_id: lookup.algaEntityId, error };
+      }
+      const voided = await voidInvoiceLocally(trx, tenant, {
+        invoice: current,
+        lockedInvoice: current,
+        reason: 'Cancelled by inbound webhook',
+        actorUserId: null,
+        now: new Date().toISOString(),
+        transactionMetadata: { source: 'inbound_webhook', webhook_slug: webhookSlug },
+      });
+      if (voided.ok === false) {
+        return { blocked: true, invoice_id: lookup.algaEntityId, error: voided.error };
+      }
     } else {
       const guard = await guardAlgaPayDelegatedInvoiceMutationInTx({
         trx,
@@ -220,6 +262,10 @@ async function updateMappedInvoice(
     }
 
     return updated ?? null;
+  }).catch((error): MappedInvoiceUpdate => {
+    // The shared void throws this after writing, so the transaction rolls back first.
+    if (!isAlgaPayDelegationBlockedError(error)) throw error;
+    return { blocked: true, invoice_id: mappedInvoiceId, error: error.message };
   });
 }
 
