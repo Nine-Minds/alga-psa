@@ -59,6 +59,7 @@ function buildClientCadenceServicePeriodRow(overrides: Row = {}): Row {
     lifecycle_state: 'generated',
     revision: 1,
     invoice_id: null,
+    is_active: true,
     ...overrides,
   };
 }
@@ -80,6 +81,7 @@ function buildContractCadenceServicePeriodRow(overrides: Row = {}): Row {
     lifecycle_state: 'generated',
     revision: 1,
     invoice_id: null,
+    is_active: true,
     ...overrides,
   };
 }

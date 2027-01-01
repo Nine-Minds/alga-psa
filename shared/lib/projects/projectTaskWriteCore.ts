@@ -2,11 +2,12 @@ import { generateKeyBetween } from 'fractional-indexing';
 import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
 import { tenantDb } from '@alga-psa/db';
-import type { ProjectTaskDeletedSnapshot } from '@alga-psa/event-schemas';
-import type { IProjectTask } from '@alga-psa/types';
+import type { ProjectTaskChecklistChanges, ProjectTaskDeletedSnapshot } from '@alga-psa/event-schemas';
+import type { IProjectTask, ITaskChecklistItem } from '@alga-psa/types';
 import { assertHumanWorkAssignee } from '../humanWork/assertHumanWorkAssignee';
 import {
   queueTaskChanged,
+  queueTaskChecklistChanged,
   queueTaskCreated,
   queueTaskDeleted,
   type AssignmentNotice,
@@ -18,15 +19,20 @@ import {
 export type { AssignmentNotice, ProjectTaskActor, WorkflowProvenance };
 
 /**
- * The one writer of `project_tasks`. Web actions, REST, workflow actions, inbound webhooks and side effects all write
- * through here, so a task change is announced the same way wherever it came from
+ * The one writer of `project_tasks` and `task_checklist_items`. Web actions, REST, workflow actions, inbound webhooks
+ * and side effects all write through here, so a task change is announced the same way wherever it came from
  * (server/src/test/unit/projectTaskWriteEntryPoints.contract.test.ts keeps it that way).
  *
  * Every function runs in the caller's transaction, which must be owned by `withTransaction` for the events to be
  * published on commit. Authentication, permissions and record authorization stay with the caller.
  */
 
-export type ProjectTaskWriteErrorCode = 'task_not_found' | 'phase_not_found' | 'status_not_in_phase' | 'has_time_entries';
+export type ProjectTaskWriteErrorCode =
+  | 'task_not_found'
+  | 'phase_not_found'
+  | 'status_not_in_phase'
+  | 'has_time_entries'
+  | 'checklist_item_not_found';
 
 export class ProjectTaskWriteError extends Error {
   constructor(
@@ -539,4 +545,164 @@ export async function applySystemTaskPatch(
   );
   await writeTaskRows(trx, tenant, actor, rows, patch, options);
   return rows.length;
+}
+
+export type ProjectTaskChecklistItemPatch = Partial<Pick<ITaskChecklistItem, 'item_name' | 'description' | 'assigned_to' | 'completed' | 'order_number'>> & {
+  due_date?: Date | string | null;
+};
+
+export type NewProjectTaskChecklistItem = ProjectTaskChecklistItemPatch & { item_name: string };
+
+const CHECKLIST_COLUMNS = ['item_name', 'description', 'assigned_to', 'completed', 'due_date', 'order_number'];
+
+/** The columns a caller may write; ids, tenant and timestamps on the input are ignored. */
+function checklistValues(input: ProjectTaskChecklistItemPatch): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(normalizePatch(input)).filter(([key]) => CHECKLIST_COLUMNS.includes(key)));
+}
+
+async function insertChecklistItems(
+  trx: Knex.Transaction,
+  tenant: string,
+  taskId: string,
+  items: NewProjectTaskChecklistItem[],
+): Promise<ITaskChecklistItem[]> {
+  if (items.length === 0) return [];
+  const now = new Date();
+  const rows = items.map((item) => ({
+    completed: false,
+    ...checklistValues(item),
+    checklist_item_id: uuidv4(),
+    task_id: taskId,
+    tenant,
+    created_at: now,
+    updated_at: now,
+  }));
+  const inserted: ITaskChecklistItem[] = await table(trx, tenant, 'task_checklist_items').insert(rows).returning('*');
+  const byId = new Map(inserted.map((row) => [row.checklist_item_id, row]));
+  return rows.map((row) => byId.get(row.checklist_item_id)!);
+}
+
+/** Writes the columns that differ. Returns the row it was given when none does. */
+async function patchChecklistItem(
+  trx: Knex.Transaction,
+  tenant: string,
+  before: ITaskChecklistItem,
+  patch: ProjectTaskChecklistItemPatch,
+): Promise<ITaskChecklistItem> {
+  const values = Object.fromEntries(Object.entries(checklistValues(patch))
+    .filter(([key, value]) => !isSameValue((before as unknown as Record<string, unknown>)[key], value)));
+  if (Object.keys(values).length === 0) return before;
+  const [after] = await table(trx, tenant, 'task_checklist_items')
+    .where('checklist_item_id', before.checklist_item_id)
+    .update({ ...values, updated_at: new Date() })
+    .returning('*');
+  return after;
+}
+
+async function announceChecklist(
+  trx: Knex.Transaction,
+  tenant: string,
+  actor: ProjectTaskActor,
+  task: IProjectTask,
+  changes: Partial<ProjectTaskChecklistChanges>,
+): Promise<void> {
+  const projectIds = await loadProjectIdByPhase(trx, tenant, [task.phase_id]);
+  queueTaskChecklistChanged(trx, tenant, task, projectIds.get(task.phase_id)!, actor, {
+    added: [], changed: [], completed: [], removed: [], ...changes,
+  });
+}
+
+/** Which item; with `taskId` it must be on that task. */
+type ChecklistItemRef = { itemId: string; taskId?: string };
+
+/** Locks the item's task, so writers of one checklist take turns, and reads the item under that lock. */
+async function lockChecklistItem(
+  trx: Knex.Transaction,
+  tenant: string,
+  { itemId, taskId }: ChecklistItemRef,
+): Promise<{ task: IProjectTask; item: ITaskChecklistItem }> {
+  const find = (): Promise<ITaskChecklistItem | undefined> => table(trx, tenant, 'task_checklist_items')
+    .where({ checklist_item_id: itemId, ...(taskId ? { task_id: taskId } : {}) })
+    .first();
+  const seen = await find();
+  const task = seen && (await lockTask(trx, tenant, seen.task_id));
+  const item = task && (await find());
+  if (!task || !item) throw new ProjectTaskWriteError('checklist_item_not_found', 'Checklist item not found');
+  return { task, item };
+}
+
+/**
+ * Makes `items` the task's checklist. An item that names a row of this task keeps that row and its id, and is written
+ * only where it differs. Any other id (a form's temporary one, a row deleted meanwhile, another task's) is a new item.
+ */
+export async function saveProjectTaskChecklist(
+  trx: Knex.Transaction,
+  tenant: string,
+  actor: ProjectTaskActor,
+  { taskId, items }: { taskId: string; items: Array<NewProjectTaskChecklistItem & { checklist_item_id?: string }> },
+): Promise<void> {
+  const task = await lockTask(trx, tenant, taskId);
+  const stored: ITaskChecklistItem[] = await table(trx, tenant, 'task_checklist_items').where('task_id', taskId).select('*');
+  const unmatched = new Map(stored.map((row) => [row.checklist_item_id, row]));
+
+  const fresh: NewProjectTaskChecklistItem[] = [];
+  const changed: string[] = [];
+  const completed: string[] = [];
+  for (const item of items) {
+    const before = unmatched.get(item.checklist_item_id ?? '');
+    if (!before) {
+      fresh.push(item);
+      continue;
+    }
+    unmatched.delete(before.checklist_item_id);
+    const after = await patchChecklistItem(trx, tenant, before, item);
+    if (after === before) continue;
+    changed.push(after.checklist_item_id);
+    if (after.completed && !before.completed) completed.push(after.checklist_item_id);
+  }
+
+  const removed = [...unmatched.keys()];
+  if (removed.length > 0) await table(trx, tenant, 'task_checklist_items').whereIn('checklist_item_id', removed).del();
+  const added = await insertChecklistItems(trx, tenant, taskId, fresh);
+  await announceChecklist(trx, tenant, actor, task, { added: added.map((row) => row.checklist_item_id), changed, completed, removed });
+}
+
+/** Adds items to a task's checklist, announced together. */
+export async function addProjectTaskChecklistItems(
+  trx: Knex.Transaction,
+  tenant: string,
+  actor: ProjectTaskActor,
+  { taskId, items }: { taskId: string; items: NewProjectTaskChecklistItem[] },
+): Promise<ITaskChecklistItem[]> {
+  if (items.length === 0) return [];
+  const task = await lockTask(trx, tenant, taskId);
+  const added = await insertChecklistItems(trx, tenant, taskId, items);
+  await announceChecklist(trx, tenant, actor, task, { added: added.map((row) => row.checklist_item_id) });
+  return added;
+}
+
+/** A patch that changes nothing writes nothing and announces nothing. */
+export async function updateProjectTaskChecklistItem(
+  trx: Knex.Transaction,
+  tenant: string,
+  actor: ProjectTaskActor,
+  { patch, ...ref }: ChecklistItemRef & { patch: ProjectTaskChecklistItemPatch },
+): Promise<ITaskChecklistItem> {
+  const { task, item: before } = await lockChecklistItem(trx, tenant, ref);
+  const after = await patchChecklistItem(trx, tenant, before, patch);
+  if (after !== before) {
+    await announceChecklist(trx, tenant, actor, task, { changed: [ref.itemId], completed: after.completed && !before.completed ? [ref.itemId] : [] });
+  }
+  return after;
+}
+
+export async function deleteProjectTaskChecklistItem(
+  trx: Knex.Transaction,
+  tenant: string,
+  actor: ProjectTaskActor,
+  ref: ChecklistItemRef,
+): Promise<void> {
+  const { task } = await lockChecklistItem(trx, tenant, ref);
+  await table(trx, tenant, 'task_checklist_items').where('checklist_item_id', ref.itemId).del();
+  await announceChecklist(trx, tenant, actor, task, { removed: [ref.itemId] });
 }

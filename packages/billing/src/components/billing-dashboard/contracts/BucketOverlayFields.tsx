@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
-import { Input } from '@alga-psa/ui/components/Input';
+import React from 'react';
+import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { Label } from '@alga-psa/ui/components/Label';
 import { Tooltip } from '@alga-psa/ui/components/Tooltip';
@@ -36,19 +37,8 @@ export function BucketOverlayFields({
   currencyCode,
 }: BucketOverlayFieldsProps) {
   const { t } = useTranslation('msp/contracts');
-  const { symbol, fractionDigits } = useCurrencyFormat();
-  const rateDigits = currencyCode ? fractionDigits(currencyCode) : 2;
-  const rateScale = 10 ** rateDigits;
-  const [overageRateInput, setOverageRateInput] = useState<string>('');
-
-  useEffect(() => {
-    // Initialize overage rate input from value
-    if (value.overage_rate !== undefined) {
-      setOverageRateInput((value.overage_rate / rateScale).toFixed(rateDigits));
-    } else {
-      setOverageRateInput('');
-    }
-  }, [value.overage_rate, rateScale, rateDigits]);
+  const { fractionDigits } = useCurrencyFormat();
+  const rateScale = 10 ** (currencyCode ? fractionDigits(currencyCode) : 2);
   const resolvedUnitLabel =
     mode === 'hours'
       ? t('bucketOverlay.units.hours', { defaultValue: 'hours' })
@@ -56,15 +46,8 @@ export function BucketOverlayFields({
         ? unitLabel
         : t('bucketOverlay.units.units', { defaultValue: 'units' });
 
-  const includedDisplay =
-    value.total_minutes == null
-      ? ''
-      : mode === 'hours'
-        ? (value.total_minutes / 60).toString()
-        : value.total_minutes.toString();
-
-  const handleIncludedChange = (raw: string) => {
-    if (!raw.trim()) {
+  const handleIncludedChange = (included: number | undefined) => {
+    if (included === undefined) {
       onChange({
         ...value,
         total_minutes: undefined
@@ -72,15 +55,10 @@ export function BucketOverlayFields({
       return;
     }
 
-    const numeric = Number.parseFloat(raw);
-    if (Number.isNaN(numeric) || numeric < 0) {
-      return;
-    }
-
     const totalMinutes =
       mode === 'hours'
-        ? Math.round(numeric * 60)
-        : Math.round(numeric);
+        ? Math.round(included * 60)
+        : Math.round(included);
 
     onChange({
       ...value,
@@ -106,9 +84,9 @@ export function BucketOverlayFields({
   };
 
   return (
-    <div className="mt-4 space-y-4 rounded-md border border-primary-100 bg-primary-50 p-4">
-      <div className="space-y-2">
-        <div className="flex items-center gap-2">
+    <div className="mt-field space-y-field rounded-md border border-primary-100 bg-primary-50 p-tile">
+      <div className="space-y-toolbar">
+        <div className="flex items-center gap-toolbar">
           <Label className="font-medium">
             {t('bucketOverlay.includedLabel', {
               defaultValue: 'Included {{units}}',
@@ -124,23 +102,22 @@ export function BucketOverlayFields({
             <Info className="h-4 w-4 text-primary-500" />
           </Tooltip>
         </div>
-        <Input
+        <NumericInput
           id={automationId ? `${automationId}-included` : undefined}
           data-automation-id={automationId ? `${automationId}-included` : undefined}
-          type="number"
+          disabled={disabled}
+          maxDecimals={mode === 'hours' ? 2 : 0}
           min={0}
           step={mode === 'hours' ? 0.25 : 1}
-          value={includedDisplay}
-          placeholder={mode === 'hours'
-            ? t('bucketOverlay.includedPlaceholderHours', { defaultValue: 'e.g., 40' })
-            : t('bucketOverlay.includedPlaceholderUnits', { defaultValue: 'e.g., 1000' })}
-          onChange={(event) => handleIncludedChange(event.target.value)}
-          disabled={disabled}
+          value={value.total_minutes == null
+              ? undefined
+              : mode === 'hours' ? value.total_minutes / 60 : value.total_minutes}
+          onChange={handleIncludedChange}
         />
       </div>
 
-      <div className="space-y-2">
-        <div className="flex items-center gap-2">
+      <div className="space-y-toolbar">
+        <div className="flex items-center gap-toolbar">
           <Label className="font-medium flex items-center gap-1">
             <Coins className="h-4 w-4 text-primary-500" />
             {t('bucketOverlay.overageRateLabel', { defaultValue: 'Overage rate' })}
@@ -161,38 +138,18 @@ export function BucketOverlayFields({
             <Info className="h-4 w-4 text-primary-500" />
           </Tooltip>
         </div>
-        <Input
-          leadingAdornment={symbol(currencyCode)}
+        <CurrencyInput
           id={automationId ? `${automationId}-overage` : undefined}
           data-automation-id={automationId ? `${automationId}-overage` : undefined}
-          type="text"
-          inputMode="decimal"
-          value={overageRateInput}
-          onChange={(e) => {
-            const value = e.target.value.replace(/[^0-9.]/g, '');
-            // Allow only one decimal point
-            const decimalCount = (value.match(/\./g) || []).length;
-            if (decimalCount <= 1) {
-              setOverageRateInput(value);
-            }
-          }}
-          onBlur={() => {
-            if (overageRateInput.trim() === '' || overageRateInput === '.') {
-              setOverageRateInput('');
-              handleOverageChange(0);
-            } else {
-              const dollars = parseFloat(overageRateInput) || 0;
-              const cents = Math.round(dollars * rateScale);
-              handleOverageChange(cents);
-              setOverageRateInput((cents / rateScale).toFixed(rateDigits));
-            }
-          }}
-          placeholder="0.00"
           disabled={disabled}
+          currencyCode={currencyCode}
+          min={0}
+          value={value.overage_rate === undefined ? undefined : value.overage_rate / rateScale}
+          onChange={(rate) => handleOverageChange(Math.round((rate ?? 0) * rateScale))}
         />
       </div>
 
-      <div className="flex items-start gap-2 pt-1">
+      <div className="flex items-start gap-toolbar pt-1">
         <Checkbox
           id={automationId ? `${automationId}-rollover` : 'allow-rollover'}
           checked={value.allow_rollover ?? false}

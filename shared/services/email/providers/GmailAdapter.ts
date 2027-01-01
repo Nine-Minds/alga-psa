@@ -4,6 +4,7 @@ import { EmailMessageDetails, EmailProviderConfig } from '../../../interfaces/in
 import { resolveGoogleMailboxOAuthClient, toActionableGoogleRefreshError } from './googleMailboxOAuthClient';
 import * as google from 'googleapis/build/src/apis/gmail/index.js';
 import { OAuth2Client } from 'google-auth-library';
+import { simpleParser } from 'mailparser';
 import { getAdminConnection } from '@alga-psa/db/admin';
 import { tenantDb } from '@alga-psa/db';
 import { parseEmailAddress, parseEmailAddressList } from '../../../lib/email/addressUtils';
@@ -660,6 +661,7 @@ This indicates a problem with the OAuth token saving process.`;
       // Extract body content
       let bodyContent = '';
       let htmlContent = '';
+      let textDerivedFromHtml = false;
       
       const extractBody = (parts: any[]): void => {
         for (const part of parts) {
@@ -676,7 +678,16 @@ This indicates a problem with the OAuth token saving process.`;
       if (message.data.payload?.parts) {
         extractBody(message.data.payload.parts);
       } else if (message.data.payload?.body?.data) {
-        bodyContent = Buffer.from(message.data.payload.body.data, 'base64').toString();
+        const content = Buffer.from(message.data.payload.body.data, 'base64').toString();
+        if (message.data.payload.mimeType === 'text/html') {
+          // Inbound rules match on text. Derive it with the parser the IMAP and Microsoft paths use.
+          const parsed = await simpleParser(Buffer.from(`Content-Type: text/html; charset=utf-8\r\n\r\n${content}`));
+          htmlContent = content;
+          bodyContent = parsed.text || '';
+          textDerivedFromHtml = true;
+        } else {
+          bodyContent = content;
+        }
       }
 
       // Extract attachments
@@ -743,7 +754,8 @@ This indicates a problem with the OAuth token saving process.`;
         subject: repairUtf8Mojibake(getHeader('Subject') || ''),
         body: {
           text: bodyContent,
-          html: htmlContent
+          html: htmlContent,
+          ...(textDerivedFromHtml ? { textDerivedFromHtml: true as const } : {}),
         },
         attachments: attachments.map(att => ({
           id: att.attachmentId,

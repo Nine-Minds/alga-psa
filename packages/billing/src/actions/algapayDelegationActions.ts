@@ -43,6 +43,7 @@ import {
   isDelegationAuthorityExpired,
   normalizeCoordinationState,
   parseMinorAmount,
+  readPostedAlgaPayAmount,
 } from '../services/algapay/delegationMutationGuard';
 import { createServerAlgaPayOutboundSyncEngine } from '../services/algapay/outboundServerFactory';
 import { sanitizeSyncDetail, sanitizeSyncErrorCode } from '../services/algapay/syncPolicy';
@@ -531,6 +532,7 @@ export const withdrawAlgaPayInvoiceDelegationAction = withAuth(
             state: 'withdrawn',
             effective_amount_minor: 0,
             pending_amount_minor: null,
+            hosted_url: null,
             coordination_state: nextCoord,
           },
         );
@@ -550,6 +552,7 @@ export const withdrawAlgaPayInvoiceDelegationAction = withAuth(
             invoice_id: invoiceId,
             if_match_revision: Number(delegation.revision ?? 0),
             reason: sanitizedReason,
+            requires_zero_balance: false,
             initiator_reference: initiatorRef,
           },
           nextAttemptAt: now,
@@ -568,6 +571,7 @@ export const withdrawAlgaPayInvoiceDelegationAction = withAuth(
           delegation.delegation_id,
           {
             pending_amount_minor: 0,
+            hosted_url: null,
             coordination_state: nextCoord,
           },
         );
@@ -1042,6 +1046,14 @@ export const acknowledgeAlgaPayDelegationReconciliationAction = withAuth(
         {};
       let followUpAction: string = 'none';
 
+      if (normalizedState === 'withdrawn' && localBalanceDue > 0) {
+        errorResult = actionError(
+          'Verify the withdrawal and payment history in AlgaPay. Collect the remaining balance offline, record the payment on this invoice, then mark the discrepancy reconciled.',
+          `${KEY_PREFIX}.withdrawnBalanceRequiresOfflinePayment`,
+        );
+        return;
+      }
+
       if (isTerminal) {
         nextPendingAction = null;
         nextPendingAmount = null;
@@ -1108,6 +1120,8 @@ export const acknowledgeAlgaPayDelegationReconciliationAction = withAuth(
                 invoice_id: invoiceId,
                 if_match_revision: Number(delegation.revision ?? 0),
                 reason: 'reconciled_settled_outside_algapay',
+                requires_zero_balance: true,
+                local_change_version: nextChangeVersion,
                 ...(actorRef ? { initiator_reference: actorRef } : {}),
               },
               nextAttemptAt: now,
@@ -1146,6 +1160,7 @@ export const acknowledgeAlgaPayDelegationReconciliationAction = withAuth(
                 if_match_revision: Number(delegation.revision ?? 0),
                 local_change_version: nextChangeVersion,
                 amount: localBalanceDue,
+                expected_amount_paid: await readPostedAlgaPayAmount(trx, tenant, invoiceId),
                 reason: 'reconciled_balance_adjustment',
               },
               nextAttemptAt: now,
@@ -1184,12 +1199,17 @@ export const acknowledgeAlgaPayDelegationReconciliationAction = withAuth(
         last_local_mutation_at: nowIso,
       };
 
+      const staleHostedLink =
+        nextPendingAction !== null ||
+        nextStatePatch.state === 'withdrawn' ||
+        (effectiveAmount !== null && localBalanceDue !== effectiveAmount);
       await syncTx.updateDelegationReconciliation(
         tenant,
         delegation.connection_id,
         delegation.delegation_id,
         {
           ...nextStatePatch,
+          ...(staleHostedLink ? { hosted_url: null } : {}),
           pending_amount_minor: nextPendingAmount,
           coordination_state: nextCoord,
         },

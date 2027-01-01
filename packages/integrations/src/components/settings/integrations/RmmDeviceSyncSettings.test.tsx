@@ -34,14 +34,14 @@ vi.mock('@alga-psa/ui/lib/i18n/client', () => {
     formatCurrency: (value: number) => String(value),
     formatRelativeTime: () => '',
   };
-  return { useTranslation: () => translation, useFormatters: () => formatters };
+  return { useOptionalI18n: () => undefined, useTranslation: () => translation, useFormatters: () => formatters };
 });
 
 import { RmmDeviceSyncSettings } from './RmmDeviceSyncSettings';
 
 // Input and Button take their DOM id from the ui-reflection hook, which the
 // package test setup stubs out, so reach those two by role instead of by id.
-const intervalInput = () => screen.getByRole('spinbutton');
+const intervalInput = () => document.querySelector('input[inputmode="numeric"]') as HTMLInputElement;
 const saveButton = () => screen.getByRole('button', { name: /Save sync schedule/ });
 
 function makeStatus(overrides: Partial<RmmIntegrationStatus> = {}): RmmIntegrationStatus {
@@ -77,7 +77,7 @@ describe('RmmDeviceSyncSettings', () => {
 
     expect(document.getElementById('ninjaone-device-sync-settings')).toBeInTheDocument();
     expect(document.getElementById('ninjaone-device-sync-enabled')).toBeInTheDocument();
-    expect(intervalInput()).toHaveValue(60);
+    expect(intervalInput()).toHaveValue('60');
     expect(screen.getByText('The scheduled sync has not run yet.')).toBeInTheDocument();
   });
 
@@ -116,7 +116,8 @@ describe('RmmDeviceSyncSettings', () => {
     expect(screen.getByText('Enter a whole number of minutes between 15 and 1440.')).toBeInTheDocument();
     expect(saveButton()).toBeDisabled();
 
-    await user.click(saveButton());
+    await user.tab();
+    expect(intervalInput()).toHaveValue('15');
     expect(updateMock).not.toHaveBeenCalled();
   });
 
@@ -145,7 +146,7 @@ describe('RmmDeviceSyncSettings', () => {
     render(<RmmDeviceSyncSettings provider="ninjaone" />);
 
     await waitFor(() => {
-      expect(intervalInput()).toHaveValue(240);
+      expect(intervalInput()).toHaveValue('240');
     });
   });
 

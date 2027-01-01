@@ -1,0 +1,72 @@
+[
+  {
+    "id": "F001",
+    "description": "Extract queryVendorBills, queryVendorBill, createVendorBillCore, createVendorBillFromPoCore, setVendorBillStatusCore and queryOpenVendorBillsAging into packages/inventory/src/lib/vendorBills.ts with typed errors",
+    "implemented": true
+  },
+  {
+    "id": "F002",
+    "description": "vendorBillActions.ts server actions call the cores and keep their translated error mapping",
+    "implemented": true
+  },
+  {
+    "id": "F003",
+    "description": "GET /api/v1/inventory/vendor-bills lists bills with pagination and status, vendor_id and po_id filters",
+    "implemented": true
+  },
+  {
+    "id": "F004",
+    "description": "GET /vendor-bills/{billId} returns a bill with lines and vendor name, or 404",
+    "implemented": true
+  },
+  {
+    "id": "F005",
+    "description": "POST /vendor-bills creates a bill with lines and a computed total in minor units",
+    "implemented": true
+  },
+  {
+    "id": "F006",
+    "description": "Bill currency resolves from the body, then the linked purchase order, then the tenant default",
+    "implemented": true
+  },
+  {
+    "id": "F007",
+    "description": "POST /purchase-orders/{poId}/vendor-bills creates a bill from the received quantities of a purchase order",
+    "implemented": true
+  },
+  {
+    "id": "F008",
+    "description": "Bill from a purchase order with nothing received is refused with 409",
+    "implemented": true
+  },
+  {
+    "id": "F009",
+    "description": "POST /vendor-bills/{billId}/status moves a bill through the existing transition table and refuses a disallowed move with 409",
+    "implemented": true
+  },
+  {
+    "id": "F010",
+    "description": "A status move over REST triggers the same accounting auto-export as the UI",
+    "implemented": true
+  },
+  {
+    "id": "F011",
+    "description": "GET /vendor-bills/aging returns the open bills aging summary",
+    "implemented": true
+  },
+  {
+    "id": "F012",
+    "description": "Routes enforce vendor_bill read, create and update permissions; 'vendor_bill' added to InventoryApiResource",
+    "implemented": true
+  },
+  {
+    "id": "F013",
+    "description": "Zod request schemas for bill create, bill from purchase order and status change",
+    "implemented": true
+  },
+  {
+    "id": "F014",
+    "description": "All new routes registered in inventoryV1.ts with request body schemas",
+    "implemented": true
+  }
+]

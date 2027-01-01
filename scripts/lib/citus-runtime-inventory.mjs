@@ -1,8 +1,10 @@
 // The runtime runner and gate use this inventory from their candidate checkout.
 export const citusRuntimeFiles = Object.freeze([
   'ee/temporal-workflows/src/__tests__/integration/workflowInvocationPersistence.integration.test.ts',
+  'ee/temporal-workflows/src/__tests__/integration/autopayReconcile.citus.integration.test.ts',
   'server/src/test/integration/ampMigrationPipeline.integration.test.ts',
   'server/src/lib/migrations/ampWorkspaceRecordDetails.db.test.ts',
+  'server/src/lib/migrations/ampWorkspaceContractTemplates.db.test.ts',
   'server/src/test/integration/billing/defaultTaxRate.integration.test.ts',
   'server/src/test/integration/importJobReferences.integration.test.ts',
   'server/src/test/integration/invoiceTicketImmutable.integration.test.ts',
@@ -10,6 +12,7 @@ export const citusRuntimeFiles = Object.freeze([
   'server/src/test/integration/orderedQuoteImport.integration.test.ts',
   'server/src/test/integration/quoteLineImages.integration.test.ts',
   'server/src/test/integration/emailOAuthGrants.citus.integration.test.ts',
+  'server/src/test/integration/serviceRequestSearchProjection.citus.integration.test.ts',
   'server/src/test/integration/ampMigrationLedger.integration.test.ts',
   'server/src/test/integration/migrationPreflightResolution.integration.test.ts',
   'server/src/test/integration/migrationPlannerReconciliation.integration.test.ts',

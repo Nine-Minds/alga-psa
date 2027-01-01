@@ -64,7 +64,7 @@ function storingFiles(): void {
 
 /** Answers the request that reads the columns, and passes every other one on. */
 const readingColumns = (jobs: any) => vi.fn(async (url: string, request: any) => url === '/api/migrations/jobs/inspect'
-  ? { ok: true, json: async () => ({ headers: ['Name', 'Email'], sampleRows: [], mapping: { Name: 'full_name', Email: 'email' } }) }
+  ? { ok: true, json: async () => ({ headers: ['Name', 'Email'], sourceHeaders: ['Name', 'Email'], sampleRows: [], mapping: { Name: 'full_name', Email: 'email' } }) }
   : jobs(url, request));
 /** A spreadsheet goes through the step that matches its columns. */
 const uploadContacts = async () => {
@@ -328,6 +328,8 @@ it('keeps the entity selector for a generic spreadsheet and sends the chosen typ
   expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({
     fileIds: ['file-1'], sourceType: 'generic', entityType: 'contacts',
     columnMapping: { Name: 'full_name', Email: 'email' },
+    spreadsheetHeaders: ['Name', 'Email'],
+    spreadsheetSourceHeaders: ['Name', 'Email'],
   });
 });
 

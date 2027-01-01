@@ -17,7 +17,7 @@ export interface BoundaryFixture {
   evidence: Record<'sharedMessage' | 'requesterMessage' | 'privateMessage' | 'customerPrivate' | 'afterCutoff' | 'audit' | 'unknownClass' | 'customerOrgPrivate' | 'customerPrivateAsPrivateConversation', string>;
 }
 
-async function actorFor(db: Knex, tenant: string, permissions: Array<[string, string]>): Promise<CoManagedSessionActor> {
+export async function actorFor(db: Knex, tenant: string, permissions: Array<[string, string]>): Promise<CoManagedSessionActor> {
   const userId = await createUser(db, tenant, { user_type: 'internal' });
   const roleId = randomUUID();
   await db('roles').insert({ tenant, role_id: roleId, role_name: `role-${roleId.slice(0, 8)}`, msp: true, client: false });
@@ -37,7 +37,7 @@ export async function seedBoundaryFixture(db: Knex): Promise<BoundaryFixture> {
   const msp = await createTenant(db, 'Boundary MSP', { productCode: 'psa' });
   const customer = await createTenant(db, 'Boundary Customer', { productCode: 'co_managed' });
   const sponsorClient = await createClient(db, msp, 'Boundary customer (MSP side)');
-  const mspAdmin = await actorFor(db, msp, [['co_management', 'manage'], ['co_management', 'read']]);
+  const mspAdmin = await actorFor(db, msp, [['co_management', 'manage'], ['co_management', 'read'], ['client', 'read'], ['ticket', 'read']]);
   const customerAdmin = await actorFor(db, customer, [['co_management', 'manage'], ['co_management', 'read']]);
   const stranger = await actorFor(db, msp, [['ticket', 'read']]);
   const relationshipId = randomUUID(), seats = 3;

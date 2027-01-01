@@ -2,7 +2,8 @@
 import React, { useEffect, useState } from 'react';
 import { v4 as uuidv4 } from 'uuid';
 import type { IUsageServicePeriodStatus } from '@alga-psa/types';
-import { Input } from '@alga-psa/ui/components/Input';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
 import { Button } from '@alga-psa/ui/components/Button';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { upsertUsagePeriodTotal } from '../../actions/usagePeriodTotalActions';
@@ -79,7 +80,7 @@ export const UsagePeriodTotalQuickEntry: React.FC<{
   };
 
   return (
-    <li key={entryId} className="flex flex-wrap items-center gap-2" data-testid={`period-total-entry-${entryId}`}>
+    <li key={entryId} className="flex flex-wrap items-center gap-toolbar" data-testid={`period-total-entry-${entryId}`}>
       <span>
         {existing
           ? t('periodTotal.correct', {
@@ -91,20 +92,18 @@ export const UsagePeriodTotalQuickEntry: React.FC<{
             defaultValue: 'Report a period count for {{service}} ({{periodStart}} to {{periodEnd}})',
           })}
       </span>
-      <Input
+      <NumericInput
         id={`period-total-quantity-${entryId}`}
-        type="number"
+        className="w-24"
+        aria-label={t('periodTotal.quantityLabel', {service: status.service_name ?? status.service_id, defaultValue: `Period count for ${status.service_name ?? status.service_id}`})}
+        maxDecimals={0}
         min={0}
-        step={1}
-        value={draft}
-        onChange={(event: React.ChangeEvent<HTMLInputElement>) => {
-          setDraft(event.target.value);
+        value={textToNumber(draft)}
+        onChange={(value) => {
+          setDraft(numberToText(value));
           // Changed content is a new request; only unchanged retries replay.
           setRequestId(uuidv4());
         }}
-        placeholder="0"
-        className="w-24"
-        aria-label={t('periodTotal.quantityLabel', {service: status.service_name ?? status.service_id, defaultValue: `Period count for ${status.service_name ?? status.service_id}`})}
       />
       <Button
         id={`period-total-save-${entryId}`}

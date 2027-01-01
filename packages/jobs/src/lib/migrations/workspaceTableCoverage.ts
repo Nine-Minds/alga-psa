@@ -2,6 +2,7 @@ import logger from '@alga-psa/core/logger';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import { AMP_BILLING_TABLES, type AmpEntityType, type AmpWorkspaceEntity } from '@alga-psa/migration-spec';
+import { mainStreamCommentSql } from '@alga-psa/shared/lib/commentAudience';
 import { WORKSPACE_MAPPING } from './apply/workspaceMapping';
 import { ACCEPTABLE_AREAS, BLOCKING_AREAS, RECORD_AREAS, STAY_BEHIND_REASONS, UNCARRIED_DETAIL_LABELS, type BillingDetail, type UncarriedDetail } from './uncarriedRecords';
 import { UNDECIDED_TENANT_SETTINGS } from './workspaceSettings';
@@ -22,8 +23,11 @@ const OWN_ROWS: Readonly<Record<string, Readonly<Record<string, unknown>>>> = {
  */
 export const UNCARRIED_DETAILS: Partial<Record<AmpEntityType, { table: string; details: Partial<Record<UncarriedDetail, readonly string[]>> }>> = {
   organizations: { table: 'clients', details: { automatic_invoicing: ['auto_invoice'], inbound_defaults: ['inbound_ticket_defaults_id'] } },
-  contacts: { table: 'contacts', details: { portal: ['portal_visibility_group_id'], inbound_defaults: ['inbound_ticket_defaults_id'] } },
-  tickets: { table: 'tickets', details: { bundle: ['master_ticket_id', 'duplicated_from_ticket_id'] } },
+  contacts: { table: 'contacts', details: { inbound_defaults: ['inbound_ticket_defaults_id'] } },
+  // The contact group a ticket is shared with stays behind with the groups.
+  tickets: { table: 'tickets', details: { bundle: ['master_ticket_id', 'duplicated_from_ticket_id'], portal: ['contact_group_id'] } },
+  // So does the choice to keep a board's tickets from them. The column defaults to true, so only a board with it off counts.
+  work_boards: { table: 'boards', details: { contact_group_sharing: ['use_client_default_contact_group'] } },
   ticket_comments: { table: 'comments', details: { scheduled_publication: ['publish_state'] } },
   assets: { table: 'assets', details: { asset_holder: ['holder_id'] } },
   calendar_entries: { table: 'schedule_entries', details: { work_link: ['work_item_type'], calendar: ['calendar_id'] } },
@@ -35,12 +39,16 @@ export const UNCARRIED_DETAILS: Partial<Record<AmpEntityType, { table: string; d
   returns: { table: 'rma_cases', details: { check_out: ['custody_id'] } },
   // Which template a generated PDF was made from. The file itself travels.
   documents: { table: 'documents', details: { document_template: ['source_template_id', 'source_template_version'] } },
+  // Whether Xero assigns the number (alga-2026-0002746). The Xero connection does not travel, so a restored
+  // invoice is always numbered by Alga: one that was still waiting for Xero's number keeps its provisional number
+  // and arrives with the default source `alga`, never as `pending_external` (which no destination could settle).
+  invoices: { table: 'invoices', details: { invoice_numbering: ['invoice_number_source'] } },
   workspaces: { table: 'tenant_settings', details: { settings: ['settings'] } },
   checklist_rules: { table: 'checklist_template_apply_rules', details: { service_request: ['service_request_definition_id', 'where'] } },
 };
 /** Entities older packages declare details of, all of which this build carries. */
 const DETAILS_CARRIED_SINCE: readonly AmpEntityType[] = [
-  'locations', 'people', 'work_boards', 'work_statuses', 'work_priorities', 'projects', 'project_phases', 'work_items', 'time_sheets', 'appointments',
+  'locations', 'people', 'work_statuses', 'work_priorities', 'projects', 'project_phases', 'work_items', 'time_sheets', 'appointments',
   'knowledge_articles', 'workflow_definitions', 'workflow_task_types', 'teams', 'ticket_checklists', 'service_targets', 'time_change_requests', 'availability',
   'billing_profiles', 'document_links', 'interaction_kinds', 'service_types', 'checklist_templates', 'time_rules', 'asset_network_devices', 'asset_printers'];
 
@@ -83,6 +91,8 @@ const COLUMNS_LEFT_BEHIND: Readonly<Record<string, readonly string[]>> = {
   price_books: ['source_migration_job_id', 'applied_by'],
   financial_transactions: ['metadata', 'accounting_export_batch_id'], // the financial links inside metadata travel separately
   recurring_periods: ['schedule_key', 'source_run_key'],
+  // Made again from what the price names.
+  contract_template_prices: ['slot_key'],
   usage_records: ['request_id'],
   usage_period_totals: ['request_id'],
   unit_pricing_revisions: ['idempotency_key', 'request_fingerprint'],
@@ -91,11 +101,18 @@ const COLUMNS_LEFT_BEHIND: Readonly<Record<string, readonly string[]>> = {
   prepaid_block_issuances: ['alert_id'],
   // The emailed link that was used; its token is never exported.
   quote_decisions: ['link_id'],
+  // What a provider's feed is known by here. What depends on it is declared by count; a rule names it in words (`marketplaceRecords`).
+  marketplace_supplier_offers: ['connection_id', 'external_identity_id'],
+  marketplace_offer_costs: ['connection_id', 'observation_id'],
+  marketplace_quantity_links: ['subject_mapping_id'],
+  // Only an acknowledged issue says who acknowledged it, and that one is still open.
+  marketplace_reconciliation_issues: ['subject_mapping_id', 'connection_id', 'source_id', 'acknowledged_at', 'acknowledged_by', 'acknowledged_reason'],
+  marketplace_invoice_evidence_segments: ['subject_mapping_id', 'observation_ids', 'share_ids'],
+  marketplace_renewal_rules: ['connection_id', 'subject_mapping_id', 'external_identity_id'],
 };
 
 /** The name an admin knows an uncarried billing column by. The database suite fails when a column has none. */
 export const BILLING_DETAIL_OF: Readonly<Record<string, BillingDetail>> = {
-  template_contract_id: 'contract_template',
   refund_origin_leg_id: 'refund_origin',
 };
 
@@ -160,7 +177,7 @@ export async function declareUncarriedData(trx: Knex.Transaction, tenant: string
     if (!columns.length) return [];
     const query = ownRows(own, table);
     // A deleted comment is not exported, so nothing of it is missing.
-    if (entity === 'ticket_comments') query.whereNull('deleted_at');
+    if (entity === 'ticket_comments') query.whereNull('deleted_at').whereRaw('?', [mainStreamCommentSql(trx, 'comments')]);
     const row = await query.select(columns.map((column, index) => {
       const remainder = REMAINDERS[`${table}.${column}`];
       if (remainder) return trx.raw(`bool_or(${remainder}) as ??`, [`c${index}`]);

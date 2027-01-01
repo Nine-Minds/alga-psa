@@ -221,13 +221,13 @@ export const PrepaidBlockPanel: React.FC<PrepaidBlockPanelProps> = ({
   const soldAsName = summary.covered_services.find((s) => s.service_id === config.sold_as_service_id)?.service_name;
 
   return (
-    <div id={`${idPrefix}-panel`} className="space-y-4 rounded-lg border border-[rgb(var(--color-border-200))] p-4">
-      <div className="flex items-center justify-between gap-2">
+    <div id={`${idPrefix}-panel`} className="space-y-field rounded-lg border border-[rgb(var(--color-border-200))] p-tile">
+      <div className="flex items-center justify-between gap-toolbar">
         <h4 className="text-sm font-semibold">
           {t('prepaidBlock.heading', { defaultValue: 'Prepaid block' })}
         </h4>
         {!isReadOnly && !editing && (
-          <div className="flex gap-2">
+          <div className="flex gap-toolbar">
             <Button id={`${idPrefix}-edit`} type="button" variant="outline" size="sm" disabled={busy} onClick={startEdit}>
               <Pencil className="mr-1 h-3 w-3" />
               {t('prepaidBlock.actions.edit', { defaultValue: 'Edit' })}
@@ -266,7 +266,7 @@ export const PrepaidBlockPanel: React.FC<PrepaidBlockPanelProps> = ({
       )}
 
       {editing && draft ? (
-        <div className="space-y-3">
+        <div className="space-y-field">
           <PrepaidBlockConfigFields
             idPrefix={`${idPrefix}-edit`}
             value={draft}
@@ -286,7 +286,7 @@ export const PrepaidBlockPanel: React.FC<PrepaidBlockPanelProps> = ({
           />
         </div>
       ) : (
-        <dl id={`${idPrefix}-config`} className="grid gap-x-6 gap-y-2 text-sm md:grid-cols-3">
+        <dl id={`${idPrefix}-config`} className="grid gap-x-field gap-y-field text-sm md:grid-cols-3">
           <div>
             <dt className="text-muted-foreground">{t('prepaidBlock.summary.block', { defaultValue: 'Block' })}</dt>
             <dd id={`${idPrefix}-config-block`}>
@@ -376,7 +376,7 @@ export const PrepaidBlockPanel: React.FC<PrepaidBlockPanelProps> = ({
       </div>
 
       {summary.pending_block && (
-        <div id={`${idPrefix}-pending`} className="rounded-md border border-[rgb(var(--badge-warning-border))] bg-[rgb(var(--badge-warning-bg))] p-3 text-sm">
+        <div id={`${idPrefix}-pending`} className="rounded-md border border-[rgb(var(--badge-warning-border))] bg-[rgb(var(--badge-warning-bg))] p-tile text-sm">
           <div className="font-medium">
             {t('prepaidBlock.pending.heading', { defaultValue: 'Pending block awaiting invoice finalization' })}
           </div>
@@ -411,7 +411,7 @@ export const PrepaidBlockPanel: React.FC<PrepaidBlockPanelProps> = ({
         </div>
       )}
 
-      <div className="flex items-center justify-between gap-2 text-sm">
+      <div className="flex items-center justify-between gap-toolbar text-sm">
         <div id={`${idPrefix}-next-issuance`}>
           <span className="text-muted-foreground">{t('prepaidBlock.next.label', { defaultValue: 'Next scheduled issuance' })}:</span>{' '}
           {summary.next_issuance
@@ -424,7 +424,7 @@ export const PrepaidBlockPanel: React.FC<PrepaidBlockPanelProps> = ({
             type="button"
             variant="outline"
             size="sm"
-            disabled={busy || hasOpenFollowOn || summary.assignment_ended}
+            disabled={busy || hasOpenFollowOn || summary.assignment_ended || !summary.line_is_active}
             onClick={issueNext}
           >
             {t('prepaidBlock.actions.issueNext', { defaultValue: 'Issue next block' })}
@@ -433,7 +433,7 @@ export const PrepaidBlockPanel: React.FC<PrepaidBlockPanelProps> = ({
       </div>
 
       <div id={`${idPrefix}-history`}>
-        <h5 className="mb-1 text-sm font-medium">{t('prepaidBlock.history.heading', { defaultValue: 'Block history' })}</h5>
+        <h5 className="mb-title text-sm font-medium">{t('prepaidBlock.history.heading', { defaultValue: 'Block history' })}</h5>
         {summary.history.length === 0 ? (
           <p className="text-sm text-muted-foreground">{t('prepaidBlock.history.empty', { defaultValue: 'No blocks have been issued yet.' })}</p>
         ) : (

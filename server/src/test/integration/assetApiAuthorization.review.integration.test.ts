@@ -9,6 +9,20 @@ import { createTestApiKey } from '../e2e/utils/apiTestHelpers';
 import { createAuthorizationBundle, createBundleAssignment, publishBundleRevision, upsertBundleRule } from '@alga-psa/authorization/bundles/service';
 
 const connection = vi.hoisted(() => ({ db: undefined as Knex | undefined, tenant: '' }));
+const browser = vi.hoisted(() => ({ userId: null as string | null }));
+
+// Supply the browser session at the NextAuth boundary. withAuth, current-user
+// loading, RBAC, and asset authorization all remain real.
+vi.mock('../../../../packages/auth/src/lib/getSession', async (original) => {
+  const getSession = async () => browser.userId
+    ? { user: { id: browser.userId, tenant: connection.tenant, product_code: 'psa' } }
+    : null;
+  return {
+    ...await original<typeof import('../../../../packages/auth/src/lib/getSession')>(),
+    getSession,
+    getSessionWithRevocationCheck: getSession,
+  };
+});
 
 // The route, API-key validator, RBAC, authorization kernel, and AssetService
 // remain real. Only the connection factories point at the disposable DB txn.
@@ -795,6 +809,7 @@ describe('asset API-key authorization through public routes and migrated Postgre
     await upsertBundleRule(connection.db!, { tenant, bundleId: bundle.bundleId, revisionId: bundle.revisionId, resourceType: 'asset', action: 'read', templateKey, config, actorUserId: caller.userId });
     await publishBundleRevision(connection.db! as any, { tenant, bundleId: bundle.bundleId, revisionId: bundle.revisionId, actorUserId: caller.userId });
     await createBundleAssignment(connection.db!, { tenant, bundleId: bundle.bundleId, targetType: 'api_key', targetId: caller.apiKeyId, actorUserId: caller.userId });
+    return bundle.bundleId;
   }
   it('review: own scope excludes a non-owner who is another assignee', async () => {
     const { a } = await clients();
@@ -835,26 +850,142 @@ describe('asset API-key authorization through public routes and migrated Postgre
     } finally { globalThis.__algaAuthorizationKernelSingleton = previous; }
   }, 180000);
 
-  it('review: real team membership is available to same_team authorization', async () => {
-    const { a } = await clients();
-    const assetId = await createAsset(a, 'Team asset');
-    const caller = await createCaller(['read']);
+  it('matches authenticated UI asset reads for ordinary members under same_team', async () => {
+    const { a: clientId } = await clients();
+    const member = await createCaller(['read']);
+    const manager = await createCaller([]);
+    const noTeam = await createCaller(['read']);
+    const noRead = await createCaller([]);
     const teamId = randomUUID();
-    await table('teams').insert({ tenant, team_id: teamId, team_name: 'Review team', manager_id: caller.userId });
-    await table('team_members').insert({ tenant, team_id: teamId, user_id: caller.userId });
-    await table('asset_associations').insert({ tenant, asset_id: assetId, entity_id: teamId, entity_type: 'team', created_by: caller.userId });
-    await grantTemplate(caller, 'same_team');
+    const otherTeamId = randomUUID();
+    await table('teams').insert([
+      { tenant, team_id: teamId, team_name: 'Member team', manager_id: manager.userId },
+      { tenant, team_id: otherTeamId, team_name: 'Other team', manager_id: manager.userId },
+    ]);
+    await table('team_members').insert([member, noRead].map(({ userId }) => ({
+      tenant, team_id: teamId, user_id: userId,
+    })));
+
+    // Interleave a denied row in sort order. Only team associations can satisfy
+    // the narrowing rule, and client scope cannot distinguish these assets.
+    const mixedAsset = await createAsset(clientId, 'A mixed group asset');
+    const otherAsset = await createAsset(clientId, 'B other team asset');
+    const visibleAsset = await createAsset(clientId, 'C visible group asset');
+    await table('asset_associations').insert([
+      { asset_id: mixedAsset, entity_id: teamId },
+      { asset_id: otherAsset, entity_id: otherTeamId },
+      { asset_id: visibleAsset, entity_id: teamId },
+    ].map((row) => ({ ...row, tenant, entity_type: 'team', created_by: manager.userId })));
+
+    const trx = connection.db as Knex.Transaction;
+    const { createGroup, addAssetsToGroupRows } = await import('../../../../packages/assets/src/lib/assetGroups');
+    const mixedGroup = await createGroup(trx, tenant, { clientId, name: 'Mixed group', kind: 'bundle' });
+    const visibleGroup = await createGroup(trx, tenant, { clientId, name: 'Visible group', kind: 'bundle' });
+    await addAssetsToGroupRows(trx, tenant, mixedGroup.group_id, [mixedAsset, otherAsset]);
+    await addAssetsToGroupRows(trx, tenant, visibleGroup.group_id, [visibleAsset]);
+
+    // Insert the foreign record in the same rollback-only transaction.
+    const foreignTenant = randomUUID();
+    const foreignClient = randomUUID();
+    const tenantColumns = await schema('tenants').columnInfo();
+    await tenantDb(trx, foreignTenant).unscoped('tenants', 'create foreign asset parity fixture').insert({
+      tenant: foreignTenant,
+      email: `${foreignTenant}@example.test`,
+      [tenantColumns.company_name ? 'company_name' : 'client_name']: 'Foreign tenant',
+      ...(tenantColumns.product_code ? { product_code: 'psa' } : {}),
+    });
+    await tenantDb(trx, foreignTenant).table('clients').insert({
+      tenant: foreignTenant, client_id: foreignClient, client_name: 'Foreign client',
+    });
+    const [{ asset_id: foreignAsset }] = await insertTestAssets(trx, {
+      tenant: foreignTenant, client_id: foreignClient, name: 'D foreign asset',
+      asset_type: 'workstation', status: 'active', asset_tag: `TAG-${randomUUID()}`,
+    });
+
+    const control = { apiKey: (await createTestApiKey(trx, member.userId, tenant, 'Control key')).api_key };
+    const bundleId = await grantTemplate(member, 'same_team');
+    async function assignScope(targetType: 'api_key' | 'user', targetId: string) {
+      await createBundleAssignment(trx, { tenant, bundleId, targetType, targetId, actorUserId: manager.userId });
+    }
+    await assignScope('api_key', noTeam.apiKeyId);
+    await assignScope('api_key', noRead.apiKeyId);
+
+    const getDetail = (caller: { apiKey: string }, id: string) =>
+      invoke(assetItemGet, request(caller, `/api/v1/assets/${id}`), { id });
+    async function readDetail(caller: { apiKey: string }, id: string) {
+      const response = await getDetail(caller, id);
+      const body = await response.json();
+      expect(response.status, JSON.stringify(body.error)).toBe(200);
+      expect(body.data.asset_id).toBe(id);
+      return body.data;
+    }
+    const getPage = (caller: { apiKey: string }, page: number) =>
+      invoke(assetGet, request(caller, `/api/v1/assets?sort=name&order=asc&limit=1&page=${page}`));
+    async function expectPage(caller: { apiKey: string }, page: number, total: number, ids: string[]) {
+      const response = await getPage(caller, page);
+      const body = await response.json();
+      expect(response.status, JSON.stringify(body.error)).toBe(200);
+      expect(body.pagination).toEqual({ page, limit: 1, total, totalPages: total });
+      expect(body.data.map((row: { asset_id: string }) => row.asset_id)).toEqual(ids);
+    }
+
     const previous = globalThis.__algaAuthorizationKernelSingleton;
     const { createEnterpriseAuthorizationKernel } = await import('../../../../ee/server/src/lib/authorization/kernel');
     globalThis.__algaAuthorizationKernelSingleton = createEnterpriseAuthorizationKernel();
     try {
-      const item = await invoke(assetItemGet, request(caller, `/api/v1/assets/${assetId}`), { id: assetId });
-      expect(item.status).toBe(200);
-      const response = await invoke(assetGet, request(caller, '/api/v1/assets'));
-      const body = await response.json();
-      expect(body.data.map((r: any) => r.asset_id)).toContain(assetId);
-    } finally { globalThis.__algaAuthorizationKernelSingleton = previous; }
-  }, 180000);
+      const mixed = await readDetail(member, mixedAsset);
+      expect(mixed.group ?? null).toBeNull();
+      const visibleSummary = { group_id: visibleGroup.group_id, name: visibleGroup.name, member_count: 1 };
+      expect((await readDetail(member, visibleAsset)).group).toMatchObject(visibleSummary);
+
+      for (const id of [otherAsset, foreignAsset]) {
+        expect((await getDetail(member, id)).status).toBe(404);
+      }
+      expect((await getDetail(noTeam, mixedAsset)).status).toBe(404);
+      await expectPage(noTeam, 1, 0, []);
+      expect((await getDetail(noRead, mixedAsset)).status).toBe(403);
+      expect((await getPage(noRead, 1)).status).toBe(403);
+
+      // Before assigning the bundle to the user, only the targeted key narrows
+      // reads. The second key belongs to the same user and sees all local rows.
+      await expectPage(member, 1, 2, [mixedAsset]);
+      await expectPage(member, 2, 2, [visibleAsset]);
+      await expectPage(member, 3, 2, []);
+      expect((await readDetail(control, otherAsset)).group).toMatchObject({
+        group_id: mixedGroup.group_id, name: mixedGroup.name, member_count: 2,
+      });
+      expect((await getDetail(control, foreignAsset)).status).toBe(404);
+      await expectPage(control, 2, 3, [otherAsset]);
+
+      // Apply identical policy through a user assignment for the browser
+      // session, which carries no API key. Compare against the control key now
+      // subject to that same user assignment.
+      await assignScope('user', member.userId);
+      browser.userId = member.userId;
+      const { getAsset, listAssets } = await import('../../../../packages/assets/src/actions/assetActions');
+      const { isAssetActionError } = await import('../../../../packages/assets/src/actions/assetActionErrors');
+      for (const id of [mixedAsset, visibleAsset]) {
+        expect(await getAsset(id)).toMatchObject({ asset_id: id });
+        await readDetail(control, id);
+      }
+      for (const id of [otherAsset, foreignAsset]) {
+        expect(isAssetActionError(await getAsset(id)), `UI read should deny asset ${id}`).toBe(true);
+        expect((await getDetail(control, id)).status).toBe(404);
+      }
+      for (const [page, ids] of [[1, [mixedAsset]], [2, [visibleAsset]], [3, []]] as const) {
+        const ui = await listAssets({ page, limit: 1, sort_by: 'name', sort_direction: 'asc' });
+        expect(ui).toMatchObject({ page, limit: 1, total: 2, asset_type_counts: { workstation: 2 } });
+        if (!('assets' in ui)) throw new Error('Expected an authorized UI list response');
+        expect(ui.assets.map((asset) => asset.asset_id)).toEqual(ids);
+        await expectPage(control, page, 2, [...ids]);
+        if (page === 1) expect(ui.assets[0].group ?? null).toBeNull();
+        if (page === 2) expect(ui.assets[0].group).toMatchObject(visibleSummary);
+      }
+    } finally {
+      browser.userId = null;
+      globalThis.__algaAuthorizationKernelSingleton = previous;
+    }
+  }, 180_000);
 
   it('keeps SQL collection predicates in parity with kernel record checks for supported asset templates', async () => {
     const { a, b } = await clients();

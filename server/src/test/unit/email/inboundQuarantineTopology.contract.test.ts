@@ -92,6 +92,52 @@ describe('inbound quarantine notifier deployment topology', () => {
       },
     };
     expect(() => schema.parse(event)).not.toThrow();
+    expect(() => schema.parse({
+      ...event,
+      payload: { ...event.payload, reason: 'conversation_reply_unserved', matchedBy: null, ticketId: null, ticketNumber: null },
+    })).not.toThrow();
     expect(() => schema.parse({ ...event, payload: { ...event.payload, matchedBy: 'carrier_pigeon' } })).toThrow();
+  });
+});
+
+describe('conversation admission resolves from Community source', () => {
+  it.each([
+    ['server/tsconfig.json', 'server/src/bin/unifiedInboundEmailQueueConsumer.ts'],
+    ['services/email-service/tsconfig.json', 'services/email-service/src/index.ts'],
+    ['ee/temporal-workflows/tsconfig.build.json', 'ee/temporal-workflows/src/worker.ts'],
+  ])('resolves shared admission with %s', async (config, entrypoint) => {
+    const ts = await import('typescript');
+    const configPath = path.join(repoRoot, config);
+    const { config: raw, error } = ts.readConfigFile(configPath, ts.sys.readFile);
+    expect(error).toBeUndefined();
+    const { options } = ts.parseJsonConfigFileContent(raw, ts.sys, path.dirname(configPath));
+    const resolve = (specifier: string, from: string) =>
+      ts.resolveModuleName(specifier, path.join(repoRoot, from), options, ts.sys)
+        .resolvedModule?.resolvedFileName;
+    const sharedEmail = 'shared/services/email';
+    const specifier = '@alga-psa/shared/services/email/';
+    expect(resolve(`${specifier}processInboundEmailInApp`, entrypoint))
+      .toBe(path.join(repoRoot, sharedEmail, 'processInboundEmailInApp.ts'));
+    expect(resolve('./ticketConversationInboundAdmission', `${sharedEmail}/processInboundEmailInApp.ts`))
+      .toBe(path.join(repoRoot, sharedEmail, 'ticketConversationInboundAdmission.ts'));
+    expect(resolve('jsdom', `${sharedEmail}/ticketConversationInboundAdmission.ts`)).toBeDefined();
+
+    const entry = read(entrypoint);
+    if (entrypoint.startsWith('ee/')) {
+      expect(entry).toContain('registerInboundQuarantineEventPublisher()');
+      expect(entry).not.toMatch(/unifiedInboundEmailQueue|processInboundInbox/i);
+    } else {
+      expect(entry).toContain('new UnifiedInboundEmailQueueConsumer(');
+      expect(entry).toContain('new UnifiedInboundEmailQueueConsumerV2(');
+      expect(entry).toContain('processUnifiedInboundEmailQueueJob(job)');
+      expect(entry).toContain('processUnifiedInboundEmailDurableJob(job, ctx)');
+      expect(read(`${sharedEmail}/unifiedInboundEmailQueueJobProcessor.ts`)).toContain('await processInboundEmailInApp(');
+      expect(read(`${sharedEmail}/unifiedInboundEmailQueueJobProcessorV2.ts`)).toContain('return processInboundInbox(');
+      expect(read(`${sharedEmail}/inboundEmailCoreProcessor.ts`)).toContain('await processInboundEmailInApp(');
+    }
+    if (entrypoint.startsWith('services/')) {
+      expect(options.paths?.['@enterprise/*']).toEqual(['packages/ee/src/*']);
+    }
+    expect(read(`${sharedEmail}/ticketConversationInboundAdmission.ts`)).not.toContain('@enterprise');
   });
 });
