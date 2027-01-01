@@ -13,6 +13,8 @@ export default defineConfig({
     include: [
       'tests/**/*.test.ts',
       'tests/**/*.test.tsx',
+      'src/adapters/accounting/exportCurrencyScaling.test.ts',
+      'src/adapters/accounting/xeroAdapter.invoiceNumber.test.ts',
       'src/lib/invoice-template-ast/printSettings.test.ts',
       'src/lib/invoice-template-ast/previewSheet.test.ts',
       // Preview framing (sheet, guide, page caption) must never reach a PDF.
@@ -37,8 +39,10 @@ export default defineConfig({
       'src/lib/prepaidBalanceAlerts.test.ts',
       'src/lib/hourBlockExpiration.test.ts',
       'src/lib/contractRecurringShape.test.ts',
+      'src/lib/contractWizardBillingTiming.test.ts',
       'src/lib/taxRateApplicability.test.ts',
       'src/lib/currency/rateInput.test.ts',
+      'src/lib/invoiceAdjustmentAllocation.test.ts',
       'src/lib/billing/compute/**/*.test.ts',
       'src/lib/billing/pricing/**/*.test.ts',
       'src/lib/billing/ticketFixedFeeWindow.test.ts',
@@ -68,9 +72,13 @@ export default defineConfig({
       // A standard layout is listed under its own name; only the "(Standard)" badge is translated.
       'src/components/billing-dashboard/documents/DocumentTemplatesPage.standardName.test.tsx',
       'src/components/billing-dashboard/LineItem.test.tsx',
+      // Template services list: basis picker, and no live-line calls from its editor.
+      'src/components/billing-dashboard/contract-lines/GenericContractLineServicesList.template.test.tsx',
       'src/components/billing-dashboard/ManualInvoices.expandedSave.test.tsx',
+      'src/components/billing-dashboard/ManualInvoices.delegatedTaxLabel.test.tsx',
       'src/components/billing-dashboard/invoicing/DraftInvoiceAdjustmentsCard.authRecovery.test.tsx',
       'src/components/billing-dashboard/invoicing/InvoicePreviewPanel.test.tsx',
+      'src/components/billing-dashboard/CreditApplicationUI.test.tsx',
       // Every surface that reads a document shows it as the pages it prints as.
       'src/components/billing-dashboard/TemplateRenderer.paginated.test.tsx',
       'src/components/billing-dashboard/quotes/QuotePreviewPanel.pages.test.tsx',
@@ -84,11 +92,14 @@ export default defineConfig({
       // coverage run that globs ../packages/**.
       'src/components/settings/billing/ServiceCatalogManager.rollout.contract.test.tsx',
       'src/components/settings/billing/DefaultTimeEntryServiceSettings.test.tsx',
+      'src/components/settings/billing/ProductDocumentsSection.test.tsx',
+      'src/components/settings/billing/CostRatesSettings.test.tsx',
       'src/components/settings/billing/DefaultPaymentTermsSettings.test.tsx',
       // The Billing → General tab reads the tenant settings once and shares the
       // result with its eight cards; listed here for the same reason as its
       // sibling card suites above.
       'src/components/settings/billing/DefaultBillingSettingsProvider.test.tsx',
+      'src/components/settings/billing/QuickAddService.taxSelection.test.tsx',
       'src/components/settings/billing/PriceChangeRolloutDialog.contract.test.tsx',
       // Multi-select bulk actions on the catalog and product lists — listed for
       // the same reason as the suites above.
@@ -128,12 +139,18 @@ export default defineConfig({
       'src/actions/accountingSyncActions.erroredOps.test.ts',
       'src/services/accountingSync/syncOperationsRepository.listErrored.test.ts',
       'src/components/billing-dashboard/invoicing/InvoicePreviewPanel.syncButton.test.tsx',
+      'src/components/billing-dashboard/invoicing/InvoicePreviewPanel.acceptExternalTax.test.tsx',
+      'src/components/billing-dashboard/invoicing/InvoiceHistorySection.taxChange.test.tsx',
+      'src/components/billing-dashboard/invoicing/InvoicePreviewPanel.syncFailed.test.tsx',
+      'src/components/invoices/InvoiceSyncColumnHeader.test.tsx',
+      'src/services/invoiceService.deriveTaxTreatment.test.ts',
       'src/actions/resolveSyncTarget.test.ts',
       // Project billing-currency drift notices and cap re-pinning — listed for
       // the same reason as the suites above.
       'src/components/project-billing/projectBillingCurrency.test.tsx',
       // Ticket-level billed-time detail: snapshot aggregation, standard-template
       // bindings, and render parity — listed for the same reason as above.
+      'src/lib/invoiceQuantity.test.ts',
       'src/lib/adapters/invoiceAdapters.test.ts',
       // The quote view model its by-location bands are built from — its sibling
       // adapters were already listed, this one was only reached by the
@@ -158,7 +175,13 @@ export default defineConfig({
       // clearing, discount lines staying unsited, the remove-location
       // move/delete choice, and the create-from-template item override.
       'src/components/billing-dashboard/quotes/QuoteForm.locations.test.tsx',
+      'src/components/billing-dashboard/quotes/QuoteLineItemsEditor.taxUnresolved.test.tsx',
+      'src/components/billing-dashboard/quotes/quoteLineItemDraft.test.ts',
       'src/components/billing-dashboard/quotes/QuoteDecisionLine.test.tsx',
+      'src/components/billing-dashboard/quotes/QuoteLineImage.test.tsx',
+      'src/components/billing-dashboard/quotes/QuoteExternalSourceLine.test.tsx',
+      // The quote page users open from the list (QuotesTab -> QuoteForm) for an imported quote.
+      'src/components/billing-dashboard/quotes/QuotesTab.externalOrder.test.tsx',
       // Timezone-safe date-only rendering: the renderer and field formatting
       // share one UTC-pinned formatter — listed for the same reason as above.
       'src/lib/invoice-template-ast/fieldFormatting.test.ts',
@@ -175,6 +198,9 @@ export default defineConfig({
       // Margins that repeat per page, and print scaling, likewise only exist on
       // paper: this one prints and measures where the ink landed.
       'src/lib/invoice-template-ast/printGeometry.pdf.test.ts',
+      // Document pictures on paper: embedded, or left out without their alt text.
+      'src/services/pdfDocumentImages.pdf.test.ts',
+      'src/services/quoteProductPages.pdf.test.ts',
       'src/lib/invoiceBundleComponents/**/*.test.ts',
       'src/lib/invoice-template-ast/react-renderer.test.tsx',
       // Template value wording (alga-2026-0003138): the shared formatter, the author's
@@ -219,6 +245,9 @@ export default defineConfig({
       'src/components/billing-dashboard/contracts/ContractTemplateDetail.hourlyTerms.test.tsx',
       'src/components/billing-dashboard/contracts/ContractTemplateDetail.manageServices.test.tsx',
       'src/components/billing-dashboard/contracts/template-wizard/steps/TemplateReviewContractStep.unitRate.test.tsx',
+      // A $0 unit price is refused in the template wizard and in "Pricing by currency".
+      'src/components/billing-dashboard/contracts/template-wizard/TemplateWizard.unitRateZero.test.tsx',
+      'src/components/billing-dashboard/contracts/TemplatePricingSection.unitRateZero.test.tsx',
       // Contract-line service rates are stored in minor units; the services list
       // must not re-scale them. Listed for the same reason as above.
       'src/components/billing-dashboard/contract-lines/GenericContractLineServicesList.customRate.test.tsx',
@@ -247,10 +276,12 @@ export default defineConfig({
       'src/components/billing-dashboard/contracts/wizard-steps/ContractCreatedConfirmation.test.tsx',
       'src/components/billing-dashboard/contracts/wizard-steps/TemplateLinesStep.hourlyTerms.test.tsx',
       'src/components/billing-dashboard/contracts/wizard-steps/HourlyServicesStep.hourlyTerms.test.tsx',
+      'src/components/billing-dashboard/contracts/wizard-steps/ProductsStep.resumePricing.test.tsx',
       'src/components/billing-dashboard/service-configurations/HourlyServiceConfigPanel.hourlyTerms.test.tsx',
       'src/components/billing-dashboard/contracts/ContractWizard.templateErrors.test.tsx',
       // Template saves must stay valid upserts on Citus distributed tables.
       'src/models/templateSaveUpsert.citus.test.ts',
+      'src/repositories/taxProviderDocumentUpsert.citus.test.ts',
       // Client AR must stay a single-shard, co-located join on Citus.
       'src/actions/billingProfileArActions.citus.test.ts',
       // Shared pure balance formula used by REST invoice reads and the client portal.
@@ -284,6 +315,11 @@ export default defineConfig({
   resolve: {
     alias: [
       serverOnlyAlias,
+      // AlgaPay connection tests run the S1 simulator in-process (emulator packages are not linked/built).
+      {
+        find: /^@alga-psa\/emulator-host$/,
+        replacement: path.resolve(__dirname, '../emulators/host/src/index.ts'),
+      },
       {
         find: /^@alga-psa\/core\/net\/safeFetch$/,
         replacement: path.resolve(__dirname, '../core/src/lib/net/safeFetch.ts'),

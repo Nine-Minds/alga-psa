@@ -81,7 +81,7 @@ export const RemoveTeamDialog: React.FC<RemoveTeamDialogProps> = ({
         : tr('removeTeamAssignment', 'Remove team assignment')}
       id={id}
       footer={
-        <div className="flex justify-end space-x-2">
+        <div className="flex justify-end space-x-toolbar">
           <Button
             id={`${id}-cancel`}
             variant="outline"
@@ -101,7 +101,7 @@ export const RemoveTeamDialog: React.FC<RemoveTeamDialogProps> = ({
         </div>
       }
     >
-      <DialogContent className="space-y-4">
+      <DialogContent className="space-y-field">
         <RadioGroup
           name={`${id}-mode`}
           id={`${id}-mode`}
@@ -114,7 +114,7 @@ export const RemoveTeamDialog: React.FC<RemoveTeamDialogProps> = ({
           }))}
         />
         {mode === 'selective' && (
-          <div className="space-y-2 border border-gray-100 rounded p-3">
+          <div className="space-y-2 border border-gray-100 rounded p-tile">
             <div className="text-xs text-gray-500">
               {tr(
                 'removeTeamMode.selectiveHint',
@@ -131,10 +131,10 @@ export const RemoveTeamDialog: React.FC<RemoveTeamDialogProps> = ({
                 const u = users.find(x => x.user_id === memberId);
                 const name = u
                   ? `${u.first_name || ''} ${u.last_name || ''}`.trim() ||
-                    tr('unnamedUser', 'Unnamed User')
+                    tr('unnamedUser', 'Unnamed user')
                   : memberId;
                 return (
-                  <label key={memberId} className="flex items-center gap-2 text-sm">
+                  <label key={memberId} className="flex items-center gap-toolbar text-sm">
                     <Checkbox
                       id={`${id}-member-${memberId}`}
                       checked={selectedIds.includes(memberId)}

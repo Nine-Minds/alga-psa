@@ -11,7 +11,7 @@ vi.mock('@alga-psa/ui/lib/i18n/client', () => {
   const t = (k: string, o?: any) => (o?.defaultValue ?? (o ? `${k} ${Object.values(o).join(' ')}` : k)).replace(/\{\{(\w+)\}\}/g, (_m: string, key: string) => String(o?.[key]));
   const translation = { t };
   const formatters = { formatCurrency: (n: number, c: string) => `${c} ${n.toFixed(2)}`, formatDate: (d: Date) => d.toISOString() };
-  return { useTranslation: () => translation, useFormatters: () => formatters };
+  return { useOptionalI18n: () => undefined, useTranslation: () => translation, useFormatters: () => formatters };
 });
 vi.mock('@alga-psa/ui/components/bento', () => ({
   BentoTile: ({ children, action, title, subtitle }: any) => <section><h2>{title}</h2><p>{subtitle}</p>{action}{children}</section>,
@@ -47,7 +47,7 @@ describe('state A: no seats purchased', () => {
   it('shows no tiles, a labelled stepper at 1, and the live price from the existing preview', async () => {
     render(<CoManagedPoolEditor showTotals explainer={<div>explainer slot</div>} />);
     const input = await screen.findByLabelText('coManaged.howMany');
-    expect(input).toHaveValue(1);
+    expect(input).toHaveValue('1');
     expect(screen.queryAllByTestId(/stat-/)).toHaveLength(0);
     expect(screen.getByText('explainer slot')).toBeInTheDocument();
     expect(screen.getByText('coManaged.noSeatsYet')).toBeInTheDocument();
@@ -56,7 +56,7 @@ describe('state A: no seats purchased', () => {
     expect(screen.getByText('coManaged.priceBreakdown 1 eur 11.49')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'coManaged.increaseSeats' }));
     fireEvent.click(screen.getByRole('button', { name: 'coManaged.increaseSeats' }));
-    expect(input).toHaveValue(3);
+    expect(input).toHaveValue('3');
     expect(screen.getByText('eur 34.47')).toBeInTheDocument();
     expect(screen.getByText('coManaged.priceBreakdown 3 eur 11.49')).toBeInTheDocument();
     // One unit-price read, not one per change of the quantity.
@@ -118,7 +118,7 @@ describe('state B: seats owned', () => {
     expect(screen.queryByText('coManaged.buySeats')).not.toBeInTheDocument();
 
     const change = screen.getByRole('button', { name: 'coManaged.reviewChange' });
-    expect(input).toHaveValue(5);
+    expect(input).toHaveValue('5');
     expect(change).toBeDisabled();
     expect(screen.queryByText(/coManaged\.adding|coManaged\.removing/)).not.toBeInTheDocument();
 
@@ -209,7 +209,7 @@ describe('every existing state has a place in both layouts', () => {
     fireEvent.change(await screen.findByLabelText('coManaged.quantity'), { target: { value: '6' } });
     fireEvent.click(screen.getByRole('button', { name: 'coManaged.reviewChange' }));
     fireEvent.click(await screen.findByText('coManaged.confirmPurchase'));
-    expect(await screen.findByText('The checkout session expired. Review the purchase again.')).toBeInTheDocument();
+    expect(await screen.findByText('This checkout expired. Start a new purchase to continue.')).toBeInTheDocument();
     expect(screen.getByLabelText('coManaged.quantity')).toBeEnabled();
   });
 

@@ -330,7 +330,7 @@ describeDb('seat pickers and actions return only what the operation allows', { s
     // Positive control: an authorized MSP user is offered every type.
     as(s.admin);
     expect(await getAssociationEntityTypes('read')).toEqual([
-      'client', 'contact', 'ticket', 'asset', 'project_task', 'contract', 'quote', 'opportunity', 'invoice', 'sales_order',
+      'client', 'contact', 'ticket', 'asset', 'project_task', 'contract', 'quote', 'opportunity', 'invoice', 'sales_order', 'product',
     ]);
     expect(await getAssociationEntityTypes('create')).toContain('contract');
   });
@@ -482,7 +482,7 @@ describeDb('seat pickers and actions return only what the operation allows', { s
     expect(storedEmails).toEqual(expect.arrayContaining([`sable.${tag}@msp-secret.test`, `bravo.${tag}@client.test`]));
 
     // The ticket screen and the watcher write answer use the same projection: opening the ticket it just created
-    // ("Create + View") or adding a watcher never hands the seat the board's default MSP recipient.
+    // ("Save and open") or adding a watcher never hands the seat the board's default MSP recipient.
     const screen = await getConsolidatedTicketData(created.ticket_id) as any;
     const screenWatchers = JSON.stringify(screen.ticket.attributes?.watch_list ?? []);
     expect(screenWatchers).toContain(s.B);

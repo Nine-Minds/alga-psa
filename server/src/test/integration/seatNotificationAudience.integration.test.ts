@@ -349,7 +349,12 @@ describe('audience-safe notifications for a seat technician (integration)', () =
       sent.length = 0;
       await runWithTenant(tenant, () => emailClosed({
         id: uuidv4(), eventType: 'TICKET_CLOSED', timestamp: new Date().toISOString(),
-        payload: { tenantId: tenant, ticketId, userId: author, actorUserId: author, actorType: 'USER', changes: {} },
+        payload: {
+          tenantId: tenant, ticketId, userId: author, actorUserId: author, actorType: 'USER', changes: {},
+          // The close names the resolution it was saved with; that is what makes its one-off
+          // Cc/Bcc this message's to carry.
+          closingCommentIds: [resolution.payload.comment.id],
+        },
       }));
     };
 

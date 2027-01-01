@@ -115,16 +115,16 @@ export function QuoteSendDialog({
       id={`${idPrefix}-dialog`}
       isOpen={isOpen}
       onClose={onClose}
-      title={t('quoteForm.dialogs.send.title', { defaultValue: 'Send Quote to Client' })}
+      title={t('quoteForm.dialogs.send.title', { defaultValue: 'Send quote to client' })}
       footer={(
-        <div className="flex justify-end space-x-2">
+        <div className="flex justify-end space-x-toolbar">
           <Button id={`${idPrefix}-cancel`} variant="outline" onClick={onClose} disabled={isSending}>
             {t('common.actions.cancel', { defaultValue: 'Cancel' })}
           </Button>
           <Button id={`${idPrefix}-confirm`} onClick={handleConfirm} disabled={isSending}>
             {isSending
               ? t('common.states.sending', { defaultValue: 'Sending...' })
-              : t('quoteForm.actions.sendQuote', { defaultValue: 'Send Quote' })}
+              : t('quoteForm.actions.sendQuote', { defaultValue: 'Send quote' })}
           </Button>
         </div>
       )}
@@ -136,9 +136,9 @@ export function QuoteSendDialog({
               'This will email the quote to the client\'s billing contacts and change its status to "Sent".',
           })}
         </DialogDescription>
-        <div className="space-y-3 py-2">
+        <div className="space-y-field">
           {senders.length > 1 && onSenderChange && (
-            <div className="space-y-1">
+            <div className="space-y-label">
               <label htmlFor={`${idPrefix}-sender`} className="text-sm font-medium">
                 {t('quoteForm.dialogs.send.from', { defaultValue: 'From' })}
               </label>
@@ -149,13 +149,13 @@ export function QuoteSendDialog({
                 options={buildSenderOptions(
                   senders,
                   effectiveSenderAddress,
-                  t('quoteForm.dialogs.send.useDefault', { defaultValue: 'Use default' })
+                  t('quoteForm.dialogs.send.useDefault', { defaultValue: 'Use default sender' })
                 )}
                 disabled={isSending}
               />
             </div>
           )}
-          <label className="flex flex-col gap-1 text-sm font-medium">
+          <label className="flex flex-col gap-fact text-sm font-medium">
             {t('quoteForm.fields.recipients', { defaultValue: 'Recipients' })}
             <QuoteSendRecipientsField
               id={`${idPrefix}-recipients`}
@@ -165,7 +165,7 @@ export function QuoteSendDialog({
               disabled={isSending}
             />
           </label>
-          <label className="flex flex-col gap-1 text-sm font-medium">
+          <label className="flex flex-col gap-fact text-sm font-medium">
             {t('quoteForm.fields.additionalEmails', {
               defaultValue: 'Additional email addresses (comma-separated)',
             })}
@@ -179,7 +179,7 @@ export function QuoteSendDialog({
               disabled={isSending}
             />
           </label>
-          <label className="flex flex-col gap-1 text-sm font-medium">
+          <label className="flex flex-col gap-fact text-sm font-medium">
             {t('quoteForm.fields.messageOptional', { defaultValue: 'Message (optional)' })}
             <TextArea
               id={`${idPrefix}-message`}

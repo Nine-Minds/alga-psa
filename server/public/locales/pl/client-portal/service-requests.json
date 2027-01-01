@@ -28,13 +28,22 @@
       "minDate": "Wybierz {{minDate}} lub później.",
       "maxDate": "Wybierz {{maxDate}} lub wcześniej.",
       "minSelected": "Wybierz co najmniej {{minSelected}}.",
-      "maxSelected": "Wybierz najwyżej {{maxSelected}}."
+      "maxSelected": "Wybierz najwyżej {{maxSelected}}.",
+      "equipment": "Ten element nie jest już dostępny do zamówienia."
+    },
+    "unsupportedField": "To pytanie jest niedostępne.",
+    "equipment": {
+      "none": "Nic nie jest dostępne do zamówienia.",
+      "available": "Dostępny",
+      "unavailable": "Niedostępny",
+      "availableCount": "Dostępne: {{quantity}}"
     }
   },
   "myRequests": {
     "title": "Moje zgłoszenia",
     "browseServices": "Przeglądaj usługi",
-    "empty": "Nie przesłano jeszcze żadnych zgłoszeń serwisowych.",
+    "empty": "Brak zgłoszeń serwisowych do wyświetlenia.",
+    "unnamedRequest": "Zgłoszenie bez nazwy",
     "columns": {
       "request": "Zgłoszenie",
       "submitted": "Przesłano",
@@ -53,7 +62,6 @@
     "noTicket": "Brak zgłoszenia"
   },
   "submissionDetail": {
-    "backToMyRequests": "Powrót do Moich zgłoszeń",
     "statusSection": "Status",
     "submittedAt": "Przesłano: {{date}}",
     "submittedAnswersTitle": "Przesłane odpowiedzi",
@@ -70,7 +78,8 @@
       "service_request_submission_execution_failed": "Przetwarzanie nie powiodło się",
       "service_request_submission_cancelled": "Zgłoszenie anulowane"
     },
-    "unnamedAttachment": "Załącznik"
+    "unnamedAttachment": "Załącznik",
+    "lookupUnavailable": "(już niedostępne)"
   },
   "recent": {
     "title": "Twoje ostatnie zgłoszenia",
@@ -83,7 +92,13 @@
     "title": "Twoje zgłoszenia"
   },
   "submittedBanner": {
-    "summary": "{{requestName}}, przesłano {{date}}"
+    "summary": "{{requestName}}, przesłano {{date}}",
+    "failedTitle": "Zgłoszenie otrzymane, ale nieprzetworzone",
+    "failedBody": "Twoje zgłoszenie zostało odebrane i zapisane, ale nie udało się go automatycznie przetworzyć. Nie wysyłaj go ponownie. Skontaktuj się ze swoim dostawcą usług.",
+    "pendingTitle": "Zgłoszenie otrzymane",
+    "pendingBody": "Twoje zgłoszenie zostało odebrane i jest nadal przetwarzane.",
+    "cancelledTitle": "Zgłoszenie anulowane",
+    "cancelledBody": "To zgłoszenie zostało anulowane i nie jest przetwarzane. W razie pytań skontaktuj się ze swoim dostawcą usług."
   },
   "ticketReference": {
     "label": "Zgłoszenie",

@@ -61,6 +61,7 @@ vi.mock('@alga-psa/ui/lib/errorHandling', () => ({
 }));
 
 vi.mock('@alga-psa/ui/components/Dialog', () => ({
+  DialogFooter: ({ children }: any) => <div>{children}</div>,
   Dialog: ({ children }: any) => <div>{children}</div>,
 }));
 
@@ -261,6 +262,6 @@ describe('EntryPopup Teams UI', () => {
       />
     );
 
-    expect(await screen.findByRole('button', { name: 'Join Teams Meeting' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Join Teams meeting' })).toBeInTheDocument();
   });
 });

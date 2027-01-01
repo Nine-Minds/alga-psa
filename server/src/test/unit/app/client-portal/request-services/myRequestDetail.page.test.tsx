@@ -51,7 +51,7 @@ vi.mock('next/link', () => ({
 }));
 
 vi.mock('@alga-psa/ui/components/BackNav', () => ({
-  default: ({ children }: { children: React.ReactNode }) => <nav>{children}</nav>,
+  default: ({ backTo }: { backTo: string }) => <nav>{backTo}</nav>,
 }));
 
 // The page reads two namespaces: its own copy, and `common` for the words an answer is read
@@ -165,7 +165,8 @@ describe('/client-portal/request-services/my-requests/[submissionId]', () => {
 
     await renderDetailPage();
 
-    expect(screen.getByText(t('myRequests.statuses.failed'))).toBeInTheDocument();
+    // Beside the title and in the status section.
+    expect(screen.getAllByText(t('myRequests.statuses.failed'))).toHaveLength(2);
     expect(screen.getAllByText('report.pdf').length).toBeGreaterThan(0);
     expect(screen.getAllByText(t('submissionDetail.unnamedAttachment')).length).toBeGreaterThan(0);
     expect(

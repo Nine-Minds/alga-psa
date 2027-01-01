@@ -26,19 +26,19 @@ export default function CoManagedSeatClientView({ state, clientName, idPrefix, o
 }) {
   const { t } = useTranslation('msp/licensing');
   return (
-    <div id={`${idPrefix}-view`} className="space-y-4">
+    <div id={`${idPrefix}-view`} className="space-y-block">
       <Card id={`${idPrefix}-status`}>
-        <CardContent className="flex flex-wrap items-center justify-between gap-3 pt-6">
+        <CardContent className="flex flex-wrap items-center justify-between gap-toolbar pt-card-y">
           <div>
             <p className="text-sm text-[rgb(var(--color-text-500))]">{t('coManaged.client.forClient', { defaultValue: 'Co-managed IT for {{name}}', name: clientName })}</p>
             <h3 className="text-lg font-semibold">{state.panel
               ? t('coManaged.seat.client.seatArrangement', { defaultValue: 'Seat arrangement' })
               : notEnabledHeading === 'trialEnables'
-                ? t('coManaged.client.notEnabledTrialEnables', { defaultValue: 'Co-managed IT is not enabled yet. Starting the free 15-day Seat trial enables it for this client.' })
+                ? t('coManaged.client.notEnabledTrialEnables', { defaultValue: 'Co-managed IT is not enabled yet. Starting the free 15-day seat trial enables it for this client.' })
                 : t('coManaged.client.notEnabled', { defaultValue: 'Co-managed IT not enabled' })}</h3>
           </div>
           <Button id={`${idPrefix}-refresh`} variant="outline" size="sm" onClick={() => void onReload()}>
-            {t('coManaged.provisioning.refresh', { defaultValue: 'Refresh' })}
+            {t('coManaged.provisioning.refresh', { defaultValue: 'Refresh workspaces' })}
           </Button>
         </CardContent>
       </Card>

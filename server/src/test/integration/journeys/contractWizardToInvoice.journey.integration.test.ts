@@ -188,7 +188,7 @@ describe('journey: contract wizard → monthly invoice', () => {
       id: serviceTypeId,
       tenant: tenantId,
       name: `Managed Services ${serviceTypeId.slice(0, 8)}`,
-      order_number: Math.floor(Math.random() * 1000000),
+      order_number: Math.floor(Math.random() * 2_000_000_000),
       created_at: db.fn.now(),
       updated_at: db.fn.now()
     });

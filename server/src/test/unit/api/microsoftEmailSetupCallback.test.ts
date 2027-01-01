@@ -162,7 +162,7 @@ describe('Microsoft email setup callback', () => {
 
     expect(hoisted.consumeState).toHaveBeenCalledWith('state-nonce');
     expect(hoisted.complete).not.toHaveBeenCalled();
-    expect(html).toContain('Microsoft Email Setup');
+    expect(html).toContain('Microsoft email setup');
     expect(JSON.parse(readPayload(html))).toMatchObject({
       success: false,
       errorCode: 'consent_denied',

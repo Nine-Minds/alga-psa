@@ -107,6 +107,17 @@ const COPY = {
     rights: 'Todos os direitos reservados.',
     automated: 'Esta é uma mensagem automática. Não responda a este email.',
   },
+  af: {
+    subject: '{{platformName}} - U aanmeldskakels',
+    hello: 'Hallo,',
+    intro: 'U het versoek om by {{platformName}} aan te meld. {{#if isMultiple}}U e-posadres word by {{tenantCount}} organisasies gebruik. Kies die organisasie waarby u wil aanmeld:{{else}}Hier is u aanmeldskakel:{{/if}}',
+    listTitle: 'U aanmeldskakels:',
+    securityLabel: 'Sekuriteitsnota:',
+    security: 'Hierdie skakels maak slegs die aanmeldbladsy van elke organisasie oop. U moet steeds u wagwoord invoer en enige verifikasiestappe voltooi wat u organisasie vereis. As u nie die skakels aangevra het nie, kan u hierdie e-posboodskap gerus ignoreer.',
+    help: 'Kontak u organisasie se administrateur as u vrae het of hulp nodig het.',
+    rights: 'Alle regte voorbehou.',
+    automated: 'Dit is ’n outomatiese boodskap. Moet asseblief nie op hierdie e-posboodskap antwoord nie.',
+  },
   sv: {
     subject: '{{platformName}} – Dina inloggningslänkar',
     hello: 'Hej,',

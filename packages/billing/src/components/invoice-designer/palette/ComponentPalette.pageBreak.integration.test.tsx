@@ -71,7 +71,7 @@ describe('ComponentPalette page break block', () => {
       </DndContext>
     );
 
-    expect(screen.getByText('Page Break')).toBeTruthy();
+    expect(screen.getByText('Page break')).toBeTruthy();
 
     const addButton = document.getElementById('designer-palette-add-page-break') as HTMLButtonElement;
     expect(addButton).toBeTruthy();
@@ -89,7 +89,7 @@ describe('ComponentPalette page break block', () => {
       </DndContext>
     );
 
-    expect(screen.queryByText('Page Break')).toBeNull();
+    expect(screen.queryByText('Page break')).toBeNull();
     expect(document.getElementById('designer-palette-add-page-break')).toBeNull();
     // Only the page break is withheld; the rest of the Structure group stays.
     expect(document.getElementById('designer-palette-add-spacer')).toBeTruthy();

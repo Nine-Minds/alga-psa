@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
+import { Dialog, DialogContent, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { QuickAddTagPicker } from '@alga-psa/tags/components';
@@ -49,17 +49,17 @@ export default function BulkAddTagsDialog({
       isOpen={isOpen}
       onClose={onClose}
       id={`${idPrefix}-dialog`}
-      title={t('bulk.tags.dialogTitle', 'Add Tags to Selected Tickets')}
+      title={t('bulk.tags.dialogTitle', 'Add tags to selected tickets')}
       className="max-w-md"
     >
       <DialogContent>
         {failed.length > 0 && (
-          <Alert variant="destructive" className="mb-4">
+          <Alert variant="destructive" className="mb-block">
             <AlertDescription>
               <p className="font-medium">
                 {t('bulk.tags.failedHeading', 'Tags could not be added to the following tickets:')}
               </p>
-              <ul className="mt-2 space-y-1">
+              <ul className="mt-head space-y-fact">
                 {failed.map((error) => (
                   <li key={error.ticketId}>
                     <span className="font-medium">{error.label ?? error.ticketId}</span>: {error.message}
@@ -69,14 +69,14 @@ export default function BulkAddTagsDialog({
             </AlertDescription>
           </Alert>
         )}
-        <div className="mb-3 text-sm text-gray-600">
+        <div className="mb-block text-sm text-gray-600">
           {t(
             'bulk.tags.message',
             'Add one or more tags to {{count}} selected ticket(s). Tags already on a ticket are skipped.',
             { count: ticketCount },
           )}
         </div>
-        <div className="mb-4">
+        <div className="mb-block">
           <QuickAddTagPicker
             id={`${idPrefix}-picker`}
             entityType="ticket"
@@ -86,7 +86,7 @@ export default function BulkAddTagsDialog({
             disabled={isSubmitting}
           />
         </div>
-        <div className="flex justify-end space-x-2">
+        <DialogFooter>
           <Button id={`${idPrefix}-cancel`} variant="ghost" onClick={onClose} disabled={isSubmitting}>
             {t('actions.cancel', 'Cancel')}
           </Button>
@@ -95,10 +95,10 @@ export default function BulkAddTagsDialog({
               ? t('bulk.tags.submitting', 'Adding tags...')
               : t('bulk.tags.confirm', {
                   count: ticketCount,
-                  defaultValue: ticketCount === 1 ? 'Add Tags to {{count}} Ticket' : 'Add Tags to {{count}} Tickets',
+                  defaultValue: ticketCount === 1 ? 'Add tags to {{count}} ticket' : 'Add tags to {{count}} tickets',
                 })}
           </Button>
-        </div>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   );

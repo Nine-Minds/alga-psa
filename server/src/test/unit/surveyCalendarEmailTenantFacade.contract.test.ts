@@ -39,9 +39,12 @@ describe('survey, calendar, and email maintenance tenant facade joins', () => {
     // are interchangeable from the service's point of view.
     expect(source).toContain("import { surveyConn, surveyDb, type SurveyQuerySource } from './surveyScope';");
     expect(scope).toMatch(/import \{[^}]*\btenantDb\b[^}]*\} from '@alga-psa\/db';/);
+    // Invitations and responses share one root, so both sides of a response rate are filtered alike.
     // The row type argument is the service's business; the facade root is the contract.
-    expect(source).toMatch(/surveyDb\(knex, tenantId\)\.table(?:<[^>]+>)?\(`\$\{INVITATIONS_TABLE\} as si`\)/);
-    expect(source).toMatch(/surveyDb\(knex, tenantId\)\.table(?:<[^>]+>)?\(`\$\{RESPONSES_TABLE\} as sr`\)/);
+    expect(source).toContain("const table = alias === 'si' ? INVITATIONS_TABLE : RESPONSES_TABLE;");
+    expect(source).toMatch(/surveyDb\(knex, tenantId\)\.table(?:<[^>]+>)?\(`\$\{table\} as \$\{alias\}`\)/);
+    expect(source).toContain("surveySubjectQuery(knex, tenantId, 'si', filters)");
+    expect(source).toContain("surveySubjectQuery(knex, tenantId, 'sr', filters)");
     expect(source).toContain("db.tenantJoin(query, `${TICKETS_TABLE} as t`, 'sr.ticket_id', 't.ticket_id'");
     expect(source).toContain("db.tenantJoin(query, `${CLIENTS_TABLE} as c`, 'sr.client_id', 'c.client_id'");
     expect(source).toContain("db.tenantJoin(responsesQuery, `${CONTACTS_TABLE} as ct`, 'sr.contact_id', 'ct.contact_name_id'");

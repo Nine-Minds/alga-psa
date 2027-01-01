@@ -47,10 +47,10 @@ describe('PaymentSuccessContent recurring service periods', () => {
     render(<PaymentSuccessContent invoiceId="inv-1" sessionId="session-1" />);
 
     await waitFor(() => {
-      expect(screen.getByText('Payment Successful!')).toBeInTheDocument();
+      expect(screen.getByText('Payment successful!')).toBeInTheDocument();
     });
 
-    expect(screen.getByText('Service Period Summary')).toBeInTheDocument();
+    expect(screen.getByText('Service period summary')).toBeInTheDocument();
     // Written the way the rest of the portal writes a date, not raw ISO; no
     // DateFormatProvider here, so the fixed system (US) shape applies.
     expect(screen.getByText('01/01/2026 - 02/01/2026')).toBeInTheDocument();

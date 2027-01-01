@@ -286,6 +286,24 @@
         "status": "sent"
       }
     },
+    "deliveryDelivered": {
+      "event_id": "evt_fam_deliv_delivered",
+      "sequence": 27,
+      "schema_version": "1.0",
+      "occurred_at": "2027-01-01T12:01:15Z",
+      "type": "delivery.delivered",
+      "external_reference": "demo-invoice",
+      "request_id": "pr_sandbox_demo_001",
+      "revision": 1,
+      "payload": {
+        "delivery_id": "deliv_sandbox_001",
+        "send_reference": "send_demo_orig_001",
+        "request_id": "pr_sandbox_demo_001",
+        "communication_type": "original",
+        "owner": "psa",
+        "status": "delivered"
+      }
+    },
     "deliveryBounced": {
       "event_id": "evt_fam_deliv_bounced",
       "sequence": 13,

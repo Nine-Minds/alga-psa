@@ -98,9 +98,9 @@ type ResolvedFacts = Omit<FoundScheduleWorkItem, 'key' | 'link'> & { link?: stri
 const LABELS: Record<string, { label: string; labelKey: string }> = {
   ticket: { label: 'Ticket', labelKey: 'calendar.legend.types.ticket' },
   project_task: { label: 'Project task', labelKey: 'calendar.legend.types.projectTask' },
-  ad_hoc: { label: 'Ad-Hoc Entry', labelKey: 'calendar.legend.types.adHoc' },
+  ad_hoc: { label: 'Ad-hoc entry', labelKey: 'calendar.legend.types.adHoc' },
   interaction: { label: 'Interaction', labelKey: 'calendar.legend.types.interaction' },
-  appointment_request: { label: 'Appointment Request', labelKey: 'calendar.legend.types.appointmentRequest' },
+  appointment_request: { label: 'Appointment request', labelKey: 'calendar.legend.types.appointmentRequest' },
   opportunity_step: { label: 'Deal step', labelKey: 'calendar.legend.types.opportunityStep' },
 };
 

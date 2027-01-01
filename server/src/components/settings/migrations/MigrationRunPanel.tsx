@@ -7,11 +7,12 @@ import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@alga-psa/ui/components/Table';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
+import { SettingsSection } from '@alga-psa/ui/components/SettingsSection';
 import Spinner from '@alga-psa/ui/components/Spinner';
 import type { AmpEntityType } from '@alga-psa/migration-spec';
 import { cancelMigrationJob } from '@/lib/migrations/migrationActions';
 import { MIGRATION_PHASE_ORDER, type MigrationJobDetails } from '@/lib/migrations/types';
-import { migrationEntityLabel, migrationDisplayErrorMessage, type MigrationDisplayError, migrationProgressStateLabel } from './migrationUi';
+import { migrationEntityLabel, migrationDisplayErrorMessage, type MigrationDisplayError, migrationProgressStateBadge } from './migrationUi';
 
 interface MigrationRunPanelProps {
   details: MigrationJobDetails;
@@ -50,32 +51,27 @@ const MigrationRunPanel = ({ details, onStateChanged }: MigrationRunPanelProps):
   });
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
-        <div className="flex items-start gap-3">
+    // Above the table: at the right, the seven columns do not fit in every language.
+    <SettingsSection
+      wide
+      title={details.state === 'queued'
+        ? t('importExport.migration.run.queued', { defaultValue: 'Migration queued' })
+        : t('importExport.migration.run.applying', { defaultValue: 'Migration in progress' })}
+      description={t('importExport.migration.run.description', { defaultValue: 'Entities are applied in dependency order, one phase at a time. This view refreshes automatically every few seconds.' })}
+      actions={(
+        <>
           <Spinner size="sm" />
-          <div>
-            <h3 className="text-sm font-semibold text-foreground">
-              {details.state === 'queued'
-                ? t('importExport.migration.run.queued', { defaultValue: 'Migration queued' })
-                : t('importExport.migration.run.applying', { defaultValue: 'Migration in progress' })}
-            </h3>
-            <p className="text-sm text-muted-foreground">
-              {t('importExport.migration.run.description', { defaultValue: 'Entities are applied in dependency order, one phase at a time. This view refreshes automatically every few seconds.' })}
-            </p>
-          </div>
-        </div>
-        <Button
-          id="amp-cancel-migration-button"
-          variant="destructive"
-          onClick={() => setCancelDialogOpen(true)}
-          disabled={isCancelling}
-          className="w-full md:w-auto"
-        >
-          {t('importExport.migration.run.cancel', { defaultValue: 'Cancel migration' })}
-        </Button>
-      </div>
-
+          <Button
+            id="amp-cancel-migration-button"
+            variant="destructive"
+            onClick={() => setCancelDialogOpen(true)}
+            disabled={isCancelling}
+          >
+            {t('importExport.migration.run.cancel', { defaultValue: 'Cancel migration' })}
+          </Button>
+        </>
+      )}
+    >
       {cancelError && (
         <Alert variant="destructive">
           <AlertDescription>{migrationDisplayErrorMessage(cancelError, t)}</AlertDescription>
@@ -98,12 +94,13 @@ const MigrationRunPanel = ({ details, onStateChanged }: MigrationRunPanelProps):
           <TableBody>
             {stagedEntities.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={7} className="py-6 text-center text-sm text-muted-foreground">
+                <TableCell colSpan={7} className="text-center text-sm text-muted-foreground">
                   {t('importExport.migration.run.waiting', { defaultValue: 'Waiting for the worker to report per-entity progress…' })}
                 </TableCell>
               </TableRow>
             ) : (
               stagedEntities.map(({ entityType, progress }) => {
+                const stateBadge = migrationProgressStateBadge(progress.state, t);
                 return (
                   <TableRow key={entityType}>
                     <TableCell className="tabular-nums">{progress.phase}</TableCell>
@@ -111,8 +108,8 @@ const MigrationRunPanel = ({ details, onStateChanged }: MigrationRunPanelProps):
                       {migrationEntityLabel(entityType, t)}
                     </TableCell>
                     <TableCell>
-                      <Badge variant="default-muted" size="sm" className="capitalize">
-                        {migrationProgressStateLabel(progress.state, t)}
+                      <Badge variant={stateBadge.variant} size="sm" className="capitalize">
+                        {stateBadge.label}
                       </Badge>
                     </TableCell>
                     <TableCell className="text-right tabular-nums">{progress.appliedCount}</TableCell>
@@ -142,7 +139,7 @@ const MigrationRunPanel = ({ details, onStateChanged }: MigrationRunPanelProps):
         confirmLabel={t('importExport.migration.run.cancel', { defaultValue: 'Cancel migration' })}
         cancelLabel={t('importExport.migration.run.keepRunning', { defaultValue: 'Keep running' })}
       />
-    </div>
+    </SettingsSection>
   );
 };
 

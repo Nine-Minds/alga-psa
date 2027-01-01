@@ -38,9 +38,11 @@ vi.mock('@alga-psa/ui/components/IconPicker', () => ({ getIconComponent: () => n
 vi.mock('./RmmStatusIndicator', () => ({ RmmStatusIndicator: () => <span /> }));
 vi.mock('./RemoteAccessButton', () => ({ RemoteAccessButton: () => <button aria-label="Remote access" /> }));
 vi.mock('./AssetDetailDrawerClient', () => ({ AssetDetailDrawerClient: () => null }));
-vi.mock('./shared/useAssetTypeOptions', () => ({ useAssetTypeRegistry: () => [] }));
+vi.mock('../actions/assetTypeRegistryActions', () => ({
+  getAssetTypes: vi.fn(async () => [{ slug: 'door_access', name: 'Door Access', is_builtin: false }]),
+}));
 vi.mock('react-hot-toast', () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
-vi.mock('@alga-psa/ui/lib/errorHandling', () => ({ handleError: vi.fn() }));
+vi.mock('@alga-psa/ui/lib/errorHandling', () => ({ handleError: vi.fn(), isActionPermissionError: () => false }));
 
 afterEach(() => { cleanup(); rmaBadgeState.badges = new Map(); });
 
@@ -69,6 +71,13 @@ describe('AssociatedAssets shared cache', () => {
         <AssociatedAssets id="ticket-assets" entityId="ticket-1" entityType="ticket" clientId="c1" {...props} />
       </SWRConfig>
     );
+
+  it('marks asset tags as identifiers and leaves the missing-tag label in the product font', async () => {
+    vi.mocked(listEntityAssets).mockResolvedValue([held, { ...held, asset_id: 'a3', asset_tag: '' }]);
+    renderPanel();
+    expect((await screen.findByText('AST-2')).className).toContain('font-identifier');
+    expect(screen.getByText('N/A').className).not.toContain('font-identifier');
+  });
 
   it('revalidates when the receive dialog invalidates the ticket and asset keys, without a remount', async () => {
     vi.mocked(listEntityAssets).mockResolvedValue([] as any);
@@ -284,11 +293,26 @@ describe('AssociatedAssets linking a device to a ticket (S30, F075)', () => {
     vi.mocked(createAssetAssociation).mockReset().mockResolvedValue({} as any);
     vi.mocked(linkAssetToTicket).mockReset().mockResolvedValue({} as any);
     render(<SWRConfig value={{ provider: () => new Map() }}><AssociatedAssets id="ticket-assets" entityId="ticket-1" entityType="ticket" clientId="c1" /></SWRConfig>);
-    fireEvent.click(await screen.findByRole('button', { name: 'Add Asset' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Add asset' }));
     fireEvent.click(await waitFor(() => { const box = document.getElementById('select-asset-a-own'); expect(box).toBeTruthy(); return box!; }));
     fireEvent.click(document.getElementById('confirm-add-asset-button')!);
     await waitFor(() => expect(vi.mocked(createAssetAssociation).mock.calls.length + vi.mocked(linkAssetToTicket).mock.calls.length).toBe(1));
   };
+
+  it('shows the registered custom type in Add asset before any assets are linked', async () => {
+    vi.mocked(listAssets).mockResolvedValue({
+      assets: [{ ...device, asset_type: 'door_access' }],
+      total: 1, page: 1, limit: 10, asset_type_counts: { door_access: 1 },
+    });
+    render(
+      <SWRConfig value={{ provider: () => new Map() }}>
+        <AssociatedAssets id="ticket-assets" entityId="ticket-1" entityType="ticket" clientId="c1" initialAssets={Promise.resolve([])} />
+      </SWRConfig>
+    );
+    await screen.findByText(/No assets associated with this ticket/);
+    fireEvent.click(screen.getByRole('button', { name: 'Add asset' }));
+    expect(await screen.findByRole('cell', { name: 'Door Access' })).toBeTruthy();
+  });
 
   it('links through the ticket when the asset surface is read-only (a seat technician)', async () => {
     await linkFromDialog(['create', 'update', 'delete']);
@@ -300,5 +324,49 @@ describe('AssociatedAssets linking a device to a ticket (S30, F075)', () => {
     await linkFromDialog([]);
     expect(createAssetAssociation).toHaveBeenCalledWith({ asset_id: 'a-own', entity_id: 'ticket-1', entity_type: 'ticket', relationship_type: 'affected' });
     expect(linkAssetToTicket).not.toHaveBeenCalled();
+  });
+});
+
+describe('AssociatedAssets when the ticket client changes', () => {
+  it('re-queries available assets for the new client and starts from page 1', async () => {
+    vi.mocked(listAssets).mockReset();
+    vi.mocked(listAssets).mockResolvedValue({ assets: [], total: 0 } as any);
+    vi.mocked(getAssetSurfaceAccess).mockReset().mockResolvedValue({ closedActions: [], closedOperations: [], closedFields: [] });
+    const ui = (clientId: string) => (
+      <SWRConfig value={{ provider: () => new Map() }}>
+        <AssociatedAssets id="ticket-assets" entityId="client-change-ticket" entityType="ticket" clientId={clientId} initialAssets={Promise.resolve([])} />
+      </SWRConfig>
+    );
+    const { rerender } = render(ui('c-old'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Add asset' }));
+    await waitFor(() => expect(listAssets).toHaveBeenCalledWith(expect.objectContaining({ client_id: 'c-old', page: 1 })));
+
+    rerender(ui('c-new'));
+    await waitFor(() => expect(listAssets).toHaveBeenCalledWith(expect.objectContaining({ client_id: 'c-new', page: 1 })));
+  });
+
+  it('ignores a slow response for the previous client', async () => {
+    const deferred: Record<string, (value: any) => void> = {};
+    vi.mocked(listAssets).mockReset().mockImplementation(((params: any) =>
+      new Promise((resolve) => { deferred[params.client_id] = resolve; })) as any);
+    vi.mocked(getAssetSurfaceAccess).mockReset().mockResolvedValue({ closedActions: [], closedOperations: [], closedFields: [] });
+    const ui = (clientId: string) => (
+      <SWRConfig value={{ provider: () => new Map() }}>
+        <AssociatedAssets id="ticket-assets" entityId="client-race-ticket" entityType="ticket" clientId={clientId} initialAssets={Promise.resolve([])} />
+      </SWRConfig>
+    );
+    const { rerender } = render(ui('c-old'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Add asset' }));
+    await waitFor(() => expect(deferred['c-old']).toBeTruthy());
+
+    rerender(ui('c-new'));
+    await waitFor(() => expect(deferred['c-new']).toBeTruthy());
+    const asset = (id: string, name: string, client_id: string) => ({ asset_id: id, asset_type: 'workstation', name, status: 'active', asset_tag: id, client_id });
+    await act(async () => { deferred['c-new']({ assets: [asset('n1', 'New Client PC', 'c-new')], total: 1 }); });
+    expect(await screen.findByText('New Client PC')).toBeTruthy();
+
+    await act(async () => { deferred['c-old']({ assets: [asset('o1', 'Old Client Router', 'c-old')], total: 1 }); });
+    expect(screen.queryByText('Old Client Router')).toBeNull();
+    expect(screen.getByText('New Client PC')).toBeTruthy();
   });
 });

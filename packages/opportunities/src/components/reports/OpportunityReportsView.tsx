@@ -1,5 +1,8 @@
 'use client';
 
+import { buildPipelineCsv } from '../../lib/OpportunityReportsViewCsv';
+export { buildPipelineCsv } from '../../lib/OpportunityReportsViewCsv';
+
 import { useEffect, useMemo, useState } from 'react';
 import { ArrowRight, ChevronDown, ChevronRight } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
@@ -16,7 +19,6 @@ import {
   isActionMessageError,
   isActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
-import { csvFilename, type CsvDocument } from '@alga-psa/ui/lib/csv';
 import { useRegisterReportCsv } from '@alga-psa/ui/lib/reportCsv';
 import type { HostedReportProps } from '@alga-psa/ui/lib/reportHost';
 import { formatCurrencyFromMinorUnits } from '@alga-psa/core';
@@ -99,7 +101,7 @@ export function OpportunityReportsView({
   if (!report) {
     return (
       <div
-        className="grid grid-cols-1 gap-3 sm:grid-cols-4"
+        className="grid grid-cols-1 gap-block sm:grid-cols-4"
         aria-label={t('opportunities.reports.loading', 'Loading pipeline report')}
       >
         {[0, 1, 2, 3].map((item) => (
@@ -128,6 +130,7 @@ export function OpportunityReportsView({
       {
         title: t('opportunities.list.stage', 'Stage'),
         dataIndex: 'stage',
+        kind: 'name',
         render: (_value: unknown, stageRow: IOpportunityPipelineReportStage) => {
           const label = OPPORTUNITY_STAGE_LABELS[stageRow.stage];
           return (
@@ -155,6 +158,8 @@ export function OpportunityReportsView({
       {
         title: t('opportunities.reports.deals', 'Deals'),
         dataIndex: 'opportunity_count',
+        kind: 'number',
+        keep: 2,
         headerClassName: 'text-right',
         cellClassName: 'text-right',
         render: (_value: unknown, stageRow: IOpportunityPipelineReportStage) => (
@@ -164,6 +169,8 @@ export function OpportunityReportsView({
       {
         title: t('opportunities.list.mrr', 'Recurring'),
         dataIndex: 'mrr_cents',
+        kind: 'number',
+        keep: 3,
         headerClassName: 'text-right',
         cellClassName: 'text-right',
         render: (_value: unknown, stageRow: IOpportunityPipelineReportStage) => (
@@ -173,6 +180,8 @@ export function OpportunityReportsView({
       {
         title: t('opportunities.list.oneTime', 'One-time'),
         dataIndex: 'one_time_cents',
+        kind: 'number',
+        keep: 4,
         headerClassName: 'text-right',
         cellClassName: 'text-right',
         render: (_value: unknown, stageRow: IOpportunityPipelineReportStage) => (
@@ -182,6 +191,8 @@ export function OpportunityReportsView({
       {
         title: t('opportunities.reports.weighted', 'Weighted forecast'),
         dataIndex: 'weighted_mrr_cents',
+        kind: 'number',
+        keep: 1,
         headerClassName: 'text-right',
         cellClassName: 'text-right',
         render: (_value: unknown, stageRow: IOpportunityPipelineReportStage) => (
@@ -194,12 +205,12 @@ export function OpportunityReportsView({
   };
 
   return (
-    <div id="opportunities-reports" className="mx-auto w-full max-w-4xl space-y-6">
+    <div id="opportunities-reports" className="mx-auto w-full max-w-4xl space-y-field">
       {/* The whole intro row belongs to this screen. Hosted, the hub's header already names the report
           and says which window a snapshot covers, carries the Print button, and the walk-through this
           paragraph describes is reached through "Open on its own screen". */}
       {hosted ? null : (
-        <div className="flex flex-wrap items-start justify-between gap-3 print:hidden">
+        <div className="flex flex-wrap items-start justify-between gap-field print:hidden">
           <p className="max-w-2xl text-[13px] text-[rgb(var(--color-text-500))]">
             {t(
               'opportunities.reports.intro',
@@ -220,9 +231,9 @@ export function OpportunityReportsView({
         const fmt = (cents: number) => formatCurrencyFromMinorUnits(cents, undefined, row.currency_code);
         const isExpanded = expanded === row.currency_code;
         return (
-          <section key={row.currency_code} className="space-y-3">
+          <section key={row.currency_code} className="space-y-field">
             <BentoEyebrow id={`opportunity-report-currency-${row.currency_code}`}>{row.currency_code}</BentoEyebrow>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="grid grid-cols-1 gap-block sm:grid-cols-2 lg:grid-cols-4">
               <Tile
                 id={`opportunity-report-open-${row.currency_code}`}
                 label={t('opportunities.reports.openPipeline', 'Open pipeline')}
@@ -464,61 +475,4 @@ function stageLabel(
 ): string {
   const label = OPPORTUNITY_STAGE_LABELS[stage];
   return label ? t(label.key, { defaultValue: label.fallback }) : String(stage);
-}
-
-/** Per-currency pipeline totals plus the stage breakdown behind each, money in major units. */
-export function buildPipelineCsv(
-  report: IOpportunityPipelineReport,
-  t: (key: string, options?: Record<string, unknown>) => string,
-): CsvDocument {
-  return {
-    filename: csvFilename(['opportunity-pipeline', report.quarter_label]),
-    sections: [
-      {
-        title: t('reports.title', { defaultValue: 'Pipeline' }),
-        headers: [
-          t('reports.csv.currency', { defaultValue: 'Currency' }),
-          t('reports.csv.openCount', { defaultValue: 'Open deals' }),
-          t('reports.csv.openMrr', { defaultValue: 'Open MRR' }),
-          t('reports.csv.openOneTime', { defaultValue: 'Open one-time' }),
-          t('reports.csv.weightedMrr', { defaultValue: 'Weighted MRR' }),
-          t('reports.csv.weightedOneTime', { defaultValue: 'Weighted one-time' }),
-          t('reports.csv.closing30dCount', { defaultValue: 'Closing in 30 days' }),
-          t('reports.csv.wonQuarterCount', { defaultValue: 'Won this quarter' }),
-          t('reports.csv.wonQuarterMrr', { defaultValue: 'Won MRR this quarter' }),
-        ],
-        rows: report.by_currency.map((currency) => [
-          currency.currency_code,
-          currency.open_count,
-          currency.open_mrr_cents / 100,
-          currency.open_one_time_cents / 100,
-          currency.weighted_mrr_cents / 100,
-          currency.weighted_one_time_cents / 100,
-          currency.closing_30d_count,
-          currency.won_quarter_count,
-          currency.won_quarter_mrr_cents / 100,
-        ]),
-      },
-      {
-        title: t('reports.csv.byStage', { defaultValue: 'By stage' }),
-        headers: [
-          t('reports.csv.currency', { defaultValue: 'Currency' }),
-          t('reports.csv.stage', { defaultValue: 'Stage' }),
-          t('reports.csv.openCount', { defaultValue: 'Open deals' }),
-          t('reports.csv.openMrr', { defaultValue: 'Open MRR' }),
-          t('reports.csv.openOneTime', { defaultValue: 'Open one-time' }),
-        ],
-        rows: report.by_currency.flatMap((currency) =>
-          currency.by_stage.map((stage) => [
-            currency.currency_code,
-            // Stage labels are translated, so the file reads the way the screen does.
-            stageLabel(stage.stage, t),
-            stage.opportunity_count,
-            stage.mrr_cents / 100,
-            stage.one_time_cents / 100,
-          ]),
-        ),
-      },
-    ],
-  };
 }

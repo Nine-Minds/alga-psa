@@ -7,6 +7,7 @@ import { cleanup, render } from '@testing-library/react';
 import { SWRConfig } from 'swr';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+vi.mock('../actions/assetTypeRegistryActions', () => ({ getAssetTypes: vi.fn(async () => []) }));
 vi.mock('../actions/softwareActions', () => ({
   getAssetSoftwareSummary: vi.fn(async () => ({ total_installed: 0 })),
   getAssetSoftware: vi.fn(async () => ({ software: [], total: 0, page: 1, limit: 50 })),
@@ -35,6 +36,7 @@ vi.mock('./shared/useAssetStatusOptions', () => ({
 vi.mock('./AssetAssigneeRow', () => ({ AssetAssigneeRow: () => null }));
 vi.mock('./checkouts/AssetHolderRow', () => ({ AssetHolderRow: () => null }));
 vi.mock('./checkouts/AssetCheckoutsPanel', () => ({ AssetCheckoutsPanel: () => null }));
+vi.mock('./custody/AssetCustodyTimelinePanel', () => ({ AssetCustodyTimelinePanel: () => null }));
 vi.mock('./licenses/AssetLicenseSeatsCard', () => ({ AssetLicenseSeatsCard: () => null }));
 vi.mock('./AssetSignedInUserRow', () => ({ AssetSignedInUserRow: () => null }));
 vi.mock('./groups/AssetGroupDrawer', () => ({ AssetGroupDrawer: () => null }));
@@ -118,7 +120,7 @@ describe('AssetBentoLayout import source display (F106)', () => {
     expect(row?.textContent).toContain('Imported from');
     expect(row?.textContent).toContain('Snipe-IT');
     expect(row?.textContent).toContain('SNIPE-1042');
-    expect(row?.querySelector('.font-mono')?.textContent).toBe('SNIPE-1042');
+    expect(row?.querySelector('.font-identifier')?.textContent).toBe('SNIPE-1042');
     expect(row?.textContent).not.toContain(ASSET_UUID);
   });
 

@@ -61,13 +61,13 @@ export default function CoManagedThreadDisclosure({ resource, thread, actor, aud
   }
   const close = () => { if (!inFlight.current && !uncertain) onClosed(); };
   return <Dialog id={id} isOpen title={t('coManaged.disclosure.title')} onClose={close} hideCloseButton={busy || uncertain}
-    footer={<div className="flex gap-2 justify-end">
+    footer={<div className="flex gap-toolbar justify-end">
       <Button id={`${id}-cancel`} variant="outline" disabled={busy || uncertain} onClick={close}>{t('coManaged.ticket.cancel')}</Button>
       {error === 'conflict' && <Button id={`${id}-review`} variant="outline" onClick={() => void review(true)}>{t('coManaged.disclosure.review')}</Button>}
       <Button id={`${id}-confirm`} disabled={!preview || !audience || busy || Boolean(rejected) || Boolean(preview.pendingAttachments)} onClick={() => void submit()}>
-        {t(busy ? 'coManaged.ticket.saving' : uncertain ? 'coManaged.ticket.retry' : 'coManaged.disclosure.confirm')}</Button>
+        {t(busy ? 'common:actions.saving' : uncertain ? 'coManaged.ticket.retry' : 'coManaged.disclosure.confirm')}</Button>
     </div>}>
-    <DialogContent><div className="space-y-3">
+    <DialogContent><div className="space-y-field">
       {!preview ? <p role="status">{t('coManaged.ticket.loading')}</p> : <>
         <p>{t('coManaged.disclosure.scope', { comments: preview.comments, attachments: preview.attachments })}</p>
         <p className="text-sm font-medium">{t('coManaged.disclosure.current', { audience: t(`coManaged.conversation.audiences.${preview.audience}`) })}</p>

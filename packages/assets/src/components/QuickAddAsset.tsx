@@ -4,10 +4,17 @@ import React, { useState, useEffect } from 'react';
 import { withDataAutomationId } from '@alga-psa/ui/ui-reflection/withDataAutomationId';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
+import { numberToText } from '@alga-psa/ui/lib/numberText';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
 import CustomSelect, { SelectOption } from '@alga-psa/ui/components/CustomSelect';
 import { ContactPicker } from '@alga-psa/ui/components/ContactPicker';
+import { toast } from 'react-hot-toast';
 import { createAsset } from '../actions/assetActions';
+import { useFeatureFlag } from '@alga-psa/ui/hooks/useFeatureFlag';
+import { AssetHolderField } from './checkouts/AssetHolderField';
+import { applyAssetHolder, type AssetHolderSelection } from './checkouts/applyAssetHolder';
 import { previewAssetNumber } from '../actions/assetNumberingActions';
 import { unwrapAssetActionResult } from '../actions/assetActionErrors';
 import { formatClientLocation } from '../lib/formatClientLocation';
@@ -28,6 +35,7 @@ import {
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { useQuickAddClient } from '@alga-psa/ui/context';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 
 interface QuickAddAssetProps {
   clientId?: string;
@@ -53,7 +61,7 @@ interface FormData {
   model: string;
   vendor_id: string | null;
   /** Typed as a decimal amount; converted to minor units on submit. */
-  purchase_cost: string;
+  purchase_cost: number | undefined;
   order_number: string;
   workstation: {
     os_type: string;
@@ -134,7 +142,7 @@ export function QuickAddAsset({ clientId, onAssetAdded, onClose, defaultOpen = f
     manufacturer: '',
     model: '',
     vendor_id: null,
-    purchase_cost: '',
+    purchase_cost: undefined,
     order_number: '',
     // Type-specific fields will be added conditionally
     workstation: {
@@ -164,6 +172,19 @@ export function QuickAddAsset({ clientId, onAssetAdded, onClose, defaultOpen = f
   const effectiveClientId = isMspOwned
     ? (tenantOwnClient?.client_id ?? null)
     : (clientId || selectedClientId);
+
+  // S37 / F024: with `asset-checkout` on, the assignee field becomes a holder field saved through the checkout engine.
+  // useFeatureFlag returns { enabled, loading, ... }; the object itself is always truthy.
+  const assetCheckoutFlagState = useFeatureFlag('asset-checkout', { defaultValue: false });
+  const assetCheckoutFlag = !assetCheckoutFlagState.loading && assetCheckoutFlagState.enabled;
+  const [holder, setHolder] = useState<AssetHolderSelection>({ kind: 'contact', id: '' });
+  const holderClientRef = React.useRef<string | null>(null);
+  useEffect(() => {
+    if (holderClientRef.current === (effectiveClientId ?? null)) return;
+    holderClientRef.current = effectiveClientId ?? null;
+    // A holder belonging to the previous client is invalid for the new one (users are not client-bound).
+    setHolder((current) => (current.kind === 'user' ? current : { kind: current.kind, id: '' }));
+  }, [effectiveClientId]);
 
   useEffect(() => {
     if (!open || !isMspOwned) {
@@ -333,9 +354,9 @@ export function QuickAddAsset({ clientId, onAssetAdded, onClose, defaultOpen = f
     } else if (!effectiveClientId) {
       validationErrors.push(t('quickAddAsset.validation.client', { defaultValue: 'Client' }));
     }
-    if (!formData.name.trim()) validationErrors.push(t('quickAddAsset.validation.assetName', { defaultValue: 'Asset Name' }));
-    if (!automaticTag && !formData.asset_tag.trim()) validationErrors.push(t('quickAddAsset.validation.assetTag', { defaultValue: 'Asset Tag' }));
-    if (!formData.asset_type) validationErrors.push(t('quickAddAsset.validation.assetType', { defaultValue: 'Asset Type' }));
+    if (!formData.name.trim()) validationErrors.push(t('quickAddAsset.validation.assetName', { defaultValue: 'Asset name' }));
+    if (!automaticTag && !formData.asset_tag.trim()) validationErrors.push(t('quickAddAsset.validation.assetTag', { defaultValue: 'Asset tag' }));
+    if (!formData.asset_type) validationErrors.push(t('quickAddAsset.validation.assetType', { defaultValue: 'Asset type' }));
     return validationErrors;
   };
 
@@ -398,13 +419,14 @@ export function QuickAddAsset({ clientId, onAssetAdded, onClose, defaultOpen = f
         status: formData.status,
         ownership: formData.ownership,
         location_id: formData.location_id,
-        contact_name_id: formData.contact_name_id,
+        // F024: with the flag on the holder is saved through the checkout engine, never as a direct assignee write.
+        contact_name_id: assetCheckoutFlag ? null : formData.contact_name_id,
         location: formData.location.trim() || undefined,
         serial_number: formData.serial_number || undefined,
         manufacturer: formData.manufacturer.trim() || null,
         model: formData.model.trim() || null,
         vendor_id: formData.vendor_id || null,
-        purchase_cost: parseMoneyToMinorUnits(formData.purchase_cost),
+        purchase_cost: parseMoneyToMinorUnits(numberToText(formData.purchase_cost)),
         order_number: formData.order_number.trim() || null
       };
 
@@ -474,7 +496,18 @@ export function QuickAddAsset({ clientId, onAssetAdded, onClose, defaultOpen = f
           break;
       }
 
-      unwrapAssetActionResult(await createAsset(assetData));
+      const created = unwrapAssetActionResult(await createAsset(assetData));
+      if (assetCheckoutFlag && holder.id) {
+        // The asset exists now, so a refused checkout is reported without blocking or re-creating it.
+        const holderResult = await applyAssetHolder(created.asset_id, null, holder);
+        if (!holderResult.ok) {
+          toast.error(t('quickAddAsset.errors.holderCheckoutFailed', {
+            defaultValue: 'Asset created, but it could not be checked out: {{message}}',
+            message: holderResult.message,
+          }));
+        }
+      }
+      setHolder({ kind: 'contact', id: '' });
       onAssetAdded();
       handleClose();
       // Reset form
@@ -488,7 +521,7 @@ export function QuickAddAsset({ clientId, onAssetAdded, onClose, defaultOpen = f
         manufacturer: '',
         model: '',
         vendor_id: null,
-        purchase_cost: '',
+        purchase_cost: undefined,
         order_number: '',
         location_id: null,
         contact_name_id: null,
@@ -551,7 +584,7 @@ export function QuickAddAsset({ clientId, onAssetAdded, onClose, defaultOpen = f
           <>
             <div {...withDataAutomationId({ id: 'workstation-os-type-container' })}>
               <label className="block text-sm font-medium text-gray-700">
-                {t('quickAddAsset.fields.osType', { defaultValue: 'OS Type' })}
+                {t('quickAddAsset.fields.osType', { defaultValue: 'OS type' })}
               </label>
               <AssetSpecSelect
                 {...withDataAutomationId({ id: 'workstation-os-type-input' })}
@@ -568,7 +601,7 @@ export function QuickAddAsset({ clientId, onAssetAdded, onClose, defaultOpen = f
             </div>
             <div {...withDataAutomationId({ id: 'workstation-os-version-container' })}>
               <label className="block text-sm font-medium text-gray-700">
-                {t('quickAddAsset.fields.osVersion', { defaultValue: 'OS Version' })}
+                {t('quickAddAsset.fields.osVersion', { defaultValue: 'OS version' })}
               </label>
               <Input
                 {...withDataAutomationId({ id: 'workstation-os-version-input' })}
@@ -590,7 +623,7 @@ export function QuickAddAsset({ clientId, onAssetAdded, onClose, defaultOpen = f
           <>
             <div {...withDataAutomationId({ id: 'network-device-type-container' })}>
               <label className="block text-sm font-medium text-gray-700">
-                {t('quickAddAsset.fields.deviceType', { defaultValue: 'Device Type' })}
+                {t('quickAddAsset.fields.deviceType', { defaultValue: 'Device type' })}
               </label>
               <AssetSpecSelect
                 {...withDataAutomationId({ id: 'network-device-type-select' })}
@@ -629,7 +662,7 @@ export function QuickAddAsset({ clientId, onAssetAdded, onClose, defaultOpen = f
           <>
             <div {...withDataAutomationId({ id: 'server-os-type-container' })}>
               <label className="block text-sm font-medium text-gray-700">
-                {t('quickAddAsset.fields.osType', { defaultValue: 'OS Type' })}
+                {t('quickAddAsset.fields.osType', { defaultValue: 'OS type' })}
               </label>
               <AssetSpecSelect
                 {...withDataAutomationId({ id: 'server-os-type-input' })}
@@ -646,7 +679,7 @@ export function QuickAddAsset({ clientId, onAssetAdded, onClose, defaultOpen = f
             </div>
             <div {...withDataAutomationId({ id: 'server-os-version-container' })}>
               <label className="block text-sm font-medium text-gray-700">
-                {t('quickAddAsset.fields.osVersion', { defaultValue: 'OS Version' })}
+                {t('quickAddAsset.fields.osVersion', { defaultValue: 'OS version' })}
               </label>
               <Input
                 {...withDataAutomationId({ id: 'server-os-version-input' })}
@@ -668,7 +701,7 @@ export function QuickAddAsset({ clientId, onAssetAdded, onClose, defaultOpen = f
           <>
             <div {...withDataAutomationId({ id: 'mobile-device-os-type-container' })}>
               <label className="block text-sm font-medium text-gray-700">
-                {t('quickAddAsset.fields.osType', { defaultValue: 'OS Type' })}
+                {t('quickAddAsset.fields.osType', { defaultValue: 'OS type' })}
               </label>
               <AssetSpecSelect
                 {...withDataAutomationId({ id: 'mobile-device-os-type-select' })}
@@ -728,7 +761,7 @@ export function QuickAddAsset({ clientId, onAssetAdded, onClose, defaultOpen = f
   };
 
   const quickAddAssetFooter = (
-    <div {...withDataAutomationId({ id: 'form-actions' })} className="flex justify-end space-x-2">
+    <div {...withDataAutomationId({ id: 'form-actions' })} className="flex justify-end space-x-toolbar">
       <Button {...withDataAutomationId({ id: 'cancel-button' })} type="button" variant="outline" onClick={handleClose}>
         {t('common.actions.cancel', { defaultValue: 'Cancel' })}
       </Button>
@@ -741,35 +774,37 @@ export function QuickAddAsset({ clientId, onAssetAdded, onClose, defaultOpen = f
       >
         {isSubmitting
           ? t('quickAddAsset.actions.creating', { defaultValue: 'Creating...' })
-          : t('quickAddAsset.actions.createAsset', { defaultValue: 'Create Asset' })}
+          : t('quickAddAsset.actions.createAsset', { defaultValue: 'Create asset' })}
       </Button>
     </div>
   );
 
   return (
     <>
-      <Button {...withDataAutomationId({ id: 'quick-add-asset-button' })} onClick={() => setOpen(true)}>
-        {t('quickAddAsset.actions.addAsset', { defaultValue: 'Add Asset' })}
-      </Button>
+      <CreateButton
+        {...withDataAutomationId({ id: 'quick-add-asset-button' })}
+        onClick={() => setOpen(true)}
+        label={t('quickAddAsset.actions.addAsset', { defaultValue: 'New asset' })}
+      />
 
       <Dialog
         isOpen={open}
         onClose={handleClose}
-        title={t('quickAddAsset.title', { defaultValue: 'Add New Asset' })}
+        title={t('quickAddAsset.title', { defaultValue: 'Quick add asset' })}
         className="max-w-[480px]"
         id="quick-add-asset"
         footer={quickAddAssetFooter}
       >
         <DialogContent>
           {hasAttemptedSubmit && validationErrors.length > 0 && (
-            <Alert variant="destructive" className="mb-4">
+            <Alert variant="destructive" className="mb-block">
               <AlertDescription>
-                <p className="font-medium mb-2">
+                <p className="font-medium mb-head">
                   {t('quickAddAsset.validation.requiredFields', {
                     defaultValue: 'Please fill in the required fields:'
                   })}
                 </p>
-                <ul className="list-disc list-inside space-y-1">
+                <ul className="list-disc list-inside space-y-fact">
                   {validationErrors.map((err, index) => (
                     <li key={index}>{err}</li>
                   ))}
@@ -779,12 +814,12 @@ export function QuickAddAsset({ clientId, onAssetAdded, onClose, defaultOpen = f
           )}
 
           {error && (
-            <Alert variant="destructive" className="mb-4" data-testid="quick-add-asset-error">
+            <Alert variant="destructive" className="mb-block" data-testid="quick-add-asset-error">
               <AlertDescription>{error}</AlertDescription>
             </Alert>
           )}
           
-          <form id="quick-add-asset-form" onSubmit={handleSubmit} className="space-y-4">
+          <form id="quick-add-asset-form" onSubmit={handleSubmit} className="space-y-field">
             {isMspOwned ? (
               <div>
                 <label className="block text-sm font-medium text-[rgb(var(--color-text-700))]">
@@ -880,30 +915,44 @@ export function QuickAddAsset({ clientId, onAssetAdded, onClose, defaultOpen = f
               )}
             </div>
 
-            <div {...withDataAutomationId({ id: 'asset-contact-container' })}>
-              <label className="block text-sm font-medium text-gray-700">
-                {t('quickAddAsset.fields.assignedTo', { defaultValue: 'Assigned to' })}
-              </label>
-              <ContactPicker
-                id="asset-contact-picker"
-                label={t('quickAddAsset.fields.assignedTo', { defaultValue: 'Assigned to' })}
-                contacts={clientContacts}
-                value={formData.contact_name_id ?? ''}
-                onValueChange={(value) => setFormData(prev => ({ ...prev, contact_name_id: value || null }))}
-                clientId={effectiveClientId || undefined}
-                placeholder={effectiveClientId
-                  ? (contactsLoading
-                    ? t('quickAddAsset.placeholders.loadingContacts', { defaultValue: 'Loading contacts...' })
-                    : t('quickAddAsset.placeholders.selectContact', { defaultValue: 'Select contact' }))
-                  : t('quickAddAsset.placeholders.selectClientFirst', { defaultValue: 'Select a client first' })}
-                disabled={!effectiveClientId || contactsLoading}
-                buttonWidth="full"
-              />
-            </div>
+            {assetCheckoutFlag ? (
+              <div {...withDataAutomationId({ id: 'asset-holder-container' })}>
+                <AssetHolderField
+                  id="quick-add-asset-holder"
+                  value={holder}
+                  onChange={setHolder}
+                  clientId={effectiveClientId ?? ''}
+                  ownership={formData.ownership ?? 'client'}
+                  excludeAssetId={null}
+                  disabled={isSubmitting}
+                />
+              </div>
+            ) : (
+              <div {...withDataAutomationId({ id: 'asset-contact-container' })}>
+                <label className="block text-sm font-medium text-gray-700">
+                  {t('quickAddAsset.fields.assignedTo', { defaultValue: 'Assigned to' })}
+                </label>
+                <ContactPicker
+                  id="asset-contact-picker"
+                  label={t('quickAddAsset.fields.assignedTo', { defaultValue: 'Assigned to' })}
+                  contacts={clientContacts}
+                  value={formData.contact_name_id ?? ''}
+                  onValueChange={(value) => setFormData(prev => ({ ...prev, contact_name_id: value || null }))}
+                  clientId={effectiveClientId || undefined}
+                  placeholder={effectiveClientId
+                    ? (contactsLoading
+                      ? t('quickAddAsset.placeholders.loadingContacts', { defaultValue: 'Loading contacts...' })
+                      : t('quickAddAsset.placeholders.selectContact', { defaultValue: 'Select contact' }))
+                    : t('quickAddAsset.placeholders.selectClientFirst', { defaultValue: 'Select a client first' })}
+                  disabled={!effectiveClientId || contactsLoading}
+                  buttonWidth="full"
+                />
+              </div>
+            )}
 
             <div {...withDataAutomationId({ id: 'asset-name-container' })}>
               <label className="block text-sm font-medium text-gray-700">
-                {t('quickAddAsset.fields.assetNameRequired', { defaultValue: 'Asset Name *' })}
+                {t('quickAddAsset.fields.assetNameRequired', { defaultValue: 'Asset name *' })}
               </label>
               <Input
                 {...withDataAutomationId({ id: 'asset-name-input' })}
@@ -921,21 +970,21 @@ export function QuickAddAsset({ clientId, onAssetAdded, onClose, defaultOpen = f
             </div>
 
             <div {...withDataAutomationId({ id: 'asset-tag-container' })}>
-              <div className="mb-2 flex items-center justify-between gap-3">
-                <label className="block text-sm font-medium text-gray-700">{t('quickAddAsset.fields.assetTagRequired', { defaultValue: 'Asset Tag' })}</label>
-                <label className="flex items-center gap-2 text-xs text-[rgb(var(--color-text-600))]">
-                  <input id="quick-add-asset-auto-tag" type="checkbox" checked={automaticTag} onChange={(event) => setAutomaticTag(event.target.checked)} />
+              <div className="mb-field flex items-center justify-between gap-toolbar">
+                <label className="block text-sm font-medium text-gray-700">{t('quickAddAsset.fields.assetTagRequired', { defaultValue: 'Asset tag *' })}</label>
+                <label className="flex items-center gap-toolbar text-xs text-[rgb(var(--color-text-600))]">
+                  <Checkbox id="quick-add-asset-auto-tag" checked={automaticTag} onChange={(event) => setAutomaticTag(event.target.checked)} />
                   {t('quickAddAsset.fields.autoAssetTag', { defaultValue: 'Assign automatically' })}
                 </label>
               </div>
-              {automaticTag ? <p className="rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] px-3 py-2 font-mono text-sm" aria-live="polite">
-                {tagPreview ?? t('quickAddAsset.fields.assetTagPreviewLoading', { defaultValue: 'Select a client to preview the next tag' })}
-                <span className="ml-2 font-sans text-xs text-[rgb(var(--color-text-500))]">{t('quickAddAsset.fields.previewNotReserved', { defaultValue: 'Preview only; assigned on save' })}</span>
+              {automaticTag ? <p className="rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] px-3 py-2 text-sm" aria-live="polite">
+                {tagPreview ? <span className="font-identifier">{tagPreview}</span> : t('quickAddAsset.fields.assetTagPreviewLoading', { defaultValue: 'Select a client to preview the next tag' })}
+                <span className="ml-2 text-xs text-[rgb(var(--color-text-500))]">{t('quickAddAsset.fields.previewNotReserved', { defaultValue: 'Preview only; assigned on save' })}</span>
               </p> : <Input
                 {...withDataAutomationId({ id: 'asset-tag-input' })}
                 value={formData.asset_tag}
                 onChange={(e) => { setFormData(prev => ({ ...prev, asset_tag: e.target.value })); clearErrorIfSubmitted(); }}
-                placeholder={t('quickAddAsset.placeholders.assetTag', { defaultValue: 'Enter existing or scanned tag' })}
+                placeholder={t('quickAddAsset.placeholders.assetTag', { defaultValue: 'Enter asset tag' })}
                 className={hasAttemptedSubmit && !formData.asset_tag.trim() ? 'border-red-500' : ''}
                 required
               />}
@@ -998,7 +1047,7 @@ export function QuickAddAsset({ clientId, onAssetAdded, onClose, defaultOpen = f
 
             <div {...withDataAutomationId({ id: 'serial-number-container' })}>
               <label className="block text-sm font-medium text-gray-700">
-                {t('quickAddAsset.fields.serialNumber', { defaultValue: 'Serial Number' })}
+                {t('quickAddAsset.fields.serialNumber', { defaultValue: 'Serial number' })}
               </label>
               <Input
                 {...withDataAutomationId({ id: 'serial-number-input' })}
@@ -1051,12 +1100,11 @@ export function QuickAddAsset({ clientId, onAssetAdded, onClose, defaultOpen = f
               <label htmlFor="asset-purchase-cost-input" className="block text-sm font-medium text-gray-700">
                 {t('quickAddAsset.fields.purchaseCost', { defaultValue: 'Purchase cost' })}
               </label>
-              <Input
+              <CurrencyInput
                 id="asset-purchase-cost-input"
-                inputMode="decimal"
+                min={0}
                 value={formData.purchase_cost}
-                onChange={(e) => setFormData(prev => ({ ...prev, purchase_cost: e.target.value }))}
-                placeholder={t('quickAddAsset.placeholders.purchaseCost', { defaultValue: '0.00' })}
+                onChange={(purchase_cost) => setFormData(prev => ({ ...prev, purchase_cost }))}
               />
             </div>
 
@@ -1073,10 +1121,10 @@ export function QuickAddAsset({ clientId, onAssetAdded, onClose, defaultOpen = f
             </div>
 
             {formData.asset_type && (isBuiltinAssetTypeSlug(formData.asset_type) || (!selectedTypeEntry?.is_builtin && customTypeFields.length > 0)) && (
-              <div {...withDataAutomationId({ id: 'type-specific-details' })} className="border-t pt-4">
-                <h3 className="text-sm font-medium text-gray-700 mb-4">
+              <div {...withDataAutomationId({ id: 'type-specific-details' })} className="border-t pt-field">
+                <h3 className="text-sm font-medium text-gray-700 mb-head">
                   {t('quickAddAsset.sections.typeSpecificDetails', {
-                    defaultValue: 'Type-specific Details'
+                    defaultValue: 'Type-specific details'
                   })}
                 </h3>
                 {renderTypeSpecificFields()}

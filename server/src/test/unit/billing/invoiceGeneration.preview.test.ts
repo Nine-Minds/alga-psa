@@ -481,6 +481,9 @@ vi.mock('../../../../../packages/billing/src/actions/taxSourceActions', () => ({
   getInitialInvoiceTaxSource: vi.fn(async () => 'internal'),
   shouldUseTaxDelegation: vi.fn(async () => false),
 }));
+vi.mock('../../../../../packages/billing/src/lib/billing/resolveEffectiveTaxSource', () => ({
+  resolveEffectiveTaxSourceForClientInternal: vi.fn(async () => ({ taxSource: 'internal', isOverride: false })),
+}));
 
 const {
   previewInvoice,
@@ -892,6 +895,7 @@ describe('invoice preview recurring timing', () => {
 
     expect(selectorResult).toEqual({
       success: true,
+      billingProfileId: 'unit-test-default-billing-profile',
       expectedRecurringPricingSources: [],
       data: expect.objectContaining({
         dueDate: legacyResult.success ? legacyResult.data.dueDate : undefined,

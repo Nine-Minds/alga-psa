@@ -56,6 +56,11 @@ vi.mock('@alga-psa/db', () => {
         }
         return query;
       },
+      whereIn(column: string, values: unknown[]) {
+        predicates.push((row) => values.includes(row[column]));
+        return query;
+      },
+      forUpdate() { return query; },
       async first() {
         return state.documents.find((row) => predicates.every((p) => p(row)));
       },
@@ -148,6 +153,11 @@ vi.mock('@alga-psa/storage/StorageService', () => ({
       state.deletedFiles.push(fileId);
     },
   },
+}));
+
+// The export-artifact guard reads the file store, which this fake database does not model.
+vi.mock('@alga-psa/storage/productArtifacts', () => ({
+  assertFilesCanBackDocument: async () => undefined,
 }));
 
 // Heavy, irrelevant imports of the actions module.

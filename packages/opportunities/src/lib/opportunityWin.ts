@@ -42,6 +42,7 @@ export interface OpportunityWinConversionDependencies {
       status_id?: string;
       start_date?: string;
     },
+    actorUserId: string,
   ): Promise<string>;
 }
 
@@ -66,9 +67,10 @@ const defaultDependencies: OpportunityWinConversionDependencies = {
     const billing = await import('@alga-psa/billing/services');
     return billing.convertQuoteToDraftContract(trx, tenant, quoteId, actorUserId);
   },
-  async createProjectFromTemplate(trx, tenant, templateId, projectData) {
+  async createProjectFromTemplate(trx, tenant, templateId, projectData, actorUserId) {
     const projects = await import('@alga-psa/projects/services');
-    return projects.applyProjectTemplate(trx, tenant, templateId, projectData);
+    const user = await tenantDb(trx, tenant).table('users').where({ user_id: actorUserId }).first();
+    return projects.applyProjectTemplate(trx, tenant, templateId, projectData, user);
   },
 };
 
@@ -115,6 +117,7 @@ export async function prepareOpportunityWinConversions(
         status_id: options.project_status_id,
         start_date: options.project_start_date,
       },
+      actorUserId,
     );
   }
 

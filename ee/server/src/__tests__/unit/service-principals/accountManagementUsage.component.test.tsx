@@ -98,7 +98,7 @@ vi.mock('@alga-psa/ui/hooks/useAddOnEnumOptions', () => ({
   useFormatAddOnDescription: () => () => '',
 }));
 
-vi.mock('@stripe/stripe-js', () => ({ loadStripe: vi.fn() }));
+vi.mock('@stripe/stripe-js/pure', () => ({ loadStripe: vi.fn() }));
 vi.mock('@stripe/react-stripe-js', () => ({
   EmbeddedCheckout: () => null,
   EmbeddedCheckoutProvider: ({ children }: { children: React.ReactNode }) => <>{children}</>,
@@ -143,6 +143,7 @@ vi.mock('@alga-psa/ui/components/Alert', () => ({
   AlertDescription: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
 }));
 vi.mock('@alga-psa/ui/components/Dialog', () => ({
+  DialogFooter: ({ children }: any) => <div>{children}</div>,
   Dialog: ({
     children,
     footer,

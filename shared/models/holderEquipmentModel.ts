@@ -11,11 +11,22 @@ import type {
   HolderHeldLicenseSeat,
 } from '@alga-psa/types';
 import { AssetCheckoutError } from './assetCheckoutModel';
+import { isCheckoutOverdue } from './checkoutOverdue';
+import { resolveCheckoutTimezone } from './checkoutTimezone';
 
+/** Holder kinds the MSP equipment sheet and `getHolderEquipment` accept. Unchanged by S39. */
 export const EQUIPMENT_HOLDER_KINDS: readonly EquipmentHolderKind[] = ['contact', 'user', 'location'];
 
 export function isEquipmentHolderKind(value: unknown): value is EquipmentHolderKind {
   return value === 'contact' || value === 'user' || value === 'location';
+}
+
+/**
+ * Kinds `loadHolderEquipment` can load: the MSP kinds plus `client` (S39, portal My equipment).
+ * `client` is deliberately not in `isEquipmentHolderKind`, so MSP callers keep rejecting it.
+ */
+function isLoadableHolderKind(value: unknown): value is EquipmentHolderKind {
+  return isEquipmentHolderKind(value) || value === 'client';
 }
 
 export interface HolderAssetCandidate {
@@ -33,6 +44,8 @@ export interface LoadHolderEquipmentOptions {
   filterReadableAssets?: <T extends HolderAssetCandidate>(assets: readonly T[]) => Promise<T[]>;
   /** Reference clock for `is_overdue` and `generated_at` (defaults to `new Date()`). */
   now?: Date;
+  /** Tenant timezone for `is_overdue` (defaults to the tenant's configured timezone, else UTC). */
+  timezone?: string;
 }
 
 function trimOrNull(value: unknown): string | null {
@@ -123,10 +136,9 @@ function formatLocationAddress(row: {
   return parts.length > 0 ? parts.join(', ') : null;
 }
 
-function isOpenCheckoutOverdue(expectedCheckinAt: string | null, nowMs: number): boolean {
-  if (!expectedCheckinAt) return false;
-  const expectedMs = Date.parse(expectedCheckinAt);
-  return Number.isFinite(expectedMs) && expectedMs < nowMs;
+// Every row these queries read is an open, un-checked-in checkout (state = 'open', checked_in_at IS NULL).
+function isOpenCheckoutOverdue(expectedCheckinAt: string | null, nowMs: number, timezone: string): boolean {
+  return isCheckoutOverdue({ state: 'open', checked_in_at: null, expected_checkin_at: expectedCheckinAt }, nowMs, timezone);
 }
 
 async function resolveHolderMetadata(
@@ -200,6 +212,28 @@ async function resolveHolderMetadata(
         client_id: null,
         client_name: null,
         email: trimOrNull(row.email),
+        location_address: null,
+        generated_at: generatedAt,
+      };
+    }
+
+    case 'client': {
+      const row = await db
+        .table('clients')
+        .where({ client_id: holderId })
+        .first<{ client_id: string; client_name?: string | null }>('client_id', 'client_name');
+
+      if (!row) {
+        throw new AssetCheckoutError('holder_not_found', `Client holder "${holderId}" not found`);
+      }
+
+      return {
+        holder_kind: 'client',
+        holder_id: row.client_id,
+        holder_name: trimOrNull(row.client_name) ?? 'Unnamed client',
+        client_id: row.client_id,
+        client_name: trimOrNull(row.client_name),
+        email: null,
         location_address: null,
         generated_at: generatedAt,
       };
@@ -298,7 +332,7 @@ export async function loadHolderEquipment(
   holderId: string,
   options?: LoadHolderEquipmentOptions,
 ): Promise<HolderEquipmentResult> {
-  if (!isEquipmentHolderKind(holderKind)) {
+  if (!isLoadableHolderKind(holderKind)) {
     throw new AssetCheckoutError('invalid_holder_kind', `Unsupported equipment holder kind "${String(holderKind)}"`);
   }
 
@@ -312,12 +346,13 @@ export async function loadHolderEquipment(
   const generatedAt = now.toISOString();
   const filterAssets = options?.filterReadableAssets;
   const db = tenantDb(trx, tenant);
+  const timezone = options?.timezone ?? await resolveCheckoutTimezone(trx, tenant);
 
   const holder = await resolveHolderMetadata(trx, tenant, holderKind, normalizedHolderId, generatedAt);
 
   // --- 1. Held assets (direct + transitive asset-holder chains, authorized per hop) ---
   const fetchOpenAssetCheckouts = async (
-    queryHolderKind: 'contact' | 'user' | 'location' | 'asset',
+    queryHolderKind: 'contact' | 'user' | 'location' | 'client' | 'asset',
     queryHolderIds: string[],
   ): Promise<AssetCheckoutJoinRow[]> => {
     if (queryHolderIds.length === 0) return [];
@@ -396,10 +431,15 @@ export async function loadHolderEquipment(
         checked_out_at: toIsoRequired(row.checked_out_at),
         expected_checkin_at: expectedCheckinAt,
         acceptance_state: (row.acceptance_state ?? 'not_required') as CheckoutAcceptanceState,
-        is_overdue: isOpenCheckoutOverdue(expectedCheckinAt, nowMs),
+        is_overdue: isOpenCheckoutOverdue(expectedCheckinAt, nowMs, timezone),
         checkout_note: trimOrNull(row.checkout_note),
         held_via_asset_id: isTransitive ? row.holder_id : null,
         held_via_asset_name: isTransitive ? (parentInfo?.name ?? null) : null,
+        // S37: direct holder for the shared holder chip. Asset holders must belong to the item's client (A4).
+        holder_kind: isTransitive ? 'asset' : holderKind,
+        holder_id: isTransitive ? row.holder_id : normalizedHolderId,
+        holder_name: isTransitive ? (parentInfo?.name ?? null) : holder.holder_name,
+        holder_client_id: isTransitive ? row.client_id : holder.client_id,
       });
     }
 
@@ -494,7 +534,7 @@ export async function loadHolderEquipment(
         checked_out_at: toIsoRequired(row.checked_out_at),
         expected_checkin_at: expectedCheckinAt,
         acceptance_state: (row.acceptance_state ?? 'not_required') as CheckoutAcceptanceState,
-        is_overdue: isOpenCheckoutOverdue(expectedCheckinAt, nowMs),
+        is_overdue: isOpenCheckoutOverdue(expectedCheckinAt, nowMs, timezone),
         checkout_note: trimOrNull(row.checkout_note),
         held_via_asset_id: isViaAsset ? row.holder_id : null,
         held_via_asset_name: isViaAsset ? (parentAsset?.name ?? null) : null,
@@ -568,7 +608,7 @@ export async function loadHolderEquipment(
         checked_out_at: toIsoRequired(row.checked_out_at),
         expected_checkin_at: expectedCheckinAt,
         acceptance_state: (row.acceptance_state ?? 'not_required') as CheckoutAcceptanceState,
-        is_overdue: isOpenCheckoutOverdue(expectedCheckinAt, nowMs),
+        is_overdue: isOpenCheckoutOverdue(expectedCheckinAt, nowMs, timezone),
         checkout_note: trimOrNull(row.checkout_note),
       };
     })

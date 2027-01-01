@@ -12,6 +12,7 @@ import Link from 'next/link';
 import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
+import { ListPage, ListPageHeading } from '@alga-psa/ui/components/ListToolbar';
 import { CheckCircle, Users } from 'lucide-react';
 import {
   fetchTimeSheetsForApproval,
@@ -113,7 +114,12 @@ export default function ManagerApprovalDashboard({ currentUser }: ManagerApprova
       closeDrawer();
     } catch (error) {
       console.error('Failed to reverse approval:', error);
-      alert('Failed to reverse approval: ' + (error instanceof Error ? error.message : 'Unknown error'));
+      alert(t('managerDashboard.reverseApproval.error', {
+        defaultValue: 'Failed to reverse approval: {{error}}',
+        error: error instanceof Error
+          ? error.message
+          : t('managerDashboard.reverseApproval.unknownError', { defaultValue: 'Unknown error' }),
+      }));
     }
   };
 
@@ -173,47 +179,47 @@ export default function ManagerApprovalDashboard({ currentUser }: ManagerApprova
 
   if (!isManager) {
     return (
-      <div className="p-6 flex items-center justify-center">
-        <Card className="max-w-xl w-full p-6">
-          <CardHeader className="flex flex-row items-center gap-3 p-0 mb-4">
+      <ListPage className="items-center justify-center">
+        <Card className="max-w-xl w-full p-card">
+          <CardHeader className="flex flex-row items-center gap-block p-0 mb-block">
             <Users className="h-6 w-6 text-[rgb(var(--color-primary-500))]" />
             <CardTitle className="text-xl">
               {t('managerDashboard.access.title', { defaultValue: 'Team lead access required' })}
             </CardTitle>
           </CardHeader>
-          <CardContent className="p-0">
-            <p className="text-[rgb(var(--color-text-700))] mb-4">
+          <CardContent>
+            <p className="text-[rgb(var(--color-text-700))] mb-block">
               {t('managerDashboard.access.description', {
                 defaultValue: 'To approve time sheets for your team members, you need to be a team lead.'
               })}
             </p>
             <Button id="go-to-team-settings" asChild>
               <Link href="/msp/settings?tab=teams">
-                {t('managerDashboard.access.goToTeamSettings', { defaultValue: 'Go to Team Settings' })}
+                {t('managerDashboard.access.goToTeamSettings', { defaultValue: 'Go to team settings' })}
               </Link>
             </Button>
           </CardContent>
         </Card>
-      </div>
+      </ListPage>
     );
   }
 
   return (
-    <div className="p-6">
-      <div className="flex justify-between items-center mb-6">
-        <h1 className="text-2xl font-bold">{t('managerDashboard.title', { defaultValue: 'Time Sheet Approvals' })}</h1>
-        <div className="flex gap-4">
+    <ListPage>
+      <ListPageHeading
+        title={t('managerDashboard.title', { defaultValue: 'Time sheet approvals' })}
+        actions={
           <Button
             id="toggle-approved-btn"
             onClick={() => setShowApproved(!showApproved)}
             variant="outline"
           >
             {showApproved
-              ? t('managerDashboard.actions.hideApproved', { defaultValue: 'Hide Approved' })
-              : t('managerDashboard.actions.showApproved', { defaultValue: 'Show Approved' })}
+              ? t('managerDashboard.actions.hideApproved', { defaultValue: 'Hide approved' })
+              : t('managerDashboard.actions.showApproved', { defaultValue: 'Show approved' })}
           </Button>
-        </div>
-      </div>
+        }
+      />
       <BulkActionBar
         idPrefix="timesheet-approval-bulk-action-bar"
         count={selectedTimeSheets.length}
@@ -224,7 +230,7 @@ export default function ManagerApprovalDashboard({ currentUser }: ManagerApprova
         actions={[
           {
             id: 'approve',
-            label: t('managerDashboard.actions.bulkApproveSelected', { defaultValue: 'Bulk Approve Selected' }),
+            label: t('managerDashboard.actions.bulkApproveSelected', { defaultValue: 'Bulk approve selected' }),
             icon: <CheckCircle className="h-4 w-4" />,
             onClick: () => { void handleBulkApprove(); },
           },
@@ -239,7 +245,7 @@ export default function ManagerApprovalDashboard({ currentUser }: ManagerApprova
           {
             title: t('managerDashboard.columns.select', { defaultValue: 'Select' }),
             dataIndex: 'select',
-            width: '10%',
+            kind: 'selection',
             sortable: false, // Non-data column, sorting disabled
             render: (_, record) => {
               const isDisabled = record.approval_status === 'CHANGES_REQUESTED' || record.approval_status === 'APPROVED';
@@ -267,7 +273,7 @@ export default function ManagerApprovalDashboard({ currentUser }: ManagerApprova
           {
             title: t('managerDashboard.columns.employee', { defaultValue: 'Employee' }),
             dataIndex: 'employee_name',
-            width: '20%'
+            kind: 'name',
           },
           {
             title: t('managerDashboard.columns.period', { defaultValue: 'Period' }),
@@ -276,7 +282,8 @@ export default function ManagerApprovalDashboard({ currentUser }: ManagerApprova
             // parses ISO-8601 date strings for accurate chronological sorting.
             // The render function displays both start and end dates from the full record.
             dataIndex: 'time_period.start_date',
-            width: '25%',
+            kind: 'text',
+            keep: 1,
             render: (_, record) => (
               <>
                 {record.time_period?.start_date ? formatDate(parseISO(record.time_period.start_date), { dateStyle: 'medium' }) : t('common.fallbacks.na', { defaultValue: 'N/A' })} -{' '}
@@ -287,13 +294,14 @@ export default function ManagerApprovalDashboard({ currentUser }: ManagerApprova
           {
             title: t('managerDashboard.columns.status', { defaultValue: 'Status' }),
             dataIndex: 'approval_status',
-            width: '20%',
+            keep: 2,
+            kind: 'status',
             // Badge variants align with TimeSheetApproval.tsx statusConfig
             render: (status) => {
               const badgeMap: Record<string, { variant: 'secondary' | 'success' | 'warning' | 'outline'; label: string }> = {
                 SUBMITTED: { variant: 'secondary', label: t('common.states.submitted', { defaultValue: 'Submitted' }) },
                 APPROVED: { variant: 'success', label: t('common.states.approved', { defaultValue: 'Approved' }) },
-                CHANGES_REQUESTED: { variant: 'warning', label: t('common.states.changesRequested', { defaultValue: 'Changes Requested' }) },
+                CHANGES_REQUESTED: { variant: 'warning', label: t('common.states.changesRequested', { defaultValue: 'Changes requested' }) },
               };
               const config = badgeMap[status] ?? { variant: 'outline' as const, label: t('common.states.unknown', { defaultValue: 'Unknown' }) };
               return <Badge variant={config.variant} className="py-1">{config.label}</Badge>;
@@ -302,10 +310,12 @@ export default function ManagerApprovalDashboard({ currentUser }: ManagerApprova
           {
             title: t('managerDashboard.columns.actions', { defaultValue: 'Actions' }),
             dataIndex: 'actions',
-            width: '15%',
+            kind: 'actions',
+            // Row buttons cannot end in "…": wide enough for them in every language.
+            minWidth: '250px',
             sortable: false, // Non-data column, sorting disabled
             render: (_, record) => (
-              <div className="flex gap-2">
+              <div className="flex gap-toolbar">
                 {/* Unique IDs for UI reflection system */}
                 <Button
                   id={`view-timesheet-${record.id}-btn`}
@@ -356,11 +366,16 @@ export default function ManagerApprovalDashboard({ currentUser }: ManagerApprova
           setTimeSheetToReverse(null);
         }}
         onConfirm={confirmReverseApproval}
-        title="Reverse Approval"
-        message={`Are you sure you want to reverse the approval of this time sheet${timeSheetToReverse?.employee_name ? ` for ${timeSheetToReverse.employee_name}` : ''}?`}
-        confirmLabel="Reverse Approval"
-        cancelLabel="Cancel"
+        title={t('common.actions.reverseApproval', { defaultValue: 'Reverse approval' })}
+        message={timeSheetToReverse?.employee_name
+          ? t('managerDashboard.reverseApproval.confirmNamed', {
+              defaultValue: 'Are you sure you want to reverse the approval of this time sheet for {{name}}?',
+              name: timeSheetToReverse.employee_name,
+            })
+          : t('managerDashboard.reverseApproval.confirm', { defaultValue: 'Are you sure you want to reverse the approval of this time sheet?' })}
+        confirmLabel={t('common.actions.reverseApproval', { defaultValue: 'Reverse approval' })}
+        cancelLabel={t('common:actions.cancel', { defaultValue: 'Cancel' })}
       />
-    </div>
+    </ListPage>
   );
 }

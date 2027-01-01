@@ -101,6 +101,7 @@ describe('contract wizard client projection', () => {
     const updateData = vi.fn();
     render(<ContractBasicsStep
       data={buildData({ cadence_owner: 'client', billing_frequency: cycle })}
+      renewalDefaults={{ renewal_mode: 'manual', notice_period_days: 30 }}
       billingClient={{ client: null, isLoading: false, error: null, prime: vi.fn() }}
       updateData={updateData} templates={[]} isLoadingTemplates={false} selectedTemplateId={null}
       onTemplateSelect={vi.fn()} isTemplateLoading={false} templateError={null}
@@ -120,6 +121,7 @@ describe('contract wizard client projection', () => {
     render(
       <ContractBasicsStep
         data={buildData()}
+        renewalDefaults={{ renewal_mode: 'manual', notice_period_days: 30 }}
         billingClient={{ client: null, isLoading: false, error: null, prime: vi.fn() }}
         updateData={updateData}
         templates={[]}
@@ -197,7 +199,7 @@ describe('contract wizard client projection', () => {
         })}
       />,
     );
-    const total = screen.getByText('Estimated Monthly Total').closest('div')!.parentElement!;
+    const total = screen.getByText('Estimated monthly total').closest('div')!.parentElement!;
     expect(total).toHaveTextContent('$3000');
   });
 });

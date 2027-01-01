@@ -138,9 +138,9 @@ const QuotePreviewPanel: React.FC<QuotePreviewPanelProps> = ({
   if (!quoteId) {
     return (
       <Card className="h-full">
-        <div className="p-6 flex items-center justify-center h-64 text-muted-foreground">
+        <div className="p-card flex items-center justify-center h-64 text-muted-foreground">
           <div className="text-center">
-            <FileText className="h-12 w-12 mx-auto mb-2 text-muted-foreground" />
+            <FileText className="h-12 w-12 mx-auto mb-head text-muted-foreground" />
             <p>{t('quotePreview.empty.selectQuote', { defaultValue: 'Select a quote to preview' })}</p>
           </div>
         </div>
@@ -150,10 +150,10 @@ const QuotePreviewPanel: React.FC<QuotePreviewPanelProps> = ({
 
   return (
     <Card className="h-full">
-      <div className="p-6" ref={containerRef}>
-        <div className="mb-4">
-          <h3 className="text-lg font-semibold mb-2">
-            {t('quotePreview.title', { defaultValue: 'Quote Preview' })}
+      <div className="p-card" ref={containerRef}>
+        <div className="mb-block">
+          <h3 className="text-lg font-semibold mb-head">
+            {t('quotePreview.title', { defaultValue: 'Quote preview' })}
           </h3>
           <CustomSelect
             id="quote-preview-layout-select"
@@ -168,7 +168,7 @@ const QuotePreviewPanel: React.FC<QuotePreviewPanelProps> = ({
         </div>
 
         {error && (
-          <Alert variant="destructive" className="mb-4">
+          <Alert variant="destructive" className="mb-block">
             <AlertDescription className="text-sm">{error}</AlertDescription>
           </Alert>
         )}
@@ -176,13 +176,13 @@ const QuotePreviewPanel: React.FC<QuotePreviewPanelProps> = ({
         {isLoading ? (
           <div className="flex items-center justify-center h-64">
             <LoadingIndicator
-              text={t('quotePreview.loading', { defaultValue: 'Loading Preview...' })}
+              text={t('quotePreview.loading', { defaultValue: 'Loading preview...' })}
               spinnerProps={{ size: 'sm' }}
             />
           </div>
         ) : previewHtml ? (
           <>
-            <div className="flex flex-wrap gap-2 mb-4">
+            <div className="flex flex-wrap gap-toolbar mb-head">
               {onOpen && (
                 <Button
                   id="quote-preview-open"
@@ -191,7 +191,7 @@ const QuotePreviewPanel: React.FC<QuotePreviewPanelProps> = ({
                   disabled={isActionLoading}
                   className="flex-1"
                 >
-                  {t('quotePreview.actions.openQuote', { defaultValue: 'Open Quote' })}
+                  {t('quotePreview.actions.openQuote', { defaultValue: 'Open quote' })}
                 </Button>
               )}
               {onDownload && (
@@ -212,11 +212,11 @@ const QuotePreviewPanel: React.FC<QuotePreviewPanelProps> = ({
               )}
             </div>
 
-            <div className="mb-4 max-h-[80vh] overflow-y-auto overflow-x-auto">
+            <div className="mb-block max-h-[80vh] overflow-y-auto overflow-x-auto">
               {previewHtml.documentHtml ? (
                 <PreviewSheetFrame
                   html={previewHtml.documentHtml}
-                  title={t('quotePreview.title', { defaultValue: 'Quote Preview' })}
+                  title={t('quotePreview.title', { defaultValue: 'Quote preview' })}
                   zoomMode="fit"
                   automationId="quote-preview-pages"
                 />

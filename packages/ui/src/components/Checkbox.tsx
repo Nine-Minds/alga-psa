@@ -1,10 +1,11 @@
 'use client';
 
-import React, { InputHTMLAttributes, useEffect, useRef } from 'react';
+import React, { InputHTMLAttributes, useEffect, useId, useRef } from 'react';
 import { useRegisterUIComponent } from '../ui-reflection/useRegisterUIComponent';
 import { FormFieldComponent, AutomationProps } from '../ui-reflection/types';
 import { withDataAutomationId } from '../ui-reflection/withDataAutomationId';
 import { cn } from '../lib/utils';
+import { useFormFieldControl } from './FormFieldContext';
 
 interface CheckboxProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'type' | 'id' | 'size'> {
   label?: string | React.ReactNode;
@@ -29,12 +30,12 @@ const checkboxSizeClasses: Record<'sm' | 'md' | 'lg', string> = {
 };
 
 export function Checkbox({
-  label,
+  label: ownLabel,
   className,
   id,
   checked,
   disabled,
-  required,
+  required: ownRequired,
   skipRegistration = false,
   containerClassName,
   indeterminate,
@@ -42,6 +43,11 @@ export function Checkbox({
   ...props
 }: CheckboxProps & AutomationProps): React.ReactElement {
   const checkboxRef = useRef<HTMLInputElement | null>(null);
+  const generatedId = useId();
+  const controlId = id || generatedId;
+  const field = useFormFieldControl(controlId);
+  const label = field.labelText ?? ownLabel;
+  const required = ownRequired || field.required || undefined;
 
   // Register with UI reflection system if id is provided and not skipped
   const updateMetadata = useRegisterUIComponent<FormFieldComponent>({
@@ -94,11 +100,12 @@ export function Checkbox({
         onChange={(event) => {
           props.onChange?.(event);
         }}
+        {...field.aria}
         {...props}
-        {...withDataAutomationId({ id })}
+        {...(id ? withDataAutomationId({ id }) : { id: controlId })}
       />
-      {label && (
-        <label htmlFor={id} className="text-sm text-[rgb(var(--color-text-900))] select-none cursor-pointer">
+      {label && !field.inField && (
+        <label htmlFor={controlId} className="text-sm text-[rgb(var(--color-text-900))] select-none cursor-pointer">
           {label}
         </label>
       )}

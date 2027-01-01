@@ -54,7 +54,7 @@ export const ContactNotesPanel: React.FC<ContactNotesPanelProps> = ({
             id="save-contact-note-btn"
             variant="ghost"
             size="sm"
-            className="h-8 gap-2 text-primary-600 hover:text-primary-700 hover:bg-primary-50"
+            className="gap-toolbar text-primary-600 hover:text-primary-700 hover:bg-primary-50"
             onClick={handleSave}
             disabled={isSaving || !!error}
           >
@@ -63,27 +63,27 @@ export const ContactNotesPanel: React.FC<ContactNotesPanelProps> = ({
             ) : (
               <Save size={14} />
             )}
-            {t('common.actions.save', { defaultValue: 'Save' })}
+            {t('common:actions.save')}
           </Button>
         </div>
       </CardHeader>
       <CardContent>
         {/* Legacy notes display for backward compatibility */}
         {legacyNotes && legacyNotes.trim() !== '' && (
-          <div className="bg-gray-100 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-md p-4 mb-4">
-            <h4 className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-              {t('contactNotesPanel.legacy.initialNote', { defaultValue: 'Initial Note' })}
+          <div className="bg-gray-100 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-md p-tile mb-block">
+            <h4 className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-title">
+              {t('contactNotesPanel.legacy.initialNote', { defaultValue: 'Initial note' })}
             </h4>
             <p className="whitespace-pre-wrap text-sm text-gray-600 dark:text-gray-400">{legacyNotes}</p>
           </div>
         )}
 
         {error && (
-          <div className="mb-3">
+          <div className="mb-block">
             <Alert variant="destructive">
               <AlertTitle>{t('contactNotesPanel.errors.loadTitle', { defaultValue: 'Notes failed to load' })}</AlertTitle>
               <AlertDescription>
-                <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center justify-between gap-toolbar">
                   <span className="text-sm">
                     {error instanceof Error
                       ? error.message

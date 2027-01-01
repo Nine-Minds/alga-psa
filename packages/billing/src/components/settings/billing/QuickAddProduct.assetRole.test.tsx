@@ -25,6 +25,7 @@ const mocks = vi.hoisted(() => ({
   getServiceCategories: vi.fn(),
 }));
 
+vi.mock('./ProductDocumentsSection', () => ({ ProductDocumentsSection: () => null }));
 vi.mock('@alga-psa/billing/actions/serviceActions', () => ({
   updateService: (...args: unknown[]) => mocks.updateService(...args),
   createServiceWithPricing: (...args: unknown[]) => mocks.createService(...args),
@@ -64,6 +65,15 @@ vi.mock('@alga-psa/core', async (importOriginal) => ({
   CURRENCY_OPTIONS: [{ value: 'USD', label: 'USD' }],
   getCurrencySymbol: () => '$',
 }));
+// S41: QuickAddProduct reads the `asset-checkout` flag (Requestable toggle). Off unless a test turns it on.
+const flagState = vi.hoisted(() => ({ assetCheckout: false }));
+vi.mock('@alga-psa/ui/hooks/useFeatureFlag', () => ({
+  useFeatureFlag: (flag: string) => ({
+    enabled: flag === 'asset-checkout' ? flagState.assetCheckout : false,
+    loading: false,
+    error: null,
+  }),
+}));
 vi.mock('react-hot-toast', () => ({ default: { success: vi.fn(), error: vi.fn() } }));
 vi.mock('@alga-psa/ui/lib/errorHandling', () => ({
   isActionMessageError: (value: any) => Boolean(value && 'actionError' in value),
@@ -72,6 +82,7 @@ vi.mock('@alga-psa/ui/lib/errorHandling', () => ({
   handleError: vi.fn(),
 }));
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useOptionalI18n: () => null,
   useTranslation: () => ({
     t: (_key: string, values: any = {}) =>
       String(values.defaultValue ?? '').replace(/{{(\w+)}}/g, (_m: string, key: string) => values[key]),
@@ -151,6 +162,7 @@ describe('QuickAddProduct asset role (F054)', () => {
     mocks.updateService.mockResolvedValue({ service_id: 'prod-role-1' });
     mocks.setServicePrices.mockResolvedValue(undefined);
     mocks.updateInventorySettings.mockResolvedValue({});
+    flagState.assetCheckout = false;
   });
   afterEach(cleanup);
 
@@ -204,6 +216,24 @@ describe('QuickAddProduct asset role (F054)', () => {
         'new-acc-1',
         expect.objectContaining({ asset_role: 'consumable' }),
       ),
+    );
+  });
+
+  it('S41: with asset-checkout off the Requestable toggle is not offered', async () => {
+    await renderEdit({ track_stock: true, is_serialized: false, asset_role: 'accessory', requestable: false });
+    await waitFor(() => expect(roleSelect()?.value).toBe('accessory'));
+    expect(document.getElementById('quick-add-product-requestable')).toBeNull();
+  });
+
+  it('S41: with asset-checkout on the Requestable toggle hydrates and persists', async () => {
+    flagState.assetCheckout = true;
+    await renderEdit({ track_stock: true, is_serialized: false, asset_role: 'accessory', requestable: false });
+    await waitFor(() => expect(document.getElementById('quick-add-product-requestable')).not.toBeNull());
+    const toggle = document.getElementById('quick-add-product-requestable') as HTMLInputElement;
+    expect(toggle.checked).toBe(false);
+    fireEvent.click(toggle);
+    await waitFor(() =>
+      expect(mocks.updateInventorySettings).toHaveBeenCalledWith('prod-role-1', { requestable: true }),
     );
   });
 });

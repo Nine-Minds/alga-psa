@@ -102,6 +102,7 @@ interface TicketDetailsContainerProps {
   renderCreateProjectTask?: React.ComponentProps<typeof TicketDetails>['renderCreateProjectTask'];
   renderQuickInvoice?: React.ComponentProps<typeof TicketDetails>['renderQuickInvoice'];
   renderReceiveEquipment?: React.ComponentProps<typeof TicketDetails>['renderReceiveEquipment'];
+  renderAssociatedAssets?: React.ComponentProps<typeof TicketDetails>['renderAssociatedAssets'];
   renderCreateWorkflowFromTicket?: React.ComponentProps<typeof TicketDetails>['renderCreateWorkflowFromTicket'];
   renderClientDetails?: React.ComponentProps<typeof TicketDetails>['renderClientDetails'];
   isAlgaDeskMode?: boolean;
@@ -139,6 +140,7 @@ export default function TicketDetailsContainer({
   renderCreateProjectTask,
   renderQuickInvoice,
   renderReceiveEquipment,
+  renderAssociatedAssets,
   renderCreateWorkflowFromTicket,
   renderClientDetails,
   isAlgaDeskMode = false,
@@ -297,6 +299,7 @@ export default function TicketDetailsContainer({
       updateTicket: updateTicketWithCacheForCurrentUser,
       toastApi: toast,
       handleError,
+      t,
     });
   };
 
@@ -361,6 +364,7 @@ export default function TicketDetailsContainer({
       renderCreateProjectTask={renderCreateProjectTask}
       renderQuickInvoice={renderQuickInvoice}
       renderReceiveEquipment={renderReceiveEquipment}
+      renderAssociatedAssets={renderAssociatedAssets}
       renderCreateWorkflowFromTicket={renderCreateWorkflowFromTicket}
       renderClientDetails={renderClientDetails}
       isAlgaDeskMode={isAlgaDeskMode}
@@ -381,7 +385,7 @@ export default function TicketDetailsContainer({
 
   return (
     <UnsavedChangesProvider>
-      <div className="bg-[rgb(var(--color-app-ground))] min-h-screen p-4">
+      <div className="bg-[rgb(var(--color-app-ground))] min-h-screen pb-page-edge">
         <Suspense fallback={<TicketDetailsSkeleton />}>
           <SeatDataSource dataSource={seatDataSource}>
           {shouldEnableTicketLiveUpdates && liveCurrentUser ? (

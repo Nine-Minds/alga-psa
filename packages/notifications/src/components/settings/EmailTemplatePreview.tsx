@@ -180,7 +180,7 @@ export function EmailTemplatePreview({
     <div className="space-y-2">
       {renderedSubject && (
         <div>
-          <Label className="text-xs text-gray-500">{t('notifications.emailTemplatesUi.preview.subjectLabel', 'Subject Preview')}</Label>
+          <Label className="text-xs text-gray-500">{t('notifications.emailTemplatesUi.preview.subjectLabel', 'Subject preview')}</Label>
           <div className="p-2 bg-gray-50 rounded border text-sm">
             {renderedSubject}
           </div>

@@ -5,13 +5,13 @@ import type { ApiClient } from "../../../api/client";
 
 vi.mock("../../../api/documents", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../../api/documents")>()),
-  uploadTicketDocument: vi.fn(),
+  uploadDocument: vi.fn(),
 }));
 
-import { uploadTicketDocument } from "../../../api/documents";
+import { uploadDocument } from "../../../api/documents";
 import { useDocumentUploadQueue } from "./useDocumentUploadQueue";
 
-const uploadMock = uploadTicketDocument as ReturnType<typeof vi.fn>;
+const uploadMock = uploadDocument as ReturnType<typeof vi.fn>;
 const client = { request: vi.fn() } as unknown as ApiClient;
 
 type HookReturn = ReturnType<typeof useDocumentUploadQueue>;
@@ -19,7 +19,7 @@ type HookReturn = ReturnType<typeof useDocumentUploadQueue>;
 async function renderHook(onUploaded = vi.fn()) {
   const latest: { current: HookReturn } = { current: undefined as unknown as HookReturn };
   function Wrapper() {
-    latest.current = useDocumentUploadQueue({ client, apiKey: "key", ticketId: "t-1", onUploaded, fallbackError: "fallback" });
+    latest.current = useDocumentUploadQueue({ client, apiKey: "key", documentsPath: "/api/v1/tickets/t-1/documents", onUploaded, fallbackError: "fallback" });
     return null;
   }
   await act(async () => { create(React.createElement(Wrapper)); });

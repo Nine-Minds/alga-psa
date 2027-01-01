@@ -1,7 +1,6 @@
+import { builtInTerms, type PaymentTerm } from './paymentTermRules';
 import {
-  PAYMENT_TERMS,
   PREFERRED_PAYMENT_METHODS,
-  type PaymentTerms,
   type PreferredPaymentMethod,
 } from './paymentPreferences';
 
@@ -35,8 +34,9 @@ export function paymentMethodLabels(t: Translate): Record<PreferredPaymentMethod
   };
 }
 
-export function paymentTermsLabels(t: Translate): Record<PaymentTerms, string> {
+export function paymentTermsLabels(t: Translate, catalog: PaymentTerm[] = builtInTerms): Record<string, string> {
   return {
+    ...Object.fromEntries(catalog.map(term => [term.id, term.name])),
     net_30: t('paymentPreferences.paymentTerms.net30', { defaultValue: 'Net 30' }),
     net_15: t('paymentPreferences.paymentTerms.net15', { defaultValue: 'Net 15' }),
     net_14: t('paymentPreferences.paymentTerms.net14', { defaultValue: 'Net 14' }),
@@ -50,9 +50,14 @@ export function paymentMethodOptions(t: Translate): PaymentPreferenceOption<Pref
   return PREFERRED_PAYMENT_METHODS.map((value) => ({ value, label: labels[value] }));
 }
 
-export function paymentTermsOptions(t: Translate): PaymentPreferenceOption<PaymentTerms>[] {
-  const labels = paymentTermsLabels(t);
-  return PAYMENT_TERMS.map((value) => ({ value, label: labels[value] }));
+export function paymentTermsOptions(
+  t: Translate, catalog: PaymentTerm[] = builtInTerms, current?: string | null,
+): PaymentPreferenceOption<string>[] {
+  const labels = paymentTermsLabels(t, catalog);
+  return catalog.filter(term => term.active || term.id === current).map(term => ({
+    value: term.id,
+    label: term.active ? labels[term.id] : labels[term.id] + ' (' + t('namedTerms.archived', { defaultValue: 'Archived' }) + ')',
+  }));
 }
 
 /**
@@ -62,9 +67,10 @@ export function paymentTermsOptions(t: Translate): PaymentPreferenceOption<Payme
  */
 export function tenantDefaultPaymentTermsLabel(
   t: Translate,
-  resolved: PaymentTerms,
+  resolved: string,
+  catalog?: PaymentTerm[],
 ): string {
-  const label = paymentTermsLabels(t)[resolved];
+  const label = paymentTermsLabels(t, catalog)[resolved] ?? paymentTermsLabels(t).net_30;
   return t('paymentPreferences.tenantDefault', {
     value: label,
     defaultValue: 'Tenant default ({{value}})',

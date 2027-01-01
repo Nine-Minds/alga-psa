@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
+import { Dialog, DialogContent, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Switch } from '@alga-psa/ui/components/Switch';
 import { Label } from '@alga-psa/ui/components/Label';
@@ -121,15 +121,15 @@ export default function DuplicateTaskDialog({
     <Dialog 
       isOpen={isOpen} 
       onClose={onClose}
-      title={t('dialogs.duplicateTask.title', 'Duplicate Task')}
+      title={t('dialogs.duplicateTask.title', 'Duplicate task')}
       className="max-w-lg max-h-[90vh] overflow-y-auto"
     >
       <DialogContent>
-        <div className="mb-2 text-sm text-gray-600">
+        <div className="mb-head text-sm text-gray-600">
           {t('dialogs.duplicateTask.message', 'Duplicate task "{{taskName}}" to:', { taskName: taskDetails.originalTaskName })}
         </div>
  
-          <div className="mb-4">
+          <div className="mb-block">
             <TreeSelect<'project' | 'phase' | 'status'>
                 value={selectedTargetPath?.['status'] || selectedTargetPath?.['phase'] || ''}
                 selectedPath={selectedTargetPath ?? undefined}
@@ -144,9 +144,9 @@ export default function DuplicateTaskDialog({
             />
           </div>
 
-          <div className="space-y-3 mb-6">
+          <div className="space-y-field mb-field">
             {taskDetails.hasChecklist && (
-              <div className="flex items-center space-x-2">
+              <div className="flex items-center space-x-toolbar">
                 <Switch
                   id="duplicateChecklist"
                   checked={duplicateChecklist}
@@ -159,7 +159,7 @@ export default function DuplicateTaskDialog({
               </div>
             )}
             {taskDetails.hasPrimaryAssignee && (
-              <div className="flex items-center space-x-2">
+              <div className="flex items-center space-x-toolbar">
                 <Switch
                   id="duplicatePrimaryAssignee"
                   checked={duplicatePrimaryAssignee}
@@ -173,7 +173,7 @@ export default function DuplicateTaskDialog({
               </div>
             )}
             {taskDetails.additionalAssigneeCount > 0 && (
-              <div className="flex items-center space-x-2">
+              <div className="flex items-center space-x-toolbar">
                 <Switch
                   id="duplicateAdditionalAssignees"
                   checked={duplicateAdditionalAssignees}
@@ -192,7 +192,7 @@ export default function DuplicateTaskDialog({
               </div>
             )}
             {taskDetails.ticketLinkCount > 0 && (
-              <div className="flex items-center space-x-2">
+              <div className="flex items-center space-x-toolbar">
                 <Switch
                   id="duplicateTicketLinks"
                   checked={duplicateTicketLinks}
@@ -206,14 +206,14 @@ export default function DuplicateTaskDialog({
             )}
           </div>
 
-        <div className="flex justify-end space-x-2">
+        <DialogFooter>
           <Button id='cancel-duplicate-button' variant="ghost" onClick={onClose} disabled={isSubmitting}>
             {t('common:actions.cancel', 'Cancel')}
           </Button>
           <Button id='confirm-duplicate-button' onClick={handleConfirm} disabled={isSubmitting || !selectedTargetPath?.['phase']}>
-            {isSubmitting ? t('dialogs.duplicateTask.duplicating', 'Duplicating...') : t('dialogs.duplicateTask.confirm', 'Confirm Duplicate')}
+            {isSubmitting ? t('dialogs.duplicateTask.duplicating', 'Duplicating...') : t('dialogs.duplicateTask.confirm', 'Confirm duplicate')}
           </Button>
-        </div>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   );

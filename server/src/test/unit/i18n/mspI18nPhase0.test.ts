@@ -359,6 +359,10 @@ describe('MSP i18n Phase 0 - portal routing expectations', () => {
     expect(getNamespacesForRoute('/client-portal/tickets')).toEqual(
       ROUTE_NAMESPACES['/client-portal/tickets']
     );
+    // The profile's Security tab mounts the shared password form (msp/profile).
+    expect(getNamespacesForRoute('/client-portal/profile')).toEqual(
+      expect.arrayContaining(['client-portal', 'msp/profile'])
+    );
   });
 
   it('T047-T050: MSP portal namespace expectations are mapped', () => {

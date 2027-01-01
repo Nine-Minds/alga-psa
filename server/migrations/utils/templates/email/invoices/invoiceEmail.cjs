@@ -200,6 +200,7 @@ const COPY = {
   },
 };
 SUBJECTS.pt = 'Fatura {{invoice.number}} de {{company.name}}';
+SUBJECTS.af = 'Faktuur {{invoice.number}} van {{company.name}}';
 SUBJECTS.sv = 'Faktura {{invoice.number}} från {{company.name}}';
 COPY.pt = {
   headerLabel: 'Fatura',
@@ -224,6 +225,30 @@ COPY.pt = {
   textDetailsHeader: 'Detalhes da fatura:',
   headerMeta: 'De {{company.name}}',
   textNoteLabel: 'Observação',
+};
+COPY.af = {
+  headerLabel: 'Faktuur',
+  greeting: 'Geagte {{recipient.name}},',
+  intro: 'U faktuur van <strong>{{company.name}}</strong> is aangeheg.',
+  invoiceNumberLabel: 'Faktuurnommer',
+  amountDueLabel: 'Bedrag verskuldig',
+  invoiceDateLabel: 'Faktuurdatum',
+  dueDateLabel: 'Uiterste betaaldatum',
+  customMessageLabel: 'Nota van {{company.name}}',
+  attachmentNote: 'Die faktuur is as ’n PDF-lêer by hierdie e-posboodskap aangeheg. Kontak ons gerus as u enige vrae het.',
+  payNowLabel: 'Betaal nou',
+  viewInvoiceLabel: 'Bekyk faktuur in die kliënteportaal',
+  textPayNow: 'Betaal u faktuur aanlyn:',
+  textViewInvoice: 'Bekyk u faktuur in die kliënteportaal:',
+  thankYou: 'Dankie vir u ondersteuning!',
+  bestRegards: 'Vriendelike groete,',
+  footer: 'Aangedryf deur AlgaPSA',
+  textHeader: 'Faktuur {{invoice.number}} van {{company.name}}',
+  textGreeting: 'Geagte {{recipient.name}},',
+  textIntro: 'U faktuur van {{company.name}} is aangeheg.',
+  textDetailsHeader: 'Faktuurbesonderhede:',
+  headerMeta: 'Van {{company.name}}',
+  textNoteLabel: 'Nota',
 };
 COPY.sv = {
   headerLabel: 'Faktura',

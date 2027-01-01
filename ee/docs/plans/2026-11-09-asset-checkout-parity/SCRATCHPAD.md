@@ -85,6 +85,11 @@
   - The webhook registry (`server/src/lib/webhooks/eventRegistry.ts`) lists `asset.` in `LEGACY_WEBHOOK_EVENT_PREFIXES` (line ~183).
   - `receiveEquipmentForTicket` takes an existing `asset_id` or creates a new asset; it does not search by serial.
   - RBAC precedent for an approve action: `timesheet:approve`.
+- Strict custody (S24 round 3; captain return 2026-12-13, resting on the Dec 12 captain decision, XO review ledger movement `39712973-1ae2-48a9-90e6-90029feae27f`):
+  - The setting lives in `asset_checkout_settings.strict_custody boolean NOT NULL DEFAULT false` (migration `20261213000500_add_asset_checkout_settings_strict_custody.cjs`), read and set through `assetCheckoutSettingsModel` (`isStrictCustodyEnabled`, `setStrictCustody`). A tenant with no row reads `false`. The S27 form does not render or write it; the S27 update path only touches fields it is given. The old `tenant_settings` JSON storage and `checkoutCustodySettings.ts` are gone.
+  - The check-in request is `checkouts.checkin_requested_by` / `checkin_requested_at` (migration `20261212090000`), written only by `requestCheckin` (fails with `strict_custody_disabled` when the setting is off), cleared in the same update that closes the checkout.
+  - The holder waiver is removed. `assertActorCanCloseCheckout(trx, tenant, lockedRow, { actorUserId })` runs on every close path (asset/license/product check-in, serialized loaner check-in, asset transfer incl. `setAssetAssignee` edit-form reassignment, approved transfer). Strict on: the holder is always refused (`self_custody_forbidden`); with a pending request the actor must hold `asset_checkout:approve`, looked up in the engine from `user_roles`/`role_permissions` (`checkin_approver_required`). No `actorCanApprove` input exists any more.
+  - A partial product check-in keeps the request on the remaining open row.
 
 ## Follow-ups (not in this plan)
 

@@ -30,8 +30,8 @@ export interface IProjectTemplateTask extends TenantEntity {
   template_task_id: string;
   template_phase_id: string;
   task_name: string;
-  description?: string;
-  description_rich_text?: string;
+  description?: string | null;
+  description_rich_text?: string | null;
   estimated_hours?: number;
   /** Days from the phase start to the task's due date. */
   duration_days?: number;

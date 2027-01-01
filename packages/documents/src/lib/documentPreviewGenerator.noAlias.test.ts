@@ -21,7 +21,7 @@ const h = vi.hoisted(() => ({
   _env: (process.env.DOCUMENT_PREVIEW_PDF_RENDER_TIMEOUT_MS = '50'),
   documents: [] as Array<Record<string, any>>,
   files: [] as Array<Record<string, any>>,
-  uploads: [] as Array<{ name: string; options: any; bytes: number }>,
+  uploads: [] as Array<{ name: string; options: any; bytes: number; data: Buffer }>,
   deleted: [] as string[],
   source: { stream: () => null as unknown as Readable, seekable: null as any },
   published: [] as Array<{ eventType: string }>,
@@ -83,7 +83,7 @@ vi.mock('@alga-psa/storage/StorageService', () => {
     static async getSeekableInput() { return h.source.seekable; }
     static async uploadFile(_tenant: string, buffer: Buffer, name: string, options: any) {
       const file_id = `derived-${++h.seq}`;
-      h.uploads.push({ name, options, bytes: buffer.length });
+      h.uploads.push({ name, options, bytes: buffer.length, data: buffer });
       h.files.push({ tenant: 'tenant-1', file_id, is_deleted: false, metadata: options.metadata, mime_type: 'image/jpeg' });
       return { file_id };
     }
@@ -179,6 +179,62 @@ describe('generatePreviewsForDocument', () => {
 
     expect(r.preview_file_id).not.toBe(ORIGINAL);
     expect(r.preview_file_id).toMatch(/^derived-/);
+  });
+
+  async function derivativesOf(mime: string, source: Buffer) {
+    seedDocument(mime);
+    h.source.stream = () => Readable.from([source]);
+    const { generatePreviewsForDocument } = await import('./documentPreviewGenerator');
+    await generatePreviewsForDocument(DOC);
+    const of = (kind: string) => h.uploads.find((upload) => upload.name.endsWith(`_${kind}.jpg`))!.data;
+    return { thumbnail: of('thumbnail'), preview: of('preview') };
+  }
+
+  it('turns a photo that relies on the EXIF orientation upright, and keeps no EXIF', async () => {
+    const sharp = (await import('sharp')).default;
+    // Stored lying on its side: red on the left half, blue on the right. Orientation 6 = turn 90 degrees clockwise.
+    const photo = await sharp({ create: { width: 400, height: 200, channels: 3, background: '#0000ff' } })
+      .composite([{ input: { create: { width: 200, height: 200, channels: 3, background: '#ff0000' } }, left: 0, top: 0 }])
+      .jpeg().withMetadata({ orientation: 6 }).toBuffer();
+
+    const { thumbnail, preview } = await derivativesOf('image/jpeg', photo);
+
+    const meta = await sharp(preview).metadata();
+    expect([meta.width, meta.height, meta.orientation, meta.exif]).toEqual([200, 400, undefined, undefined]);
+    for (const image of [thumbnail, preview]) {
+      const { data, info } = await sharp(image).raw().toBuffer({ resolveWithObject: true });
+      const middle = Math.floor(info.width / 2) * info.channels;
+      const top = [...data.subarray(middle, middle + 3)];
+      const lastRow = (info.height - 1) * info.width * info.channels + middle;
+      const bottom = [...data.subarray(lastRow, lastRow + 3)];
+      expect(top[0]).toBeGreaterThan(200);
+      expect(bottom[2]).toBeGreaterThan(200);
+    }
+  });
+
+  it('puts a transparent image on white, not black', async () => {
+    const sharp = (await import('sharp')).default;
+    const transparent = await sharp({ create: { width: 60, height: 60, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } }).png().toBuffer();
+    const { thumbnail, preview } = await derivativesOf('image/png', transparent);
+    for (const image of [thumbnail, preview]) {
+      const { channels } = await sharp(image).stats();
+      expect(channels.every((channel) => channel.min > 250)).toBe(true);
+    }
+  });
+
+  it.each(['png', 'jpeg'] as const)('leaves an ordinary opaque %s (a logo, a ticket screenshot) byte for byte as before', async (format) => {
+    const sharp = (await import('sharp')).default;
+    const source = await sharp({ create: { width: 900, height: 500, channels: 3, background: '#ffffff' } })
+      .composite([{ input: Buffer.from('<svg width="900" height="500"><circle cx="300" cy="200" r="150" fill="#2266aa"/><rect x="500" y="90" width="260" height="300" fill="#cc4400"/></svg>') }])
+      .toFormat(format).toBuffer();
+    const { thumbnail, preview } = await derivativesOf(`image/${format}`, source);
+    // The pipeline as it was before the orientation and transparency fixes.
+    const before = {
+      thumbnail: await sharp(source).resize(200, 200, { fit: 'cover' }).jpeg({ quality: 80 }).toBuffer(),
+      preview: await sharp(source).resize(800, 600, { fit: 'inside', withoutEnlargement: true }).jpeg({ quality: 85 }).toBuffer(),
+    };
+    expect(thumbnail.equals(before.thumbnail)).toBe(true);
+    expect(preview.equals(before.preview)).toBe(true);
   });
 
   it('running the job twice leaves exactly one thumbnail and one preview row', async () => {

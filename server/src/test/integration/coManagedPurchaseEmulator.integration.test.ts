@@ -26,6 +26,7 @@ import { readCoManagedFirstPurchasePhase } from '../../../../packages/licensing/
 import { admits } from '../../../../packages/core/src/lib/capability';
 import React from 'react';
 import { getStripeService, StripeService } from '@ee/lib/stripe/StripeService';
+import { insertBoundStripeCustomer, stripeTenantMetadata } from '../../../test-utils/stripeCustomerFixtures';
 
 const holder = vi.hoisted(() => ({ db: null as unknown as Knex, user: { tenant: '', user_type: 'internal' } }));
 // The hosted page and its actions share the fixture's signed-in account admin. The catalog,
@@ -79,6 +80,8 @@ const stripeMigrations = [
   '20260305200000_add_base_item_to_stripe_subscriptions.cjs',
   '20260309100000_add_fk_stripe_base_price_id.cjs',
   '20260309200000_add_billing_interval_to_stripe_subscriptions.cjs',
+  // Production schema: every stripe_customers mapping needs its global owner binding.
+  '20261031090000_create_stripe_customer_bindings.cjs',
 ].map((file) => require(`../../../../ee/server/migrations/${file}`));
 
 const databaseName = `co_managed_stripe_${randomUUID().replaceAll('-', '')}`;
@@ -86,7 +89,6 @@ const databaseName = `co_managed_stripe_${randomUUID().replaceAll('-', '')}`;
 const plainDatabaseName = `${databaseName}_plain`;
 const CO_MANAGED_PRICE_ID = 'price_co_managed';
 const PRO_PRICE_ID = 'price_pro';
-const CUSTOMER_ID = 'cus_co_managed_sponsor';
 const HOOK_TIMEOUT = 120_000;
 
 let admin: Knex;
@@ -183,7 +185,6 @@ beforeAll(async () => {
   process.env.STRIPE_PRO_PRICE_ID = PRO_PRICE_ID;
   process.env.MASTER_BILLING_TENANT_ID = randomUUID();
   process.env.CAPABILITY_CACHE_TTL_MS = '0';
-  await control('seed/customer', { id: CUSTOMER_ID, email: 'sponsor@example.test', name: 'Sponsor MSP' });
   await control('seed/price', { id: PRO_PRICE_ID, unitAmount: 2900, currency: 'usd', interval: 'month', product: 'prod_pro' });
   await control('seed/price', { id: CO_MANAGED_PRICE_ID, unitAmount: 1149, currency: 'eur', interval: 'month', product: 'prod_co_managed' });
   process.env.NEXT_PUBLIC_APP_URL = 'http://localhost:3000';
@@ -207,12 +208,16 @@ afterAll(async () => {
   await admin?.destroy();
 }, HOOK_TIMEOUT);
 
-async function sponsorFixture(customerId: string = CUSTOMER_ID) {
+/** A sponsor with its own Stripe customer: stamped with its tenant in the emulator and bound to it here. */
+async function sponsorFixture(customer: { email?: string; name?: string } = {}) {
   const tenant = randomUUID();
+  const customerId = `cus_sponsor_${tenant.replaceAll('-', '').slice(0, 12)}`;
   const sponsor = tenantDb(db, tenant);
+  await control('seed/customer', { id: customerId, email: customer.email ?? 'sponsor@example.test',
+    name: customer.name ?? 'Sponsor MSP', metadata: stripeTenantMetadata(tenant) });
   await sponsor.table('tenants').insert({ tenant, product_code: 'psa', plan: 'pro', email: 'sponsor@example.test', billing_source: 'stripe' });
-  await sponsor.table('stripe_customers').insert({ tenant, stripe_customer_external_id: customerId, email: 'sponsor@example.test' });
-  return { tenant, sponsor };
+  await insertBoundStripeCustomer(db, { tenant, stripe_customer_external_id: customerId, email: 'sponsor@example.test' });
+  return { tenant, sponsor, customerId };
 }
 
 const entitlementRow = (tenant: string) => tenantDb(db, tenant).table('co_managed_entitlements').first();
@@ -236,8 +241,8 @@ async function setStripeQuantity(subscription: any, quantity: number): Promise<v
 describe('co-managed purchase against the Stripe emulator', () => {
   it('buys capacity, raises it only through delivered webhooks, and is admitted by the capability gate', async ({ onTestFinished }) => {
     delete process.env.FORCE_CAPABILITIES;
-    const { tenant, sponsor } = await sponsorFixture();
-    await control('seed/subscription', { customer: CUSTOMER_ID, priceId: PRO_PRICE_ID, quantity: 7, status: 'active' });
+    const { tenant, sponsor, customerId } = await sponsorFixture();
+    await control('seed/subscription', { customer: customerId, priceId: PRO_PRICE_ID, quantity: 7, status: 'active' });
 
     // Before any purchase the sponsor has no entitlement, so the gate refuses while the surface is open.
     expect(await hasCoManagedEntitlement(tenant, db)).toBe(false);
@@ -350,10 +355,8 @@ describe('co-managed purchase against the Stripe emulator', () => {
     vi.stubEnv('STRIPE_CO_MANAGED_USER_PRICE_ID', undefined);
     vi.stubGlobal('React', React);
     onTestFinished(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
-    const customerId = 'cus_database_only';
-    const { tenant } = await sponsorFixture(customerId);
+    const { tenant, customerId } = await sponsorFixture({ email: 'admin@example.test', name: 'Database Sponsor' });
     holder.user.tenant = tenant;
-    await control('seed/customer', { id: customerId, email: 'admin@example.test', name: 'Database Sponsor' });
     await control('seed/subscription', { customer: customerId, priceId: PRO_PRICE_ID, quantity: 1, status: 'active' });
 
     const service = getStripeService();
@@ -399,9 +402,7 @@ describe('co-managed purchase against the Stripe emulator', () => {
   }, HOOK_TIMEOUT);
 
   it('recovers a missing merchant pin from the operation Price under the real retry lock and retries in that scope', async () => {
-    const customerId = 'cus_co_managed_retry';
-    const { tenant, sponsor } = await sponsorFixture(customerId);
-    await control('seed/customer', { id: customerId, email: 'retry@example.test', name: 'Retry Sponsor' });
+    const { tenant, sponsor, customerId } = await sponsorFixture({ email: 'retry@example.test', name: 'Retry Sponsor' });
     await control('seed/subscription', { customer: customerId, priceId: PRO_PRICE_ID, quantity: 7, status: 'active' });
     const oldPriceId = 'price_co_managed_retired';
     await control('seed/price', { id: oldPriceId, unitAmount: 999, currency: 'eur', interval: 'month', product: 'prod_co_managed' });
@@ -525,12 +526,12 @@ describe('co-managed purchase against the Stripe emulator', () => {
         expect(await plainDb.schema.hasTable('co_managed_purchase_operations')).toBe(false);
         const tenant = randomUUID();
         const customer = `cus_plain_${tenant.slice(0, 8)}`;
-        await control('seed/customer', { id: customer, email: 'plain@example.test', name: 'Plain MSP' });
+        await control('seed/customer', { id: customer, email: 'plain@example.test', name: 'Plain MSP', metadata: stripeTenantMetadata(tenant) });
         const seeded = await control('seed/subscription', { customer, priceId: PRO_PRICE_ID, quantity: 5, status: 'active' });
         const subscriptionId: string = seeded.id;
         const plain = tenantDb(plainDb, tenant);
         await plain.table('tenants').insert({ tenant, product_code: 'psa', plan: 'pro', email: 'plain@example.test', billing_source: 'stripe', licensed_user_count: 2 });
-        await plain.table('stripe_customers').insert({ tenant, stripe_customer_external_id: customer, email: 'plain@example.test' });
+        await insertBoundStripeCustomer(plainDb, { tenant, stripe_customer_external_id: customer, email: 'plain@example.test' });
         const [product] = await plain.table('stripe_products').insert({ tenant, stripe_product_external_id: 'prod_pro', name: 'Pro', product_type: 'license' }).returning('stripe_product_id');
         const [priceRow] = await plain.table('stripe_prices').insert({ tenant, stripe_price_external_id: PRO_PRICE_ID, stripe_product_id: product.stripe_product_id, unit_amount: 2900 }).returning('stripe_price_id');
         await plain.table('stripe_subscriptions').insert({ tenant, stripe_subscription_external_id: subscriptionId,
@@ -581,9 +582,7 @@ describe('co-managed purchase against the Stripe emulator', () => {
     it('T003: in-flight, unpaid zero row, completed-but-unverified, then verified once; no second first charge in between', async () => {
       delete process.env.FORCE_CAPABILITIES;
       // Its own Stripe customer: the emulator's subscriptions outlive a single test.
-      const customer = `cus_first_${randomUUID().slice(0, 8)}`;
-      await control('seed/customer', { id: customer, email: 'first@example.test', name: 'First Purchase MSP' });
-      const { tenant, sponsor } = await sponsorFixture(customer);
+      const { tenant, sponsor, customerId: customer } = await sponsorFixture({ email: 'first@example.test', name: 'First Purchase MSP' });
       await control('seed/subscription', { customer, priceId: PRO_PRICE_ID, quantity: 7, status: 'active' });
       const service = new StripeService();
       expect(await readCoManagedFirstPurchasePhase(db, tenant)).toEqual({ phase: 'none' });

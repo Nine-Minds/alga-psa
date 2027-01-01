@@ -4,7 +4,7 @@
 
 import { useState, useEffect } from 'react';
 import { useSession } from 'next-auth/react';
-import { usePostHog } from 'posthog-js/react';
+import { usePostHogClient } from '../context/PostHogClientContext';
 import {
   FeatureFlagBootstrapProvider,
   useFeatureFlagBootstrap,
@@ -94,7 +94,7 @@ export function useFeatureFlag(
   resolved: boolean;
 } {
   const { data: session } = useSession();
-  const posthog = usePostHog();
+  const posthog = usePostHogClient();
   const forcedValue = getForcedFlagValue(flagKey);
   const bootstrappedValue = useBootstrappedFeatureFlag(flagKey);
   const [resolved, setResolved] = useState<boolean>(
@@ -210,7 +210,7 @@ export function useFeatureFlagVariant(
   options: FeatureFlagOptions = {}
 ): { variant: string | null; loading: boolean; error: Error | null } {
   const { data: session } = useSession();
-  const posthog = usePostHog();
+  const posthog = usePostHogClient();
   const forcedValue = getForcedFlagValue(flagKey);
   const [variant, setVariant] = useState<string | null>(
     forcedValue !== undefined
@@ -278,7 +278,7 @@ export function useFeatureFlags(): {
   loading: boolean;
   error: Error | null;
 } {
-  const posthog = usePostHog();
+  const posthog = usePostHogClient();
   const [flags, setFlags] = useState<Record<string, boolean | string>>({});
   const [loading, setLoading] = useState(!featureFlagsDisabled);
   const [error, setError] = useState<Error | null>(null);

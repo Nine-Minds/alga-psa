@@ -65,6 +65,13 @@ test('same-revision artifact inventory covers every lane and rejects stale, miss
   });
   assert.equal(verifyRepositoryInventory({ ...args, candidates: [...candidates, 'new.test.js'] }).status, 'failed');
   const unitDir = path.join(input, vitestInventoryArtifacts(revision)[0].directory);
+  const extra = add('discovered-only.test.ts');
+  write(path.join(unitDir, 'evidence.json'), { source, selection: { mode: 'impact', inventorySize: 2 } });
+  write(path.join(unitDir, 'collected-all.json'), ['server-unit.test.js', extra]);
+  assert.equal(check().status, 'passed', JSON.stringify(check().failures));
+  write(path.join(unitDir, 'collected-all.json'), [extra]);
+  assert.equal(check().status, 'failed');
+  candidates.pop();
   write(path.join(unitDir, 'evidence.json'), { source: { ...source, before: { ...source.before, revision: 'b'.repeat(40) } } });
   assert.ok(check().failures.some(f => f.includes('stale or dirty')));
   write(path.join(unitDir, 'evidence.json'), { source });

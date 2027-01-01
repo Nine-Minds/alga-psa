@@ -3,16 +3,17 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { reconcileExecution } from './lib/test-execution-evidence.mjs';
+import { readServerUnitPlan } from './lib/server-unit-plan.mjs';
 import { testRevision } from './lib/test-revision.mjs';
 
-// `shard` marks one partition of the full suite: { index, total, allFiles }
-// where allFiles is the complete sorted inventory every shard partitioned.
+// `shard` marks one partition of the selected suite: { index, total, allFiles }
+// where allFiles is the sorted required inventory every shard partitioned.
 // scripts/merge-server-unit-shards.mjs reconciles those partitions back into
-// the single full-selection bundle the aggregate gate consumes.
+// the single execution bundle the aggregate gate consumes.
 // `extraFailures` carries verdicts the caller already reached — today the
 // retry-only-pass policy — so status and evidence.json stay computed here.
 export function verifyServerUnitExecution({ root, revision, outcome, sourceDirty = false, candidateRevision, sourceError, sourceAfter,
-  reportPath = 'server/test-results.json', shard, extraFailures = [] }) {
+  reportPath = 'server/test-results.json', selection, shard, extraFailures = [] }) {
   const directory = path.join(root, 'test-results/server-coverage');
   let evidence;
   try {
@@ -32,7 +33,11 @@ export function verifyServerUnitExecution({ root, revision, outcome, sourceDirty
   const after = sourceAfter ?? { revision, dirty: sourceDirty, changes: sourceDirty ? [{ file: 'unknown' }] : [] };
   evidence.source = { before, after };
   evidence.workingTreeDirty = before?.dirty !== false || after.dirty !== false;
-  evidence.selection = { mode: 'full', filters: [] };
+  evidence.selection = { mode: selection?.mode ?? 'full', filters: [] };
+  if (selection) {
+    evidence.selection.digest = selection.digest;
+    evidence.selection.inventorySize = selection.inventory.length;
+  }
   if (shard) {
     evidence.selection.allFiles = shard.allFiles;
     evidence.selection.shard = { index: shard.index, total: shard.total };
@@ -57,7 +62,8 @@ export function runServerUnitVerification(root, env = process.env) {
   let sourceError;
   try { source = testRevision(root); }
   catch (error) { sourceError = error.message; }
-  return verifyServerUnitExecution({ root, revision: source?.revision, sourceDirty: source?.dirty,
+  const selection = readServerUnitPlan(root, source?.revision, env.SERVER_UNIT_PLAN_SHA);
+  return verifyServerUnitExecution({ root, selection, revision: source?.revision, sourceDirty: source?.dirty,
     sourceError, sourceAfter: source, candidateRevision: env.GITHUB_SHA, outcome: env.SERVER_UNIT_RUN_OUTCOME });
 }
 

@@ -34,12 +34,12 @@ export default function ProjectActiveToggle({ projectId, initialIsInactive }: Pr
       }
       setIsInactive(updatedProject.is_inactive);
     } catch (error) {
-      handleError(error, t('projectEdit.updateError', 'Failed to update project status'));
+      handleError(error, t('projectEdit.updateError', 'Failed to update project'));
     }
   };
 
   return (
-    <div className="flex items-center space-x-2">
+    <div className="flex items-center space-x-toolbar">
       <Badge variant={isInactive ? 'default-muted' : 'success'}>
         {isInactive ? t('status.inactive', 'Inactive') : t('status.active', 'Active')}
       </Badge>

@@ -2,14 +2,15 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Plus, MoreVertical, Palette } from "lucide-react";
-import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
+import { MoreVertical, Palette } from "lucide-react";
 import ColorPicker from '@alga-psa/ui/components/ColorPicker';
 import { getAllPriorities, createPriority, deletePriority, updatePriority, validatePriorityDeletion, hasItilPriorityBoards } from '../../actions/priorityActions';
 import { isPriorityActionError } from '../../actions/priorityActionErrors';
 import { importReferenceData, getAvailableReferenceData, checkImportConflicts, type ImportConflict } from '../../actions/referenceDataActions';
 import type { IPriority, IStandardPriority, DeletionValidationResult } from '@alga-psa/types';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
+import { SettingsRow, SettingsSection } from '@alga-psa/ui/components/SettingsSection';
 import type { ColumnDefinition } from '@alga-psa/types';
 import { toast } from 'react-hot-toast';
 import { getErrorMessage, handleError } from '@alga-psa/ui/lib/errorHandling';
@@ -21,6 +22,7 @@ import {
 } from '@alga-psa/ui/components/DropdownMenu';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Input } from '@alga-psa/ui/components/Input';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { DeleteEntityDialog } from '@alga-psa/ui';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -28,6 +30,12 @@ import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 interface PrioritySettingsProps {
   onShowConflictDialog?: (conflicts: ImportConflict[], type: 'priorities' | 'statuses', resolutions: Record<string, any>) => void;
   initialPriorityType?: string | null;
+}
+
+// The dialog reads its fields from the form, so this one only has to hold what is being typed.
+function PriorityOrderField({ initial }: { initial: number }): React.JSX.Element {
+  const [value, setValue] = useState<number | undefined>(initial);
+  return <NumericInput name="level" maxDecimals={0} min={1} max={100} required value={value} onChange={setValue} />;
 }
 
 const PrioritySettings = ({ onShowConflictDialog, initialPriorityType }: PrioritySettingsProps): React.JSX.Element => {
@@ -219,10 +227,20 @@ const PrioritySettings = ({ onShowConflictDialog, initialPriorityType }: Priorit
     }
   };
 
+  const hasItilPriorities = priorities.some(p =>
+    'is_from_itil_standard' in p && p.is_from_itil_standard && p.item_type === selectedPriorityType
+  );
+  const priorityRule = !hasItilPriorities
+    ? t('ticketing.priorities.alert.nonItilNote')
+    : itilBoardExists
+      ? t('ticketing.priorities.alert.itilNote')
+      : t('ticketing.priorities.alert.itilRemovableNote', 'ITIL standard priorities cannot be edited, but can be deleted now that no board uses ITIL priorities.');
+
   const priorityColumns: ColumnDefinition<IPriority | IStandardPriority>[] = [
     {
       title: t('ticketing.priorities.table.name'),
       dataIndex: 'priority_name',
+      kind: 'name',
       render: (value, record) => (
         <div className="flex items-center gap-2">
           <div
@@ -242,6 +260,8 @@ const PrioritySettings = ({ onShowConflictDialog, initialPriorityType }: Priorit
     {
       title: t('ticketing.priorities.table.type'),
       dataIndex: 'item_type',
+      kind: 'text',
+      keep: 1,
       render: (value) => (
         <span className="capitalize">{value === 'project_task' ? t('ticketing.priorities.itemTypes.projectTask') : t('ticketing.priorities.itemTypes.ticket')}</span>
       ),
@@ -249,6 +269,8 @@ const PrioritySettings = ({ onShowConflictDialog, initialPriorityType }: Priorit
     {
       title: t('ticketing.priorities.table.color'),
       dataIndex: 'color',
+      kind: 'status',
+      keep: 2,
       render: (value) => (
         <div className="flex items-center gap-2">
           <div
@@ -262,32 +284,18 @@ const PrioritySettings = ({ onShowConflictDialog, initialPriorityType }: Priorit
     {
       title: t('ticketing.priorities.table.order'),
       dataIndex: 'order_number',
+      kind: 'number',
+      keep: 3,
       render: (value) => value,
     },
   ];
 
   return (
-    <div>
-      {/* Priorities Section */}
-      <div className="bg-white p-6 rounded-lg shadow-sm">
-        <div className="flex justify-between items-center mb-4">
-          <h3 className="text-lg font-semibold text-gray-800">
-            {selectedPriorityType === 'project_task' ? t('ticketing.priorities.title.projectTask') : t('ticketing.priorities.title.ticket')}
-          </h3>
-        </div>
-
-        {/* Info box about priorities */}
-        <Alert variant="info" className="mb-4">
-          <AlertDescription>
-            <strong>{t('ticketing.priorities.alert.header')}</strong> {t('ticketing.priorities.alert.description')}
-            {priorities.some(p => 'is_from_itil_standard' in p && p.is_from_itil_standard && p.item_type === selectedPriorityType) ?
-              ` ${itilBoardExists
-                ? t('ticketing.priorities.alert.itilNote')
-                : t('ticketing.priorities.alert.itilRemovableNote', 'ITIL standard priorities cannot be edited, but can be deleted now that no board uses ITIL priorities.')}` :
-              ` ${t('ticketing.priorities.alert.nonItilNote')}`}
-          </AlertDescription>
-        </Alert>
-
+    <>
+      <SettingsSection
+        title={selectedPriorityType === 'project_task' ? t('ticketing.priorities.title.projectTask') : t('ticketing.priorities.title.ticket')}
+        description={`${t('ticketing.priorities.alert.description')} ${priorityRule}`}
+      >
         <DataTable
           id="priorities-table"
           data={priorities
@@ -297,7 +305,7 @@ const PrioritySettings = ({ onShowConflictDialog, initialPriorityType }: Priorit
           columns={[...priorityColumns, {
             title: t('ticketing.priorities.table.actions'),
             dataIndex: 'action',
-            width: '5%',
+            kind: 'actions',
             render: (_, item) => {
               const isItilPriority = 'is_from_itil_standard' in item && Boolean(item.is_from_itil_standard);
 
@@ -358,18 +366,16 @@ const PrioritySettings = ({ onShowConflictDialog, initialPriorityType }: Priorit
           onItemsPerPageChange={handlePageSizeChange}
         />
 
-        <div className="mt-4 flex gap-2">
-          <Button
+        <SettingsRow>
+          <CreateButton
             id='add-priority-button'
             onClick={() => {
               setEditingPriority(null);
               setPriorityColor('#6B7280');
               setShowPriorityDialog(true);
             }}
-            className="bg-primary-500 text-white hover:bg-primary-600"
-          >
-            <Plus className="h-4 w-4 mr-2" /> {t('ticketing.priorities.actions.addPriority')}
-          </Button>
+            label={t('ticketing.priorities.actions.addPriority')}
+          />
           <Button
             id='import-priorities-button'
             onClick={handleImportPriorities}
@@ -377,8 +383,8 @@ const PrioritySettings = ({ onShowConflictDialog, initialPriorityType }: Priorit
           >
             {t('ticketing.priorities.actions.importStandard')}
           </Button>
-        </div>
-      </div>
+        </SettingsRow>
+      </SettingsSection>
 
       {/* Priority Add/Edit Dialog */}
       <Dialog
@@ -388,7 +394,7 @@ const PrioritySettings = ({ onShowConflictDialog, initialPriorityType }: Priorit
         className="max-w-lg max-w-[90vw]"
         id="priority-dialog"
         footer={
-          <div className="flex justify-end space-x-2">
+          <div className="flex justify-end space-x-toolbar">
             <Button
               id="cancel-priority-dialog"
               type="button"
@@ -468,9 +474,9 @@ const PrioritySettings = ({ onShowConflictDialog, initialPriorityType }: Priorit
               }
             }
           }}>
-            <div className="space-y-4">
+            <div className="space-y-field">
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
+                <label className="block text-sm font-medium text-gray-700 mb-label">
                   {t('ticketing.priorities.fields.priorityName.label')}
                 </label>
                 <Input
@@ -482,15 +488,11 @@ const PrioritySettings = ({ onShowConflictDialog, initialPriorityType }: Priorit
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
+                <label className="block text-sm font-medium text-gray-700 mb-label">
                   {t('ticketing.priorities.fields.orderNumber.label')}
                 </label>
-                <Input
-                  name="level"
-                  type="number"
-                  min="1"
-                  max="100"
-                  defaultValue={editingPriority?.order_number || (() => {
+                <PriorityOrderField
+                  initial={editingPriority?.order_number || (() => {
                     // Suggest next available order number
                     const prioritiesOfType = priorities.filter(p =>
                       'item_type' in p && p.item_type === selectedPriorityType
@@ -498,12 +500,11 @@ const PrioritySettings = ({ onShowConflictDialog, initialPriorityType }: Priorit
                     const maxOrder = Math.max(...prioritiesOfType.map(p => p.order_number || 0), 0);
                     return Math.min(maxOrder + 1, 100);
                   })()}
-                  required
                 />
-                <p className="text-xs text-gray-500 mt-1">
+                <p className="text-xs text-gray-500 mt-help">
                   {t('ticketing.priorities.fields.orderNumber.help')}
                 </p>
-                <p className="text-xs text-gray-500 mt-1">
+                <p className="text-xs text-gray-500 mt-fact">
                   {(() => {
                     const prioritiesOfType = priorities.filter(p =>
                       'item_type' in p && p.item_type === selectedPriorityType
@@ -522,10 +523,10 @@ const PrioritySettings = ({ onShowConflictDialog, initialPriorityType }: Priorit
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
+                <label className="block text-sm font-medium text-gray-700 mb-label">
                   {t('ticketing.priorities.fields.color.label')}
                 </label>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-toolbar">
                   <div
                     className="w-10 h-10 rounded border border-gray-300"
                     style={{ backgroundColor: priorityColor }}
@@ -547,7 +548,7 @@ const PrioritySettings = ({ onShowConflictDialog, initialPriorityType }: Priorit
                         type="button"
                         variant="outline"
                         size="sm"
-                        className="flex items-center gap-2">
+                        className="flex items-center gap-toolbar">
                         <Palette className="h-4 w-4" />
                         <span>{t('ticketing.priorities.fields.color.chooseButton')}</span>
                       </Button>
@@ -569,7 +570,7 @@ const PrioritySettings = ({ onShowConflictDialog, initialPriorityType }: Priorit
         className="max-w-lg"
         id="import-priorities-dialog"
         footer={
-          <div className="flex justify-end space-x-2">
+          <div className="flex justify-end space-x-toolbar">
             <Button
               id="cancel-import-dialog"
               variant="outline"
@@ -593,18 +594,18 @@ const PrioritySettings = ({ onShowConflictDialog, initialPriorityType }: Priorit
       >
         <DialogContent>
           {availableReferencePriorities.length === 0 ? (
-            <div className="text-center py-8">
+            <div className="text-center py-empty">
               <p className="text-gray-500">{selectedPriorityType === 'ticket' ? t('ticketing.priorities.import.allImportedTicket') : t('ticketing.priorities.import.allImportedProjectTask')}</p>
             </div>
           ) : (
             <div>
-              <p className="text-sm text-gray-600 mb-4">
+              <p className="text-sm text-gray-600 mb-block">
                 {t('ticketing.priorities.import.instructions')}
               </p>
 
               <div className="border rounded-md">
                 {/* Table Header */}
-                <div className="flex items-center space-x-2 p-2 bg-muted/50 font-medium text-sm border-b">
+                <div className="flex items-center space-x-toolbar p-2 bg-muted/50 font-medium text-sm border-b">
                   <div className="w-8">
                     <Checkbox
                       id="select-all-priorities"
@@ -627,7 +628,7 @@ const PrioritySettings = ({ onShowConflictDialog, initialPriorityType }: Priorit
                   {availableReferencePriorities.map((priority) => (
                     <label
                       key={priority.priority_id}
-                      className="flex items-center space-x-2 p-2 hover:bg-muted/50 border-b last:border-b-0 cursor-pointer"
+                      className="flex items-center space-x-toolbar p-2 hover:bg-muted/50 border-b last:border-b-0 cursor-pointer"
                     >
                       <div className="w-8">
                         <Checkbox
@@ -672,7 +673,7 @@ const PrioritySettings = ({ onShowConflictDialog, initialPriorityType }: Priorit
         isValidating={isDeleteValidating}
         isDeleting={isDeleteProcessing}
       />
-    </div>
+    </>
   );
 };
 

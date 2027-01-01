@@ -70,6 +70,9 @@ export const assetAuditResponseSchema = z.object({
   unexpected_count: z.number().int(),
   statuses: z.array(z.string()).nullable().optional(),
   notes: z.string().nullable().optional(),
+  /** Set while the audit is shared to the client portal; null once taken back. */
+  portal_shared_at: z.string().nullable().optional(),
+  portal_shared_by: uuidSchema.nullable().optional(),
   client_name: z.string().nullable().optional(),
   location_name: z.string().nullable().optional(),
   started_by_name: z.string().nullable().optional(),

@@ -1,0 +1,13 @@
+
+> @alga-psa/emulator-xero@0.0.1 test
+> vitest run
+
+
+ RUN  v4.1.12 /home/alga/alga-psa/packages/emulators/xero
+
+
+ Test Files  5 passed (5)
+      Tests  33 passed (33)
+   Start at  00:37:59
+   Duration  2.27s (transform 1.22s, setup 0ms, import 3.78s, tests 1.15s, environment 1ms)
+

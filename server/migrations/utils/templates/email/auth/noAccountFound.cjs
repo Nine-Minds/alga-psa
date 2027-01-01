@@ -585,6 +585,82 @@ Observação de segurança: Se você não solicitou acesso, pode ignorar este em
 Esta é uma mensagem automática. Não responda a este email.`,
 };
 
+LANGS.af = {
+  subject: '{{platformName}} - Toegangsversoek',
+  html: `
+        <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 600px; margin: 0 auto; background-color: #ffffff;">
+          <div style="background-color:#8A4DEA;background: linear-gradient(135deg, #8A4DEA, #40CFF9); padding: 30px; text-align: center;">
+            <h1 style="color: white; margin: 0; font-size: 28px; font-weight: 600;">{{platformName}}</h1>
+          </div>
+          <h2 style="color: #111827; font-size: 24px; margin: 30px 30px 0;">
+            Toegangsversoek
+          </h2>
+          <div style="padding: 40px 30px;">
+            <p style="color: #111827; font-size: 16px; margin-bottom: 20px;">Hallo,</p>
+            <p style="color: #111827; font-size: 16px; margin-bottom: 20px;">
+              Ons het ’n versoek ontvang om met hierdie e-posadres toegang tot die kliënteportaal te kry.
+            </p>
+            <p style="color: #111827; font-size: 16px; margin-bottom: 20px;">
+              As u ’n rekening by ons het, behoort u ’n afsonderlike e-posboodskap met u aanmeldskakels te ontvang het.
+            </p>
+            <p style="color: #111827; font-size: 16px; margin-bottom: 15px;">
+              Het u nie ’n e-posboodskap met u aanmeldskakels ontvang nie? Hier is ’n paar moontlike redes:
+            </p>
+            <ul style="color: #111827; font-size: 16px; margin-bottom: 25px;">
+              <li>Hierdie e-posadres is nie aan enige kliënteportaalrekening gekoppel nie.</li>
+              <li>U rekening is dalk onaktief.</li>
+              <li>Die e-posboodskap het dalk in u gemorsposvouer beland.</li>
+            </ul>
+
+            <div style="background-color: #f8f5ff; border-left: 4px solid #8A4DEA; padding: 15px; margin: 25px 0;">
+              <p style="color: #1e40af; font-size: 14px; margin: 0;">
+                <strong>Het u hulp nodig?</strong>
+              </p>
+              <p style="color: #1e40af; font-size: 14px; margin: 5px 0 0 0;">
+                Kontak u diensverskaffer se ondersteuningspan as u meen dat u toegang tot ’n kliënteportaal behoort te hê.
+              </p>
+            </div>
+
+            <div style="background-color: #f3f4f6; border-radius: 6px; padding: 20px; margin: 25px 0;">
+              <p style="color: #4b5563; font-size: 14px; margin: 0;">
+                <strong>Sekuriteitsnota:</strong> As u nie toegang aangevra het nie, kan u hierdie e-posboodskap gerus ignoreer.
+              </p>
+            </div>
+          </div>
+
+          <div style="background-color: #f9fafb; padding: 20px; text-align: center; border-top: 1px solid #e5e7eb;">
+            <p style="color: #9ca3af; font-size: 12px; margin: 5px 0;">
+              © {{currentYear}} {{platformName}}. Alle regte voorbehou.
+            </p>
+            <p style="color: #9ca3af; font-size: 11px; margin: 5px 0;">
+              Dit is ’n outomatiese boodskap. Moet asseblief nie op hierdie e-posboodskap antwoord nie.
+            </p>
+          </div>
+        </div>
+      `,
+  text: `{{platformName}} - Toegangsversoek
+
+Hallo,
+
+Ons het ’n versoek ontvang om met hierdie e-posadres toegang tot die kliënteportaal te kry.
+
+As u ’n rekening by ons het, behoort u ’n afsonderlike e-posboodskap met u aanmeldskakels te ontvang het.
+
+Het u nie ’n e-posboodskap met u aanmeldskakels ontvang nie? Hier is ’n paar moontlike redes:
+- Hierdie e-posadres is nie aan enige kliënteportaalrekening gekoppel nie.
+- U rekening is dalk onaktief.
+- Die e-posboodskap het dalk in u gemorsposvouer beland.
+
+Het u hulp nodig?
+Kontak u diensverskaffer se ondersteuningspan as u meen dat u toegang tot ’n kliënteportaal behoort te hê.
+
+Sekuriteitsnota: As u nie toegang aangevra het nie, kan u hierdie e-posboodskap gerus ignoreer.
+
+---
+© {{currentYear}} {{platformName}}. Alle regte voorbehou.
+Dit is ’n outomatiese boodskap. Moet asseblief nie op hierdie e-posboodskap antwoord nie.`,
+};
+
 LANGS.sv = {
   subject: '{{platformName}} – Begäran om åtkomst',
   html: `

@@ -25,6 +25,9 @@ interface ContactAvatarUploadProps {
   contactName: string;
   currentAvatarUrl?: string | null;
   onAvatarUpdated?: (newUrl: string | null) => void;
+  canModify?: boolean;
+  size?: 'sm' | 'md' | 'lg' | 'xl';
+  className?: string;
 }
 
 export default function ContactAvatarUpload({
@@ -32,6 +35,9 @@ export default function ContactAvatarUpload({
   contactName,
   currentAvatarUrl,
   onAvatarUpdated,
+  canModify = true,
+  size = 'md',
+  className,
 }: ContactAvatarUploadProps) {
   return (
     <EntityImageUpload
@@ -42,7 +48,9 @@ export default function ContactAvatarUpload({
       onImageChange={onAvatarUpdated}
       uploadAction={uploadContactAvatar}
       deleteAction={deleteContactAvatar}
-      size="md"
+      canModify={canModify}
+      size={size}
+      className={className}
     />
   );
 }

@@ -30,7 +30,7 @@ vi.mock('@alga-psa/event-bus/publishers', () => ({ publishEvent: vi.fn(), publis
 import { isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { createDropShipForSoLine, confirmDropShipShipment } from './dropShipActions';
 import { fulfillSalesOrderLine } from './fulfillmentActions';
-import { createSalesOrder, addSoLine, removeSoLine, suggestPoFromBackorder, updateSoLine } from './salesOrderActions';
+import { createSalesOrder, addSoLine, removeSoLine, suggestPoFromBackorder, updateSoLine, confirmSalesOrder, computeBackorder } from './salesOrderActions';
 import { createInventoryTestTenant, getInventoryTestDatabaseConnection } from '../test-utils/inventoryTestDatabase';
 
 const databaseConnection = getInventoryTestDatabaseConnection();
@@ -427,5 +427,127 @@ describe('valid sales-order tax selection', () => {
     expect(isActionMessageError(await updateSoLine(saved[0].so_line_id, { tax_rate_id: null }))).toBe(false);
     expect(await testState.trx('sales_order_lines').where({ tenant: testState.tenant, so_line_id: saved[0].so_line_id }).first())
       .toMatchObject({ tax_rate_id: null });
+  });
+});
+
+
+describe('non-stock sales-order lines', () => {
+  async function createNonStockItem(kind: 'service' | 'product-untracked'): Promise<string> {
+    const serviceId = randomUUID();
+    await testState.trx('service_catalog').insert({
+      tenant: testState.tenant,
+      service_id: serviceId,
+      service_name: `Non-stock ${randomUUID()}`,
+      description: '',
+      custom_service_type_id: serviceTypeId,
+      billing_method: 'usage',
+      default_rate: 2500,
+      unit_of_measure: 'each',
+      category_id: null,
+      tax_rate_id: null,
+      item_kind: kind === 'service' ? 'service' : 'product',
+      is_active: true,
+      ...(kind === 'service' ? {} : { sku: `NS-${randomUUID().slice(0, 8)}` }),
+    });
+    if (kind === 'product-untracked') {
+      await testState.trx('product_inventory_settings').insert({
+        tenant: testState.tenant,
+        service_id: serviceId,
+        track_stock: false,
+        is_serialized: false,
+        is_kit: false,
+        creates_asset_on_delivery: false,
+        default_location_id: stockLocationId,
+        preferred_vendor_id: await createVendor(),
+      });
+    }
+    return serviceId;
+  }
+
+  async function confirm(soId: string) {
+    await testState.trx('sales_orders').where({ tenant: testState.tenant, so_id: soId }).update({ status: 'draft' });
+    const result = await confirmSalesOrder(soId);
+    expect(isActionMessageError(result)).toBe(false);
+  }
+
+  for (const kind of ['service', 'product-untracked'] as const) {
+    it(`${kind}: confirmed line has no backorder, no PO suggestion, and no stock writes`, async () => {
+      const serviceId = await createNonStockItem(kind);
+      const { soId, soLineId } = await createSalesOrderLine({ status: 'draft', serviceId, quantity: 3 });
+      await confirm(soId);
+
+      const line = await testState.trx('sales_order_lines').where({ tenant: testState.tenant, so_line_id: soLineId }).first();
+      expect(Number(line.quantity_reserved)).toBe(0);
+      const backorder = await computeBackorder(soId);
+      expect(backorder).toEqual([]);
+      const suggestion: any = await suggestPoFromBackorder(soId);
+      expect(suggestion.purchaseOrders).toEqual([]);
+      expect(suggestion.unassigned).toEqual([]);
+      expect(await purchaseOrdersForSoLine(soLineId)).toEqual([]);
+    });
+
+    it(`${kind}: fulfilling increases quantity_fulfilled with no stock movement`, async () => {
+      const serviceId = await createNonStockItem(kind);
+      const { soId, soLineId } = await createSalesOrderLine({ status: 'draft', serviceId, quantity: 3 });
+      await confirm(soId);
+
+      const partial: any = await fulfillSalesOrderLine(soLineId, { quantity: 1 });
+      expect(isActionMessageError(partial)).toBe(false);
+      expect(partial.so_status).toBe('partially_fulfilled');
+      const rest: any = await fulfillSalesOrderLine(soLineId);
+      expect(rest.line_quantity_fulfilled).toBe(3);
+      expect(rest.so_status).toBe('fulfilled');
+      expect(await salesOrderMovementCount(soId)).toBe(0);
+      expect(isActionMessageError(await fulfillSalesOrderLine(soLineId))).toBe(true);
+    });
+  }
+
+  it('fulfilling a non-stock line releases a stale reservation', async () => {
+    const serviceId = await createProduct({ onHand: 5 });
+    const { soId, soLineId } = await createSalesOrderLine({ status: 'draft', serviceId, quantity: 2 });
+    await confirm(soId);
+    expect((await testState.trx('stock_levels').where({ tenant: testState.tenant, service_id: serviceId }).first()).reserved_quantity).toBe(2);
+    await testState.trx('product_inventory_settings').where({ tenant: testState.tenant, service_id: serviceId }).update({ track_stock: false });
+
+    const result: any = await fulfillSalesOrderLine(soLineId);
+    expect(isActionMessageError(result)).toBe(false);
+    const level = await testState.trx('stock_levels').where({ tenant: testState.tenant, service_id: serviceId }).first();
+    expect(Number(level.reserved_quantity)).toBe(0);
+    expect(Number(level.quantity_on_hand)).toBe(5);
+    const line = await testState.trx('sales_order_lines').where({ tenant: testState.tenant, so_line_id: soLineId }).first();
+    expect(Number(line.quantity_reserved)).toBe(0);
+    expect(await salesOrderMovementCount(soId)).toBe(0);
+  });
+
+  it('mixed order: tracked line still consumes stock while the service line does not', async () => {
+    const product = await createProduct({ onHand: 5 });
+    const service = await createNonStockItem('service');
+    const { soId, soLineId: productLine } = await createSalesOrderLine({ status: 'draft', serviceId: product, quantity: 2 });
+    const serviceLine = randomUUID();
+    await testState.trx('sales_order_lines').insert({
+      tenant: testState.tenant, so_line_id: serviceLine, so_id: soId, service_id: service,
+      quantity_ordered: 1, quantity_fulfilled: 0, quantity_invoiced: 0, unit_price: 1000, fulfillment_type: 'from_stock',
+    });
+    await confirm(soId);
+
+    expect(isActionMessageError(await fulfillSalesOrderLine(productLine))).toBe(false);
+    expect(isActionMessageError(await fulfillSalesOrderLine(serviceLine))).toBe(false);
+    const level = await testState.trx('stock_levels').where({ tenant: testState.tenant, service_id: product }).first();
+    expect(Number(level.quantity_on_hand)).toBe(3);
+    expect(await salesOrderMovementCount(soId)).toBe(1);
+    const so = await testState.trx('sales_orders').where({ tenant: testState.tenant, so_id: soId }).first();
+    expect(so.status).toBe('fulfilled');
+  });
+
+  it('regression: tracked non-serialized line reserves available stock and backorders the shortfall', async () => {
+    const serviceId = await createProduct({ onHand: 2 });
+    const { soId, soLineId } = await createSalesOrderLine({ status: 'draft', serviceId, quantity: 5 });
+    await confirm(soId);
+
+    const line = await testState.trx('sales_order_lines').where({ tenant: testState.tenant, so_line_id: soLineId }).first();
+    expect(Number(line.quantity_reserved)).toBe(2);
+    const backorder: any = await computeBackorder(soId);
+    expect(backorder).toHaveLength(1);
+    expect(backorder[0]).toMatchObject({ shortfall: 3, backordered: true });
   });
 });

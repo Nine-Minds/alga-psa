@@ -9,6 +9,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Readable } from 'node:stream';
 
 const hoisted = vi.hoisted(() => ({
+  /** Whether a full import holds the tenant: when the request arrives, and when the job is saved. */
+  held: { first: false, saved: false },
+  deleted: [] as string[],
+  knex: { fn: { now: () => 'now()' }, transaction: async (work: (trx: unknown) => unknown) => work(hoisted.knex) } as any,
   inserted: [] as Record<string, unknown>[],
   updates: [] as Array<{ where: Record<string, unknown>; update: Record<string, unknown> }>,
   uploadedFeeds: [] as Array<{ tenant: string; name: string; content: string; meta: Record<string, unknown> }>,
@@ -54,14 +58,21 @@ vi.mock('@alga-psa/storage/StorageService', () => ({
       hoisted.uploadedFeeds.push({ tenant, name, content, meta });
       return { file_id: `snipeit-file-${index}` };
     }),
+    deleteSystemArtifact: vi.fn(async (_tenant: string, fileId: string) => { hoisted.deleted.push(fileId); }),
   },
 }));
 
 vi.mock('@alga-psa/db', () => ({
-  createTenantKnex: vi.fn(async () => ({ knex: { fn: { now: () => 'now()' } } })),
+  createTenantKnex: vi.fn(async () => ({ knex: hoisted.knex })),
   runWithTenant: vi.fn(async (_tenant: string, fn: () => unknown) => fn()),
   tenantDb: () => ({
-    table: () => {
+    table: (name: string) => {
+      if (name === 'tenants') {
+        return {
+          where: () => ({ first: async () => (hoisted.held.first ? { tenant: 'tenant-snipeit' } : undefined) }),
+          forShare: () => ({ first: async () => ({ suspended_reason: hoisted.held.saved ? 'amp_tenant_import' : null }) }),
+        };
+      }
       let where: Record<string, unknown> = {};
       return {
         insert: (row: Record<string, unknown>) => {
@@ -107,6 +118,8 @@ function postSnipeIt(body: unknown): Request {
 describe('POST /api/migrations/jobs/snipeit & createSnipeItApiMigrationJob', () => {
   beforeEach(() => {
     hoisted.inserted.length = 0;
+    hoisted.held = { first: false, saved: false };
+    hoisted.deleted.length = 0;
     hoisted.updates.length = 0;
     hoisted.uploadedFeeds.length = 0;
     hoisted.scheduleJob.mockClear();
@@ -210,7 +223,7 @@ describe('POST /api/migrations/jobs/snipeit & createSnipeItApiMigrationJob', () 
     const rateLimitedFetch = (async () => new Response('Too many requests', { status: 429, headers: { 'retry-after': '0.001' } })) as typeof fetch;
     await expect(
       createSnipeItApiMigrationJob(
-        { fn: { now: () => 'now()' } } as never,
+        hoisted.knex,
         'tenant-snipeit',
         'user-snipeit',
         { baseUrl: 'https://assets.example.com', apiToken: SECRET_TOKEN, fetchImpl: rateLimitedFetch },
@@ -224,7 +237,7 @@ describe('POST /api/migrations/jobs/snipeit & createSnipeItApiMigrationJob', () 
     expect(await rateLimitedResp.json()).toEqual({ error: 'AMP_SNIPEIT_RATE_LIMITED' });
   }, 15_000);
 
-  it('pulls all 10 feeds via mocked fetchImpl, stores JSON without credentials, creates snipeit job, and schedules migration_prepare', async () => {
+  it('pulls every Snipe-IT feed via mocked fetchImpl, stores JSON without credentials, creates snipeit job, and schedules migration_prepare', async () => {
     const { createSnipeItApiMigrationJob } = await import('@/lib/migrations/snipeItJobCreation');
     const seenHeaders: string[] = [];
     const mockFetch = (async (input: string | URL | Request, init?: RequestInit) => {
@@ -240,7 +253,7 @@ describe('POST /api/migrations/jobs/snipeit & createSnipeItApiMigrationJob', () 
     }) as typeof fetch;
 
     const created = await createSnipeItApiMigrationJob(
-      { fn: { now: () => 'now()' } } as never,
+      hoisted.knex,
       'tenant-snipeit',
       'user-snipeit',
       {
@@ -252,11 +265,15 @@ describe('POST /api/migrations/jobs/snipeit & createSnipeItApiMigrationJob', () 
     );
 
     expect(created).toEqual({ migrationJobId: 'job-snipeit-1', state: 'uploaded' });
-    expect(seenHeaders).toHaveLength(10);
+    // 14 top-level list requests; the per-license/accessory/consumable/component child lists
+    // are only requested for parents that exist, and this instance has none.
+    expect(seenHeaders).toHaveLength(14);
     expect(seenHeaders.every((h) => h === `Bearer ${SECRET_TOKEN}`)).toBe(true);
 
-    // All 10 feeds stored as system-artifact JSON with ZERO credential leakage
-    expect(hoisted.uploadedFeeds).toHaveLength(10);
+    // All 18 feeds (part 1 and part 2) stored as system-artifact JSON with ZERO credential leakage
+    expect(hoisted.uploadedFeeds).toHaveLength(18);
+    expect(hoisted.uploadedFeeds.map((f) => f.name)).toContain('licenses.json');
+    expect(hoisted.uploadedFeeds.map((f) => f.name)).toContain('component_assets.json');
     expect(hoisted.uploadedFeeds.map((f) => f.name)).toContain('hardware.json');
     expect(hoisted.uploadedFeeds.map((f) => f.name)).toContain('activity.json');
     for (const feed of hoisted.uploadedFeeds) {
@@ -287,6 +304,32 @@ describe('POST /api/migrations/jobs/snipeit & createSnipeItApiMigrationJob', () 
     );
   });
 
+  it('reads nothing and creates nothing while a full import holds the tenant', async () => {
+    hoisted.held = { first: true, saved: true };
+    const { POST } = await import('@/app/api/migrations/jobs/snipeit/route');
+    const response = await POST(postSnipeIt({ baseUrl: 'https://assets.example.com', apiToken: SECRET_TOKEN }));
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({ error: 'TENANT_IMPORT_ACTIVE' });
+    expect(hoisted.undiciFetch).not.toHaveBeenCalled();
+    expect(hoisted.uploadedFeeds).toHaveLength(0);
+    expect(hoisted.inserted).toHaveLength(0);
+    expect(hoisted.scheduleJob).not.toHaveBeenCalled();
+  });
+
+  it('keeps no copy of the source when a full import takes the tenant while it is read', async () => {
+    hoisted.held = { first: false, saved: true };
+    hoisted.undiciFetch.mockImplementation(async () => new Response(JSON.stringify({ total: 0, rows: [] }), { status: 200, headers: { 'content-type': 'application/json' } }));
+    const { POST } = await import('@/app/api/migrations/jobs/snipeit/route');
+    const response = await POST(postSnipeIt({ baseUrl: 'https://assets.example.com', apiToken: SECRET_TOKEN }));
+
+    expect(await response.json()).toEqual({ error: 'TENANT_IMPORT_ACTIVE' });
+    expect(hoisted.inserted).toHaveLength(0);
+    expect(hoisted.scheduleJob).not.toHaveBeenCalled();
+    expect(hoisted.uploadedFeeds.length).toBeGreaterThan(0);
+    expect(hoisted.deleted).toEqual(hoisted.uploadedFeeds.map((_feed, index) => `snipeit-file-${index + 1}`));
+  });
+
   it('marks the job failed if scheduling migration_prepare throws', async () => {
     const { createSnipeItApiMigrationJob } = await import('@/lib/migrations/snipeItJobCreation');
     hoisted.scheduleJob.mockRejectedValueOnce(new Error('queue down'));
@@ -298,7 +341,7 @@ describe('POST /api/migrations/jobs/snipeit & createSnipeItApiMigrationJob', () 
 
     await expect(
       createSnipeItApiMigrationJob(
-        { fn: { now: () => 'now()' } } as never,
+        hoisted.knex,
         'tenant-snipeit',
         'user-snipeit',
         { baseUrl: 'https://snipeit.customer.example', apiToken: SECRET_TOKEN, fetchImpl: mockFetch },
@@ -323,13 +366,13 @@ describe('POST /api/migrations/jobs/snipeit & createSnipeItApiMigrationJob', () 
       })) as typeof fetch;
 
     await createSnipeItApiMigrationJob(
-      { fn: { now: () => 'now()' } } as never,
+      hoisted.knex,
       'tenant-snipeit',
       'user-snipeit',
       { baseUrl: 'https://snipeit.customer.example', apiToken: SECRET_TOKEN, fetchImpl: mockFetch },
     );
     await createSnipeItApiMigrationJob(
-      { fn: { now: () => 'now()' } } as never,
+      hoisted.knex,
       'tenant-snipeit',
       'user-snipeit',
       { baseUrl: 'https://snipeit.customer.example', apiToken: SECRET_TOKEN, fetchImpl: mockFetch },

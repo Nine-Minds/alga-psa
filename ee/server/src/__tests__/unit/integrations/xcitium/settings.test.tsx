@@ -77,7 +77,7 @@ describe('Xcitium settings', () => {
     await screen.findByText('A token is saved. Leave blank to keep it.');
     expect(h.test).not.toHaveBeenCalled(); expect(h.discover).not.toHaveBeenCalled(); expect(h.sync).not.toHaveBeenCalled();
     expect(screen.getByRole('button', { name: 'Test connection' })).toBeEnabled();
-    expect(screen.getByRole('button', { name: 'Sync Companies' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Sync companies' })).toBeEnabled();
   });
   it.each([
     { hasToken: true, isActive: true, visible: true },
@@ -90,7 +90,7 @@ describe('Xcitium settings', () => {
     expect(Boolean(screen.queryByText('Device sync settings'))).toBe(visible);
     if (!hasToken) {
       expect(screen.getByRole('button', { name: 'Test connection' })).toBeDisabled();
-      expect(screen.getByRole('button', { name: 'Sync Companies' })).toBeDisabled();
+      expect(screen.getByRole('button', { name: 'Sync companies' })).toBeDisabled();
     }
   });
   it('saves only the edited configuration and clears the token from the form', async () => {

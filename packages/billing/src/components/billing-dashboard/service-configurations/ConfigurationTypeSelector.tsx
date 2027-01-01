@@ -50,19 +50,19 @@ export function ConfigurationTypeSelector({
   const configurationTypeOptions = [
     {
       value: 'Fixed' as const,
-      label: t('configType.options.Fixed.label', { defaultValue: 'Fixed Price' }),
+      label: t('configType.options.Fixed.label', { defaultValue: 'Fixed price' }),
     },
     {
       value: 'Hourly' as const,
-      label: t('configType.options.Hourly.label', { defaultValue: 'Hourly Rate' }),
+      label: t('configType.options.Hourly.label', { defaultValue: 'Hourly rate' }),
     },
     {
       value: 'Usage' as const,
-      label: t('configType.options.Usage.label', { defaultValue: 'Usage-Based' }),
+      label: t('configType.options.Usage.label', { defaultValue: 'Usage-based' }),
     },
     {
       value: 'Bucket' as const,
-      label: t('configType.options.Bucket.label', { defaultValue: 'Bucket Hours' }),
+      label: t('configType.options.Bucket.label', { defaultValue: 'Bucket hours' }),
     },
   ];
 
@@ -117,18 +117,18 @@ export function ConfigurationTypeSelector({
   if (showCards) {
     return (
       <div className={className}>
-        <div className="grid grid-cols-2 gap-3 mb-4">
+        <div className="grid grid-cols-2 gap-block mb-block">
           {CONFIGURATION_TYPES.map((type) => (
             <Card
               key={type}
-              className={`p-4 cursor-pointer transition-all hover:shadow-md ${
+              className={`p-card cursor-pointer transition-all hover:shadow-md ${
                 value === type
                   ? 'border-2 border-blue-500 bg-blue-50'
                   : 'border border-[rgb(var(--color-border-200))]'
               }`}
               onClick={() => !disabled && handleTypeChange(type)}
             >
-              <div className="flex items-start gap-3">
+              <div className="flex items-start gap-toolbar">
                 <div className="flex-shrink-0">
                   {CONFIGURATION_TYPE_ICONS[type]}
                 </div>
@@ -155,7 +155,7 @@ export function ConfigurationTypeSelector({
           isOpen={showWarningDialog} 
           onClose={() => setShowWarningDialog(false)} 
           title={t('configType.warningDialog.title', {
-            defaultValue: 'Change Configuration Type?',
+            defaultValue: 'Change configuration type?',
           })}
           >
           <DialogContent>
@@ -170,7 +170,7 @@ export function ConfigurationTypeSelector({
                 {t('configType.warningDialog.cancel', { defaultValue: 'Cancel' })}
               </Button>
               <Button id="confirm-type-change" variant="default" onClick={confirmTypeChange}>
-                {t('configType.warningDialog.confirm', { defaultValue: 'Change Type' })}
+                {t('configType.warningDialog.confirm', { defaultValue: 'Change type' })}
               </Button>
             </DialogFooter>
           </DialogContent>
@@ -196,7 +196,7 @@ export function ConfigurationTypeSelector({
         disabled={disabled}
       />
       {showDescriptions && value && (
-        <p className="text-sm text-muted-foreground mt-2">
+        <p className="text-sm text-muted-foreground mt-help">
           {configurationTypeDescriptions[value]}
         </p>
       )}
@@ -206,7 +206,7 @@ export function ConfigurationTypeSelector({
         isOpen={showWarningDialog} 
         onClose={() => setShowWarningDialog(false)} 
         title={t('configType.warningDialog.title', {
-          defaultValue: 'Change Configuration Type?',
+          defaultValue: 'Change configuration type?',
         })}
       >
         <DialogContent>
@@ -221,7 +221,7 @@ export function ConfigurationTypeSelector({
               {t('configType.warningDialog.cancel', { defaultValue: 'Cancel' })}
             </Button>
             <Button id="confirm-type-change-dropdown" variant="default" onClick={confirmTypeChange}>
-              {t('configType.warningDialog.confirm', { defaultValue: 'Change Type' })}
+              {t('configType.warningDialog.confirm', { defaultValue: 'Change type' })}
             </Button>
           </DialogFooter>
         </DialogContent>

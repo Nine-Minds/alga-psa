@@ -1,16 +1,30 @@
 /* @vitest-environment jsdom */
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import AssetDashboardClient from './AssetDashboardClient';
 import type { AssetListResponse, AssetQueryParams } from '@alga-psa/types';
+import { setListColumnShown } from '@alga-psa/list-views';
+import type { ListColumnsController } from '@alga-psa/list-views/hooks';
 
 const mockListAssets = vi.fn();
 const mockGetClientMaintenanceSummaries = vi.fn();
 
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
+vi.mock('@alga-psa/ui/hooks/useFeatureFlag', () => ({
+  useFeatureFlag: () => ({ enabled: false, loading: false, error: null, resolved: true }),
+}));
+// S36: the dashboard imports the checkout actions and dialog; stub them so the server-action graph (next-auth) is not loaded.
+vi.mock('../actions/assetCheckoutActions', () => ({
+  bulkCheckOutAssets: vi.fn(),
+  bulkCheckInAssets: vi.fn(),
+}));
+vi.mock('./checkouts/CheckOutDialog', () => ({ CheckOutDialog: () => null }));
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(window.location.search),
+}));
 vi.mock('./custody/CustodyBadge', () => ({ useCustodyBadges: () => new Map(), CustodyBadge: () => null }));
 vi.mock('./warranty/RmaBadge', () => ({ useRmaBadges: () => new Map(), RmaBadge: () => null }));
 vi.mock('../actions/assetNumberingActions', () => ({
@@ -50,10 +64,19 @@ vi.mock('../actions/assetStatisticsActions', () => ({
 vi.mock('../context/AssetCrossFeatureContext', () => ({
   useAssetCrossFeature: () => ({ renderQuickAddTicket: () => null }),
 }));
-vi.mock('@alga-psa/list-views/hooks', () => ({
+vi.mock('@alga-psa/list-views/actions/listViewActions', () => ({}));
+vi.mock('@alga-psa/list-views/hooks', async (original) => ({
+  ...(await original<object>()),
   useListViews: () => ({ isLoading: false, views: [] }),
+  useOpenedListViews: () => ({ address: new URLSearchParams(window.location.search), hasFilters: false }),
 }));
-vi.mock('@alga-psa/list-views/components', () => ({ ListViewPicker: () => null }));
+const menu = vi.hoisted(() => ({}) as { columns: ListColumnsController });
+vi.mock('@alga-psa/list-views/components', () => ({
+  ListViewMenu: ({ columns }: { columns: ListColumnsController }) => {
+    menu.columns = columns;
+    return null;
+  },
+}));
 vi.mock('./QuickAddAsset', () => ({ QuickAddAsset: () => null }));
 vi.mock('./AssetCommandPalette', () => ({ AssetCommandPalette: () => null }));
 vi.mock('./AssetDetailDrawerClient', () => ({ AssetDetailDrawerClient: () => null }));
@@ -73,7 +96,10 @@ const stableT = (key: string, options?: Record<string, unknown>) => {
 };
 const stableTranslation = { t: stableT };
 
-vi.mock('@alga-psa/ui/lib/i18n/client', () => ({ useTranslation: () => stableTranslation }));
+vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useFormatters: () => ({ formatDate: (date: Date) => date.toISOString().slice(0, 10), formatNumber: String, formatCurrency: String }),
+  useOptionalI18n: () => null,
+ useTranslation: () => stableTranslation }));
 vi.mock('react-hot-toast', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock('@alga-psa/ui', () => ({ useClientDrawer: () => null }));
 vi.mock('@alga-psa/ui/hooks', () => ({
@@ -112,6 +138,7 @@ vi.mock('@alga-psa/ui/components/Checkbox', () => ({
   ),
 }));
 vi.mock('@alga-psa/ui/components/Dialog', () => ({
+  DialogFooter: ({ children }: any) => <div>{children}</div>,
   Dialog: ({ isOpen, children, footer }: any) => (isOpen ? <div>{children}{footer}</div> : null),
   DialogContent: ({ children }: any) => <div>{children}</div>,
 }));
@@ -228,6 +255,9 @@ function initialAssets(): AssetListResponse {
   };
 }
 
+// A list keeps its filters in the page address, so no test may see those of the one before.
+beforeEach(() => window.history.replaceState(null, '', '/'));
+
 describe('AssetDashboardClient source ID filtering and column (F106)', () => {
   beforeEach(() => {
     mockListAssets.mockReset();
@@ -261,12 +291,12 @@ describe('AssetDashboardClient source ID filtering and column (F106)', () => {
 
   afterEach(cleanup);
 
-  it('filters by dedicated source ID input, renders active filter pill, and resets cleanly', async () => {
+  it('filters by dedicated source ID input, keeps it in the address, and resets cleanly', async () => {
     render(<AssetDashboardClient initialAssets={initialAssets()} />);
     await waitFor(() => expect(mockListAssets).toHaveBeenCalled());
     mockListAssets.mockClear();
 
-    const sourceIdInput = document.getElementById('asset-source-id-filter') as HTMLInputElement;
+    const sourceIdInput = document.getElementById('assets-filter-source-id') as HTMLInputElement;
     expect(sourceIdInput).not.toBeNull();
     fireEvent.change(sourceIdInput, { target: { value: 'SNIPE-777' } });
 
@@ -282,31 +312,28 @@ describe('AssetDashboardClient source ID filtering and column (F106)', () => {
       expect(table.textContent).not.toContain('Manual Server');
     });
 
-    const activeFiltersBar = document.getElementById('active-filters-bar');
-    expect(activeFiltersBar).not.toBeNull();
-    expect(activeFiltersBar?.textContent).toContain('Source ID: SNIPE-777');
-
-    const resetButton = document.getElementById('asset-filters-clear-button') as HTMLButtonElement;
+    expect(window.location.search).toBe('?sourceId=SNIPE-777');
+    const resetButton = document.getElementById('assets-reset') as HTMLButtonElement;
     expect(resetButton.disabled).toBe(false);
 
-    await userEvent.click(document.getElementById('remove-source-id-filter')!);
+    await userEvent.click(resetButton);
     await waitFor(() => {
       expect(mockListAssets).toHaveBeenLastCalledWith(
         expect.objectContaining({ source_id: undefined })
       );
-      expect(document.getElementById('active-filters-bar')).toBeNull();
+      expect(resetButton.disabled).toBe(true);
     });
+    expect(sourceIdInput.value).toBe('');
   });
 
   it('allows toggling the Import source column and displays source IDs without Alga UUIDs', async () => {
     render(<AssetDashboardClient initialAssets={initialAssets()} />);
     await waitFor(() => expect(mockListAssets).toHaveBeenCalled());
 
-    const toggle = document.getElementById('column-checkbox-import_source') as HTMLInputElement;
-    expect(toggle).not.toBeNull();
-    expect(toggle.checked).toBe(false);
+    const { catalog, value, onChange } = menu.columns;
+    expect(value.columnVisibility.import_source).toBe(false);
 
-    await userEvent.click(toggle);
+    act(() => onChange(setListColumnShown(catalog.columns, value, 'import_source', true)));
 
     const table = document.getElementById('asset-table')!;
     await waitFor(() => {

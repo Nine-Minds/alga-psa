@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
+import { Dialog, DialogContent, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
 import TreeSelect, { TreeSelectOption, TreeSelectPath } from '@alga-psa/ui/components/TreeSelect';
 import { toast } from 'react-hot-toast';
@@ -62,17 +62,17 @@ export default function BulkMoveTaskDialog({
     <Dialog
       isOpen={isOpen}
       onClose={onClose}
-      title={t('dialogs.bulkMoveTask.title', 'Move Tasks')}
+      title={t('dialogs.bulkMoveTask.title', 'Move tasks')}
       className="max-w-lg max-h-[90vh] overflow-y-auto"
     >
       <DialogContent>
-        <div className="mb-2 text-sm text-gray-600">
+        <div className="mb-head text-sm text-gray-600">
           {t('dialogs.bulkMoveTask.message', 'Move {{count}} selected task(s) to a new phase/status:', {
             count: taskCount,
           })}
         </div>
 
-        <div className="mb-6">
+        <div className="mb-block">
           <TreeSelect<'project' | 'phase' | 'status'>
             value={selectedTargetPath?.['status'] || selectedTargetPath?.['phase'] || ''}
             selectedPath={selectedTargetPath ?? undefined}
@@ -87,7 +87,7 @@ export default function BulkMoveTaskDialog({
           />
         </div>
 
-        <div className="flex justify-end space-x-2">
+        <DialogFooter>
           <Button id="cancel-bulk-move-button" variant="ghost" onClick={onClose} disabled={isSubmitting}>
             {t('common:actions.cancel', 'Cancel')}
           </Button>
@@ -98,9 +98,9 @@ export default function BulkMoveTaskDialog({
           >
             {isSubmitting
               ? t('dialogs.moveTask.moving', 'Moving...')
-              : t('dialogs.bulkMoveTask.confirm', 'Move Tasks')}
+              : t('dialogs.bulkMoveTask.confirm', 'Move tasks')}
           </Button>
-        </div>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   );

@@ -14,8 +14,8 @@
  * explicit `undefined` key that a consumer could mistake for a value.
  */
 
-import type { IEventPublisher, WorkflowActor } from '@alga-psa/types';
-import { builtWorkflowPayload, resolveTicketEventActor, ticketEventActorFields } from '@alga-psa/event-schemas';
+import type { CommentAuthorType, IEventPublisher, WorkflowActor } from '@alga-psa/types';
+import { builtWorkflowPayload, resolveTicketEventActor, ticketEventActorFields, type TicketConversationMessageAddedEventPayload } from '@alga-psa/event-schemas';
 
 export type TicketNotificationSuppression = {
   suppressContactNotifications?: boolean;
@@ -188,6 +188,8 @@ export function buildTicketUpdatedPayload(
      * emails switched off still hears about the change.
      */
     contactNotificationCarriedByComment?: boolean;
+    /** The write changed nothing but the ticket's contact group (isContactGroupOnlyChange). */
+    contactGroupOnly?: boolean;
   }
 ) {
   return builtWorkflowPayload('TICKET_UPDATED', {
@@ -195,7 +197,10 @@ export function buildTicketUpdatedPayload(
     ...withDefined({ userId: input.userId, updatedByUserId: input.updatedByUserId }),
     changes: input.changes,
     ...suppressionFields(input),
-    ...withDefined({ contactNotificationCarriedByComment: input.contactNotificationCarriedByComment }),
+    ...withDefined({
+      contactNotificationCarriedByComment: input.contactNotificationCarriedByComment,
+      contactGroupOnly: input.contactGroupOnly || undefined,
+    }),
   });
 }
 
@@ -211,13 +216,21 @@ export function buildTicketClosedPayload(
     closedByUserId?: string;
     closedAt: string;
     changes?: TicketChangeMap;
+    /**
+     * The comments this close wrote, whose comment email it suppressed: the close email is the
+     * only message that carries their text, files, inline images and one-off Cc/Bcc. Server-side
+     * only — a caller must not be able to claim a close wrote a comment it did not write.
+     */
+    closingCommentIds?: string[];
   }
 ) {
+  const closingCommentIds = input.closingCommentIds?.filter((id): id is string => typeof id === 'string' && id.length > 0);
   return builtWorkflowPayload('TICKET_CLOSED', {
     ticketId: input.ticketId,
     ...withDefined({ userId: input.userId, closedByUserId: input.closedByUserId }),
     closedAt: input.closedAt,
     ...withDefined({ changes: input.changes }),
+    ...(closingCommentIds?.length ? { closingCommentIds } : {}),
     ...suppressionFields(input),
   });
 }
@@ -610,5 +623,23 @@ export function buildTicketAdditionalAgentAssignedPayload(
     ...(input.assignedByUserId ? { assignedByUserId: input.assignedByUserId } : {}),
     ...suppressionFields(input),
     ...input.extras,
+  });
+}
+
+type ConversationMessageEventFields = Pick<TicketConversationMessageAddedEventPayload,
+  'ticketId' | 'conversationId' | 'messageId' | 'threadId' | 'kind' | 'audience' | 'direction'
+> & { authorType: CommentAuthorType };
+
+/** Only give workflow operators identifiers and classifications for named messages. */
+export function buildTicketConversationMessageAddedPayload(input: ConversationMessageEventFields) {
+  return builtWorkflowPayload('TICKET_CONVERSATION_MESSAGE_ADDED', {
+    ticketId: input.ticketId,
+    conversationId: input.conversationId,
+    messageId: input.messageId,
+    threadId: input.threadId,
+    kind: input.kind,
+    audience: input.audience,
+    direction: input.direction,
+    authorType: input.authorType,
   });
 }

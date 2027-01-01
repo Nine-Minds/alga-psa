@@ -256,7 +256,8 @@ export const getInventoryDashboardData = withAuth(async (user, { tenant }): Prom
     /* ---- tenant default billing currency (money formatting) ---- */
     const currency_code = await resolveTenantCurrency(trx, tenant);
 
-    /* ---- on-hand value + units (footer) ---- */
+    /* ---- on-hand value + units (footer) ----
+       Same stock as the Inventory Value report, so units filed at no location count here too. */
     const settingsCurrency = trx.raw("COALESCE(NULLIF(pis.cost_currency, ''), ?) as currency_code", [currency_code]);
     const nonSerValueRows = await trx('stock_levels as sl')
       .join('product_inventory_settings as pis', function () {
@@ -275,7 +276,6 @@ export const getInventoryDashboardData = withAuth(async (user, { tenant }): Prom
         this.on('su.service_id', '=', 'pis.service_id').andOn('su.tenant', '=', 'pis.tenant');
       })
       .where({ 'su.tenant': tenant, 'su.status': 'in_stock' })
-      .whereNotNull('su.location_id')
       .groupBy('currency_code')
       .select<{ currency_code: string | null; value: string }[]>(
         unitCurrency,

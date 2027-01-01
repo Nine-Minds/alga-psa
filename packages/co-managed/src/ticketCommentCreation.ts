@@ -88,7 +88,8 @@ export async function createCoManagedTicketComment(db: Knex, inputActor: CoManag
       // LEVERAGE: pattern co-managed-conversation-destination — draft staging must preserve this root and parent audience admission.
       if (request.parent) {
         const thread = await owner.table('comment_threads').where({ thread_id: threadId, ticket_id: resource.id }).forUpdate().first();
-        if (!thread) throw new CoManagedSharedWorkError();
+        // A named conversation's thread takes no reply from this writer.
+        if (!thread || thread.conversation_id) throw new CoManagedSharedWorkError();
         audience = resolveCommentAudience(thread);
         // Stricter legacy root/reply visibility must agree with the thread. A
         // reply cannot turn an inconsistent private branch into shared content.

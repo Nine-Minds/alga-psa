@@ -24,7 +24,7 @@ function buildEnv() {
   return {
     runtime: { assetRoot: '/tmp' },
     site: { siteId: 'appliance-single-node', configDir: '/tmp/config' },
-    paths: { kubeconfig: '/tmp/kubeconfig', talosconfig: '/tmp/talosconfig' },
+    paths: { kubeconfig: '/tmp/kubeconfig' },
     nodeIp: '10.0.0.2',
     appUrl: 'https://psa.example.com',
   };
@@ -36,7 +36,6 @@ function readyCondition(status = 'True', message = '') {
 
 function healthyResponses() {
   const responses = {
-    'talosctl --talosconfig /tmp/talosconfig -n 10.0.0.2 -e 10.0.0.2 health --wait-timeout 20s': { ok: true, output: 'ok' },
     'kubectl --kubeconfig /tmp/kubeconfig get --raw=/readyz': { ok: true, output: 'ok' },
     'kubectl --kubeconfig /tmp/kubeconfig get nodes -o json': {
       ok: true,
@@ -181,14 +180,13 @@ test('T003: core blocker keeps LOGIN_READY false and rollup failed_action_requir
   assert.equal(status.canonical.rollup.state, 'failed_action_required');
 });
 
-test('T004: status dashboard model includes talos, cluster, flux, workloads, release, and config paths', async () => {
+test('T004: status dashboard model includes cluster, flux, workloads, release, and config paths', async () => {
   const status = await collectStatus(buildEnv(), {
     runner: new MockCaptureRunner(healthyResponses()),
   });
 
   assert.equal(status.connectivityMode, 'app-healthy');
   assert.equal(status.topBlocker.layer, 'none');
-  assert.equal(status.host.status, 'healthy');
   assert.equal(status.cluster.apiReachable, true);
   assert.equal(status.flux.status, 'healthy');
   assert.equal(status.workloads.components.length, 8);
@@ -197,28 +195,15 @@ test('T004: status dashboard model includes talos, cluster, flux, workloads, rel
   assert.equal(status.configPaths.kubeconfig, '/tmp/kubeconfig');
 });
 
-test('T005: talos-only state reports Kubernetes availability as blocker', async () => {
+test('T005: unreachable Kubernetes API reports degraded connectivity and k3s remediation', async () => {
   const responses = healthyResponses();
-  responses['kubectl --kubeconfig /tmp/kubeconfig get --raw=/readyz'] = { ok: false, output: 'connection refused' };
-  const status = await collectStatus(buildEnv(), {
-    runner: new MockCaptureRunner(responses),
-  });
-  assert.equal(status.connectivityMode, 'talos-only');
-  assert.equal(status.topBlocker.layer, 'Kubernetes availability');
-});
-
-test('T005: cluster-down with talos unreachable reports talos blocker', async () => {
-  const responses = healthyResponses();
-  responses['talosctl --talosconfig /tmp/talosconfig -n 10.0.0.2 -e 10.0.0.2 health --wait-timeout 20s'] = {
-    ok: false,
-    output: 'dial tcp timeout',
-  };
   responses['kubectl --kubeconfig /tmp/kubeconfig get --raw=/readyz'] = { ok: false, output: 'connection refused' };
   const status = await collectStatus(buildEnv(), {
     runner: new MockCaptureRunner(responses),
   });
   assert.equal(status.connectivityMode, 'degraded');
-  assert.equal(status.topBlocker.layer, 'Talos host reachability');
+  assert.equal(status.topBlocker.layer, 'Kubernetes availability');
+  assert.match(status.topBlocker.nextAction, /k3s.*kubeconfig/);
 });
 
 test('T005: flux-degraded state reports Flux blocker', async () => {
@@ -258,7 +243,7 @@ test('T004: DNS resolver failures are classified with explicit DNS remediation g
           metadata: { namespace: 'flux-system', creationTimestamp: '2026-04-30T00:00:00Z' },
           reason: 'Failed',
           type: 'Warning',
-          message: 'lookup factory.talos.dev on 192.168.64.1:53: connection refused',
+          message: 'lookup ghcr.io on 192.168.64.1:53: connection refused',
           involvedObject: { kind: 'Pod', name: 'source-controller-abc' },
         },
       ],
@@ -456,23 +441,6 @@ test('recent events keep the latest entries instead of stale oldest entries', as
   assert.equal(status.canonical.recentEvents.length, 20);
   assert.equal(status.canonical.recentEvents[0].message, 'event-5');
   assert.equal(status.canonical.recentEvents[19].message, 'event-24');
-});
-
-test('Talos client auth failure does not block LOGIN_READY when Kubernetes and core are healthy', async () => {
-  const responses = healthyResponses();
-  responses['talosctl --talosconfig /tmp/talosconfig -n 10.0.0.2 -e 10.0.0.2 health --wait-timeout 20s'] = {
-    ok: false,
-    output: 'x509: certificate signed by unknown authority',
-  };
-
-  const status = await collectStatus(buildEnv(), {
-    runner: new MockCaptureRunner(responses),
-  });
-
-  assert.equal(status.host.status, 'unreachable');
-  assert.equal(status.canonical.tiers.platform.ready, true);
-  assert.equal(status.canonical.tiers.login.ready, true);
-  assert.equal(status.canonical.rollup.state, 'fully_healthy');
 });
 
 test('active core image pull reports installing state with size estimate instead of action required', async () => {

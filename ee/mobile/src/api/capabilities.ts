@@ -17,6 +17,8 @@ export type FeatureCapabilities = {
   assets: boolean;
   /** Asset read + update; gates starting a site audit. */
   assetAudit: boolean;
+  /** Asset read + update; gates check-in by scan on the asset detail screen. */
+  assetsUpdate: boolean;
   /** Tenant setting: every "Don't notify the customer" checkbox starts ticked. */
   dontNotifyCustomerDefault: boolean;
   /**
@@ -66,6 +68,7 @@ export const EMPTY_FEATURE_CAPABILITIES: FeatureCapabilities = {
   projects: false,
   assets: false,
   assetAudit: false,
+  assetsUpdate: false,
   dontNotifyCustomerDefault: false,
   operationalOnly: false,
 };

@@ -394,9 +394,15 @@ describe.each(['qbo', 'xero'] as const)('%s fixed-plan seats over emulator HTTP'
           expect(stored.LineItems.map((line: any) => [line.TaxAmount, line.TaxType]))
             .toEqual((tax ? [1920, 560, 400] : [0, 0, 0]).map(amount => [amount / scale, 'OUTPUT']));
           expect(stored.LineItems.reduce((sum: number, line: any) => sum + Math.round((line.LineAmount + line.TaxAmount) * scale), 0)).toBe(total);
-          // Xero core validates lines, but does not calculate summary fields.
-          expect(stored.Total).toBeUndefined();
-          expect(stored.TotalTax).toBeUndefined();
+          // Xero calculates the summary fields from the lines it stored; the
+          // adapter's request carries none.
+          if (response) {
+            expect(Math.round(stored.TotalTax * scale)).toBe(tax ? 2880 : 0);
+            expect(Math.round(stored.Total * scale)).toBe(total);
+          } else {
+            expect(stored.Total).toBeUndefined();
+            expect(stored.TotalTax).toBeUndefined();
+          }
         }
       };
       const created = await emulator.write(invoice);

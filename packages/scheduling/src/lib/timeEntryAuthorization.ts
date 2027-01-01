@@ -79,7 +79,7 @@ export interface AuthorizeTimeEntryMutationInput extends BuildTimeEntryAuthoriza
   extraManagedUserIds?: readonly string[];
 }
 
-const ALLOWED_MUTATION: AuthorizationMutationDecision = Object.freeze({ allowed: true, reasons: [] });
+const ALLOWED_MUTATION: AuthorizationMutationDecision = Object.freeze({ allowed: true, redactedFields: [], reasons: [] });
 
 /**
  * Shared kernel mutation authorization for time entries (`create`, `update`, `delete`, `approve` / `request-changes`).

@@ -39,12 +39,17 @@ describe('alga-migrate snipeit pull', () => {
     });
 
     expect(result.outDir).toBe(outDir);
-    expect(result.feeds).toHaveLength(10);
+    // Part 1 (reference data, hardware, activity) plus part 2 (licenses with seats, accessories,
+    // consumables, components and their child feeds): 18 feeds, written even when empty.
+    expect(result.feeds).toHaveLength(18);
     expect(seenAuth.every((header) => header === `Bearer ${token}`)).toBe(true);
 
     const files = readdirSync(outDir).sort();
     expect(files).toContain('hardware.json');
     expect(files).toContain('activity.json');
+    expect(files).toContain('licenses.json');
+    expect(files).toContain('license_seats.json');
+    expect(files).toContain('component_assets.json');
     for (const file of files) {
       expect(readFileSync(join(outDir, file), 'utf8')).not.toContain(token);
     }

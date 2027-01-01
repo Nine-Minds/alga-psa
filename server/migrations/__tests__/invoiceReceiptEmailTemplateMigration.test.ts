@@ -36,7 +36,7 @@ describe('invoice-receipt-email system template', () => {
   });
 
   it('migrates data-only: upserts on up, deletes only its own rows on down', async () => {
-    const insert = vi.fn(() => ({ onConflict: () => ({ merge: async () => undefined }) }));
+    const insert = vi.fn((_rows: { language_code: string }[]) => ({ onConflict: () => ({ merge: async () => undefined }) }));
     const del = vi.fn(async () => 1);
     const where = vi.fn(() => ({ del, first: async () => ({ id: 'subtype-1' }) }));
     const knex: any = vi.fn((table: string) => ({ insert, where }));
@@ -44,7 +44,9 @@ describe('invoice-receipt-email system template', () => {
 
     await migration.up(knex);
     expect(insert).toHaveBeenCalledTimes(1);
-    expect((insert.mock.calls[0] as any[])[0]).toHaveLength(9);
+    const [rows] = insert.mock.calls[0];
+    const locales = ['en', ...Object.keys(require('../../../tools/i18n/locales.registry.json'))];
+    expect(rows.map(row => row.language_code).sort()).toEqual(locales.sort());
 
     await migration.down(knex);
     expect(where).toHaveBeenLastCalledWith({ name: 'invoice-receipt-email' });

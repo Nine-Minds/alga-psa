@@ -522,6 +522,7 @@ export const deleteUsageRecord = withAuth(async (user, { tenant }, usageId: stri
     const { knex } = await createTenantKnex();
 
     const result = await knex.transaction(async (trx) => {
+    await lockTenantBilling(trx, tenant);
     // 1. Fetch the record BEFORE deleting
     const recordToDelete = await tenantScopedTable(trx, tenant, 'usage_tracking')
       .where({ usage_id: usageId })

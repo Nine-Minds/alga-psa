@@ -158,6 +158,7 @@ const COPY = {
   },
 };
 SUBJECTS.pt = 'Recibo da fatura paga {{invoice.number}} de {{company.name}}';
+SUBJECTS.af = 'Kwitansie vir betaalde faktuur {{invoice.number}} van {{company.name}}';
 SUBJECTS.sv = 'Kvitto för betald faktura {{invoice.number}} från {{company.name}}';
 COPY.pt = {
   headerLabel: 'Recibo',
@@ -176,6 +177,24 @@ COPY.pt = {
   textDetailsHeader: 'Detalhes da fatura:',
   headerMeta: 'De {{company.name}}',
   textNoteLabel: 'Observação',
+};
+COPY.af = {
+  headerLabel: 'Kwitansie',
+  greeting: 'Geagte {{recipient.name}},',
+  intro: 'Faktuur {{invoice.number}} van <strong>{{company.name}}</strong> is betaal. Dankie! U kwitansie is aangeheg.',
+  textIntro: 'Faktuur {{invoice.number}} van {{company.name}} is betaal. Dankie! U kwitansie is aangeheg.',
+  invoiceNumberLabel: 'Faktuurnommer',
+  amountLabel: 'Bedrag betaal',
+  invoiceDateLabel: 'Faktuurdatum',
+  customMessageLabel: 'Nota van {{company.name}}',
+  attachmentNote: 'Die faktuur is as betaal gemerk en as ’n PDF-lêer by hierdie e-posboodskap aangeheg. Kontak ons gerus as u enige vrae het.',
+  thankYou: 'Dankie vir u ondersteuning!',
+  bestRegards: 'Vriendelike groete,',
+  footer: 'Aangedryf deur AlgaPSA',
+  textHeader: 'Kwitansie vir faktuur {{invoice.number}} van {{company.name}}',
+  textDetailsHeader: 'Faktuurbesonderhede:',
+  headerMeta: 'Van {{company.name}}',
+  textNoteLabel: 'Nota',
 };
 COPY.sv = {
   headerLabel: 'Kvitto',

@@ -86,21 +86,21 @@ export function TimeEntryChangeRequestPanel({
 
   return (
     <div
-      className={`rounded-lg border px-4 py-3 ${state === 'unresolved'
+      className={`rounded-lg border px-tile-x py-tile-y ${state === 'unresolved'
         ? 'border-amber-200 bg-amber-50'
         : 'border-emerald-200 bg-emerald-50'
       }`}
     >
-      <div className="flex items-start justify-between gap-3">
+      <div className="flex items-start justify-between gap-toolbar">
         <div>
-          <div className="flex items-center gap-2 text-sm font-semibold text-gray-900">
+          <div className="flex items-center gap-toolbar text-sm font-semibold text-gray-900">
             <MessageSquareText className="h-4 w-4" />
             <span>{t('feedback.approverFeedback', { defaultValue: 'Approver feedback' })}</span>
           </div>
-          <p className="mt-2 whitespace-pre-wrap text-sm text-gray-700">
+          <p className="mt-head whitespace-pre-wrap text-sm text-gray-700">
             {prominentChangeRequest.comment}
           </p>
-          <p className="mt-2 text-xs text-gray-500">
+          <p className="mt-fact text-xs text-gray-500">
             {t('feedback.approverOn', {
               defaultValue: '{{name}} on {{value}}',
               name: prominentChangeRequest.created_by_name || t('approval.labels.approver', { defaultValue: 'Approver' }),
@@ -112,11 +112,11 @@ export function TimeEntryChangeRequestPanel({
       </div>
 
       {history.length > 1 ? (
-        <details className="mt-3">
+        <details className="mt-block">
           <summary className="cursor-pointer text-sm font-medium text-gray-700">
             {t('feedback.viewHistory', { defaultValue: 'View feedback history' })}
           </summary>
-          <div className="mt-3 space-y-3">
+          <div className="mt-block space-y-block">
             {history.map((changeRequest) => {
               const itemState: TimeEntryChangeRequestState = changeRequest.handled_at ? 'handled' : 'unresolved';
 
@@ -125,7 +125,7 @@ export function TimeEntryChangeRequestPanel({
                   key={changeRequest.change_request_id}
                   className="rounded-md border border-white/70 bg-white/70 px-3 py-2"
                 >
-                  <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-center justify-between gap-block">
                     <p className="text-xs font-medium text-gray-500">
                       {t('feedback.approverOn', {
                         defaultValue: '{{name}} on {{value}}',
@@ -139,7 +139,7 @@ export function TimeEntryChangeRequestPanel({
                       showLabel
                     />
                   </div>
-                  <p className="mt-2 whitespace-pre-wrap text-sm text-gray-700">
+                  <p className="mt-fact whitespace-pre-wrap text-sm text-gray-700">
                     {changeRequest.comment}
                   </p>
                 </div>

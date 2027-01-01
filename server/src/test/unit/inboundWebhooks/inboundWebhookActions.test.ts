@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const createTenantKnex = vi.fn();
+const isTenantSuspended = vi.fn(async (..._args: unknown[]) => false);
 const hasPermission = vi.fn();
 const setTenantSecret = vi.fn();
 const deleteTenantSecret = vi.fn();
@@ -13,6 +14,7 @@ const featureMocks = vi.hoisted(() => ({
 
 vi.mock('@alga-psa/db', () => ({
   createTenantKnex: (...args: unknown[]) => createTenantKnex(...args),
+  isTenantSuspended: (...args: unknown[]) => isTenantSuspended(...args),
   tenantDb: (knex: any, tenant: string) => ({
     table: (table: string) => {
       const builder = knex(table);
@@ -865,6 +867,25 @@ describe('inbound webhook server actions', () => {
     expect(hasPermission).toHaveBeenCalledWith(expect.objectContaining({ user_id: 'user-1' }), 'inbound_webhook', 'read', knex);
     expect(builder.where).toHaveBeenCalledWith({ tenant: 'tenant-a', inbound_webhook_id: 'webhook-foreign' });
     expect(result).toBeNull();
+  });
+
+  it('records a replay as failed without running it while the tenant is suspended', async () => {
+    const { knex } = makeReplayKnex({
+      original: inboundDeliveryRow({ delivery_id: 'delivery-failed-1', dispatch_status: 'failed' }),
+      webhook: inboundWebhookRow(),
+      replayed: inboundDeliveryRow({ delivery_id: 'delivery-replay-1', dispatch_status: 'failed', is_replay: true }),
+    });
+    createTenantKnex.mockResolvedValue({ knex });
+    createInboundDelivery.mockResolvedValue({ deliveryId: 'delivery-replay-1' });
+    isTenantSuspended.mockResolvedValueOnce(true);
+
+    const { replayInboundDelivery } = await import('@/lib/actions/inboundWebhookActions');
+    await replayInboundDelivery('delivery-failed-1');
+
+    expect(dispatchInboundWebhookHandler).not.toHaveBeenCalled();
+    expect(updateInboundDeliveryOutcome).toHaveBeenCalledWith(knex, expect.objectContaining({
+      deliveryId: 'delivery-replay-1', dispatchStatus: 'failed', handlerOutcome: { error: 'tenant_suspended' }, responseStatus: 503,
+    }));
   });
 
   it('T202: replay of a failed delivery creates a linked successful delivery using current config', async () => {

@@ -6,7 +6,8 @@ import { getSecret } from '../../lib/utils/getSecret';
 
 const context = vi.hoisted(() => ({ tenant: '', db: null as any }));
 vi.mock('@alga-psa/auth', () => ({
-  withAuth: (fn: any) => (...args: any[]) => fn({ tenant: context.tenant }, { tenant: context.tenant }, ...args),
+  hasPermission: async () => true,
+  withAuth: (fn: any) => (...args: any[]) => fn({ user_type: 'internal', tenant: context.tenant }, { tenant: context.tenant }, ...args),
 }));
 vi.mock('@alga-psa/db', async importOriginal => ({
   ...await importOriginal<typeof import('@alga-psa/db')>(),
@@ -86,25 +87,67 @@ it('returns tenant-isolated weighted usage, rollover and deterministic first-mem
   expect(await getRemainingBucketUnits({ clientId: own.clientId, currentDate: '2026-03-15' })).toEqual([]);
 });
 
-it('retains unused pools and catch-all labels, excluding usage at the exclusive period end', async () => {
+it('retains unused pools and catch-all labels, including usage through the last assignment and ledger day', async () => {
   const f = await fixture();
   await usage(f, { period_start: '2026-02-01', period_end: '2026-03-01' });
   await db('contract_line_bucket_services').where({ tenant: f.tenant }).delete();
   await db('contract_line_buckets').where({ tenant: f.tenant }).update({ covers_all_services: true, bucket_name: 'Shared hours' });
   expect(await read(f, '2026-03-01')).toEqual([expect.objectContaining({
-    service_id: null, service_name: 'All services', display_label: 'Shared hours',
-    minutes_used: 0, rolled_over_minutes: 0, remaining_minutes: 600,
+    service_id: null, service_name: '', covers_all_services: true, display_label: 'Shared hours',
+    minutes_used: 240, rolled_over_minutes: 60, remaining_minutes: 420,
   })]);
   await db('client_contracts').where({ tenant: f.tenant }).update({ end_date: '2026-03-01' });
-  expect(await read(f, '2026-03-01')).toEqual([]);
+  expect(await read(f, '2026-03-01')).toEqual([expect.objectContaining({ remaining_minutes: 420 })]);
+  expect(await read(f, '2026-03-02')).toEqual([]);
 });
 
-it('uses the template contract when assigned and excludes inactive or future assignments', async () => {
+it('agrees with the portal on earned rollover before the first draw', async () => {
   const f = await fixture();
-  const instanceId = randomUUID();
-  await db('contracts').insert({ tenant: f.tenant, contract_id: instanceId, contract_name: 'Assigned instance' });
-  await db('client_contracts').where({ tenant: f.tenant }).update({ contract_id: instanceId, template_contract_id: f.contractId });
+  await usage(f, { period_end: '2026-03-31', minutes_used: 180 });
+  const expected = { minutes_used: 0, rolled_over_minutes: 420, remaining_minutes: 1020, period_start: '2026-04-01' };
+  expect(await read(f, '2026-04-01')).toEqual([expect.objectContaining(expected)]);
+  const { queryClientBucketUsage } = await import('@alga-psa/reporting/lib/clientMetrics/clientBucketUsage');
+  expect(await queryClientBucketUsage(db, f.tenant, f.clientId, '2026-04-01')).toEqual([expect.objectContaining(expected)]);
+  expect(await db('bucket_usage').where({ tenant: f.tenant })).toHaveLength(1);
+});
+
+it('keeps a client\'s other pools readable when one pool has conflicting recorded periods', async () => {
+  const f = await fixture();
+  await db('clients').where({ tenant: f.tenant }).update({ billing_cycle: 'quarterly' });
+  await db('client_contracts').where({ tenant: f.tenant }).update({ start_date: '2026-03-20' });
+  // On 15 June the quarter and the line's 20 May to 19 June month both overlap this row.
+  await usage(f, { period_start: '2026-05-01', period_end: '2026-05-31' });
+  await db('contract_line_buckets').insert({ tenant: f.tenant, bucket_id: randomUUID(), contract_line_id: f.lineId,
+    bucket_name: 'Healthy pool', total_minutes: 300, overage_rate: 15000, allow_rollover: true, covers_all_services: false });
+  const expected = [
+    expect.objectContaining({ display_label: 'Retainer - Service 0', rolled_over_minutes: 0, remaining_minutes: 600, period_start: undefined }),
+    expect.objectContaining({ display_label: 'Healthy pool', remaining_minutes: 300, period_start: '2026-04-01' }),
+  ];
+  const { queryClientBucketUsage } = await import('@alga-psa/reporting/lib/clientMetrics/clientBucketUsage');
+  for (const rows of [await read(f, '2026-06-15'), await queryClientBucketUsage(db, f.tenant, f.clientId, '2026-06-15')]) {
+    expect(rows).toHaveLength(2);
+    expect(rows).toEqual(expect.arrayContaining(expected));
+  }
+});
+
+it('preserves signed overage for the billing meters', async () => {
+  const f = await fixture();
+  await usage(f, { minutes_used: 720 });
+  const { queryClientBucketUsage } = await import('@alga-psa/reporting/lib/clientMetrics/clientBucketUsage');
+  expect(await read(f)).toEqual([expect.objectContaining({ remaining_minutes: -60 })]);
+  expect(await queryClientBucketUsage(db, f.tenant, f.clientId, '2026-03-15'))
+    .toEqual([expect.objectContaining({ remaining_minutes: -60, hours_remaining: -1 })]);
+});
+
+it('uses the live contract for template-derived assignments and excludes inactive or future assignments', async () => {
+  const f = await fixture();
+  const templateId = randomUUID();
+  await db('contracts').insert({ tenant: f.tenant, contract_id: templateId, contract_name: 'Source template' });
+  await db('client_contracts').where({ tenant: f.tenant }).update({ template_contract_id: templateId });
   expect(await read(f)).toEqual([expect.objectContaining({ contract_line_id: f.lineId, remaining_minutes: 600 })]);
+  const { queryClientBucketUsage } = await import('@alga-psa/reporting/lib/clientMetrics/clientBucketUsage');
+  expect(await queryClientBucketUsage(db, f.tenant, f.clientId, '2026-03-15'))
+    .toEqual([expect.objectContaining({ contract_line_id: f.lineId, remaining_minutes: 600 })]);
   await db('client_contracts').where({ tenant: f.tenant }).update({ is_active: false });
   expect(await read(f)).toEqual([]);
   await db('client_contracts').where({ tenant: f.tenant }).update({ is_active: true, start_date: '2026-04-01' });

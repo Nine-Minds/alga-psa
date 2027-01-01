@@ -39,6 +39,7 @@ import {
   getProjectStaging,
   getProjectStagingAvailability,
   installProjectStagingLines,
+  listProjectStagingTasks,
   listProjectStagingUnits,
   packProjectStagingBox,
   releaseAllProjectStaging,
@@ -57,6 +58,7 @@ let TENANT: string;
 let LOCATION: string;
 let USER: string;
 let RESTRICTED: string;
+let REDACTED: string;
 let CLIENT_A: string;
 let CLIENT_B: string;
 let TYPE_ID: string;
@@ -89,6 +91,21 @@ beforeAll(async () => {
       effect: 'narrow', config: JSON.stringify({ selectedClientIds: [CLIENT_A] }), position: 0,
     });
     await trx('authorization_bundle_assignments').insert({ tenant: TENANT, bundle_id, target_type: 'user', target_id: RESTRICTED, status: 'active' });
+
+    // A user who may read client A's projects with their description, task names, client and budget hidden.
+    REDACTED = randomUUID();
+    const redactBundle = randomUUID();
+    const redactRevision = randomUUID();
+    await trx('users').insert({ tenant: TENANT, user_id: REDACTED, username: `redacted-${REDACTED}`, email: `d-${REDACTED}@example.invalid`, hashed_password: 'x', user_type: 'internal', first_name: 'D', last_name: 'User' });
+    await trx('authorization_bundles').insert({ tenant: TENANT, bundle_id: redactBundle, bundle_key: `c6-${redactBundle.slice(0, 8)}`, name: 'Hide project details', is_system: false, status: 'active' });
+    await trx('authorization_bundle_revisions').insert({ tenant: TENANT, revision_id: redactRevision, bundle_id: redactBundle, revision_number: 1, lifecycle_state: 'published' });
+    await trx('authorization_bundles').where({ tenant: TENANT, bundle_id: redactBundle }).update({ published_revision_id: redactRevision });
+    await trx('authorization_bundle_rules').insert({
+      tenant: TENANT, bundle_id: redactBundle, revision_id: redactRevision, resource_type: 'project', action: 'read', template_key: 'selected_clients',
+      effect: 'narrow', constraint_key: 'hide_sensitive_fields', position: 0,
+      config: JSON.stringify({ selectedClientIds: [CLIENT_A], redactedFields: ['description', 'task_name', 'client_name', 'budgeted_hours'] }),
+    });
+    await trx('authorization_bundle_assignments').insert({ tenant: TENANT, bundle_id: redactBundle, target_type: 'user', target_id: REDACTED, status: 'active' });
   });
 });
 
@@ -201,6 +218,44 @@ describe('staging actions: RBAC and record-level authorization', () => {
     expect(await listProjectStagingUnits(projectId, svc)).toEqual([]);
     const pick = await reserveProjectStaging({ project_id: projectId, service_id: svc, quantity: 1, unit_ids: [randomUUID()], currency_code: 'USD' });
     expect(isActionPermissionError(pick)).toBe(true);
+  });
+});
+
+describe('staging actions: fields hidden by the project read decision', () => {
+  it('hides the task name and client on tasks, lines, boxes and box contents, and keeps the item details', async () => {
+    const projectId = await makeProject(CLIENT_A);
+    const phaseId = randomUUID();
+    const taskId = randomUUID();
+    const taskName = `Private task ${taskId}`;
+    await trx()('project_phases').insert({ tenant: TENANT, phase_id: phaseId, project_id: projectId, phase_name: 'Visible phase', status: 'open', order_number: 1, wbs_code: '1' });
+    await trx()('project_tasks').insert({ tenant: TENANT, task_id: taskId, phase_id: phaseId, task_name: taskName, wbs_code: '1.1' });
+    const [line]: any = await addProjectClientItems(projectId, { task_id: taskId, items: [{ kind: 'client_item', description: 'Rack rails' }] });
+    const box: any = await createProjectStagingBox(projectId, { task_id: taskId, name: 'Box one' });
+    await stageProjectStagingLines(projectId, [line.staging_line_id]);
+    const packed = await packProjectStagingBox(projectId, box.container_id, [{ staging_line_id: line.staging_line_id }]);
+    expect(Array.isArray(packed)).toBe(true);
+    const clientName = (await trx()('clients').where({ tenant: TENANT, client_id: CLIENT_A }).first()).client_name;
+
+    const read = async () => ({ state: await getProjectStaging(projectId) as any, tasks: await listProjectStagingTasks(projectId) as any });
+    const before = await read();
+    expect(before.tasks).toEqual([{ task_id: taskId, task_name: taskName, phase_name: 'Visible phase' }]);
+    expect(before.state.containers[0]).toMatchObject({ client_id: CLIENT_A, client_name: clientName, task_name: taskName });
+
+    testState.user = { user_id: REDACTED, user_type: 'internal', roles: [] };
+    const hidden = await read();
+    expect(hidden.tasks).toEqual([{ task_id: taskId, phase_name: 'Visible phase' }]);
+    const serialized = JSON.stringify(hidden);
+    for (const value of [taskName, clientName, CLIENT_A]) expect(serialized).not.toContain(value);
+    const { state } = hidden;
+    expect(state.lines[0]).toMatchObject({ description: 'Rack rails', status: before.state.lines[0].status, quantity: 1 });
+    expect(state.containers[0]).toMatchObject({
+      name: 'Box one', identifier: before.state.containers[0].identifier, project_name: before.state.containers[0].project_name,
+      status: before.state.containers[0].status, members: [{ description: 'Rack rails', quantity: 1 }],
+    });
+
+    // The next read by an unrestricted user is complete again.
+    testState.user = { user_id: USER, user_type: 'internal', roles: [] };
+    expect(await read()).toEqual(before);
   });
 });
 

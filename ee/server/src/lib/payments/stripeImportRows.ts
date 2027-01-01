@@ -1,11 +1,12 @@
-import type { AlgaProfileState, ImportInputRow } from './stripeImportClassifier';
+import type { AlgaProfileState, RowTarget } from './stripeImportClassifier';
 
 /** A row as typed or uploaded by the operator: client / profile may be names or ids. */
 export interface RawImportRow {
   client: string;
   profile?: string;
   customerId: string;
-  source?: 'mapping' | 'assisted';
+  /** The line as supplied, shown on the row when it does not resolve. */
+  line: string;
 }
 
 /** Parses `client,profile,customer_id` CSV (profile optional; header optional). Quotes are honoured. */
@@ -35,35 +36,27 @@ export function parseImportCsv(text: string): RawImportRow[] {
   const clientCol = col(['client', 'client_name', 'client_id'], 0);
   const profileCol = hasHeader ? col(['profile', 'billing_profile', 'billing_profile_name', 'billing_profile_id'], -1) : (rows[0].length >= 3 ? 1 : -1);
   const customerCol = hasHeader ? col(['customer_id', 'customer'], -1) : (rows[0].length >= 3 ? 2 : 1);
-  return rows.slice(hasHeader ? 1 : 0).map((cells) => ({
+  return rows.map((cells, index) => ({
     client: cells[clientCol] ?? '',
     profile: profileCol >= 0 ? cells[profileCol] || undefined : undefined,
     customerId: cells[customerCol] ?? '',
-    source: 'mapping' as const,
-  }));
+    line: lines[index],
+  })).slice(hasHeader ? 1 : 0);
 }
 
 /**
- * Turns names/ids into the ids the classifier takes. Resolution only: it makes no import decisions.
- * Anything not resolved unambiguously gets empty ids, which the classifier reports as `profile-not-found`.
- * A client without a profile column resolves to its default (first active) profile only when it has exactly one.
+ * Turns the names/ids of one line into a row choice. Resolution only: it makes no import decisions.
+ * A client that resolves without a profile is kept so only the profile is left to pick.
+ * A client without a profile column resolves to its profile only when it has exactly one active one.
  */
-export function resolveImportRows(raw: RawImportRow[], profiles: AlgaProfileState[]): ImportInputRow[] {
+export function resolveImportTarget(row: RawImportRow, profiles: AlgaProfileState[]): RowTarget {
   const norm = (value: string) => value.trim().toLowerCase();
-  return raw.map((row, index) => {
-    const rowId = `row-${index}`;
-    const clientMatches = profiles.filter((p) => p.clientId === row.client.trim() || norm(p.clientName) === norm(row.client));
-    const clientIds = [...new Set(clientMatches.map((p) => p.clientId))];
-    let match: AlgaProfileState | undefined;
-    if (clientIds.length === 1) {
-      const candidates = clientMatches.filter((p) => p.isActive);
-      if (row.profile) {
-        const byProfile = candidates.filter((p) => p.billingProfileId === row.profile!.trim() || norm(p.profileName) === norm(row.profile!));
-        match = byProfile.length === 1 ? byProfile[0] : undefined;
-      } else {
-        match = candidates.length === 1 ? candidates[0] : undefined;
-      }
-    }
-    return { rowId, clientId: match?.clientId ?? '', billingProfileId: match?.billingProfileId ?? '', customerId: row.customerId.trim(), source: row.source ?? 'mapping' };
-  });
+  const clientMatches = profiles.filter((p) => p.clientId === row.client.trim() || norm(p.clientName) === norm(row.client));
+  const clientIds = [...new Set(clientMatches.map((p) => p.clientId))];
+  if (clientIds.length !== 1) return { kind: 'unset' };
+  let candidates = clientMatches.filter((p) => p.isActive);
+  if (row.profile) candidates = candidates.filter((p) => p.billingProfileId === row.profile!.trim() || norm(p.profileName) === norm(row.profile!));
+  return candidates.length === 1
+    ? { kind: 'profile', clientId: clientIds[0], billingProfileId: candidates[0].billingProfileId }
+    : { kind: 'unset', clientId: clientIds[0] };
 }

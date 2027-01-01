@@ -3,15 +3,17 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { IContact } from '@alga-psa/types';
-import { Flex, Text, Heading } from '@radix-ui/themes';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { QuickAddInteraction } from '../interactions/QuickAddInteraction';
 import { Button } from '@alga-psa/ui/components/Button';
 import { PhoneText } from '@alga-psa/ui/components/PhoneText';
-import { Pen, Plus, ArrowLeft, ExternalLink } from 'lucide-react';
+import { Pen, Pencil, Plus, ExternalLink } from 'lucide-react';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { useDrawer, useClientDrawer } from '@alga-psa/ui';
+import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import ContactDetailsEdit from './ContactDetailsEdit';
+import { ClientChangeImpactMessage } from './ClientChangeImpactMessage';
+import { useContactUpdatePermission } from './useContactUpdatePermission';
 import { ITag } from '@alga-psa/types';
 import type { IClient } from '@alga-psa/types';
 import ClientQuickView from '../clients/ClientQuickView';
@@ -19,7 +21,7 @@ import InteractionsFeed from '../interactions/InteractionsFeed';
 import { IInteraction } from '@alga-psa/types';
 import { TagManager } from '@alga-psa/tags/components';
 import { getClientById } from '@alga-psa/clients/actions';
-import { updateContact, getContactsByClient } from '@alga-psa/clients/actions';
+import { updateContact, getContactClientChangeImpact, getContactsByClient } from '@alga-psa/clients/actions';
 import { useDocumentsCrossFeature } from '@alga-psa/core/context/DocumentsCrossFeatureContext';
 import type { IDocument } from '@alga-psa/types';
 import { useAutomationIdAndRegister } from '@alga-psa/ui/ui-reflection/useAutomationIdAndRegister';
@@ -34,6 +36,7 @@ import {
   isActionMessageError,
   isActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
+import { DrawerHeader } from '@alga-psa/ui/components/Drawer';
 
 // Stable empty array reference to avoid infinite re-render loops
 // when the `documents` prop is not passed (default `= []` creates a new ref each render).
@@ -54,6 +57,7 @@ interface ContactDetailsViewProps {
   showDocuments?: boolean;
   showInteractions?: boolean;
   clientReadOnly?: boolean; // When true, prevents editing the client (e.g., when opened from a ticket)
+  canUpdateContact?: boolean;
 }
 
 interface TableRowProps {
@@ -64,8 +68,8 @@ interface TableRowProps {
 
 const TableRow: React.FC<TableRowProps> = ({ label, value, onClick }) => (
   <tr>
-    <td className="py-2 font-semibold">{label}:</td>
-    <td className="py-2">
+    <td className="py-list-row font-semibold">{label}:</td>
+    <td className="py-list-row">
       {onClick ? (
         <button
           onClick={onClick}
@@ -90,9 +94,11 @@ const ContactDetailsView: React.FC<ContactDetailsViewProps> = ({
   quickView = false,
   showDocuments = !quickView,
   showInteractions = !quickView,
-  clientReadOnly = false
+  clientReadOnly = false,
+  canUpdateContact: canUpdateContactProp,
 }) => {
   const { t } = useTranslation('msp/contacts');
+  const { canUpdate: canUpdateContact } = useContactUpdatePermission(canUpdateContactProp);
   const [contact, setContact] = useState<IContact>(initialContact);
   const [interactions, setInteractions] = useState<IInteraction[]>([]);
   const [documents, setDocuments] = useState<IDocument[]>(initialDocuments);
@@ -101,9 +107,14 @@ const ContactDetailsView: React.FC<ContactDetailsViewProps> = ({
   const [managerName, setManagerName] = useState<string | null>(null);
   const [isEditingClient, setIsEditingClient] = useState(false);
   const [selectedClientId, setSelectedClientId] = useState<string | null>(contact.client_id || null);
+  const [pendingClientChange, setPendingClientChange] = useState<{
+    clientId: string | null;
+    locationCount: number;
+    groupNames: string[];
+  } | null>(null);
   const [filterState, setFilterState] = useState<'all' | 'active' | 'inactive'>('all');
   const [clientTypeFilter, setClientTypeFilter] = useState<'all' | 'company' | 'individual'>('all');
-  const { openDrawer, goBack } = useDrawer();
+  const { openDrawer } = useDrawer();
   const clientDrawer = useClientDrawer();
   // Name and phone default country of the contact's current client, loaded by id. The result is
   // keyed by client id, so a slow response for a previous client can never label the new one.
@@ -217,13 +228,16 @@ const ContactDetailsView: React.FC<ContactDetailsViewProps> = ({
     }
 
     if (canonical_type) {
-      return canonical_type.charAt(0).toUpperCase() + canonical_type.slice(1);
+      return t(`contactEmailAddressesEditor.emailTypes.${canonical_type}`, {
+        defaultValue: canonical_type.charAt(0).toUpperCase() + canonical_type.slice(1),
+      });
     }
 
-    return 'Other';
+    return t('contactEmailAddressesEditor.emailTypes.other', { defaultValue: 'Other' });
   };
 
   const handleEditContact = () => {
+    if (!canUpdateContact) return;
     openDrawer(
       <ContactDetailsEdit
         id={`${id}-edit`}
@@ -239,6 +253,7 @@ const ContactDetailsView: React.FC<ContactDetailsViewProps> = ({
               userId={userId}
               documents={documents}
               onDocumentCreated={onDocumentCreated}
+              canUpdateContact={canUpdateContactProp}
             />
           );
         }}
@@ -250,6 +265,7 @@ const ContactDetailsView: React.FC<ContactDetailsViewProps> = ({
             userId={userId}
             documents={documents}
             onDocumentCreated={onDocumentCreated}
+            canUpdateContact={canUpdateContactProp}
           />
         )}
       />
@@ -280,7 +296,7 @@ const ContactDetailsView: React.FC<ContactDetailsViewProps> = ({
   const getClientName = (clientId: string) =>
     contactClient?.clientId === clientId && contactClient.name
       ? contactClient.name
-      : t('contactDetailsView.empty.unknownClient', { defaultValue: 'Unknown Client' });
+      : t('contactDetailsView.empty.unknownClient', { defaultValue: 'Unknown client' });
 
   const handleClientClick = async () => {
     if (contact.client_id) {
@@ -340,10 +356,27 @@ const ContactDetailsView: React.FC<ContactDetailsViewProps> = ({
   };
 
   const handleClientChange = async (clientId: string | null) => {
+    if (!canUpdateContact) return;
+    // The save ignores an empty client, so only a move to another client removes anything.
+    if (clientId && clientId !== contact.client_id) {
+      try {
+        const impact = await getContactClientChangeImpact(contact.contact_name_id);
+        if (impact.locationCount > 0 || impact.groups.length > 0) {
+          setPendingClientChange({ clientId, locationCount: impact.locationCount, groupNames: impact.groups.map((group) => group.name) });
+          return;
+        }
+      } catch (impactError) {
+        console.error('Failed to read what a client change removes:', impactError);
+      }
+    }
+    await saveClientChange(clientId);
+  };
+
+  const saveClientChange = async (clientId: string | null) => {
     try {
       setError(null);
       setSelectedClientId(clientId);
-      
+
       const updatedContact = await updateContact({
         ...contact,
         client_id: clientId || ''
@@ -370,88 +403,90 @@ const ContactDetailsView: React.FC<ContactDetailsViewProps> = ({
     <ReflectionContainer
       id={id}
       label={t('contactDetailsView.title', {
-        defaultValue: 'Contact Details - {{name}}',
+        defaultValue: 'Contact details - {{name}}',
         name: contact.full_name
       })}
     >
-      <div className="p-6 bg-white shadow rounded-lg">
+      <ConfirmationDialog
+        id={`${id}-client-change-confirm`}
+        isOpen={pendingClientChange !== null}
+        onClose={() => setPendingClientChange(null)}
+        onConfirm={async () => {
+          const pending = pendingClientChange;
+          setPendingClientChange(null);
+          if (pending) await saveClientChange(pending.clientId);
+        }}
+        title={t('contactLocations.clientChange.title', { defaultValue: 'Change client?' })}
+        message={(
+          <ClientChangeImpactMessage
+            locationCount={pendingClientChange?.locationCount ?? 0}
+            groupNames={pendingClientChange?.groupNames ?? []}
+          />
+        )}
+        confirmLabel={t('contactLocations.clientChange.confirm', { defaultValue: 'Change client' })}
+        cancelLabel={t('common.actions.cancel', { defaultValue: 'Cancel' })}
+      />
+      <div>
         {error && (
-          <Alert variant="destructive" className="mb-4">
+          <Alert variant="destructive" className="mb-block">
             <AlertDescription>{error}</AlertDescription>
           </Alert>
         )}
-        <div className="mb-6">
-          <div className="flex justify-between items-center mb-4">
-            <div className="flex items-center">
-              {/* Contact Avatar */}
-              {userId && (
-                <div className="mr-4">
-                  <ContactAvatar
-                    contactId={contact.contact_name_id}
-                    contactName={contact.full_name}
-                    avatarUrl={avatarUrl}
-                    size="lg"
-                  />
-                </div>
-              )}
-              <Heading size="6">{contact.full_name}</Heading>
-              {contact.contact_kind === 'shared_mailbox' && <Badge variant="default-muted">{t('contactsPage.sharedMailbox')}</Badge>}
-            </div>
-            <div className="flex items-center space-x-2">
-              {(!quickView || isInDrawer) && (
-                <Button
-                  id={`${id}-back-button`}
-                  onClick={goBack}
-                  variant="ghost"
-                  size="sm"
-                  className="flex items-center"
-                >
-                  <ArrowLeft className="mr-2 h-4 w-4" />
-                  {t('common.actions.back', { defaultValue: 'Back' })}
-                </Button>
-              )}
+        <DrawerHeader
+          media={userId && (
+            <ContactAvatar
+              contactId={contact.contact_name_id}
+              contactName={contact.full_name}
+              avatarUrl={avatarUrl}
+              size="sm"
+            />
+          )}
+          title={contact.full_name}
+          badges={contact.contact_kind === 'shared_mailbox' && <Badge variant="default-muted">{t('contactsPage.sharedMailbox')}</Badge>}
+          actions={(
+            <>
               {isInDrawer && (
                 <Button
                   id={`${id}-go-to-contact-button`}
                   onClick={() => window.open(`/msp/contacts/${contact.contact_name_id}`, '_blank')}
                   variant="soft"
                   size="sm"
-                  className="flex items-center"
+                  className="gap-1.5 whitespace-nowrap"
                 >
-                  <ExternalLink className="h-4 w-4 mr-2" />
+                  <ExternalLink className="h-4 w-4 shrink-0" aria-hidden="true" />
                   {t('contactDetailsView.actions.goToContact', { defaultValue: 'Go to contact' })}
                 </Button>
               )}
-              {!isInDrawer && (
+              {!isInDrawer && canUpdateContact && (
                 <Button
                   id={`${id}-edit-button`}
-                  variant="soft"
+                  variant="default"
                   size="sm"
                   onClick={handleEditContact}
-                  className="flex items-center"
+                  className="gap-1.5 whitespace-nowrap"
                 >
-                  <Pen className="h-4 w-4 mr-2" />
+                  <Pencil className="h-4 w-4 shrink-0" aria-hidden="true" />
                   {t('common.actions.edit', { defaultValue: 'Edit' })}
                 </Button>
               )}
-            </div>
-          </div>
-        </div>
+            </>
+          )}
+        />
         <table className="min-w-full">
           <tbody>
-            <TableRow label={t('contactDetailsView.fields.fullName', { defaultValue: 'Full Name' })} value={contact.full_name} />
+            <TableRow label={t('contactDetailsView.fields.fullName', { defaultValue: 'Full name' })} value={contact.full_name} />
             <tr>
-              <td className="py-2 font-semibold align-top">
+              <td className="py-list-row font-semibold align-top">
                 {t('contactDetailsView.fields.emailAddresses', { defaultValue: 'Email addresses:' })}
               </td>
-              <td className="py-2">
+              <td className="py-list-row">
                 {!contact.email ? (
                   t('common.states.na', { defaultValue: 'N/A' })
                 ) : (
-                  <div className="space-y-2">
-                    <div className="rounded-md border border-gray-200 px-3 py-2">
-                      <div className="text-sm font-medium text-gray-900">{contact.email}</div>
-                      <div className="text-xs text-gray-500">
+                  <div className="space-y-board-card">
+                    <div className="rounded-md border border-[rgb(var(--color-border-200))] px-3 py-2">
+                      <div className="text-sm font-medium text-[rgb(var(--color-text-900))]">{contact.email}</div>
+                      <div className="text-xs text-[rgb(var(--color-text-500))]">
                         {getEmailTypeLabel({
                           canonical_type: contact.primary_email_canonical_type,
                           custom_type: contact.primary_email_type,
@@ -462,10 +497,10 @@ const ContactDetailsView: React.FC<ContactDetailsViewProps> = ({
                     {(contact.additional_email_addresses ?? []).map((emailAddress) => (
                       <div
                         key={emailAddress.contact_additional_email_address_id}
-                        className="rounded-md border border-gray-200 px-3 py-2"
+                        className="rounded-md border border-[rgb(var(--color-border-200))] px-3 py-2"
                       >
-                        <div className="text-sm font-medium text-gray-900">{emailAddress.email_address}</div>
-                        <div className="text-xs text-gray-500">
+                        <div className="text-sm font-medium text-[rgb(var(--color-text-900))]">{emailAddress.email_address}</div>
+                        <div className="text-xs text-[rgb(var(--color-text-500))]">
                           {getEmailTypeLabel(emailAddress)}
                         </div>
                       </div>
@@ -475,16 +510,16 @@ const ContactDetailsView: React.FC<ContactDetailsViewProps> = ({
               </td>
             </tr>
             <tr>
-              <td className="py-2 font-semibold align-top">{t('contactDetailsView.fields.phone', { defaultValue: 'Phone:' })}</td>
-              <td className="py-2">
+              <td className="py-list-row font-semibold align-top">{t('contactDetailsView.fields.phone', { defaultValue: 'Phone:' })}</td>
+              <td className="py-list-row">
                 {contact.phone_numbers.length === 0 ? (
                   t('common.states.na', { defaultValue: 'N/A' })
                 ) : (
-                  <div className="space-y-2">
+                  <div className="space-y-board-card">
                     {contact.phone_numbers.map((phone) => (
-                      <div key={phone.contact_phone_number_id} className="rounded-md border border-gray-200 px-3 py-2">
-                        <div className="text-sm font-medium text-gray-900"><PhoneText value={phone.phone_number} extension={phone.extension} defaultCountry={contactClient?.clientId === contact.client_id ? contactClient?.countryCode : undefined} /></div>
-                        <div className="text-xs text-gray-500">
+                      <div key={phone.contact_phone_number_id} className="rounded-md border border-[rgb(var(--color-border-200))] px-3 py-2">
+                        <div className="text-sm font-medium text-[rgb(var(--color-text-900))]"><PhoneText value={phone.phone_number} extension={phone.extension} defaultCountry={contactClient?.clientId === contact.client_id ? contactClient?.countryCode : undefined} /></div>
+                        <div className="text-xs text-[rgb(var(--color-text-500))]">
                           {getPhoneTypeLabel(phone)}
                           {phone.is_default ? ` • ${t('contactDetailsView.fields.defaultPhone', { defaultValue: 'Default' })}` : ''}
                         </div>
@@ -495,9 +530,9 @@ const ContactDetailsView: React.FC<ContactDetailsViewProps> = ({
               </td>
             </tr>
             <tr>
-              <td className="py-2 font-semibold">{t('contactDetailsView.fields.client', { defaultValue: 'Client:' })}</td>
-              <td className="py-2">
-                {isEditingClient ? (
+              <td className="py-list-row font-semibold">{t('contactDetailsView.fields.client', { defaultValue: 'Client:' })}</td>
+              <td className="py-list-row">
+                {isEditingClient && canUpdateContact ? (
                   <div className="flex-1">
                     <ClientPicker
                       id="contact-client-picker"
@@ -511,7 +546,7 @@ const ContactDetailsView: React.FC<ContactDetailsViewProps> = ({
                     />
                   </div>
                 ) : (
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-toolbar">
                     {contact.client_id ? (
                       <button
                         onClick={handleClientClick}
@@ -520,9 +555,9 @@ const ContactDetailsView: React.FC<ContactDetailsViewProps> = ({
                         {getClientName(contact.client_id)}
                       </button>
                     ) : (
-                      <span className="text-gray-500 italic">{t('contactDetailsView.fields.noClientAssigned', { defaultValue: 'No client assigned' })}</span>
+                      <span className="text-[rgb(var(--color-text-500))] italic">{t('contactDetailsView.fields.noClientAssigned', { defaultValue: 'No client assigned' })}</span>
                     )}
-                    {!clientReadOnly && (
+                    {!clientReadOnly && canUpdateContact && (
                       <Button
                         id="edit-client-btn"
                         variant="ghost"
@@ -530,7 +565,7 @@ const ContactDetailsView: React.FC<ContactDetailsViewProps> = ({
                         onClick={() => setIsEditingClient(true)}
                         className="p-1 ml-2"
                       >
-                        <Pen className="h-3 w-3 text-gray-600" />
+                        <Pen className="h-3 w-3 text-[rgb(var(--color-text-600))]" />
                       </Button>
                     )}
                   </div>
@@ -539,10 +574,10 @@ const ContactDetailsView: React.FC<ContactDetailsViewProps> = ({
             </tr>
             <TableRow label={t('contactDetailsView.fields.reportsTo', { defaultValue: 'Reports to' })} value={contact.manager_contact_id ? (managerName ?? '…') : t('contactDetailsView.empty.noManager', { defaultValue: 'No manager' })} />
             <tr>
-              <td className="py-2 font-semibold align-top">
+              <td className="py-list-row font-semibold align-top">
                 {t('contactLocations.locations', { defaultValue: 'Locations' })}
               </td>
-              <td className="py-2">
+              <td className="py-list-row">
                 {(contact.locations ?? []).length > 0 ? (
                   <div className="space-y-0.5">
                     {(contact.locations ?? []).map((location) => (
@@ -556,23 +591,23 @@ const ContactDetailsView: React.FC<ContactDetailsViewProps> = ({
                 ) : contact.work_arrangement === 'remote' ? (
                   <span className="text-sm">{t('contactLocations.arrangement.remote', { defaultValue: 'Remote' })}</span>
                 ) : (
-                  <span className="text-sm text-gray-500">{t('contactLocations.none', { defaultValue: 'No locations' })}</span>
+                  <span className="text-sm text-[rgb(var(--color-text-500))]">{t('contactLocations.none', { defaultValue: 'No locations' })}</span>
                 )}
               </td>
             </tr>
             <TableRow label={t('contactDetailsView.fields.role', { defaultValue: 'Role' })} value={contact.role || t('contactDetailsView.empty.notSet', { defaultValue: 'Not set' })} />
             <TableRow label={t('contactDetailsView.fields.status', { defaultValue: 'Status' })} value={contact.is_inactive ? t('contactDetailsView.status.inactive', { defaultValue: 'Inactive' }) : t('contactDetailsView.status.active', { defaultValue: 'Active' })} />
-            <TableRow label={t('contactDetailsView.fields.createdAt', { defaultValue: 'Created At' })} value={new Date(contact.created_at).toLocaleString()} />
-            <TableRow label={t('contactDetailsView.fields.updatedAt', { defaultValue: 'Updated At' })} value={new Date(contact.updated_at).toLocaleString()} />
+            <TableRow label={t('contactDetailsView.fields.createdAt', { defaultValue: 'Created at' })} value={new Date(contact.created_at).toLocaleString()} />
+            <TableRow label={t('contactDetailsView.fields.updatedAt', { defaultValue: 'Updated at' })} value={new Date(contact.updated_at).toLocaleString()} />
             {contact.notes && (
               <tr>
-                <td className="py-2 font-semibold align-top">{t('contactDetailsView.fields.notes', { defaultValue: 'Notes:' })}</td>
-                <td className="py-2 whitespace-pre-wrap">{contact.notes}</td>
+                <td className="py-list-row font-semibold align-top">{t('contactDetailsView.fields.notes', { defaultValue: 'Notes:' })}</td>
+                <td className="py-list-row whitespace-pre-wrap">{contact.notes}</td>
               </tr>
             )}
             <tr>
-              <td className="py-2 font-semibold">{t('contactDetailsView.fields.tags', { defaultValue: 'Tags:' })}</td>
-              <td className="py-2">
+              <td className="py-list-row font-semibold">{t('contactDetailsView.fields.tags', { defaultValue: 'Tags:' })}</td>
+              <td className="py-list-row">
                 <TagManager
                   id={`${id}-tags`}
                   entityId={contact.contact_name_id}
@@ -586,8 +621,8 @@ const ContactDetailsView: React.FC<ContactDetailsViewProps> = ({
         </table>
 
         {showDocuments && userId && (
-          <div className="mt-6">
-            <Heading size="4" className="mb-4">{t('contactDetailsView.sections.documents', { defaultValue: 'Documents' })}</Heading>
+          <div className="mt-block">
+            <h2 className="text-lg font-semibold mb-head">{t('contactDetailsView.sections.documents', { defaultValue: 'Documents' })}</h2>
             {renderDocuments({
               id: `${id}-documents`,
               documents,
@@ -601,7 +636,7 @@ const ContactDetailsView: React.FC<ContactDetailsViewProps> = ({
         )}
 
         {showInteractions && (
-          <div className="mt-6">
+          <div className="mt-block">
             <InteractionsFeed 
               id={`${id}-interactions`}
               entityId={contact.contact_name_id} 

@@ -38,6 +38,8 @@ export interface ITicketMaterial extends TenantEntity {
   asset_ownership?: AssetOwnership | null;
   /** Read-only: true when this material is tied to a serialized stock unit. */
   quantity_locked?: boolean;
+  /** The accepted quote line this material delivers, if it came from an imported order. */
+  quote_item_id?: string | null;
   billed_invoice_id?: string | null;
   billed_at?: ISO8601String | null;
   created_at?: ISO8601String;
@@ -82,6 +84,8 @@ export interface IProjectMaterial extends TenantEntity {
   catalog_cost_currency?: string | null;
   /** Read-only: the project staging line this material was installed from (C6), if any. */
   from_staging_line_id?: string | null;
+  /** The accepted quote line this material delivers, if it came from an imported order. */
+  quote_item_id?: string | null;
   created_at?: ISO8601String;
   updated_at?: ISO8601String;
 }

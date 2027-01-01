@@ -14,7 +14,7 @@ describe('manual invoice sales-order source wiring', () => {
     expect(source).toContain('manual-invoice-sales-order-source');
     expect(source).toContain('manual-invoice-sales-order-context');
     expect(source).toContain('manual-invoice-sales-order-client');
-    expect(source).toContain('Generate Sales Order Invoice');
+    expect(source).toContain('Generate sales order invoice');
     expect(source).toContain('router.push(`/msp/billing?tab=invoicing&subtab=drafts&invoiceId=${result.invoiceId}`)');
   });
 
