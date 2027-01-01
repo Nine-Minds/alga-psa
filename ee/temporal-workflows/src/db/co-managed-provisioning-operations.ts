@@ -82,7 +82,6 @@ async function createInitialAdministratorInvitation(trx: Knex.Transaction, opera
   const role = await customer.table('roles').where({ role_name: 'Admin', msp: true, client: false }).first();
   if (!role) throw new Error('Customer administrator role is missing');
   const administrator = operation.request.administrator;
-  const normalizedEmail = administrator.email.trim().toLowerCase();
   await customer.table('user_invitations').insert({ tenant: operation.customer_tenant,
     invitation_id: operation.administrator_invitation_id, email: administrator.email,
     email_normalized: administrator.email.trim().toLowerCase(), invited_user_id: null,
