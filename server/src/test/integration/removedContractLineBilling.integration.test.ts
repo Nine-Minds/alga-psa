@@ -9,6 +9,7 @@ import { v4 as uuidv4 } from 'uuid';
 
 import { createTestDbConnection } from '../../../test-utils/dbConfig';
 import {
+  createBillingPermissionTestUser,
   createSeatCatalog,
   createSeatClient,
   ensureFixtureTenant,
@@ -19,7 +20,7 @@ import { dayFromToday } from '../../../test-utils/contractLineFixtures';
 import { allocateTimeEntryDetailed } from '@alga-psa/shared/billingClients/hourBlockService';
 
 const TIMEOUT = 240_000;
-const userId = uuidv4();
+let userId: string;
 let db: Knex;
 let tenant: string;
 const access = vi.hoisted(() => ({ permitted: true }));
@@ -29,7 +30,6 @@ vi.mock('@alga-psa/db', async (importOriginal) => ({
   createTenantKnex: vi.fn(async () => ({ knex: db, tenant })),
   withTransaction: vi.fn(async (knex: Knex, callback: (trx: Knex.Transaction) => Promise<unknown>) => knex.transaction(callback)),
   requireTenantId: vi.fn(async () => tenant),
-  runWithTenant: vi.fn(async (_tenant: string, fn: () => Promise<unknown>) => fn()),
 }));
 vi.mock('@alga-psa/auth/withAuth', () => ({
   withAuth: (action: (...args: any[]) => unknown) => (...args: unknown[]) =>
@@ -214,10 +214,7 @@ describe('billing after a contract line is removed', () => {
     db = await createTestDbConnection();
     tenant = await ensureFixtureTenant(db);
     vi.spyOn(ContractLineService.prototype as any, 'getKnex').mockImplementation(async () => ({ knex: db, tenant }));
-    await table('users').insert({
-      tenant, user_id: userId, username: `removed-line-${userId.slice(0, 8)}`, email: `removed-line-${userId.slice(0, 8)}@example.com`,
-      hashed_password: 'x', first_name: 'Removed', last_name: 'Line', user_type: 'internal', is_inactive: false,
-    });
+    userId = await createBillingPermissionTestUser(db, tenant);
   }, TIMEOUT);
 
   afterAll(async () => {

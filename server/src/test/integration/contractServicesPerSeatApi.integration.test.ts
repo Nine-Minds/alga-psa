@@ -6,7 +6,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { createTestDbConnection } from '../../../test-utils/dbConfig';
 import { setupCommonMocks } from '../../../test-utils/testMocks';
 import {
-  createContractLineApiUser,
+  createBillingPermissionTestUser,
   createSeatCatalog,
   createSeatClient,
   ensureFixtureTenant,
@@ -142,7 +142,7 @@ describe('contract line API: per-seat recurring services', () => {
     db = await createTestDbConnection();
     await db.migrate.latest();
     tenantId = await ensureFixtureTenant(db);
-    apiContext = { tenant: tenantId, userId: await createContractLineApiUser(db, tenantId) };
+    apiContext = { tenant: tenantId, userId: await createBillingPermissionTestUser(db, tenantId) };
     setupCommonMocks({ tenantId, userId: apiContext.userId, permissionCheck: () => true });
     ({ createClientContractFromWizard } = await import('@alga-psa/billing/actions/contractWizardActions'));
     ({ syncRecurringServicePeriodsForContractLine } = await import('@alga-psa/billing/actions/recurringServicePeriodSync'));

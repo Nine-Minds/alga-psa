@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import type { Knex } from 'knex';
 import { beforeAll, afterAll, describe, expect, it, vi } from 'vitest';
 import { createTestDbConnection, wireLocalTestDbEnv } from '../../../../test-utils/dbConfig';
-import { createContractLineApiUser, createSeatClient, ensureFixtureTenant } from '../../../../test-utils/perSeatFixtures';
+import { createBillingPermissionTestUser, createSeatClient, ensureFixtureTenant } from '../../../../test-utils/perSeatFixtures';
 import { createBillingProfile, createTicket } from '../../../../test-utils/billingProfileTestHelpers';
 import { createContact, createUser } from '../../../../test-utils/testDataFactory';
 import { hasPermission } from '@alga-psa/authorization/rbac';
@@ -54,7 +54,7 @@ beforeAll(async () => {
   db = await createTestDbConnection({ recreate: false });
   tenantId = await ensureFixtureTenant(db);
   testAuth.user.tenant = tenantId;
-  testAuth.user.user_id = await createContractLineApiUser(db, tenantId);
+  testAuth.user.user_id = await createBillingPermissionTestUser(db, tenantId);
   ({ clientId } = await createSeatClient(db, tenantId));
   ({ clientId: otherClientId } = await createSeatClient(db, tenantId));
   const fixture = { db, tenantId };

@@ -5,6 +5,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { createTestDbConnection } from '../../../test-utils/dbConfig';
 import { setupCommonMocks } from '../../../test-utils/testMocks';
 import {
+  createBillingPermissionTestUser,
   createSeatCatalog,
   createSeatClient,
   ensureFixtureTenant,
@@ -16,6 +17,7 @@ import {
 
 let db: Knex;
 let tenantId: string;
+let userId: string;
 let serviceId: string;
 let clientId: string;
 let actions: {
@@ -48,7 +50,6 @@ vi.mock('@alga-psa/db', async () => {
       (knexOrTrx as Knex).transaction((trx) => callback(trx)),
     ),
     requireTenantId: vi.fn(async () => tenantId),
-    runWithTenant: vi.fn(async (_tenant: string, fn: () => Promise<any>) => fn()),
   };
 });
 
@@ -61,7 +62,7 @@ vi.mock('@alga-psa/auth/withAuth', () => ({
   withAuth: (action: (...args: any[]) => Promise<unknown>) =>
     (...args: any[]) =>
       action(
-        { user_id: 'arrears-only-test-user', tenant: tenantId, user_type: 'internal', roles: [{ role_name: 'Admin' }] } as any,
+        { user_id: userId, tenant: tenantId, user_type: 'internal', roles: [{ role_name: 'Admin' }] } as any,
         { tenant: tenantId },
         ...args,
       ),
@@ -143,7 +144,8 @@ describe('Hourly/Usage lines never store advance timing: write entry points', ()
     db = await createTestDbConnection();
     await db.migrate.latest();
     tenantId = await ensureFixtureTenant(db);
-    setupCommonMocks({ tenantId, userId: 'arrears-only-test-user', permissionCheck: () => true });
+    userId = await createBillingPermissionTestUser(db, tenantId);
+    setupCommonMocks({ tenantId, userId, permissionCheck: () => true });
     const [catalogService] = await createSeatCatalog(db, tenantId, [{ name: 'Arrears Only Service', rateCents: 10000 }]);
     serviceId = catalogService.serviceId;
     clientId = (await createSeatClient(db, tenantId)).clientId;
@@ -262,14 +264,14 @@ describe('Hourly/Usage lines never store advance timing: write entry points', ()
       .first();
     expect(templateLine.billing_timing).toBe('arrears');
 
-    expectAdvanceRejected(await actions.updateContractLine(templateLine.template_line_id, { billing_timing: 'advance' } as any));
+    expectAdvanceRejected(await actions.updateContractLine(templateLine.template_line_id, { billing_timing: 'advance' }, 'template'));
     const after = await tenantTable(db, tenantId, 'contract_template_lines')
       .where({ tenant: tenantId, template_line_id: templateLine.template_line_id })
       .first();
     expect(after.billing_timing).toBe('arrears');
 
     // A cadence-only edit still goes through and keeps the line arrears.
-    ok(await actions.updateContractLine(templateLine.template_line_id, { cadence_owner: 'contract' } as any));
+    ok(await actions.updateContractLine(templateLine.template_line_id, { cadence_owner: 'contract' }, 'template'));
     const recadenced = await tenantTable(db, tenantId, 'contract_template_lines')
       .where({ tenant: tenantId, template_line_id: templateLine.template_line_id })
       .first();

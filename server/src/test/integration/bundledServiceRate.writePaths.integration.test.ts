@@ -5,6 +5,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { createTestDbConnection } from '../../../test-utils/dbConfig';
 import { setupCommonMocks } from '../../../test-utils/testMocks';
 import {
+  createBillingPermissionTestUser,
   createSeatCatalog,
   createSeatClient,
   ensureFixtureTenant,
@@ -23,7 +24,7 @@ import { ContractLineService } from '../../lib/api/services/ContractLineService'
 
 let db: Knex;
 let tenantId: string;
-const userId = uuidv4();
+let userId: string;
 
 vi.mock('server/src/lib/db', async () => {
   const actual = await vi.importActual<typeof import('server/src/lib/db')>('server/src/lib/db');
@@ -45,7 +46,6 @@ vi.mock('@alga-psa/db', async () => {
       (knexOrTrx as Knex).transaction((trx) => callback(trx)),
     ),
     requireTenantId: vi.fn(async () => tenantId),
-    runWithTenant: vi.fn(async (_tenant: string, fn: () => Promise<any>) => fn()),
   };
 });
 
@@ -339,6 +339,7 @@ describe('a custom rate only on a bundled service is refused by every writer', (
     db = await createTestDbConnection();
     await db.migrate.latest();
     tenantId = await ensureFixtureTenant(db);
+    userId = await createBillingPermissionTestUser(db, tenantId);
     setupCommonMocks({ tenantId, userId, permissionCheck: () => true });
     const catalog = await createSeatCatalog(db, tenantId, [
       { name: 'Bundle A', rateCents: 15000 },

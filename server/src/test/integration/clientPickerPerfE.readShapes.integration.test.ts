@@ -7,6 +7,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import knex, { type Knex } from 'knex';
 import { randomUUID } from 'node:crypto';
 import { createTestDbConnection } from '../../../test-utils/dbConfig';
+import { createBillingPermissionTestUser } from '../../../test-utils/perSeatFixtures';
 import { getSecret } from '../../lib/utils/getSecret';
 
 const context = vi.hoisted(() => ({
@@ -73,8 +74,8 @@ beforeAll(async () => {
   db = await createTestDbConnection({ databaseName, runSeeds: false });
   context.db = db;
   context.tenant = randomUUID();
-  context.userId = randomUUID();
   await seedTenant(context.tenant);
+  context.userId = await createBillingPermissionTestUser(db, context.tenant, ['read']);
   await seedTenant(otherTenant);
 
   ids.acme = await seedClient(context.tenant, 'Acme Widgets');
@@ -176,7 +177,8 @@ describe('client_logo_url on list actions', () => {
 
   it('getUsageRecords attaches logos from one batched lookup', async () => {
     context.logoCalls.length = 0;
-    const records: any[] = await getUsageRecords();
+    const records = await getUsageRecords();
+    if (!Array.isArray(records)) throw new Error(JSON.stringify(records));
     expect(records).toHaveLength(3);
     expect(records.every((r) => r.client_logo_url === `/logo/${r.client_id}`)).toBe(true);
     expect(context.logoCalls).toHaveLength(1);

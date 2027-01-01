@@ -6,7 +6,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { createTestDbConnection } from '../../../test-utils/dbConfig';
 import { setupCommonMocks } from '../../../test-utils/testMocks';
 import {
-  createContractLineApiUser,
+  createBillingPermissionTestUser,
   createSeatCatalog,
   createSeatClient,
   dateOnly,
@@ -225,7 +225,7 @@ describe('contract templates: per-seat recurring services', () => {
     db = await createTestDbConnection();
     await db.migrate.latest();
     tenantId = await ensureFixtureTenant(db);
-    billingUserId = await createContractLineApiUser(db, tenantId);
+    billingUserId = await createBillingPermissionTestUser(db, tenantId);
     setupCommonMocks({ tenantId, userId: billingUserId, permissionCheck: () => true });
     ({ createClientContractFromWizard, createContractTemplateFromWizard, getContractTemplateLinesForClientWizard } =
       await import('@alga-psa/billing/actions/contractWizardActions'));
