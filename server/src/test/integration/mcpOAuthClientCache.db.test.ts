@@ -8,7 +8,7 @@ import { TokenBucketRateLimiter } from '@alga-psa/core/rateLimit';
 
 const require = createRequire(import.meta.url);
 const original = require('../../../../ee/server/migrations/20260627170000_create_mcp_oauth.cjs');
-const migration = require('../../../../ee/server/migrations/20261227213732_bound_mcp_oauth_clients.cjs');
+const migration = require('../../../../ee/server/migrations/20270101131318_bound_mcp_oauth_clients.cjs');
 const fixture = vi.hoisted(() => ({ session: vi.fn(), fetch: vi.fn() }));
 
 let db: Knex;
