@@ -1769,7 +1769,11 @@ describe.skipIf(!url)('generated document DB provenance', () => {
       if (outage) {
         expect(outage).toHaveBeenCalledTimes(rounds);
         outage.mockRestore();
-        await (await recover()).processReady();
+        const restarted = await recover();
+        await restarted.processReady();
+        // Dispatch may finish in the same pass that restores Redis. The
+        // terminal journal claim is cleared on the first pass after acceptance.
+        await restarted.processReady();
         expect(provider).toHaveBeenCalledOnce();
         expect(provider.mock.calls[0][0]).toMatchObject({ invoicePdfReservation: reservation });
         expect(provider.mock.calls[0][0].attachments[0].content).toEqual(originalBytes);
