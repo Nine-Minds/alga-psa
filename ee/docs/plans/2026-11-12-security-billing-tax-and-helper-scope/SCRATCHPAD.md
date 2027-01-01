@@ -304,3 +304,33 @@ env -u NODE_OPTIONS node --no-experimental-strip-types --test \
 The offline Community build ran through `npm run build` with `NEXT_DIST_DIR=.next-draft-billing/final-repair-ce` in a private mount namespace. It exited zero after compiling and generating all 78 static pages. The source timer and app container were active at entry and were stopped before verification. The review HTML server on port 8765 serves historical evidence independently of the app. The reconciliation condition remains in place for the offline handoff.
 
 The shared, billing, clients, and server typechecks all exited zero. The billing command includes the tooling tests. Checks ran sequentially with `NODE_OPTIONS=--max-old-space-size=15000`. The server used `--incremental --tsBuildInfoFile .next-draft-billing/server-final-repair.tsbuildinfo`. See `typechecks.tsv` and the four `typecheck-*.log` files alongside the build logs.
+
+## Invoice template persistence across Billing remounts (F007, F017, F018)
+
+At `43b299d982`, Billing kept a successful assignment in its own state. Leaving the view discarded that state, so the client record supplied the old assignment when Billing reopened. A subsequent save could skip a required write.
+
+After `setClientTemplateAsync` succeeds, Billing reports the target client and assignment to `ClientDetails`. The parent updates the invoice template field in the edited record and the snapshot used when discarding record edits. The form uses that assignment as its baseline and keeps the selection draft separate. Clearing writes SQL NULL and displays the inherited template. Other field drafts stay in place. The guarded writer still requires an in-scope MSP principal with `billing:update`.
+
+The two `ClientDetails.headerEdit` lifecycle tests mount the real Billing form and switch views while the client parent stays mounted. Both failed on the starting implementation after a successful write. Both passed with the repair. They check Detailed → Grouped → Detailed and clear → Standard → reassign → clear, including the action calls, stored fixture values, success notifications and reloads. Neither flow invokes `updateClient`.
+
+### Offline verification
+
+Logs are in `/home/alga/card-reviews/f26c78dd-4b84-407d-9a36-1df0384a46d6/draft-repair/billing-remount/`. Run the Vitest checks from `server/`.
+
+```sh
+../node_modules/.bin/vitest run --maxWorkers=1 ClientDetails.headerEdit -t 'invoice template across Billing remounts'
+../node_modules/.bin/vitest run --maxWorkers=1 ClientDetails.headerEdit invoiceCopyRecipientsSave BillingConfiguration BillingConfigForm TaxSettingsForm.permissions useClientUpdatePermission mspPermission clientBillingSetupBundleActions
+../node_modules/.bin/vitest run --maxWorkers=1 taxAndUsageAuthorization invoiceQueries.templateResolution
+```
+
+The component and permission run passed 49 tests across ten suites. PostgreSQL ran independently using the workspace credentials on loopback and the isolated `test_billing_remount_repair` database. The 18 template authorization and resolution tests passed. T004 reads the stored value after denied clearing, authorized clearing and reassignment.
+
+The supplemental `invoiceCopyRecipients.integration` run passed 22 of 23 cases. The settings permission assertion failed identically at `43b299d982` when rerun against the starting sources in a private mount namespace. Its permission mock targets `@alga-psa/auth`, while `assertMspPermission` calls the shared authorization kernel. See `postgres.log` and `invoice-copy-db-baseline.log`.
+
+The typechecks passed sequentially with `NODE_OPTIONS=--max-old-space-size=15000`. Run `npm run typecheck -w <workspace>` for each of `@alga-psa/clients`, `@alga-psa/shared` and `@alga-psa/billing`. The server command was `npm run typecheck -w server -- --incremental --tsBuildInfoFile .next-draft-billing/server-billing-remount.tsbuildinfo`.
+
+The offline Community build passed with `NEXT_DIST_DIR=.next-draft-billing/billing-remount-ce npm run build` in a private mount namespace with an empty directory bound over `secrets/tenants`. It generated all 78 static pages. The app container and user source timer were stopped before the repair and stayed stopped during verification.
+
+Migration freshness passed for both existing migrations against `origin/main` at `6673599a80`. Run `check-migration-freshness.mjs --repo /home/alga/alga-psa --base origin/main --head HEAD` with Node using the checker and lint module from that main revision. The branch predates the checker. The board plan hashes matched and `git diff --check` passed.
+
+Start human review with a billing editor who lacks `client:update`. Save Grouped from Detailed, leave Billing and reopen it without reloading, then save Detailed and reload. Repeat by clearing the override and checking that Standard remains the inherited template. Live browser verification belongs to Prepare Human Review.

@@ -1247,6 +1247,17 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
     }
   };
 
+  const handleInvoiceTemplateSaved = useCallback((clientId: string, templateId: string | null) => {
+    const savedClient = savedClientRef.current;
+    if (savedClient.client_id !== clientId) return;
+
+    const invoice_template_id = templateId ?? undefined;
+    savedClientRef.current = { ...savedClient, invoice_template_id };
+    setEditedClient((current) => current.client_id === clientId
+      ? { ...current, invoice_template_id }
+      : current);
+  }, []);
+
   const handleBillingConfigSave = useCallback(async (updatedBillingConfig: Partial<IClient>) => {
     try {
       const updatedClient = await updateClient(client.client_id, updatedBillingConfig);
@@ -1779,6 +1790,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
             <BillingConfiguration
               client={editedClient}
               onSave={handleBillingConfigSave}
+              onInvoiceTemplateSaved={handleInvoiceTemplateSaved}
               contacts={contacts}
             />
           ) : (
@@ -2079,6 +2091,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
     client.client_id,
     client.client_name,
     handleBillingConfigSave,
+    handleInvoiceTemplateSaved,
     contacts,
     contactsLoaded,
     requestDetailsData,

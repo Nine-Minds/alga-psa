@@ -203,6 +203,18 @@ describe('billing mutation authorization', () => {
     await expect(helpers.setClientTemplateAsync(clientId, templateId)).resolves.toBeUndefined();
     expect(await table('clients').where({ client_id: clientId }).first('billing_cycle', 'invoice_template_id'))
       .toEqual({ billing_cycle: 'quarterly', invoice_template_id: templateId });
+
+    actor.updateClientScope = otherClientId;
+    await expect(helpers.setClientTemplateAsync(clientId, null)).resolves.toHaveProperty('permissionError');
+    const readTemplate = () => table('clients').where({ client_id: clientId }).first('invoice_template_id');
+    expect(await readTemplate()).toEqual({ invoice_template_id: templateId });
+
+    actor.updateClientScope = clientId;
+    await expect(helpers.setClientTemplateAsync(clientId, null)).resolves.toBeUndefined();
+    expect(await readTemplate()).toEqual({ invoice_template_id: null });
+    await expect(helpers.setClientTemplateAsync(clientId, templateId)).resolves.toBeUndefined();
+    expect(await readTemplate()).toEqual({ invoice_template_id: templateId });
+
     await expect(helpers.setClientTemplateAsync(randomUUID(), null)).resolves.toHaveProperty('permissionError');
   });
 

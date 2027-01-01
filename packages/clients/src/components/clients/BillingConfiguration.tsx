@@ -54,6 +54,7 @@ import { paymentTermIdSchema } from '@alga-psa/shared/billingClients/paymentTerm
 interface BillingConfigurationProps {
     client: IClient;
     onSave: (updatedClient: Partial<IClient>) => void;
+    onInvoiceTemplateSaved?: (clientId: string, templateId: string | null) => void;
     contacts?: IContact[];
 }
 
@@ -79,15 +80,16 @@ const BillingConfiguration: React.FC<BillingConfigurationProps> = (props) => (
     <ClientBillingConfiguration key={props.client.client_id} {...props} />
 );
 
-const ClientBillingConfiguration: React.FC<BillingConfigurationProps> = ({ client, onSave, contacts = [] }) => {
+const ClientBillingConfiguration: React.FC<BillingConfigurationProps> = ({ client, onSave, onInvoiceTemplateSaved, contacts = [] }) => {
     const { t } = useTranslation('msp/clients');
     const [activeTab, setActiveTab] = useState('general');
     const [savedGeneralFields, setSavedGeneralFields] = useState(() => normalizeGeneralBillingFields(client));
-    const [savedTemplateId, setSavedTemplateId] = useState(() => normalizeTemplateId(client.invoice_template_id));
-    const [billingConfig, setBillingConfig] = useState(() => ({
-        ...savedGeneralFields,
-        invoice_template_id: savedTemplateId ?? '',
-    }));
+    const [localSavedTemplateId, setLocalSavedTemplateId] = useState(() => normalizeTemplateId(client.invoice_template_id));
+    // ClientDetails owns the saved assignment across views. A standalone form tracks its own baseline.
+    const savedTemplateId = onInvoiceTemplateSaved ? normalizeTemplateId(client.invoice_template_id) : localSavedTemplateId;
+    const [templateDraftId, setTemplateDraftId] = useState<string | null>();
+    const selectedTemplateId = templateDraftId === undefined ? savedTemplateId : templateDraftId;
+    const [billingConfig, setBillingConfig] = useState(savedGeneralFields);
 
     const { canUpdateBilling } = useClientBillingWritePermissions(client.client_id);
     const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -201,6 +203,10 @@ const ClientBillingConfiguration: React.FC<BillingConfigurationProps> = ({ clien
     }, [client.client_id, bundleState, bundle]);
 
     const handleSelectChange = (name: string) => async (value: string) => {
+        if (name === 'invoice_template_id') {
+            setTemplateDraftId(normalizeTemplateId(value));
+            return;
+        }
         setBillingConfig(prev => ({ ...prev, [name]: value }));
     };
 
@@ -215,7 +221,7 @@ const ClientBillingConfiguration: React.FC<BillingConfigurationProps> = ({ clien
             const generalFields = normalizeGeneralBillingFields(billingConfig);
             const generalFieldsChanged = (Object.keys(generalFields) as (keyof typeof generalFields)[])
                 .some((field) => generalFields[field] !== savedGeneralFields[field]);
-            const templateId = normalizeTemplateId(billingConfig.invoice_template_id);
+            const templateId = selectedTemplateId;
 
             // First, because the server can refuse it: nothing else is saved when it does.
             if (copyRecipients && copyRecipientsChanged) {
@@ -237,7 +243,12 @@ const ClientBillingConfiguration: React.FC<BillingConfigurationProps> = ({ clien
                     setErrorMessage(getErrorMessage(result));
                     return;
                 }
-                setSavedTemplateId(templateId);
+                if (onInvoiceTemplateSaved) {
+                    onInvoiceTemplateSaved(client.client_id, templateId);
+                } else {
+                    setLocalSavedTemplateId(templateId);
+                }
+                setTemplateDraftId((current) => current === templateId ? undefined : current);
             }
 
             if (generalFieldsChanged) {
@@ -370,7 +381,7 @@ const ClientBillingConfiguration: React.FC<BillingConfigurationProps> = ({ clien
                     <form onSubmit={handleSubmit}>
                         <BillingConfigForm
                             canUpdateInvoiceTemplate={canUpdateBilling}
-                            billingConfig={billingConfig}
+                            billingConfig={{ ...billingConfig, invoice_template_id: selectedTemplateId ?? '' }}
                             handleSelectChange={handleSelectChange}
                             contacts={contacts}
                             clientId={client.client_id}
