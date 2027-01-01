@@ -46,10 +46,15 @@ export function measurePage() {
     if (!near(height, CONTROL) && !(mayWrap && height > CONTROL && textLines(element) > 1)) report('control height', px(height), element);
   }
 
+  /** In a board or a table that was scrolled sideways. */
+  const isScrolledAside = (element) => {
+    for (let box = element; box; box = box.parentElement) if (box.scrollLeft > 0) return true;
+    return false;
+  };
   if (!overlay) {
     const main = document.querySelector('main');
     const first = main && all('h1, h2, h3, p, table, button, a, input, [class~="border"]', main)
-      .filter((element) => !element.closest('aside, nav'))
+      .filter((element) => !element.closest('aside, nav') && !isScrolledAside(element))
       .reduce((left, element) => (!left || box(element).left < box(left).left ? element : left), null);
     // A page of the main menu. An area with a menu of its own brings its edge inside `main`.
     if (first && parseFloat(getComputedStyle(main).paddingLeft) > 0) {
@@ -57,20 +62,42 @@ export function measurePage() {
       if (!near(edge, PAGE_EDGE) && edge < PAGE_EDGE) report('page edge', px(edge), first);
       if (!near(parseFloat(getComputedStyle(main).paddingLeft), PAGE_EDGE)) report('page edge', getComputedStyle(main).paddingLeft, main);
     }
-    const topBar = all('header[class~="min-h-topbar"]')[0];
-    if (topBar && !near(box(topBar).height, TOP_BAR)) report('top bar height', px(box(topBar).height), topBar);
+    // The bar of the shell. A page has headings inside `main`, not above it. On a phone it may wrap.
+    const topBar = main && all('header').find((element) => !main.contains(element) && /--ui-topbar-height|min-h-topbar/.test(element.outerHTML));
+    if (topBar && !near(box(topBar).height, TOP_BAR) && !(window.innerWidth < 768 && box(topBar).height > TOP_BAR)) report('top bar height', px(box(topBar).height), topBar);
   }
 
-  const controls = all('button, input:not([type="checkbox"]):not([type="radio"]), select, textarea, [role="combobox"], a[class*="min-h-control"]', root)
+  // What lies over the page (a popover, a pinned footer, the toggle on the edge of a panel) is a layer of its own.
+  const layerOf = (element) => {
+    for (let box = element; box && box !== document.body; box = box.parentElement) {
+      const { position, zIndex } = getComputedStyle(box);
+      if (['fixed', 'sticky'].includes(position) || (position === 'absolute' && (zIndex !== 'auto' || box === element))) return box;
+    }
+    return null;
+  };
+  /** Under a popover or a pinned footer. Outside the window nobody can tell, so it counts as open. */
+  const isCovered = (element) => {
+    const { left, right, top, bottom } = box(element);
+    const hit = document.elementFromPoint((left + right) / 2, (top + bottom) / 2);
+    return Boolean(hit) && !element.contains(hit) && !hit.contains(element) && getComputedStyle(element).pointerEvents !== 'none';
+  };
+  // Underlined tabs touch on purpose, whatever they are made of.
+  const isTab = (element) => element.matches('[role="tab"]') || parseFloat(getComputedStyle(element).borderBottomWidth) >= 2;
+
+  const controls = all('button:not([role="switch"]), input:not([type="checkbox"]):not([type="radio"]), select, textarea, [role="combobox"], a[class*="min-h-control"]', root)
     .filter((element) => !element.closest(OWN_MEASURES) || element.closest(OWN_MEASURES).contains(overlay ?? null))
-    // A field that holds its own buttons, such as a date, is one control: its frame.
-    .map((element) => element.parentElement.closest(CONTROL_BOX) ?? element)
+    // A field that holds its own buttons, such as a date, is one control: its frame. So is a bordered box of buttons.
+    .map((element) => {
+      const frame = element.parentElement.closest(CONTROL_BOX);
+      return frame?.matches(':has(input), [class~="border"]') ? frame : element;
+    })
     .filter((element, index, list) => list.indexOf(element) === index && !list.some((other) => other !== element && other.contains(element)))
-    .map((element) => ({ element, rect: box(element) }));
+    .filter((element) => !isTab(element) && !isCovered(element))
+    .map((element) => ({ element, rect: box(element), layer: layerOf(element) }));
   const contains = (a, b) => a.left <= b.left && a.right >= b.right && a.top <= b.top && a.bottom >= b.bottom;
-  controls.forEach(({ element, rect }) => {
+  controls.forEach(({ element, rect, layer }) => {
     const right = controls
-      .filter((other) => other.element !== element && other.rect.left >= rect.left + 1 && !contains(rect, other.rect) && !contains(other.rect, rect))
+      .filter((other) => other.element !== element && other.layer === layer && other.rect.left >= rect.left + 1 && !contains(rect, other.rect) && !contains(other.rect, rect))
       .filter((other) => Math.min(rect.bottom, other.rect.bottom) - Math.max(rect.top, other.rect.top) > Math.min(rect.height, other.rect.height) / 2)
       .sort((a, b) => a.rect.left - b.rect.left)[0];
     if (!right) return;
@@ -78,8 +105,8 @@ export function measurePage() {
     if (gap > NEAR) return;
     const pair = `${nameOf(element)} | ${nameOf(right.element)}`;
     if (gap < GAP - 0.5) defects.push({ measure: 'gap between controls', value: px(gap), element: pair });
-    // A bare icon stands in the middle of its row, and a text area or a row of a list is as tall as its text.
-    const inRow = [rect, right.rect].every(({ height }) => height >= 20 && height <= 48);
+    // A bare icon stands in the middle of its row, and a label that wraps, a text area or a row of a list is as tall as its text.
+    const inRow = [rect, right.rect].every(({ height }) => height >= 20 && height <= 48) && [element, right.element].every((control) => textLines(control) < 2);
     if (inRow && !near(rect.height, right.rect.height)) {
       defects.push({ measure: 'heights of neighbours', value: `${px(rect.height)} and ${px(right.rect.height)}`, element: pair });
     } else if (inRow && !near(rect.top, right.rect.top)) {
@@ -88,7 +115,7 @@ export function measurePage() {
   });
 
   const menu = all('aside')[0];
-  const entry = menu && all('[class~="h-nav-item"]', menu)[0];
+  const entry = menu && all('[class~="h-nav-item"]', menu).find((element) => !element.querySelector('input'));
   const sideMenu = entry && {
     width: px(box(menu).width),
     brandRow: px(box(menu.querySelector('[class*="--ui-topbar-height"]') ?? menu).height),

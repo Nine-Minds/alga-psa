@@ -20,6 +20,12 @@ export async function listRoutes(root) {
 export const areaOf = (route) =>
   /^\/msp(?:\/|$)/.test(route) ? 'msp' : /^\/client-portal(?:\/|$)/.test(route) ? 'portal' : 'public';
 
+/** The name of a tenant in the address of its client portal: both ends of the tenant id. */
+export function portalSlug(tenantId) {
+  const hex = tenantId.replaceAll('-', '').toLowerCase();
+  return /^[0-9a-f]{32}$/.test(hex) ? `${hex.slice(0, 6)}${hex.slice(-6)}` : tenantId;
+}
+
 const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /** Matches an address of this dynamic route, and not one that has a `page.tsx` of its own, such as `/msp/clients/new`. */
@@ -40,15 +46,32 @@ export function hrefFor(route, found) {
   return route.replace(/\[[^\]]+\]/g, () => values.shift());
 }
 
+/** Pages with distances that are meant. What they report is listed apart and is no defect. */
+export const KEPT = {
+  '/msp/schedule': 'calendar with measures of its own',
+  '/msp/technician-dispatch': 'calendar with measures of its own',
+  '/msp/test/ui-kit': 'shows every size beside the others',
+};
+
 const cell = (text) => String(text).replaceAll('|', '\\|').replaceAll('\n', ' ');
 
 export function renderReport(results) {
-  const rows = [];
+  const all = [];
   for (const { route, states = [], ...own } of results) {
+    // The page is still there behind a tab or a new row: what it shows is listed once.
+    const seen = new Set();
     for (const { state, defects = [] } of [own, ...states]) {
-      for (const { measure, value, element } of defects) rows.push([state ? `${route}, behind \`${state}\`` : route, measure, value, element]);
+      for (const { measure, value, element } of defects) {
+        const key = `${measure} ${value} ${element}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        all.push([state ? `${route}, behind \`${state}\`` : route, measure, value, element]);
+      }
     }
   }
+  const isKept = ([route]) => Object.hasOwn(KEPT, route.split(',')[0]);
+  const rows = all.filter((row) => !isKept(row));
+  const kept = all.filter(isKept).map(([route, ...row]) => [route, ...row, KEPT[route.split(',')[0]]]);
   const menus = Object.fromEntries(
     ['msp', 'portal'].map((area) => [area, results.find(({ route, sideMenu }) => areaOf(route) === area && sideMenu)?.sideMenu]),
   );
@@ -64,13 +87,17 @@ export function renderReport(results) {
     ...results.flatMap(({ route, states: list = [] }) => list.filter(({ error }) => error).map(({ state, error }) => [`${route}, behind \`${state}\``, error])),
   ];
   const table = (head, body) => [`| ${head.join(' | ')} |`, `|${head.map(() => '---').join('|')}|`, ...body.map((row) => `| ${row.map(cell).join(' | ')} |`)].join('\n');
+  const measuredRoutes = results.filter(({ measured, status }) => measured && !(status >= 400)).length;
   const report = [
     '# UI sweep',
-    `${results.filter(({ measured }) => measured).length} of ${results.length} routes measured, and ${states.length} states behind "New" and "Add" buttons. ${rows.length} defects.`,
+    `${measuredRoutes} of ${results.length} routes measured, and ${states.length} states behind tabs and "New" and "Add" buttons. ${rows.length} defects.`,
     '## Defects',
     rows.length ? table(['Route', 'Measure', 'Value', 'Element'], rows) : 'None.',
+    '## Kept on purpose',
+    kept.length ? table(['Route', 'Measure', 'Value', 'Element', 'Why'], kept) : 'None.',
     '## Not measured, or measured elsewhere',
     notOpened.length ? table(['Route', 'Why'], notOpened) : 'None.',
   ].join('\n\n');
-  return { report: `${report}\n`, defects: rows.length };
+  const failed = [...results, ...states].filter(({ error, status }) => error || status >= 400).length;
+  return { report: `${report}\n`, defects: rows.length, failed, measured: measuredRoutes };
 }
