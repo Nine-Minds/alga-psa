@@ -87,8 +87,8 @@ import {
 import { voidInvoice } from '@alga-psa/billing/actions/voidInvoiceActions';
 import { reverseExternalPayment } from '@alga-psa/billing/services/accountingSync/recordExternalPayment';
 import {
-  expectRefundNoteProtected, expectReopenRefused, expectTransactionEditsRefused, expectVoidRefused, linkedRecordServices,
-  tenantBooks,
+  expectRecordRefundRefused, expectRefundNoteProtected, expectReopenRefused, expectTransactionEditsRefused,
+  expectVoidRefused, linkedRecordServices, tenantBooks,
   voidUnderLock,
 } from '../../../test-utils/algapayLinkedRecords';
 
@@ -900,6 +900,16 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
       }
       expect(await tenantBooks(db, survivor.tenant)).toEqual(kept);
     }, 120_000);
+
+    it('refuses to record a refund outside AlgaPay on a source invoice, posted or in progress', async () => {
+      for (const f of [
+        await postedAdjustment(50000, 10000, 'refund'),
+        await postedAdjustment(50000, 50000, 'repayment'),
+        await adjustmentFixture(50000, 10000, 'refund'),
+      ]) {
+        await expectRecordRefundRefused(db, f.tenant, f.actor, f.invoiceId);
+      }
+    }, 60_000);
 
     it('refuses generic reversal of linked payments and transactions', async () => {
       const f = await postedAdjustment(50000, 10000, 'refund');

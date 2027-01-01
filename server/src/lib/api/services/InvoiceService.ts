@@ -55,7 +55,12 @@ import { applyCreditToInvoiceInternal } from '@alga-psa/billing/actions/creditAc
 import { changeInvoiceTaxSourceInternal } from '@alga-psa/billing/actions/taxSourceActions';
 import { assertInvoiceNotExported, findInvoiceExportInProgress } from '@alga-psa/billing/services/accountingSync/invoiceExportGuards';
 import { findLocalVoidBlocker, voidInvoiceLocally } from '@alga-psa/billing/lib/invoiceVoidCore';
-import { assertNotLinkedRefundNote, findLinkedRefundNoteRefusal } from '@alga-psa/billing/lib/algapayLinkedRecords';
+import {
+  assertNotLinkedRefundNote,
+  findLinkedInvoiceRecords,
+  findLinkedRefundNoteRefusal,
+  LINKED_REFUND_MESSAGE,
+} from '@alga-psa/billing/lib/algapayLinkedRecords';
 import {
   guardAlgaPayDelegatedInvoiceMutationInTx,
   isAlgaPayDelegationBlockedError,
@@ -2176,6 +2181,13 @@ export class InvoiceService extends BaseService<IInvoice> {
 
       if (!invoice) {
         throw new NotFoundError('Invoice not found');
+      }
+
+      // Ahead of the amount checks, which would word a linked refusal as an amount error.
+      // The delegation guard below only flags a settled invoice; it does not refuse it.
+      await assertNotLinkedRefundNote(trx, context.tenant, data.invoice_id);
+      if ((await findLinkedInvoiceRecords(trx, context.tenant, data.invoice_id)).source) {
+        throw new ConflictError(LINKED_REFUND_MESSAGE);
       }
 
       // Validate refund amount

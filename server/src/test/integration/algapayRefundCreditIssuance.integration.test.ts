@@ -19,7 +19,7 @@ import { InvoiceService } from '../../lib/api/services/InvoiceService';
 import { handleApiError } from '../../lib/api/middleware/apiMiddleware';
 import { ApiFinancialController } from '../../lib/api/controllers/ApiFinancialController';
 import {
-  bulkApplyCredit, expectRefundNoteProtected, expectReopenRefused, expectTransactionEditsRefused, expectVoidRefused,
+  bulkApplyCredit, expectRecordRefundRefused, expectRefundNoteProtected, expectReopenRefused, expectTransactionEditsRefused, expectVoidRefused,
   linkedRecordServices,
   setStatusByWebhook, tenantBooks,
 } from '../../../test-utils/algapayLinkedRecords';
@@ -1523,8 +1523,9 @@ describe('T002 linked AlgaPay corrections refuse generic mutation (issued credit
     });
   });
 
-  it('protects the source invoice of an issued credit from void, unfinalize and delete', async () => {
+  it('protects the source invoice of an issued credit from void, unfinalize, delete and recorded refunds', async () => {
     const { f } = await issuedFixture();
+    await expectRecordRefundRefused(context.db, f.tenant, f.actor, f.invoice.invoice_id);
     // With its payment unwound, only the linked credit still stands in the way.
     await f.db.table('invoice_payments').insert({
       tenant: f.tenant, invoice_id: f.invoice.invoice_id, amount: -50000, payment_method: 'algapay', status: 'reversed',

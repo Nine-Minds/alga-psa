@@ -68,6 +68,7 @@ async function expectSettlementRefused(knex: Knex, tenant: string, actor: string
 
   const calls: Array<() => Promise<unknown>> = [
     () => invoices.recordPayment({ invoice_id: noteId, payment_amount: 100, payment_method: 'check' } as any, ctx),
+    () => invoices.recordRefund({ invoice_id: noteId, refund_amount: 100, reason: 'T002' } as any, ctx),
     () => invoices.applyCredit({ invoice_id: noteId, credit_amount: 100 }, ctx),
     () => financial.applyCreditToInvoice({ client_id, invoice_id: noteId, requested_amount: 100 }, ctx),
     ...['payment', 'partial_payment', 'credit_application'].flatMap((type) => [
@@ -109,6 +110,21 @@ export async function expectTransactionEditsRefused(
     }
   }
   expect(await tenantBooks(knex, tenant)).toEqual(before);
+}
+
+/** REST `recordRefund` against the source invoice of an adjustment, including its delegation state. */
+export async function expectRecordRefundRefused(knex: Knex, tenant: string, actor: string, invoiceId: string) {
+  const { invoices, ctx } = linkedRecordServices(knex, tenant, actor);
+  const books = async () => [
+    await tenantBooks(knex, tenant),
+    await tenantDb(knex, tenant).table('algapay_invoice_delegations').orderBy('delegation_id'),
+  ];
+  const before = await books();
+  const error: any = await invoices.recordRefund(
+    { invoice_id: invoiceId, refund_amount: 1000, reason: 'T002' } as any, ctx).then(() => null, (failure) => failure);
+  expect(error?.message).toMatch(/has an AlgaPay refund or credit on record/);
+  expect(handleApiError(error).status).toBe(409);
+  expect(await books()).toEqual(before);
 }
 
 /** Every financial record a refusal must leave alone. */

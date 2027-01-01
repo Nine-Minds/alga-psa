@@ -39,6 +39,9 @@ export const LINKED_PAYMENT_MESSAGE =
 export const LINKED_TRANSACTION_MESSAGE =
   'This transaction belongs to an AlgaPay refund correction and cannot be edited, deleted, approved, rejected or reversed.';
 
+export const LINKED_REFUND_MESSAGE =
+  'This invoice has an AlgaPay refund or credit on record. Refund it through AlgaPay; a refund recorded here would not be linked to that correction.';
+
 export const LINKED_RESTORATION_MESSAGE =
   'A restoration of an AlgaPay refund credit draw cannot be recorded through transaction create or edit.';
 
