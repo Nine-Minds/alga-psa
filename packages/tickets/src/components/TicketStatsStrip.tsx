@@ -31,8 +31,8 @@ export function TicketStatsStrip({ stats, active, allowSla, loading, onSelect }:
   }, []);
 
   return (
-    <section aria-labelledby="ticket-stats-toggle" className="mb-3 rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-3 py-2">
-      <div className="flex flex-wrap items-center gap-2">
+    <section aria-labelledby="ticket-stats-toggle" className="mb-block rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-tile-x py-list-row">
+      <div className="flex flex-wrap items-center gap-toolbar">
         <Button
           id="ticket-stats-toggle"
           variant="ghost"
@@ -45,7 +45,7 @@ export function TicketStatsStrip({ stats, active, allowSla, loading, onSelect }:
           }}
         >
           {t('dashboard.stats.title', 'Ticket stats')}
-          <ChevronDown aria-hidden="true" className={`ml-1 h-4 w-4 ${collapsed ? '-rotate-90' : ''}`} />
+          <ChevronDown aria-hidden="true" className={`ml-label h-4 w-4 ${collapsed ? '-rotate-90' : ''}`} />
         </Button>
         {active && (
           <Button id="ticket-stats-clear" variant="outline" size="sm" onClick={() => onSelect(undefined)}>
@@ -57,7 +57,7 @@ export function TicketStatsStrip({ stats, active, allowSla, loading, onSelect }:
       </div>
       <div id="ticket-stats-counts" hidden={collapsed}>
         {stats ? (
-          <div className="flex flex-wrap gap-2 pb-1 pt-2">
+          <div className="flex flex-wrap gap-toolbar pb-fact pt-head">
             {TICKET_STAT_KEYS.filter(key => allowSla || (key !== 'slaAtRisk' && key !== 'slaBreached')).map(key => (
               <Button
                 key={key}
@@ -69,12 +69,12 @@ export function TicketStatsStrip({ stats, active, allowSla, loading, onSelect }:
                 onClick={() => onSelect(active === key ? undefined : key)}
               >
                 {t(`dashboard.stats.${key}`, labels[key])}
-                <span className="ml-2 font-semibold tabular-nums">{formatNumber(stats.counts[key])}</span>
+                <span className="ml-toolbar font-semibold tabular-nums">{formatNumber(stats.counts[key])}</span>
               </Button>
             ))}
           </div>
         ) : (
-          <p className="px-2 py-1 text-sm text-[rgb(var(--color-text-600))]">
+          <p className="px-toolbar py-fact text-sm text-[rgb(var(--color-text-600))]">
             {loading ? t('dashboard.stats.loading', 'Loading ticket counts…') : t('dashboard.stats.unavailable', 'Ticket counts are unavailable for this view.')}
           </p>
         )}

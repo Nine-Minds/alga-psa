@@ -127,13 +127,13 @@ export const SlaTrendChart: React.FC<SlaTrendChartProps> = ({ data, loading }) =
           </ResponsiveContainer>
         </div>
         {data.some(point => point.ticketsHref || point.breachesHref) && (
-          <details className="mt-3 text-sm">
+          <details className="mt-head text-sm">
             <summary id="sla-trend-ticket-days" className="cursor-pointer font-medium">
               {t('sla.dashboard.trendChart.ticketsByDay', { defaultValue: 'Tickets by day' })}
             </summary>
-            <ul className="mt-2 grid gap-2 sm:grid-cols-2">
+            <ul className="mt-head grid gap-toolbar sm:grid-cols-2">
               {data.map((point, i) => (
-                <li key={point.date} className="flex flex-wrap items-center gap-2">
+                <li key={point.date} className="flex flex-wrap items-center gap-toolbar">
                   <span>{chartData[i].date}</span>
                   <SlaReportTicketLink href={point.ticketsHref}>
                     <span className="sr-only">{chartData[i].date} {t('sla.dashboard.trendChart.compliance', { defaultValue: 'Compliance' })} </span>

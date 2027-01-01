@@ -737,8 +737,7 @@
       "loading": "Cargando recuentos de tickets…",
       "unavailable": "Los recuentos de tickets no están disponibles en esta vista.",
       "reports": "Informes",
-      "reportFilter": "Filtro de informe aplicado",
-      "clearReport": "Quitar filtro de informe"
+      "reportFilter": "Filtro de informe aplicado"
     },
     "title": "Panel de tickets",
     "addTicket": "Nuevo ticket",

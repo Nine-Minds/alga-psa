@@ -737,8 +737,7 @@
       "loading": "Laai kaartjietellings…",
       "unavailable": "Kaartjietellings is nie vir hierdie aansig beskikbaar nie.",
       "reports": "Verslae",
-      "reportFilter": "Verslagfilter toegepas",
-      "clearReport": "Verwyder verslagfilter"
+      "reportFilter": "Verslagfilter toegepas"
     },
     "title": "Kontrolepaneel vir ondersteuningskaartjies",
     "addTicket": "Nuwe ondersteuningskaartjie",

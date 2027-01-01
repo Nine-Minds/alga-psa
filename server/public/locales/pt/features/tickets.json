@@ -737,8 +737,7 @@
       "loading": "Carregando contagens de tickets…",
       "unavailable": "As contagens de tickets não estão disponíveis nesta vista.",
       "reports": "Relatórios",
-      "reportFilter": "Filtro de relatório aplicado",
-      "clearReport": "Limpar filtro de relatório"
+      "reportFilter": "Filtro de relatório aplicado"
     },
     "title": "Painel de tickets",
     "addTicket": "Novo ticket",

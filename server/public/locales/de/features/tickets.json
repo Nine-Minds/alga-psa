@@ -703,8 +703,7 @@
       "loading": "Ticketzahlen werden geladen…",
       "unavailable": "Für diese Ansicht sind keine Ticketzahlen verfügbar.",
       "reports": "Berichte",
-      "reportFilter": "Berichtsfilter aktiv",
-      "clearReport": "Berichtsfilter entfernen"
+      "reportFilter": "Berichtsfilter aktiv"
     },
     "title": "Ticket-Dashboard",
     "addTicket": "Neues Ticket",

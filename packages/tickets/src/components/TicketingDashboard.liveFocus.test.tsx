@@ -401,6 +401,20 @@ describe('live-change banner controls', () => {
 describe('reset over a report link or a selected count', () => {
   afterEach(() => { cleanup(); window.localStorage.clear(); window.sessionStorage.clear(); });
 
+  it('shows a report link as a filter chip that takes it off as a history step', async () => {
+    const onFilterChange = vi.fn();
+    render(dashboard({
+      onFilterChange,
+      filterValues: {
+        reportScope: 'client',
+        reportWhere: { join: 'and', clauses: [{ path: 'priority_id', operator: 'in', value: ['p-high'] }] },
+      },
+    }));
+    await userEvent.click(screen.getByRole('button', { name: /Report filter applied/ }));
+
+    expect(onFilterChange).toHaveBeenCalledWith({ reportScope: undefined, reportWhere: undefined }, { pushHistory: true });
+  });
+
   it('clears the report scope and the quick stat along with the ordinary filters', async () => {
     const onFilterChange = vi.fn();
     render(dashboard({

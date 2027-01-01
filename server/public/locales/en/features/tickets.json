@@ -738,8 +738,7 @@
       "loading": "Loading ticket counts…",
       "unavailable": "Ticket counts are unavailable for this view.",
       "reports": "Reports",
-      "reportFilter": "Report filter applied",
-      "clearReport": "Clear report filter"
+      "reportFilter": "Report filter applied"
     },
     "addTicket": "New ticket",
     "shareTooltip": "Print, import and export",

@@ -741,8 +741,7 @@
       "loading": "Wczytywanie liczby zgłoszeń…",
       "unavailable": "Liczby zgłoszeń nie są dostępne w tym widoku.",
       "reports": "Raporty",
-      "reportFilter": "Filtr raportu jest aktywny",
-      "clearReport": "Wyczyść filtr raportu"
+      "reportFilter": "Filtr raportu jest aktywny"
     },
     "title": "Panel zgłoszeń",
     "addTicket": "Nowe zgłoszenie",

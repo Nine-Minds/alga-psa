@@ -922,6 +922,9 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
     const nextBoardId = 'boardIds' in update ? resolveActiveBoardId(update.boardIds ?? []) : null;
     if (nextBoardId !== null && nextBoardId !== selectedBoard) {
       onFilterChange(update, { activeBoardTab: nextBoardId });
+    } else if ('reportScope' in update) {
+      // Taking a report link off is a history step, so Back brings the report's tickets back.
+      onFilterChange(update, { pushHistory: true });
     } else {
       onFilterChange(update);
     }
@@ -2564,19 +2567,6 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
             quickStat: key && ticketStats ? { key, asOf: ticketStats.asOf } : undefined,
           }, { pushHistory: true })}
         />
-      )}
-      {filterValues.reportScope && (
-        <div className="mb-block flex flex-wrap items-center gap-toolbar text-sm">
-          <span>{t('dashboard.stats.reportFilter', 'Report filter applied')}</span>
-          <Button
-            id="clear-ticket-report-filter"
-            variant="outline"
-            size="sm"
-            onClick={() => onFilterChange({ reportScope: undefined, reportWhere: undefined }, { pushHistory: true })}
-          >
-            {t('dashboard.stats.clearReport', 'Clear report filter')}
-          </Button>
-        </div>
       )}
       <ListCard>
         {(changeCounts.newCount > 0 || changeCounts.updatedCount > 0) && (

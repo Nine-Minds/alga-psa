@@ -737,8 +737,7 @@
       "loading": "Chargement des compteurs de tickets…",
       "unavailable": "Les compteurs de tickets sont indisponibles dans cette vue.",
       "reports": "Rapports",
-      "reportFilter": "Filtre du rapport actif",
-      "clearReport": "Effacer le filtre du rapport"
+      "reportFilter": "Filtre du rapport actif"
     },
     "title": "Tableau de bord des tickets",
     "addTicket": "Nouveau ticket",

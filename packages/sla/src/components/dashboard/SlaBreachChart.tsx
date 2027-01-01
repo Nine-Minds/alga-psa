@@ -144,9 +144,9 @@ export const SlaBreachChart: React.FC<SlaBreachChartProps> = ({
           </ResponsiveContainer>
         </div>
         {data.some(item => item.ticketsHref || item.breachesHref) && (
-          <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-sm">
+          <ul className="mt-head flex flex-wrap gap-x-block gap-y-toolbar text-sm">
             {data.map(item => (
-              <li key={item.dimensionId} className="flex flex-wrap items-center gap-2">
+              <li key={item.dimensionId} className="flex flex-wrap items-center gap-toolbar">
                 <span>{item.dimensionName}</span>
                 <SlaReportTicketLink href={item.ticketsHref}>
                   <span className="sr-only">{item.dimensionName} {t('sla.dashboard.breachChart.breachRate', { defaultValue: 'Breach rate' })} </span>

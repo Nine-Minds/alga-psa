@@ -737,8 +737,7 @@
       "loading": "Caricamento dei conteggi dei ticket…",
       "unavailable": "I conteggi dei ticket non sono disponibili in questa vista.",
       "reports": "Report",
-      "reportFilter": "Filtro del report applicato",
-      "clearReport": "Rimuovi il filtro del report"
+      "reportFilter": "Filtro del report applicato"
     },
     "title": "Dashboard dei ticket",
     "addTicket": "Nuovo ticket",

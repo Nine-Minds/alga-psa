@@ -737,8 +737,7 @@
       "loading": "Ticketaantallen laden…",
       "unavailable": "Ticketaantallen zijn niet beschikbaar in deze weergave.",
       "reports": "Rapporten",
-      "reportFilter": "Rapportfilter actief",
-      "clearReport": "Rapportfilter wissen"
+      "reportFilter": "Rapportfilter actief"
     },
     "title": "Ticketdashboard",
     "addTicket": "Nieuw ticket",

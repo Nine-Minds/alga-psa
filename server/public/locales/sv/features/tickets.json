@@ -703,8 +703,7 @@
       "loading": "Läser in antal ärenden…",
       "unavailable": "Antal ärenden är inte tillgängligt i den här vyn.",
       "reports": "Rapporter",
-      "reportFilter": "Rapportfilter aktivt",
-      "clearReport": "Rensa rapportfilter"
+      "reportFilter": "Rapportfilter aktivt"
     },
     "title": "Ärendeöversikt",
     "addTicket": "Nytt ärende",
