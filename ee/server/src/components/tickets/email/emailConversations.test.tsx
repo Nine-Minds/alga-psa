@@ -409,6 +409,85 @@ describe('send state on a message', () => {
     await status({ status: 'unknown', canRetry: true, canClose: true }, true);
     expect(screen.queryByRole('button')).toBeNull();
   });
+
+  const advance = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
+  const message = (conversationId: string, commentId = 'comment') => (
+    <EmailMessageStatus key={commentId} id={commentId} ticketId="ticket" conversationId={conversationId}
+      commentId={commentId} />
+  );
+
+  it.each([
+    ['is lost', () => Promise.reject(new Error('offline')),
+      { status: 'failed', canRetry: true }, 'Email not sent', ['Send again']],
+    ['is refused', () => Promise.resolve({ ok: false as const, code: 'EMAIL_UNAVAILABLE' }),
+      { status: 'unknown', canRetry: true, canClose: true }, 'may have been delivered',
+      ['Send again', "Don't send again"]],
+  ])('reads again when the first read %s', async (_label, first, over, words, buttons) => {
+    vi.useFakeTimers();
+    email.getEmailSendStates.mockImplementationOnce(first).mockResolvedValue(ok([state(over)]));
+    render(message(nextId()));
+    await advance(0);
+    expect(screen.queryByRole('status')).toBeNull();
+    await advance(1_500);
+    expect(screen.getByRole('status')).toHaveTextContent(words);
+    expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual(buttons);
+    // Nothing is on its way, so reading stops, and no decision was taken for the person.
+    await advance(60_000);
+    expect(email.getEmailSendStates).toHaveBeenCalledTimes(2);
+    expect(email.retryEmailSend).not.toHaveBeenCalled();
+    expect(email.closeEmailSend).not.toHaveBeenCalled();
+  });
+
+  it('stops reading a failed conversation once it is no longer shown', async () => {
+    vi.useFakeTimers();
+    email.getEmailSendStates.mockRejectedValue(new Error('offline'));
+    const view = render(message(nextId()));
+    await advance(1_500);
+    expect(email.getEmailSendStates).toHaveBeenCalledTimes(2);
+    view.unmount();
+    await advance(60_000);
+    expect(email.getEmailSendStates).toHaveBeenCalledTimes(2);
+  });
+
+  it('starts no read when one fails after the screen has gone', async () => {
+    vi.useFakeTimers();
+    let fail!: (reason: Error) => void;
+    email.getEmailSendStates.mockReturnValue(new Promise((_resolve, reject) => { fail = reject; }));
+    const view = render(message(nextId()));
+    await advance(0);
+    view.unmount();
+    await advance(0);
+    fail(new Error('offline'));
+    await advance(60_000);
+    expect(email.getEmailSendStates).toHaveBeenCalledOnce();
+  });
+
+  it('reads again when the read for a new message fails', async () => {
+    vi.useFakeTimers();
+    const conversationId = nextId();
+    const added = state({ commentId: 'added', status: 'failed' });
+    email.getEmailSendStates.mockResolvedValueOnce(ok([state({})])).mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValue(ok([state({}), added]));
+    const view = render(<>{message(conversationId)}</>);
+    await advance(0);
+    view.rerender(<>{message(conversationId)}{message(conversationId, 'added')}</>);
+    await advance(0);
+    expect(screen.getAllByRole('status')).toHaveLength(1);
+    await advance(1_500);
+    expect(screen.getAllByRole('status')[1]).toHaveTextContent('Email not sent');
+    expect(email.getEmailSendStates).toHaveBeenCalledTimes(3);
+  });
+
+  it('polls a moving email from the first delay after failed reads', async () => {
+    vi.useFakeTimers();
+    email.getEmailSendStates.mockRejectedValueOnce(new Error('offline')).mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValue(ok([state({ status: 'sending' })]));
+    render(message(nextId()));
+    await advance(1_500 + 3_000);
+    expect(email.getEmailSendStates).toHaveBeenCalledTimes(3);
+    await advance(1_500);
+    expect(email.getEmailSendStates).toHaveBeenCalledTimes(4);
+  });
 });
 
 describe('in the ticket screen', () => {
