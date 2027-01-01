@@ -159,18 +159,18 @@ test('Microsoft mailbox OAuth receives a ticket, sends a UI reply through Graph 
 
     const unconfiguredContact = await deliver(`${title} without receiver trust`, tenant.portal.email);
     expect(unconfiguredContact.ticket.contact_name_id).toBeNull();
-    expect(unconfiguredContact.openingComment).toMatchObject({ contact_id: null, author_type: 'contact' });
+    expect(unconfiguredContact.openingComment).toMatchObject({ contact_id: null, author_type: 'client' });
 
     const unconfiguredInternal = await deliver(`${title} without principal trust`, tenant.admin.email);
     expect(unconfiguredInternal.ticket.contact_name_id).toBeNull();
-    expect(unconfiguredInternal.openingComment).toMatchObject({ contact_id: null, user_id: null, author_type: 'contact' });
+    expect(unconfiguredInternal.openingComment).toMatchObject({ contact_id: null, user_id: null, author_type: 'client' });
 
     restoreWorker = true;
     await configureMailboxStack(provider.id);
     const { message, ticket, openingComment } = await deliver(title, tenant.portal.email);
     expect(ticket).toMatchObject({ client_id: tenant.clients.primary.id, contact_name_id: tenant.portal.contactId,
       board_id: tenant.ticketing.boardId, status_id: tenant.ticketing.openStatusId });
-    expect(openingComment).toMatchObject({ contact_id: tenant.portal.contactId, author_type: 'contact' });
+    expect(openingComment).toMatchObject({ contact_id: tenant.portal.contactId, author_type: 'client' });
     await page.goto(`/msp/tickets/${ticket.ticket_id}`);
     await expect(page.locator('#ticket-details-bento-hero-description-section').getByText(body, { exact: true })).toBeVisible();
 
@@ -244,7 +244,7 @@ test('Microsoft mailbox OAuth receives a ticket, sends a UI reply through Graph 
       client_id: tenant.clients.primary.id, contact_name_id: tenant.portal.contactId,
       board_id: tenant.ticketing.boardId, status_id: tenant.ticketing.openStatusId,
     });
-    expect(durable.openingComment).toMatchObject({ contact_id: tenant.portal.contactId, author_type: 'contact' });
+    expect(durable.openingComment).toMatchObject({ contact_id: tenant.portal.contactId, author_type: 'client' });
     await testInfo.attach('microsoft-mailbox-identities', { body: JSON.stringify({ tenantId: tenant.tenantId,
       providerId: provider.id, messageId: message.id, ticketId: ticket.ticket_id, durableMessageId: durable.message.id,
       durableTicketId: durable.ticket.ticket_id }), contentType: 'application/json' });
