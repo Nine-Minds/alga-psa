@@ -229,6 +229,10 @@ export function wirePayments(router: Router, v1: Router, core: StripeEmulatorCor
     res.json(setupIntentResponse(core, intent, expandPaths(req.query, SETUP_INTENT_EXPANSIONS)));
   }));
 
+  v1.get('/mandates/:id', route((req, res) => {
+    res.json(core.savedMethods.getMandate(id(req), scope(req)));
+  }));
+
   v1.get('/customers/:id/payment_methods', route((req, res) => {
     res.json({ object: 'list', url: `/v1/customers/${id(req)}/payment_methods`, has_more: false,
       data: core.savedMethods.listCustomerPaymentMethods(id(req), scope(req)) });

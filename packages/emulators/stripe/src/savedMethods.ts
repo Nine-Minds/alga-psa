@@ -261,6 +261,10 @@ export class SavedMethodStore {
     return requireOwned(this.setupIntents, id, account, 'setup_intent').object;
   }
 
+  getMandate(id: string, account: string | null): StripeMandate {
+    return requireOwned(this.mandates, id, account, 'mandate').object;
+  }
+
   findSetupIntent(id: string): { intent: StripeSetupIntent; returnUrl: string | null } {
     const record = requireRecord(this.setupIntents, id, 'setup_intent');
     return { intent: record.object, returnUrl: record.returnUrl };
