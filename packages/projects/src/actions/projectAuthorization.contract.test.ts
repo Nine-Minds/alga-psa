@@ -145,7 +145,10 @@ describe('project authorization kernel contracts', () => {
     expect(importActionsSource).toContain('export const getImportReferenceData = withAuth(async (');
     expect(importActionsSource).toContain('await assertProjectReadAllowed(trx, tenant, user as IUserWithRoles, projectId);');
 
-    expect(exportActionsSource).toContain("import { readProjectRecord } from '../projectReadAuthorization';");
+    // The export runs in the background worker, which cannot load '../projectReadAuthorization'.
+    expect(exportActionsSource).toContain("import { createProjectActionDecider } from '@alga-psa/authorization/projectReadAuthorization';");
+    expect(exportActionsSource).toContain("await (await createProjectActionDecider(conn, tenant, user, 'read'))(record);");
+    expect(exportActionsSource).toContain("if (!project) throw new RecordsExportRefusedError('PERMISSION_DENIED',");
     // Once when the export is started and again when it runs.
     expect(exportActionsSource).toContain('await readableProject(knex, tenant, user, (params as Params).projectId);');
     expect(exportActionsSource).toContain('await readableProject(trx, tenant, user, request.projectId);');

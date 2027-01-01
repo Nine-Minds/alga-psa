@@ -26,10 +26,8 @@ const FULL_LIST_CALLS = [
 
 const PICKER_RENDER = /<\s*(?:Async)?ClientPicker[\s>]/;
 
-/** Repo-relative paths where a full client list is deliberate (exports / bulk reads), with the reason. */
+/** Repo-relative paths where a full client list is deliberate (bulk reads), with the reason. */
 const ALLOWLIST: Record<string, string> = {
-  'packages/clients/src/components/clients/Clients.tsx':
-    'The Clients page CSV export loads every client; the list itself is paginated on the server.',
   'server/src/app/api/clients/route.ts':
     'Bulk client list endpoint (JSON); not a picker.',
   'packages/integrations/src/components/accounting-mappings/clientAlgaSearch.tsx':
