@@ -10,7 +10,8 @@ const CLIENT = '00000000-0000-4000-8000-000000000001';
 const PROFILE = '00000000-0000-4000-8000-000000000002';
 const CUSTOMER = 'cus_ManagedNerds';
 const PAYMENT_METHOD = 'pm_ManagedNerds';
-const STAMP = { tenant_id: TENANT, client_id: CLIENT, billing_profile_id: PROFILE, source: 'alga_import' };
+const ACCOUNT = 'acct_ManagedNerds';
+const STAMP = { tenant_id: TENANT, client_id: CLIENT, billing_profile_id: PROFILE, source: 'alga_import', stripe_account_id: ACCOUNT };
 
 const cardCustomer: StripeCustomerSnapshot = {
   id: CUSTOMER,
@@ -40,7 +41,8 @@ describe('Stripe customer card imports on Citus', () => {
     const queries: CapturedKnexQuery[] = [];
     const db = recordingKnex(queries, ({ sql }) => ({
       // The profile is there and nothing else has claimed it or the customer.
-      rows: !/^\s*select\b/i.test(sql) ? [{}] : /from "client_billing_profiles"/i.test(sql) ? [{ is_active: true }] : [],
+      // The customer lock is free.
+      rows: /pg_try_advisory_xact_lock/i.test(sql) ? [{ locked: true }] : !/^\s*select\b/i.test(sql) ? [{}] : /from "client_billing_profiles"/i.test(sql) ? [{ is_active: true }] : [],
       command: /^\s*select\b/i.test(sql) ? 'SELECT' : sql.trim().split(/\s+/, 1)[0].toUpperCase(),
     }));
     dbs.push(db);
@@ -53,7 +55,7 @@ describe('Stripe customer card imports on Citus', () => {
       capabilities: () => ({ supportedCurrencies: ['USD'] }),
     };
     const alga: AlgaState = {
-      tenantId: TENANT,
+      tenantId: TENANT, accountId: ACCOUNT,
       clients: [{ clientId: CLIENT, clientName: 'Managed Nerds', isInactive: false, currency: 'usd' }],
       profiles: [{ clientId: CLIENT, billingProfileId: PROFILE, clientName: 'Managed Nerds', profileName: 'Default', isActive: true, currency: 'usd' }],
       mappings: [], paymentMethods: [], enrolledProfileIds: [], supportedCurrencies: ['USD'], now: new Date('2026-11-11T12:00:00.000Z'),
@@ -61,7 +63,7 @@ describe('Stripe customer card imports on Citus', () => {
     };
     const input = { rowId: 'managed-nerds', customerId: CUSTOMER, target: { kind: 'profile' as const, clientId: CLIENT, billingProfileId: PROFILE } };
     const seen = classifyImport({ rows: [input], customers: [redactCustomer(cardCustomer)], alga: redactAlgaState(alga) }).rows[0];
-    const service = new StripeCustomerImportService(TENANT, db, gateway);
+    const service = new StripeCustomerImportService(TENANT, db, gateway, ACCOUNT);
     vi.spyOn(service, 'loadAlgaState').mockResolvedValue(alga);
 
     const results = await service.execute([{ ...input, digest: rowFingerprint(seen) }], { permissions: alga.permissions });
@@ -86,14 +88,17 @@ describe('Stripe customer card imports on Citus', () => {
     expect(defaultUpdate!.bindings).toContain(true);
     expect(defaultUpdate!.bindings).toContain(PAYMENT_METHOD);
 
-    const beginIndex = queries.findIndex(({ sql }) => /^\s*BEGIN\b/i.test(sql));
+    // The lock's transaction opens first and is rolled back; the row's writes have their own.
+    const lockIndex = queries.findIndex(({ sql }) => /pg_try_advisory_xact_lock/i.test(sql));
+    const beginIndex = queries.findIndex(({ sql }, index) => index > lockIndex && /^\s*BEGIN\b/i.test(sql));
     const commitIndex = queries.findIndex(({ sql }) => /^\s*COMMIT\b/i.test(sql));
     expect(beginIndex).toBeGreaterThanOrEqual(0);
     expect(commitIndex).toBeGreaterThan(beginIndex);
     expect(queries.slice(beginIndex + 1, commitIndex)).toContain(mappingWrite);
     expect(queries.slice(beginIndex + 1, commitIndex)).toContain(cardUpsert);
-    expect(queries.filter(({ sql }) => /^\s*BEGIN\b/i.test(sql))).toHaveLength(1);
+    expect(queries.filter(({ sql }) => /^\s*BEGIN\b/i.test(sql))).toHaveLength(2);
     expect(queries.filter(({ sql }) => /^\s*COMMIT\b/i.test(sql))).toHaveLength(1);
+    expect(queries.filter(({ sql }) => /^\s*ROLLBACK\b/i.test(sql))).toHaveLength(1);
 
     const expectedCardBindings = [TENANT, CLIENT, PROFILE, '4242', '9', '2031', PAYMENT_METHOD, CUSTOMER, 'visa', 'fp_managed_nerds'];
     for (const value of expectedCardBindings) expect(cardUpsert!.bindings).toContain(value);

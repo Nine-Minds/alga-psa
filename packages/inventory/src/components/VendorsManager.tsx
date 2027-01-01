@@ -46,10 +46,11 @@ const isReturnedActionError = (result: unknown) => (
 
 export function VendorsManager({
   initialVendors,
-  defaultCurrencyCode = 'USD',
+  defaultCurrencyCode = null,
 }: {
   initialVendors: IVendor[];
-  defaultCurrencyCode?: string;
+  /** The tenant's configured currency; null when none is configured. */
+  defaultCurrencyCode?: string | null;
 }) {
   const { t } = useTranslation('features/inventory');
   const [priceListVendor, setPriceListVendor] = useState<IVendor | null>(null);

@@ -23,7 +23,7 @@
       "F032",
       "F037"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "T003",
@@ -286,7 +286,7 @@
       "F062",
       "F063"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "T022",

@@ -1179,7 +1179,7 @@ export const resolveSlaPolicy = withAuth(async (_user, { tenant }, ticketId: str
       }
 
       // Delegate to context-based resolution
-      return resolveSlaPolicyForContextInternal(
+      return await resolveSlaPolicyForContextInternal(
         ticket.client_id,
         ticket.board_id,
         tenant,
@@ -1213,7 +1213,7 @@ export const resolveSlaPolicyForContext = withAuth(async (
 
   return withTransaction(db, async (trx: Knex.Transaction) => {
     try {
-      return resolveSlaPolicyForContextInternal(companyId, boardId, tenant, trx);
+      return await resolveSlaPolicyForContextInternal(companyId, boardId, tenant, trx);
     } catch (error) {
       console.error(`Error resolving SLA policy for context (company: ${companyId}, board: ${boardId}), tenant ${tenant}:`, error);
       throw error;
