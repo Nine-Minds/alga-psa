@@ -74,6 +74,11 @@ export function renderOpenerCallbackPage(input: {
   const encoded = Buffer.from(JSON.stringify(payload)).toString('base64');
   const title = escapeHtml(input.title);
   const heading = `${title} ${payload.success ? 'Success' : 'Error'}`;
+  // Shown for a page that has no form to report to. Callers pass text safe to display.
+  const reason =
+    !payload.success && payload.errorDescription
+      ? `\n        <p class="err">${escapeHtml(payload.errorDescription)}</p>`
+      : '';
   return `<!DOCTYPE html>
 <html>
   <head>
@@ -94,7 +99,7 @@ export function renderOpenerCallbackPage(input: {
       <h3>${heading}</h3>
       <div id="status" class="status">Completing sign-in…</div>
       <div id="details-wrap" style="display:none">
-        <p class="${payload.success ? 'ok' : 'err'}">${payload.success ? 'Authorized successfully.' : 'Authorization failed.'}</p>
+        <p class="${payload.success ? 'ok' : 'err'}">${payload.success ? 'Authorized successfully.' : 'Authorization failed.'}</p>${reason}
         <button onclick="window.close()">Close window</button>
       </div>
     </div>
