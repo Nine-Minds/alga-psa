@@ -65,11 +65,15 @@ export async function writeClientTicketComment(
   });
   const newComment = await tenantDb(trx, tenant).table('comments').where({ comment_id: commentId }).first();
 
+  // Independent of the response-state tracking setting. Run before
+  // applyCommentResponseState so a freshly reopened master receives
+  // awaiting_internal in sync_updates mode.
+  await maybeReopenBundleMasterFromChildReply(trx, tenant, ticketId, userId);
+
   const { previousState, newState } = await applyCommentResponseState(trx, {
     tenant, ticketId, authorType: 'client', isInternal: false, userId,
   });
   const responseStateChanged = newState !== previousState;
-  await maybeReopenBundleMasterFromChildReply(trx, tenant, ticketId, userId);
 
   // Publish comment added event
   await publishCommentEvent(trx, 'ticket', {

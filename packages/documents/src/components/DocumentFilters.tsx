@@ -89,10 +89,10 @@ export default function DocumentFilters({
   };
 
   return (
-    <Card className="p-4 sticky top-6">
-      <div className="space-y-4">
+    <Card className="p-card sticky top-6">
+      <div className="space-y-field">
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">
+          <label className="block text-sm font-medium text-gray-700 mb-label">
             {t('documents.filters.searchLabel', 'Search documents')}
           </label>
           <SearchInput
@@ -100,12 +100,12 @@ export default function DocumentFilters({
             value={filters.searchTerm || ''}
             onChange={(e) => onFiltersChange({ ...filters, searchTerm: e.target.value })}
             onClear={() => onFiltersChange({ ...filters, searchTerm: '' })}
-            className="w-full h-9 text-sm"
+            className="w-full text-sm"
           />
         </div>
 
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">
+          <label className="block text-sm font-medium text-gray-700 mb-label">
             {t('documents.filters.typeLabel', 'Document type')}
           </label>
           <CustomSelect
@@ -152,7 +152,7 @@ export default function DocumentFilters({
         />
 
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">
+          <label className="block text-sm font-medium text-gray-700 mb-label">
             {t('documents.filters.uploadedByLabel', 'Uploaded by')}
           </label>
           <UserPicker
@@ -169,7 +169,7 @@ export default function DocumentFilters({
         </div>
         
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">
+          <label className="block text-sm font-medium text-gray-700 mb-label">
             <span className="flex items-center gap-1.5">
               <Eye className="w-3.5 h-3.5" />
               {t('documents.filters.clientVisibilityLabel', 'Client visibility')}
@@ -191,7 +191,7 @@ export default function DocumentFilters({
         </div>
 
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">
+          <label className="block text-sm font-medium text-gray-700 mb-label">
             {t('documents.filters.updatedStartLabel', 'Updated date start')}
           </label>
           <DatePicker
@@ -202,13 +202,13 @@ export default function DocumentFilters({
                 updated_at_start: date ? date.toISOString().split('T')[0] : ''
               })
             }
-            placeholder={t('documents.filters.startDatePlaceholder', 'Select start date')}
+            label={t('documents.filters.updatedStartLabel', 'Updated date start')}
             className="w-full"
           />
         </div>
 
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">
+          <label className="block text-sm font-medium text-gray-700 mb-label">
             {t('documents.filters.updatedEndLabel', 'Updated date end')}
           </label>
           <DatePicker
@@ -219,16 +219,16 @@ export default function DocumentFilters({
                 updated_at_end: date ? date.toISOString().split('T')[0] : ''
               })
             }
-            placeholder={t('documents.filters.endDatePlaceholder', 'Select end date')}
+            label={t('documents.filters.updatedEndLabel', 'Updated date end')}
             className="w-full"
           />
         </div>
 
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">
+          <label className="block text-sm font-medium text-gray-700 mb-label">
             {t('documents.filters.sortByLabel', 'Sort by')}
           </label>
-          <div className="flex items-center space-x-2">
+          <div className="flex items-center space-x-toolbar">
             <CustomSelect
               options={sortOptions}
               value={filters.sortBy || 'updated_at'}
@@ -264,7 +264,7 @@ export default function DocumentFilters({
           </div>
         </div>
 
-        <div className="pt-4 space-y-2">
+        <div className="pt-block space-y-field">
           {showAllDocumentsButton && onShowAllDocuments && (
             <Button
               id="show-all-documents-button"

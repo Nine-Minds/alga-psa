@@ -16,6 +16,7 @@ import {
 } from '@alga-psa/ui/components/SettingsSection';
 import { Button } from '@alga-psa/ui/components/Button';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Input } from '@alga-psa/ui/components/Input';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { Badge } from '@alga-psa/ui/components/Badge';
@@ -317,12 +318,11 @@ export const EmailSettings: React.FC<EmailSettingsProps> = () => {
             label={t('email.smtp.port.label', { defaultValue: 'Port' })}
             htmlFor="smtp-port"
           >
-            <Input
+            <NumericInput
               id="smtp-port"
-              type="number"
+              maxDecimals={0}
               value={config.config.port || 587}
-              placeholder={t('email.smtp.port.placeholder', { defaultValue: '587' })}
-              onChange={(e) => updateProviderConfig(config.providerId, { port: parseInt(e.target.value) })}
+              onChange={(value) => updateProviderConfig(config.providerId, { port: value ?? 587 })}
             />
           </SettingsField>
         </div>
@@ -353,7 +353,7 @@ export const EmailSettings: React.FC<EmailSettingsProps> = () => {
               />
               <button
                 type="button"
-                className="absolute inset-y-0 right-0 pr-3 flex items-center"
+                className="absolute inset-y-0 right-0 pr-control-x flex items-center"
                 onClick={() => setShowPassword(!showPassword)}
               >
                 {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
@@ -423,7 +423,7 @@ export const EmailSettings: React.FC<EmailSettingsProps> = () => {
             />
             <button
               type="button"
-              className="absolute inset-y-0 right-0 pr-3 flex items-center"
+              className="absolute inset-y-0 right-0 pr-control-x flex items-center"
               onClick={() => setShowApiKey(!showApiKey)}
             >
               {showApiKey ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
@@ -495,13 +495,13 @@ export const EmailSettings: React.FC<EmailSettingsProps> = () => {
     };
 
     return (
-      <div key={domain.domain} className="border rounded-lg p-4">
-        <div className="flex items-center justify-between mb-2">
-          <div className="flex items-center gap-2">
+      <div key={domain.domain} className="space-y-field rounded-md border border-border p-tile">
+        <div className="flex flex-wrap items-center justify-between gap-toolbar">
+          <div className="flex items-center gap-toolbar">
             {getStatusIcon()}
             <span className="font-medium">{domain.domain}</span>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-toolbar">
             {getStatusBadge()}
             {domain.status === 'pending' && (
               <Button
@@ -517,13 +517,13 @@ export const EmailSettings: React.FC<EmailSettingsProps> = () => {
         </div>
 
         {domain.dnsRecords && domain.status !== 'verified' && (
-          <div className="mt-3">
-            <p className="text-sm text-muted-foreground mb-2">
+          <div>
+            <p className="mb-label text-sm text-muted-foreground">
               {t('email.domains.requiredDnsRecords', { defaultValue: 'Required DNS records:' })}
             </p>
-            <div className="space-y-2 text-sm">
+            <div className="space-y-fact text-sm">
               {domain.dnsRecords.map((record, idx) => (
-                <div key={idx} className="bg-muted p-2 rounded font-mono text-xs">
+                <div key={idx} className="break-all rounded bg-muted p-tile font-code text-xs">
                   <strong>{record.type}</strong> {record.name} → {record.value}
                 </div>
               ))}
@@ -643,17 +643,13 @@ export const EmailSettings: React.FC<EmailSettingsProps> = () => {
             label={t('email.general.dailyLimit', { defaultValue: 'Daily email limit' })}
             htmlFor="daily-limit"
           >
-            <Input
+            <NumericInput
               id="daily-limit"
-              type="number"
+              maxDecimals={0}
+              min={1}
               value={settings?.maxDailyEmails || 1000}
-              onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
-                if (settings) {
-                  setSettings({
-                    ...settings,
-                    maxDailyEmails: parseInt(e.target.value) || undefined
-                  });
-                }
+              onChange={(value) => {
+                if (settings) setSettings({ ...settings, maxDailyEmails: value ?? 1000 });
               }}
             />
           </SettingsField>
@@ -666,7 +662,6 @@ export const EmailSettings: React.FC<EmailSettingsProps> = () => {
           isSaving={saving}
           saveDisabled={!!ticketIdentityError}
           onSave={saveSettings}
-          className="justify-start"
         />
       </SettingsSection>
 

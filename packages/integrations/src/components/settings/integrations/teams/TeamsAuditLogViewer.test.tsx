@@ -9,6 +9,11 @@ import '@testing-library/jest-dom';
 
 const listTeamsAuditEventsMock = vi.hoisted(() => vi.fn());
 
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(window.location.search),
+}));
+
 vi.mock('../../../../actions', () => ({
   listTeamsAuditEvents: (...a: unknown[]) => listTeamsAuditEventsMock(...a),
 }));
@@ -37,6 +42,10 @@ function auditRow(overrides: Record<string, unknown> = {}) {
 describe('TeamsAuditLogViewer (F061)', () => {
   beforeEach(() => {
     listTeamsAuditEventsMock.mockReset();
+    window.history.replaceState(null, '', '/');
+    // jsdom lacks what a select needs to open.
+    Element.prototype.hasPointerCapture = () => false;
+    Element.prototype.scrollIntoView = () => undefined;
   });
   afterEach(() => cleanup());
 
@@ -59,16 +68,16 @@ describe('TeamsAuditLogViewer (F061)', () => {
 
     await waitFor(() => expect(listTeamsAuditEventsMock).toHaveBeenCalledTimes(1));
     expect(document.querySelector('#teams-audit-log-viewer')).toBeInTheDocument();
-    expect(document.querySelector('#teams-audit-surface-filter')).toBeInTheDocument();
-    expect(document.querySelector('#teams-audit-action-filter')).toBeInTheDocument();
+    expect(document.querySelector('#teams-audit-filter-surface')).toBeInTheDocument();
+    expect(document.querySelector('#teams-audit-filter-action')).toBeInTheDocument();
 
     // Surface filter refetches scoped to the surface.
-    await user.selectOptions(document.querySelector('#teams-audit-surface-filter') as HTMLSelectElement, 'quick_action');
+    await user.click(document.querySelector('#teams-audit-filter-surface')!);
+    await user.click(await screen.findByRole('option', { name: 'quick_action' }));
     await waitFor(() => expect(listTeamsAuditEventsMock).toHaveBeenLastCalledWith(expect.objectContaining({ surface: 'quick_action' })));
 
-    // Action-id filter is applied on refresh.
-    await user.type(document.querySelector('#teams-audit-action-filter') as HTMLInputElement, 'add_note');
-    await user.click(screen.getByRole('button', { name: /Refresh/i }));
+    // The action id applies as it is typed.
+    await user.type(document.querySelector('#teams-audit-filter-action') as HTMLInputElement, 'add_note');
     await waitFor(() => expect(listTeamsAuditEventsMock).toHaveBeenLastCalledWith(expect.objectContaining({ action_id: 'add_note' })));
   });
 
@@ -82,6 +91,6 @@ describe('TeamsAuditLogViewer (F061)', () => {
     listTeamsAuditEventsMock.mockRejectedValue(new Error('Forbidden'));
     render(<TeamsAuditLogViewer />);
     expect(await screen.findByText('You do not have permission to view the Teams audit log.')).toBeInTheDocument();
-    expect(document.querySelector('#teams-audit-surface-filter')).not.toBeInTheDocument();
+    expect(document.querySelector('#teams-audit-filter-surface')).not.toBeInTheDocument();
   });
 });

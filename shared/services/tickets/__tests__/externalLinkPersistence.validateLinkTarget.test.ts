@@ -16,6 +16,20 @@ describe('validateLinkTarget', () => {
     expect(() => validateLinkTarget([], { system: 'custom:nope', external_id: '1', url: 'https://a.example.com' })).toThrowError(/Unknown external system/);
     expect(() => validateLinkTarget([], { system: 'hudu', external_id: '1', url: 'javascript:alert(1)' })).toThrowError(/URL/);
   });
+
+  it('reads a blank realm from the url and keeps the url as entered', () => {
+    const url = 'https://github.com/acme/one/issues/42?tab=x';
+    for (const realm of [undefined, null, '', '  ']) {
+      expect(validateLinkTarget([], { system: 'github', external_id: ' 42 ', realm, url })).toMatchObject({ realm: 'acme/one', url });
+    }
+    expect(validateLinkTarget([], { system: 'github', external_id: '43', url }).realm).toBeNull();
+  });
+
+  it('keeps a supplied realm that differs from the one in the url', () => {
+    expect(validateLinkTarget([], {
+      system: 'github', external_id: '42', realm: 'Acme/Two', url: 'https://github.com/acme/one/issues/42',
+    }).realm).toBe('Acme/Two');
+  });
 });
 
  it('accepts retained source identities for create and edit, but rejects an unsafe explicit URL', () => {

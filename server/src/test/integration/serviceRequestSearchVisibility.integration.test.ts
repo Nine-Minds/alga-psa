@@ -988,7 +988,9 @@ describe('service-request visibility across search and portal reads', () => {
     expect(createdEvent).toBeDefined();
     expect(createdEvent).not.toHaveProperty('timestamp');
     const catalog = await renderCatalog();
-    expect(catalog).toContain('Confirmation for viewer');
+    // The viewer row is failed: the banner says so rather than the author's success message.
+    expect(catalog).not.toContain('Confirmation for viewer');
+    expect(catalog).toContain('Request received, but not processed');
     expect(catalog).not.toContain(`${names.viewer}, submitted`);
     expect(await renderDetail()).not.toMatch(/Submitted:|Invalid Date|Unknown date/);
     for (const html of [catalog, renderToStaticMarkup(await MyRequestsPage())]) {
@@ -1085,7 +1087,9 @@ describe('service-request visibility across search and portal reads', () => {
         const list = renderToStaticMarkup(await MyRequestsPage());
         const catalog = renderToStaticMarkup(await ServiceRequestsPage({ searchParams: Promise.resolve({ submitted: ids.direct }) }));
         const alert = JSDOM.fragment(catalog).querySelector('[role="alert"]');
-        expect(alert?.textContent).toContain('Confirmation for direct');
+        // The direct row is cancelled: the banner must not claim success or say the author's message.
+        expect(alert?.textContent).not.toContain('Confirmation for direct');
+        expect(alert?.textContent).toContain('Request cancelled');
         return {
           html: [detail, list, catalog],
           links: [
@@ -1194,6 +1198,8 @@ describe('service-request visibility across search and portal reads', () => {
       .where({ submission_id: id }).update({ submitted_payload });
     await updateSnapshot(snapshot);
     await updatePayload(payload);
+    // The author's success message is only shown for a request that was processed.
+    await table('service_request_submissions').where({ submission_id: id }).update({ execution_status: 'succeeded' });
 
     const readDetail = () => getMyServiceRequestSubmissionDetailAction(id);
     const renderDetail = async () => renderToStaticMarkup(

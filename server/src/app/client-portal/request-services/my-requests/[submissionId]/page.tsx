@@ -10,6 +10,7 @@ import { ServiceRequestConversation } from './ServiceRequestConversation';
 import { ServiceRequestTicketLink } from '../../ServiceRequestTicketLink';
 import { getRequestStatusPresentation } from '../../submissionStatusPresentation';
 import { SubmissionAnswerList } from '../../../../../components/service-requests/SubmissionAnswerList';
+import { RecordHeading, RecordPage } from '@alga-psa/ui/components/RecordPage';
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getServerTranslation(undefined, 'metadata');
@@ -61,14 +62,16 @@ export default async function MyRequestDetailPage(props: MyRequestDetailPageProp
   };
 
   return (
-    <div className="space-y-4">
-      <div className="flex items-start gap-3">
-        <BackNav href="/client-portal/request-services/my-requests" backTo="myRequests" />
-        <h1 className="min-w-0 text-2xl font-semibold">{submission.request_name ?? t('myRequests.unnamedRequest')}</h1>
-      </div>
+    <RecordPage edge="shell">
+      <RecordHeading
+        back={<BackNav href="/client-portal/request-services/my-requests" backTo="myRequests" />}
+        title={submission.request_name ?? t('myRequests.unnamedRequest')}
+        badges={status ? <Badge variant={status.tone}>{status.label}</Badge> : undefined}
+      />
 
-      <section className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-4">
-        <h2 className="text-base font-semibold mb-2">{t('submissionDetail.statusSection')}</h2>
+      <div className="space-y-block">
+      <section className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-card">
+        <h2 className="text-base font-semibold mb-head">{t('submissionDetail.statusSection')}</h2>
         {submission.submitted_at !== undefined && (
           <p className="text-sm">
             <RequestDateTime sentence="submittedAt" value={submission.submitted_at} unknownLabel={unknownLabel} />
@@ -101,8 +104,8 @@ export default async function MyRequestDetailPage(props: MyRequestDetailPageProp
         )}
       </section>
 
-      <section className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-4">
-        <h2 className="text-base font-semibold mb-2">{t('submissionDetail.submittedAnswersTitle')}</h2>
+      <section className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-card">
+        <h2 className="text-base font-semibold mb-head">{t('submissionDetail.submittedAnswersTitle')}</h2>
         <SubmissionAnswerList
           formSchemaSnapshot={submission.form_schema_snapshot}
           answerFieldsWithoutSnapshot={submission.answer_fields_without_snapshot}
@@ -115,12 +118,12 @@ export default async function MyRequestDetailPage(props: MyRequestDetailPageProp
       </section>
 
       {submission.attachments !== undefined && (
-        <section className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-4">
-          <h2 className="text-base font-semibold mb-2">{t('submissionDetail.attachmentsTitle')}</h2>
+        <section className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-card">
+          <h2 className="text-base font-semibold mb-title">{t('submissionDetail.attachmentsTitle')}</h2>
           {submission.attachments.length === 0 ? (
             <p className="text-sm text-[rgb(var(--color-text-600))]">{t('submissionDetail.noAttachments')}</p>
           ) : (
-            <ul className="space-y-2">
+            <ul className="space-y-board-card">
               {submission.attachments.map((attachment) => (
                 <li key={attachment.submission_attachment_id} className="rounded border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-2">
                   <p className="text-sm font-medium">{attachment.file_name ?? unnamedAttachmentLabel}</p>
@@ -154,12 +157,12 @@ export default async function MyRequestDetailPage(props: MyRequestDetailPageProp
       )}
 
       {submission.audit_events && (
-        <section className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-4">
-          <h2 className="text-base font-semibold mb-2">{t('submissionDetail.historyTitle')}</h2>
+        <section className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-card">
+          <h2 className="text-base font-semibold mb-title">{t('submissionDetail.historyTitle')}</h2>
           {submission.audit_events.length === 0 ? (
             <p className="text-sm text-[rgb(var(--color-text-600))]">{t('submissionDetail.historyEmpty')}</p>
           ) : (
-            <ol className="space-y-2">
+            <ol className="space-y-board-card">
               {submission.audit_events.map((event) => (
                 <li key={event.audit_id} className="rounded border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-2">
                   <p className="text-sm font-medium">
@@ -180,6 +183,7 @@ export default async function MyRequestDetailPage(props: MyRequestDetailPageProp
           )}
         </section>
       )}
-    </div>
+      </div>
+    </RecordPage>
   );
 }

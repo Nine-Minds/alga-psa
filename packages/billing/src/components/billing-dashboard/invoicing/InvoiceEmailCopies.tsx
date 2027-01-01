@@ -103,7 +103,7 @@ export function InvoiceEmailCopies({
   return (
     <div className="mt-2 space-y-2 text-sm" data-automation-id={`send-invoice-copies-${invoiceId}`}>
       {(shown.length > 0 || extra.length > 0) && (
-        <div className="flex items-start gap-2">
+        <div className="flex items-start gap-toolbar">
           <span className="text-muted-foreground">
             {t('sendEmail.copies.label', { defaultValue: 'Copies' })}
           </span>
@@ -123,7 +123,7 @@ export function InvoiceEmailCopies({
         </div>
       )}
       {extra.length < INVOICE_COPY_ONE_OFF_LIMIT ? (
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-toolbar">
           <Input
             id={`invoice-email-copy-address-${invoiceId}`}
             type="email"

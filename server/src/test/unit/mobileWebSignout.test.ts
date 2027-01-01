@@ -26,8 +26,13 @@ describe('validateMobileRedirectUri', () => {
   it('accepts the app schemes on the expected landing path only', () => {
     expect(validateMobileRedirectUri('alga://auth/signed-out', 'signed-out')?.href).toBe('alga://auth/signed-out');
     expect(validateMobileRedirectUri('exp://192.168.1.20:8081/--/auth/signed-out', 'signed-out')).not.toBeNull();
-    expect(validateMobileRedirectUri('https://algapsa.com/auth/signed-out', 'signed-out')).not.toBeNull();
     expect(validateMobileRedirectUri('alga://auth/callback', 'callback')).not.toBeNull();
+  });
+
+  it('accepts no web landing page after sign-out', () => {
+    // The app always asks to return to its own scheme; no https host is registered.
+    expect(validateMobileRedirectUri('https://algapsa.com/auth/signed-out', 'signed-out')).toBeNull();
+    expect(validateMobileRedirectUri('https://unregistered.test/auth/signed-out', 'signed-out')).toBeNull();
   });
 
   it('rejects other schemes, other paths and the wrong landing for the kind', () => {

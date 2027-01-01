@@ -2,10 +2,13 @@ import { describe, expect, it } from 'vitest';
 import {
   calculateDraftCadenceSummary,
   calculateDraftMonthlyRecurringNet,
-  calculateDraftQuoteTotals,
+  calculateDraftNetTotals,
   createCustomDraftQuoteItem,
   createDraftDiscountQuoteItem,
+  createDraftQuoteItemFromQuoteItem,
   resolveDraftDiscountAmounts,
+  resolveDraftHiddenTotals,
+  toDraftTaxItem,
   type DraftQuoteItem,
 } from './quoteLineItemDraft';
 
@@ -69,12 +72,11 @@ describe('quoteLineItemDraft discount totals', () => {
       customItem('onetime-3', 45000),
     ];
 
-    const totals = calculateDraftQuoteTotals(items);
+    const totals = calculateDraftNetTotals(items);
 
     expect(totals.subtotal).toBe(304797);
     expect(totals.discount_total).toBe(1000);
-    expect(totals.tax).toBe(0);
-    expect(totals.total_amount).toBe(303797);
+    expect(totals.subtotal! - totals.discount_total!).toBe(303797);
 
     const amounts = resolveDraftDiscountAmounts(items);
     expect(amounts.get('disc-a')).toBe(500);
@@ -89,7 +91,7 @@ describe('quoteLineItemDraft discount totals', () => {
 
     // The item is removed from the quote.
     const withoutTarget = items.filter((item) => item.local_id !== 'svc-a');
-    const totals = calculateDraftQuoteTotals(withoutTarget);
+    const totals = calculateDraftNetTotals(withoutTarget);
     const amounts = resolveDraftDiscountAmounts(withoutTarget);
 
     expect(totals.discount_total).toBe(0);
@@ -103,11 +105,11 @@ describe('quoteLineItemDraft discount totals', () => {
       fixedDiscount('disc-whole', 500),
     ];
 
-    const totals = calculateDraftQuoteTotals(items);
+    const totals = calculateDraftNetTotals(items);
 
     expect(totals.subtotal).toBe(2500);
     expect(totals.discount_total).toBe(500);
-    expect(totals.total_amount).toBe(2000);
+    expect(totals.subtotal! - totals.discount_total!).toBe(2000);
   });
 
   it('T004: editing price or quantity recomputes the derived discount total', () => {
@@ -116,13 +118,13 @@ describe('quoteLineItemDraft discount totals', () => {
       fixedDiscount('disc-a', 500, { applies_to_service_id: 'svc-svc-a' }),
     ];
 
-    expect(calculateDraftQuoteTotals(base(2500)).total_amount).toBe(2500 - 500);
+    expect((({ subtotal, discount_total }) => subtotal! - discount_total!)(calculateDraftNetTotals(base(2500)))).toBe(2500 - 500);
     // Raising the price above the discount keeps the full discount.
-    expect(calculateDraftQuoteTotals(base(10000)).total_amount).toBe(10000 - 500);
+    expect((({ subtotal, discount_total }) => subtotal! - discount_total!)(calculateDraftNetTotals(base(10000)))).toBe(10000 - 500);
     // Lowering the price below the discount caps the discount at the base.
-    const capped = calculateDraftQuoteTotals(base(300));
+    const capped = calculateDraftNetTotals(base(300));
     expect(capped.discount_total).toBe(300);
-    expect(capped.total_amount).toBe(0);
+    expect(capped.subtotal! - capped.discount_total!).toBe(0);
   });
 
   it('T004: percentage discounts recompute from the eligible base on edit', () => {
@@ -140,9 +142,9 @@ describe('quoteLineItemDraft discount totals', () => {
       } as DraftQuoteItem,
     ];
 
-    const totals = calculateDraftQuoteTotals(items);
+    const totals = calculateDraftNetTotals(items);
     expect(totals.discount_total).toBe(250); // 10% of the $25 service
-    expect(totals.total_amount).toBe(6000 - 250);
+    expect(totals.subtotal! - totals.discount_total!).toBe(6000 - 250);
   });
 });
 
@@ -212,15 +214,12 @@ describe('quoteLineItemDraft cadence summary (editor == PDF)', () => {
   ];
 
   it('draft totals count required + selected optional rows and report pending add-ons as optional_*', () => {
-    const totals = calculateDraftQuoteTotals(mixedCadenceItems());
+    const totals = calculateDraftNetTotals(mixedCadenceItems());
 
     expect(totals.subtotal).toBe(54900); // required $509 + selected optional $40
     expect(totals.discount_total).toBe(1000);
-    expect(totals.tax).toBe(0);
-    expect(totals.total_amount).toBe(53900);
+    expect(totals.subtotal! - totals.discount_total!).toBe(53900);
     expect(totals.optional_subtotal).toBe(5000); // pending annual add-on only
-    expect(totals.optional_tax).toBe(0);
-    expect(totals.optional_total).toBe(5000);
   });
 
   it('per-cadence nets and optional totals match the adapter bands on the same fixture', () => {
@@ -242,39 +241,40 @@ describe('quoteLineItemDraft cadence summary (editor == PDF)', () => {
   });
 });
 
-describe('quoteLineItemDraft optional if-selected tax (alga-2026-0002383 SMOKE-2383-TAX)', () => {
-  // Same fixture as the adapter suite: required $759 at 6% plus optional
-  // monthly $40 (selected) and annual $50 toggled either way. Draft rows carry
-  // the persisted tax_rate, so the editor derives the same totals the server
-  // persists ($846.94 / $899.94) and quotes the pending add-on at $53.00.
-  const taxItems = (annualSelected: boolean): DraftQuoteItem[] => [
-    serviceItem({ local_id: 'monthly-req', description: 'Managed Support', unit_price: 10000, is_recurring: true, billing_frequency: 'monthly', tax_rate: 6 }),
-    serviceItem({ local_id: 'annual-req', description: 'Annual Firewall Subscription', unit_price: 15900, is_recurring: true, billing_frequency: 'annually', tax_rate: 6 }),
-    serviceItem({ local_id: 'onetime-req', description: 'Onboarding', unit_price: 50000, is_recurring: false, tax_rate: 6 }),
-    serviceItem({ local_id: 'monthly-opt', description: 'Optional Endpoint Backup', unit_price: 4000, is_recurring: true, billing_frequency: 'monthly', is_optional: true, is_selected: true, tax_rate: 6 }),
-    serviceItem({ local_id: 'annual-opt', description: 'Optional Annual Security Review', unit_price: 5000, is_recurring: true, billing_frequency: 'annually', is_optional: true, is_selected: annualSelected, tax_rate: 6 }),
-  ];
+describe('drafts of lines with unreadable values', () => {
+  const line = { quote_item_id: 'a', description: 'Line', quantity: 2, is_optional: false, is_recurring: true, billing_frequency: 'monthly' };
 
-  it.each([
-    ['unselected', false],
-    ['selected', true],
-  ])('presents the persisted total with the annual add-on %s and quotes the pending add-on at $53.00', (_label, annualSelected) => {
-    const totals = calculateDraftQuoteTotals(taxItems(annualSelected));
+  it('tells a hidden value from an empty one and from 0', () => {
+    const hidden = createDraftQuoteItemFromQuoteItem(line as any);
+    expect(hidden).toMatchObject({ price_hidden: true, cost_hidden: true });
+    expect(hidden).not.toHaveProperty('unit_price');
+    expect(hidden).not.toHaveProperty('cost');
 
-    expect(totals.subtotal).toBe(annualSelected ? 84900 : 79900);
-    expect(totals.tax).toBe(annualSelected ? 5094 : 4794);
-    expect(totals.total_amount).toBe(annualSelected ? 89994 : 84694);
-    expect(totals.optional_subtotal).toBe(annualSelected ? 0 : 5000);
-    expect(totals.optional_tax).toBe(annualSelected ? 0 : 300);
-    expect(totals.optional_total).toBe(annualSelected ? 0 : 5300);
+    const visible = createDraftQuoteItemFromQuoteItem({ ...line, unit_price: 0, cost: null, cost_currency: null } as any);
+    expect(visible).toMatchObject({ unit_price: 0, cost: null });
+    expect(visible).not.toHaveProperty('price_hidden');
+    expect(visible).not.toHaveProperty('cost_hidden');
   });
 
-  it('honours is_taxable=false on a pending optional row', () => {
-    const items = taxItems(false);
-    items.find((item) => item.local_id === 'annual-opt')!.is_taxable = false;
+  it('reports every figure that rests on a hidden price as unknown', () => {
+    const items = [createDraftQuoteItemFromQuoteItem(line as any)];
+    expect(calculateDraftNetTotals(items)).toMatchObject({ subtotal: null, discount_total: 0, optional_subtotal: 0 });
+    expect(calculateDraftCadenceSummary(items)).toEqual([expect.objectContaining({ net: null })]);
+    expect(calculateDraftMonthlyRecurringNet(items)).toBeNull();
+    // The server engine never gets a number for the hidden price, and no total over it is shown.
+    expect(toDraftTaxItem(items[0]!)).not.toHaveProperty('unit_price');
+    expect(resolveDraftHiddenTotals(items)).toEqual({
+      subtotal: true, discount_total: false, tax: true, total_amount: true,
+      optional_subtotal: false, optional_tax: false, optional_total: false,
+    });
 
-    const totals = calculateDraftQuoteTotals(items);
-    expect(totals.optional_tax).toBe(0);
-    expect(totals.optional_total).toBe(5000);
+    const discounted = [...items, createDraftDiscountQuoteItem({ description: 'D', discount_type: 'percentage', discount_percentage: 10 })];
+    expect(calculateDraftNetTotals(discounted).discount_total).toBeNull();
+    expect(Array.from(resolveDraftDiscountAmounts(discounted).values())).toEqual([null]);
+
+    // A fixed amount is shared by size, so a visible line beside a hidden one has no known net either.
+    const visible = { ...createCustomDraftQuoteItem({ description: 'V', unit_price: 1000 }), is_recurring: false };
+    const shared = [...items, visible, createDraftDiscountQuoteItem({ description: 'F', discount_type: 'fixed', fixed_amount: 100 })];
+    expect(calculateDraftCadenceSummary(shared).map((entry) => entry.net)).toEqual([null, null]);
   });
 });

@@ -103,7 +103,13 @@
     "title": "Ihre Anfragen"
   },
   "submittedBanner": {
-    "summary": "{{requestName}}, eingereicht am {{date}}"
+    "summary": "{{requestName}}, eingereicht am {{date}}",
+    "failedTitle": "Anfrage erhalten, aber nicht verarbeitet",
+    "failedBody": "Ihre Anfrage wurde empfangen und gespeichert, konnte aber nicht automatisch verarbeitet werden. Bitte senden Sie sie nicht erneut ab. Wenden Sie sich an Ihren Dienstleister.",
+    "pendingTitle": "Anfrage erhalten",
+    "pendingBody": "Ihre Anfrage wurde empfangen und wird noch verarbeitet.",
+    "cancelledTitle": "Anfrage storniert",
+    "cancelledBody": "Diese Anfrage wurde storniert und wird nicht bearbeitet. Wenden Sie sich bei Fragen an Ihren Dienstleister."
   },
   "ticketReference": {
     "label": "Ticket",

@@ -351,6 +351,8 @@ function collectOperations(spec) {
     for (const method of HTTP_METHODS) {
       const operation = pathItem[method];
       if (!operation || typeof operation !== 'object') continue;
+      // A route that declares itself not callable is never offered as a tool.
+      if ((operation.extensions?.['x-chat-callable'] ?? operation['x-chat-callable']) === false) continue;
 
       const id = createEntryId(method, pathName, operation.operationId);
       const parameters = collectParameters(spec, pathItem, operation);

@@ -82,9 +82,11 @@ export interface RelationshipSqlAdapter {
    */
   clientVisibleColumn?: string;
   /**
-   * Column holding the record's audience (`internal` / `client` / `public`). When omitted, the
-   * `external_audience_only` record guard denies all rows (fail closed), as the JS guard does for a
-   * record that carries no audience.
+   * Column holding the record's audience, in the resource's own vocabulary: `internal` / `client` / `public`
+   * for a knowledge base article (`external_audience_only`), `organization_private` / `shared_it` /
+   * `requester` for a document (`shared_audience`). Each guard names the values it accepts, so a guard pointed
+   * at the other vocabulary matches no row. When omitted, both guards deny all rows (fail closed), as the JS
+   * guards do for a record that carries no audience.
    */
   audienceColumn?: string;
   /**
@@ -101,6 +103,13 @@ export interface RelationshipSqlAdapter {
    * that read attachments deny all rows.
    */
   applyAttachedTickets?(builder: Knex.QueryBuilder, scope: TicketScope, quantifier: AttachedTicketQuantifier): void;
+  /**
+   * Narrow `builder` to rows with no attached project task outside `projectIds` (a row attached to none
+   * passes). A task is inside when its project is listed; a task whose project cannot be resolved is outside,
+   * and a task that no longer exists is not counted. An empty list excludes every row that has an attached task.
+   * When omitted, the `attached_parents_in_scope` record guard denies all rows.
+   */
+  applyAttachedProjectTasks?(builder: Knex.QueryBuilder, projectIds: string[]): void;
   /**
    * Narrow `builder` to rows assigned to any of `userIds` (the primary assignee
    * column and/or a resource-specific co-assignee relation). Must deny (no rows)

@@ -34,8 +34,6 @@ describe('BucketOverlayFields i18n wiring contract', () => {
     const keyChecks = [
       'bucketOverlay.includedLabel',
       'bucketOverlay.includedTooltip',
-      'bucketOverlay.includedPlaceholderHours',
-      'bucketOverlay.includedPlaceholderUnits',
       'bucketOverlay.overageRateLabel',
       'bucketOverlay.overageRateTooltip',
       'bucketOverlay.rolloverLabel',

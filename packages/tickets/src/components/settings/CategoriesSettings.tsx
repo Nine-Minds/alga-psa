@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Plus, MoreVertical, CornerDownRight } from "lucide-react";
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
+import { MoreVertical, CornerDownRight } from "lucide-react";
 import type { ITicketCategory, DeletionValidationResult } from '@alga-psa/types';
 import {
   getAllCategories,
@@ -26,9 +27,13 @@ import {
 } from '@alga-psa/ui/lib/errorHandling';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Input } from '@alga-psa/ui/components/Input';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { Label } from '@alga-psa/ui/components/Label';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
+import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
+import { selectFilter } from '@alga-psa/ui/components/ListFilters';
+import { useListController } from '@alga-psa/ui/hooks/useListController';
 import { SettingsRow, SettingsSection } from '@alga-psa/ui/components/SettingsSection';
 import type { ColumnDefinition } from '@alga-psa/types';
 import { DeleteEntityDialog } from '@alga-psa/ui';
@@ -42,6 +47,7 @@ import {
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import QuickAddCategory from '../QuickAddCategory';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { Radio } from '@alga-psa/ui/components/RadioGroup';
 
 const isReturnedActionError = (value: unknown): value is ActionMessageError | ActionPermissionError =>
   isActionMessageError(value) || isActionPermissionError(value);
@@ -77,7 +83,6 @@ const CategoriesSettings = (): React.JSX.Element => {
   const [conflictResolutions, setConflictResolutions] = useState<Record<string, { action: 'skip' | 'rename' | 'reorder', newName?: string, newOrder?: number }>>({});
   const [importTargetBoard, setImportTargetBoard] = useState<string>('');
   const [boards, setBoards] = useState<IBoard[]>([]);
-  const [boardFilter, setBoardFilter] = useState<string>('all');
   const [showCopyDialog, setShowCopyDialog] = useState(false);
   const [copySourceBoard, setCopySourceBoard] = useState('');
   const [copyTargetBoard, setCopyTargetBoard] = useState('');
@@ -88,16 +93,6 @@ const CategoriesSettings = (): React.JSX.Element => {
     setCopySourceBoard('');
     setCopyTargetBoard('');
     setSelectedCopyCategories([]);
-  };
-
-  // Pagination state
-  const [currentPage, setCurrentPage] = useState(1);
-  const [pageSize, setPageSize] = useState(10);
-
-  // Handle page size change - reset to page 1
-  const handlePageSizeChange = (newPageSize: number) => {
-    setPageSize(newPageSize);
-    setCurrentPage(1);
   };
 
   useEffect(() => {
@@ -345,6 +340,26 @@ const CategoriesSettings = (): React.JSX.Element => {
     }
   };
 
+  const activeBoards = boards.filter(board => !board.is_inactive);
+  // A category without its parent on the board stays out, so the rows cannot be matched one by one.
+  const list = useListController({
+    id: 'ticket-categories',
+    filters: [
+      selectFilter({
+        key: 'board',
+        name: t('fields.board', 'Board'),
+        options: [
+          { value: 'all', label: t('settings.categories.allBoards', 'All boards') },
+          ...activeBoards.map(board => ({ value: board.board_id || '', label: board.board_name || '' })),
+        ],
+        optionsLoadLater: true,
+        all: 'all',
+      }),
+    ],
+    address: { prefix: 'categories.' },
+  });
+  const boardFilter = list.query.values.board;
+
   // Filter categories based on selected board while maintaining hierarchy
   const getFilteredCategories = () => {
     if (boardFilter === 'all') {
@@ -371,7 +386,6 @@ const CategoriesSettings = (): React.JSX.Element => {
   
   const filteredCategories = getFilteredCategories();
 
-  const activeBoards = boards.filter(board => !board.is_inactive);
   // Standard identity survives a type switch. Only an ITIL board locks its standard rows,
   // including inactive boards whose categories still appear in the All filter.
   const itilBoardIds = new Set(
@@ -387,7 +401,7 @@ const CategoriesSettings = (): React.JSX.Element => {
     {
       title: t('settings.categories.name', 'Name'),
       dataIndex: 'category_name',
-      minWidth: '220px',
+      kind: 'name',
       render: (value: string, record: ITicketCategory) => (
         <div className="flex items-center">
           {record.parent_category && (
@@ -407,7 +421,8 @@ const CategoriesSettings = (): React.JSX.Element => {
     {
       title: t('fields.board', 'Board'),
       dataIndex: 'board_id',
-      minWidth: '150px',
+      kind: 'text',
+      keep: 1,
       render: (value: string) => {
         const board = boards.find(ch => ch.board_id === value);
         return <span className="text-gray-600">{board?.board_name || '-'}</span>;
@@ -416,7 +431,8 @@ const CategoriesSettings = (): React.JSX.Element => {
     {
       title: t('settings.categories.orderColumn', 'Order'),
       dataIndex: 'display_order',
-      minWidth: '110px',
+      kind: 'number',
+      keep: 2,
       render: (value: number, record: ITicketCategory) => {
         if (!record.parent_category) {
           // For parent categories, show their main order
@@ -443,8 +459,8 @@ const CategoriesSettings = (): React.JSX.Element => {
     {
       title: t('settings.display.columns.actions', 'Actions'),
       dataIndex: 'category_id',
-      width: '10%',
-      minWidth: '90px',
+      kind: 'actions',
+      keep: 'always',
       render: (value: string, record: ITicketCategory) => (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -476,23 +492,11 @@ const CategoriesSettings = (): React.JSX.Element => {
   return (
     <>
       <SettingsSection
+        wide
         title={t('settings.categories.title', 'Categories')}
         description={t('settings.categories.sectionDescription', 'Sort the tickets of a board by subject. Each category belongs to one board and can have subcategories.')}
       >
-        <SettingsRow>
-          <CustomSelect
-            value={boardFilter}
-            onValueChange={setBoardFilter}
-            options={[
-              { value: 'all', label: t('settings.categories.allBoards', 'All boards') },
-              ...activeBoards.map(ch => ({
-                value: ch.board_id || '',
-                label: ch.board_name || ''
-              }))
-            ]}
-            placeholder={t('settings.categories.filterByBoard', 'Filter by board')}
-          />
-        </SettingsRow>
+        <ListFilterToolbar controller={list} />
         {error && (
           <Alert variant="destructive">
             <AlertDescription>{error}</AlertDescription>
@@ -503,10 +507,7 @@ const CategoriesSettings = (): React.JSX.Element => {
           data={filteredCategories}
           columns={columns}
           pagination={true}
-          currentPage={currentPage}
-          onPageChange={setCurrentPage}
-          pageSize={pageSize}
-          onItemsPerPageChange={handlePageSizeChange}
+          {...list.paging}
         />
         {selectedBoardIsItil && (
           <Alert>
@@ -519,7 +520,7 @@ const CategoriesSettings = (): React.JSX.Element => {
           </Alert>
         )}
         <SettingsRow>
-          <Button
+          <CreateButton
             id="add-category-button"
             disabled={selectedBoardIsItil}
             onClick={() => {
@@ -529,9 +530,8 @@ const CategoriesSettings = (): React.JSX.Element => {
               setShowAddEditDialog(true);
               setError(null);
             }}
-          >
-            <Plus className="h-4 w-4 mr-2" /> {t('settings.categories.addCategory', 'Add category')}
-          </Button>
+            label={t('settings.categories.newCategory', 'New category')}
+          />
           <Button 
             id="import-categories-button"
             variant="outline"
@@ -572,18 +572,18 @@ const CategoriesSettings = (): React.JSX.Element => {
       />
 
       <Dialog isOpen={showCopyDialog} onClose={() => { setShowCopyDialog(false); resetCopyDialog(); }} title={t('settings.categories.copyTitle', 'Copy categories to another board')} className="max-w-2xl" footer={(
-        <div className="flex justify-end gap-2">
+        <div className="flex justify-end gap-toolbar">
           <Button id="cancel-copy-categories" variant="outline" disabled={isCopyingCategories} onClick={() => { setShowCopyDialog(false); resetCopyDialog(); }}>{t('actions.cancel', 'Cancel')}</Button>
           <Button id="confirm-copy-categories" onClick={handleCopyCategories} disabled={isCopyingCategories || !copySourceBoard || !copyTargetBoard || !selectedCopyCategories.length}>{isCopyingCategories ? t('settings.categories.copying', 'Copying…') : t('settings.categories.copySelected', 'Copy selected')}</Button>
         </div>
       )}>
         <DialogContent>
-          <div className="space-y-4">
-            <div className="space-y-2">
+          <div className="space-y-field">
+            <div className="space-y-label">
               <Label htmlFor="copy-source-board">{t('settings.categories.copySourceLabel', 'Source board')}</Label>
               <CustomSelect id="copy-source-board" value={copySourceBoard} disabled={isCopyingCategories} onValueChange={(value) => { setCopySourceBoard(value); setCopyTargetBoard(''); setSelectedCopyCategories([]); }} options={activeBoards.map(board => ({ value: board.board_id || '', label: board.board_name || '' }))} placeholder={t('settings.categories.copySourceBoard', 'Select source board')} className="w-full" />
             </div>
-            <div className="space-y-2">
+            <div className="space-y-label">
               <Label htmlFor="copy-target-board">{t('settings.categories.copyTargetLabel', 'Target board')}</Label>
               {/* R2: an ITIL board holds exactly its own copy of the standard set, so it is never a copy target. */}
               <CustomSelect id="copy-target-board" value={copyTargetBoard} disabled={isCopyingCategories} onValueChange={setCopyTargetBoard} options={activeBoards.filter(board => board.board_id !== copySourceBoard && board.category_type !== 'itil').map(board => ({ value: board.board_id || '', label: board.board_name || '' }))} placeholder={t('settings.categories.copyTargetBoard', 'Select target board')} className="w-full" />
@@ -592,15 +592,15 @@ const CategoriesSettings = (): React.JSX.Element => {
               const sourceCategories = categories.filter(category => category.board_id === copySourceBoard);
               const parents = sourceCategories.filter(category => !category.parent_category);
               if (parents.length === 0) return <p className="text-sm text-[rgb(var(--color-text-500))]">{t('settings.categories.copyEmpty', 'No categories on this board.')}</p>;
-              return <div className="space-y-3" aria-busy={isCopyingCategories}>
+              return <div className="space-y-block" aria-busy={isCopyingCategories}>
                 {parents.map(parent => {
                   const children = sourceCategories.filter(category => category.parent_category === parent.category_id);
                   return <div key={parent.category_id}>
-                    <label className="flex items-center gap-2">
+                    <label className="flex items-center gap-toolbar">
                       <Checkbox id={`copy-category-${parent.category_id}`} disabled={isCopyingCategories} checked={selectedCopyCategories.includes(parent.category_id)} onChange={(event) => setSelectedCopyCategories(event.target.checked ? [...new Set([...selectedCopyCategories, parent.category_id, ...children.map(child => child.category_id)])] : selectedCopyCategories.filter(id => id !== parent.category_id && !children.some(child => child.category_id === id)))} />
                       {parent.category_name}
                     </label>
-                    {children.map(child => <label key={child.category_id} className="ml-6 flex items-center gap-2">
+                    {children.map(child => <label key={child.category_id} className="ml-6 flex items-center gap-toolbar">
                       <Checkbox id={`copy-category-${child.category_id}`} disabled={isCopyingCategories} checked={selectedCopyCategories.includes(child.category_id)} onChange={(event) => setSelectedCopyCategories(event.target.checked ? [...new Set([...selectedCopyCategories, parent.category_id, child.category_id])] : selectedCopyCategories.filter(id => id !== child.category_id))} />
                       {child.category_name}
                     </label>)}
@@ -661,14 +661,14 @@ const CategoriesSettings = (): React.JSX.Element => {
           footer={editFooter}
         >
           <DialogContent>
-            <div className="space-y-4">
+            <div className="space-y-field">
               {error && (
                 <Alert variant="destructive">
                   <AlertDescription>{error}</AlertDescription>
                 </Alert>
               )}
               <div>
-                <Label htmlFor="category_name">{t('settings.categories.categoryName', 'Category name *')}</Label>
+                <Label htmlFor="category_name" required>{t('settings.categories.categoryName', 'Category name')}</Label>
                 <Input
                   id="category_name"
                   value={formData.category_name}
@@ -704,14 +704,13 @@ const CategoriesSettings = (): React.JSX.Element => {
               )}
               <div>
                 <Label htmlFor="display_order">{t('settings.categories.displayOrder', 'Display order')}</Label>
-                <Input
+                <NumericInput
                   id="display_order"
-                  type="number"
+                  maxDecimals={0}
                   value={formData.display_order}
-                  onChange={(e) => setFormData({ ...formData, display_order: parseInt(e.target.value) || 0 })}
-                  placeholder={t('settings.categories.enterDisplayOrder', 'Enter display order')}
+                  onChange={(value) => setFormData({ ...formData, display_order: value ?? 0 })}
                 />
-                <p className="text-xs text-muted-foreground mt-1">
+                <p className="text-xs text-muted-foreground mt-help">
                   {t('settings.categories.displayOrderHelp', 'Controls the order in which categories appear in dropdown menus throughout the platform. Lower numbers appear first.')}
                 </p>
               </div>
@@ -758,7 +757,7 @@ const CategoriesSettings = (): React.JSX.Element => {
         footer={importFooter}
       >
         <DialogContent>
-          <div className="space-y-4">
+          <div className="space-y-field">
             {!availableReferenceCategories || availableReferenceCategories.length === 0 ? (
               <p className="text-muted-foreground">{t('settings.categories.noStandardCategories', 'No standard categories available to import.')}</p>
             ) : (
@@ -767,7 +766,7 @@ const CategoriesSettings = (): React.JSX.Element => {
                   {t('settings.categories.importDescription', 'Select standard categories to import into your organization:')}
                 </p>
                 
-                <div className="space-y-2">
+                <div className="space-y-label">
                   <label className="text-sm font-medium">{t('settings.categories.targetBoard', 'Target board *')}</label>
                   <CustomSelect
                     value={importTargetBoard}
@@ -786,7 +785,7 @@ const CategoriesSettings = (): React.JSX.Element => {
                   </p>
                 </div>
                 <div className="border rounded-md">
-                  <div className="flex items-center space-x-2 p-2 bg-muted/50 font-medium text-sm border-b">
+                  <div className="flex items-center space-x-toolbar p-2 bg-muted/50 font-medium text-sm border-b">
                     <div className="w-8">
                       <Checkbox
                         id="select-all-categories-checkbox"
@@ -846,7 +845,7 @@ const CategoriesSettings = (): React.JSX.Element => {
                         return (
                         <div 
                           key={category.id} 
-                          className={`flex items-center space-x-2 p-2 hover:bg-muted/30 border-b ${
+                          className={`flex items-center space-x-toolbar p-2 hover:bg-muted/30 border-b ${
                             isSubcategory ? 'pl-8' : ''
                           }`}
                         >
@@ -892,7 +891,7 @@ const CategoriesSettings = (): React.JSX.Element => {
                             />
                           </div>
                           <div className="flex-1 flex items-center">
-                            {isSubcategory && <CornerDownRight className="h-3 w-3 text-muted-foreground mr-2" />}
+                            {isSubcategory && <CornerDownRight className="h-3 w-3 text-muted-foreground mr-toolbar" />}
                             <span className={isSubcategory ? 'text-sm font-normal' : 'text-sm font-semibold'}>
                               {category.category_name}
                             </span>
@@ -947,28 +946,28 @@ const CategoriesSettings = (): React.JSX.Element => {
         footer={conflictFooter}
       >
         <DialogContent>
-          <div className="space-y-4">
+          <div className="space-y-block">
             <p className="text-sm text-muted-foreground">
               {t('settings.categories.importConflictDescription', 'The following items have conflicts. Choose how to resolve each:')}
             </p>
-            <div className="space-y-4 max-h-[400px] overflow-y-auto">
+            <div className="space-y-block max-h-[400px] overflow-y-auto">
               {importConflicts.map((conflict) => {
                 const itemId = conflict.referenceItem.id;
                 const resolution = conflictResolutions[itemId];
                 
                 return (
-                  <div key={itemId} className="border rounded-lg p-4 space-y-3">
+                  <div key={itemId} className="border rounded-lg p-tile space-y-block">
                     <div className="font-medium">{conflict.referenceItem.category_name}</div>
                     
                     {conflict.conflictType === 'name' && (
-                      <div className="space-y-2">
+                      <div className="space-y-head">
                         <p className="text-sm text-muted-foreground">
                           {t('settings.categories.categoryNameConflict', 'A category with this name already exists.')}
                         </p>
-                        <div className="space-y-2">
-                          <label className="flex items-center space-x-2">
-                            <input
-                              type="radio"
+                        <div className="space-y-field">
+                          <label className="flex items-center space-x-toolbar">
+                            <Radio
+                              id={`conflict-${itemId}-skip`}
                               name={`conflict-${itemId}`}
                               checked={resolution?.action === 'skip'}
                               onChange={() => setConflictResolutions({
@@ -978,9 +977,9 @@ const CategoriesSettings = (): React.JSX.Element => {
                             />
                             <span>{t('settings.categories.skipItem', 'Skip this item')}</span>
                           </label>
-                          <label className="flex items-center space-x-2">
-                            <input
-                              type="radio"
+                          <label className="flex items-center space-x-toolbar">
+                            <Radio
+                              id={`conflict-${itemId}-rename`}
                               name={`conflict-${itemId}`}
                               checked={resolution?.action === 'rename'}
                               onChange={() => setConflictResolutions({
@@ -1005,7 +1004,7 @@ const CategoriesSettings = (): React.JSX.Element => {
                     )}
                     
                     {conflict.conflictType === 'order' && (
-                      <div className="space-y-2">
+                      <div className="space-y-head">
                         <p className="text-sm text-muted-foreground">
                           {t(
                             'settings.categories.displayOrderConflict',
@@ -1013,9 +1012,9 @@ const CategoriesSettings = (): React.JSX.Element => {
                             { order: conflict.referenceItem.display_order }
                           )}
                         </p>
-                        <label className="flex items-center space-x-2">
-                          <input
-                            type="radio"
+                        <label className="flex items-center space-x-toolbar">
+                          <Radio
+                            id={`conflict-${itemId}-reorder`}
                             name={`conflict-${itemId}`}
                             checked={resolution?.action === 'reorder'}
                             onChange={() => setConflictResolutions({

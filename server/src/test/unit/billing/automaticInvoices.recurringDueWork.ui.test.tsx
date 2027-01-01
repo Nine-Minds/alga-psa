@@ -239,6 +239,7 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({
     push: vi.fn(),
   }),
+  useSearchParams: () => new URLSearchParams(window.location.search),
 }));
 
 vi.mock('@alga-psa/ui/components/DataTable', () => ({
@@ -468,6 +469,9 @@ function buildInvoiceCandidate(
     members,
   };
 }
+
+// A list keeps its filters in the page address, so no test may see those of the one before.
+beforeEach(() => window.history.replaceState(null, '', '/'));
 
 describe('AutomaticInvoices recurring due-work UI', () => {
   const originalGetAvailableRecurringDueWork = billingAndTaxActions.getAvailableRecurringDueWork;
@@ -1042,7 +1046,7 @@ describe('AutomaticInvoices recurring due-work UI', () => {
     await screen.findByText('Acme Co');
 
     getAvailableRecurringDueWorkMock.mockClear();
-    const filterInput = document.getElementById('filter-clients-input') as HTMLInputElement;
+    const filterInput = document.getElementById('automatic-invoices-search') as HTMLInputElement;
     expect(filterInput).not.toBeNull();
     fireEvent.change(filterInput, { target: { value: ' Wonder ' } });
 
@@ -1089,10 +1093,10 @@ describe('AutomaticInvoices recurring due-work UI', () => {
     expect(readyGridPage()).toBe('2');
 
     getAvailableRecurringDueWorkMock.mockClear();
-    const filterInput = document.getElementById('filter-clients-input') as HTMLInputElement;
+    const filterInput = document.getElementById('automatic-invoices-search') as HTMLInputElement;
     fireEvent.change(filterInput, { target: { value: 'W' } });
     fireEvent.change(filterInput, { target: { value: '' } });
-    await new Promise((resolve) => setTimeout(resolve, 450));
+    await new Promise((resolve) => setTimeout(resolve, 650));
 
     expect(getAvailableRecurringDueWorkMock).not.toHaveBeenCalled();
     expect(readyGridPage()).toBe('2');

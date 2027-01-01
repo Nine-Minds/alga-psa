@@ -120,7 +120,7 @@ describe('MSP ticket details page product composition', () => {
     const props = await getRenderedDetailProps();
 
     expect(props.isAlgaDeskMode).toBe(true);
-    expect(props.associatedAssets).toBeNull();
+    expect(props.associatedAssetsStream).toBeUndefined();
     expect(props.ticketData.comments).toHaveLength(1);
     expect(props.ticketData.documents).toHaveLength(1);
     expect(props.ticketData.options.status).toHaveLength(1);

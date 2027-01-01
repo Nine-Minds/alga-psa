@@ -4,6 +4,8 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Card } from '@alga-psa/ui/components/Card';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
+import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
@@ -127,13 +129,13 @@ export default function BillingSetupWizard({ projectId, clientId, canManage, onE
   };
 
   return (
-    <Card id="project-billing-setup" className="flex flex-col items-center justify-center gap-3 px-6 py-12 text-center">
+    <Card id="project-billing-setup" className="flex flex-col items-center justify-center gap-field p-empty text-center">
       <span className="flex h-11 w-11 items-center justify-center rounded-full bg-primary-50 text-primary-600 dark:bg-primary-900/20">
         <Receipt className="h-5 w-5" />
       </span>
       <div>
         <h3 className="text-base font-bold text-[rgb(var(--color-text-900))]">{t('billing.setup.title', 'Bill this project')}</h3>
-        <p className="mt-1 max-w-md text-sm text-[rgb(var(--color-text-500))]">
+        <p className="mt-title max-w-md text-sm text-[rgb(var(--color-text-500))]">
           {t('billing.setup.subtitle', 'Sell this project as a fixed price with a milestone schedule, or time & materials with an optional budget cap.')}
         </p>
       </div>
@@ -163,7 +165,7 @@ export default function BillingSetupWizard({ projectId, clientId, canManage, onE
           )}
         >
           <DialogContent>
-            <div className="flex flex-col gap-4 text-left">
+            <div className="flex flex-col gap-field text-left">
               <div>
                 <Label htmlFor="billing-setup-model">{t('billing.setup.model', 'Billing model')}</Label>
                 <CustomSelect
@@ -181,16 +183,12 @@ export default function BillingSetupWizard({ projectId, clientId, canManage, onE
                 <>
                   <div>
                     <Label htmlFor="billing-setup-total">{t('billing.setup.total', 'Total price')}</Label>
-                    <Input
+                    <CurrencyInput
                       id="billing-setup-total"
-                      type="number"
-                      min="0"
-                      step="0.01"
-                      value={totalText}
-                      onChange={(e) => setTotalText(e.target.value)}
-                      // LEVERAGE: pattern number-input-wheel-guard — number inputs can change accidentally while scrolling; the same hazard exists on billing-setup-cap, CapPanel, ScheduleEntryDialog, and PhaseRateOverridesEditor. Consider an Input-level opt-in after the UX rule is settled.
-                      onWheel={(e) => (e.target as HTMLInputElement).blur()}
-                      placeholder="0.00"
+                      currencyCode={currency}
+                      min={0}
+                      value={textToNumber(totalText)}
+                      onChange={(total) => setTotalText(numberToText(total))}
                     />
                   </div>
                   <div>
@@ -210,23 +208,22 @@ export default function BillingSetupWizard({ projectId, clientId, canManage, onE
                 <>
                   <div>
                     <Label htmlFor="billing-setup-cap">{t('billing.setup.cap', 'Budget cap (optional)')}</Label>
-                    <Input
+                    <CurrencyInput
                       id="billing-setup-cap"
-                      type="number"
-                      min="0"
-                      step="0.01"
-                      value={capText}
-                      onChange={(e) => setCapText(e.target.value)}
                       placeholder={t('billing.setup.noCap', 'No cap')}
+                      currencyCode={currency}
+                      min={0}
+                      value={textToNumber(capText)}
+                      onChange={(cap) => setCapText(numberToText(cap))}
                     />
                   </div>
                   {capText.trim() !== '' && (
-                    <div className="grid grid-cols-2 gap-3">
-                      <div className="rounded-md border border-[rgb(var(--color-border-200))] px-3 py-2">
+                    <div className="grid grid-cols-2 gap-field">
+                      <div className="rounded-md border border-[rgb(var(--color-border-200))] p-tile">
                         <p className="text-xs font-semibold text-[rgb(var(--color-text-700))]">
                           {t('billing.cap.hard', 'Hard cap (write down)')}
                         </p>
-                        <p className="mt-1 text-[11px] text-[rgb(var(--color-text-500))]">
+                        <p className="mt-title text-[11px] text-[rgb(var(--color-text-500))]">
                           {t('billing.cap.hardHint', 'Labor and materials beyond the cap are written down automatically.')}
                         </p>
                       </div>

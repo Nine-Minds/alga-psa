@@ -4,6 +4,7 @@ import { formatDate, getServerLocale, getServerTranslation } from '@alga-psa/ui/
 import { SYSTEM_DATE_FORMAT } from '@alga-psa/core/i18n/countryDateFormat';
 import { getDateFormatPreference } from '@alga-psa/clients/actions/countryActions';
 import { Alert, AlertDescription, AlertTitle } from '@alga-psa/ui/components/Alert';
+import { ListPage, ListPageHeading } from '@alga-psa/ui/components/ListToolbar';
 import { listRequestServiceCatalogGroupsAction } from './actions';
 import { readMyCatalogSubmissions } from './catalogSubmissionReads';
 import { ServiceRequestTicketLink } from './ServiceRequestTicketLink';
@@ -41,10 +42,11 @@ export default async function ServiceRequestsPage(props: ServiceRequestsPageProp
   // Fetching all submissions here keeps the page a single round-trip; the table
   // paginates client-side, which is fine for the small per-client volume.
   // The author's own confirmation wording is only looked up when a submit just landed here.
-  const [groups, { recentSubmissions, successMessage }, { t }] = await Promise.all([
+  const [groups, { recentSubmissions, successMessage }, { t }, { t: tPortal }] = await Promise.all([
     listRequestServiceCatalogGroupsAction(),
     readMyCatalogSubmissions(1000, submittedRequestId),
     getServerTranslation(undefined, 'client-portal/service-requests'),
+    getServerTranslation(undefined, 'client-portal'),
   ]);
 
   // The banner is resolved from the signed-in client's own submissions (newest
@@ -84,17 +86,33 @@ export default async function ServiceRequestsPage(props: ServiceRequestsPageProp
   }));
 
   return (
-    <div className="space-y-8">
-      {/* Header is provided by the layout topbar via clientPortalRouteTitles */}
+    <ListPage edge="shell">
+      <ListPageHeading
+        title={tPortal('nav.requestServices', { defaultValue: 'Service requests' })}
+      />
 
       {/* Success banner: rendered after a redirect from the form-submit action. This is where
           a submit lands, so it is where the form's own success message has to be said. */}
-      {submittedSummary && (
-        <Alert variant="success">
-          <AlertTitle>{t('detail.submitted')}</AlertTitle>
+      {submittedSummary && (() => {
+        const executionStatus = submittedSummary.execution_status;
+        const succeeded = executionStatus === 'succeeded';
+        // The author's custom success message and the "submitted" heading are only true of a
+        // request that was processed. execution_error_summary is never shown to portal users.
+        const banner =
+          executionStatus === 'failed'
+            ? { variant: 'warning' as const, title: t('submittedBanner.failedTitle'), body: t('submittedBanner.failedBody') }
+            : executionStatus === 'pending'
+              ? { variant: 'info' as const, title: t('submittedBanner.pendingTitle'), body: t('submittedBanner.pendingBody') }
+              : executionStatus === 'cancelled'
+                ? { variant: 'info' as const, title: t('submittedBanner.cancelledTitle'), body: t('submittedBanner.cancelledBody') }
+                : { variant: 'success' as const, title: t('detail.submitted'), body: null };
+        return (
+        <Alert variant={banner.variant} className="mb-block">
+          <AlertTitle>{banner.title}</AlertTitle>
           <AlertDescription>
-            {successMessage ? (
-              <p className="mb-1">{successMessage}</p>
+            {banner.body ? <p className="mb-label">{banner.body}</p> : null}
+            {succeeded && successMessage ? (
+              <p className="mb-label">{successMessage}</p>
             ) : null}
             {submittedAt !== undefined && locale && dateFormat ? (
               <p>
@@ -123,11 +141,12 @@ export default async function ServiceRequestsPage(props: ServiceRequestsPageProp
             )}
           </AlertDescription>
         </Alert>
-      )}
+        );
+      })()}
 
       {/* Submit a new request — catalog grid */}
-      <section className="space-y-3">
-        <div className="flex items-start justify-between gap-4">
+      <section className="space-y-head">
+        <div className="flex items-start justify-between gap-block">
           <div>
             <h2 className="text-lg font-semibold">
               {t('catalog.newRequestHeading', 'Submit a new request')}
@@ -146,15 +165,15 @@ export default async function ServiceRequestsPage(props: ServiceRequestsPageProp
         </div>
 
         {groups.length === 0 ? (
-          <div className="rounded border p-4 text-sm text-[rgb(var(--color-text-600))]">
+          <div className="rounded border p-card text-sm text-[rgb(var(--color-text-600))]">
             {t('catalog.empty')}
           </div>
         ) : (
-          <div className="space-y-6">
+          <div className="space-y-block">
             {groups.map((group) => (
-              <section key={group.category} className="space-y-3">
+              <section key={group.category} className="space-y-head">
                 <h3 className="text-base font-semibold">{group.category}</h3>
-                <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+                <div className="grid gap-block md:grid-cols-2 xl:grid-cols-3">
                   {group.items.map((item) => (
                     <Link
                       key={item.definitionId}
@@ -180,12 +199,12 @@ export default async function ServiceRequestsPage(props: ServiceRequestsPageProp
       </section>
 
       {/* Your requests — full paginated table */}
-      <section className="space-y-3">
+      <section className="space-y-head pt-block">
         <h2 className="text-lg font-semibold">
           {t('myRequestsAll.title', 'Your requests')}
         </h2>
         {rows.length === 0 ? (
-          <div className="rounded border p-4 text-sm text-[rgb(var(--color-text-600))]">
+          <div className="rounded border p-card text-sm text-[rgb(var(--color-text-600))]">
             {t('myRequests.empty')}
           </div>
         ) : (
@@ -214,6 +233,6 @@ export default async function ServiceRequestsPage(props: ServiceRequestsPageProp
           />
         )}
       </section>
-    </div>
+    </ListPage>
   );
 }

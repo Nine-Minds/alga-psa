@@ -50,6 +50,18 @@ function fill() {
 const headerText = () => document.querySelector('h1')!.closest('.border-b')!.textContent;
 
 describe('PublicQuoteReview decision panel', () => {
+  it('drives the accept button and download link from the primary color token', () => {
+    render(<PublicQuoteReview {...props} />);
+    expect(document.getElementById('quote-link-accept')!.className)
+      .toContain('bg-[rgb(var(--color-primary-500))]');
+    expect(document.getElementById('quote-document-download-pdf')!.className)
+      .toContain('text-primary-600');
+    expect(document.getElementById('quote-document-download-pdf')!.className)
+      .toContain('focus-visible:ring-primary-500');
+    expect(document.getElementById('quote-item-item-1-selection')!.className)
+      .toContain('focus-visible:ring-primary-500');
+  });
+
   it('accept stays disabled until name + agreement, then posts the exact decision path with the selection', async () => {
     fetchMock.mockResolvedValue({ json: async () => ({ status: 'decided', decision: 'accepted', decidedAt: '2026-10-31T00:00:00Z' }) });
     render(<PublicQuoteReview {...props} />);
@@ -71,7 +83,7 @@ describe('PublicQuoteReview decision panel', () => {
   it('already_decided shows the decision date; changed and invalid show their own states', async () => {
     for (const [resp, id, text] of [
       [{ status: 'already_decided', decision: 'accepted', decidedAt: '2026-10-30' }, 'quote-link-decided', 'This quote was accepted on D(2026-10-30).'],
-      [{ status: 'changed' }, 'quote-link-changed', 'This quote has changed since you opened it. Please contact us.'],
+      [{ status: 'changed' }, 'quote-link-changed', 'This quote has changed since you opened it. Please reload the page to see the updated total.'],
       [{ status: 'invalid_link' }, 'quote-link-invalid', "This link isn't available"],
     ] as const) {
       cleanup();

@@ -30,7 +30,6 @@
       "description": "Our revamped billing system is currently in beta. You may encounter issues or incomplete features. We appreciate your patience as we continue to improve the experience."
     },
     "errorPrefix": "Error:",
-    "quoteTemplatesHeading": "Quote templates",
     "tabs": {
       "quotes": "Quotes",
       "quoteLayouts": "Quote layouts",
@@ -143,20 +142,17 @@
     "bucketLoadError": "Bucket balances could not be loaded. Retry to see the current balances.",
     "retryBucketBalances": "Retry bucket balances",
     "bucketHoursOverview": "Bucket hours overview",
-    "usageRecords": "Usage records",
     "actions": {
       "addUsage": "Add usage",
+      "newUsage": "New usage record",
       "updateUsage": "Update usage",
       "edit": "Edit",
-      "delete": "Delete",
-      "resetFilters": "Reset"
+      "delete": "Delete"
     },
     "filters": {
       "client": "Client",
       "service": "Service",
       "clientPlaceholder": "Filter by client",
-      "servicePlaceholder": "Filter by service",
-      "allClients": "All clients",
       "allServices": "All services"
     },
     "table": {
@@ -217,8 +213,7 @@
     "periodReport": "Period usage report",
     "periodAlreadyInvoiced": "This period is already invoiced. Correct it through the invoice adjustment process.",
     "periodFilter": {
-      "notice": "Showing usage for the service period {{start}} to {{end}}",
-      "clear": "Clear"
+      "notice": "Showing usage for the service period {{start}} to {{end}}"
     }
   },
   "lineItem": {
@@ -396,7 +391,6 @@
     }
   },
   "accountingExports": {
-    "title": "Accounting exports",
     "description": "Create export batches, validate mappings, and deliver files for manual import into your accounting system.",
     "table": {
       "batch": "Batch",
@@ -831,22 +825,17 @@
   },
   "cadenceFrequencyAudit": {
     "amount": "{{amount}} per {{cycle}} period; monthly value {{billedMonthly}} (authored frequency: {{authoredMonthly}}/month).",
-    "amountDormant": "Not billing today: the contract line, its contract or its client assignment is inactive, or its dates do not cover today. Once it is live it bills the rate once per client billing period.",
+    "amountDormant": "Not billing today: the contract line, its contract or its client assignment is inactive, or its dates do not cover today. Once it is live it bills the rate once per billing period.",
     "amountUnavailable": "Per-period amount unavailable; open the contract line for rate details.",
     "loadError": "Could not load more contract lines. Please try again.",
     "initialLoadError": "Could not load the contract billing frequency audit. Please try again.",
     "title": "Contract lines billing on a different frequency than authored",
-    "description": "{{count}} contract line(s) invoice on their client's billing schedule but state a different billing frequency. Each bills its full rate once per client billing period while it is active. Open the contract line and either bill it on the contract's own schedule or confirm the rate per client period.",
+    "description": "{{count}} contract line(s) invoice on their client's billing schedule but state a different billing frequency. Each bills its full rate once per billing period while it is active. The period is the client's, or the billing profile's if it sets its own cycle. Open the contract line and either bill it on the contract's own schedule or confirm the rate per billing period.",
     "row": "{{client}} — {{contract}} / {{line}}: authored {{frequency}}, bills once per {{cycle}} period",
     "rowDormant": "{{client}} — {{contract}} / {{line}}: authored {{frequency}}, would bill once per {{cycle}} period",
     "more": "and {{count}} more"
   },
   "payments": {
-    "header": {
-      "title": "AlgaPay payments",
-      "description": "Monitor collections, payouts, sync health, and review conflicts, and manage your AlgaPay merchant connection.",
-      "staffDescription": "Monitor AlgaPay collections, payouts, sync health, and reconciliation conflicts."
-    },
     "tabs": {
       "collections": "Collections",
       "payouts": "Payouts",
@@ -1090,6 +1079,7 @@
       "paymentNotFound": "No settled AlgaPay payment matching that reference was found on this invoice.",
       "currencyMismatch": "Payment currency does not match the invoice currency and requires manual review.",
       "openDisputeBlocksRefund": "Cannot refund a payment while an open dispute is active.",
+      "refundRefreshRequired": "Refresh the invoice and select the settled payment again. If the refund is still unavailable, review its AlgaPay history before retrying.",
       "refundExceedsRemaining": "Refund amount exceeds the remaining refundable balance for this payment."
     },
     "adjustments": {
@@ -1097,14 +1087,160 @@
       "sourceUnavailable": "This AlgaPay settlement is unavailable or needs review.",
       "invalidInput": "Check the adjustment details and provide a valid reason when requesting a quote.",
       "disabled": "AlgaPay adjustments are disabled for this account.",
-      "noCapacity": "The settlement has no eligible amount for this choice.",
+      "noCapacity": "No eligible amount remains. Review completed and pending adjustments for this payment.",
+      "splitMinimum": "A split requires two positive amounts.",
+      "splitUseRefund": "Choose a refund to the original payment method.",
+      "splitUseCredit": "Choose account credit.",
       "mappingRequired": "Resolve the adjustment item, revenue and tax mappings before quoting.",
       "capacityExceeded": "Reduce the adjustment to the remaining eligible amount.",
-      "cashUnavailable": "This AlgaPay settlement cannot be refunded right now.",
+      "pendingAch": "Wait for the ACH payment to settle before reviewing adjustment options.",
+      "achServiceConfirmation": "Refunding ACH payments requires confirmation of support from AlgaPay.",
+      "unsupportedCashMethod": "Verify the original payment method. Cash refunds require a settled card payment.",
+      "refundConnectionUnavailable": "Restore the AlgaPay merchant connection before requesting a refund.",
+      "refundsDisabled": "Enable refunds on the AlgaPay merchant connection before requesting a refund.",
+      "missingRefundGrant": "Reauthorize the AlgaPay connection with refund permission before requesting a refund.",
+      "refundWriterUnavailable": "Reconcile the AlgaPay connection and invoice delegation with the active writer before requesting a refund.",
+      "invalidRefundPayload": "Review the original payment reference and refund details before trying again.",
+      "openDispute": "Resolve the open AlgaPay dispute before making an adjustment.",
       "invalidSubmission": "Check the adjustment details and provide a valid reason.",
-      "staleQuote": "The adjustment quote has changed. Refresh it and review the updated amounts.",
+      "staleQuote": "The adjustment quote has changed.",
       "submissionConflict": "This submission key was already used for a different adjustment.",
-      "submissionFailed": "The adjustment could not be reserved. Try again with the same submission key."
+      "submissionFailed": "The adjustment could not be reserved. Try again with the same submission key.",
+      "title": "Refund or issue credit",
+      "invoice": "Invoice",
+      "sourceDescription": "{{invoice}} · {{client}}",
+      "allocation": "Invoice payment allocation",
+      "allocationOption": "Payment {{number}} · {{date}} · {{amount}} allocated",
+      "profile": "Billing profile",
+      "currency": "Currency",
+      "paymentDate": "Payment date",
+      "paymentMethod": "Payment method",
+      "paymentStatus": "Payment status",
+      "settled": "Settled",
+      "card": "Card",
+      "ach_debit": "Bank debit (ACH)",
+      "maskedMethodUnavailable": "Masked payment details unavailable",
+      "methodUnavailable": "Method unavailable",
+      "compensation": "Compensation",
+      "mode": {
+        "refund": "Refund to original payment method",
+        "credit": "Issue account credit",
+        "split": "Split refund and credit",
+        "repayment": "Refund and request repayment"
+      },
+      "repaymentSection": "Repayment",
+      "repaymentWarning": "This refund restores the amount owed. It does not reduce the original charge or issue an account credit.",
+      "repaymentDue": "The customer will owe {{due}} ({{currency}}) after the refund completes.",
+      "resultingBalance": "The balance due after this adjustment completes will be {{due}}.",
+      "requestPermission": "Ask a billing administrator for the permissions needed for this choice.",
+      "eligibleAmount": "Up to {{amount}} eligible for this choice.",
+      "amountInvalid": "Enter a positive amount within the eligible balance, using the currency’s precision.",
+      "lineSelectionInvalid": "Check the remaining line quantities and gross amounts. If the original tax treatment is missing, ask finance to review the invoice.",
+      "splitAmountsInvalid": "Enter a positive cash amount below the adjustment total.",
+      "splitEquality": "Enter two positive amounts that add up to the adjustment total.",
+      "splitLineRemainder": "The remainder of the selected lines’ total becomes account credit.",
+      "selection": "Adjustment basis",
+      "originalLines": "Original invoice lines",
+      "customGross": "Custom gross amount",
+      "lineNumber": "Invoice line {{number}}",
+      "remainingLine": "{{amount}} remaining · Quantity {{quantity}}",
+      "lineSelection": "Adjustment for {{line}}",
+      "lineKind": {
+        "none": "Skip line",
+        "whole": "Whole remaining line",
+        "quantity": "Partial quantity",
+        "gross": "Partial gross amount"
+      },
+      "selectLines": "Select at least one original invoice line.",
+      "quantity": "Quantity to adjust",
+      "lineGross": "Line gross amount",
+      "gross": "Adjustment gross amount",
+      "cash": "Cash refund",
+      "credit": "Account credit",
+      "noPaymentDetails": "Keep card numbers and bank details out of these fields.",
+      "reason": "Reason for adjustment",
+      "staffNotes": "Private staff notes",
+      "clientSafeText": "Customer-facing text",
+      "preview": "Preview adjustment",
+      "loadingPreview": "Preparing preview…",
+      "previewUnavailable": "The preview is unavailable. Review the payment details and try again.",
+      "projected": "Projected outcome after completion",
+      "originalGross": "Original invoice gross",
+      "sourcePayment": "Original payment",
+      "priorAdjustments": "Prior adjustments on this allocation",
+      "pendingReservations": "Pending reservations on this allocation",
+      "remainingEligibility": "Remaining eligibility before this adjustment",
+      "currentDue": "Current amount due",
+      "cashReturned": "Cash returned to original method",
+      "immediateOffset": "Immediate price correction on this invoice",
+      "futureCredit": "New non-expiring account credit",
+      "availableCredit": "Available credit from this invoice",
+      "netPaid": "Resulting net payment",
+      "amountDue": "Resulting amount due",
+      "quotedLines": "Selected line breakdown",
+      "quotedQuantity": "Quantity {{quantity}}",
+      "quotedRevenue": "Net before tax {{amount}}",
+      "quotedTax": "Tax component {{number}} · {{amount}}",
+      "autoCredit": "Account credit applies automatically to eligible future invoices for this billing profile.",
+      "manualCredit": "Authorized staff apply account credit manually to eligible invoices for this billing profile.",
+      "confirmation": "Confirm in {{currency}}: {{cash}} returned, {{offset}} applied to this invoice and {{credit}} in account credit.",
+      "confirm": "Confirm adjustment",
+      "confirmRepayment": "Confirm refund and repayment request",
+      "receipt": "Adjustment receipt",
+      "earlierSubmissionAccepted": "An earlier submission was already accepted. Its receipt is shown below.",
+      "checkingSubmission": "Checking the submission…",
+      "awaitingReceipt": "The outcome is unknown. Refresh this receipt before taking further action.",
+      "uncertain": "No confirmation was received. Check the receipt. A retry uses the same submission.",
+      "reserved": "Adjustment reserved. Fulfillment is pending.",
+      "refreshReceipt": "Refresh receipt",
+      "discoveryFailed": "Payment eligibility could not be checked.",
+      "checkingEligibility": "Checking payment eligibility…",
+      "retryDiscovery": "Retry payment eligibility check",
+      "retryRequest": "Original adjustment request",
+      "retryRepayment": "Confirm retry of refund and repayment request",
+      "retrySubmission": "Retry same submission",
+      "storageUnavailable": "Allow browser storage and preview again so this submission can be recovered.",
+      "recoverDraft": "Re-enter adjustment details",
+      "recoveryUsesOriginalKey": "Review the adjustment details before confirming. Recovery uses the original submission key, so only one request with that key can be accepted.",
+      "eligibilityRefreshFailed": "Current eligibility could not be confirmed. This receipt is still available. Try again before starting another adjustment.",
+      "newAdjustment": "Start another adjustment",
+      "outcome": {
+        "pending": "Pending fulfillment",
+        "partially_complete": "Partially complete",
+        "complete": "Complete",
+        "failed_action_required": "Failed · Action required"
+      },
+      "state": {
+        "reserved": "Reserved",
+        "processing": "Processing",
+        "unknown": "Awaiting confirmation",
+        "succeeded": "Succeeded",
+        "failed": "Failed",
+        "replaced": "Replaced"
+      },
+      "failure": {
+        "refund_failed": "AlgaPay confirmed the refund failed.",
+        "credit_issuance_failed": "Credit issuance failed."
+      },
+      "returned": "Cash returned",
+      "issued": "Credit issued",
+      "accounting": "Accounting delivery",
+      "accountingUnavailable": "Delivery status unavailable",
+      "viewInvoice": "View invoice",
+      "viewCreditApplication": "View invoice using this credit",
+      "viewCreditNote": "View credit note",
+      "viewPaymentActivity": "View payment activity",
+      "viewPayments": "View AlgaPay payments",
+      "paymentReferenceLabel": "Payment reference",
+      "paymentReference": "Payment reference {{reference}}",
+      "savedReceipt": "Adjustment receipt · {{reference}} · {{mode}} · {{amount}} · {{date}}",
+      "receiptRefreshFailed": "The receipt could not be refreshed. Try again.",
+      "paymentRefreshFailed": "Payment activity could not be refreshed. The last available payment activity is shown.",
+      "retryPaymentRefresh": "Retry payment refresh",
+      "lastKnownOutcome": "Last known outcome: {{outcome}}.",
+      "savedReceiptsFailed": "Some saved receipts could not be loaded.",
+      "retrySavedReceipts": "Retry saved receipt lookup",
+      "repaymentConfirmation": "Confirm in {{currency}}: return {{cash}} to the original payment method and request repayment of the resulting balance of {{due}}."
     },
     "alerts": {
       "openReviewQueue": "Open review queue",
@@ -1165,15 +1301,7 @@
       "withdrawing": "Withdrawing...",
       "confirmWithdraw": "Confirm withdrawal",
       "filters": {
-        "all": "All",
-        "upcoming": "Upcoming",
-        "processing": "Processing",
-        "settled": "Settled",
-        "failed": "Failed",
-        "returned": "Returned",
-        "disputed": "Disputed",
-        "refunded": "Refunded",
-        "ariaLabel": "Collection status filters"
+        "all": "All"
       },
       "status": {
         "upcoming": "Upcoming",
@@ -1261,7 +1389,7 @@
         "open": "Open",
         "resolved": "Resolved",
         "all": "All",
-        "ariaLabel": "Review queue status filters"
+        "kind": "Conflict type"
       },
       "status": {
         "open": "Open",
@@ -1340,8 +1468,6 @@
     },
     "filters": {
       "searchPlaceholder": "Search by client, contract, product, or subject...",
-      "statusLabel": "Issue status filter",
-      "severityLabel": "Issue severity filter",
       "openAndAcknowledged": "Open & acknowledged",
       "openOnly": "Open only",
       "acknowledgedOnly": "Acknowledged only",
@@ -1349,7 +1475,9 @@
       "allStatuses": "All statuses",
       "allSeverities": "All severities",
       "blockingHolds": "Blocking holds",
-      "warnings": "Warnings"
+      "warnings": "Warnings",
+      "status": "Status",
+      "severity": "Severity"
     },
     "history": {
       "title": "Issue history",
@@ -1505,7 +1633,6 @@
       "unmappedSubjects": "Unmapped / ambiguous subjects",
       "expectedUnusedCapacity": "Expected unused capacity"
     },
-    "title": "Marketplace billing issue queue",
     "varianceCodes": {
       "expected_pool_residual": "Expected pool residual",
       "expected_contracted_commitment": "Expected contracted commitment",

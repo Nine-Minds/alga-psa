@@ -28,11 +28,25 @@ import type React from 'react';
 import type { CommentAudience, ITicket, TicketTimeEntriesSummary, WorkItemType } from '@alga-psa/types';
 import type { BackToKey } from '@alga-psa/ui/components/BackNav';
 import type {
+  canReadTicketConversationAnchor,
+  getTicketConversationAttention,
+  acknowledgeTicketConversationMessages,
+  setTicketConversationFollowing,
+  setTicketConversationStatus,
   createTicketConversation,
+  getTicketConversationActivity,
   getTicketConversation,
   getTicketConversationCreationAudiences,
   listTicketConversations,
 } from '../actions/ticketConversationActions';
+import type {
+  discardTicketConversationDraft, getTicketConversationDraft, publishTicketConversationDraft, saveTicketConversationDraft,
+  prepareTicketConversationShare, listTicketConversationShareDetails,
+  consumePreparedTicketConversationDraft, listTicketConversationShareFiles,
+} from '../actions/ticketConversationDraftActions';
+import type {
+  describeTicketConversationFiles, searchTicketConversationMentions, uploadTicketConversationFile,
+} from '../actions/ticketConversationComposerActions';
 
 // Types only: `typeof` on a type-only import erases at runtime, so this
 // module never loads an action. The native implementation owns the runtime
@@ -225,7 +239,7 @@ export interface TicketCapabilities {
   sla: boolean;
   /** Duplicate ticket button. */
   duplicate: boolean;
-  /** "Create template from ticket" menu. */
+  /** "New template from ticket" menu. */
   createTemplate: boolean;
   /** "Create workflow from ticket" menu entry (the injected `renderCreateWorkflowFromTicket` node). */
   createWorkflow: boolean;
@@ -727,11 +741,33 @@ export interface TicketResponsibilityMethods {
  * Ticket-scoped named conversations (S15). Native only: a ticket in another tenant has no local
  * conversations surface, so non-native sources omit this group.
  */
+export interface TicketConversationSharingMethods {
+  prepareTicketConversationShare: typeof prepareTicketConversationShare;
+  listTicketConversationShareDetails: typeof listTicketConversationShareDetails;
+  consumePreparedTicketConversationDraft: typeof consumePreparedTicketConversationDraft;
+  listTicketConversationShareFiles: typeof listTicketConversationShareFiles;
+}
+
 export interface TicketNamedConversationMethods {
+  sharing?: TicketConversationSharingMethods;
+  canReadTicketConversationAnchor: typeof canReadTicketConversationAnchor;
+  getTicketConversationActivity: typeof getTicketConversationActivity;
+  getTicketConversationAttention: typeof getTicketConversationAttention;
+  acknowledgeTicketConversationMessages: typeof acknowledgeTicketConversationMessages;
+  setTicketConversationFollowing: typeof setTicketConversationFollowing;
+  setTicketConversationStatus: typeof setTicketConversationStatus;
+  countOpenTicketEmailConversations: (ticketId: string, signal: AbortSignal) => Promise<number>;
   listTicketConversations: typeof listTicketConversations;
   getTicketConversation: typeof getTicketConversation;
   getTicketConversationCreationAudiences: typeof getTicketConversationCreationAudiences;
   createTicketConversation: typeof createTicketConversation;
+  getTicketConversationDraft: typeof getTicketConversationDraft;
+  saveTicketConversationDraft: typeof saveTicketConversationDraft;
+  discardTicketConversationDraft: typeof discardTicketConversationDraft;
+  publishTicketConversationDraft: typeof publishTicketConversationDraft;
+  uploadTicketConversationFile: typeof uploadTicketConversationFile;
+  describeTicketConversationFiles: typeof describeTicketConversationFiles;
+  searchTicketConversationMentions: typeof searchTicketConversationMentions;
 }
 
 export interface TicketDataSource {

@@ -1598,5 +1598,105 @@
     "doc": "sdk/docs/openapi/alga-openapi.ee.json",
     "pointer": "/components/schemas/AccessTeamHierarchyBodyV1",
     "reason": "PR #5069: The parent link request schema is unused because hierarchy relationship writes are unsupported."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ce.json",
+    "pointer": "/paths/~1api~1v1~1time-sheets/post/responses/200",
+    "reason": "PR #5097: POST returns 201 for a successful create. The generic 200 was never emitted by this handler."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ce.json",
+    "pointer": "/paths/~1api~1v1~1time-sheets/post/responses/201/content/application~1json/schema/$ref",
+    "reason": "PR #5097: The 201 schema describes the detailed time sheet the handler already returns, including its lifecycle history array."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ce.json",
+    "pointer": "/paths/~1api~1v1~1time-sheets~1{id}/put/requestBody/content/application~1json/schema/$ref",
+    "reason": "PR #5097: The PUT schema documents supported transition inputs. Existing valid requests can still send ignored scalar notes."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ce.json",
+    "pointer": "/paths/~1api~1v1~1time-sheets~1{id}/put/responses/200/content/application~1json/schema/$ref",
+    "reason": "PR #5097: The PUT success schema describes the native time sheet row, which omits scalar notes."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ce.json",
+    "pointer": "/components/schemas/WorkV1CreateTimeSheetBody/properties/status",
+    "reason": "PR #5097: POST always creates a draft. The runtime already ignores the undocumented lifecycle input represented by this placeholder."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ce.json",
+    "pointer": "/components/schemas/WorkV1CreateTimeSheetBody/properties/notes",
+    "reason": "PR #5097: Scalar notes are unsupported and ignored. The published request schema no longer advertises them as writable."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ee.json",
+    "pointer": "/paths/~1api~1v1~1time-sheets/post/responses/200",
+    "reason": "PR #5097: POST returns 201 for a successful create. The generic 200 was never emitted by this handler."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ee.json",
+    "pointer": "/paths/~1api~1v1~1time-sheets/post/responses/201/content/application~1json/schema/$ref",
+    "reason": "PR #5097: The 201 schema describes the detailed time sheet the handler already returns, including its lifecycle history array."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ee.json",
+    "pointer": "/paths/~1api~1v1~1time-sheets~1{id}/put/requestBody/content/application~1json/schema/$ref",
+    "reason": "PR #5097: The PUT schema documents supported transition inputs. Existing valid requests can still send ignored scalar notes."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ee.json",
+    "pointer": "/paths/~1api~1v1~1time-sheets~1{id}/put/responses/200/content/application~1json/schema/$ref",
+    "reason": "PR #5097: The PUT success schema describes the native time sheet row, which omits scalar notes."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ee.json",
+    "pointer": "/components/schemas/WorkV1CreateTimeSheetBody/properties/status",
+    "reason": "PR #5097: POST always creates a draft. The runtime already ignores the undocumented lifecycle input represented by this placeholder."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ee.json",
+    "pointer": "/components/schemas/WorkV1CreateTimeSheetBody/properties/notes",
+    "reason": "PR #5097: Scalar notes are unsupported and ignored. The published request schema no longer advertises them as writable."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ce.json",
+    "pointer": "/components/schemas/CreateQuoteBodyV1/properties/opportunity_id",
+    "reason": "PR #5137: generic quote create and update no longer accept opportunity_id and answer 400. Linking goes through the opportunity quote-link endpoint, which checks permission and that both records belong to the same client."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ce.json",
+    "pointer": "/components/schemas/UpdateQuoteBodyV1/properties/opportunity_id",
+    "reason": "PR #5137: generic quote create and update no longer accept opportunity_id and answer 400. Linking goes through the opportunity quote-link endpoint, which checks permission and that both records belong to the same client."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ee.json",
+    "pointer": "/components/schemas/CreateQuoteBodyV1/properties/opportunity_id",
+    "reason": "PR #5137: generic quote create and update no longer accept opportunity_id and answer 400. Linking goes through the opportunity quote-link endpoint, which checks permission and that both records belong to the same client."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ee.json",
+    "pointer": "/components/schemas/UpdateQuoteBodyV1/properties/opportunity_id",
+    "reason": "PR #5137: generic quote create and update no longer accept opportunity_id and answer 400. Linking goes through the opportunity quote-link endpoint, which checks permission and that both records belong to the same client."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ce.json",
+    "pointer": "/components/schemas/InvoiceSelectorBody/required",
+    "reason": "Billing profiles over REST (alga-2026-0003868): invoice preview/generate now take either selector_input or selector_inputs, so neither can be listed as required. Every body with selector_input is still accepted; exactly-one is enforced by the endpoint."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ee.json",
+    "pointer": "/components/schemas/InvoiceSelectorBody/required",
+    "reason": "Billing profiles over REST (alga-2026-0003868): invoice preview/generate now take either selector_input or selector_inputs, so neither can be listed as required. Every body with selector_input is still accepted; exactly-one is enforced by the endpoint."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ce.json",
+    "pointer": "/paths/~1api~1v1~1quotes~1{id}/put/responses/200/content/application~1json/schema/$ref",
+    "reason": "Quote client change (alga-2026-0003921): the quote update response now has its own schema so it can document the optional data.tax_area_changes report. The generic success schema it replaces left data untyped; the quote fields returned are unchanged."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ee.json",
+    "pointer": "/paths/~1api~1v1~1quotes~1{id}/put/responses/200/content/application~1json/schema/$ref",
+    "reason": "Quote client change (alga-2026-0003921): the quote update response now has its own schema so it can document the optional data.tax_area_changes report. The generic success schema it replaces left data untyped; the quote fields returned are unchanged."
   }
 ]

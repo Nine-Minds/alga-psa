@@ -25,26 +25,24 @@ export default function TicketDetailsContainer({ ticketId, ticketData, statuses,
 
   if (!ticketData || (!ticketData.ticket_id && !ticketId)) {
     return (
-      <div id="ticket-invalid-data" className="p-4 bg-destructive/10 border border-destructive/30 rounded-lg">
+      <div id="ticket-invalid-data" className="p-tile bg-destructive/10 border border-destructive/30 rounded-lg">
         <p className="text-destructive">{t('invalidTicketData', 'Invalid ticket data')}</p>
       </div>
     );
   }
 
   return (
-    <div className="w-full">
-      <TicketDetails
-        back={<BackNav id="back-to-tickets-button" onBack={handleClose} backTo="tickets" />}
-        ticketId={ticketData.ticket_id ?? ticketId}
-        isOpen={true}
-        onClose={handleClose}
-        asStandalone={true}
-        initialTicket={ticketData}
-        initialDocuments={ticketData.documents || []}
-        initialStatusOptions={statuses}
-        productCode={productCode}
-      />
-    </div>
+    <TicketDetails
+      back={<BackNav id="back-to-tickets-button" onBack={handleClose} backTo="tickets" />}
+      ticketId={ticketData.ticket_id ?? ticketId}
+      isOpen={true}
+      onClose={handleClose}
+      asStandalone={true}
+      initialTicket={ticketData}
+      initialDocuments={ticketData.documents || []}
+      initialStatusOptions={statuses}
+      productCode={productCode}
+    />
   );
 }
 

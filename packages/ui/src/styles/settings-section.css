@@ -11,6 +11,12 @@
   max-width: 100%;
   vertical-align: top;
 }
+/* In a filter row the toolbar gives every control its width. */
+[data-settings-group] [data-list-filter]
+  :is(button[role='combobox'], button[aria-haspopup='listbox'], button[data-automation-type='user-picker']) {
+  width: 100%;
+  min-width: 0;
+}
 /* A short text field keeps the width of its class, but a narrow group shrinks it. */
 [data-settings-group] .w-short-control {
   max-width: 100%;
@@ -18,7 +24,8 @@
 [data-settings-group] [data-settings-row] > :has(.w-short-control) {
   min-width: 0;
 }
-[data-settings-group] :is(input[type='number'], .dtf-fields) {
+/* NumericInput and CurrencyInput mark their input: its type is text. */
+[data-settings-group] :is(input[data-number-field], .dtf-fields) {
   max-width: var(--ui-short-control-width);
 }
 
@@ -33,8 +40,23 @@
 }
 
 /* A second subject has a line above it. Directly at the top of a group there is nothing to divide;
-   first inside a wrapper is not first in the group, so only a direct child counts. */
-[data-settings-group] > [data-settings-part]:first-child {
+   a part in a wrapper counts only when that wrapper is first in the group. The same goes for a tab in
+   a group: the line of the tab row already divides. */
+[data-settings-group] > [data-settings-part]:first-child,
+[data-settings-group] > :first-child > [data-settings-part]:first-child,
+[data-settings-group] [role='tabpanel'] > [data-settings-part]:first-child,
+[data-settings-group] [role='tabpanel'] > :first-child > [data-settings-part]:first-child {
   border-top-width: 0;
   padding-top: 0;
+}
+
+/* The save row starts at the left, under the fields it saves: in a group, and under the groups it
+   saves together. A dialog opened from another dialog stands in place, inside the group, and keeps its
+   own row. */
+[data-settings-group] [data-form-actions],
+[data-settings-sections] > [data-form-actions] {
+  justify-content: flex-start;
+}
+[data-settings-group] [role='dialog'] [data-form-actions] {
+  justify-content: flex-end;
 }

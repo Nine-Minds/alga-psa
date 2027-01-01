@@ -338,9 +338,18 @@ Controls access to the AlgaPay payment connection and collection integration acr
 - When disabled (default): The Billing → Payments sidebar link and tab are hidden, direct `/msp/billing?tab=payments` requests fall through to the default Billing tab without rendering any AlgaPay content, and every AlgaPay connection, delegation, staff operations/refund/review-queue, client-portal payer, and MSP billing-profile autopay server action refuses before checking permissions or touching persistence. The Client Portal Payment Methods tab, Invoices tab, and MSP Client Billing Profiles render zero AlgaPay UI and fire zero AlgaPay server calls, preserving exact pre-S13 direct-provider and non-autopay behavior. The Invoice Preview Panel renders zero AlgaPay collection banners or timelines and fires zero AlgaPay delegation or timeline queries. `finalizeInvoiceWithKnex` creates zero `algapay_invoice_delegations` and zero `algapay_command_outbox` rows, and email/copy-link/pay-link/client-portal surfaces preserve exact pre-S7 behavior (portal-only or `online-payments-off` for delegated rows; never exposing AlgaPay URLs or retry controls). `SendInvoiceEmailDialog` omits the Delivery Method selector, and both `sendInvoiceEmailAction` and `InvoiceEmailHandler` execute the exact pre-S8 local send path (zero `algapay_delivery_records` written, zero AlgaPay delivery calls, Resend webhook AlgaPay status reporting is a no-op). Ordinary invoices without an unresolved collection claim retain their legacy delivery and collection behavior. The sync engine, money posting handlers, and mutation guard continue to reconcile obligations from existing connections and delegations.
 - When enabled: Users with operational billing/AlgaPay permissions (`algapay:manage_connection`, `algapay:refund`, `algapay:withdraw`, `invoice:read`, or `billing:read`) can access Billing → Payments in both Essentials (CE) and Pro (EE) to monitor sync health, operational alerts, collections (upcoming, pending ACH without dunning, settled, failed/returned recovery, disputes, refunds, separate fee totals), merchant payouts with linked invoice detail, and the manual review queue with immutable resolution history, and execute permissioned refunds (`algapay:refund`) and withdrawals (`algapay:withdraw`) audited with initiator and reason while enforcing tenant and client-scope boundaries server-side. Connection management (onboarding, fees/capabilities review, default merchant switching, transfer/reconciliation, and disconnect) remains strictly gated to `algapay:manage_connection`. Users without any of those permissions do not see the sidebar link and see an access-denied notice if navigating directly to `/msp/billing?tab=payments`. Finalizing an eligible positive invoice evaluates MSP → client → billing profile → invoice preferences, capabilities, currency, and granular data-sharing consent, atomically recording one delegation and one `payment_request.publish` outbox command with zero remote calls inside the transaction (and wiring `collection.mode: 'automatic'`, `authorization_reference`, and `scheduled_for` when the profile holds an active AlgaPay authorization). Once published by the outbound sync engine, email, copy-link, `/pay/<token>`, and client portal surfaces return the stored revocable `hosted_url` independent of any public PSA origin (enforcing billing-profile permissions server-side for portal users), or surface a clear pending/payment-pending/expired/withdrawal-pending/reconciliation-required state without ever substituting a direct Stripe session. Permitted client-portal payers and authorized MSP staff (`billing:read` / `billing:update`) can manage saved payment methods and autopay consent strictly on AlgaPay's hosted payer surface (no card/bank credentials ever enter PSA), configure per-profile approval caps, schedule timing (`due_date` vs `finalization`), and advance notice days, approve individual above-cap invoices for their exact revision/amount/currency (invalidated automatically on invoice amendment or withdrawal), and revoke consent immediately (deferring subsequent fresh or replayed automatic debit confirmations with zero reservations). Existing direct-provider Stripe mandates remain pinned to `direct` with their controls intact and never overlap with AlgaPay. Interactive (`sendInvoiceEmailAction`), scheduled/batch (`InvoiceEmailHandler`), and automatic invoice sends evaluate the shared S8 delivery policy (`automatic`, `local`, `delegated`, `nonpayment`), preferring a configured local sender, falling back to authorized AlgaPay delegated delivery when local mail is absent and capabilities/sharing consent allow (surfacing structured incompatibilities such as `pdf_transfer_prohibited` before dispatch), enforcing one owner per communication with stable `send_reference` across retries vs. fresh `send_reference` + incremented `resend_count` on intentional resend, checking `GET /v1/deliveries/{send_reference}` before any retry/fallback on ambiguous timeouts, publishing client portal documents only after acknowledgement, and syncing `delivered`/`bounced`/`delayed` statuses bidirectionally with AlgaPay. Every mutation path on a delegated invoice runs through the single canonical guard: active attempt reservations block conflicting edits/credits/voids/unfinalizes/reversals while real outside payments are accepted immediately, flagged on mismatch, and hold authority renewal until reconciled; compatible balance changes enqueue `PATCH` with `If-Match`; voids, full credits, and unfinalizes queue `/withdraw` with `If-Match`; and staff inspecting a delegated invoice see effective vs. pending balance alongside permission-gated refresh, reconcile, renew, and withdraw controls. Incoming AlgaPay money events and snapshot repairs settle and reverse gross receivables at most once via `recordExternalPayment` / `reverseExternalPayment` (deduplicated by transaction and allocation IDs), record processing/return/payout fees separately, preserve immutable correction history referencing `original_transaction_id`, suppress reminders/overdue transitions/competing checkout while ACH is pending, export cleanly to connected QBO/Xero without echo, emit single post-commit workflow events, and quarantine currency, identity, balance, overpayment, non-payable, and over-reversal conflicts in `algapay_reconciliation_discrepancies` with append-only history. Existing EE direct Stripe payment settings (`/msp/settings/billing?tab=payments`) remain untouched.
 
+- With `alga-pay` enabled, `refundAlgaPayPaymentAction` enforces the shared compensation cap under the same settlement locks as adjustment submissions. It counts posted reversals, pending refunds, adjustment reservations and issued credit, including credit already spent. Staff can use the existing refund action while adjustment discovery is disabled. Confirmed legacy refunds reverse payment and reopen the invoice.
+- With `alga-pay` disabled, the refund action refuses new requests before checking permissions or writing an outbox command. The sync engine continues to process accepted commands and financial outcomes.
+
 #### `alga-pay-adjustments`
 
-The server checks this flag and `alga-pay` before staff can discover eligible settlements from an invoice or Collections or request an adjustment quote. Admission defaults to closed. Missing or unavailable evaluations and the global feature-flag bypass also close admission. Each request checks the staff member's current permissions and client scope. Legacy AlgaPay operations use their existing gates.
+The MSP invoice payment timeline and Billing → Payments → Collections share a **Refund or issue credit** dialog. It previews and confirms ordinary refunds, non-expiring credit, split adjustments, and refunds that restore an amount due. The receipt shows reserved and fulfilled effects from the adjustment ledger.
+
+The dialog requires a resolved, enabled `alga-pay` flag and server admission under the existing `alga-pay-adjustments` decision. Admission defaults to closed. Missing or unavailable server evaluations and `DISABLE_FEATURE_FLAGS=true` close admission. When admission is closed, both surfaces retain the existing permission-gated refund dialog. If the eligibility check fails to load, retry it from the same screen. When `alga-pay` is off or unresolved, the surfaces expose no new adjustment controls. Discovery, quote, and submission enforce staff permissions and source scope. Cash requires `algapay:refund`, credit requires `credit:create`, and split requires both.
+
+Match the payment reference in the adjustment dialog to the same reference in the settled payment row. AlgaPay v1 settlement records supply the payment method type. The dialog indicates when historical masked details are unavailable.
+
+When an authorized receipt confirms completion, the dialog keeps it in view and retires its submission key. The next adjustment uses a fresh key. While `alga-pay` is enabled, authorized saved receipts remain available after closing the dialog or starting another adjustment, even if discovery fails or admission closes. When a submission has an unknown outcome, review the original payment, mode and amounts before retrying. The retry checks for a receipt first and keeps the original submission key for that mode. Collections shows receipts for the selected transaction. Submission-key lookup and refresh require an enabled, resolved server evaluation of `alga-pay` for the authenticated tenant and staff user. They read the authorized ledger record without submitting an adjustment. Adjustment-ID recovery and processing accepted work retain their existing authorization.
 
 ### 15. `ticket-conversations`
 Rollout flag for the `ticket-conversations` capability (see [Capabilities](#capabilities)), which
@@ -355,8 +364,34 @@ the first tenant; until then the capability stays closed.
 - **Workflow Designer and Events Catalog:** `TICKET_CONVERSATION_MESSAGE_ADDED` is visible when
   the tenant can start new conversations or is still served because it has stored conversations.
 - **Ticket screen (Entry, embedded drawers and Grid):** uses the server's capability decision. The
-  navigator lists only named conversations the technician can read. Selecting Ticket opens that
-  layout's existing stream and composer.
+  navigator lists only readable conversations alongside Ticket and the read-only All activity view.
+  Named conversations show the viewer's unread count and personal draft marker, plus the shared Done
+  state. Opening a named conversation acknowledges the messages shown there. Readers can follow or
+  unfollow, and technicians with conversation write access can mark it Done or reopen it. Selecting
+  Ticket opens the existing stream and composer without an unread count.
+  All activity orders authorized messages and replies chronologically and labels their sources. It
+  leaves unread state unchanged. Reply opens the source at the original message. Standalone
+  conversation and message links support reload, Back and Forward. Drawers keep selection in memory.
+  Unavailable conversation and message links show the same message and offer a return to the ticket.
+  Served tenants get an advisory warning during ticket closure when the technician can read
+  open email conversations on that ticket. The warning lookup runs only during closure and never
+  delays or blocks the ticket write.
+- **Message sharing** is available in Community and Enterprise editions. Choose Share to prepare
+  a private, editable draft for a writable destination on the same ticket. Select the files to copy and confirm before replacing
+  a saved draft. Use **Insert prepared draft** in the ticket stream. The composer asks separately
+  before replacing unsent editor text. After an immediate Post or Send, the composer consumes the
+  inserted revision and publishes its selected files. Scheduling queues only the text and keeps
+  the prepared draft and its files private.
+  With rollout admitted, readers can download a published copy from a main-stream comment they
+  can read. Source links appear only when the technician can also read the source. Disabling
+  rollout hides sharing and prepared-draft controls and skips share-detail requests.
+- **Named conversation composer:** selecting an `internal` named conversation shows its messages
+  under a heading that names it, its audience and its kind. Technicians who may post there can post,
+  reply, mention people who can read it, attach and download files, and edit, delete and react to
+  messages. Unsent text and files are saved as a personal draft that survives switching
+  conversations and reload. Without permission to post, or on a read-only screen, there is no
+  composer. Files are downloaded from `/api/conversation-files/{fileId}`, which needs an internal
+  session (no API keys) and returns the same HTTP 404 for a denied and a missing file.
 - **Ticket REST API:** API-key callers can list, create and read named conversations under
   `/api/v1/tickets/{id}/conversations` and post internal messages or replies under
   `/api/v1/tickets/{id}/conversations/{conversationId}/messages`. The key must belong to an internal
@@ -365,23 +400,39 @@ the first tenant; until then the capability stays closed.
 
 **Behavior:**
 - When disabled (default): creation is closed. Tenants without named conversations see the native
-  ticket screen and the browser does not request the named list. The capability probe and all four
+  ticket screen without the navigator, the All activity read, or conversation URL selection. There
+  is no named composer, and the browser does not request the named list, drafts or files.
+  The capability probe and all four
   REST operations return HTTP 404 for a tenant with no stored conversations.
 - When enabled: `ticket-conversations` is admitted for the tenant (`admitted: true`, and
   `served: true` once it has a conversation). New conversation appears on tickets where the server
   returns a permitted audience for the technician, and `TICKET_CONVERSATION_MESSAGE_ADDED` appears
   in the workflow designer and event catalog. Before the first conversation is created, an admitted
-  tenant can list conversations via REST and gets an empty list.
+  tenant can list conversations via REST and gets an empty list. Sharing requests begin only
+  once the current ticket has a named conversation the technician can read.
 - Turning the flag off stops creation and hides creation controls. A tenant with stored
-  conversations remains served: technicians can still read conversations within their permitted
-  audiences on the ticket screen, REST callers can still list, read and post, and their workflow
+  conversations remains served: the navigator, All activity, direct links, named conversation
+  composer and drafts, file downloads, attention controls and close warning stay available within
+  the technician's permissions. Share, Insert prepared draft and source links are hidden, and
+  the ticket screen skips their requests. Saved drafts remain available when the flag returns.
+  REST callers can still list, read and post, and their workflow
   event remains in the catalog and event history. With the flag off and no stored conversations,
   all four REST operations return HTTP 404 and the workflow event stays hidden.
+- **Ask AI** appears in writable internal conversations in Pro when the flag is enabled,
+  AI Assistant is enabled for the workspace, and a provider is available. Turning off
+  the flag removes Ask AI while existing conversations continue to be served.
+- **Synthesize** is available in Pro on tickets with a readable named conversation when
+  the technician has ticket write access, AI Assistant is enabled, and a provider is
+  available. Choose a writable destination before generating a private draft from the
+  full source. Replacing a saved draft requires confirmation for its current revision.
+  **Insert prepared draft** in the ticket stream asks separately before replacing unsent
+  editor text. Turning off the flag hides Synthesize and rejects new requests.
 - `FORCE_CAPABILITIES=ticket-conversations:off` closes admission and continued service regardless of
-  the flag or stored conversations: it hides the conversation controls, stops named-list requests,
-  hides the workflow event and its schema from the catalog and event history, pauses conversation
-  event delivery without losing pending intents, and makes all four REST operations return HTTP 404.
-  Stored data is retained.
+  the flag or stored conversations: it hides the conversation controls and close warning, stops
+  navigator, activity, attention and warning reads, disables conversation link resolution, removes
+  the named conversation composer, returns HTTP 404 for conversation file downloads, and hides the
+  workflow event and its schema from the catalog and event history. Delivery pauses with pending
+  intents retained. All four REST operations return HTTP 404. Stored data is retained.
 - Pro parts (email conversations, held-reply release, AI) are also closed by edition and tier:
   `isTicketConversationsProAvailable(tenantId)` from `@alga-psa/licensing` is `false` on Community
   and below Pro. It does not read the flag, and the flag does not open it.
@@ -444,6 +495,28 @@ Controls access to the Enterprise Marketplace and Subscription Core billing-admi
 - **When disabled (default):** Existing product catalog, Price Book CSV import, Client Detail, and Contract Detail/Lines screens render and behave identically to before without marketplace panels, tabs, or extra spreadsheet columns.
 - **When enabled (Pro/Enterprise edition only):** Billing admins gain access to the marketplace configuration, extended spreadsheet import, client allocations, and contract-item preview/apply surfaces subject to RBAC and client-scope permissions. Community Edition builds keep all marketplace surfaces inert regardless of flag state.
 - **Testing & Rollout:** Enable per tenant via `FEATURE_FLAG_TENANTS__MARKETPLACE_SUBSCRIPTIONS=<tenant-uuid>` (server-bootstrapped on first paint) or locally in development via `NEXT_PUBLIC_FORCE_FEATURE_FLAGS=marketplace-subscriptions:true` / `DISABLE_FEATURE_FLAGS=true`.
+
+### 18. `tax-provider-engine`
+Rollout flag for tax providers: handing invoice tax to an outside service such as Avalara. Off by
+default and tenant-targeted (PostHog, or `FEATURE_FLAG_TENANTS__TAX_PROVIDER_ENGINE`). It covers the
+whole path and should stay off for a tenant until calculation, finalize, void and credit handling
+have all shipped. Avalara itself is Enterprise Edition only.
+
+**Affected Areas:**
+- **Resolver:** `resolveEffectiveTaxProvider` answers "no provider" while off.
+- **Settings server actions** (`packages/billing/src/actions/taxProviderActions.ts`): credentials,
+  connection test, tenant default provider and tax code, client override, service tax code, tax code
+  search and address check.
+- **REST:** `/api/v1/financial/tax/provider-settings`, `/api/v1/financial/tax/avalara/*`,
+  `/api/v1/clients/{id}/tax-provider*`, `/api/v1/clients/{id}/locations/{locationId}/address-check`
+  and `/api/v1/services/{id}/provider-tax-code`.
+
+**Behavior:**
+- **Off (default):** the actions refuse and the routes answer 404, before any secret read, database
+  write or call to a provider. Existing endpoints are unchanged; in particular, updating a service
+  ignores `provider_tax_code`. Stored settings and credentials are kept.
+- **On:** the operations above work for users with `billing` read or update, or `service` read or
+  update for a service's code. Address checks also need `client` read. Client portal users are refused.
 
 ## Capabilities
 

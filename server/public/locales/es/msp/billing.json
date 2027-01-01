@@ -30,7 +30,6 @@
       "description": "Nuestro sistema de facturación renovado se encuentra actualmente en versión beta. Es posible que encuentre problemas o funciones incompletas. Agradecemos su paciencia mientras continuamos mejorando la experiencia."
     },
     "errorPrefix": "Error:",
-    "quoteTemplatesHeading": "Plantillas de cotización",
     "tabs": {
       "quotes": "Cotizaciones",
       "quoteLayouts": "Diseños de cotización",
@@ -143,20 +142,17 @@
     "bucketHoursOverview": "Resumen de las bolsas de horas",
     "bucketLoadError": "No se pudieron cargar los saldos de las bolsas de horas. Vuelva a intentarlo para ver los saldos actuales.",
     "retryBucketBalances": "Volver a cargar los saldos de horas",
-    "usageRecords": "Registros de uso",
     "actions": {
       "addUsage": "Agregar uso",
+      "newUsage": "Nuevo registro de uso",
       "updateUsage": "Actualizar uso",
       "edit": "Editar",
-      "delete": "Borrar",
-      "resetFilters": "Reiniciar"
+      "delete": "Borrar"
     },
     "filters": {
       "client": "Cliente",
       "service": "Servicio",
       "clientPlaceholder": "Filtrar por cliente",
-      "servicePlaceholder": "Filtrar por servicio",
-      "allClients": "Todos los clientes",
       "allServices": "Todos los servicios"
     },
     "table": {
@@ -217,8 +213,7 @@
     "periodReport": "Informe de uso del período",
     "periodAlreadyInvoiced": "Este período ya está facturado. Corríjalo mediante el proceso de ajuste de facturas.",
     "periodFilter": {
-      "notice": "Mostrando el uso del período de servicio del {{start}} al {{end}}",
-      "clear": "Limpiar"
+      "notice": "Mostrando el uso del período de servicio del {{start}} al {{end}}"
     }
   },
   "lineItem": {
@@ -396,7 +391,6 @@
     }
   },
   "accountingExports": {
-    "title": "Exportaciones contables",
     "description": "Cree lotes de exportación, valide asignaciones y entregue archivos para importarlos manualmente a su sistema de contabilidad.",
     "table": {
       "batch": "Lote",
@@ -831,22 +825,17 @@
   },
   "cadenceFrequencyAudit": {
     "amount": "{{amount}} por período {{cycle}}; valor mensual {{billedMonthly}} (frecuencia registrada: {{authoredMonthly}}/mes).",
-    "amountDormant": "Hoy no factura: la línea de contrato, su contrato o su asignación al cliente está inactiva, o sus fechas no incluyen el día de hoy. Cuando esté activa, se cobra la tarifa una vez por período de facturación del cliente.",
+    "amountDormant": "Hoy no factura: la línea de contrato, su contrato o su asignación al cliente está inactiva, o sus fechas no incluyen el día de hoy. Cuando esté activa, se cobra la tarifa una vez por período de facturación.",
     "amountUnavailable": "Importe por período no disponible; abra la línea del contrato para ver los precios.",
     "loadError": "No se pudieron cargar más líneas de contrato. Inténtelo de nuevo.",
     "initialLoadError": "No se pudo cargar la revisión de la frecuencia de facturación de las líneas de contrato. Inténtelo de nuevo.",
     "title": "Líneas de contrato que facturan con una frecuencia distinta de la definida",
-    "description": "{{count}} línea(s) de contrato se facturan según el calendario de facturación del cliente, pero indican otra frecuencia de facturación. Cada una cobra su tarifa completa una vez por período de facturación del cliente mientras está activa. Abra la línea de contrato y factúrela según el calendario propio del contrato o confirme la tarifa por período del cliente.",
+    "description": "{{count}} línea(s) de contrato se facturan según el calendario de facturación del cliente, pero indican otra frecuencia de facturación. Cada una cobra su tarifa completa una vez por período de facturación mientras está activa. El período es el del cliente, o el del perfil de facturación si este tiene su propio ciclo. Abra la línea de contrato y factúrela según el calendario propio del contrato o confirme la tarifa por período de facturación.",
     "row": "{{client}} — {{contract}} / {{line}}: definida como {{frequency}}, factura en cada período {{cycle}}",
     "rowDormant": "{{client}} — {{contract}} / {{line}}: definida como {{frequency}}, facturaría en cada período {{cycle}}",
     "more": "y {{count}} más"
   },
   "payments": {
-    "header": {
-      "title": "Pagos de AlgaPay",
-      "description": "Supervise cobros, liquidaciones, estado de sincronización y conflictos de revisión, y gestione su conexión comercial de AlgaPay.",
-      "staffDescription": "Supervise cobros, liquidaciones, estado de sincronización y conflictos de conciliación de AlgaPay."
-    },
     "tabs": {
       "collections": "Cobros",
       "payouts": "Liquidaciones",
@@ -1090,6 +1079,7 @@
       "paymentNotFound": "No se encontró en esta factura ningún pago de AlgaPay liquidado con esa referencia.",
       "currencyMismatch": "La moneda del pago no coincide con la de la factura y requiere una revisión manual.",
       "openDisputeBlocksRefund": "No se puede reembolsar un pago mientras haya una disputa abierta.",
+      "refundRefreshRequired": "Actualiza la factura y vuelve a seleccionar el pago liquidado. Si el reembolso sigue sin estar disponible, revisa el historial de AlgaPay antes de volver a intentarlo.",
       "refundExceedsRemaining": "El importe del reembolso supera el saldo reembolsable restante de este pago."
     },
     "adjustments": {
@@ -1097,14 +1087,160 @@
       "sourceUnavailable": "Este pago liquidado de AlgaPay no está disponible o requiere revisión.",
       "invalidInput": "Revisa los datos del ajuste e indica un motivo válido al solicitar una vista previa.",
       "disabled": "Los ajustes de AlgaPay están desactivados para esta cuenta.",
-      "noCapacity": "No hay ningún importe elegible para esta opción en el pago liquidado.",
+      "noCapacity": "No queda ningún importe elegible. Revise los ajustes pendientes y completados de este pago.",
+      "splitMinimum": "Un ajuste dividido requiere dos importes positivos.",
+      "splitUseRefund": "Elija un reembolso al método de pago original.",
+      "splitUseCredit": "Elija un crédito en cuenta.",
       "mappingRequired": "Revisa el artículo de ajuste y las asignaciones de ingresos e impuestos antes de solicitar una vista previa.",
       "capacityExceeded": "Reduce el ajuste al importe elegible restante.",
-      "cashUnavailable": "Este pago de AlgaPay no se puede reembolsar en este momento.",
+      "pendingAch": "Espera a que se liquide el pago ACH antes de revisar las opciones de ajuste.",
+      "achServiceConfirmation": "AlgaPay debe confirmar que admite reembolsos de pagos ACH.",
+      "unsupportedCashMethod": "Verifica el método de pago original. La devolución de dinero requiere un pago con tarjeta ya liquidado.",
+      "refundConnectionUnavailable": "Restablece la conexión comercial de AlgaPay antes de solicitar un reembolso.",
+      "refundsDisabled": "Habilita los reembolsos en la conexión comercial de AlgaPay antes de solicitar uno.",
+      "missingRefundGrant": "Vuelve a autorizar la conexión de AlgaPay con permiso para emitir reembolsos antes de solicitar uno.",
+      "refundWriterUnavailable": "Concilia la conexión de AlgaPay y la delegación de la factura con la instancia activa de escritura antes de solicitar un reembolso.",
+      "invalidRefundPayload": "Revisa la referencia del pago original y los datos del reembolso antes de volver a intentarlo.",
+      "openDispute": "Resuelve la disputa abierta en AlgaPay antes de realizar un ajuste.",
       "invalidSubmission": "Revise los datos del ajuste e indique un motivo válido.",
-      "staleQuote": "La vista previa del ajuste ha cambiado. Actualícela y revise los importes.",
+      "staleQuote": "La vista previa del ajuste ha cambiado.",
       "submissionConflict": "Esta clave de envío ya se utilizó para otro ajuste.",
-      "submissionFailed": "No se pudo reservar el ajuste. Vuelva a intentarlo con la misma clave de envío."
+      "submissionFailed": "No se pudo reservar el ajuste. Vuelva a intentarlo con la misma clave de envío.",
+      "title": "Reembolsar o emitir saldo a favor",
+      "invoice": "Factura",
+      "sourceDescription": "{{invoice}} · {{client}}",
+      "allocation": "Pago aplicado a la factura",
+      "allocationOption": "Pago {{number}} · {{date}} · {{amount}} aplicado",
+      "profile": "Perfil de facturación",
+      "currency": "Moneda",
+      "paymentDate": "Fecha del pago",
+      "paymentMethod": "Método de pago",
+      "paymentStatus": "Estado del pago",
+      "settled": "Liquidado",
+      "card": "Tarjeta",
+      "ach_debit": "Débito bancario (ACH)",
+      "maskedMethodUnavailable": "Detalles enmascarados del pago no disponibles",
+      "methodUnavailable": "Método no disponible",
+      "compensation": "Compensación",
+      "mode": {
+        "refund": "Reembolsar al método de pago original",
+        "credit": "Emitir saldo a favor",
+        "split": "Combinar reembolso y saldo a favor",
+        "repayment": "Reembolsar y solicitar un nuevo pago"
+      },
+      "repaymentSection": "Nuevo pago",
+      "repaymentWarning": "Este reembolso restablece el importe adeudado. El cargo original se mantiene y no se emite saldo a favor.",
+      "repaymentDue": "Una vez completado el reembolso, el cliente deberá {{due}} ({{currency}}).",
+      "resultingBalance": "Una vez completado este ajuste, el importe adeudado será de {{due}}.",
+      "requestPermission": "Solicita a un administrador de facturación los permisos necesarios para esta opción.",
+      "eligibleAmount": "Esta opción admite un importe de hasta {{amount}}.",
+      "amountInvalid": "Introduce un importe positivo que no supere el saldo disponible y respete la precisión de la moneda.",
+      "lineSelectionInvalid": "Comprueba las cantidades y los importes brutos restantes de las líneas. Si falta el tratamiento fiscal original, pide a finanzas que revise la factura.",
+      "splitAmountsInvalid": "Introduce un importe de reembolso positivo e inferior al total del ajuste.",
+      "splitEquality": "Introduce dos importes positivos cuya suma sea igual al total del ajuste.",
+      "splitLineRemainder": "El importe restante de las líneas seleccionadas se convierte en saldo a favor.",
+      "selection": "Base del ajuste",
+      "originalLines": "Líneas de la factura original",
+      "customGross": "Importe bruto personalizado",
+      "lineNumber": "Línea de factura {{number}}",
+      "remainingLine": "Quedan {{amount}} · Cantidad {{quantity}}",
+      "lineSelection": "Ajuste para {{line}}",
+      "lineKind": {
+        "none": "Omitir línea",
+        "whole": "Todo lo que queda de la línea",
+        "quantity": "Cantidad parcial",
+        "gross": "Importe bruto parcial"
+      },
+      "selectLines": "Selecciona al menos una línea de la factura original.",
+      "quantity": "Cantidad que se va a ajustar",
+      "lineGross": "Importe bruto de la línea",
+      "gross": "Importe bruto del ajuste",
+      "cash": "Reembolso",
+      "credit": "Saldo a favor",
+      "noPaymentDetails": "No incluyas números de tarjeta ni datos bancarios en estos campos.",
+      "reason": "Motivo del ajuste",
+      "staffNotes": "Notas internas",
+      "clientSafeText": "Texto visible para el cliente",
+      "preview": "Previsualizar ajuste",
+      "loadingPreview": "Preparando vista previa…",
+      "previewUnavailable": "La vista previa no está disponible. Revisa los datos del pago y vuelve a intentarlo.",
+      "projected": "Resultado previsto al completar el ajuste",
+      "originalGross": "Importe bruto original de la factura",
+      "sourcePayment": "Pago original",
+      "priorAdjustments": "Ajustes anteriores de este pago aplicado",
+      "pendingReservations": "Reservas pendientes de este pago aplicado",
+      "remainingEligibility": "Importe disponible antes del ajuste",
+      "currentDue": "Importe adeudado actual",
+      "cashReturned": "Importe devuelto al método de pago original",
+      "immediateOffset": "Corrección inmediata del precio en esta factura",
+      "futureCredit": "Nuevo saldo a favor sin vencimiento",
+      "availableCredit": "Saldo a favor disponible de esta factura",
+      "netPaid": "Pago neto resultante",
+      "amountDue": "Importe adeudado resultante",
+      "quotedLines": "Desglose de las líneas seleccionadas",
+      "quotedQuantity": "Cantidad {{quantity}}",
+      "quotedRevenue": "Neto antes de impuestos {{amount}}",
+      "quotedTax": "Componente fiscal {{number}} · {{amount}}",
+      "autoCredit": "El saldo a favor se aplica automáticamente a las facturas futuras aptas de este perfil de facturación.",
+      "manualCredit": "El personal autorizado aplica manualmente el saldo a favor a las facturas aptas de este perfil de facturación.",
+      "confirmation": "Confirmar en {{currency}}: se reembolsan {{cash}}, se aplican {{offset}} a esta factura y se emiten {{credit}} de saldo a favor.",
+      "confirm": "Confirmar ajuste",
+      "confirmRepayment": "Confirmar reembolso y solicitud de nuevo pago",
+      "receipt": "Comprobante del ajuste",
+      "earlierSubmissionAccepted": "Ya se aceptó una solicitud anterior. Su comprobante aparece a continuación.",
+      "checkingSubmission": "Comprobando la solicitud…",
+      "awaitingReceipt": "Se desconoce el resultado. Actualiza el comprobante antes de continuar.",
+      "uncertain": "No se recibió confirmación. Comprueba el comprobante. Si vuelves a intentarlo, se reutilizará la misma solicitud.",
+      "reserved": "Ajuste reservado. La ejecución está pendiente.",
+      "refreshReceipt": "Actualizar comprobante",
+      "discoveryFailed": "No se pudo comprobar si el pago admite ajustes.",
+      "checkingEligibility": "Comprobando si el pago admite ajustes…",
+      "retryDiscovery": "Volver a comprobar si el pago admite ajustes",
+      "retryRequest": "Solicitud de ajuste original",
+      "retryRepayment": "Confirmar el reintento del reembolso con solicitud de pago",
+      "retrySubmission": "Reintentar la misma solicitud",
+      "storageUnavailable": "Permite el almacenamiento en el navegador y vuelve a abrir la vista previa para poder recuperar esta solicitud.",
+      "recoverDraft": "Volver a introducir los datos del ajuste",
+      "recoveryUsesOriginalKey": "Revisa los datos del ajuste antes de confirmar. La recuperación usa la clave original y solo puede aceptarse una solicitud con esa clave.",
+      "eligibilityRefreshFailed": "No se pudo confirmar el importe disponible. El comprobante sigue disponible. Vuelve a intentarlo antes de iniciar otro ajuste.",
+      "newAdjustment": "Iniciar otro ajuste",
+      "outcome": {
+        "pending": "Pendiente de ejecución",
+        "partially_complete": "Completado parcialmente",
+        "complete": "Completado",
+        "failed_action_required": "Fallido · Requiere intervención"
+      },
+      "state": {
+        "reserved": "Reservado",
+        "processing": "En proceso",
+        "unknown": "Pendiente de confirmación",
+        "succeeded": "Realizado",
+        "failed": "Fallido",
+        "replaced": "Sustituido"
+      },
+      "failure": {
+        "refund_failed": "AlgaPay confirmó que el reembolso falló.",
+        "credit_issuance_failed": "No se pudo emitir el saldo a favor."
+      },
+      "returned": "Importe reembolsado",
+      "issued": "Saldo a favor emitido",
+      "accounting": "Envío a contabilidad",
+      "accountingUnavailable": "Estado del envío no disponible",
+      "viewInvoice": "Ver factura",
+      "viewCreditApplication": "Ver factura que usa este saldo a favor",
+      "viewCreditNote": "Ver nota de crédito",
+      "viewPaymentActivity": "Ver actividad de pagos",
+      "viewPayments": "Ver pagos de AlgaPay",
+      "paymentReferenceLabel": "Referencia del pago",
+      "paymentReference": "Referencia del pago {{reference}}",
+      "savedReceipt": "Comprobante del ajuste · {{reference}} · {{mode}} · {{amount}} · {{date}}",
+      "receiptRefreshFailed": "No se pudo actualizar el comprobante. Vuelve a intentarlo.",
+      "paymentRefreshFailed": "No se pudo actualizar la actividad de pagos. Se muestra la última actividad disponible.",
+      "retryPaymentRefresh": "Volver a actualizar los pagos",
+      "lastKnownOutcome": "Último resultado conocido: {{outcome}}.",
+      "savedReceiptsFailed": "No se pudieron cargar algunos comprobantes guardados.",
+      "retrySavedReceipts": "Volver a cargar los comprobantes guardados",
+      "repaymentConfirmation": "Confirmar en {{currency}}: devolver {{cash}} al método de pago original y solicitar el pago del saldo resultante de {{due}}."
     },
     "alerts": {
       "openReviewQueue": "Abrir cola de revisión",
@@ -1165,15 +1301,7 @@
       "withdrawing": "Retirando...",
       "confirmWithdraw": "Confirmar retiro",
       "filters": {
-        "all": "Todos",
-        "upcoming": "Próximos",
-        "processing": "En proceso",
-        "settled": "Liquidados",
-        "failed": "Fallidos",
-        "returned": "Devueltos",
-        "disputed": "En disputa",
-        "refunded": "Reembolsados",
-        "ariaLabel": "Filtros de estado de cobro"
+        "all": "Todos"
       },
       "status": {
         "upcoming": "Próximo",
@@ -1261,7 +1389,7 @@
         "open": "Abiertos",
         "resolved": "Resueltos",
         "all": "Todos",
-        "ariaLabel": "Filtros de estado de la cola de revisión"
+        "kind": "Tipo de conflicto"
       },
       "status": {
         "open": "Abierto",
@@ -1340,8 +1468,6 @@
     },
     "filters": {
       "searchPlaceholder": "Buscar por cliente, contrato, producto o elemento...",
-      "statusLabel": "Filtro por estado de incidencia",
-      "severityLabel": "Filtro por gravedad de incidencia",
       "openAndAcknowledged": "Abiertas y reconocidas",
       "openOnly": "Solo abiertas",
       "acknowledgedOnly": "Solo reconocidas",
@@ -1349,7 +1475,9 @@
       "allStatuses": "Todos los estados",
       "allSeverities": "Todas las gravedades",
       "blockingHolds": "Retenciones bloqueantes",
-      "warnings": "Advertencias"
+      "warnings": "Advertencias",
+      "status": "Estado",
+      "severity": "Gravedad"
     },
     "history": {
       "title": "Historial de la incidencia",
@@ -1505,7 +1633,6 @@
       "unmappedSubjects": "Elementos sin asignar o ambiguos",
       "expectedUnusedCapacity": "Capacidad no utilizada esperada"
     },
-    "title": "Cola de incidencias de facturación del marketplace",
     "varianceCodes": {
       "expected_pool_residual": "Remanente de grupo esperado",
       "expected_contracted_commitment": "Compromiso contractual esperado",

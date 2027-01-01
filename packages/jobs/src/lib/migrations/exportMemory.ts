@@ -19,6 +19,7 @@ import { tenantDb } from '@alga-psa/db';
 import { AMP_BILLING_TABLES, AMP_TENANT_OWNER_TABLES, AMP_WORKSPACE_TABLES, type AmpEntityType } from '@alga-psa/migration-spec';
 import { WORKSPACE_MAPPING } from './apply/workspaceMapping';
 import { ownRows } from './ownRows';
+import { STREAMED_EXPORT_ENTITIES } from './types';
 
 /** Core entity tables outside the workspace catalog, with the table each one reads. */
 export const CORE_ENTITY_TABLES = {
@@ -80,6 +81,7 @@ export async function estimateExportMemory(
   const sources: Array<[string, string]> = [
     ...Object.entries(CORE_ENTITY_TABLES),
     ...AMP_WORKSPACE_TABLES
+      .filter(entity => !STREAMED_EXPORT_ENTITIES.has(entity))
       .filter(entity => options.includeBilling || ![...AMP_BILLING_TABLES, ...AMP_TENANT_OWNER_TABLES].includes(entity))
       .map((entity): [string, string] => [entity, WORKSPACE_MAPPING[entity].table]),
   ];

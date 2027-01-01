@@ -9,6 +9,7 @@ import type {
   CaptureCallArtifactsDependencies,
 } from '@alga-psa/telephony';
 import type { CallArtifactPayload, TelephonyCallRecordRow } from '@alga-psa/telephony/types';
+import type { OnlineMeetingArtifactFailure } from '@alga-psa/types';
 
 export const TELEPHONY_CALL_ARTIFACT_SWEEP_JOB = 'sweep-telephony-call-artifacts';
 
@@ -17,7 +18,9 @@ export interface TelephonyCallArtifactSweepJobData extends Record<string, unknow
 }
 
 type EeCallArtifactModule = {
-  fetchTeamsCallArtifacts: NonNullable<CaptureCallArtifactsDependencies['fetchArtifacts']>;
+  fetchTeamsCallArtifacts: (
+    input: Parameters<NonNullable<CaptureCallArtifactsDependencies['fetchArtifacts']>>[0],
+  ) => Promise<{ artifacts: CallArtifactPayload[]; failures: OnlineMeetingArtifactFailure[] }>;
   downloadTeamsCallArtifactContent: (params: {
     tenantId: string;
     contentUrl: string;
@@ -225,8 +228,26 @@ export async function buildTelephonyCallArtifactDeps(): Promise<CaptureCallArtif
   if (threecx) providerFetchers[THREECX_PROVIDER] = threecxFetcher(threecx);
   if (yeastar) providerFetchers[YEASTAR_PROVIDER] = yeastarFetcher(yeastar);
 
+  // These deps are built once per sweep, so a tenant-wide refusal is logged once
+  // and not once per call.
+  const loggedFailures = new Set<string>();
+
   return {
-    fetchArtifacts: (input) => eeModule.fetchTeamsCallArtifacts(input),
+    fetchArtifacts: async (input) => {
+      const { artifacts, failures } = await eeModule.fetchTeamsCallArtifacts(input);
+      for (const failure of failures) {
+        const key = `${input.tenantId}:${failure.code}`;
+        if (loggedFailures.has(key)) continue;
+        loggedFailures.add(key);
+        logger.warn('[Telephony] Teams call artifacts could not be fetched', {
+          tenantId: input.tenantId,
+          reason: failure.code,
+          artifactType: failure.artifactType,
+          error: failure.message,
+        });
+      }
+      return { artifacts, complete: failures.length === 0 };
+    },
     providerUploadTransactions: {
       'zoom-phone': async (knex, tenant, run) =>
         (await import('@alga-psa/storage/fileUploadTransaction')).withFileUploadTransaction(knex, tenant, run),

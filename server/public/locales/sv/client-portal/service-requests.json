@@ -103,7 +103,13 @@
     "title": "Dina förfrågningar"
   },
   "submittedBanner": {
-    "summary": "{{requestName}}, skickad {{date}}"
+    "summary": "{{requestName}}, skickad {{date}}",
+    "failedTitle": "Begäran mottagen men inte behandlad",
+    "failedBody": "Din begäran har tagits emot och sparats men kunde inte behandlas automatiskt. Skicka inte in den igen. Kontakta din tjänsteleverantör.",
+    "pendingTitle": "Begäran mottagen",
+    "pendingBody": "Din begäran har tagits emot och behandlas fortfarande.",
+    "cancelledTitle": "Begäran avbruten",
+    "cancelledBody": "Den här begäran har avbrutits och behandlas inte. Kontakta din tjänsteleverantör om du har frågor."
   },
   "ticketReference": {
     "label": "Ärende",

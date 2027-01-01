@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { toast } from 'react-hot-toast';
-import { Dialog } from '@alga-psa/ui/components/Dialog';
+import { Dialog, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
@@ -84,7 +84,7 @@ export function ChannelDialog({
           : t('marketing.channels.dialog.createTitle', 'New channel')
       }
     >
-      <div className="space-y-4 pt-1">
+      <div className="space-y-field">
         <Input
           id="marketing-channel-name"
           label={t('marketing.channels.dialog.name', 'Name')}
@@ -115,7 +115,7 @@ export function ChannelDialog({
           checked={isActive}
           onChange={(e: React.ChangeEvent<HTMLInputElement>) => setIsActive(e.target.checked)}
         />
-        <div className="flex justify-end gap-2">
+        <DialogFooter>
           <Button
             id="marketing-channel-cancel"
             type="button"
@@ -135,7 +135,7 @@ export function ChannelDialog({
           >
             {item ? t('common:actions.saveChanges') : t('marketing.dialogs.create', 'Create')}
           </Button>
-        </div>
+        </DialogFooter>
       </div>
     </Dialog>
   );

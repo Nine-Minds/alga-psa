@@ -1124,7 +1124,7 @@ describe('Entra mapping-identity remap & unmap with link reconciliation (S14 —
     // --- Validation rejections (all atomic, zero DB changes) ---
     const beforeRejections = await snapshotDirectoryState(tenantId, dir.managedTenantId);
 
-    // Closed capability gate on shared directory
+    // Explicit closed capability gate on shared directory (rollback posture)
     await expect(
       remapEntraMappingWithDb(db, {
         tenant: tenantId,
@@ -1133,6 +1133,7 @@ describe('Entra mapping-identity remap & unmap with link reconciliation (S14 —
         targetClientId: clientC,
         expectedRevision: mappingA.revision,
         linkReconciliation: 'transfer_to_target',
+        allowSharedDirectoryWrites: false,
       })
     ).rejects.toMatchObject({ code: 'SHARED_DIRECTORY_WRITES_DISABLED', status: 400 });
 

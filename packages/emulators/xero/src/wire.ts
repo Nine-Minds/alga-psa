@@ -115,10 +115,16 @@ export function wire(router: Router, core: XeroEmulatorCore, _env: HostEnv): voi
   api.post('/Invoices', upsertInvoices);
   api.put('/Invoices', upsertInvoices);
 
-  // Changed-invoice polling: Xero filters by If-Modified-Since against
-  // UpdatedDateUTC and pages at 100 records. The Alga client treats a full
-  // page as "there may be more".
+  // GET /Invoices serves two callers. With `where` it is the Reference lookup the
+  // Alga client sends before an unnumbered create, e.g.
+  // where=Type=="ACCREC" AND (Reference=="INV-00012"). Without it, it is the
+  // changed-invoice poll: Xero filters by If-Modified-Since against
+  // UpdatedDateUTC and pages at 100 records (a full page means "there may be more").
   api.get('/Invoices', (req, res) => {
+    if (req.query.where !== undefined) {
+      res.json({ Invoices: core.queryInvoices(String(res.locals.xeroTenantId), String(req.query.where)) });
+      return;
+    }
     const page = req.query.page === undefined ? 1 : Number(req.query.page);
     const modifiedAfter = req.headers['if-modified-since'] == null
       ? null

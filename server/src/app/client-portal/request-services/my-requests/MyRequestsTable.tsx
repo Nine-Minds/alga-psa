@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useMemo } from 'react';
 import Link from 'next/link';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Badge } from '@alga-psa/ui/components/Badge';
@@ -51,24 +51,26 @@ interface MyRequestsTableProps {
 
 export function MyRequestsTable({ rows, labels }: MyRequestsTableProps) {
   const formatDateTime = useRequestDateTime();
-  // LEVERAGE: friction datatable-client-paging — re-derives page/size state + reset handler DataTable already owns internally
-  const [currentPage, setCurrentPage] = useState(1);
-  const [pageSize, setPageSize] = useState(10);
   const columns = useMemo<ColumnDefinition<MyRequestsTableRow>[]>(
     () => [
       {
         title: labels.request,
         dataIndex: 'request_name',
+        kind: 'name',
         render: (_value, row) => row.request_name ?? labels.unnamedRequest,
       },
       {
         title: labels.submitted,
         dataIndex: 'submitted_at',
+        kind: 'date',
+        keep: 2,
         render: (value) => typeof value === 'string' ? formatDateTime(value, labels.unknownDate) : null,
       },
       {
         title: labels.status,
         dataIndex: 'ticket_status_name',
+        kind: 'status',
+        keep: 1,
         sortable: false,
         render: (_value, row) => {
           const status = getRequestStatusPresentation(row, labels.statuses, labels.unknownTicketStatus);
@@ -87,6 +89,8 @@ export function MyRequestsTable({ rows, labels }: MyRequestsTableProps) {
       {
         title: labels.ticket,
         dataIndex: 'created_ticket_id',
+        kind: 'identifier',
+        keep: 3,
         sortable: false,
         render: (_value, row) => {
           if (row.created_ticket_id === undefined) return null;
@@ -106,6 +110,8 @@ export function MyRequestsTable({ rows, labels }: MyRequestsTableProps) {
       {
         title: labels.details,
         dataIndex: 'submission_id',
+        kind: 'actions',
+        keep: 'always',
         sortable: false,
         render: (_value, row) => (
           <Link
@@ -126,13 +132,7 @@ export function MyRequestsTable({ rows, labels }: MyRequestsTableProps) {
       data={rows}
       columns={columns}
       pagination
-      currentPage={currentPage}
-      onPageChange={setCurrentPage}
-      pageSize={pageSize}
-      onItemsPerPageChange={(size) => {
-        setPageSize(size);
-        setCurrentPage(1);
-      }}
+      showPageSizeChoice
     />
   );
 }

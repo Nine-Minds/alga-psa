@@ -104,12 +104,12 @@ export const COVERED_TABLES: ReadonlyMap<string, string> = new Map(
  * checks: they decide which client, never whether the caller may do the thing, so a portal action that
  * only calls them is still pinned by the permission-coverage contract.
  * Verified by grep: each name is defined once, in `packages/billing/src/lib/clientPortalAccess.ts`,
- * `packages/client-portal/src/lib/clientAuth.ts`, `packages/authorization/src/portal/visibility.server.ts` and
- * `packages/authorization/src/serviceRequestReadAuthorization.ts`.
+ * `packages/client-portal/src/lib/clientAuth.ts` (getAuthenticatedClientId and getClientIdFromPortalSession),
+ * `packages/authorization/src/portal/visibility.server.ts` and `packages/authorization/src/serviceRequestReadAuthorization.ts`.
  */
 // LEVERAGE: pattern portal-own-client-helper — five local copies of session-contact -> client derivation (getClientIdFromUser in client-portal/account.ts, getClientPortalUserClientId in billing/invoiceQueries.ts and clients/authHelpers.ts, ...) cannot be recognised by name; one shared helper would let this set name it
 export const CLIENT_PORTAL_OWN_CLIENT_SCOPE: ReadonlySet<string> = new Set([
-  'getClientIdFromPortalUser', 'getAuthenticatedClientId', 'getClientContactVisibilityContext',
+  'getClientIdFromPortalUser', 'getAuthenticatedClientId', 'getClientContactVisibilityContext', 'getClientIdFromPortalSession',
   // Service Request submissions, narrowed to the ones the caller can read. Its rows carry the only
   // ticket ids the portal uses to look up a request's latest public reply.
   'selectReadableServiceRequests',
@@ -138,6 +138,8 @@ export const AUTHORIZATION_ENTRY_POINTS: ReadonlySet<string> = new Set([
   'filterReadableAssets', 'projectReadableAssets', 'loadReadableAssetById', 'assertAssetAccess',
   // documents
   'authorizeAndRedactDocuments', 'authorizeAndRedactDocumentsForAction', 'resolveDocumentReadScope',
+  // quotes: the shared authorizer the server actions, REST and workflow doors decide through
+  'createQuoteActionAuthorizer',
   // clients, contacts, interactions, time entries, schedule entries
   'createClientScopeContext', 'resolveClientReadScope', 'resolveInteractionReadScope', 'resolveTimeEntryReadScope',
   'createScheduleEntryReadScope', 'unreadableScheduleEntryIds', 'isScheduleEntryReadable', 'canReadScheduleEntry',
@@ -183,6 +185,8 @@ export const NAMED_PERMISSION_GATES: ReadonlySet<string> = new Set([
   'withPermission', 'withAuthorizedAssetGroup',
   // Checks service:update before permitting catalog cost fields in the response.
   'catalogCostPolicyForUser',
+  // Decides whether the session is an authenticated client-portal user (isClientUserType), refusing internal/MSP users; portal own-client actions have no RBAC permission every portal role holds.
+  'canAccessClientPortal',
 ]);
 
 export function isPermissionCheck(name: string): boolean {
