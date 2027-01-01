@@ -102,7 +102,8 @@ describe('project phase and status tree projection', () => {
 
     const result = await getProjectsWithPhases();
 
-    expect(result).toMatchObject([{ project_name: 'Visible project', phases: [{ phase_name: 'Project phase', statuses: [] }] }]);
+    // A phase whose name is hidden is left out of the picker; the tree shows it under the neutral title instead.
+    expect(result).toMatchObject([{ project_name: 'Visible project', phases: [] }]);
   });
 
   it.each(['status.name', 'status.*', 'standard_status.name', 'standard_status.*'])(

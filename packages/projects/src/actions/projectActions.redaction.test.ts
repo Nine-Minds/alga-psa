@@ -219,12 +219,9 @@ describe('ordinary project action field redaction', () => {
     expect(mocks.getMaskedByIds).not.toHaveBeenCalled();
   });
 
-  it('returns masked phase title and WBS in the project picker', async () => {
+  it('leaves out a phase whose title is hidden from the project picker', async () => {
     const rows = await getProjectsWithPhases();
-    expect(rows).toMatchObject([{
-      project_id: 'redacted-project',
-      phases: [{ phase_id: 'phase-1', phase_name: 'Project phase', wbs_code: '', statuses: [] }],
-    }]);
+    expect(rows).toMatchObject([{ project_id: 'redacted-project', phases: [] }]);
   });
 
   it('returns masked phase labels and no redacted status identifiers in the tree', async () => {

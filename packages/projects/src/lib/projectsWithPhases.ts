@@ -151,10 +151,11 @@ export async function loadProjectsWithPhases(
       is_inactive: p.is_inactive,
       phases: (phasesByProject.get(p.project_id) || []).flatMap((phase) => {
         const mask = coManagedProjectFamilyMask(redactedFields, 'project_phase');
-        if (mask.dropRow) return [];
+        // A phase whose name is hidden cannot be offered in a picker at all; a hidden number reads blank.
+        if (mask.dropRow || mask.title) return [];
         return [{
           ...phase,
-          phase_name: mask.title ? mask.neutralTitle : phase.phase_name,
+          phase_name: phase.phase_name,
           statuses: projectStatusesHidden(redactedFields) ? [] : phase.statuses.map((status) =>
             isProjectChildFieldRedacted(redactedFields, 'statuses', 'is_closed')
               || isProjectChildFieldRedacted(redactedFields, 'standard_statuses', 'is_closed')
