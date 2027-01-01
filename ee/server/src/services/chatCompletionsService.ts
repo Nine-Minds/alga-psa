@@ -1206,6 +1206,8 @@ export class ChatCompletionsService {
     tenantId?: string;
     userId?: string;
     currentUser?: Record<string, unknown>;
+    apiKeyId?: string | null;
+    viaPrincipalUserId?: string | null;
   }) {
     const query = typeof args.query === 'string' ? args.query.trim() : '';
     if (!query) {
@@ -1246,7 +1248,16 @@ export class ChatCompletionsService {
 
         // runAppSearch applies the full ticket read policy to rows and counts; querying the
         // index directly here would carry client and board limits only.
-        const search = await runAppSearch(knex, tenantId, currentUser as unknown as IUserWithRoles, {
+        const reader = currentUser as unknown as IUserWithRoles;
+        // An API key or an acting principal narrows the reader further, so both travel with it.
+        const principal = context.apiKeyId || context.viaPrincipalUserId
+          ? {
+              user: reader,
+              apiKeyId: context.apiKeyId ?? null,
+              viaPrincipalUserId: context.viaPrincipalUserId ?? null,
+            }
+          : reader;
+        const search = await runAppSearch(knex, tenantId, principal, {
           query,
           types: requestedTypes.length > 0 ? requestedTypes : undefined,
           limit,

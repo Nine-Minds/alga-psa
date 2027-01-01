@@ -148,7 +148,10 @@ const MAIN_BASELINE_STATEMENTS: Record<string, number> = {
   'ticket.list': 17,
   'ticket.open': 32,
   'client.list': 8,
-  'search.query': 6,
+  // 6 on main. Record-level authorization adds three to a staff search that can return documents:
+  // two SET LOCAL statements (jit off for the correlated document checks) and the merged-client
+  // lookup behind the call-media rule.
+  'search.query': 9,
   'timeEntry.create': 18,
 };
 

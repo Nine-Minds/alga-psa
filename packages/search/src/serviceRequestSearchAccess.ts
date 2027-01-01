@@ -55,29 +55,76 @@ export interface ServiceRequestSearchAccess {
   source: SqlFragment;
   /** An unsupported row rule or a field policy needs the shared JS kernel/projector. */
   scanScope?: ServiceRequestReadScope;
+  /** Further subjects (act-as) whose scope a scanned row must also satisfy. */
+  additionalScanScopes?: readonly ServiceRequestReadScope[];
 }
 
 export function prepareServiceRequestSearchAccess(
   knex: Knex,
-  scope: ServiceRequestReadScope,
+  scope: ServiceRequestReadScope | readonly ServiceRequestReadScope[],
   clientIds: readonly string[] | null,
 ): ServiceRequestSearchAccess | undefined {
-  if (scope.contactVisibility === null) return undefined;
+  const scopes = ([] as ServiceRequestReadScope[]).concat(scope);
+  if (scopes.length === 0 || scopes.some((entry) => entry.contactVisibility === null)) return undefined;
 
-  const source = serviceRequestSearchSource(knex, scope.tenant, clientIds);
-  const compiled = source.clone();
-  const { supported } = compileServiceRequestRowAdmission(compiled, scope);
-  if (!supported && scope.contactVisibility) {
-    applyServiceRequestVisibilityFilter(source, scope.contactVisibility, {
-      clientColumn: 'submission.client_id',
-      contactColumn: 'submission.contact_id',
-    });
+  let source = serviceRequestSearchSource(knex, scopes[0].tenant, clientIds);
+  let needsScan = false;
+  for (const entry of scopes) {
+    const compiled = source.clone();
+    if (compileServiceRequestRowAdmission(compiled, entry).supported) {
+      source = compiled;
+      needsScan ||= serviceRequestHasRowPolicies(entry);
+      continue;
+    }
+    needsScan = true;
+    if (entry.contactVisibility) {
+      applyServiceRequestVisibilityFilter(source, entry.contactVisibility, {
+        clientColumn: 'submission.client_id',
+        contactColumn: 'submission.contact_id',
+      });
+    }
   }
-  const statement = selectServiceRequestSearchContent(knex, supported ? compiled : source).toSQL();
+  const statement = selectServiceRequestSearchContent(knex, source).toSQL();
   return {
     source: { sql: statement.sql, bindings: statement.bindings as Knex.RawBinding[] },
-    scanScope: supported && !serviceRequestHasRowPolicies(scope) ? undefined : scope,
+    scanScope: needsScan ? scopes[0] : undefined,
+    additionalScanScopes: needsScan ? scopes.slice(1) : undefined,
   };
+}
+
+/** What two subjects' projections of one value both still show. */
+function sharedProjection(a: unknown, b: unknown): unknown {
+  if (Object.is(a, b)) return a;
+  if (a instanceof Date && b instanceof Date) return a.getTime() === b.getTime() ? a : undefined;
+  if (Array.isArray(a) && Array.isArray(b)) {
+    return a.length === b.length ? a.map((item, index) => sharedProjection(item, b[index])) : undefined;
+  }
+  if (a && b && typeof a === 'object' && typeof b === 'object' && !Array.isArray(a) && !Array.isArray(b)) {
+    const other = b as Record<string, unknown>;
+    return Object.fromEntries(Object.entries(a)
+      .filter(([key]) => Object.hasOwn(other, key))
+      .map(([key, value]) => [key, sharedProjection(value, other[key])]));
+  }
+  return undefined;
+}
+
+async function projectForEveryScope(
+  trx: Knex.Transaction,
+  scopes: readonly ServiceRequestReadScope[],
+  rows: ServiceRequestSearchSource[],
+): Promise<ServiceRequestSearchSource[]> {
+  let admitted = await projectReadableServiceRequestRows(trx, scopes[0], rows);
+  for (const scope of scopes.slice(1)) {
+    // Each subject decides on the stored row, not on another subject's projection of it.
+    const projected = new Map(
+      (await projectReadableServiceRequestRows(trx, scope, rows)).map((row) => [row.submission_id, row]),
+    );
+    admitted = admitted.flatMap((row) => {
+      const other = projected.get(row.submission_id);
+      return other ? [sharedProjection(row, other) as ServiceRequestSearchSource] : [];
+    });
+  }
+  return admitted;
 }
 
 const PROJECTION_BATCH_SIZE = 64;
@@ -93,6 +140,7 @@ export async function withServiceRequestSearchProjection<T>(
 ): Promise<T> {
   const scope = access.scanScope;
   if (!scope) return run(knex);
+  const scopes = [scope, ...(access.additionalScanScopes ?? [])];
   return knex.transaction(async trx => {
     const table = `sr_search_${randomUUID().replaceAll('-', '')}`;
     await trx.raw(`CREATE TEMP TABLE ?? (
@@ -114,7 +162,7 @@ export async function withServiceRequestSearchProjection<T>(
       const batch = candidates.clone();
       if (after) batch.where('submission_id', '>', after);
       const rows = await batch;
-      const projected = await projectReadableServiceRequestRows(trx, scope, rows);
+      const projected = await projectForEveryScope(trx, scopes, rows);
       const documents = projected.flatMap(row => row.url && row.source_updated_at ? [{
         object_id: row.submission_id,
         source_updated_at: row.source_updated_at,

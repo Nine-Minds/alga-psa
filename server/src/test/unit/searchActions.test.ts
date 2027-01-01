@@ -185,6 +185,7 @@ describe('search actions', () => {
     mocks.createTenantKnex.mockResolvedValue({ knex, tenant: 'tenant-rate-limit' });
     mocks.resolveSearchAclPrincipal.mockResolvedValue(acl);
     mocks.runSearchQuery.mockResolvedValue([]);
+    mocks.countSearchMatchesByType.mockResolvedValue({});
     mocks.verifyResultVisibility.mockResolvedValue([]);
 
     for (let index = 0; index < 30; index += 1) {
@@ -640,7 +641,9 @@ describe('search actions', () => {
     expect(result.results).toHaveLength(5);
     expect(result.totalCount).toBe(6);
     expect(result.results.every((row) => row.snippet === undefined)).toBe(true);
-    expect(mocks.runSearchQuery).toHaveBeenCalledWith(expect.objectContaining({ acl }));
+    expect(mocks.runSearchQuery).toHaveBeenCalledWith(expect.objectContaining({ acl, limit: 6, includeSnippets: false }));
+    expect(mocks.runSearchTypeaheadQuery).not.toHaveBeenCalled();
+    expect(mocks.countSearchMatches).not.toHaveBeenCalled();
   });
 
   it('T119 keeps mocked typeahead action overhead below 100ms', async () => {
@@ -656,6 +659,7 @@ describe('search actions', () => {
     mocks.createTenantKnex.mockResolvedValue({ knex, tenant: 'tenant-1' });
     mocks.resolveSearchAclPrincipal.mockResolvedValue(acl);
     mocks.runSearchQuery.mockResolvedValue([]);
+    mocks.countSearchMatchesByType.mockResolvedValue({});
     mocks.verifyResultVisibility.mockResolvedValue([]);
 
     const startedAt = performance.now();
@@ -705,6 +709,14 @@ describe('search actions', () => {
       groups,
       totalCount: 1,
     }).success).toBe(false);
+  });
+
+  it('routes full search and typeahead through withProjectSearchAccess and passes the searchIndex on', () => {
+    const source = readFileSync(resolve(__dirname, '../../lib/actions/searchActions.ts'), 'utf8');
+    expect(source).toContain("from '@alga-psa/search/projectSearchAccess'");
+    expect(source.match(/withProjectSearchAccess\(knex, tenant, user/g)).toHaveLength(2);
+    expect(source).toContain('runAppSearch(accessKnex, tenant, user, parsedInput, searchIndex, hiddenTitleLabel)');
+    expect(source).toContain('runAppTypeahead(accessKnex, tenant, user, parsedInput, searchIndex, hiddenTitleLabel)');
   });
 
   it('routes full search and typeahead through the admitted project relation', async () => {

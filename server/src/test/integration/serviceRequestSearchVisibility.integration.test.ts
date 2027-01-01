@@ -1874,6 +1874,72 @@ describe('service-request visibility across search and portal reads', () => {
     expect(await contactGroupIds(trx, tenant, contactId)).toEqual([group]);
   });
 
+  it('hides a request outside the read scope from results, group counts, the total and typeahead', async () => {
+    const fixture = await seed();
+    const expected = groupRows.map(key => fixture.ids[key]);
+    for (const page of [await search(fixture), await typeahead(fixture)]) {
+      expect(page.results.map(row => row.id)).toEqual(expected);
+      expect(page.groups[type]).toBe(expected.length);
+      expect(page.totalCount).toBe(expected.length);
+    }
+    // 'different' exists and is indexed, but belongs to a group this reader is not in.
+    for (const page of [await search(fixture, viewer, { query: 'publicdifferent' }), await typeahead(fixture, viewer, { query: 'publicdifferent' })]) {
+      expect(page).toMatchObject({ results: [], totalCount: 0, groups: { [type]: 0 } });
+    }
+    for (const page of [await search(fixture, viewer, { query: 'publicsame' }), await typeahead(fixture, viewer, { query: 'publicsame' })]) {
+      expect(page).toMatchObject({ totalCount: 1, groups: { [type]: 1 } });
+      expect(page.results.map(row => row.id)).toEqual([fixture.ids.same]);
+    }
+  });
+
+  it('admits a request under act-as only when both subjects may read it, and translates a hidden title', async () => {
+    const fixture = await seed();
+    const { tenant, table, ids, client, otherClient, internal } = fixture;
+    const thirdClient = await createClient(trx, tenant, 'Lily Company');
+    await table('service_request_submissions').where({ submission_id: ids.unattributed }).update({ client_id: thirdClient });
+    await upsertSearchDoc(trx, (await getIndexer(type)!.loadOne(trx, tenant, ids.unattributed))!);
+    const { role_id } = await table('user_roles').where({ user_id: internal.user_id }).first('role_id');
+    const viaId = await createUser(trx, tenant);
+    await table('user_roles').insert({ tenant, user_id: viaId, role_id });
+    const via = await runWithTenant(tenant, () => User.getUserWithRoles(trx, viaId)) as IUserWithRoles;
+    const restrict = async (user: IUserWithRoles, selectedClientIds: string[], redactedFields?: string[]) => {
+      const actorUserId = internal.user_id;
+      const bundle = await createAuthorizationBundle(trx, { tenant, name: `Pair ${randomUUID()}`, actorUserId });
+      await upsertBundleRule(trx, {
+        tenant, ...bundle, resourceType: type, action: 'read', templateKey: 'selected_clients', actorUserId,
+        ...(redactedFields ? { constraintKey: 'hide_sensitive_fields' as const } : {}),
+        config: { selectedClientIds, redactedFields },
+      });
+      await publishBundleRevision(trx, { tenant, ...bundle, actorUserId });
+      await createBundleAssignment(trx, { tenant, bundleId: bundle.bundleId, targetType: 'user', targetId: user.user_id, actorUserId });
+    };
+    await restrict(internal, [client, thirdClient]);
+    await restrict(via, [client, otherClient], ['request_name']);
+
+    const found = async (principal: unknown) => {
+      const full = await search(fixture, principal as IUserWithRoles, { limit: 50 });
+      const quick = await typeahead(fixture, principal as IUserWithRoles);
+      expect(quick.totalCount).toBe(full.totalCount);
+      expect(full.groups[type]).toBe(full.totalCount);
+      return full.results.map(row => row.id).sort();
+    };
+    const own = companyRows.filter(key => key !== 'unattributed').map(key => ids[key]);
+    expect(await found(internal)).toEqual([...own, ids.unattributed].sort());
+    expect(await found(via)).toEqual([...own, ids.other].sort());
+    const pair = { user: internal, viaPrincipalUserId: viaId };
+    expect(await found(pair)).toEqual([...own].sort());
+
+    const translated = await runWithTenant(tenant, () => runAppSearch(
+      trx, tenant, pair, { ...searchInput, limit: 50 }, undefined, async () => 'Demande de service',
+    ));
+    expect(new Set(translated.results.map(row => row.title))).toEqual(new Set(['Demande de service']));
+    const quick = await runWithTenant(tenant, () => runAppTypeahead(
+      trx, tenant, pair, searchInput, undefined, async () => 'Demande de service',
+    ));
+    expect(new Set(quick.results.map(row => row.title))).toEqual(new Set(['Demande de service']));
+    expect(JSON.stringify([translated, quick])).not.toContain('titletest');
+  });
+
   it('keeps fallback verification on the projected match set', async () => {
     const fixture = await seed();
     await publishPolicy(fixture, viewer, 'selected_clients', ['request_name', 'submitted_payload.privateNote']);
@@ -1973,9 +2039,11 @@ describe('service-request visibility across search and portal reads', () => {
       expect((await typeahead(fixture, user)).results.map(row => row.id)).toEqual(expected.slice(0, 5));
       await expectLiveIds(fixture, Object.values(ids), expected, user);
       const mixed = await search(fixture, user, { types: [type, 'service_catalog'] });
-      expect(mixed.results.map(row => row.id)).toEqual([catalog, ...expected]);
-      expect(mixed.totalCount).toBe(expected.length + 1);
-      expect(mixed.groups).toMatchObject({ [type]: expected.length, service_catalog: 1 });
+      // Service catalog definitions are internal records: the type policy withholds them from portal readers.
+      const catalogIds = user === internal ? [catalog] : [];
+      expect(mixed.results.map(row => row.id)).toEqual([...catalogIds, ...expected]);
+      expect(mixed.totalCount).toBe(expected.length + catalogIds.length);
+      expect(mixed.groups).toMatchObject({ [type]: expected.length, service_catalog: catalogIds.length });
 
       const page = await runWithTenant(tenant, async () => {
         const acl = await resolveSearchAclPrincipal(trx, user, await resolveClientAccess(trx, tenant, user));

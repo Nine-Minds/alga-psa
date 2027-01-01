@@ -43,6 +43,15 @@ export interface ReadableScope {
   clientIdsByResource: Record<string, string[] | null>;
   /** Boards the subject may read tickets from; null when ticket reads are not restricted by board. */
   boardIds: string[] | null;
+  /** True when at least one published closed-baseline bundle applies to the subject. */
+  closedBaseline?: boolean;
+  /**
+   * Resolved subject and full assigned bundle rules when loaded (absent on the fast path when no
+   * published bundle assignment exists in the tenant). Search reuses these to detect rules beyond
+   * client/board sets (own, assigned, redactions) without re-querying.
+   */
+  subject?: AuthorizationSubject;
+  rules?: BundleNarrowingRule[];
 }
 
 export function unrestrictedReadableScope(resources: readonly string[]): ReadableScope {
@@ -106,9 +115,11 @@ export async function resolveReadableScope(
     subject,
     resource: { type: input.clientResources[0] ?? 'ticket', action: 'read' },
     requestCache,
+    knex,
   });
   if (rules.length === 0) return unrestrictedReadableScope(input.clientResources);
 
+  const closedBaseline = rules.some((rule) => rule.baseline === 'closed' && Boolean(rule.bundleId));
   const clientRules = onlyFacet(rules, CLIENT_TEMPLATES);
   const subjectClients = [...(subject.portfolioClientIds ?? []), ...(subject.clientId ? [subject.clientId] : [])];
   const clientIdsByResource: Record<string, string[] | null> = {};
@@ -127,5 +138,5 @@ export async function resolveReadableScope(
     boardIds = await allowedIds(boardRules, subject, input.boardResource, named, (boardId) => ({ boardId }), input.boardAction ?? 'read');
   }
 
-  return { clientIdsByResource, boardIds };
+  return { clientIdsByResource, boardIds, closedBaseline, subject, rules };
 }

@@ -28,7 +28,7 @@ import {
 import { authorizeProjectIdsWithRedactions, loadProjectListItemsByIds } from '@alga-psa/projects/actions/projectActions';
 import type { ProjectSmartSearchRowMetadata, ProjectSmartSearchScope } from '@alga-psa/projects/lib/smartProjectSearch/types';
 import { aclPredicateSql, type SearchAclPrincipal } from '@alga-psa/search/acl';
-import { resolveSearchPrincipal } from '@alga-psa/search/runAppSearch';
+import { resolveSearchPrincipal, type SearchPrincipalInput } from '@alga-psa/search/runAppSearch';
 import type { IProject, IUserWithRoles } from '@alga-psa/types';
 import { isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 
@@ -313,7 +313,7 @@ async function isCoManagedProjectPolicy(trx: Knex.Transaction, tenant: string): 
 export async function loadProjectCandidates(
   trx: Knex.Transaction,
   tenant: string,
-  user: IUserWithRoles,
+  user: SearchPrincipalInput,
   projectIds: string[],
   redactions: SmartSearchRedactions = new Map()
 ): Promise<SmartSearchCandidate[]> {
@@ -321,6 +321,9 @@ export async function loadProjectCandidates(
     return [];
   }
   const principal = await resolveSearchPrincipal(trx, tenant, user);
+  if (principal?.scopeFault || principal?.clientAccess?.mode === 'denied') {
+    return [];
+  }
   const coManaged = await isCoManagedProjectPolicy(trx, tenant);
 
   // Projects can carry different redaction sets; each set is read with its own masked projection and

@@ -597,6 +597,8 @@ describe('AI chat', () => {
 
   it('the business search tool, even over a stale index row', async () => {
     const { ChatCompletionsService } = await import('@ee/services/chatCompletionsService');
+    // Search needs the type permission; grant it here because tests run in shuffled order.
+    await grantTicketRead(msp.user_id);
     const own = await insertTicket(`Chat ${RUN}`, await anotherClient());
     const pair = await insertPair(own);
     const word = `chatword${RUN}`;

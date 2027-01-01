@@ -53,6 +53,13 @@ vi.mock('@alga-psa/search/projectSearchAccess', () => ({
     work({ raw: () => ({}) }, undefined),
 }));
 
+// The authorized relation reads the database; its behavior is covered by the DB-backed suites.
+vi.mock('@alga-psa/search/authorizedRelation', () => ({
+  buildAuthorizedSearchIndex: async ({ allowedTypes }: { allowedTypes: string[] }) => ({
+    searchIndex: undefined, allowedTypes: [...allowedTypes], decidedTypes: [],
+  }),
+}));
+
 vi.mock('@alga-psa/search/query', () => ({
   // The fixture has no hits for the index-only board/category/tag/status types.
   runSearchPage: async () => ({ hits: [], countsByType: {} }),

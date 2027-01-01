@@ -16,6 +16,16 @@
       "import": "./dist/acl.mjs",
       "require": "./dist/acl.js"
     },
+    "./policy": {
+      "types": "./src/policy.ts",
+      "import": "./dist/policy.mjs",
+      "require": "./dist/policy.js"
+    },
+    "./authorizedRelation": {
+      "types": "./src/authorizedRelation.ts",
+      "import": "./dist/authorizedRelation.mjs",
+      "require": "./dist/authorizedRelation.js"
+    },
     "./normalize": {
       "types": "./src/normalize.ts",
       "import": "./dist/normalize.mjs",

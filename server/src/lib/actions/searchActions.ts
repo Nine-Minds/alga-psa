@@ -11,7 +11,6 @@ import { getServerTranslation } from '@alga-psa/ui/lib/i18n/serverOnly';
 import {
   SearchRateLimitError,
   searchAppInputSchema,
-  searchTypeaheadResultSchema,
   type SearchAppInput,
   type SearchAppResult,
   type SearchTypeaheadResult,
@@ -140,7 +139,7 @@ export const searchAppTypeaheadAction = withAuth(async (
       });
     }
 
-    return searchTypeaheadResultSchema.parse(result) as SearchTypeaheadResult;
+    return result;
   } finally {
     emitSearchTelemetry('search.query.latency_ms', {
       variant: 'typeahead',

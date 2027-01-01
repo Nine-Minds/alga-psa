@@ -90,12 +90,12 @@
     },
     {
       "name": "search.query",
-      "statements": 6,
+      "statements": 9,
       "locks": 0
     }
   ],
   "totals": {
-    "statements": 507,
+    "statements": 510,
     "locks": 22
   },
   "denylist": [

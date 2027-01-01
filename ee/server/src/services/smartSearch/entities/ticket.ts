@@ -19,7 +19,7 @@ import type { Knex } from 'knex';
 import { RequestLocalAuthorizationCache } from '@alga-psa/authorization/kernel';
 import { tenantDb } from '@alga-psa/db';
 import { aclPredicateSql, prepareTicketCommentAdmission, type SearchAclPrincipal, type SqlFragment } from '@alga-psa/search/acl';
-import { resolveSearchPrincipal } from '@alga-psa/search/runAppSearch';
+import { resolveSearchPrincipal, type SearchPrincipalInput } from '@alga-psa/search/runAppSearch';
 import { getAllMatchingTicketIds, getTicketReadTargetsByIds, loadTicketListItemsByIds } from '@alga-psa/tickets/actions/optimizedTicketActions';
 import { ticketReadFieldHidden, ticketReadMask, ticketRedactionKey } from '@alga-psa/tickets/lib';
 import { ticketListFiltersSchema } from '@alga-psa/tickets/schemas/ticket.schema';
@@ -217,7 +217,7 @@ async function loadVisibleCommentRows(
 export async function loadTicketCandidates(
   trx: Knex.Transaction,
   tenant: string,
-  user: IUserWithRoles,
+  user: SearchPrincipalInput,
   ticketIds: string[],
   redactions: ReadonlyMap<string, readonly string[]>
 ): Promise<SmartSearchCandidate[]> {
@@ -236,6 +236,10 @@ export async function loadTicketCandidates(
   const ticketRows: TicketTextRow[] = [];
   const commentsByTicket = new Map<string, TicketComment[]>();
   const principal = await resolveSearchPrincipal(trx, tenant, user);
+  if (principal?.scopeFault || principal?.clientAccess?.mode === 'denied') {
+    return [];
+  }
+  const identity = principal?.policySubjects?.[0]?.user ?? ('user' in user ? user.user : user);
   const requestCache = new RequestLocalAuthorizationCache();
   for (const group of groups.values()) {
     const mask = ticketReadMask(group.redactedFields);
@@ -243,7 +247,7 @@ export async function loadTicketCandidates(
     ticketRows.push(...await loadTicketTextRows(trx, tenant, group.ids, group.redactedFields));
     // Comments have no independent field projection. Do not query their bodies for any redacted ticket.
     if (group.redactedFields.length > 0) continue;
-    const admission = await prepareTicketCommentAdmission(trx, principal, user, group.ids, requestCache);
+    const admission = await prepareTicketCommentAdmission(trx, principal, identity, group.ids, requestCache);
     const commentRows = await loadVisibleCommentRows(trx, tenant, principal, admission, group.ids);
     for (const row of commentRows) {
       const text = normalizeRichText(row.body);
