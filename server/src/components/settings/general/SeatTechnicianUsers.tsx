@@ -58,8 +58,7 @@ export default function SeatTechnicianUsers({ users, listings }: {
       title={t('users.seatTechnicians.title', { defaultValue: 'Seat technicians' })}
       description={t('users.seatTechnicians.description', { defaultValue: 'People who work in your PSA through a client\'s co-managed seat. They do not count toward your licensed users.' })}
     >
-      {/* Paged like the staff list. LEVERAGE: friction datatable-pagination-false — DataTable still pages at
-          pageSize with pagination={false} and only hides the pager, so an unpaged table silently drops rows past 10. */}
+      {/* Paged like the staff list. */}
       <DataTable id="seat-technician-users-table" data={users} columns={columns} />
       {explaining && <EffectiveAccessDialog user={explaining} onClose={() => setExplaining(null)} />}
     </SettingsSection>

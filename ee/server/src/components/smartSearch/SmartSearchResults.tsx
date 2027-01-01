@@ -225,8 +225,6 @@ export function SmartSearchResults<TScope, TRow extends object, TMetadata>({
       data={rows}
       columns={columnsWithRelevance}
       pagination={false}
-      // LEVERAGE: friction datatable-pagination-false-still-slices — DataTable applies its
-      // page-row model even with pagination off, so a bucket would silently stop at 10 rows.
       pageSize={Math.max(rows.length, 1)}
       // Sorting is disabled on the columns above; manual sorting keeps DataTable
       // from ever applying a client-side sort to a bucket's append-only order.
