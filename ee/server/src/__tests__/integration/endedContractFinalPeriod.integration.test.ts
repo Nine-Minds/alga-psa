@@ -12,6 +12,12 @@ import {
   createTestService,
   setupClientTaxConfiguration,
 } from "@main-test-utils/billingTestHelpers";
+import {
+  createAuthorizationBundle,
+  createBundleAssignment,
+  publishBundleRevision,
+  upsertBundleRule,
+} from "@alga-psa/authorization/bundles/service";
 import { BillingEngine } from "@alga-psa/billing/lib/billing/billingEngine";
 import { generateInvoiceForNormalizedSelectionInputs } from "@alga-psa/billing/actions/invoiceGeneration";
 import { hardDeleteRecurringInvoice } from "@alga-psa/billing/actions/billingCycleActions";
@@ -546,6 +552,65 @@ describe("Final arrears period of an ended contract", () => {
       expect(await getHeldEndedContractPeriods()).toMatchObject({ rows: [] });
       await expectRefused(contract);
     }, 180_000);
+
+    describe("client access scope", () => {
+      /** Limits the signed-in user to the named clients with a published bundle, as Settings does. */
+      async function limitUserTo(clientIds: string[]) {
+        const tenant = context.tenantId;
+        const actorUserId = context.userId;
+        const bundle = await createAuthorizationBundle(context.db, { tenant, name: `Scope ${uuidv4()}`, actorUserId });
+        await upsertBundleRule(context.db, {
+          tenant, bundleId: bundle.bundleId, revisionId: bundle.revisionId, resourceType: "client", action: "read",
+          templateKey: "selected_clients", config: { selectedClientIds: clientIds }, actorUserId,
+        });
+        await publishBundleRevision(context.db as never, { tenant, bundleId: bundle.bundleId, revisionId: bundle.revisionId, actorUserId });
+        await createBundleAssignment(context.db, { tenant, bundleId: bundle.bundleId, targetType: "user", targetId: context.userId, actorUserId });
+      }
+
+      /** One held period under the test client and one under another client, which is the one returned. */
+      async function twoClients() {
+        const mine = await seed();
+        const other = await seed();
+        const otherClientId = uuidv4();
+        const tenant = context.tenantId;
+        await context.db("clients").insert({ tenant, client_id: otherClientId, client_name: "Hidden client" });
+        await context.db("client_contracts").where({ tenant, client_contract_id: other.clientContractId }).update({ client_id: otherClientId });
+        await hold();
+        return { mine: await periodIn(mine), other: await periodIn(other), otherClientId };
+      }
+
+      const listed = async () => ((await getHeldEndedContractPeriods()) as { rows: { recordId: string }[] }).rows.map((row) => row.recordId);
+      const recordRows = (recordId: string) =>
+        context.db("recurring_service_periods")
+          .where({ tenant: context.tenantId })
+          .where((query) => query.where("record_id", recordId).orWhere("supersedes_record_id", recordId));
+
+      it("shows an unrestricted user every client's held periods", async () => {
+        const { mine, other } = await twoClients();
+        expect((await listed()).sort()).toEqual([mine.record_id, other.record_id].sort());
+        expect(await releaseHeldEndedContractPeriodAction(other.record_id)).toEqual({ released: true });
+        expect(await leaveHeldEndedContractPeriodUnbilledAction(mine.record_id)).toEqual({ leftUnbilled: true });
+      }, 180_000);
+
+      it.each([
+        ["release", releaseHeldEndedContractPeriodAction, { released: true }],
+        ["leave unbilled", leaveHeldEndedContractPeriodUnbilledAction, { leftUnbilled: true }],
+      ])("limits list and %s to the user's own clients", async (_label, action, done) => {
+        const { mine, other, otherClientId } = await twoClients();
+        await limitUserTo([context.clientId]);
+        expect(await listed()).toEqual([mine.record_id]);
+
+        const before = await recordRows(other.record_id);
+        const refused = await action(other.record_id);
+        expect(refused).toHaveProperty("actionError");
+        // Answers as for any record that is not held, so it names nothing.
+        expect(refused).toEqual(await action(uuidv4()));
+        expect(JSON.stringify(refused)).not.toMatch(new RegExp(`Hidden client|Support|${otherClientId}`));
+        expect(await recordRows(other.record_id)).toEqual(before);
+
+        expect(await action(mine.record_id)).toEqual(done);
+      }, 180_000);
+    });
 
     it("does not release the period of a contract that is switched off", async () => {
       const contract = await seed();

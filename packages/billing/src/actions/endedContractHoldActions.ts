@@ -1,8 +1,11 @@
 'use server';
 
+import type { Knex } from 'knex';
 import { createTenantKnex, withTransaction } from '@alga-psa/db';
 import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
+import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
+import type { IUserWithRoles } from '@alga-psa/types';
 import { actionError, permissionError } from '@alga-psa/ui/lib/errorHandling';
 import type { ActionMessageError, ActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import {
@@ -10,6 +13,7 @@ import {
   listHeldEndedContractPeriods,
   type HeldEndedContractPeriod,
 } from '@alga-psa/shared/billingClients/endedContractHold';
+import { lockTenantBilling } from '../lib/billing/billingMutationLock';
 import { BillingEngine, createFixedChargePreviewSession } from '../lib/billing/billingEngine';
 import { restoreSkippedServicePeriod } from '../lib/billing/restoreSkippedServicePeriod';
 
@@ -25,6 +29,22 @@ export interface HeldEndedContractPeriodsView {
   canDecide: boolean;
 }
 
+/**
+ * Whether client scope lets this user decide on a held period, taking the client the review list shows it under. Call it
+ * under the billing lock, in the transaction that writes. A refusal is answered as `not held`, which names nothing.
+ */
+async function clientScopeAllows(
+  trx: Knex.Transaction,
+  tenant: string,
+  user: IUserWithRoles,
+  recordId: string,
+): Promise<boolean> {
+  const scope = await createClientScopeContext(trx, tenant, user);
+  if (!(await scope.narrowing('client')).narrowed) return true;
+  const [period] = await listHeldEndedContractPeriods(trx, tenant, recordId);
+  return Boolean(period) && scope.permits('client', period.clientId);
+}
+
 export const getHeldEndedContractPeriods = withAuth(async (
   user,
   { tenant },
@@ -34,7 +54,14 @@ export const getHeldEndedContractPeriods = withAuth(async (
   }
   const canDecide = await hasPermission(user as any, RESOURCE, 'correct_history');
   const { knex } = await createTenantKnex();
-  const periods = await listHeldEndedContractPeriods(knex, tenant);
+  // Narrowed before pricing: an estimate may create the client's tax settings.
+  const scope = await createClientScopeContext(knex, tenant, user as IUserWithRoles);
+  const allowed = new Map<string, boolean>();
+  const periods: HeldEndedContractPeriod[] = [];
+  for (const period of await listHeldEndedContractPeriods(knex, tenant)) {
+    if (!allowed.has(period.clientId)) allowed.set(period.clientId, await scope.permits('client', period.clientId));
+    if (allowed.get(period.clientId)) periods.push(period);
+  }
 
   const engine = new BillingEngine();
   const session = createFixedChargePreviewSession();
@@ -72,11 +99,14 @@ export const releaseHeldEndedContractPeriodAction = withAuth(async (
     return permissionError('Permission denied: Cannot release held service periods');
   }
   const { knex } = await createTenantKnex();
-  const { status } = await withTransaction(knex, (trx: any) =>
-    restoreSkippedServicePeriod(trx, tenant, recordId, {
+  const { status } = await withTransaction(knex, async (trx: Knex.Transaction) => {
+    await lockTenantBilling(trx, tenant);
+    if (!await clientScopeAllows(trx, tenant, user as IUserWithRoles, recordId)) return { status: 'not_held' as const };
+    return restoreSkippedServicePeriod(trx, tenant, recordId, {
       may: { ordinary: false, endedContract: true },
       onlyHeld: true,
-    }));
+    });
+  });
   if (status !== 'restored' && status !== 'inactive') {
     return actionError(
       'This period is no longer on hold. Refresh the list.',
@@ -101,8 +131,11 @@ export const leaveHeldEndedContractPeriodUnbilledAction = withAuth(async (
     return permissionError('Permission denied: Cannot write off held service periods');
   }
   const { knex } = await createTenantKnex();
-  const result = await withTransaction(knex, (trx: any) =>
-    leaveHeldEndedContractPeriodUnbilled(trx, tenant, recordId));
+  const result = await withTransaction(knex, async (trx: Knex.Transaction) => {
+    await lockTenantBilling(trx, tenant);
+    if (!await clientScopeAllows(trx, tenant, user as IUserWithRoles, recordId)) return 'not_held' as const;
+    return leaveHeldEndedContractPeriodUnbilled(trx, tenant, recordId);
+  });
   if (result === 'not_held') {
     return actionError(
       'This period is no longer on hold. Refresh the list.',

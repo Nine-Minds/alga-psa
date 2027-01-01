@@ -38,9 +38,12 @@ const held = (trx: Knex, tenant: string) =>
 export async function listHeldEndedContractPeriods(
   conn: Knex,
   tenant: string,
+  /** Only this record, resolved to the same client and contract as in the whole list. */
+  recordId?: string,
 ): Promise<HeldEndedContractPeriod[]> {
   const db = tenantDb(conn, tenant);
   const query = held(conn, tenant);
+  if (recordId !== undefined) query.where('rsp.record_id', recordId);
   db.tenantJoin(query, 'contract_lines as cl', 'cl.contract_line_id', 'rsp.obligation_id');
   db.tenantJoin(query, 'contracts as ct', 'ct.contract_id', 'cl.contract_id');
   db.tenantJoin(query, 'client_contracts as cc', 'cc.contract_id', 'ct.contract_id');
