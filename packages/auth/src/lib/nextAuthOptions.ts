@@ -615,6 +615,27 @@ async function computeVanityRedirect({
     }
 }
 
+/**
+ * Carries an existing canonical-host client session to its tenant's portal domain. The session
+ * cookie is host-only, so redirecting there without a handoff makes that host send the visitor
+ * straight back to canonical sign-in. Null when the destination needs no handoff.
+ */
+export async function createClientPortalSessionHandoff(
+    destination: string,
+    session: { user?: object | null; session_id?: unknown; login_method?: unknown },
+): Promise<string | null> {
+    const baseUrl = process.env.NEXTAUTH_URL;
+    if (!baseUrl || !session.user || !URL.canParse(destination) || new URL(destination).origin === new URL(baseUrl).origin) {
+        return null;
+    }
+
+    return computeVanityRedirect({
+        url: destination,
+        baseUrl,
+        token: { ...session.user, session_id: session.session_id, login_method: session.login_method },
+    });
+}
+
 async function resolveSafeAuthRedirect({
     url,
     baseUrl,

@@ -84,7 +84,7 @@ vi.mock('@alga-psa/core/secrets', async (importOriginal) => ({
 }));
 
 const { default: SignInPage } = await import('@/app/auth/client-portal/signin/page');
-const { getAuthOptions } = await import('../../../../packages/auth/src/lib/nextAuthOptions');
+const { createClientPortalSessionHandoff, getAuthOptions } = await import('../../../../packages/auth/src/lib/nextAuthOptions');
 const { POST: redeem } = await import('@/app/api/client-portal/domain-session/route');
 
 function table(name: string, tenantId = tenant) {
@@ -253,6 +253,38 @@ describe('client credentials and appointment-domain handoff', () => {
     if (domain === 'inactive') await setDomain('both', 'disabled');
     const target = await authenticate(branded + appointments);
     expect(target.origin + target.pathname).toBe(canonical + '/');
+    expect(await table('portal_domain_session_otts').count('*').first()).toEqual({ count: '0' });
+  });
+
+  it('carries an existing canonical session to the branded appointment page', async () => {
+    await setDomain('both');
+    const sessionId = randomUUID();
+    const session = {
+      user: { id: userId, email, tenant, user_type: 'client', clientId, contactId },
+      session_id: sessionId,
+      login_method: 'credentials',
+    };
+    const handoff = await createClientPortalSessionHandoff(`${branded}${appointments}?x=1`, session);
+    const target = new URL(handoff!);
+    expect(target.origin + target.pathname).toBe(`${branded}/auth/client-portal/handoff`);
+    const result = await exchange(target);
+    expect(result.status).toBe(200);
+    expect((await result.json()).redirectTo).toBe(`${appointments}?x=1`);
+    const [name, token] = result.headers.getSetCookie()
+      .find((cookie) => cookie.includes('.session-token='))!.split(';')[0].split('=');
+    // The same tracked session, so revoking it signs the client out on both hosts.
+    expect(await decode({ token, secret: authSecret, salt: name })).toMatchObject({ sub: userId, session_id: sessionId });
+  });
+
+  it.each([
+    ['canonical page', 'client', canonical + appointments],
+    ['relative page', 'client', appointments],
+    ['staff session', 'internal', branded + appointments],
+    ['another tenant’s domain', 'client', branded + appointments],
+  ])('issues no handoff from an existing session for a %s', async (reason, userType, destination) => {
+    await setDomain('both', 'active', reason.startsWith('another') ? otherTenant : tenant);
+    const session = { user: { id: userId, tenant, user_type: userType }, session_id: randomUUID() };
+    expect(await createClientPortalSessionHandoff(destination, session)).toBeNull();
     expect(await table('portal_domain_session_otts').count('*').first()).toEqual({ count: '0' });
   });
 
