@@ -1,13 +1,29 @@
+import { EntraOperatorError } from '../entraOperatorError';
 import { randomUUID } from 'crypto';
 import type { Knex } from 'knex';
 import { createTenantKnex, runWithTenant } from '@/lib/db';
 import { tenantDb } from '@alga-psa/db';
+import type { EntraMappingPartitionCriteriaInput } from '../../../../interfaces/entra.interfaces';
+import { normalizeEntraMappingPartitionCriteria } from '../entraRowMappers';
+import { isEntraSharedDirectoryWritesEnabled } from '../mapping/sharedDirectoryCapability';
+import {
+  EntraMappingValidationError,
+  hasPositivePartitionSelector,
+} from '../mapping/validation';
+import { toResolverPartitionCriteria } from '../projection/projectLicenseHolders';
 import { getEntraProviderAdapter } from '../providers';
 import { getActiveEntraPartnerConnection } from '../connectionRepository';
 import { compareCanonical, normalizeEntraId } from '../ownership/criteria';
 import type { EntraMatchedPartitionCriteria, EntraOwnershipMatch } from '../ownership/types';
+import { ENTRA_OWNERSHIP_CONFLICT_REASON } from '../reconciliationQueueService';
 import type { EntraDirectorySnapshot } from '../snapshot/types';
-import type { EntraUserFilterConfig } from './userFilterConfig';
+import {
+  EMPTY_ENTRA_USER_FILTER_CONFIG,
+  mergeEntraUserFilterConfig,
+  parseEntraUserFilterConfig,
+  parseEntraUserFilterOverride,
+  type EntraUserFilterConfig,
+} from './userFilterConfig';
 import { excludeSharedMailboxEntraIdentities } from './disableHandler';
 import {
   executeEntraSync,
@@ -33,15 +49,22 @@ import {
   findVerifiedSourcePortalUsersForContact,
   hasPendingSourcePortalCleanupInTrx,
 } from './clientPortalTransitionEffect';
-import type { ResolvedMappingClientPortalPolicy } from './clientPortalEntitlementResolution';
+import {
+  normalizeWorkspaceProvisioningMode,
+  resolveEffectiveDefaultRoleName,
+  resolveMappingClientPortalPolicy,
+  type ResolvedMappingClientPortalPolicy,
+} from './clientPortalEntitlementResolution';
 import {
   loadManagedDirectorySyncContextWithDb,
   planDirectorySyncTransitions,
   selectClientSyncPlanSlice,
   type EntraClientSyncPlanSlice,
   type EntraDirectorySyncPlan,
+  type EntraPriorCanonicalLink,
   type EntraSyncPlannedMapping,
   type EntraSyncTransferTransition,
+  type LoadedManagedDirectorySyncContext,
 } from './syncPlanner';
 
 /**
@@ -58,6 +81,8 @@ export const ENTRA_PREVIEW_BUCKETS: readonly EntraSyncPreviewBucket[] = [
   'create',
   'link',
   'needs_decision',
+  'conflict',
+  'dismissed',
   'no_change',
   'mark_inactive',
 ] as const;
@@ -141,7 +166,7 @@ export interface EntraPreflightCompetingOwner {
 }
 
 export interface EntraPreflightAmbiguousSample extends EntraPreflightIdentitySample {
-  kind: 'multiple_email_matches' | 'ownership_conflict';
+  kind: 'multiple_email_matches' | 'ownership_conflict' | 'email_owned_by_other_client';
   priorOwnerClientId?: string | null;
   priorOwnerClientName?: string | null;
   competingOwners?: EntraPreflightCompetingOwner[];
@@ -191,9 +216,16 @@ export interface EntraPreflightClientGroup {
     deletedCount: number;
   };
   unchanged: EntraPreflightCategory<EntraPreflightIdentitySample>;
+  /**
+   * Email held at another client, and an operator already dismissed the review item: the sync
+   * skips them and queues nothing, so they are not waiting for a decision.
+   */
+  dismissed: EntraPreflightCategory<EntraPreflightIdentitySample>;
   ambiguous: EntraPreflightCategory<EntraPreflightAmbiguousSample> & {
     localMatchCount: number;
     ownershipConflictCount: number;
+    /** Identities whose email belongs to a contact at another client (or at none): queued, not created. */
+    emailConflictCount: number;
   };
 }
 
@@ -253,6 +285,7 @@ export interface EntraPreflightResult {
     linked: number;
     updated: number;
     ambiguous: number;
+    conflict: number;
     inactivated: number;
   };
   buckets: EntraPreflightBucket[];
@@ -833,6 +866,7 @@ function buildDirectoryPreview(params: {
 
     const updates: EntraPreflightIdentitySample[] = [];
     const unchanged: EntraPreflightIdentitySample[] = [];
+    const dismissed: EntraPreflightIdentitySample[] = [];
     const transfers: EntraPreflightTransferSample[] = [];
     let incomingCount = 0;
     let outgoingCount = 0;
@@ -848,6 +882,7 @@ function buildDirectoryPreview(params: {
     const ambiguous: EntraPreflightAmbiguousSample[] = [];
     let localMatchCount = 0;
     let ownershipConflictCount = 0;
+    let emailConflictCount = 0;
 
     for (const transition of slice.transitions) {
       if (transition.kind === 'join') {
@@ -861,6 +896,22 @@ function buildDirectoryPreview(params: {
             email: transition.user.email ?? null,
             userPrincipalName: transition.user.userPrincipalName ?? null,
             kind: 'multiple_email_matches',
+          });
+        } else if (previewItem?.bucket === 'dismissed') {
+          dismissed.push({
+            entraObjectId: transition.identity.entraObjectId,
+            displayName: transition.user.displayName ?? null,
+            email: transition.user.email ?? null,
+            userPrincipalName: transition.user.userPrincipalName ?? null,
+          });
+        } else if (previewItem?.bucket === 'conflict') {
+          emailConflictCount += 1;
+          ambiguous.push({
+            entraObjectId: transition.identity.entraObjectId,
+            displayName: transition.user.displayName ?? null,
+            email: transition.user.email ?? null,
+            userPrincipalName: transition.user.userPrincipalName ?? null,
+            kind: 'email_owned_by_other_client',
           });
         } else if (previewItem?.bucket === 'link') {
           linkedCount += 1;
@@ -907,6 +958,22 @@ function buildDirectoryPreview(params: {
             email: transition.user.email ?? null,
             userPrincipalName: transition.user.userPrincipalName ?? null,
             kind: 'multiple_email_matches',
+          });
+        } else if (previewItem?.bucket === 'dismissed') {
+          dismissed.push({
+            entraObjectId: transition.identity.entraObjectId,
+            displayName: transition.user.displayName ?? null,
+            email: transition.user.email ?? null,
+            userPrincipalName: transition.user.userPrincipalName ?? null,
+          });
+        } else if (previewItem?.bucket === 'conflict') {
+          emailConflictCount += 1;
+          ambiguous.push({
+            entraObjectId: transition.identity.entraObjectId,
+            displayName: transition.user.displayName ?? null,
+            email: transition.user.email ?? null,
+            userPrincipalName: transition.user.userPrincipalName ?? null,
+            kind: 'email_owned_by_other_client',
           });
         } else if (previewItem?.bucket === 'create') {
           createdCount += 1;
@@ -1064,6 +1131,7 @@ function buildDirectoryPreview(params: {
     for (const item of exclusions) recordDistinctIdentity(item.entraObjectId);
     for (const item of departures) recordDistinctIdentity(item.entraObjectId);
     for (const item of unchanged) recordDistinctIdentity(item.entraObjectId);
+    for (const item of dismissed) recordDistinctIdentity(item.entraObjectId);
     for (const item of ambiguous) recordDistinctIdentity(item.entraObjectId);
 
     const totalForClient =
@@ -1073,6 +1141,7 @@ function buildDirectoryPreview(params: {
       exclusions.length +
       departures.length +
       unchanged.length +
+      dismissed.length +
       ambiguous.length;
 
     clientGroups.push({
@@ -1116,10 +1185,15 @@ function buildDirectoryPreview(params: {
         count: unchanged.length,
         samples: unchanged.slice(0, sampleLimit),
       },
+      dismissed: {
+        count: dismissed.length,
+        samples: dismissed.slice(0, sampleLimit),
+      },
       ambiguous: {
         count: ambiguous.length,
         localMatchCount,
         ownershipConflictCount,
+        emailConflictCount,
         samples: ambiguous.slice(0, sampleLimit),
       },
     });
@@ -1261,6 +1335,364 @@ async function recordPreflightRun(params: {
   return runId;
 }
 
+export interface EntraProposedPreflightMappingInput {
+  mappingId?: string | null;
+  clientId: string;
+  partitionCriteria?: EntraMappingPartitionCriteriaInput | null;
+  deactivateExcludedContacts?: boolean | null;
+  clientPortalEntraProvisioningMode?: 'inherit' | 'disabled' | 'built_in' | 'workflow_managed';
+  clientPortalEntitlementGroupId?: string | null;
+  clientPortalEntitlementMembershipMode?: 'direct' | 'transitive';
+  clientPortalDefaultRoleName?: string | null;
+  clientPortalWorkflowTarget?: string | null;
+  clientPortalWorkflowConfig?: Record<string, unknown> | null;
+}
+
+function parsePlainObject(raw: unknown): Record<string, unknown> {
+  if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+    return raw as Record<string, unknown>;
+  }
+  if (typeof raw === 'string' && raw.trim().length > 0) {
+    try {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        return parsed as Record<string, unknown>;
+      }
+    } catch {
+      return {};
+    }
+  }
+  return {};
+}
+
+export async function loadProposedDirectorySyncContextWithDb(
+  knex: Knex,
+  params: {
+    tenantId: string;
+    managedTenantId: string;
+    proposedMappings: readonly EntraProposedPreflightMappingInput[];
+    userFilterConfigOverride?: EntraUserFilterConfig | null;
+    allowSharedDirectoryWrites: boolean;
+  }
+): Promise<LoadedManagedDirectorySyncContext> {
+  const managedTenantId = String(params.managedTenantId || '').trim();
+  if (!managedTenantId) {
+    throw new EntraMappingValidationError(
+      'managedTenantId is required when previewing proposedMappings.',
+      'MISSING_MANAGED_TENANT_ID'
+    );
+  }
+
+  if (params.proposedMappings.length === 0) {
+    throw new EntraMappingValidationError(
+      'At least one proposed mapping is required to preview changes.',
+      'EMPTY_PROPOSED_MAPPINGS'
+    );
+  }
+
+  if (params.proposedMappings.length > 1 && !params.allowSharedDirectoryWrites) {
+    throw new EntraMappingValidationError(
+      'Shared multi-client Entra directory mappings are not enabled.',
+      'SHARED_DIRECTORY_WRITES_DISABLED'
+    );
+  }
+
+  const seenClientIds = new Set<string>();
+  const normalizedRows = params.proposedMappings.map((item) => {
+    const clientId = String(item?.clientId || '').trim();
+    if (!clientId) {
+      throw new EntraMappingValidationError(
+        'Every proposed mapping row must select a client.',
+        'MISSING_CLIENT_ID'
+      );
+    }
+    if (seenClientIds.has(clientId)) {
+      throw new EntraMappingValidationError(
+        `Client "${clientId}" is duplicated in proposedMappings.`,
+        'DUPLICATE_CLIENT'
+      );
+    }
+    seenClientIds.add(clientId);
+
+    let partitionCriteria = null;
+    if (item.partitionCriteria !== undefined && item.partitionCriteria !== null) {
+      try {
+        partitionCriteria = normalizeEntraMappingPartitionCriteria(item.partitionCriteria);
+      } catch (error: unknown) {
+        throw new EntraMappingValidationError(
+          error instanceof Error ? error.message : 'Invalid partition criteria.',
+          'INVALID_PARTITION_CRITERIA'
+        );
+      }
+    }
+
+    if (params.proposedMappings.length > 1 && !hasPositivePartitionSelector(partitionCriteria)) {
+      throw new EntraMappingValidationError(
+        'Every client in a shared Entra directory must configure at least one positive partition selector (security or Microsoft 365 group, email domain, or UPN suffix).',
+        'MISSING_POSITIVE_SELECTOR'
+      );
+    }
+
+    const deactivateExcludedContacts =
+      item.deactivateExcludedContacts === undefined || item.deactivateExcludedContacts === null
+        ? null
+        : typeof item.deactivateExcludedContacts === 'boolean'
+          ? item.deactivateExcludedContacts
+          : (() => {
+              throw new EntraMappingValidationError(
+                'deactivateExcludedContacts must be a boolean or null.',
+                'INVALID_DEACTIVATE_EXCLUDED_CONTACTS'
+              );
+            })();
+
+    const mappingId =
+      typeof item.mappingId === 'string' && item.mappingId.trim().length > 0
+        ? item.mappingId.trim()
+        : `draft-${clientId}`;
+
+    return {
+      mappingId,
+      clientId,
+      partitionCriteria,
+      deactivateExcludedContacts,
+      clientPortalEntraProvisioningMode: item.clientPortalEntraProvisioningMode ?? 'inherit',
+      clientPortalEntitlementGroupId:
+        typeof item.clientPortalEntitlementGroupId === 'string' &&
+        item.clientPortalEntitlementGroupId.trim().length > 0
+          ? item.clientPortalEntitlementGroupId.trim()
+          : null,
+      clientPortalEntitlementMembershipMode:
+        item.clientPortalEntitlementMembershipMode === 'direct'
+          ? ('direct' as const)
+          : ('transitive' as const),
+      clientPortalDefaultRoleName:
+        typeof item.clientPortalDefaultRoleName === 'string' &&
+        item.clientPortalDefaultRoleName.trim().length > 0
+          ? item.clientPortalDefaultRoleName.trim()
+          : null,
+      clientPortalWorkflowTarget:
+        typeof item.clientPortalWorkflowTarget === 'string' &&
+        item.clientPortalWorkflowTarget.trim().length > 0
+          ? item.clientPortalWorkflowTarget.trim()
+          : null,
+      clientPortalWorkflowConfig:
+        item.clientPortalWorkflowConfig &&
+        typeof item.clientPortalWorkflowConfig === 'object' &&
+        !Array.isArray(item.clientPortalWorkflowConfig)
+          ? item.clientPortalWorkflowConfig
+          : null,
+    };
+  });
+
+  const db = tenantDb(knex, params.tenantId);
+  const clientIds = normalizedRows.map((row) => row.clientId);
+
+  const [managedTenantRow, clientRows, settingsRow, overrideRow, tenantSettingsRow] =
+    await Promise.all([
+      db
+        .table('entra_managed_tenants')
+        .where({ managed_tenant_id: managedTenantId })
+        .first(['managed_tenant_id', 'entra_tenant_id', 'display_name', 'primary_domain']),
+      db.table('clients').whereIn('client_id', clientIds).select(['client_id', 'client_name']),
+      db.table('entra_sync_settings').first(['field_sync_config', 'user_filter_config']),
+      Promise.resolve(
+        db
+          .table('entra_managed_tenant_user_filters')
+          .where({ managed_tenant_id: managedTenantId })
+          .first(['filter_config'])
+      ).catch((error: { code?: string }) => {
+        if (error?.code === '42P01') {
+          return undefined;
+        }
+        throw error;
+      }),
+      Promise.resolve(db.table('tenant_settings').first(['settings'])).catch(() => undefined),
+    ]);
+
+  if (!managedTenantRow?.managed_tenant_id || !managedTenantRow.entra_tenant_id) {
+    throw new EntraMappingValidationError(
+      'Managed tenant was not found.',
+      'MANAGED_TENANT_NOT_FOUND'
+    );
+  }
+
+  const clientNameById = new Map<string, string>();
+  for (const row of (Array.isArray(clientRows) ? clientRows : []) as Array<{
+    client_id?: unknown;
+    client_name?: unknown;
+  }>) {
+    if (row?.client_id) {
+      clientNameById.set(String(row.client_id), String(row.client_name ?? ''));
+    }
+  }
+
+  for (const clientId of clientIds) {
+    if (!clientNameById.has(clientId)) {
+      throw new EntraMappingValidationError(
+        'Selected client does not belong to this workspace.',
+        'CLIENT_NOT_FOUND'
+      );
+    }
+  }
+
+  const entraTenantId = String(managedTenantRow.entra_tenant_id);
+  const displayName =
+    managedTenantRow.display_name != null ? String(managedTenantRow.display_name) : null;
+  const primaryDomain =
+    managedTenantRow.primary_domain != null ? String(managedTenantRow.primary_domain) : null;
+
+  const defaults = parseEntraUserFilterConfig(
+    (settingsRow as { user_filter_config?: unknown } | undefined)?.user_filter_config
+  );
+  const override = overrideRow
+    ? parseEntraUserFilterOverride((overrideRow as { filter_config?: unknown }).filter_config)
+    : null;
+  const effectiveFilterConfig =
+    params.userFilterConfigOverride ??
+    mergeEntraUserFilterConfig(defaults || EMPTY_ENTRA_USER_FILTER_CONFIG, override);
+
+  const rawFieldSync = (settingsRow as { field_sync_config?: unknown } | undefined)
+    ?.field_sync_config;
+  const fieldSyncConfig =
+    rawFieldSync && typeof rawFieldSync === 'object' && !Array.isArray(rawFieldSync)
+      ? (rawFieldSync as Record<string, unknown>)
+      : {};
+
+  const settingsObj = parsePlainObject(
+    (tenantSettingsRow as { settings?: unknown } | undefined)?.settings
+  );
+  const ssoObj = parsePlainObject(settingsObj.sso);
+  const defaultProvisioningMode = normalizeWorkspaceProvisioningMode(
+    ssoObj.clientPortalEntraProvisioningMode
+  );
+  const defaultRoleName = resolveEffectiveDefaultRoleName(
+    null,
+    ssoObj.clientPortalDefaultRoleName
+  );
+  const deactivateOnEntitlementRemoval =
+    typeof ssoObj.deactivateEntraManagedPortalUsersOnEntitlementRemoval === 'boolean'
+      ? ssoObj.deactivateEntraManagedPortalUsersOnEntitlementRemoval
+      : true;
+
+  const mappings: EntraSyncPlannedMapping[] = normalizedRows
+    .sort((a, b) => {
+      const byClient = compareCanonical(a.clientId, b.clientId);
+      return byClient !== 0 ? byClient : compareCanonical(a.mappingId, b.mappingId);
+    })
+    .map((row) => {
+      const portalPolicy = resolveMappingClientPortalPolicy(
+        {
+          provisioningModeOverride: row.clientPortalEntraProvisioningMode,
+          entitlementGroupId: row.clientPortalEntitlementGroupId,
+          entitlementMembershipMode: row.clientPortalEntitlementMembershipMode,
+          defaultRoleNameOverride: row.clientPortalDefaultRoleName,
+          workflowTarget: row.clientPortalWorkflowTarget,
+          workflowConfig: row.clientPortalWorkflowConfig,
+        },
+        {
+          defaultProvisioningMode,
+          defaultRoleName,
+        }
+      );
+
+      return {
+        mappingId: row.mappingId,
+        managedTenantId,
+        entraTenantId,
+        clientId: row.clientId,
+        clientName: clientNameById.get(row.clientId) || null,
+        revision: 1,
+        partitionCriteria: row.partitionCriteria,
+        resolverPartitionCriteria: toResolverPartitionCriteria(row.partitionCriteria),
+        deactivateExcludedContactsOverride: row.deactivateExcludedContacts,
+        effectiveDeactivateExcludedContacts:
+          row.deactivateExcludedContacts !== null
+            ? row.deactivateExcludedContacts
+            : effectiveFilterConfig.deactivateExcludedContacts,
+        displayName,
+        primaryDomain,
+        clientPortalEntraProvisioningMode: portalPolicy.provisioningMode,
+        clientPortalEntraProvisioningModeOverride: portalPolicy.provisioningModeOverride,
+        clientPortalEntitlementGroupId: portalPolicy.entitlementGroupId,
+        clientPortalEntitlementMembershipMode: portalPolicy.entitlementMembershipMode,
+        clientPortalDefaultRoleName: portalPolicy.defaultRoleName,
+        clientPortalDefaultRoleNameOverride: portalPolicy.defaultRoleNameOverride,
+        clientPortalWorkflowTarget: portalPolicy.workflowTarget,
+        clientPortalWorkflowConfig: portalPolicy.workflowConfig,
+      };
+    });
+
+  const priorLinkRows = (await db
+    .table('entra_contact_links')
+    .where({ entra_tenant_id: entraTenantId })
+    .select([
+      'link_id',
+      'contact_name_id',
+      'client_id',
+      'entra_tenant_id',
+      'entra_object_id',
+      'is_active',
+      'link_status',
+    ])) as Array<Record<string, unknown>>;
+
+  const priorLinks: EntraPriorCanonicalLink[] = priorLinkRows
+    .filter((row) => Boolean(row?.entra_object_id && row?.client_id))
+    .map((row) => ({
+      linkId: String(row.link_id),
+      contactNameId: String(row.contact_name_id),
+      clientId: String(row.client_id),
+      entraTenantId: String(row.entra_tenant_id),
+      entraObjectId: String(row.entra_object_id),
+      isActive: Boolean(row.is_active),
+      linkStatus: String(row.link_status ?? (row.is_active ? 'active' : 'inactive')),
+    }));
+
+  const normalizedEntraTenantId = normalizeEntraId(entraTenantId);
+  const openConflictQuery = db.table('entra_contact_reconciliation_queue').where({
+    managed_tenant_id: managedTenantId,
+    status: 'open',
+  });
+  if (typeof openConflictQuery.whereNull === 'function') {
+    openConflictQuery.whereNull('client_id');
+  }
+  const openConflictRows = (await Promise.resolve(
+    openConflictQuery.select(['entra_tenant_id', 'entra_object_id', 'payload'])
+  ).catch(() => [])) as Array<{
+    entra_tenant_id?: unknown;
+    entra_object_id?: unknown;
+    payload?: unknown;
+  }>;
+
+  const openConflictObjectIds = openConflictRows
+    .filter((row) => {
+      if (parsePlainObject(row.payload).reason !== ENTRA_OWNERSHIP_CONFLICT_REASON) {
+        return false;
+      }
+      if (row.entra_tenant_id === undefined || row.entra_tenant_id === null) {
+        return true;
+      }
+      return normalizeEntraId(String(row.entra_tenant_id)) === normalizedEntraTenantId;
+    })
+    .map((row) =>
+      normalizeEntraId(typeof row.entra_object_id === 'string' ? row.entra_object_id : null)
+    )
+    .filter((id): id is string => id !== null);
+
+  return {
+    tenantId: params.tenantId,
+    managedTenantId,
+    entraTenantId,
+    displayName,
+    primaryDomain,
+    mappings,
+    effectiveFilterConfig,
+    fieldSyncConfig,
+    deactivateOnEntitlementRemoval,
+    priorLinks,
+    openConflictObjectIds,
+  };
+}
+
 export async function runEntraPreflight(params: {
   tenantId: string;
   managedTenantId?: string | null;
@@ -1273,13 +1705,32 @@ export async function runEntraPreflight(params: {
    */
   fieldSyncConfigOverride?: Record<string, unknown> | null;
   userFilterConfigOverride?: EntraUserFilterConfig | null;
+  /**
+   * Unsaved/proposed sibling mapping rows scoped to `managedTenantId` so an
+   * administrator can preview ownership, transfers, conflicts, and portal/seat
+   * consequences before saving a multi-client directory configuration.
+   */
+  proposedMappings?: readonly EntraProposedPreflightMappingInput[] | null;
+  allowSharedDirectoryWrites?: boolean;
   /** Optional pre-collected snapshot for deterministic testing/replays. */
   snapshotOverride?: EntraDirectorySnapshot | null;
 }): Promise<EntraPreflightResult> {
   const sampleLimit = params.sampleLimit ?? DEFAULT_SAMPLE_LIMIT;
+  const hasProposedMappings =
+    Array.isArray(params.proposedMappings) && params.proposedMappings.length > 0;
 
   const context = await runWithTenant(params.tenantId, async () => {
     const { knex } = await createTenantKnex();
+    if (hasProposedMappings) {
+      return loadProposedDirectorySyncContextWithDb(knex, {
+        tenantId: params.tenantId,
+        managedTenantId: String(params.managedTenantId || ''),
+        proposedMappings: params.proposedMappings!,
+        userFilterConfigOverride: params.userFilterConfigOverride ?? null,
+        allowSharedDirectoryWrites:
+          params.allowSharedDirectoryWrites ?? isEntraSharedDirectoryWritesEnabled(),
+      });
+    }
     return loadManagedDirectorySyncContextWithDb(knex, {
       tenantId: params.tenantId,
       managedTenantId: params.managedTenantId,
@@ -1289,14 +1740,14 @@ export async function runEntraPreflight(params: {
   });
 
   if (!context) {
-    throw new Error('No confirmed mapping matches the requested preflight scope.');
+    throw new EntraOperatorError('mapping-missing', 'No confirmed mapping matches the requested preflight scope.');
   }
 
   let snapshot = params.snapshotOverride ?? null;
   if (!snapshot) {
     const connection = await getActiveEntraPartnerConnection(params.tenantId);
     if (!connection?.connection_type) {
-      throw new Error('No active Entra connection exists for this tenant.');
+      throw new EntraOperatorError('connection-missing', 'No active Entra connection exists for this tenant.');
     }
 
     const portalEntitlementGroupIds = Array.from(
@@ -1309,6 +1760,7 @@ export async function runEntraPreflight(params: {
 
     const adapter = getEntraProviderAdapter(connection.connection_type);
     snapshot = await adapter.collectDirectorySnapshot({
+      throwOnUserReadFailure: true,
       tenant: params.tenantId,
       managedTenantId: context.managedTenantId,
       entraTenantId: context.entraTenantId,
@@ -1340,7 +1792,7 @@ export async function runEntraPreflight(params: {
 
   const selectedSlice = selectClientSyncPlanSlice(plan, params.clientId);
   if (!selectedSlice) {
-    throw new Error('No confirmed mapping matches the requested preflight scope.');
+    throw new EntraOperatorError('mapping-missing', 'No confirmed mapping matches the requested preflight scope.');
   }
 
   const fieldSyncConfig = params.fieldSyncConfigOverride ?? context.fieldSyncConfig;

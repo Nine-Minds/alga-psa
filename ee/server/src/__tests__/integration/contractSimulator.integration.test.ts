@@ -21,7 +21,11 @@ import {
   setupClientTaxConfiguration,
 } from "@main-test-utils/billingTestHelpers";
 import { createClient, createTenant } from "@main-test-utils/testDataFactory";
-import { createTicket as createBillingTestTicket } from "@main-test-utils/billingProfileTestHelpers";
+import {
+  assignContractLineToProfile,
+  createBillingProfile,
+  createTicket as createBillingTestTicket,
+} from "@main-test-utils/billingProfileTestHelpers";
 import {
   loadRecentAverageAssumptions,
   loadReplayAssumptions,
@@ -29,6 +33,7 @@ import {
   snapshotContractToScenario,
 } from "@ee/lib/billing/simulator";
 import { assumptionKey } from "@ee/lib/billing/simulator/syntheticActivity";
+import { ContractLineServiceConfigurationService } from "@alga-psa/billing/services/contractLineServiceConfigurationService";
 import { generateInvoiceForNormalizedSelectionInputs } from "@alga-psa/billing/actions/invoiceGeneration";
 import { buildContractCadenceDueSelectionInput } from "@alga-psa/shared/billingClients/recurringRunExecutionIdentity";
 import { fingerprintTenantTables } from "../utils/tableFingerprint";
@@ -354,6 +359,46 @@ describe("Contract simulator – migrated-schema integration", () => {
     );
   });
 
+  it("carries the catalog unit of a saved contract through to a unit-priced line", async () => {
+    await context.db("service_catalog")
+      .where({ tenant: context.tenantId, service_id: fixture.services.fixed })
+      .update({ unit_code: "C62", unit_of_measure: "User" });
+    const configIds = context.db("contract_line_service_configuration")
+      .where({
+        tenant: context.tenantId,
+        contract_line_id: fixture.lines.fixed,
+        service_id: fixture.services.fixed,
+      })
+      .select("config_id");
+    await context.db("contract_line_service_configuration")
+      .where({ tenant: context.tenantId })
+      .whereIn("config_id", configIds)
+      .update({ quantity: 20 });
+    const updated = await context.db("contract_line_service_fixed_config")
+      .where({ tenant: context.tenantId })
+      .whereIn("config_id", configIds)
+      .update({ pricing_basis: "unit", base_rate: 500, base_rate_basis: "per_unit" });
+    expect(updated).toBe(1);
+
+    const scenario = await snapshotContractToScenario(context.db, context.tenantId, {
+      contractId: fixture.contractId,
+      clientContractId: fixture.clientContractId,
+    });
+    expect(
+      scenario.lines.find((line) => line.key === fixture.lines.fixed)?.services[0],
+    ).toMatchObject({ unit_code: "C62", unit_of_measure: "User" });
+    expect(scenario.available_services).toEqual(expect.arrayContaining([
+      expect.objectContaining({ service_id: fixture.services.fixed, unit_of_measure: "User" }),
+    ]));
+
+    const result = await simulateContractScenario(context.db, context.tenantId, scenario);
+    const line = result.periods
+      .flatMap((period) => period.lines)
+      .find((candidate) => candidate.service_id === fixture.services.fixed);
+    expect(line).toMatchObject({ quantity: 20, quantity_label: "20 users" });
+    expect(line).not.toHaveProperty("quantity_period");
+  });
+
   it("carries the live billing identity on a live scenario, and still simulates old JSON without it", async () => {
     const scenario = fixture.scenario;
 
@@ -371,9 +416,57 @@ describe("Contract simulator – migrated-schema integration", () => {
     expect(withoutField.periods.map((p) => p.total)).toEqual(withField.periods.map((p) => p.total));
   });
 
+  // The client bills monthly; only the billing profile says quarterly.
+  it("simulates a client-cadence line on its billing profile's cycle, at one rate per period", async () => {
+    const snapshot = () =>
+      snapshotContractToScenario(context.db, context.tenantId, {
+        contractId: fixture.contractId,
+        clientContractId: fixture.clientContractId,
+      });
+    const fixedCharges = async (scenario: ContractScenario, periodCount: number) => {
+      scenario.lines = scenario.lines
+        .filter((line) => line.key === fixture.lines.fixed)
+        .map((line) => ({ ...line, billing_timing: "advance" }));
+      scenario.pricing_schedules = [];
+      scenario.horizon = { start_date: "2025-07-15T00:00:00Z", period_count: periodCount };
+      const result = await simulateContractScenario(context.db, context.tenantId, scenario);
+      return result.periods.map((period) => [period.period_start.slice(0, 10), period.subtotal]);
+    };
+    const [[, periodRate]] = await fixedCharges(await snapshot(), 1);
+    expect(periodRate).toBeGreaterThan(0);
+
+    const quarterlyId = await createBillingProfile(context, context.clientId, "Quarterly");
+    await context.db("client_billing_profiles")
+      .where({ tenant: context.tenantId, billing_profile_id: quarterlyId })
+      .update({ billing_cycle: "quarterly", bills_separately: true });
+    await assignContractLineToProfile(context, fixture.lines.fixed, quarterlyId);
+    const onLine = await snapshot();
+    expect(onLine.invoice_schedule.billing_cycle).toBe("monthly");
+    expect(onLine.lines.filter((line) => line.billing_schedule).map((line) => [line.key, line.billing_schedule?.billing_cycle]))
+      .toEqual([[fixture.lines.fixed, "quarterly"]]);
+    expect(await fixedCharges(onLine, 6)).toEqual([
+      ["2025-07-15", periodRate], ["2025-08-15", 0], ["2025-09-15", 0],
+      ["2025-10-15", periodRate], ["2025-11-15", 0], ["2025-12-15", 0],
+    ]);
+
+    await assignContractLineToProfile(context, fixture.lines.fixed, null);
+    await context.db("client_billing_profiles")
+      .where({ tenant: context.tenantId, client_id: context.clientId, is_default: true })
+      .update({ billing_cycle: "quarterly" });
+    const onDefault = await snapshot();
+    expect(onDefault.invoice_schedule.billing_cycle).toBe("quarterly");
+    expect(onDefault.lines.some((line) => line.billing_schedule)).toBe(false);
+    expect(await fixedCharges(onDefault, 2)).toEqual([
+      ["2025-07-15", periodRate], ["2025-10-15", periodRate],
+    ]);
+  });
+
   it("snapshots and simulates a customer-shaped contract template for profile and client contexts", async () => {
     const { templateId, hourlyLineId, hourlyServices } =
       await seedCustomerShapedTemplate(context, fixture);
+    await context.db("service_catalog")
+      .where({ tenant: context.tenantId, service_id: fixture.services.fixed })
+      .update({ unit_code: "C62", unit_of_measure: "Device" });
 
     for (const binding of [
       { forceProfile: true },
@@ -386,6 +479,15 @@ describe("Contract simulator – migrated-schema integration", () => {
       );
       expect(scenario.contract_id).toBe(templateId);
       expect(scenario.lines).toHaveLength(2);
+      expect(
+        scenario.lines.flatMap((line) => line.services),
+      ).toEqual(expect.arrayContaining([
+        expect.objectContaining({
+          service_id: fixture.services.fixed,
+          unit_code: "C62",
+          unit_of_measure: "Device",
+        }),
+      ]));
       expect(
         scenario.lines.find((line) => line.key === hourlyLineId)?.services,
       ).toHaveLength(3);
@@ -408,6 +510,109 @@ describe("Contract simulator – migrated-schema integration", () => {
       expect(result.periods[0].lines.length).toBeGreaterThan(0);
       expect(result.periods[0].total).toBeGreaterThan(0);
     }
+  });
+
+  it.each([
+    { source: "stored template rate", storedRate: 900, unitRate: 900 },
+    { source: "catalog price when the template stores none", storedRate: null, unitRate: null },
+  ])("prices a per-unit template service as quantity × $source", async ({ storedRate, unitRate }) => {
+    const { templateId, fixedLineId } = await seedCustomerShapedTemplate(context, fixture);
+    await context.db("service_catalog")
+      .where({ tenant: context.tenantId, service_id: fixture.services.fixed })
+      .update({ unit_code: "C62", unit_of_measure: "Device" });
+    const config = await context.db("contract_template_line_service_configuration")
+      .where({ tenant: context.tenantId, template_line_id: fixedLineId })
+      .first("config_id");
+    await context.db("contract_template_line_service_configuration")
+      .where({ tenant: context.tenantId, config_id: config.config_id })
+      .update({ quantity: 30, custom_rate: null });
+    await context.db("contract_template_line_service_fixed_config").insert({
+      tenant: context.tenantId,
+      config_id: config.config_id,
+      pricing_basis: "unit",
+      base_rate: storedRate,
+    });
+
+    const scenario = await snapshotContractToScenario(context.db, context.tenantId, {
+      contractId: templateId,
+      clientContractId: null,
+      clientId: context.clientId,
+    });
+    const service = scenario.lines.find((line) => line.key === fixedLineId)!.services[0];
+    expect(service.configuration).toMatchObject({
+      configuration_type: "Fixed",
+      pricing_basis: "unit",
+      base_rate: unitRate,
+      base_rate_basis: unitRate === null ? null : "per_unit",
+    });
+    const expectedRate = unitRate ?? service.default_rate!;
+    expect(expectedRate).toBeGreaterThan(0);
+
+    scenario.horizon = { start_date: "2025-05-15T00:00:00Z", period_count: 1 };
+    const result = await simulateContractScenario(context.db, context.tenantId, scenario);
+    const line = result.periods[0].lines.find(
+      (candidate) => candidate.service_id === fixture.services.fixed,
+    );
+    expect(line).toMatchObject({
+      quantity: 30,
+      quantity_label: "30 devices",
+      unit_price: expectedRate,
+      net_amount: 30 * expectedRate,
+    });
+    expect(line).not.toHaveProperty("quantity_period");
+  });
+
+  it("simulates per-unit template services as quantity x unit rate beside the bundle price", async () => {
+    const { templateId, fixedLineId } = await seedCustomerShapedTemplate(context, fixture);
+    const now = new Date().toISOString();
+    const addUnitService = async (quantity: number, baseRate: number | null) => {
+      const serviceId = await createTestService(context, {
+        service_name: `Template seat ${uuidv4()}`,
+        billing_method: "fixed",
+        default_rate: 20_000,
+      });
+      const shared = { tenant: context.tenantId, created_at: now, updated_at: now };
+      const configId = uuidv4();
+      await context.db("contract_template_line_services").insert({
+        ...shared,
+        template_line_id: fixedLineId,
+        service_id: serviceId,
+        quantity,
+      });
+      await context.db("contract_template_line_service_configuration").insert({
+        ...shared,
+        config_id: configId,
+        template_line_id: fixedLineId,
+        service_id: serviceId,
+        configuration_type: "Fixed",
+        quantity,
+      });
+      await context.db("contract_template_line_service_fixed_config").insert({
+        ...shared,
+        config_id: configId,
+        base_rate: baseRate,
+        pricing_basis: "unit",
+      });
+      return serviceId;
+    };
+    const rated = await addUnitService(20, 10_000);
+    const catalogPriced = await addUnitService(2, null);
+
+    const scenario = await snapshotContractToScenario(context.db, context.tenantId, {
+      contractId: templateId,
+      clientContractId: null,
+      forceProfile: true,
+    });
+    scenario.horizon = { start_date: "2025-05-15T00:00:00Z", period_count: 1 };
+    const result = await simulateContractScenario(context.db, context.tenantId, scenario);
+
+    const amount = (serviceId: string) =>
+      result.periods[0].lines
+        .filter((line) => line.service_id === serviceId)
+        .reduce((sum, line) => sum + line.net_amount, 0);
+    expect(amount(rated)).toBe(200_000);
+    expect(amount(catalogPriced)).toBe(40_000);
+    expect(amount(fixture.services.fixed)).toBe(30_000);
   });
 
   it("simulates a pool carried only in contract_template_line_buckets (10h pool, 14h assumed => 4 overage hours, no plain hourly)", async () => {
@@ -797,6 +1002,123 @@ describe("Contract simulator – migrated-schema integration", () => {
     expect(liveDetail).toEqual(simulationDetail);
   }, 120_000);
 
+  it.each([
+    { pricingBasis: "unit", expected: 27_000 },
+    // The app now refuses this state, but lines saved before the refusal still
+    // hold it, and billing charges the $100.00 catalog price, not the member's
+    // $90.00 custom rate.
+    { pricingBasis: "bundle", expected: 10_000 },
+  ])(
+    "matches production for a $pricingBasis Fixed service priced only by its custom rate",
+    async ({ pricingBasis, expected }) => {
+      const lineId = fixture.lines.fixed;
+      const member = { tenant: context.tenantId, contract_line_id: lineId };
+      const config = await context
+        .db("contract_line_service_configuration")
+        .where(member)
+        .first("config_id");
+      for (const table of [
+        "contract_line_service_fixed_config",
+        "contract_line_service_configuration",
+      ]) {
+        await context
+          .db(table)
+          .where({ tenant: context.tenantId, config_id: config.config_id })
+          .delete();
+      }
+      await context.db("contract_line_services").where(member).delete();
+      await context
+        .db("contract_lines")
+        .where(member)
+        .update({ custom_rate: null, cadence_owner: "contract" });
+      await context
+        .db("contract_pricing_schedules")
+        .where({ tenant: context.tenantId, contract_id: fixture.contractId })
+        .delete();
+      // The writes POST /contract-lines/{id}/services makes for a custom_rate. The
+      // bundled rate goes in directly afterwards, as the service refuses it.
+      await context
+        .db("contract_line_services")
+        .insert({ ...member, service_id: fixture.services.fixed });
+      const added = await new ContractLineServiceConfigurationService(
+        context.db,
+        context.tenantId,
+      ).createConfiguration(
+        {
+          ...member,
+          service_id: fixture.services.fixed,
+          configuration_type: "Fixed",
+          custom_rate: pricingBasis === "unit" ? 9_000 : undefined,
+          quantity: pricingBasis === "unit" ? 3 : 1,
+        },
+        { pricing_basis: pricingBasis as "unit" | "bundle" },
+      );
+      expect(added).toEqual(expect.any(String));
+      if (pricingBasis === "bundle") {
+        await context
+          .db("contract_line_service_configuration")
+          .where({ tenant: context.tenantId, config_id: added })
+          .update({ custom_rate: 9_000 });
+      }
+      const stored = await context
+        .db("contract_line_service_configuration as c")
+        .join("contract_line_service_fixed_config as f", function () {
+          this.on("f.tenant", "c.tenant").andOn("f.config_id", "c.config_id");
+        })
+        .where({ "c.tenant": context.tenantId, "c.config_id": added })
+        .first("c.custom_rate", "f.base_rate");
+      expect(Number(stored.custom_rate)).toBe(9_000);
+      expect(stored.base_rate).toBeNull();
+
+      const scenario = await snapshotContractToScenario(
+        context.db,
+        context.tenantId,
+        {
+          contractId: fixture.contractId,
+          clientContractId: fixture.clientContractId,
+        },
+      );
+      scenario.lines = scenario.lines.filter((line) => line.key === lineId);
+      for (const line of scenario.lines) line.cadence_owner = "contract";
+      scenario.horizon = { start_date: "2025-02-15T00:00:00Z", period_count: 2 };
+      await persistScenarioServicePeriods(context, scenario);
+      const simulated = await simulateContractScenario(
+        context.db,
+        context.tenantId,
+        scenario,
+      );
+      const invoice = await generateInvoiceForNormalizedSelectionInputs({
+        user: {
+          user_id: context.userId,
+          user_type: "internal",
+          tenant: context.tenantId,
+        } as never,
+        tenant: context.tenantId,
+        knex: context.db,
+        normalizedSelectorInputs: [
+          buildContractCadenceDueSelectionInput({
+            clientId: context.clientId,
+            contractId: fixture.contractId,
+            contractLineId: lineId,
+            windowStart: "2025-02-15T00:00:00Z",
+            windowEnd: "2025-03-15T00:00:00Z",
+          }),
+        ],
+      });
+      const persisted = await context
+        .db("invoice_charges")
+        .where({ tenant: context.tenantId, invoice_id: invoice?.invoice_id })
+        .select("net_amount");
+      const net = (charges: Array<{ net_amount?: unknown }>) =>
+        charges.reduce((sum, charge) => sum + Number(charge.net_amount), 0);
+      expect(net(persisted)).toBe(expected);
+      expect(
+        net(simulated.periods.find((period) => period.lines.length > 0)?.lines ?? []),
+      ).toBe(expected);
+    },
+    120_000,
+  );
+
   it("rejects cross-tenant contract, client, service, and replay references", async () => {
     const otherTenant = await createTenant(
       context.db,
@@ -986,6 +1308,37 @@ describe("Contract simulator – migrated-schema integration", () => {
     expect(replay.actual_invoices?.[0].invoice_view_model).toHaveProperty(
       "recurringItems",
     );
+    expect(replay.actual_invoices?.[0].invoice_view_model).toMatchObject({
+      hasMultipleLocations: false,
+      groupsByLocation: [
+        {
+          location_id: fixture.locationId,
+          location: { id: fixture.locationId },
+          subtotal: 10_000,
+          tax: 1_000,
+          total: 11_000,
+        },
+      ],
+    });
+  });
+
+  it("groups a simulated invoice by the contract lines' stored locations", async () => {
+    const result = await simulateContractScenario(
+      context.db,
+      context.tenantId,
+      fixture.scenario,
+    );
+
+    const viewModel = result.periods.find(
+      (period) => period.lines.length > 1,
+    )!.invoice_view_model;
+    expect(
+      viewModel.groupsByLocation?.map((group) => group.location_id),
+    ).toEqual(expect.arrayContaining([fixture.locationId, null]));
+    expect(viewModel.groupsByLocation).toHaveLength(2);
+    expect(
+      viewModel.groupsByLocation?.find((group) => group.location_id)?.location,
+    ).toMatchObject({ id: fixture.locationId });
   });
 });
 
@@ -1420,6 +1773,8 @@ async function seedIssuedInvoice(
       item_id: uuidv4(),
       invoice_id: invoiceId,
       service_id: fixture.services.hourly,
+      // The hourly contract line has no location: replay must take the charge's.
+      location_id: fixture.locationId,
       description: "Engineering",
       quantity: 2,
       unit_price: 5_000,

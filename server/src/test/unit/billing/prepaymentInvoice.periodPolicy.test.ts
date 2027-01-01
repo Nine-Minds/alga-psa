@@ -109,16 +109,20 @@ vi.mock('@alga-psa/auth/rbac', () => ({
   hasPermission: vi.fn(() => true),
 }));
 
-vi.mock('@alga-psa/db', () => ({
-  createTenantKnex: mocks.createTenantKnex,
-  withTransaction: mocks.withTransaction,
-  tenantDb: (conn: any, tenant: string) => ({
-    table: (t: string) => conn(t).where({ tenant }),
-    unscoped: (t: string) => conn(t),
-    tenantJoin: (q: any, t: string, _l?: any, _r?: any, o: any = {}) =>
-      o?.type === 'left' ? (q.leftJoin?.(t) ?? q) : (q.join?.(t) ?? q),
-  }),
-}));
+vi.mock('@alga-psa/db', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@alga-psa/db')>();
+  return {
+    ...actual,
+    createTenantKnex: mocks.createTenantKnex,
+    withTransaction: mocks.withTransaction,
+    tenantDb: (conn: any, tenant: string) => ({
+      table: (t: string) => conn(t).where({ tenant }),
+      unscoped: (t: string) => conn(t),
+      tenantJoin: (q: any, t: string, _l?: any, _r?: any, o: any = {}) =>
+        o?.type === 'left' ? (q.leftJoin?.(t) ?? q) : (q.join?.(t) ?? q),
+    }),
+  };
+});
 
 vi.mock('../../../../../packages/billing/src/actions/invoiceGeneration', () => ({
   generateInvoiceNumber: mocks.generateInvoiceNumber,

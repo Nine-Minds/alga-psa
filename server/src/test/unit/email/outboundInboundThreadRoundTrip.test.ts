@@ -46,13 +46,14 @@ vi.mock('@alga-psa/core/logger', () => ({
 
 vi.mock('@alga-psa/db', () => ({
   createTenantKnex: vi.fn(async () => ({
-    knex: vi.fn((table: string) => makeQueryBuilder(table)),
+    knex: Object.assign(vi.fn((table: string) => makeQueryBuilder(table)), { raw: (sql: string) => sql }),
   })),
   withAdminTransaction: vi.fn(async (callback: (trx: any) => Promise<unknown>) => {
-    const trx = vi.fn((table: string) => makeQueryBuilder(table));
+    const trx = Object.assign(vi.fn((table: string) => makeQueryBuilder(table)), { raw: (sql: string) => sql });
     return callback(trx);
   }),
   tenantDb: (conn: any, tenant: string) => ({
+    tenantJoin: (builder: any) => builder,
     table: (table: string) => conn(table).where({ tenant }),
   }),
 }));
@@ -83,8 +84,10 @@ vi.mock('@alga-psa/shared/workflow/actions/emailWorkflowActions', () => ({
     mocks.createContactForInboundSender(...args),
   findValidClientPrimaryContactId: (...args: unknown[]) =>
     mocks.findValidClientPrimaryContactId(...args),
-  findEmailProviderMailboxAddress: (...args: unknown[]) =>
-    mocks.findEmailProviderMailboxAddress(...args),
+  findInboundEmailProviderMailbox: async (...args: any[]) => ({
+    address: await mocks.findEmailProviderMailboxAddress(...args),
+    conversationReplyAcceptedAt: null,
+  }),
   upsertTicketWatchListRecipients: (...args: unknown[]) =>
     mocks.upsertTicketWatchListRecipients(...args),
   createTicketFromEmail: (...args: unknown[]) => mocks.createTicketFromEmail(...args),

@@ -140,11 +140,9 @@
       "loadingStatuses": "Ładowanie statusów...",
       "notRequired": "Niewymagane",
       "noticePeriodDays": "Okres wypowiedzenia (dni)",
-      "noticePeriodPlaceholder": "np. 30",
       "noticePrefix": "Wypowiedzenie:",
       "renewalHandling": "Obsługa odnowień",
       "renewalTermMonths": "Okres odnowienia (miesiące)",
-      "renewalTermPlaceholder": "np. 12",
       "renewalTicketBoard": "Tablica zgłoszeń odnowień",
       "renewalTicketStatus": "Status zgłoszenia odnowienia",
       "required": "Wymagane",
@@ -367,7 +365,7 @@
         "title": "Skonfiguruj cykliczne stanowiska",
         "explanation": "Cykliczne stanowiska fakturują ilość × stawkę jednostkową w każdym okresie bez wpisów zużycia, więc należą do stałej pozycji umowy wycenianej jako cykliczne stanowiska/jednostki — a nie do tej pozycji zużyciowej.",
         "nextStep": "Przejdź do pozycji umowy, dodaj (lub otwórz) pozycję stałą, dodaj tę usługę i wybierz „Cykliczne stanowiska/jednostki”, a następnie potwierdź ilość i stawkę jednostkową. Zmiana obowiązuje od następnego niezafakturowanego okresu usługi; ta pozycja zużyciowa i jej historia pozostają bez zmian, dopóki jej nie usuniesz.",
-        "manualHandoff": "Przejdź do sekcji Linie kontraktowe → Utwórz niestandardowy, wybierz typ Opłata stała, dodaj tę usługę i zaznacz „Cykliczne stanowiska/jednostki”. Przed zapisaniem sprawdź ilość, stawkę jednostkową i harmonogram rozliczeń. Powstaje w ten sposób osobne zobowiązanie cykliczne; nie przekształca ono ani nie zamyka tej usługi zużyciowej. Skoordynuj jego początek z zakończeniem rozliczania zużycia i przejrzyj niezafakturowane zużycie, zanim włączysz oba mechanizmy dla tego samego okresu."
+        "manualHandoff": "Przejdź do sekcji Linie kontraktowe → Dodaj niestandardową linię, wybierz typ Opłata stała, dodaj tę usługę i zaznacz „Cykliczne stanowiska/jednostki”. Przed zapisaniem sprawdź ilość, stawkę jednostkową i harmonogram rozliczeń. Powstaje w ten sposób osobne zobowiązanie cykliczne; nie przekształca ono ani nie zamyka tej usługi zużyciowej. Skoordynuj jego początek z zakończeniem rozliczania zużycia i przejrzyj niezafakturowane zużycie, zanim włączysz oba mechanizmy dla tego samego okresu."
       },
       "periodCount": {
         "title": "Zgłoś liczbę dla okresu",
@@ -447,8 +445,7 @@
         "po_number": "Numer zamówienia",
         "currency": "Waluta",
         "cadence": "Cykl rozliczeń",
-        "profile_billing_cycle": "Cykl rozliczeniowy profilu",
-        "profile_billing_cycle_unapplied": "Cykl rozliczeniowy profilu (jeszcze niezastosowany)"
+        "profile_billing_cycle": "Cykl rozliczeniowy profilu"
       },
       "warnings": {
         "inactiveProfile": "Profil {{name}} jest nieaktywny. Opłaty pozostają do niego przypisane, ale są fakturowane na profilu domyślnym z jego warunkami płatności.",
@@ -470,9 +467,7 @@
   },
   "contractDialog": {
     "actions": {
-      "createContract": "Utwórz umowę",
-      "saveAsDraft": "Zapisz jako wersję roboczą",
-      "updateContract": "Zaktualizuj umowę"
+      "saveAsDraft": "Zapisz jako wersję roboczą"
     },
     "documents": {
       "loading": "Ładowanie dokumentów..."
@@ -480,24 +475,22 @@
     "form": {
       "billingFrequencyLabel": "Częstotliwość rozliczeń *",
       "billingFrequencyPlaceholder": "Wybierz częstotliwość rozliczeń",
-      "clientLabel": "Klient *",
+      "clientLabel": "Klient",
       "clientPlaceholder": "Wybierz klienta",
-      "contractNameLabel": "Nazwa umowy *",
+      "contractNameLabel": "Nazwa umowy",
       "contractNamePlaceholder": "np. Standardowe usługi MSP",
       "currencyHint": "Waluta jest oparta na ustawieniu domyślnej waluty klienta.",
-      "descriptionLabel": "Opis (opcjonalnie)",
+      "descriptionLabel": "Opis",
       "descriptionPlaceholder": "Dodaj dodatkowe notatki dotyczące tej umowy...",
       "endDateHint": "Pozostaw puste dla umów ciągłych, które nie mają ustalonej daty zakończenia.",
-      "endDateLabel": "Data zakończenia (opcjonalnie)",
+      "endDateLabel": "Data zakończenia",
       "noticePeriodLabel": "Okres wypowiedzenia (dni)",
-      "noticePeriodPlaceholder": "np. 30",
       "renewalModePlaceholder": "Wybierz tryb odnowienia",
       "renewalSettingsDescription": "Skonfiguruj zachowanie odnowień dla tego przypisania umowy klienta.",
       "renewalSettingsTitle": "Ustawienia odnowień",
       "renewalTermLabel": "Okres odnowienia (miesiące)",
-      "renewalTermPlaceholder": "np. 12",
       "selectClientFirst": "Najpierw wybierz klienta",
-      "startDateLabel": "Data rozpoczęcia *",
+      "startDateLabel": "Data rozpoczęcia",
       "useTenantDefaultsDescription": "Zastosuj ustawienia trybu odnowienia i okresu wypowiedzenia z poziomu organizacji.",
       "useTenantDefaultsLabel": "Użyj domyślnych ustawień odnowień tenanta",
       "billingProfileLabel": "Profil rozliczeniowy",
@@ -506,9 +499,8 @@
       "contractCadencePresetsKeepFrequency": "Wybrane pozycje we własnym harmonogramie umowy ({{lineCount}}) zachowują własną częstotliwość."
     },
     "po": {
-      "amountLabel": "Kwota PO (opcjonalnie)",
-      "amountPlaceholder": "0.00",
-      "numberLabel": "Numer PO *",
+      "amountLabel": "Kwota PO",
+      "numberLabel": "Numer PO",
       "numberPlaceholder": "np. PO-2024-12345",
       "requirePurchaseOrder": "Wymagaj zamówienia zakupu",
       "requirePurchaseOrderTooltip": "Gdy włączono, nie można wygenerować faktur dla tej umowy, dopóki nie zostanie podany numer PO."
@@ -540,7 +532,7 @@
     "presets": {
       "allTypes": "Wszystkie typy",
       "empty": "Brak dostępnych presetów linii kontraktowych. Możesz dodać je później.",
-      "heading": "Presety linii kontraktowych (opcjonalnie)",
+      "heading": "Presety linii kontraktowych",
       "headingTooltip": "Wybierz presety linii kontraktowych do skopiowania do tej umowy. Możesz dodać więcej później.",
       "loading": "Ładowanie presetów linii kontraktowych...",
       "noMatches": "Żadne presety linii kontraktowych nie pasują do wyszukiwania.",
@@ -553,19 +545,26 @@
       "typePlaceholder": "Wybierz typ"
     },
     "title": {
-      "create": "Utwórz umowę",
+      "create": "Nowa umowa",
       "edit": "Edytuj umowę"
     },
     "validation": {
-      "billingFrequency": "Częstotliwość rozliczeń",
-      "client": "Klient",
-      "contractName": "Nazwa umowy",
+      "client": "Wybierz klienta.",
+      "contractName": "Wpisz nazwę umowy.",
       "failedToSave": "Nie udało się zapisać umowy",
-      "noticePeriodInvalid": "Okres wypowiedzenia w dniach musi być nieujemną liczbą całkowitą",
-      "poNumberRequired": "Numer PO (wymagany, gdy włączono PO)",
-      "renewalTermInvalid": "Liczba miesięcy okresu odnowienia musi być dodatnią liczbą całkowitą dla umów z automatycznym odnawianiem",
-      "requiredFields": "Wypełnij wymagane pola:",
-      "startDate": "Data rozpoczęcia"
+      "noticePeriodInvalid": "Wpisz okres wypowiedzenia w pełnych dniach, 0 lub więcej.",
+      "poNumberRequired": "Wpisz numer PO albo wyłącz opcję \"Wymagaj zamówienia zakupu\".",
+      "renewalTermInvalid": "Wpisz okres odnowienia w pełnych miesiącach, 1 lub więcej.",
+      "startDate": "Wpisz datę rozpoczęcia.",
+      "endBeforeStart": "Data zakończenia jest wcześniejsza niż data rozpoczęcia. Zmień jedną z nich."
+    },
+    "sections": {
+      "contract": "Umowa",
+      "contractDescription": "Dla kogo jest umowa i jak długo trwa.",
+      "purchaseOrder": "Zamówienie zakupu",
+      "purchaseOrderDescription": "Dla klienta, który płaci tylko na podstawie numeru PO.",
+      "lines": "Linie kontraktowe",
+      "linesDescription": "Co jest rozliczane w ramach tej umowy."
     }
   },
   "contractForm": {
@@ -601,7 +600,7 @@
     "actions": {
       "addFromPresets": "Dodaj z presetów",
       "collapseLine": "Zwiń linię kontraktową",
-      "createCustom": "Utwórz niestandardowy",
+      "createCustom": "Dodaj niestandardową linię",
       "expandLine": "Rozwiń linię kontraktową",
       "resetToStandard": "Przywróć standard"
     },
@@ -677,7 +676,7 @@
       "failedToResetRate": "Nie udało się przywrócić stawki pozycji",
       "protectedStartDate": "Data rozpoczęcia musi przypadać {{boundary}} lub wcześniej, aby uwzględnić chronioną historię usług.",
       "protectedEndDate": "Data zakończenia musi przypadać {{boundary}} lub później, aby uwzględnić chronioną historię usług.",
-      "protectedCadenceOwner": "Ta linia kontraktowa została już zafakturowana lub zablokowana, więc harmonogram, według którego się rozlicza, nie może się zmienić. Jej częstotliwość rozliczeń można nadal potwierdzić jako okres rozliczeniowy klienta.",
+      "protectedCadenceOwner": "Ta linia kontraktowa została już zafakturowana lub zablokowana, więc harmonogram, według którego się rozlicza, nie może się zmienić. Jej częstotliwość rozliczeń można nadal potwierdzić jako cykl rozliczeniowy, według którego się rozlicza.",
       "cannotEditWithInvoices": "Nie można edytować linii kontraktowej: ta umowa ma powiązane faktury. Linii kontraktowych nie można edytować po wygenerowaniu faktur.",
       "reloadLatest": "Wczytaj najnowszą wersję"
     },
@@ -686,7 +685,7 @@
       "inline": "Ładowanie..."
     },
     "location": {
-      "addLocation": "+ Dodaj lokalizację",
+      "addLocation": "Dodaj lokalizację",
       "fallback": "Lokalizacja",
       "label": "Lokalizacja",
       "lineCountPlural": "Liczba linii: {{count}}",
@@ -722,7 +721,8 @@
       "prospectiveSeatHelp": "Stanowiska są rozliczane jako ilość × stawka jednostkowa. Zmiany obowiązują od tej granicy okresu usługi; wcześniejsze ilości i ceny pozostają bez zmian.",
       "recurringUnits": "Cykliczne stanowiska/jednostki",
       "semanticsEffectiveFrom": "Zmiany cen i sposobu pomiaru usługi obowiązują od",
-      "prospectiveSemanticsHelp": "Zmiany obowiązują od tej granicy okresu usługi; wcześniejsze ilości, sposób pomiaru i ceny pozostają bez zmian. Zmiana daty ponownie wczytuje obowiązujące ustawienia do przeglądu."
+      "prospectiveSemanticsHelp": "Zmiany obowiązują od tej granicy okresu usługi; wcześniejsze ilości, sposób pomiaru i ceny pozostają bez zmian. Zmiana daty ponownie wczytuje obowiązujące ustawienia do przeglądu.",
+      "upcomingRate": "{{rate}} od {{date}}"
     },
     "title": "Linie kontraktowe",
     "rateProvenance": {
@@ -797,6 +797,7 @@
     },
     "pricing": {
       "catalog": "katalog",
+      "noCatalogPrice": "Brak ceny katalogowej w {{currency}} na dzień {{date}}",
       "override": "nadpisana",
       "cost": "Koszt: {{cost}}",
       "costInCurrency": "Koszt w {{currency}}: {{cost}}",
@@ -806,6 +807,7 @@
       "subtitleLabel": "Podtytuł faktury"
     },
     "frequencyMismatch": "Zapisano jako {{frequency}} — rozlicza w każdym okresie {{cycle}}",
+    "inactive": "Nieaktywna",
     "marketplaceBinding": {
       "openPanel": "Powiązanie marketplace, reguły cenowe i podgląd wpływu"
     }
@@ -836,9 +838,6 @@
       "arrears": "Z dołu (na końcu okresu rozliczeniowego)"
     },
     "title": "Edytuj linię kontraktową: {{name}}",
-    "validation": {
-      "validRateRequired": "Wprowadź prawidłową stawkę (musi być liczbą nieujemną)"
-    },
     "values": {
       "unnamedLine": "Nienazwana linia"
     }
@@ -978,7 +977,6 @@
     "hourlyServicesLabel": "Usługi godzinowe",
     "hourlyServicesTitle": "Usługi godzinowe",
     "itemLabel": "Element {{index}}",
-    "moneyPlaceholder": "0.00",
     "minimumBillableTimeLabel": "Minimalny czas podlegający rozliczeniu (minuty)",
     "noFixedItems": "Nie dodano jeszcze żadnych elementów opłaty stałej. Kliknij „Dodaj element” powyżej, aby rozpocząć.",
     "noHourlyServices": "Nie dodano jeszcze żadnych usług godzinowych. Kliknij „Dodaj usługę godzinową” powyżej, aby rozpocząć.",
@@ -1092,7 +1090,6 @@
       "fields": {
         "customRatePlaceholder": "0.00",
         "duration": "Czas trwania",
-        "durationPlaceholder": "np. 6",
         "effectiveDate": "Data wejścia w życie",
         "endDate": "Data zakończenia",
         "hasEndDate": "Ma datę zakończenia",
@@ -1140,8 +1137,8 @@
   "contractsList": {
     "actions": {
       "deleting": "Usuwanie…",
-      "createContract": "Utwórz umowę",
-      "createTemplate": "Utwórz szablon",
+      "createContract": "Nowa umowa",
+      "createTemplate": "Nowy szablon",
       "openMenu": "Otwórz menu",
       "quickAdd": "Szybkie dodawanie",
       "resume": "Wznów",
@@ -1273,7 +1270,6 @@
       "required": "Wymagane"
     },
     "search": {
-      "ariaLabel": "Wyszukaj umowy klienta",
       "placeholder": "Wyszukaj według klienta lub umowy..."
     },
     "tabs": {
@@ -1312,7 +1308,6 @@
       },
       "description": "Umowy z decyzjami o odnowieniu przypadającymi w wybranym oknie.",
       "empty": "Brak nadchodzących odnowień dla wybranego okna.",
-      "filterAriaLabel": "Filtruj nadchodzące odnowienia",
       "filterPlaceholder": "Filtruj nadchodzące odnowienia...",
       "openEnded": "bezterminowo",
       "overdueDays": "{{count}} dni po terminie",
@@ -1330,7 +1325,6 @@
         "renewing": "Odnawiające",
         "snoozed": "Odłożone"
       },
-      "title": "Nadchodzące odnowienia",
       "type": {
         "evergreen": "Bezterminowa",
         "fixedTerm": "Terminowa"
@@ -1341,7 +1335,7 @@
         "next60": "Następne 60 dni",
         "next90": "Następne 90 dni"
       },
-      "windowPlaceholder": "Wybierz okno odnowienia"
+      "windowName": "Okres odnowienia"
     },
     "values": {
       "mixedFrequency": "Mieszana"
@@ -1349,7 +1343,7 @@
   },
   "templatesTab": {
     "actions": {
-      "createTemplate": "Utwórz szablon",
+      "createTemplate": "Nowy szablon",
       "delete": "Usuń",
       "edit": "Edytuj"
     },
@@ -1371,7 +1365,6 @@
     },
     "loading": "Ładowanie szablonów...",
     "search": {
-      "ariaLabel": "Wyszukaj szablony umów",
       "placeholder": "Wyszukaj szablony..."
     },
     "status": {
@@ -1523,7 +1516,8 @@
       "baseCurrency": "(bazowa)",
       "changeBaseCurrency": "Zmień walutę bazową",
       "changeBaseConfirm": "Zmienić walutę bazową na {{currency}}? Istniejące kwoty NIE są przeliczane: zachowują wartość liczbową i są odczytywane jako {{currency}}.",
-      "noSlots": "Ten szablon nie ma jeszcze kwot do wycenienia."
+      "noSlots": "Ten szablon nie ma jeszcze kwot do wycenienia.",
+      "unitRateZero": "Podaj dla „{{service}}” cenę większą niż zero lub pozostaw pole puste i ustaw cenę podczas tworzenia umowy."
     },
     "discounts": {
       "title": "Domyślne rabaty umowy",
@@ -1551,7 +1545,6 @@
   },
   "quickStart": {
     "actions": {
-      "createFirstContract": "Utwórz swoją pierwszą umowę",
       "dismiss": "Odrzuć",
       "minimize": "Minimalizuj",
       "showGuide": "Pokaż przewodnik"
@@ -1626,8 +1619,6 @@
   },
   "bucketOverlay": {
     "includedLabel": "Wliczone {{units}}",
-    "includedPlaceholderHours": "np. 40",
-    "includedPlaceholderUnits": "np. 1000",
     "includedTooltip": "Liczba {{units}} wliczonych w każdy okres rozliczeniowy przed naliczeniem nadwyżek.",
     "overageRateLabel": "Stawka za nadwyżkę",
     "overageRateTooltip": "Opłata naliczana za każdą jednostkę {{unit}} ponad kwotę wliczoną.",
@@ -1833,10 +1824,8 @@
       },
       "modePlaceholder": "Wybierz tryb odnowienia",
       "noticePeriodLabel": "Okres wypowiedzenia (dni)",
-      "noticePeriodPlaceholder": "np. 30",
       "termLabel": "Okres odnowienia (miesiące)",
-      "termPlaceholder": "np. 12",
-      "useTenantDefaultsDescription": "Zastosuj ustawienia odnowień z poziomu organizacji, chyba że zostaną jawnie nadpisane.",
+      "useTenantDefaultsDescription": "Gdy ta opcja jest włączona, obowiązują ustawienia domyślne tenanta. Zmiana trybu odnowienia lub okresu wypowiedzenia wyłącza ją dla tej umowy.",
       "useTenantDefaultsLabel": "Użyj domyślnych ustawień odnowień tenanta"
     },
     "summary": {
@@ -1888,7 +1877,8 @@
       "hint": "Opłaty z tej umowy są rozliczane w tym profilu, chyba że pozycja go zastąpi."
     },
     "billingTiming": {
-      "label": "Moment rozliczenia"
+      "label": "Moment rozliczenia",
+      "templateHelp": "Każda pozycja zachowuje moment rozliczenia określony w szablonie. Możesz go sprawdzić w krokach „{{templateLines}}” i „{{reviewCreate}}”."
     }
   },
   "wizardFixed": {
@@ -1896,7 +1886,6 @@
     "baseRate": {
       "hint": "Łączna opłata cykliczna dla wszystkich usług o stałej cenie razem.",
       "label": "Cykliczna stawka bazowa",
-      "placeholder": "0.00",
       "hintWithUnits": "Łączna opłata cykliczna za usługi pakietu. Cykliczne stanowiska/jednostki są rozliczane osobno jako ilość × stawka jednostkowa i nie wchodzą w skład tej stawki."
     },
     "description": "Skonfiguruj usługi rozliczane stałą stawką w każdym cyklu rozliczeniowym. Nadal możesz rejestrować czas, ale rozliczenie opiera się na tej stałej kwocie.",
@@ -1981,7 +1970,6 @@
       "enterHourlyRate": "Wprowadź stawkę godzinową",
       "hourlyRate": "Stawka godzinowa",
       "hourlyRatePerHour": "{{rate}}/godz.",
-      "hourlyRatePlaceholder": "0.00",
       "hourlyServices": "Usługi godzinowe",
       "selectServicePlaceholder": "Wybierz usługę",
       "serviceItem": "Usługa {{index}}",
@@ -1992,13 +1980,11 @@
     },
     "minimumBillableTime": {
       "hint": "np. 15 minut — dowolny wpis czasu krótszy od tego zostanie zaokrąglony w górę",
-      "label": "Minimalny czas podlegający rozliczeniu (minuty)",
-      "placeholder": "15"
+      "label": "Minimalny czas podlegający rozliczeniu (minuty)"
     },
     "roundUpToNearest": {
       "hint": "np. 15 minut — wpisy czasu zostaną zaokrąglone w górę do najbliższego przedziału",
-      "label": "Zaokrąglij w górę do najbliższych (minuty)",
-      "placeholder": "15"
+      "label": "Zaokrąglij w górę do najbliższych (minuty)"
     },
     "summary": {
       "labels": {
@@ -2041,7 +2027,6 @@
     "labels": {
       "enterUnitRate": "Wprowadź stawkę jednostkową",
       "ratePerUnit": "Stawka za jednostkę",
-      "ratePerUnitPlaceholder": "0.00",
       "ratePerUnitValue": "{{rate}}/{{unit}}",
       "selectServicePlaceholder": "Wybierz usługę",
       "serviceItem": "Usługa {{index}}",
@@ -2334,7 +2319,7 @@
       "internalNotes": "Te notatki pozostają z szablonem, aby zapewnić kontekst, gdy członkowie zespołu z niego korzystają.",
       "billingFrequency": "Ustawia domyślny rytm po zastosowaniu szablonu. Można go nadal dostosować dla każdego klienta.",
       "currency": "Stawki wprowadzone w tym kreatorze są w tej walucie. Ceny w innych walutach można później dodać do szablonu. Kwoty nigdy nie są przeliczane.",
-      "billingFrequencyFollowsClient": "Pozycje fakturowane według harmonogramu rozliczeń klienta podlegają cyklowi rozliczeniowemu tego klienta; ich stawka jest naliczana raz na okres rozliczeniowy klienta.",
+      "billingFrequencyFollowsClient": "Pozycje fakturowane według harmonogramu rozliczeń klienta podlegają cyklowi rozliczeniowemu tego klienta lub swojego profilu rozliczeniowego, jeśli ma on własny cykl; ich stawka jest naliczana raz na okres rozliczeniowy.",
       "billingFrequencyContractCadence": "Dotyczy pozycji rozliczanych we własnym rytmie umowy."
     }
   },
@@ -2427,8 +2412,7 @@
       "minimumBillableTime": "Minimalny czas podlegający rozliczeniu (minuty)",
       "minimumBillableTimeHelp": "Przykład: 15 minut. Dowolny wpis czasu poniżej tego progu jest zaokrąglany w górę.",
       "roundUpToNearest": "Zaokrąglij w górę do najbliższych (minuty)",
-      "roundUpToNearestHelp": "Przykład: 15 minut. Wpisy czasu są zaokrąglane w górę do najbliższego przedziału.",
-      "defaultIntervalPlaceholder": "15"
+      "roundUpToNearestHelp": "Przykład: 15 minut. Wpisy czasu są zaokrąglane w górę do najbliższego przedziału."
     },
     "fields": {
       "services": "Usługi",
@@ -2579,7 +2563,7 @@
       "client": {
         "label": "Harmonogram rozliczeń klienta",
         "summary": "Okresy usług i okna fakturowania pozostają zgodne z kalendarzem rozliczeń klienta.",
-        "summaryWithCycle": "Okresy usług i okna fakturowania są zgodne z harmonogramem rozliczeń klienta ({{cycle}}); stawka jest naliczana raz na okres {{cycle}}."
+        "summaryWithCycle": "Okresy usług i okna fakturowania są zgodne z cyklem rozliczeniowym pozycji ({{cycle}}); stawka jest naliczana raz na okres {{cycle}}."
       }
     },
     "billingTiming": {
@@ -2655,6 +2639,11 @@
       "title": "Uwagi do symulacji",
       "scheduleWithoutFixedFee": "{{period}}: zaplanowana stawka {{rate}} nic nie zmieniła w {{line}}. Harmonogram cen zastępuje opłatę stałą, a ta linia jej nie ma — jej usługi są rozliczane za jednostkę lub są produktami wycenianymi osobno.",
       "scheduleWithoutService": "{{period}}: zaplanowana stawka {{rate}} nic nie zmieniła w {{line}}. Linia nie ma usługi, na której można rozliczyć opłatę, więc nic nie jest fakturowane w tej stawce.",
+      "missingPrice": "Brak ceny w walucie {{currencyCode}} dla pozycji {{serviceName}} w okresie {{period}}, dlatego została w nim pominięta, a suma jest niepełna. Dodaj stawkę w katalogu lub dla usługi, aby ją uwzględnić.",
+      "missingHourlyRate": "Brak stawki godzinowej w walucie {{currencyCode}} dla pozycji {{serviceName}}, dlatego jej godziny zostały pominięte. Dodaj stawkę w katalogu lub dla usługi, aby ją uwzględnić.",
+      "missingUsageRate": "Brak stawki za zużycie w walucie {{currencyCode}} dla pozycji {{serviceName}}, dlatego jej aktywność została pominięta. Dodaj stawkę w katalogu lub dla usługi, aby ją uwzględnić.",
+      "missingProductPrice": "Brak ceny produktu w walucie {{currencyCode}} dla pozycji {{serviceName}}. Dodaj stawkę w katalogu lub dla usługi, aby ją uwzględnić.",
+      "missingLicensePrice": "Brak ceny licencji w walucie {{currencyCode}} dla pozycji {{serviceName}}. Dodaj stawkę w katalogu lub dla usługi, aby ją uwzględnić.",
       "unnamedLine": "Linia umowy"
     },
     "emptyScenario": {
@@ -2754,8 +2743,8 @@
     "runBar": {
       "blocked": "Symulacja niemożliwa",
       "compareToggle": "Pokaż zmiany względem bieżącego kontraktu",
-      "horizonOption": "{{count}} okresów rozliczeniowych klienta",
-      "lastRun": "Symulacja aktualna · {{count}} okresów rozliczeniowych klienta",
+      "horizonOption": "{{count}} okresów rozliczeniowych",
+      "lastRun": "Symulacja aktualna · {{count}} okresów rozliczeniowych",
       "neverRun": "Jeszcze nie symulowano",
       "simulate": "Symuluj",
       "simulating": "Symulowanie…",
@@ -2765,16 +2754,16 @@
       "updateSimulation": "Zaktualizuj symulację"
     },
     "scenario": {
-      "addAdjustment": "+ dodaj korektę",
+      "addAdjustment": "Dodaj korektę",
       "addBucket": "Dodaj godziny w pakiecie",
       "addCatalogService": "Dodaj usługę z katalogu",
-      "addCatalogServiceOption": "+ Dodaj usługę z katalogu…",
-      "addDiscount": "+ dodaj rabat",
+      "addCatalogServiceOption": "Dodaj usługę z katalogu…",
+      "addDiscount": "Dodaj rabat",
       "addIncludedHours": "Dodaj godziny w pakiecie",
       "addIncludedUnits": "Dodaj jednostki w pakiecie",
       "addLine": "Dodaj linię",
-      "addSchedule": "+ dodaj harmonogram",
-      "addTier": "+ dodaj próg",
+      "addSchedule": "Dodaj harmonogram",
+      "addTier": "Dodaj próg",
       "adjustments": "Korekty",
       "advancedChanges": "Zaawansowane zmiany w kontrakcie",
       "advancedSummary": "Harmonogramy: {{schedules}} · rabaty: {{discounts}} · korekty: {{adjustments}}",
@@ -2851,12 +2840,7 @@
       "overageRate": "Stawka za przekroczenie",
       "overtime": "nadgodziny",
       "placeholders": {
-        "fromServiceTerms": "z usług",
-        "minimum": "wartość minimalna",
-        "minimumMinutes": "minimalne minuty",
-        "overtimeRate": "godzinowa stawka za nadgodziny",
-        "roundMinutes": "zaokrąglenie w minutach",
-        "thresholdHours": "godziny progu"
+        "fromServiceTerms": "z usług"
       },
       "pricingSchedules": "Harmonogramy cenowe",
       "productUnitPrice": "Cena jednostkowa",
@@ -3007,7 +2991,8 @@
       "invalidTemplateCurrency": "„{{currency}}” nie jest prawidłowym kodem waluty ISO 4217",
       "templateCurrencyHasPriceSet": "Ten szablon ma już cennik w {{currency}}. Usuń go, zanim ustawisz {{currency}} jako walutę bazową.",
       "standingTerms": "Ten szkic zawiera stałe warunki rabatowe. Edytuj karty Pozycje i Rabaty, aby je zachować.",
-      "renewalDraftNotResumable": "Ta wersja robocza odnowienia została skopiowana z odnawianej umowy, więc kreator konfiguracji nie może jej edytować bez odtworzenia linii umowy. Sprawdź ją i aktywuj na stronie umowy."
+      "renewalDraftNotResumable": "Ta wersja robocza odnowienia została skopiowana z odnawianej umowy, więc kreator konfiguracji nie może jej edytować bez odtworzenia linii umowy. Sprawdź ją i aktywuj na stronie umowy.",
+      "templateDraftLineRemoved": "Z tej wersji roboczej usunięto linię umowy. Kreator konfiguracji odtwarza wersję roboczą na podstawie szablonu umowy i ponownie dodałby tę linię. Sprawdź wersję roboczą i aktywuj ją na stronie umowy."
     },
     "pricingSchedule": {
       "endAfterEffective": "Data zakończenia musi być późniejsza niż data wejścia w życie",
@@ -3065,9 +3050,9 @@
       "advance": "Rozliczana z góry według cyklu umowy: pierwsza faktura jest dostępna od {{date}}, czyli daty rozpoczęcia umowy."
     },
     "client": {
-      "arrears": "Rozliczana z dołu według harmonogramu rozliczeń klienta: pierwsza faktura będzie dostępna {{date}}, gdy zakończy się okres rozliczeniowy klienta zawierający datę rozpoczęcia.",
-      "arrearsPartial": "Rozliczana z dołu według harmonogramu rozliczeń klienta: pierwsza faktura będzie dostępna {{date}}, gdy zakończy się okres rozliczeniowy klienta zawierający datę rozpoczęcia ({{cycleStart}} – {{cycleEnd}}). Ponieważ data rozpoczęcia przypada w trakcie tego okresu, pierwsza faktura obejmuje tylko {{periodStart}} – {{periodEnd}}.",
-      "advance": "Rozliczana z góry według harmonogramu rozliczeń klienta: pierwsza faktura jest dostępna od {{date}}, czyli początku okresu rozliczeniowego klienta, w którym przypada data rozpoczęcia umowy."
+      "arrears": "Rozliczana z dołu według harmonogramu rozliczeń klienta: pierwsza faktura będzie dostępna {{date}}, gdy zakończy się okres rozliczeniowy zawierający datę rozpoczęcia.",
+      "arrearsPartial": "Rozliczana z dołu według harmonogramu rozliczeń klienta: pierwsza faktura będzie dostępna {{date}}, gdy zakończy się okres rozliczeniowy zawierający datę rozpoczęcia ({{cycleStart}} – {{cycleEnd}}). Ponieważ data rozpoczęcia przypada w trakcie tego okresu, pierwsza faktura obejmuje tylko {{periodStart}} – {{periodEnd}}.",
+      "advance": "Rozliczana z góry według harmonogramu rozliczeń klienta: pierwsza faktura jest dostępna od {{date}}, czyli początku okresu rozliczeniowego, w którym przypada data rozpoczęcia umowy."
     }
   },
   "wizardCreated": {
@@ -3290,7 +3275,7 @@
     "serviceItem": "Usługa {{index}}",
     "overageRate": "Stawka godzinowa",
     "removeService": "Usuń usługę",
-    "addService": "Dodaj usługę do tej pozycji",
+    "addService": "Dodaj usługę",
     "addLine": "Dodaj pozycję bloku przedpłaconego",
     "validation": {
       "invalidBlock": "Uzupełnij rozmiar, cenę i wyzwalacze każdej pozycji bloku przedpłaconego przed zakończeniem.",
@@ -3313,21 +3298,21 @@
     "unknownCycle": "harmonogram rozliczeń klienta",
     "cycleUnavailable": "Nie udało się odczytać harmonogramu rozliczeń tego klienta, więc pozycje, które mu podlegają, nie mogą zostać tutaj zapisane. Potrzebny jest dostęp do odczytu rozliczeń tego klienta — poproś o niego administratora i spróbuj ponownie.",
     "clientUnassigned": "Ta pozycja podlega harmonogramowi rozliczeń klienta, ale do tej umowy nie przypisano jeszcze żadnego klienta, więc nie ma harmonogramu, według którego można rozliczać. Przypisz klienta lub ustaw „Właściciel rytmu” na „Rocznica umowy”, aby wybrać częstotliwość rozliczeń dla tej pozycji.",
-    "perClientPeriodWithCycle": "za okres rozliczeniowy klienta ({{cycle}})",
-    "perClientPeriod": "za okres rozliczeniowy klienta",
-    "billedPerClientPeriod": "Rozliczane raz na okres rozliczeniowy klienta ({{cycle}}).",
-    "confirmOnlyOption": "Potwierdź stawkę za okres klienta, aby usunąć to oznaczenie.",
+    "perClientPeriodWithCycle": "za okres rozliczeniowy ({{cycle}})",
+    "perClientPeriod": "za okres rozliczeniowy",
+    "billedPerClientPeriod": "Rozliczane raz na okres rozliczeniowy ({{cycle}}).",
+    "confirmOnlyOption": "Potwierdź stawkę za okres rozliczeniowy, aby usunąć to oznaczenie.",
     "contractCadenceLockedByHistory": "Ta linia została już zafakturowana, więc nie może przejść na własny harmonogram umowy — zmieniłoby to sposób rozliczania jej przyszłych okresów.",
-    "confirmPerClientPeriod": "Potwierdź, że stawka dotyczy okresu rozliczeniowego klienta ({{cycle}})",
+    "confirmPerClientPeriod": "Potwierdź, że stawka dotyczy okresu rozliczeniowego ({{cycle}})",
     "intent": {
-      "choiceRequired": "Ta pozycja jest fakturowana według harmonogramu rozliczeń klienta ({{cycle}}), więc jej stawka jest naliczana raz na okres {{cycle}}, a częstotliwość {{frequency}} zostałaby zignorowana. Wyceń pozycję na okres {{cycle}} albo przestaw ją na własny harmonogram umowy, aby rozliczać {{frequency}}.",
-      "unsupported": "Częstotliwość {{frequency}} nie może być tutaj rozliczana: harmonogram rozliczeń klienta to {{cycle}}, a własny harmonogram umowy obsługuje tylko {{supported}}. Wyceń pozycję na okres {{cycle}} albo zmień harmonogram rozliczeń klienta."
+      "choiceRequired": "Cykl rozliczeniowy tej pozycji to {{cycle}}, więc jej stawka jest naliczana raz na okres {{cycle}}, a częstotliwość {{frequency}} zostałaby zignorowana. Wyceń pozycję na okres {{cycle}} albo przestaw ją na własny harmonogram umowy, aby rozliczać {{frequency}}.",
+      "unsupported": "Częstotliwość {{frequency}} nie może być tutaj rozliczana: cykl rozliczeniowy tej pozycji to {{cycle}}, a własny harmonogram umowy obsługuje tylko {{supported}}. Wyceń pozycję na okres {{cycle}} albo zmień ten cykl rozliczeniowy."
     },
     "contractCadenceFrequencyHint": "Pozycja jest rozliczana według własnego harmonogramu umowy z tą częstotliwością.",
-    "draftFrequencyPrompt": "Ten szkic zapisano z pozycjami {{frequency}}, ale {{client}} rozlicza {{cycle}}. Wybierz, co rozliczają te pozycje, przed zakończeniem.",
+    "draftFrequencyPrompt": "Ten szkic zapisano z pozycjami {{frequency}}, ale dla klienta ({{client}}) obowiązuje je teraz cykl {{cycle}}. Wybierz, co rozliczają te pozycje, przed zakończeniem.",
     "draftFollowClientSchedule": "Rozliczaj co okres {{cycle}} według harmonogramu rozliczeń klienta",
     "draftKeepOwnFrequency": "Zachowaj rozliczanie {{frequency}} według własnego harmonogramu umowy",
-    "draftFrequencyUnanswered": "Wybierz, co rozliczają pozycje {{frequency}} w harmonogramie rozliczeń klienta ({{cycle}}).",
+    "draftFrequencyUnanswered": "Wybierz, co rozliczają pozycje {{frequency}} w cyklu rozliczeniowym ({{cycle}}).",
     "draftClientFallback": "ten klient",
     "followsClientScheduleUnknownCycle": "Pozycje są zgodne z harmonogramem rozliczeń klienta.",
     "selectFrequencyPlaceholder": "Wybierz częstotliwość rozliczeń",
@@ -3336,7 +3321,9 @@
     "contractCadenceNotSchedulable": "Własny harmonogram umowy nie może rozliczać {{frequency}}; obsługuje tylko {{supported}}. Wybierz dla tej pozycji obsługiwaną częstotliwość.",
     "contractCadenceLinesBill": "Pozycje są rozliczane {{frequency}} według własnego harmonogramu umowy.",
     "contractCadenceLinesMixed": "Pozycje są rozliczane według własnych harmonogramów, ustawianych na każdej pozycji.",
-    "pointerContractLineFrequency": "Aby to zmienić, otwórz kartę Pozycje umowy i ustaw częstotliwość na pozycji."
+    "pointerContractLineFrequency": "Aby to zmienić, otwórz kartę Pozycje umowy i ustaw częstotliwość na pozycji.",
+    "followsBillingProfile": "Pozycje są zgodne z cyklem rozliczeniowym swojego profilu rozliczeniowego ({{cycle}}).",
+    "followsSeveralBillingProfiles": "Pozycje są zgodne z cyklami rozliczeniowymi swoich profili rozliczeniowych, podanymi przy każdej pozycji."
   },
   "divergentPresetFrequency": {
     "contractCadenceWithRate": "Nalicz opłatę za pakiet {{rate}} {{frequency}} według harmonogramu umowy",

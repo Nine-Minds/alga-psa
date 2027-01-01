@@ -1,0 +1,6 @@
+[
+  {"id": "F001", "description": "Public quote page renders the tenant's branding CSS (computedStyles or generateBrandingStyles, edition-scoped) when the token resolves", "implemented": true, "prdRefs": ["FR1", "FR2"]},
+  {"id": "F002", "description": "Outcome view applies the same branding CSS when a tenant is resolved", "implemented": true, "prdRefs": ["FR3"]},
+  {"id": "F003", "description": "No colors or portalFollowsTheme leaves the default theme untouched", "implemented": true, "prdRefs": ["FR4"]},
+  {"id": "F004", "description": "Page keeps no portal chrome, no session providers, no-referrer and noindex", "implemented": true, "prdRefs": ["FR5"]}
+]

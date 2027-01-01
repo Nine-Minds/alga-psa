@@ -4,12 +4,14 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { toast } from 'react-hot-toast';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
+import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
 import { Input } from '@alga-psa/ui/components/Input';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import CurrencyPicker from '@alga-psa/ui/components/CurrencyPicker';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
-import { Dialog } from '@alga-psa/ui/components/Dialog';
+import { Dialog, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { useLabelPrint } from '@alga-psa/ui/components/labels/useLabelPrint';
@@ -537,8 +539,8 @@ export function RmaWarrantyPanel({ rma, vendors, locations, onChanged, onMirrorT
         return <p className="text-sm text-gray-600">{t('rma.warranty.confirmCredit', 'Record that the vendor credited this device. The custody episode is closed as disposed.')}</p>;
       case 'charge_vendor_non_return':
         return (
-          <div className="grid gap-3 sm:grid-cols-2">
-            <Input id="rma-warranty-vendor-charge-amount" label={t('rma.warranty.fields.vendorChargeAmount', 'Charge amount')} type="number" min="0.01" step="0.01" value={form.chargeAmount} onChange={(e) => set('chargeAmount', e.target.value)} />
+          <div className="grid gap-field sm:grid-cols-2">
+            <CurrencyInput id="rma-warranty-vendor-charge-amount" label={t('rma.warranty.fields.vendorChargeAmount', 'Charge amount')} currencyCode={form.chargeCurrency || undefined} min={0} value={textToNumber(form.chargeAmount)} onChange={(value) => set('chargeAmount', numberToText(value))} />
             <CurrencyPicker id="rma-warranty-vendor-charge-currency" label={t('rma.warranty.fields.vendorChargeCurrency', 'Currency')} value={form.chargeCurrency} onValueChange={(value) => set('chargeCurrency', value)} placeholder={t('rma.warranty.fields.selectCurrency', 'Select currency')} />
             <p className="text-xs text-gray-500 sm:col-span-2">{t('rma.warranty.vendorChargeHint', 'Recording this charge closes the overdue vendor return obligation. It does not record shipment or receipt.')}</p>
           </div>
@@ -559,8 +561,8 @@ export function RmaWarrantyPanel({ rma, vendors, locations, onChanged, onMirrorT
   };
 
   return (
-    <div className="space-y-4" id="rma-warranty-panel">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+    <div className="space-y-field" id="rma-warranty-panel">
+      <div className="flex flex-wrap items-center gap-x-block gap-y-1 text-sm">
         {rma.asset_id && (
           <Link id="rma-warranty-asset-link" className="text-primary-600 hover:underline" href={recordPath('asset', rma.asset_id)}>
             {t('rma.warranty.assetLink', 'Asset: {{name}}', { name: assetLabel || rma.asset_tag || dash })}
@@ -573,7 +575,7 @@ export function RmaWarrantyPanel({ rma, vendors, locations, onChanged, onMirrorT
         )}
       </div>
 
-      <div className="grid gap-3 text-sm sm:grid-cols-2">
+      <div className="grid gap-block text-sm sm:grid-cols-2">
         {rows.map(([label, value]) => (
           <div key={label}>
             <div className="text-xs text-gray-500">{label}</div>
@@ -594,7 +596,7 @@ export function RmaWarrantyPanel({ rma, vendors, locations, onChanged, onMirrorT
         </div>
       )}
 
-      <div className="flex flex-wrap gap-2" id="rma-warranty-actions">
+      <div className="flex flex-wrap gap-toolbar" id="rma-warranty-actions">
         {visibleActions.map((a) => (
           <Button key={a} id={`rma-warranty-action-${a}`} size="sm" variant={a === 'deny' || a === 'cancel' ? 'outline' : 'default'} onClick={() => openAction(a)}>
             {ACTION_LABELS[a]}
@@ -633,13 +635,13 @@ export function RmaWarrantyPanel({ rma, vendors, locations, onChanged, onMirrorT
       </div>
 
       <div id="rma-warranty-timeline">
-        <div className="mb-1 text-sm font-medium">{t('rma.warranty.timeline', 'History')}</div>
+        <div className="mb-fact text-sm font-medium">{t('rma.warranty.timeline', 'History')}</div>
         {events.length === 0 ? (
           <div className="text-sm text-gray-500">{t('rma.warranty.noEvents', 'No history yet.')}</div>
         ) : (
-          <ul className="space-y-2 text-sm">
+          <ul className="space-y-fact text-sm">
             {events.map((e) => (
-              <li key={e.event_id} className="flex flex-wrap items-baseline gap-2" id={`rma-event-${e.event_id}`}>
+              <li key={e.event_id} className="flex flex-wrap items-baseline gap-toolbar" id={`rma-event-${e.event_id}`}>
                 <Badge variant="secondary" size="sm">{e.payload?.resolution === 'vendor_non_return_charge'
                   ? t('rma.warranty.events.vendorNonReturnCharge', 'Vendor non-return charge recorded')
                   : EVENT_LABELS[e.event_type] ?? e.event_type.replace(/_/g, ' ')}</Badge>
@@ -662,17 +664,17 @@ export function RmaWarrantyPanel({ rma, vendors, locations, onChanged, onMirrorT
         onClose={() => setAction(null)}
         title={action ? ACTION_LABELS[action] : ''}
       >
-        <div className="space-y-4 p-1">
+        <div className="space-y-field">
           {action && renderFields(action)}
           <TextArea id="rma-warranty-note" label={t('rma.warranty.fields.note', 'Note')} value={form.note} onChange={(e) => set('note', e.target.value)} />
-          <div className="flex justify-end gap-2 pt-2">
+          <DialogFooter>
             <Button id="rma-warranty-action-dialog-cancel" variant="outline" onClick={() => setAction(null)}>
               {t('common.cancel', 'Cancel')}
             </Button>
             <Button id="rma-warranty-action-submit" onClick={() => void submit()} disabled={busy}>
               {busy ? t('common:actions.saving') : action ? ACTION_LABELS[action] : ''}
             </Button>
-          </div>
+          </DialogFooter>
         </div>
       </Dialog>
     </div>

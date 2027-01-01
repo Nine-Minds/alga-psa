@@ -37,25 +37,17 @@
     },
     "summary": {
       "total": "Total",
-      "activeWorkflows": "Fluxos de trabalho ativos",
       "runCount": "{{count}} é executado"
     },
     "filters": {
-      "all": "Todos",
       "allWorkflows": "Todos os fluxos de trabalho",
-      "searchLabel": "ID de execução ou chave de correlação",
       "searchPlaceholder": "Pesquise por ID de execução ou chave de correlação",
       "statusLabel": "Status",
       "workflowLabel": "Fluxo de trabalho",
       "versionLabel": "Versão do fluxo de trabalho",
-      "versionPlaceholder": "Qualquer versão",
-      "fromLabel": "De",
-      "toLabel": "Para",
       "sortLabel": "Organizar"
     },
     "actions": {
-      "applyFilters": "Aplicar filtros",
-      "reset": "Reiniciar",
       "viewLatestRun": "Ver a última execução",
       "runNow": "Corra agora",
       "exportCsv": "Exportar CSV",
@@ -159,8 +151,6 @@
       "replay": "Repetir",
       "close": "Fechar",
       "view": "Visualizar",
-      "apply": "Aplicar",
-      "reset": "Reiniciar",
       "exportCsv": "Exportar CSV",
       "loadMore": "Carregar mais",
       "exportAuditCsv": "Exportar CSV de auditoria"
@@ -253,7 +243,6 @@
     "logs": {
       "title": "Executar registros",
       "description": "Eventos de registro operacional para esta execução.",
-      "searchLabel": "Procurar",
       "searchPlaceholder": "Mensagem de registro de pesquisa",
       "levelLabel": "Nível",
       "empty": "Nenhuma entrada de registro encontrada.",
@@ -560,15 +549,10 @@
       "eventNameLabel": "Nome do evento",
       "eventNamePlaceholder": "Nome do evento…",
       "correlationKeyLabel": "Chave de correlação",
-      "correlationKeyPlaceholder": "Chave de correlação…",
-      "statusLabel": "Status",
-      "fromLabel": "De",
-      "toLabel": "Para",
-      "datePlaceholder": "Qualquer data"
+      "statusLabel": "Status"
     },
     "actions": {
       "applyFilters": "Aplicar filtros",
-      "reset": "Reiniciar",
       "exportCsv": "Exportar CSV",
       "exportJson": "Exportar JSON",
       "close": "Fechar",
@@ -694,11 +678,9 @@
   "designer": {
     "page": {
       "controlPanelTitle": "Painel de controle do fluxo de trabalho",
-      "controlPanelDescription": "Gerencie programações, execuções, eventos e o catálogo de eventos.",
       "designerTitle": "Designer de fluxo de trabalho",
       "designerDescription": "Crie e mantenha automações de fluxo de trabalho.",
-      "editorTitle": "Editor de fluxo de trabalho",
-      "editorDescription": "Escolha um fluxo de trabalho para editar ou crie um novo fluxo de trabalho."
+      "editorTitle": "Editor de fluxo de trabalho"
     },
     "controlPanel": {
       "tabs": {
@@ -709,17 +691,14 @@
         "deadLetter": "Carta morta"
       },
       "quota": {
-        "consumedLabel": "Consumido",
         "consumedUnit": "consumido",
         "loading": "Carregando...",
         "planLimit": "Limite {{limit}}",
-        "remainingLabel": "Restante",
         "remainingUnit": "restante",
         "resetsOn": "Reinicia {{date}}",
         "title": "Ações de fluxo de trabalho",
         "unavailable": "Indisponível",
         "unlimitedPlan": "Plano ilimitado",
-        "unlimitedRemaining": "Ilimitado",
         "unlimited": "Ilimitado"
       }
     },
@@ -1362,7 +1341,6 @@
       "modeLabel": "Modo:",
       "modePinned": "Fixado",
       "modeInferred": "Inferido",
-      "close": "Fechar",
       "loadingSchema": "Carregando esquema…",
       "publishedContractSchema": "Esquema do contrato publicado",
       "publishedSnapshot": "Instantâneo do esquema publicado.",
@@ -1452,11 +1430,9 @@
       "selectValue": "Selecione um valor",
       "booleanTrue": "verdadeiro",
       "booleanFalse": "falso",
-      "numberPlaceholder": "Número",
       "textPlaceholder": "Valor",
       "removeValue": "Remover valor",
       "addValue": "Adicionar valor",
-      "builderUnavailable": "O construtor só consegue mostrar condições que sejam uma lista de verificações de campo unidas por \"and\" ou por \"or\", sem misturar.",
       "modes": {
         "builder": "Construtor",
         "expression": "Expressão"
@@ -1558,7 +1534,8 @@
         "issueRoot": "(conteúdo)",
         "openEvent": "Abrir evento",
         "loadError": "Falha ao carregar os eventos ignorados.",
-        "empty": "Nenhum evento ignorado neste período."
+        "empty": "Nenhum evento ignorado neste período.",
+        "groupLabel": "Tipo"
       }
     },
     "waitFilterOperators": {
@@ -1638,6 +1615,9 @@
     "dependencyHints": {
       "contact": {
         "client_id": "Escolha primeiro um cliente fixo para carregar as opções de contato."
+      },
+      "contact-group": {
+        "client_id": "Escolha primeiro um cliente fixo para carregar as opções de grupo de contatos."
       },
       "client-location": {
         "client_id": "Escolha primeiro um cliente fixo para carregar as opções de localização."
@@ -3173,9 +3153,7 @@
       "entityName": "agendar"
     },
     "heading": {
-      "reflectionLabel": "Cronogramas de fluxo de trabalho",
-      "title": "Horários",
-      "description": "Gerencie agendas de fluxo de trabalho reutilizáveis ​​e suas cargas salvas."
+      "reflectionLabel": "Cronogramas de fluxo de trabalho"
     },
     "actions": {
       "new": "Nova programação",
@@ -3539,7 +3517,6 @@
       "actions": {
         "eventCatalog": "Catálogo de eventos",
         "newWorkflow": "Novo fluxo de trabalho",
-        "createFirst": "Crie seu primeiro fluxo de trabalho",
         "retry": "Tentar novamente",
         "resetFilters": "Reiniciar"
       },
@@ -3664,10 +3641,9 @@
           "categoryName": "Categoria · Nome",
           "mostActive": "Mais ativo (7d)"
         },
-        "apply": "Aplicar",
-        "clear": "Limpar",
         "viewGrid": "Visualização em grade",
-        "viewList": "Visualização de lista"
+        "viewList": "Visualização de lista",
+        "category": "Categoria"
       },
       "card": {
         "workflowsCount": "Fluxos de trabalho {{count}}",
@@ -3853,7 +3829,6 @@
         }
       },
       "toasts": {
-        "loadEventsFailed": "Falha ao carregar eventos",
         "workflowCreated": "Fluxo de trabalho criado",
         "createWorkflowFailed": "Falha ao criar fluxo de trabalho",
         "detachConfirm": "Desvincular este fluxo de trabalho do evento? Isso publica uma nova versão com o gatilho removido.",

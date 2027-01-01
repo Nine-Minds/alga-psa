@@ -38,6 +38,7 @@
     "edit": "Wysig",
     "expire": "Laat verval",
     "addCredit": "Voeg krediet by",
+    "newCredit": "Nuwe krediet",
     "cancel": "Kanselleer",
     "viewAllCredits": "Bekyk alle krediete",
     "running": "Word uitgevoer...",
@@ -76,7 +77,6 @@
       "expirationDate": "Vervaldatum (opsioneel)"
     },
     "placeholders": {
-      "amount": "Voer bedrag in",
       "description": "Rede vir die krediet",
       "expirationDate": "Kies vervaldatum"
     },
@@ -93,7 +93,6 @@
     }
   },
   "application": {
-    "title": "Pas krediet toe",
     "applyToInvoice": "Pas beskikbare krediete op hierdie faktuur toe.",
     "applyToBalance": "Pas krediete toe om die kliënt se saldo te verminder.",
     "totalAvailableCredit": "Totale beskikbare krediet:",

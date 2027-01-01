@@ -99,6 +99,7 @@
   },
   "planTier": {
     "sectionTitle": "Abonnemang och nivå",
+    "sectionDescription": "Nivån du har nu och funktionerna som ingår.",
     "currentTier": "Nuvarande nivå",
     "tierDescription": "Din abonnemangsnivå avgör vilka funktioner som är tillgängliga",
     "soloNotice": "Ditt Solo-abonnemang omfattar grundläggande PSA-funktioner, arbetsflödesdesignern och mobil åtkomst. Uppgradera till Pro för avancerade integrationer och teamsamarbete.",
@@ -175,6 +176,7 @@
   },
   "licenseDetails": {
     "sectionTitle": "Licensinformation",
+    "sectionDescription": "Hur många licenser du har, hur många som används och vad de kostar per månad.",
     "currentPlan": "Nuvarande abonnemang",
     "planLabel": "Abonnemanget {{plan}}",
     "totalLicenses": "Totalt antal licenser",
@@ -188,6 +190,7 @@
   },
   "paymentInfo": {
     "sectionTitle": "Betalningsinformation",
+    "sectionDescription": "Kortet som betalar ditt abonnemang och e-postadressen som används för fakturering.",
     "currentPaymentMethod": "Nuvarande betalningsmetod",
     "expires": "Giltigt till {{month}}/{{year}}",
     "billingEmail": "E-postadress för fakturering",
@@ -195,6 +198,7 @@
   },
   "subscriptionDetails": {
     "sectionTitle": "Abonnemangsinformation",
+    "sectionDescription": "Din faktureringscykel, den nuvarande perioden och nästa betalning. Här kan du växla mellan månadsvis och årlig fakturering.",
     "subscriptionStatus": "Abonnemangsstatus",
     "billingCycle": "Faktureringsintervall",
     "annual": "Årligen",
@@ -208,6 +212,7 @@
   },
   "invoices": {
     "sectionTitle": "Senaste fakturorna",
+    "sectionDescription": "De senaste fakturorna för ditt abonnemang, med en PDF när det finns en.",
     "paidOn": "Betald {{date}}",
     "statusLine": "Status: {{status}}",
     "viewPdf": "Visa PDF",
@@ -222,6 +227,7 @@
   },
   "dangerZone": {
     "title": "Riskzon",
+    "description": "Säg upp abonnemanget för hela din organisation.",
     "body": "Om du säger upp abonnemanget inaktiveras åtkomsten för alla användare vid slutet av den nuvarande faktureringsperioden.",
     "cancelSubscription": "Säg upp abonnemang",
     "scheduledBody": "Ditt abonnemang avslutas {{date}}. Alla kan fortsätta använda AlgaPSA fram till dess."

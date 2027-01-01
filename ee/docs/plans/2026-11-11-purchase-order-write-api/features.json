@@ -1,0 +1,82 @@
+[
+  {
+    "id": "F001",
+    "description": "Extract addPoLineCore, updatePoLineCore, removePoLineCore, submitPurchaseOrderCore, cancelPurchaseOrderCore and deletePurchaseOrderCore into packages/inventory/src/lib/purchaseOrders.ts with typed errors",
+    "implemented": false
+  },
+  {
+    "id": "F002",
+    "description": "purchaseOrderActions.ts server actions call the cores and keep their existing translated error mapping",
+    "implemented": false
+  },
+  {
+    "id": "F003",
+    "description": "POST /api/v1/inventory/purchase-orders creates a draft purchase order, with optional lines, via createPurchaseOrderDraftCore",
+    "implemented": false
+  },
+  {
+    "id": "F004",
+    "description": "Created lines default unit cost, currency and vendor SKU from the vendor price list",
+    "implemented": false
+  },
+  {
+    "id": "F005",
+    "description": "POST /purchase-orders/{poId}/lines adds a line",
+    "implemented": false
+  },
+  {
+    "id": "F006",
+    "description": "PUT /purchase-orders/{poId}/lines/{lineId} edits quantity and cost of a line",
+    "implemented": false
+  },
+  {
+    "id": "F007",
+    "description": "DELETE /purchase-orders/{poId}/lines/{lineId} removes a line that has received nothing",
+    "implemented": false
+  },
+  {
+    "id": "F008",
+    "description": "POST /purchase-orders/{poId}/submit moves a draft with lines to open",
+    "implemented": false
+  },
+  {
+    "id": "F009",
+    "description": "POST /purchase-orders/{poId}/cancel cancels an order with no received stock and is idempotent on a cancelled order",
+    "implemented": false
+  },
+  {
+    "id": "F010",
+    "description": "DELETE /purchase-orders/{poId} deletes a draft and returns 204",
+    "implemented": false
+  },
+  {
+    "id": "F011",
+    "description": "Mutating routes return the hydrated purchase order in the same shape as GET",
+    "implemented": false
+  },
+  {
+    "id": "F012",
+    "description": "Routes enforce purchase_order create, update and delete permissions; controller and OpenAPI definitions gain delete, PUT and DELETE support",
+    "implemented": false
+  },
+  {
+    "id": "F013",
+    "description": "Typed core errors map to 400, 404 and 409 in the REST service",
+    "implemented": false
+  },
+  {
+    "id": "F014",
+    "description": "Create, submit and cancel publish the same inventory purchase order events as the UI",
+    "implemented": false
+  },
+  {
+    "id": "F015",
+    "description": "Zod request schemas in inventorySchemas.ts for create, line add and line update",
+    "implemented": false
+  },
+  {
+    "id": "F016",
+    "description": "All new routes registered in inventoryV1.ts with request body schemas",
+    "implemented": false
+  }
+]

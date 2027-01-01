@@ -1,7 +1,6 @@
 {
   "page": {
     "title": "Wissensdatenbank",
-    "subtitle": "Erstellen und verwalten Sie Wissensdatenbankartikel",
     "actions": {
       "import": "Importieren",
       "newArticle": "Neuer Artikel"
@@ -49,11 +48,9 @@
     }
   },
   "list": {
-    "title": "Artikel der Wissensdatenbank",
     "countSummary": "{{count}} Artikel(s)",
     "itemLabel": "Artikel",
     "empty": "Keine Artikel gefunden",
-    "createFirst": "Erstellen Sie Ihren ersten Artikel",
     "table": {
       "title": "Titel",
       "type": "Typ",
@@ -70,6 +67,7 @@
       "notHelpful": "Nicht hilfreich"
     },
     "actions": {
+      "open": "Öffnen",
       "edit": "Bearbeiten",
       "submitForReview": "Zur Überprüfung einreichen",
       "publish": "Veröffentlichen",
@@ -142,16 +140,14 @@
       "submitForReview": "Zur Überprüfung einreichen",
       "publish": "Veröffentlichen",
       "archive": "Archivieren",
-      "saveMetadata": "Metadaten speichern",
       "delete": "Endgültig löschen"
     },
     "feedback": {
       "permissionDenied": "Zugriff verweigert",
       "notFound": "Artikel nicht gefunden",
       "loadError": "Artikel konnte nicht geladen werden",
-      "noChanges": "Keine Änderungen zum Speichern",
       "saveError": "Artikel konnte nicht gespeichert werden",
-      "saveSuccess": "Artikelmetadaten gespeichert",
+      "saveSuccess": "Artikel gespeichert",
       "publishError": "Artikel konnte nicht veröffentlicht werden",
       "publishSuccess": "Artikel veröffentlicht",
       "statusChangeError": "Artikelstatus konnte nicht geändert werden",
@@ -161,7 +157,9 @@
       "deleteSuccess": "Artikel endgültig gelöscht",
       "snapshotSyncFailed": "Snapshot-Synchronisierung fehlgeschlagen",
       "contentSaveSuccess": "Artikelinhalt gespeichert",
-      "contentSaveError": "Artikelinhalt konnte nicht gespeichert werden"
+      "contentSaveError": "Artikelinhalt konnte nicht gespeichert werden",
+      "contentConflict": "Eine neuere Version dieses Artikels wurde von jemand anderem gespeichert. Ihr Text bleibt im Editor erhalten und wurde nicht gespeichert.",
+      "contentNotSyncedYet": "Ihre letzten Änderungen sind noch nicht gespeichert. Versuchen Sie es erneut, sobald die Verbindung wiederhergestellt ist."
     },
     "badges": {
       "reviewOverdue": "Überprüfung überfällig"
@@ -205,6 +203,11 @@
         "title": "Artikel archivieren"
       }
     }
+  },
+  "reader": {
+    "details": "Details",
+    "reviewCycleDays": "{{days}} Tage",
+    "noTags": "Keine Schlagworte"
   },
   "filters": {
     "title": "Filter",

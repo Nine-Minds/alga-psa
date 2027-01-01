@@ -136,6 +136,8 @@ export async function draftContractToScenario(
     "sc.tax_rate_id",
     "sc.item_kind",
     "sc.is_license",
+    "sc.unit_code",
+    "sc.unit_of_measure",
     "esp.rate as currency_rate",
     "esp.is_retired as price_retired",
   );
@@ -152,6 +154,8 @@ export async function draftContractToScenario(
       tax_rate_id: row.tax_rate_id ?? null,
       item_kind: row.item_kind ?? null,
       is_license: Boolean(row.is_license),
+      unit_code: row.unit_code ?? null,
+      unit_of_measure: row.unit_of_measure ?? null,
     }),
   );
   const catalogById = new Map(
@@ -188,6 +192,8 @@ export async function draftContractToScenario(
       tax_rate_id: catalog.tax_rate_id,
       item_kind: catalog.item_kind,
       is_license: catalog.is_license,
+      unit_code: catalog.unit_code,
+      unit_of_measure: catalog.unit_of_measure,
       configuration,
     };
   };
@@ -419,6 +425,7 @@ export async function draftContractToScenario(
     knex,
     tenant,
     client.client_id,
+    { contractProfileId: draft.billing_profile_id },
   );
   const assumptions: ContractScenario["assumptions"] = {};
   for (const scenarioLine of lines) {

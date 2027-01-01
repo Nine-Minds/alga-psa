@@ -11,6 +11,7 @@ import {
 import { retainBuiltinResolverSubject } from '@alga-psa/authorization/subject';
 import { CO_MANAGED_SEAT_RESOLVER_ID } from '@alga-psa/co-managed/seatAuthority';
 import { loadChatTicketCardContext } from '@alga-psa/ee-microsoft-teams/lib';
+import type { IUserWithRoles } from '@alga-psa/types';
 import { updateTeamsTicketAssignee } from '@alga-psa/ee-microsoft-teams/lib/teams/teamsPsaData';
 import {
   executeTeamsAction,
@@ -729,6 +730,7 @@ describe('T009: Teams chat ticket card context loader & guarded claim (integrati
           tenantId: tenant,
           assigneeId: techBravoId,
           actorUserId: techBravoId,
+          user: { user_id: techBravoId, tenant, user_type: 'internal' } as IUserWithRoles,
           onlyIfUnassigned: true,
         })
       );

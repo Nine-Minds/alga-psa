@@ -23,6 +23,7 @@ function extractThemeVariables(): Record<string, string> {
 
   const root = document.documentElement;
   const computed = getComputedStyle(root);
+  const isDark = root.classList.contains('dark');
 
   // Helper to get RGB variable and convert to hex
   // Handles both space-separated (e.g. "255 255 255") and comma-separated (e.g. "0, 0, 0") values
@@ -83,6 +84,11 @@ function extractThemeVariables(): Record<string, string> {
     '--alga-primary-soft-fg': rgbToHex(getVar('--color-primary-700')),
     '--alga-primary-soft-hover': rgbToHex(getVar('--color-primary-100')),
     '--alga-primary-border': rgbToHex(getVar('--color-primary-300')),
+
+    // Tint of the chosen ViewSwitcher option; stronger on dark grounds.
+    // Same values as lightTokens / darkTokens in packages/ui-kit/src/theme/tokens.ts.
+    '--alga-selected-tint': isDark ? '30%' : '18%',
+    '--alga-selected-tint-hover': isDark ? '38%' : '26%',
 
     // Success/Warning
     '--alga-success': rgbToHex(getVar('--color-status-success')),

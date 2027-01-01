@@ -200,7 +200,6 @@ const CreditDrawdownSettings = (): React.JSX.Element => {
           label={t('general.creditDrawdown.fields.order.label', {
             defaultValue: 'Credit application order'
           })}
-          className="!w-fit"
           containerClassName="mb-0"
         />
       </SettingsField>
@@ -218,12 +217,11 @@ const CreditDrawdownSettings = (): React.JSX.Element => {
           label={t('general.creditDrawdown.fields.serviceTypes.label', {
             defaultValue: 'Eligible service types'
           })}
-          className="!w-fit"
           containerClassName="mb-0"
         />
       </SettingsField>
       {restrictionMode === 'restricted' && (
-        <div className="space-y-2 rounded-md border border-[rgb(var(--color-border-200))] p-3">
+        <div className="space-y-fact rounded-md border border-[rgb(var(--color-border-200))] p-tile">
           {serviceTypes.length === 0 ? (
             <p className="text-sm text-muted-foreground">
               {t('general.creditDrawdown.fields.serviceTypes.empty', {

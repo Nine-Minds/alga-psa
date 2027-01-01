@@ -7,6 +7,7 @@ import { withProjectSearchAccess } from '@alga-psa/search/projectSearchAccess';
 import { coManagedBrowserActor } from '../co-managed/browserActor';
 import { RateLimiterMemory } from 'rate-limiter-flexible';
 import { runAppSearch, runAppTypeahead } from '@alga-psa/search/runAppSearch';
+import { getServerTranslation } from '@alga-psa/ui/lib/i18n/serverOnly';
 import {
   SearchRateLimitError,
   searchAppInputSchema,
@@ -27,6 +28,11 @@ async function coManagedSearchAuthentication(user: { user_id: string; user_type?
   // Only reached when the co-managed capability serves this tenant.
   const actor = await coManagedBrowserActor(user, tenant);
   return { kind: 'session' as const, sessionId: actor.sessionId };
+}
+
+async function hiddenTitleLabel(): Promise<string> {
+  const { t } = await getServerTranslation(undefined, 'msp/core');
+  return t('search.unnamedRequest');
 }
 
 const fullSearchLimiter = new RateLimiterMemory({ points: 10, duration: 1 });
@@ -73,7 +79,7 @@ export const searchAppAction = withAuth(async (
   try {
     const { knex } = await createTenantKnex();
     const result = await withProjectSearchAccess(knex, tenant, user, () => coManagedSearchAuthentication(user, tenant),
-      (accessKnex, searchIndex) => runAppSearch(accessKnex, tenant, user, parsedInput, searchIndex));
+      (accessKnex, searchIndex) => runAppSearch(accessKnex, tenant, user, parsedInput, searchIndex, hiddenTitleLabel));
 
     if (result.totalCount === 0) {
       emitSearchTelemetry('search.query.empty', {
@@ -115,7 +121,7 @@ export const searchAppTypeaheadAction = withAuth(async (
   try {
     const { knex } = await createTenantKnex();
     const { visibleHits, totalCount } = await withProjectSearchAccess(knex, tenant, user, () => coManagedSearchAuthentication(user, tenant), async (accessKnex, searchIndex) => {
-      const result = await runAppTypeahead(accessKnex, tenant, user, parsedInput, searchIndex);
+      const result = await runAppTypeahead(accessKnex, tenant, user, parsedInput, searchIndex, hiddenTitleLabel);
       return { visibleHits: result.results, totalCount: result.totalCount };
     });
     const result: SearchTypeaheadResult = {

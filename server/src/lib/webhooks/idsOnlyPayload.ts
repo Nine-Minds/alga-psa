@@ -3,7 +3,8 @@ import { getWebhookEventDefinition } from './eventRegistry';
 /**
  * Payload for `payload_mode = 'ids_only'` rows: the entity ids the registry names for the event,
  * plus `board_id` for ticket events and `comment_id` when the event is about a comment. The comment
- * id comes from the bus event because a ticket's full payload does not carry it.
+ * id comes from the bus event because a ticket's full payload does not carry it. A checklist event keeps
+ * `checklist`, which is nothing but item ids, and a ticket or task event its `origin`.
  */
 export function buildIdsOnlyPayload(
   publicEventType: string,
@@ -21,6 +22,8 @@ export function buildIdsOnlyPayload(
   }
 
   if (commentId) ids.comment_id = commentId;
+  if (payload.checklist) ids.checklist = payload.checklist;
+  if (payload.origin !== undefined) ids.origin = payload.origin;
 
   return ids;
 }
