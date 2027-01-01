@@ -1617,5 +1617,16 @@
       "periodUsageNote": "Die Nutzung bezieht sich auf den ausgewählten Zeitraum. Kontingente basieren auf der aktuellen Vertragskonfiguration; verbleibende Stunden werden zum Ende des Zeitraums berechnet.",
       "completionHistoryNote": "Abschlüsse basieren auf erfassten Statusänderungen. Ältere Projekte ohne Verlauf werden bei der Anzahl der Abschlüsse nicht berücksichtigt."
     }
+  },
+  "notices": {
+    "dismiss": "Hinweis schließen",
+    "showMore": "+{{remaining}} weitere",
+    "showFewer": "Weniger anzeigen",
+    "defaultLinkLabel": "Mehr erfahren",
+    "severity": {
+      "info": "Information",
+      "warning": "Warnung",
+      "critical": "Kritisch"
+    }
   }
 }

@@ -143,7 +143,7 @@ export function ListViewMenu<F>({ id, controller, defaults, ...look }: ListViewM
                   {changedText}
                 </p>
               )}
-              {isChanged && activeView?.canEdit && (
+              {(isChanged || controller.canSaveMigratedSettings) && activeView?.canEdit && (
                 <Button
                   id={`${id}-save-changes-button`}
                   type="button"

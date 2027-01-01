@@ -1621,5 +1621,16 @@
       "periodUsageNote": "Usage is for the selected period. Allowances use current contract configuration; remaining hours are calculated at period end.",
       "completionHistoryNote": "Completions use recorded status changes; older projects without history are excluded from the completion count."
     }
+  },
+  "notices": {
+    "dismiss": "Dismiss notice",
+    "showMore": "+{{remaining}} more",
+    "showFewer": "Show fewer",
+    "defaultLinkLabel": "Learn more",
+    "severity": {
+      "info": "Information",
+      "warning": "Warning",
+      "critical": "Critical"
+    }
   }
 }

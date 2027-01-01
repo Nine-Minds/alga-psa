@@ -1621,5 +1621,16 @@
       "periodUsageNote": "El consumo corresponde al período seleccionado. Los cupos se basan en la configuración actual del contrato; las horas restantes se calculan al final del período.",
       "completionHistoryNote": "Los proyectos completados se cuentan según los cambios de estado registrados. Los proyectos antiguos sin historial se excluyen del recuento."
     }
+  },
+  "notices": {
+    "dismiss": "Descartar aviso",
+    "showMore": "+{{remaining}} más",
+    "showFewer": "Mostrar menos",
+    "defaultLinkLabel": "Más información",
+    "severity": {
+      "info": "Información",
+      "warning": "Advertencia",
+      "critical": "Crítico"
+    }
   }
 }

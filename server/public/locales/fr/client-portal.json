@@ -1621,5 +1621,16 @@
       "periodUsageNote": "La consommation concerne la période sélectionnée. Les quotas reposent sur la configuration actuelle du contrat ; les heures restantes sont calculées à la fin de la période.",
       "completionHistoryNote": "Les projets terminés sont comptabilisés à partir des changements de statut enregistrés. Les anciens projets sans historique sont exclus de ce décompte."
     }
+  },
+  "notices": {
+    "dismiss": "Fermer l'avis",
+    "showMore": "+{{remaining}} de plus",
+    "showFewer": "Afficher moins",
+    "defaultLinkLabel": "En savoir plus",
+    "severity": {
+      "info": "Information",
+      "warning": "Avertissement",
+      "critical": "Critique"
+    }
   }
 }

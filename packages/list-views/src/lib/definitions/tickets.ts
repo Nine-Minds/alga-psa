@@ -18,7 +18,7 @@ import { predicateClauseSchema } from '@alga-psa/predicates';
  * fails the build here, by name, instead of being captured from the live list
  * and then rejected on save at runtime.
  */
-export const TICKET_NAMED_VIEW_EXCLUDED_FILTER_KEYS = ['searchQuery', 'listView'] as const;
+export const TICKET_NAMED_VIEW_EXCLUDED_FILTER_KEYS = ['searchQuery', 'listView', 'reportScope', 'reportWhere', 'invalidReportLink', 'quickStat'] as const;
 
 type TicketNamedViewFilterKey = Exclude<
   keyof ITicketListFilters,

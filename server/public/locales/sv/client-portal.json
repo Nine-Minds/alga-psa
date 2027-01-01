@@ -1621,5 +1621,16 @@
       "periodUsageNote": "Förbrukningen gäller den valda perioden. Tilldelningar baseras på aktuell avtalskonfiguration; återstående timmar beräknas vid periodens slut.",
       "completionHistoryNote": "Slutföranden baseras på registrerade statusändringar. Äldre projekt utan historik ingår inte i antalet slutförda projekt."
     }
+  },
+  "notices": {
+    "dismiss": "Stäng meddelande",
+    "showMore": "+{{remaining}} till",
+    "showFewer": "Visa färre",
+    "defaultLinkLabel": "Läs mer",
+    "severity": {
+      "info": "Information",
+      "warning": "Varning",
+      "critical": "Kritisk"
+    }
   }
 }
