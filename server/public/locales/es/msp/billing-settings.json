@@ -1900,6 +1900,11 @@
       "exact": "Coincidencia exacta",
       "differs": "Difiere del catálogo",
       "needsDecision": "Necesita una decisión"
+    },
+    "ignoredRates": {
+      "intro": "{{contract}}: cuando esta línea siga el catálogo, la facturación ignorará estos precios de miembros. Borrarlos no cambia la factura.",
+      "alsoClear": "Borrar también estos precios",
+      "changed": "Se rechazaron {{refused}} fila(s) porque sus precios de miembros ignorados cambiaron desde la vista previa. No se cambió nada en ellas."
     }
   },
   "priceBooks": {

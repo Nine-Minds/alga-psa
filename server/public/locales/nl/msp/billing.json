@@ -813,7 +813,9 @@
       "lineNotFound": "Contractregel niet gevonden of het is een sjabloon.",
       "linePreviewFailed": "Het tarief van de regel kon niet worden gecontroleerd. Probeer het opnieuw.",
       "applyFailed": "De tariefbeoordeling kon niet worden toegepast. Er zijn geen wijzigingen aangebracht.",
-      "resetFailed": "Het tarief van de regel kon niet worden hersteld. Er zijn geen wijzigingen aangebracht."
+      "resetFailed": "Het tarief van de regel kon niet worden hersteld. Er zijn geen wijzigingen aangebracht.",
+      "ignoredRatesChanged": "De genegeerde ledenprijzen zijn gewijzigd sinds ze werden getoond. Controleer ze opnieuw.",
+      "clearIgnoredRatesFailed": "De ledenprijzen konden niet worden gewist. Er zijn geen wijzigingen aangebracht."
     },
     "rollout": {
       "usageFailed": "Het servicegebruik kon niet worden geladen. Probeer het opnieuw.",

@@ -1899,6 +1899,11 @@
       "exact": "Exakte Übereinstimmung",
       "differs": "Vom Katalog abweichend",
       "needsDecision": "Entscheidung erforderlich"
+    },
+    "ignoredRates": {
+      "intro": "{{contract}}: Sobald diese Position dem Katalog folgt, ignoriert die Abrechnung diese Mitgliederpreise. Ihr Entfernen ändert die Rechnung nicht.",
+      "alsoClear": "Diese Preise ebenfalls entfernen",
+      "changed": "{{refused}} Zeile(n) wurden abgelehnt, weil sich ihre ignorierten Mitgliederpreise seit der Vorschau geändert haben. Daran wurde nichts geändert."
     }
   },
   "priceBooks": {

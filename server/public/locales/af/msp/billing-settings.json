@@ -1899,6 +1899,11 @@
       "exact": "Presiese passing",
       "differs": "Verskil van die katalogustarief",
       "needsDecision": "Besluit nodig"
+    },
+    "ignoredRates": {
+      "intro": "{{contract}}: sodra hierdie reël die katalogus volg, ignoreer fakturering hierdie lidpryse. Om hulle uit te vee, verander nie die faktuur nie.",
+      "alsoClear": "Vee ook hierdie pryse uit",
+      "changed": "{{refused}} ry(e) is geweier omdat hul geïgnoreerde lidpryse sedert die voorskou verander het. Niks is daarop verander nie."
     }
   },
   "priceBooks": {

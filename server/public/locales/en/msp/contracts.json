@@ -678,7 +678,9 @@
       "protectedEndDate": "End date must be on or after {{boundary}} to include protected service history.",
       "protectedCadenceOwner": "This contract line has already been invoiced or claimed, so the schedule it bills on cannot change. Its billing frequency can still be confirmed as the billing cycle it bills on.",
       "cannotEditWithInvoices": "Cannot edit contract line: This contract has associated invoices. Contract lines cannot be edited once invoices have been generated.",
-      "reloadLatest": "Reload latest"
+      "reloadLatest": "Reload latest",
+      "ignoredRatesChanged": "The ignored member prices changed since they were shown. Nothing was changed. Review them and try again.",
+      "failedToClearIgnoredRates": "Failed to clear the ignored member prices"
     },
     "loading": {
       "contractLines": "Loading contract lines",
@@ -805,6 +807,12 @@
     "inactive": "Inactive",
     "marketplaceBinding": {
       "openPanel": "Marketplace binding, pricing rules & impact preview"
+    },
+    "ignoredRates": {
+      "notice": "Billing ignores these member prices. Clearing them does not change the invoice. Until they are cleared, this line cannot be renewed or copied.",
+      "clear": "Clear ignored prices",
+      "resetIntro": "After the reset, billing ignores these member prices. Clearing them does not change the invoice.",
+      "alsoClear": "Also clear these prices"
     }
   },
   "contractLineEdit": {

@@ -18,6 +18,7 @@ import {
   type RateReviewPreview,
   type RateReviewApplyResult,
 } from '../../../actions/rateReviewActions';
+import { IgnoredMemberRateList } from '../../billing-dashboard/contracts/IgnoredMemberRateList';
 
 export interface RateReviewDialogProps {
   isOpen: boolean;
@@ -65,6 +66,8 @@ export default function RateReviewDialog({ isOpen, onClose }: RateReviewDialogPr
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  // Opt-in per row, off until ticked.
+  const [clearIgnored, setClearIgnored] = useState<Set<string>>(new Set());
   const [isApplying, setIsApplying] = useState(false);
   const [result, setResult] = useState<RateReviewApplyResult | null>(null);
 
@@ -77,6 +80,7 @@ export default function RateReviewDialog({ isOpen, onClose }: RateReviewDialogPr
       const response = await previewRateReclassification({});
       if ('rows' in response) {
         setPreview(response);
+        setClearIgnored(new Set());
         setSelected(
           new Set(
             response.rows
@@ -210,6 +214,9 @@ export default function RateReviewDialog({ isOpen, onClose }: RateReviewDialogPr
       .map((row) => ({
         contractLineId: row.contractLineId,
         target: row.proposed as 'inherited' | 'custom',
+        ...(clearIgnored.has(row.contractLineId)
+          ? { clearIgnoredRates: row.ignoredRates }
+          : {}),
       }));
     if (decisions.length === 0) return;
 
@@ -238,6 +245,10 @@ export default function RateReviewDialog({ isOpen, onClose }: RateReviewDialogPr
       setIsApplying(false);
     }
   };
+
+  const changedRatesCount =
+    result?.refused.filter((row) => row.code === 'ignored_rates_changed').length ?? 0;
+  const otherRefusedCount = (result?.refused.length ?? 0) - changedRatesCount;
 
   const footer = (
     <div className="flex items-center justify-end gap-toolbar">
@@ -292,11 +303,18 @@ export default function RateReviewDialog({ isOpen, onClose }: RateReviewDialogPr
                   applied: result.applied.length,
                   defaultValue: 'Applied {{applied}} change(s).',
                 })}
-                {result.refused.length > 0
+                {otherRefusedCount > 0
                   ? ` ${t('rateReview.refused', {
-                      refused: result.refused.length,
+                      refused: otherRefusedCount,
                       defaultValue:
                         '{{refused}} row(s) were refused because they changed since the preview.',
+                    })}`
+                  : ''}
+                {changedRatesCount > 0
+                  ? ` ${t('rateReview.ignoredRates.changed', {
+                      refused: changedRatesCount,
+                      defaultValue:
+                        '{{refused}} row(s) were refused because their ignored member prices changed since the preview. Nothing was changed on them.',
                     })}`
                   : ''}
               </AlertDescription>
@@ -338,6 +356,36 @@ export default function RateReviewDialog({ isOpen, onClose }: RateReviewDialogPr
                         columns={columns}
                         pagination={false}
                       />
+                      {rows.filter((row) => (row.ignoredRates?.length ?? 0) > 0).map((row) => (
+                        <div key={row.contractLineId} className="space-y-text text-sm">
+                          <p>
+                            {t('rateReview.ignoredRates.intro', {
+                              contract: row.contractName ?? '—',
+                              defaultValue:
+                                '{{contract}}: once this line follows the catalog, billing ignores these member prices. Clearing them does not change the invoice.',
+                            })}
+                          </p>
+                          <IgnoredMemberRateList
+                            rates={row.ignoredRates}
+                            formatCents={(cents) => money(cents, row.currency)}
+                          />
+                          <Checkbox
+                            id={`rate-review-clear-ignored-${row.contractLineId}`}
+                            label={t('rateReview.ignoredRates.alsoClear', { defaultValue: 'Also clear these prices' })}
+                            checked={clearIgnored.has(row.contractLineId)}
+                            disabled={!selected.has(row.contractLineId)}
+                            onChange={(event) => {
+                              const checked = event.target.checked;
+                              setClearIgnored((prev) => {
+                                const next = new Set(prev);
+                                if (checked) next.add(row.contractLineId);
+                                else next.delete(row.contractLineId);
+                                return next;
+                              });
+                            }}
+                          />
+                        </div>
+                      ))}
                     </div>
                   ))}
                 </div>

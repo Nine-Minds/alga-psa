@@ -1899,6 +1899,11 @@
       "exact": "Exakt matchning",
       "differs": "Avviker från katalogen",
       "needsDecision": "Kräver ett beslut"
+    },
+    "ignoredRates": {
+      "intro": "{{contract}}: när raden följer katalogen ignorerar faktureringen dessa medlemspriser. Fakturan ändras inte om de rensas.",
+      "alsoClear": "Rensa även dessa priser",
+      "changed": "{{refused}} rad(er) avvisades eftersom de ignorerade medlemspriserna har ändrats sedan förhandsvisningen. Ingenting ändrades på dem."
     }
   },
   "priceBooks": {
