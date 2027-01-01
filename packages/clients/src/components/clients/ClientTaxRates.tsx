@@ -215,7 +215,7 @@ const ClientTaxRates: React.FC<ClientTaxRatesProps> = ({
                           size="sm"
                           disabled={!canCreateTaxRate}
                           onClick={() => setIsCreateDrawerOpen(true)}
-                          label={t('clientTaxRates.createNewRate', { defaultValue: 'Create new tax rate' })}
+                          label={t('clientTaxRates.createNewRate', { defaultValue: 'New tax rate' })}
                         />
                     </div>
                 )}
