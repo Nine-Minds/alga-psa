@@ -300,6 +300,7 @@
     "email_conversation_channels": "distributed",
     "email_conversation_correspondents": "distributed",
     "email_conversation_follow_ups": "distributed",
+    "email_conversation_held_sources": "distributed",
     "email_conversation_inbound_receipts": "distributed",
     "email_conversation_outbound_routes": "distributed",
     "email_conversation_send_operations": "distributed",

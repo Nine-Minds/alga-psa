@@ -41,7 +41,6 @@ vi.mock('@alga-psa/authorization/recordCreateAuthorization', () => ({ assertReco
 vi.mock('../timeEntryAuthorization', () => ({
   authorizeTimeEntryMutation: vi.fn(async () => ({ allowed: true, reasons: [] })),
   assertTimeEntryWorkItemAccess: vi.fn(async () => ({})),
-  canStaffTicketOnTimeEntry: vi.fn(async () => true),
   canStaffProjectTaskOnTimeEntry: vi.fn(async () => true),
 }));
 vi.mock('@alga-psa/shared/lib/humanWork/assertHumanWorkAssignee', () => ({

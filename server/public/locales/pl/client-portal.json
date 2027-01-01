@@ -503,25 +503,6 @@
         "tryAnother": "Spróbuj innego adresu e-mail"
       }
     },
-    "register": {
-      "emailLabel": "Adres e-mail",
-      "checkingEmail": "Sprawdzanie adresu e-mail...",
-      "existingContactsOnly": "Rejestracja jest dostępna wyłącznie dla istniejących kontaktów. Skontaktuj się z administratorem.",
-      "contactVerified": "Kontakt zweryfikowany. Utwórz hasło.",
-      "passwordPlaceholder": "Utwórz hasło",
-      "passwordMustContain": "Hasło musi zawierać:",
-      "completeRequiredFields": "Uzupełnij wymagane pola:",
-      "creatingAccount": "Tworzenie konta...",
-      "createAccount": "Utwórz konto",
-      "failed": "Rejestracja nie powiodła się",
-      "unexpectedError": "Podczas rejestracji wystąpił nieoczekiwany błąd.",
-      "missing": {
-        "email": "E-mail",
-        "validEmail": "Prawidłowy adres e-mail",
-        "verifiedContact": "Zweryfikowany adres e-mail kontaktu",
-        "validPassword": "Prawidłowe hasło"
-      }
-    },
     "ssoNoMatchTitle": "Logowanie SSO nie powiodło się",
     "ssoNoMatch": {
       "no_matching_user": "Żadne konto portalu klienta nie odpowiada adresowi {{providerEmail}}. Zaloguj się hasłem lub skontaktuj się z usługodawcą.",
@@ -1460,7 +1441,8 @@
       "jobNotFound": "Nie znaleziono zadania",
       "quoteInvalidState": "Oferta nie jest w stanie umożliwiającym wykonanie tej operacji",
       "rejectionCommentRequired": "Komentarz do odrzucenia jest wymagany",
-      "emailSendFailed": "Nie udało się rozpocząć wysyłania wiadomości e-mail"
+      "emailSendFailed": "Nie udało się rozpocząć wysyłania wiadomości e-mail",
+      "creditRequestInvalid": "To żądanie jest nieprawidłowe."
     },
     "tickets": {
       "notFoundOrDenied": "Nie znaleziono zgłoszenia lub odmowa dostępu",
@@ -1643,6 +1625,17 @@
       "completedInPeriod": "Ukończono w okresie",
       "periodUsageNote": "Zużycie dotyczy wybranego okresu. Limity wynikają z bieżącej konfiguracji umowy; pozostałe godziny są obliczane na koniec okresu.",
       "completionHistoryNote": "Ukończenia są liczone na podstawie zarejestrowanych zmian statusu. Starsze projekty bez historii nie są uwzględniane w liczbie ukończonych projektów."
+    }
+  },
+  "notices": {
+    "dismiss": "Zamknij powiadomienie",
+    "showMore": "+{{remaining}} więcej",
+    "showFewer": "Pokaż mniej",
+    "defaultLinkLabel": "Dowiedz się więcej",
+    "severity": {
+      "info": "Informacja",
+      "warning": "Ostrzeżenie",
+      "critical": "Krytyczne"
     }
   }
 }

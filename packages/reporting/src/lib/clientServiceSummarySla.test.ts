@@ -14,15 +14,17 @@ it('includes the final calendar day without rounding an exact timestamp', () => 
 
 it('uses the dashboard caller’s scoped handle and retains client/board filters', async () => {
   const query: any = {};
-  query.whereNotNull = vi.fn(() => query);
-  query.where = vi.fn(() => query);
-  query.whereIn = vi.fn(() => query);
-  query.select = vi.fn(async () => [{ sla_response_met: true, sla_resolution_met: false }]);
+  const conn = knex({ client: 'pg' });
+  query.whereRaw = vi.fn(() => query);
+  query.select = vi.fn(() => query);
+  query.first = vi.fn(async () => ({ total: 1, response_met: 1, resolution_breached: 1 }));
   const scoped = { table: vi.fn(() => query) } as any;
   // An unscoped connection cannot be used here: every read must start from the supplied handle.
-  const result = await querySlaComplianceRate({} as any, 'tenant-a', { clientId: 'client-a', boardIds: ['visible-board'] }, scoped);
+  const result = await querySlaComplianceRate(conn, 'tenant-a', { clientId: '44444444-4444-4444-8444-444444444444', boardIds: ['33333333-3333-4333-8333-333333333333'] }, scoped);
   expect(scoped.table).toHaveBeenCalledWith('tickets as t');
-  expect(query.where).toHaveBeenCalledWith('t.client_id', 'client-a');
-  expect(query.whereIn).toHaveBeenCalledWith('t.board_id', ['visible-board']);
+  expect(query.whereRaw.mock.calls[0][1]).toEqual(expect.arrayContaining([
+    't.client_id', '44444444-4444-4444-8444-444444444444',
+    't.board_id', '33333333-3333-4333-8333-333333333333',
+  ]));
   expect(result).toMatchObject({ totalTickets: 1, responseMetCount: 1, resolutionBreachedCount: 1 });
 });

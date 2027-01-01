@@ -478,6 +478,7 @@ export const TENANT_TABLE_MANIFEST: readonly TenantTableEntry[] = [
   { table: 'email_conversation_correspondents', deletion: 'ordered', export: { rank: 4.7 }, citus: 'distributed' },
   { table: 'email_conversation_follow_ups', deletion: 'ordered', export: { rank: 8.2 }, citus: 'distributed' },
   { table: 'email_conversation_inbound_receipts', deletion: 'ordered', export: { rank: 8.1 }, citus: 'distributed' },
+  { table: 'email_conversation_held_sources', deletion: 'ordered', citus: 'distributed' },
   { table: 'email_conversation_outbound_routes', deletion: 'ordered', export: { rank: 4.9 }, citus: 'distributed' },
   { table: 'email_conversation_send_operations', deletion: 'ordered', export: { rank: 4.8 }, citus: 'distributed' },
   { table: 'email_conversation_channels', deletion: 'ordered', export: { rank: 4.6 }, citus: 'distributed' },

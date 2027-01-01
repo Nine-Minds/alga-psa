@@ -233,6 +233,48 @@ describe('useListViews', () => {
     expect(result.current.isChanged).toBe(false);
   });
 
+  it('keeps migration save eligibility through edit and discard, and clears it after saving v2', async () => {
+    const settings = { filters: { status: 'all', tags: ['vip', 'retired-tag'] } };
+    actions.listListViews.mockResolvedValue(collection({
+      views: [view(VIEW_A, settings, {
+        settingsMigrated: true,
+        migrationDropped: [{ field: 'clientId', count: 1 }, { field: 'tags', count: 1 }],
+      })],
+    }));
+    const restored = { status: 'all', tags: ['vip'] };
+    const { result, rerender, onApply, unmount } = renderListViews({ initialLive: restored });
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    act(() => result.current.applyView(VIEW_A));
+    expect(toastMock).toHaveBeenCalledTimes(1);
+    expect(toastMock).toHaveBeenCalledWith(expect.stringMatching(/clientId, tags$/));
+    expect(result.current.isChanged).toBe(false);
+    expect(result.current.canSaveMigratedSettings).toBe(true);
+
+    rerender({ live: { ...restored, status: 'inactive' } });
+    expect(result.current.isChanged).toBe(true);
+    act(() => result.current.discardChanges());
+    expect(onApply).toHaveBeenLastCalledWith(restored, { viewId: VIEW_A });
+    rerender({ live: restored });
+    expect(result.current.isChanged).toBe(false);
+    expect(result.current.canSaveMigratedSettings).toBe(true);
+
+    const saved = view(VIEW_A, { filters: restored }, { schema_version: 2 });
+    actions.updateListView.mockResolvedValue(saved);
+    actions.listListViews.mockResolvedValue(collection({ views: [saved] }));
+    await act(async () => { expect(await result.current.saveChanges()).toBe(true); });
+    expect(actions.updateListView).toHaveBeenCalledWith(VIEW_A, { settings: saved.settings });
+    expect(result.current.isChanged).toBe(false);
+    expect(result.current.canSaveMigratedSettings).toBe(false);
+
+    unmount();
+    toastMock.mockClear();
+    const reopened = renderListViews({ initialLive: restored });
+    await waitFor(() => expect(reopened.result.current.activeView?.schema_version).toBe(2));
+    expect(reopened.result.current.isChanged).toBe(false);
+    expect(reopened.result.current.canSaveMigratedSettings).toBe(false);
+    expect(toastMock).not.toHaveBeenCalled();
+  });
+
   it('returns to the baseline when the applied view is deleted', async () => {
     actions.listListViews.mockResolvedValue(collection());
     actions.deleteListView.mockResolvedValue({ deleted: true });

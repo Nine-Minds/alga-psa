@@ -47,7 +47,7 @@ function tenantScopedTable(conn: Conn, tenant: string, table: string): Knex.Quer
   return tenantDb(conn, tenant).table(table) as Knex.QueryBuilder;
 }
 
-export function toTicketAuthorizationRecord(ticket: Partial<ITicket>): AuthorizationRecord {
+export function toTicketAuthorizationRecord(ticket: Partial<TicketRecordRow>): AuthorizationRecord {
   // Only the primary assignee grants ticket read authorization. Do not trust
   // `ticket_resources.additional_user_id` as an authorization assignment because
   // time-entry workflows can create those rows without ticket row-level access.
@@ -279,7 +279,7 @@ async function assertProposedPlacementAllowed(
   for (const key of ['client_id', 'board_id', 'contact_name_id', 'contact_group_id', 'billing_profile_id'] as const) {
     if (proposed[key] !== undefined) next[key] = proposed[key] as never;
   }
-  const record = toTicketAuthorizationRecord(next as Partial<ITicket>);
+  const record = toTicketAuthorizationRecord(next);
   const postImage = { ...evaluation, record };
   if (resolveAppliedBuiltinResolvers(postImage).length === 0) return;
   const decision = await context.authorizationKernel.authorizeMutation(postImage);
@@ -348,7 +348,7 @@ export async function authorizeTicketRecordAccessDecision(input: {
       action: input.action,
       id: input.ticketId,
     },
-    record: toTicketAuthorizationRecord(ticket as Partial<ITicket>),
+    record: toTicketAuthorizationRecord(ticket),
     selectedBoardIds: context.selectedBoardIds,
     contactVisibility: context.contactVisibility,
     requestCache: context.requestCache,
