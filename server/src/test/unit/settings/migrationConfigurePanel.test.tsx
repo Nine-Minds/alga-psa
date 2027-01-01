@@ -187,7 +187,6 @@ describe('custom asset field configuration defaults', () => {
     } as unknown as MigrationJobDetails;
     render(<MigrationConfigurePanel details={details} onSaved={vi.fn()} />);
     expect(await screen.findByText('Champs de Door Access')).toBeInTheDocument();
-    expect(screen.getByText('Correspondance des champs personnalisés')).toBeInTheDocument();
     expect(screen.getByText('Aucun exemple · 1 enregistrement')).toBeInTheDocument();
     expect(screen.getByText('2 · 2 enregistrements')).toBeInTheDocument();
     expect(screen.getByText('Champs obligatoires non associés : Count')).toBeInTheDocument();

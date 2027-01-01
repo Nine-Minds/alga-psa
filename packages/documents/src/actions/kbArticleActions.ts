@@ -10,7 +10,6 @@ import { canMutateKnowledgeBaseArticles, resolveKnowledgeBaseReadScope } from '@
 import {
   isKbArticleClientScope,
   kbArticleClientScopeViolation,
-  loadKbArticleClientIds,
   type KbArticleClientScope,
 } from '@alga-psa/authorization/knowledgeBaseClientScope';
 import { permissionError } from '@alga-psa/ui/lib/errorHandling';
@@ -32,15 +31,20 @@ import {
   replaceKbArticleClients,
   syncKbArticleClientVisibility,
 } from '@alga-psa/shared/models/kbArticleModel';
+import { isDocumentFieldRedacted } from '@shared/lib/documentAuthorization';
+import { loadAuthorizedDocumentById } from '@shared/lib/documentAccess';
+import { resolveMeetingDocumentBrowserActor } from '@alga-psa/auth/lib/meetingDocumentActor';
 import { standardCategoryFilterOptions } from '@alga-psa/shared/lib/tickets/standardCategoryFilterOptions';
 import type {
   ArticleAudience,
   ArticleStatus,
   ArticleType,
   IKBArticle,
+  IKBArticlePermissions,
   IKBArticleReviewer,
   IKBArticleTemplate,
   IKBArticleWithDocument,
+  IKnowledgeBasePermissions,
   ITag,
   ReviewStatus,
 } from '@alga-psa/types';
@@ -136,6 +140,32 @@ async function canWriteKbArticles(
   if (!(await hasPermission(user, 'document', action))) return false;
   const { knex } = await createTenantKnex();
   return canMutateKnowledgeBaseArticles(knex, tenant, user, action);
+}
+
+/**
+ * What the user may do with this article, from the checks the writes themselves make: the screen shows an
+ * action only when it would be accepted. Editing also needs the article's document, by the same rule that hands
+ * out the live-editing credential (`getDocumentRoomToken`).
+ */
+async function resolveKbArticlePermissions(
+  knex: Knex,
+  tenant: string,
+  user: Parameters<typeof canWriteKbArticles>[0] & Parameters<typeof loadAuthorizedDocumentById>[2],
+  documentId: string
+): Promise<IKBArticlePermissions> {
+  const canChangeStatus = await canWriteKbArticles(user, tenant, 'update');
+  const canDelete = await canWriteKbArticles(user, tenant, 'delete');
+  if (!canChangeStatus || !(await hasPermission(user, 'document', 'read'))) {
+    return { canEdit: false, canChangeStatus, canDelete };
+  }
+  const document = await withTransaction(knex, (trx) => loadAuthorizedDocumentById(
+    trx, tenant, user, documentId, 'read', () => resolveMeetingDocumentBrowserActor(user, tenant)
+  ));
+  return {
+    canEdit: Boolean(document && !isDocumentFieldRedacted(document, 'content')),
+    canChangeStatus,
+    canDelete,
+  };
 }
 
 /** Whether the user may read this one article. No statement beyond the scope probe when nothing narrows the user. */
@@ -982,6 +1012,7 @@ export const getArticlesWithTags = withAuth(
     articleClients: Record<string, Array<{ client_id: string; client_name: string }>>;
     /** Per article: the external system it was imported from, and whether that source has gone. */
     articleSources: Record<string, { integration: string; url: string | null; stale: boolean }>;
+    permissions: IKnowledgeBasePermissions;
   } | ActionPermissionError> => {
     const effectivePageSize = Math.min(Math.max(pageSize, 1), 100);
     const { knex } = await createTenantKnex();
@@ -1121,6 +1152,11 @@ export const getArticlesWithTags = withAuth(
       availableTags,
       articleClients: await loadRestrictedClientNames(knex, tenant, articles),
       articleSources: await loadArticleExternalSources(knex, tenant, articles),
+      permissions: {
+        canCreate: await canWriteKbArticles(user, tenant, 'create'),
+        canUpdate: await canWriteKbArticles(user, tenant, 'update'),
+        canDelete: await canWriteKbArticles(user, tenant, 'delete'),
+      },
     };
   }
 );
@@ -1239,12 +1275,15 @@ export const getArticle = withAuth(
       return null;
     }
 
-    // The editor needs the restriction to render and round-trip it.
-    const clientIds = article.client_scope === 'restricted'
-      ? (await loadKbArticleClientIds(knex, tenant, [articleId])).get(articleId) ?? []
-      : [];
+    // The editor round-trips the restriction by id; the reading view names the clients.
+    const clients = (await loadRestrictedClientNames(knex, tenant, [article]))[articleId] ?? [];
 
-    return { ...article, client_ids: clientIds } as IKBArticleWithDocument;
+    return {
+      ...article,
+      client_ids: clients.map((client) => client.client_id),
+      clients,
+      permissions: await resolveKbArticlePermissions(knex, tenant, user, article.document_id),
+    } as IKBArticleWithDocument;
   }
 );
 

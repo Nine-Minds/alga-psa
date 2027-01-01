@@ -4,7 +4,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Dialog, DialogContent, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Plus, Circle } from 'lucide-react';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
+import { Circle } from 'lucide-react';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { IProjectTemplatePhase, IProjectTemplateStatusMapping } from '@alga-psa/types';
 import {
@@ -38,6 +39,7 @@ import {
   getTemplatePhaseStatusMappings,
   TEMPLATE_DEFAULT_SCOPE,
 } from '../../lib/templateStatusMappingUtils';
+import { invalidateReferenceList } from '@alga-psa/ui/lib/referenceData';
 
 interface TemplateStatusManagerProps {
   open: boolean;
@@ -133,6 +135,7 @@ export function TemplateStatusManager({
         { status_id: selectedStatusId },
         selectedTemplatePhaseId
       ));
+      invalidateReferenceList('projectsWithPhases');
       onStatusAdded(newMapping);
       setSelectedStatusId('');
       toast.success(t('templates.statuses.added'));
@@ -156,6 +159,7 @@ export function TemplateStatusManager({
     if (!removeConfirmation) return;
     try {
       unwrapTemplateActionResult(await removeTemplateStatusMapping(removeConfirmation.id));
+      invalidateReferenceList('projectsWithPhases');
       onStatusRemoved(removeConfirmation.id, moveToMappingId);
       toast.success(t('templates.statuses.removed'));
     } catch (error) {
@@ -172,6 +176,7 @@ export function TemplateStatusManager({
   const handleReorderCommit = async (orderedIds: string[]) => {
     try {
       unwrapTemplateActionResult(await reorderTemplateStatusMappings(templateId, orderedIds, selectedTemplatePhaseId));
+      invalidateReferenceList('projectsWithPhases');
     } catch (error) {
       handleError(error, t('templates.statuses.reorder_failed', 'Failed to reorder status columns'));
     }
@@ -194,6 +199,7 @@ export function TemplateStatusManager({
 
     try {
       unwrapTemplateActionResult(await removeTemplatePhaseStatuses(templateId, selectedTemplatePhaseId));
+      invalidateReferenceList('projectsWithPhases');
       onPhaseStatusesRemoved?.(selectedTemplatePhaseId);
       toast.success(t('templates.statuses.reverted'));
     } catch (error) {
@@ -223,6 +229,7 @@ export function TemplateStatusManager({
         { status_id: newStatus.status_id },
         selectedTemplatePhaseId
       ));
+      invalidateReferenceList('projectsWithPhases');
       onStatusAdded(newMapping);
       toast.success(t('templates.statuses.added'));
     } catch (error) {
@@ -290,13 +297,13 @@ export function TemplateStatusManager({
         id="template-status-manager-dialog"
       >
         <DialogContent>
-          <div className="space-y-4">
+          <div className="space-y-field">
             <p className="text-sm text-gray-600 dark:text-gray-400">
               {t('templates.statuses.manage_description')}
             </p>
 
             {phases.length > 0 && (
-              <div className="space-y-2">
+              <div className="space-y-label">
                 <label className="text-sm font-medium text-gray-700 dark:text-gray-300">
                   {t('settings.statuses.scope_label')}
                 </label>
@@ -316,7 +323,7 @@ export function TemplateStatusManager({
 
             {selectedTemplatePhaseId && (
               <div className="space-y-2">
-                <div className="flex gap-2">
+                <div className="flex gap-toolbar">
                   <Button
                     variant={isUsingTemplateDefaults ? 'default' : 'outline'}
                     size="sm"
@@ -380,7 +387,7 @@ export function TemplateStatusManager({
               renderRowExtra={(item, index) => {
                 if (sortedMappings[index]?.statusSource !== 'unresolved') return null;
                 return (
-                  <div className="mt-2 flex items-center gap-2 pl-8">
+                  <div className="mt-2 flex items-center gap-toolbar pl-8">
                     <CustomSelect
                       value={replaceTargetByMapping[item.id] || ''}
                       onValueChange={(value) => setReplaceTargetByMapping((prev) => ({
@@ -411,8 +418,8 @@ export function TemplateStatusManager({
                 );
               }}
               emptyState={(
-                <div className="text-center py-6 bg-gray-50 dark:bg-[rgb(var(--color-border-50))] rounded-lg border-2 border-dashed">
-                  <Circle className="w-10 h-10 mx-auto text-gray-400 mb-2" />
+                <div className="text-center p-empty bg-gray-50 dark:bg-[rgb(var(--color-border-50))] rounded-lg border-2 border-dashed">
+                  <Circle className="w-10 h-10 mx-auto text-gray-400 mb-head" />
                   <p className="text-gray-600 dark:text-gray-400">{t('templates.statuses.empty')}</p>
                   <p className="text-sm text-gray-500">{t('templates.statuses.empty_hint')}</p>
                 </div>
@@ -421,9 +428,9 @@ export function TemplateStatusManager({
 
             {/* Add Status */}
             {editableMappings && (
-              <div className="border-t pt-4">
-                <h4 className="text-sm font-medium mb-2">{t('templates.statuses.add_title')}</h4>
-                <div className="flex gap-2">
+              <div className="border-t pt-field">
+                <h4 className="text-sm font-medium mb-head">{t('templates.statuses.add_title')}</h4>
+                <div className="flex gap-toolbar">
                   {unusedStatuses.length > 0 ? (
                     <>
                       <CustomSelect
@@ -439,31 +446,28 @@ export function TemplateStatusManager({
                         disabled={isAdding}
                         className="flex-1"
                       />
-                      <Button
+                      <CreateButton
                         id="add-existing-status"
                         onClick={handleAddStatus}
                         disabled={!selectedStatusId || isAdding}
-                      >
-                        {t('settings.statuses.add_existing', 'Add existing')}
-                      </Button>
+                        label={t('settings.statuses.add_existing', 'Add existing')}
+                      />
                     </>
                   ) : (
                     <p className="text-sm text-gray-500 flex-1">{t('templates.statuses.all_in_use')}</p>
                   )}
-                  <Button
+                  <CreateButton
                     id="create-new-status"
                     variant="outline"
                     onClick={() => setShowQuickAddStatus(true)}
-                  >
-                    <Plus className="w-4 h-4 mr-1" />
-                    {t('templates.statuses.create_new')}
-                  </Button>
+                    label={t('templates.statuses.create_new')}
+                  />
                 </div>
               </div>
             )}
           </div>
 
-          <DialogFooter className="mt-6">
+          <DialogFooter>
             <Button id="close-status-manager" onClick={onClose}>
               {t('common:actions.done', { defaultValue: 'Done' })}
             </Button>

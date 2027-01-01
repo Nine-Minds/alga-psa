@@ -2,10 +2,7 @@ import logger from '@alga-psa/core/logger';
 import { getConnection } from '@alga-psa/db';
 import { sharedWorkSeam } from '@alga-psa/shared/utils/sharedWorkSeam';
 import { OnlineMeetingModel } from '@alga-psa/clients/models';
-import {
-  fetchAndPersistMeetingArtifacts,
-  isRecordingFetchDue,
-} from '@alga-psa/clients/lib/onlineMeetingArtifactCapture';
+import { captureMeetingArtifacts } from '@alga-psa/clients/lib/onlineMeetingArtifactCapture';
 import { buildTeamsArtifactCaptureDeps } from '@alga-psa/scheduling/actions';
 import { teamsMeetingCleanupHandler } from './teamsMeetingCleanupHandler';
 
@@ -114,6 +111,44 @@ async function reconcileCoManagedMeetings(tenantId: string): Promise<void> {
   }
 }
 
+const MAX_LOGGED_MEETING_IDS = 5;
+
+/**
+ * Capture each meeting and log what failed once per reason. A refusal usually
+ * comes from a tenant-wide Microsoft setting, so it repeats for every meeting.
+ */
+async function captureDueMeetings(tenantId: string, meetingIds: string[]): Promise<void> {
+  const captureDeps = await buildTeamsArtifactCaptureDeps();
+  const failed = new Map<string, { message: string; meetingIds: Set<string> }>();
+  const record = (reason: string, message: string, meetingId: string) => {
+    const entry = failed.get(reason) ?? { message, meetingIds: new Set<string>() };
+    entry.meetingIds.add(meetingId);
+    failed.set(reason, entry);
+  };
+
+  for (const meetingId of meetingIds) {
+    try {
+      const { failures } = await captureMeetingArtifacts({ tenantId, meetingId }, captureDeps);
+      for (const failure of failures) {
+        record(failure.code, failure.message, meetingId);
+      }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      record(message, message, meetingId);
+    }
+  }
+
+  for (const [reason, { message, meetingIds: affected }] of failed) {
+    logger.warn('[TeamsMeetingSweep] Failed to fetch artifacts for meetings', {
+      tenantId,
+      reason,
+      error: message,
+      meetings: affected.size,
+      meetingIds: [...affected].slice(0, MAX_LOGGED_MEETING_IDS),
+    });
+  }
+}
+
 /**
  * Recurring per-tenant sweep that makes recording capture and meeting cleanup
  * independent of Graph webhooks:
@@ -146,26 +181,9 @@ export async function teamsMeetingSweepHandler(data: TeamsMeetingSweepJobData): 
     return;
   }
 
-  const now = new Date();
-  const pendingRecordings = await OnlineMeetingModel.listPendingRecordings(data.tenantId);
-  const dueMeetings = pendingRecordings.filter((meeting) => isRecordingFetchDue(meeting, now));
-
+  const dueMeetings = await OnlineMeetingModel.listPendingRecordings(data.tenantId);
   if (dueMeetings.length > 0) {
-    const captureDeps = await buildTeamsArtifactCaptureDeps();
-    for (const meeting of dueMeetings) {
-      try {
-        await fetchAndPersistMeetingArtifacts(
-          { tenantId: data.tenantId, meetingId: meeting.meeting_id },
-          captureDeps,
-        );
-      } catch (error) {
-        logger.warn('[TeamsMeetingSweep] Failed to fetch artifacts for meeting', {
-          tenantId: data.tenantId,
-          meetingId: meeting.meeting_id,
-          error: error instanceof Error ? error.message : String(error),
-        });
-      }
-    }
+    await captureDueMeetings(data.tenantId, dueMeetings.map((meeting) => meeting.meeting_id));
   }
 
   const pendingCleanup = await OnlineMeetingModel.listPendingCleanup(data.tenantId);

@@ -12,6 +12,9 @@ await verifyRuntimeGraph({
     'ee/packages/salesbuildr/src/lib/job.js': ['runSalesbuildrSyncJob'],
     'ee/packages/salesbuildr/src/lib/sync.js': ['SalesbuildrSyncRun'],
     'ee/packages/salesbuildr/src/lib/client.js': ['SalesbuildrClient', 'pinnedTransport'],
+    'ee/packages/salesbuildr/src/lib/incoming.js': ['SalesbuildrIncoming'],
+    'ee/packages/salesbuildr/src/lib/opportunitySync.js': ['SalesbuildrOpportunitySync'],
+    'ee/packages/salesbuildr/src/lib/orderReport.js': ['reportOrders'],
   },
   label: 'salesbuildr',
 });

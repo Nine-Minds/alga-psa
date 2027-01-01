@@ -2,9 +2,10 @@
  * @vitest-environment jsdom
  */
 import React from 'react';
-import { render, waitFor } from '@testing-library/react';
+import { act, render, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { TIER_FEATURES } from '@alga-psa/types';
+import type { DirectoryShellSeed } from '@/lib/loadDirectoryShell';
 
 import SidebarWithFeatureFlags, {
   collectRequiredPermissionKeys,
@@ -21,6 +22,9 @@ const useProduct = vi.fn();
 const sidebarPropsSpy = vi.fn();
 const getLicenseStatus = vi.fn();
 const canShowInventoryValue = vi.fn();
+const getCurrentUser = vi.hoisted(() => vi.fn());
+
+vi.mock('@alga-psa/user-composition/actions/userQueryActions', () => ({ getCurrentUser }));
 
 vi.mock('../../../lib/actions/inventoryValueNavigation', () => ({
   canShowInventoryValue: () => canShowInventoryValue(),
@@ -99,6 +103,38 @@ describe('SidebarWithFeatureFlags product shell composition', () => {
     } finally {
       workflows.subItems = subItems;
     }
+  });
+
+  it.each([
+    ['psa', 'enterprise', 'Admin', true],
+    ['psa', 'enterprise', 'Technician', false],
+    ['psa', 'community', 'Admin', false],
+    ['algadesk', 'enterprise', 'Admin', false],
+    ['co_managed', 'enterprise', 'Admin', false],
+  ] as const)('gates Data & integration → MCP server for %s %s %s', async (productCode, edition, role, visible) => {
+    useProduct.mockReturnValue({ productCode, edition });
+    getCurrentUser.mockResolvedValue({ user_type: 'internal', roles: [{ role_name: role }] });
+    await act(async () => {
+      render(<SidebarWithFeatureFlags mode="settings" sidebarOpen={true} setSidebarOpen={vi.fn()} />);
+    });
+    const sections: NavigationSection[] = sidebarPropsSpy.mock.calls.at(-1)?.[0].settingsSectionsOverride;
+    const holders = sections.filter((section) => section.items.some((item) => item.href === '/msp/settings/mcp-server'));
+    expect(holders.map((section) => section.translationKey)).toEqual(visible ? ['settings.sections.dataIntegration'] : []);
+    if (visible) {
+      const { items } = holders[0];
+      const afterIntegrations = items[items.findIndex((item) => item.href === '/msp/settings/integrations') + 1];
+      expect(afterIntegrations).toMatchObject({ name: 'MCP server', href: '/msp/settings/mcp-server' });
+    }
+  });
+
+  it('uses the admin flag from the shell without a second identity request', async () => {
+    const directoryShell = { identity: Promise.resolve({ isAdmin: true }) } as DirectoryShellSeed;
+    render(<SidebarWithFeatureFlags directoryShell={directoryShell} mode="settings" sidebarOpen={true} setSidebarOpen={vi.fn()} />);
+    await waitFor(() => {
+      const sections: NavigationSection[] = sidebarPropsSpy.mock.calls.at(-1)?.[0].settingsSectionsOverride;
+      expect(sections.flatMap((section) => section.items.map((item) => item.name))).toContain('MCP server');
+    });
+    expect(getCurrentUser).not.toHaveBeenCalled();
   });
 
   it('shows License settings only for self-hosted installs', async () => {

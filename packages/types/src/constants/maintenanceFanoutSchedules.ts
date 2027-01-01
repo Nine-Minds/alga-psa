@@ -33,6 +33,8 @@ export const MAINTENANCE_FANOUT_SCHEDULES: ReadonlyArray<{ jobName: string; cron
   { jobName: 'cleanup-webhook-deliveries', cron: '*/15 * * * *' },
   { jobName: 'cleanup-inbound-email-quarantine', cron: '30 2 * * *' },
   { jobName: 'verify-google-calendar-pubsub', cron: '15 * * * *' },
+  // EE-only: the CE catalog (ceMaintenanceSchedules.ts) deliberately omits the calendar jobs.
+  { jobName: 'renew-microsoft-calendar-webhooks', cron: '*/30 * * * *' },
   { jobName: 'renew-google-gmail-watch', cron: '*/30 * * * *' },
   { jobName: 'renew-teams-meeting-artifact-subscriptions', cron: '*/30 * * * *' },
   { jobName: 'renew-telephony-call-subscriptions', cron: '*/30 * * * *' },
@@ -61,6 +63,8 @@ export const MAINTENANCE_FANOUT_SCHEDULES: ReadonlyArray<{ jobName: string; cron
   // Co-managed upload/transfer cleanup. Capability-gated in the fan-out (inert for tenants
   // `co-managed` does not serve); registered server-side by registerServerMaintenanceJobs.
   { jobName: 'co-managed-upload-cleanup', cron: '17 * * * *' },
+  // Abandoned conversation uploads and unsent copies past their retention window.
+  { jobName: 'conversation-file-cleanup', cron: '37 * * * *' },
 
   // Server-registered jobs (registerServerMaintenanceJobs.ts).
   { jobName: 'create-client-contract-line-cycles', cron: '0 0 * * *' },
@@ -73,6 +77,9 @@ export const MAINTENANCE_FANOUT_SCHEDULES: ReadonlyArray<{ jobName: string; cron
   { jobName: 'inventory-low-stock-notification', cron: '30 7 * * *' },
   { jobName: 'opportunity-weekly-digest', cron: '0 8 * * 1' },
   { jobName: 'accounting-sync-cycle', cron: '*/15 * * * *' },
+  // EE-only, as Community has no tax provider. Every minute so a draft gets its tax soon after
+  // an outage; the tick only wakes tenants with queued work.
+  { jobName: 'tax-provider-operations', cron: '* * * * *' },
   { jobName: 'rmm-polling-reconcile', cron: '*/5 * * * *' },
   { jobName: 'recover-comment-publications', cron: '* * * * *' },
   { jobName: 'generate-recurring-tickets', cron: '*/15 * * * *' },
@@ -81,6 +88,7 @@ export const MAINTENANCE_FANOUT_SCHEDULES: ReadonlyArray<{ jobName: string; cron
   { jobName: 'report-schedule-dispatch', cron: '*/5 * * * *' },
   { jobName: 'board-unassigned-escalation-sweep', cron: '*/5 * * * *' },
   { jobName: 'algapay-sync', cron: '*/1 * * * *' },
+  { jobName: 'algapay-adjustment-credit', cron: '*/1 * * * *' },
   { jobName: 'marketplace-renewal-window-scan', cron: '*/15 * * * *' },
 ];
 
@@ -109,3 +117,5 @@ export const LEGACY_PER_TENANT_SCHEDULE_PREFIXES: ReadonlyArray<string> = [
   'recover-comment-publications:',
   'date-trigger-scan:',
 ];
+
+export const LEGACY_MAINTENANCE_TRACKER_RETIREMENT_REASON = 'legacy-temporal-maintenance-schedule-retired';

@@ -10,6 +10,7 @@ import type { TenantTier } from '@alga-psa/types';
 import { isEnterprise } from '@alga-psa/core/features';
 import { verifyLicense, clearLicenseVerifyCache } from './verify-license';
 import { isLicenseVerifyFailure } from './license-types';
+import { licenseTenantMismatch } from './license-registration';
 
 /** Raw row from the license_state table. */
 export interface LicenseStateRow {
@@ -123,6 +124,12 @@ export interface ResolvedLicenseState {
    * deleted).
    */
   subscription: ResolvedSubscription | null;
+  /**
+   * Set (only ever to true) when the stored license is bound to another tenant.
+   * Additive: with a trial still running `state` is `trial`, so this is what
+   * tells the admin that the stored license will not take over when it ends.
+   */
+  licenseForOtherTenant?: true;
 }
 
 const TRIAL_DURATION_MS = 15 * 24 * 60 * 60 * 1000;
@@ -210,6 +217,20 @@ function licenseExpired(row: SelfHostLicenseInput, tokenExp: Date | null, now: n
   };
 }
 
+/** The installation's running trial, or null when it has none (CE choice, unused, ended). */
+function resolveActiveTrial(row: SelfHostLicenseInput, now: number): ResolvedLicenseState | null {
+  if (row.edition_choice === 'ce' || !row.trial_started_at) return null;
+  const trialEnd = new Date(row.trial_started_at).getTime() + TRIAL_DURATION_MS;
+  if (trialEnd <= now) return null;
+  return {
+    state: 'trial',
+    tier: 'pro',
+    expiresAt: new Date(trialEnd),
+    daysRemaining: Math.ceil((trialEnd - now) / (24 * 60 * 60 * 1000)),
+    subscription: null,
+  };
+}
+
 /**
  * Resolves the current effective tier from a license_state row.
  *
@@ -223,12 +244,14 @@ function licenseExpired(row: SelfHostLicenseInput, tokenExp: Date | null, now: n
  * `expectedTenantId` is the tenant this install belongs to. When a license
  * carries an `aud` (audience) claim it is bound to that tenant: if the caller
  * supplies a tenant that doesn't match, the license resolves to
- * `license_wrong_tenant`/essentials rather than granting its tier. Unbound
+ * `license_wrong_tenant`/essentials rather than granting its tier — unless the
+ * installation's trial is still running, which such a license, expired or not,
+ * must not switch off (`licenseForOtherTenant` marks the result). Unbound
  * licenses (no `aud`, every license issued to date) are accepted on any
  * appliance, so this is forward-compatible — binding only takes effect once the
  * issuer starts stamping `aud`. Callers that have no tenant in scope omit the
- * argument and the check is skipped (the strict gate is submitLicense, which
- * always has the session tenant at activation time).
+ * argument and the check is skipped (the strict gates are submitLicense and
+ * connectAppliance, which always have the session tenant at activation time).
  */
 export function resolveSelfHostTier(
   row: SelfHostLicenseInput | null,
@@ -241,6 +264,17 @@ export function resolveSelfHostTier(
   // 1. Check for a valid license.
   if (row.license_token) {
     const result = verifyLicense(row.license_token);
+    // A license bound to another tenant never outranks the installation's running
+    // trial. A tenant-scoped claim has no trial to fall back to.
+    const otherTenant = licenseTenantMismatch(
+      { aud: isLicenseVerifyFailure(result) ? result.aud : result.claims.aud },
+      expectedTenantId,
+    );
+    const settle = (resolved: ResolvedLicenseState): ResolvedLicenseState => {
+      if (!otherTenant) return resolved;
+      const trial = row.license_scope === 'tenant' ? null : resolveActiveTrial(row, now);
+      return { ...(trial ?? resolved), licenseForOtherTenant: true };
+    };
     if (result.valid) {
       const expMs = result.claims.exp * 1000;
       if (expMs > now) {
@@ -248,9 +282,8 @@ export function resolveSelfHostTier(
         // the appliance whose tenant matches. We only block when we actually
         // have a tenant to compare against — an unbound token, or a missing
         // expectedTenantId, falls through to the normal licensed result.
-        if ((row.license_scope === 'tenant' && (!expectedTenantId || result.claims.aud !== expectedTenantId)) ||
-            (result.claims.aud && expectedTenantId && result.claims.aud !== expectedTenantId)) {
-          return { state: 'license_wrong_tenant', tier: 'essentials', expiresAt: null, daysRemaining: null, subscription: null };
+        if ((row.license_scope === 'tenant' && (!expectedTenantId || result.claims.aud !== expectedTenantId)) || otherTenant) {
+          return settle({ state: 'license_wrong_tenant', tier: 'essentials', expiresAt: null, daysRemaining: null, subscription: null });
         }
         const daysRemaining = Math.ceil((expMs - now) / (24 * 60 * 60 * 1000));
         return {
@@ -263,7 +296,7 @@ export function resolveSelfHostTier(
       }
       // Claims valid but exp in the past (shouldn't reach here — verifyLicense
       // already checks expiry, but guard for clock-skew edge cases).
-      return licenseExpired(row, new Date(expMs), now);
+      return settle(licenseExpired(row, new Date(expMs), now));
     }
     // Expired token: surface as license_expired, not trial_expired.
     //
@@ -274,7 +307,7 @@ export function resolveSelfHostTier(
     // deleted; reactivation stores a fresh token on the next `ok` check-in and
     // this resolver returns `licensed` again.
     if (isLicenseVerifyFailure(result) && result.reason === 'expired') {
-      return licenseExpired(row, result.expiredAt ? new Date(result.expiredAt * 1000) : null, now);
+      return settle(licenseExpired(row, result.expiredAt ? new Date(result.expiredAt * 1000) : null, now));
     }
     // Malformed/bad_signature/unknown_kid — treat as if no token stored.
   }
@@ -290,18 +323,9 @@ export function resolveSelfHostTier(
   }
 
   // 3. Check active trial.
+  const trial = resolveActiveTrial(row, now);
+  if (trial) return trial;
   if (row.trial_started_at) {
-    const trialEnd = new Date(row.trial_started_at).getTime() + TRIAL_DURATION_MS;
-    if (trialEnd > now) {
-      const daysRemaining = Math.ceil((trialEnd - now) / (24 * 60 * 60 * 1000));
-      return {
-        state: 'trial',
-        tier: 'pro',
-        expiresAt: new Date(trialEnd),
-        daysRemaining,
-        subscription: null,
-      };
-    }
     return { state: 'trial_expired', tier: 'essentials', expiresAt: null, daysRemaining: null, subscription: null };
   }
 
@@ -332,9 +356,10 @@ export async function eeRuntimeEnabledServer(): Promise<boolean> {
     const row = await getLicenseStateRow();
     // No tenant is threaded here (this is a global edition check, not a
     // per-tenant action), so a tenant-bound license isn't re-validated against
-    // `aud`. That's intentional: submitLicense is the binding chokepoint — it
-    // refuses to store a token whose `aud` doesn't match this install's tenant —
-    // so a stored token is always either this tenant's or unbound (legacy).
+    // `aud`. The activation paths (submitLicense, connectAppliance and the
+    // appliance Temporal activities) refuse to store another tenant's token, but
+    // the check-in stores what the service returns and older installs may
+    // already hold one: such a token counts as licensed here.
     const resolved = resolveSelfHostTier(row);
     if (resolved === null) return true; // SaaS / no self-host record
     return resolved.tier !== 'essentials';

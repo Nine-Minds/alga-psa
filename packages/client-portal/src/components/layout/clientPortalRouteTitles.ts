@@ -1,7 +1,7 @@
 /**
  * Maps a client portal pathname to a translation key (under the `client-portal` namespace).
- * Used by the layout to render a default page title in the top bar so individual
- * pages don't need to repeat their own H1. Pages can still override via
+ * Used by the layout to render a default page title in the top bar. List pages
+ * name themselves again in their heading row. Pages can still override via
  * `useSetClientPortalHeader({ title: ... })` for dynamic titles.
  */
 const ROUTE_TO_KEY: Array<{ test: (p: string) => boolean; key: string }> = [

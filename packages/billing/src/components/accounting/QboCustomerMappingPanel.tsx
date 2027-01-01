@@ -6,6 +6,7 @@ import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { SearchInput } from '@alga-psa/ui/components/SearchInput';
+import { SettingsRow } from '@alga-psa/ui/components/SettingsSection';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
   getErrorMessage,
@@ -129,7 +130,7 @@ function RowAction({ row, qboCustomers, onLinked }: RowActionProps) {
   // Already mapped — show re-link option
   if (row.mappedExternalId) {
     return (
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-toolbar">
         <span className="text-sm text-muted-foreground">{row.mappedExternalName}</span>
         <Button
           id={`qbo-customer-link-${row.billingProfileId ?? row.clientId}`}
@@ -194,7 +195,7 @@ function RowAction({ row, qboCustomers, onLinked }: RowActionProps) {
   // Exact suggestion
   if (row.suggestion?.exact) {
     return (
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-toolbar">
         <span className="text-xs text-muted-foreground">{t('integrations.accounting.customerMapping.exact', { defaultValue: 'Exact: {{name}}', name: row.suggestion.externalName })}</span>
         <Button
           id={`qbo-customer-link-${row.billingProfileId ?? row.clientId}`}
@@ -215,7 +216,7 @@ function RowAction({ row, qboCustomers, onLinked }: RowActionProps) {
   if (row.suggestion && !row.suggestion.exact) {
     return (
       <div className="flex flex-col gap-2">
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-toolbar">
           <span className="text-xs text-muted-foreground">{t('integrations.accounting.customerMapping.suggestion', { defaultValue: 'Suggestion: {{name}}', name: row.suggestion.externalName })}</span>
           <Button
             id={`qbo-customer-link-${row.billingProfileId ?? row.clientId}`}
@@ -255,7 +256,7 @@ function RowAction({ row, qboCustomers, onLinked }: RowActionProps) {
   // No suggestion — picker + create
   return (
     <div className="flex flex-col gap-2">
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-toolbar">
         <Button
           id={`qbo-customer-link-${row.billingProfileId ?? row.clientId}`}
           type="button"
@@ -315,7 +316,7 @@ function PickerInline({
         value={searchQuery}
         onChange={(e) => setSearchQuery(e.target.value)}
         onClear={() => setSearchQuery('')}
-        className="h-8 text-sm w-full"
+        className="text-sm w-full"
       />
       <div className="max-h-40 overflow-y-auto rounded border bg-background shadow-sm">
         {filtered.length === 0 ? (
@@ -409,7 +410,7 @@ export function QboCustomerMappingPanel() {
   };
 
   return (
-    <div id="qbo-customer-mapping-panel" className="space-y-4">
+    <div id="qbo-customer-mapping-panel" className="space-y-block">
       {error && (
         <Alert variant="destructive">
           <AlertDescription>{error}</AlertDescription>
@@ -423,7 +424,7 @@ export function QboCustomerMappingPanel() {
       )}
 
       {exactCount > 0 && (
-        <div className="flex items-center justify-between rounded-lg border bg-muted/20 px-4 py-2">
+        <SettingsRow>
           <span className="text-sm">
             {t('integrations.accounting.customerMapping.exactReady', { defaultValue: '{{count}} exact name matches ready to accept', count: exactCount })}
           </span>
@@ -438,7 +439,7 @@ export function QboCustomerMappingPanel() {
               ? t('integrations.accounting.customerMapping.accepting', { defaultValue: 'Accepting…' })
               : t('integrations.accounting.customerMapping.acceptExact', { defaultValue: 'Accept {{count}} exact matches', count: exactCount })}
           </Button>
-        </div>
+        </SettingsRow>
       )}
 
       {loading ? (
@@ -458,7 +459,7 @@ export function QboCustomerMappingPanel() {
             <tbody className="divide-y">
               {rows.map((row) => (
                 <tr key={row.billingProfileId ?? row.clientId} className="py-2">
-                  <td className="py-2 pr-4 font-medium">
+                  <td className="py-list-row pr-4 font-medium">
                     {row.clientName}
                     {/* Says plainly what a sub-customer is, because "Acme:Site
                         B" in a customer list is otherwise easy to mistake for a
@@ -469,7 +470,7 @@ export function QboCustomerMappingPanel() {
                       </span>
                     )}
                   </td>
-                  <td className="py-2 pr-4">
+                  <td className="py-list-row pr-4">
                     {row.mappedExternalId ? (
                       <Badge variant="success" className="text-xs">
                         {row.mappedExternalName}
@@ -478,7 +479,7 @@ export function QboCustomerMappingPanel() {
                       <span className="text-xs text-muted-foreground">{t('integrations.accounting.customerMapping.notMapped', { defaultValue: 'Not mapped' })}</span>
                     )}
                   </td>
-                  <td className="py-2">
+                  <td className="py-list-row">
                     <RowAction
                       row={row}
                       qboCustomers={qboCustomers}

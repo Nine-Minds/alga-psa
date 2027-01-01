@@ -10,6 +10,7 @@ import TeamAvatar from './TeamAvatar';
 import { AutomationProps, ButtonComponent, ContainerComponent } from '../ui-reflection/types';
 import { Input } from './Input';
 import { Button } from './Button';
+import { FormFieldBoundary, useFormFieldButton } from './FormFieldContext';
 import { useAutomationIdAndRegister } from '../ui-reflection/useAutomationIdAndRegister';
 import { useRegisterUIComponent } from '../ui-reflection/useRegisterUIComponent';
 import { CommonActions } from '../ui-reflection/actionBuilders';
@@ -238,6 +239,8 @@ const UserAndTeamPicker = ({
     label: `${label} - ${selectedLabel}`,
     disabled
   }, [CommonActions.click()]);
+  const triggerId = id || pickerProps['data-automation-id'] || 'user-and-team-picker-button';
+  const field = useFormFieldButton(triggerId);
 
   useEffect(() => {
     if (updateMetadata) {
@@ -499,7 +502,7 @@ const UserAndTeamPicker = ({
               className="w-full px-3 py-2 pl-9 text-sm border border-[rgb(var(--color-border-200))] rounded-md focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-500))] focus:border-transparent"
               autoComplete="off"
             />
-            <Search className="absolute left-2 top-2.5 h-4 w-4 text-gray-400" />
+            <Search className="absolute left-2 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
           </div>
         </div>
 
@@ -605,7 +608,7 @@ const UserAndTeamPicker = ({
       className={`relative inline-block max-w-full ${buttonWidth === 'full' ? 'w-full' : ''} ${className || ''}`}
       ref={containerRef}
     >
-      {label && labelStyle !== 'none' && (
+      {label && labelStyle !== 'none' && !field.inField && (
         <h5 className={`mb-1 ${
           labelStyle === 'bold' ? 'font-bold' :
           labelStyle === 'medium' ? 'font-medium' :
@@ -616,19 +619,20 @@ const UserAndTeamPicker = ({
       <Button
         {...pickerProps}
         ref={buttonRef}
-        id={id || pickerProps['data-automation-id'] || 'user-and-team-picker-button'}
+        id={triggerId}
+        {...field.aria}
         type="button"
         onClick={toggleDropdown}
         disabled={disabled}
         variant="outline"
         data-automation-type={dataAutomationType}
-        className={`inline-flex items-center justify-between rounded-lg font-medium ${
+        className={`inline-flex align-top items-center justify-between rounded-lg font-medium ${
           size === 'xs'
-            ? 'p-1 h-7 text-xs min-w-0 gap-1'
+            ? 'p-1 h-control-xs text-xs min-w-0 gap-1'
             : size === 'sm'
               // Matches CustomSelect's trigger so a row of mixed pickers reads as one control family.
-              ? 'p-2 h-9 text-sm !font-normal !border-border'
-              : 'p-2 h-10 text-sm'
+              ? 'px-3 py-0 h-control-sm text-sm !font-normal !border-border'
+              : 'px-3 py-0 h-control text-sm'
         } ${
           buttonWidth === 'full' ? 'w-full' : size === 'xs' ? 'w-fit' : 'w-fit min-w-[min(150px,100%)] max-w-full'
         }`}
@@ -639,7 +643,7 @@ const UserAndTeamPicker = ({
               userId={currentUser.user_id}
               userName={`${currentUser.first_name || ''} ${currentUser.last_name || ''}`.trim()}
               avatarUrl={resolveUserAvatar(currentUser.user_id)}
-              size={size === 'xs' ? 'xs' : 'sm'}
+              size={size === 'xs' ? 20 : 'xs'}
             />
           )}
           {currentTeam && (
@@ -647,7 +651,7 @@ const UserAndTeamPicker = ({
               teamId={currentTeam.team_id}
               teamName={currentTeam.team_name || t('pickers.unnamedTeam', 'Unnamed team')}
               avatarUrl={resolveTeamAvatar(currentTeam.team_id)}
-              size={size === 'xs' ? 'xs' : 'sm'}
+              size={size === 'xs' ? 20 : 'xs'}
             />
           )}
           {size !== 'xs' && (
@@ -657,9 +661,8 @@ const UserAndTeamPicker = ({
         <ChevronDown className={size === 'xs' ? 'w-3 h-3 text-gray-500' : 'w-4 h-4 text-gray-500'} />
       </Button>
 
-      {isOpen && typeof document !== 'undefined' && createPortal(
-        dropdownContent,
-        document.body
+      {isOpen && typeof document !== 'undefined' && (
+        <FormFieldBoundary>{createPortal(dropdownContent, document.body)}</FormFieldBoundary>
       )}
     </div>
   );

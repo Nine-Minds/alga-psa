@@ -54,6 +54,10 @@ function readCommentNote(note: string | undefined | null): { text: string; hasMe
   return { text: collectBlockNoteText(parsed).trim(), hasMedia: hasMediaBlock(parsed) };
 }
 
+export function isReplyTokenMarker(note: string | undefined | null): boolean {
+  return REPLY_TOKEN_ONLY_REGEX.test(readCommentNote(note).text);
+}
+
 export function isHiddenNoiseComment(comment: IComment): boolean {
   const { text, hasMedia } = readCommentNote(comment.note);
   // Token-only inbound email stays hidden even when the mail carried images,
@@ -66,7 +70,7 @@ export function isHiddenNoiseComment(comment: IComment): boolean {
 }
 
 /** Drops noise comments, keeping any that have descendants so children don't orphan. */
-export function filterHiddenNoiseComments(comments: IComment[]): IComment[] {
+export function filterHiddenNoiseComments(comments: IComment[], linkedCommentId?: string): IComment[] {
   const parentIds = new Set<string>();
   for (const comment of comments) {
     if (comment.parent_comment_id) {
@@ -74,7 +78,7 @@ export function filterHiddenNoiseComments(comments: IComment[]): IComment[] {
     }
   }
   return comments.filter((comment) => {
-    if (!isHiddenNoiseComment(comment)) return true;
+    if (!isHiddenNoiseComment(comment) || (linkedCommentId && comment.comment_id === linkedCommentId)) return true;
     return comment.comment_id ? parentIds.has(comment.comment_id) : true;
   });
 }

@@ -12,6 +12,7 @@ export class ApiServiceController extends ApiBaseController {
 
     super(serviceCatalogService, {
       resource: 'service',
+      selectResponseFields: true,
       createSchema: createServiceSchema,
       updateSchema: updateServiceSchema,
       querySchema: serviceListQuerySchema,

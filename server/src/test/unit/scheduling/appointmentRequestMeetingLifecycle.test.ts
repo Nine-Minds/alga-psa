@@ -360,6 +360,31 @@ describe('appointment request meeting lifecycle (E3)', () => {
     ]);
   });
 
+  it('preserves the requested day when approval uses a Sydney PostgreSQL DATE', async () => {
+    vi.stubEnv('TZ', 'Australia/Sydney');
+    try {
+      seedBaseline({
+        request: {
+          requested_date: new Date(2027, 0, 1),
+          requested_time: '09:00',
+          requester_timezone: 'Australia/Sydney',
+        },
+      });
+
+      const result = await approveAppointmentRequest({
+        appointment_request_id: REQ_ID,
+        assigned_user_id: TECH_ID,
+        generate_teams_meeting: true,
+      });
+
+      expect(result.success).toBe(true);
+      const input = hoisted.createTeamsMeetingWithResultMock.mock.calls[0][0];
+      expect(new Date(input.startDateTime).toISOString()).toBe('2026-12-31T22:00:00.000Z');
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it('T029: created event subject and body carry the appointment context and a PSA link', async () => {
     await approveAppointmentRequest({
       appointment_request_id: REQ_ID,

@@ -2,8 +2,10 @@
 
 import { useState, useEffect } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
+import { SettingsRow, SettingsSection } from '@alga-psa/ui/components/SettingsSection';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
+import { invalidateReferenceList } from '@alga-psa/ui/lib/referenceData';
 import { Input } from '@alga-psa/ui/components/Input';
 import {
   getTenantProjectStatuses,
@@ -17,9 +19,9 @@ import {
 import type { ProjectStatusRenameImpact } from '@alga-psa/projects/lib/projectStatusRenameImpact';
 import { importReferenceData, getAvailableReferenceData, checkImportConflicts, type ImportConflict } from '@alga-psa/reference-data/actions/referenceDataActions';
 import type { DeletionValidationResult, IStatus, IStandardStatus } from '@alga-psa/types';
-import { ChevronUp, ChevronDown, Trash2, Edit2, Plus, Palette, Info, AlertTriangle } from 'lucide-react';
+import { ChevronUp, ChevronDown, Trash2, Edit2, Palette, Info, AlertTriangle } from 'lucide-react';
 import { getProjectStatusIconComponent } from '../../../lib/projectStatusIcons';
-import { Dialog } from '@alga-psa/ui/components/Dialog';
+import { Dialog, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import ColorPicker from '@alga-psa/ui/components/ColorPicker';
 import { StatusImportDialog } from '@alga-psa/ui/components/settings/dialogs/StatusImportDialog';
 import { ConflictResolutionDialog } from '@alga-psa/reference-data/components/dialogs/ConflictResolutionDialog';
@@ -160,6 +162,8 @@ export function TenantProjectTaskStatusSettings() {
         }
         toast.success(t('settings.statuses.status_created_success', 'Status created successfully'));
       }
+      // A renamed status is renamed in every project's phase statuses.
+      invalidateReferenceList('projectsWithPhases');
       await loadStatuses();
       setShowDialog(false);
     } catch (error) {
@@ -215,6 +219,7 @@ export function TenantProjectTaskStatusSettings() {
         });
         return;
       }
+      invalidateReferenceList('projectsWithPhases');
       setStatuses(statuses.filter(s => s.status_id !== statusToDelete.status_id));
       toast.success(t('settings.statuses.status_deleted_success', 'Status "{{statusName}}" deleted successfully', {
         statusName: statusToDelete.name,
@@ -350,6 +355,8 @@ export function TenantProjectTaskStatusSettings() {
         toast.success(t('settings.statuses.status_imported_success', 'Successfully imported {{count}} statuses', {
           count: result.imported.length,
         }));
+        // Resolving a conflict may overwrite (rename) a status projects already use.
+        invalidateReferenceList('projectsWithPhases');
         await loadStatuses();
         setSelectedImportStatuses([]);
       }
@@ -374,468 +381,445 @@ export function TenantProjectTaskStatusSettings() {
 
   if (loading) {
     return (
-      <Card>
-        <CardContent className="p-6">
-          <div>{t('settings.statuses.loading', 'Loading...')}</div>
-        </CardContent>
-      </Card>
+      <SettingsSection
+        title={t('settings.statuses.task_status_library_title', 'Task status library')}
+        description={t('settings.statuses.task_status_library_description', `Manage your organization's project task statuses. These statuses can be used across all projects.`)}
+      >
+        <div>{t('settings.statuses.loading', 'Loading...')}</div>
+      </SettingsSection>
     );
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <div className="flex justify-between items-start">
-          <div>
-            <CardTitle>{t('settings.statuses.task_status_library_title', 'Task status library')}</CardTitle>
-            <CardDescription>
-              {t('settings.statuses.task_status_library_description', `Manage your organization's project task statuses. These statuses can be used across all projects.`)}
-            </CardDescription>
-          </div>
-          <div className="flex gap-2">
-            <Button onClick={openCreateDialog} id="create-status-button">
-              <Plus className="w-4 h-4 mr-2" />
-              {t('settings.statuses.create_status_title', 'Create status')}
-            </Button>
-            <Button onClick={handleImportStatuses} id="import-task-statuses-button" variant="outline">
-              {t('settings.statuses.import_from_standard', 'Import from standard')}
-            </Button>
-          </div>
+    <SettingsSection
+      title={t('settings.statuses.task_status_library_title', 'Task status library')}
+      description={t('settings.statuses.task_status_library_description', `Manage your organization's project task statuses. These statuses can be used across all projects.`)}
+    >
+      {statuses.length === 0 ? (
+        <div className="text-center py-8 text-gray-500">
+          <p>{t('settings.statuses.task_status_library_empty', 'No project task statuses found')}</p>
+          <p className="text-sm mt-2">
+            {t('settings.statuses.task_status_library_empty_hint', 'Create your first status to get started')}
+          </p>
         </div>
-      </CardHeader>
-      <CardContent>
-        {statuses.length === 0 ? (
-          <div className="text-center py-8 text-gray-500">
-            <p>{t('settings.statuses.task_status_library_empty', 'No project task statuses found')}</p>
-            <p className="text-sm mt-2">
-              {t('settings.statuses.task_status_library_empty_hint', 'Create your first status to get started')}
-            </p>
-          </div>
-        ) : (
-          <div className="space-y-2">
-            {statuses.map((status, index) => (
-              <div
-                key={status.status_id}
-                className="flex items-center justify-between p-4 bg-white border rounded-lg hover:shadow-sm transition-shadow"
-              >
-                <div className="flex items-center gap-3 flex-1">
-                  <div className="flex flex-col gap-1">
-                    <Button
-                      onClick={() => handleMoveUp(index)}
-                      disabled={index === 0}
-                      variant="ghost"
-                      size="icon"
-                      tooltipText={t('settings.statuses.move_up', 'Move up')}
-                      id={`move-up-${status.status_id}`}
-                    >
-                      <ChevronUp className="w-4 h-4" />
-                    </Button>
-                    <Button
-                      onClick={() => handleMoveDown(index)}
-                      disabled={index === statuses.length - 1}
-                      variant="ghost"
-                      size="icon"
-                      tooltipText={t('settings.statuses.move_down', 'Move down')}
-                      id={`move-down-${status.status_id}`}
-                    >
-                      <ChevronDown className="w-4 h-4" />
-                    </Button>
-                  </div>
-                  {/* Icon and color preview */}
-                  <div className="flex items-center gap-2">
-                    {status.icon && (() => {
-                      const IconComponent = getProjectStatusIconComponent(status.icon);
-                      return IconComponent ? (
-                        <div
-                          className="flex items-center justify-center w-8 h-8 rounded"
-                          style={{ backgroundColor: status.color || '#6B7280' }}
-                        >
-                          <IconComponent className="w-4 h-4 text-white" />
-                        </div>
-                      ) : null;
-                    })()}
-                    {!status.icon && status.color && (
+      ) : (
+        <div className="space-y-2">
+          {statuses.map((status, index) => (
+            <div
+              key={status.status_id}
+              className="flex flex-wrap items-center justify-between gap-toolbar px-tile-x py-tile-y border rounded-lg hover:shadow-sm transition-shadow"
+            >
+              <div className="flex items-center gap-3 flex-1">
+                <div className="flex flex-col gap-1">
+                  <Button
+                    onClick={() => handleMoveUp(index)}
+                    disabled={index === 0}
+                    variant="ghost"
+                    size="icon"
+                    tooltipText={t('settings.statuses.move_up', 'Move up')}
+                    id={`move-up-${status.status_id}`}
+                  >
+                    <ChevronUp className="w-4 h-4" />
+                  </Button>
+                  <Button
+                    onClick={() => handleMoveDown(index)}
+                    disabled={index === statuses.length - 1}
+                    variant="ghost"
+                    size="icon"
+                    tooltipText={t('settings.statuses.move_down', 'Move down')}
+                    id={`move-down-${status.status_id}`}
+                  >
+                    <ChevronDown className="w-4 h-4" />
+                  </Button>
+                </div>
+                {/* Icon and color preview */}
+                <div className="flex items-center gap-2">
+                  {status.icon && (() => {
+                    const IconComponent = getProjectStatusIconComponent(status.icon);
+                    return IconComponent ? (
                       <div
-                        className="w-8 h-8 rounded border border-gray-300"
-                        style={{ backgroundColor: status.color }}
-                      />
-                    )}
-                  </div>
-                  <div>
-                    <StatusColumnName
-                      name={status.name}
-                      isClosed={status.is_closed}
-                      className="font-medium"
-                    />
-                  </div>
-                </div>
-                <div className="flex gap-2">
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => openEditDialog(status)}
-                    id={`edit-status-${status.status_id}`}
-                  >
-                    <Edit2 className="w-4 h-4 mr-1" />
-                    {t('common:actions.edit', 'Edit')}
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => handleDelete(status)}
-                    id={`delete-status-${status.status_id}`}
-                  >
-                    <Trash2 className="w-4 h-4 mr-1" />
-                    {t('common:actions.delete', 'Delete')}
-                  </Button>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-
-        {showDialog && (
-          <Dialog
-            isOpen={true}
-            onClose={() => setShowDialog(false)}
-            title={editingStatus
-              ? t('settings.statuses.edit_status_title', 'Edit status')
-              : t('settings.statuses.create_status_title', 'Create status')}
-            id="status-form-dialog"
-          >
-            <div className="space-y-6 p-6">
-              {/* Status Name */}
-              <Input
-                id="status-name"
-                label={t('settings.statuses.status_name', 'Status name')}
-                type="text"
-                value={formData.name}
-                onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                placeholder={t('settings.statuses.status_name_placeholder', 'e.g., In progress, Blocked, etc.')}
-                required
-                autoFocus
-                containerClassName="mb-0"
-              />
-
-              {/* Where a rename actually lands — read-only, no data is changed. */}
-              {editingStatus && renameImpact && (
-                <div
-                  id="status-rename-impact"
-                  className={renameImpact.keeping.columns > 0
-                    ? 'flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-100'
-                    : 'flex items-start gap-2 rounded-lg border border-[rgb(var(--color-border-200))] bg-gray-50 p-3 text-xs text-gray-600 dark:bg-[rgb(var(--color-border-50))] dark:text-gray-300'}
-                >
-                  {renameImpact.keeping.columns > 0
-                    ? <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" />
-                    : <Info className="mt-0.5 h-4 w-4 shrink-0 text-gray-400" />}
-                  <div className="space-y-1">
-                    <p className="font-medium">
-                      {t('settings.statuses.rename_impact_title', 'Where this rename lands')}
-                    </p>
-                    {renameImpact.following.columns === 0 && renameImpact.keeping.columns === 0 ? (
-                      <p>{t('settings.statuses.rename_impact_none', 'This status is not used as a column in any project yet.')}</p>
-                    ) : (
-                      <>
-                        {renameImpact.following.columns > 0 && (
-                          <p id="status-rename-impact-following">
-                            {t(
-                              'settings.statuses.rename_impact_following',
-                              'Follows this rename immediately: {{columns}} column(s) in {{projects}}.',
-                              {
-                                columns: renameImpact.following.columns,
-                                projects: formatProjectList(renameImpact.following.projects),
-                              }
-                            )}
-                          </p>
-                        )}
-                        {renameImpact.keeping.columns > 0 && (
-                          <p id="status-rename-impact-keeping">
-                            {t(
-                              'settings.statuses.rename_impact_keeping',
-                              'Keeps the name "{{name}}": {{columns}} column(s) in {{projects}}. These columns are not linked to this status in your task status library, so those projects keep reporting the old name until you rename the column there.',
-                              {
-                                columns: renameImpact.keeping.columns,
-                                name: renameImpact.statusName,
-                                projects: formatProjectList(renameImpact.keeping.projects),
-                              }
-                            )}
-                          </p>
-                        )}
-                      </>
-                    )}
-                  </div>
-                </div>
-              )}
-
-              {/* Preview */}
-              <div>
-                <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-2">
-                  {t('settings.statuses.preview', 'Preview')}
-                </label>
-                <div
-                  className="p-4 rounded-lg border min-h-[120px]"
-                  style={{
-                    backgroundColor: (() => {
-                      const hex = formData.color || '#6B7280';
-                      const num = parseInt(hex.replace('#', ''), 16);
-                      const r = Math.min(255, Math.floor((num >> 16) + (255 - (num >> 16)) * 0.85));
-                      const g = Math.min(255, Math.floor(((num >> 8) & 0x00FF) + (255 - ((num >> 8) & 0x00FF)) * 0.85));
-                      const b = Math.min(255, Math.floor((num & 0x0000FF) + (255 - (num & 0x0000FF)) * 0.85));
-                      return `#${((r << 16) | (g << 8) | b).toString(16).padStart(6, '0')}`;
-                    })(),
-                    borderColor: formData.color || '#6B7280'
-                  }}
-                >
-                  <div className="flex items-center gap-2 mb-3">
-                    <div
-                      className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg"
-                      style={{
-                        backgroundColor: formData.color || '#6B7280',
-                        border: '1px solid rgba(0,0,0,0.1)'
-                      }}
-                    >
-                      {formData.icon && (() => {
-                        const IconComponent = getProjectStatusIconComponent(formData.icon);
-                        return IconComponent ? (
-                          <IconComponent className="w-4 h-4" style={{ color: '#ffffff' }} />
-                        ) : null;
-                      })()}
-                      <span className="text-sm font-medium" style={{ color: '#ffffff' }}>
-                        {formData.name || t('settings.statuses.status_name', 'Status name')}
-                      </span>
-                    </div>
-                  </div>
-                  <div className="bg-[rgb(var(--color-card))] rounded-lg p-3 shadow-sm">
-                    <div className="text-xs text-[rgb(var(--color-text-500))] mb-1">
-                      {t('settings.statuses.sample_task', 'Sample task')}
-                    </div>
-                    <div className="text-sm text-[rgb(var(--color-text-700))]">
-                      {t('settings.statuses.sample_task_hint', 'This is how tasks will appear in the column')}
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Color and Icon Selection */}
-              <div className="grid grid-cols-2 gap-4">
-                {/* Color Picker */}
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    {t('settings.statuses.color', 'Color')}
-                  </label>
-                  <ColorPicker
-                    currentBackgroundColor={formData.color}
-                    currentTextColor={null}
-                    showTextColor={false}
-                    previewType="circle"
-                    colorMode="solid"
-                    onSave={(backgroundColor) => {
-                      setFormData({ ...formData, color: backgroundColor || '#6B7280' });
-                    }}
-                    trigger={
-                      <Button
-                        type="button"
-                        variant="outline"
-                        className="w-full flex items-center gap-3 px-4 py-2.5 justify-start h-auto"
-                        id="color-picker-trigger"
+                        className="flex items-center justify-center w-8 h-8 rounded"
+                        style={{ backgroundColor: status.color || '#6B7280' }}
                       >
-                        <div
-                          className="w-8 h-8 rounded-md border-2 border-white shadow-sm"
-                          style={{ backgroundColor: formData.color || '#6B7280' }}
-                        />
-                        <div className="flex-1 text-left">
-                          <div className="text-xs text-gray-500">
-                            {t('settings.statuses.selected_color', 'Selected color')}
-                          </div>
-                          <div className="text-sm font-medium">{formData.color || '#6B7280'}</div>
-                        </div>
-                        <Palette className="w-4 h-4 text-gray-400" />
-                      </Button>
-                    }
+                        <IconComponent className="w-4 h-4 text-white" />
+                      </div>
+                    ) : null;
+                  })()}
+                  {!status.icon && status.color && (
+                    <div
+                      className="w-8 h-8 rounded border border-gray-300"
+                      style={{ backgroundColor: status.color }}
+                    />
+                  )}
+                </div>
+                <div>
+                  <StatusColumnName
+                    name={status.name}
+                    isClosed={status.is_closed}
+                    className="font-medium"
                   />
                 </div>
+              </div>
+              <div className="flex gap-toolbar">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => openEditDialog(status)}
+                  id={`edit-status-${status.status_id}`}
+                >
+                  <Edit2 className="w-4 h-4 mr-1" />
+                  {t('common:actions.edit', 'Edit')}
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => handleDelete(status)}
+                  id={`delete-status-${status.status_id}`}
+                >
+                  <Trash2 className="w-4 h-4 mr-1" />
+                  {t('common:actions.delete', 'Delete')}
+                </Button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
 
-                {/* Icon Selector */}
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    {t('settings.statuses.icon', 'Icon')}
-                  </label>
-                  <Button
-                    type="button"
-                    onClick={() => setShowIconPicker(true)}
-                    variant="outline"
-                    className="w-full flex items-center gap-3 px-4 py-2.5 justify-start h-auto"
-                    id="icon-picker-trigger"
+      <SettingsRow>
+        <CreateButton onClick={openCreateDialog} id="create-status-button" label={t('settings.statuses.create_new', 'New status')} />
+        <Button onClick={handleImportStatuses} id="import-task-statuses-button" variant="outline">
+          {t('settings.statuses.import_from_standard', 'Import from standard')}
+        </Button>
+      </SettingsRow>
+
+      {showDialog && (
+        <Dialog
+          isOpen={true}
+          onClose={() => setShowDialog(false)}
+          title={editingStatus
+            ? t('settings.statuses.edit_status_title', 'Edit status')
+            : t('settings.statuses.create_status_title', 'Create status')}
+          id="status-form-dialog"
+        >
+          <div className="space-y-field">
+            {/* Status Name */}
+            <Input
+              id="status-name"
+              label={t('settings.statuses.status_name', 'Status name')}
+              type="text"
+              value={formData.name}
+              onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+              placeholder={t('settings.statuses.status_name_placeholder', 'e.g., In progress, Blocked, etc.')}
+              required
+              autoFocus
+              containerClassName="mb-0"
+            />
+
+            {/* Where a rename actually lands — read-only, no data is changed. */}
+            {editingStatus && renameImpact && (
+              <div
+                id="status-rename-impact"
+                className={renameImpact.keeping.columns > 0
+                  ? 'flex items-start gap-toolbar rounded-lg border border-amber-300 bg-amber-50 p-tile text-xs text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-100'
+                  : 'flex items-start gap-toolbar rounded-lg border border-[rgb(var(--color-border-200))] bg-gray-50 p-tile text-xs text-gray-600 dark:bg-[rgb(var(--color-border-50))] dark:text-gray-300'}
+              >
+                {renameImpact.keeping.columns > 0
+                  ? <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" />
+                  : <Info className="mt-0.5 h-4 w-4 shrink-0 text-gray-400" />}
+                <div className="space-y-fact">
+                  <p className="font-medium">
+                    {t('settings.statuses.rename_impact_title', 'Where this rename lands')}
+                  </p>
+                  {renameImpact.following.columns === 0 && renameImpact.keeping.columns === 0 ? (
+                    <p>{t('settings.statuses.rename_impact_none', 'This status is not used as a column in any project yet.')}</p>
+                  ) : (
+                    <>
+                      {renameImpact.following.columns > 0 && (
+                        <p id="status-rename-impact-following">
+                          {t(
+                            'settings.statuses.rename_impact_following',
+                            'Follows this rename immediately: {{columns}} column(s) in {{projects}}.',
+                            {
+                              columns: renameImpact.following.columns,
+                              projects: formatProjectList(renameImpact.following.projects),
+                            }
+                          )}
+                        </p>
+                      )}
+                      {renameImpact.keeping.columns > 0 && (
+                        <p id="status-rename-impact-keeping">
+                          {t(
+                            'settings.statuses.rename_impact_keeping',
+                            'Keeps the name "{{name}}": {{columns}} column(s) in {{projects}}. These columns are not linked to this status in your task status library, so those projects keep reporting the old name until you rename the column there.',
+                            {
+                              columns: renameImpact.keeping.columns,
+                              name: renameImpact.statusName,
+                              projects: formatProjectList(renameImpact.keeping.projects),
+                            }
+                          )}
+                        </p>
+                      )}
+                    </>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* Preview */}
+            <div>
+              <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-label">
+                {t('settings.statuses.preview', 'Preview')}
+              </label>
+              <div
+                className="p-tile rounded-lg border min-h-[120px]"
+                style={{
+                  backgroundColor: (() => {
+                    const hex = formData.color || '#6B7280';
+                    const num = parseInt(hex.replace('#', ''), 16);
+                    const r = Math.min(255, Math.floor((num >> 16) + (255 - (num >> 16)) * 0.85));
+                    const g = Math.min(255, Math.floor(((num >> 8) & 0x00FF) + (255 - ((num >> 8) & 0x00FF)) * 0.85));
+                    const b = Math.min(255, Math.floor((num & 0x0000FF) + (255 - (num & 0x0000FF)) * 0.85));
+                    return `#${((r << 16) | (g << 8) | b).toString(16).padStart(6, '0')}`;
+                  })(),
+                  borderColor: formData.color || '#6B7280'
+                }}
+              >
+                <div className="flex items-center gap-toolbar mb-head">
+                  <div
+                    className="inline-flex items-center gap-toolbar px-3 py-1.5 rounded-lg"
+                    style={{
+                      backgroundColor: formData.color || '#6B7280',
+                      border: '1px solid rgba(0,0,0,0.1)'
+                    }}
                   >
                     {formData.icon && (() => {
                       const IconComponent = getProjectStatusIconComponent(formData.icon);
                       return IconComponent ? (
-                        <div
-                          className="flex items-center justify-center w-8 h-8 rounded"
-                          style={{ backgroundColor: formData.color || '#6B7280' }}
-                        >
-                          <IconComponent className="w-4 h-4 text-white" />
-                        </div>
+                        <IconComponent className="w-4 h-4" style={{ color: '#ffffff' }} />
                       ) : null;
                     })()}
-                    <div className="flex-1 text-left">
-                      <div className="text-xs text-gray-500">
-                        {t('settings.statuses.selected_icon', 'Selected icon')}
-                      </div>
-                      <div className="text-sm font-medium">{formData.icon}</div>
-                    </div>
-                    <ChevronDown className="w-4 h-4 text-gray-400" />
-                  </Button>
-
-                  {/* Icon Picker Modal */}
-                  {showIconPicker && (
-                    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50" onClick={() => setShowIconPicker(false)}>
-                      <div className="bg-white rounded-lg shadow-xl max-w-md w-full max-h-[65vh] overflow-hidden" onClick={(e) => e.stopPropagation()}>
-                        <div className="px-3 py-2 border-b border-gray-200 flex items-center justify-between">
-                          <h3 className="text-sm font-semibold">
-                            {t('settings.statuses.choose_icon', 'Choose icon')}
-                          </h3>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => setShowIconPicker(false)}
-                            id="close-icon-picker"
-                          >
-                            ✕
-                          </Button>
-                        </div>
-                        <div className="p-3 overflow-y-auto max-h-[calc(65vh-50px)]">
-                          {Object.entries(iconCategories).map(([category, icons]) => (
-                            <div key={category} className="mb-3">
-                              <h4 className="text-xs font-semibold text-gray-600 mb-1.5">{t(`settings.statuses.icon_categories.${category}`, category)}</h4>
-                              <div className="grid grid-cols-9 gap-1">
-                                {icons.map((iconName) => {
-                                  const IconComponent = getProjectStatusIconComponent(iconName);
-                                  if (!IconComponent) return null;
-
-                                  const isSelected = formData.icon === iconName;
-
-                                  return (
-                                    <Button
-                                      key={iconName}
-                                      type="button"
-                                      onClick={() => {
-                                        setFormData({ ...formData, icon: iconName });
-                                        setShowIconPicker(false);
-                                      }}
-                                      variant="ghost"
-                                      size="icon"
-                                      className={`
-                                        w-8 h-8 rounded border
-                                        hover:border-primary-500 hover:bg-primary-50
-                                        ${isSelected ? 'border-primary-500 bg-primary-50' : 'border-gray-200 bg-white'}
-                                      `}
-                                      title={iconName}
-                                      id={`icon-option-${iconName}`}
-                                    >
-                                      <IconComponent className={`w-4 h-4 ${isSelected ? 'text-primary-600' : 'text-gray-600'}`} />
-                                    </Button>
-                                  );
-                                })}
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    </div>
-                  )}
+                    <span className="text-sm font-medium" style={{ color: '#ffffff' }}>
+                      {formData.name || t('settings.statuses.status_name', 'Status name')}
+                    </span>
+                  </div>
+                </div>
+                <div className="bg-[rgb(var(--color-card))] rounded-lg p-tile shadow-sm">
+                  <div className="text-xs text-[rgb(var(--color-text-500))] mb-fact">
+                    {t('settings.statuses.sample_task', 'Sample task')}
+                  </div>
+                  <div className="text-sm text-[rgb(var(--color-text-700))]">
+                    {t('settings.statuses.sample_task_hint', 'This is how tasks will appear in the column')}
+                  </div>
                 </div>
               </div>
+            </div>
 
-              {/* Is Closed Checkbox */}
-              <div className="flex items-start gap-3 p-3 bg-gray-50 rounded-lg border border-gray-200">
-                <Checkbox
-                  id="is-closed"
-                  checked={formData.is_closed}
-                  onChange={(e) => setFormData({ ...formData, is_closed: e.target.checked })}
-                  containerClassName="mt-0.5"
-                  label={
-                    <div className="flex-1">
-                      <span className="text-sm font-medium text-gray-700 cursor-pointer block">
-                        {t('settings.statuses.mark_closed', 'Mark as closed status')}
-                      </span>
-                      <p className="text-xs text-gray-500 mt-0.5">
-                        {t('settings.statuses.mark_closed_help', 'Tasks with this status will be considered complete')}
-                      </p>
-                    </div>
+            {/* Color and Icon Selection */}
+            <div className="grid grid-cols-2 gap-field">
+              {/* Color Picker */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-label">
+                  {t('settings.statuses.color', 'Color')}
+                </label>
+                <ColorPicker
+                  currentBackgroundColor={formData.color}
+                  currentTextColor={null}
+                  showTextColor={false}
+                  previewType="circle"
+                  colorMode="solid"
+                  onSave={(backgroundColor) => {
+                    setFormData({ ...formData, color: backgroundColor || '#6B7280' });
+                  }}
+                  trigger={
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="w-full flex items-center gap-toolbar px-4 py-2.5 justify-start h-auto"
+                      id="color-picker-trigger"
+                    >
+                      <div
+                        className="w-8 h-8 rounded-md border-2 border-white shadow-sm"
+                        style={{ backgroundColor: formData.color || '#6B7280' }}
+                      />
+                      <div className="flex-1 text-left">
+                        <div className="text-xs text-gray-500">
+                          {t('settings.statuses.selected_color', 'Selected color')}
+                        </div>
+                        <div className="text-sm font-medium">{formData.color || '#6B7280'}</div>
+                      </div>
+                      <Palette className="w-4 h-4 text-gray-400" />
+                    </Button>
                   }
                 />
               </div>
 
-              {/* Action Buttons */}
-              <div className="flex justify-end gap-3 pt-4 border-t">
-                <Button variant="outline" onClick={() => setShowDialog(false)} id="cancel-button">
-                  {t('common:actions.cancel', 'Cancel')}
-                </Button>
+              {/* Icon Selector */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-label">
+                  {t('settings.statuses.icon', 'Icon')}
+                </label>
                 <Button
-                  onClick={handleSubmit}
-                  disabled={submitting || !formData.name.trim()}
-                  id="submit-button"
-                  variant="default"
+                  type="button"
+                  onClick={() => setShowIconPicker(true)}
+                  variant="outline"
+                  className="w-full flex items-center gap-toolbar px-4 py-2.5 justify-start h-auto"
+                  id="icon-picker-trigger"
                 >
-                  {submitting
-                    ? t('common:actions.saving')
-                    : editingStatus
-                      ? t('settings.statuses.update_status', 'Update status')
-                      : t('settings.statuses.create_status_title', 'Create status')}
+                  {formData.icon && (() => {
+                    const IconComponent = getProjectStatusIconComponent(formData.icon);
+                    return IconComponent ? (
+                      <div
+                        className="flex items-center justify-center w-8 h-8 rounded"
+                        style={{ backgroundColor: formData.color || '#6B7280' }}
+                      >
+                        <IconComponent className="w-4 h-4 text-white" />
+                      </div>
+                    ) : null;
+                  })()}
+                  <div className="flex-1 text-left">
+                    <div className="text-xs text-gray-500">
+                      {t('settings.statuses.selected_icon', 'Selected icon')}
+                    </div>
+                    <div className="text-sm font-medium">{formData.icon}</div>
+                  </div>
+                  <ChevronDown className="w-4 h-4 text-gray-400" />
                 </Button>
+
+                {/* Icon picker */}
+                <Dialog
+                  id="status-icon-picker"
+                  isOpen={showIconPicker}
+                  onClose={() => setShowIconPicker(false)}
+                  title={t('settings.statuses.choose_icon', 'Choose icon')}
+                  className="max-w-md"
+                >
+                  <div className="space-y-block">
+                    {Object.entries(iconCategories).map(([category, icons]) => (
+                      <div key={category}>
+                        <h4 className="text-xs font-semibold text-gray-600 mb-head">{t(`settings.statuses.icon_categories.${category}`, category)}</h4>
+                        <div className="grid grid-cols-9 gap-1">
+                          {icons.map((iconName) => {
+                            const IconComponent = getProjectStatusIconComponent(iconName);
+                            if (!IconComponent) return null;
+                            const isSelected = formData.icon === iconName;
+                            return (
+                              <Button
+                                key={iconName}
+                                type="button"
+                                onClick={() => {
+                                  setFormData({ ...formData, icon: iconName });
+                                  setShowIconPicker(false);
+                                }}
+                                variant="ghost"
+                                size="icon"
+                                className={`
+                                  w-control h-control rounded border
+                                  hover:border-primary-500 hover:bg-primary-50
+                                  ${isSelected ? 'border-primary-500 bg-primary-50' : 'border-gray-200 bg-white'}
+                                `}
+                                title={iconName}
+                                id={`icon-option-${iconName}`}
+                              >
+                                <IconComponent className={`w-4 h-4 ${isSelected ? 'text-primary-600' : 'text-gray-600'}`} />
+                              </Button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </Dialog>
               </div>
             </div>
-          </Dialog>
-        )}
 
-        {/* Import Dialog */}
-        <StatusImportDialog
-          open={showStatusImportDialog}
-          onOpenChange={setShowStatusImportDialog}
-          availableStatuses={availableReferenceStatuses}
-          selectedStatuses={selectedImportStatuses}
-          onSelectionChange={(statusId) => {
-            setSelectedImportStatuses(prev =>
-              prev.includes(statusId)
-                ? prev.filter(id => id !== statusId)
-                : [...prev, statusId]
-            );
-          }}
-          onImport={handleImportSelected}
-        />
+            {/* Is Closed Checkbox */}
+            <div className="flex items-start gap-toolbar p-tile bg-gray-50 rounded-lg border border-gray-200">
+              <Checkbox
+                id="is-closed"
+                checked={formData.is_closed}
+                onChange={(e) => setFormData({ ...formData, is_closed: e.target.checked })}
+                containerClassName="mt-0.5"
+                label={
+                  <div className="flex-1">
+                    <span className="text-sm font-medium text-gray-700 cursor-pointer block">
+                      {t('settings.statuses.mark_closed', 'Mark as closed status')}
+                    </span>
+                    <p className="text-xs text-gray-500 mt-0.5">
+                      {t('settings.statuses.mark_closed_help', 'Tasks with this status will be considered complete')}
+                    </p>
+                  </div>
+                }
+              />
+            </div>
 
-        {/* Conflict Resolution Dialog */}
-        <ConflictResolutionDialog
-          open={showConflictDialog}
-          onOpenChange={setShowConflictDialog}
-          conflicts={importConflicts}
-          resolutions={conflictResolutions}
-          onResolutionChange={(itemId, resolution) => {
-            setConflictResolutions(prev => ({
-              ...prev,
-              [itemId]: resolution
-            }));
-          }}
-          onResolve={handleResolveConflicts}
-          onCancel={() => {
-            setShowConflictDialog(false);
-            setImportConflicts([]);
-            setConflictResolutions({});
-          }}
-        />
+            {/* Action Buttons */}
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setShowDialog(false)} id="cancel-button">
+                {t('common:actions.cancel', 'Cancel')}
+              </Button>
+              <Button
+                onClick={handleSubmit}
+                disabled={submitting || !formData.name.trim()}
+                id="submit-button"
+                variant="default"
+              >
+                {submitting
+                  ? t('common:actions.saving')
+                  : editingStatus
+                    ? t('settings.statuses.update_status', 'Update status')
+                    : t('settings.statuses.create_status_title', 'Create status')}
+              </Button>
+            </DialogFooter>
+          </div>
+        </Dialog>
+      )}
 
-        <DeleteEntityDialog
-          id="delete-project-task-status-dialog"
-          isOpen={Boolean(statusToDelete)}
-          onClose={resetDeleteState}
-          onConfirmDelete={confirmDeleteStatus}
-          entityName={statusToDelete?.name || t('settings.statuses.this_status', 'this status')}
-          validationResult={deleteValidation}
-          isValidating={isDeleteValidating}
-          isDeleting={isDeleteProcessing}
-        />
-      </CardContent>
-    </Card>
+      {/* Import Dialog */}
+      <StatusImportDialog
+        open={showStatusImportDialog}
+        onOpenChange={setShowStatusImportDialog}
+        availableStatuses={availableReferenceStatuses}
+        selectedStatuses={selectedImportStatuses}
+        onSelectionChange={(statusId) => {
+          setSelectedImportStatuses(prev =>
+            prev.includes(statusId)
+              ? prev.filter(id => id !== statusId)
+              : [...prev, statusId]
+          );
+        }}
+        onImport={handleImportSelected}
+      />
+
+      {/* Conflict Resolution Dialog */}
+      <ConflictResolutionDialog
+        open={showConflictDialog}
+        onOpenChange={setShowConflictDialog}
+        conflicts={importConflicts}
+        resolutions={conflictResolutions}
+        onResolutionChange={(itemId, resolution) => {
+          setConflictResolutions(prev => ({
+            ...prev,
+            [itemId]: resolution
+          }));
+        }}
+        onResolve={handleResolveConflicts}
+        onCancel={() => {
+          setShowConflictDialog(false);
+          setImportConflicts([]);
+          setConflictResolutions({});
+        }}
+      />
+
+      <DeleteEntityDialog
+        id="delete-project-task-status-dialog"
+        isOpen={Boolean(statusToDelete)}
+        onClose={resetDeleteState}
+        onConfirmDelete={confirmDeleteStatus}
+        entityName={statusToDelete?.name || t('settings.statuses.this_status', 'this status')}
+        validationResult={deleteValidation}
+        isValidating={isDeleteValidating}
+        isDeleting={isDeleteProcessing}
+      />
+    </SettingsSection>
   );
 }

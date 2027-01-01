@@ -3,13 +3,13 @@
 // Auth-owned admin session management UI.
 
 import React, { useState, useEffect } from 'react';
-import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
+import { SettingsSection } from '@alga-psa/ui/components/SettingsSection';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Badge } from '@alga-psa/ui/components/Badge';
-import { SearchInput } from '@alga-psa/ui/components/SearchInput';
-import CustomSelect from '@alga-psa/ui/components/CustomSelect';
-import UserPicker from '@alga-psa/ui/components/UserPicker';
-import { DatePicker } from '@alga-psa/ui/components/DatePicker';
+import { dateFilter, selectFilter, userFilter } from '@alga-psa/ui/components/ListFilters';
+import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
+import { useListController } from '@alga-psa/ui/hooks/useListController';
+import { dateFromString } from '@alga-psa/ui/lib/dateInput';
 import { toast } from 'react-hot-toast';
 import { handleError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import {
@@ -18,27 +18,18 @@ import {
   type SessionWithUser,
 } from '@alga-psa/auth/actions/session-actions/sessionActions';
 import { getAllUsers } from '@alga-psa/user-composition/actions/userQueryActions';
-import { getUserAvatarUrlsBatchAction } from '@alga-psa/user-composition/actions/avatarActions';
 import type { IUserWithRoles } from '@alga-psa/types';
-import { Monitor, Smartphone, Tablet, Globe, MapPin, Clock, LogOut, AlertTriangle, User, Mail, Filter, XCircle } from 'lucide-react';
+import { Monitor, Smartphone, Tablet, Globe, MapPin, Clock, LogOut, AlertTriangle, User, Mail } from 'lucide-react';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { getUserAvatarUrlsBatchAction } from '@alga-psa/user-composition/actions/avatarActions';
 
 export default function AdminSessionManagement() {
   const { t } = useTranslation('msp/profile');
   const { formatRelativeTime } = useFormatters();
   const [sessions, setSessions] = useState<SessionWithUser[]>([]);
-  const [filteredSessions, setFilteredSessions] = useState<SessionWithUser[]>([]);
   const [loading, setLoading] = useState(true);
   const [revoking, setRevoking] = useState<string | null>(null);
-  const [searchTerm, setSearchTerm] = useState('');
   const [users, setUsers] = useState<IUserWithRoles[]>([]);
-
-  // Filter states
-  const [selectedUser, setSelectedUser] = useState<string>('');
-  const [selectedLoginMethod, setSelectedLoginMethod] = useState<string>('');
-  const [selectedUserType, setSelectedUserType] = useState<string>('');
-  const [dateFrom, setDateFrom] = useState<Date | undefined>(undefined);
-  const [dateTo, setDateTo] = useState<Date | undefined>(undefined);
 
   const fetchSessions = async () => {
     try {
@@ -51,7 +42,6 @@ export default function AdminSessionManagement() {
         throw sessionsData;
       }
       setSessions(sessionsData.sessions);
-      setFilteredSessions(sessionsData.sessions);
       setUsers(usersData);
     } catch (error) {
       handleError(error, t('security.sessions.messages.loadFailed', {
@@ -66,70 +56,67 @@ export default function AdminSessionManagement() {
     fetchSessions();
   }, []);
 
-  // Filter sessions based on all filter criteria
-  useEffect(() => {
-    let filtered = [...sessions];
+  const loginMethodLabel = (method: string) => ({
+    credentials: t('security.sessions.loginMethods.password'),
+    google: t('security.sessions.loginMethods.google'),
+    microsoft: t('security.sessions.loginMethods.microsoft'),
+    keycloak: t('security.sessions.loginMethods.keycloak'),
+  })[method] ?? method;
 
-    // Search term filter
-    if (searchTerm.trim()) {
-      const term = searchTerm.toLowerCase();
-      filtered = filtered.filter(session =>
-        session.user_name.toLowerCase().includes(term) ||
-        session.user_email.toLowerCase().includes(term) ||
-        session.device_name?.toLowerCase().includes(term) ||
-        session.ip_address?.toLowerCase().includes(term)
-      );
-    }
+  const loginMethods = Array.from(new Set(sessions.flatMap(({ login_method }) => login_method || []))).sort();
 
-    // User filter
-    if (selectedUser) {
-      filtered = filtered.filter(session => session.user_id === selectedUser);
-    }
-
-    // Login method filter
-    if (selectedLoginMethod) {
-      filtered = filtered.filter(session => session.login_method === selectedLoginMethod);
-    }
-
-    // User type filter
-    if (selectedUserType) {
-      filtered = filtered.filter(session => session.user_type === selectedUserType);
-    }
-
-    // Date range filter (last activity)
-    if (dateFrom) {
-      filtered = filtered.filter(session =>
-        new Date(session.last_activity_at) >= dateFrom
-      );
-    }
-
-    if (dateTo) {
-      const toDate = new Date(dateTo);
-      toDate.setHours(23, 59, 59, 999); // End of day
-      filtered = filtered.filter(session =>
-        new Date(session.last_activity_at) <= toDate
-      );
-    }
-
-    setFilteredSessions(filtered);
-  }, [searchTerm, selectedUser, selectedLoginMethod, selectedUserType, dateFrom, dateTo, sessions]);
-
-  // Get unique login methods
-  const uniqueLoginMethods: string[] = Array.from(
-    new Set(sessions.map(s => s.login_method).filter((method): method is string => Boolean(method)))
-  ).sort();
-
-  // Clear all filters
-  const clearFilters = () => {
-    setSearchTerm('');
-    setSelectedUser('');
-    setSelectedLoginMethod('');
-    setSelectedUserType('');
-    setDateFrom(undefined);
-    setDateTo(undefined);
-  };
-
-  const hasActiveFilters = searchTerm || selectedUser || selectedLoginMethod || selectedUserType || dateFrom || dateTo;
+  const list = useListController({
+    id: 'sessions',
+    search: { placeholder: t('security.sessions.filters.searchPlaceholder') },
+    filters: [
+      // Users of any type, also inactive ones that still hold a session.
+      userFilter({
+        key: 'user',
+        name: t('security.sessions.filters.user'),
+        anyone: t('security.sessions.filters.allUsers'),
+        users,
+        userType: null,
+        getUserAvatarUrlsBatch: getUserAvatarUrlsBatchAction,
+      }),
+      selectFilter({
+        key: 'loginMethod',
+        name: t('security.sessions.filters.loginMethod'),
+        options: [
+          { value: 'all', label: t('security.sessions.filters.allMethods') },
+          ...loginMethods.map((method) => ({ value: method, label: loginMethodLabel(method) })),
+        ],
+        all: 'all',
+        optionsLoadLater: true,
+      }),
+      selectFilter({
+        key: 'userType',
+        name: t('security.sessions.filters.userType'),
+        options: [
+          { value: 'all', label: t('security.sessions.filters.allTypes') },
+          { value: 'internal', label: t('security.sessions.userTypes.internal') },
+          { value: 'client', label: t('security.sessions.userTypes.client') },
+        ],
+        all: 'all',
+      }),
+      dateFilter({ key: 'from', name: t('security.sessions.filters.from') }),
+      dateFilter({ key: 'to', name: t('security.sessions.filters.to') }),
+    ],
+    address: { prefix: 'sessions.' },
+    rows: sessions,
+    match: (session, { search, values }) => {
+      const term = search.trim().toLowerCase();
+      if (term && ![session.user_name, session.user_email, session.device_name, session.ip_address]
+        .some((text) => text?.toLowerCase().includes(term))) return false;
+      if (values.user && session.user_id !== values.user) return false;
+      if (values.loginMethod !== 'all' && session.login_method !== values.loginMethod) return false;
+      if (values.userType !== 'all' && session.user_type !== values.userType) return false;
+      const lastActivity = new Date(session.last_activity_at);
+      const from = dateFromString(values.from);
+      if (from && lastActivity < from) return false;
+      const to = dateFromString(values.to);
+      return !to || lastActivity <= new Date(to.getFullYear(), to.getMonth(), to.getDate(), 23, 59, 59, 999);
+    },
+  });
 
   const revokeSession = async (sessionId: string, isCurrent: boolean) => {
     if (isCurrent) {
@@ -180,18 +167,11 @@ export default function AdminSessionManagement() {
   const getLoginMethodBadge = (method: string | null) => {
     if (!method) return null;
 
-    const variants: Record<string, { label: string; variant: 'default' | 'secondary' | 'outline' }> = {
-      credentials: { label: t('security.sessions.loginMethods.password'), variant: 'default' },
-      google: { label: t('security.sessions.loginMethods.google'), variant: 'secondary' },
-      microsoft: { label: t('security.sessions.loginMethods.microsoft'), variant: 'secondary' },
-      keycloak: { label: t('security.sessions.loginMethods.keycloak'), variant: 'outline' },
-    };
-
-    const config = variants[method] || { label: method, variant: 'outline' as const };
+    const variants: Record<string, 'default' | 'secondary'> = { credentials: 'default', google: 'secondary', microsoft: 'secondary' };
 
     return (
-      <Badge variant={config.variant} className="text-xs">
-        {config.label}
+      <Badge variant={variants[method] ?? 'outline'} className="text-xs">
+        {loginMethodLabel(method)}
       </Badge>
     );
   };
@@ -213,264 +193,139 @@ export default function AdminSessionManagement() {
 
   if (loading) {
     return (
-      <Card>
-        <CardHeader>
-          <CardTitle>{t('security.sessions.title')}</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="text-center py-8 text-muted-foreground">
-            {t('security.sessions.emptyState.loading')}
-          </div>
-        </CardContent>
-      </Card>
+      <SettingsSection wide title={t('security.sessions.title')} description={t('security.sessions.description')}>
+        <p className="text-sm text-muted-foreground">
+          {t('security.sessions.emptyState.loading')}
+        </p>
+      </SettingsSection>
     );
   }
 
   const totalUsers = new Set(sessions.map(s => s.user_id)).size;
 
   return (
-    <Card>
-      <CardHeader>
-        <div className="flex items-center justify-between">
-          <div>
-            <CardTitle>{t('security.sessions.title')}</CardTitle>
-            <p className="text-sm text-muted-foreground mt-1">
-              {t('security.sessions.subtitle', {
-                count: sessions.length,
-                sessionCount: sessions.length,
-                userCount: totalUsers,
-              })}
-            </p>
-          </div>
-        </div>
-      </CardHeader>
-      <CardContent>
-        {/* Filters - All in one line */}
-        <div className="mb-4">
-          <div className="flex flex-wrap items-end gap-3">
-            {/* Search Input - First */}
-            <div className="flex-1 min-w-[200px]">
-              <label htmlFor="session-search" className="text-sm font-medium mb-1 block">
-                {t('security.sessions.filters.search')}
-              </label>
-              <div className="relative">
-                <SearchInput
-                  id="session-search"
-                  placeholder={t('security.sessions.filters.searchPlaceholder')}
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                  onClear={() => setSearchTerm('')}
-                  className="w-full h-9 text-sm"
-                />
-              </div>
-            </div>
+    <SettingsSection
+      wide
+      title={t('security.sessions.title')}
+      description={(
+        <>
+          {t('security.sessions.description')}
+          <span className="mt-title block">
+            {t('security.sessions.subtitle', {
+              count: sessions.length,
+              sessionCount: sessions.length,
+              userCount: totalUsers,
+            })}
+          </span>
+        </>
+      )}
+    >
+      <ListFilterToolbar controller={list} />
 
-            {/* User Filter with UserPicker */}
-            <div className="w-auto">
-              <UserPicker
-                id="user-filter"
-                label={t('security.sessions.filters.user')}
-                value={selectedUser}
-                onValueChange={setSelectedUser}
-                users={users}
-                getUserAvatarUrlsBatch={getUserAvatarUrlsBatchAction}
-                buttonWidth="fit"
-                placeholder={t('security.sessions.filters.allUsers')}
-                userTypeFilter={null}
-                labelStyle="medium"
-              />
-            </div>
-
-            {/* Login Method Filter */}
-            <div className="w-auto min-w-[180px]">
-              <label htmlFor="login-method-filter" className="text-sm font-medium mb-1 block">
-                {t('security.sessions.filters.loginMethod')}
-              </label>
-              <CustomSelect
-                id="login-method-filter"
-                value={selectedLoginMethod}
-                onValueChange={setSelectedLoginMethod}
-                options={[
-                  { value: '', label: t('security.sessions.filters.allMethods') },
-                  ...uniqueLoginMethods.map(method => ({
-                    value: method,
-                    label: method === 'credentials' ? t('security.sessions.loginMethods.password') :
-                           method === 'google' ? t('security.sessions.loginMethods.google') :
-                           method === 'microsoft' ? t('security.sessions.loginMethods.microsoft') :
-                           method === 'keycloak' ? t('security.sessions.loginMethods.keycloak') : method
-                  }))
-                ]}
-              />
-            </div>
-
-            {/* User Type Filter */}
-            <div className="w-auto min-w-[140px]">
-              <label htmlFor="user-type-filter" className="text-sm font-medium mb-1 block">
-                {t('security.sessions.filters.userType')}
-              </label>
-              <CustomSelect
-                id="user-type-filter"
-                value={selectedUserType}
-                onValueChange={setSelectedUserType}
-                options={[
-                  { value: '', label: t('security.sessions.filters.allTypes') },
-                  { value: 'internal', label: t('security.sessions.userTypes.internal') },
-                  { value: 'client', label: t('security.sessions.userTypes.client') }
-                ]}
-              />
-            </div>
-
-            {/* Date From Filter */}
-            <div className="w-auto min-w-[140px]">
-              <label className="text-sm font-medium mb-1 block">
-                {t('security.sessions.filters.from')}
-              </label>
-              <DatePicker
-                id="date-from"
-                value={dateFrom}
-                onChange={setDateFrom}
-                placeholder={t('security.sessions.filters.selectDate')}
-                clearable
-              />
-            </div>
-
-            {/* Date To Filter */}
-            <div className="w-auto min-w-[140px]">
-              <label className="text-sm font-medium mb-1 block">
-                {t('security.sessions.filters.to')}
-              </label>
-              <DatePicker
-                id="date-to"
-                value={dateTo}
-                onChange={setDateTo}
-                placeholder={t('security.sessions.filters.selectDate')}
-                clearable
-              />
-            </div>
-
-            {/* Clear Filters Button */}
-            {hasActiveFilters && (
-              <div className="w-auto">
-                <Button
-                  id="clear-filters"
-                  variant="ghost"
-                  size="sm"
-                  onClick={clearFilters}
-                  className="h-10"
-                >
-                  <XCircle className="h-4 w-4 mr-2" />
-                  {t('security.sessions.filters.reset')}
-                </Button>
-              </div>
-            )}
-          </div>
-        </div>
-
-        {filteredSessions.length === 0 ? (
-          <div className="text-center py-8 text-muted-foreground">
-            {searchTerm ? t('security.sessions.emptyState.noMatch') : t('security.sessions.emptyState.noSessions')}
-          </div>
-        ) : (
-          <div className="space-y-4">
-            {filteredSessions.map((session) => (
-              <div
-                key={session.session_id}
-                className={`border rounded-lg p-4 ${
-                  session.is_current ? 'border-primary bg-primary/5' : ''
-                }`}
-              >
-                <div className="flex items-start justify-between">
-                  <div className="flex items-start space-x-3 flex-1">
-                    <div className="mt-1">
-                      {getDeviceIcon(session.device_type)}
+      {list.rows.length === 0 ? (
+        <p className="text-sm text-muted-foreground">
+          {list.isFiltered ? t('security.sessions.emptyState.noMatch') : t('security.sessions.emptyState.noSessions')}
+        </p>
+      ) : (
+        <div className="space-y-field">
+          {list.rows.map((session) => (
+            <div
+              key={session.session_id}
+              className={`border rounded-lg p-tile ${
+                session.is_current ? 'border-primary bg-primary/5' : ''
+              }`}
+            >
+              <div className="flex flex-wrap items-start justify-between gap-toolbar">
+                <div className="flex items-start space-x-3 flex-1">
+                  <div className="mt-1">
+                    {getDeviceIcon(session.device_type)}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    {/* User information */}
+                    <div className="mb-2 pb-2 border-b">
+                      <div className="flex items-center gap-2 flex-wrap mb-1">
+                        <User className="h-4 w-4 text-muted-foreground" />
+                        <span className="font-semibold">{session.user_name}</span>
+                        {getUserTypeBadge(session.user_type)}
+                        {session.is_current && (
+                          <Badge variant="default" className="text-xs">
+                            {t('security.sessions.session.yourSession')}
+                          </Badge>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                        <Mail className="h-3.5 w-3.5" />
+                        <span>{session.user_email}</span>
+                      </div>
                     </div>
-                    <div className="flex-1 min-w-0">
-                      {/* User information */}
-                      <div className="mb-2 pb-2 border-b">
-                        <div className="flex items-center gap-2 flex-wrap mb-1">
-                          <User className="h-4 w-4 text-muted-foreground" />
-                          <span className="font-semibold">{session.user_name}</span>
-                          {getUserTypeBadge(session.user_type)}
-                          {session.is_current && (
-                            <Badge variant="default" className="text-xs">
-                              {t('security.sessions.session.yourSession')}
-                            </Badge>
-                          )}
-                        </div>
-                        <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                          <Mail className="h-3.5 w-3.5" />
-                          <span>{session.user_email}</span>
-                        </div>
-                      </div>
 
-                      {/* Device information */}
-                      <div className="flex items-center gap-2 flex-wrap mb-2">
-                        <h4 className="font-medium">
-                          {session.device_name || t('security.sessions.session.unknownDevice')}
-                        </h4>
-                        {getLoginMethodBadge(session.login_method)}
-                      </div>
+                    {/* Device information */}
+                    <div className="flex items-center gap-2 flex-wrap mb-2">
+                      <h4 className="font-medium">
+                        {session.device_name || t('security.sessions.session.unknownDevice')}
+                      </h4>
+                      {getLoginMethodBadge(session.login_method)}
+                    </div>
 
-                      <div className="mt-2 space-y-1 text-sm text-muted-foreground">
-                        {session.ip_address && (
-                          <div className="flex items-center gap-2">
-                            <Globe className="h-3.5 w-3.5" />
-                            <span>{session.ip_address}</span>
-                          </div>
-                        )}
-
-                        {session.location_data && (session.location_data.city || session.location_data.country) && (
-                          <div className="flex items-center gap-2">
-                            <MapPin className="h-3.5 w-3.5" />
-                            <span>
-                              {[session.location_data.city, session.location_data.country]
-                                .filter(Boolean)
-                                .join(', ')}
-                            </span>
-                          </div>
-                        )}
-
+                    <div className="mt-2 space-y-1 text-sm text-muted-foreground">
+                      {session.ip_address && (
                         <div className="flex items-center gap-2">
-                          <Clock className="h-3.5 w-3.5" />
-                          <span>
-                            {t('security.sessions.session.lastActive', {
-                              time: formatRelativeTime(session.last_activity_at),
-                            })}
-                          </span>
+                          <Globe className="h-3.5 w-3.5" />
+                          <span>{session.ip_address}</span>
                         </div>
-                      </div>
+                      )}
 
-                      {session.login_method && ['google', 'microsoft'].includes(session.login_method) && !session.is_current && (
-                        <div className="mt-2 flex items-start gap-2 text-xs text-amber-600">
-                          <AlertTriangle className="h-3.5 w-3.5 mt-0.5 flex-shrink-0" />
+                      {session.location_data && (session.location_data.city || session.location_data.country) && (
+                        <div className="flex items-center gap-2">
+                          <MapPin className="h-3.5 w-3.5" />
                           <span>
-                            {t('security.sessions.oauthWarning', { provider: session.login_method === 'google' ? 'Google' : 'Microsoft' })}
+                            {[session.location_data.city, session.location_data.country]
+                              .filter(Boolean)
+                              .join(', ')}
                           </span>
                         </div>
                       )}
-                    </div>
-                  </div>
 
-                  <Button
-                    id={`revoke-session-${session.session_id}`}
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => revokeSession(session.session_id, session.is_current)}
-                    disabled={revoking === session.session_id}
-                  >
-                    <LogOut className="h-4 w-4 mr-2" />
-                    {revoking === session.session_id
-                      ? t('security.sessions.session.revoking')
-                      : session.is_current
-                      ? t('security.sessions.session.logout')
-                      : t('security.sessions.session.revoke')}
-                  </Button>
+                      <div className="flex items-center gap-2">
+                        <Clock className="h-3.5 w-3.5" />
+                        <span>
+                          {t('security.sessions.session.lastActive', {
+                            time: formatRelativeTime(session.last_activity_at),
+                          })}
+                        </span>
+                      </div>
+                    </div>
+
+                    {session.login_method && ['google', 'microsoft'].includes(session.login_method) && !session.is_current && (
+                      <div className="mt-2 flex items-start gap-2 text-xs text-amber-600">
+                        <AlertTriangle className="h-3.5 w-3.5 mt-0.5 flex-shrink-0" />
+                        <span>
+                          {t('security.sessions.oauthWarning', { provider: session.login_method === 'google' ? 'Google' : 'Microsoft' })}
+                        </span>
+                      </div>
+                    )}
+                  </div>
                 </div>
+
+                <Button
+                  id={`revoke-session-${session.session_id}`}
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => revokeSession(session.session_id, session.is_current)}
+                  disabled={revoking === session.session_id}
+                >
+                  <LogOut className="h-4 w-4 mr-2" />
+                  {revoking === session.session_id
+                    ? t('security.sessions.session.revoking')
+                    : session.is_current
+                    ? t('security.sessions.session.logout')
+                    : t('security.sessions.session.revoke')}
+                </Button>
               </div>
-            ))}
-          </div>
-        )}
-      </CardContent>
-    </Card>
+            </div>
+          ))}
+        </div>
+      )}
+    </SettingsSection>
   );
 }

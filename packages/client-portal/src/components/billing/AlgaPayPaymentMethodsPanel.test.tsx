@@ -228,6 +228,26 @@ describe('Client Portal PaymentMethodsTab & AlgaPayPaymentMethodsPanel (S13 / F0
     });
   });
 
+  it('an emptied approval cap stays empty and is saved as no cap', async () => {
+    mocks.algaPayEnabled = true;
+    mocks.updateClientPortalAlgaPayPolicyAction.mockResolvedValue(mocks.overview.profiles[0]);
+    render(<PaymentMethodsTab />);
+    const field = (name: string) =>
+      document.getElementById(`portal-algapay-${name}-11111111-1111-4111-8111-111111111111`) as HTMLInputElement;
+    await waitFor(() => expect(field('cap')?.value).toBe('500.00'));
+
+    fireEvent.change(field('cap'), { target: { value: '' } });
+    expect(field('cap').value).toBe('');
+    fireEvent.blur(field('cap'));
+    expect(field('cap').value).toBe('');
+    fireEvent.change(field('notice'), { target: { value: '5' } });
+    fireEvent.click(field('save-policy'));
+
+    await waitFor(() => expect(mocks.updateClientPortalAlgaPayPolicyAction).toHaveBeenCalledWith(
+      expect.objectContaining({ maxAmountMinor: null, advanceNoticeDays: 5 }),
+    ));
+  });
+
   it('renders the unavailable fallback instead of a blank tab when alga-pay is on and neither direct autopay nor AlgaPay is available', async () => {
     mocks.algaPayEnabled = true;
     mocks.getClientPortalAutopayProfile.mockResolvedValue({ enabled: false });

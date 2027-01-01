@@ -137,7 +137,8 @@ export default function RateReviewDialog({ isOpen, onClose }: RateReviewDialogPr
       {
         title: '',
         dataIndex: 'contractLineId',
-        width: '40px',
+        keep: 'always',
+        kind: 'selection',
         render: (_value: unknown, record: RateReviewRow, index: number) => (
           <Checkbox
             id={`rate-review-row-select-${index}`}
@@ -152,23 +153,31 @@ export default function RateReviewDialog({ isOpen, onClose }: RateReviewDialogPr
       {
         title: t('rateReview.columns.contract', { defaultValue: 'Contract' }),
         dataIndex: 'contractName',
+        kind: 'name',
+        keep: 'always',
         render: (_value: unknown, record: RateReviewRow) => record.contractName ?? '—',
       },
       {
         title: t('rateReview.columns.currentRate', { defaultValue: 'Current rate' }),
         dataIndex: 'storedRateCents',
+        kind: 'number',
+        keep: 3,
         render: (_value: unknown, record: RateReviewRow) =>
           record.storedRateCents === null ? '—' : money(record.storedRateCents, record.currency),
       },
       {
         title: t('rateReview.columns.catalogRate', { defaultValue: 'Catalog rate' }),
         dataIndex: 'resolvedRateCents',
+        kind: 'number',
+        keep: 2,
         render: (_value: unknown, record: RateReviewRow) =>
           record.resolvedRateCents === null ? '—' : money(record.resolvedRateCents, record.currency),
       },
       {
         title: t('rateReview.columns.proposed', { defaultValue: 'Proposed' }),
         dataIndex: 'proposed',
+        kind: 'status',
+        keep: 1,
         render: (_value: unknown, record: RateReviewRow) => (
           <Badge
             variant={
@@ -186,6 +195,8 @@ export default function RateReviewDialog({ isOpen, onClose }: RateReviewDialogPr
       {
         title: t('rateReview.columns.confidence', { defaultValue: 'Confidence' }),
         dataIndex: 'reason',
+        kind: 'text',
+        keep: 4,
         render: (_value: unknown, record: RateReviewRow) => confidenceLabel(record, t),
       },
     ],
@@ -229,7 +240,7 @@ export default function RateReviewDialog({ isOpen, onClose }: RateReviewDialogPr
   };
 
   const footer = (
-    <div className="flex items-center justify-end gap-2">
+    <div className="flex items-center justify-end gap-toolbar">
       <Button id="rate-review-close" type="button" variant="outline" onClick={onClose}>
         {t('rateReview.close', { defaultValue: 'Close' })}
       </Button>
@@ -258,7 +269,7 @@ export default function RateReviewDialog({ isOpen, onClose }: RateReviewDialogPr
       className="max-w-4xl"
     >
       <DialogContent>
-        <div className="space-y-4">
+        <div className="space-y-block">
           <Alert variant="info">
             <AlertDescription>
               {t('rateReview.intro', {
@@ -293,11 +304,11 @@ export default function RateReviewDialog({ isOpen, onClose }: RateReviewDialogPr
           )}
 
           {isLoading ? (
-            <div className="flex justify-center py-6">
+            <div className="flex justify-center py-empty">
               <LoadingIndicator />
             </div>
           ) : preview ? (
-            <div className="space-y-6">
+            <div className="space-y-block">
               <p className="text-sm text-muted-foreground">
                 {t('rateReview.summary', {
                   total: preview.summary.total,
@@ -317,9 +328,9 @@ export default function RateReviewDialog({ isOpen, onClose }: RateReviewDialogPr
                   })}
                 </p>
               ) : (
-                <div className="space-y-6">
+                <div className="space-y-block">
                   {groups.map(([serviceName, rows], groupIndex) => (
-                    <div key={serviceName} className="space-y-2">
+                    <div key={serviceName} className="space-y-head">
                       <p className="text-sm font-medium text-foreground">{serviceName}</p>
                       <DataTable
                         id={`rate-review-grid-${groupIndex}`}

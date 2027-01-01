@@ -11,10 +11,11 @@ const GUID_PATTERN =
   /[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}/g;
 const EMAIL_PATTERN = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
 const JWT_PATTERN = /eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{2,}/g;
-const BEARER_PATTERN = /Bearer\s+[A-Za-z0-9._~+/=-]+/gi;
+const AUTH_SCHEME_PATTERN = /\b(Bearer|Basic)(?:\s|%20|%09)+[A-Za-z0-9._~+/=%-]+/gi;
+const URL_CREDENTIALS_PATTERN = /(\b[a-z][a-z\d+.-]*:\/\/)[^\s/@]+@/gi;
 // Credential key fragment shared by the serialized-JSON patterns below.
 const SECRET_KEY =
-  '(?:access|refresh|id|api|client|application|app)?[_-]?(?:token|secret|password|passphrase|key)';
+  '(?:access|refresh|id|api|client|application|app)?[_-]?(?:token|secret|password|passphrase|key)|authorization|cookie|set-cookie';
 // `"refresh_token":"value"` and the backslash-escaped form inside a JSON string.
 const QUOTED_SECRET_PAIR = new RegExp(
   String.raw`\\?["']?(${SECRET_KEY})\\?["']?\s*\\?[:=]\s*\\?(["'])((?:\\.|[^\\])*?)\\?\2`,
@@ -34,7 +35,7 @@ const CORRELATION_KEYS = new Set([
 ]);
 
 const SENSITIVE_KEY_PATTERN =
-  /(client[_-]?secret|access[_-]?token|refresh[_-]?token|id[_-]?token|api[_-]?token|api[_-]?key|apikey|password|authorization|bearer|credential|passphrase|private[_-]?key|secret)/i;
+  /(client[_-]?secret|access[_-]?token|refresh[_-]?token|id[_-]?token|api[_-]?token|api[_-]?key|apikey|password|authorization|bearer|credential|passphrase|private[_-]?key|secret|^token$|^key$|^(?:set[-_])?cookie$)/i;
 
 // Metadata about a credential (expiry, presence, fingerprint) is safe and must
 // not be fingerprinted or replaced by the secret sanitizer.
@@ -73,13 +74,18 @@ function redactSecrets(text: string): string {
   const readable = text.replace(/\\+(?=["'])/g, '');
   // Fail closed for credential assignments in malformed/embedded JSON. Such
   // text is untrusted evidence, not an API contract we need to preserve.
-  const assignment = new RegExp(`${SECRET_KEY}["']?\\s*[:=]`, 'i');
-  if (assignment.test(readable)) {
+  const assignment = new RegExp(`(?:${SECRET_KEY})["']?\\s*[:=]`, 'i');
+  // Decode URL-encoded key names and separators for detection only.
+  const decoded = readable.replace(/%([0-9a-f]{2})/gi, (_match, byte: string) =>
+    String.fromCharCode(Number.parseInt(byte, 16))
+  );
+  if (assignment.test(decoded)) {
     const codes = [...new Set(text.match(/AADSTS\d+/g) ?? [])];
     return ['<redacted> credential-bearing text', ...codes].join(' ');
   }
   return text
-    .replace(BEARER_PATTERN, 'Bearer <redacted>')
+    .replace(AUTH_SCHEME_PATTERN, '$1 <redacted>')
+    .replace(URL_CREDENTIALS_PATTERN, '$1<redacted>@')
     .replace(JWT_PATTERN, '<redacted-token>')
     .replace(QUOTED_SECRET_PAIR, (_match, key: string) => `${key}=<redacted>`)
     .replace(UNQUOTED_SECRET_PAIR, (_match, key: string) => `${key}=<redacted>`);
