@@ -18,6 +18,7 @@ import {
   createTenantAndLogin,
   createTestDbConnection,
   getBaseUrl,
+  grantTestAdminPermissions,
   setupClientAuthSession,
 } from './helpers/testSetup';
 
@@ -87,6 +88,11 @@ test.describe('Client portal notices (S6)', () => {
         companyName: `S6 Notices ${uuidv4().slice(0, 6)}`,
       });
       tenantId = tenantData.tenant.tenantId;
+      // Notice actions are gated on settings:read / settings:update.
+      await grantTestAdminPermissions(db, tenantId, [
+        { resource: 'settings', action: 'read' },
+        { resource: 'settings', action: 'update' },
+      ]);
 
       const clientA = { id: uuidv4(), name: `S6 Client Alpha ${uuidv4().slice(0, 4)}` };
       const clientB = { id: uuidv4(), name: `S6 Client Beta ${uuidv4().slice(0, 4)}` };
@@ -102,13 +108,16 @@ test.describe('Client portal notices (S6)', () => {
       // --- MSP: author the notice through the settings UI ---
       await page.goto(`${baseUrl}/msp/settings/client-portal`, { waitUntil: 'domcontentloaded' });
       await page.locator('#client-portal-add-notice-button').click();
-      await expect(page.locator('#client-portal-notice-dialog')).toBeVisible({ timeout: 30_000 });
+      // Dialog renders its element id as `${id}-dialog`.
+      await expect(page.locator('#client-portal-notice-dialog-dialog')).toBeVisible({ timeout: 30_000 });
 
       await page.locator('#client-portal-notice-entry-default-message').fill(message);
       await page.getByRole('radio', { name: 'Specific clients' }).click();
       await pickClientInAsyncPicker(page, 'client-portal-notice-client-picker', clientA.id, clientA.name);
-      // Close the multi-select list before saving.
-      await page.locator('#client-portal-notice-preview-heading').click();
+      // Close the multi-select list before saving: the open list covers the rest of the dialog,
+      // and the trigger toggles it.
+      await page.locator('#client-portal-notice-client-picker-trigger').click();
+      await expect(page.locator(`#client-portal-notice-client-picker-option-${clientA.id}`)).toHaveCount(0);
 
       // The preview renders the unsaved notice through the portal bar.
       await expect(page.locator('#client-portal-notice-preview-frame')).toContainText(message);
@@ -116,9 +125,10 @@ test.describe('Client portal notices (S6)', () => {
       await expect(page.locator('#client-portal-notice-audience')).toContainText(clientA.name, { timeout: 20_000 });
 
       await page.locator('#client-portal-notice-save').click();
-      await expect(page.locator('#client-portal-notice-dialog')).toBeHidden({ timeout: 30_000 });
+      await expect(page.locator('#client-portal-notice-dialog-dialog')).toBeHidden({ timeout: 30_000 });
 
-      const table_ = page.locator('#client-portal-notices-table');
+      // DataTable exposes its id as data-automation-id on the table root.
+      const table_ = page.locator('[data-automation-id="client-portal-notices-table"]');
       await expect(table_).toContainText(message, { timeout: 20_000 });
       await expect(table_).toContainText(clientA.name);
       await expect(table_).toContainText('Live');
