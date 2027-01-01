@@ -270,6 +270,7 @@
     "portal_invitations",
     "provider_disconnect_records",
     "provider_events",
+    "remember_device_tokens",
     "rmm_integrations",
     "rmm_organization_mappings",
     "salesbuildr_inbound_records",

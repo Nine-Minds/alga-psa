@@ -63,6 +63,9 @@ describeDb('inspecting the seat role, and never choosing it (T003)', { shuffle: 
   };
   const actAs = async (tenant: string) => {
     const admin = await createUser(db, tenant, { user_type: 'internal' });
+    // A real administrator: role visibility follows the caller's own permissions, not a mocked check.
+    const adminRole = await db('roles').where({ tenant, role_name: 'Admin', msp: true }).first();
+    await db('user_roles').insert({ tenant, user_id: admin, role_id: adminRole.role_id });
     testState.tenant = tenant;
     testState.userId = admin;
     return admin;

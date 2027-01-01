@@ -806,7 +806,7 @@ describe('ScheduleCalendar refreshes its events after a Teams meeting is created
     };
     let resolvePreference!: (value: string) => void;
     const pendingPreference = new Promise<string>(resolve => { resolvePreference = resolve; });
-    preferenceActions.getUserPreference.mockImplementation((_userId: string, key: string) =>
+    preferenceActions.getUserPreference.mockImplementation((key: string) =>
       key === 'defaultScheduleView' ? pendingPreference : Promise.resolve(null));
     let resolveEntry!: (value: any) => void;
     const pendingEntry = new Promise(resolve => { resolveEntry = resolve; });
@@ -814,7 +814,7 @@ describe('ScheduleCalendar refreshes its events after a Teams meeting is created
 
     render(<ScheduleCalendar entrySelection={selection} onEntrySelectionChange={vi.fn()} />);
     await waitFor(() => expect(getScheduleEntryById).toHaveBeenCalledWith(selection.entryId, undefined));
-    await waitFor(() => expect(preferenceActions.getUserPreference).toHaveBeenCalledWith('tech-1', 'defaultScheduleView'));
+    await waitFor(() => expect(preferenceActions.getUserPreference).toHaveBeenCalledWith('defaultScheduleView'));
     await calendarMounted();
 
     const finishPreference = () => act(async () => { resolvePreference('week'); await pendingPreference; });
@@ -837,7 +837,7 @@ describe('ScheduleCalendar refreshes its events after a Teams meeting is created
   });
 
   it('uses the saved view when there is no explicit navigation', async () => {
-    preferenceActions.getUserPreference.mockImplementation(async (_userId: string, key: string) =>
+    preferenceActions.getUserPreference.mockImplementation(async (key: string) =>
       key === 'defaultScheduleView' ? 'month' : null);
 
     render(<ScheduleCalendar />);
@@ -848,10 +848,10 @@ describe('ScheduleCalendar refreshes its events after a Teams meeting is created
   it('keeps an explicit view change when the saved preference arrives later', async () => {
     let resolvePreference!: (value: string) => void;
     const pendingPreference = new Promise<string>(resolve => { resolvePreference = resolve; });
-    preferenceActions.getUserPreference.mockImplementation((_userId: string, key: string) =>
+    preferenceActions.getUserPreference.mockImplementation((key: string) =>
       key === 'defaultScheduleView' ? pendingPreference : Promise.resolve(null));
     render(<ScheduleCalendar />);
-    await waitFor(() => expect(preferenceActions.getUserPreference).toHaveBeenCalledWith('tech-1', 'defaultScheduleView'));
+    await waitFor(() => expect(preferenceActions.getUserPreference).toHaveBeenCalledWith('defaultScheduleView'));
     await calendarMounted();
 
     act(() => calendarSurface.props.onView('day'));

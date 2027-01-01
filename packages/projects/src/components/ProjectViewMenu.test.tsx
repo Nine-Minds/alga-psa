@@ -66,14 +66,14 @@ async function tabTo(user: ReturnType<typeof userEvent.setup>, element: HTMLElem
 }
 
 const saved = (key: string, value: unknown) =>
-  waitFor(() => expect(server.setUserPreference).toHaveBeenCalledWith('u1', key, value), { timeout: 2000 });
+  waitFor(() => expect(server.setUserPreference).toHaveBeenCalledWith(key, value), { timeout: 2000 });
 
 describe('ProjectViewMenu', () => {
   beforeEach(() => {
     localStorage.clear();
     vi.clearAllMocks();
     server.stored = {};
-    server.getUserPreferencesBatch.mockImplementation(async (_user: string, keys: string[]) =>
+    server.getUserPreferencesBatch.mockImplementation(async (keys: string[]) =>
       Object.fromEntries(keys.map((key) => [key, server.stored[key]])));
   });
   afterEach(cleanup);
@@ -85,7 +85,7 @@ describe('ProjectViewMenu', () => {
       project_kanban_sticky_status_names: true,
     };
     await openAs('kanban');
-    expect(server.getUserPreferencesBatch.mock.calls[0][1]).toEqual([
+    expect(server.getUserPreferencesBatch.mock.calls[0][0]).toEqual([
       'project_header_pinned',
       'project_kanban_zoom_level',
       'project_kanban_sticky_status_names',

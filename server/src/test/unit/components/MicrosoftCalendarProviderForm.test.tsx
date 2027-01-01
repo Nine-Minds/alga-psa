@@ -204,6 +204,9 @@ describe('MicrosoftCalendarProviderForm', () => {
   // authorization popup first, then post the failure from it.
   const consentFailure = async () => {
     const popup = { focus: vi.fn(), closed: false };
+    // Own the connect mocks: they must not depend on an earlier test having set them.
+    vi.mocked(createCalendarProvider).mockResolvedValue({ success: true, provider: { id: 'prov-1' } } as any);
+    vi.mocked(initiateCalendarOAuth).mockResolvedValue({ success: true, authUrl: 'https://login.example/authorize', state: 's' } as any);
     const previousOpen = window.open;
     Object.defineProperty(window, 'open', { configurable: true, value: vi.fn().mockReturnValue(popup) });
     await userEvent.click(document.getElementById('microsoft-authorize-button')!);
