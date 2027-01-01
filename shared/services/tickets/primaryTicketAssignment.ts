@@ -5,15 +5,10 @@ import type { IUserWithRoles } from '@alga-psa/types';
 import { assertHumanWorkAssignee } from '../../lib/humanWork/assertHumanWorkAssignee';
 import { assignTicketToUser } from './ticketAssigneeCore';
 import { buildTicketAssignedPayload, buildTicketUpdatedPayload } from '../../lib/tickets/ticketWorkflowEventPayloads';
-import { buildCuratedTicketDiffWithLabels } from '../../lib/ticketActivity/curatedTicketDiff';
-import { writeTicketActivity } from '../../lib/ticketActivity/writeTicketActivity';
-import {
-  TICKET_ACTIVITY_ACTOR, TICKET_ACTIVITY_ENTITY, TICKET_ACTIVITY_EVENT, TICKET_ACTIVITY_SOURCE,
-} from '../../lib/ticketActivity/types';
 
 /**
- * `assignTicketToUser` for callers that also record the change: one activity row and one post-commit
- * event, and neither when the assignee is unchanged.
+ * `assignTicketToUser` (which records the timeline entry) for callers that also publish the change:
+ * one post-commit event, and none when the assignee is unchanged.
  */
 export async function setPrimaryTicketAssignee(
   trx: Knex.Transaction,
@@ -35,17 +30,6 @@ export async function setPrimaryTicketAssignee(
   const ticket = { ticket_id: ticketId, assigned_to: previousAssigneeId };
   const occurredAt = new Date().toISOString();
   const changes = { assigned_to: { old: ticket.assigned_to, new: assigneeId } };
-  await writeTicketActivity(trx, {
-    tenant, ticketId, occurredAt,
-    // The ticket timeline reads the resolved names; without them an assignment renders as cleared.
-    changes: await buildCuratedTicketDiffWithLabels(trx, tenant, ticket, { assigned_to: assigneeId }),
-    eventType: assigneeId ? TICKET_ACTIVITY_EVENT.ASSIGNED : TICKET_ACTIVITY_EVENT.UNASSIGNED,
-    entityType: TICKET_ACTIVITY_ENTITY.TICKET,
-    entityId: ticketId,
-    actor: { actorType: TICKET_ACTIVITY_ACTOR.USER, userId: actorUserId },
-    source: TICKET_ACTIVITY_SOURCE.UI,
-  });
-
   const ctx = { tenantId: tenant, occurredAt, actor: { actorType: 'USER' as const, actorUserId } };
   registerAfterCommit(trx, async () => {
     if (assigneeId) {

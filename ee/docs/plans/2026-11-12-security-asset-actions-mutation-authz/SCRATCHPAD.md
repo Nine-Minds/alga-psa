@@ -331,3 +331,7 @@ Otherwise the row and asset are untouched and one warning is logged (`[inboundWe
 ### Messages
 
 A reader refused a ticket or project update is told the permission is missing; anyone else keeps the concealed answer. Asset-link removal shows the returned reason. `previewAssetNumber` returns refusals as action errors.
+
+### Second merge of `main` (`2b510dbbce`)
+
+The required check `Run ext-v2 guard and ESLint` failed on `main`'s own spacing error, fixed by `f52928c5c3`. No textual conflict. `main` now records the ticket timeline entry inside `assignTicketToUser`, so `setPrimaryTicketAssignee` no longer writes its own; it still publishes the event after commit. Without this, each maintenance assignment appeared twice (T012 failed).
