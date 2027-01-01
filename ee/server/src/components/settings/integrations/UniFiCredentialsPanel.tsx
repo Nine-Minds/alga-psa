@@ -182,17 +182,17 @@ export default function UniFiCredentialsPanel({ items, unreachableConsoles, disa
   };
 
   const certificateField = (id: string, value: string, onChange: (value: string) => void) => (
-    <div className="space-y-1">
-      <label className="text-sm font-medium" htmlFor={id}>
-        {t('integrations.rmm.unifi.fields.controllerCa', { defaultValue: 'Controller certificate (optional)' })}
-      </label>
+    <SettingsField
+      htmlFor={id}
+      label={t('integrations.rmm.unifi.fields.controllerCa', { defaultValue: 'Controller certificate (optional)' })}
+    >
       <TextArea id={id} value={value} onChange={(event) => onChange(event.target.value)} rows={4} maxLength={16 * 1024} />
       <p className="text-xs text-muted-foreground">
         {t('integrations.rmm.unifi.fields.controllerCaHelp', {
           defaultValue: 'Paste one PEM certificate for a private CA or self-signed controller. Changing or clearing it requires a new API key.',
         })}
       </p>
-    </div>
+    </SettingsField>
   );
 
   const statusBadge = (status: UniFiCredentialItem['status']) => {
