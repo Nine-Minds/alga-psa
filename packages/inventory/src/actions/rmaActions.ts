@@ -809,6 +809,9 @@ export const chargeForUnreturned = withAuth(
     const { knex: db } = await createTenantKnex();
     return withTransaction(db, async (trx: Knex.Transaction) => {
       const rma = await loadRma(trx, tenant, rmaId);
+      const [visible] = await readRmaCases(trx, tenant, user, { unitCases: true }, (query) =>
+        query.andWhere({ 'r.rma_id': rmaId }));
+      if (!visible) throw new Error('RMA case not found');
       assertStatus(rma, ['dead_unit_owed']);
       return patchRma(trx, tenant, rmaId, { status: 'charged' });
     });

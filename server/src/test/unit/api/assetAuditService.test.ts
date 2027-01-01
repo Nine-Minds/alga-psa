@@ -298,6 +298,21 @@ describe('AssetAuditService.markItem', () => {
     expect(row?.result).toBe('unexpected');
   });
 
+  it('requires explicit unexpected confirmation before adding an existing out-of-snapshot asset', async () => {
+    const audit = await service.start({ client_id: CLIENT, location_id: LOCATION, statuses: ['active'] }, context);
+
+    await expect(service.markItem(audit.audit_id, { asset_id: 'a-5', method: 'scan' }, context))
+      .rejects.toThrow('Audit item not found');
+    expect(items(audit.audit_id).map(({ asset_id }) => asset_id)).not.toContain('a-5');
+
+    const marked = await service.markItem(
+      audit.audit_id, { asset_id: 'a-5', method: 'scan', result: 'unexpected' }, context,
+    );
+    expect(marked).toMatchObject({ expected_count: audit.expected_count, unexpected_count: 1 });
+    expect(items(audit.audit_id).find(({ asset_id }) => asset_id === 'a-5'))
+      .toMatchObject({ result: 'unexpected', method: 'scan' });
+  });
+
   it('T116 keeps an unexpected asset unexpected when it is scanned again', async () => {
     const audit = await service.start({ client_id: CLIENT, location_id: LOCATION, statuses: ['active'] }, context);
     await service.markItem(audit.audit_id, { asset_id: 'a-5', result: 'present', method: 'scan' }, context, { allowNewItem: true });

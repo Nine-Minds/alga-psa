@@ -158,8 +158,8 @@ export class AssetAuditService extends BaseService<any> {
 
   /**
    * Record a mark. Idempotent on (tenant, audit, asset): re-marking an asset
-   * that is already present keeps the first `marked_at`. The web's explicit
-   * add-asset command can extend the snapshot after authorizing the new item.
+   * that is already present keeps the first `marked_at`. An explicit add
+   * can record an authorized asset that was outside the snapshot.
    */
   async markItem(
     auditId: string,
@@ -170,22 +170,23 @@ export class AssetAuditService extends BaseService<any> {
     const knex = await this.getDbForContext(context);
 
     return withTransaction(knex, async (trx) => {
-      const { audit, authorization } = await this.requireInProgress(trx, context, auditId, 'read');
+      const { audit, authorization } = await this.authorizeAudit(trx, context, auditId, 'read', true);
 
       const existing = await scoped(trx, context.tenant, 'asset_audit_items')
         .where({ audit_id: auditId, asset_id: data.asset_id })
         .first('result', 'marked_at');
-      const registration = data.method === 'register';
-      if (!existing && !options.allowNewItem && !registration) {
+      const explicitUnexpected = data.result === 'unexpected';
+      const registration = data.method === 'register' && !explicitUnexpected;
+      if (!existing && !options.allowNewItem && !explicitUnexpected && !registration) {
         throw new AssetAuditError('not_found', 'Audit item not found');
       }
       await this.requireItemUpdate(trx, context.tenant, authorization, data.asset_id);
 
-      // Mobile registration can extend the snapshot only with an in-scope asset
-      // created during this audit. The explicit web add command also accepts existing assets.
+      // Mobile registration can extend the expected list with a newly created,
+      // in-scope asset. An explicit unexpected mark stays outside that list.
       const inSnapshot = Boolean(existing) && existing.result !== 'unexpected';
       let joinedScope = false;
-      if (!existing) {
+      if (!existing && !explicitUnexpected) {
         const candidate = this.scopeQuery(trx, context.tenant, audit).where({ asset_id: data.asset_id });
         if (registration && !options.allowNewItem) candidate.where('created_at', '>=', audit.started_at);
         joinedScope = Boolean(await candidate.first('asset_id'));
@@ -193,6 +194,7 @@ export class AssetAuditService extends BaseService<any> {
           throw new AssetAuditError('not_found', 'Audit item not found');
         }
       }
+      this.assertInProgress(audit);
       const result: AssetAuditItemResult = inSnapshot || joinedScope ? 'present' : 'unexpected';
       const method = data.method ?? 'manual';
 
@@ -664,10 +666,14 @@ export class AssetAuditService extends BaseService<any> {
     action: 'read' | 'update',
   ) {
     const result = await this.authorizeAudit(trx, context, auditId, action, true);
-    if (result.audit.status !== 'in_progress') {
-      throw new AssetAuditError('conflict', `Audit is ${result.audit.status}`);
-    }
+    this.assertInProgress(result.audit);
     return result;
+  }
+
+  private assertInProgress(audit: AssetAuditRecord) {
+    if (audit.status !== 'in_progress') {
+      throw new AssetAuditError('conflict', `Audit is ${audit.status}`);
+    }
   }
 
   private async requireItemUpdate(

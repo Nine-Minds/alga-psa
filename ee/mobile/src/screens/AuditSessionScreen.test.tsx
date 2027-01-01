@@ -203,21 +203,37 @@ describe("AuditSessionScreen", () => {
     expect(mocks.showToast).toHaveBeenCalledWith({ message: "Already marked present", tone: "info" });
   });
 
-  it("T064 an out-of-snapshot scan shows a message without submitting a mark", async () => {
+  it("T064 an out-of-snapshot scan waits for explicit confirmation before recording", async () => {
     mocks.lookupInventoryCode.mockResolvedValue({
       ok: true,
       data: { data: { type: "asset", asset: { asset_id: "a-9" } } },
     });
+    mocks.markAssetAuditItem.mockResolvedValueOnce(auditWith([
+      ...EXPECTED_ITEMS,
+      { asset_id: "a-9", asset_name: "Scanned device", result: "unexpected", method: "scan" },
+    ]));
     const renderer = await renderScreen();
 
+    await act(async () => renderer.root.find((node) => node.props.testID === "audit-session-scan").props.onPress());
     await act(async () => scanner(renderer).props.onScan("CODE-9"));
     await flush();
 
     expect(mocks.markAssetAuditItem).not.toHaveBeenCalled();
-    expect(mocks.showToast).toHaveBeenCalledWith({
-      message: "This device is outside the audit snapshot.",
-      tone: "info",
-    });
+    expect(scanner(renderer).props.visible).toBe(false);
+    expect(texts(renderer)).toContain("This device was not on the audit’s starting list.");
+    expect(texts(renderer)).toContain("Add as unexpected");
+
+    await act(async () => renderer.root.find((node) => node.props.testID === "audit-session-add-unexpected").props.onPress());
+    await flush();
+
+    expect(mocks.markAssetAuditItem).toHaveBeenCalledExactlyOnceWith(
+      expect.anything(),
+      expect.objectContaining({ assetId: "a-9", method: "scan", result: "unexpected" }),
+    );
+    expect(texts(renderer)).toContain("Scanned device");
+    expect(texts(renderer)).toContain("0 of 2 present");
+    expect(texts(renderer)).not.toContain("Add as unexpected");
+    expect(mocks.showToast).toHaveBeenCalledWith({ message: "Recorded as unexpected", tone: "success" });
   });
 
   it("T119 a second scan of an unexpected asset only toasts, so it cannot be promoted", async () => {

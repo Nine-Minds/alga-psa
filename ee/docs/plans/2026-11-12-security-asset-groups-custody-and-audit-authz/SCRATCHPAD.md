@@ -597,3 +597,47 @@ Inspect the rendered guide and every downloadable evidence file for
 credentials, confirm the walkthrough can be repeated, and run live T021
 against the published repair revision. Include fixture cleanup evidence
 after success and an induced failure.
+
+## Captain repair for PR #5138
+
+GitHub reported a conflict at `151cd5b97e`. The branch merged
+`origin/main` at `9a41f92d3b`. The merged projection calls the quote
+authorizer with its coarse permission callback. The asset path still uses the
+transaction's asset context, joint subject and update decision before projecting
+the authorized read response.
+
+The contact-group relationship template and ticket target column came from
+main. The asset service still authorizes the ticket target inside the write
+transaction and retains the caller's verified key. The merged RMA list, detail
+and dead-units report use `readRmaCases` for client and linked-asset visibility.
+Stock transitions that write the linked asset still use the action-aware loader.
+
+The client lookup suite now expects the record kernel to deny the excluded
+client and checks both client lookups. The asset tenant-scoping contract permits
+carrying resolved portfolio IDs and forbids portfolio table reads or portfolio
+service calls in asset authorization. The read coverage contract no longer pins
+contact options or the customer charge action. Contact options go through
+asset and shared-workspace authorization. The charge action checks the shared
+RMA read scope against the locked case before updating its status and using its
+client for invoicing.
+
+An out-of-snapshot mobile scan offers **Add as unexpected**. The confirmation
+sends the existing explicit `unexpected` result. The service authorizes audit
+visibility and the device's read and update access inside the transaction. An
+ordinary scan cannot add a row. Expected-device marking, new in-scope
+registration and the web add action retain their existing behavior.
+
+The cancel and unmark cases from #4712 run through in-process REST handlers and
+the real kernel against migrated PostgreSQL. They compare record denials with
+missing responses and compare whole audit, item, asset and history rows before
+and after each refusal. The authorized controls verify the persisted terminal
+status or reset mark and the resulting counts. The out-of-snapshot test compares
+the same database rows after refusals and verifies the explicit mark and
+registration in the database.
+
+### Prepare Human Review
+
+Review the merged projection, the separate mobile confirmation, and the
+restricted cancel and unmark controls first. Run current-revision live T021 and
+review the mobile confirmation and web audit flows during Prepare Human Review.
+The Draft Implementation evidence comes from in-process tests and offline builds.

@@ -709,6 +709,23 @@ describe('shared dead_unit_owed status: stock track vs warranty track', () => {
     expect(await events(c.rmaId)).toHaveLength(history.length + 1);
   });
 
+  it('does not prepare a customer charge for a stock case outside client scope', async () => {
+    const { rmaId } = await stockCaseInDeadUnitOwed();
+    const before = await rmaRow(rmaId);
+    const stockAndBilling = await counts();
+    holder.readScope = { user_type: 'client', clientId: randomUUID() };
+
+    const missing = await chargeForUnreturned(randomUUID());
+    expect(missing).toMatchObject({ messageKey: 'features/inventory:errors.rma.caseNotFound' });
+    expect(await chargeForUnreturned(rmaId)).toEqual(missing);
+    expect(await rmaRow(rmaId)).toEqual(before);
+    expect(await counts()).toEqual(stockAndBilling);
+
+    holder.readScope = { user_type: 'internal', clientId: null };
+    expect(ok(await chargeForUnreturned(rmaId))).toMatchObject({ status: 'charged' });
+    expect(await rmaRow(rmaId)).toMatchObject({ status: 'charged' });
+  });
+
   it('every stock-track entry point refuses a warranty case in dead_unit_owed and changes nothing', async () => {
     const { rmaId } = await replacedAdvanceCase();
     ok(await shipDeadUnitToVendor(rmaId, { carrier: 'UPS', tracking_number: 'SH-1' }));

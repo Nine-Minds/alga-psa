@@ -20,7 +20,7 @@ export const createAssetAuditSchema = z.object({
 
 export const markAssetAuditItemSchema = z.object({
   asset_id: uuidSchema,
-  /** The caller's intent; an asset outside the snapshot is stored as unexpected. */
+  /** Explicit confirmation is required to add an existing asset outside the snapshot. */
   result: z.enum(['present', 'unexpected']).optional().default('present'),
   method: assetAuditItemMethodSchema.optional().default('manual')
 });

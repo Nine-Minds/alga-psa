@@ -310,28 +310,31 @@ export async function projectApiResourceRead<T extends Record<string, any>>(
   const subject = assetContext?.subject ?? await resolveReadSubject(input, requestCache);
   let redactedFields: readonly string[] = [];
   if (subject) {
-    const kernel = assetContext?.authorizationKernel ?? await getAuthorizationKernel();
-    const evaluation = {
-      knex: input.knex,
-      subject,
-      jointSubject: assetContext?.jointSubject,
-      requestCache: assetContext?.requestCache ?? requestCache,
-      resource: { type: kind.resource, action: 'read' },
-      record: recordContext,
-    };
-    if (input.assetAccess?.action === 'update' && !(await kernel.authorizeMutation({
-      ...evaluation,
-      resource: { ...evaluation.resource, action: 'update' },
-    })).allowed) return null;
-    const decision = input.kind === 'quote'
-      ? await createQuoteActionAuthorizer(input.knex, subject,
+    let decision: { allowed: boolean; redactedFields?: readonly string[] };
+    if (input.kind === 'quote') {
+      decision = await createQuoteActionAuthorizer(input.knex, subject,
         (resource, action) => hasPermission({
           tenant: subject.tenant, user_id: subject.userId, user_type: subject.userType,
         }, resource, action, input.knex), requestCache)('read', {
           quote_id: recordContext.id, client_id: recordContext.clientId, created_by: recordContext.ownerUserId,
           status: typeof recordContext.status === 'string' ? recordContext.status : null,
-        })
-      : await kernel.authorizeResource(evaluation);
+        });
+    } else {
+      const kernel = assetContext?.authorizationKernel ?? await getAuthorizationKernel();
+      const evaluation = {
+        knex: input.knex,
+        subject,
+        jointSubject: assetContext?.jointSubject,
+        requestCache: assetContext?.requestCache ?? requestCache,
+        resource: { type: kind.resource, action: 'read' },
+        record: recordContext,
+      };
+      if (input.assetAccess?.action === 'update' && !(await kernel.authorizeMutation({
+        ...evaluation,
+        resource: { ...evaluation.resource, action: 'update' },
+      })).allowed) return null;
+      decision = await kernel.authorizeResource(evaluation);
+    }
     if (!decision.allowed) {
       return null;
     }

@@ -157,7 +157,7 @@ describe('asset client lookup authorization', () => {
     vi.clearAllMocks();
   });
 
-  it('enforces conjunctive client_id constraints even when the real kernel allows the selected client', async () => {
+  it('enforces conjunctive client_id constraints', async () => {
     setAssetReadBundleScopeForClientA();
     const context = await createAssetReadContext(h.connection, 'tenant-1', h.state.user);
     const decision = await context.authorizationKernel.authorizeResource({
@@ -168,12 +168,8 @@ describe('asset client lookup authorization', () => {
       knex: h.connection,
     });
 
-    // The kernel reports the resource grant separately from its row constraints.
-    expect(decision.allowed).toBe(true);
-    expect(decision.scope.constraints).toEqual([
-      { field: 'client_id', operator: 'in', value: ['client-a', 'client-b'] },
-      { field: 'client_id', operator: 'eq', value: 'client-a' },
-    ]);
+    // The kernel evaluates both row constraints and denies client-b.
+    expect(decision.allowed).toBe(false);
     await expect(getClientByIdForAssets('client-a')).resolves.toEqual(expect.objectContaining({ client_id: 'client-a' }));
     await expect(getClientByIdForAssets('client-b')).rejects.toThrow('asset read scope');
   });

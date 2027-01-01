@@ -140,6 +140,13 @@ const snapshotAssetGroups = async () => ({
   associations: await table('asset_associations').orderBy(['asset_id', 'entity_type', 'entity_id']),
 });
 
+const snapshotAudits = () => Promise.all([
+  table('asset_audits').orderBy('audit_id'),
+  table('asset_audit_items').orderBy(['audit_id', 'asset_id']),
+  table('assets').orderBy('asset_id'),
+  table('asset_history').orderBy('history_id'),
+]);
+
 async function expectMissingGroup(response: Response, missingBody: string, privateValues: readonly string[] = []) {
   expect(response.status).toBe(404);
   const body = await response.text();
@@ -410,9 +417,10 @@ describe('asset API-key authorization through public routes and migrated Postgre
     }
   }, 30_000);
 
-  it('T014 admits explicit new in-scope registrations while refusing ordinary out-of-snapshot marks', async () => {
+  it('T014 requires explicit unexpected marks and preserves scoped registration', async () => {
     const { a, b } = await clients();
     const existing = await createAsset(a, 'Existing device');
+    const hidden = await createAsset(b, 'Other client device');
     const full = await createCaller(['read', 'update']);
     const audits = await import('../../app/api/v1/asset-audits/route');
     const items = await import('../../app/api/v1/asset-audits/[id]/items/route');
@@ -421,31 +429,125 @@ describe('asset API-key authorization through public routes and migrated Postgre
     expect(started.status).toBe(201);
     const { data: audit } = await started.json();
     const id = audit.audit_id;
-    // Make this pre-existing asset absent from the snapshot, as when an
-    // operator's scope changed or a device was moved into the site.
+    // Device existed before the run and was left out of its snapshot.
     await table('asset_audit_items').where({ audit_id: id, asset_id: existing }).delete();
     await table('asset_audits').where({ audit_id: id }).update({ expected_count: 0 });
     await table('assets').where({ asset_id: existing }).update({ created_at: '2026-01-01' });
     const registered = await createAsset(a, 'Registered device');
-    const outside = await createAsset(b, 'Other client device');
-    const mark = (asset_id: string, method: string, caller = full) =>
-      invoke(items.POST, request(caller, `${base}/${id}/items`, 'POST', {
-        asset_id, method, result: method === 'scan' ? 'unexpected' : 'present',
-      }), { id });
-    for (const method of ['scan', 'manual']) expect((await mark(registered, method)).status).toBe(404);
-    expect((await mark(existing, 'register')).status).toBe(404);
-    expect((await mark(outside, 'register')).status).toBe(404);
-    const key = await createTestApiKey(connection.db!, full.userId, tenant);
-    const restricted = { ...full, apiKey: key.api_key, apiKeyId: key.api_key_id };
+    const mark = (
+      asset_id: string,
+      method: string,
+      result?: 'present' | 'unexpected',
+      caller = full,
+    ) => invoke(items.POST, request(caller, `${base}/${id}/items`, 'POST', { asset_id, method, result }), { id });
+    const expectMissingItem = async (attempt: () => Promise<Response>) => {
+      const before = await snapshotAudits();
+      const response = await attempt();
+      expect(response.status).toBe(404);
+      expect(await response.json()).toEqual({ error: { code: 'NOT_FOUND', message: 'Audit item not found' } });
+      expect(await snapshotAudits()).toEqual(before);
+    };
+
+    await expectMissingItem(() => mark(existing, 'scan'));
+    await expectMissingItem(() => mark(existing, 'manual', 'present'));
+    await expectMissingItem(() => mark(existing, 'register'));
+    await expectMissingItem(() => mark(registered, 'scan'));
+    await expectMissingItem(() => mark(hidden, 'register'));
+    await expectMissingItem(() => mark(randomUUID(), 'scan', 'unexpected'));
+
+    const restricted = await createCaller(['read', 'update']);
+    await grantBundle(restricted, [a], ['read']);
     await grantBundle(restricted, [a], ['update'], [], [], true);
-    expect((await mark(registered, 'register', restricted)).status).toBe(404);
-    expect(await table('asset_audit_items').where({ audit_id: id })).toHaveLength(0);
-    const result = await mark(registered, 'register');
+    await expectMissingItem(() => mark(hidden, 'scan', 'unexpected', restricted));
+    await expectMissingItem(() => mark(existing, 'scan', 'unexpected', restricted));
+    await expectMissingItem(() => mark(registered, 'register', 'present', restricted));
+
+    // The same explicit payload is supported for older and current clients.
+    const added = await mark(existing, 'scan', 'unexpected');
+    expect(added.status).toBe(200);
+    expect((await added.json()).data).toMatchObject({
+      expected_count: 0, present_count: 0, unexpected_count: 1,
+      items: [{ asset_id: existing, method: 'scan', result: 'unexpected' }],
+    });
+    const afterAdd = await snapshotAudits();
+    expect((await mark(existing, 'scan', 'unexpected')).status).toBe(200);
+    expect(await snapshotAudits()).toEqual(afterAdd);
+    const result = await mark(registered, 'register', 'present');
     expect(result.status).toBe(200);
     expect((await result.json()).data).toMatchObject({
-      expected_count: 1, present_count: 1, items: [{ asset_id: registered, method: 'register', result: 'present' }],
+      expected_count: 1, present_count: 1, unexpected_count: 1,
     });
+    const persisted = await table('asset_audit_items').where({ audit_id: id }).select('asset_id', 'method', 'result');
+    expect(persisted).toHaveLength(2);
+    expect(persisted).toEqual(expect.arrayContaining([
+      { asset_id: existing, method: 'scan', result: 'unexpected' },
+      { asset_id: registered, method: 'register', result: 'present' },
+    ]));
   });
+
+  it.each(['cancel', 'unmark'] as const)(
+    'T014 conceals missing or restricted records on %s and preserves persisted state',
+    async (operation) => {
+      const { a } = await clients();
+      const allowed = await createAsset(a, 'Team device');
+      const denied = await createAsset(a, 'Other team device');
+      const full = await createCaller(['read', 'update']);
+      const restricted = await createCaller(['read', 'update']);
+      await assignTeam(restricted.userId, [allowed]);
+      await grantBundle(restricted, [], ['update'], [], [], true);
+      const readerKey = await createTestApiKey(connection.db!, restricted.userId, tenant);
+      const reader = { ...restricted, apiKey: readerKey.api_key, apiKeyId: readerKey.api_key_id };
+      await grantBundle(reader, [], ['read'], [], [], true);
+
+      const audits = await import('../../app/api/v1/asset-audits/route');
+      const details = await import('../../app/api/v1/asset-audits/[id]/route');
+      const items = await import('../../app/api/v1/asset-audits/[id]/items/route');
+      const item = await import('../../app/api/v1/asset-audits/[id]/items/[assetId]/route');
+      const cancel = await import('../../app/api/v1/asset-audits/[id]/cancel/route');
+      const base = '/api/v1/asset-audits';
+      const started = await invoke(audits.POST, request(full, base, 'POST', { client_id: a }));
+      expect(started.status).toBe(201);
+      const { audit_id: id } = (await started.json()).data;
+      expect((await invoke(items.POST, request(full, `${base}/${id}/items`, 'POST', { asset_id: denied }), { id })).status)
+        .toBe(200);
+
+      const mutate = (caller: typeof full, auditId = id, assetId = denied) => operation === 'cancel'
+        ? invoke(cancel.POST, request(caller, `${base}/${auditId}/cancel`, 'POST'), { id: auditId })
+        : invoke(item.DELETE, request(caller, `${base}/${auditId}/items/${assetId}`, 'DELETE'), { id: auditId, assetId });
+      const denial = async (attempt: () => Promise<Response>) => {
+        const before = await snapshotAudits();
+        const response = await attempt();
+        expect(response.status).toBe(404);
+        expect(await snapshotAudits()).toEqual(before);
+        return response.text();
+      };
+
+      const missingAudit = await denial(() => mutate(reader, randomUUID()));
+      expect(await denial(() => mutate(reader))).toBe(missingAudit);
+      expect((await invoke(details.GET, request(restricted, `${base}/${id}`), { id })).status).toBe(200);
+      const missingTarget = operation === 'cancel'
+        ? missingAudit
+        : await denial(() => mutate(restricted, id, randomUUID()));
+      expect(await denial(() => mutate(restricted))).toBe(missingTarget);
+
+      const assetsBefore = await table('assets').orderBy('asset_id');
+      const historyBefore = await table('asset_history').orderBy('history_id');
+      expect((await mutate(full)).status).toBe(200);
+      expect(await table('asset_audits').where({ audit_id: id }).first()).toMatchObject({
+        status: operation === 'cancel' ? 'cancelled' : 'in_progress',
+        expected_count: 2, present_count: operation === 'cancel' ? 1 : 0,
+        missing_count: 0, unexpected_count: 0, completed_at: null, updated_at: expect.any(Date),
+      });
+      expect(await table('asset_audit_items').where({ audit_id: id, asset_id: denied }).first()).toMatchObject(
+        operation === 'cancel'
+          ? { result: 'present', method: 'manual', marked_at: expect.any(Date), marked_by: full.userId }
+          : { result: 'expected', method: null, marked_at: null, marked_by: null },
+      );
+      expect(await table('assets').orderBy('asset_id')).toEqual(assetsBefore);
+      expect(await table('asset_history').orderBy('history_id')).toEqual(historyBefore);
+    },
+    30_000,
+  );
 
   it.each(['selected_clients', 'same_team'] as const)(
     'T004/T011 enforces key-specific %s custody updates while preserving read access',
@@ -595,16 +697,10 @@ describe('asset API-key authorization through public routes and migrated Postgre
     const list = (caller: typeof full) => invoke(audits.GET, request(caller, base));
     const detail = (caller: typeof full, id: string) =>
       invoke(details.GET, request(caller, `${base}/${id}`), { id });
-    const snapshot = () => Promise.all([
-      table('asset_audits').orderBy('audit_id'),
-      table('asset_audit_items').orderBy(['audit_id', 'asset_id']),
-      table('assets').orderBy('asset_id'),
-      table('asset_history').orderBy('history_id'),
-    ]);
     const expectAuditDenial = async (operation: string, attempt: () => Promise<Response>, status: 403 | 404, message: string) => {
-      const before = await snapshot();
+      const before = await snapshotAudits();
       const response = await attempt();
-      const after = await snapshot();
+      const after = await snapshotAudits();
       expect(response.status, operation).toBe(status);
       expect(after, operation).toEqual(before);
       // Compare the entire envelope to exclude device metadata, item details and counts.
