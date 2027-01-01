@@ -63,6 +63,8 @@ class FakeBuilder {
   private conflictColumns: string[] | null = null;
   private conflictMerge: string[] | null = null;
   private conflictIgnore = false;
+  private pendingUpdate: Row | null = null;
+  private returningColumn: string | null = null;
 
   constructor(private readonly tableName: string) {}
 
@@ -84,6 +86,11 @@ class FakeBuilder {
   whereIn(column: string, values: any[]) {
     this.predicates.push((row) => values.includes(valueOf(row, column)));
     return this;
+  }
+
+  whereRaw(sql: string, [column, ids]: [string, string[]]) {
+    if (sql !== '?? = ANY(?::uuid[])') throw new Error(`Unsupported predicate: ${sql}`);
+    return this.whereIn(column, ids);
   }
 
   whereNull(column: string) {
@@ -138,18 +145,30 @@ class FakeBuilder {
   }
 
   /** Knex builders are thenable; awaiting one runs the query it has accrued. */
-  then<TResult1 = Row[], TResult2 = never>(
-    onFulfilled?: ((value: Row[]) => TResult1 | PromiseLike<TResult1>) | null,
+  then<TResult1 = Row[] | number, TResult2 = never>(
+    onFulfilled?: ((value: Row[] | number) => TResult1 | PromiseLike<TResult1>) | null,
     onRejected?: ((reason: unknown) => TResult2 | PromiseLike<TResult2>) | null,
   ): Promise<TResult1 | TResult2> {
-    const rows = this.pendingInsert ? this.runInsert() : this.resolve();
-    return Promise.resolve(rows).then(onFulfilled, onRejected);
+    const result = this.pendingUpdate ? this.runUpdate()
+      : this.pendingInsert ? this.runInsert() : this.resolve();
+    return Promise.resolve(result).then(onFulfilled, onRejected);
   }
 
-  async update(patch: Row): Promise<number> {
+  update(patch: Row) {
+    this.pendingUpdate = patch;
+    return this;
+  }
+
+  returning(column: string) {
+    this.returningColumn = column;
+    return this;
+  }
+
+  private runUpdate(): Row[] | number {
     const matched = this.resolve({ raw: true });
-    for (const row of matched) Object.assign(row, patch);
-    return matched.length;
+    for (const row of matched) Object.assign(row, this.pendingUpdate);
+    const column = this.returningColumn;
+    return column ? matched.map((row) => ({ [column]: row[column] })) : matched.length;
   }
 
   async del(): Promise<number> {

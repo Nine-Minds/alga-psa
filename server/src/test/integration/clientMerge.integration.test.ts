@@ -1022,6 +1022,10 @@ describe('client merge into a billing profile (TM010, TM011, TM012, TM016)', () 
     await ensureDefaultBillingProfile({ db, tenantId }, adoptTarget);
     await ensureDefaultBillingProfile({ db, tenantId }, adoptSource);
     const adopted = await seedUnprofiledWork(adoptSource, 'Adopted');
+    const assignedProfile = await createBillingProfile({ db, tenantId }, adoptSource, 'Explicit billing');
+    const assigned = await seedUnprofiledWork(adoptSource, 'Assigned');
+    await table('tickets').where({ ticket_id: assigned.ticketId }).update({ billing_profile_id: assignedProfile });
+    await table('projects').where({ project_id: assigned.projectId }).update({ billing_profile_id: assignedProfile });
 
     const adoptResult = await db.transaction((trx) =>
       executeClientMerge(trx, tenantId, userId, {
@@ -1033,6 +1037,10 @@ describe('client merge into a billing profile (TM010, TM011, TM012, TM016)', () 
     expect(await profilesOf(adopted)).toEqual({ ticket: null, project: null, asset: null, mapping: null });
     expect(await table('tickets').where({ ticket_id: adopted.ticketId }).first())
       .toMatchObject({ client_id: adoptTarget });
+    expect(await table('tickets').where({ ticket_id: assigned.ticketId }).first())
+      .toMatchObject({ client_id: adoptTarget, billing_profile_id: assignedProfile });
+    expect(await table('projects').where({ project_id: assigned.projectId }).first())
+      .toMatchObject({ client_id: adoptTarget, billing_profile_id: assignedProfile });
     expect(await table('assets').where({ asset_id: adopted.assetId }).first())
       .toMatchObject({ client_id: adoptTarget });
     expect(await table('client_merges').where({ merge_id: adoptResult.mergeId }).first())
