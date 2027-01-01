@@ -112,6 +112,8 @@ describe('VendorPriceList currency', () => {
     pickProduct('new');
     typeCost('12');
     expect(currencyField().value).toBe('');
+    const costSign = document.getElementById('vendor-offer-cost')!.parentElement!;
+    expect(costSign.textContent).toBe('¤');
     save();
     expect(mocks.toastError).toHaveBeenCalledWith('Choose a currency for this price list entry.');
     expect(mocks.upsertVendorProduct).not.toHaveBeenCalled();
