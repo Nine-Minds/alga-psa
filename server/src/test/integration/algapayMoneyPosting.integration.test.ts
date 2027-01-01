@@ -622,10 +622,14 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
   let syntheticSequence = 9000;
 
   async function adjustmentFixture(
-    paid: number, amount: number, mode: 'refund' | 'repayment' | 'split', submit = false,
-    scope?: { tenant: string; connection: Awaited<ReturnType<typeof connectTenant>> },
+    paid: number, amount: number, mode: 'refund' | 'repayment' | 'split',
+    /** Pass an object to add the adjustment to another fixture's tenant and connection. */
+    submitOrScope: boolean | {
+      submit: boolean; scope: { tenant: string; connection: Awaited<ReturnType<typeof connectTenant>> };
+    } = false,
     accounting?: 'qbo' | 'xero', futureCreditMinor = 5000, requestAmount = paid,
   ) {
+    const { submit, scope } = typeof submitOrScope === 'object' ? submitOrScope : { submit: submitOrScope, scope: undefined };
     const tenant = scope?.tenant ?? await createTenant(db, 'AlgaPay adjustment refund');
     admission.tenant = tenant;
     const connection = scope?.connection ?? await connectTenant(tenant);
@@ -1237,7 +1241,7 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
   });
 
   it('posts a genuinely unmatched refund with no envelope route through the legacy path', async () => {
-    const f = await adjustmentFixture(50000, 10000, 'refund', false, undefined, 'qbo');
+    const f = await adjustmentFixture(50000, 10000, 'refund', false, 'qbo');
     await f.commandQuery().update({ status: 'in_flight' });
     const refund = await f.providerRefund({ refundAmount: 5000, idempotencyKey: randomUUID() });
 
@@ -1914,7 +1918,7 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
   }, 30_000);
 
   it('T021 blocks an idle partly paid repayment before refund dispatch and rejects the old checkout before status dispatch', async () => {
-    const f = await adjustmentFixture(30000, 10000, 'repayment', false, undefined, undefined, undefined, 50000);
+    const f = await adjustmentFixture(30000, 10000, 'repayment', false, undefined, undefined, 50000);
     const client = makeClientFactory()(f.accessToken, { writerGeneration: 1 });
     const old = await client.getPaymentRequest(f.requestId);
     expect(old).toMatchObject({ state: 'partially_paid', amount_remaining: 20000, active_attempt_id: null });
@@ -1991,7 +1995,7 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
   }, 30000);
 
   it('T021 preserves an in-flight stale checkout and withdraws the old request once idle', async () => {
-    const f = await adjustmentFixture(30000, 10000, 'repayment', false, undefined, undefined, undefined, 50000);
+    const f = await adjustmentFixture(30000, 10000, 'repayment', false, undefined, undefined, 50000);
     const remote = { connectionId: f.remoteConnectionId, requestId: f.requestId };
     const { attempt } = await control<{ attempt: { attempt_id: string } }>('algapay/actions/start-guest-checkout', {
       ...remote, method: 'card', amount: 20000,
@@ -2032,7 +2036,7 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
   }, 30000);
 
   it.each(['event', 'snapshot'] as const)('T019 retains %s evidence before acknowledgment and replays it on the original command', async path => {
-    const f = await adjustmentFixture(50000, 10000, 'refund', false, undefined, 'qbo');
+    const f = await adjustmentFixture(50000, 10000, 'refund', false, 'qbo');
     await recordRecoveryEvidence(f, path, 'before dispatch');
     await control('algapay/faults/lost-response/arm', { operation: 'POST /refunds', mode: 'destroy' });
     expect((await f.engine.dispatchOutbox(f.tenant, f.connectionId)).retried).toBe(1);
@@ -2115,7 +2119,7 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
   }, 30_000);
 
   it.each(['event', 'snapshot'] as const)('T019 queues accounting when a failure delivery posts a stored success before replay through %s', async path => {
-    const f = await adjustmentFixture(50000, 10000, 'refund', false, undefined, 'qbo');
+    const f = await adjustmentFixture(50000, 10000, 'refund', false, 'qbo');
     await control('algapay/faults/lost-response/arm', { operation: 'POST /refunds', mode: 'destroy' });
     expect((await f.engine.dispatchOutbox(f.tenant, f.connectionId)).retried).toBe(1);
     await f.engine.pollEvents(f.tenant, f.connectionId);
@@ -2385,7 +2389,7 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
 
   it('T019 repair replays a lost acknowledgment after one conflicting success', async () => {
     const f = await adjustmentFixture(50000, 10000, 'refund', true);
-    const independent = await adjustmentFixture(50000, 10000, 'refund', true, f);
+    const independent = await adjustmentFixture(50000, 10000, 'refund', { submit: true, scope: f });
     const failure = await failCash(independent);
     await independent.deliver({ ...failure, allocation_id: 'independent_wrong_allocation' });
     const independentHistory = await refundIdentityReviews(independent)();
@@ -2485,7 +2489,7 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
 
   it.each(['event', 'snapshot'] as const)('T019 repair verifies pre-final identity through ordinary %s success', async path => {
     const f = await adjustmentFixture(50000, 10000, 'refund', true);
-    const independent = await adjustmentFixture(50000, 10000, 'refund', true, f);
+    const independent = await adjustmentFixture(50000, 10000, 'refund', { submit: true, scope: f });
     const failure = await failCash(independent);
     await independent.deliver({ ...failure, allocation_id: 'independent_wrong_allocation' });
     const independentHistory = await refundIdentityReviews(independent)();
@@ -3220,7 +3224,7 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
     const [failed] = snapshot.reversals;
     const success = { ...failed, allocation_id: 'conflicting_allocation', status: 'succeeded' };
     const detectedAt = new Date(Date.parse(snapshot.generated_at) - 1);
-    const independent = await adjustmentFixture(50000, 10000, 'refund', true, f);
+    const independent = await adjustmentFixture(50000, 10000, 'refund', { submit: true, scope: f });
     const independentFailure = {
       ...failedRefund(independent), refund_id: 'independent_refund',
       transaction_id: 'independent_transaction', allocation_id: 'independent_allocation',
@@ -4248,7 +4252,7 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
       await recordRecoveryEvidence(f, scenario, 'different reversal failed', dispatch);
     }
     // An independent settlement already under review must stay held.
-    const independent = scenario === 'C' ? await adjustmentFixture(50000, 10000, 'refund', true, f) : undefined;
+    const independent = scenario === 'C' ? await adjustmentFixture(50000, 10000, 'refund', { submit: true, scope: f }) : undefined;
     if (independent) await deliverConflictingRefund(independent, await failCash(independent));
     const independentReviews = independent && await refundIdentityReviews(independent)();
 
@@ -4426,7 +4430,7 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
     expect(await f.payments()).toEqual([f.source]);
     expect(await f.effects()).toEqual([]);
 
-    const independent = await adjustmentFixture(50000, 10000, 'refund', true, f);
+    const independent = await adjustmentFixture(50000, 10000, 'refund', { submit: true, scope: f });
     const failure = await failCash(independent);
     await independent.deliver({ ...failure, allocation_id: 'independent_wrong_allocation' });
     const independentHistory = await refundIdentityReviews(independent)();
@@ -4535,7 +4539,7 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
       expect(sameDiscrepancy.discrepancy_id).toBe(discrepancy.discrepancy_id);
     }
     if (mismatch === 'transaction-and-amount' || mismatch === 'transaction-and-currency') {
-      const unrelated = await adjustmentFixture(50000, 10000, 'refund', true, f);
+      const unrelated = await adjustmentFixture(50000, 10000, 'refund', { submit: true, scope: f });
       const [{ state }] = await db.transaction(trx =>
         inspectAlgaPayAdjustmentSettlements(trx, unrelated.tenant, unrelated.invoiceId));
       expect(calculateSettlementCapacity(state, 'credit')).toMatchObject({ maximumGross: 40000 });
@@ -4680,10 +4684,10 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
       const failure = await failCash(f);
       const possiblePayment = identity === 'ambiguous possible payment';
       const alsoAffected = identity === 'ambiguous association' || possiblePayment
-        ? await adjustmentFixture(50000, 10000, 'refund', true, f) : null;
+        ? await adjustmentFixture(50000, 10000, 'refund', { submit: true, scope: f }) : null;
       // Creating a settlement polls the connection. Set up the independent
       // invoice before the possible payment so its outcome stays unobserved.
-      const independent = await adjustmentFixture(50000, 10000, 'refund', true, f);
+      const independent = await adjustmentFixture(50000, 10000, 'refund', { submit: true, scope: f });
       await independent.commandQuery().update({ next_attempt_at: new Date('2099-01-01') });
       if (possiblePayment) expect(await f.engine.dispatchOutbox(f.tenant, f.connectionId)).toMatchObject({ succeeded: 1 });
       const workers = await prepareBlockedRecovery(f, work);
@@ -5131,7 +5135,7 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
 
   it('T019 keeps redacted refund IDs separate within the same connection', async () => {
     const first = await adjustmentFixture(50000, 10000, 'split', true);
-    const second = await adjustmentFixture(50000, 10000, 'split', true, first);
+    const second = await adjustmentFixture(50000, 10000, 'split', { submit: true, scope: first });
     const firstRefund = { ...failedRefund(first), transaction_id: numericRefundTransactionId, refund_id: 'first_failed_refund' };
     const secondRefund = {
       ...failedRefund(second), transaction_id: '0000000000000002', refund_id: 'second_failed_refund',
@@ -5818,6 +5822,258 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
       expect(await paymentAmounts(f)).toEqual([-10000, -10000, 50000]);
     }, 30_000);
 
+  function completeSnapshotRepair(f: AdjustmentFixture) {
+    let page: unknown;
+    const engine = makeMoneyEngine({ clientFactory: accessToken => new AlgaPayClient({
+      environment: 'sandbox', baseUrl: apiBaseUrl, accessToken, clock: () => host.clock.now(),
+      fetch: async () => Response.json(page),
+    }) });
+    // Pass an earlier cut back in to replay it.
+    return async (reversals: unknown[], cut?: { sequence: number; generatedAt: string }) => {
+      host.clock.advance(1000);
+      const position = cut ?? { sequence: ++syntheticSequence, generatedAt: host.clock.now().toISOString() };
+      page = {
+        snapshot_id: randomUUID(), generated_at: position.generatedAt, high_water_cursor: 'failed_refund_cursor',
+        high_water_sequence: position.sequence, open_payment_requests: [], transactions: [], reversals,
+        next_page_token: null, has_more: false,
+      };
+      await engine.repairFromSnapshot(f.tenant, f.connectionId);
+      return position;
+    };
+  }
+
+  /** Alga's refund fails definitively; `outside` is then refunded in AlgaPay itself. */
+  async function failedThenOutsideFixture(amount = 10000) {
+    const f = await adjustmentFixture(50000, 10000, 'refund', true);
+    const original = await failCash(f);
+    const failed = { ...failedRefundSnapshot(f, original).snapshot.reversals[0], reversal_id: 'failed_reversal' };
+    const outside = {
+      ...failed, status: 'succeeded', reversal_id: 'external_reversal', transaction_id: 'external_transaction',
+      allocation_id: 'external_allocation', amount,
+    };
+    const deliverOutside = (refundId = 'external_refund') => f.deliver({
+      ...original, refund_id: refundId, transaction_id: outside.transaction_id,
+      allocation_id: outside.allocation_id, amount,
+    });
+    return { f, original, failed, outside, repair: completeSnapshotRepair(f), deliverOutside };
+  }
+
+  const refundReviewTrail = async (f: AdjustmentFixture) => (await refundIdentityReviews(f)()).map(review =>
+    [review.status, review.history.map((entry: { action: string }) => entry.action)]);
+
+  const expectQuoteRefused = (f: AdjustmentFixture, message: string) => expect(db.transaction(
+    trx => inspectAlgaPayAdjustmentSettlements(trx, f.tenant, f.invoiceId))).rejects.toThrow(message);
+
+  async function expectHeldBesideFailure(f: AdjustmentFixture, posts = 0) {
+    expect(await paymentAmounts(f)).toEqual([50000]);
+    expect(await f.effects()).toEqual([]);
+    expect(await f.credits()).toEqual(f.originalCredit);
+    expect(await refundIdentityReviews(f)().where({ status: 'open' })).not.toEqual([]);
+    await expectQuoteRefused(f, 'Reconcile the conflicting AlgaPay refund identity before quoting.');
+    expect(refundRequests).toHaveLength(posts);
+  }
+
+  async function expectRecordedBesideFailure(f: AdjustmentFixture, amounts: number[], posts = 0) {
+    expect(await paymentAmounts(f)).toEqual([...amounts.map(amount => -amount), 50000].sort((a, b) => a - b));
+    expect(await refundIdentityReviews(f)().where({ status: 'open' })).toEqual([]);
+    await expectQuoteRefused(f, 'Classify the unmatched external refund before quoting a new adjustment.');
+    expect(refundRequests).toHaveLength(posts);
+  }
+
+  it.each([
+    [10000, 'routed', false], [7000, 'routed', false], [10000, 'unrouted', false], [10000, 'event', false],
+    [7000, 'event', false], [10000, 'routed', true], [7000, 'routed', true], [10000, 'event', true],
+  ] as const)('T019 failed refund then an outside refund posts once: %s minor, %s, released first %s', async (
+    amount, routing, releaseFirst,
+  ) => {
+    const { f, failed, outside, repair, deliverOutside } = await failedThenOutsideFixture(amount);
+    if (releaseFirst) expect(await release(f)).toMatchObject({ kind: 'release_accepted' });
+    const rows = [failed, routing === 'unrouted' ? { ...outside, request_id: null, external_reference: null } : outside];
+    if (routing === 'event') {
+      // An event carries no proof about the failed refund, so it waits for a covering snapshot.
+      expect(await deliverOutside()).toMatchObject({ status: 'quarantined' });
+      await expectHeldBesideFailure(f);
+    }
+    const cut = await repair(rows);
+    const trail = routing === 'event' ? [['resolved', ['detected', 'refund_identity_verified']]] : [];
+    const expectRecordedOnce = async () => {
+      await expectRecordedBesideFailure(f, [amount]);
+      expect(await f.effects()).toEqual([]);
+      expect(await f.credits()).toEqual(f.originalCredit);
+      expect(await refundReviewTrail(f)).toEqual(trail);
+    };
+    await expectRecordedOnce();
+    await repair(rows, cut);
+    await expectRecordedOnce();
+    await repair(rows);
+    await expectRecordedOnce();
+    expect(await db('algapay_event_inbox').where({ tenant: f.tenant, status: 'quarantined' })).toEqual([]);
+  }, 40_000);
+
+  it.each(['retry paid', 'converted to credit'] as const)(
+    'T019 failed refund already recovered (%s) then an outside refund posts once', async recovered => {
+      const { f, original, failed, outside, repair } = await failedThenOutsideFixture(7000);
+      const rows: unknown[] = [failed];
+      if (recovered === 'retry paid') {
+        const { refund } = await dispatchCashRetry(f, original);
+        expect(await f.deliver(refund)).toMatchObject({ status: 'applied' });
+        rows.push({
+          ...failed, status: 'succeeded', reversal_id: 'retry_reversal', transaction_id: refund.transaction_id,
+          allocation_id: refund.allocation_id,
+        });
+      } else {
+        expect(await convert(f)).toMatchObject({ kind: 'conversion_accepted' });
+        await runAdjustmentCreditWorker(db, f.tenant);
+      }
+      await repair(rows);
+      const before = { payments: await paymentAmounts(f), effects: await f.effects(), credits: await f.credits() };
+      const posts = recovered === 'retry paid' ? 1 : 0;
+      const cut = await repair([...rows, outside]);
+      const expectRecordedOnce = async () => {
+        await expectRecordedBesideFailure(f, [...before.payments.filter(value => value < 0).map(value => -value), 7000], posts);
+        expect(await f.effects()).toEqual(before.effects);
+        expect(await f.credits()).toEqual(before.credits);
+        expect(await refundReviewTrail(f)).toEqual([]);
+      };
+      await expectRecordedOnce();
+      await repair([...rows, outside], cut);
+      await repair([...rows, outside]);
+      await expectRecordedOnce();
+    }, 40_000);
+
+  it.each(['routed', 'unrouted'] as const)(
+    'T019 failed refund missing from the snapshot holds the %s outside refund until a newer cut lists it', async routing => {
+      const fixture = await failedThenOutsideFixture();
+      const { f, failed, repair } = fixture;
+      const outside = routing === 'unrouted'
+        ? { ...fixture.outside, request_id: null, external_reference: null } : fixture.outside;
+      // Absence does not prove failure.
+      const first = await repair([outside]);
+      await expectHeldBesideFailure(f);
+      const latest = await repair([outside]);
+      await expectHeldBesideFailure(f);
+      for (const review of await refundIdentityReviews(f)().where({ status: 'open' })) {
+        await closeRefundReview(f, review.dedupe_key);
+      }
+      // Neither an equal nor a stale cut releases, even though it lists the failure.
+      await repair([failed, outside], latest);
+      await repair([failed, outside], first);
+      expect(await paymentAmounts(f)).toEqual([50000]);
+      expect(refundRequests).toEqual([]);
+
+      await repair([failed, outside]);
+      await expectRecordedBesideFailure(f, [10000]);
+      expect((await refundReviewTrail(f)).map(([status]) => status)).toEqual(['resolved']);
+      const history = (await refundIdentityReviews(f)())[0].history.map((entry: { action: string }) => entry.action);
+      expect(history).toEqual(expect.arrayContaining(['detected', 'staff_resolved', 'refund_identity_verified']));
+    }, 40_000);
+
+  it.each(['reversal', 'transaction', 'allocation'] as const)(
+    'T019 failed refund holds a success sharing its %s ID', async shared => {
+      const { f, failed, outside, repair } = await failedThenOutsideFixture();
+      const field = `${shared}_id` as const;
+      const rows = [failed, { ...outside, [field]: failed[field] }];
+      await repair(rows);
+      await repair(rows);
+      expect(await paymentAmounts(f)).toEqual([50000]);
+      expect(await f.effects()).toEqual([]);
+      await expect(db.transaction(trx => inspectAlgaPayAdjustmentSettlements(trx, f.tenant, f.invoiceId)))
+        .rejects.toThrow(/Reconcile/);
+      expect(refundRequests).toEqual([]);
+    }, 40_000);
+
+  it.each(['failure listed alone first', 'both listed at once'] as const)(
+    'T019 failed refund ID on a success with new IDs stays held (%s)', async order => {
+      const { f, original, failed, outside, repair, deliverOutside } = await failedThenOutsideFixture();
+      expect(await deliverOutside(original.refund_id)).toMatchObject({ status: 'quarantined' });
+      // Snapshot rows carry no refund ID, so a clean-looking cut cannot separate the two.
+      if (order === 'failure listed alone first') await repair([failed]);
+      await repair([failed, outside]);
+      await repair([failed, outside]);
+      for (const review of await refundIdentityReviews(f)().where({ status: 'open' })) {
+        await closeRefundReview(f, review.dedupe_key);
+      }
+      await repair([failed, outside]);
+      expect(await paymentAmounts(f)).toEqual([50000]);
+      expect(await f.effects()).toEqual([]);
+      await expectQuoteRefused(f, 'Reconcile the conflicting AlgaPay refund identity before quoting.');
+      expect(refundRequests).toEqual([]);
+    }, 40_000);
+
+  it.each(['failed row', 'failed row route', 'outside row'] as const)('T019 failed refund holds the outside refund after a changed %s', async changed => {
+    const { f, failed, outside, repair } = await failedThenOutsideFixture();
+    if (changed !== 'outside row') {
+      const altered = { ...failed, ...(changed === 'failed row' ? { amount: 9000 } : { request_id: 'another_request' }) };
+      await repair([altered, outside]);
+      await repair([altered, outside]);
+    } else {
+      await repair([outside]);
+      await repair([failed, { ...outside, amount: 6000 }]);
+      await repair([failed, outside]);
+    }
+    await expectHeldBesideFailure(f);
+  }, 40_000);
+
+  it('T019 failed refunds must all be listed before an outside refund is released', async () => {
+    const { f, original, failed, outside, repair } = await failedThenOutsideFixture(7000);
+    const { refund } = await dispatchCashRetry(f, original);
+    expect(await f.deliver(refund, 'failed')).toMatchObject({ status: 'applied' });
+    const retried = {
+      ...failed, reversal_id: 'failed_retry_reversal', transaction_id: refund.transaction_id,
+      allocation_id: refund.allocation_id,
+    };
+    await repair([failed, outside]);
+    await expectHeldBesideFailure(f, 1);
+    await repair([retried, outside]);
+    await expectHeldBesideFailure(f, 1);
+    await repair([failed, retried, outside]);
+    await expectRecordedBesideFailure(f, [7000], 1);
+    expect(await f.effects()).toEqual([]);
+    expect(await f.credits()).toEqual(f.originalCredit);
+  }, 40_000);
+
+  it('T019 failed refund does not release an outside refund past an unacknowledged sibling', async () => {
+    const { f, failed, outside, repair } = await failedThenOutsideFixture(7000);
+    expect(await retry(f)).toMatchObject({ kind: 'retry_accepted' });
+    await control('algapay/faults/lost-response/arm', { operation: 'POST /refunds', mode: 'destroy' });
+    expect(await f.engine.dispatchOutbox(f.tenant, f.connectionId)).toMatchObject({ retried: 1 });
+    await repair([failed, outside]);
+    await repair([failed, outside]);
+    await expectHeldBesideFailure(f, 1);
+
+    const successor = (await f.ledger.attempts().latest(f.adjustment.adjustment_id, f.leg.leg_id))!;
+    const command = () => f.cashCommands().where({ command_id: successor.command_id });
+    await command().update({ next_attempt_at: host.clock.now() });
+    expect(await f.engine.dispatchOutbox(f.tenant, f.connectionId)).toMatchObject({ succeeded: 1 });
+    // Acknowledged but without an outcome, the sibling is still unresolved.
+    await repair([failed, outside]);
+    await expectHeldBesideFailure(f, 2);
+
+    const { payload } = await command().first();
+    const own = {
+      ...failed, status: 'succeeded', reversal_id: 'retry_reversal', transaction_id: payload.remote_transaction_id,
+      allocation_id: payload.remote_allocation_id,
+    };
+    await repair([failed, own, outside]);
+    await expectRecordedBesideFailure(f, [10000, 7000], 2);
+    expect(refundRequests[1]).toEqual(refundRequests[0]);
+  }, 40_000);
+
+  it('T019 failed refund with a deferred success pending does not release an outside refund', async () => {
+    const { f, original, failed, outside, repair } = await failedThenOutsideFixture(7000);
+    expect(await f.deliver({ ...original, request_id: null, external_reference: null } as never))
+      .toEqual({ status: 'ignored' });
+    await repair([failed, outside]);
+    await repair([failed, outside]);
+    expect(await paymentAmounts(f)).toEqual([50000]);
+    await expectQuoteRefused(f, 'Reconcile pending AlgaPay refund success evidence.');
+    // A cut listing the failure without the outside row settles the contradiction; the next one can release.
+    // While the outside row is listed too, the contradiction is never settled.
+    await repair([failed]);
+    await repair([failed, outside]);
+    await expectRecordedBesideFailure(f, [7000]);
+  }, 40_000);
+
   it.each(['unknown first', 'unknown last'] as const)(
     'T019 event-first sibling refunds hold while one is unaccounted (%s)', async order => {
       const { f, refund, corrected, wrong, repair, repeat } = await eventPostedRefund();
@@ -6321,7 +6577,7 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
   }
 
   it('T016 retains failed cash while credit issues and retries cash once at its compensation limit', async () => {
-    const f = await adjustmentFixture(50000, 10000, 'split', true, undefined, 'qbo');
+    const f = await adjustmentFixture(50000, 10000, 'split', true, 'qbo');
     expect(await adjustmentAccounting(f.tenant)).toHaveLength(0);
     expect(await adjustmentDetail(f)).toMatchObject({ outcome: 'pending' });
     expect(await retry(f)).toMatchObject({ code: 'ineligible' });
@@ -6664,7 +6920,7 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
   }, 30_000);
 
   it('T018 rolls back intermediate credit writes and retries credit alone after posted cash', async () => {
-    const f = await adjustmentFixture(50000, 10000, 'split', true, undefined, 'qbo');
+    const f = await adjustmentFixture(50000, 10000, 'split', true, 'qbo');
     expect((await f.engine.dispatchOutbox(f.tenant, f.connectionId)).succeeded).toBe(1);
     await f.engine.pollEvents(f.tenant, f.connectionId);
     const cashEffects = await f.effects();
@@ -6731,7 +6987,7 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
 
   it.each(['consumed correction', 'accounting insert'] as const)(
     'T015 rolls back a failure during %s and recovers through the snapshot without another payout', async failure => {
-      const f = await adjustmentFixture(50000, 10000, 'refund', false, undefined, 'qbo');
+      const f = await adjustmentFixture(50000, 10000, 'refund', false, 'qbo');
       const refund = await f.providerRefund();
       await f.ack(refund);
       expect(await adjustmentAccounting(f.tenant)).toHaveLength(0);
@@ -6819,7 +7075,7 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
   );
 
   it('binds both split effects to the same Xero organisation and preserves exact stored amounts and fees', async () => {
-    const f = await adjustmentFixture(50000, 10000, 'split', false, undefined, 'xero');
+    const f = await adjustmentFixture(50000, 10000, 'split', false, 'xero');
     expect(await adjustmentAccounting(f.tenant)).toMatchObject([{ operation: 'algapay_spendable_credit' }]);
     const refund = await f.providerRefund();
     await f.ack(refund);
@@ -6913,7 +7169,7 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
   }, 30_000);
 
   it('T024 validates the queued payment reference and exports the original $500 sale and settlement once for a $100 cash and $50 credit split', async () => {
-    const f = await adjustmentFixture(50000, 10000, 'split', false, undefined, 'qbo');
+    const f = await adjustmentFixture(50000, 10000, 'split', false, 'qbo');
     const refund = await f.providerRefund();
     await f.ack(refund);
     await f.engine.pollEvents(f.tenant, f.connectionId);
@@ -7098,7 +7354,7 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
   }, 30_000);
 
   it('T024 blocks reversed original payment mappings without queuing a replacement', async () => {
-    const f = await adjustmentFixture(50000, 10000, 'split', false, undefined, 'qbo');
+    const f = await adjustmentFixture(50000, 10000, 'split', false, 'qbo');
     const scope = { knex: db, tenantId: f.tenant, adapterType: 'quickbooks_online', targetRealm: 'company-a' };
     const ledger = new SyncMappingLedger(db, f.tenant, scope.adapterType);
     await ledger.insert({
@@ -7146,7 +7402,7 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
   }, 30_000);
 
   it('T024 defers a potential payment echo during credential failure and retries from the same cursor', async () => {
-    const f = await adjustmentFixture(50000, 10000, 'split', false, undefined, 'qbo');
+    const f = await adjustmentFixture(50000, 10000, 'split', false, 'qbo');
     const { invoiceId } = await createInvoice(f.tenant, { totalAmount: 50000 });
     const scope = { knex: db, tenantId: f.tenant, adapterType: 'quickbooks_online', targetRealm: 'company-a' };
     const ledger = new SyncMappingLedger(db, f.tenant, scope.adapterType);
@@ -7212,7 +7468,7 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
   }, 30_000);
 
   it('T024 still drains ordinary invoices and payments when adjustment dependency planning fails', async () => {
-    const f = await adjustmentFixture(50000, 10000, 'split', false, undefined, 'qbo');
+    const f = await adjustmentFixture(50000, 10000, 'split', false, 'qbo');
     const scope = { knex: db, tenantId: f.tenant, adapterType: 'quickbooks_online', targetRealm: 'company-a' };
     const ledger = new SyncMappingLedger(db, f.tenant, scope.adapterType);
     const ordinarySale = await createInvoice(f.tenant, { totalAmount: 5000 });
@@ -7303,7 +7559,7 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
   }, 30_000);
 
   it('T024 blocks excluded originals, missing eligibility and incompatible destination evidence', async () => {
-    const f = await adjustmentFixture(50000, 10000, 'split', false, undefined, 'qbo');
+    const f = await adjustmentFixture(50000, 10000, 'split', false, 'qbo');
     const scope = { knex: db, tenantId: f.tenant, adapterType: 'quickbooks_online', targetRealm: 'company-a' };
     const invoiceQuery = () => db('invoices').where({ tenant: f.tenant, invoice_id: f.invoiceId });
     const assertBlocked = async (reason: string) => {
@@ -7348,7 +7604,7 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
   }, 30_000);
 
   it('T024 derives stable credit application and restoration work behind both mappings', async () => {
-    const f = await adjustmentFixture(50000, 10000, 'split', false, undefined, 'xero');
+    const f = await adjustmentFixture(50000, 10000, 'split', false, 'xero');
     const scope = { knex: db, tenantId: f.tenant, adapterType: 'xero', targetRealm: 'connection-a' };
     const ledger = new SyncMappingLedger(db, f.tenant, scope.adapterType);
     const map = (algaEntityType: string, algaEntityId: string, externalEntityId: string) =>
@@ -7445,7 +7701,7 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
 
   async function reconciliationFixture(mode: 'split' | 'repayment', providerName: 'qbo' | 'xero' = 'qbo', creditMinor = 5000) {
     const amount = mode === 'split' ? 10000 : 7500;
-    const f = await adjustmentFixture(50000, amount, mode, false, undefined, providerName, creditMinor);
+    const f = await adjustmentFixture(50000, amount, mode, false, providerName, creditMinor);
     await f.ack(await f.providerRefund());
     await f.engine.pollEvents(f.tenant, f.connectionId);
     const scope = {
@@ -11530,7 +11786,7 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
     }, 60_000);
 
   it('keeps distinct partial refunds on one source and enforces tenant and destination constraints', async () => {
-    const f = await adjustmentFixture(50000, 10000, 'refund', false, undefined, 'qbo');
+    const f = await adjustmentFixture(50000, 10000, 'refund', false, 'qbo');
     const first = await f.providerRefund();
     await f.ack(first);
     await f.engine.pollEvents(f.tenant, f.connectionId);
@@ -11559,7 +11815,7 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
   }, 30_000);
 
   async function standaloneCreditFixture(accounting?: 'qbo' | 'xero') {
-    const f = await adjustmentFixture(50000, 7500, 'repayment', false, undefined, accounting);
+    const f = await adjustmentFixture(50000, 7500, 'repayment', false, accounting);
     const {
       adjustment_id: _original, created_at: _created, ...source
     } = f.adjustment;
@@ -11782,7 +12038,7 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
 
   it.each(['ambiguous_destination', 'stale_destination'] as const)(
     'posts confirmed cash with a durable %s prerequisite', async reason => {
-      const f = await adjustmentFixture(50000, 10000, 'refund', false, undefined, 'qbo');
+      const f = await adjustmentFixture(50000, 10000, 'refund', false, 'qbo');
       const defaultRealm = reason === 'stale_destination' ? 'former-company' : null;
       await updateAccountingSyncSettings(db, f.tenant, { defaultRealm });
       accountingXero.set(f.tenant, { x: { connectionId: 'x', xeroTenantId: 'org-x' } });
@@ -11829,7 +12085,7 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
 
   it.each(['connected', 'disconnected', 'community'] as const)(
     'posts a 75-dollar repayment with zero price or tax correction (%s)', async setup => {
-      const f = await adjustmentFixture(50000, 7500, 'repayment', false, undefined, setup === 'disconnected' ? undefined : 'qbo');
+      const f = await adjustmentFixture(50000, 7500, 'repayment', false, setup === 'disconnected' ? undefined : 'qbo');
       const refund = await f.providerRefund();
       await f.ack(refund);
       if (setup === 'community') process.env.EDITION = 'community';

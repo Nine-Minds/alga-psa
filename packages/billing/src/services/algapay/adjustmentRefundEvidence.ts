@@ -9,6 +9,7 @@ import {
   adjustmentRefundCommandKey, hasUnacknowledgedRefundDispatch, ALGAPAY_OPERATION_REFUND_CREATE, REFUND_ACK_IDENTITY_CONFLICT, RefundCreateCommandPayloadSchema,
   type RefundCreateCommandPayload,
 } from './refundHandlers';
+import { DEFERRED_REFUND_SUCCESS } from './adjustmentRefundConflict';
 
 export interface RefundEvidence {
   status: 'succeeded' | 'failed';
@@ -104,13 +105,28 @@ interface RefundCommandClaim {
   payload: RefundCreateCommandPayload;
 }
 
+/** A definitively failed refund, as recorded. It remains a possible owner of a later success. */
+export interface FailedRefund {
+  commandId: string;
+  transactionId: string;
+  allocationId: string;
+  originalTransactionId: string;
+  paymentId: string;
+  amount: number;
+  currency: string;
+  refundId: string | null;
+  snapshotReversalId: string | null;
+  successPending: boolean;
+}
+
 interface RefundHoldCandidate {
   settlement: AlgapayTransactionIdentityRow;
   adjustment: AlgapayAdjustmentRow;
   failure?: AlgapayTransactionIdentityRow;
+  failedRefund?: FailedRefund;
   allocationId?: string;
   commandId: string;
-  unresolved: boolean;
+  open: boolean;
   strong: boolean;
   neverDispatched: boolean;
   mayReplayAcknowledgment: boolean;
@@ -198,7 +214,19 @@ export async function findConflictingRefundScopes(
     candidates.push({
       settlement, adjustment, failure, commandId: command.command_id,
       allocationId: failure && typeof prior?.allocation_id === 'string' ? prior.allocation_id : undefined,
-      unresolved: attempt.state === 'unknown' || attempt.state === 'processing' || Boolean(failure),
+      open: attempt.state === 'unknown' || attempt.state === 'processing',
+      failedRefund: failure && {
+        commandId: command.command_id,
+        transactionId: failure.transaction_id,
+        allocationId: prior!.allocation_id as string,
+        originalTransactionId: settlement.transaction_id,
+        paymentId: failure.metadata?.payment_id as string,
+        amount: Number(failure.amount_minor),
+        currency: failure.currency_code,
+        refundId: attempt.remote_ref,
+        snapshotReversalId: typeof prior!.snapshot_reversal_id === 'string' ? prior!.snapshot_reversal_id : null,
+        successPending: Boolean(failure.metadata?.[DEFERRED_REFUND_SUCCESS]),
+      },
       strong: Object.entries(strongAnchors).some(([field, value]) => value && command.payload[field] === value) ||
         prior?.transaction_id === evidence.transactionId || prior?.allocation_id === evidence.allocationId ||
         (evidence.refundId !== null && attempt.remote_ref === evidence.refundId) ||
@@ -246,7 +274,8 @@ export async function findConflictingRefundScopes(
         .map(candidate => candidate.commandId),
       failureTransactionIds: possible.flatMap(candidate => candidate.failure?.transaction_id ?? []),
       hasFinancialAnchor: hasAnchor,
-      hasUnresolvedAttempt: inScope.some(candidate => candidate.unresolved),
+      hasOpenAttempt: inScope.some(candidate => candidate.open),
+      failedRefunds: inScope.flatMap(candidate => candidate.failedRefund ?? []),
     };
   });
 }
