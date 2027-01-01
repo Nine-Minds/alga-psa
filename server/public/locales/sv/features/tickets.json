@@ -3337,6 +3337,8 @@
       "subcategory": "underkategori",
       "client": "kund",
       "contact": "kontakt",
+      "location": "plats",
+      "billingProfile": "faktureringsprofil",
       "contactGroup": "kontaktgrupp",
       "dueDate": "måldatum",
       "responseState": "svarsstatus",

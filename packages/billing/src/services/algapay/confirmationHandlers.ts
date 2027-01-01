@@ -185,6 +185,7 @@ export function buildAlgaPayConfirmationReconcileIdempotencyKey(
 // ── Pure Precondition Evaluation ─────────────────────────────────────────────
 
 export type AlgaPayConfirmationDeferReason =
+  | 'repayment_collection_held'
   | 'connection_not_usable'
   | 'connection_repair_required'
   | 'missing_confirmations_grant'
@@ -308,6 +309,16 @@ export function evaluateAlgaPayConfirmationPreconditions(
     return {
       decision: 'defer',
       reason: 'autopay_capability_disabled',
+      shouldReconcile: false,
+      recordDiscrepancy: false,
+    };
+  }
+
+  if (delegation?.coordination_state?.repayment_hold_adjustment_id ||
+      delegation?.coordination_state?.repayment_manual_request_revision) {
+    return {
+      decision: 'defer',
+      reason: 'repayment_collection_held',
       shouldReconcile: false,
       recordDiscrepancy: false,
     };
