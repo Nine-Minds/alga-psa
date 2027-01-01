@@ -1039,7 +1039,7 @@
     "startDateLabel": "Begindatum van reël",
     "endDateLabel": "Einddatum van reël",
     "prepaidBlockTitle": "Vooruitbetaalde blok",
-    "prepaidBlockDescription": "Stel die blokgrootte. Elke blok volg die katalogusprys (ure × die diens se katalogusprys), tensy jy ’n pasgemaakte prys intik.",
+    "prepaidBlockDescription": "Stel die blokgrootte. Elke blok volg die katalogusprys (ure × die diens se katalogusprys), tensy u ’n pasgemaakte prys intik.",
     "hourlyTermsZeroHint": "Voer 0 in vir geen minimum of geen afronding nie."
   },
   "pricingSchedules": {
