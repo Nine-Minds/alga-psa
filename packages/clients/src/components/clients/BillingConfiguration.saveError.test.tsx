@@ -48,7 +48,14 @@ vi.mock('@alga-psa/ui/components/Tabs', () => ({
   TabsTrigger: ({ children }: { children: React.ReactNode }) => <button type="button">{children}</button>,
 }));
 
-vi.mock('./BillingConfigForm', () => ({ default: () => <div data-testid="billing-config-form" /> }));
+// Save sends only what changed, so the stand-in form can make a change.
+vi.mock('./BillingConfigForm', () => ({
+  default: ({ handleSelectChange }: { handleSelectChange: (name: string) => (value: string) => void }) => (
+    <button type="button" id="edit-billing-email" onClick={() => handleSelectChange('billing_email')('new@acme.example')}>
+      edit
+    </button>
+  ),
+}));
 vi.mock('./ClientTaxRates', () => ({ default: () => null }));
 vi.mock('./ClientZeroDollarInvoiceSettings', () => ({ default: () => null }));
 vi.mock('./ClientDefaultTimeEntryServiceSettings', () => ({ default: () => null }));
@@ -96,6 +103,7 @@ describe('BillingConfiguration save error surfacing', () => {
       return btn as HTMLButtonElement;
     });
 
+    await userEvent.click(document.getElementById('edit-billing-email') as HTMLButtonElement);
     await userEvent.click(saveButton);
 
     await waitFor(() => {
@@ -127,6 +135,7 @@ describe('BillingConfiguration save error surfacing', () => {
       return btn as HTMLButtonElement;
     });
 
+    await userEvent.click(document.getElementById('edit-billing-email') as HTMLButtonElement);
     await userEvent.click(saveButton);
 
     await waitFor(() => {
@@ -159,6 +168,7 @@ describe('BillingConfiguration save error surfacing', () => {
       return btn as HTMLButtonElement;
     });
 
+    await userEvent.click(document.getElementById('edit-billing-email') as HTMLButtonElement);
     await userEvent.click(saveButton);
 
     await waitFor(() => {

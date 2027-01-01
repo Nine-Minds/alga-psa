@@ -52,14 +52,14 @@ export class StripeWireError extends Error {
     public readonly errorType: StripeErrorType = 'invalid_request_error',
     public readonly code?: string,
     public readonly param?: string,
-    public readonly details: { declineCode?: string; setupIntent?: object } = {},
+    public readonly details: { declineCode?: string; setupIntent?: object; paymentIntent?: object } = {},
   ) {
     super(message);
     this.name = 'StripeWireError';
   }
 
   toEnvelope(): {
-    error: { type: string; code?: string; decline_code?: string; param?: string; message: string; setup_intent?: object };
+    error: { type: string; code?: string; decline_code?: string; param?: string; message: string; setup_intent?: object; payment_intent?: object };
   } {
     return {
       error: {
@@ -69,6 +69,7 @@ export class StripeWireError extends Error {
         ...(this.param ? { param: this.param } : {}),
         message: this.message,
         ...(this.details.setupIntent ? { setup_intent: this.details.setupIntent } : {}),
+        ...(this.details.paymentIntent ? { payment_intent: this.details.paymentIntent } : {}),
       },
     };
   }
@@ -76,6 +77,8 @@ export class StripeWireError extends Error {
 
 export interface StripeEmulatorConfig {
   secretKey: string;
+  /** Account the secret key belongs to, as reported by `GET /v1/account`. */
+  accountId: string;
   webhookSecret: string;
   publishableKey: string;
   webhookTargets: string[];
@@ -124,6 +127,8 @@ export interface StripeCustomer {
   address: StripeAddress | null;
   phone: string | null;
   metadata: Record<string, string>;
+  invoice_settings: { default_payment_method: string | null };
+  currency: string | null;
   created: number;
   livemode: false;
   deleted?: boolean;
@@ -182,12 +187,13 @@ export interface StripePaymentIntent {
   object: 'payment_intent';
   amount: number;
   currency: string;
-  status: 'requires_payment_method' | 'requires_action' | 'processing' | 'succeeded' | 'canceled';
+  status: 'requires_payment_method' | 'requires_confirmation' | 'requires_action' | 'processing' | 'succeeded' | 'canceled';
   customer: string;
   metadata: Record<string, string>;
   payment_method: string | null;
   created: number;
-  last_payment_error?: { type: string; code: string; message: string };
+  setup_future_usage?: 'on_session' | 'off_session' | null;
+  last_payment_error?: { type: string; code: string; message: string; decline_code?: string };
   [key: string]: unknown;
 }
 
@@ -345,6 +351,7 @@ export interface StripeList<T> {
 }
 
 const DEFAULT_SECRET_KEY = 'sk_test_algasim';
+const DEFAULT_ACCOUNT_ID = 'acct_platform_algasim';
 const DEFAULT_WEBHOOK_SECRET = 'whsec_algasim';
 const DEFAULT_PUBLISHABLE_KEY = 'pk_test_algasim';
 
@@ -357,6 +364,7 @@ export class StripeEmulatorCore implements EmulatorCore {
   readonly env: HostEnv;
 
   secretKey = DEFAULT_SECRET_KEY;
+  accountId = DEFAULT_ACCOUNT_ID;
   webhookSecret = DEFAULT_WEBHOOK_SECRET;
   publishableKey = DEFAULT_PUBLISHABLE_KEY;
   webhookTargets: string[] = [];
@@ -433,6 +441,7 @@ export class StripeEmulatorCore implements EmulatorCore {
     this.savedMethods.reset();
     this.corrections.reset();
     this.secretKey = DEFAULT_SECRET_KEY;
+    this.accountId = DEFAULT_ACCOUNT_ID;
     this.webhookSecret = DEFAULT_WEBHOOK_SECRET;
     this.publishableKey = DEFAULT_PUBLISHABLE_KEY;
     this.webhookTargets = [];
@@ -443,6 +452,7 @@ export class StripeEmulatorCore implements EmulatorCore {
   config(): StripeEmulatorConfig {
     return {
       secretKey: this.secretKey,
+      accountId: this.accountId,
       webhookSecret: this.webhookSecret,
       publishableKey: this.publishableKey,
       webhookTargets: [...this.webhookTargets],
@@ -452,6 +462,7 @@ export class StripeEmulatorCore implements EmulatorCore {
 
   configure(config: Partial<StripeEmulatorConfig>): StripeEmulatorConfig {
     if (config.secretKey !== undefined) this.secretKey = config.secretKey;
+    if (config.accountId !== undefined) this.accountId = config.accountId;
     if (config.webhookSecret !== undefined) this.webhookSecret = config.webhookSecret;
     if (config.publishableKey !== undefined) this.publishableKey = config.publishableKey;
     if (config.webhookTargets !== undefined) this.webhookTargets = [...config.webhookTargets];
@@ -518,6 +529,7 @@ export class StripeEmulatorCore implements EmulatorCore {
     phone?: string | null;
     /** Owning connected account, recorded as given. */
     account?: string | null;
+    defaultPaymentMethod?: string;
   }): StripeCustomer {
     const id = input.id ?? this.newId('cus');
     const customer: StripeCustomer = {
@@ -528,6 +540,8 @@ export class StripeEmulatorCore implements EmulatorCore {
       address: toStripeAddress(input.address),
       phone: input.phone?.trim() || null,
       metadata: input.metadata ?? {},
+      invoice_settings: { default_payment_method: input.defaultPaymentMethod ?? null },
+      currency: 'usd',
       created: this.nowUnix(),
       livemode: false,
     };
@@ -543,6 +557,60 @@ export class StripeEmulatorCore implements EmulatorCore {
       throw new StripeWireError(404, `No such customer: ${id}`);
     }
     return customer;
+  }
+
+  updateCustomer(id: string, input: { metadata?: Record<string, string>; invoice_settings?: { default_payment_method?: string | null } }): StripeCustomer {
+    const customer = this.getCustomer(id);
+    if (input.metadata) customer.metadata = { ...customer.metadata, ...input.metadata };
+    if (input.invoice_settings?.default_payment_method !== undefined) {
+      customer.invoice_settings.default_payment_method = input.invoice_settings.default_payment_method;
+    }
+    return customer;
+  }
+
+  /**
+   * Creates and confirms an off-session PaymentIntent against an attached method, as autopay does.
+   * The method's seeded outcome decides: `decline` and `authenticate` answer 402 carrying the intent.
+   */
+  createPaymentIntent(input: {
+    amount: number; currency: string; customer: string; payment_method: string; confirm?: boolean;
+    off_session?: boolean; metadata?: Record<string, string>; description?: string;
+  }, account: string | null): StripePaymentIntent {
+    if (!Number.isInteger(input.amount) || input.amount <= 0) {
+      throw new StripeWireError(400, 'Invalid positive integer', 'invalid_request_error', 'parameter_invalid_integer');
+    }
+    this.getCustomer(input.customer);
+    const method = this.savedMethods.getPaymentMethod(input.payment_method, account);
+    if (method.customer !== input.customer) {
+      throw new StripeWireError(400, `The payment method ${method.id} does not belong to customer ${input.customer}.`,
+        'invalid_request_error', 'payment_method_invalid_parameter');
+    }
+    const intent: StripePaymentIntent = {
+      id: this.newId('pi'), object: 'payment_intent', amount: input.amount, currency: input.currency.toLowerCase(),
+      status: 'requires_confirmation', customer: input.customer, payment_method_types: [method.type],
+      metadata: input.metadata ?? {}, payment_method: method.id, description: input.description ?? null,
+      off_session: input.off_session === true, created: this.nowUnix(), livemode: false,
+    };
+    this.paymentIntents.set(intent.id, intent);
+    if (!input.confirm) return { ...intent };
+
+    const outcome = this.savedMethods.paymentMethods.get(method.id)!.outcome;
+    if (outcome.kind === 'decline') {
+      intent.status = 'requires_payment_method';
+      intent.last_payment_error = { type: 'card_error', code: outcome.code, message: 'Your card was declined.',
+        ...(outcome.declineCode ? { decline_code: outcome.declineCode } : {}) };
+    } else if (outcome.kind === 'authenticate') {
+      intent.status = 'requires_action';
+      intent.last_payment_error = { type: 'card_error', code: 'authentication_required', message: 'This payment requires authentication.' };
+    } else {
+      intent.status = 'succeeded';
+    }
+    const error = intent.last_payment_error;
+    if (error) {
+      throw new StripeWireError(402, error.message, 'card_error', error.code, undefined,
+        { declineCode: error.decline_code, paymentIntent: { ...intent } });
+    }
+    return { ...intent };
   }
 
   // ── Products ──────────────────────────────────────────────────────────────
@@ -1063,7 +1131,7 @@ export class StripeEmulatorCore implements EmulatorCore {
       return this.getAccount(target);
     }
     return {
-      id: 'acct_platform_algasim',
+      id: this.accountId,
       object: 'account',
       business_profile: buildBusinessProfile({ name: 'AlgaSim Platform' }),
       business_type: 'company',

@@ -378,7 +378,7 @@ export async function applyInboundReplyReopenTransition(params: {
       .first();
     const beforeSnapshot = await captureTicketTransitionSnapshot(trx, params.tenantId, params.ticketId);
 
-    await db.table('tickets')
+    const [stamped] = await db.table('tickets')
       .where({ ticket_id: params.ticketId })
       // LEVERAGE: pattern ticket-status-write — spread the status clock patch into every tickets.status_id UPDATE
       .update({
@@ -387,9 +387,11 @@ export async function applyInboundReplyReopenTransition(params: {
         is_closed: false,
         closed_at: null,
         closed_by: null,
+        // Timeline: the REOPENED entry below is written at this exact stamp (read back, not re-clocked).
         updated_at: trx.fn.now(),
         updated_by: params.updatedByUserId ?? null,
-      });
+      })
+      .returning('updated_at');
 
     // Reopen activity row. Source is inbound_email even though we don't have
     // an email contact_id here — the reopen was triggered by inbound mail.
@@ -404,6 +406,7 @@ export async function applyInboundReplyReopenTransition(params: {
         userId: params.updatedByUserId ?? null,
       },
       source: TICKET_ACTIVITY_SOURCE.INBOUND_EMAIL,
+      occurredAt: stamped?.updated_at ?? undefined,
       changes: {
         status_id: { old: previous?.status_id ?? null, new: params.statusId },
         closed_at: { old: null, new: null },

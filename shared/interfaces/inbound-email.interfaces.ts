@@ -265,6 +265,8 @@ export interface UnifiedInboundQueueJobBase {
   maxAttempts: number;
   /** How often this job was put aside for a mailbox owner's reply whose ticket did not exist yet. */
   ticketWaits?: number;
+  /** How often it was put aside to try a conversation reply's files again. */
+  fileWaits?: number;
 }
 
 export interface MicrosoftInboundEmailPointer {

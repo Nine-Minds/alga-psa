@@ -27,6 +27,7 @@ services:
       # Uploads and generated files go to the files_data volume, not the container layer
       STORAGE_LOCAL_BASE_PATH: /data/files
       EDITION: enterprise
+      STRIPE_PLATFORM_ACCOUNT_ID: ${STRIPE_PLATFORM_ACCOUNT_ID:-}
       DB_NAME: server
       PGBOSS_DATABASE: server
       DB_NAME_SERVER: server
