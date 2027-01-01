@@ -14,6 +14,7 @@ import { contactEmailMatch } from '../../lib/email/contactEmailMatch';
 import { analyzeForwardedSender, isForwardedSenderResolutionEnabled } from '../../lib/email/forwardedMessage';
 import {
   detectAutomatedInboundMessage,
+  isAutomaticMail,
   extractRelevantInboundHeaders,
   type AutomatedMessageSignal,
 } from '../../lib/email/automatedMessage';
@@ -1827,6 +1828,9 @@ async function processInboundEmail(
       aiSuppression: aiSuppressionDefault,
     };
 
+    // Automatic mail recorded on a closed ticket must not reopen its bundle master either.
+    let keepBundleMasterClosed = false;
+
     // The reopen policy is for a client asking for more work. The mailbox owner's own answer is
     // recorded on the closed ticket as it is: no reopen and no reroute to a new ticket.
     if (policyContext?.ticketIsClosed && !isOwnerReply) {
@@ -1837,6 +1841,7 @@ async function processInboundEmail(
         // Native replies have no switch of their own: the board's reopen option is enough.
         sideEnabled: true,
         receivedAt: emailData.receivedAt,
+        automaticMail: isAutomaticMail(automatedSignal),
         automated: automatedSignal.isAutomated,
         senderIsInternal: Boolean(matchedSenderIsInternalUser),
         reply: { subject: emailData.subject, text: parsedText ?? '' },
@@ -1859,6 +1864,7 @@ async function processInboundEmail(
       }
 
       if (reopen.result === 'automated') {
+        keepBundleMasterClosed = isAutomaticMail(automatedSignal);
         // RFC 3834/5230: never reopen a closed ticket on an automated message
         // (auto-reply, vacation/OOO, delivery-status bounce, or bulk/list mail).
         // This breaks the notification -> auto-reply -> reopen email loop. The reply
@@ -1978,6 +1984,7 @@ async function processInboundEmail(
         author_type: authorIsInternal ? 'internal' : 'contact',
         author_id: senderContact?.user_id,
         contact_id: matchedSenderIsInternalUser ? undefined : matchedSenderContactId,
+        ...(keepBundleMasterClosed ? { reopenBundleMaster: false } : {}),
         metadata: {
           email: buildCommentEmailMetadata({
             matchedSenderEmail: senderContact?.matched_email ?? senderEmail ?? null,
