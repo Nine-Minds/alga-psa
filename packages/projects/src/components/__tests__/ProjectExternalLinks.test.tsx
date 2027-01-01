@@ -6,6 +6,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { toExternalSystemOptions } from '@alga-psa/types';
+import { Dialog } from '@alga-psa/ui/components/Dialog';
 
 const translate = vi.hoisted(() => () => ({ t: (key: string, fallback?: unknown) => (typeof fallback === 'string' ? fallback : key) }));
 vi.mock('react-i18next', () => ({ useTranslation: translate }));
@@ -47,9 +48,9 @@ beforeEach(() => {
 
 afterEach(cleanup);
 
-async function add(prefix: string, key: string) {
+async function add(prefix: string, key: string, { open = false } = {}) {
   const user = userEvent.setup();
-  await user.click(await found(`${prefix}-add-button`));
+  if (!open) await user.click(await found(`${prefix}-add-button`));
   await user.click(await found(`${prefix}-system`));
   await user.click(await screen.findByRole('option', { name: 'Trello' }));
   await user.type(element(`${prefix}-external-id`), key);
@@ -102,6 +103,21 @@ describe('TaskExternalLinksSection', () => {
     if (!disabled) await waitFor(() => expect(checkPermissions).toHaveBeenCalledWith([{ resource: 'project', action: 'update' }]));
     for (const id of ['add-button', 'empty-add-button', 'actions-l1']) expect(element(`task-external-links-${id}`)).toBeNull();
   });
+});
+
+// Browsers keep the submit of a form in a form from React and reload the page; jsdom does not, so the place is what is checked.
+it('opens the link dialog of a task outside the form of the task', async () => {
+  const onTask = vi.fn();
+  render(
+    <Dialog id="task" isOpen onClose={() => undefined} title="Task">
+      <form id="task-form" onSubmit={onTask}><TaskExternalLinksSection taskId="task-1" /></form>
+    </Dialog>,
+  );
+  await userEvent.setup().click(await found('task-external-links-add-button'));
+  expect((await found('task-external-links-form')).parentElement!.closest('form')).toBeNull();
+  await add('task-external-links', 'nC8QJJoZ', { open: true });
+  await waitFor(() => expect(actions.addTaskExternalLink).toHaveBeenCalled());
+  expect(onTask).not.toHaveBeenCalled();
 });
 
 describe('ProjectExternalLinksPanel', () => {

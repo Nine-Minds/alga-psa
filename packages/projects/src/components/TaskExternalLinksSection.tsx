@@ -3,6 +3,7 @@
 import React, { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ExternalLinksSection, type ExternalLinksCopy } from '@alga-psa/ui/components/externalLinks';
+import { ForceModalContext } from '@alga-psa/ui/components/ModalityContext';
 import type { IProjectExternalLinkView } from '../actions/externalLinks/externalLinkActions';
 import { taskLinksSource } from '../lib/externalLinkSource';
 import { useProjectUpdatePermission } from './useProjectUpdatePermission';
@@ -30,15 +31,19 @@ export function TaskExternalLinksSection({ taskId, onLinksChanged, disabled = fa
     removeMessage: t('externalLinks.task.removeMessage', 'Remove this external link from the task?'),
   };
   return (
-    <ExternalLinksSection
-      id="task-external-links"
-      entityType="project_task"
-      entityId={taskId}
-      dataSource={dataSource}
-      copy={copy}
-      onLinksChanged={onLinksChanged}
-      disabled={disabled || !canUpdate}
-    />
+    // A dialog inside the task's dialog is otherwise drawn inline, its form inside the task's form. The browser keeps the
+    // submit of such a form from React and sends it itself, which reloads the page.
+    <ForceModalContext.Provider value={true}>
+      <ExternalLinksSection
+        id="task-external-links"
+        entityType="project_task"
+        entityId={taskId}
+        dataSource={dataSource}
+        copy={copy}
+        onLinksChanged={onLinksChanged}
+        disabled={disabled || !canUpdate}
+      />
+    </ForceModalContext.Provider>
   );
 }
 
