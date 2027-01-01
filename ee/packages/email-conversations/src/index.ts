@@ -11,3 +11,4 @@ export { deliverEmailConversationSend, reconcileEmailConversationSends, type Ema
 
 export { HELD_REPLY_SOURCE_RETENTION_DAYS, purgeExpiredHeldReplySources } from './heldSources';
 export { readHeldReplySource, type HeldReply, type HeldReplySourceResult } from './heldSourceAccess';
+export { releaseHeldReply, dismissHeldReply, type ReleasedHeldReply } from './heldReplyResolution';

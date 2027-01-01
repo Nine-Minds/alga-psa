@@ -155,6 +155,15 @@ describe('InboundQuarantineQueue', () => {
     expect(window.location.search).toBe('?status=all');
   });
 
+  it('offers only the existing status filters', async () => {
+    listInboundQuarantineMock.mockResolvedValue({ rows: [], total: 0, mailboxes: [] });
+    render(<InboundQuarantineQueue />);
+    await waitFor(() => expect(listInboundQuarantineMock).toHaveBeenCalled());
+
+    const options = document.querySelectorAll('#inbound-quarantine-filter-status [data-value]');
+    expect(Array.from(options, (option) => option.getAttribute('data-value'))).toEqual(['all', 'open', 'dismissed']);
+  });
+
   it('offers no conversation reason in the Reason filter', async () => {
     listInboundQuarantineMock.mockResolvedValue({ rows: [], total: 0, mailboxes: [] });
     render(<InboundQuarantineQueue />);

@@ -597,7 +597,7 @@
     "id": "F067",
     "area": "Held replies",
     "description": "Pro: an authorized administrator can release a held reply into a conversation on the same mailbox exactly once",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 8"
     ]

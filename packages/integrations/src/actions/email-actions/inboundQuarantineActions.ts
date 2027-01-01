@@ -15,7 +15,7 @@ import { withAuth } from '@alga-psa/auth';
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
 import {
   QUARANTINE_REASONS,
-  QUARANTINE_STATUSES,
+  QUARANTINE_QUEUE_STATUSES,
   type QuarantineReason,
   type QuarantineStatus,
 } from '@alga-psa/shared/services/email/inboundQuarantineConstants';
@@ -41,7 +41,7 @@ export interface InboundQuarantineRow {
 export interface InboundQuarantineFilters {
   providerId?: string;
   reason?: QuarantineReason;
-  status?: QuarantineStatus;
+  status?: (typeof QUARANTINE_QUEUE_STATUSES)[number];
   ticketId?: string;
   page?: number;
   pageSize?: number;
@@ -72,14 +72,14 @@ export const listInboundQuarantine = withAuth(async (
   if (filters.providerId && !UUID_PATTERN.test(filters.providerId)) return actionError('Invalid mailbox filter');
   if (filters.ticketId && !UUID_PATTERN.test(filters.ticketId)) return actionError('Invalid ticket filter');
   if (filters.reason && !QUARANTINE_REASONS.includes(filters.reason)) return actionError('Invalid reason filter');
-  if (filters.status && !QUARANTINE_STATUSES.includes(filters.status)) return actionError('Invalid status filter');
+  if (filters.status && !QUARANTINE_QUEUE_STATUSES.includes(filters.status)) return actionError('Invalid status filter');
 
   const page = Math.max(1, Math.floor(filters.page ?? 1));
   const pageSize = Math.min(MAX_PAGE_SIZE, Math.max(1, Math.floor(filters.pageSize ?? 25)));
   const db = tenantDb(knex, tenant);
 
   const base = () => {
-    const query = db.table('inbound_email_quarantine');
+    const query = db.table('inbound_email_quarantine').whereIn('status', QUARANTINE_QUEUE_STATUSES);
     if (filters.providerId) query.where({ provider_id: filters.providerId });
     if (filters.reason) query.where({ reason: filters.reason });
     if (filters.status) query.where({ status: filters.status });
@@ -96,7 +96,7 @@ export const listInboundQuarantine = withAuth(async (
       'id', 'provider_id', 'mailbox', 'sender', 'subject', 'reason', 'ticket_id', 'ticket_number',
       'received_at', 'quarantined_at', 'status', 'dismissed_at'
     );
-  const mailboxes = await db.table('inbound_email_quarantine')
+  const mailboxes = await db.table('inbound_email_quarantine').whereIn('status', QUARANTINE_QUEUE_STATUSES)
     .distinct('provider_id', 'mailbox')
     .orderBy('mailbox', 'asc');
 
