@@ -123,7 +123,7 @@ export function NotificationItem({ notification, onClick }: NotificationItemProp
 
       if (!data) {
         return (
-          <p className="text-sm text-[rgb(var(--color-text-600))] mb-2 line-clamp-2">
+          <p className="text-sm text-[rgb(var(--color-text-600))] mb-head line-clamp-2">
             {notification.message}
           </p>
         );
@@ -134,10 +134,10 @@ export function NotificationItem({ notification, onClick }: NotificationItemProp
 
       if (changes) {
         return (
-          <div className="space-y-1 mb-2">
+          <div className="space-y-fact mb-2">
             {/* Status change */}
             {changes.status && (
-              <div className="flex items-center gap-2 text-sm">
+              <div className="flex items-center gap-toolbar text-sm">
                 <span className="text-[rgb(var(--color-text-600))]">{t('notifications.detail.status')}</span>
                 <span className="font-medium text-[rgb(var(--color-text-900))]">{changes.status.old}</span>
                 <ArrowRight className="w-4 h-4 text-[rgb(var(--color-text-400))]" />
@@ -147,7 +147,7 @@ export function NotificationItem({ notification, onClick }: NotificationItemProp
 
             {/* Priority change */}
             {changes.priority && (
-              <div className="flex items-center gap-2 text-sm">
+              <div className="flex items-center gap-toolbar text-sm">
                 <span className="text-[rgb(var(--color-text-600))]">{t('notifications.detail.priority')}</span>
                 {renderPriority(changes.priority.old, changes.priority.oldColor)}
                 <ArrowRight className="w-4 h-4 text-[rgb(var(--color-text-400))]" />
@@ -157,7 +157,7 @@ export function NotificationItem({ notification, onClick }: NotificationItemProp
 
             {/* Assignment change */}
             {changes.assigned_to && (
-              <div className="flex items-center gap-2 text-sm">
+              <div className="flex items-center gap-toolbar text-sm">
                 <span className="text-[rgb(var(--color-text-600))]">{t('notifications.item.assigned')}</span>
                 <span className="font-medium text-[rgb(var(--color-text-900))]">{changes.assigned_to.old}</span>
                 <ArrowRight className="w-4 h-4 text-[rgb(var(--color-text-400))]" />
@@ -167,7 +167,7 @@ export function NotificationItem({ notification, onClick }: NotificationItemProp
 
             {/* Performed by info */}
             {data.performedByName && (
-              <p className="text-xs text-[rgb(var(--color-text-500))] mt-1">
+              <p className="text-xs text-[rgb(var(--color-text-500))] mt-fact">
                 {t('notifications.item.performedBy', { name: data.performedByName })}
               </p>
             )}
@@ -178,16 +178,16 @@ export function NotificationItem({ notification, onClick }: NotificationItemProp
       // Check for priority in assigned notification
       if (data.priority && notification.title.includes('Assigned')) {
         return (
-          <div className="space-y-1 mb-2">
+          <div className="space-y-fact mb-2">
             <p className="text-sm text-[rgb(var(--color-text-600))]">
               {notification.message}
             </p>
-            <div className="flex items-center gap-2 text-sm">
+            <div className="flex items-center gap-toolbar text-sm">
               <span className="text-[rgb(var(--color-text-600))]">{t('notifications.detail.priority')}</span>
               {renderPriority(data.priority, data.priorityColor)}
             </div>
             {data.performedByName && (
-              <p className="text-xs text-[rgb(var(--color-text-500))] mt-1">
+              <p className="text-xs text-[rgb(var(--color-text-500))] mt-fact">
                 {t('notifications.item.performedBy', { name: data.performedByName })}
               </p>
             )}
@@ -197,14 +197,14 @@ export function NotificationItem({ notification, onClick }: NotificationItemProp
 
       // Default: show the message
       return (
-        <p className="text-sm text-[rgb(var(--color-text-600))] mb-2 line-clamp-2">
+        <p className="text-sm text-[rgb(var(--color-text-600))] mb-head line-clamp-2">
           {notification.message}
         </p>
       );
     } catch (error) {
       // Fallback to basic message display
       return (
-        <p className="text-sm text-[rgb(var(--color-text-600))] mb-2 line-clamp-2">
+        <p className="text-sm text-[rgb(var(--color-text-600))] mb-head line-clamp-2">
           {notification.message}
         </p>
       );
@@ -214,11 +214,11 @@ export function NotificationItem({ notification, onClick }: NotificationItemProp
   return (
     <button
       onClick={onClick}
-      className={`w-full text-left px-4 py-3 hover:bg-[rgb(var(--color-border-50))] transition-colors ${
+      className={`w-full text-left px-tile-x py-list-row hover:bg-[rgb(var(--color-border-50))] transition-colors ${
         isUnread ? 'bg-blue-500/5' : ''
       }${priorityRowClass ? ` ${priorityRowClass}` : ''}`}
     >
-      <div className="flex gap-3">
+      <div className="flex gap-toolbar">
         {/* Icon */}
         <div className="flex-shrink-0 mt-0.5">
           {getIcon()}
@@ -227,7 +227,7 @@ export function NotificationItem({ notification, onClick }: NotificationItemProp
         {/* Content */}
         <div className="flex-1 min-w-0">
           {/* Title and timestamp */}
-          <div className="flex items-start justify-between gap-2 mb-1">
+          <div className="flex items-start justify-between gap-toolbar mb-1">
             <h4 className={`text-sm font-medium text-[rgb(var(--color-text-900))] ${isUnread ? 'font-semibold' : ''}`}>
               {notification.title}
             </h4>
@@ -248,7 +248,7 @@ export function NotificationItem({ notification, onClick }: NotificationItemProp
                 {commentText}
               </p>
               {isInternalComment && (
-                <span className="inline-flex items-center gap-1 mt-1 text-xs text-yellow-700">
+                <span className="inline-flex items-center gap-1 mt-fact text-xs text-yellow-700">
                   <svg className="w-3 h-3" fill="currentColor" viewBox="0 0 20 20">
                     <path fillRule="evenodd" d="M5 9V7a5 5 0 0110 0v2a2 2 0 012 2v5a2 2 0 01-2 2H5a2 2 0 01-2-2v-5a2 2 0 012-2zm8-2v2H7V7a3 3 0 016 0z" clipRule="evenodd" />
                   </svg>
@@ -259,7 +259,7 @@ export function NotificationItem({ notification, onClick }: NotificationItemProp
           )}
 
           {/* Footer */}
-          <div className="flex items-center gap-2 text-xs text-[rgb(var(--color-text-500))] mt-2">
+          <div className="flex items-center gap-toolbar text-xs text-[rgb(var(--color-text-500))] mt-2">
             {/* Category badge */}
             {notification.category && (
               <span className={`px-2 py-0.5 rounded-full font-medium ${getCategoryColor()}`}>

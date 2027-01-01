@@ -8,7 +8,7 @@ import '@testing-library/jest-dom';
 import { ServiceRequestFormRenderer } from './ServiceRequestFormRenderer';
 import type { BasicFormField } from '../../lib/service-requests/formSchema';
 
-const labels = { selectPlaceholder: 'Select an option', datePlaceholder: 'Pick a date' };
+const labels = { selectPlaceholder: 'Select an option' };
 
 function renderForm(
   fields: BasicFormField[],
@@ -62,7 +62,7 @@ describe('ServiceRequestFormRenderer input types', () => {
 
     expect(screen.getByRole('textbox', { name: 'Full name *' })).toBeInTheDocument();
     expect(screen.getByRole('textbox', { name: 'Summary' })).toBeInTheDocument();
-    expect(screen.getByRole('spinbutton', { name: 'Quantity' })).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Quantity' })).toBeInTheDocument();
     expect(screen.getByRole('textbox', { name: 'Contact email' })).toHaveAttribute('type', 'email');
     expect(screen.getByRole('textbox', { name: 'Mobile' })).toHaveAttribute('type', 'tel');
     expect(screen.getByRole('textbox', { name: 'Documentation' })).toHaveAttribute('type', 'url');

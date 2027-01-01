@@ -155,12 +155,13 @@ describe('buildContractBillingTrace', () => {
   });
 
   it('states the cadence a client-cadence line is billed on, not its stored frequency', () => {
-    // The engine derives a client-cadence line's service periods from
-    // clients.billing_cycle and never reads billing_frequency, so a legacy
+    // The engine derives a client-cadence line's service periods from the
+    // invoicing profile's cycle (inherited from the client unless it sets its
+    // own) and never reads billing_frequency, so a legacy
     // quarterly-on-monthly line is billed monthly. This panel sits on the same
     // screen as the line cards; both must give the one answer.
     const trace = build({
-      clientBillingCycle: 'monthly',
+      identities: { [DEFAULT_ID]: identity(DEFAULT_ID, { billingCycle: 'monthly' }) },
       lines: [{ contractLineId: 'a', billingProfileId: null, billingFrequency: 'quarterly', cadenceOwner: 'client' }],
     });
     expect(trace.fields.find((f) => f.key === 'cadence')?.value).toBe('monthly');
@@ -168,7 +169,7 @@ describe('buildContractBillingTrace', () => {
 
   it('keeps the authored frequency for a line the contract owns the cadence of', () => {
     const trace = build({
-      clientBillingCycle: 'monthly',
+      identities: { [DEFAULT_ID]: identity(DEFAULT_ID, { billingCycle: 'monthly' }) },
       lines: [{ contractLineId: 'a', billingProfileId: null, billingFrequency: 'quarterly', cadenceOwner: 'contract' }],
     });
     expect(trace.fields.find((f) => f.key === 'cadence')?.value).toBe('quarterly');
@@ -176,7 +177,7 @@ describe('buildContractBillingTrace', () => {
 
   it('reads an absent cadence owner as the client schedule, like every other reader', () => {
     const trace = build({
-      clientBillingCycle: 'semi_annually',
+      identities: { [DEFAULT_ID]: identity(DEFAULT_ID, { billingCycle: 'semi_annually' }) },
       lines: [{ contractLineId: 'a', billingProfileId: null, billingFrequency: 'monthly' }],
     });
     // Canonical spelling, so the screens' enums.billingFrequency lookup hits.
@@ -188,11 +189,11 @@ describe('buildContractBillingTrace', () => {
     expect(trace.fields.find((f) => f.key === 'tax_region')).toMatchObject({ value: null, source: 'client' });
   });
 
-  it('never presents the profile billing cycle as applied, and takes currency from the contract', () => {
+  it('states the profile billing cycle as the cadence of its lines, and takes currency from the contract', () => {
     const trace = build({ identities: { [DEFAULT_ID]: identity(DEFAULT_ID, { billingCycle: 'weekly' }) }, currencyCode: 'AUD' });
-    expect(trace.fields.find((f) => f.key === 'profile_billing_cycle')).toMatchObject({ value: 'weekly', applied: false });
+    expect(trace.fields.find((f) => f.key === 'profile_billing_cycle')).toMatchObject({ value: 'weekly' });
     expect(trace.fields.find((f) => f.key === 'currency')).toMatchObject({ value: 'AUD', source: 'contract' });
-    expect(trace.fields.find((f) => f.key === 'cadence')).toMatchObject({ value: 'monthly', source: 'contract' });
+    expect(trace.fields.find((f) => f.key === 'cadence')).toMatchObject({ value: 'weekly', source: 'contract' });
   });
 
   it('attributes fields to the profile only when the profile won them', () => {

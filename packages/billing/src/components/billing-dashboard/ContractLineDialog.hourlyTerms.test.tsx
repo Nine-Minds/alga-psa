@@ -23,7 +23,7 @@ const stableTranslation = {
   t: (key: string, options?: Record<string, unknown>) =>
     String(options?.defaultValue ?? key).replace(/{{(\w+)}}/g, (_m, k) => String(options?.[k] ?? '')),
 };
-vi.mock('@alga-psa/ui/lib/i18n/client', () => ({ useTranslation: () => stableTranslation }));
+vi.mock('@alga-psa/ui/lib/i18n/client', () => ({ useOptionalI18n: () => undefined, useTranslation: () => stableTranslation }));
 vi.mock('@alga-psa/ui/lib/errorHandling', () => ({
   getErrorMessage: () => '',
   isActionMessageError: () => false,
@@ -91,7 +91,7 @@ describe('ContractLineDialog hourly terms', () => {
     expect(inputValue(container, 'round-up-to-nearest')).toBe(String(DEFAULT_HOURLY_MINUTES));
   });
 
-  it('clears to an explicit 0 rather than an empty field', async () => {
+  it('leaves an emptied field empty, with a grey 0', async () => {
     const { container } = render(
       <ContractLineDialog
         onPlanAdded={vi.fn()}
@@ -112,7 +112,8 @@ describe('ContractLineDialog hourly terms', () => {
     });
 
     await waitFor(() => {
-      expect(inputValue(container, 'minimum-billable-time')).toBe('0');
+      expect(inputValue(container, 'minimum-billable-time')).toBe('');
+      expect((container.querySelector('#minimum-billable-time') as HTMLInputElement).placeholder).toBe('0');
     });
   });
 
@@ -136,6 +137,7 @@ describe('ContractLineDialog hourly terms', () => {
     fireEvent.change(container.querySelector('#minimum-billable-time') as HTMLInputElement, {
       target: { value: '7.5' },
     });
+    fireEvent.blur(container.querySelector('#minimum-billable-time') as HTMLInputElement);
 
     await waitFor(() => {
       expect(inputValue(container, 'minimum-billable-time')).toBe('7');

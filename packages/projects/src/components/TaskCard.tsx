@@ -30,6 +30,7 @@ import { calculateZoomScales } from './KanbanZoomControl';
 import { useTranslation } from 'react-i18next';
 import { useTaskTypeLabel } from '../lib/useTaskTypeLabel';
 import { useFormatters } from '@alga-psa/ui/lib/i18n/client';
+import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { useTaskSelection } from './TaskSelectionContext';
 import { useProjectDataSource } from '../context/ProjectDataSourceContext';
 
@@ -320,13 +321,12 @@ export const TaskCard: React.FC<TaskCardProps> = ({
         className={`absolute ${zoomLevel <= 15 ? 'top-1 left-1' : 'top-1.5 left-2'} z-10 flex items-center`}
         onClick={(e) => e.stopPropagation()}
       >
-        <input
-          type="checkbox"
+        <Checkbox
+          id={`task-select-${task.task_id}`}
           checked={selected}
           onChange={() => toggleTask(task.task_id)}
           aria-label={t('projectDetail.selectTaskAria', 'Select task {{taskName}}', { taskName: task.task_name })}
-          className={`alga-checkbox ${zoomLevel <= 15 ? 'h-3 w-3' : 'h-4 w-4'} rounded cursor-pointer`}
-          style={{ accentColor: 'rgb(var(--color-primary-500))' }}
+          className={`cursor-pointer ${zoomLevel <= 15 ? 'h-3 w-3' : ''}`}
         />
       </div>
 
@@ -356,27 +356,27 @@ export const TaskCard: React.FC<TaskCardProps> = ({
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
             {!cardLocked && <DropdownMenuItem onSelect={handleMoveClick}>
-              <Move className="mr-2 h-4 w-4" />
+              <Move className="mr-toolbar h-4 w-4" />
               <span>{t('projectDetail.moveTaskTitle', 'Move task')}</span>
             </DropdownMenuItem>}
             {!cardLocked && <DropdownMenuItem onSelect={handleDuplicateClick}>
-              <Copy className="mr-2 h-4 w-4" />
+              <Copy className="mr-toolbar h-4 w-4" />
               <span>{t('dialogs.duplicateTask.title', 'Duplicate task')}</span>
             </DropdownMenuItem>}
             <DropdownMenuItem onSelect={handleEditClick}>
-              <Edit className="mr-2 h-4 w-4" />
+              <Edit className="mr-toolbar h-4 w-4" />
               <span>{t('taskForm.editTitle', 'Edit task')}</span>
             </DropdownMenuItem>
             {!cardLocked && <DropdownMenuItem onSelect={handleDeleteClick} className="text-destructive focus:text-destructive focus:bg-destructive/10">
-              <Trash2 className="mr-2 h-4 w-4" />
+              <Trash2 className="mr-toolbar h-4 w-4" />
               <span>{t('projectDetail.deleteTaskTitle', 'Delete task')}</span>
             </DropdownMenuItem>}
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
 
-      <div className={`${isCompact ? '' : 'mb-1'} w-full px-1 ${zoomLevel <= 15 ? 'mt-3' : zoomLevel <= 30 ? 'mt-4' : 'mt-6'}`}>
-        <div className="flex items-center gap-2">
+      <div className={`${isCompact ? '' : 'mb-1'} w-full px-1`}>
+        <div className="flex items-center gap-toolbar">
           <div
             ref={titleRef}
             className={`font-semibold ${zoomScales.titleSize} flex-1 ${!isTitleExpanded ? 'line-clamp-4' : ''}`}
@@ -441,7 +441,7 @@ export const TaskCard: React.FC<TaskCardProps> = ({
           )}
         </div>
       )}
-      <div className={`flex items-center ${zoomLevel <= 30 ? 'gap-1' : 'gap-2'}`}>
+      <div className={`flex items-center ${zoomLevel <= 30 ? 'gap-1' : 'gap-toolbar'}`}>
         {cardLocked ? (() => {
           const assignee = task.assigned_to ? users.find(u => u.user_id === task.assigned_to) : null;
           const assigneeName = assignee ? `${assignee.first_name} ${assignee.last_name}` : '';
@@ -484,13 +484,13 @@ export const TaskCard: React.FC<TaskCardProps> = ({
         {displayResources.length > 0 && (
           <Tooltip
             content={
-              <div className="text-xs space-y-1.5">
-                <div className="font-medium text-gray-300 mb-1">{t('taskForm.additionalAgentsLabel', 'Additional agents')}:</div>
+              <div className="text-xs space-y-fact">
+                <div className="font-medium text-gray-300 mb-label">{t('taskForm.additionalAgentsLabel', 'Additional agents')}:</div>
                 {displayResources.map((resource, i) => {
                   const resourceUser = users.find(u => u.user_id === resource.additional_user_id);
                   const userName = resourceUser ? `${resourceUser.first_name} ${resourceUser.last_name}` : t('projectDetail.unknownUser', 'Unknown');
                   return (
-                    <div key={i} className="flex items-center gap-2">
+                    <div key={i} className="flex items-center gap-toolbar">
                       <UserAvatar
                         userId={resource.additional_user_id}
                         userName={userName}
@@ -520,7 +520,7 @@ export const TaskCard: React.FC<TaskCardProps> = ({
         )}
       </div>
       <div className={`flex items-center justify-between ${zoomScales.metaSize} text-gray-500`}>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-toolbar">
           {task.start_date && task.due_date ? (
             // A dated span reads as a range; the "Due" label would mislabel its start.
             <span className='bg-primary-100 p-1 rounded-md'>
@@ -536,12 +536,12 @@ export const TaskCard: React.FC<TaskCardProps> = ({
             zoomLevel > 30 && <>{t('projectDetail.noDueDate', 'No due date')}</>
           )}
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-toolbar">
           {hasChecklist && (
             <Tooltip
               content={
-                <div className="text-xs space-y-1 max-w-xs">
-                  <div className="font-medium text-gray-300 mb-1">{t('projectDetail.checklistItems', 'Checklist items:')}</div>
+                <div className="text-xs space-y-fact max-w-xs">
+                  <div className="font-medium text-gray-300 mb-label">{t('projectDetail.checklistItems', 'Checklist items:')}</div>
                   {checklistItems.map((item, i) => (
                     <div key={i} className="flex items-center gap-1.5">
                       <CheckSquare className={`h-3 w-3 ${item.completed ? 'text-green-400' : 'text-gray-400'}`} />
@@ -586,7 +586,7 @@ export const TaskCard: React.FC<TaskCardProps> = ({
                 <div className="text-xs space-y-2 min-w-[220px]">
                   {taskDependencies.predecessors.length > 0 && (
                     <div>
-                      <div className="font-medium text-gray-300 mb-1">{t('taskDependencies.dependsOn', 'Depends on:')}</div>
+                      <div className="font-medium text-gray-300 mb-label">{t('taskDependencies.dependsOn', 'Depends on:')}</div>
                       {taskDependencies.predecessors.map((d, i) => {
                         const isBlocking = d.dependency_type === 'blocks' || d.dependency_type === 'blocked_by';
                         return (
@@ -602,7 +602,7 @@ export const TaskCard: React.FC<TaskCardProps> = ({
                   )}
                   {taskDependencies.successors.length > 0 && (
                     <div>
-                      <div className="font-medium text-gray-300 mb-1">{t('projectDetail.blocksLabel', 'Blocks:')}</div>
+                      <div className="font-medium text-gray-300 mb-label">{t('projectDetail.blocksLabel', 'Blocks:')}</div>
                       {taskDependencies.successors.map((d, i) => {
                         const isBlocking = d.dependency_type === 'blocks' || d.dependency_type === 'blocked_by';
                         return (
@@ -638,7 +638,7 @@ export const TaskCard: React.FC<TaskCardProps> = ({
       </div>
       
       {/* Tags at the very bottom */}
-      <div className={isCompact ? '' : 'mt-2'} onClick={(e) => e.stopPropagation()}>
+      <div className={isCompact ? '' : 'mt-head'} onClick={(e) => e.stopPropagation()}>
         {useCollapsibleTags ? (
           // Compact/small mode: show toggle if there are tags
           hasAnyTags && (
@@ -658,7 +658,7 @@ export const TaskCard: React.FC<TaskCardProps> = ({
                   <span>{taskTagsList.length}</span>
                 </Button>
               ) : (
-                <div className="space-y-1">
+                <div className="space-y-fact">
                   <Button
                     id={`hide-tags-${task.task_id}`}
                     variant="ghost"

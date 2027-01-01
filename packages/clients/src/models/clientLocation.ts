@@ -1,4 +1,5 @@
 import { tenantDb } from '@alga-psa/db';
+import { assertAssignableBillingProfile } from '@alga-psa/shared/billingClients/billingProfileAssignment';
 import type { IClientLocation } from '@alga-psa/types';
 import type { Knex } from 'knex';
 import {
@@ -140,6 +141,10 @@ export async function createLocation(
     throw new Error('A default location must be active');
   }
 
+  if (data.default_billing_profile_id) {
+    await assertAssignableBillingProfile(trx, tenant, clientId, data.default_billing_profile_id);
+  }
+
   const existingDefault = await db.table<IClientLocation>('client_locations')
     .where({ client_id: clientId, is_default: true })
     .first();
@@ -194,6 +199,12 @@ export async function updateLocation(
 
   if (updateData.is_default === true && !willBeActive) {
     throw new Error('A default location must be active');
+  }
+
+  // Checked only when it changes, so a location pre-filling a since-archived profile stays editable.
+  const profileId = updateData.default_billing_profile_id;
+  if (profileId && profileId !== existing.default_billing_profile_id) {
+    await assertAssignableBillingProfile(trx, tenant, clientId, profileId);
   }
 
   const removesCurrentDefault = Boolean(existing.is_default) && (

@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { headers } from 'next/headers.js';
 import { tenantDb } from '@alga-psa/db';
 import { createTenantKnex, runWithTenant } from '../../../../../lib/db';
-import { configureGmailProvider } from '@alga-psa/integrations/actions/email-actions/configureGmailProvider';
+import { configureGmailProvider } from '@alga-psa/integrations/services/email/gmailProviderConfiguration';
 import { getCurrentUser } from '@alga-psa/user-composition/actions';
 import axios from 'axios';
 import { renderOpenerCallbackPage, type OAuthOpenerStatusInput } from '@alga-psa/shared/lib/oauth/openerMessaging';
@@ -12,7 +12,7 @@ import {
   verifyGoogleEmailOAuthStateRelationships,
 } from '@alga-psa/integrations/utils/email/googleEmailOAuthState';
 import { getCanonicalGoogleEmailRedirectUri } from '@alga-psa/integrations/utils/email/googleEmailRedirectUri';
-import { assertProviderMutationAuthority, ProviderMutationForbiddenError } from '../../../../../lib/email/providerMutationAuthority';
+import { assertProviderMutationAuthority } from '@/lib/email/providerMutationAuthority';
 import { resolveGoogleMailboxOAuthClient } from '@alga-psa/shared/services/email/providers/googleMailboxOAuthClient';
 
 // make this dynamic
@@ -77,12 +77,19 @@ export async function GET(request: NextRequest) {
       return fail('user_mismatch', 'This authorization was started by a different user.');
     }
 
-    // Re-check authorization at persistence time.
-    const { knex: guardKnex } = await createTenantKnex(stateData.tenant);
+    // Signing in is not enough: finishing this flow replaces mailbox tokens and
+    // provisions Gmail delivery, so require the same authority as saving a
+    // provider. A permission lookup that fails refuses too.
+    let guardKnex: Awaited<ReturnType<typeof createTenantKnex>>['knex'];
     try {
+      ({ knex: guardKnex } = await createTenantKnex(stateData.tenant));
       await assertProviderMutationAuthority(sessionUser, guardKnex);
-    } catch (authorityError) {
-      if (!(authorityError instanceof ProviderMutationForbiddenError)) throw authorityError;
+    } catch (authorityError: any) {
+      console.error('[Google OAuth] Refusing callback: not authorized to manage email providers', {
+        tenant: sessionUser.tenant,
+        userId: sessionUser.user_id,
+        error: authorityError?.message,
+      });
       return fail('forbidden', 'You do not have permission to configure email providers.');
     }
 

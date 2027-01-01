@@ -85,6 +85,33 @@ describe('workflow runtime v2 Temporal contract', () => {
     });
   });
 
+  it('never executes one run twice: a repeated start reports the run the engine already has', async () => {
+    const input = {
+      runId: 'run-1',
+      tenantId: 'tenant-1',
+      workflowId: 'wf-1',
+      workflowVersion: 2,
+      triggerType: null,
+      executionKey: 'exec-1',
+    };
+    workflowStartMock.mockRejectedValueOnce(
+      Object.assign(new Error('Workflow execution already started'), { name: 'WorkflowExecutionAlreadyStartedError' }),
+    );
+
+    await expect(startWorkflowRuntimeV2TemporalRun(input)).resolves.toEqual({
+      workflowId: 'workflow-runtime-v2:run:run-1',
+      firstExecutionRunId: null,
+    });
+    expect(workflowStartMock).toHaveBeenCalledWith(
+      WORKFLOW_RUNTIME_V2_TEMPORAL_WORKFLOW,
+      expect.objectContaining({ workflowIdReusePolicy: 'REJECT_DUPLICATE' }),
+    );
+    expect(connectionCloseMock).toHaveBeenCalled();
+
+    workflowStartMock.mockRejectedValueOnce(new Error('namespace not found'));
+    await expect(startWorkflowRuntimeV2TemporalRun(input)).rejects.toThrow('namespace not found');
+  });
+
   it('keeps authored event/human signaling contract unchanged', async () => {
     await signalWorkflowRuntimeV2Event({
       runId: 'run-2',

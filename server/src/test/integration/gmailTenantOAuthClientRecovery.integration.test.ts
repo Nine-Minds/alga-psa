@@ -87,10 +87,8 @@ vi.mock('@alga-psa/shared/services/email/providers/GmailAdapter', () => ({
 }));
 
 // configureGmailProvider collaborators: Pub/Sub provisioning and the watch call.
-vi.mock('@alga-psa/integrations/actions/email-actions/setupPubSub', () => ({ setupPubSub: async () => undefined }));
-vi.mock('../../../../packages/integrations/src/actions/email-actions/setupPubSub', () => ({ setupPubSub: async () => undefined }));
-vi.mock('../../../../packages/integrations/src/utils/email/gmailPubSub', () => ({
-  getGmailPubSubNames: async () => ({
+vi.mock('../../../../packages/integrations/src/services/email/gmailPubSubProvisioning', () => ({
+  provisionGmailPubSub: async () => ({
     topicName: 'topic',
     subscriptionName: 'sub',
     webhookUrl: 'https://psa.example.test/api/email/webhooks/google',
@@ -122,7 +120,7 @@ vi.mock('@alga-psa/db', async (importOriginal) => {
 vi.mock('@alga-psa/user-composition/actions', () => ({
   getCurrentUser: async () => ({ tenant: sessionMock.tenant, user_id: 'u1', user_type: 'internal' }),
 }));
-vi.mock('@/lib/auth/rbac', () => ({ hasPermission: async () => true }));
+vi.mock('@/lib/email/providerMutationAuthority', () => ({ assertProviderMutationAuthority: async () => undefined }));
 vi.mock('../../lib/db', () => ({
   createTenantKnex: async () => ({ knex: testDb, tenant: testTenant }),
   runWithTenant: async (_t: string, fn: () => Promise<unknown>) => fn(),
@@ -238,14 +236,14 @@ describeDb('Gmail tenant OAuth client + error recovery (DB-backed)', () => {
     // T003 stubs configureGmailProvider for the callback import. The server
     // integration config shuffles tests, so drop that stub and the module
     // registry here or a later T005/T006 renewal would run against it.
-    vi.doUnmock('@alga-psa/integrations/actions/email-actions/configureGmailProvider');
+    vi.doUnmock('@alga-psa/integrations/services/email/gmailProviderConfiguration');
     vi.resetModules();
   });
 
   it('T003: callback stores the issuing client_id; a later client change fails without calling Google', async () => {
     const providerId = await seedGoogleProvider({ status: 'connected', clientId: null });
     axiosMock.post.mockResolvedValue({ data: { access_token: 'new-access', refresh_token: 'new-refresh', expires_in: 3600 } });
-    vi.doMock('@alga-psa/integrations/actions/email-actions/configureGmailProvider', () => ({
+    vi.doMock('@alga-psa/integrations/services/email/gmailProviderConfiguration', () => ({
       configureGmailProvider: async () => ({ success: true, warnings: [] }),
     }));
     await completeCallback(providerId);
@@ -275,7 +273,7 @@ describeDb('Gmail tenant OAuth client + error recovery (DB-backed)', () => {
   it('keeps the same client\'s refresh token when Google returns none', async () => {
     const providerId = await seedGoogleProvider({ status: 'error', clientId: 'tenant-client' });
     axiosMock.post.mockResolvedValue({ data: { access_token: 'new-access', expires_in: 3600 } });
-    vi.doMock('@alga-psa/integrations/actions/email-actions/configureGmailProvider', () => ({
+    vi.doMock('@alga-psa/integrations/services/email/gmailProviderConfiguration', () => ({
       configureGmailProvider: async () => ({ success: true, warnings: [] }),
     }));
 

@@ -69,12 +69,12 @@ export default function ProjectMaterialsCard({
 
   return (
     <Card id="project-billing-materials-card" className="overflow-hidden">
-      <div className="flex items-start justify-between gap-4 border-b border-[rgb(var(--color-border-100))] px-4 py-3.5">
+      <div className="flex items-start justify-between gap-block border-b border-[rgb(var(--color-border-100))] px-tile-x py-list-row">
         <div>
           <h3 className="text-sm font-bold text-[rgb(var(--color-text-900))]">
             {t('billing.materials.title', 'Materials & products')}
           </h3>
-          <p className="mt-0.5 text-xs text-[rgb(var(--color-text-500))]">
+          <p className="mt-title text-xs text-[rgb(var(--color-text-500))]">
             {t('billing.materials.hint', 'Pass-through items billed in addition to the project fee.')}
           </p>
         </div>
@@ -86,13 +86,13 @@ export default function ProjectMaterialsCard({
       </div>
 
       {loading ? (
-        <p className="px-4 py-6 text-sm text-[rgb(var(--color-text-500))]">
+        <p className="p-card text-sm text-[rgb(var(--color-text-500))]">
           {t('billing.materials.loading', 'Loading products...')}
         </p>
       ) : error ? (
-        <p className="px-4 py-4 text-sm text-[rgb(var(--badge-error-text))]">{error}</p>
+        <p className="p-card text-sm text-[rgb(var(--badge-error-text))]">{error}</p>
       ) : materials.length === 0 ? (
-        <div className="flex items-center gap-3 px-4 py-5 text-sm text-[rgb(var(--color-text-500))]">
+        <div className="flex items-center gap-toolbar p-card text-sm text-[rgb(var(--color-text-500))]">
           <PackageOpen className="h-5 w-5 text-[rgb(var(--color-text-400))]" />
           {t('billing.materials.empty', 'No products are attached to this project.')}
         </div>
@@ -101,10 +101,10 @@ export default function ProjectMaterialsCard({
           <table className="w-full border-collapse text-[13px]">
             <thead>
               <tr className="bg-[rgb(var(--color-border-100))] text-left text-[11px] font-semibold uppercase tracking-wide text-[rgb(var(--color-text-500))]">
-                <th className="px-4 py-2">{t('billing.materials.product', 'Product')}</th>
-                <th className="px-3 py-2 text-right">{t('billing.materials.quantityRate', 'Qty × rate')}</th>
-                <th className="px-3 py-2 text-right">{t('billing.materials.extended', 'Extended')}</th>
-                <th className="px-4 py-2 text-right">{t('billing.materials.status', 'Status')}</th>
+                <th className="px-tile-x py-list-row">{t('billing.materials.product', 'Product')}</th>
+                <th className="px-3 py-list-row text-right">{t('billing.materials.quantityRate', 'Qty × rate')}</th>
+                <th className="px-3 py-list-row text-right">{t('billing.materials.extended', 'Extended')}</th>
+                <th className="px-tile-x py-list-row text-right">{t('billing.materials.status', 'Status')}</th>
               </tr>
             </thead>
             <tbody>
@@ -115,23 +115,23 @@ export default function ProjectMaterialsCard({
                     key={material.project_material_id}
                     className="border-t border-[rgb(var(--color-border-100))]"
                   >
-                    <td className="px-4 py-3">
+                    <td className="px-tile-x py-list-row">
                       <div className="font-medium text-[rgb(var(--color-text-900))]">
                         {material.service_name ?? material.description ?? t('billing.materials.unnamed', 'Product')}
                       </div>
                       {material.sku && (
-                        <div className="mt-0.5 font-mono text-[11px] text-[rgb(var(--color-text-500))]">
+                        <div className="mt-0.5 font-identifier text-[11px] text-[rgb(var(--color-text-500))]">
                           {material.sku}
                         </div>
                       )}
                     </td>
-                    <td className="px-3 py-3 text-right tabular-nums text-[rgb(var(--color-text-700))]">
+                    <td className="px-3 py-list-row text-right tabular-nums text-[rgb(var(--color-text-700))]">
                       {material.quantity} × {money(material.rate, material.currency_code)}
                     </td>
-                    <td className="px-3 py-3 text-right font-semibold tabular-nums text-[rgb(var(--color-text-900))]">
+                    <td className="px-3 py-list-row text-right font-semibold tabular-nums text-[rgb(var(--color-text-900))]">
                       {money(Math.round(material.quantity * material.rate), material.currency_code)}
                     </td>
-                    <td className="px-4 py-3">
+                    <td className="px-tile-x py-list-row">
                       <div className="flex items-center justify-end gap-1.5">
                         {mismatchedCurrency && (
                           <Badge variant="warning" size="sm">

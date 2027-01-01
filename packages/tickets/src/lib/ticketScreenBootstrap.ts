@@ -47,6 +47,8 @@ export interface TicketScreenBootstrap {
   canViewCommentMetadataDebug: boolean | null;
   /** `workflow:manage`/`workflow:admin`: shows More -> Create workflow from ticket. Absent/null falls back to a client fetch. */
   canManageWorkflows?: boolean | null;
+  /** `ticket:update`: shows the bundle Make master action. Absent/null falls back to a client fetch. */
+  canUpdateTickets?: boolean | null;
   /** `contact:create`: shows "Add new" in the contact picker on the first paint. Absent/null falls back to a client check. */
   canCreateContact?: boolean | null;
   /** `ticket_settings:update`: shows the checklist's Apply template picker. Absent/null falls back to a client fetch. */
@@ -77,6 +79,11 @@ export interface TicketScreenBootstrap {
     /** Prev/next pager data, computed server-side with the request's returnFilters. */
     adjacentTickets: Promise<AdjacentTicketData | null>;
   } | null;
+}
+
+/** `ticket:update` right; the server action re-checks. */
+export function hasTicketUpdateAccess(permissions: readonly string[]): boolean {
+  return permissions.includes('ticket:update');
 }
 
 /** Applying a checklist template by hand (`ticket_settings:update`); the server action re-checks. */

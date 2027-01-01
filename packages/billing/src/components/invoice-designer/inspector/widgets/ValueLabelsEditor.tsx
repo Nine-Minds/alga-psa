@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import type { TemplateI18nText } from '@alga-psa/types';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { StandardLabelControl } from './StandardLabelControl';
@@ -25,7 +26,7 @@ const buildRecord = (rows: Row[]): Record<string, TemplateI18nText> | undefined 
 };
 
 const buttonClassName =
-  'rounded border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] px-1.5 py-0.5 text-[10px] text-[rgb(var(--color-text-600))] hover:border-[rgb(var(--color-border-300))] hover:bg-[rgb(var(--color-border-100))]';
+  'min-h-0 gap-1 rounded border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] px-1.5 py-0.5 text-[10px] text-[rgb(var(--color-text-600))] hover:border-[rgb(var(--color-border-300))] hover:bg-[rgb(var(--color-border-100))] [&_svg]:h-3 [&_svg]:w-3';
 
 /**
  * Edits `valueLabels`: the wording a table cell prints for a data value
@@ -68,31 +69,33 @@ export const ValueLabelsEditor: React.FC<Props> = ({ domId, valueLabels, suggest
   return (
     <div data-automation-id={`${domId}-value-labels`}>
       <div className="flex items-center justify-between">
-        <label className="text-[10px] font-medium text-[rgb(var(--color-text-500))] block mb-0.5">
+        <label className="text-[10px] font-medium text-[rgb(var(--color-text-500))] block mb-label">
           {t('invoiceDesigner.tableEditor.columns.valueLabels', { defaultValue: 'Value wording' })}
         </label>
         <div className="flex items-center gap-1">
           {missingSuggestions.length > 0 && (
-            <button
+            <CreateButton
               id={`${domId}-add-suggested`}
               type="button"
+              variant="outline"
+              size="xs"
               className={buttonClassName}
               onClick={() => addRows(missingSuggestions)}
-            >
-              {t('invoiceDesigner.tableEditor.columns.addKnownValues', { defaultValue: '+ Known values' })}
-            </button>
+              label={t('invoiceDesigner.tableEditor.columns.addKnownValues', { defaultValue: 'Add known values' })}
+            />
           )}
-          <button
+          <CreateButton
             id={`${domId}-add-value`}
             type="button"
+            variant="outline"
+            size="xs"
             className={buttonClassName}
             onClick={() => addRows([{ key: '', label: '' }])}
-          >
-            {t('invoiceDesigner.tableEditor.columns.addValueLabel', { defaultValue: '+ Value' })}
-          </button>
+            label={t('invoiceDesigner.tableEditor.columns.addValueLabel', { defaultValue: 'Add value' })}
+          />
         </div>
       </div>
-      <p className="mb-1 text-[10px] text-[rgb(var(--color-text-400))]">
+      <p className="mb-label text-[10px] text-[rgb(var(--color-text-400))]">
         {t('invoiceDesigner.tableEditor.columns.valueLabelsHint', {
           defaultValue: 'Choose the words printed for a value, such as true → Included. An empty label prints nothing.',
         })}
@@ -110,7 +113,7 @@ export const ValueLabelsEditor: React.FC<Props> = ({ domId, valueLabels, suggest
                 placeholder={t('invoiceDesigner.tableEditor.columns.valueLabelKeyPlaceholder', { defaultValue: 'true' })}
                 onChange={(event) => patchRow(row.rowId, { key: event.target.value }, false)}
                 onBlur={() => commit(rows, true)}
-                className="text-xs font-mono"
+                className="text-xs font-code"
               />
               <span aria-hidden className="text-[rgb(var(--color-text-400))]">→</span>
               <Input

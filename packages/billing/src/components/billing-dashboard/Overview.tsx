@@ -64,7 +64,7 @@ const MetricCard: React.FC<MetricCardProps> = ({
         <h3 className="text-lg font-semibold">{title}</h3>
       </CardHeader>
       <CardContent>
-        <div className="flex items-center space-x-4">
+        <div className="flex items-center space-x-toolbar">
           <div className="p-3 rounded-full" style={{ background: 'rgb(var(--color-primary-50))' }}>
             {loading ? (
               <Spinner size="md" className="text-[rgb(var(--color-primary-500))]" />
@@ -85,13 +85,13 @@ const MetricCard: React.FC<MetricCardProps> = ({
 };
 
 const FeatureCard = ({ icon: Icon, title, description }: { icon: any, title: string, description: string }) => (
-  <div className="rounded-lg border border-[rgb(var(--color-border-200))] bg-card card-elevated card-elevated-hover transition-shadow p-4">
-    <div className="flex items-start space-x-4">
+  <div className="rounded-lg border border-[rgb(var(--color-border-200))] bg-card card-elevated card-elevated-hover transition-shadow p-card">
+    <div className="flex items-start space-x-toolbar">
       <div className="p-2 rounded-lg" style={{ background: 'rgb(var(--color-primary-50))' }}>
         <Icon className="h-6 w-6" style={{ color: 'rgb(var(--color-primary-500))' }} />
       </div>
       <div>
-        <h3 className="font-semibold mb-1" style={{ color: 'rgb(var(--color-text-900))' }}>{title}</h3>
+        <h3 className="font-semibold mb-title" style={{ color: 'rgb(var(--color-text-900))' }}>{title}</h3>
         <p className="text-sm" style={{ color: 'rgb(var(--color-text-500))' }}>{description}</p>
       </div>
     </div>
@@ -133,7 +133,7 @@ const Overview = () => {
   const hasError = !!error;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-block">
       {/* Error Alert */}
       {error && (
         <Alert variant="destructive">
@@ -151,7 +151,7 @@ const Overview = () => {
       <ContractCadenceFrequencyAuditPanel />
 
       {/* Primary Billing Metrics */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-block">
         <MetricCard
           title={t('overview.metrics.activeContractLines.title', { defaultValue: 'Active contract lines' })}
           value={metrics.active_plans_count}
@@ -179,7 +179,7 @@ const Overview = () => {
       </div>
 
       {/* Secondary Metrics */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-block">
         <MetricCard
           title={t('overview.metrics.activeServices.title', { defaultValue: 'Active services' })}
           value={metrics.active_services_count}
@@ -222,7 +222,7 @@ const Overview = () => {
           </h3>
         </CardHeader>
         <CardContent>
-          <div className="flex items-center space-x-4">
+          <div className="flex items-center space-x-toolbar">
             <div className="p-3 rounded-full" style={{ background: 'rgb(var(--color-primary-50))' }}>
               <Users className="h-6 w-6" style={{ color: 'rgb(var(--color-primary-500))' }} />
             </div>
@@ -241,7 +241,7 @@ const Overview = () => {
       </Card>
 
       {/* Billing Features Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-block">
         <FeatureCard
           icon={CreditCard}
           title={t('overview.features.paymentProcessing.title', { defaultValue: 'Payment processing' })}
@@ -296,7 +296,7 @@ const Overview = () => {
         <CardContent>
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-sm text-muted-foreground mb-2">
+              <p className="text-sm text-muted-foreground mb-head">
                 {t('overview.sections.serviceCatalog.description', {
                   defaultValue: 'Manage your service offerings, pricing, and billing configurations',
                 })}
@@ -315,7 +315,7 @@ const Overview = () => {
             <Button
               id='manage-service-catalog-button'
               onClick={() => document.querySelector<HTMLButtonElement>('button[data-state="inactive"][value="service-catalog"]')?.click()}
-              className="ml-4"
+              className="ml-toolbar"
             >
               {t('overview.sections.serviceCatalog.button', { defaultValue: 'Manage service catalog' })}
             </Button>
@@ -325,7 +325,7 @@ const Overview = () => {
 
       {/* Debug info in development */}
       {reportData && process.env.NODE_ENV === 'development' && (
-        <div className="text-xs text-muted-foreground p-4 bg-muted rounded">
+        <div className="text-xs text-muted-foreground p-tile bg-muted rounded">
           <p>
             {t('overview.debug.reportExecuted', { defaultValue: 'Report executed:' })} {reportData.executedAt}
           </p>

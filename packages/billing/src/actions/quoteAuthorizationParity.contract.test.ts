@@ -5,10 +5,23 @@ import { describe, expect, it } from 'vitest';
 const source = readFileSync(path.resolve(__dirname, 'quoteActions.ts'), 'utf8');
 
 describe('quote action authorization parity contracts', () => {
-  it('uses shared quote-read authorization helpers across read and mutation surfaces', () => {
+  it('T017 uses distinct read and mutation admission across the action surface', () => {
     expect(source).toContain('async function authorizeQuoteReadDecision(');
     expect(source).toContain('async function getAuthorizedQuoteForRead(');
-    expect(source).toContain('async function assertQuoteReadAllowedForMutation(');
+    expect(source).not.toContain('assertQuoteReadAllowedForMutation');
+    for (const name of ['updateQuote', 'deleteQuote', 'addQuoteItem', 'updateQuoteItem', 'removeQuoteItem', 'reorderQuoteItems',
+      'saveQuoteWithItems', 'createQuoteRevision', 'markQuoteAccepted']) {
+      const start = source.indexOf(`export const ${name} =`);
+      expect(start).toBeGreaterThanOrEqual(0);
+      const end = source.indexOf('\nexport ', start + 1);
+      const body = source.slice(start, end < 0 ? undefined : end);
+      expect(body).toContain('assertAuthorizedQuoteMutation(');
+      expect(body).not.toContain('getAuthorizedQuoteForRead(');
+    }
+    expect(source).toMatch(/async function runActionQuoteConversion[\s\S]*?lockQuoteCommand\(trx, tenant, quoteId, 'convert'/);
+    for (const name of ['convertQuoteToContract', 'convertQuoteToSalesOrder', 'convertQuoteToInvoice', 'convertQuoteToBoth']) {
+      expect(source).toMatch(new RegExp(`export const ${name} = withAuth\\([^\\n]*\\n\\s+runActionQuoteConversion\\(`));
+    }
 
     expect(source).toContain('export const updateQuote = withAuth(async (');
     expect(source).toContain("'Permission denied: Cannot update quote'");

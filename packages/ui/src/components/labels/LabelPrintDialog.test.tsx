@@ -20,6 +20,7 @@ const hook = vi.hoisted(() => ({
 }));
 
 vi.mock('../../lib/i18n/client', () => ({
+  useOptionalI18n: () => undefined,
   useTranslation: () => ({
     t: (key: string, options?: Record<string, unknown>) => {
       if (translation.t) return translation.t(key, options);
@@ -64,8 +65,8 @@ vi.mock('../Checkbox', () => ({
   ),
 }));
 vi.mock('../Input', () => ({
-  Input: ({ label, value, onChange, id }: { label: string; value: string; onChange: (e: unknown) => void; id: string }) => (
-    <label>{label}<input id={id} value={value} onChange={onChange as never} /></label>
+  Input: ({ label, value, onChange, onBlur, id }: { label: string; value: string; onChange: (e: unknown) => void; onBlur?: () => void; id: string }) => (
+    <label>{label}<input id={id} value={value} onChange={onChange as never} onBlur={onBlur} /></label>
   ),
 }));
 vi.mock('../Button', () => ({
@@ -528,6 +529,19 @@ describe('LabelPrintDialog - product label quantities', () => {
     fireEvent.click(screen.getByText('Print'));
     await waitFor(() => expect(hook.print).toHaveBeenCalledTimes(2));
     expect(hook.print.mock.calls[1][0].labels).toHaveLength(4);
+  });
+
+  it('an emptied quantity stays empty while typing and prints one label', async () => {
+    hook.print.mockResolvedValue(printedOk);
+    open({ defaultQuantities: { [P1]: 3, [P2]: 2 } });
+    const quantity = document.getElementById(`label-print-quantity-${P1}`) as HTMLInputElement;
+    fireEvent.change(quantity, { target: { value: '' } });
+    expect(quantity.value).toBe('');
+    fireEvent.blur(quantity);
+    expect(quantity.value).toBe('1');
+    fireEvent.click(screen.getByText('Print'));
+    await waitFor(() => expect(hook.print).toHaveBeenCalled());
+    expect(hook.print.mock.calls[0][0].labels).toHaveLength(3);
   });
 
   it('prints a job over the cap as consecutive batches of 200 and says so, instead of refusing', async () => {

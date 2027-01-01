@@ -111,6 +111,33 @@ it('stops before deleting data when co-managed sponsorships cannot be ended', as
   expect(harness.activities.get('updateDeletionStatus')).toHaveBeenCalledWith(expect.objectContaining({ status: 'failed' }));
 });
 
+it('removes stored conversation files after ending sponsorships and before deleting data', async () => {
+  expect(await tenantDeletionWorkflow(input())).toMatchObject({ status: 'deleted' });
+  expect(relevant(['endTenantCoManagedSponsorships', 'removeTenantConversationFileObjects', 'deleteTenantData']))
+    .toEqual(['endTenantCoManagedSponsorships', 'removeTenantConversationFileObjects', 'deleteTenantData']);
+  expect(harness.activities.get('removeTenantConversationFileObjects')).toHaveBeenCalledWith('tenant-fixture');
+});
+
+it('stops before deleting data when stored conversation files cannot be removed', async () => {
+  // The rows deleted next are the only record of the objects.
+  harness.activities.get('removeTenantConversationFileObjects')!.mockImplementation(async () => {
+    harness.calls.push('removeTenantConversationFileObjects');
+    throw new Error('Activity task failed', { cause: new Error('storage unreachable') });
+  });
+  await expect(tenantDeletionWorkflow(input())).rejects.toThrow('Could not remove stored conversation files: storage unreachable');
+  expect(harness.activities.get('deleteTenantData')).not.toHaveBeenCalled();
+  expect(harness.activities.get('updateDeletionStatus')).toHaveBeenCalledWith(expect.objectContaining({
+    status: 'failed', error: 'Could not remove stored conversation files: storage unreachable',
+  }));
+});
+
+it('does not schedule the conversation file step on a legacy path, and still deletes', async () => {
+  harness.patched = false;
+  expect(await tenantDeletionWorkflow(input())).toMatchObject({ status: 'deleted' });
+  expect(harness.activities.get('removeTenantConversationFileObjects')).not.toHaveBeenCalled();
+  expect(harness.activities.get('deleteTenantData')).toHaveBeenCalled();
+});
+
 it.each([false, true])('omits newly patched suspension/resume activities on a legacy path (rollback=%s)', async rollback => {
   harness.patched = false;
   harness.rollback = rollback;

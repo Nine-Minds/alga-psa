@@ -40,7 +40,7 @@ vi.mock('@alga-psa/core/secrets', () => ({
 vi.mock('@alga-psa/shared/services/email/providers/googleMailboxOAuthClient', () => ({
   resolveGoogleMailboxOAuthClient: (...args: any[]) => mocks.resolveClient(...args),
 }));
-vi.mock('@alga-psa/integrations/actions/email-actions/configureGmailProvider', () => ({
+vi.mock('@alga-psa/integrations/services/email/gmailProviderConfiguration', () => ({
   configureGmailProvider: (...args: any[]) => mocks.configureGmail(...args),
 }));
 vi.mock('@/lib/db', () => ({

@@ -27,10 +27,9 @@ import {
   imapCredentialSecretKey,
 } from '@alga-psa/shared/services/email/imapCredentialSecrets';
 import { postImapOAuthToken, getImapOauthAuthorizationCredentials } from '@alga-psa/shared/services/email/imapOauthToken';
-import { setupPubSub } from './setupPubSub';
 import { ImapFlow } from 'imapflow';
 import { EmailProviderService } from '../../services/email/EmailProviderService';
-import { configureGmailProvider, type ConfigureGmailProviderResult } from './configureGmailProvider';
+import { configureGmailProvider, type ConfigureGmailProviderResult } from '../../services/email/gmailProviderConfiguration';
 import { EmailWebhookMaintenanceService } from '@alga-psa/shared/services/email/EmailWebhookMaintenanceService';
 import { getWebhookBaseUrl } from '../../utils/email/webhookHelpers';
 import { gmailSubscriptionName, gmailTopicName } from '../../utils/email/gmailPubSub';
@@ -993,11 +992,39 @@ export const getEmailProviders = withAuth(async (
       .orderBy('created_at', 'desc')
       .select(PROVIDER_COLUMNS) as unknown as ProviderRow[];
 
-    // Load vendor-specific configs
-    const providersWithConfig = await Promise.all(providers.map(async (provider): Promise<EmailProvider> => {
-      if (provider.providerType === 'microsoft') {
-        const msConfig = await db.table('microsoft_email_provider_config')
-          .where({ email_provider_id: provider.id })
+    const idsByVendor = { google: [] as string[], microsoft: [] as string[], imap: [] as string[] };
+    for (const provider of providers) {
+      const { providerType, id } = provider;
+      if (providerType === 'google' || providerType === 'microsoft' || providerType === 'imap') {
+        idsByVendor[providerType].push(id);
+      }
+    }
+
+    const googleConfigs = idsByVendor.google.length
+      ? await db.table<GoogleEmailProviderConfig>('google_email_provider_config')
+          .whereIn('email_provider_id', idsByVendor.google)
+          .select(
+            'email_provider_id',
+            'tenant',
+            'client_id',
+            'project_id',
+            'redirect_uri',
+            'pubsub_topic_name',
+            'pubsub_subscription_name',
+            'auto_process_emails',
+            'max_emails_per_sync',
+            'label_filters',
+            'token_expires_at',
+            'history_id',
+            'watch_expiration',
+            'last_push_received_at',
+            'created_at',
+            'updated_at'
+          )
+      : [];
+    const microsoftConfigs = idsByVendor.microsoft.length
+      ? await db.table<MicrosoftEmailProviderConfig>('microsoft_email_provider_config')
+          .whereIn('email_provider_id', idsByVendor.microsoft)
           .select(
             'email_provider_id',
             'tenant',
@@ -1019,43 +1046,10 @@ export const getEmailProviders = withAuth(async (
             'created_at',
             'updated_at'
           )
-          .first();
-        
-        if (msConfig) {
-          // For jsonb columns, PostgreSQL automatically parses the JSON, so no need to JSON.parse
-          msConfig.folder_filters = msConfig.folder_filters || [];
-          provider.microsoftConfig = msConfig;
-        }
-      } else if (provider.providerType === 'google') {
-        const googleConfig = await db.table('google_email_provider_config')
-          .where({ email_provider_id: provider.id })
-          .select(
-            'email_provider_id',
-            'tenant',
-            'client_id',
-            'project_id',
-            'redirect_uri',
-            'pubsub_topic_name',
-            'pubsub_subscription_name',
-            'auto_process_emails',
-            'max_emails_per_sync',
-            'label_filters',
-            'token_expires_at',
-            'history_id',
-            'watch_expiration',
-            'last_push_received_at',
-            'created_at',
-            'updated_at'
-          )
-          .first();
-
-        if (googleConfig) {
-          googleConfig.label_filters = googleConfig.label_filters || [];
-          provider.googleConfig = googleConfig;
-        }
-      } else if (provider.providerType === 'imap') {
-        const imapConfig = await db.table('imap_email_provider_config')
-          .where({ email_provider_id: provider.id })
+      : [];
+    const imapConfigs = idsByVendor.imap.length
+      ? await db.table<ImapEmailProviderConfig>('imap_email_provider_config')
+          .whereIn('email_provider_id', idsByVendor.imap)
           .select(
             'email_provider_id',
             'tenant',
@@ -1095,8 +1089,28 @@ export const getEmailProviders = withAuth(async (
             'created_at',
             'updated_at'
           )
-          .first();
+      : [];
 
+    const googleById = new Map(googleConfigs.map((config) => [config.email_provider_id, config]));
+    const microsoftById = new Map(microsoftConfigs.map((config) => [config.email_provider_id, config]));
+    const imapById = new Map(imapConfigs.map((config) => [config.email_provider_id, config]));
+
+    // The public projection accepts the list selections with credentials omitted.
+    for (const provider of providers) {
+      if (provider.providerType === 'microsoft') {
+        const msConfig = microsoftById.get(provider.id);
+        if (msConfig) {
+          msConfig.folder_filters = msConfig.folder_filters || [];
+          provider.microsoftConfig = msConfig as MicrosoftEmailProviderConfig;
+        }
+      } else if (provider.providerType === 'google') {
+        const googleConfig = googleById.get(provider.id);
+        if (googleConfig) {
+          googleConfig.label_filters = googleConfig.label_filters || [];
+          provider.googleConfig = googleConfig as GoogleEmailProviderConfig;
+        }
+      } else if (provider.providerType === 'imap') {
+        const imapConfig = imapById.get(provider.id);
         if (imapConfig) {
           imapConfig.folder_filters = imapConfig.folder_filters || [];
           if (
@@ -1111,12 +1125,10 @@ export const getEmailProviders = withAuth(async (
           provider.imapConfig = imapConfig;
         }
       }
-      
-      return provider;
-    }));
+    }
 
     // Secrets stay server-side: only the explicit projection leaves this action.
-    return { providers: providersWithConfig.map(toPublicProvider) };
+    return { providers: providers.map(toPublicProvider) };
   } catch (error) {
     console.error('Failed to load email providers:', error);
     // Return empty array if table doesn't exist yet
@@ -1915,7 +1927,7 @@ export const testEmailProviderConnection = withAuth(async (
           ? vendorConfig.folder_filters[0] || 'Inbox'
           : 'Inbox',
         active: provider.is_active,
-        webhook_notification_url: `${getWebhookBaseUrl(undefined, 'https://algapsa.com')}/api/email/webhooks/microsoft`,
+        webhook_notification_url: `${getWebhookBaseUrl()}/api/email/webhooks/microsoft`,
         webhook_subscription_id: vendorConfig.webhook_subscription_id || undefined,
         webhook_verification_token: vendorConfig.webhook_verification_token || undefined,
         webhook_expires_at: vendorConfig.webhook_expires_at || undefined,
@@ -2119,7 +2131,7 @@ export const runMicrosoft365Diagnostics = withAuth(async (
       .where({ email_provider_id: providerId })
       .first();
 
-    const baseUrl = getWebhookBaseUrl(undefined, 'https://algapsa.com');
+    const baseUrl = getWebhookBaseUrl();
     const webhookUrl = `${baseUrl}/api/email/webhooks/microsoft`;
 
     const adapterConfig = {
@@ -2164,9 +2176,6 @@ export const runMicrosoft365Diagnostics = withAuth(async (
     };
   }
 });
-
-// Re-export setupPubSub from the actual implementation
-// export { setupPubSub } from './setupPubSub';
 
 /**
  * Initiate OAuth flow for email provider

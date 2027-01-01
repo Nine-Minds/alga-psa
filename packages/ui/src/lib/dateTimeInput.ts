@@ -34,12 +34,28 @@ export function getDateSeparator(dateFormat?: CountryDateFormat): string {
   return resolveFormat(dateFormat).separator;
 }
 
-/** The format itself, used as the placeholder so nobody has to guess field order. */
-export function getDatePlaceholder(dateFormat?: CountryDateFormat): string {
+const DATE_LETTERS: Record<DateFieldPart, string> = { day: 'dd', month: 'mm', year: 'yyyy' };
+
+/**
+ * The format itself, used as the placeholder so nobody has to guess field order. The order is the
+ * country's; the letters are the language's (`TT.MM.JJJJ` in German).
+ */
+export function getDatePlaceholder(
+  dateFormat?: CountryDateFormat,
+  letters: Record<DateFieldPart, string> = DATE_LETTERS,
+): string {
   const resolved = resolveFormat(dateFormat);
-  return resolved.order
-    .map((part) => (part === 'year' ? 'yyyy' : part === 'month' ? 'mm' : 'dd'))
-    .join(resolved.separator);
+  return resolved.order.map((part) => letters[part]).join(resolved.separator);
+}
+
+/** The same for a time: `hh:mm`, or `h:mm am` on a 12-hour clock. */
+export function getTimePlaceholder(
+  timeFormat: TimeFormatPreference,
+  letters: { hour: string; minute: string } = { hour: 'hh', minute: 'mm' },
+): string {
+  return timeFormat === '24h'
+    ? `${letters.hour}:${letters.minute}`
+    : `${letters.hour.slice(0, 1)}:${letters.minute} am`;
 }
 
 export function startOfDay(date: Date): Date {

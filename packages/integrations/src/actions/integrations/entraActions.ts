@@ -17,7 +17,7 @@ type RouteHandler = (request: Request) => Promise<Response>;
 
 type EntraActionResult<T> =
   | { success: true; data: T }
-  | { success: false; error: string; code?: string };
+  | { success: false; error: string; code?: string; data?: unknown };
 
 type EntraRoutePayload<T> = {
   success?: boolean;
@@ -218,6 +218,7 @@ async function callEeRoute<T>(params: {
       success: false,
       error: fallbackError,
       ...(typeof payload?.code === 'string' && payload.code ? { code: payload.code } : {}),
+      ...(payload?.data !== undefined ? { data: payload.data } : {}),
     };
   } catch (error: unknown) {
     return {
@@ -299,6 +300,98 @@ export type EntraConfirmedMappingFilter = {
   managedTenantId?: string;
   mappingId?: string;
   clientId?: string;
+};
+
+export type EntraUnmapLinkReconciliation =
+  | 'deactivate_links_and_contacts'
+  | 'retain_contacts_release_links';
+
+export type EntraRemapLinkReconciliation =
+  | 'transfer_to_target'
+  | 'deactivate_links_and_contacts'
+  | 'retain_contacts_release_links';
+
+export type EntraMappingAffectedLink = {
+  linkId: string;
+  contactNameId: string;
+  clientId: string;
+  entraTenantId: string;
+  entraObjectId: string;
+  fullName: string | null;
+  email: string | null;
+  linkStatus: string;
+};
+
+export type EntraInspectMappingAffectedLinksResponse = {
+  mappingId: string;
+  managedTenantId: string;
+  entraTenantId: string;
+  clientId: string;
+  revision: number;
+  deactivateExcludedContacts: boolean | null;
+  partitionCriteria: EntraMappingPartitionCriteria | null;
+  siblingCount: number;
+  affectedLinkCount: number;
+  affectedLinks: EntraMappingAffectedLink[];
+};
+
+export type EntraMappingAmbiguousTransferCandidate = {
+  contactNameId: string;
+  clientId: string | null;
+  email: string | null;
+  fullName: string | null;
+  isInactive: boolean;
+};
+
+export type EntraMappingAmbiguousTransferItem = {
+  linkId: string;
+  contactNameId: string;
+  entraTenantId: string;
+  entraObjectId: string;
+  fullName: string | null;
+  email: string | null;
+  candidates: EntraMappingAmbiguousTransferCandidate[];
+};
+
+export type EntraUnmapMappingInput = {
+  managedTenantId?: string;
+  mappingId?: string;
+  expectedRevision?: number | null;
+  linkReconciliation?: EntraUnmapLinkReconciliation | null;
+};
+
+export type EntraRemapMappingInput = {
+  managedTenantId?: string;
+  mappingId?: string;
+  targetClientId: string;
+  expectedRevision?: number | null;
+  linkReconciliation?: EntraRemapLinkReconciliation | null;
+  partitionCriteria?: EntraMappingPartitionCriteriaInput | null;
+  deactivateExcludedContacts?: boolean | null;
+  clientPortalEntraProvisioningMode?: 'inherit' | 'disabled' | 'built_in' | 'workflow_managed';
+  clientPortalEntitlementGroupId?: string | null;
+  clientPortalEntitlementMembershipMode?: 'direct' | 'transitive';
+  clientPortalDefaultRoleName?: string | null;
+  clientPortalWorkflowTarget?: string | null;
+  clientPortalWorkflowConfig?: Record<string, unknown> | null;
+};
+
+export type EntraProposedPreflightMappingInput = {
+  mappingId?: string | null;
+  clientId: string;
+  partitionCriteria?: EntraMappingPartitionCriteriaInput | null;
+  deactivateExcludedContacts?: boolean | null;
+  clientPortalEntraProvisioningMode?: 'inherit' | 'disabled' | 'built_in' | 'workflow_managed';
+  clientPortalEntitlementGroupId?: string | null;
+  clientPortalEntitlementMembershipMode?: 'direct' | 'transitive';
+  clientPortalDefaultRoleName?: string | null;
+  clientPortalWorkflowTarget?: string | null;
+  clientPortalWorkflowConfig?: Record<string, unknown> | null;
+};
+
+export type EntraClientPortalRoleOption = {
+  roleName: string;
+  description: string | null;
 };
 
 export type EntraStatusResponse = {
@@ -1698,10 +1791,10 @@ export const importEntraTenantAsClient = withAuth(async (
   return { success: true, data: { clientId: newClientId, managedTenantId: input.managedTenantId } } as const;
 });
 
-export const unmapEntraTenant = withAuth(async (
+export const inspectEntraMappingAffectedLinks = withAuth(async (
   user,
-  { tenant },
-  input: { managedTenantId: string }
+  _ctx,
+  input: { mappingId: string; managedTenantId?: string }
 ) => {
   if (isClientPortalUser(user)) {
     return { success: false, error: 'Forbidden' } as const;
@@ -1712,7 +1805,79 @@ export const unmapEntraTenant = withAuth(async (
     return { success: false, error: 'Forbidden: insufficient permissions to configure Entra integration' } as const;
   }
 
-  return callEeRoute<{ managedTenantId: string; status: string }>({
+  const mappingId = String(input.mappingId || '').trim();
+  if (!mappingId) {
+    return { success: false, error: 'mappingId is required.' } as const;
+  }
+
+  return callEeRoute<EntraInspectMappingAffectedLinksResponse>({
+    importFn: routes.mappingsUnmapRoute,
+    method: 'POST',
+    body: {
+      mappingId,
+      managedTenantId: input.managedTenantId?.trim() || undefined,
+      inspectOnly: true,
+    },
+  });
+});
+
+export const listEntraClientPortalRoles = withAuth(async (user, { tenant }) => {
+  if (isClientPortalUser(user)) {
+    return { success: false, error: 'Forbidden' } as const;
+  }
+
+  const canRead = await hasPermission(user as any, 'system_settings', 'read');
+  if (!canRead) {
+    return { success: false, error: 'Forbidden: insufficient permissions to view Entra integration' } as const;
+  }
+
+  if (!isEnterpriseEdition) {
+    return eeUnavailableResult<{ roles: EntraClientPortalRoleOption[] }>();
+  }
+
+  const { knex } = await createTenantKnex();
+  const rows = (await tenantDb(knex, tenant)
+    .table('roles')
+    .where({ client: true })
+    .orderBy('role_name', 'asc')
+    .select(['role_name', 'description'])) as Array<{
+    role_name?: string | null;
+    description?: string | null;
+  }>;
+
+  return {
+    success: true,
+    data: {
+      roles: rows
+        .map((row) => ({
+          roleName: String(row.role_name || '').trim(),
+          description: row.description ? String(row.description) : null,
+        }))
+        .filter((row) => row.roleName.length > 0),
+    },
+  } as const;
+});
+
+export const unmapEntraTenant = withAuth(async (
+  user,
+  { tenant },
+  input: EntraUnmapMappingInput
+) => {
+  if (isClientPortalUser(user)) {
+    return { success: false, error: 'Forbidden' } as const;
+  }
+
+  const canUpdate = await hasPermission(user as any, 'system_settings', 'update');
+  if (!canUpdate) {
+    return { success: false, error: 'Forbidden: insufficient permissions to configure Entra integration' } as const;
+  }
+
+  return callEeRoute<{
+    mappingId?: string;
+    managedTenantId: string;
+    status: string;
+    remainingActiveMappingCount?: number;
+  }>({
     importFn: routes.mappingsUnmapRoute,
     method: 'POST',
     body: input,
@@ -1722,7 +1887,7 @@ export const unmapEntraTenant = withAuth(async (
 export const remapEntraTenant = withAuth(async (
   user,
   { tenant },
-  input: { managedTenantId: string; targetClientId: string }
+  input: EntraRemapMappingInput
 ) => {
   if (isClientPortalUser(user)) {
     return { success: false, error: 'Forbidden' } as const;
@@ -1733,7 +1898,13 @@ export const remapEntraTenant = withAuth(async (
     return { success: false, error: 'Forbidden: insufficient permissions to configure Entra integration' } as const;
   }
 
-  return callEeRoute<{ managedTenantId: string; targetClientId: string; status: string }>({
+  return callEeRoute<{
+    retiredMappingId?: string;
+    mappingId?: string;
+    managedTenantId: string;
+    targetClientId: string;
+    status: string;
+  }>({
     importFn: routes.mappingsRemapRoute,
     method: 'POST',
     body: input,
@@ -1850,6 +2021,8 @@ export const runEntraPreflight = withAuth(async (
     fieldSyncConfig?: EntraFieldSyncConfig;
     /** Preview pending user-import filter rules without saving them. */
     userFilterConfig?: EntraUserFilterActionConfig;
+    /** Preview unsaved/proposed sibling mappings for a managed directory. */
+    proposedMappings?: EntraProposedPreflightMappingInput[];
   }
 ) => {
   if (isClientPortalUser(user)) {
@@ -1874,6 +2047,7 @@ export const runEntraPreflight = withAuth(async (
       sampleLimit: input.sampleLimit,
       fieldSyncConfig: input.fieldSyncConfig,
       userFilterConfig: input.userFilterConfig,
+      ...(input.proposedMappings ? { proposedMappings: input.proposedMappings } : {}),
     },
   });
 });

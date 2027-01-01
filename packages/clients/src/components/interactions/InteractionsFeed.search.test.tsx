@@ -5,6 +5,10 @@ import { expect, it, vi } from 'vitest';
 import type { IInteraction } from '@alga-psa/types';
 import InteractionsFeed from './InteractionsFeed';
 
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(window.location.search),
+}));
 vi.mock('@alga-psa/clients/actions', () => ({
   getInteractionsForEntity: async () => [],
   getAllInteractionTypes: async () => [],
@@ -12,6 +16,8 @@ vi.mock('@alga-psa/clients/actions', () => ({
 vi.mock('@alga-psa/ui', () => ({ useDrawer: () => ({ openDrawer: vi.fn() }) }));
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
   useTranslation: () => ({ t: (key: string, options?: { defaultValue?: string }) => options?.defaultValue ?? key }),
+  useFormatters: () => ({ formatDate: String }),
+  useOptionalI18n: () => null,
 }));
 vi.mock('./QuickAddInteraction', () => ({ QuickAddInteraction: () => null }));
 vi.mock('./InteractionDetails', () => ({ default: () => null }));

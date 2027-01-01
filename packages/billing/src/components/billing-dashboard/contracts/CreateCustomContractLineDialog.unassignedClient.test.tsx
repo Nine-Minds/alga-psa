@@ -28,7 +28,7 @@ const stableTranslation = {
     String(options?.defaultValue ?? key).replace(/{{(\w+)}}/g, (_m, k) => String(options?.[k] ?? '')),
   i18n: { language: 'en' },
 };
-vi.mock('@alga-psa/ui/lib/i18n/client', () => ({ useTranslation: () => stableTranslation }));
+vi.mock('@alga-psa/ui/lib/i18n/client', () => ({ useTranslation: () => stableTranslation, useOptionalI18n: () => null }));
 vi.mock('@alga-psa/ui/lib/errorHandling', () => ({
   getErrorMessage: () => '',
   isActionMessageError: () => false,

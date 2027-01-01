@@ -12,7 +12,7 @@ import {
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { formatStopwatchDuration } from '@alga-psa/ui/context';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
-import { DrawerFooter } from '@alga-psa/ui/components/Drawer';
+import { DrawerFooter, DrawerHeader } from '@alga-psa/ui/components/Drawer';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import {
@@ -467,7 +467,7 @@ const TimeEntryDialogContent = memo(function TimeEntryDialogContent(props: TimeE
   ));
   const totalDurationMinutes = totalDurations.reduce((sum, minutes) => sum + minutes, 0);
   const footerActions = (
-    <div className={`flex items-center space-x-2 ${isMultiDay ? 'justify-between' : 'justify-end'}`}>
+    <div className={`flex items-center space-x-toolbar ${isMultiDay ? 'justify-between' : 'justify-end'}`}>
       {isMultiDay && (
         <span id={`${id}-total`} className="text-sm font-medium text-[rgb(var(--color-text-700))]">
           {t('workItemEntry.multiDay.total', {
@@ -499,17 +499,17 @@ const TimeEntryDialogContent = memo(function TimeEntryDialogContent(props: TimeE
       data-automation-id={id}
       data-automation-type="container"
     >
-      {inDrawer && <h2 className="mb-4 text-lg font-semibold">{title}</h2>}
+      {inDrawer && <DrawerHeader title={title} />}
       {inDrawer && periodContextLabel && (
-        <p className="mb-3 text-sm text-[rgb(var(--color-text-600))]">{periodContextLabel}</p>
+        <p className="mb-block text-sm text-[rgb(var(--color-text-600))]">{periodContextLabel}</p>
       )}
       {notice && (
-        <Alert id={`${id}-notice`} variant="info" className="mb-3">
+        <Alert id={`${id}-notice`} variant="info" className="mb-block">
           <AlertDescription>{notice}</AlertDescription>
         </Alert>
       )}
       {hasProjectPaymentWarning && (
-        <Alert id={`${id}-project-payment-warning`} variant="warning" className="mb-3">
+        <Alert id={`${id}-project-payment-warning`} variant="warning" className="mb-block">
           <AlertDescription>
             <span className="font-medium">
               {t('workItemPicker.paymentWarningTitle', {
@@ -522,7 +522,7 @@ const TimeEntryDialogContent = memo(function TimeEntryDialogContent(props: TimeE
         </Alert>
       )}
       {workItem.type === 'ticket' && workItem.master_ticket_id && (
-        <div className="mb-3 rounded-md bg-blue-50 dark:bg-blue-900/20 p-3 text-sm text-[rgb(var(--color-text-700))]">
+        <div className="mb-block rounded-md bg-blue-50 dark:bg-blue-900/20 p-tile text-sm text-[rgb(var(--color-text-700))]">
           {workItem.master_ticket_number
             ? t('bundleNotice.withNumber', {
                 defaultValue: 'This ticket is bundled under {{number}}. Bundle time is usually logged on the master ticket.',
@@ -536,7 +536,7 @@ const TimeEntryDialogContent = memo(function TimeEntryDialogContent(props: TimeE
       {isLoading ? (
         <TimeEntrySkeletons />
       ) : isMultiDay ? (
-        <div className="mt-2 space-y-6">
+        <div className="space-y-block">
           <Alert id={`${id}-multi-day-notice`} variant="info">
             <AlertDescription>
               {t('workItemEntry.multiDay.notice', {
@@ -550,7 +550,7 @@ const TimeEntryDialogContent = memo(function TimeEntryDialogContent(props: TimeE
             <section
               key={entry.tempId ?? index}
               id={`${id}-entry-${index}`}
-              className="space-y-3 rounded-md border border-[rgb(var(--color-border-200))] p-4"
+              className="space-y-head rounded-md border border-[rgb(var(--color-border-200))] p-tile"
             >
               <div className="flex items-center justify-between">
                 <h3 className="text-sm font-semibold">
@@ -604,7 +604,7 @@ const TimeEntryDialogContent = memo(function TimeEntryDialogContent(props: TimeE
           ))}
         </div>
       ) : entries[0] ? (
-        <div className="mt-2">
+        <div>
           <SingleTimeEntryForm
             id={id}
             entry={entries[0]}

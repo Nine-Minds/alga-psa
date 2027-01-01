@@ -1,4 +1,5 @@
 import { createRatchetRule } from "./ui-chrome-ratchet.js";
+import { stringValue, wordsIn } from "./ui-chrome-text.js";
 
 const HOSTS = new Set(["Button", "button", "Link", "a"]);
 const ARROWS = new Set(["ArrowLeft", "ArrowLeftIcon", "LucideArrowLeft"]);
@@ -17,30 +18,6 @@ function closestHost(node) {
     if (HOSTS.has(elementName(current))) return current;
   }
   return null;
-}
-
-function stringValue(node) {
-  if (node.type === "Literal" || node.type === "JSXText") {
-    return typeof node.value === "string" ? node.value : "";
-  }
-  return node.type === "TemplateElement" ? node.value.cooked ?? "" : "";
-}
-
-// "settings-back-to-main" and "goBack" say back; "Background" does not.
-function saysBack(text) {
-  return text
-    .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
-    .split(/[^A-Za-z0-9]+/)
-    .some((token) => token.toLowerCase() === "back");
-}
-
-// Only strings count, never identifiers: `dateNavigator.canGoBack` sits on a
-// previous-period control, not a back control.
-function containsBackText(node, visitorKeys) {
-  if (saysBack(stringValue(node))) return true;
-  return (visitorKeys[node.type] ?? [])
-    .flatMap((key) => node[key] ?? [])
-    .some((child) => child && containsBackText(child, visitorKeys));
 }
 
 export default createRatchetRule({
@@ -73,7 +50,9 @@ export default createRatchetRule({
         if (!arrows.has(name) && !chevrons.has(name)) return;
         const host = closestHost(node);
         if (!host) return;
-        if (arrows.has(name) || containsBackText(host, context.sourceCode.visitorKeys)) add(host);
+        // Strings only: `dateNavigator.canGoBack` sits on a previous-period control, and
+        // "Background" does not say back.
+        if (arrows.has(name) || wordsIn(host, context.sourceCode.visitorKeys).includes("back")) add(host);
       },
       // A typed arrow or a BackNav label is the same control without the icon.
       Literal: addTextHost,

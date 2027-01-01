@@ -1,0 +1,1113 @@
+{
+  "views": [
+    {
+      "list": "clients",
+      "name": "saved through the column chooser",
+      "source": "the clients list on main",
+      "settings": {
+        "sort": {
+          "by": "client_name",
+          "direction": "asc"
+        },
+        "columns": {
+          "order": [
+            "checkbox",
+            "client_name",
+            "created_at",
+            "phone_no",
+            "client_type",
+            "address",
+            "account_manager_full_name",
+            "tags",
+            "city",
+            "actions"
+          ],
+          "visibility": {
+            "url": false,
+            "city": true,
+            "tags": true,
+            "actions": true,
+            "address": true,
+            "checkbox": true,
+            "phone_no": true,
+            "created_at": true,
+            "client_name": true,
+            "client_type": true,
+            "country_name": false,
+            "location_email": false,
+            "state_province": false,
+            "account_manager_full_name": true
+          }
+        },
+        "filters": {
+          "status": "active",
+          "lifecycle": "active",
+          "clientType": "all"
+        },
+        "pageSize": 10
+      },
+      "applied": {
+        "filters": {
+          "status": "active",
+          "clientType": "all",
+          "lifecycle": "active"
+        },
+        "sort": {
+          "by": "client_name",
+          "direction": "asc"
+        },
+        "pageSize": 10,
+        "columnVisibility": {
+          "checkbox": true,
+          "client_name": true,
+          "created_at": true,
+          "client_type": true,
+          "phone_no": true,
+          "address": true,
+          "account_manager_full_name": true,
+          "url": false,
+          "tags": true,
+          "location_email": false,
+          "city": true,
+          "state_province": false,
+          "country_name": false,
+          "actions": true
+        },
+        "columnOrder": [
+          "checkbox",
+          "client_name",
+          "created_at",
+          "phone_no",
+          "client_type",
+          "address",
+          "account_manager_full_name",
+          "tags",
+          "city",
+          "actions"
+        ]
+      },
+      "shown": [
+        "checkbox",
+        "client_name",
+        "created_at",
+        "phone_no",
+        "client_type",
+        "address",
+        "account_manager_full_name",
+        "tags",
+        "city",
+        "actions"
+      ]
+    },
+    {
+      "list": "clients",
+      "name": "saved before the column chooser, widths only",
+      "source": "main's document shape before PR #5144",
+      "settings": {
+        "filters": {
+          "status": "active",
+          "clientType": "all",
+          "lifecycle": "active"
+        },
+        "sort": {
+          "by": "client_name",
+          "direction": "asc"
+        },
+        "columns": {
+          "sizing": {
+            "client_name": 280,
+            "address": 220
+          }
+        },
+        "pageSize": 25
+      },
+      "applied": {
+        "filters": {
+          "status": "active",
+          "clientType": "all",
+          "lifecycle": "active"
+        },
+        "sort": {
+          "by": "client_name",
+          "direction": "asc"
+        },
+        "pageSize": 25,
+        "columnSizing": {
+          "client_name": 280,
+          "address": 220
+        },
+        "columnVisibility": {
+          "checkbox": true,
+          "client_name": true,
+          "created_at": true,
+          "client_type": true,
+          "phone_no": true,
+          "address": true,
+          "account_manager_full_name": true,
+          "url": true,
+          "tags": true,
+          "location_email": false,
+          "city": false,
+          "state_province": false,
+          "country_name": false,
+          "actions": true
+        },
+        "columnOrder": [
+          "checkbox",
+          "client_name",
+          "created_at",
+          "client_type",
+          "phone_no",
+          "address",
+          "account_manager_full_name",
+          "url",
+          "tags",
+          "actions"
+        ]
+      },
+      "shown": [
+        "checkbox",
+        "client_name",
+        "created_at",
+        "client_type",
+        "phone_no",
+        "address",
+        "account_manager_full_name",
+        "url",
+        "tags",
+        "actions"
+      ]
+    },
+    {
+      "list": "contacts",
+      "name": "saved through the column chooser",
+      "source": "main's contacts adapter",
+      "settings": {
+        "filters": {
+          "status": "all",
+          "tags": [
+            "vip"
+          ]
+        },
+        "sort": {
+          "by": "email",
+          "direction": "desc"
+        },
+        "columns": {
+          "visibility": {
+            "full_name": true,
+            "created_at": false,
+            "email": true,
+            "default_phone_number": true,
+            "primaryLocation": true,
+            "client_name": true,
+            "tags": true,
+            "actions": true
+          },
+          "order": [
+            "email",
+            "full_name",
+            "client_name",
+            "default_phone_number",
+            "primaryLocation",
+            "tags",
+            "actions"
+          ],
+          "sizing": {
+            "email": 260
+          }
+        },
+        "pageSize": 25
+      },
+      "applied": {
+        "filters": {
+          "status": "all",
+          "tags": [
+            "vip"
+          ]
+        },
+        "sort": {
+          "by": "email",
+          "direction": "desc"
+        },
+        "pageSize": 25,
+        "columnSizing": {
+          "email": 260
+        },
+        "columnVisibility": {
+          "full_name": true,
+          "created_at": false,
+          "email": true,
+          "default_phone_number": true,
+          "primaryLocation": true,
+          "client_name": true,
+          "tags": true,
+          "actions": true
+        },
+        "columnOrder": [
+          "email",
+          "full_name",
+          "client_name",
+          "default_phone_number",
+          "primaryLocation",
+          "tags",
+          "actions"
+        ]
+      },
+      "shown": [
+        "email",
+        "full_name",
+        "client_name",
+        "default_phone_number",
+        "primaryLocation",
+        "tags",
+        "actions"
+      ]
+    },
+    {
+      "list": "assets",
+      "name": "the default columns",
+      "source": "main's assets adapter",
+      "checkoutEnabled": false,
+      "settings": {
+        "filters": {},
+        "sort": {
+          "by": "created_at",
+          "direction": "desc"
+        },
+        "columns": {
+          "visibility": {
+            "select": true,
+            "name": true,
+            "asset_tag": false,
+            "asset_type": false,
+            "details": false,
+            "status": false,
+            "agent_status": false,
+            "agent": true,
+            "patching": true,
+            "coverage": true,
+            "client_name": true,
+            "contact_name": false,
+            "manufacturer": false,
+            "model": false,
+            "group": false,
+            "import_source": false,
+            "location": true,
+            "actions": true
+          },
+          "order": [
+            "select",
+            "name",
+            "agent",
+            "patching",
+            "coverage",
+            "client_name",
+            "location",
+            "actions"
+          ]
+        },
+        "pageSize": 10
+      },
+      "applied": {
+        "filters": {},
+        "sort": {
+          "by": "created_at",
+          "direction": "desc"
+        },
+        "pageSize": 10
+      },
+      "shown": [
+        "select",
+        "name",
+        "agent",
+        "patching",
+        "coverage",
+        "client_name",
+        "location",
+        "actions"
+      ]
+    },
+    {
+      "list": "assets",
+      "name": "a column switched off and on again lies after the row menu",
+      "source": "the assets list on main",
+      "checkoutEnabled": false,
+      "settings": {
+        "sort": {
+          "by": "created_at",
+          "direction": "desc"
+        },
+        "columns": {
+          "order": [
+            "select",
+            "name",
+            "agent",
+            "patching",
+            "coverage",
+            "client_name",
+            "actions",
+            "location",
+            "asset_tag"
+          ],
+          "visibility": {
+            "name": true,
+            "agent": true,
+            "group": false,
+            "model": false,
+            "select": true,
+            "status": false,
+            "actions": true,
+            "details": false,
+            "coverage": true,
+            "location": true,
+            "patching": true,
+            "asset_tag": true,
+            "asset_type": false,
+            "client_name": true,
+            "agent_status": false,
+            "contact_name": false,
+            "manufacturer": false,
+            "import_source": false
+          }
+        },
+        "filters": {},
+        "pageSize": 10
+      },
+      "applied": {
+        "filters": {},
+        "sort": {
+          "by": "created_at",
+          "direction": "desc"
+        },
+        "pageSize": 10
+      },
+      "shown": [
+        "select",
+        "name",
+        "agent",
+        "patching",
+        "coverage",
+        "client_name",
+        "actions",
+        "location",
+        "asset_tag"
+      ]
+    },
+    {
+      "list": "assets",
+      "name": "checkbox and name columns hidden",
+      "source": "main's assets adapter",
+      "checkoutEnabled": false,
+      "settings": {
+        "filters": {
+          "statuses": [
+            "active"
+          ]
+        },
+        "sort": {
+          "by": "name",
+          "direction": "asc"
+        },
+        "columns": {
+          "visibility": {
+            "select": false,
+            "name": false,
+            "asset_tag": false,
+            "asset_type": false,
+            "details": false,
+            "status": false,
+            "agent_status": false,
+            "agent": true,
+            "patching": false,
+            "coverage": false,
+            "client_name": true,
+            "contact_name": false,
+            "manufacturer": false,
+            "model": false,
+            "group": false,
+            "import_source": false,
+            "location": true,
+            "actions": true
+          },
+          "order": [
+            "agent",
+            "client_name",
+            "location",
+            "actions"
+          ]
+        },
+        "pageSize": 25
+      },
+      "applied": {
+        "filters": {
+          "statuses": [
+            "active"
+          ]
+        },
+        "sort": {
+          "by": "name",
+          "direction": "asc"
+        },
+        "pageSize": 25
+      },
+      "shown": [
+        "agent",
+        "client_name",
+        "location",
+        "actions"
+      ]
+    },
+    {
+      "list": "assets",
+      "name": "saved without asset checkout, opened with it",
+      "source": "main's assets adapter",
+      "checkoutEnabled": true,
+      "settings": {
+        "filters": {},
+        "sort": {
+          "by": "created_at",
+          "direction": "desc"
+        },
+        "columns": {
+          "visibility": {
+            "select": true,
+            "name": true,
+            "asset_tag": false,
+            "asset_type": false,
+            "details": false,
+            "status": false,
+            "agent_status": false,
+            "agent": false,
+            "patching": false,
+            "coverage": false,
+            "client_name": true,
+            "contact_name": true,
+            "manufacturer": false,
+            "model": false,
+            "group": false,
+            "import_source": false,
+            "location": false,
+            "actions": true
+          },
+          "order": [
+            "select",
+            "name",
+            "client_name",
+            "contact_name",
+            "actions"
+          ]
+        },
+        "pageSize": 10
+      },
+      "applied": {
+        "filters": {},
+        "sort": {
+          "by": "created_at",
+          "direction": "desc"
+        },
+        "pageSize": 10
+      },
+      "shown": [
+        "select",
+        "name",
+        "client_name",
+        "actions"
+      ]
+    },
+    {
+      "list": "projects",
+      "name": "filters, sort and column widths",
+      "source": "main's projects adapter",
+      "settings": {
+        "filters": {
+          "status": "all",
+          "tags": [
+            "vip"
+          ]
+        },
+        "sort": {
+          "by": "end_date",
+          "direction": "desc"
+        },
+        "columns": {
+          "sizing": {
+            "project_name": 320
+          }
+        },
+        "pageSize": 25
+      },
+      "applied": {
+        "filters": {
+          "status": "all",
+          "tags": [
+            "vip"
+          ]
+        },
+        "sort": {
+          "by": "end_date",
+          "direction": "desc"
+        },
+        "pageSize": 25,
+        "columnSizing": {
+          "project_name": 320
+        }
+      }
+    },
+    {
+      "list": "tickets",
+      "name": "complete visibility and order",
+      "source": "the ticket list on main",
+      "settings": {
+        "sort": {
+          "by": "entered_at",
+          "direction": "desc"
+        },
+        "columns": {
+          "order": [
+            "ticket_number",
+            "title",
+            "status",
+            "priority",
+            "board",
+            "category",
+            "client",
+            "contact",
+            "location",
+            "contact_group",
+            "assigned_to",
+            "due_date",
+            "created",
+            "created_by",
+            "last_activity",
+            "tags"
+          ],
+          "visibility": {
+            "tags": true,
+            "board": true,
+            "title": true,
+            "client": true,
+            "status": true,
+            "contact": false,
+            "created": true,
+            "category": false,
+            "due_date": true,
+            "location": false,
+            "priority": true,
+            "created_by": true,
+            "assigned_to": true,
+            "contact_group": false,
+            "last_activity": false,
+            "ticket_number": false
+          }
+        },
+        "density": 50,
+        "filters": {
+          "statusId": "__status_filter__:open",
+          "bundleView": "bundled",
+          "priorityId": "all",
+          "boardFilterState": "active",
+          "includeUnassigned": true
+        },
+        "pageSize": 10
+      },
+      "applied": {
+        "filters": {
+          "statusId": "__status_filter__:open",
+          "priorityId": "all",
+          "showOpenOnly": true,
+          "boardFilterState": "active",
+          "bundleView": "bundled",
+          "searchQuery": "",
+          "sortBy": "entered_at",
+          "sortDirection": "desc",
+          "includeUnassigned": true
+        },
+        "presentation": {
+          "columnVisibility": {
+            "ticket_number": false,
+            "title": true,
+            "status": true,
+            "priority": true,
+            "board": true,
+            "category": false,
+            "client": true,
+            "contact": false,
+            "location": false,
+            "contact_group": false,
+            "assigned_to": true,
+            "due_date": true,
+            "created": true,
+            "created_by": true,
+            "last_activity": false,
+            "tags": true
+          },
+          "columnOrder": [
+            "ticket_number",
+            "title",
+            "status",
+            "priority",
+            "board",
+            "category",
+            "client",
+            "contact",
+            "location",
+            "contact_group",
+            "assigned_to",
+            "due_date",
+            "created",
+            "created_by",
+            "last_activity",
+            "tags"
+          ],
+          "tagsInlineUnderTitle": true,
+          "densityLevel": 50,
+          "filters": {}
+        },
+        "pageSize": 10
+      },
+      "shown": [
+        "title",
+        "status",
+        "priority",
+        "board",
+        "client",
+        "assigned_to",
+        "due_date",
+        "created",
+        "created_by",
+        "tags"
+      ]
+    },
+    {
+      "list": "tickets",
+      "name": "compact density and column widths",
+      "source": "the ticket list on main",
+      "settings": {
+        "sort": {
+          "by": "entered_at",
+          "direction": "desc"
+        },
+        "columns": {
+          "order": [
+            "ticket_number",
+            "title",
+            "status",
+            "priority",
+            "board",
+            "category",
+            "client",
+            "contact",
+            "location",
+            "contact_group",
+            "assigned_to",
+            "due_date",
+            "created",
+            "created_by",
+            "last_activity",
+            "tags"
+          ],
+          "visibility": {
+            "tags": true,
+            "board": true,
+            "title": true,
+            "client": true,
+            "status": true,
+            "contact": true,
+            "created": false,
+            "category": false,
+            "due_date": true,
+            "location": false,
+            "priority": true,
+            "created_by": true,
+            "assigned_to": true,
+            "contact_group": false,
+            "last_activity": false,
+            "ticket_number": false
+          },
+          "sizing": {
+            "title": 420,
+            "client": 180
+          }
+        },
+        "density": 0,
+        "filters": {
+          "statusId": "__status_filter__:open",
+          "bundleView": "bundled",
+          "priorityId": "8842b513-6a75-4f8f-9a16-87ff8bf8abe0",
+          "boardFilterState": "active"
+        },
+        "pageSize": 10
+      },
+      "applied": {
+        "filters": {
+          "statusId": "__status_filter__:open",
+          "priorityId": "8842b513-6a75-4f8f-9a16-87ff8bf8abe0",
+          "showOpenOnly": true,
+          "boardFilterState": "active",
+          "bundleView": "bundled",
+          "searchQuery": "",
+          "sortBy": "entered_at",
+          "sortDirection": "desc"
+        },
+        "presentation": {
+          "columnVisibility": {
+            "ticket_number": false,
+            "title": true,
+            "status": true,
+            "priority": true,
+            "board": true,
+            "category": false,
+            "client": true,
+            "contact": true,
+            "location": false,
+            "contact_group": false,
+            "assigned_to": true,
+            "due_date": true,
+            "created": false,
+            "created_by": true,
+            "last_activity": false,
+            "tags": true
+          },
+          "columnOrder": [
+            "ticket_number",
+            "title",
+            "status",
+            "priority",
+            "board",
+            "category",
+            "client",
+            "contact",
+            "location",
+            "contact_group",
+            "assigned_to",
+            "due_date",
+            "created",
+            "created_by",
+            "last_activity",
+            "tags"
+          ],
+          "tagsInlineUnderTitle": true,
+          "densityLevel": 0,
+          "filters": {}
+        },
+        "pageSize": 10,
+        "columnSizing": {
+          "title": 420,
+          "client": 180
+        }
+      },
+      "shown": [
+        "title",
+        "status",
+        "priority",
+        "board",
+        "client",
+        "contact",
+        "assigned_to",
+        "due_date",
+        "created_by",
+        "tags"
+      ]
+    },
+    {
+      "list": "tickets",
+      "name": "saved before the location, contact and last activity columns",
+      "source": "main's document shape before those columns",
+      "settings": {
+        "sort": {
+          "by": "entered_at",
+          "direction": "desc"
+        },
+        "columns": {
+          "order": [
+            "ticket_number",
+            "title",
+            "status",
+            "priority",
+            "board",
+            "category",
+            "client",
+            "assigned_to",
+            "due_date",
+            "created",
+            "created_by",
+            "tags"
+          ],
+          "visibility": {
+            "tags": true,
+            "board": true,
+            "title": true,
+            "client": true,
+            "status": true,
+            "created": true,
+            "category": false,
+            "due_date": true,
+            "priority": true,
+            "created_by": true,
+            "assigned_to": true,
+            "ticket_number": false
+          }
+        },
+        "density": 50,
+        "filters": {
+          "statusId": "__status_filter__:open",
+          "bundleView": "bundled",
+          "priorityId": "all",
+          "boardFilterState": "active",
+          "includeUnassigned": true
+        },
+        "pageSize": 10
+      },
+      "applied": {
+        "filters": {
+          "statusId": "__status_filter__:open",
+          "priorityId": "all",
+          "showOpenOnly": true,
+          "boardFilterState": "active",
+          "bundleView": "bundled",
+          "searchQuery": "",
+          "sortBy": "entered_at",
+          "sortDirection": "desc",
+          "includeUnassigned": true
+        },
+        "presentation": {
+          "columnVisibility": {
+            "ticket_number": false,
+            "title": true,
+            "status": true,
+            "priority": true,
+            "board": true,
+            "category": false,
+            "client": true,
+            "contact": true,
+            "location": false,
+            "contact_group": false,
+            "assigned_to": true,
+            "due_date": true,
+            "created": true,
+            "created_by": true,
+            "last_activity": false,
+            "tags": true
+          },
+          "columnOrder": [
+            "ticket_number",
+            "title",
+            "status",
+            "priority",
+            "board",
+            "category",
+            "client",
+            "assigned_to",
+            "due_date",
+            "created",
+            "created_by",
+            "tags",
+            "contact",
+            "location",
+            "contact_group",
+            "last_activity"
+          ],
+          "tagsInlineUnderTitle": true,
+          "densityLevel": 50,
+          "filters": {}
+        },
+        "pageSize": 10
+      },
+      "shown": [
+        "title",
+        "status",
+        "priority",
+        "board",
+        "client",
+        "assigned_to",
+        "due_date",
+        "created",
+        "created_by",
+        "tags",
+        "contact"
+      ]
+    }
+  ],
+  "ticketDefaults": [
+    {
+      "name": "a board's default",
+      "board": {
+        "filters": {
+          "sortBy": "entered_at",
+          "statusId": "__status_filter__:open",
+          "bundleView": "bundled",
+          "priorityId": "all",
+          "showOpenOnly": true,
+          "sortDirection": "desc"
+        },
+        "columnOrder": [
+          "ticket_number",
+          "title",
+          "status",
+          "priority",
+          "board",
+          "category",
+          "client",
+          "contact",
+          "location",
+          "contact_group",
+          "assigned_to",
+          "due_date",
+          "created",
+          "created_by",
+          "last_activity",
+          "tags"
+        ],
+        "densityLevel": 50,
+        "schemaVersion": 3,
+        "columnVisibility": {
+          "tags": true,
+          "board": true,
+          "title": true,
+          "client": true,
+          "status": true,
+          "contact": true,
+          "created": true,
+          "category": false,
+          "due_date": false,
+          "location": false,
+          "priority": true,
+          "created_by": true,
+          "assigned_to": true,
+          "contact_group": false,
+          "last_activity": false,
+          "ticket_number": false
+        },
+        "tagsInlineUnderTitle": true
+      },
+      "tenant": {
+        "columnVisibility": {
+          "tags": true,
+          "board": true,
+          "title": true,
+          "client": true,
+          "status": true,
+          "created": true,
+          "category": false,
+          "due_date": true,
+          "priority": true,
+          "created_by": true,
+          "assigned_to": true,
+          "ticket_number": false
+        },
+        "tagsInlineUnderTitle": true
+      },
+      "resolved": {
+        "columnVisibility": {
+          "ticket_number": false,
+          "title": true,
+          "status": true,
+          "priority": true,
+          "board": true,
+          "category": false,
+          "client": true,
+          "contact": true,
+          "location": false,
+          "contact_group": false,
+          "assigned_to": true,
+          "due_date": false,
+          "created": true,
+          "created_by": true,
+          "last_activity": false,
+          "tags": true
+        },
+        "columnOrder": [
+          "ticket_number",
+          "title",
+          "status",
+          "priority",
+          "board",
+          "category",
+          "client",
+          "contact",
+          "location",
+          "contact_group",
+          "assigned_to",
+          "due_date",
+          "created",
+          "created_by",
+          "last_activity",
+          "tags"
+        ],
+        "tagsInlineUnderTitle": true,
+        "densityLevel": 50,
+        "filters": {
+          "sortBy": "entered_at",
+          "statusId": "__status_filter__:open",
+          "bundleView": "bundled",
+          "priorityId": "all",
+          "showOpenOnly": true,
+          "sortDirection": "desc"
+        }
+      }
+    },
+    {
+      "name": "the default for everyone",
+      "board": null,
+      "tenant": {
+        "columnVisibility": {
+          "tags": true,
+          "board": true,
+          "title": true,
+          "client": true,
+          "status": true,
+          "created": true,
+          "category": false,
+          "due_date": true,
+          "priority": true,
+          "created_by": true,
+          "assigned_to": true,
+          "ticket_number": false
+        },
+        "tagsInlineUnderTitle": true
+      },
+      "resolved": {
+        "columnVisibility": {
+          "ticket_number": false,
+          "title": true,
+          "status": true,
+          "priority": true,
+          "board": true,
+          "category": false,
+          "client": true,
+          "contact": true,
+          "location": false,
+          "contact_group": false,
+          "assigned_to": true,
+          "due_date": true,
+          "created": true,
+          "created_by": true,
+          "last_activity": false,
+          "tags": true
+        },
+        "columnOrder": [
+          "ticket_number",
+          "title",
+          "status",
+          "priority",
+          "board",
+          "category",
+          "client",
+          "contact",
+          "location",
+          "contact_group",
+          "assigned_to",
+          "due_date",
+          "created",
+          "created_by",
+          "last_activity",
+          "tags"
+        ],
+        "tagsInlineUnderTitle": true,
+        "densityLevel": 50,
+        "filters": {}
+      }
+    }
+  ]
+}

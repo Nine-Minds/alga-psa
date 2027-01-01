@@ -22,7 +22,7 @@ function renderRowMenu(options: { canCreateTemplate?: boolean }, onCreateTemplat
   return onCreateTemplate;
 }
 
-describe('ticket row menu "Create template from ticket"', () => {
+describe('ticket row menu "New template from ticket"', () => {
   afterEach(cleanup);
 
   it('shows the item (id create-template-ticket-menu-item) only with the permission, and stops propagation', async () => {
