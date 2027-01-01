@@ -98,6 +98,8 @@ import { persistProjectScheduleCharges } from '../services/projectScheduleCharge
 import { resolveEffectiveTaxSourceForClientInternal } from '../lib/billing/resolveEffectiveTaxSource';
 import { formatCurrencyFromMinorUnits } from '@alga-psa/core';
 import { finalizeInvoiceWithKnex } from './invoiceModification';
+import { calculateTaxAfterCommit, rereadAfterTaxAttempt } from '../lib/tax-provider/calculateAfterCommit';
+import { isTaxProviderInvoice } from '@alga-psa/shared/billingClients/taxProvider/invoiceTaxPending';
 import { captureDraftInvoiceMarketplaceEvidenceSnapshotBridge } from '../services/enterpriseMarketplaceBridge';
 import {
   computePurchaseOrderOverage,
@@ -3153,6 +3155,16 @@ export const generateInvoiceForSelectionInput = withAuth(async (
   });
 });
 
+/** An inserted `invoices` row, including the provider stamp `IInvoice` leaves out. */
+type PersistedInvoice = IInvoice & { tax_provider?: string | null };
+
+/** What the generation transaction hands to the step that follows its commit. */
+interface GeneratedRecurringInvoice {
+  view: InvoiceViewModel;
+  /** Taken from the saved row, so deciding whether to re-read costs no query. */
+  isProviderInvoice: boolean;
+}
+
 /**
  * Transactional production implementation. Exported so DB-backed integration
  * tests can exercise the real persistence boundary without going through the
@@ -3166,13 +3178,23 @@ export async function generateInvoiceForNormalizedSelectionInputs(params: {
   options?: IInvoiceGenerationRequestOptions;
   bridgeMetadata?: RecurringBridgeMetadata;
 }): Promise<InvoiceViewModel | null> {
-  return withTransaction(params.knex, async (trx) => {
+  const generated = await withTransaction(params.knex, async (trx) => {
     await lockTenantBilling(trx, params.tenant);
     return generateInvoiceForLockedSelectionInputs({ ...params, knex: trx });
   });
+  if (!generated) return null;
+  const { view, isProviderInvoice } = generated;
+  if (!isProviderInvoice) return view;
+  // The tax attempt ran as the transaction committed, after this view was read.
+  try {
+    return await Invoice.getFullInvoiceById(params.knex, params.tenant, view.invoice_id);
+  } catch (error) {
+    console.warn('[generateInvoiceForNormalizedSelectionInputs] Could not re-read the saved invoice', error);
+    return view;
+  }
 }
 
-async function generateInvoiceForLockedSelectionInputs(params: Parameters<typeof generateInvoiceForNormalizedSelectionInputs>[0]): Promise<InvoiceViewModel | null> {
+async function generateInvoiceForLockedSelectionInputs(params: Parameters<typeof generateInvoiceForNormalizedSelectionInputs>[0]): Promise<GeneratedRecurringInvoice | null> {
   const { user, tenant, knex } = params;
   const normalizedSelectorInput = assertSameRecurringSelectionWindow(params.normalizedSelectorInputs);
   const client_id = normalizedSelectorInput.clientId;
@@ -3463,7 +3485,10 @@ async function generateInvoiceForLockedSelectionInputs(params: Parameters<typeof
         });
       }
     }
-    return Invoice.getFullInvoiceById(knex, tenant, createdInvoice.invoice_id);
+    return {
+      view: await Invoice.getFullInvoiceById(knex, tenant, createdInvoice.invoice_id),
+      isProviderInvoice: isTaxProviderInvoice(createdInvoice),
+    };
   }
 
   if (billingResult.charges.length === 0) {
@@ -3496,7 +3521,10 @@ async function generateInvoiceForLockedSelectionInputs(params: Parameters<typeof
     },
   );
 
-  return Invoice.getFullInvoiceById(knex, tenant, createdInvoice.invoice_id);
+  return {
+    view: await Invoice.getFullInvoiceById(knex, tenant, createdInvoice.invoice_id),
+    isProviderInvoice: isTaxProviderInvoice(createdInvoice),
+  };
 }
 
 export const generateInvoiceForSelectionInputs = withAuth(async (
@@ -3696,7 +3724,7 @@ export async function createInvoiceFromBillingResultImpl(
      */
     billingLockHeld?: boolean;
   } = {},
-): Promise<IInvoice> {
+): Promise<PersistedInvoice> {
   // Verify that the userId matches the current user
   if (user.user_id !== userId) {
     throw new Error('Permission denied: User ID mismatch');
@@ -4013,7 +4041,7 @@ export async function createInvoiceFromBillingResultImpl(
     // Keep the action result aligned with the totals committed above. This is
     // especially important when persistence re-applies a project cap and
     // changes the previewed charge totals.
-    const persistedInvoice: IInvoice = {
+    const persistedInvoice: PersistedInvoice = {
       ...invoice,
       subtotal: finalSubtotal,
       tax: finalTax,
@@ -4058,7 +4086,7 @@ export async function createInvoiceFromBillingResultImpl(
     return { invoice: persistedInvoice, capDeltas };
   };
 
-  let newInvoice: IInvoice | null = null;
+  let newInvoice: PersistedInvoice | null = null;
   let persistedCapDeltas: ProjectCapPersistenceDelta[] = [];
   const maxRetries = 3;
   let retryCount = 0;
@@ -4088,6 +4116,20 @@ export async function createInvoiceFromBillingResultImpl(
   if (!newInvoice) {
     throw new Error('Invoice creation completed without returning an invoice.');
   }
+
+  // Now, or when the recurring path's outer transaction commits.
+  const taxAttempt = await calculateTaxAfterCommit(knex, tenant, newInvoice.invoice_id);
+  newInvoice = await rereadAfterTaxAttempt(taxAttempt, newInvoice, async () => {
+    const saved = await tenantDb(knex, tenant).table('invoices')
+      .where({ invoice_id: newInvoice!.invoice_id })
+      .first('subtotal', 'tax', 'total_amount');
+    return {
+      ...newInvoice!,
+      subtotal: Number(saved.subtotal),
+      tax: Number(saved.tax),
+      total_amount: Number(saved.total_amount),
+    };
+  });
 
   // A delegated-tax draft is ready as soon as it is generated: queue it so the
   // next scheduled cycle exports it for tax calculation without Sync Now.

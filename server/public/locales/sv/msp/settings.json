@@ -1850,7 +1850,24 @@
     },
     "yourCompanyName": "Ditt företagsnamn",
     "brandingPreviewMode": "Temaläge för förhandsgranskning av varumärkesprofil",
-    "brandingUpdated": "Varumärkesinställningarna har uppdaterats"
+    "brandingUpdated": "Varumärkesinställningarna har uppdaterats",
+    "notices": {
+      "severity": {
+        "info": "Information",
+        "warning": "Varning",
+        "critical": "Kritisk"
+      },
+      "status": {
+        "live": "Aktiv",
+        "scheduled": "Schemalagd",
+        "expired": "Utgången"
+      },
+      "audience": {
+        "all": "Alla kunder",
+        "clients": "Specifika kunder",
+        "tags": "Kunder med taggar"
+      }
+    }
   },
   "appearance": {
     "title": "Tema",

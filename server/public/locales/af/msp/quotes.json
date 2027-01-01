@@ -390,6 +390,7 @@
       "customLayout": "Pasgemaak",
       "tenantDefault": "Huurderverstek",
       "changeLayout": "Verander",
+      "savedTotalReason": "Gestoorde totaal: {{amount}}. Wanneer jy stoor, word hierdie kwotasie herbereken met die huidige reëls en belastingkoerse.",
       "totalsError": "Belasting en totale kon nie bereken word nie en is versteek tot die volgende suksesvolle opdatering: wysig die reëls weer of herlaai die bladsy.",
       "hidden": "Versteek"
     },

@@ -4,6 +4,7 @@ import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import { getAdminConnection } from '@alga-psa/db/admin';
 import { assertPsaOnlyTenantAccess } from '@shared/services/productAccessGuard';
+import { isBundleRowTrusted, latestBundleRow } from '../extensions/bundles/loadPolicy';
 
 function normalizeHost(input?: string | null): string | null {
   if (!input) return null;
@@ -39,16 +40,14 @@ export async function lookupByHost(hostRaw: string): Promise<{ tenant_id: string
     .first(['tenant_id', 'registry_id as extension_id', 'version_id']);
   if (!install) return null;
 
-  const bundle = await tenantDb(db, (install as any).tenant_id).table('extension_bundle')
-    .where('version_id', (install as any).version_id)
-    .orderBy([{ column: 'created_at', order: 'desc' }, { column: 'content_hash', order: 'desc' }])
-    .first(['content_hash']);
+  const bundle = await latestBundleRow(db, (install as any).tenant_id, (install as any).version_id);
   if (!bundle) return null;
+  if (!(await isBundleRowTrusted(db, (install as any).tenant_id, (install as any).version_id, bundle))) return null;
 
   return {
     tenant_id: (install as any).tenant_id,
     extension_id: (install as any).extension_id,
-    content_hash: (bundle as any).content_hash,
+    content_hash: bundle.content_hash,
   };
 }
 
@@ -69,6 +68,8 @@ export async function validate(params: { tenant: string; extension: string; hash
 
   const bundle = await tenantDb(db, tenant).table('extension_bundle')
     .where({ version_id: (install as any).version_id, content_hash: hash })
-    .first(['id']);
-  return { valid: !!bundle };
+    .orderBy([{ column: 'created_at', order: 'desc' }, { column: 'id', order: 'desc' }])
+    .first(['content_hash', 'signature']);
+  if (!bundle) return { valid: false };
+  return { valid: await isBundleRowTrusted(db, tenant, (install as any).version_id, bundle) };
 }

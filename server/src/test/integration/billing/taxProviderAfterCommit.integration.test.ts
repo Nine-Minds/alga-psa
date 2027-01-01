@@ -1,0 +1,885 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Knex } from 'knex';
+import { v4 as uuidv4 } from 'uuid';
+
+import { createTestDbConnection, wireLocalTestDbEnv } from '../../../../test-utils/dbConfig';
+import {
+  addServiceToFixedPlan,
+  createFixedPlanAssignment,
+  createTestService,
+  setupClientTaxConfiguration,
+  type BillingFixtureContext,
+} from '../../../../test-utils/billingTestHelpers';
+
+/**
+ * A provider draft's tax is on it when the saving action returns, and a draft
+ * can be moved to a provider. Commits for real: the calculation refuses to run
+ * inside a transaction.
+ */
+
+const state = vi.hoisted(() => ({
+  db: null as any, tenant: '', userId: '', flagOn: true, permitted: true, userType: 'internal',
+  /** Read narrowing applied to a quote once it is converted. */
+  convertedQuoteRead: null as null | { selectedClientIds?: string[]; redactedFields?: string[] },
+}));
+
+vi.mock('../../../lib/eventBus/publishers', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  publishEvent: vi.fn().mockResolvedValue(undefined),
+  publishWorkflowEvent: vi.fn().mockResolvedValue(undefined),
+}));
+vi.mock('@alga-psa/auth', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@alga-psa/auth')>()),
+  withAuth: (fn: any) => (...args: any[]) =>
+    fn({ user_id: state.userId, tenant: state.tenant, user_type: state.userType, roles: [] }, { tenant: state.tenant }, ...args),
+  getSession: async () => ({ user: { id: state.userId, tenant: state.tenant } }),
+}));
+vi.mock('@alga-psa/auth/withAuth', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@alga-psa/auth/withAuth')>()),
+  withAuth: (fn: any) => (...args: any[]) =>
+    fn({ user_id: state.userId, tenant: state.tenant, user_type: state.userType, roles: [] }, { tenant: state.tenant }, ...args),
+}));
+vi.mock('@alga-psa/auth/rbac', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@alga-psa/auth/rbac')>()),
+  hasPermission: async () => state.permitted,
+}));
+vi.mock('@alga-psa/authorization/bundles/service', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@alga-psa/authorization/bundles/service')>();
+  return {
+    ...actual,
+    resolveBundleNarrowingRulesForEvaluation: async (
+      ...args: Parameters<typeof actual.resolveBundleNarrowingRulesForEvaluation>
+    ) => {
+      const { resource, record } = args[1];
+      const rule = state.convertedQuoteRead;
+      if (!rule || resource.action !== 'read' || record?.status !== 'converted') {
+        return actual.resolveBundleNarrowingRulesForEvaluation(...args);
+      }
+      return [{
+        id: 'converted-quote', resource: resource.type, action: resource.action, templateKey: 'selected_clients',
+        selectedClientIds: [record.clientId as string], ...rule,
+      }] as Awaited<ReturnType<typeof actual.resolveBundleNarrowingRulesForEvaluation>>;
+    },
+  };
+});
+vi.mock('@alga-psa/db', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@alga-psa/db')>()),
+  createTenantKnex: async () => ({ knex: state.db, tenant: state.tenant }),
+}));
+vi.mock('@alga-psa/core/features', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@alga-psa/core/features')>()),
+  isFeatureFlagEnabled: async () => state.flagOn,
+}));
+
+import { withTransaction } from '@alga-psa/db';
+import { registerWorkflowInvoiceTaxCalculator } from '@alga-psa/shared/workflow/runtime/registries/workflowInvoiceTaxRegistry';
+import { convertQuoteToDraftInvoice as convertInWorkflow } from '@alga-psa/shared/workflow/runtime/actions/businessOperations/crmWorkerDal';
+import { buildContractCadenceDueSelectionInput } from '@alga-psa/shared/billingClients/recurringRunExecutionIdentity';
+import { materializeContractCadenceServicePeriodsForContract } from '@alga-psa/billing/actions/contractCadenceServicePeriodMaterialization';
+import { generateInvoiceForNormalizedSelectionInputs } from '@alga-psa/billing/actions/invoiceGeneration';
+import Invoice from '@alga-psa/billing/models/invoice';
+import { generateManualInvoice } from '@alga-psa/billing/actions/manualInvoiceActions';
+import { addManualItemsToInvoice, updateInvoiceManualItems } from '@alga-psa/billing/actions/invoiceModification';
+import { convertQuoteToBoth, convertQuoteToInvoice } from '@alga-psa/billing/actions/quoteActions';
+import { validateInvoiceFinalizationInternal } from '@alga-psa/billing/actions/taxSourceActions';
+import {
+  moveDraftInvoiceToTaxProvider,
+  recalculateDraftInvoiceProviderTax,
+} from '@alga-psa/billing/actions/taxProviderInvoiceActions';
+import { BillingEngine } from '@alga-psa/billing/lib/billing/billingEngine';
+import { calculateTaxAfterCommit } from '@alga-psa/billing/lib/tax-provider/calculateAfterCommit';
+import { runTaxProviderOperations } from '@alga-psa/billing/lib/tax-provider/operationWorker';
+import { registerTaxProviderCalculateHandler } from '@alga-psa/billing/lib/tax-provider/registerCalculateHandler';
+import { registerTaxProvider } from '@alga-psa/billing/lib/tax-provider/registry';
+import { createFakeTaxProvider } from '@alga-psa/billing/test-utils/fakeTaxProvider';
+import type { TaxProvider, TaxProviderDocumentInput } from '@alga-psa/billing/lib/tax-provider/types';
+
+let db: Knex;
+const tenant = uuidv4();
+const userId = uuidv4();
+let taxRateId: string;
+let ratedService: string;
+let unratedService: string;
+
+/** The fake at 10%, recording each call, with a way to hold or break one. */
+const fake = createFakeTaxProvider();
+let calls: TaxProviderDocumentInput[] = [];
+let hold: Promise<void> | null = null;
+let explode = false;
+const unregister = registerTaxProvider({
+  id: 'fake',
+  async forTenant(forTenant): Promise<TaxProvider> {
+    const provider = await fake.definition.forTenant(forTenant);
+    return {
+      ...provider,
+      async calculate(input) {
+        calls.push(input);
+        if (explode) throw new TypeError('unexpected');
+        const held = hold;
+        hold = null;
+        await held;
+        return provider.calculate(input);
+      },
+    };
+  },
+});
+
+const fixtures = (clientId: string) => ({
+  db, tenantId: tenant, clientId,
+  createEntity: async () => { throw new Error('not used'); },
+}) as unknown as BillingFixtureContext;
+
+async function insertClient() {
+  const clientId = uuidv4();
+  const profileId = uuidv4();
+  await db('clients').insert({ tenant, client_id: clientId, client_name: `C ${clientId.slice(0, 8)}` });
+  await db('client_billing_profiles').insert({
+    tenant, billing_profile_id: profileId, client_id: clientId, name: 'Default', is_default: true,
+  });
+  await setupClientTaxConfiguration(fixtures(clientId), { clientId });
+  // The helper rates every unrated service; this one has to stay without a rate.
+  await db('service_catalog').where({ tenant, service_id: unratedService ?? null }).update({ tax_rate_id: null });
+  const location = async (city: string, billing: boolean) => {
+    const locationId = uuidv4();
+    await db('client_locations').insert({
+      tenant, location_id: locationId, client_id: clientId, address_line1: '1 Main St', city, country_code: 'US',
+      country_name: 'United States', is_billing_address: billing, is_default: billing,
+      email: 'billing@example.invalid',
+    });
+    return locationId;
+  };
+  return { clientId, profileId, albany: await location('Albany', true), buffalo: await location('Buffalo', false) };
+}
+type Client = Awaited<ReturnType<typeof insertClient>>;
+
+async function service(name: string, rate: number, rated = true) {
+  const serviceId = await createTestService(fixtures(''), {
+    service_name: `${name} ${uuidv4().slice(0, 6)}`, billing_method: 'fixed', default_rate: rate,
+    tax_rate_id: rated ? taxRateId : null,
+  });
+  return serviceId;
+}
+
+/**
+ * A January contract: a two-service bundle at Albany, a line at Buffalo and 10%
+ * off the contract.
+ */
+async function recurringWorld() {
+  const client = await insertClient();
+  const contractId = uuidv4();
+  const clientContractId = uuidv4();
+  const common = {
+    contractId, clientContractId, clientId: client.clientId, startDate: '2026-01-01', endDate: null,
+    billingFrequency: 'monthly' as const, cadenceOwner: 'contract' as const, billingTiming: 'advance' as const,
+    enableProration: false,
+  };
+  const context = fixtures(client.clientId);
+  const bundle = await createFixedPlanAssignment(context, await service('Monitoring', 6000), {
+    ...common, planName: 'Bundle', baseRateCents: 10000,
+  });
+  await addServiceToFixedPlan(context, bundle.contractLineId, await service('Backup', 4000));
+  const branch = await createFixedPlanAssignment(context, await service('Branch support', 20000), {
+    ...common, planName: 'Branch', baseRateCents: 20000,
+  });
+  for (const [lineId, locationId] of [
+    [bundle.contractLineId, client.albany], [branch.contractLineId, client.buffalo],
+  ]) {
+    await db('contract_lines').where({ tenant, contract_line_id: lineId }).update({ location_id: locationId });
+  }
+  const discountId = uuidv4();
+  await db('discounts').insert({
+    tenant, discount_id: discountId, discount_name: 'Loyalty', discount_type: 'percentage', value: 0.1,
+    start_date: '2025-01-01', is_active: true,
+  });
+  await db('contract_line_discounts').insert({
+    tenant, discount_id: discountId, contract_line_id: bundle.contractLineId, client_contract_id: clientContractId,
+  });
+  await db.transaction((trx) => materializeContractCadenceServicePeriodsForContract(trx, {
+    tenant, contractId, sourceRunPrefix: 'tax-after-commit',
+  }));
+
+  const generate = () => generateInvoiceForNormalizedSelectionInputs({
+    user: { user_id: userId, user_type: 'internal', tenant } as never,
+    tenant,
+    knex: db,
+    normalizedSelectorInputs: [bundle, branch].map((line) => buildContractCadenceDueSelectionInput({
+      clientId: client.clientId, contractId, contractLineId: line.contractLineId,
+      windowStart: '2026-01-01T00:00:00Z', windowEnd: '2026-02-01T00:00:00Z',
+    })),
+  });
+  return { ...client, generate };
+}
+
+async function saved(invoiceId: string) {
+  const invoice = await db('invoices').where({ tenant, invoice_id: invoiceId }).first();
+  const charges = await db('invoice_charges').where({ tenant, invoice_id: invoiceId }).orderBy('net_amount', 'desc');
+  const document = await db('tax_provider_documents').where({ tenant, invoice_id: invoiceId }).first();
+  const operations = await db('tax_provider_operations').where({ tenant, invoice_id: invoiceId });
+  const ledger = await db('transactions').where({ tenant, invoice_id: invoiceId });
+  return {
+    invoice,
+    charges,
+    document,
+    operations,
+    queued: operations.map((op) => [op.operation, op.status]),
+    header: [Number(invoice.tax), Number(invoice.total_amount)],
+    ledger: ledger.reduce((sum, row) => sum + Number(row.amount), 0),
+  };
+}
+
+async function manualInvoice(clientId: string, items: Array<Record<string, unknown>>) {
+  const result = await generateManualInvoice({
+    clientId,
+    items: items.map((item) => ({ quantity: 1, description: 'Line', ...item })) as any,
+  });
+  if (!result.success) throw new Error((result as { message: string }).message);
+  return result.invoice;
+}
+const oneLine = () => [{ service_id: ratedService, rate: 10000 }];
+
+/** A draft saved while no provider was chosen. */
+async function internalDraft(items: Array<Record<string, unknown>> = oneLine(), client?: Client) {
+  const owner = client ?? await insertClient();
+  await db('tenant_settings').where({ tenant }).update({ default_tax_provider: null });
+  try {
+    return { ...owner, invoiceId: (await manualInvoice(owner.clientId, items)).invoice_id };
+  } finally {
+    await db('tenant_settings').where({ tenant }).update({ default_tax_provider: 'fake' });
+  }
+}
+
+/** The records that make an invoice the source of an AlgaPay refund correction. */
+async function recordAlgaPayAdjustment(invoiceId: string) {
+  const invoice = await db('invoices').where({ tenant, invoice_id: invoiceId }).first();
+  const amount = Number(invoice.total_amount);
+  const currency = invoice.currency_code;
+  const connection_id = uuidv4();
+  const provider = { merchant_ref: 'merchant', provider: 'stripe' };
+  await db('algapay_connections').insert({ tenant, connection_id, installation_ref: tenant, tenant_ref: tenant });
+  const [mapping] = await db('algapay_merchant_mappings')
+    .insert({ tenant, connection_id, ...provider }).returning('mapping_id');
+  await db('algapay_invoice_delegations').insert({
+    tenant, connection_id, ...mapping, ...provider, invoice_id: invoiceId,
+  });
+  const [payment] = await db('invoice_payments').insert({
+    tenant, invoice_id: invoiceId, amount, payment_method: 'algapay', status: 'completed',
+  }).returning('payment_id');
+  const applied = { amount_minor: amount, currency_code: currency, applied_at: db.fn.now() };
+  await db('algapay_transaction_identities').insert({
+    tenant, connection_id, transaction_id: 'refunded-transaction', transaction_kind: 'payment', ...applied,
+  });
+  await db('algapay_allocation_identities').insert({
+    tenant, connection_id, allocation_id: 'refunded-allocation', transaction_id: 'refunded-transaction',
+    invoice_id: invoiceId, alga_payment_id: payment.payment_id, ...applied,
+  });
+  const profile = await db('client_billing_profiles')
+    .where({ tenant, client_id: invoice.client_id, is_default: true }).first('billing_profile_id');
+  await db('algapay_adjustments').insert({
+    tenant, connection_id, source_invoice_id: invoiceId, source_payment_id: payment.payment_id,
+    source_transaction_id: 'refunded-transaction', source_allocation_id: 'refunded-allocation',
+    client_id: invoice.client_id, billing_profile_id: profile.billing_profile_id, currency_code: currency,
+    mode: 'refund', reason: 'Service correction', actor_user_id: userId,
+    gross_minor: amount, cash_minor: amount, credit_minor: 0,
+    discounted_base_minor: amount, discount_minor: 0, tax_minor: 0,
+    quote_version: 'v1', submission_key: invoiceId, payload_fingerprint: 'fixture',
+  });
+}
+
+const gate = (invoiceId: string) => validateInvoiceFinalizationInternal(db, tenant, invoiceId);
+const NOT_CURRENT = { canFinalize: false, code: 'tax_provider_not_current' };
+
+beforeAll(async () => {
+  wireLocalTestDbEnv();
+  db = await createTestDbConnection();
+  Object.assign(state, { db, tenant, userId });
+  await db('tenants').insert({
+    tenant, client_name: 'Tax after commit', email: `tac-${tenant.slice(0, 8)}@example.invalid`,
+    created_at: db.fn.now(), updated_at: db.fn.now(),
+  });
+  await db('users').insert({
+    tenant, user_id: userId, username: `tac-${userId.slice(0, 8)}`,
+    email: `tac-${userId.slice(0, 8)}@example.invalid`, hashed_password: 'x', user_type: 'internal',
+  });
+  await db('next_number').insert({ tenant, entity_type: 'INVOICE', prefix: 'TAC-' });
+  await db('tenant_settings').insert({ tenant, default_tax_provider: 'fake' }).onConflict('tenant').merge();
+  taxRateId = await setupClientTaxConfiguration(fixtures((await (async () => {
+    const clientId = uuidv4();
+    await db('clients').insert({ tenant, client_id: clientId, client_name: 'Seed' });
+    return clientId;
+  })())), { taxPercentage: 8 });
+  ratedService = await service('Rated', 10000);
+  unratedService = await service('Unrated', 5000, false);
+}, 600_000);
+
+beforeEach(async () => {
+  calls = [];
+  hold = null;
+  explode = false;
+  Object.assign(state, { flagOn: true, permitted: true, userType: 'internal', convertedQuoteRead: null });
+  fake.setFault(null);
+});
+
+afterAll(async () => {
+  unregister();
+  registerWorkflowInvoiceTaxCalculator(undefined);
+  await db?.destroy();
+});
+
+describe('recurring generation, which owns the outer transaction', () => {
+  it('taxes each line of a bundle, a discount, a credit and two locations', async () => {
+    const world = await recurringWorld();
+
+    const generated = (await world.generate())!;
+
+    // The returned view is the invoice as it stands after the calculation.
+    expect([Number(generated.tax), Number(generated.total_amount)])
+      .toEqual((await saved(generated.invoice_id)).header);
+    expect(Number(generated.tax)).toBeGreaterThan(0);
+    expect(calls).toHaveLength(1);
+
+    // A contract line cannot be negative, so the credit is added to the draft.
+    await addManualItemsToInvoice(generated.invoice_id, [
+      { service_id: ratedService, quantity: 1, rate: -3000, description: 'Service credit' } as any,
+    ]);
+    const invoice = generated;
+    const after = await saved(invoice.invoice_id);
+    expect(after.document.status).toBe('calculated');
+    expect(calls).toHaveLength(2);
+    const { lines } = calls[1];
+    // The bundle is sent as its two services, never as the parent. The discount
+    // and the credit are not lines: they come off the amounts that are taxed.
+    expect(lines.map((line) => [line.amount, line.address?.city]).sort()).toEqual([
+      [16000, 'Buffalo'], [3200, 'Albany'], [4800, 'Albany'],
+    ].sort());
+    expect(after.charges.filter((charge) => charge.is_discount).map((charge) => Number(charge.net_amount)))
+      .toEqual([-3000, -3000]);
+    for (const charge of after.charges) {
+      const expected = lines
+        .filter((line) => line.itemId === charge.item_id && !line.isExempt)
+        .reduce((sum, line) => sum + Math.round(line.amount / 10), 0);
+      expect(Number(charge.tax_amount), charge.description).toBe(expected);
+    }
+    const details = await db('invoice_charge_fixed_details as f')
+      .whereIn('f.item_detail_id', lines.map((line) => line.lineId))
+      .andWhere('f.tenant', tenant);
+    for (const detail of details) {
+      const line = lines.find((entry) => entry.lineId === detail.item_detail_id)!;
+      expect(Number(detail.tax_amount)).toBe(line.isExempt ? 0 : Math.round(line.amount / 10));
+    }
+    const lineTax = after.charges.reduce((sum, charge) => sum + Number(charge.tax_amount), 0);
+    expect(lineTax).toBe(2400);
+    expect(after.header).toEqual([2400, 26400]);
+    expect(after.ledger).toBe(after.header[1]);
+    expect(await gate(invoice.invoice_id)).toEqual({ canFinalize: true });
+  }, 120_000);
+
+  it('saves a pending, unfinalizable draft with its queued operation while the provider is down', async () => {
+    const world = await recurringWorld();
+    fake.setFault('down');
+
+    const invoice = (await world.generate())!;
+
+    const after = await saved(invoice.invoice_id);
+    expect([after.document.status, after.header[0], Number(invoice.tax)]).toEqual(['pending', 0, 0]);
+    expect(after.queued).toEqual([['calculate', 'pending']]);
+    expect(await gate(invoice.invoice_id)).toMatchObject(NOT_CURRENT);
+  }, 120_000);
+
+  it('returns the view already in hand when the re-read after commit fails', async () => {
+    const world = await recurringWorld();
+    const read = Invoice.getFullInvoiceById;
+    const reads = vi.spyOn(Invoice, 'getFullInvoiceById')
+      .mockImplementationOnce((...args) => read.apply(Invoice, args))
+      .mockRejectedValueOnce(new Error('connection lost'));
+    try {
+      const generated = (await world.generate())!;
+
+      expect(reads).toHaveBeenCalledTimes(2);
+      // Read inside the transaction, before the provider answered.
+      expect(Number(generated.tax)).toBe(0);
+      expect((await saved(generated.invoice_id)).header[0]).toBeGreaterThan(0);
+    } finally {
+      reads.mockRestore();
+    }
+  }, 120_000);
+
+  // Unchanged by this slice, and not specific to providers: the finalize inside
+  // the generating transaction validates on another connection, which cannot see
+  // the invoice yet. S8 owns zero-dollar auto-finalize.
+  it.each(['fake', null])('rolls back a zero-dollar auto-finalize (provider %s)', async (provider) => {
+    const client = await insertClient();
+    const contractId = uuidv4();
+    const line = await createFixedPlanAssignment(fixtures(client.clientId), await service('Free', 0), {
+      contractId, clientId: client.clientId, startDate: '2026-01-01', endDate: null, baseRateCents: 0,
+      cadenceOwner: 'contract', billingTiming: 'advance', enableProration: false,
+    });
+    await db('client_billing_settings').insert({
+      tenant, client_id: client.clientId, zero_dollar_invoice_handling: 'finalized',
+      suppress_zero_dollar_invoices: false,
+    });
+    await db.transaction((trx) => materializeContractCadenceServicePeriodsForContract(trx, {
+      tenant, contractId, sourceRunPrefix: 'tax-zero',
+    }));
+    await db('tenant_settings').where({ tenant }).update({ default_tax_provider: provider });
+    try {
+      await expect(generateInvoiceForNormalizedSelectionInputs({
+        user: { user_id: userId, user_type: 'internal', tenant } as never,
+        tenant,
+        knex: db,
+        normalizedSelectorInputs: [buildContractCadenceDueSelectionInput({
+          clientId: client.clientId, contractId, contractLineId: line.contractLineId,
+          windowStart: '2026-01-01T00:00:00Z', windowEnd: '2026-02-01T00:00:00Z',
+        })],
+      })).rejects.toThrow('Invoice not found');
+    } finally {
+      await db('tenant_settings').where({ tenant }).update({ default_tax_provider: 'fake' });
+    }
+
+    expect(await db('invoices').where({ tenant, client_id: client.clientId })).toEqual([]);
+    expect(calls).toHaveLength(0);
+  }, 120_000);
+});
+
+describe('a manual invoice save', () => {
+  const edit = async (invoiceId: string) => {
+    const charges = await db('invoice_charges').where({ tenant, invoice_id: invoiceId }).select('item_id');
+    return updateInvoiceManualItems(invoiceId, {
+      removedItemIds: charges.map((charge) => charge.item_id),
+      updatedItems: [],
+      newItems: [{ service_id: ratedService, rate: 20000, quantity: 1, description: 'Edited' }],
+    } as any);
+  };
+
+  it('returns the manual invoice with the provider tax, and asks again after an edit commits', async () => {
+    const { clientId } = await insertClient();
+
+    const invoice = await manualInvoice(clientId, oneLine());
+    expect([Number(invoice.tax), Number(invoice.total_amount)]).toEqual([1000, 11000]);
+    calls = [];
+    let release!: () => void;
+    hold = new Promise<void>((resolve) => { release = resolve; });
+
+    const updating = edit(invoice.invoice_id);
+    try {
+      await vi.waitFor(() => expect(calls).toHaveLength(1), 3_000);
+      // Another connection already sees the new charges: the edit has committed.
+      expect((await saved(invoice.invoice_id)).charges.map((charge) => charge.description)).toEqual(['Edited']);
+    } finally {
+      release();
+    }
+
+    const updated = await updating;
+    expect(updated).toMatchObject({ invoice_id: invoice.invoice_id });
+    expect(Number((updated as any).tax)).toBe(2000);
+    expect((await saved(invoice.invoice_id)).ledger).toBe(22000);
+    expect(calls).toHaveLength(1);
+  });
+
+  it('refuses to edit an invoice with an AlgaPay refund on record, and never asks the provider', async () => {
+    const { clientId } = await insertClient();
+    const invoiceId = (await manualInvoice(clientId, oneLine())).invoice_id;
+    // A refund needs a payment, so its source invoice is finalized; that is what
+    // refuses the edit.
+    await db('invoices').where({ tenant, invoice_id: invoiceId })
+      .update({ status: 'sent', finalized_at: db.fn.now() });
+    await recordAlgaPayAdjustment(invoiceId);
+    const before = await saved(invoiceId);
+    calls = [];
+
+    expect(await edit(invoiceId)).toMatchObject({ actionError: expect.stringContaining('AlgaPay') });
+
+    // Charges, totals, ledger and the operation queue are all as they were.
+    expect(await saved(invoiceId)).toEqual(before);
+    expect(calls).toHaveLength(0);
+  });
+
+  it('saves an edit as a pending, unfinalizable draft while the provider is down', async () => {
+    const { clientId } = await insertClient();
+    const invoice = await manualInvoice(clientId, oneLine());
+    calls = [];
+    fake.setFault('down');
+
+    const updated = await edit(invoice.invoice_id);
+
+    expect(updated).toMatchObject({ invoice_id: invoice.invoice_id });
+    expect(calls).toHaveLength(1);
+    const after = await saved(invoice.invoice_id);
+    expect(after.charges.map((charge) => [charge.description, Number(charge.net_amount)]))
+      .toEqual([['Edited', 20000]]);
+    expect(after.document.status).toBe('pending');
+    expect(after.queued).toContainEqual(['calculate', 'pending']);
+    expect(await gate(invoice.invoice_id)).toMatchObject(NOT_CURRENT);
+  });
+
+  it('saves when the provider is slow, and takes the late answer', async () => {
+    const { clientId } = await insertClient();
+    let release!: () => void;
+    hold = new Promise<void>((resolve) => { release = resolve; });
+
+    const started = Date.now();
+    const invoice = await manualInvoice(clientId, oneLine());
+
+    expect(Date.now() - started).toBeLessThan(15_000);
+    const pending = await saved(invoice.invoice_id);
+    expect([Number(invoice.tax), pending.document.status]).toEqual([0, 'pending']);
+    expect(pending.queued).toEqual([['calculate', 'pending']]);
+    expect(await gate(invoice.invoice_id)).toMatchObject(NOT_CURRENT);
+
+    release();
+    await vi.waitFor(async () => expect((await saved(invoice.invoice_id)).header).toEqual([1000, 11000]), 10_000);
+  }, 30_000);
+
+  it('writes the tax once when the worker overlaps an attempt still waiting on the provider', async () => {
+    const { clientId } = await insertClient();
+    fake.setFault('down');
+    const { invoice_id: invoiceId } = await manualInvoice(clientId, oneLine());
+    fake.setFault(null);
+    calls = [];
+    let release!: () => void;
+    hold = new Promise<void>((resolve) => { release = resolve; });
+    const immediate = calculateTaxAfterCommit(db, tenant, invoiceId);
+    await vi.waitFor(() => expect(calls).toHaveLength(1));
+
+    const unregisterHandler = registerTaxProviderCalculateHandler();
+    try {
+      await runTaxProviderOperations(db, tenant);
+    } finally {
+      unregisterHandler();
+    }
+    const afterWorker = await saved(invoiceId);
+    expect(afterWorker).toMatchObject({ queued: [['calculate', 'succeeded']], header: [1000, 11000], ledger: 11000 });
+
+    release();
+    expect(await immediate).toEqual({ status: 'current' });
+    // Nothing is rewritten by the answer that came second.
+    expect(await saved(invoiceId)).toEqual(afterWorker);
+  });
+
+  it('saves when the provider throws something unexpected', async () => {
+    const { clientId } = await insertClient();
+    explode = true;
+
+    const invoice = await manualInvoice(clientId, oneLine());
+
+    expect((await saved(invoice.invoice_id)).document.status).toBe('pending');
+  });
+});
+
+describe('a save inside its caller\'s transaction', () => {
+  async function calculatedDraft() {
+    const { clientId } = await insertClient();
+    const invoiceId = (await manualInvoice(clientId, oneLine())).invoice_id;
+    calls = [];
+    return invoiceId;
+  }
+  const recalculate = (trx: Knex.Transaction, invoiceId: string) =>
+    new BillingEngine().recalculateInvoice(invoiceId, trx, tenant);
+
+  it('calls the provider once, after the commit, however often it recalculated', async () => {
+    const invoiceId = await calculatedDraft();
+
+    await withTransaction(db, async (trx) => {
+      await recalculate(trx, invoiceId);
+      await trx.transaction((savepoint) => recalculate(savepoint, invoiceId));
+      await recalculate(trx, invoiceId);
+      expect(calls).toHaveLength(0);
+    });
+
+    expect(calls).toHaveLength(1);
+    expect((await saved(invoiceId)).header).toEqual([1000, 11000]);
+  });
+
+  it('never calls the provider for a save that rolls back', async () => {
+    const invoiceId = await calculatedDraft();
+
+    await expect(withTransaction(db, async (trx) => {
+      await recalculate(trx, invoiceId);
+      throw new Error('abandon');
+    })).rejects.toThrow('abandon');
+
+    expect(calls).toHaveLength(0);
+    expect((await saved(invoiceId)).document.status).toBe('calculated');
+  });
+
+  it('keeps a later attempt when the savepoint that first asked rolls back', async () => {
+    const invoiceId = await calculatedDraft();
+
+    await withTransaction(db, async (trx) => {
+      await trx.transaction(async (savepoint) => {
+        await recalculate(savepoint, invoiceId);
+        throw new Error('undo the savepoint');
+      }).catch(() => undefined);
+      await recalculate(trx, invoiceId);
+    });
+
+    expect(calls).toHaveLength(1);
+  });
+
+  it('taxes lines added through the invoice editor action', async () => {
+    const invoiceId = await calculatedDraft();
+
+    await addManualItemsToInvoice(invoiceId, [
+      { service_id: ratedService, quantity: 1, rate: 5000, description: 'More' } as any,
+    ]);
+
+    expect((await saved(invoiceId)).header).toEqual([1500, 16500]);
+  });
+
+  it('does nothing when asked inside a transaction that never commits its hooks', async () => {
+    const invoiceId = await calculatedDraft();
+
+    await db.transaction((trx) => calculateTaxAfterCommit(trx, tenant, invoiceId));
+
+    expect(calls).toHaveLength(0);
+  });
+});
+
+describe('quote conversion', () => {
+  async function acceptedQuote(clientId: string) {
+    const quoteId = uuidv4();
+    await db('quotes').insert({
+      tenant, quote_id: quoteId, client_id: clientId, title: 'Taxed quote', quote_date: '2026-03-01',
+      valid_until: '2026-04-01', status: 'accepted', currency_code: 'USD', subtotal: 10000, tax: 800,
+      total_amount: 10800,
+    });
+    await db('quote_items').insert({
+      tenant, quote_item_id: uuidv4(), quote_id: quoteId, service_id: ratedService, description: 'Item',
+      quantity: 1, unit_price: 10000, total_price: 10000, net_amount: 10000, tax_amount: 800, tax_rate: 8,
+      tax_region: 'US-NY', billing_method: 'fixed',
+    });
+    return quoteId;
+  }
+
+  it('drops the quoted tax and returns the provider\'s, after commit', async () => {
+    const { clientId } = await insertClient();
+
+    const result = await convertQuoteToInvoice(await acceptedQuote(clientId)) as any;
+
+    expect(Number(result.invoice.tax)).toBe(1000);
+    expect(result.invoice.invoice_charges.map((charge: any) => Number(charge.tax_amount))).toEqual([1000]);
+    expect(calls).toHaveLength(1);
+  });
+
+  /** The accepted quote plus a monthly item, which becomes the contract. */
+  async function mixedQuote(clientId: string) {
+    const quoteId = await acceptedQuote(clientId);
+    await db('quote_items').insert({
+      tenant, quote_item_id: uuidv4(), quote_id: quoteId, service_id: ratedService, description: 'Monthly',
+      quantity: 1, unit_price: 20000, total_price: 20000, net_amount: 20000, tax_amount: 1600, tax_rate: 8,
+      tax_region: 'US-NY', billing_method: 'fixed', is_recurring: true, billing_frequency: 'monthly',
+    });
+    return quoteId;
+  }
+
+  it('returns the provider\'s tax from a conversion to both a contract and an invoice', async () => {
+    const { clientId } = await insertClient();
+
+    const result = await convertQuoteToBoth(await mixedQuote(clientId)) as any;
+
+    expect(result.contract.contract_id).toBeTruthy();
+    expect(Number(result.invoice.tax)).toBe(1000);
+    expect(result.invoice.invoice_charges.map((charge: any) => Number(charge.tax_amount))).toEqual([1000]);
+    expect(calls).toHaveLength(1);
+  });
+
+  it.each([
+    ['redacted', { redactedFields: ['quotes.description'] }],
+    ['denied', { selectedClientIds: [uuidv4()] }],
+  ])('returns no invoice data when the converted quote\'s read is %s, and still taxes it', async (_access, rule) => {
+    for (const [convert, quote] of [[convertQuoteToInvoice, acceptedQuote], [convertQuoteToBoth, mixedQuote]] as const) {
+      const { clientId } = await insertClient();
+      const quoteId = await quote(clientId);
+      state.convertedQuoteRead = rule;
+      calls = [];
+
+      expect(await convert(quoteId)).toEqual({ converted: true });
+
+      expect(calls).toHaveLength(1);
+      const { converted_invoice_id: invoiceId } = await db('quotes').where({ tenant, quote_id: quoteId }).first();
+      const after = await saved(invoiceId);
+      expect([after.header, after.document.status]).toEqual([[1000, 11000], 'calculated']);
+    }
+  });
+
+  it('calculates a workflow conversion where a calculator is registered, and queues it elsewhere', async () => {
+    const { clientId } = await insertClient();
+    const convert = async () => {
+      const quoteId = await acceptedQuote(clientId);
+      const result = await withTransaction(db, (trx) => convertInWorkflow(trx, tenant, quoteId, userId));
+      return result.invoice.invoice_id;
+    };
+
+    registerWorkflowInvoiceTaxCalculator(undefined);
+    const queued = await saved(await convert());
+    expect([queued.header[0], queued.document.status, calls.length]).toEqual([0, 'pending', 0]);
+
+    registerWorkflowInvoiceTaxCalculator(async (knex, forTenant, invoiceId) => {
+      await calculateTaxAfterCommit(knex, forTenant, invoiceId);
+    });
+    expect((await saved(await convert())).header).toEqual([1000, 11000]);
+  });
+});
+
+describe('moving a draft to the provider', () => {
+  it('stamps it, adjusts the ledger by the difference and calculates', async () => {
+    const other = await internalDraft();
+    const untouched = await saved(other.invoiceId);
+    const { invoiceId } = await internalDraft();
+    expect((await saved(invoiceId)).header).toEqual([800, 10800]);
+
+    expect(await moveDraftInvoiceToTaxProvider(invoiceId)).toEqual({ success: true, tax: { status: 'calculated' } });
+
+    const after = await saved(invoiceId);
+    expect(after.invoice).toMatchObject({ tax_provider: 'fake', tax_source: 'internal' });
+    expect([after.header, after.ledger]).toEqual([[1000, 11000], 11000]);
+    expect(await saved(other.invoiceId)).toEqual(untouched);
+  });
+
+  it('taxes lines saved non-taxable only for want of a rate, and keeps deliberate choices', async () => {
+    const { invoiceId } = await internalDraft([
+      { service_id: unratedService, rate: 1000, description: 'Unrated' },
+      { service_id: ratedService, rate: 2000, tax_rate_id: null, description: 'Do not tax' },
+    ]);
+
+    await moveDraftInvoiceToTaxProvider(invoiceId);
+
+    const after = await saved(invoiceId);
+    expect(after.charges.map((c) => [c.description, c.tax_treatment, Number(c.tax_amount)])).toEqual([
+      ['Do not tax', 'non_taxable', 0],
+      ['Unrated', 'taxable', 100],
+    ]);
+  });
+
+  it('taxes the unrated components of a bundle without taxing the excluded ones', async () => {
+    const { invoiceId } = await internalDraft();
+    const bundle = uuidv4();
+    await db('invoice_charges').where({ tenant, invoice_id: invoiceId }).del();
+    await db('invoice_charges').insert({
+      tenant, invoice_id: invoiceId, item_id: bundle, description: 'Bundle', quantity: 1, unit_price: 3000,
+      net_amount: 3000, total_price: 3000, is_taxable: false, tax_treatment: 'non_taxable',
+    });
+    // Unrated; a rated service whose configuration excluded it; a legacy row inheriting the parent.
+    for (const [serviceId, amount, taxable] of [
+      [unratedService, 1000, false], [ratedService, 1500, false], [ratedService, 500, null],
+    ] as const) {
+      const detailId = uuidv4();
+      await db('invoice_charge_details').insert({
+        tenant, item_detail_id: detailId, item_id: bundle, service_id: serviceId, config_id: uuidv4(),
+        quantity: 1, rate: amount,
+      });
+      await db('invoice_charge_fixed_details').insert({
+        tenant, item_detail_id: detailId, allocated_amount: amount, is_taxable: taxable,
+      });
+    }
+
+    await moveDraftInvoiceToTaxProvider(invoiceId);
+
+    expect(calls[0].lines.map((line) => [line.amount, line.isExempt]).sort()).toEqual([
+      [1000, false], [1500, true], [500, true],
+    ].sort());
+    expect((await saved(invoiceId)).header[0]).toBe(100);
+  });
+
+  it('reports a provider outage and leaves the moved draft pending', async () => {
+    const { invoiceId } = await internalDraft();
+    fake.setFault('down');
+
+    const result = await moveDraftInvoiceToTaxProvider(invoiceId);
+
+    expect(result).toMatchObject({ success: true, tax: { status: 'failed', message: 'The fake provider is down.' } });
+    expect((await saved(invoiceId)).queued).toEqual([['calculate', 'pending']]);
+    expect(await gate(invoiceId)).toMatchObject(NOT_CURRENT);
+  });
+
+  async function refused(invoiceId: string, message: RegExp) {
+    const before = await saved(invoiceId);
+    expect(await moveDraftInvoiceToTaxProvider(invoiceId)).toMatchObject({ actionError: expect.stringMatching(message) });
+    expect(await saved(invoiceId)).toEqual(before);
+    expect(calls).toHaveLength(0);
+  }
+
+  it.each([
+    ['a finalized draft', { finalized_at: '2026-03-02' }, /unfinalized draft/],
+    ['a sent invoice', { status: 'sent' }, /unfinalized draft/],
+    ['tax handed to the accounting package', { tax_source: 'pending_external' }, /accounting package/],
+    ['another provider', { tax_provider: 'other' }, /another tax provider/],
+    ['the same provider', { tax_provider: 'fake' }, /already uses this tax provider/],
+  ])('refuses %s', async (_label, change, message) => {
+    const { invoiceId } = await internalDraft();
+    await db('invoices').where({ tenant, invoice_id: invoiceId }).update(change);
+    await refused(invoiceId, message);
+  });
+
+  it.each([
+    ['being exported', 'xero', 'validating', 'pending', /being exported/],
+    ['already exported', 'xero_csv', 'delivered', 'delivered', /already been exported/],
+  ])('refuses an invoice %s', async (_label, adapter, batchStatus, lineStatus, message) => {
+    const { invoiceId } = await internalDraft();
+    const batchId = uuidv4();
+    await db('accounting_export_batches').insert({
+      tenant, batch_id: batchId, adapter_type: adapter, export_type: 'invoice', status: batchStatus,
+    });
+    await db('accounting_export_lines').insert({
+      tenant, line_id: uuidv4(), batch_id: batchId, document_id: invoiceId, amount_cents: 10800,
+      currency_code: 'USD', status: lineStatus,
+    });
+    await refused(invoiceId, message);
+  });
+
+  it('refuses when no provider is chosen, the flag is off, or the caller may not', async () => {
+    const { invoiceId, clientId } = await internalDraft();
+
+    await db('client_tax_settings').where({ tenant, client_id: clientId }).update({ tax_provider_override: 'none' });
+    await refused(invoiceId, /No tax provider is chosen/);
+    await db('client_tax_settings').where({ tenant, client_id: clientId }).update({ tax_provider_override: null });
+
+    state.flagOn = false;
+    await refused(invoiceId, /not enabled/);
+    expect(await recalculateDraftInvoiceProviderTax(invoiceId)).toHaveProperty('actionError');
+    state.flagOn = true;
+
+    for (const change of [{ permitted: false }, { userType: 'client' }]) {
+      Object.assign(state, { permitted: true, userType: 'internal' }, change);
+      expect(await moveDraftInvoiceToTaxProvider(invoiceId)).toHaveProperty('permissionError');
+      expect(await recalculateDraftInvoiceProviderTax(invoiceId)).toHaveProperty('permissionError');
+    }
+  });
+});
+
+describe('recalculating a provider draft', () => {
+  it('asks again even when the tax is current', async () => {
+    const { clientId } = await insertClient();
+    const invoiceId = (await manualInvoice(clientId, oneLine())).invoice_id;
+    await db('clients').where({ tenant, client_id: clientId }).update({ is_tax_exempt: true });
+    calls = [];
+
+    expect(await recalculateDraftInvoiceProviderTax(invoiceId))
+      .toEqual({ success: true, tax: { status: 'calculated' } });
+
+    expect(calls).toHaveLength(1);
+    const after = await saved(invoiceId);
+    expect([after.header, after.ledger]).toEqual([[0, 10000], 10000]);
+  });
+
+  it('returns why it failed', async () => {
+    const { clientId } = await insertClient();
+    const invoiceId = (await manualInvoice(clientId, oneLine())).invoice_id;
+    fake.setFault('down');
+
+    expect(await recalculateDraftInvoiceProviderTax(invoiceId))
+      .toMatchObject({ success: true, tax: { status: 'failed', message: 'The fake provider is down.' } });
+    expect(await gate(invoiceId)).toMatchObject(NOT_CURRENT);
+  });
+
+  it('refuses a draft without a provider, a finalized one and a missing one', async () => {
+    const { invoiceId } = await internalDraft();
+    expect(await recalculateDraftInvoiceProviderTax(invoiceId))
+      .toMatchObject({ actionError: 'The invoice has no tax provider.' });
+    await db('invoices').where({ tenant, invoice_id: invoiceId })
+      .update({ tax_provider: 'fake', finalized_at: '2026-03-02' });
+    expect(await recalculateDraftInvoiceProviderTax(invoiceId))
+      .toMatchObject({ actionError: expect.stringMatching(/unfinalized draft/) });
+    expect(await recalculateDraftInvoiceProviderTax(uuidv4())).toMatchObject({ actionError: 'Invoice not found.' });
+    expect(calls).toHaveLength(0);
+  });
+});

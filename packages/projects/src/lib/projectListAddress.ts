@@ -1,4 +1,5 @@
 import type { ProjectListViewFilters } from '@alga-psa/list-views';
+import type { ITag } from '@alga-psa/types';
 import {
   choiceParam,
   dateParam,
@@ -29,7 +30,15 @@ export interface ProjectListValues {
   contactId: string;
   managerId: string;
   deadline: ProjectDeadline;
+  /** Tag definition ids. A link from before tags had ids gives their texts instead. */
   tags: string[];
+}
+
+const TAG_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** The definition behind a chosen tag, which is an id or, from an older link, a text. */
+export function projectTagId(chosen: string, tags: readonly ITag[]): string | undefined {
+  return TAG_ID.test(chosen) ? chosen : tags.find((tag) => tag.tag_text === chosen)?.tag_id;
 }
 
 export const NO_DEADLINE: ProjectDeadline = { type: '', date: '', endDate: '' };
@@ -94,7 +103,7 @@ export const DEFAULT_PROJECT_VIEW_FILTERS: ProjectListViewFilters = {
 };
 
 export function projectListValues(filters: ProjectListViewFilters): ProjectListValues {
-  const { status, projectStatus, clientId, contactId, managerId, tags, deadlineType, deadlineDate, deadlineEndDate } = filters;
+  const { status, projectStatus, clientId, contactId, managerId, tagIds, deadlineType, deadlineDate, deadlineEndDate } = filters;
   return {
     status: status ?? 'active',
     projectStatus: projectStatus ?? 'open',
@@ -104,19 +113,21 @@ export function projectListValues(filters: ProjectListViewFilters): ProjectListV
     deadline: deadlineType && deadlineDate
       ? { type: deadlineType, date: deadlineDate.slice(0, 10), endDate: deadlineEndDate?.slice(0, 10) ?? '' }
       : NO_DEADLINE,
-    tags: tags ?? [],
+    tags: tagIds ?? [],
   };
 }
 
-export function toProjectViewFilters(values: ProjectListValues): ProjectListViewFilters {
+/** `knownTags` are tag definitions, to find the id of a tag that a link gave as text. */
+export function toProjectViewFilters(values: ProjectListValues, knownTags: readonly ITag[] = []): ProjectListViewFilters {
   const { status, projectStatus, clientId, contactId, managerId, tags, deadline } = values;
+  const tagIds = [...new Set(tags.map((chosen) => projectTagId(chosen, knownTags)).filter((id): id is string => !!id))];
   return {
     status,
     projectStatus,
     clientId: clientId || undefined,
     contactId: contactId || undefined,
     managerId: managerId || undefined,
-    tags: tags.length > 0 ? tags : undefined,
+    tagIds: tagIds.length > 0 ? tagIds : undefined,
     deadlineType: deadline.type || undefined,
     deadlineDate: deadline.date || undefined,
     deadlineEndDate: deadline.endDate || undefined,

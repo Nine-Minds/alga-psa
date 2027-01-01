@@ -197,11 +197,12 @@ export function register(reg: ControlRegistry, core: QboEmulatorCore): void {
   reg.action({
     name: 'configure',
     description:
-      'Toggle company behavior: AutoApplyCredit, the AST tax adjustment, and Automated Sales Tax (pass a default TaxCode id to enable, null to disable)',
+      'Toggle company behavior: AutoApplyCredit, the AST tax adjustment, Automated Sales Tax (pass a default TaxCode id to enable, null to disable), and the books closing date (YYYY-MM-DD, null to reopen)',
     params: z.object({
       autoApplyCredits: z.boolean().optional(),
       taxAdjustmentCents: z.number().int().optional(),
       automatedSalesTaxDefaultTaxCodeId: z.string().nullable().optional(),
+      bookCloseDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
       ...realmParam,
     }),
     run: ({ realmId, ...params }) => core.configure(params, realmId),

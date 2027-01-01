@@ -14,6 +14,7 @@ import { v4 as uuidv4 } from 'uuid';
 import type { Knex } from 'knex';
 import { c4Post } from './c4-client';
 import { renderInstallCodeEmail } from './appliance-emails';
+import { recordLicenseOrderIssued } from '../db/license-order-operations';
 
 const logger = () => Context.current().log;
 
@@ -304,22 +305,20 @@ export async function deliverLicenseEmail(
   const log = logger();
   log.info('deliverLicenseEmail', { submissionId: input.submissionId, transport: input.transport });
 
-  // Record delivery on the submission
+  // The order succeeds here, and only here: record what was issued on the submission.
   const knex = await getAdminConnection();
-  const db = tenantDb(knex, input.tenant);
   const licenseExpiry = new Date(input.exp * 1000).toISOString().split('T')[0];
   const notes = input.transport.startsWith('connected')
     ? `License claim code: ${input.claimCode} (paste into /msp/licenses → Connect this appliance)`
     : `License JWT delivered. Paste into /msp/licenses → Enter license key. Expires: ${licenseExpiry}`;
 
-  await db.table('service_request_submissions')
-    .where({ submission_id: input.submissionId })
-    .update({
-      workflow_execution_id: input.claimCode
-        ? `license-issued-connected:${input.claimCode}`
-        : `license-issued-airgap:${licenseExpiry}`,
-      updated_at: knex.fn.now(),
-    });
+  await recordLicenseOrderIssued(knex, {
+    tenant: input.tenant,
+    submissionId: input.submissionId,
+    issuedReference: input.claimCode
+      ? `license-issued-connected:${input.claimCode}`
+      : `license-issued-airgap:${licenseExpiry}`,
+  });
 
   log.info('License delivery notes recorded', { submissionId: input.submissionId, notes });
   // TODO: wire to the actual email-activities once email template is designed.

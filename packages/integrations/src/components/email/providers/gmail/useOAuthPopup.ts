@@ -7,6 +7,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { isTrustedOpenerMessage } from '@alga-psa/shared/lib/oauth/openerMessaging';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
 type OAuthStatus = "idle" | "authorizing" | "success" | "error";
@@ -99,8 +100,11 @@ export function useOAuthPopup<T = any>(options: UseOAuthPopupOptions) {
         const messageHandler = (event: MessageEvent) => {
           // Validate message originates from our OAuth callback
           if (
-            event?.data?.type === "oauth-callback" &&
-            event?.data?.provider === provider
+            isTrustedOpenerMessage(event, {
+              origin: window.location.origin,
+              popup,
+              provider,
+            })
           ) {
             if (popupCheckIntervalRef.current) {
               window.clearInterval(popupCheckIntervalRef.current);
@@ -109,7 +113,8 @@ export function useOAuthPopup<T = any>(options: UseOAuthPopupOptions) {
             popup?.close();
 
             if (event.data.success) {
-              const data = event.data.data as T;
+              // Status only: tokens are persisted server-side by the callback.
+              const data = { providerId: event.data.providerId } as unknown as T;
               setOauthData(data);
               setOauthStatus("success");
               handlers.onAfterSuccess?.(data);

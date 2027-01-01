@@ -1850,7 +1850,24 @@
     },
     "yourCompanyName": "Name Ihres Unternehmens",
     "brandingPreviewMode": "Branding-Vorschau-Themenmodus",
-    "brandingUpdated": "Branding-Einstellungen aktualisiert"
+    "brandingUpdated": "Branding-Einstellungen aktualisiert",
+    "notices": {
+      "severity": {
+        "info": "Information",
+        "warning": "Warnung",
+        "critical": "Kritisch"
+      },
+      "status": {
+        "live": "Aktiv",
+        "scheduled": "Geplant",
+        "expired": "Abgelaufen"
+      },
+      "audience": {
+        "all": "Alle Kunden",
+        "clients": "Bestimmte Kunden",
+        "tags": "Kunden mit Tags"
+      }
+    }
   },
   "appearance": {
     "title": "Design",

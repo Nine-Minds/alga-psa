@@ -5,6 +5,7 @@ import { generateInvoiceNumber } from './invoiceGeneration';
 import { InvoiceViewModel, DiscountType, ManualInvoiceSourceLink } from '@alga-psa/types';
 import { TaxService } from '../services/taxService';
 import * as invoiceService from '../services/invoiceService';
+import { calculateTaxAfterCommit, rereadAfterTaxAttempt } from '../lib/tax-provider/calculateAfterCommit';
 import Invoice from '../models/invoice';
 import { withAuth } from '@alga-psa/auth';
 import { getSession } from '@alga-psa/auth';
@@ -300,6 +301,10 @@ export const generateManualInvoice = withAuth(async (
         invoice: createdInvoice,
       };
     });
+
+    const taxAttempt = await calculateTaxAfterCommit(knex, tenant, invoiceId);
+    result.invoice = await rereadAfterTaxAttempt(taxAttempt, result.invoice, () =>
+      Invoice.getFullInvoiceById(knex, tenant, invoiceId));
 
     // A delegated-tax draft is ready for the provider as soon as its charges
     // are persisted; enqueue now so the next scheduled cycle exports it without
