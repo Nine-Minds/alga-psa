@@ -18,7 +18,6 @@
   "eslint-plugin-custom-rules/__fixtures__/ui-chrome/dialog-heading.fixture.tsx": { "ui-dialog-heading": 7 },
   "eslint-plugin-custom-rules/__fixtures__/ui-chrome/editor-look.fixture.tsx": { "ui-editor-look": 4 },
   "eslint-plugin-custom-rules/__fixtures__/ui-chrome/error-text.fixture.tsx": { "ui-error-text": 10 },
-  "eslint-plugin-custom-rules/__fixtures__/ui-chrome/native-date.fixture.tsx": { "ui-native-date": 6 },
   "eslint-plugin-custom-rules/__fixtures__/ui-chrome/raw-label.fixture.tsx": { "ui-raw-label": 3 },
   "eslint-plugin-custom-rules/__fixtures__/ui-chrome/required-mark.fixture.tsx": { "ui-required-mark": 4 },
   "eslint-plugin-custom-rules/__fixtures__/ui-chrome/table-column.fixture.tsx": { "ui-table-column-fixed-width": 6 },

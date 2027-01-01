@@ -118,6 +118,10 @@ vi.mock('@alga-psa/auth/rbac', () => ({
   hasPermission: vi.fn(async () => true),
 }));
 
+vi.mock('../../../../../packages/billing/src/lib/billing/billingMutationLock', () => ({
+  lockTenantBilling: vi.fn(async () => undefined),
+}));
+
 vi.mock('../../../../../packages/billing/src/services/invoiceService', () => ({
   validateSessionAndTenant: mocks.validateSessionAndTenant,
   getClientDetails: mocks.getClientDetails,
@@ -180,7 +184,7 @@ describe('manual invoice edit and viewing compatibility', () => {
     });
 
     expect(mocks.persistManualInvoiceCharges).toHaveBeenCalledTimes(1);
-    expect(mocks.recalculateInvoice).toHaveBeenCalledWith('invoice-1');
+    expect(mocks.recalculateInvoice).toHaveBeenCalledWith('invoice-1', expect.anything(), 'tenant-1');
     expect(mocks.getFullInvoiceById).toHaveBeenCalledWith(expect.anything(), 'tenant-1', 'invoice-1');
     expect(mocks.deleteCalls).toEqual([
       {
@@ -222,7 +226,7 @@ describe('manual invoice edit and viewing compatibility', () => {
     });
 
     expect(mocks.persistManualInvoiceCharges).toHaveBeenCalledTimes(1);
-    expect(mocks.recalculateInvoice).toHaveBeenCalledWith('invoice-1');
+    expect(mocks.recalculateInvoice).toHaveBeenCalledWith('invoice-1', expect.anything(), 'tenant-1');
 
     expect(result.success).toBe(true);
     const recurringCharge = result.invoice.invoice_charges.find((charge: any) => charge.item_id === 'recurring-1');

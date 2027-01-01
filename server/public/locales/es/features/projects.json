@@ -469,32 +469,21 @@
     "continueEditing": "Continuar editando",
     "uploadFile": "Subir archivo",
     "documentNamePlaceholder": "Nombre del documento",
-    "fileAttachment": "Este es un archivo adjunto",
     "noDocumentsAttached": "Sin documentos adjuntos",
     "loginToCreateError": "Inicie sesión para crear documentos",
     "documentNameRequired": "El nombre del documento es obligatorio",
     "loginToSaveError": "Inicie sesión para guardar documentos",
     "createdSuccess": "Documento creado correctamente",
-    "updatedSuccess": "Documento actualizado correctamente",
     "loginToUploadError": "Inicie sesión para subir documentos",
     "uploadedSuccess": "Documento subido correctamente",
     "removedSuccess": "Documento eliminado",
     "removedFromTaskSuccess": "Documento quitado de la tarea",
     "loadFailed": "Error al cargar los documentos",
-    "loadContentFailed": "Error al cargar el contenido del documento",
     "createFailed": "Error al crear el documento",
-    "saveFailed": "Error al guardar el documento",
     "removeFailed": "Error al eliminar el documento",
     "downloadFailed": "Error al descargar el documento",
-    "downloadFailedGeneric": "Descarga fallida",
-    "exportPdfFailed": "Error al exportar el PDF",
-    "documentFallbackName": "documento",
     "downloadFallbackName": "descargar",
     "newDocumentTitle": "Nuevo documento",
-    "editDocumentTitle": "Editar documento",
-    "viewDocumentTitle": "Ver documento",
-    "pdfLabel": "PDF",
-    "downloadFile": "Descargar archivo",
     "selectFolderTitle": "Seleccionar carpeta para el nuevo documento",
     "selectFolderDescription": "Elija dónde guardar este nuevo documento"
   },
@@ -2221,6 +2210,7 @@
       "submit": "Reservar"
     },
     "clientItems": {
+      "clientItemNote": "Los artículos descritos en texto libre solo se controlan en este proyecto. No son activos, por lo que no entran en la custodia de equipos ni aparecen en la cola de custodia. Elija un activo del cliente para hacerle seguimiento.",
       "chooseAsset": "Elija un activo.",
       "describeItem": "Describa el artículo.",
       "failed": "No se pudo agregar el artículo.",
@@ -2282,6 +2272,14 @@
     "releaseAll": "Liberar todos los reservados y preparados",
     "keepClaims": "Conservarlos",
     "packAction": "Empaquetar",
+    "custody": {
+      "inCustody": "En custodia en {{place}}",
+      "inOffice": "En custodia en la oficina",
+      "withVendor": "En custodia: con el proveedor",
+      "notInCustody": "Sin custodia",
+      "viewAsset": "Abrir el activo para ver su historial de custodia"
+    },
+    "clientItemNote": "Los artículos descritos en texto libre solo se controlan en este proyecto. No son activos, por lo que no entran en la custodia de equipos ni aparecen en la cola de custodia. Elija un activo del cliente para hacerle seguimiento.",
     "errors": {
       "notFound": "Proyecto no encontrado",
       "permission": {
@@ -2290,6 +2288,7 @@
         "inventory": "Necesita acceso al inventario para elegir unidades de stock.",
         "billing": "Necesita acceso a facturación para instalar artículos en un proyecto.",
         "asset": "Necesita acceso a activos para vincular activos del cliente.",
+        "assetUpdate": "Necesita permiso para actualizar activos para gestionar la custodia de los equipos del cliente.",
         "inventoryStock": "Necesita acceso al inventario para ver los niveles de stock."
       }
     }

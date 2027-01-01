@@ -2,9 +2,10 @@
 
 import React, { useEffect, useState } from 'react';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
-import { Input } from '@alga-psa/ui/components/Input';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
+import { DatePicker } from '@alga-psa/ui/components/DatePicker';
+import { dateFromString, dateToString } from '@alga-psa/ui/lib/dateInput';
 import { getNextContractServiceBoundary, setUsageMeasurementMode } from '@alga-psa/billing/actions/contractLineSemanticsActions';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
@@ -205,7 +206,7 @@ export const UsageLegacyTransitionDialog: React.FC<UsageLegacyTransitionDialogPr
         ) : (
           <div className="space-y-label text-sm" data-testid="legacy-transition-period-count">
             <label htmlFor="usage-legacy-effective-boundary">{t('contractOverview.legacyTransition.effectiveFrom', {defaultValue: 'Measurement change effective from'})}</label>
-            <Input id="usage-legacy-effective-boundary" type="date" value={effectiveBoundary} onChange={event => setEffectiveBoundary(event.target.value)} disabled={boundaryLoading || isSubmitting} />
+            <DatePicker id="usage-legacy-effective-boundary" clearable value={dateFromString(effectiveBoundary)} onChange={date => setEffectiveBoundary(dateToString(date))} disabled={boundaryLoading || isSubmitting} />
             <p>
               {t('contractOverview.legacyTransition.periodCount.explanation', {
                 defaultValue:

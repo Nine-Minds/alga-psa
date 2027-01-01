@@ -99,6 +99,7 @@ import { useTranslation } from 'react-i18next';
 import { useFormatters } from '@alga-psa/ui/lib/i18n/client';
 import { useTaskDescriptionUploadSession } from './useTaskDescriptionUploadSession';
 import checklistDnd from './ChecklistDragDrop.module.css';
+import { invalidateReferenceList } from '@alga-psa/ui/lib/referenceData';
 
 type ProjectTreeTypes = 'project' | 'phase' | 'status';
 
@@ -1334,6 +1335,7 @@ export default function TaskForm({
               createdTags = [...retainedTags, ...(missingTags.length > 0
                 ? await createTagsForEntity(createdTaskId, 'project_task', missingTags)
                 : [])];
+              if (createdTags.length > 0) invalidateReferenceList('projectTaskTags');
               if (createdTags.length < pendingTags.length) {
                 linkingFailed = true;
                 toast.error(taskFormT('tagCreationPartialFailure', '{{count}} tag(s) could not be created', {
@@ -2292,7 +2294,6 @@ export default function TaskForm({
                 onChange={setStartDate}
                 id="task-start-date-picker"
                 label={taskFormT('taskStartDateLabel', 'Task start date')}
-                placeholder={taskFormT('startDatePlaceholder', 'Select start date')}
                 maxDate={dueDate}
                 clearable
                 disabled={isSubmitting || frozen('start_date')}
@@ -2305,7 +2306,6 @@ export default function TaskForm({
                 onChange={setDueDate}
                 id="task-due-date-picker"
                 label={taskFormT('taskDueDateLabel', 'Task due date')}
-                placeholder={taskFormT('dueDatePlaceholder', 'Select due date')}
                 required={true}
                 disabled={isSubmitting || frozen('due_date')}
               />

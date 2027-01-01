@@ -151,7 +151,11 @@ export default function AssociatedAssets({ id, entityId, entityType, clientId, d
             defaultValue: type.charAt(0).toUpperCase() + type.slice(1)
         });
 
+    // Separate from lastRequestIdRef (drawer): only the newest picker request may write state.
+    const availableAssetsRequestIdRef = useRef(0);
+
     const loadAvailableAssets = useCallback(async () => {
+        const requestId = ++availableAssetsRequestIdRef.current;
         try {
             setIsLoadingAssets(true);
             const response: AssetListResponse = unwrapAssetActionResult(await listAssets({
@@ -160,6 +164,7 @@ export default function AssociatedAssets({ id, entityId, entityType, clientId, d
                 limit: pageSize,
                 search: searchTerm || undefined
             }));
+            if (requestId !== availableAssetsRequestIdRef.current) return;
             // Filter out already-associated assets
             const filteredAssets = response.assets.filter(
                 asset => !associatedAssetIds.has(asset.asset_id)
@@ -168,13 +173,32 @@ export default function AssociatedAssets({ id, entityId, entityType, clientId, d
             // Adjust total count (approximate - server-side filtering would be more accurate)
             setTotalAssets(Math.max(0, response.total - associatedAssetIds.size));
         } catch (error) {
+            if (requestId !== availableAssetsRequestIdRef.current) return;
             handleError(error, t('associatedAssets.errors.loadAvailableAssets', {
                 defaultValue: 'Failed to load available assets'
             }));
         } finally {
-            setIsLoadingAssets(false);
+            if (requestId === availableAssetsRequestIdRef.current) {
+                setIsLoadingAssets(false);
+            }
         }
     }, [clientId, currentPage, pageSize, searchTerm, associatedAssetIds, t]);
+
+    // A different client has a different asset list: drop the picker's page, filter and
+    // selection so a stale page number or search can't hide the new client's assets.
+    // Already-linked assets are left alone — they belong to the entity, not the client.
+    const previousClientIdRef = useRef(clientId);
+    useEffect(() => {
+        if (previousClientIdRef.current === clientId) return;
+        previousClientIdRef.current = clientId;
+        // Invalidate any in-flight request for the previous client.
+        availableAssetsRequestIdRef.current++;
+        setCurrentPage(1);
+        setSearchTerm('');
+        setSelectedAssets(new Map());
+        setAvailableAssets([]);
+        setTotalAssets(0);
+    }, [clientId]);
 
     // Load available assets when dialog opens or search/pagination changes
     useEffect(() => {

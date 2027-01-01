@@ -246,7 +246,21 @@ export async function planAdjustmentDelivery(
 export async function filterConfirmedAdjustmentEchoes(
   scope: import('@alga-psa/billing/services/accountingSync/accountingSync.types').AdjustmentSyncScope,
   changes: import('@alga-psa/types').AccountingExternalChange[],
+  adapter?: import('@alga-psa/types').AccountingExportAdapter,
 ) {
   const { filterEchoes } = await loadDeliveryModule();
-  return filterEchoes(scope, changes, readAdjustmentAccountingConnections);
+  const { reviewAdjustmentObservation, prepareInboundWriteLookup } = await import('./adjustmentReconciliation');
+  const lookupWrites = await prepareInboundWriteLookup(scope, readAdjustmentAccountingConnections, async () =>
+    adapter?.type === scope.adapterType ? adapter.adjustmentAccounting?.(scope.tenantId, scope.targetRealm) : undefined);
+  return filterEchoes(scope, changes, readAdjustmentAccountingConnections,
+    (change, review) => reviewAdjustmentObservation(scope, change, review), lookupWrites);
+}
+
+export async function reconcileAdjustmentDelivery(
+  scope: import('@alga-psa/billing/services/accountingSync/accountingSync.types').AdjustmentSyncScope,
+  adapter: import('@alga-psa/types').AccountingExportAdapter,
+) {
+  const { reconcileAdjustmentOperations } = await import('./adjustmentReconciliation');
+  await reconcileAdjustmentOperations(scope, readAdjustmentAccountingConnections, async () =>
+    adapter.type === scope.adapterType ? adapter.adjustmentAccounting?.(scope.tenantId, scope.targetRealm) : undefined);
 }

@@ -571,10 +571,6 @@ export function ClientServiceSummaryTab({ clientId }: { clientId: string; client
           id="client-service-summary-custom-range"
           value={customRange}
           onChange={setCustomRange}
-          containerClassName=""
-          datePickerClassName="min-w-[150px]"
-          fromPlaceholder={t('reportsPage.dateRange.customFrom', { defaultValue: 'From date' })}
-          toPlaceholder={t('reportsPage.dateRange.customTo', { defaultValue: 'To date' })}
           constrainOrder
           maxDate={today}
         />
