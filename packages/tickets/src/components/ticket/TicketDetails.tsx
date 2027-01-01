@@ -3614,6 +3614,7 @@ const handleClose = () => {
                 updated_at: new Date().toISOString()
             }));
             setUpdatedByUser(localActor);
+            setActivityLogRefreshKey((value) => value + 1);
             onSaved?.();
 
             toast.success(t('messages.contactGroupUpdated', 'Contact group updated'));
@@ -3732,6 +3733,7 @@ const handleClose = () => {
                 return;
             }
             toast.success(t('messages.removedFromBundle'));
+            setActivityLogRefreshKey((value) => value + 1);
             onSaved?.();
             refreshScreen();
         } catch (error) {
@@ -3748,6 +3750,7 @@ const handleClose = () => {
                 return;
             }
             toast.success(t('messages.bundleRemoved'));
+            setActivityLogRefreshKey((value) => value + 1);
             onSaved?.();
             refreshScreen();
         } catch (error) {
@@ -3767,6 +3770,7 @@ const handleClose = () => {
             return;
         }
         toast.success(t('messages.addedToBundle'));
+        setActivityLogRefreshKey((value) => value + 1);
         onSaved?.();
         setAddChildTicketNumber('');
         resetChildTicketPickerState();
@@ -4012,6 +4016,7 @@ const handleClose = () => {
                 return;
             }
             toast.success(t('messages.promotedMaster'));
+            setActivityLogRefreshKey((value) => value + 1);
             onSaved?.();
             if (pendingPromotion.navigateToNewMaster) {
                 router.push(`/msp/tickets/${pendingPromotion.newMasterTicketId}`);
