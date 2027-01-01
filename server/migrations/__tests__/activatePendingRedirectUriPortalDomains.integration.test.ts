@@ -14,7 +14,7 @@ import knexFactory, { type Knex } from 'knex';
  */
 
 const require = createRequire(import.meta.url);
-const migration = require(path.resolve(__dirname, '../20261231170000_activate_pending_redirect_uri_portal_domains.cjs')) as {
+const migration = require(path.resolve(__dirname, '../20270101120000_activate_pending_redirect_uri_portal_domains.cjs')) as {
   up: (knex: Knex) => Promise<void>;
   down: (knex: Knex) => Promise<void>;
 };
