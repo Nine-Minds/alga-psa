@@ -468,7 +468,10 @@ export async function GET(request: NextRequest) {
         provider: 'microsoft',
         success: false,
         error: code,
-        errorDescription: issuerError?.message || 'The selected Microsoft application is no longer eligible for mailbox authorization.'
+        // The page shows this text, so pass on only messages written for users.
+        errorDescription: issuerError instanceof MicrosoftEmailIssuerError
+          ? issuerError.message
+          : 'The selected Microsoft application is no longer eligible for mailbox authorization.'
       });
     }
 

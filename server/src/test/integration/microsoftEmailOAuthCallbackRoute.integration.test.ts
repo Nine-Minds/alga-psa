@@ -35,7 +35,7 @@ import {
   type MicrosoftEmailOAuthPurpose,
 } from '@alga-psa/integrations/utils/email/microsoftEmailOAuthState';
 import { storeMicrosoftEmailOAuthNonce } from '@alga-psa/integrations/utils/email/microsoftEmailOAuthStateStore';
-import { MICROSOFT_EMAIL_ISSUER_ERRORS } from '@alga-psa/integrations/lib/microsoftEmailIssuerSelection';
+import { MICROSOFT_EMAIL_ISSUER_ERRORS, MicrosoftEmailIssuerError } from '@alga-psa/integrations/lib/microsoftEmailIssuerSelection';
 import { NextRequest } from 'next/server';
 import { GET } from '../../app/api/auth/microsoft/callback/route';
 import { POST as initiatePost } from '../../app/api/email/oauth/initiate/route';
@@ -85,6 +85,20 @@ vi.mock('redis', () => ({
     throw new Error('redis unavailable in Microsoft OAuth callback route tests');
   },
 }));
+
+// When set, issuer revalidation throws this instead of running.
+let issuerResolutionError: Error | null = null;
+
+vi.mock('@alga-psa/integrations/lib/microsoftEmailIssuerSelection', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@alga-psa/integrations/lib/microsoftEmailIssuerSelection')>();
+  return {
+    ...actual,
+    resolveMicrosoftEmailIssuerChoice: async (...args: Parameters<typeof actual.resolveMicrosoftEmailIssuerChoice>) => {
+      if (issuerResolutionError) throw issuerResolutionError;
+      return actual.resolveMicrosoftEmailIssuerChoice(...args);
+    },
+  };
+});
 
 vi.mock('@alga-psa/db', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@alga-psa/db')>();
@@ -407,11 +421,52 @@ describe('Microsoft email OAuth callback route (DB-backed behavioral)', () => {
     failSetupWebhookMessage = 'graph subscription persistence failed';
     failSetupWebhookKind = null;
     failSetupWebhookGraphError = null;
+    issuerResolutionError = null;
     vi.stubEnv('PUBLIC_WEBHOOK_BASE_URL', 'https://psa.example.com');
   });
 
   afterEach(() => {
     vi.unstubAllEnvs();
+  });
+
+  describe('issuer revalidation failure', () => {
+    /** The page as sent, plus the payload it posts to the opener. */
+    async function failIssuerRevalidation(error: Error) {
+      const providerId = await seedProvider({});
+      const state = await signAndStoreState({ purpose: 'reconnect', providerId });
+      issuerResolutionError = error;
+      const response = await runWithApiKeyUser(
+        { user_id: sessionUserId, tenant: testTenant, user_type: 'internal' },
+        () => GET(callbackRequest({ code: 'auth-code', state }))
+      );
+      const html = await response.text();
+      const payload = await parsePostMessage(new Response(html));
+      return { visible: html.split('<script>')[0], payload };
+    }
+
+    it('shows fixed text for an unexpected error, not its message', async () => {
+      const { visible, payload } = await failIssuerRevalidation(new Error('INTERNAL-DETAIL-MARKER'));
+
+      const fallback = 'The selected Microsoft application is no longer eligible for mailbox authorization.';
+      expect(payload).toMatchObject({ success: false, errorDescription: fallback });
+      expect(visible).toContain(fallback);
+      expect(visible).not.toContain('INTERNAL-DETAIL-MARKER');
+      expect(JSON.stringify(payload)).not.toContain('INTERNAL-DETAIL-MARKER');
+    });
+
+    it('still shows the message of an issuer error', async () => {
+      const message = 'The chosen Microsoft application is not ready.';
+      const { visible, payload } = await failIssuerRevalidation(
+        new MicrosoftEmailIssuerError(MICROSOFT_EMAIL_ISSUER_ERRORS.ISSUER_NOT_READY, message)
+      );
+
+      expect(payload).toMatchObject({
+        success: false,
+        error: MICROSOFT_EMAIL_ISSUER_ERRORS.ISSUER_NOT_READY,
+        errorDescription: message,
+      });
+      expect(visible).toContain(message);
+    });
   });
 
   describe('success path', () => {
