@@ -23,14 +23,6 @@ function sign(body: string, secret: string): string {
   return Stripe.webhooks.generateTestHeaderString({ payload: body, secret });
 }
 
-function provider(opts: { tenant?: Record<string, string>; app?: Record<string, string> }) {
-  return {
-    getAppSecret: async (name: string) => opts.app?.[name],
-    getTenantSecret: async (tenantId: string, name: string) =>
-      tenantId === TENANT ? opts.tenant?.[name] : undefined,
-  };
-}
-
 describe('peekTenantId', () => {
   it('reads tenant_id from unverified metadata', () => {
     expect(peekTenantId(payload({ tenant_id: TENANT }))).toBe(TENANT);
@@ -45,41 +37,53 @@ describe('peekTenantId', () => {
 
 const TENANT_B = '5b3f0f5e-7a7e-4c3e-9d0b-1f0a1c2d3e4f';
 const B_SECRET = 'whsec_tenant_b';
+const PUBLISHED = 'stripe_payment_webhook_secret_aa-bb';
+const PUBLISHED_B = 'stripe_payment_webhook_secret_cc-dd';
+
+function provider(opts: { tenants?: Record<string, Record<string, string>>; app?: Record<string, string> }) {
+  return {
+    getAppSecret: async (name: string) => opts.app?.[name],
+    getTenantSecret: async (tenantId: string, name: string) => opts.tenants?.[tenantId]?.[name],
+  };
+}
 
 describe('resolveSignatureCandidates', () => {
-  const prov = {
-    getAppSecret: async (name: string) => ({ stripe_webhook_secret: PLATFORM_SECRET } as Record<string, string>)[name],
-    getTenantSecret: async (t: string) => ({ [TENANT]: TENANT_SECRET, [TENANT_B]: B_SECRET } as Record<string, string>)[t],
-  };
+  const secrets = provider({
+    tenants: {
+      [TENANT]: { [PUBLISHED]: TENANT_SECRET, stripe_payment_webhook_secret: 'whsec_obsolete' },
+      [TENANT_B]: { [PUBLISHED_B]: B_SECRET },
+    },
+    app: { stripe_payment_webhook_secret: PLATFORM_SECRET, stripe_webhook_secret: 'whsec_saas' },
+  });
+  const a = { tenantId: TENANT, secretName: PUBLISHED };
+  const b = { tenantId: TENANT_B, secretName: PUBLISHED_B };
 
-  it('route tenant: only that tenant secret, never platform', async () => {
-    expect(await resolveSignatureCandidates(prov, { tenantIdFromRoute: TENANT })).toEqual([
+  it('route connection: only its published secret, never an obsolete or platform one', async () => {
+    expect(await resolveSignatureCandidates(secrets, { routeConnection: a })).toEqual([
       { source: 'route-tenant', tenantId: TENANT, secret: TENANT_SECRET },
     ]);
   });
 
-  it('legacy: hint first, then every enabled tenant (deduped), then platform', async () => {
-    const c = await resolveSignatureCandidates(prov, {
-      payloadTenantHint: TENANT_B,
-      enabledTenantIds: [TENANT, TENANT_B],
-    });
-    expect(c.map((x) => [x.source, x.tenantId])).toEqual([
-      ['hint-tenant', TENANT_B],
-      ['tenant', TENANT],
-      ['platform', null],
+  it('legacy: hint first, then every enabled connection, then platform', async () => {
+    const c = await resolveSignatureCandidates(secrets, { payloadTenantHint: TENANT_B, connections: [a, b] });
+    expect(c.map((x) => [x.source, x.tenantId, x.secret])).toEqual([
+      ['hint-tenant', TENANT_B, B_SECRET],
+      ['tenant', TENANT, TENANT_SECRET],
+      ['platform', null, PLATFORM_SECRET],
     ]);
   });
 
-  it('skips tenants without a secret and de-duplicates identical secrets', async () => {
-    const dup = { ...prov, getTenantSecret: async () => TENANT_SECRET };
-    const c = await resolveSignatureCandidates(dup, { enabledTenantIds: [TENANT, TENANT_B] });
-    expect(c.filter((x) => x.secret === TENANT_SECRET)).toHaveLength(1);
+  it('never reads a secret for a hint tenant without an enabled connection', async () => {
+    const c = await resolveSignatureCandidates(secrets, { payloadTenantHint: TENANT_B, connections: [a] });
+    expect(c.map((x) => x.tenantId)).toEqual([TENANT, null]);
   });
 
-  it('prefers stripe_payment_webhook_secret at app level and returns [] when nothing configured', async () => {
-    const p = { getAppSecret: async (n: string) => (n === 'stripe_payment_webhook_secret' ? 'whsec_specific' : PLATFORM_SECRET), getTenantSecret: async () => undefined };
-    expect((await resolveSignatureCandidates(p, {}))[0].secret).toBe('whsec_specific');
-    expect(await resolveSignatureCandidates({ getAppSecret: async () => undefined, getTenantSecret: async () => undefined }, {})).toEqual([]);
+  it('skips connections that publish no secret', async () => {
+    expect(await resolveSignatureCandidates(secrets, { routeConnection: { tenantId: TENANT } })).toEqual([]);
+  });
+
+  it('accepts only the dedicated platform payment secret', async () => {
+    expect(await resolveSignatureCandidates(provider({ app: { stripe_webhook_secret: 'whsec_saas' } }), {})).toEqual([]);
   });
 });
 
